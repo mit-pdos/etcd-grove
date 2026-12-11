@@ -127,7 +127,7 @@ def srvRestartAtRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Appl
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ciApplying ci a t ∗
-    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
+    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝ ∗ srvRtMirror γr.raft.raft.cl γ.m0.1 rt₀ rt) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
@@ -178,7 +178,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "Hlr" ∷ srvLgReader s ∗
     "#HWB" ∷ (∃ γp : WTNames, srvWTPool E γp ∗ srvWTAt γp.cnt ai₀ ∗
       dghostVar γp.reg DFrac.discard (some γg.run)) ∗
-    "#Hsnapb" ∷ (∃ γt : GName, srvSnapRO s ci E γr γt) ∗
+    "#Hsnapb" ∷ (∃ γt : GName, srvSnapROLent lent s ci E γr γt) ∗
     "#Hsncfg" ∷ (∃ sc scu : w64, srvCfgFieldAddr s go!"SnapshotCount" ↦□ sc ∗
       srvCfgFieldAddr s go!"SnapshotCatchUpEntries" ↦□ scu) ∗
     "Hskeep" ∷ srvStop.slotL lent s E γn Er)
@@ -275,7 +275,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = (AuthC.on γa).mode) :
-    srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    srvBuiltGL (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗

@@ -236,10 +236,10 @@ theorem compWalStore_first (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a
         ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝ ∗
         (⌜∃ md c H m, w = .made md (c :: H) m⌝ ∨ KBn))) ∗
       WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
-      ∃ (γbn γpn γtw γw γk γhw γnm γds : GName),
+      ∃ (γbn γpn γtw γw γk γhw γhw2 γnm γds : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
-          (fun w => iprop(walRepR a γk γhw γnm γds w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
-        token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none ∗
+          (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
+        token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw γhw2 w none ∗
         -- (hKBnone (C′)) the tie with the lineage witness: the named mark minted at this boot with the shot side,
         -- or the backend at a phase `.none` admits with the unshot witness
         ((⌜∃ md, k = .unsaved md⌝ ∗ (∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) ∗ KBs) ∨
@@ -248,7 +248,9 @@ theorem compWalStore_first (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a
         -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compSWAlloc.law` takes it)
         Perennial.EtcdGrove.Robust.walUnbornH γbn ∗
         -- (S0 reshape R3) the run's keep slot's quarter of the handle's one-shot (`walBootF`'s)
-        Perennial.EtcdGrove.Robust.walHdlQ γhw := by
+        Perennial.EtcdGrove.Robust.walHdlQ γhw ∗
+        -- (4(b), H1) and of the second one-shot (unshot forever at a first start)
+        Perennial.EtcdGrove.Robust.walHdlQ γhw2 := by
   iintro ⟨Hc, Htk, Hf⟩
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   icases compUnbornK_alloc γbn k hnp $$ Hbn with ⟨Hbn, Hsl⟩
@@ -258,7 +260,7 @@ theorem compWalStore_first (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a
   · -- the named blank WAL with the shot side: `walBootF` at `P := False` mints the mark
     obtain ⟨md, rfl⟩ := hw
     imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E _ k hk False $$ [Hc Htk Hf Hbn Hpn]
-      with ⟨%γw, %γk, %γhw, %γnm, %γds, Hs, Hrw, Htie, Hrn, Hq⟩
+      with ⟨%γw, %γk, %γhw, %γhw2, %γnm, %γds, Hs, Hrw, Htie, Hrn, Hq, Hq2⟩
     · iframe Htk
       isplitl [Hc]
       · iright; ileft
@@ -276,8 +278,8 @@ theorem compWalStore_first (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a
     icases Htie with (%hf | Htie)
     · exact hf.elim
     imodintro
-    iexists γbn, γpn, γtw, γw, γk, γhw, γnm, γds
-    iframe Hs Htw Hrw Hrn Hsl Hq
+    iexists γbn, γpn, γtw, γw, γk, γhw, γhw2, γnm, γds
+    iframe Hs Htw Hrw Hrn Hsl Hq Hq2
     ileft
     iframe Htie HKs
     ipureintro
@@ -291,7 +293,7 @@ theorem compWalStore_first (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a
       | succ m => simp [WalAbs.fresh?] at hk
     imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
       ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
-      with ⟨%γw, %γk, %γhw, %γnm, %γds, Hs, Hrw, -, Hrn, Hq⟩
+      with ⟨%γw, %γk, %γhw, %γhw2, %γnm, %γds, Hs, Hrw, -, Hrn, Hq, Hq2⟩
     · iframe Htk
       isplitl [Hc]
       · icases Hc with ((Hc | Hc) | ⟨%hw0, Hc⟩)
@@ -309,8 +311,8 @@ theorem compWalStore_first (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a
       iframe Hf Hbn
       iapply compPendK_noPend γpn γwt k hnp $$ Hpn
     imodintro
-    iexists γbn, γpn, γtw, γw, γk, γhw, γnm, γds
-    iframe Hs Htw Hrw Hrn Hsl Hq
+    iexists γbn, γpn, γtw, γw, γk, γhw, γhw2, γnm, γds
+    iframe Hs Htw Hrw Hrn Hsl Hq Hq2
     iright
     iframe HKn
     ipureintro; exact hP
@@ -505,6 +507,17 @@ theorem osNames_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : W
   exact .rfl
 
 
+/-- `osAboveInv` at a WAL area's file-extension instances is the program's (P23′, for `compDiskF`). -/
+theorem osAboveInv_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : WalA GF) (h : a.ext = Sf)
+    (L : GooseLocalGS GF) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; Fs.osAboveInv (L := L)) ⊢ Fs.osAboveInv (L := L) := by
+  obtain ⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
+  simp only at h ⊢
+  subst h
+  obtain rfl : semOk = Of := Subsingleton.elim _ _
+  obtain rfl : has = Hf := Subsingleton.elim _ _
+  exact .rfl
+
 /-- **The leftovers' split at boot** (H7-first; the H7 lead's ruling 2026-12-09): `compDiskF`'s last disjunct, either
 way the disk was made, is the area's crash token (for the WAL store's fresh arm, `compWalStore_first`), the data
 directory's path claim and call permission (for `dataBootF`; (α), 2026-12-09: or, at a crash-made disk whose
@@ -656,8 +669,9 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
   icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
-  icases Hdd with ⟨-, -, -, Hpath, Hcp, Hnm⟩
+  icases Hdd with ⟨-, -, #Hab, Hpath, Hcp, Hnm⟩
   ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
+  ihave #Hab := osAboveInv_walA a hext _ $$ Hab
   -- the slice
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
   iunfold etcdstart.memberSlice at Hslice
@@ -702,7 +716,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
             exact ⟨rfl, rfl⟩
         ihave Hrc := walRepCF_none P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) DbFresh.absent a $$ [Hrc Hkn]
         · iframe Hrc Hkn
-        iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
+        iframe Hrc Hai Hos Hab Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
         · iunfold compRestF
           iexists 0, xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))),

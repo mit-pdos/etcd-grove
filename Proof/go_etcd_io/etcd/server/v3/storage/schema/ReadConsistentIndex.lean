@@ -33,7 +33,7 @@ theorem schema.ReadConsistentIndex.wp_proof
   unfold metaReadTx
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, -, #HRUnlock⟩
+  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, -, -, #HRUnlock⟩
   wp_apply_core (hR rt E View (fun _ => iprop(True)) Tok) $$ [HTok] [HΦ defer «$res0» «$res1»]
   · iframe Hpkg Hrd HTok
   iapply readCIAU_A

@@ -16,7 +16,7 @@ inode `i`, the directory `J` of code's share of its path and the applied index `
 (proving-2's M6b-6, `SnapLiveDefs.lean`) instantiates it (`srvLiveTk`); nothing here opens it.
 
 Contents:
-* `srvSnapResL`, `srvSnapBootL`, `srvSnapOwnL` with `_mono`, `_of_boot`, `_ro` and the plain bridges (`rfl`);
+* `srvSnapROLent` (the bundle at the mode: `srvSnapROL L.Rm` at a lent start, P17), `srvSnapResL`, `srvSnapBootL`, `srvSnapOwnL` with `_mono`, `_of_boot`, `_ro` and the plain bridges (`rfl`);
   `srvSnapBootL_of_M`, the lent start's `srvSnapBootM (some i0)` with the ticket;
 * `srvStop.keepML` (`srvStop.keep` at `none`, `srvStop.keepL L.RD` at `some L`), `srvStop.slotL`, `srvStop.slot_introL`;
 * `srvStop.restL`, what the stop's cleanup takes of the keep besides the raft part, and `srvStop.keepML_split`;
@@ -41,10 +41,13 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 /-- **What code keeps at a lent first start beyond the plain rows** (see the file header): the stop image's directory
 row `RD` (`srvStop.keepL`'s, the plain start's `srvRestartDirs`) and the snapshot install's ticket `Tk i J ai`, at the
 current backend's inode `i`, the directory `J` of code's share of its path, and the applied index `ai` (piece 2's
-`srvLiveTk` is the member instance, `SnapLiveDefs.lean`). -/
+`srvLiveTk` is the member instance, `SnapLiveDefs.lean`). (P17 merge, 2026-12-11) And the snapshot directory's removal
+facts `Rm` (`srvSnapBootM`'s at the crash tag: the data store's, `dataRmG`), at which the lent start's snapshot bundle is
+`srvSnapROL Rm` (`srvSnapROLent`). -/
 structure SrvLent (GF : BundledGFunctors) where
   RD : IProp GF
   Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
+  Rm : w64 → IProp GF
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] (L : SrvLent GF) : Prop :=
@@ -80,10 +83,25 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
 theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
     srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl
 
+/-- (P17 merge) **The snapshot path's persistent bundle at the start mode**: `srvSnapRO … γm` at `none` (today's,
+`srvSnapROLent_none`); at a lent start `srvSnapROL L.Rm`, the directory at the data store's removal facts (`γm` unused). -/
+def srvSnapROLent (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
+    IProp GF :=
+  match lent with
+  | none => srvSnapRO s ci E γr γm
+  | some L => srvSnapROL L.Rm s ci E γr
+
+instance srvSnapROLent_persistent (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γm : GName) : Persistent (srvSnapROLent (GF := GF) lent s ci E γr γm) := by
+  cases lent <;> unfold srvSnapROLent <;> infer_instance
+
+theorem srvSnapROLent_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
+    srvSnapROLent (GF := GF) none s ci E γr γm = srvSnapRO s ci E γr γm := rfl
+
 /-- **`srvSnapBoot` at the start mode** (`srvSnapBootL_none`), the ticket at the applied index `0`. -/
 def srvSnapBootL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
     IProp GF :=
-  iprop(∃ γm : GName, srvSnapRO s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗
+  iprop(∃ γm : GName, srvSnapROLent lent s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗
     srvSnapResL lent s E γA γr.raft.raft.cl (W64 0))
 
 theorem srvSnapBootL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
@@ -94,11 +112,11 @@ the applied index `0`, which the ticket's provider `Htk` gives from code's share
 directory `J`, which `srvSnapBootM` keeps existential; the provider reads it off the share, which it gives back). -/
 theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (γA : ApplyNames) :
-    srvSnapBootM (GF := GF) (some i0) s ci E γr γA ∗
+    srvSnapBootM (GF := GF) (some i0) L.Rm s ci E γr γA ∗
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
-  unfold srvSnapBootM srvSnapBootL srvSnapResL srvSnapResM srvBkPathM
+  unfold srvSnapBootM srvSnapBootL srvSnapResL srvSnapResM srvBkPathM srvSnapROT srvSnapROLent
   iintro ⟨⟨%γm, #Hro, Ha, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, Htk⟩
   ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB.db %(config.backendPathOf dd) %J Hp
   iexists γm
@@ -110,7 +128,7 @@ theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
 /-- **`srvSnapOwn` at the start mode** (`srvSnapOwnL_none`): the same rows, the backend's own resources at the mode. -/
 def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
     (ai : w64) : IProp GF :=
-  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
+  iprop(∃ (γm : GName) (c : Nat), srvSnapROLent lent s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
     monoNatAuthOwn γm 1 c ∗ srvSnapResL lent s E γA γr.raft.raft.cl ai)
 
 theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
@@ -147,7 +165,7 @@ theorem srvSnapOwnL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
 theorem srvSnapOwnL_of_boot (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (γA : ApplyNames) :
     srvSnapBootL (GF := GF) lent s ci E γr γA ⊢
-      srvSnapOwnL lent s ci E γr γA (W64 0) ∗ ∃ γm : GName, srvSnapRO s ci E γr γm := by
+      srvSnapOwnL lent s ci E γr γA (W64 0) ∗ ∃ γm : GName, srvSnapROLent lent s ci E γr γm := by
   iintro H
   iunfold srvSnapBootL at H
   icases H with ⟨%γm, #Hro, Ha, Hres⟩
@@ -162,7 +180,7 @@ theorem srvSnapOwnL_of_boot (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply
 theorem srvSnapOwnL_ro (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (γA : ApplyNames) (ai : w64) :
     srvSnapOwnL (GF := GF) lent s ci E γr γA ai ⊢
-      srvSnapOwnL lent s ci E γr γA ai ∗ ∃ γm : GName, srvSnapRO s ci E γr γm := by
+      srvSnapOwnL lent s ci E γr γA ai ∗ ∃ γm : GName, srvSnapROLent lent s ci E γr γm := by
   iintro H
   iunfold srvSnapOwnL at H
   icases H with ⟨%γm, %c, #Hro, %Hc, Ha, Hres⟩

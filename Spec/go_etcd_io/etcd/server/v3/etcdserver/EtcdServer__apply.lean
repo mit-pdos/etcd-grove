@@ -120,7 +120,11 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
       -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
       srvTokRights E (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
-      ciLoadSup γr.raft.raft.cl γ st }}
+      ciLoadSup γr.raft.raft.cl γ st ∗
+      -- (keepfix (c) step 2, 2026-12-10) the mirror `rt` covers the batch (every entry's index, at most
+      -- `f0 - 1 + |ms|`: each entry's triple, `srvCITriple`) and certifies the backend's opened index (a
+      -- load's, `ciLoadSup_get`)
+      □ srvRtCov γr.raft.raft.cl rt (uint.nat f0 - 1 + ms.length) ∗ □ srvRtCert γr.raft.raft.cl γ.m0.1 rt }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"apply"))
       (Val #es)) (Val #ep)) (Val #rac))
   {{ (appliedt appliedi : w64) (shouldStop : Bool),

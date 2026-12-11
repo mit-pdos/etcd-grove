@@ -199,7 +199,7 @@ local macro "tail_skip" : tactic => `(tactic| (
       (by rw [ciEff_stLoaded]; exact hce) (srvLink γr.raft.raft ρ.lw)
       (lkStep_srvLink_advance γ γr.raft.raft ρ.lw _ _)) $$ [Hst Hrtm] [-]
   · iframe Pci Hci Hinv Hst Hrtm
-    iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
+    iright; imodintro; iapply srvCIP_of_triple; iexact HcpT
   iintro Hst Hrtm
   (try wp_auto)
   iapply HΦ
@@ -335,7 +335,7 @@ local macro "hook_pre" X:term:max hid:term:max : tactic => `(tactic| (
     iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
       ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
         uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
     iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
     iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1118,7 +1118,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         tailR
   simp only [↓reduceIte]
   wp_start as ⟨Hrtm, #Hsrv, #Hewo, #Hreg, #He, Hst, Hbe, Hlr, Hgr, Hmr, HKV, Hwt, HFS, Hlc, Hawt, Hao, #HLv,
-    #Hcm, Hka, HRS, %Hmc, #HAm, %HkA', %Hvi, %Hpo, Hv3, Htok⟩
+    #Hcm, Hka, HRS, %Hmc, #HAm, %HkA', %Hvi, %Hpo, Hv3, Htok, #HrtC⟩
   have HkA : uint.Z v = uint.Z γr.raft.ai0 + A.length ∧
       true = decide (uint.Z γr.kv.c0 < uint.Z m.index) :=
     ⟨HkA'.1, (decide_eq_true HkA'.2).symm⟩
@@ -1128,8 +1128,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   -- (keepfix-d) the entry's pair, for the consistent index's `SetConsistentIndex`
   ihave #HcpM := isServerM_ciPair _ _ _ _ _ _ _ A m $$ Hsrv HAm
   -- (keepfix (c) step 1) the triple at the mirror, for the hook and the deferred store
-  ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
-  · iunfold srvCITriple0; iframe HcpM; ipureintro; exact hrt0
+  ihave #HcpT : srvCITriple γr.raft.raft.cl m.index m.term rt $$ []
+  · iunfold srvCITriple; iframe HcpM HrtC; ipureintro; exact hrt0
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨%Hrd, #Hsci, #Hlp, ⟨%fv, #Hfv⟩, #Hat, #Hgen, -⟩
   ihave #Hat' := Hat
@@ -1359,7 +1359,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
         · iunfold apply.ciSplit
           iintro !> ⟨Hst', Happ', Hrtm', Hbe', Hl', %Hf', #Hct', Hu'⟩
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
@@ -1373,7 +1373,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧
               m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
               uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
         · simp only [↓reduceIte]; iexact HSp
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m =
             (sa, x.log, kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) :=
@@ -1403,7 +1403,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1485,7 +1485,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
         · iunfold apply.ciSplit
           iintro !> ⟨Hst', Happ', Hrtm', Hbe', Hl', %Hf', #Hct', Hu'⟩
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
@@ -1499,7 +1499,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧
               m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
               uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
         · simp only [↓reduceIte]; iexact HSp
         ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq (Or.inl hpG) $$ [$Hrdat $HGI]
         icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc,
@@ -1550,7 +1550,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1561,7 +1561,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1664,7 +1664,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
         · iunfold apply.ciSplit
           iintro !> ⟨Hst', Happ', Hrtm', Hbe', Hl', %Hf', #Hct', Hu'⟩
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
@@ -1678,7 +1678,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧
               m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
               uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
         · simp only [↓reduceIte]; iexact HSp
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m = (sa, x.log, kvLeases γr.kv A) :=
           kvEntryOn_cmp _ _ _ m rq hdec hcp
@@ -1704,7 +1704,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
             ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
               uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-          □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+          □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
           iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
           iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1770,7 +1770,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) $$ []
         · iunfold apply.ciSplit
           iintro !> ⟨Hst', Happ', Hrtm', Hbe', Hl', %Hf', #Hct', Hu'⟩
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
@@ -1784,7 +1784,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧
               m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
               uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw) else iprop(True)) $$ []
         · simp only [↓reduceIte]; iexact HSp
         by_cases hkv : apply.isKVKind (apply.dispatchKind rq) = true
         · -- a KV request: the latest-state triple (`kvSpecL`), the verdict at the row's history
@@ -1841,7 +1841,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1852,7 +1852,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1955,7 +1955,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -2020,7 +2020,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave #HSpA : apply.ciSplitAt E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
                 uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
               (ciEff γ st.k) $$ []
           · iunfold apply.ciSplitAt
             iintro !> ⟨Hst', Happ', Hrtm', Hbe', Hl', %Hf', #Hct', Hu'⟩
@@ -2047,7 +2047,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
                 ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                   uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
               iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
                 ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
               iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -2123,7 +2123,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             ⊤ hM Htyp hdata hdec hv hna hka hsaA hdetA Hhl (by simp) (by simp) $$ [Hown]
           with ⟨Hown, Hx⟩
         · simp only [srvAuthSt0] at *; iframe Htie0 HAm Hown
@@ -2134,7 +2134,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            □ srvCITriple γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
             iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗

@@ -44,7 +44,7 @@ abbrev storage.newBackend.spec : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
-      newPostKM γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
+      newPostKMIn γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
       bFile γ (config.backendPathOf cfg.DataDir') ∗
       openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 md ∗ threadTok }}
 

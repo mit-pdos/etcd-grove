@@ -38,6 +38,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OsSpineDur
 public import Spec.os.OpenFileTruncS
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalHistLemmas
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
@@ -51,57 +52,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
-/-! ## Durable paths (moved from `SrvKeep.lean`, B4-R 2026-12-05: the keep-form image names them) -/
-
-section durPaths
-open Fs backend
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-
-/-- **The components `cs` lead durably from the directory `j` to `J`** (persistent): each component's claim
-at a discarded fraction, naming the next directory, with the crash promise that every crash leaves the
-name naming it. -/
-def osSpineDur : Ino → List GoString → Ino → IProp GF
-  | j, [], j' => iprop(⌜j = j'⌝)
-  | j, c :: cs, j' => iprop(∃ (h : NamesH) (J : Ino), osNames j (.only [c]) DFrac.discard h ∗
-      ⌜h.cur !! c = some (.dir J)⌝ ∗ nameCrash h j c (· = some (.dir J)) ∗ osSpineDur J cs j')
-
-/-- **The path `p` names the directory `J` durably** (persistent; `osPathS` with a durable spine). -/
-def osPathDur (R : Roots) (p : GoString) (J : Ino) : IProp GF :=
-  iprop(∃ (r : GoString) (j0 : Ino) (cs : List GoString),
-    ⌜RootsOk R ∧ (r, j0) ∈ R ∧ (∀ c ∈ cs, NameOk c) ∧ p = joinPath r cs⌝ ∗ osSpineDur j0 cs J)
-
-theorem osSpineDur_nil (j j' : Ino) : osSpineDur (GF := GF) j [] j' = iprop(⌜j = j'⌝) := by
-  simp only [osSpineDur]
-
-theorem osSpineDur_cons (j : Ino) (c : GoString) (cs : List GoString) (j' : Ino) :
-    osSpineDur (GF := GF) j (c :: cs) j' = iprop(∃ (h : NamesH) (J : Ino),
-      osNames j (.only [c]) DFrac.discard h ∗ ⌜h.cur !! c = some (.dir J)⌝ ∗
-      nameCrash h j c (· = some (.dir J)) ∗ osSpineDur J cs j') := by
-  simp only [osSpineDur]
-
-instance osNames_discard_persistent (j : Ino) (N : NameSet) (h : NamesH) :
-    Persistent (osNames (GF := GF) j N DFrac.discard h) := by
-  unfold osNames; split
-  · infer_instance
-  · unfold gElem; letI := (gooseOsGS (GF := GF)).osAllG; infer_instance
-
-instance osSpineDur_persistent (j : Ino) (cs : List GoString) (j' : Ino) :
-    Persistent (osSpineDur (GF := GF) j cs j') := by
-  induction cs generalizing j with
-  | nil => rw [osSpineDur_nil]; infer_instance
-  | cons c cs ih =>
-    rw [osSpineDur_cons]
-    haveI : ∀ J, Persistent (osSpineDur (GF := GF) J cs j') := ih
-    infer_instance
-
-instance osPathDur_persistent (R : Roots) (p : GoString) (J : Ino) :
-    Persistent (osPathDur (GF := GF) R p J) := by
-  unfold osPathDur; infer_instance
-
-end durPaths
 
 /-! ## The restart's drop record keeps the files' facts (B4-R check c2; moved from dist/crash's `CrashImageK.lean`,
 B4R-W11, 2026-12-06) -/
@@ -195,6 +145,9 @@ def srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S
     -- (keepfix (c) step 1, 2026-11-28) the stored pair is a committed entry, or the index 0 (`srvDiskImageAt`'s
     -- row; from the backend image's `bkTermRow` and the committed prefix, `srvRLogLb_ciPair`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, T6, coordinator-E #84 7582099257) and the raft-term key certifies its index (`rkCert`:
+    -- the stopped lock's `metaTMR`, T3)
+    rkCert γ.cl (metaRaftTermOf D) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
@@ -223,6 +176,7 @@ def srvCrashImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IP
   iprop(∃ (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel)
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
     srvCrashImageAt γ ρ id dd S σ i A D m M)
+
 
 end defs
 
@@ -467,6 +421,8 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
       bkImage.bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, T6) as `srvCrashImageAt`'s
+    rkCert γ.cl (metaRaftTermOf D) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
@@ -1186,6 +1142,9 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5/T6) as `bootstrapRestartContract`'s: the files' hard state's term certifies its commit,
+    -- the backend's raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -1263,12 +1222,17 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     -- (G14) the old backend's stored term is the committed term of its stored index (as case 1's at `D`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5/T6) as `bootstrapRestartContract`'s: the files' hard state's term certifies its commit,
+    -- the backend's raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index (its image
     -- certificate's row, `srvImage`)
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗

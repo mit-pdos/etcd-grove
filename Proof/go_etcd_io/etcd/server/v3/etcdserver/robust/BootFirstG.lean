@@ -7,7 +7,7 @@ piece of the file system the plain proof takes whole replaced by a generic resou
 
 * **the directories**: `TouchDirAll(cfg.DataDir)` on `F0` (`bootFirstG.touchD.law`), `TouchDirAll(cfg.MemberDir())`
   from `F0` to the WAL side `Fw` and the snapshot input `Fsn` (`bootFirstG.touchM.law`), `bootstrapSnapshot` from `Fsn`
-  to the snapshotter, code's halves of the directories (`dataHalfK`, `bootOkK`'s crash-mode `HrDirs`), the backend
+  to the snapshotter, code's share of the directories (`dataHalfKA`, D30; `bootOkK`'s crash-mode `HrDirs` at `ka := true`), the backend
   open's file input `Fx` and a rest `Fr` (`bootFirstG.snap.law`);
 * **the WAL**: `wal.Exist(cfg.WALDir())` on `Fw` (`bootFirstG.walExist.law`): `false`, giving `bootstrapStorage`'s
   first-start inputs at the area `a` with `wal.Create.specSrv`'s client updates `Q1`, `Q2` and the open's input `Fx`;
@@ -74,13 +74,13 @@ abbrev bootFirstG.touchM.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ Fw ∗ Fsn }}
 
 /-- **`bootstrapSnapshot(cfg)` on `Fsn`** (`bootstrapSnapshot.spec`'s fresh arm's twin): the snapshotter in the
-snapshot directory, code's halves of the data, member and snapshot directories' claims (`dataHalfK`, `bootOkK`'s
-crash-mode `HrDirs`), the backend file's side before `wal.Exist` `Fx0` and a rest `Fr`. -/
+snapshot directory, code's share of the data and member directories with the durable spine to the snapshot
+directory (`dataHalfKA`, D30; `bootOkK`'s crash-mode `HrDirs` at `ka := true`), the backend file's side before `wal.Exist` `Fx0` and a rest `Fr`. -/
 abbrev bootFirstG.snap.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fsn Fx0 Fr : IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ Fsn }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
-      snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ dataHalfK cfg.DataDir' ∗ Fx0 ∗ Fr }}
+      snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ dataHalfKA cfg.DataDir' ∗ Fx0 ∗ Fr }}
 
 /-- **`wal.Exist(cfg.WALDir())` on `Fw`** (`bootFs.walExist.law`'s twin, with the backend file's side `Fx0`): `false`
 (no WAL, or one whose name is not durable), giving `bootstrapStorage`'s first-start inputs (the WAL's part at the area
@@ -216,9 +216,9 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
         (some i0) ∗
-      dataHalfK cfg.DataDir' ⊢
+      dataHalfKA cfg.DataDir' ⊢
     bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-      (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
+      (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (ka := true) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, HrDirs⟩
@@ -241,6 +241,8 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
   rw [hmem]
   iunfold srvMembersDir at Hmembers
+  ihave HrDirs : dataHalfKSel (GF := GF) true cfg.DataDir' $$ [HrDirs]
+  · simp only [dataHalfKSel, ↓reduceIte]; iexact HrDirs
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
     Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
@@ -337,7 +339,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           ∃ (i0 : Fs.Ino) (h : WalH GF),
             bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-              (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+              (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (ka := true) ∗
             ⌜h.toWalA = a⌝ ∗ Q2 h ∗ (∃ k, Qk k i0) ∗ Fr }} := by
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
@@ -655,9 +657,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
     ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
     · rw [hstob]; iexact Hbk
-    have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+    have hF := hC.hFin false cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0)
+      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0) (fun h => nomatch h)
       (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
       Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
     simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
@@ -828,9 +830,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
   ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
   · rw [hstob]; iexact Hbk
-  have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+  have hF := hC.hFin false cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
     (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
-    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0)
+    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0) (fun h => nomatch h)
     (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
     Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
   simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF

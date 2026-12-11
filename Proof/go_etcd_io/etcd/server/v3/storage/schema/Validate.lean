@@ -32,7 +32,7 @@ theorem schema.Validate.wp_proof
   unfold metaReadTx
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HRUnlock⟩
+  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, -, #HRUnlock⟩
   (try wp_auto)
   wp_apply hUV $$ [$HTok] as %err HTok
   · iframe #

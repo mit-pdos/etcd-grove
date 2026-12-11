@@ -103,8 +103,9 @@ of the applied log (`bkRestAtM`, `mergedImgM`'s). -/
 theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (ai : w64)
     (A : List EntryModel) (d : mvcc.KBReal) (f : w64 → w64) (st : ApplyState) (W : IProp GF)
     (D : backend.Data) (hcK : ciKeys d.P) (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
-    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
-    freezeY γA st ∗
+    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f)
+    (rk : Option (w64 × w64)) (rtc : w64) :
+    freezeY γA st rk rtc ∗
       backend.rbOwnIn d.γB membership.clusterBkts
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
@@ -119,17 +120,20 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
       bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D⌝ ∗
     -- (keepfix (c) step 1) the stored pair a committed entry, or the index 0 (`metaTMR`'s S5 row, `snapObsAR`)
-    □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) := by
+    □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, T3′) and its raft-term key certified (`metaTMR`'s rows)
+    rkCert cl (metaRaftTermOf D) := by
   iintro ⟨HY, Hrc, Hrn, Hsv⟩
   iunfold backend.bStopView at Hsv
   icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
   ihave Hnone := backend.rbPart_none (GF := GF) d.γB (∅ : GMap GoString backend.BktData)
-  icases snapObsAR cl γA d.γB d.P hcK st (restSet E.authMode)
+  icases snapObsAR cl γA d.γB d.P hcK st rk rtc (restSet E.authMode)
     (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
     (backend.hkData d.P D) (backend.rbData d.P D) $$ [HY Hrc Hrn Hnone] HPk Hhk Hr
-    with ⟨%h, %t, %htk, #Hpr⟩
+    with ⟨%h, -, %t, %htk, #Hpr, #Hrk⟩
   · iframe HY Hrc Hrn Hnone
+  ihave #HrkD := Hrk $$ %D %rfl
   obtain ⟨⟨hci1, -⟩, hrbD, -⟩ := h
   rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inl rfl)] at hci1
   rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inr rfl)] at htk
@@ -143,6 +147,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   isplitr
   · ipureintro
     exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB hrbD hfb⟩
+  iframe HrkD
   rw [hmt, ← hci]
   iexact Hpr
 
@@ -205,7 +210,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
         □ (⌜ai = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl ai (metaTermOf D)) := by
   iintro ⟨#Hmi, %hab, #Hsrv, Hka⟩
   iunfold mergedImgM at Hmi
-  icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
+  icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow, #HrkM⟩
   obtain ⟨hci, hterm, hrest, hre⟩ := hobs
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩

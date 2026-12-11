@@ -203,7 +203,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
-  iintro #Hpkg Himg #Hpair
+  iintro #Hpkg Himg #Hpair #HrtC #HrkC
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hdirs, Hsd,
     ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
@@ -382,8 +382,11 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     · icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
+    try (isplitr; (· iexact HrkC))
     isplitr
     · iintro %h; iexfalso; ipureintro; simp only at h; word
+    isplitr
+    · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     isplitr
     · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     -- (S6) the torn input and the revival's take
@@ -500,13 +503,13 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
   iunfold bootBackendNew at Hnew
-  have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
+  have hFinT := hFin false cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (membership.memUrls (restModel (W64 0) γ.boot L).mem) none (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (membership.memUrls (restModel (W64 0) γ.boot L).mem) none (fun h => nomatch h) (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
-  simp only [↓reduceIte, ← backend.newPostK_eq] at hFinT
+  simp only [↓reduceIte, Bool.false_eq_true, ← backend.newPostK_eq] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
@@ -633,7 +636,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
+  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss HrtC
     iexact HprtOk
   imod Hok
   imodintro
@@ -700,7 +703,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     word
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
-  iintro #Hpkg #HpairD Himg #Hpair
+  iintro #Hpkg #HpairD #HrtC #HrkC Himg #Hpair #HrkS
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hsh, Hdirs,
     Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
@@ -874,6 +877,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     · icases HpairD with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
+    try (isplitr; (· iexact HrkC))
     isplitl [Hsh]
     · iintro %_; iexact Hsh
     isplitr
@@ -881,6 +885,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
+    isplitr
+    · imodintro; iintro %_; first | iexact HrkS | itrivial
     -- (S6) the torn input and the revival's take
     first
       | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
@@ -993,13 +999,13 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
   iunfold bootBackendNew at Hnew
-  have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
+  have hFinT := hFin false cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (membership.memUrls (restModel (W64 0) γ.boot Ls).mem) none (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (membership.memUrls (restModel (W64 0) γ.boot Ls).mem) none (fun h => nomatch h) (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
-  simp only [↓reduceIte, ← backend.newPostK_eq] at hFinT
+  simp only [↓reduceIte, Bool.false_eq_true, ← backend.newPostK_eq] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
@@ -1126,7 +1132,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
+  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss HrtC
     iexact HprtOk
   imod Hok
   imodintro

@@ -1,0 +1,92 @@
+/- Lean-first (no Rocq counterpart).
+
+**The custody-dependent rows of `NewServer.specCaseComp`'s post** (d4-hSC tp5, 2026-12-10; #92 7607355847, P5 and P6):
+the two post rows that a component custody whose first start is lent (crash mode) cannot hold in their plain form,
+each selected by the custody's first-start mode `lent : Option (IProp GF)` (`CompCustody.lent`, `RestartComp.lean`):
+`none` the plain start (today's rows, by `rfl`: `srvBuiltSK_none`, `srvKeepK_none`), `some RD` a lent first start
+whose stop keeps the image's directory row `RD`.
+* `MemberDir.srvBuiltSK lent …`, the built part: at `none` `MemberDir.srvBuiltS`; at `some _` (P6, D6) the lent
+  first start's built part `srvBuiltSL i0 …`, at the backend's crash-mode tag `some i0` (P5, D5): `srvBuiltGL (some i0)`
+  (`NewServerLentDefs.lean`: the loop's token less its WAL view, `rnLoopTokPreK`, the view being the lender's; the snapshot
+  path's stop channels and path claim at the tag, `srvSnapBootM (some i0)`) and the build gap, at the first start's
+  point (`at₀ = 0`), as `NewServer.wp_proofLent` gives them;
+* `MemberDir.srvKeepK lent …`, the stop's keep: at `none` `srvStop.keep`; at `some RD` (P5, D5: `imagePart` needs the
+  whole `srvRestartDirs`, a lent start's code holds its halves) `srvStop.keepL … RD`.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDir
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section rows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+namespace MemberDir
+
+/-- (#92 7607355847, P5/P6) **A lent first start's built part** at the backend's crash-mode tag `some i0`:
+`NewServer.wp_proofLent`'s `srvBuiltGL (some i0)` (the loop's share in keep mode, `rnWalTokLK`; the loop's token less
+its WAL view, `rnLoopTokPreK`) and its build gap, at the first start's point (`srvBuiltG_S`'s arguments). (P17, #92
+7608668884 route (A)) The snapshot bundle at the member's snapshot directory's removal facts `Rm` (the data store's:
+`srvSnapROL Rm`). -/
+def srvBuiltSL (i0 : Fs.Ino) (Rm : w64 → IProp GF) (srv : Loc) (γA : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
+    (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (N : Nat) : IProp GF :=
+  iprop(srvBuiltGL (some i0) Rm srv γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      γrn b (W64 0) (W64 0) bootKVOn N ∗
+    srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0))
+
+/-- (#92 7607355847, P5/P6) **The built part at the custody's first-start mode** (`specCaseComp`'s, in place of
+`srvBuiltS`): at `none` `srvBuiltS` (`srvBuiltSK_none`, by `rfl`); at a lent first start, the start point's `at₀ = 0`
+and `srvBuiltSL` at some crash-mode tag `some i0` (its loop share is keep mode's whatever `LW`). (P17) At some removal
+facts `Rm` of the snapshot directory (the data store's, which the custody's lent `NewServer` takes). -/
+def srvBuiltSK (lent : Option (IProp GF)) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
+    (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
+    (N : Nat) (LW : IProp GF) : IProp GF :=
+  match lent with
+  | none => srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N LW
+  | some _ => iprop(⌜at₀ = W64 0⌝ ∗ ∃ (i0 : Fs.Ino) (Rm : w64 → IProp GF),
+      srvBuiltSL i0 Rm srv γA ci TM E ρ E₀ id γn γk γrn b N)
+
+theorem srvBuiltSK_none (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
+    (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
+    (N : Nat) (LW : IProp GF) :
+    srvBuiltSK (GF := GF) none γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N LW =
+      srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N LW := rfl
+
+/-- (#92 7607355847, P5) **The stop's keep at the custody's first-start mode** (`specCaseComp`'s, in place of
+`srvStop.keep`): at `none` `srvStop.keep` (`srvKeepK_none`, by `rfl`); at a lent first start `srvStop.keepL … RD`, at
+the custody's image directory row `RD`. -/
+def srvKeepK (lent : Option (IProp GF)) (srv : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) : IProp GF :=
+  match lent with
+  | none => srvStop.keep srv cfg E γrn γk
+  | some RD => srvStop.keepL srv cfg E γrn γk RD
+
+theorem srvKeepK_none (srv : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
+    srvKeepK (GF := GF) none srv cfg E γrn γk = srvStop.keep srv cfg E γrn γk := rfl
+
+end MemberDir
+
+end rows
+
+end EtcdGrove
+end Perennial

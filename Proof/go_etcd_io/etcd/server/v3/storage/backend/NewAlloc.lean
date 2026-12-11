@@ -663,7 +663,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     srSlot b ⊢
-    |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostKM γ P W Pk K b D md.tagOf ∗
+    |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostKMIn γ P W Pk K b D md.tagOf ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
@@ -819,10 +819,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     iframe
   ihave Htoks := rbClaimToks_init γ P $$ [Hrbct]
   · iframe Hcinv Hrbct
-  ihave Hrbkc : rbOwn γ (rbData P D) $$ [Hrbkc]
-  · unfold rbOwn
-    iapply rbPartF_part γ (fun _ => True) (rbData P D) (fun _ => false)
-    unfold rbPartF
+  ihave Hrbkc : rbOwnIn γ (fun _ => True) (rbData P D) $$ [Hrbkc]
+  · unfold rbOwnIn rbPartF
     isplitr
     · ipureintro; exact rbDomOf_absent P D
     · iexact Hrbkc
@@ -970,7 +968,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   isplitr
   · iunfold bFile; iexists db; iexact Hdbat
   isplitl [HK Hviewc Hcvwc Hclnc Hhookc Hrbkc Hrds Hdlg Hdlb Hfkc Hfkdc Hdlsc Hsr Htoks]
-  · unfold newPostKM
+  · unfold newPostKMIn
     isplitr
     · iexact Hb
     isplitr

@@ -186,7 +186,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
   iunfold applyResRL at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss, Hst, Hbe, Happ, Hlr, Hbr,
     Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField,
-    ⟨%rtm, Hrtm, %Hrtm⟩, #Hsup, %Hpure⟩
+    ⟨%rtm, Hrtm, %Hrtm, #HrtM⟩, #Hsup, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   rw [hw]
@@ -306,6 +306,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
     isplitl [Hrtm]
     · iexact Hrtm
     isplitr
+    · rw [← hrn]; imodintro; iexact HrtM
+    isplitr
     · ipureintro
       exact ⟨by rw [beSucc_authMode HB]; exact hM, hRB, hms, hb1, Hloop, hok',
         (by rw [hun]; exact ((logPutsOk_append A ce).1 hpk).2), hdv,
@@ -321,16 +323,20 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
     · iexact Hdvr
     iExactEq Hrh; cases dv <;> rfl
   inext
-  iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hrtm', Hcursor, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
+  iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hrtm', #HrtMP, Hcursor, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
       #Hlb, #HWA', ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HKVf', Hwal, Hso, #Hsup', %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 (A ++ ce).length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
-  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
-  · iexists _; iframe Hrtm'; ipureintro; intro ht
-    have h := Hrtm ht
-    split
-    · exact h
-    · exact rtMax_ne0 (Or.inl h)
+  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝ ∗
+      srvRtMirror C.γr.raft.raft.cl γ'.m0.1 C.rn.t0 rtm') $$ [Hrtm']
+  · iexists _; iframe Hrtm'
+    isplitr
+    · ipureintro; intro ht
+      have h := Hrtm ht
+      split
+      · exact h
+      · exact rtMax_ne0 (Or.inl h)
+    rw [hrn]; iexact HrtMP
   ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hg', hloop', hai', hci', hciN, hat'⟩ := Hpost
@@ -562,7 +568,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG)
   iunfold applyResRL at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss,
     Hst, Hbe, Happ, Hlr, Hbr, Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, -⟩,
-    HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, %Hrtm⟩, -, %Hpure⟩
+    HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, %Hrtm, #HrtM⟩, -, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   obtain ⟨Hloop, Hai0, HJ, Hci, Hlt, Hg0, Hb, Hty, HA0b⟩ := Hpure
@@ -662,6 +668,8 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG)
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
+  ihave #HrtMn : srvRtMirror C.γr.raft.raft.cl B.γ.m0.1 γn.t0 rtm $$ []
+  · rw [← hrn]; iexact HrtM
   iapply hS
     $$ [Hai Hat Hcs Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS HAR Hwal Hso Hsnv Hnr0 Hcursor HbootRaw Hrtm]
   · iframe #
@@ -669,13 +677,17 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG)
     iunfold srvGoRes
     iframe
   inext
-  iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hrtm', Hcursor, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
+  iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hrtm', #HrtMP, Hcursor, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
     #Hcv', Hss, Hst, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao, #Hal, #HWA', ⟨%x', HKV, #Hlog', Hka, HRS⟩,
     #HKVf', Hwal, Hso, %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 A'.length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
-  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
-  · iexists _; iframe Hrtm'; ipureintro; intro _; exact hmir
+  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝ ∗
+      srvRtMirror C.γr.raft.raft.cl γ'.m0.1 C.rn.t0 rtm') $$ [Hrtm']
+  · iexists _; iframe Hrtm'
+    isplitr
+    · ipureintro; intro _; exact hmir
+    rw [hrn]; iexact HrtMP
   ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hloop', hci', -, hlen'', hlast⟩ := Hpost
@@ -868,14 +880,16 @@ theorem stop_split (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entr
       rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗ srvTrStop C.s ∗ applyResStopRL lent K C rp A := by
   unfold applyResRL applyResStopRL
   iintro ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %hB, H1, H2, H3, H4, H5, H6, H7, H8, H9,
-    H10, H11, H12, Hrdk, H13, H14, H15, H16, H17, Hap, Hlb, H18, Hwt, ⟨%w, H19, -⟩, H20, H21, -, -, -, -, %hp⟩
+    H10, H11, H12, Hrdk, H13, H14, H15, H16, H17, Hap, Hlb, H18, Hwt, ⟨%w, H19, -⟩, H20, H21, -, -, ⟨%rtm, Hrtm, -⟩, -, %hp⟩
   ihave H19 : iprop(∃ w : Nat, srvWTTaken C.wt.cnt w) $$ [H19]
   · iexists w; iexact H19
   iframe Hwt
   isplitl [Hap]
   · iapply srvApRes_trStop $$ Hap
   iexists B, st, ai, at', a, t, cs, x, sa, g
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 Hrdk H13 H14 H15 H16 H17 Hlb H18 H19 H20 H21
+  ihave Hrtm : iprop(∃ rtm : w64, ciRaftTerm B.γ.ci rtm) $$ [Hrtm]
+  · iexists rtm; iexact Hrtm
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 Hrdk H13 H14 H15 H16 H17 Hlb H18 H19 H20 H21 Hrtm
   ipureintro; exact ⟨hB, hp⟩
 
 end stop
@@ -1004,7 +1018,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   -- (2026-10-31, #11) the snapshot's disk side, from the construction's bundle and the node
   icases Hsnapb with ⟨%γt, #Hsro⟩
   ihave #Hsd : srvSnapDisk s γr $$ []
-  · iapply srvSnapDisk_of_RO s ci E γr γt Er γn
+  · iapply srvSnapDisk_of_ROLent lent s ci E γr γt Er γn
     iframe Hsro Hrn
   -- (2026-10-30, the repair) the storage's stored snapshot index at least `0`
   imod Hnone with #Hslb0

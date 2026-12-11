@@ -14,6 +14,8 @@ verify_Verify: verify_IsVerificationEnabled
 # schema's consistent-index reads and writes (server/storage/schema/cindex.go), see InvCindex.lean.
 schema_UnsafeReadConsistentIndex: binary_bigEndian__Uint64
 schema_ReadConsistentIndex: schema_UnsafeReadConsistentIndex
+schema_UnsafeReadConsistentIndexRaftTerm: binary_bigEndian__Uint64
+schema_ReadConsistentIndexRaftTerm: schema_UnsafeReadConsistentIndexRaftTerm
 schema_unsafeUpdateConsistentIndex: binary_bigEndian__PutUint64 verify_Verify schema_UnsafeReadConsistentIndex
 schema_UnsafeUpdateConsistentIndex: schema_unsafeUpdateConsistentIndex
 schema_UnsafeUpdateConsistentIndexForce: schema_unsafeUpdateConsistentIndex
@@ -1147,7 +1149,7 @@ bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftClust
 membership_RaftCluster__Members+Owned: Member__Clone sort_Sort MembersByID__Len MembersByID__Less MembersByID__Swap
 bootstrapRaftFromWAL: bootstrappedWAL__MemoryStorage raftConfig
 # (bootstrap restart S2, 2026-12-02) a restart's catch-up when the backend is not ahead of the WAL
-bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCommit
+bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex schema_ReadConsistentIndexRaftTerm HardState__GetCommit config_ServerConfig__BackendPath fmt_Errorf SnapshotMetadata__GetIndex+CC Entry__GetIndex Entry__GetTerm HardState__GetTerm HardState__GetVote zap_Logger__Info zap_Uint64 zap_Int zap_Bool =srvWalSave_linked =srvWalSync_linked =srvWalSaveSnapshot_linked =srvWalClose_linked buildConfStateFromV3store
 # (bootstrap restart S2, 2026-12-02) `openWALFromSnapshot` (proved) is not linked here either: its WAL callees
 # (`Open`, `ReadAll`, `Close`, `Repair`, `Repair.specHeld`, `RecordSnapshotDrop`) are proved at the
 # file-extension instances, in the WAL Link; S5 links it with `bootstrapClusterWithWAL`

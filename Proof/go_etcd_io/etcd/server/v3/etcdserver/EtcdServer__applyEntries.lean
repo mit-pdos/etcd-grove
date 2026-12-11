@@ -71,7 +71,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0
   unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
-  wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
+  wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup, #HrtCov⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
   iunfold entriesAt at Hentsat
   icases Hentsat with ⟨%Hlen2, #Hent⟩
@@ -179,6 +179,16 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       iexact Hent
     have hun : unapplied ai ms = ms.drop k := by
       rw [unapplied_eq_drop ai ms (uint.Z f0) (fun n m h => (Hfrom.2.2 n m h).1), hkdef, hoff]
+    -- (keepfix (c) step 2) the mirror's cover of the entries `apply` gets, and its certificate of the
+    -- opened index
+    icases HrtCov with (%Hun0 | ⟨#HbCov, #HmCert⟩)
+    · exfalso; rw [hun] at Hun0; exact hne' Hun0
+    have hN : uint.nat (ai + 1) - 1 + (ms.drop k).length = uint.nat ai + (unapplied ai ms).length := by
+      rw [hun]; have := uint_nat_eq ai; have := uint_nat_eq (ai + 1)
+      have : uint.Z (ai + 1) = uint.Z ai + 1 := by word
+      omega
+    ihave #HbCov' : srvRtCov γr.raft.raft.cl rt (uint.nat (ai + 1) - 1 + (ms.drop k).length) $$ []
+    · rw [hN]; iexact HbCov
     rw [hun] at hEok hEpk hdv
     have hrt0 : rt ≠ W64 0 := Hrt0.resolve_left (by rw [hun]; exact hne')
     ihave #Hdvr2 : iprop(dvRes s ρ.raft dv (A ++ ms.drop k)) $$ []
@@ -207,7 +217,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
     · rw [show ai + 1 - 1 = ai by word]
       iframe Hrtm Hsrv Hbw' Hsub Hentsd Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao HW HWA Hfs Hbc' Hlog Hka HRS Hkb'
-        Hdv Hdvr2 Hrun HAR HtokR Hsup
+        Hdv Hdvr2 Hrun HAR HtokR Hsup HbCov' HmCert
       ipureintro; exact Hg0
     obtain ⟨hg', hli, hlt, hok2, hci2, hstop⟩ := Hpost
     -- `apply` never asks to stop (D19m: no member removed), so `stopWithDelay` is not reached

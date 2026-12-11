@@ -57,7 +57,7 @@ def compWalAOf (dd : GoString) : GooseLocalGS etcdDistGF → WalA etcdDistGF →
   fun _ a => (a.r, a.jr) ∈ a.R ∧ a.dir = srvWalDirOf dd
 
 /-- `compWalA_first.law` at `compWalAOf` (its premises are the area's membership, word for word). -/
-theorem compWalA_first_holds (cl : DataClF etcdDistGF) (id : w64) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem compWalA_first_holds (C : MemberCl) (cl : DataClF etcdDistGF) (id : w64) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -66,12 +66,12 @@ theorem compWalA_first_holds (cl : DataClF etcdDistGF) (id : w64) (cfg : go_etcd
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) :
     compWalA_first.law cfg
-      (compPK cl (compWalAOf cfg.DataDir') id cfg.DataDir' rows Bt BtF srvK SW SW') :=
+      (compPK C cl (compWalAOf cfg.DataDir') id cfg.DataDir' rows Bt BtF srvK SW SW') :=
   fun _ _ h1 h2 => ⟨h1, h2⟩
 
 /-- `compWalA_crash.law` at `compWalAOf`: the crash's new WAL names change only the area's `W`; its roots, root and
 directory are kept. -/
-theorem compWalA_crash_holds (cl : DataClF etcdDistGF) (id : w64) (dd : GoString)
+theorem compWalA_crash_holds (C : MemberCl) (cl : DataClF etcdDistGF) (id : w64) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -79,14 +79,14 @@ theorem compWalA_crash_holds (cl : DataClF etcdDistGF) (id : w64) (dd : GoString
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) :
-    compWalA_crash.law (compPK cl (compWalAOf dd) id dd rows Bt BtF srvK SW SW') :=
+    compWalA_crash.law (compPK C cl (compWalAOf dd) id dd rows Bt BtF srvK SW SW') :=
   fun _ _ _ _ h _ => h
 
 /-- **M5 W1: `I_comp_lawsPK` at the member's WAL area** (`walA := compWalAOf`), with `compWalA_first.law`,
 `compWalA_crash.law`, raft's crash law (`rnDurK_crash_law_holds`) and the boot log's marshalling (the linked
 `proto.wp_MarshalBootConfChange` with `StartOk`'s wire facts) discharged. Every other hypothesis is
 `I_comp_lawsPK`'s. -/
-theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs →
+theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs →
     IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -100,60 +100,64 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc))
     (hD : dataBootR.law (compRP Wc Dc)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     (hM : memBootR.law (compRP Wc Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
-    (hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
+    (hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.crashed w))
-    (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L)
+          (SW' L) none) (.crashed w))
+    (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L)
+          (SW' L) none) (.fresh cs))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
     (hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) srvK SW)
+    -- (#92 7607355847, P1) the slot is persistent (`memBootFK_compPK`'s `hSKp`)
+    (hSKp : ∀ L N n, Persistent (srvK L N n))
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     -- (#92 item 4, E's OK #84 7576504844) `cl`'s pre-birth class; mvcc's names law is discharged below (linked)
-    (hPC : compPreCreate.law (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir'
+    (hPC : compPreCreate.law (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir'
       rows Bt BtF srvK SW SW'))
     -- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5)
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     -- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`)
     (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+      (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW')) :
     MemberDiskI.Laws
       (I_compD c d boot i
-        (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
+        (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
           SW SW'))
       c d boot i :=
   I_comp_lawsPK Wc Dc c d boot i cl (compWalAOf (memberCfgD d i).DataDir') rows Bt BtF srvK SW SW' hW hD hM hSC hSCF
-    hBt hBtF hSWA hS hKB (fun L => rnDurK_crash_law_holds (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) hSB hPR
-    (compWalA_crash_holds cl (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')
+    hBt hBtF hSWA hSKp hS hKB (fun L => rnDurK_crash_law_holds (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) hSB hPR
+    (compWalA_crash_holds (memberClD c d boot) cl (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')
     hok Hd Hcls Henv Hfips hb
-    (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
+    (compWalA_first_holds (memberClD c d boot) cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
     hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCL

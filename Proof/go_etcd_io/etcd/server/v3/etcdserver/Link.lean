@@ -690,10 +690,12 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewAlarmBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewAuthBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
@@ -2152,6 +2154,14 @@ theorem membership.RaftCluster.wp_SetID :
 theorem membership.wp_ValidateMaxLearnerConfig :
     membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG) :=
   membership.ValidateMaxLearnerConfig.wp_proof
+
+theorem schema.wp_UnsafeReadConsistentIndexRaftTerm :
+    schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadConsistentIndexRaftTerm.wp_proof binary.bigEndian.wp_Uint64
+
+theorem schema.wp_ReadConsistentIndexRaftTerm :
+    schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
+  schema.ReadConsistentIndexRaftTerm.wp_proof schema.wp_UnsafeReadConsistentIndexRaftTerm
 
 theorem bytes.wp_NewReader :
     bytes.NewReader.spec (GF := GF) (hG := hG) :=
@@ -4020,13 +4030,13 @@ theorem bootstrappedServer.wp_Close :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedServer.Close.wp_proof bootstrappedStorage.wp_Close
 
-theorem bootstrappedWAL.wp_catchUpWithBackend :
-    bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
-  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.HardState.wp_GetCommit
-
 theorem wp_buildConfStateFromV3store [HasExt reflectExt] :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
   buildConfStateFromV3store.wp_proof schema.wp_NewMembershipBackend schema.membershipBackend.wp_MustReadMembersFromBackend
+
+theorem bootstrappedWAL.wp_catchUpWithBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
+  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex schema.wp_ReadConsistentIndexRaftTerm raftpb.HardState.wp_GetCommit config.ServerConfig.wp_BackendPath fmt.wp_Errorf raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.HardState.wp_GetTerm raftpb.HardState.wp_GetVote zap.Logger.wp_Info zap.wp_Uint64 zap.wp_Int' zap.wp_Bool srvWalSave_linked srvWalSync_linked srvWalSaveSnapshot_linked srvWalClose_linked wp_buildConfStateFromV3store
 
 theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
@@ -4196,7 +4206,7 @@ theorem wp_openWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     openWALFromSnapshot.spec (GF := GF) (hG := hG) :=
   openWALFromSnapshot.wp_proof config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked wp_unmarshalWALMetadata
 
-theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proof wp_openWALFromSnapshot bootstrappedWAL.wp_catchUpWithBackend types.ID.wp_String_ptr zap.wp_String zap.wp_Uint64 zap.Logger.wp_Info raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm consistentIndex.wp_SetRaftTerm
 

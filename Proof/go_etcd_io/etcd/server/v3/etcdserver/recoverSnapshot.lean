@@ -537,7 +537,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB)))
       (snapOpenK cl γA π1 Pn Ir1) γd1 R1
       -- (T+B1) the apply thread's state in the recovery's frame in both cases (the tie law lends it)
-      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
+      iprop((ghostVar π1.mt (1 : Qp).half (π1.m0.1, π1.rk0) ∗ dghostVar π1.wr (DFrac.own 1) false ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
         applyThread γA s)
       iprop(Rh1 ∗ (if beExist then iprop(True) else applyThread γA s))

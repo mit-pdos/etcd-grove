@@ -50,7 +50,7 @@ theorem wp_ci_swapRL {CP : w64 → w64 → w64 → IProp GF} (hSB : consistentIn
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ bootEnded γ ∗ applyThread γ s ∗
         ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        ghostVar π'.mt (1 : Qp).half (π'.m0.1, π'.rk0) ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc) ∗ (consLk γ Lk s ==∗ consLk γ Lk s' ∗ X)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ X -∗
         Φ #()) -∗
@@ -255,6 +255,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
+       -- (keepfix (c) step 2) and the mirror's term certifies the snapshot's index (the Ready carrying the snapshot:
+       -- its hard state's commit is at or above the snapshot's index, at that term)
+       □ srvRtCert γr.raft.raft.cl sv.Metadata'.Index' rt ∗
+       -- (keepfix (c) step 2, amendment 3) the received db's raft-term key certified (its image certificate's row)
+       □ rkCert γr.raft.raft.cl (metaRaftTermOf D) ∗
        isServerM s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
@@ -338,7 +343,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
         ciRaftTerm γ.ci rt }} := by
-  wp_start as ⟨Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨Hrtm, #HcpI, #HrtI, #HrkD, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -421,7 +426,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- names announced (`snap_create`), the store's late registration slot fresh
   -- (strict M1) the store's registration and the write invariant the backend is opened at
   imod hWA with ⟨%gx', HwReg, HlateW⟩
-  imod (ghostVar_alloc (GF := GF) sv.Metadata'.Index') with ⟨%γmt0, Hmt0⟩
+  imod (ghostVar_alloc (GF := GF) (sv.Metadata'.Index', metaRaftTermOf D)) with ⟨%γmt0, Hmt0⟩
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
@@ -429,8 +434,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (keepfix (c) S5) the image's stored pair, committed (the reload's and the new lock's row)
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
+  -- (keepfix (c) step 2, T3′, amendment 3) the received db's raft-term key certified (the walk's pre)
+  ihave #HrkI : rkCert (GF := GF) γr.raft.raft.cl π0.rk0 $$ []
+  · iexact HrkD
   ihave Hcreate := snap_create (Rw := TRow.triv) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a HlateW []
+    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI HrkI Hinv Hpd0 Hmt0a HlateW []
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -937,7 +945,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold srvCIP
     isplitl
     · iexact HcpI
-    ileft; ipureintro; exact hrt
+    ileft
+    isplitr
+    · ipureintro; exact hrt
+    iexact HrtI
   wp_apply hU64 as %fl5 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [fl5]
   isplitr

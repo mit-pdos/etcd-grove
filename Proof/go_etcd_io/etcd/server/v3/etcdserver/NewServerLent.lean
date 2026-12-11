@@ -12,9 +12,10 @@ started lent (`newRaftNode` at `ln = some l`, `rnFreshLendK`). The proof is the 
   loop's token but for its WAL view comes back (`rnLoopTokPreK`), the lender's `K.Qa` goes to the post;
 * the backend: the boot storage at the tag (`boot_storageM.law`), the error paths' close at the tag
   (`bootstrappedServer.Close.specTag`), the snapshot rows at the tag (`srvSnapBootM`);
-* the snapshot directory: `snapDir_init`'s inputs and the image's directory row from code's halves `dataHalfK` (`Hsdir`);
-* the post: `srvBuiltGL (some i0)` for `srvBuiltGK`, `srvStop.keepL … K.RD` for `srvStop.keep`, `K.Qa`/`K.Qk`/the
-  snapshot directory's keep for the plain start's keep row (`NewServerLentDefs.lean`'s header: D5, D6).
+* the snapshot directory: the data store's (P17 route (A), P21), its open handle at the store's removal facts `K.Rm` and
+  the image's directory row from code's halves `dataHalfK` (`Hsdir`); no `snapDir_init`;
+* the post: `srvBuiltGL (some i0) K.Rm` for `srvBuiltGK`, `srvStop.keepL … K.RD` for `srvStop.keep`, `K.Qa`/`K.Qs` for
+  the plain start's keep row (`NewServerLentDefs.lean`'s header: D5, D6).
 
 The callee hypotheses are `wp_proofGAtA_keeps`'s, in its order, then `hBSM`, `hBSCM`.
 -/
@@ -136,6 +137,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentSpec
 import Proof.FloatToInt
 
 @[expose] public section
@@ -359,118 +361,7 @@ theorem NewServer.wp_proofLent
     (hBSM : boot_storageM.law (GF := GF))
     (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG)) :
     -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
-    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
-      (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
-      (Φs : w64 → w64 → List w8 → GName → IProp GF)
-      (γn : NetNames GF) (dir : w64 → List GoString)
-      (γd : GName)
-      (m : lease.Mode)
-      -- (F7 step 2) the member's lessor name, the caller's
-      (γl : GName)
-      -- (#50 F7 S2, P-A1) the member's auth names, the caller's
-      (γa : auth.AuthNames)
-      -- (2026-11-27, restartN's first boots) the frame `bootstrap`'s contract borrows (`bootstrapContractF`)
-      (R : IProp GF)
-      -- (d4-hsc core) the lent start's abstract parameters (`NSLentKit`)
-      (K : NSLentKit GF),
-    ρ.rd.raft = ⟨γ, [], W64 0⟩ →
-    γ.rule = srvRule (W64 0) γ.boot →
-    (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
-    ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
-    ρ.rd.kv.log0 = [[], []] →
-    mvcc.batchLimitOk cfg.CompactionBatchLimit' →
-    v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
-    v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-    v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
-    E₀.Nx = srvApi.kvNx ρ.rd →
-    threadBound GF ≤ backend.rdPoolN →
-    receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
-    γ.boot.length ≤ 2 ^ 60 →
-    ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) → Φs ρ.ids.pfx = srvFloorFact E₀ →
-    (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
-      (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
-    netDirOk dir →
-    peerURLsDir dir id U.peer →
-    etcdURLsFit U.peer → etcdURLsFit U.client →
-    raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
-    cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
-    lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
-    bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
-    letI : MemStorReg GF := ⟨γ.reg⟩
-    {{ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
-        "Hγa" ∷ srvAuthNamesFresh γa ∗
-        -- (F7 step 2) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
-        "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
-        "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        "Htok" ∷ threadTok ∗
-        "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
-        "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-        "#Hboot" ∷ bootContractL K R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
-        "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-        "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-        "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        -- (d4-hsc core) raft's boot token and the vacancy armed at the kit's arm (`compK` `.fresh`'s); raft's durable
-        -- state and the WAL's history are lent (`rnFreshLendK`), made from `bootstrap`'s extra post
-        "Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ nodeVacantA γ.cl id K.x) ∗
-        "Hlend" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), K.Qb i0 h ={⊤}=∗
-          rnFreshLendK γ id h K.x (fun _ => iprop(True)) (K.Qr h) (K.Qa h) ∗ K.Qk i0 h) ∗
-        "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
-        "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
-        "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
-        "#Hidk" ∷ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ "#HNZ0" ∷ idNoZero ρ.ids ∗
-        "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
-        "Hids" ∷ idShare ρ.ids ∗
-        "Hwtok" ∷ idWaitTok ρ.ids ∗
-        "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
-        "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
-        "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-        "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
-        "Hlw" ∷ srvLateFresh ρ ∗
-        "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
-        "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-        "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
-        -- (d4-hsc core, D5) the snapshot directory's law: from code's halves of the data directory's claims
-        -- (`bootOkK`'s crash-mode `HrDirs`) and what `bootstrap`'s extra post left after the lend (`K.Qk`: the
-        -- snapshot map, which the comp custody hands over at `bootstrap`'s pin step, `compX_takeSnapMap`),
-        -- `snapDir_init`'s inputs, the stop image's directory row `K.RD` and the rest `K.Qs`
-        "Hsdir" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
-          snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-          snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-          ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) ∗
-        "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
-        "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
-        "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
-        "#Hcci" ∷ context.isClosedchanInit }}
-      (App (Val (@! NewServer)) (Val #cfg))
-    {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
-        (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
-        ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-          ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-            (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
-            ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
-              γrn.wal.h = h ∧ γrn.walK.x = K.x⌝ ∗
-            -- (d4-hsc core) in place of the plain start's keep row (`srvKeepRowP`): the lender's take-back `K.Qa`
-            -- at the durability's names, what `bootstrap`'s extra post left after the lend, and the snapshot
-            -- directory's crash token (`snapDir_init`'s)
-            K.Qa h γrn.walK ∗ K.Qs i0 h ∗
-            (∃ γt : GName, snapDirKeep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt)) ∗
-            srvServeStock srv E ∗
-            srvWatchBuilt srv E ∗
-            srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
-              γrn b (W64 0)
-              (W64 0) bootKVOn N ∗
-            srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
-            srvServeBuilt srv E cfg ∗
-            srvSVRes srv E ∗
-            srvMonitorCfg srv cfg ∗
-            srvReadyCloser srv E ∗
-            srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
-            srvServeSlots γn τ ∗
-            lease.srvInv srv E m ∗
-            leaseTTLRowR srv γ.vs ∗
-            srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-            □ srvAuthStoreOn srv E.authMode E.RD ∗
-            srvStop.keepL srv cfg E γrn γk K.RD) }} := by
+    NewServer.specLent (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R Kl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
@@ -1426,22 +1317,15 @@ theorem NewServer.wp_proofLent
     ipureintro
     exact ⟨by rw [Hrn5, Hrid, Hid], Hssnn, by rw [Hγn.1, Hrn1],
       by rw [Hrn1]; (first | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc) | exact Hsloc)⟩
-  -- (D22 S-i) the member's snapshot directory, empty (a fresh data directory), for the
-  -- transport's snapshot handler; no removal yet (`applySnapshot`'s, S-j); (2026-10-26, D22 J2) at
-  -- the names raft's names give the member (`RaftNames.reSnapLoc`, `snapDir_init`)
-  -- (2026-10-26, D22 J1a) with the member's removal fact (`snapRmM`, restart S6a; J0 item 3's
-  -- `srvSnapRm` until then), over the member's removal counter `γt`, allocated here at `0`
+  -- the snapshot bundle's removal counter `γt` (`srvSnapBootM`'s authority at `0`; unused by the crash-mode bundle,
+  -- whose directory is at the data store's removal facts)
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γt, Hγt, -⟩
-  -- (restart S6a, M1) its ghost map named by the directory's right (`bootOk`'s `Hsdo`)
-  -- (D6-T6) and the (open: F1 option 2) handle; the crash token's invariant (`snapDirKeep`) is the crash frame's,
-  -- which this generation-0 proof does not thread yet (T7)
-  -- (d4-hsc core, D5) `snapDir_init`'s inputs, from code's halves of the data directory's claims (`bootOkK`'s crash
-  -- `HrDirs`) through the kit's law `Hsdir`, which leaves the stop image's directory row `Kl.RD`; the snapshot directory's
-  -- crash token goes to the post (the plain start's keep row is the lender's)
+  -- (P17, #92 7608668884 route (A); P21) the member's snapshot directory is the data store's: its open handle at the
+  -- network's image certificate and the store's removal facts `Kl.Rm`, from code's halves of the data directory's
+  -- claims (`bootOkK`'s crash `HrDirs`) through the kit's law `Hsdir`, which leaves the stop image's directory row
+  -- `Kl.RD`; the store keeps the directory's crash token (until P17: `snapDir_init` here, a second invariant)
   iclear Hsdo Hsfree
-  imod Hsdir $$ %i0 %hw [$HrDirs $HQk] with ⟨Hsdo, Hsfree, Hsdir, HdirRD, HQs⟩
-  imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
-    with ⟨Hsdk, #Hsdir⟩
+  imod Hsdir $$ %i0 %hw [$HrDirs $HQk] with ⟨#Hsdir, HdirRD, HQs⟩
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)
@@ -1459,7 +1343,7 @@ theorem NewServer.wp_proofLent
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
+  wp_apply (h38 γn t _ (srvLgReader s) γd Kl.Rm (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
     $$ [«$r0» Hlsf] as %terr Htres
   · iframe «$r0»
     simp only
@@ -2054,7 +1938,7 @@ theorem NewServer.wp_proofLent
   ipersist beHooks
   ihave %Hstpe := isWalStorage_ptr _ _ _ $$ Hsws
   obtain ⟨stp, Hstp⟩ := Hstpe
-  ihave HsnapB : srvSnapBootM (some i0) s cil
+  ihave HsnapB : srvSnapBootM (some i0) Kl.Rm s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
       ρ.rd γA $$ [Hγt Hopen Hpath]
   · iunfold srvSnapBootM
@@ -2065,7 +1949,8 @@ theorem NewServer.wp_proofLent
       ihave #Hfix' := Hfix
       iunfold rnFixed at Hfix'
       iNamed Hfix'
-      iunfold srvSnapRO
+      simp only [srvSnapROT]
+      iunfold srvSnapROL
       imodintro
       iexists cfg, bs.ss', bk.beHooks', lgh, stp, γd, bc.nodeID', alst, astl, lp, bc.cl', ps, dir, ({ d with cm := true } : mvcc.KBReal)
       simp only
@@ -2428,13 +2313,11 @@ theorem NewServer.wp_proofLent
     (⟨t, c⟩ : SrvTr GF), i0, hw
   isplitr
   · ipureintro; exact ⟨hγs, HM0.2.1 trivial, Hγl, Hrnν, HwkX⟩
-  -- (d4-hsc core) the lender's take-back, what `bootstrap`'s extra post left, the snapshot directory's crash token
+  -- (d4-hsc core) the lender's take-back, what `bootstrap`'s extra post left
   isplitl [HQa]
   · iexact HQa
   isplitl [HQs]
   · iexact HQs
-  isplitl [Hsdk]
-  · iexists γt; iexact Hsdk
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hgap Hserve HSV HMon Hrc Hnm HtokP HServe

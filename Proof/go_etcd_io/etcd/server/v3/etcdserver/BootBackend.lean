@@ -170,6 +170,29 @@ def bootNewPoolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : b
     backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
     backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts)
 
+/-- (4(b) G1 (ii), coordinator-E #84 7605433117) **`bootNewPoolM` with the tracked buckets idle** (`rbOwnIn` of every
+bucket in place of `rbOwn`, as `bootNewPostIn` is to `newPostKM`): what a restart's `Finalize` leaves on the pooled
+backend (`Finalize.spec` at `pooled = true`: its `SetBackend` and `Recover` hand the idle part back).
+`bootNewPoolInM_poolM` forgets the idleness. -/
+def bootNewPoolInM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (t : Option Fs.Ino) :
+    IProp GF :=
+  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+    backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
+    backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
+    backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
+    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts)
+
+theorem bootNewPoolInM_poolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (t : Option Fs.Ino) :
+    bootNewPoolInM γ P W Pk K b D t ⊢ bootNewPoolM γ P W Pk K b D t := by
+  unfold bootNewPoolInM bootNewPoolM
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7⟩
+  iframe H1 H2 H3 H4 H5 H7
+  iunfold backend.rbOwn
+  iapply backend.rbOwnIn_part $$ H6
+
 /-- (B4-R R4 point 3, Q4, 2026-12-05, decided by etcd-grove-03 #50 7435969234: one source) **`bootNewPoolM` at the
 plain constructor's tag** (`none`: `isStopChansM … none` is `isStopChans`). Before Q4 its own body, the same text at
 `isStopChans`. The crash-mode open's tag is `some i0` (`newPostKM … md.tagOf`). -/

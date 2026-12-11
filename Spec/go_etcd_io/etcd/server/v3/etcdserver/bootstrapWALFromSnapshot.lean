@@ -50,7 +50,7 @@ abbrev bootstrapWALFromSnapshot.spec : Prop :=
   ∀ [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) (bdq : DFrac)
     (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC) (a : WalA GF) (id cid : w64)
     (σ : StorContents) (Hs : WalHist) (qp : Qp) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
-    (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64),
+    (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64) (R : IProp GF),
   cfg.ForceNewCluster' = false → cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   bb.ci' = interface.mkOk (go.GoType.PointerType consistentIndex.ty) #ci →
@@ -58,11 +58,15 @@ abbrev bootstrapWALFromSnapshot.spec : Prop :=
       bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗ walFilesSnapT a id cid σ Hs (snapPairOf (so.map SnapC.model)) ∗
       walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
       □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
-      isCI ci γ P ∗ ciRaftTerm γ rt ∗ □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}
+      isCI ci γ P ∗ ciRaftTerm γ rt ∗
+      -- (keepfix (c) step 2, 2026-12-10, coordinator-E #84 7582484398) `SetRaftTerm`'s one-shot update, frame `R`,
+      -- with the meta reader's resource `RT` lent (back after the catch-up's reads)
+      (∀ k : w64, ∀ t : w64, RT -∗ (⌜k = W64 0⌝ ∨ □ P k t rt) -∗
+        |={⊤}=> ((⌜k = W64 0⌝ ∨ □ P k t (rtMax rt σ.hs.Term')) ∗ RT ∗ R)) }}
     (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
   {{ (bw w hp : Loc) (esl : GoSlice) (mp : Loc), RET (PairV #bw #(GoInterface.nil));
       bw ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp ∗ bp ↦{bdq} bb ∗
-      snapOptCC bb.snapshot' sdq so ∗ RT ∗ ciRaftTerm γ (rtMax rt σ.hs.Term') ∗
+      snapOptCC bb.snapshot' sdq so ∗ RT ∗ ciRaftTerm γ (rtMax rt σ.hs.Term') ∗ R ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗
       mp ↦ snapshotMetadata.mk id cid ∗ hsOpt hp σ.hs ∗

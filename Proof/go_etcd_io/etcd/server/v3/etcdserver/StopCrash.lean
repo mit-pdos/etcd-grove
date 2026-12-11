@@ -138,7 +138,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hM' : C.E.authMode = .on γa := hM
   unfold applyResStopRL
   icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
-    Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, -, -, #Hkv, -, -, Hso, %hp⟩
+    Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, -, -, #Hkv, -, -, Hso, ⟨%rtc, Hrtc⟩, %hp⟩
   obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
@@ -277,7 +277,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st rtc hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
   · iframe #
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
@@ -285,12 +285,13 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor (applyThread B.γ st) (freezeY B.γ st)
+      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor
+      (iprop(applyThread B.γ st ∗ ciRaftTerm B.γ.ci rtc)) (freezeYC C.γr.raft.raft.cl B.γ st rtc)
       (some i0)
-    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
+    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Hrtc Htpa]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩
   · rw [hcp]
-    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
+    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hrtc Hreq Hcpa Hcpok
   icases Hfile with (Hcd | %hbad)
   rotate_left
   · exact absurd hdisk.2.2.2 hbad

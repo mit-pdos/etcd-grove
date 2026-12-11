@@ -56,6 +56,9 @@ read lock of `s.lgMu` (`srvLgReader s`), allocates the handlers and an
 `http.ServeMux`, and registers fixed patterns (`/`, `/raft`, `/raft/`, `/members`, `/members/promote/`,
 `/leases`, `/leases/internal`, `/members/hashkv`, `/downgrade/enabled`, `/version`): distinct patterns, so
 `ServeMux.Handle` does not panic. Nothing is served yet.
+(keepfix (c) step 2, amendment 3, E #84 7586153844) The network's snapshot certificate (`srvNet`'s `img`,
+`srvImageOn`) now also certifies the db's raft-term key (`rkCert`): the snapshot route saves the received bytes as
+sent (`snapshotHandler.ServeHTTP`, `Snapshotter.SaveDBFrom`), so a saved `.snap.db` carries its sender's key.
 
 Retired by the translation of `etcdhttp` (names only today) and its proof over S5's mux. -/
 axiom NewPeerHandler_dist.wp_proof : NewPeerHandler_dist.spec (GF := GF) (hG := hG)

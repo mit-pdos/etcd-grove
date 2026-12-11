@@ -205,6 +205,15 @@ theorem walEntsIn_entRZ (esL : List Loc) (es : List EntryM)
   · rw [he, walEntUnwrap_W hu hlt]
   · unfold entSizeOk; rw [hb]; exact hs'
 
+/-- (4(b) P18-1) **The read's entries are well-formed and sized** when the history's `Save` records are
+(`walEntsSized`): what `walEntsIn_entRZ` takes. -/
+theorem walReadAllOk_entsSized {H : List (WalOpG WalEnt)} {cut : Nat} {s : w64 × w64} {σr : StorContents}
+    (hW : walEntsSized H) (hrd : WalEnc.walReadAllOk (H.map WalOpG.toM) cut s σr) :
+    ∀ e ∈ σr.ents, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c := by
+  intro e he
+  obtain ⟨hs, es, h1, h2⟩ := walReadAllOk_ents_mem hrd e he
+  exact hW hs es h1 e h2
+
 /-- **The read's entries for `bootstrapRaft`** (see the file header): the read-only slice of the WAL's objects, sized
 at the files' entries, when the history's `Save` records are sized with valid unknown fields. -/
 theorem entsPtsZ_of_walEntsIn (esl : GoSlice) (esL : List Loc) (H : List (WalOpG WalEnt)) (cut : Nat)

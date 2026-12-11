@@ -127,6 +127,29 @@ private theorem rep_cast (P : IProp GF) (a b : Nat) :
   subst h
   iexact H
 
+/-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
+`HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
+the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
+private theorem srvHrtC_of_raftState [StorageModel GF] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+    (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
+    isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
+      raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
+  iintro ⟨#Hc, Hs⟩
+  imod raftState_committedAtTerm cl id S srvClusterN E hE $$ [Hs] with ⟨Hs, #Hcat⟩
+  · iframe Hs; iexact Hc
+  imodintro
+  iframe Hs
+  iright
+  iintro !>
+  unfold srvRtCert
+  obtain ⟨-, -, -, hT, -, -, hc, -⟩ := h
+  rw [hT]
+  iexists S.commit
+  iframe Hcat
+  ipureintro
+  unfold StorContents.commit at hc
+  word
+
 set_option linter.unusedVariables false in
 set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
@@ -371,6 +394,12 @@ theorem NewServer.wp_proofRG
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
   clear Hfp
+  -- (keepfix (c) step 2, T5; option 2) the stored raft-term key certified: the spec's premise
+  ihave #HrkC : rkCert (GF := GF) γ.cl (metaRaftTermOf D₀) $$ []
+  · iexact HrkD
+  -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit (raft's durable state's)
+  imod srvHrtC_of_raftState γ.cl id S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
+  · iframe HisC HrS
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
@@ -426,7 +455,7 @@ theorem NewServer.wp_proofRG
       imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A₀ rfl
           (by show γ.boot.length ≤ A₀.length; rw [← HiA, ← HbLen']; exact Hbl) Hcvl $$ [HsrlG HA0] with %Hcio
       · iframe HsrlG HA0
-      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] [] HrtC HrkC
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
           Hbwb, Hpurl, Hvot, ⟨Hcvl, Hcio⟩, Hterm i₀ Hsw.2, Hbnd⟩
@@ -506,7 +535,7 @@ theorem NewServer.wp_proofRG
       ihave #HimgS' : srvImageOn γ j Ds $$ []
       · rw [← srvImageM_on]; iexact HimgS
       iunfold srvImageOn at HimgS'
-      icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS⟩
+      icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS, #HrkS⟩
       have h0 : γk.c0 = ρo.rd.kv.c0 := by rw [Hγk.1, Himr.2]
       have h1 : γk.ch0 = ρo.rd.kv.ch0 := by rw [Hγk.2.1, HrN.2.1.2.2.1, Hch0]
       have h2 : γk.log0 = ρo.rd.kv.log0 := by rw [Hγk.2.2, HrN.2.1.2.2.2.1, Hlog0]
@@ -561,7 +590,7 @@ theorem NewServer.wp_proofRG
       · iframe Hsrl0 HA'
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
-        %(fun _ => iprop(True)) [] [] [] []
+        %(fun _ => iprop(True)) [] [] HrtC HrkC [] [] HrkS
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, ⟨HcvlJ, HcioJ⟩, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
@@ -735,6 +764,10 @@ theorem NewServer.wp_proofRG
   · rw [Hrid]; iexact Hvac
   ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
   · rw [Hrid]; iexact HrS
+  -- (keepfix (c) step 2, 2026-12-10) raft's durable state certifies its commit at its term
+  -- (`raftState_committedAtTerm`): the run loop's mirror of the raft term (`srvRtMirror`, below)
+  imod raftState_committedAtTerm γ.cl cv.ID' S srvClusterN ⊤ CoPset.subseteq_top $$ [$Hclu $HrS]
+    with ⟨HrS, #HcatS⟩
   ihave Hwrec : rnRestartWal γ.cl (γ.snapLoc cv.ID') hw σ $$ [Hwrec]
   · rw [Hrid]; iexact Hwrec
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
@@ -2763,8 +2796,28 @@ theorem NewServer.wp_proofRG
     iexists ⟨kth, γA.m0.1, γA.m0.1, false⟩, W64 0, W64 0, false, i, srvAuthSt0
     -- (keepfix (c)) the apply thread's mirror, `bootOkR`'s seed
     -- (T3) nonzero when the restored term `γrn.t0` (the same `σ.hs.Term'`) is
-    ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γA.ci rt ∗ ⌜γrn.t0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
-    · iexists _; iframe Hrt; ipureintro; intro h; rw [Hrnt0] at h; exact h
+    -- (keepfix (c) step 2, 2026-12-10) with its facts (`srvRtMirror`): the term is the restart's own
+    -- (`γrn.t0`), raft's durable term `S.term`, which certifies `S.commit`, at least the stored index `i`
+    -- (`StorageHoldsHF`'s `σ.commit ≤ S.commit`)
+    ihave #HrtMir : srvRtMirror ρ.rd.raft.raft.cl γA.m0.1 γrn.t0 σ.hs.Term' $$ []
+    · obtain ⟨-, -, -, hT, -, -, hSc, -⟩ := Hsw.1
+      have hiσ := Hsw.2
+      rw [show ρ.rd.raft.raft = γ by rw [HρRaft], Hrnt0]
+      iunfold srvRtMirror
+      isplitr
+      · ipureintro; exact Int.le_refl _
+      isplitr
+      · iunfold srvRtWit; iright; iexists S.commit; rw [hT]; iexact HcatS
+      iright; iunfold srvRtCert; iexists S.commit; rw [hT]; iframe HcatS; ipureintro
+      rw [Hm0.2.1]
+      have h5 : uint.nat i ≤ uint.nat S.commit := Nat.le_trans hiσ hSc
+      word
+    ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γA.ci rt ∗ ⌜γrn.t0 ≠ W64 0 → rt ≠ W64 0⌝ ∗
+        srvRtMirror ρ.rd.raft.raft.cl γA.m0.1 γrn.t0 rt) $$ [Hrt]
+    · iexists _; iframe Hrt
+      isplitr
+      · ipureintro; intro h; rw [Hrnt0] at h; exact h
+      iexact HrtMir
     iframe Hthr Happ Hrt' Hlr5 HrdApp Haown forceDiskSnapshot HsupT'
     isplitr
     · ipureintro

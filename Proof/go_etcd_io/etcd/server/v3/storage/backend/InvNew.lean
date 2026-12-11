@@ -17,6 +17,7 @@ counterpart); 2026-10-17, branch `construct`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 public import Proof.os.SharedAu
@@ -175,6 +176,26 @@ def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Lo
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True))
+
+/-- (4(b) G1 (i), N′, coordinator-E #84 7605822332) **`newPostKM` with the tracked buckets idle**: what the
+constructor knows (`New` makes every flag `false`, no session has run), `rbOwnIn γ (fun _ => True)` in place of
+`rbOwn`, the rest the same. The posts of `New`, `newBackend`, `storage.newBackend`, `storage.OpenBackend`; a consumer
+of the old form weakens by `newPostKMIn_KM`. -/
+def newPostKMIn (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino) : IProp GF :=
+  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+    bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
+    rbOwnIn γ (fun _ => True) (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True))
+
+/-- **The idle constructor's post is the constructor's post** (`rbOwnIn_part`). -/
+theorem newPostKMIn_KM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino) : newPostKMIn (GF := GF) γ P W Pk K b D t ⊢ newPostKM γ P W Pk K b D t := by
+  unfold newPostKMIn newPostKM
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7⟩
+  iframe H1 H2 H3 H4 H5 H7
+  unfold rbOwn
+  iapply rbOwnIn_part $$ H6
 
 /-- **What the constructor gives, the fresh backend's payment rights traded** (D22 receiver epochs,
 S8a, 2026-10-24): `newPost` with the creator's batch-lock step having taken `bFresh γ` (every

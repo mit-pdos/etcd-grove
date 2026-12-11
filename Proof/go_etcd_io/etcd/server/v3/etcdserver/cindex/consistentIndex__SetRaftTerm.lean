@@ -25,8 +25,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
 
 theorem consistentIndex.SetRaftTerm.wp_proof :
     consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG) := by
-  intro ci γ P rt r
-  wp_start as ⟨#Hci, Hrt, #Hmono⟩
+  intro ci γ P rt r R
+  wp_start as ⟨#Hci, Hrt, Hmono⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
@@ -41,10 +41,7 @@ theorem consistentIndex.SetRaftTerm.wp_proof :
   obtain ⟨_, rfl⟩ := Heqr
   -- raise the field and both halves of its mirror to `rtMax rt r`
   imod ghostVar_update_halves (rtMax rt r) $$ Hrt Hrtg with ⟨Hrt, Hrtg⟩
-  ihave #HP' : iprop(⌜kl = W64 0⌝ ∨ □ P kl tl (rtMax rt r)) $$ [HP]
-  · icases HP with (%H0 | #HP)
-    · ileft; ipureintro; exact H0
-    · iright; iintro !>; iapply Hmono $$ HP
+  imod Hmono $$ %kl %tl HP with ⟨#HP', HR⟩
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
@@ -55,7 +52,7 @@ theorem consistentIndex.SetRaftTerm.wp_proof :
     · inext; iunfold ciPairInv; iexists kl, tl, r; iframe Hpk Hterm Hrtf Hrtg HP'
     iapply HΦ
     iunfold ciRaftTerm
-    iexact Hrt
+    iframe Hrt HR
   · (try wp_auto)
     have hm : rtMax rt r = rt := by unfold rtMax; rw [if_neg (by word)]
 
@@ -64,7 +61,7 @@ theorem consistentIndex.SetRaftTerm.wp_proof :
     · inext; iunfold ciPairInv; iexists kl, tl, rt; iframe Hpk Hterm Hrtf Hrtg HP'
     iapply HΦ
     iunfold ciRaftTerm
-    iexact Hrt
+    iframe Hrt HR
 
 end proof
 

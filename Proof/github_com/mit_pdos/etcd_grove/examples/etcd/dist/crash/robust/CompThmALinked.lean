@@ -41,7 +41,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 (`compRP`), the data client `cl`, the image rows `rows`, the `bootstrap` contracts `Bt`/`BtF` and the run's keep slot
 `srvK` with its writers `SW`/`SW'`. The WAL area is fixed (`compWalAOf`, `CompPKLinked.lean`). -/
 structure CompPKArgs where
-  Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
+  Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
   cl : DataClF etcdDistGF
   rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF
@@ -61,9 +61,10 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
 
-/-- The member's `CompP` at the arguments `A`: `compPK` at member `i`'s id, data directory and WAL area. -/
-abbrev CompPKArgs.P (A : CompPKArgs) (d : Deployment) (i : Nat) : CompP etcdDistGF :=
-  compPK A.cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' A.rows A.Bt A.BtF
+/-- The member's `CompP` at the arguments `A`: `compPK` at member `i`'s id, data directory and WAL area; (#92
+7607355847, P1) at the member `C` (the custody's member invariant, `compKCtx`). -/
+abbrev CompPKArgs.P (A : CompPKArgs) (C : MemberCl) (d : Deployment) (i : Nat) : CompP etcdDistGF :=
+  compPK C A.cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' A.rows A.Bt A.BtF
     A.srvK A.SW A.SW'
 
 variable [π : NetProtoGS]
@@ -72,33 +73,39 @@ variable [π : NetProtoGS]
 Owners in `SCAFFOLD.md`; none may become a premise of a top-level statement. -/
 structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop where
   hW : walBootR.law (compRP A.Wc A.Dc)
-  hD : dataBootR.law (compRP A.Wc A.Dc) (A.P d i)
-  hM : memBootR.law (compRP A.Wc A.Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
-  hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
+  hD : dataBootR.law (compRP A.Wc A.Dc) (A.P (memberClD c d boot) d i)
+  hM : memBootR.law (compRP A.Wc A.Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+    (A.P (memberClD c d boot) d i)
+  hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      (compK (hG := ⟨G, atCtx L⟩) cN n (A.rows L) (A.Bt L) (A.BtF L) (A.SW L) (A.SW' L)) (.crashed w)
-  hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
+      (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
+        (A.SW L) (A.SW' L) none) (.crashed w)
+  hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      (compK (hG := ⟨G, atCtx L⟩) cN n (A.rows L) (A.Bt L) (A.BtF L) (A.SW L) (A.SW' L)) (.fresh cs)
+      (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
+        (A.SW L) (A.SW' L) none) (.fresh cs)
   hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
   hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
   hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW
-  hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) (A.P d i)
-  hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) (A.P d i)
-  hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (#92 7607355847, P1) the slot is persistent: the custody's live `dir` arms name it beside `keep`'s copy
+  (`compKCtx`); at S0's slot, `s0SrvK_persistent`. -/
+  hSKp : ∀ L N n, Persistent (A.srvK L N n)
+  hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) (A.P (memberClD c d boot) d i)
+  hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) (A.P (memberClD c d boot) d i)
+  hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) (A.P (memberClD c d boot) d i)
   /-- (F12 T6 (B-ii)) a born member's crash before `newRaftNode`. -/
-  hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
+  hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P (memberClD c d boot) d i)
   /-- (#92 item 4, E's OK #84 7576504844) the custody client's pre-birth class (M5: `cl.C.preCreate := bkPreImage`). -/
-  hPC : compPreCreate.law (A.P d i)
+  hPC : compPreCreate.law (A.P (memberClD c d boot) d i)
   /-- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5). -/
-  hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) (A.P (memberClD c d boot) d i)
   /-- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`,
   `Proof/go_etcd_io/raft/v3/BootFixFacts.lean`). -/
   hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
     letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF)
   /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
   M5). -/
-  hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
+  hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P (memberClD c d boot) d i)
 
 /-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
 theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -106,9 +113,9 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
-    MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
+    MemberDiskI.Laws (I_compD c d boot i (A.P (memberClD c d boot) d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
+    hL.hBt hL.hBtF hL.hSWA hL.hSKp hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
 
 end compA
 
@@ -122,7 +129,8 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 set_option maxHeartbeats 1600000 in
 /-- **Theorem A over the component realization at the member custody** (M5 W5; a tracked root, not a top-level
-statement): `EtcdBootCAt`'s body for the first class, as `etcdBootCOff_R`, at `I := I_compD … ((A π boot c i).P d i)`
+statement): `EtcdBootCAt`'s body for the first class, as `etcdBootCOff_R`, at
+`I := I_compD … ((A π boot c i).P (memberClD c d boot) d i)`
 for any per-member arguments `A` at which the remaining laws hold (`hL`), and the canonical dist `Serve` (`hServe`).
 In place of `etcdBootCOff_R`'s `hLaws`: `CompPKLaws`, the laws `I_comp_lawsPK1` still takes. -/
 theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -156,7 +164,7 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   intro G hb A hL hServe
   have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
   exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
-    (fun π boot c i => I_compD c d boot i ((A π boot c i).P d i))
+    (fun π boot c i => I_compD c d boot i ((A π boot c i).P (memberClD c d boot) d i))
     (fun boot c i hok => I_comp_lawsPK2 _ c d boot i (hL boot c i hok) hok Hd Hcls Henv Hfips hb)
     hServe
 

@@ -83,6 +83,8 @@ def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : R
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, T6) as `srvCrashImageAt`'s
+    rkCert γ.cl (metaRaftTermOf D) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
@@ -152,7 +154,7 @@ theorem srvCrashImageAt_slot (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
       raftState γ.cl id S ∗ nodeVacant γ.cl id ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
         slotImgRest γ ρ id dd S σ i A D m := by
   unfold srvCrashImageAt slotImgRest
-  iintro ⟨Hnv, Hrs, Hp1, Hlb, Hp2, Hu, Hci, Hca, Hcw, Hwi, Hreg, Hfs, Hsn⟩
+  iintro ⟨Hnv, Hrs, Hp1, Hlb, Hp2, Hu, Hci, Hrk, Hca, Hcw, Hwi, Hreg, Hfs, Hsn⟩
   iframe
 
 theorem slot_srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
@@ -162,7 +164,7 @@ theorem slot_srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
         slotImgRest γ ρ id dd S σ i A D m ⊢
       srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M := by
   unfold srvCrashImageAt slotImgRest
-  iintro ⟨Hrs, Hnv, Hreg, Hp1, Hlb, Hp2, Hu, Hci, Hca, Hcw, Hwi, Hfs, Hsn⟩
+  iintro ⟨Hrs, Hnv, Hreg, Hp1, Hlb, Hp2, Hu, Hci, Hrk, Hca, Hcw, Hwi, Hfs, Hsn⟩
   iframe
 
 /-- **`memberRestart` splits** into an image's disk and protocol state, at the image's registry name. -/

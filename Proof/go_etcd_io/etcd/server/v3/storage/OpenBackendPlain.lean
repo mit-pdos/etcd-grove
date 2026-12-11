@@ -43,7 +43,9 @@ theorem storage.OpenBackend.spec_plain (hOB : storage.OpenBackend.spec (GF := GF
   iintro %b %γ %i0 Hr
   iapply HΦ
   rw [newPostK_eq]
-  iexact Hr
+  icases Hr with ⟨Hn, Hr⟩
+  iframe Hr
+  iapply newPostKMIn_KM $$ Hn
 
 end spec
 

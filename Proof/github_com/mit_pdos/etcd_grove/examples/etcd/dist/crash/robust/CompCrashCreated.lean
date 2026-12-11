@@ -51,7 +51,9 @@ before raft's first `Save` (`raft.go:276`), so nothing moves the history in that
 `Hs` synced to `m0`, every prefix from `m0` on reading as the empty history, `walReadFrom m0 Hs (walRead [])`) admitted
 a blank `Save` Go never writes. -/
 def compArmCreated [HeapGS .hasLC etcdDistGF] (n : CompRN etcdDistGF) (h : WalH etcdDistGF) : IProp etcdDistGF :=
-  iprop(⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗ walHistH h [] true)
+  iprop(⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
+    -- (4(b), H1, coordinator-E #84 7595595651) the slot's quarter of the second one-shot (unshot at a first start)
+    Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 ∗ srvWalKeep h ∗ walHistH h [] true)
 
 /-- **The member's WAL area at the next generation** (gap 3, coordinator-approved 2026-12-09, a law on `P`): the area
 `a` of generation `L` at the new WAL names `W'` a crash builds on the same roots (`memberWal_crash`'s and
@@ -83,7 +85,7 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 3 -∗
-      walRepR n.a n.γk n.γhw n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
+      walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗
@@ -112,14 +114,14 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   obtain ⟨hdd, hwa, hR', hgeo, hγbn, hγpn⟩ := hN0
   iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hwr #Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb #Hids Hbody #HH Htok Harm Hrl
   iunfold compArmCreated at Harm
-  icases Harm with ⟨%ha, #Hs, Hk, HH0⟩
+  icases Harm with ⟨%ha, #Hs, Hq2, Hk, HH0⟩
   rw [← ha] at hgeo
   obtain ⟨hne, hr, hia, hcl, hfit, hpa⟩ := hgeo
   have hpa' : h.dir = srvWalDirOf N.c.dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir :=
     ⟨hpa.1, hia, hpa.2.1, hpa.2.2⟩
   -- the store's open arm at `Create`'s shot: unsaved, a server's metadata
-  icases compCreated_row n.a n.γk n.γhw n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0] with ⟨%hc, HH0⟩
-  · iframe Hwr Hs HH0
+  icases compCreated_row n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0 Hq2] with ⟨%hc, HH0, -⟩
+  · iframe Hwr Hs HH0 Hq2
   -- (hKBnone (C′)) the tie's lineage witness at the unsaved WAL: the shot side, or the unshot one with the backend at a
   -- phase `.none` admits
   ihave HKb : iprop(P.cl.KBshot N.γkb ∨ (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ (P.cl.at N.γkb).KBnone))

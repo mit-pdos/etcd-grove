@@ -13,7 +13,9 @@ whole records a crash can keep past `H0` are `H0 ++ [snap ci]` and `H0 ++ [snap 
 * `walRead_snoc_snap_save`: the second reads the state catch-up returns, `⟨st, snap ci, base (ciTerm, ci), []⟩` (Go:
   the record is valid and newest, the read at it is undecided, `wal.go:740-753`, until `st`, whose commit reaches it,
   decides it, `wal.go:667-671`; the same as catch-up's own reread, `bootstrap.go:817`). Its premise `hlive` is
-  `walNoDangling H` (`etcdserver/InvWalCrash.lean`), which `walNoDangling_restartHist` gives at `H0`.
+  `walNoDangling H` (`etcdserver/InvWalCrash.lean`), which `walNoDangling_restartHist` gives at `H0`;
+* `walRead_snoc_save_above`: case (A) (`inLog`, `bootstrap.go:792-799`: only `Save(st, nil)` and `Sync`), the prefix
+  `H0 ++ [save st []]` reads `σ` with the hard state `st` (M5's code step, `robust/BootFixCatchup.lean`).
 
 The check: `/shared/tmp/ps2/s0/catchup-prefix-check.md` (proving-2, 2026-12-10).
 -/
@@ -93,6 +95,40 @@ theorem walRead_snoc_snap_save (H : WalHist) (m : SnapshotMetadataM) (al : Bool)
   refine ⟨?_, trivial, trivial, ?_⟩
   · simp only [phsNext, if_neg hne]
   · rw [if_neg (by omega)]
+
+/-- **Case (A)'s prefix: the hard state with the raised commit reads the old records with that hard state**
+(etcd fork `94728676f`, `bootstrap.go:792-799`: the WAL's log holds the backend's entry `(ci, ciTerm)`, so catch-up
+writes only `Save(st, nil)` with `st.Commit = ci` and syncs; the read's records and entries are the old ones, the
+state record `st` the last one, `wal.go:667-671`), given no live snapshot record above the old commit (`hlive`,
+`walNoDangling H`), so that raising the commit revives none (`validSnapshotEntries`, `wal.go:1122-1130`). -/
+theorem walRead_snoc_save_above (H : WalHist) (st : HardStateM) (σ : StorContents) (hr : walRead H = some σ)
+    (hm : uint.nat (walLastHS H).Commit' ≤ uint.nat st.Commit')
+    (hne : ¬ (st.Term' = W64 0 ∧ st.Vote' = W64 0 ∧ st.Commit' = W64 0))
+    (hlive : ∀ m' al', WalOpG.snap m' al' ∈ walLive H → uint.nat m'.Index' ≤ uint.nat (walLastHS H).Commit') :
+    walRead (H ++ [.save st []]) = some { σ with hs := st } := by
+  have hlast : walLastHS (H ++ [.save st []]) = st := by
+    rw [walLastHS_eq, List.foldl_append, ← walLastHS_eq]
+    simp only [List.foldl_cons, List.foldl_nil, walHsStep, phsNext, if_neg hne]
+  have hfilt : (walLive H).filter (walKeep (uint.nat st.Commit')) =
+      (walLive H).filter (walKeep (uint.nat (walLastHS H).Commit')) := by
+    apply List.filter_congr
+    intro o ho
+    cases o with
+    | snap m' al' =>
+      have := hlive m' al' ho
+      simp only [walKeep]
+      rw [decide_eq_true (by omega), decide_eq_true this]
+    | save _ _ => rfl
+    | drop _ => rfl
+  unfold walRead at hr ⊢
+  rw [hlast, walLive_snoc_save, List.filter_append, hfilt]
+  obtain ⟨d', hD⟩ := walFoldChkD_of_from hr
+  rw [walFoldChkFrom_append, hD, Option.bind_some]
+  have hkeep : [WalOpG.save st ([] : List EntryM)].filter (walKeep (uint.nat st.Commit')) =
+      [.save st []] := by simp [walKeep]
+  rw [hkeep]
+  simp only [walFoldChkFrom, List.foldlM_nil, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
+  simp only [phsNext, if_neg hne]
 
 end
 

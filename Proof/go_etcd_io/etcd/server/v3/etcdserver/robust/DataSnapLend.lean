@@ -1,0 +1,1260 @@
+/- Lean-first (no Rocq counterpart).
+**PROTOTYPE (issue #92, M2 scaffolding, not for landing).** hSS under route (A) (hss-design.md, the lead's (c),
+2026-12-11): the data store's lend of `bootstrapSnapshot`'s `.lent` mode, the `snap` level of `DataTouchM`'s
+`member` level. Part 1: the pure carries of a split of `member`'s claims (`DirCl.Same` at `jm`). Part 2: the store
+opened with a closing that may move the window flag (`dataFirst_openW`); the prep splitting `member`'s claims at `snap`
+(`dataPrepS`).
+-/
+module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace Robust
+
+open Iris Iris.BI Iris.ProofMode Fs backend
+
+section pure
+variable [GooseExts]
+
+theorem hK_cmS {jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {K : Nat → Prop}
+    (hS : DirCl.Same jm n cm cm')
+    (hK : ∀ c ∈ dataHs cd (some (jm, cm', ss)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
+    ∀ c ∈ dataHs cd (some (jm, cm, ss)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+  intro c hc y e E hy hyn
+  rcases dataHs_mem_cmT cd cm cm' jm ss c hc with h | h
+  · exact hS.2 K (fun c' hc' => hK c' (dataHs_cm_memT cd cm' jm ss c' hc')) c h y e E hy hyn
+  · exact hK c h y e E hy hyn
+
+/-- `dataLeftHA` for `member`'s claims changed to the same. -/
+theorem dataLeftHA_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {blank : Bool}
+    (hS : DirCl.Same jm n cm cm') (H : dataLeftHA jd cd (some (jm, cm, ss)) n blank) :
+    dataLeftHA jd cd (some (jm, cm', ss)) n blank := by
+  intro K hK
+  obtain ⟨h1, h2, h3⟩ := H K (hK_cmS hS hK)
+  have hv : cm'.val jm K = cm.val jm K := funext (hS.1 K)
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with h3 | ⟨jm0, cm0, ss0, he, hm, h4, h5, h6⟩
+  · exact .inl h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  refine .inr ⟨jm, cm', ss, rfl, hm, ?_, ?_, ?_⟩
+  · rw [hv]; exact h4
+  · rw [hv]; exact h5
+  · rw [hv]; exact h6
+
+/-- `dataGoneTie` for `member`'s claims changed to the same. -/
+theorem dataGoneTie_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {d : DataAbs}
+    (hS : DirCl.Same jm n cm cm') (H : dataGoneTie jd cd (some (jm, cm, ss)) n d) :
+    dataGoneTie jd cd (some (jm, cm', ss)) n d := by
+  intro K hK hg
+  refine H K (hK_cmS hS hK) ?_
+  rcases ss with _ | ⟨js, hs⟩
+  · exact True.intro
+  · simp only [dataDbGoneK] at hg ⊢
+    rw [← hS.1 K go!"snap"]
+    exact hg
+
+/-- `dataMsTie` for `member`'s claims changed to the same. -/
+theorem dataMsTie_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataMsTie jd cd (some (jm, cm, ss))) :
+    dataMsTie jd cd (some (jm, cm', ss)) := by
+  intro jm0 cm0 ss0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  obtain ⟨h1, h2⟩ := H jm cm ss rfl
+  exact ⟨h1, fun js hs h => (hS.1 _ _).trans (h2 js hs h)⟩
+
+/-- `dataWinH` for `member`'s claims changed to the same. -/
+theorem dataWinH_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataWinH jd cd (some (jm, cm, ss)) n) :
+    dataWinH jd cd (some (jm, cm', ss)) n := by
+  intro K hK jm0 cm0 js hs he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  exact H K (hK_cmS hS hK) jm cm js hs rfl hm (by rw [← hS.1 K go!"snap"]; exact hsn)
+
+/-- `dataWinK` for `member`'s claims changed to the same. -/
+theorem dataWinK_cmS {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataWinK jd cd (some (jm, cm, ss)) n x) :
+    dataWinK jd cd (some (jm, cm', ss)) n x := by
+  intro K hK jm0 cm0 js hs he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  exact H K (hK_cmS hS hK) jm cm js hs rfl hm (by rw [← hS.1 K go!"snap"]; exact hsn)
+
+/-- `snap` after its `mkdir`: the new directory if the `mkdir` is kept, as before if not. -/
+theorem mkSnapH_val (jm J : Ino) (s x : Nat) (h : NamesH) (K : Nat → Prop) :
+    (K x ∧ (mkSnapH jm J s x h).valAfter jm K go!"snap" = some (.dir J)) ∨
+    (¬ K x ∧ (mkSnapH jm J s x h).valAfter jm K go!"snap" = h.valAfter jm K go!"snap") := by
+  by_cases hx : K x
+  · refine .inl ⟨hx, ?_⟩
+    dsimp only [mkSnapH]
+    rw [valAfter_log_of _ _ _ _ _ _ _ hx (.inl (by simp [mkEnt, MetaOp.slots])),
+      restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
+    simp
+  · exact .inr ⟨hx, valAfter_log_of_not _ _ _ _ _ _ _ hx⟩
+
+/-- The crash premise at the row after the `mkdir` of `snap` gives the one before it. -/
+theorem hK_mkdirS {jm J : Ino} {cd : DirCl} {h h2 hJ : NamesH} {s x n : Nat} {K : Nat → Prop}
+    (hK : ∀ c ∈ dataHs cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))),
+      ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
+    ∀ c ∈ dataHs cd (some (jm, .split go!"snap" h h2, none)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+  intro c hc y e E hy hyn
+  simp only [dataHs, List.mem_append] at hc
+  rcases hc with hc | hc
+  · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inl hc)) y e E hy hyn
+  · simp only [DirCl.hs, List.mem_cons, List.mem_nil_iff, or_false] at hc
+    rcases hc with hc | hc
+    · rw [hc] at hy
+      exact hK (mkSnapH jm J s x h) (by simp [dataHs, DirCl.hs]) y e E (by simp [mkSnapH, NamesH.log, hy]) hyn
+    · rw [hc] at hy; exact hK h2 (by simp [dataHs, DirCl.hs]) y e E hy hyn
+
+/-- **The lent `mkdir` of `member/snap` keeps route (A)'s shape**: the new directory's names all absent after a crash
+keeping the `mkdir` (`mkNew`'s crash value), `snap` as before at one dropping it. -/
+theorem dataLeftHA_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s : Nat) (blank : Bool)
+    (hL : dataLeftHA jd cd (some (jm, .split go!"snap" h h2, none)) n blank)
+    (hJv : ∀ K : Nat → Prop, K x → ∀ b, hJ.valAfter J K b = none) :
+    dataLeftHA jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n blank := by
+  have hts : go!".touch" ≠ go!"snap" := by decide
+  intro K hK
+  obtain ⟨h1, h2', h3⟩ := hL K (hK_mkdirS hK)
+  refine ⟨h1, h2', ?_⟩
+  rcases h3 with h3 | ⟨jm0, cm0, ss0, he, hm, h4, h5, h6⟩
+  · exact .inl h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  have hsn0 : h.valAfter jm K go!"snap" = none ∧ blank = false := by
+    rcases h6 with h6 | ⟨js, hs, hss, -⟩
+    · simpa [DirCl.val] using h6
+    · cases hss
+  refine .inr ⟨jm, _, _, rfl, hm, ?_, ?_, ?_⟩
+  · intro b hb
+    by_cases hbs : b = go!"snap"
+    · subst hbs; exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
+    · apply h4 b; simpa [DirCl.val, hbs] using hb
+  · have : DirCl.val jm K (.split go!"snap" (mkSnapH jm J s x h) h2) go!".touch" =
+        DirCl.val jm K (.split go!"snap" h h2) go!".touch" := by
+      simp [DirCl.val, hts]
+    unfold touchP at h5 ⊢
+    rw [this]; exact h5
+  · rcases mkSnapH_val jm J s x h K with ⟨hx, hv⟩ | ⟨-, hv⟩
+    · exact .inr ⟨J, hJ, rfl, by simpa [DirCl.val] using hv, .inl (hJv K hx _)⟩
+    · refine .inl ⟨?_, hsn0.2⟩
+      rw [show DirCl.val jm K (.split go!"snap" (mkSnapH jm J s x h) h2) go!"snap" =
+          (mkSnapH jm J s x h).valAfter jm K go!"snap" by simp [DirCl.val]]
+      rw [hv, hsn0.1]
+
+/-- **The lent `mkdir` of `member/snap` ties the row to the claims**: `snap` names `J` now. -/
+theorem dataMsTie_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (x s : Nat)
+    (hmt : dataMsTie jd cd (some (jm, .split go!"snap" h h2, none))) :
+    dataMsTie jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) := by
+  intro jm0 cm0 ss0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  refine ⟨(hmt jm _ none rfl).1, fun js hs hss => ?_⟩
+  simp only [Option.some.injEq, Prod.mk.injEq] at hss
+  obtain ⟨rfl, rfl⟩ := hss
+  rcases mkSnapH_val jm J s x h (fun _ => True) with ⟨-, hv⟩ | ⟨hx, -⟩
+  · simpa [DirCl.val] using hv
+  · exact absurd trivial hx
+
+/-- **The lent `mkdir` of `member/snap` keeps the gone tie**: before it no snapshot directory. -/
+theorem dataGoneTie_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s : Nat) (d : DataAbs)
+    (hG : dataGoneTie jd cd (some (jm, .split go!"snap" h h2, none)) n d) :
+    dataGoneTie jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n d :=
+  fun K hK _ => hG K (hK_mkdirS hK) True.intro
+
+/-- **The lent `mkdir` of `member/snap` enters the window**: at a crash finding `snap` at `J` the `mkdir` was kept
+(`dataWinK_mkdirS`), so `J` names nothing (`mkNew`'s crash value). -/
+theorem dataWinH_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s : Nat) (blank : Bool)
+    (hL : dataLeftHA jd cd (some (jm, .split go!"snap" h h2, none)) n blank)
+    (hJv : ∀ K : Nat → Prop, K x → ∀ b, hJ.valAfter J K b = none) :
+    dataWinH jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n := by
+  intro K hK jm0 cm0 js hs he hm hsn
+  have hx := dataWinK_mkdirS jd jm J cd h (mkSnapH jm J s x h) h2 hJ n x blank hL
+    (mkSnapH_prem jm J s x h).1 (mkSnapH_prem jm J s x h).2 K hK jm0 cm0 js hs he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨-, -, rfl, rfl⟩ := he
+  refine ⟨fun b hb => ?_, ?_⟩
+  · rw [hJv K hx b] at hb; cases hb
+  · unfold touchP; rw [hJv K hx]; exact .inl rfl
+
+/-! ### A lent probe step on the snapshot directory's claim (the window's `js`, `touchOk`) -/
+
+/-- A probe step on `js`'s claim changes no name but `.touch`, leaves no directory there, and keeps the entries. -/
+theorem jsStep_val {js : Ino} {hs hs' : NamesH} (hok : touchOk js hs hs') :
+    (∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b) ∧
+    (∀ K, hs'.valAfter js K go!".touch" = hs.valAfter js K go!".touch" ∨ touchP (hs'.valAfter js K)) ∧
+    (∀ y ∈ hs.ents, y ∈ hs'.ents) := by
+  rcases hok with hh | ⟨x, e, c, hh, -, -, hwr, -, hnd⟩
+  · subst hh; exact ⟨fun _ _ _ => rfl, fun _ => .inl rfl, fun _ h => h⟩
+  subst hh
+  refine ⟨fun K b hb => valAfter_log_nw hs js K b x e c (fun hw => hb (hwr b hw)), fun K => ?_,
+    fun y hy => by simp [NamesH.log, hy]⟩
+  rcases valAfter_log_or hs js K go!".touch" x e c with hv | hv
+  · exact .inl hv
+  · right
+    unfold touchP
+    rw [hv]
+    rcases hc : c !! go!".touch" with _ | nd
+    · exact .inl rfl
+    · cases nd with
+      | file i => exact .inr ⟨i, rfl⟩
+      | dir J' => exact absurd hc (hnd J')
+
+theorem hK_js {jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat} {K : Nat → Prop}
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (hK : ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs'))), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
+    ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs))), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+  intro c hc y e E hy hyn
+  simp only [dataHs, List.mem_append, List.mem_singleton] at hc
+  rcases hc with (hc | hc) | hc
+  · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inl hc)) y e E hy hyn
+  · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inr hc)) y e E hy hyn
+  · subst hc; exact hK hs' (by simp [dataHs]) y e E (hsub _ hy) hyn
+
+theorem dataLeftHA_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat} {blank : Bool}
+    (hV1 : ∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b)
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataLeftHA jd cd (some (jm, cm, some (js, hs))) n blank) :
+    dataLeftHA jd cd (some (jm, cm, some (js, hs'))) n blank := by
+  intro K hK
+  obtain ⟨h1, h2, h3⟩ := H K (hK_js hsub hK)
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with h3 | ⟨jm0, cm0, ss0, he, hm, h4, h5, h6⟩
+  · exact .inl h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  refine .inr ⟨jm, cm, _, rfl, hm, h4, h5, ?_⟩
+  rcases h6 with h6 | ⟨js0, hs0, hss, h7, h8⟩
+  · exact .inl h6
+  simp only [Option.some.injEq, Prod.mk.injEq] at hss
+  obtain ⟨rfl, rfl⟩ := hss
+  refine .inr ⟨js, hs', rfl, h7, ?_⟩
+  rw [hV1 K go!"db" (by decide)]; exact h8
+
+theorem dataGoneTie_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat} {d : DataAbs}
+    (hV1 : ∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b)
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataGoneTie jd cd (some (jm, cm, some (js, hs))) n d) :
+    dataGoneTie jd cd (some (jm, cm, some (js, hs'))) n d := by
+  intro K hK hg
+  refine H K (hK_js hsub hK) ?_
+  simp only [dataDbGoneK] at hg ⊢
+  rw [← hV1 K go!"db" (by decide)]; exact hg
+
+theorem dataWinH_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat}
+    (hV1 : ∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b)
+    (hV2 : ∀ K, hs'.valAfter js K go!".touch" = hs.valAfter js K go!".touch" ∨ touchP (hs'.valAfter js K))
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataWinH jd cd (some (jm, cm, some (js, hs))) n) :
+    dataWinH jd cd (some (jm, cm, some (js, hs'))) n := by
+  intro K hK jm0 cm0 js0 hs0 he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  obtain ⟨h1, h2⟩ := H K (hK_js hsub hK) jm cm js hs rfl hm hsn
+  refine ⟨fun b hb => ?_, ?_⟩
+  · by_cases hbt : b = go!".touch"
+    · subst hbt; simp
+    · rw [hV1 K b hbt] at hb; exact h1 b hb
+  · rcases hV2 K with e | e
+    · unfold touchP at h2 ⊢; rw [e]; exact h2
+    · exact e
+
+theorem dataWinK_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n x : Nat}
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataWinK jd cd (some (jm, cm, some (js, hs))) n x) :
+    dataWinK jd cd (some (jm, cm, some (js, hs'))) n x := by
+  intro K hK jm0 cm0 js0 hs0 he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  exact H K (hK_js hsub hK) jm cm js hs rfl hm hsn
+
+theorem dbTieX_js {x : Nat} {js : Ino} {hs hs' : NamesH} {n : Nat}
+    (hV1 : ∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b)
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents) (s : CState) (h : dbTieX x js hs n s) : dbTieX x js hs' n s := by
+  intro K hKx hK i hf
+  rw [hV1 K go!"db" (by decide)] at hf
+  exact h K hKx (fun y e E hy hyn => hK y e E (hsub _ hy) hyn) i hf
+
+/-! ### The return's crash facts: the row's `js` history restricted to `db`, every claim committed
+
+At `bootstrapSnapshot`'s return the row's `js` history moves from the window's whole claim `hs` to `db`'s restriction
+(`snapDir_carveDb`): its `.touch` entries leave the row (they are the snapshot directory's invariant's). The ties at the
+restricted history are read off the window's at the crash keeping everything (`K = True`): at the return every entry of
+`jd`'s and `jm`'s claims and every writer of `db` in `js` is below the commit bound (D31, `bootstrapSnapshot`'s parent
+`syncDir`, bootstrap.go:243, client/pkg/fileutil/fileutil.go:61/:83 at ffcd2bf6, and C1 (a)), so the claims' crash
+values are their current ones. -/
+
+/-- `valAfter` reads only the kept-ness of the entries writing the name. -/
+theorem valAfter_congr_wS (h : NamesH) (j : Ino) (b : GoString) (K K' : Nat → Prop)
+    (hKK : ∀ y e E, (y, e, E) ∈ h.ents → e.op.Writes j b → (K y ↔ K' y)) :
+    h.valAfter j K b = h.valAfter j K' b := by
+  classical
+  unfold NamesH.valAfter
+  have : h.ents.filter (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) =
+      h.ents.filter (fun xe => decide (K' xe.1 ∧ xe.2.1.op.Writes j b)) := by
+    apply List.filter_congr
+    intro xe hxe
+    obtain ⟨y, e, E⟩ := xe
+    by_cases hw : e.op.Writes j b
+    · simp only [hw, and_true, (hKK y e E hxe hw)]
+    · simp only [hw, and_false]
+  rw [this]
+
+/-- (the return) A claim all of whose entries are below `n`, read at a crash keeping its entries below `n`, is read
+as at the crash keeping everything. -/
+theorem valAfter_allBelow (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (n : Nat)
+    (hall : ∀ y e E, (y, e, E) ∈ h.ents → y < n) (hK : ∀ y e E, (y, e, E) ∈ h.ents → y < n → K y) :
+    h.valAfter j K b = h.valAfter j (fun _ => True) b :=
+  valAfter_congr_wS h j b K (fun _ => True)
+    (fun y e E hy _ => ⟨fun _ => trivial, fun _ => hK y e E hy (hall y e E hy)⟩)
+
+theorem dirCl_val_allBelow (c : DirCl) (j : Ino) (K : Nat → Prop) (b : GoString) (n : Nat)
+    (hall : ∀ h ∈ c.hs, ∀ y e E, (y, e, E) ∈ h.ents → y < n)
+    (hK : ∀ h ∈ c.hs, ∀ y e E, (y, e, E) ∈ h.ents → y < n → K y) :
+    c.val j K b = c.val j (fun _ => True) b := by
+  cases c with
+  | whole h =>
+    exact valAfter_allBelow h j K b n (hall h (by simp [DirCl.hs])) (hK h (by simp [DirCl.hs]))
+  | split x h1 h2 =>
+    simp only [DirCl.val]
+    split
+    · exact valAfter_allBelow h1 j K b n (hall h1 (by simp [DirCl.hs])) (hK h1 (by simp [DirCl.hs]))
+    · exact valAfter_allBelow h2 j K b n (hall h2 (by simp [DirCl.hs])) (hK h2 (by simp [DirCl.hs]))
+
+/-- A claim restricted to names `M` agrees with it on them. -/
+theorem valAfter_restrictS (h : NamesH) (j : Ino) (M : NameSet) (K : Nat → Prop) (b : GoString)
+    (hb : M.Mem b) : (h.restrict j M).valAfter j K b = h.valAfter j K b := by
+  classical
+  unfold NamesH.valAfter NamesH.restrict
+  simp only
+  rw [List.filter_map, List.filter_filter]
+  have e : ((fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) ∘
+      (fun xe : Nat × Fs.LogEntry × Ents => (xe.1, xe.2.1, restrictN M xe.2.2))) =
+      (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := rfl
+  rw [e]
+  have e2 : (h.ents.filter (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b) &&
+      decide (∃ b', M.Mem b' ∧ xe.2.1.op.Writes j b'))) =
+      h.ents.filter (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := by
+    refine List.filter_congr (fun xe _ => ?_)
+    by_cases hw : K xe.1 ∧ xe.2.1.op.Writes j b
+    · simp only [hw, decide_true, Bool.true_and]
+      exact decide_eq_true ⟨b, hb, hw.2⟩
+    · simp only [hw, decide_false, Bool.false_and]
+  rw [e2, List.getLast?_map]
+  cases (h.ents.filter (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b))).getLast? with
+  | none => exact restrictN_lookup M _ b hb
+  | some xe => exact restrictN_lookup M _ b hb
+
+/-- An entry of a claim writing one of the names `M` is, with the same index and log entry, its restriction's. -/
+theorem mem_restrictS {h : NamesH} {j : Ino} {M : NameSet} {x : Nat} {e : Fs.LogEntry} {E : Ents}
+    (hx : (x, e, E) ∈ h.ents) {b : GoString} (hb : M.Mem b) (hw : e.op.Writes j b) :
+    (x, e, restrictN M E) ∈ (h.restrict j M).ents := by
+  classical
+  unfold NamesH.restrict
+  simp only
+  refine List.mem_map.2 ⟨(x, e, E), List.mem_filter.2 ⟨hx, ?_⟩, rfl⟩
+  simp only [decide_eq_true_eq]
+  exact ⟨b, hb, hw⟩
+
+/-- (the return) `db` in the restricted history, at a crash keeping its entries below `n`, once every writer of `db`
+is below `n`: as the whole history has it at the crash keeping everything. -/
+theorem valAfter_db_ret (hs : NamesH) (js : Ino) (K : Nat → Prop) (n : Nat)
+    (hw : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n)
+    (hK : ∀ y e E, (y, e, E) ∈ (hs.restrict js (.only [go!"db"])).ents → y < n → K y) :
+    (hs.restrict js (.only [go!"db"])).valAfter js K go!"db" = hs.valAfter js (fun _ => True) go!"db" := by
+  rw [valAfter_restrictS _ _ _ _ _ (by simp [NameSet.Mem])]
+  exact valAfter_congr_wS hs js go!"db" K (fun _ => True) (fun y e E hy hwr =>
+    ⟨fun _ => trivial, fun _ => hK y e _ (mem_restrictS hy (b := go!"db") (by simp [NameSet.Mem]) hwr)
+      (hw y e E hy hwr)⟩)
+
+theorem hK_ret {cd cm : DirCl} {jm js : Ino} {hs' : NamesH} {n : Nat} {K : Nat → Prop}
+    (hK : ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs'))), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
+    (∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) ∧
+    (∀ c ∈ cm.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) ∧
+    (∀ y e E, (y, e, E) ∈ hs'.ents → y < n → K y) :=
+  ⟨fun c hc => hK c (List.mem_append_left _ (List.mem_append_left _ hc)),
+   fun c hc => hK c (List.mem_append_left _ (List.mem_append_right _ hc)),
+   hK hs' (List.mem_append_right _ (List.mem_singleton_self _))⟩
+
+theorem dataLeftPA_ret {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {blank : Bool} {K K' : Nat → Prop}
+    (h1 : ∀ b, cd.val jd K b = cd.val jd K' b) (h2 : ∀ b, cm.val jm K b = cm.val jm K' b)
+    (h3 : hs'.valAfter js K go!"db" = hs.valAfter js K' go!"db")
+    (h : dataLeftPA jd cd (some (jm, cm, some (js, hs))) blank K') :
+    dataLeftPA jd cd (some (jm, cm, some (js, hs'))) blank K := by
+  obtain ⟨a1, a2, a3⟩ := h
+  have hf1 : cd.val jd K = cd.val jd K' := funext h1
+  have hf2 : cm.val jm K = cm.val jm K' := funext h2
+  refine ⟨by rw [hf1]; exact a1, by rw [hf1]; exact a2, ?_⟩
+  rw [hf1]
+  rcases a3 with a3 | ⟨jm0, cm0, ss0, he, e2, e3, e4, a5⟩
+  · exact .inl a3
+  · simp only [Option.some.injEq, Prod.mk.injEq] at he
+    obtain ⟨he1, he2, he3⟩ := he
+    subst he1 he2 he3
+    refine .inr ⟨jm, cm, some (js, hs'), rfl, e2, by rw [hf2]; exact e3, by rw [hf2]; exact e4, ?_⟩
+    rw [hf2]
+    rcases a5 with a5 | ⟨js0, hs0, he', f2, f3⟩
+    · exact .inl a5
+    · simp only [Option.some.injEq, Prod.mk.injEq] at he'
+      obtain ⟨he4, he5⟩ := he'
+      subst he4 he5
+      exact .inr ⟨js, hs', rfl, f2, by rw [h3]; exact f3⟩
+
+theorem dataDbGoneK_ret {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {K K' : Nat → Prop}
+    (h1 : ∀ b, cd.val jd K b = cd.val jd K' b) (h2 : ∀ b, cm.val jm K b = cm.val jm K' b)
+    (h3 : hs'.valAfter js K go!"db" = hs.valAfter js K' go!"db") :
+    dataDbGoneK jd cd (some (jm, cm, some (js, hs'))) K → dataDbGoneK jd cd (some (jm, cm, some (js, hs))) K' := by
+  simp only [dataDbGoneK, h1, h2, h3]
+  exact id
+
+/-- (the return) **`dataLeftHA` at the restricted history**, at any commit bound `n` past every entry of `jd`'s and
+`jm`'s claims and every writer of `db` in `js`, from the window's at any bound. -/
+theorem dataLeftHA_ret {jd jm js : Ino} {cd cm : DirCl} {hs : NamesH} {n0 n : Nat} {blank : Bool}
+    (hcd : ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hcm : ∀ c ∈ cm.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hw : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n)
+    (h : dataLeftHA jd cd (some (jm, cm, some (js, hs))) n0 blank) :
+    dataLeftHA jd cd (some (jm, cm, some (js, hs.restrict js (.only [go!"db"])))) n blank := by
+  intro K hK
+  obtain ⟨k1, k2, k3⟩ := hK_ret hK
+  exact dataLeftPA_ret (fun b => dirCl_val_allBelow cd jd K b n hcd k1)
+    (fun b => dirCl_val_allBelow cm jm K b n hcm k2) (valAfter_db_ret hs js K n hw k3)
+    (h (fun _ => True) (fun _ _ _ _ _ _ _ => trivial))
+
+/-- (the return) **`dataGoneTie` at the restricted history** (as `dataLeftHA_ret`). -/
+theorem dataGoneTie_ret {jd jm js : Ino} {cd cm : DirCl} {hs : NamesH} {n0 n : Nat} {d : DataAbs}
+    (hcd : ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hcm : ∀ c ∈ cm.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hw : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n)
+    (h : dataGoneTie jd cd (some (jm, cm, some (js, hs))) n0 d) :
+    dataGoneTie jd cd (some (jm, cm, some (js, hs.restrict js (.only [go!"db"])))) n d := by
+  intro K hK hg
+  obtain ⟨k1, k2, k3⟩ := hK_ret hK
+  exact h (fun _ => True) (fun _ _ _ _ _ _ _ => trivial)
+    (dataDbGoneK_ret (fun b => dirCl_val_allBelow cd jd K b n hcd k1)
+      (fun b => dirCl_val_allBelow cm jm K b n hcm k2) (valAfter_db_ret hs js K n hw k3) hg)
+
+end pure
+
+section iris
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **A directory's claims split at the name `x`**: the body's half and code's of any `DirCl` (`dirCl_toMember` at
+any name). -/
+theorem dirCl_toName (R : Roots) (j : Ino) (x : GoString) (cd : DirCl) {E : CoPset} (hE : ↑osShN ⊆ E) :
+    ⊢ osSharedInv R -∗ cd.own (GF := GF) j (1 : Qp).half -∗ cd.own j (1 : Qp).half ={E}=∗ ∃ h1 h2 : NamesH,
+      (DirCl.split x h1 h2).own j (1 : Qp).half ∗
+      osNames j (.only [x]) (DFrac.own (1 : Qp).half) h1 ∗
+      osNames j (.except [x]) (DFrac.own (1 : Qp).half) h2 ∗
+      ⌜∀ n, DirCl.Same j n cd (.split x h1 h2)⌝ := by
+  iintro #Hsi Hb Hc
+  cases cd with
+  | whole h =>
+    ihave Hc := (DirCl.own_whole j _ h).1 $$ Hc
+    imod DirCl.split_half R j x h h hE $$ Hsi Hb Hc with ⟨Hb, H1, H2, %hp⟩
+    imodintro
+    iexists (h.restrict j (.only [x])), (h.restrict j (.except [x]))
+    iframe Hb H1 H2
+    ipureintro; exact hp.2
+  | split y h1 h2 =>
+    by_cases hy : y = x
+    · subst hy
+      icases (DirCl.own_splitT j _ _ h1 h2).1 $$ Hc with ⟨H1, H2⟩
+      imodintro
+      iexists h1, h2
+      iframe Hb H1 H2
+      ipureintro; exact fun n => DirCl.same_refl j n _
+    · icases (DirCl.own_splitT j _ y h1 h2).1 $$ Hc with ⟨H1, H2⟩
+      imod DirCl.merge_half R j y h1 h2 h1 h2 hE $$ Hsi Hb H1 H2 with ⟨%h, Hb, Hc, %hp⟩
+      imod DirCl.split_half R j x h h hE $$ Hsi Hb Hc with ⟨Hb, H1, H2, %hp2⟩
+      imodintro
+      iexists (h.restrict j (.only [x])), (h.restrict j (.except [x]))
+      iframe Hb H1 H2
+      ipureintro
+      exact fun n => DirCl.same_trans (hp.2.2.1 n) (hp2.2 n)
+
+/-- (window) **`dataFirst_open` with a closing at any window flag `w'`**: what moves the row into the window (the
+`mkdir` of `member/snap`) and out of it (the return). -/
+theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
+    (x : Ino × DirCl × DataSub × backend.Data) :
+    dataBodyAt c cl g d .first ⊢ ghostVar g.γdr (1 : Qp).half x -∗
+      ghostVar g.γdr (1 : Qp).half x ∗ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
+        (w : Bool),
+      ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
+        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n)⌝ ∗
+      cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗
+      ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
+      dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsW c g w (DataSub.snapMade ms) ∗
+      (∀ (w' : Bool) (cd' : DirCl) (ms' : DataSub) (n' : Nat),
+        ⌜dataGoneTie jd cd' ms' n' d ∧ dataLeftHA jd cd' ms' n' blank ∧ dataMsTie jd cd' ms' ∧
+          (w' = true → dataWinH jd cd' ms' n')⌝ -∗
+        cd'.own jd (1 : Qp).half -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
+        ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
+        dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsW c g w' (DataSub.snapMade ms') -∗
+        dataBodyAt c cl g d .first) := by
+  simp only [dataBodyAt]
+  iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩ | HL) Hx
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
+    isplitl [HL]; · iexact HL
+    iexact Hx
+  iframe Hx
+  obtain ⟨hft, hgone⟩ := htie
+  iunfold dataDirsF at Hdirs
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr, %hmt⟩
+  obtain ⟨hR, hrw, hcl, hlen, hL, hW⟩ := hdirs
+  iexists blank, jd, cd, ms, n, Dd, w
+  isplitr
+  · ipureintro; exact ⟨hgone, hL, hmt, hR, hcl, hlen, hW⟩
+  iframe Hcd Hsr Hcn Hdr Hdbf Hsnaps
+  iintro %w' %cd' %ms' %n' %hp Hcd Hsr Hcn Hdr Hdbf Hsnaps
+  obtain ⟨hg', hL', hmt', hW'⟩ := hp
+  ileft
+  iexists blank, jd, cd', ms', n', Dd, b, w'
+  isplitr
+  · ipureintro; exact ⟨hft, hg'⟩
+  iframe Hfr Hlife Hfl Hdbf Hsnaps Hpd
+  iunfold dataDirsF
+  isplitr
+  · ipureintro; exact ⟨hR, hrw, hcl, hlen, hL', hW'⟩
+  iframe Hcd Hsr Hcn Hdr
+  ipureintro; exact hmt'
+
+/-- **The prep of `bootstrapSnapshot`'s lend** (before the call): the store opened, code's row state agreed with the
+body's, `member`'s claims split at `snap` on both sides (`dirCl_toName`, the crash facts carried by `DirCl.Same`), the
+row state updated on both halves; `snap` absent in code's claim when the row has no snapshot directory, else the row's
+directory (`dataMsTie`). -/
+theorem dataPrepS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv jd : Ino) (cd : DirCl) (jm : Ino)
+    (cm : DirCl) (ss : Option (Ino × NamesH)) (Dd : backend.Data) :
+    ⊢ isDataStore c cl g γt -∗ notCrashed -∗ dataView g (DataPh.first, Jv, iv) -∗
+      ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, cm, ss) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) -∗
+      cm.own jm (1 : Qp).half ={⊤}=∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ ∃ hm h2 : NamesH,
+        ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, ss) : DataSub), Dd) :
+          Ino × DirCl × DataSub × backend.Data) ∗
+        osNames jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
+        osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h2 ∗
+        ⌜(ss = none → hm.cur !! go!"snap" = none) ∧
+          ∀ js hs, ss = some (js, hs) → hm.cur !! go!"snap" = some (.dir js)⌝ := by
+  iintro #Hs Hnc Hvw Hdr Hcm
+  ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
+  imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨e1, e2, e3, e4⟩ := hxe
+  subst jdb cdb msb Ddb
+  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
+  icases dataSubRowF_take w jm cm ss $$ Hsr with ⟨Hcmb, Hss⟩
+  imod dirCl_toName c.R jm go!"snap" cm osShN_sub_noDataT $$ Hsi Hcmb Hcm with ⟨%hm, %h2, Hcmb, Hm, He, %hS⟩
+  imod Fs.osNames_histCoh c.R jm (.only [go!"snap"]) _ hm osShN_sub_noDataT $$ Hsi Hm with ⟨Hm, %hcoh⟩
+  imod ghostVar_update_halves ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, ss) : DataSub), Dd) :
+    Ino × DirCl × DataSub × backend.Data) g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+  have hS' := hS n
+  have hL' := dataLeftHA_cmS (ss := ss) (jd := jd) (cd := cd) (blank := blank) hS' hL
+  have hmt' := dataMsTie_cmS (ss := ss) (jd := jd) (cd := cd) hS' hmt
+  have hp4 : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n d ∧
+      dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n blank ∧
+      dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) ∧
+      (w = true → dataWinH jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n) :=
+    ⟨dataGoneTie_cmS hS' hgone, hL', hmt', fun hw => dataWinH_cmS hS' (hW hw)⟩
+  have hval : (DirCl.split go!"snap" hm h2).val jm (fun _ => True) go!"snap" = hm.cur !! go!"snap" := by
+    simp only [DirCl.val, ↓reduceIte]
+    exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"snap" (by simp [NameSet.Mem])
+  ihave Hsr := Hss $$ %(DirCl.split go!"snap" hm h2) Hcmb
+  ihave Hdbf := dataDbFirstF_carry w c g blank jd jd cd cd jm cm (DirCl.split go!"snap" hm h2) ss n Dd
+    (fun _ => dataWinK_cmS hS') $$ Hdbf
+  ihave Hsnaps := dataSnapsW_eq c g w
+    (DataSub.snapMade_cm jm cm (DirCl.split go!"snap" hm h2) ss) $$ Hsnaps
+  ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, ss)) %hp4 Hcdb Hsr Hdr2 Hdbf Hsnaps
+  imod Hcl $$ Hbody with -
+  imodintro
+  iframe Hnc Hvw
+  iexists hm, h2
+  iframe Hdr Hm He
+  ipureintro
+  obtain ⟨hmem, hsn⟩ := hmt' jm _ ss rfl
+  refine ⟨?_, fun js hs hss => by rw [← hval]; exact hsn js hs hss⟩
+  intro hss
+  subst hss
+  obtain ⟨-, -, h3⟩ := hL' (fun _ => True) (fun _ _ _ _ _ _ _ => trivial)
+  rcases h3 with ⟨h3, -⟩ | ⟨jm0, cm0, ss0, he, hm0, -, -, h6⟩
+  · rw [hmem] at h3; cases h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  rcases h6 with ⟨h6, -⟩ | ⟨js, hs, hss, -⟩
+  · rw [← hval]; exact h6
+  · cases hss
+
+/-! ### The `mkdir` of `member/snap` and the probe in it, lent (route (A)'s window) -/
+
+/-- The unset pin's half as two quarters (the window's entry: one for the body, one for code's probe token). -/
+theorem dataPinNone_split (γp : GName) : dataPinNone (GF := GF) GName γp ⊢ dataPinQ γp ∗ dataPinQ γp := by
+  unfold dataPinQ dataPinNone
+  iintro H
+  icases dghostVar_split γp (none : Option GName) (DFrac.own (1 : Qp).half.half) (DFrac.own (1 : Qp).half.half)
+    $$ [H] with ⟨H1, H2⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact H
+  iframe H1 H2
+
+/-- (window) **Entering the window**: the images' row at no snapshot directory gives the window's, and a quarter of
+the unset pin for code's probe token. -/
+theorem dataSnapsW_enter (c : DataN) (g : DataG) :
+    dataSnapsW (GF := GF) c g false false ⊢ dataSnapsW c g true true ∗ dataPinQ g.γps := by
+  simp only [dataSnapsW, dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+  iintro Hn
+  iapply dataPinNone_split g.γps $$ Hn
+
+/-- (window) **Code's probe token refutes a made row out of the window**: its quarter of the unset pin against a set
+pin (`dataSnapsB … true`). -/
+theorem dataSnapsW_q (c : DataN) (g : DataG) (w : Bool) {m : Bool} (hm : m = true) :
+    ⊢ dataPinQ (GF := GF) g.γps -∗ dataSnapsW c g w m -∗
+      ⌜w = true⌝ ∗ dataPinQ g.γps ∗ dataSnapsW c g w m := by
+  subst hm
+  cases w
+  · simp only [dataSnapsW, dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+    iintro Hq ⟨%γk, Hp, -⟩
+    iexfalso; iapply dataPinQ_pinned g γk; iframe Hp Hq
+  · iintro Hq H; iframe Hq H; ipureintro; rfl
+
+theorem dataSubRowF_none (jm : Ino) (cm : DirCl) :
+    dataSubRowF (GF := GF) false (some (jm, cm, none)) ⊣⊢ cm.own jm (1 : Qp).half := .rfl
+
+/-- (window) The body's half of the snapshot directory's whole claim, lent and taken back changed. -/
+theorem dataSubRowF_takeJ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) :
+    dataSubRowF (GF := GF) true (some (jm, cm, some (js, hs))) ⊢
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ ∀ hs' : NamesH,
+        osNames js (.except []) (DFrac.own (1 : Qp).half) hs' -∗ dataSubRowF true (some (jm, cm, some (js, hs'))) := by
+  simp only [dataSubRowF, dataSubClaims, ↓reduceIte]
+  iintro ⟨-, Hc, Hj⟩
+  iframe Hj
+  iintro %hs' Hj
+  iframe Hc Hj
+  ipureintro; rfl
+
+/-- (window) The window's `db` row across a probe step of `js`'s claim. -/
+theorem dataDbFirstF_js (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl)
+    (js : Ino) (hs hs' : NamesH) (n : Nat) (Dd : backend.Data)
+    (hV1 : ∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b)
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents) :
+    dataDbFirstF (GF := GF) true c g blank jd cd (some (jm, cm, some (js, hs))) n Dd ⊢
+      dataDbFirstF true c g blank jd cd (some (jm, cm, some (js, hs'))) n Dd := by
+  unfold dataDbFirstF
+  iintro ⟨%x, %hp, Hk, Hr⟩
+  iexists x
+  isplitr
+  · ipureintro; exact dataWinK_js hsub hp
+  ihave Hk := dbKeepFSX_retie (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs hs' n blank Dd
+    (dbTieX_js hV1 hsub) $$ Hk
+  iframe Hk Hr
+
+/-- (window) **The window's `db` row made at the `mkdir` of `member/snap`**: before it no file (`Dd = ∅`); after it,
+at the `mkdir`'s index `x`, a fresh row (`dbKeepFSX_fresh`, `db` absent at every crash keeping `x`). -/
+theorem dataDbFirstF_mkS (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (jm : Ino) (cm cm' : DirCl)
+    (J : Ino) (hJ : NamesH) (n x : Nat) (Dd : backend.Data)
+    (hW : dataWinK jd cd (some (jm, cm', some (J, hJ))) n x)
+    (hnone : ∀ K : Nat → Prop, K x → hJ.valAfter J K go!"db" = none) :
+    dataDbFirstF (GF := GF) false c g blank jd cd (some (jm, cm, none)) n Dd ⊢
+      |==> dataDbFirstF true c g blank jd cd (some (jm, cm', some (J, hJ))) n Dd := by
+  simp only [dataDbFirstF, dataDbFirst]
+  iintro ⟨%hD, Hk, Hv⟩
+  subst hD
+  imod dbKeepFSX_fresh (G := hG.goose_globalGS) (L := hG.goose_localGS) x J hJ n blank hnone with Hx
+  imodintro
+  iexists x
+  isplitr
+  · ipureintro; exact hW
+  iframe Hx Hk Hv
+
+/-- **The `mkdir` lender's token** (`bootstrapSnapshot`'s `Ld`): before the `mkdir` of `snap`, code's half of the row
+state at `member`'s claims split at `snap` (that claim at `h`, no snapshot directory) and code's half of the view;
+once `snap` names a directory, nothing (code's halves are in `dataLdJS`). -/
+def dataLdS (g : DataG) (jd : Ino) (cd : DirCl) (jm : Ino) (h2 : NamesH) (Dd : backend.Data) (Jv iv : Ino)
+    (h : NamesH) : IProp GF :=
+  iprop((ghostVar g.γdr (1 : Qp).half
+      ((jd, cd, (some (jm, DirCl.split go!"snap" h h2, none) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
+    dataView g (DataPh.first, Jv, iv)) ∨ ⌜∃ J, h.cur !! go!"snap" = some (.dir J)⌝)
+
+/-- **The snapshot directory's lender token** (`LdJ`): code's half of the row state at the row naming the snapshot
+directory `J` at `hs`, `member`'s `snap` naming `J`, code's half of the view, and the window's quarter of the unset pin
+(`dataPinQ`: it refutes a made row out of the window, so the body holds its half of `J`'s whole claim to lend). -/
+def dataLdJS (g : DataG) (jd : Ino) (cd : DirCl) (jm : Ino) (h2 : NamesH) (Dd : backend.Data) (Jv iv : Ino)
+    (J : Ino) (hs : NamesH) : IProp GF :=
+  iprop(∃ hm : NamesH, ghostVar g.γdr (1 : Qp).half
+      ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, some (J, hs)) : DataSub), Dd) :
+        Ino × DirCl × DataSub × backend.Data) ∗
+    dataView g (DataPh.first, Jv, iv) ∗ ⌜hm.cur !! go!"snap" = some (.dir J)⌝ ∗ dataPinQ g.γps)
+
+/-- **The store lends its half of the snapshot directory's whole claim to a probe** (`touchOk`), in the window: per
+step, the store opened, the token's row agreed with the body's, the window forced by the token's quarter of the unset
+pin (`dataSnapsW_q`), the body's half given; at the commit the row moves to the step's history on both halves, the
+crash facts carried (`jsStep_val`: no name but `.touch` changes). -/
+theorem dataProbeLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd : Ino) (cd : DirCl) (jm : Ino)
+    (h2 : NamesH) (Dd : backend.Data) (Jv iv J : Ino) :
+    isDataStore c cl g γt ⊢
+      osNamesLend J (.except []) (1 : Qp).half (touchOk J) (dataLdJS g jd cd jm h2 Dd Jv iv J) := by
+  iintro #Hs
+  unfold osNamesLend
+  iintro !> %A %h %β %β' %hn %hsplit HLd
+  iunfold dataLdJS at HLd
+  icases HLd with ⟨%hm, Hdr, Hvw, %hmJ, Hq⟩
+  iapply Fs.osAUnc_coiter _ _ _ iprop(ghostVar g.γdr (1 : Qp).half
+      ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, some (J, h)) : DataSub), Dd) :
+        Ino × DirCl × DataSub × backend.Data) ∗
+    dataView g (DataPh.first, Jv, iv) ∗ dataPinQ g.γps) Fs.osAuMask $$ [] [Hdr Hvw Hq]
+  rotate_left
+  · iframe Hdr Hvw Hq
+  iintro !> ⟨Hdr, Hvw, Hq⟩
+  unfold Fs.osAUncPre
+  iintro Hnc
+  imod dataFirstAcc c cl g γt Fs.osAuMask dataN_sub_osAuMaskT Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨e1, e2, e3, e4⟩ := hxe
+  subst jdb cdb msb Ddb
+  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
+  icases dataSnapsW_q c g w (m := DataSub.snapMade
+      (some (jm, DirCl.split go!"snap" hm h2, some (J, h)))) rfl $$ Hq Hsnaps with ⟨%hw, Hq, Hsnaps⟩
+  subst hw
+  icases dataSubRowF_takeJ jm (DirCl.split go!"snap" hm h2) J h $$ Hsr with ⟨Hn, Hss⟩
+  imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
+  imodintro
+  isplitl [Hn]
+  · iexact Hn
+  iframe Hnc
+  isplit
+  · -- abort: the body as it was
+    iintro Hn
+    imod Hmcl with -
+    ihave Hsr := Hss $$ %h Hn
+    have hp' : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, h))) n d ∧
+        dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, h))) n blank ∧
+        dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, h))) ∧
+        (true = true → dataWinH jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, h))) n) :=
+      ⟨hgone, hL, hmt, hW⟩
+    ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, some (J, h))) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
+    imod Hcl $$ Hbody with -
+    imodintro
+    try dsimp only
+    iframe Hdr Hvw Hq
+  · -- commit: the row at the step's history
+    iintro %o Hβ
+    ihave Hβ := (hsplit o) $$ Hβ
+    icases Hβ with ⟨%hok, Hn, Hβ'⟩
+    imod ghostVar_update_halves
+      ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o)) : DataSub), Dd) :
+        Ino × DirCl × DataSub × backend.Data) g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+    imod Hmcl with -
+    obtain ⟨hV1, hV2, hsub⟩ := jsStep_val hok
+    have hp' : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) n d ∧
+        dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) n blank ∧
+        dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) ∧
+        (true = true → dataWinH jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) n) :=
+      ⟨dataGoneTie_js hV1 hsub hgone, dataLeftHA_js hV1 hsub hL, dataMsTie_hs hmt,
+        fun _ => dataWinH_js hV1 hV2 hsub (hW rfl)⟩
+    ihave Hsr := Hss $$ %(hn o) Hn
+    ihave Hdbf := dataDbFirstF_js c g blank jd cd jm (DirCl.split go!"snap" hm h2) J h (hn o) n Dd hV1 hsub
+      $$ Hdbf
+    ihave Hsnaps := dataSnapsW_eq c g true
+      (m1 := DataSub.snapMade (some (jm, DirCl.split go!"snap" hm h2, some (J, h))))
+      (m2 := DataSub.snapMade (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o)))) rfl $$ Hsnaps
+    ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) %hp' Hcdb Hsr Hdr2
+      Hdbf Hsnaps
+    imod Hcl $$ Hbody with -
+    imodintro
+    try dsimp only
+    iframe Hβ'
+    iunfold dataLdJS
+    iexists hm
+    iframe Hdr Hvw Hq
+    ipureintro; exact hmJ
+
+/-- **The store lends its half of `(jm, .only [snap])` to the `mkdir` of `snap`** (`osNamesLendMk`), and the new
+directory's half to its probe (`dataProbeLendS`). At the commit of a `mkdir` of `J` the body's row enters the window
+(`w := true`): `snap` naming `J` with its whole new claim (half the body's, half code's through `mkHalf`), the
+window's `db` row fresh at the `mkdir`'s index (`dataDbFirstF_mkS`), the unset pin's half split into the body's
+quarter and the token's (`dataSnapsW_enter`), code's half of the row state into `dataLdJS`; the crash facts by part 1
+(`mkNew`'s crash value). -/
+theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd : Ino) (cd : DirCl) (jm : Ino)
+    (h2 : NamesH) (Dd : backend.Data) (Jv iv : Ino) :
+    isDataStore c cl g γt ⊢ osNamesLendMk jm (.only [go!"snap"]) (1 : Qp).half go!"snap"
+      (dataLdS g jd cd jm h2 Dd Jv iv) (dataLdJS g jd cd jm h2 Dd Jv iv) := by
+  iintro #Hs
+  unfold osNamesLendMk
+  isplitl []
+  · iintro !> %h %hnone HLd
+    iunfold dataLdS at HLd
+    icases HLd with (⟨Hdr, Hvw⟩ | %hdir)
+    rotate_left
+    · iexfalso; ipureintro
+      obtain ⟨J, hJ⟩ := hdir
+      rw [hnone] at hJ
+      cases hJ
+    iapply Fs.osAUnc_coiter _ _ _ iprop(ghostVar g.γdr (1 : Qp).half
+        ((jd, cd, (some (jm, DirCl.split go!"snap" h h2, none) : DataSub), Dd) :
+          Ino × DirCl × DataSub × backend.Data) ∗
+      dataView g (DataPh.first, Jv, iv)) Fs.osAuMask $$ [] [Hdr Hvw]
+    rotate_left
+    · iframe Hdr Hvw
+    iintro !> ⟨Hdr, Hvw⟩
+    unfold Fs.osAUncPre
+    iintro Hnc
+    imod dataFirstAcc c cl g γt Fs.osAuMask dataN_sub_osAuMaskT Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+    icases dataFirst_openW c cl g d _ $$ Hb Hdr with
+      ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hcn, Hdr2, Hdbf, Hsnaps, Hback⟩
+    icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+    simp only [Prod.mk.injEq] at hxe
+    obtain ⟨e1, e2, e3, e4⟩ := hxe
+    subst jdb cdb msb Ddb
+    obtain ⟨hgone, hL, hmt, -, -, -, -⟩ := hp
+    icases dataSubRowF_notMade w (some (jm, DirCl.split go!"snap" h h2, none)) rfl $$ Hsr with ⟨%hw0, Hsr⟩
+    subst hw0
+    ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).1 $$ Hsr
+    icases (DirCl.own_splitT jm _ go!"snap" h h2).1 $$ Hsr with ⟨Hm, He⟩
+    have hp0 : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" h h2, none)) n d ∧
+        dataLeftHA jd cd (some (jm, DirCl.split go!"snap" h h2, none)) n blank ∧
+        dataMsTie jd cd (some (jm, DirCl.split go!"snap" h h2, none)) ∧
+        (false = true → dataWinH jd cd (some (jm, DirCl.split go!"snap" h h2, none)) n) :=
+      ⟨hgone, hL, hmt, fun hf => by cases hf⟩
+    imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
+    imodintro
+    isplitl [Hm]
+    · iexact Hm
+    iframe Hnc
+    isplit
+    · -- abort: the body as it was
+      iintro Hm
+      imod Hmcl with -
+      ihave Hsr := (DirCl.own_splitT jm _ go!"snap" h h2).2 $$ [Hm He]
+      · iframe Hm He
+      ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).2 $$ Hsr
+      ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn Hdr2
+        Hdbf Hsnaps
+      imod Hcl $$ Hbody with -
+      imodintro
+      try dsimp only
+      iframe Hdr Hvw
+    · iintro %o ⟨Ho, Hn⟩
+      rcases o with _ | ⟨x, s, J⟩
+      · -- nothing made: the body as it was, the token unchanged
+        dsimp only [mkOutN, mkNew, mkNames, mkHalf]
+        imod Hmcl with -
+        ihave Hsr := (DirCl.own_splitT jm _ go!"snap" h h2).2 $$ [Ho He]
+        · iframe Ho He
+        ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).2 $$ Hsr
+        ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn
+          Hdr2 Hdbf Hsnaps
+        imod Hcl $$ Hbody with -
+        imodintro
+        isplitl [Hdr Hvw]
+        · iunfold dataLdS
+          ileft
+          iframe Hdr Hvw
+        · iempintro
+      · -- `snap` made at `J`: the window, code's halves into `dataLdJS`
+        dsimp only [mkOutN, mkNew, mkNames, mkHalf]
+        icases Ho with ⟨-, Ho⟩
+        icases Hn with ⟨%hJ, HJ, %hJc⟩
+        obtain ⟨hJcur, hJnext, hJv⟩ := hJc
+        icases (Fs.osNames_join J (.except []) _ _ hJ (Qp.half_add_half 1)).2 $$ HJ with ⟨HJ1, HJ2⟩
+        imod ghostVar_update_halves
+          ((jd, cd, (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ)) : DataSub), Dd) :
+            Ino × DirCl × DataSub × backend.Data) g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+        imod Hmcl with -
+        have hp1 : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n d ∧
+            dataLeftHA jd cd (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n blank ∧
+            dataMsTie jd cd (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) ∧
+            (true = true →
+              dataWinH jd cd (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n) :=
+          ⟨dataGoneTie_mkdirS jd jm J cd h h2 hJ n x s d hgone, dataLeftHA_mkdirS jd jm J cd h h2 hJ n x s blank hL hJv,
+            dataMsTie_mkdirS jd jm J cd h h2 hJ x s hmt, fun _ => dataWinH_mkdirS jd jm J cd h h2 hJ n x s blank hL hJv⟩
+        have hWK : dataWinK jd cd (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n x :=
+          dataWinK_mkdirS jd jm J cd h (mkSnapH jm J s x h) h2 hJ n x blank hL
+            (mkSnapH_prem jm J s x h).1 (mkSnapH_prem jm J s x h).2
+        have hmcur : (mkSnapH jm J s x h).cur !! go!"snap" = some (.dir J) := by
+          dsimp only [mkSnapH, NamesH.log]
+          rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
+          simp
+        ihave Hcm := (DirCl.own_splitT jm _ go!"snap" (mkSnapH jm J s x h) h2).2 $$ [Ho He]
+        · iframe Ho He
+        ihave Hsr : iprop(dataSubRowF true
+            (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ)))) $$ [Hcm HJ1]
+        · simp only [dataSubRowF, dataSubClaims, ↓reduceIte]
+          iframe Hcm HJ1
+          ipureintro; rfl
+        imod dataDbFirstF_mkS c g blank jd cd jm (DirCl.split go!"snap" h h2)
+          (DirCl.split go!"snap" (mkSnapH jm J s x h) h2) J hJ n x Dd hWK (fun K hK => hJv K hK _) $$ Hdbf with Hdbf
+        ihave Hsnaps := dataSnapsW_eq c g false (m1 := DataSub.snapMade
+          (some (jm, DirCl.split go!"snap" h h2, none))) (m2 := false) rfl $$ Hsnaps
+        icases dataSnapsW_enter c g $$ Hsnaps with ⟨Hsnaps, Hq⟩
+        ihave Hsnaps := dataSnapsW_eq c g true (m1 := true) (m2 := DataSub.snapMade
+          (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ)))) rfl $$ Hsnaps
+        ihave Hbody := Hback $$ %true %cd
+          %(some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) %n %hp1 Hcdb Hsr Hcn Hdr2
+          Hdbf Hsnaps
+        imod Hcl $$ Hbody with -
+        imodintro
+        isplitl []
+        · iunfold dataLdS
+          iright
+          ipureintro
+          exact ⟨J, by simp [NamesH.log]⟩
+        · iexists hJ
+          iframe HJ2
+          isplitl [Hdr Hvw Hq]
+          · iunfold dataLdJS
+            iexists (mkSnapH jm J s x h)
+            iframe Hdr Hvw Hq
+            ipureintro; exact hmcur
+          · ipureintro
+            exact ⟨hJcur, hJnext⟩
+  · iintro !> %J
+    ihave H := dataProbeLendS c cl g γt jd cd jm h2 Dd Jv iv J $$ Hs
+    iexact H
+
+/-! ### The return (`bootstrapSnapshot`'s, hSS): the pin set and registered -/
+
+/-- (the return, D30 (1)) **Code's halves of `member` and `snap` discarded into the durable spine**: code's half of the
+data directory's claim on `member` (naming `jm`) and of the member directory's on `snap` (naming `js`), each with its
+crash promise at the committed bound `n` (both `mkdir`s committed below `n`, Go: bootstrap.go:67 and :243 at ffcd2bf6,
+`TouchDirAll`'s parent sync), become `osSpineDur jd [member, snap] js`, which `dataHalfKA` carries; the body keeps its
+own halves (own ½ beside a discarded fraction). -/
+theorem codeSpine_discard (jd jm js : Ino) (h1 h2 : NamesH) (n : Nat)
+    (hc1 : h1.cur !! go!"member" = some (.dir jm)) (hc2 : h2.cur !! go!"snap" = some (.dir js))
+    (hl1 : CrashLeaves h1 jd go!"member" (· = some (.dir jm)) n)
+    (hl2 : CrashLeaves h2 jm go!"snap" (· = some (.dir js)) n) :
+    ⊢ osCommitLb (GF := GF) n -∗ osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 -∗
+      osNames jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h2 ==∗
+      osSpineDur jd [go!"member", go!"snap"] js := by
+  iintro #Hlb H1 H2
+  imod crashK.osNames_persist jd (.only [go!"member"]) _ _ $$ H1 with #H1
+  imod crashK.osNames_persist jm (.only [go!"snap"]) _ _ $$ H2 with #H2
+  imodintro
+  rw [osSpineDur_cons]
+  iexists h1, jm
+  iframe H1
+  isplitr
+  · ipureintro; exact hc1
+  isplitr
+  · iunfold nameCrash; iexists n; iframe Hlb; ipureintro; exact hl1
+  rw [osSpineDur_cons]
+  iexists h2, js
+  iframe H2
+  isplitr
+  · ipureintro; exact hc2
+  isplitr
+  · iunfold nameCrash; iexists n; iframe Hlb; ipureintro; exact hl2
+  rw [osSpineDur_nil]
+  ipureintro; rfl
+
+/-- (the return) **The new snapshot directory carved with its `db` claim kept**: as `bootSnap.snapDir_carve`, but the
+claim on `db` is split off first and returned whole at its restricted history (the body's and code's halves of the
+row's `db` claim, `dataSubRowA`/`R0`), the snapshot names free in every crash (`snapFreeAll`) and the rest of the
+directory's names the program's right `snap.snapDirOwn`: `snapDir_initK`'s inputs. -/
+theorem snapDir_carveDb [FsNoErrAll] (R : Roots) (dd : GoString) (J : Ino) (q qc : Qp) (h : NamesH) (n : Nat)
+    (E : CoPset) (hE : ↑osShN ⊆ E) (hd : DirFits dd) (hcur : ∀ b, b ≠ go!"db" → h.cur !! b = none)
+    (hn : ∀ xe ∈ h.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n) :
+    ⊢ osInv (GF := GF) -∗ osSharedInv R -∗ osCommitLb n -∗
+      osPathS R (config.snapDirOf dd) (DFrac.own q) J -∗
+      osCallPerm (callKey R (config.snapDirOf dd)) qc -∗ osNames J (.except []) (DFrac.own 1) h ={E}=∗
+      osNames J (.only [go!"db"]) (DFrac.own 1) (h.restrict J (.only [go!"db"])) ∗
+      snapFreeAll (snap.snapDBPath (config.snapDirOf dd)) ∗
+      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf dd)) := by
+  have hfs := backend.theFs_eq GF
+  iintro #Hinv #Hsh #Hlb Hp Hc Hn
+  imod Fs.osNames_splitAt R J go!"db" h hE $$ Hsh Hn with ⟨Hdb, Hr⟩
+  have hnodup : (snap.allW64.map snap.snapDBName).Nodup := (List.nodup_cons.1 bootSnap.snapNames_nodup).2
+  have hnotdb : ∀ b ∈ snap.allW64.map snap.snapDBName, b ∉ [go!"db"] := by
+    intro b hb hm
+    rw [List.mem_singleton] at hm
+    subst hm
+    exact (List.nodup_cons.1 bootSnap.snapNames_nodup).1 hb
+  imod bootSnap.carveFree R (config.snapDirOf dd) J E hE n (snap.allW64.map snap.snapDBName)
+    [go!"db"] q qc (h.restrict J (.except [go!"db"])) hnodup hnotdb
+    (fun b hb => bootSnap.snapNames_ok hd b (List.mem_cons_of_mem _ hb))
+    (fun b => by
+      by_cases hb : b = go!"db"
+      · subst hb; exact restrictN_lookup_not _ _ _ (by simp [NameSet.Mem])
+      · show restrictN _ h.cur !! b = none
+        rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem, hb])]; exact hcur b hb)
+    (fun xe hxe b hb hw => by
+      obtain ⟨xe', hxe', h1, h2, -⟩ := bootSnap.ents_of_restrict hxe
+      rw [← h1]
+      exact hn xe' hxe' b (bootSnap.touch_not_snapName b (List.mem_cons_of_mem _ hb)) (h2 ▸ hw))
+    $$ Hinv Hsh Hlb Hp Hc Hr with ⟨Hl, %q', %qc', %h', Hp', Hc', Hn', %hc', %he'⟩
+  have hX : [go!"db"] ++ snap.allW64.map snap.snapDBName = snap.snapDirNames := rfl
+  rw [hX]
+  imod Fs.osNames_histCoh R J (.except snap.snapDirNames) (DFrac.own 1) h' hE $$ Hsh Hn'
+    with ⟨Hn', %hcoh⟩
+  have hnd : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h'.ents, xe.1 < n → K xe.1) → h'.valAfter J K b = none := by
+    intro b hb ht K hK
+    rw [bootSnap.valAfter_committed hcoh hb (fun xe hxe hw => by
+      obtain ⟨xe', hxe', h1, h2⟩ := he' xe hxe
+      obtain ⟨xe2, hxe2, h3, h4, -⟩ := bootSnap.ents_of_restrict hxe'
+      rw [← h1, ← h3]; exact hn xe2 hxe2 b ht (h4 ▸ h2 ▸ hw)) K hK]
+    exact hc' b
+  rw [BigSepL.bigSepL_map]
+  icases bootSnap.sepL_toMap (fun i => backend.fileFreeDurF (GF := GF) (child (config.snapDirOf dd) (snap.snapDBName i)))
+    snap.allW64 bootSnap.allW64_nodup $$ Hl with ⟨%F, %hF, HF⟩
+  simp only [snapFreeAll, backend.fileFreeDur, snap.snapDirOwn, snap.snapDirOwnAt, backend.onFs_some hfs]
+  try simp only [bootSnap.snapDBPath_child]
+  imodintro
+  iframe Hdb
+  isplitl [HF]
+  · iexists F
+    iframe HF
+    ipureintro
+    intro i
+    exact (hF i).2 (bootSnap.mem_allW64 i)
+  iexists J, h', config.snapDirOf dd, R, q', qc', n
+  iframe Hinv Hsh Hp' Hc' Hn' Hlb
+  ipureintro
+  refine ⟨rfl, (fun b hb ht K hK J' h => by rw [hnd b hb ht K hK] at h; cases h), fun b hb K hK hne => ?_⟩
+  by_cases ht : b = go!".touch"
+  · subst ht; decide
+  · exact absurd (hnd b hb ht K hK) hne
+
+/-- (window, the return) **The snapshot directory's pin set at `γk` and registered** (the handles' registry `dataHB`'s
+`pinSlot`): the registry's unset half (its set arm refuted by the body's unset half) and the body's go to the take
+(`compX_takeSnapMapG`, the caller's: it sets the pin and gives the snapshot map), the map to the invariant's
+allocation at `γk` (`snapDir_initK`, the caller's), whose handle the registry keeps. -/
+theorem dataPinReg (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) (E : CoPset) (hE : ↑dataHN ⊆ E)
+    (Q Qt : IProp GF) :
+    ⊢ inv dataHN (dataHB c cl g) -∗ dataPinNone GName g.γps -∗
+      (dataPinNone GName g.γps -∗ dataPinNone GName g.γps ={E \ ↑dataHN}=∗
+        dataPin g.γps γk ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ Qt) -∗
+      (ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ={E \ ↑dataHN}=∗ snapHandle c cl g γk ∗ Q) ={E}=∗
+      dataPin g.γps γk ∗ Q ∗ Qt := by
+  iintro #Hinv Hn Htake Hinit
+  imod inv_acc hE $$ Hinv with ⟨Hb, Hcl⟩
+  iunfold dataHB at Hb
+  icases Hb with ⟨Hps, Hr1, Hr2⟩
+  iunfold pinSlot at Hps
+  icases Hps with (>Hn2 | Hx)
+  · imod Htake $$ Hn Hn2 with ⟨#Hp, Ha, HQt⟩
+    imod Hinit $$ Ha with ⟨#Hh, HQ⟩
+    imod Hcl $$ [Hr1 Hr2] with -
+    · inext
+      iunfold dataHB
+      iframe Hr1 Hr2
+      iunfold pinSlot
+      iright
+      iexists γk
+      iframe Hp Hh
+    imodintro
+    iframe Hp HQ HQt
+  · imod later_exists_except0 $$ Hx with ⟨%x, Hx⟩
+    icases Hx with ⟨>Hp, -⟩
+    unfold dataPin dataPinNone
+    icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hn with %hh
+    cases hh
+
+/-- (the return) **The window's `db` row out of the window at the restricted history**: once every writer of `db` is
+below `n`, the window's tie (at crashes keeping the `mkdir`) is `dbTie` at `db`'s restriction (read at the crash keeping
+everything, which keeps the `mkdir`). -/
+theorem dbKeepFSX_ret (x : Nat) (js : Ino) (hs : NamesH) (n0 n : Nat) (blank : Bool) (D : bbolt.Data)
+    (hw : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n) :
+    dbKeepFSX (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n0 blank D ⊢
+      dbKeepFS (G := hG.goose_globalGS) (L := hG.goose_localGS) js (hs.restrict js (.only [go!"db"])) n blank D := by
+  unfold dbKeepFS dbKeepFSX
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hrest⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok Hrest
+  ipureintro
+  intro K hK i hf
+  rw [valAfter_db_ret hs js K n hw hK] at hf
+  exact ht (fun _ => True) trivial (fun _ _ _ _ _ => trivial) i hf
+
+/-- (the return) The window's `db` row leaves the window at `db`'s restriction and the bound `n`. -/
+theorem dataDbFirstF_ret (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl)
+    (js : Ino) (hs : NamesH) (n0 n : Nat) (Dd : backend.Data)
+    (hw : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n) :
+    dataDbFirstF (GF := GF) true c g blank jd cd (some (jm, cm, some (js, hs))) n0 Dd ⊢
+      dataDbFirstF false c g blank jd cd (some (jm, cm, some (js, hs.restrict js (.only [go!"db"])))) n Dd := by
+  simp only [dataDbFirstF, dataDbFirst]
+  iintro ⟨%x, -, Hk, Hr⟩
+  ihave Hk := dbKeepFSX_ret x js hs n0 n blank Dd hw $$ Hk
+  iframe Hk Hr
+  ipureintro
+  unfold dbDurOk dbWritesBelow
+  refine Or.inl ?_
+  intro xe hxe hwr
+  obtain ⟨xe', hxe', h1, h2, -⟩ := bootSnap.ents_of_restrict hxe
+  rw [← h1]
+  exact hw xe'.1 xe'.2.1 xe'.2.2 hxe' (h2 ▸ hwr)
+
+/-- (the return) The body's half of the claims below `jd`: the window's (half of `js`'s whole claim) given, route
+(A)'s at `db`'s claim taken back. -/
+theorem dataSubRowF_ret (jm : Ino) (cm : DirCl) (js : Ino) (hs hd : NamesH) :
+    dataSubRowF (GF := GF) true (some (jm, cm, some (js, hs))) ⊢
+      cm.own jm (1 : Qp).half ∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗
+      (cm.own jm (1 : Qp).half -∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hd -∗
+        dataSubRowF false (some (jm, cm, some (js, hd)))) := by
+  simp only [dataSubRowF, dataSubClaims, dataSubRowA, ↓reduceIte, Bool.false_eq_true]
+  iintro ⟨-, Hc, Hj⟩
+  iframe Hc Hj
+  iintro Hc Hd
+  iframe Hc Hd
+
+theorem dataSnapsW_trueE (c : DataN) (g : DataG) (m : Bool) :
+    dataSnapsW (GF := GF) c g true m ⊢ dataPinQ g.γps := by
+  simp only [dataSnapsW, ↓reduceIte]
+  exact .rfl
+
+/-- (the return) The images' row out of the window: the pin set at the token's name, and the token. -/
+theorem dataSnapsW_set (c : DataN) (g : DataG) (γk : GName) :
+    dataPin (GF := GF) g.γps γk ∗ token γk ⊢ dataSnapsW c g false true := by
+  simp only [dataSnapsW, dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+  iintro ⟨Hp, Ht⟩
+  iexists γk
+  iframe Hp Ht
+
+/-- (window, the return; hSS, D29/D30/D31) **`bootstrapSnapshot`'s return, at the store**: the window's row leaves the
+window. The store opened, code's token `dataLdJS` agreed with the body's row (the window forced by its quarter of the
+unset pin, `dataSnapsW_q`), `member`'s `snap` claim agreed with code's (`hm'`, the call's post); the two halves of the
+snapshot directory's whole claim joined and carved (`snapDir_carveDb`: `db`'s claim kept, halved between the body and
+code, `R0`); a token `γk` allocated, the two quarters of the unset pin joined (`dataPinQ_join`), the pin set and the
+snapshot map taken (the caller's `take`, `compX_takeSnapMapG`) and the snapshot directory's invariant allocated at
+`dataImgG`/`dataRmG` and registered (`dataPinReg`, `snapDir_initK`); the body closed at `w := false`, the row's `js`
+history `db`'s restriction, the commit bound `n` (the ties read at the crash keeping everything: `dataLeftHA_ret`,
+`dataGoneTie_ret`, `dbKeepFSX_ret`; their premises the call's commit bound past every entry of `jd`'s and `jm`'s
+claims, D31, and C1 (a)), and `dataSnapsB … true`. Code gets back the view, `snap`'s claim, the take's output, the
+persistent pin, the open handle `snapDirInvH`, its half of the row state and its half of `db`'s claim. -/
+theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd : Ino) (cd : DirCl)
+    (jm : Ino) (h2 : NamesH) (Dd : backend.Data) (Jv iv js : Ino) (hs hm' : NamesH) (n : Nat) (q qp qc : Qp)
+    (Qt : IProp GF) (hd : DirFits c.dd)
+    (hcd : ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hh2 : ∀ y e E, (y, e, E) ∈ h2.ents → y < n)
+    (hhm : ∀ y e E, (y, e, E) ∈ hm'.ents → y < n)
+    (hw : ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b → xe.1 < n)
+    (hcur : ∀ b, b ≠ go!"db" → hs.cur !! b = none) :
+    ⊢ isDataStore c cl g γt -∗ notCrashed -∗ osInv -∗ osCommitLb n -∗
+      dataLdJS g jd cd jm h2 Dd Jv iv js hs -∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hs -∗
+      osNames jm (.only [go!"snap"]) (DFrac.own q) hm' -∗
+      osPathS c.R (config.snapDirOf c.dd) (DFrac.own qp) js -∗
+      osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc -∗
+      (∀ γk : GName, notCrashed -∗ dataPinNone GName g.γps -∗ dataPinNone GName g.γps ={(⊤ \ ↑dataN) \ ↑dataHN}=∗
+        notCrashed ∗ dataPin g.γps γk ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ Qt) ={⊤}=∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗ Qt ∗
+      ∃ γk : GName, dataPin g.γps γk ∗
+        snapDirInvH (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm' h2,
+          some (js, hs.restrict js (.only [go!"db"]))) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
+        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.only [go!"db"])) := by
+  iintro #Hs Hnc #Hinv #Hlb HLd Hjs Hm Hp Hc Htake
+  ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
+  ihave #Hreg : inv dataHN (dataHB c cl g) $$ [Hs]
+  · iunfold isDataStore at Hs; icases Hs with ⟨-, HH⟩; iunfold dataH at HH; icases HH with ⟨-, Hr⟩; iexact Hr
+  iunfold dataLdJS at HLd
+  icases HLd with ⟨%hm, Hdr, Hvw, %hmJ, Hq⟩
+  imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+  icases dataFirst_openW c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %nb, %Ddb, %w, %hp, Hcdb, Hsr, -, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨e1, e2, e3, e4⟩ := hxe
+  subst jdb cdb msb Ddb
+  obtain ⟨hgone, hL, hmt, -, -, -, -⟩ := hp
+  icases dataSnapsW_q c g w (m := DataSub.snapMade (some (jm, DirCl.split go!"snap" hm h2, some (js, hs)))) rfl
+    $$ Hq Hsnaps with ⟨%hw1, Hq, Hsnaps⟩
+  subst hw1
+  -- the body's claims: `member`'s `snap` agreed with code's, half of `js`'s whole claim
+  icases dataSubRowF_ret jm (DirCl.split go!"snap" hm h2) js hs (hs.restrict js (.only [go!"db"])) $$ Hsr
+    with ⟨Hcm, Hjsb, Hsr⟩
+  icases (DirCl.own_splitT jm _ go!"snap" hm h2).1 $$ Hcm with ⟨Hm1, Hm2⟩
+  icases Fs.osNames_agree jm (.only [go!"snap"]) _ _ hm' hm $$ Hm Hm1 with %he
+  subst he
+  ihave Hcm := (DirCl.own_splitT jm _ go!"snap" hm' h2).2 $$ [Hm1 Hm2]
+  · iframe Hm1 Hm2
+  -- the snapshot directory's whole claim, carved
+  have hsN := (Fs.osNames_frac (GF := GF) js (.except []) (1 : Qp).half (1 : Qp).half hs).2
+  rw [Qp.half_add_half] at hsN
+  ihave Hj := hsN $$ [Hjs Hjsb]
+  · iframe Hjs Hjsb
+  imod snapDir_carveDb c.R c.dd js qp qc hs n ((⊤ : CoPset) \ ↑dataN) osShN_sub_noDataT hd hcur hw
+    $$ Hinv Hsi Hlb Hp Hc Hj with ⟨Hdb, Hfree, Hown⟩
+  have hdN := (Fs.osNames_frac (GF := GF) js (.only [go!"db"]) (1 : Qp).half (1 : Qp).half
+    (hs.restrict js (.only [go!"db"]))).1
+  rw [Qp.half_add_half] at hdN
+  icases hdN $$ Hdb with ⟨Hdb1, Hdb2⟩
+  -- the pin set at a new token, the map taken, the invariant allocated and registered
+  ihave Hsnaps := dataSnapsW_trueE c g _ $$ Hsnaps
+  ihave Hn := dataPinQ_join g.γps $$ [Hq Hsnaps]
+  · iframe Hq Hsnaps
+  imod token_alloc (GF := GF) with ⟨%γk, Htok⟩
+  have hHN : (↑dataHN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataN :=
+    fun x hx => Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => dataN_dataHN x ⟨hn, hx⟩⟩
+  imod dataPinReg c cl g γk ((⊤ : CoPset) \ ↑dataN) hHN
+    (snapDirInvH (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g)) iprop(notCrashed ∗ Qt)
+    $$ Hreg Hn [Htake Hnc] [Hown Hfree] with ⟨#Hpin, #Hh, Hnc, HQt⟩
+  · iintro Hn1 Hn2
+    imod Htake $$ %γk Hnc Hn1 Hn2 with ⟨Hnc, Hp, Ha, HQt⟩
+    imodintro
+    iframe Hp Ha Hnc HQt
+  · iintro Ha
+    imod snapDir_initK (config.snapDirOf c.dd) c.γd γk (dataImgG c cl g) (dataRmG c g) _ $$ Hown Hfree Ha
+      with ⟨%γl, %γh, #Hi, #Ho⟩
+    imodintro
+    isplitr
+    · iunfold snapHandle; iexists γl, γh; iexact Hi
+    · iunfold snapDirInvH; iexists γk, γl, γh; iframe Hi Ho
+  -- the body closed out of the window
+  have hwdb : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n :=
+    fun y e E hy hwr => hw (y, e, E) hy go!"db" (by decide) hwr
+  have hcm : ∀ c ∈ (DirCl.split go!"snap" hm' h2).hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n := by
+    intro c hc y e E he
+    simp only [DirCl.hs, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl
+    · exact hhm y e E he
+    · exact hh2 y e E he
+  imod ghostVar_update_halves ((jd, cd, (some (jm, DirCl.split go!"snap" hm' h2,
+      some (js, hs.restrict js (.only [go!"db"]))) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data)
+    g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+  ihave Hsr := Hsr $$ Hcm Hdb1
+  ihave Hdbf := dataDbFirstF_ret c g blank jd cd jm (DirCl.split go!"snap" hm' h2) js hs nb n Dd hwdb $$ Hdbf
+  ihave Hsnaps := dataSnapsW_set c g γk $$ [Htok]
+  · iframe Hpin Htok
+  have hp' : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
+        n d ∧
+      dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) n blank ∧
+      dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) ∧
+      (false = true → dataWinH jd cd
+        (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) n) :=
+    ⟨dataGoneTie_ret hcd hcm hwdb hgone, dataLeftHA_ret hcd hcm hwdb hL, dataMsTie_hs hmt, fun h => by cases h⟩
+  have hsm : true = DataSub.snapMade
+      (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) := rfl
+  ihave Hsnaps := dataSnapsW_eq c g false hsm $$ Hsnaps
+  ihave Hbody := Hback $$ %false %cd
+    %(some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
+    %n %hp' Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps
+  imod Hcl $$ Hbody with -
+  imodintro
+  iframe Hnc Hvw Hm HQt
+  iexists γk
+  iframe Hpin Hh Hdr Hdb2
+
+end iris
+
+end Robust
+end EtcdGrove
+end Perennial
+
+end

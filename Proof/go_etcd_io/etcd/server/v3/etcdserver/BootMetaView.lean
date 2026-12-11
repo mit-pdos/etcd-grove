@@ -165,14 +165,15 @@ theorem metaReader_gate (r : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IPro
 
 /-- `metaReadTx` with the gate in the reader's token: `RLock` takes `RT ∗ G` (`G` kept with the locked
 read's token), `RUnlock` gives it back. -/
-theorem metaReadTx_gate (rt : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IProp GF) (RT G : IProp GF) :
-    metaLend E V V' G ⊢ metaReadTx rt E V' RT -∗ metaReadTx rt E V iprop(RT ∗ G) := by
+theorem metaReadTx_gate (rt : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IProp GF) (RT G : IProp GF)
+    {ViewR : Option (w64 × w64) → IProp GF} :
+    metaLend E V V' G ⊢ metaReadTx rt E V' RT ViewR -∗ metaReadTx rt E V iprop(RT ∗ G) ViewR := by
   iintro #HL Htx
   iunfold metaReadTx at Htx
   icases Htx with #Htx
   iunfold metaReadTx
   iintro !> %Φ !> ⟨HRT, HG⟩ HΦ
-  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HRU⟩
+  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HrR, #HRU⟩
   iapply HΦ
   iexists iprop(Tok ∗ G)
   isplitl [HTok HG]
@@ -182,6 +183,9 @@ theorem metaReadTx_gate (rt : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IPr
   isplitr
   · iintro !>
     iapply svRangeSpec_frame $$ Hsv
+  isplitr
+  · iintro !>
+    iapply metaRangeSpecR_frame $$ HrR
   iintro !> %Φ' !> ⟨HTok, HG⟩ HΦ'
   wp_apply HRU $$ [$HTok] as HRT
   iapply HΦ'
@@ -189,8 +193,9 @@ theorem metaReadTx_gate (rt : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IPr
 
 /-- **`isMetaBackend` with the gate in the tokens** (generic): a backend whose `ReadTx` reads the lent view
 `V'` reads the pure view `V` for the tokens with `G` added. -/
-theorem isMetaBackend_gate (b : GoInterface) (E : CoPset) (V V' : MetaCI → IProp GF) (RT BL G : IProp GF) :
-    metaLend E V V' G ⊢ isMetaBackend b E V' RT BL -∗ isMetaBackend b E V iprop(RT ∗ G) iprop(BL ∗ G) := by
+theorem isMetaBackend_gate (b : GoInterface) (E : CoPset) (V V' : MetaCI → IProp GF) (RT BL G : IProp GF)
+    {ViewR : Option (w64 × w64) → IProp GF} :
+    metaLend E V V' G ⊢ isMetaBackend b E V' RT BL ViewR -∗ isMetaBackend b E V iprop(RT ∗ G) iprop(BL ∗ G) ViewR := by
   iintro #HL Hm
   iunfold isMetaBackend at Hm
   icases Hm with ⟨%bi, %Hb, #HR⟩
@@ -240,6 +245,32 @@ theorem pureMeta_open_eq (m0 : MetaCI) (E : CoPset) :
   imod Hcl with -
   imodintro
   itrivial
+
+/-- (4(b) G2) **`ReadConsistentIndex` over the pure view at a pair with a non-zero index returns that pair**
+(`readCIAU` reads `m0` twice; the zero-index branch is refuted by `h0`): the catch-up kit's `CIf m := ⌜m = m0⌝`. -/
+theorem pureMeta_readCIAU_eq (m0 : MetaCI) (h0 : m0.1 ≠ W64 0) (E : CoPset) :
+    ⊢ readCIAU (GF := GF) E (pureMeta m0) (fun m => iprop(□ ⌜m = m0⌝)) := by
+  unfold readCIAU readAU
+  iapply fupd_mask_intro (show E ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)
+  iintro Hcl
+  iexists m0
+  isplitr
+  · ipureintro; rfl
+  iintro -
+  imod Hcl with -
+  imodintro
+  simp only [h0, ↓reduceIte]
+  iapply fupd_mask_intro (show E ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)
+  iintro Hcl
+  iexists m0
+  isplitr
+  · ipureintro; rfl
+  iintro -
+  imod Hcl with -
+  imodintro
+  imodintro
+  ipureintro
+  rfl
 
 /-- **The pure view's opener, as `schema.Validate.spec` takes it** (`metaViewOpen`). -/
 theorem pureMeta_viewOpen (m0 : MetaCI) (E : CoPset) :

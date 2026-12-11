@@ -419,7 +419,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iunfold bkImgAny at Himg
   icases Himg with ⟨%i, %A, %m, #Hi⟩
   iunfold bkImg at Hi
-  icases Hi with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
+  icases Hi with ⟨#Hlb, %hp, #Hmv, #Hrk, #Hconf, #Hrow⟩
   have hidx : metaIdxOf D = i := metaIdxOf_encMeta (bkImage.bkImgRest_ci hp.2.1)
   rw [hidx] at hc hf hpf
   iunfold memberCrash.memberDurOut at Hdo
@@ -492,6 +492,10 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       iexists u
       iapply (mvcc.api.mvccImage_gen G L L' D _ _ u).1
       iexact Hu
+    isplitr
+    · iapply (show rkCert (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl (metaRaftTermOf D) ⊢
+        rkCert (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl (metaRaftTermOf D) from .rfl)
+      iexact Hrk
     iapply (show confRowW (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl i D m ⊢
       confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i D m from .rfl)
     iexact Hrow

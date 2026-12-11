@@ -57,7 +57,10 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : 
     (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
     acTok K (ciEff B.γ st.k) ∗
     srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
-    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ ⌜C.rn.t0 ≠ W64 0 → rtm ≠ W64 0⌝) ∗
+    -- (keepfix (c) step 2, 2026-12-10) with its facts (`srvRtMirror`: at least the restart's term, its
+    -- witness, its certificate of the current backend's opened index)
+    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ ⌜C.rn.t0 ≠ W64 0 → rtm ≠ W64 0⌝ ∗
+      srvRtMirror C.γr.raft.raft.cl B.γ.m0.1 C.rn.t0 rtm) ∗
     ciLoadSup C.γr.raft.raft.cl B.γ st ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
       uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
@@ -91,6 +94,8 @@ abbrev EtcdServer.applyAll.specSnapL (lent : Option (SrvLent GF)) : Prop :=
   ¬ clusterNoSnap γr.raft.raft.cl →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ciRaftTerm γ.ci rtm ∗
+      -- (keepfix (c) step 2, 2026-12-10) its facts (`srvRtMirror`)
+      □ srvRtMirror γr.raft.raft.cl γ.m0.1 γn.t0 rtm ∗
       isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
       taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
       taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -130,7 +135,10 @@ abbrev EtcdServer.applyAll.specSnapL (lent : Option (SrvLent GF)) : Prop :=
       ∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
         (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
         ⌜beSucc γ E γ' E'⌝ ∗
-        ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr A' ∗
+        ciRaftTerm γ'.ci (rtMax rtm rt) ∗
+        -- (keepfix (c) step 2) its facts at the new backend's opened index
+        srvRtMirror γr.raft.raft.cl γ'.m0.1 γn.t0 (rtMax rtm rt) ∗
+        monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr A' ∗
         srvRLogLb γr.raft A' ∗
         epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
         epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
@@ -155,6 +163,23 @@ theorem EtcdServer.applyAll.specSnapL_none (h : EtcdServer.applyAll.specSnapM (G
 named on #92; see the file header): `specSnapL` at `some L`. -/
 abbrev EtcdServer.applyAll.specSnapCrash (L : SrvLent GF) : Prop :=
   EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG) (some L)
+
+/-- (P17 merge) `srvSnapDisk_of_RO` at the start mode's bundle (`srvSnapROLent`): the disk side reads only the storage
+row, which `srvSnapROL` keeps at any removal fact. -/
+theorem srvSnapDisk_of_ROLent (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γm : GName) (Er : RNEnv GF) (γn : RNNames GF) :
+    srvSnapROLent (GF := GF) lent s ci E γr γm ∗ isRaftNode Er γn (srvRAddr s) ⊢ srvSnapDisk s γr := by
+  cases lent with
+  | none => exact srvSnapDisk_of_RO s ci E γr γm Er γn
+  | some L =>
+    unfold srvSnapROLent
+    iintro ⟨#Hro, #Hrn⟩
+    iunfold srvSnapROL at Hro
+    icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
+      #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, -⟩
+    iunfold srvSnapDisk
+    iexists stp
+    iframe HSt
 
 end defs
 

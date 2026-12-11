@@ -1,0 +1,59 @@
+package cindex
+
+import (
+	"testing"
+
+	betesting "go.etcd.io/etcd/server/v3/storage/backend/testing"
+	"go.etcd.io/etcd/server/v3/storage/schema"
+)
+
+// TestRaftTermKeyNeverZero (cindex2, law 3's rt = 0 question): a save at raft term 0 (a restart's
+// boot window before bootstrap.go:724's SetRaftTerm, e.g. bootstrapBackend's ForceCommit) writes the
+// consistent index but not the raft-term key, so the key never holds raft term 0: it keeps the tag
+// of the last save at a non-zero term, and catch-up (bootstrap.go:768-770) reads either that
+// (index, rt != 0) or a tag that differs from ci (refused).
+func TestRaftTermKeyNeverZero(t *testing.T) {
+	be, _ := betesting.NewDefaultTmpBackend(t)
+	defer betesting.Close(t, be)
+	tx := be.BatchTx()
+	tx.Lock()
+	schema.UnsafeCreateMetaBucket(tx)
+	tx.Unlock()
+
+	read := func() (uint64, uint64, uint64, bool) {
+		tx.Lock()
+		defer tx.Unlock()
+		idx, _ := schema.UnsafeReadConsistentIndex(tx)
+		ri, rt, ok := schema.UnsafeReadConsistentIndexRaftTerm(tx)
+		return idx, ri, rt, ok
+	}
+	save := func(ci ConsistentIndexer) { tx.Lock(); ci.UnsafeSave(tx); tx.Unlock() }
+
+	// A member applies through 5 at raft term 3; the backend commits.
+	ci := NewConsistentIndex(be)
+	ci.SetRaftTerm(3)
+	ci.SetConsistentIndex(5, 2)
+	save(ci)
+	if idx, ri, rt, ok := read(); idx != 5 || !ok || ri != 5 || rt != 3 {
+		t.Fatalf("after the apply's save: index %d, key (%d, %d) ok %v", idx, ri, rt, ok)
+	}
+
+	// Restart: a fresh cindex loads 5 at raft term 0 and the boot window commits (ForceCommit).
+	ci2 := NewConsistentIndex(be)
+	if got := ci2.ConsistentIndex(); got != 5 {
+		t.Fatalf("loaded %d", got)
+	}
+	save(ci2)
+	if idx, ri, rt, ok := read(); idx != 5 || !ok || ri != 5 || rt != 3 {
+		t.Fatalf("after the boot-window save at raft term 0: index %d, key (%d, %d) ok %v", idx, ri, rt, ok)
+	}
+
+	// Even an index moved at raft term 0 (not etcd's boot path) leaves the key at its old tag, never rt 0.
+	ci2.SetConsistentIndex(7, 2)
+	save(ci2)
+	idx, ri, rt, ok := read()
+	if idx != 7 || !ok || ri != 5 || rt != 3 {
+		t.Fatalf("after a save of 7 at raft term 0: index %d, key (%d, %d) ok %v", idx, ri, rt, ok)
+	}
+	t.Logf("index %d, raft-term key (%d, %d): tag != index, catch-up refuses (bootstrap.go:769)", idx, ri, rt)
+}

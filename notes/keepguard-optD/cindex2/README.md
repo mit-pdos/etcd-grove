@@ -23,3 +23,11 @@ Go tests kept as text (they use the fork's internal packages, so they run inside
   answered `(true, nil)`, every image losing one sector, a pair of sectors or a suffix of sectors after `Create`'s
   records (whole sectors, configuration C) answers `(true, nil)` or an error, never `(false, nil)`. PASS at `ffcd2bf`
   (2026-12-10, go1.27.3).
+
+## Lesson: reach checks walk what the implementation touches (coordinator-E, #84 7587625146)
+
+GAP-B's (a1) (a persistent result in `backend.Snapshot`'s observation) was approved on a reach check of the two spec
+names only (`backend.backend.Snapshot.spec`, `mvcc.api.mvccImage_snapshot.law`: no axiom). Its implementation had to
+change the backend's commit invariant (`obsWand`, `regTok`, `regEntry`, inside `isBackend`), which 28 axioms reach (per-group walk by
+declaration name). It was dropped for (a2). Before proposing a change as internal, walk every definition the
+implementation will touch (the invariants a spec's proof stores its parameters in), not just the spec names.

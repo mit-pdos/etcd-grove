@@ -6,6 +6,7 @@ hard state's term. Lean-first.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CatchUpGraceful
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalRead
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
@@ -110,8 +111,8 @@ theorem bootstrapWALFromSnapshot.wp_proof
     (hGT : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) := by
-  intro inj cfg bp bdq bb sdq so a id cid σ Hs qp E View RT BL ci γ P rt hF hU hD hN hA hC hP hci
-  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfiles, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, #HPm⟩
+  intro inj cfg bp bdq bb sdq so a id cid σ Hs qp E View RT BL ci γ P rt R hF hU hD hN hA hC hP hci
+  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfiles, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, HPm⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -135,7 +136,7 @@ theorem bootstrapWALFromSnapshot.wp_proof
     iexact Hhs
   (try wp_auto)
   -- `bwal.catchUpWithBackend(cfg, be.be)`: the backend is not ahead of the read
-  wp_apply (hCU cfg «$r0_ptr» (DFrac.own 1) (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) σ.hs
+  wp_apply (bootstrappedWAL.catchUpWithBackend.spec_le hCU a inj cfg «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) σ.hs
       bb.be' E View RT BL) $$ [«$r0» HRT] as ⟨Hbw, -, HRT⟩
   · simp only
     iframe «$r0» HRT Hst Hbe Hacc
@@ -177,8 +178,12 @@ theorem bootstrapWALFromSnapshot.wp_proof
   try wp_auto
   rw [hci]
   try wp_auto
-  wp_apply (hSRT ci γ P rt σ.hs.Term') $$ [Hrt] as Hrt
-  · iframe HisCI Hrt HPm
+  wp_apply (hSRT ci γ P rt σ.hs.Term' iprop(RT ∗ R)) $$ [Hrt HPm HRT] as ⟨Hrt, HRT, HR⟩
+  · iframe HisCI Hrt
+    iintro %k %t HP
+    imod HPm $$ %k %t HRT HP with ⟨HP', HRT, HR⟩
+    imodintro
+    iframe HP' HRT HR
   try wp_auto
   -- the records back
   ihave Hbw : («$r0_ptr» ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp : IProp GF)
@@ -195,7 +200,7 @@ theorem bootstrapWALFromSnapshot.wp_proof
     simp only [TypedPointsto.typedPointstoDef, hci]
     iframe
   iapply HΦ
-  iframe Hbw Hbp Hsnap HRT Hrt Harea Hmp Hst
+  iframe Hbw Hbp Hsnap HRT Hrt HR Harea Hmp Hst
   iexists σr, esL
   iframe Hesl Hents Hreo
   simp only [walSrvP]

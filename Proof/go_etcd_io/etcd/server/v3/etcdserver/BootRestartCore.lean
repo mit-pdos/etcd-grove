@@ -202,12 +202,14 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
       bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem
         (membership.memUrls (restModel (W64 0) γ.boot L).mem) ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
+      -- (keepfix (c) step 2, T4) the hard state's term certifies its commit (`bootOkRK`'s `HrtC`)
+      (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories, which the core keeps
       srvRestartDirs cfg.DataDir' ⊢
     |={⊤}=> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hdirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, #HrtC, Hnew, Hdirs⟩
   ihave Hwal := hReo cfg a id cid bw.w' σ σr Hs s qp hadir hσ hia hca $$ [Hreo Harea]
   · iframe Hreo Harea
   imod Hwal
@@ -224,7 +226,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     exact memUrls_dir_of_sorted _ ps dir hsort hdir
   ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hM hps hid
     hrm hcs hD hi Lk Ir $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hdirs]
-  · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hdirs; iframe #
+  · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe HrtC Hnew Hdirs; iframe #
     iunfold bootClusterDoneR
     iframe Hvcn HclBe Hmem Hcl Hrc Hrcu Hcid Hclg
     ipureintro; exact Hclnn

@@ -65,7 +65,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       memberCrash.memberClusterFacts C ∗
       ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
         compMemOut (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf n.γnm n.γhw n.γds ∗
-        (∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
+        (∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
         compIdsK C id N.c.γd n.γbn L ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c (P.cl.at N.γkb) n.g d ph) ∗ dataH N.c (P.cl.at N.γkb) n.g ∗
         P.srvK L N n ∗ token (GF := GF) n.γs := by
@@ -91,7 +91,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iunfold walStore at Hws
   imod inv_acc CoPset.subseteq_top $$ Hws with ⟨Hi, Hclose⟩
   imod Hi with Hi
-  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
+  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
   · icases Hi with (⟨%w, -, Hrep⟩ | ⟨-, Htw'⟩)
     · iframe Htw; iexists w; iexact Hrep
     · iexfalso; iapply token_exclusive $$ Htw Htw'
@@ -217,35 +217,32 @@ directory's call permission's half) crash the store's representation to `walRepC
 `walRep_crash` does the rest: the closed representation at a `walAbsCrash` successor, or, for the born open arm whose
 history is lent to raft (decision (c)), the lent arm handed back with the crash view (`WalBornCrash.lean`'s
 `walRepR_born_crash`'s input, the callback `rnDurK_crash.law` takes; `walRepR_born_rnDurK` composes them). -/
-theorem compCrash_walOpen (a : WalA GF) (γk γhw γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a) (W' : WalFs.WalGS GF)
-    (w : WalAbs) :
+theorem compCrash_walOpen (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a)
+    (W' : WalFs.WalGS GF) (w : WalAbs) :
     letI := h.ext; letI := h.semOk; letI := h.has
-    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw γnm γds w ∗ WalFs.walCrashWal h.W W' ∗
+    Perennial.EtcdGrove.Robust.walHdlCur γhw γhw2 h ∗ walRepR a γk γhw γhw2 γnm γds w ∗ WalFs.walCrashWal h.W W' ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       (∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w') ∨
       (∃ (md : WalMeta) (m : Nat), ⌜∃ H, w = .made md H m⌝ ∗
         Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
         Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half) := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro ⟨#Hs, Hr, Hcw, Hu, Hc⟩
+  iintro ⟨Hcur, Hr, Hcw, Hu, Hc⟩
   iunfold walRepR at Hr
-  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩ | Hf)
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp, -⟩ | ⟨%h', Hcur', %ha', Hrep⟩ | ⟨Hf, -⟩)
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walHdl_QS γhw h
-    isplitl [Hp]
-    · iexact Hp
-    · iexact Hs
+    iapply Perennial.EtcdGrove.Robust.walHdlCur_Q γhw γhw2 h $$ [Hp Hcur]
+    iframe Hp Hcur
   rotate_left
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds w h
-    isplitr
-    · iexact Hs
-    · iexact Hf
-  · ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
-    · isplitr
-      · iexact Hs
-      · iexact Hs'
+    iunfold Perennial.EtcdGrove.Robust.walHdlCur at Hcur
+    icases Hcur with (⟨#Hs, -⟩ | ⟨%h0, #Hs, -⟩)
+    · iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds w h $$ [Hs Hf]; iframe Hs Hf
+    · iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds w h0 $$ [Hs Hf]; iframe Hs Hf
+  · ihave %he := Perennial.EtcdGrove.Robust.walHdlCur_SS γhw γhw2 h h' (ha.trans ha'.symm) $$ [Hcur Hcur']
+    · iframe Hcur Hcur'
     subst he
+    ihave Hrep := Perennial.EtcdGrove.Robust.walRepK_rep γk γhw2 h w $$ Hrep
     iapply walRep_crash h W' w
     iframe Hcw Hrep Hu Hc
 
@@ -713,8 +710,8 @@ theorem dataBodyAt_rootF (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
   cases ph with
   | first =>
     unfold dataBodyAt
-    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, Hd, -⟩ | HL)
-    · iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
+    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, -, -, -, -, Hd, -⟩ | HL)
+    · iunfold Perennial.EtcdGrove.Robust.dataDirsF at Hd
       icases Hd with ⟨%hd, -⟩
       ipureintro; exact ⟨jd, hd.1⟩
     · iunfold Perennial.EtcdGrove.Robust.dataFirstLeft at HL

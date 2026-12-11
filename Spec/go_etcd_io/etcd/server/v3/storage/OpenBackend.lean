@@ -77,7 +77,7 @@ abbrev storage.OpenBackend.spec : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
-      newPostKM γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
+      newPostKMIn γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
       -- (2026-11-04, R2b-3c part 2, the user's approval) the backend's file is the configuration's
       -- backend path
       bFile γ (config.backendPathOf cfg.DataDir') ∗

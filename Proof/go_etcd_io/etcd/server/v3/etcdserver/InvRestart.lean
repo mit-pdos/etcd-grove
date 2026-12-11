@@ -442,18 +442,23 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
 some witnesses: the raft state `S`, the WAL's records `σ`, the consistent index `i`, the applied log
 `A`, the backend file's data `D`, the membership `m` at `i` and the storage registry `M`). (Restart
 S6, 2026-11-13: the body moved verbatim into `srvDiskImageAt`, so that a restart's `NewServer.specR`
-names the witnesses; the meaning is unchanged.) -/
+names the witnesses; the meaning is unchanged.) (keepfix (c) step 2, amendment 3) And the stopped backend's raft-term
+key certified (`rkCert`): its only writer saves a certified non-zero raft term (schema/cindex.go:83-86), or it is the
+opened one, certified at the open. -/
 def srvDiskImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IProp GF :=
   iprop(∃ (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel)
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
-    srvDiskImageAt γ ρ id dd S σ i A D m M)
+    srvDiskImageAt γ ρ id dd S σ i A D m M ∗
+    -- (keepfix (c) step 2, amendment 3, E #84 7586153844) the stopped backend's raft-term key certified
+    -- (`NewServer.specR`'s premise; `srvDiskImageAt` unchanged)
+    rkCert γ.cl (metaRaftTermOf D))
 
 /-- The image records the raft names it is at (`ρ.rd.raft.raft = γ`). -/
 theorem srvDiskImage_raft (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) :
     srvDiskImage (GF := GF) γ ρ id dd ⊢ ⌜ρ.rd.raft.raft = γ⌝ ∗ srvDiskImage γ ρ id dd := by
   refine (persistent_entails_left ?_).trans sep_comm.1
   unfold srvDiskImage srvDiskImageAt
-  iintro ⟨%S, %σ, %i, %A, %D, %m, %M, -, -, %Hρ, -⟩
+  iintro ⟨%S, %σ, %i, %A, %D, %m, %M, ⟨-, -, %Hρ, -⟩, -⟩
   ipureintro; exact Hρ.1
 
 /-- **The server `s`'s data directory is `dd`, its WAL in `dd`'s dedicated WAL directory**
@@ -906,6 +911,10 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (keepfix (c), 2026-11-28, R3/7e, approved) the apply thread's mirror of the raft term field: the seed
     -- `bootstrap.go:726`, the post-catch-up hard state's term
     "Hrt" ∷ ciRaftTerm γA.ci σ.hs.Term' ∗
+    -- (keepfix (c) step 2, T4, coordinator-E #84 7582099257) and that term certifies the hard state's commit
+    -- (`srvRtCert`: raft committed through it at a term at most that one), what the stored triple's raise to the term
+    -- takes (`srvCIP_raiseBoot`) and raft's boot law consumes
+    "#HrtC" ∷ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') ∗
     -- the boot backend's meta reads: `#HmetaSnap`'s output at the boot open (`boot_create`,
     -- `SnapApplyOpen.lean`: from the fresh keys and payment rights inside `OpenBackend`'s `openPre`,
     -- with `Hm0`), which `bootstrap`, names-only, does not let `NewServer` derive
@@ -1139,6 +1148,9 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5, coordinator-E #84 7582099257) the files' hard state's term certifies its commit, and
+    -- the backend's raft-term key its index (`rkCert`)
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -1198,11 +1210,16 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     -- (G14) the old backend's stored pair committed, or its index `0`
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the old backend's raft-term key its
+    -- index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗

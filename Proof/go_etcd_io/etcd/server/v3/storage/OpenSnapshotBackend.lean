@@ -226,6 +226,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     -- ((M1)) the open at the renamed inode's mode
     ihave Hpre := Hpre $$ %is
     wp_apply (wp_OpenBackend cfg _ P D W Pk K (bm is) Qc Qo) $$ [$Hpkg $Hnf $Hpre] as %b %γ %i0 ⟨Hnew, #Hhka, #Hbf, Hout⟩
+    ihave Hnew := backend.newPostKMIn_KM _ _ _ _ _ _ _ _ $$ Hnew
     iapply HΦ
     iframe Hmdp Hsm
     ileft

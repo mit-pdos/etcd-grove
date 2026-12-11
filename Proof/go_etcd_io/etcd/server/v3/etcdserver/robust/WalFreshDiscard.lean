@@ -121,16 +121,16 @@ and payload `Q w` and its named-mark state (`walNmC`); the closing takes any val
 content, named-mark state and payload, and gives
 code's half of `γw` at `w'` and its quarter of `γk` at `v'`. -/
 theorem walStoreF_accW (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
-    (γw γk γhw γnm γds : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
+    (γw γk γhw γhw2 γnm γds : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (E : CoPset)
     (hE : (↑walStoreN : CoPset) ⊆ E) (hfr : ∃ k : WalFresh, w.fresh? = some k) (hv : v.2.1.length ≤ 1) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ Q w)) tok ∗
-      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ Q w)) tok ∗
+      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half.half v ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={E, E \ ↑walStoreN}=>
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walPhC a v w ∗ walNmC a γnm γds v w ∗ Q w ∗
       (∀ (v2 : Nat × WalHist × Bool × (w64 × w64)) (w2 : WalAbs), ⌜∃ k : WalFresh, w2.fresh? = some k⌝ -∗
         walPhC a v2 w2 -∗ walNmC a γnm γds v2 w2 -∗ Q w2 -∗ |={E \ ↑walStoreN, E}=>
-        ghostVar γw (1 : Qp).half w2 ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v2) := by
-  iintro ⟨#Hinv, Hg, Hp, Hk, Hnc⟩
+        ghostVar γw (1 : Qp).half w2 ∗ walHdlP γhw ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half.half v2) := by
+  iintro ⟨#Hinv, Hg, Hp, Hp2, Hk, Hnc⟩
   unfold walStore
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (⟨%w', Hw', Hrep, HQ⟩ | ⟨#Hcr, Ht⟩)
@@ -140,9 +140,9 @@ theorem walStoreF_accW (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless 
   subst hw
   obtain ⟨k0, hk0⟩ := hfr
   iunfold walRepR at Hrep
-  icases Hrep with (⟨%iw, %Hs, %dr, %ic', -, HK, -⟩ | ⟨%h, #HS, -, -⟩ | Hf)
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic', -, HK, -, -⟩ | ⟨%h, HS, -, -⟩ | ⟨Hf, Hq2f⟩)
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
-  · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
+  · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
   icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc, Hm⟩)⟩
   · iexfalso
@@ -160,7 +160,7 @@ theorem walStoreF_accW (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless 
     imod walPins_update γk _ v2 $$ [Hk2 Hk4 Hk] with ⟨Hk2, Hk4, Hk⟩
     · iframe Hk2 Hk4 Hk
     imod ghostVar_update_halves (GF := GF) w2 γw _ _ $$ Hg Hw' with ⟨Hg, Hw'⟩
-    imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc Hm HQ] with -
+    imod Hclose $$ [Hw' Hp' Hq2f Ht Hk2 Hk4 Hc Hm HQ] with -
     · inext; ileft; iexists w2
       isplitl [Hw']
       · iexact Hw'
@@ -169,10 +169,11 @@ theorem walStoreF_accW (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless 
       · iexact HQ
       unfold walRepR
       iright; iright
+      iframe Hq2f
       iapply walFreshK_mk a γk γhw γnm γds w2 v2 hfr2
       iframe Hp' Ht Hk2 Hk4 Hc Hm
     imodintro
-    iframe Hg Hp Hk
+    iframe Hg Hp Hp2 Hk
   · icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     subst he
     imodintro
@@ -184,7 +185,7 @@ theorem walStoreF_accW (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless 
     imod walPins_update γk _ v2 $$ [Hk2 Hk4 Hk] with ⟨Hk2, Hk4, Hk⟩
     · iframe Hk2 Hk4 Hk
     imod ghostVar_update_halves (GF := GF) w2 γw _ _ $$ Hg Hw' with ⟨Hg, Hw'⟩
-    imod Hclose $$ [Hw' Hp' Ht Hk2 Hk4 Hc Hm HQ] with -
+    imod Hclose $$ [Hw' Hp' Hq2f Ht Hk2 Hk4 Hc Hm HQ] with -
     · inext; ileft; iexists w2
       isplitl [Hw']
       · iexact Hw'
@@ -193,10 +194,11 @@ theorem walStoreF_accW (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless 
       · iexact HQ
       unfold walRepR
       iright; iright
+      iframe Hq2f
       iapply walFreshK_mk a γk γhw γnm γds w2 v2 hfr2
       iframe Hp' Ht Hk2 Hk4 Hc Hm
     imodintro
-    iframe Hg Hp Hk
+    iframe Hg Hp Hp2 Hk
 
 /-- **The clean content's WAL** at a checked or probed `v` with `ic.1 = 1`: the WAL at `v.1`, clean, nothing saved,
 of the state's metadata (`walCheckedW w (some d)`), and the content back. -/
@@ -322,26 +324,26 @@ theorem walPhC_discEnd (a : WalA GF) (i : Nat) :
 /-- **`Discard`'s first update on the store** (`wal.Discard.spec`'s `AU₁`, an `osAUncX`), at a clean content
 (`ic.1 = 1`): the WAL at `v.1` renamed away, unnamed at `v.1 + 1`; the store moved to the checked pin there
 (`walPhC_discWin`), clean by the update's post's wand; code's witness at that pin. -/
-theorem walDiscAU1 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
+theorem walDiscAU1 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γhw2 γnm γds γtw : GName)
     (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (hfr : ∃ k : WalFresh, w.fresh? = some k)
     (hv : v.2.1.length ≤ 1) (hb : v.2.2.1 = true) (h1 : v.2.2.2.1 = W64 1) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ⊢
-      walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v -∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ⊢
+      walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half.half v -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir v.1 d)
         (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (v.1 + 1) { d with named := false } ∗
           □ (WalFs.walCleanI a.dir v.1 -∗ WalFs.walCleanI a.dir (v.1 + 1))))
-        (fun _ _ => walRWF γw γk γhw w (some (v.1 + 1, true, (W64 1, W64 1)))) WalFs.walAuMask) := by
+        (fun _ _ => walRWF γw γk γhw γhw2 w (some (v.1 + 1, true, (W64 1, W64 1)))) WalFs.walAuMask) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs #Hrm Hc
   iapply osAUncX_coiter _ _ _
-    iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v) WalFs.walAuMask $$ [] Hc
-  iintro !> ⟨Hg, Hp, Hk⟩
+    iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half.half v) WalFs.walAuMask $$ [] Hc
+  iintro !> ⟨Hg, Hp, Hp2, Hk⟩
   unfold osAUncXPre
   iintro Hnc
-  imod walStoreF_accW a X (token γtw) γw γk γhw γnm γds w v WalFs.walAuMask walStoreN_sub_walAuMask hfr hv
-    $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
-  · iframe Hs Hg Hp Hk Hnc
+  imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w v WalFs.walAuMask walStoreN_sub_walAuMask hfr hv
+    $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+  · iframe Hs Hg Hp Hp2 Hk Hnc
   icases walPhC_discView a v w hb h1 $$ Hc with ⟨%d, Hd, #Hcl0, %hd, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hmc
@@ -355,38 +357,38 @@ theorem walDiscAU1 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
   · iintro %o ⟨Hd, #Hw⟩
     ihave #Hcl1 := Hw $$ Hcl0
     imod Hmc with -
-    imod Hcl $$ %(v.1 + 1, ([] : WalHist), true, (W64 1, W64 1)) %w %hfr [Hd] [] HX with ⟨Hg, Hp, Hk⟩
+    imod Hcl $$ %(v.1 + 1, ([] : WalHist), true, (W64 1, W64 1)) %w %hfr [Hd] [] HX with ⟨Hg, Hp, Hp2, Hk⟩
     · iapply walPhC_discWin a v.1 w d hd.1 hd.2
       iframe Hd Hcl1
     · iapply walNmC_pin1 a γnm γds (v.1 + 1) true (W64 1, W64 1) w (Or.inr rfl) $$ Hrm
     imodintro
     simp only [walRWF]
-    iframe Hg Hp Hk
+    iframe Hg Hp Hp2 Hk
     ipureintro; exact hfr
 
 /-- **`Discard`'s second update on the store** (`wal.Discard.spec`'s `AU₂`, crash-aware), from the window's checked
 pin at `(i+1, (1, 1))`: no WAL at `i+2`, the store checked at `(i+2, (0, 1))` at `.none`; at `.made md [] 0` the
 payload's update (`btfDiscUpd`'s body, at `walAuMask ∖ walStoreN`, borrowing `notCrashed` and the frame `Fd`). -/
-theorem walDiscAU2 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
+theorem walDiscAU2 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γhw2 γnm γds γtw : GName)
     (w : WalAbs) (i : Nat) (Fd : IProp GF) (hw : w = .none ∨ ∃ md, w = .made md [] 0) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ⊢
-      walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 1))) -∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ⊢
+      walRWF γw γk γhw γhw2 w (some (i + 1, true, (W64 1, W64 1))) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗
       (∀ md : WalMeta, notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗ X (.made md [] 0)
         ={WalFs.walAuMask \ ↑walStoreN}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Fd ∗ X .none) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
         <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-          (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>)) := by
+          (Fd ∗ walRWF γw γk γhw γhw2 .none (some (i + 2, true, (W64 0, W64 1)))) }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs Hr Hnc HFd Hu
   iunfold walRWF at Hr
-  icases Hr with ⟨Hg, Hp, %hfr, Hk⟩
+  icases Hr with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
-  imod walStoreF_accW a X (token γtw) γw γk γhw γnm γds w (i + 1, [], true, (W64 1, W64 1)) WalFs.walAuMask
-    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
-  · iframe Hs Hg Hp Hk Hnc
+  imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w (i + 1, [], true, (W64 1, W64 1)) WalFs.walAuMask
+    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+  · iframe Hs Hg Hp Hp2 Hk Hnc
   icases walPhC_discView a (i + 1, [], true, (W64 1, W64 1)) w rfl rfl $$ Hc with ⟨%d, Hd, #Hcl0, %hd, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hmc
@@ -397,31 +399,31 @@ theorem walDiscAU2 (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
   · iintro Hd
     imod Hmc with -
     ihave Hc := Hback $$ Hd
-    imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 1, W64 1)) %w %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
+    imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 1, W64 1)) %w %hfr Hc Hm HX with ⟨Hg, Hp, Hp2, Hk⟩
     imodintro
-    iframe Hnc HFd Hu Hg Hp Hk
+    iframe Hnc HFd Hu Hg Hp Hp2 Hk
   · iintro Hd
     imod Hmc with -
     rcases hw with rfl | ⟨md, rfl⟩
-    · imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %(WalAbs.none) %hfr [Hd] [Hm] HX with ⟨Hg, Hp, Hk⟩
+    · imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %(WalAbs.none) %hfr [Hd] [Hm] HX with ⟨Hg, Hp, Hp2, Hk⟩
       · iapply walPhC_discEnd a i; iexact Hd
       · iapply walNmC_pin_move a γnm γds (i + 1) (i + 2) true true (W64 1, W64 1) (W64 0, W64 1) _ WalAbs.none
           (Or.inr rfl) $$ Hm
       imodintro
       iframe Hnc HFd
       simp only [walRWF]
-      iframe Hg Hp Hk
+      iframe Hg Hp Hp2 Hk
       ipureintro; exact hfr
     · imod Hu $$ %md Hnc HFd HX with ⟨Hnc, HFd, HX⟩
       imod Hcl $$ %(i + 2, ([] : WalHist), true, (W64 0, W64 1)) %(WalAbs.none) %(⟨WalFresh.none, rfl⟩ : ∃ k : WalFresh, WalAbs.none.fresh? = some k) [Hd] [Hm] HX
-        with ⟨Hg, Hp, Hk⟩
+        with ⟨Hg, Hp, Hp2, Hk⟩
       · iapply walPhC_discEnd a i; iexact Hd
       · iapply walNmC_pin_move a γnm γds (i + 1) (i + 2) true true (W64 1, W64 1) (W64 0, W64 1) _ WalAbs.none
           (Or.inr rfl) $$ Hm
       imodintro
       iframe Hnc HFd
       simp only [walRWF]
-      iframe Hg Hp Hk
+      iframe Hg Hp Hp2 Hk
       ipureintro; exact ⟨WalFresh.none, rfl⟩
 
 /-- **`wal.Discard(lg, dir)` on the fresh store, from its two updates** (`bootstrap.go:93-101`): `wal.Discard.spec` at
@@ -431,7 +433,7 @@ contents' updates are `walDiscAU1`/`walDiscAU2`; the others', `walDiscDirtyF.law
 theorem walFreshDiscardG
     (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Discard.spec (GF := GF) walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (γw γk γhw : GName) (i : Nat) (Q₁ : WalDur → IProp GF) (lg : Loc)
+    [go.BasicIntoValInj] (a : WalA GF) (γw γk γhw γhw2 : GName) (i : Nat) (Q₁ : WalDur → IProp GF) (lg : Loc)
     (dir : GoString) (Fd : IProp GF) (hne : @Fs.FsNoErr a.ext) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         walAreaFreshAK a dir ∗
@@ -443,12 +445,12 @@ theorem walFreshDiscardG
         (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
           AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (i + 1) d' }> @ WalFs.walAuMask, ∅
             <{ WalFs.walAbsentI a.dir (i + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-              (Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }>))) }}
+              (Fd ∗ walRWF γw γk γhw γhw2 .none (some (i + 2, true, (W64 0, W64 1)))) }>))) }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
     {{ (err : GoInterface), RET #err;
         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
         (⌜err = GoInterface.nil⌝ ∗ walAreaFreshAK a dir ∗ Fd ∗
-          walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))) }} := by
+          walRWF γw γk γhw γhw2 .none (some (i + 2, true, (W64 0, W64 1)))) }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hlg, Hak, Hau1, Hau2⟩ HΦ
   iunfold walAreaFreshAK at Hak
@@ -458,7 +460,7 @@ theorem walFreshDiscardG
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   have hf := a.fits
   wp_apply (hDis lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) i Q₁
-      (iprop(Fd ∗ walRWF γw γk γhw .none (some (i + 2, true, (W64 0, W64 1)))))
+      (iprop(Fd ∗ walRWF γw γk γhw γhw2 .none (some (i + 2, true, (W64 0, W64 1)))))
       hia hnm (by have := hf.1; omega) hca
       ⟨@Fs.FsNoErr.on a.ext _ hne, pathFits_walTmp hia hf, ⟨by have := hf.1; omega, hf.2⟩⟩)
     $$ [Hpath Hres Hcp Htok Hau1 Hau2] as %err ⟨Hpath, Hcp, Hq⟩
@@ -478,30 +480,30 @@ theorem walFreshDiscardG
 
 /-- **The clean contents' two updates** (`walDiscAU1`, `walDiscAU2`) in `walFreshDiscardG`'s form: code's witness at
 a value `v` with `ic.1 = 1`, the frame `Fd` and the payload's update. -/
-theorem walDiscAUs (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
+theorem walDiscAUs (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γhw2 γnm γds γtw : GName)
     (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (hfr : ∃ k : WalFresh, w.fresh? = some k)
     (hv : v.2.1.length ≤ 1) (hb : v.2.2.1 = true) (h1 : v.2.2.2.1 = W64 1) (Fd : IProp GF)
     (hw : w = .none ∨ ∃ md, w = .made md [] 0) :
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ⊢
-      walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v -∗ Fd -∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ⊢
+      walRmShot γds -∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half.half v -∗ Fd -∗
       (∀ md : WalMeta, notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ Fd -∗ X (.made md [] 0)
         ={WalFs.walAuMask \ ↑walStoreN}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Fd ∗ X .none) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir v.1 d)
           (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (v.1 + 1) { d with named := false } ∗
             □ (WalFs.walCleanI a.dir v.1 -∗ WalFs.walCleanI a.dir (v.1 + 1))))
-          (fun _ _ => walRWF γw γk γhw w (some (v.1 + 1, true, (W64 1, W64 1)))) WalFs.walAuMask ∗
-        (∀ d : WalDur, walRWF γw γk γhw w (some (v.1 + 1, true, (W64 1, W64 1))) -∗
+          (fun _ _ => walRWF γw γk γhw γhw2 w (some (v.1 + 1, true, (W64 1, W64 1)))) WalFs.walAuMask ∗
+        (∀ d : WalDur, walRWF γw γk γhw γhw2 w (some (v.1 + 1, true, (W64 1, W64 1))) -∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
           AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI a.dir (v.1 + 1) d' }> @ WalFs.walAuMask, ∅
             <{ WalFs.walAbsentI a.dir (v.1 + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-              (Fd ∗ walRWF γw γk γhw .none (some (v.1 + 2, true, (W64 0, W64 1)))) }>))) := by
+              (Fd ∗ walRWF γw γk γhw γhw2 .none (some (v.1 + 2, true, (W64 0, W64 1)))) }>))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs #Hrm Hc HFd Hu
   isplitl [Hc]
-  · iapply walDiscAU1 a X γw γk γhw γnm γds γtw w v hfr hv hb h1 $$ Hs Hrm Hc
+  · iapply walDiscAU1 a X γw γk γhw γhw2 γnm γds γtw w v hfr hv hb h1 $$ Hs Hrm Hc
   iintro %d Hq Hnc
-  iapply walDiscAU2 a X γw γk γhw γnm γds γtw w v.1 Fd hw $$ Hs Hq Hnc HFd Hu
+  iapply walDiscAU2 a X γw γk γhw γhw2 γnm γds γtw w v.1 Fd hw $$ Hs Hq Hnc HFd Hu
 
 end acc
 

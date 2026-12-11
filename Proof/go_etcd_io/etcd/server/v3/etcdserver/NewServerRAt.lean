@@ -79,6 +79,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -136,11 +138,15 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     -- (G14) the old backend's stored pair committed, or its index `0`
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) as the first case's, at the old backend
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -195,11 +201,11 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %a %γd %γm %c %Lk %Ir %Hp Hst Hpr
+    iintro %Hs %a %γd %γm %c %Lk %Ir %Hp Hst Hpr HrtC HrkC
     ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %Lk %Ir [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
-    ihave Hc2 := Hc $$ Hpr
+    ihave Hc2 := Hc $$ Hpr HrtC HrkC
     iintro %Φ
     ihave Hc3 := Hc2 $$ %Φ
     icases Hc3 with #Hc3
@@ -208,13 +214,15 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13⟩
       iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD Hst Hpr
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD HrtC HrkC Hst Hpr HrkS
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir [] [HpD]
-      [Hst]
+      [HrtC] [HrkC] [Hst]
     · ipureintro; exact Hp
     · iexact HpD
+    · iexact HrtC
+    · iexact HrkC
     · iexact Hst
-    ihave Hc2 := Hc $$ Hpr
+    ihave Hc2 := Hc $$ Hpr HrkS
     iintro %Φ
     ihave Hc3 := Hc2 $$ %Φ
     icases Hc3 with #Hc3
@@ -282,7 +290,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     ipureintro; exact hg
   obtain ⟨hc, hb, hbl, hbp⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
-  iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
+  iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, -, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (D3, 2026-12-07) the image's index is past the bootstrap log, so not `0`: the image has all its buckets
   replace Himp : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
@@ -435,6 +443,9 @@ abbrev NewServer.specRAt : Prop :=
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
       -- the stopped member's image, in the configuration's data directory
       "Himg" ∷ srvDiskImageAt γ ρo id cfg.DataDir' S σ i A D mb M ∗
+      -- (keepfix (c) step 2, option 2, E #84 7585860448) the stopped backend's raft-term key certified (`bootstrap`'s
+      -- restart contract's T5 premise; `srvDiskImageAt` unchanged)
+      "#HrkD" ∷ rkCert γ.cl (metaRaftTermOf D) ∗
       "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
       "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
       "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗

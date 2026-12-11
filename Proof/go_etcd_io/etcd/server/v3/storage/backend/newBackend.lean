@@ -196,7 +196,7 @@ theorem backend.newBackend.wp_core
       threadTok }}
     (App (Val (@! newBackend)) (Val #cfg))
   {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗
-        newPostKM γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
+        newPostKMIn γ P W Pk K b D (md.at i0).tagOf ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
         cmtInvM γ P (W γ) (Pk γ) (md.at i0) ∗ Y i0 γ.db) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
   wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
@@ -353,7 +353,7 @@ theorem backend.newBackend.wp_core
     iframe
     iframe #
   -- (G1 (β)) `run` at the mode's tag
-  iunfold newPostKM at Hpost
+  iunfold newPostKMIn at Hpost
   icases Hpost with ⟨#Hb, Hpost⟩
   -- `go b.run()`
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the creator; `run`
@@ -371,7 +371,7 @@ theorem backend.newBackend.wp_core
   isplitr
   · ipureintro; rfl
   isplitl [Hpost]
-  · unfold newPostKM
+  · unfold newPostKMIn
     iframe Hb
     iexact Hpost
   iframe Hbfile Htok Hcmt
