@@ -580,11 +580,12 @@ reads it from there. Arm 1 must not be simplified away.
 (#92 tornwin, 2026-12-10, coordinator-E #92 7581036089; ledger "#92 tornwin") At `.none`, `walNoneT`: `walRepC .none`
 or an unnamed WAL with nothing saved, not known clean (`walNoneU`), what a crash in `wal.Discard`'s window on a torn WAL
 leaves (`unsaved.go:114-117` at etcd `ffcd2bf`: the rename visible after a kill, which a later power loss may revert,
-`AbsDisk/Impl.lean`'s `walCrash`). -/
+`AbsDisk/Impl.lean`'s `walCrash`). (#92 D22 part 3, item 6, A1 step 5, 2026-12-11) At `.none` and at an unsaved WAL,
+the generation's start fact of the WAL directory (`walPreOk`), which the boot's fresh store carries (`walBootF`). -/
 def walRepCF (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
-  | .none => iprop(Perennial.EtcdGrove.Robust.walNoneT a ∗ KBn)
+  | .none => iprop(Perennial.EtcdGrove.Robust.walNoneT a ∗ KBn ∗ Perennial.EtcdGrove.Robust.walPreOk a)
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+      iprop(⌜m = 0⌝ ∗ Perennial.EtcdGrove.Robust.walPreOk a ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ ((WalFs.walNamed a.dir i ∗ walKBU C KBn KBs b) ∨
             (⌜phaseOk C .none b⌝ ∗ KBn))) ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗
@@ -606,18 +607,20 @@ theorem walRepCF_torn_crash (C : CoupleCtx) (KBn KBs : IProp GF) (b' : DbFresh) 
   simp only [walRepCF]
   isplitr
   · ipureintro; trivial
-  iright
   icases H with ⟨%i, %σ, %id, %cid, Hk, %hmd, #Hpl⟩
+  isplitr
+  · iapply Perennial.EtcdGrove.Robust.walPreOk_of_lone; iexact Hpl
+  iright
   iexists i, σ, id, cid
   iframe Hk HK Hpl
   ipureintro; exact hmd
 
 /-- `walRepC .none` is a `walRepCF … .none` (`walNoneT`'s first two disjuncts), with the unshot witness. -/
 theorem walRepCF_none (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) :
-    walRepC a .none ∗ KBn ⊢ walRepCF C KBn KBs b a .none := by
-  iintro ⟨H, HK⟩
+    walRepC a .none ∗ KBn ∗ Perennial.EtcdGrove.Robust.walPreOk a ⊢ walRepCF C KBn KBs b a .none := by
+  iintro ⟨H, HK, #Hpo⟩
   simp only [walRepCF]
-  iframe HK
+  iframe HK Hpo
   iapply Perennial.EtcdGrove.Robust.walRepC_noneT a $$ H
 
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at

@@ -113,7 +113,7 @@ theorem walFreshK_mk (a : WalA GF) (γk γhw γnm γds : GName) (w : WalAbs) (v 
     iexists i, ic, b, t
     iframe Hk2 Hk4 Hc Hm
   · simp only [walPhC]
-    iintro ⟨-, -, -, -, Hc, -⟩
+    iintro ⟨-, -, -, -, -, Hc, -⟩
     iexfalso; iexact Hc
 
 /-- **Opening the store at code's value `v`, to move it** (any mask holding the store's): its content `walPhC a v w`

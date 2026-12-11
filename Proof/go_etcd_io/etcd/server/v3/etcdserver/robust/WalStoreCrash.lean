@@ -464,9 +464,6 @@ theorem walPreOk_old (a : WalA GF) (H1 : List (WalOpG WalEnt)) :
     ipureintro; rw [e]; exact hH0
   · iexfalso; iapply WalFs.walPreNew_startIn a.dir H1 $$ Hnew Hst
 
-theorem walPreOk_of_lone (a : WalA GF) : walPreLone a ⊢ walPreOk a := by
-  unfold walPreOk; iintro H; ileft; iexact H
-
 /-- (#92 D22 part 3, item 6, A1 step 5) **`walPreOk` crosses a crash**, from the WAL's fragment at the crash, whose
 history (if any) is a lone snapshot at most: the WAL absent or dropped gives `walPreNew` at the new generation; kept,
 the new element is its history, `[]`, or the old generation's start entry, lone by `walPreOk_old`. -/

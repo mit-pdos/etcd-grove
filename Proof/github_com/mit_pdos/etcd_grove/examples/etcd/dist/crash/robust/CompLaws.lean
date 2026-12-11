@@ -559,10 +559,17 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   obtain rfl : γd = N.c.γd := Option.some.inj (hγd.symm.trans hsl)
   -- (3) the WAL store
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, Hwt⟩
+  icases walRepCF_boot P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a w $$ Hrep with ⟨Hpo0, Hrep⟩
+  ihave #Hpo : Perennial.EtcdGrove.Robust.walPreOk a $$ [Hpo0]
+  · icases Hpo0 with (%hb | #Hpo)
+    · exfalso
+      obtain ⟨md, c, H, m, rfl⟩ := hb
+      simp [Perennial.EtcdGrove.Robust.WalAbs.fresh?] at hk
+    · iexact Hpo
   imod compWalStore_first P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a N.γwf γwt (⊤ \ ↑memberRobustN) w k hk hnp $$ [Hrep Htk Hf1]
     with ⟨%γbn, %γpn, %γtw, %γw, %γk, %γhw, %γhw2, %γnm, %γds, #Hws, Htw, Hrw, Htie, Hrn, Hub, Hhq, Hhq2⟩
-  · iframe Htk Hf1
-    iapply walRepCF_boot P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a w $$ Hrep
+  · iframe Htk Hf1 Hpo
+    iexact Hrep
   -- (F12 T6) the tie twice: for the member invariant's unsaved WAL's tie (5), with the lineage witness ((hKBnone
   -- (C′)), and the custody's (6)
   ihave Htie2 : iprop((⌜(∃ md, w = .made md [] 0) → Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∨

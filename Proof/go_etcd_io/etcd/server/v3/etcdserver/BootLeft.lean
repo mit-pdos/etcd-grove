@@ -172,6 +172,9 @@ instance walPreOk_timeless (a : WalA GF) : Timeless (walPreOk a) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walPreOk; infer_instance
 
+theorem walPreOk_of_lone (a : WalA GF) : walPreLone a ⊢ walPreOk a := by
+  unfold walPreOk; iintro H; ileft; iexact H
+
 end Robust
 
 /-- **The WAL area `a`, whose WAL directory is `dir`, holding a blank WAL** (case (B)): `walAreaFreshA`'s facts and
