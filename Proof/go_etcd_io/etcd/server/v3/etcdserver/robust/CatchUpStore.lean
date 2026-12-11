@@ -430,6 +430,16 @@ theorem catchUpStore_reopen (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG
     (hd2.trans hf0.2.2.2.2.2.2.1.symm) (hd3 rfl)
   rw [hpair] at hF
   simp only at hF
+  have hne2 : walRead Hs2 ≠ some σ := by
+    rw [hR]; intro e
+    have h1 : σ2.hs.Commit' = i := by
+      have hhs : (catchUpRes σ o.Hs i t rt cs al).1.hs = catchUpHS σ.hs i t rt := by
+        unfold catchUpRes; split <;> rfl
+      rw [show σ2 = (catchUpRes σ o.Hs i t rt cs al).1 from (congrArg Prod.fst hpair).symm, hhs,
+        catchUpHS_commit]
+    rw [Option.some.inj e] at h1
+    have : σ.commit = uint.nat σ.hs.Commit' := rfl
+    rw [h1] at this; omega
   have hok2 : walOkFrom Hs2.length Hs2 := by
     intro j h1 h2
     have hj : j = Hs2.length := by omega
@@ -503,8 +513,9 @@ theorem catchUpStore_reopen (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG
         · unfold walHSyncedLb; iexact Hsy'
         have hp2 : h'.toWalA = h.toWalA ∧ walRead (walRestartHist (o.closedAt md Hs2 c2 H2).Hs) = walRead Hs2 ∧
             walOkFrom (walRestartHist (o.closedAt md Hs2 c2 H2).Hs).length
-              (walRestartHist (o.closedAt md Hs2 c2 H2).Hs) ∧ ¬ catchUpInLogσ σ (uint.nat i) t := by
-          rw [hRH']; exact ⟨hp'.1, rfl, hok2, hnin⟩
+              (walRestartHist (o.closedAt md Hs2 c2 H2).Hs) ∧ ¬ catchUpInLogσ σ (uint.nat i) t ∧
+            walRead (walRestartHist (o.closedAt md Hs2 c2 H2).Hs) ≠ some σ := by
+          rw [hRH']; exact ⟨hp'.1, rfl, hok2, hnin, hne2⟩
         imod Hk $$ %h' %_ %hp2 HS2 Hkp' HH' Hsyh with HQa'
         imodintro
         iframe Hnc Hfr
@@ -575,8 +586,9 @@ commit's resources given to the caller's wand `Q'`. -/
 theorem catchUp_saveKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
     (i t : w64) (D : backend.Data) (Ns : Namespace) (γhw γhw2 : GName) (Ho : WalHist) (Pc : IProp GF) (Pshut : WalHist → IProp GF)
     (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
-    (cs : ConfStateM) (R : IProp GF) (Q' : WalDur → IProp GF)
+    (cs : ConfStateM) (al : Bool) (R : IProp GF) (Q' : WalDur → IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      catchUpRecCase Ho σ i t rt cs al Hc (WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
       walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0) :
     walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ □ srvRtCert cl i rt ∗ R ∗
       (∀ d : WalDur, ⌜walSrvHist d.H = Hc ∧ walHistFacts h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []])⌝ -∗
@@ -591,7 +603,7 @@ theorem catchUp_saveKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl :
     (fun d => iprop(⌜walSrvHist d.H = Hc ∧ walHistFacts h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []])⌝ ∗
       Qa h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) Q')
   isplitl [HQ HR]
-  · iapply (catchUp_saveKitAU h a ha cl σ i t D Ns γhw γhw2 Ho Pc Pshut Qa Hc σ0 rt cs R hpre)
+  · iapply (catchUp_saveKitAU h a ha cl σ i t D Ns γhw γhw2 Ho Pc Pshut Qa Hc σ0 rt cs al R hpre)
     iframe HL HQ Hrc HR
   · iintro %d ⟨%hH, HQ, HR⟩
     iapply Hw $$ %d %hH HQ HR
@@ -603,6 +615,7 @@ theorem catchUp_snapKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl :
     (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
     (cs : ConfStateM) (al : Bool) (R : IProp GF) (Q' : WalDur → IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      catchUpRecCase Ho σ i t rt cs al Hc (WalOpG.snap (catchUpMeta cs i t) al) ∧
       walRead (Hc ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) = some σ0) :
     walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ □ srvRtCert cl i rt ∗ R ∗
       (∀ d : WalDur, ⌜walSrvHist d.H = Hc⌝ -∗ Qa h (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) -∗ R -∗ Q' d) ⊢
@@ -730,10 +743,10 @@ theorem catchUpStore_kit (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     simp only [hinσ, ↓reduceIte] at hRd
     iexists true
     iapply (catchUp_saveKitAUQ h h.toWalA rfl cl σ ci ciTerm D Ns γhw γhw2 o.Hs Pc Pshut Qa (walRestartHist o.Hs) _ rt
-      cs0 iprop(£ 2 ∗ catchUpRest h.toWalA X γw γk γhw γhw2 γnm γds tok o md h ∗
+      cs0 false iprop(£ 2 ∗ catchUpRest h.toWalA X γw γk γhw γhw2 γnm γds tok o md h ∗
         catchUpFrame h.toWalA qp ∗ backend.bkRPool kb.γB kb.P kb.be ∗
         threadTok ∗ backend.rbOwnIn kb.γB membership.memberBkts bk)
-      _ ⟨hc', hrt, hcs0, hRd⟩)
+      _ ⟨hc', hrt, hcs0, .inl ⟨rfl, rfl, hinσ⟩, hRd⟩)
     iframe HL HQa Hrc Hlc HRest HFr Hpool Htt Hown
     iintro %d %hH HQa ⟨Hlc, HRest, HFr, Hpool, Htt, Hown⟩
     iunfold catchUpFrame at HFr
@@ -786,7 +799,7 @@ theorem catchUpStore_kit (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       iexists true
       iapply (catchUp_snapKitAUQ h h.toWalA rfl cl σ ci ciTerm D Ns γhw γhw2 o.Hs Pc Pshut Qa (walRestartHist o.Hs) σ rt
         _ al iprop(£ 2 ∗ catchUpRest h.toWalA X γw γk γhw γhw2 γnm γds tok o md h ∗ catchUpFrame h.toWalA qp)
-        _ ⟨hc', hrt, hcsK, hRs⟩)
+        _ ⟨hc', hrt, hcsK, .inr (.inl ⟨rfl, rfl, hninσ⟩), hRs⟩)
       iframe HL HQa Hrc Hlc HRest HFr
       iintro %d %hH HQa ⟨Hlc, HRest, HFr⟩
       iunfold catchUpFrame at HFr
@@ -812,9 +825,9 @@ theorem catchUpStore_kit (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       iexists true
       rw [← hγ']
       iapply (catchUp_saveKitAUQ h' h.toWalA ha' cl σ ci ciTerm D Ns γhw γhw2 o.Hs Pc Pshut Qa
-        (walSrvHist d1.H ++ [WalOpG.snap (SnapshotMetadataM.mk csK ci ciTerm) al]) _ rt cs
+        (walSrvHist d1.H ++ [WalOpG.snap (SnapshotMetadataM.mk csK ci ciTerm) al]) _ rt cs al
         iprop(£ 2 ∗ catchUpRest h.toWalA X γw γk γhw γhw2 γnm γds tok o md h' ∗ catchUpFrame h.toWalA qp)
-        _ ⟨hc', hrt, hcs, hRd⟩)
+        _ ⟨hc', hrt, hcs, .inr (.inr ⟨by rw [hd1, hmeta], rfl, hninσ⟩), hRd⟩)
       iframe HL HQa Hrc Hlc HRest HFr
       iintro %d %hH HQa ⟨Hlc, HRest, HFr⟩
       iunfold catchUpFrame at HFr

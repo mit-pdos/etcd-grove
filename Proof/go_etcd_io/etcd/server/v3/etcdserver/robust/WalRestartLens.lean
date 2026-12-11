@@ -100,6 +100,17 @@ def walHistFacts (h : WalH GF) (Hs : WalHist) : Prop :=
   ∃ d : WalDur, d.metadata = h.md ∧ d.sized = true ∧ (true = true → walEntsSized d.H) ∧
     walSrvHist d.H = Hs ∧ d.cut = 0 ∧ d.pur = 0
 
+/-- (#92 (C) route (ii), bootfix r5) **Which of catch-up's records is being written** (`bootstrap.go:792`, :801, :804
+at fork `ffcd2bf6`), over the restart's opened history `walRestartHist Ho` (the first open's, with the read `σ`): case
+(A)'s `Save(st, nil)` on it (`inLog`), case (B)'s `SaveSnapshot` on it, or case (B)'s `Save(st, nil)` after that
+snapshot record (`¬ inLog`). What the history holder needs to extend its tie (`bootFixOf_catchupA/B`). -/
+def catchUpRecCase (Ho : WalHist) (σ : StorContents) (i t rt : w64) (cs : ConfStateM) (al : Bool) (Hc : WalHist)
+    (op : WalOp) : Prop :=
+  (Hc = walRestartHist Ho ∧ op = WalOpG.save (catchUpHS σ.hs i t rt) [] ∧ catchUpInLogσ σ (uint.nat i) t) ∨
+  (Hc = walRestartHist Ho ∧ op = WalOpG.snap (catchUpMeta cs i t) al ∧ ¬ catchUpInLogσ σ (uint.nat i) t) ∨
+  (Hc = walRestartHist Ho ++ [WalOpG.snap (catchUpMeta cs i t) al] ∧ op = WalOpG.save (catchUpHS σ.hs i t rt) [] ∧
+    ¬ catchUpInLogσ σ (uint.nat i) t)
+
 /-- (#92 (C) route (ii)) The WAL `h`'s records synced up to `m` (at the handle's own share). -/
 abbrev walHSyncedLb (h : WalH GF) (m : Nat) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m
@@ -137,8 +148,7 @@ def walHistLaws (Ns : Namespace) (a : WalA GF) (γhw γhw2 : GName) (Ho : WalHis
     -- (rec)
     (□ ∀ (h : WalH GF) (Hc : WalHist) (op : WalOp) (σ0 : StorContents) (rt : w64) (cs : ConfStateM) (al : Bool)
         (R : IProp GF),
-      ⌜σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
-        (op = WalOpG.snap (catchUpMeta cs i t) al ∨ op = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
+      ⌜σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧ catchUpRecCase Ho σ i t rt cs al Hc op ∧
         walRead (Hc ++ [op]) = some σ0⌝ -∗
       □ srvRtCert cl i rt -∗ Qa h Hc -∗ R -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
@@ -157,7 +167,8 @@ def walHistLaws (Ns : Namespace) (a : WalA GF) (γhw γhw2 : GName) (Ho : WalHis
       |={⊤, ⊤ \ ↑Ns}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHdlQ γhw2 ∗
         (∃ h0 : WalH GF, ⌜h0.toWalA = a⌝ ∗ walHdlS γhw h0 ∗ srvWalKeep h0) ∗
         ∀ (h : WalH GF) (Hs0 : WalHist),
-          ⌜h.toWalA = a ∧ walRead Hs0 = walRead Hs ∧ walOkFrom Hs0.length Hs0 ∧ ¬ catchUpInLogσ σ (uint.nat i) t⌝ -∗
+          ⌜h.toWalA = a ∧ walRead Hs0 = walRead Hs ∧ walOkFrom Hs0.length Hs0 ∧ ¬ catchUpInLogσ σ (uint.nat i) t ∧
+            walRead Hs0 ≠ some σ⌝ -∗
           walHdlS γhw2 h -∗ srvWalKeep h -∗ walHistH h Hs0 true -∗ walHSyncedLb h Hs0.length ={⊤ \ ↑Ns, ⊤}=∗
           Qa h Hs0))
 
@@ -321,8 +332,9 @@ theorem walHistH_ownAU (h : WalH GF) (Hc : WalHist) (sized : Bool) (op : WalOp) 
 theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
     (i t : w64) (D : backend.Data) (Ns : Namespace) (γhw γhw2 : GName) (Ho : WalHist) (Pc : IProp GF) (Pshut : WalHist → IProp GF)
     (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
-    (cs : ConfStateM) (R : IProp GF)
+    (cs : ConfStateM) (al : Bool) (R : IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      catchUpRecCase Ho σ i t rt cs al Hc (WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
       walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0) :
     walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ □ srvRtCert cl i rt ∗ R ⊢
       (letI := a.W
@@ -335,12 +347,7 @@ theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
   iintro ⟨#HL, HQ, #Hrc, HR⟩
   iunfold walHistLaws at HL
   icases HL with ⟨-, -, #Hrec, -⟩
-  have hp : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
-      ((WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp) = (WalOpG.snap (catchUpMeta cs i t) false : WalOp) ∨
-        (WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp) = (WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp)) ∧
-      walRead (Hc ++ [(WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp)]) = some σ0 :=
-    ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inr rfl, hpre.2.2.2⟩
-  ihave HAU := Hrec $$ %h %Hc %(WalOpG.save (catchUpHS σ.hs i t rt) []) %σ0 %rt %cs %false %R %hp Hrc HQ HR
+  ihave HAU := Hrec $$ %h %Hc %(WalOpG.save (catchUpHS σ.hs i t rt) []) %σ0 %rt %cs %al %R %hpre Hrc HQ HR
   have e := walHistH_saveAU h true (catchUpHS σ.hs i t rt) ([] : List EntryC)
     (fun H => iprop(⌜H = Hc ∧ walHistFacts h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []])⌝ ∗
       Qa h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) (fun _ hc => absurd hc List.not_mem_nil)
@@ -355,6 +362,7 @@ theorem catchUp_snapKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
     (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
     (cs : ConfStateM) (al : Bool) (R : IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      catchUpRecCase Ho σ i t rt cs al Hc (WalOpG.snap (catchUpMeta cs i t) al) ∧
       walRead (Hc ++ [WalOpG.snap (catchUpMeta cs i t) al]) = some σ0) :
     walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ □ srvRtCert cl i rt ∗ R ⊢
       (letI := a.W
@@ -367,12 +375,7 @@ theorem catchUp_snapKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
   iintro ⟨#HL, HQ, #Hrc, HR⟩
   iunfold walHistLaws at HL
   icases HL with ⟨-, -, #Hrec, -⟩
-  have hp : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
-      ((WalOpG.snap (catchUpMeta cs i t) al : WalOp) = (WalOpG.snap (catchUpMeta cs i t) al : WalOp) ∨
-        (WalOpG.snap (catchUpMeta cs i t) al : WalOp) = (WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp)) ∧
-      walRead (Hc ++ [(WalOpG.snap (catchUpMeta cs i t) al : WalOp)]) = some σ0 :=
-    ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inl rfl, hpre.2.2.2⟩
-  ihave HAU := Hrec $$ %h %Hc %(WalOpG.snap (catchUpMeta cs i t) al) %σ0 %rt %cs %al %R %hp Hrc HQ HR
+  ihave HAU := Hrec $$ %h %Hc %(WalOpG.snap (catchUpMeta cs i t) al) %σ0 %rt %cs %al %R %hpre Hrc HQ HR
   iapply (walHistH_saveSnapAU h true (catchUpMeta cs i t) al
     (fun H => iprop(⌜H = Hc ∧ walHistFacts h (H ++ [WalOpG.snap (catchUpMeta cs i t) al])⌝ ∗
       Qa h (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) ∗ R)))
