@@ -862,7 +862,7 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-    kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L) ∗
+    kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L) ∗
   kvDepInv γk ∗ leaseTimeInvK γk γ)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
@@ -944,11 +944,12 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] ={E}=∗
+      kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] -∗
+      gsInvK γk [] ={E}=∗
       kvInv γ γk := by
-  iintro HL Hσ Hh #Hpin #Hsh #Hlti Hd Heo
+  iintro HL Hσ Hh #Hpin #Hsh #Hlti Hd Heo Hgs
   iunfold kvInv
-  isplitl [HL Hσ Hh Hd Heo]
+  isplitl [HL Hσ Hh Hd Heo Hgs]
   rotate_left
   · imodintro; iframe Hsh Hlti
   iapply inv_alloc
@@ -988,7 +989,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
       unfold depIds; split <;> rfl
     rw [hd0]
     iexact Hd
-  · iexact Heo
+  · iframe Heo Hgs
 
 /-- **One entry on that is no revocable-mode grant** (`kvGrantIds_snoc` without a grant id). -/
 theorem kvGrantIds_snoc_keep (γk : KVNames) (L : List EntryModel) (e : EntryModel)
@@ -1293,11 +1294,11 @@ theorem kvInv_spRegister (γ : ServerRaftNames) (γk : KVNames) (mid : w64) (E :
   icases Hinv with ⟨#Hinv, -⟩
   have HkvM := kvMainN_sub_of hE
   iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
   imod (eoInvK_register (GF := GF) γk L mid hlm) $$ [Heo Hr] with ⟨%γa, Heo, Hrow⟩
   · iframe Heo Hr
-  imod Hclose $$ [HL Hσ Hh HG Heo] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
   imodintro
   iexists γa
   iexact Hrow
@@ -1333,7 +1334,7 @@ theorem kvInv_spend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel
   icases Hinv with ⟨#Hinv, -⟩
   have HkvM := kvMainN_sub_of hE
   iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
   have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
   have e : monoListLbOwn (GF := GF) γk.rlog Pc ⊢ monoListLbOwn γ.raft.log Pc := by rw [hr]
   ihave #Hlb' := e $$ Hlb
@@ -1342,8 +1343,8 @@ theorem kvInv_spend (γ : ServerRaftNames) (γk : KVNames) (Pc : List EntryModel
   imod (eoInvK_spend (GF := GF) γk L c mid j γa γl f hlm ((claimsOf_prefix γk Hp.2).subset hx) hf)
     $$ [Heo Hrow] with ⟨Heo, Hrow, #He⟩
   · iframe Heo Hrow
-  imod Hclose $$ [HL Hσ Hh HG Heo] with -
-  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
   imodintro
   iframe Hrow He
 
@@ -1447,7 +1448,7 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
   have HkvM : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑promoN := fun x hx =>
     (mask_ndot_ne' nroot "server_kv" "lease_promo" (by decide)) x (kvMainN_sub x hx)
   iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HGd, Heo⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HGd, Heo, Hgs⟩
   have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
   have e : monoListLbOwn (GF := GF) γk.rlog Pc ⊢ monoListLbOwn γ.raft.log Pc := by rw [hr]
   ihave #Hlb' := e $$ Hlb
@@ -1468,8 +1469,8 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
   | none =>
     imod (eoInvK_spend (GF := GF) γk L c mid j γa γl f hlm hxL hf) $$ [Heo Hrow] with ⟨Heo, Hrow, #He⟩
     · iframe Heo Hrow
-    imod Hclose $$ [HL Hσ Hh HGd Heo] with -
-    · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HGd Heo; ipureintro; exact Hok
+    imod Hclose $$ [HL Hσ Hh HGd Heo Hgs] with -
+    · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HGd Heo Hgs; ipureintro; exact Hok
     imod (realTimeLbK_maxL (GF := GF) γk G) $$ Hg with ⟨%τp, #Hτp, %hτp⟩
     imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.pr) (kvClaim γk P) ((τp, γl) : Rat × GName)
       (by exact hRk)) $$ HR with ⟨HR, #Hk⟩

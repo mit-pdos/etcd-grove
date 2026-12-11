@@ -233,7 +233,11 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- (#90, the promise ghost's S6) the epoch owners' map and the spenders' map, empty (`eoInvK_init`)
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
-  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
+  -- (#90 pg55, S8c) the grant stamps' map and the grant-once tokens' names, empty (`gsInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat) with ⟨%γgs, Hgs⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γgo, Hgo⟩
+  let lt1 : LeaseTimeNames := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp, gs := γgs, go := γgo }
+  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := lt1 }
   imod (leaseTimeInvK_alloc (GF := GF) γk ⟨γ, [], W64 0⟩ ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg13) the members' registration rights, minted with the cluster's names (`srvClusterBootOn_allocG`'s)
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
@@ -258,7 +262,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints
@@ -569,7 +573,11 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   -- (#90, the promise ghost's S6) the epoch owners' map and the spenders' map, empty (`eoInvK_init`)
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
-  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp } }
+  -- (#90 pg55, S8c) the grant stamps' map and the grant-once tokens' names, empty (`gsInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat) with ⟨%γgs, Hgs⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γgo, Hgo⟩
+  let lt1 : LeaseTimeNames := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp, gs := γgs, go := γgo }
+  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := lt1 }
   imod (leaseTimeInvK_alloc (GF := GF) γk ⟨γ, [], W64 0⟩ ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg11) the members' registration rights, minted with the cluster's names
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
@@ -594,7 +602,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints

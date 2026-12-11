@@ -91,8 +91,9 @@ instance idNames_countable : Pos.Countable IdNames :=
 
 /-- (#90, the promise ghost's S3) The lease timing's names and constants (`KVNames.lt`). -/
 instance leaseTimeNames_countable : Pos.Countable LeaseTimeNames :=
-  countableOfLeftInverse (fun x => (x.pr, x.rg, x.eo, x.gs, x.sp, x.D, x.mt))
-    (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2.1, t.2.2.2.2.2.1, t.2.2.2.2.2.2⟩) (fun x => by cases x; rfl)
+  countableOfLeftInverse (fun x => (x.pr, x.rg, x.eo, x.gs, x.go, x.sp, x.D, x.mt))
+    (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2.1, t.2.2.2.2.2.1, t.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2⟩)
+    (fun x => by cases x; rfl)
 
 instance kvNames_countable : Pos.Countable KVNames :=
   countableOfLeftInverse

@@ -171,7 +171,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
         rw [hed, hdec] at h'; cases h'
         exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)))
         (by unfold kvModelSt; rw [hent, hentL]) $$ HG
-      imod (eoInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
       imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
@@ -254,7 +254,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)) _) $$ HG Hgo
       imod Hsb with -
-      imod (eoInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
       imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
@@ -339,7 +339,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)) _) $$ HG Hgo
       imod Hsb with -
-      imod (eoInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
       imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
@@ -510,7 +510,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
-    imod (eoInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
     imod Hclose $$ [HL Hσ Hh HG' Heo] with -
     · inext
       iexists L ++ [e]
@@ -650,7 +650,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
       iframe HG
       iunfold kvDepHalf
       iexact HD
-    imod (eoInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
     imod Hclose $$ [HL Hσ Hh HG' Heo] with -
     · inext
       iexists L ++ [e]
@@ -731,7 +731,7 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
       rw [hed, hdec] at h'; cases h'
       exact plainP_nonGrant γk.lm _ (Or.inr hform.1)))
       (by unfold kvModelSt; rw [hent, hentL]) $$ HG
-    imod (eoInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
     imod Hclose $$ [HL Hσ Hh HG Heo] with -
     · inext
       iexists L ++ [e]

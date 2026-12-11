@@ -614,6 +614,160 @@ theorem spRights_alloc (γk : KVNames) (ps : List w64) :
     · iunfold spRight; iexact Hq
     · iexact Hs
 
+/-- (#90 pg53, S8c; ledger pg53, coordinator-E #84 7606540027; design `notes/lease-promise-ghost-s78.md` §2.4) **The
+grant stamps' invariant**, a conjunct of `kvMainN`'s body beside `eoInvK`, at the committed log `L`: in a revocable
+deployment the authorities of the grant stamps (`gs`, `id ↦ τ0`) and of the grant-once tokens' names (`go`, `id ↦ γt`)
+over exactly the log's revocable grant ids, and each such id's stamp (persistent); `True` otherwise. -/
+def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
+  if γk.lm = .revocable then
+    iprop(∃ (G : GMap w64 Rat) (O : GMap w64 GName), ghostMapAuth γk.lt.gs 1 G ∗ ghostMapAuth γk.lt.go 1 O ∗
+      ⌜∀ id, G.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+      ⌜∀ id, O.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+      [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+  else iprop(True)
+
+instance gsInvK_timeless (γk : KVNames) (L : List EntryModel) : Timeless (gsInvK (GF := GF) γk L) := by
+  unfold gsInvK; split <;> infer_instance
+
+/-- (S8c) **The grant stamps' invariant at a log of no grant**, from the authorities of `gs` and `go`, empty. -/
+theorem gsInvK_init (γk : KVNames) (L : List EntryModel) (hL : logRevGrantIds γk.lm L = []) :
+    ⊢ ghostMapAuth (GF := GF) γk.lt.gs 1 (∅ : GMap w64 Rat) -∗ ghostMapAuth γk.lt.go 1 (∅ : GMap w64 GName) -∗
+      gsInvK γk L := by
+  iintro HG HO
+  unfold gsInvK
+  split
+  · iexists ∅, ∅
+    iframe HG HO
+    rw [hL]
+    isplitr
+    · ipureintro; intro id; simp
+    isplitr
+    · ipureintro; intro id; simp
+    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+  · itrivial
+
+/-- (S8c) **The commit of an entry**: a revocable grant of an id new to the log stamps it at `τ0` and names its
+grant-once token (fresh), handed out; any other entry leaves the maps as they were (a repeated id keeps its stamp). -/
+theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 : Rat) :
+    gsInvK (GF := GF) γk L ⊢ |==> (gsInvK γk (L ++ [m]) ∗
+      (∀ id : w64, ⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m = some id ∧ id ∉ logRevGrantIds γk.lm L⌝ -∗
+        id ↪[γk.lt.gs]□ τ0 ∗ ∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) := by
+  unfold gsInvK
+  split
+  · rename_i hlm
+    iintro ⟨%G, %O, HG, HO, %HdG, %HdO, #Hl⟩
+    rw [logRevGrantIds_snoc]
+    cases he : entryRevGrantId γk.lm m with
+    | none =>
+      simp only [Option.toList_none, List.append_nil]
+      imodintro
+      isplitl [HG HO]
+      · iexists G, O
+        iframe HG HO Hl
+        ipureintro; exact ⟨HdG, HdO⟩
+      · iintro %x %hx
+        exact absurd hx.2.1 (by simp)
+    | some id =>
+      simp only [Option.toList_some]
+      by_cases hin : id ∈ logRevGrantIds γk.lm L
+      · imodintro
+        isplitl [HG HO]
+        · iexists G, O
+          iframe HG HO
+          have hsame : ∀ x, x ∈ logRevGrantIds γk.lm L ++ [id] ↔ x ∈ logRevGrantIds γk.lm L := by
+            intro x
+            rw [List.mem_append, List.mem_singleton]
+            constructor
+            · rintro (h | rfl)
+              · exact h
+              · exact hin
+            · exact Or.inl
+          isplitr
+          · ipureintro; intro x; rw [hsame x]; exact HdG x
+          isplitr
+          · ipureintro; intro x; rw [hsame x]; exact HdO x
+          · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
+            isplitl []
+            · iexact Hl
+            · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) hin) $$ Hl
+        · iintro %x %hx
+          obtain ⟨-, hx2, hx3⟩ := hx
+          injection hx2 with hx2
+          subst hx2
+          exact absurd hin hx3
+      · have hG : G.lookup id = none := by
+          cases h : G.lookup id with
+          | none => rfl
+          | some v => exact absurd ((HdG id).1 (by rw [h]; simp)) hin
+        have hO : O.lookup id = none := by
+          cases h : O.lookup id with
+          | none => rfl
+          | some v => exact absurd ((HdO id).1 (by rw [h]; simp)) hin
+        imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.gs) id τ0 hG) $$ HG with ⟨HG, #Hs⟩
+        imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+        imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.go) id γt hO) $$ HO with ⟨HO, #Ho⟩
+        have hdom : ∀ {V : Type} (M : GMap w64 V) (v : V),
+            (∀ x, M.lookup x ≠ none ↔ x ∈ logRevGrantIds γk.lm L) →
+            ∀ x, (M.insert id v).lookup x ≠ none ↔ x ∈ logRevGrantIds γk.lm L ++ [id] := by
+          intro V M v hM x
+          rw [List.mem_append, List.mem_singleton, ← hM x]
+          show (M.insert id v) !! x ≠ none ↔ _
+          rw [GMap.lookup_insert_eq_iff]
+          by_cases hx : id = x
+          · subst hx; simp
+          · simp only [hx, if_false]
+            constructor
+            · intro h; exact Or.inl h
+            · rintro (h | h)
+              · exact h
+              · exact absurd h.symm hx
+        imodintro
+        isplitl [HG HO]
+        · iexists (G.insert id τ0), (O.insert id γt)
+          iframe HG HO
+          isplitr
+          · ipureintro; exact hdom G τ0 HdG
+          isplitr
+          · ipureintro; exact hdom O γt HdO
+          · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
+            isplitl []
+            · iexact Hl
+            · iexists τ0; iexact Hs
+        · iintro %x %hx
+          obtain ⟨-, hx2, -⟩ := hx
+          injection hx2 with hx2
+          subst hx2
+          iframe Hs
+          iexists γt
+          iframe Ho Ht
+  · iintro -
+    imodintro
+    isplitr
+    · itrivial
+    · iintro %x %hx
+      exact absurd hx.1 (by assumption)
+
+/-- (S8c) The commit of an entry at the KV invariant's two ghost-only conjuncts of the log (`eoInvK_snocK`,
+`gsInvK_snoc` at the stamp `0`, the token dropped: the grant's commit step on `LeaseGrant`'s path is S8c's next). -/
+theorem eoGsInvK_snocK (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : kvLogSmall γk L) :
+    eoInvK (GF := GF) γk L ∗ gsInvK γk L ⊢ |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m])) := by
+  iintro ⟨Heo, Hgs⟩
+  imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
+  imod (gsInvK_snoc (GF := GF) γk L m 0) $$ Hgs with ⟨Hgs, -⟩
+  imodintro
+  iframe Heo Hgs
+
+/-- (S8c; design `notes/lease-promise-ghost-s78.md` §2.4, ledger pg53) **Real time has reached `τ0`, if given**
+(persistent): `realTimeLbK` at `some τ0`, nothing at `none`. -/
+def realTimeLbKO (γk : KVNames) (oτ0 : Option Nat) : IProp GF :=
+  match oτ0 with
+  | none => iprop(True)
+  | some τ0 => realTimeLbK γk ((τ0 : Nat) : Rat)
+
+instance realTimeLbKO_persistent (γk : KVNames) (oτ0 : Option Nat) :
+    Persistent (realTimeLbKO (GF := GF) γk oτ0) := by
+  unfold realTimeLbKO; split <;> infer_instance
+
 end srv
 
 section srvHF

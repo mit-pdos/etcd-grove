@@ -649,11 +649,13 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       -- (#90, the promise ghost's S4) the lease timing's invariants, allocated by the caller (`leaseTimeInvK_alloc`)
       leaseTimeInvK γk γs -∗
       -- (#90, the promise ghost's S6) the epoch owners' authority (empty) and the spenders' (`S`)
-      ghostMapAuth γk.lt.eo 1 (∅ : GMap Nat (Option GName)) -∗ ghostMapAuth γk.lt.sp 1 S ={E}=∗
+      ghostMapAuth γk.lt.eo 1 (∅ : GMap Nat (Option GName)) -∗ ghostMapAuth γk.lt.sp 1 S -∗
+      -- (#90 pg55, S8c) the grant stamps' authority and the grant-once tokens' names' (both empty, `gsInvK_init`)
+      ghostMapAuth γk.lt.gs 1 (∅ : GMap w64 Rat) -∗ ghostMapAuth γk.lt.go 1 (∅ : GMap w64 GName) ={E}=∗
       kvInv γs γk ∗ etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
         authHistView γk [srvAuthSt0] := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv Hh #Hpin Hdep #Hlti Heo Hsp
+  iintro HL Hv Hh #Hpin Hdep #Hlti Heo Hsp Hgs Hgo
   icases onGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
   -- the other half: the clients' (#90, ported from `lease-kvswitch`: in every lease mode and auth setting;
   -- until then the share invariant's in a granting cluster with auth off)
@@ -746,8 +748,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
         cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L))
-    $$ [HL Hv1 Hh Hd1 Heo Hsp] with #Hinv
+      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L))
+    $$ [HL Hv1 Hh Hd1 Heo Hsp Hgs Hgo] with #Hinv
   · inext
     iexists bootEntries bootLog
     rw [kvLeasesOn_conf γk _ hconf]
@@ -769,7 +771,9 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         exact ⟨fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩, hwlau⟩
     isplitl [Hd1]
     rotate_left
-    · iapply (eoInvK_init (GF := GF) γk _ S (claimsOf_noNormal γk _ hconf)) $$ Heo Hsp
+    · isplitl [Heo Hsp]
+      · iapply (eoInvK_init (GF := GF) γk _ S (claimsOf_noNormal γk _ hconf)) $$ Heo Hsp
+      · iapply (gsInvK_init (GF := GF) γk _ (logRevGrantIds_none _ _ hconf)) $$ Hgs Hgo
     · iunfold kvGrantDepM
       isplitr
       · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo

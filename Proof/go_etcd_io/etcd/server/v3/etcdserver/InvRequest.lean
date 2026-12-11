@@ -189,6 +189,9 @@ structure LeaseTimeNames where
   eo : GName := 0
   /-- the grant stamps, a ghost map `id ↦ τ0`, persistent. -/
   gs : GName := 0
+  /-- (#90 pg55, S8c; design `notes/lease-promise-ghost-s78.md` §2.2) the grant-once tokens' names, a ghost map
+  `id ↦ γt`, persistent (`token γt` minted with it at the grant's commit). -/
+  go : GName := 0
   /-- (S6) the claim spenders, a ghost map member id ↦ `Option GName`: the right to register (owned `none`, held by
   the member's boot until `NewServer` registers its apply thread) or the spending apply thread's claim floor name
   (persistent `some γa`). -/
