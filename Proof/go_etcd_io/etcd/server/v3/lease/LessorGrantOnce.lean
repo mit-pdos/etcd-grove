@@ -175,6 +175,14 @@ theorem segAt_two {h : List XEntry} (hc : h.countP (fun x => x.kind = .grant) �
     subst this
     exact ⟨segAt_zero_promote hok hx', segAt_pos_grant hx h0⟩
 
+/-- (#90 pg104, `hinc`) **No two segments of one epoch** in a history with at most one grant and no grant in an epoch
+begun with a `.promote` (`segAt_two` against `promoNoGrant`). -/
+theorem segAt_two_false {h : List XEntry} (hc : h.countP (fun x => x.kind = .grant) ≤ 1) (hok : epochFirstOk h)
+    (hpg : promoNoGrant h) {ε n n' : Nat} {x x' : XEntry} (hx : x ∈ segAt h ε n) (hx' : x' ∈ segAt h ε n')
+    (hn : n ≠ n') : False := by
+  obtain ⟨⟨p, hp, hpk⟩, g, hg, hge, hgk⟩ := segAt_two hc hok hx hx' hn
+  exact hpg ε p hp hpk g (List.mem_filter.2 ⟨hg, by simp [hge]⟩) hgk
+
 end lease
 end EtcdGrove
 end Perennial

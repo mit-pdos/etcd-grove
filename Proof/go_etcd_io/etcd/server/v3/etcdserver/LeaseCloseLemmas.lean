@@ -239,8 +239,8 @@ instance promoRecK_timeless (γk : KVNames) (c : w64) (τ : Rat) (γl : GName) :
 (under S3, with leases expiring): `closeOkK_of_seal` at the seal `xs` of the segment `segIdx h ε` (the epoch `ε` at
 least the claim), its premises from `Expired`'s post, the server's pins (`srvWPins`) and the KV invariant:
 - `Hseg`: `renewTok_le_seal`;
-- `Hinc`: a token of another segment gives `Wp` and `Wg` of the lease at `ε` (`renewTok_other_seg`, the pins), which
-  contradict (`srvWp_srvWg_false`, the lengths by `kvInv_rlogLb_len`);
+- `Hinc`: no token of another segment exists (`renewTok_other_seg_false`: the lessor's history has no `.grant` in an
+  epoch begun with a `.promote`, ledger pg102 T-pg102b);
 - `Hgr`: in the promote arm `Wp` against the grant promise's conjunct (`srvWp_grantNl_false`); in the grant arm
   `hgr_grantArm`;
 - `Hold`: in the promote arm the start pin's `promoStartK` (`epochStart_ws`, `lessorWs_pin`), its record agreeing with

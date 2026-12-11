@@ -227,8 +227,13 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     imod (leasetiming.clockTieX_raiseH ρ.kv ⊤ (fun _ _ => CoPset.mem_full) τn) $$ Hck Hτ with #HτK
     ihave #Hinc : iprop(□ ∀ n' : Nat, ∀ x' : lease.XEntry, ⌜n' ≠ lease.segIdx h ε⌝ -∗
         lease.renewTok γl lid ε n' x' -∗ |={(⊤ : CoPset) \ ↑promiseN}=> False) $$ []
-    · sorry -- KV-DEP: S9's `hinc` (ledger pg102: `renewTok_other_seg`'s payloads are two laters under the time
-      -- invariant and the saved predicate, and `closeOkK`'s update has no credit)
+    · have hxs : x ∈ lease.segAt h ε (lease.segIdx h ε) := by
+        rw [lease.segAt_cur]; exact lease.lastInEpoch_mem_segIn hl
+      imodintro
+      iintro %n' %x' %hn' #Htok
+      iapply (lease.renewTok_other_seg_false γl lid ε (lease.segIdx h ε) n' h x x' _
+        lessorTimeN_sub_promise hxs (Ne.symm hn'))
+      iframe Hrdi Hlb Htok
     imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 (Hnle rfl) hcε hE) $$
       Hkv Hpins Hrdi Hlc4 Hlc5 HτK Hsl Hlb Htr Hinc Hx0 with #Hpp
     imodintro

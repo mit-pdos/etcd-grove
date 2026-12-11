@@ -37467,4 +37467,4 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Not proposed:** a lessor-level `Wp ∗ Wg ⊢ False` law on the pins (a `NewLessor` premise; E chose the fresh-id route).
 - **State:** no Lean edit; `revokeExpiredLease.lean:230`'s committed `sorry` (`Hinc`) stays. No `Spec/**`, `TopLevelRobustness`,
   `Link` hypothesis or axiom text changed.
-- **Decision:** pending.
+- **Decision:** T-pg103a APPROVED (E, #84 7622687404), recorded 2026-12-11 (pg104): `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`.

@@ -55,7 +55,7 @@ theorem xhistOk_nil (γl : GName) (id : w64) (Es : GMap Nat (Rat × Int × Int))
   isplitr
   · ipureintro
     refine ⟨fun ε _ _ => by simp [segIn, entriesIn, lastSeg_nil], fun ε τs ms D _ hp => ?_,
-      fun ε x hx => by simp [firstInEpoch, entriesIn] at hx, by simp⟩
+      fun ε x hx => by simp [firstInEpoch, entriesIn] at hx, by simp, promoNoGrant_nil⟩
     obtain ⟨y, hy, -⟩ := hp
     simp [segFirst, segIn, entriesIn, lastSeg_nil] at hy
   isplitl
@@ -364,7 +364,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
     (hfz : f0 = none ∨ (f0 = some id ∧ (x.kind ≠ .grant → ∃ y, h1.getLast? = some y ∧ y.ep = x.ep)))
     (Es0 : GMap Nat (Rat × Int × Int)) (R : Prop) (hpE : x.kind = .promote → Es0.lookup x.ep = none)
     (hren : x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep)
-    (hgo : x.kind = .grant → h1.countP (fun y => y.kind = .grant) = 0) :
+    (hgo : x.kind = .grant → h1 = []) :
     lessorRdInv (GF := GF) γl ∗ lessorPinT γl γt ∗ ghostMapAuth γt.xh (1 : Qp).half H ∗
       monoListAuthOwn γh (1 : Qp).half h1 ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f0 ∗
       ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ▷ ttlRec γl id x.t ∗
@@ -399,13 +399,13 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
   icases Hb with ⟨%h, >Hi, Hok, >%Hslf⟩
   iunfold xhistOk at Hok
   icases Hok with ⟨>%Hok1, Hl, Hsa⟩
-  obtain ⟨Hmono, Hfl, Hfst, Hcnt⟩ := Hok1
+  obtain ⟨Hmono, Hfl, Hfst, Hcnt, Hpng⟩ := Hok1
   ihave %Eh := monoListAuthOwn_agree γh _ _ h1 h $$ Hm Hi
   obtain ⟨-, rfl⟩ := Eh
   have hcnt : (h1 ++ [x]).countP (fun y => y.kind = .grant) ≤ 1 := by
     rw [List.countP_append]
     by_cases hk : x.kind = .grant
-    · have := hgo hk; simp [hk, this]
+    · have := hgo hk; subst this; simp [hk]
     · simpa [hk] using Hcnt
   -- no seal of `x`'s segment
   cases Hnone : (if x.kind = .grant then none else Sl.lookup (id, x.ep, segIdx h1 x.ep))
@@ -470,7 +470,8 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
         isplitr
         · ipureintro
           refine ⟨epochMonoS_snoc Es h1 x Hmono (fun S hS => hgrow S (by rw [EEs]; exact hS)),
-            fun ε' τs ms D hEs => ?_, epochFirstOk_snoc Hfst hren, hcnt⟩
+            fun ε' τs ms D hEs => ?_, epochFirstOk_snoc Hfst hren, hcnt,
+            promoNoGrant_snoc Hpng (fun hk => by rw [hgo hk]; rfl)⟩
           by_cases hε : x.ep = ε'
           · subst hε; exact hfloor τs ms D (by rw [EEs]; exact hEs) (Hfl x.ep τs ms D hEs)
           · exact epochFloor_snoc h1 x ε' τs D (Hfl ε' τs ms D hEs) (fun h' => absurd h' hε)
@@ -502,7 +503,7 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
     (hfz : f0 = none ∨ (f0 = some id ∧ (x.kind ≠ .grant → ∃ y, h1.getLast? = some y ∧ y.ep = x.ep)))
     (Es0 : GMap Nat (Rat × Int × Int)) (hpE : x.kind = .promote → Es0.lookup x.ep = none)
     (hren : x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep)
-    (hgo : x.kind = .grant → h1.countP (fun y => y.kind = .grant) = 0) :
+    (hgo : x.kind = .grant → h1 = []) :
     lessorRdInv (GF := GF) γl ∗ lessorPinT γl γt ∗ ghostMapAuth γt.xh (1 : Qp).half H ∗
       monoListAuthOwn γh (1 : Qp).half h1 ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f0 ∗
       ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ▷ ttlRec γl id x.t ∗

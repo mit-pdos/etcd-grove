@@ -1174,12 +1174,13 @@ def xS3 : Prop :=
 /-- **An entry's payload**: a grant entry of epoch `ε` carries `Wg γl id ε τ0` at a bound `τ0` of its reading's real
 time (#90 pg89, ledger pg85 G1) and (#90 pg91, ledger pg90 U1) under S3 its deadline `Grant`'s `hnw` (its reading's
 monotonic value plus its TTL at most `m`), and (#90 pg95, ledger pg93 (c′)) a snapshot of the reader history where `id`
-is live (the grant's, made before the entry), a promote entry `Wp γl id ε`. -/
+is live (the grant's, made before the entry), a promote entry `Wp γl id ε` and (#90 pg104, ledger pg103 T-pg103a) the same
+witness (`Promote`'s last snapshot, whose map has `id`). -/
 def xPayload (γl : GName) (id : w64) (x : XEntry) : IProp GF :=
   match x.kind with
   | .grant => iprop((∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗
       lessorWg γl id x.ep τ0) ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝)
-  | .promote => lessorWp γl id x.ep
+  | .promote => iprop(lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝)
   | .renew => iprop(True)
 
 instance xPayload_persistent (γl : GName) (id : w64) (x : XEntry) :
@@ -1206,11 +1207,12 @@ instance xStartA_persistent (Es : GMap Nat (Rat × Int × Int)) (x : XEntry) :
   unfold xStartA; infer_instance
 
 /-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch, `epochMonoS`, `epochFloor`; (#90 r29)
-no epoch starts with a `.renew`, `epochFirstOk`; (#90 pg95, ledger pg93 (c′)) at most one `.grant`; per entry: its bound its anchor's, the anchor a reading of this boot,
+no epoch starts with a `.renew`, `epochFirstOk`; (#90 pg95, ledger pg93 (c′)) at most one `.grant`; (#90 pg104, ledger
+pg102 T-pg102b) no `.grant` in an epoch begun with a `.promote`, `promoNoGrant`; per entry: its bound its anchor's, the anchor a reading of this boot,
 the payload; (#90 r29) a `.promote` entry's recorded start anchored, `xStartA`). -/
 def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × Int × Int)) : IProp GF :=
   iprop(⌜epochMonoS Es h ∧ (∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
-      epochFloor h ε τs D) ∧ epochFirstOk h ∧ h.countP (fun x => x.kind = .grant) ≤ 1⌝ ∗
+      epochFloor h ε τs D) ∧ epochFirstOk h ∧ h.countP (fun x => x.kind = .grant) ≤ 1 ∧ promoNoGrant h⌝ ∗
     ([∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x ∗ ttlRec γl id x.t) ∗
     [∗list] x ∈ h, xStartA Es x)
 

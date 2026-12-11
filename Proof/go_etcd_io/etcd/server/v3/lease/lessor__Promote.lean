@@ -285,6 +285,12 @@ theorem lease.lessor.Promote.wp_proof
     icases (lease.leaseMetaF_ttls (GF := GF) γl M Rm Tw) $$ Hmeta with ⟨Hmeta, #Httls⟩
     -- (#90 pg91, ledger pg90 U1) every lease's TTL record, for its entries (`xhistOk`'s `ttlRec`)
     icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth⟩
+    -- (#90 pg104, ledger pg103 T-pg103a) the last snapshot, whose map is `M`: each `.promote` entry's witness
+    have ⟨Tl, hTl⟩ := Hlasth
+    ihave #HlbM := monoListLbOwn_get γrh.1 _ hsh $$ Hhh
+    ihave #HidxM := monoListIdxOwn_get (hsh.length - 1) (M, I, Tl) (lease.getLast?_getElem? hTl).1 $$ HlbM
+    ihave #HatM : lessorAt (GF := GF) γl (hsh.length - 1) (M, I, Tl) $$ []
+    · iunfold lessorAt; iexists γrh; iframe Hprh HidxM
     imod (lessor_ttlRecs (GF := GF) γl γrh _ hsh M I ⊤ (fun _ _ => CoPset.mem_full) Hlasth)
       $$ [$Hrdi $Hprh $Hhh] with ⟨Hhh, #HtRs⟩
     ihave Hhist : iprop(∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
@@ -419,6 +425,8 @@ theorem lease.lessor.Promote.wp_proof
         fun hC _ _ hnv => absurd ((xvMono_xv e').2 (Hin (hC.1 _) Hd0 HdM (hcapk hC.1).1 (hcapk hC.1).2)) hnv
       ihave #Hwk : lessorWp (GF := GF) γl k εn $$ []
       · iapply HWp; ipureintro; simp [Ho]
+      ihave #Hwitk : (∃ (i : Nat) (σ : LSnap), lessorAt (GF := GF) γl i σ ∗ ⌜(σ.1.lookup k).isSome⌝) $$ []
+      · iexists hsh.length - 1, (M, I, Tl); iframe HatM; ipureintro; simp [Ho]
       imod (lessorTimeMuQ_update (GF := GF) γl M c εn _ _ _ _ _ k (xv e) (xv e') ⊤ hdn) $$ [$Htm $Hxe]
         with ⟨Htm, Hxe⟩
       imod (lessorTimeMuQ_hist (GF := GF) γl M c εn _ _ _ _ _ k ⊤ (fun _ _ => CoPset.mem_full) hdn)
@@ -430,7 +438,7 @@ theorem lease.lessor.Promote.wp_proof
             (sint.Z (Tw k)))
           ⊤ (fun _ _ => CoPset.mem_full) hdn Hr0a (Int.le_refl _) Ho Hcnn rfl rfl rfl rfl rfl
           (by by_cases hv : xvMono (xv e') <;> simp [hv]) hfl hw hwall h0)
-        $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $Hlb0 $HtRk] with ⟨Htm, Hxe, -⟩
+        $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $Hwitk $Hlb0 $HtRk] with ⟨Htm, Hxe, -⟩
       ihave Htm : iprop((⌜p + 1 = 0⌝ ∗ (∃ dc0 : GoChan, lessorTimeMuT (GF := GF) γl M dc0 1) ∗ epochHalf γl ε) ∨
           (∃ sa : w64 × Nat, xAnchor sa ∗ ⌜X ≤ (sa.2 : Rat)⌝ ∗ ⌜sint.Z sa.1 ≤ sint.Z ra.mono ∧ (xS3 → 1 ≤ sint.Z sa.1)⌝ ∗
             lessorTimeMuQ γl M c εn (xS3 ∧ ¬ leasesNoExpiry) (sa.2 : Rat) (sint.Z d) (sint.Z ra.mono)
@@ -943,13 +951,15 @@ theorem lease.lessor.Promote.wp_proof
       -- (#90 r42) the piled lease's `.promote` entry, appended after its first (`lessorTimeMuQ_repromote`)
       ihave #Hwk : lessorWp (GF := GF) γl a.2 εn $$ []
       · iapply HWp; ipureintro; simp [hM]
+      ihave #Hwitk : (∃ (i : Nat) (σ : LSnap), lessorAt (GF := GF) γl i σ ∗ ⌜(σ.1.lookup a.2).isSome⌝) $$ []
+      · iexists hsh.length - 1, (M, I, Tl); iframe HatM; ipureintro; simp [hM]
       ihave #HtRk := HtRs $$ %a.2 %a.1 %t %hM Httl
       imod (lessorTimeMuQ_repromote (GF := GF) γl M c εn (xS3 ∧ ¬ leasesNoExpiry) (sa.2 : Rat) (sint.Z d)
           (sint.Z mτ) (sint.Z ra.mono) (· ∈ keys.take ((GMap.size M : Nat) : Int).toNat) a.2 a.1 t s0 (xv (E a.2))
           (xv e') (ra.mono, ra.τ) (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)) ⊤ (fun _ _ => CoPset.mem_full)
           (Hmem a.2 a.1 hM) (Int.le_trans Hττ' Hr0a) (Int.le_refl _) (Int.le_trans Hττ' Hr0a) hM Hcnn rfl rfl rfl rfl
           rfl hxm hfl hw hwall (fun h => h.1) hv0)
-        $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $HtRk] with ⟨Htm, Hxe, -⟩
+        $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $Hwitk $HtRk] with ⟨Htm, Hxe, -⟩
       (try wp_auto)
       iStructNamed «$r0»
       ipersist id
