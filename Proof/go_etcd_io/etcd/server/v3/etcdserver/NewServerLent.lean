@@ -11,7 +11,7 @@ started lent (`newRaftNode` at `ln = some l`, `rnFreshLendK`). The proof is the 
 * raft's node: started at `ln = some ⟨K.x, K.Qr h, K.Qa h⟩`, the lend made from `bootstrap`'s extra post (`Hlend`); the
   loop's token but for its WAL view comes back (`rnLoopTokPreK`), the lender's `K.Qa` goes to the post;
 * the backend: the boot storage at the tag (`boot_storageM.law`), the error paths' close at the tag
-  (`bootstrappedServer.Close.specM`), the snapshot rows at the tag (`srvSnapBootM`);
+  (`bootstrappedServer.Close.specTag`), the snapshot rows at the tag (`srvSnapBootM`);
 * the snapshot directory: `snapDir_init`'s inputs and the image's directory row from code's halves `dataHalfK` (`Hsdir`);
 * the post: `srvBuiltGL (some i0)` for `srvBuiltGK`, `srvStop.keepL … K.RD` for `srvStop.keep`, `K.Qa`/`K.Qk`/the
   snapshot directory's keep for the plain start's keep row (`NewServerLentDefs.lean`'s header: D5, D6).
@@ -355,9 +355,9 @@ theorem NewServer.wp_proofLent
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (d4-hsc core) the backend's boot storage at the crash-mode tag (`boot_storageM.law`, another helper's), and the
-    -- error paths' close at the tag (`bootstrappedServer.Close.specM`)
+    -- error paths' close at the tag (`bootstrappedServer.Close.specTag`)
     (hBSM : boot_storageM.law (GF := GF))
-    (hBSCM : bootstrappedServer.Close.specM (GF := GF) (hG := hG)) :
+    (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG)) :
     -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
     ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
       (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)

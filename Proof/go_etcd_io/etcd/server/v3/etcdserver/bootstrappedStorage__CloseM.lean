@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-Proof of `bootstrappedStorage.Close.specM` (`CloseMDefs.lean`): `(*bootstrappedStorage).Close()` at the backend's mode
+Proof of `bootstrappedStorage.Close.specTag` (`CloseMDefs.lean`): `(*bootstrappedStorage).Close()` at the backend's mode
 tag, over the record's backend's `Close` (`bootstrappedBackend.Close.spec`, at any tag). `bootstrappedStorage__Close.lean`'s
 proof with the tag passed through (d4-hsc close, 2026-12-10).
 -/
@@ -29,9 +29,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrappedStorage.Close.wp_proofM
+theorem bootstrappedStorage.Close.wp_proofTag
     (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG)) :
-    bootstrappedStorage.Close.specM (GF := GF) (hG := hG) := by
+    bootstrappedStorage.Close.specTag (GF := GF) (hG := hG) := by
   intro s sto bk γ P W Pk be t
   wp_start as ⟨Hs, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
   iStructNamed Hs

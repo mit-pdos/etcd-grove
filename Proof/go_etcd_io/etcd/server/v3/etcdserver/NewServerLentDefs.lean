@@ -15,7 +15,7 @@ first start whose `bootstrap` opens the backend in crash mode and lends the WAL)
   `srvBuiltGL` (`srvBuiltGK`'s rows with the loop's token but for its WAL view, `rnLoopTokPreK`, and the snapshot rows
   at the tag); the stop's keep `srvStop.keepL` at a directory row `RD` (`srvStop.keep` at `srvRestartDirs`);
 * `boot_storageM.law`: `BootStore.boot_storage` at the tag `t` (another helper proves it; a named hypothesis until then);
-* `bootstrappedServer.Close.specM`: the error paths' close at the tag (`bootstrappedBackend.Close.spec` is already at
+* `bootstrappedServer.Close.specTag`: the error paths' close at the tag (`bootstrappedBackend.Close.spec` is already at
   any tag; `bootstrappedServer.Close.spec` is the plain instance).
 
 **Why copies, not in place (yet).** D5 asks these rows generalized in place, the existing names their plain
@@ -352,7 +352,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 stop channels `isStopChansM … t` (a lent first start's error paths close a crash-mode backend). Its proof is
 `bootstrappedServer.Close.wp_proof`'s over `bootstrappedStorage.Close` at the tag, whose callee
 `bootstrappedBackend.Close.spec` is already at any tag (hNS H7, N4); `bootstrappedServer.Close.spec` is `t = none`. -/
-abbrev bootstrappedServer.Close.specM : Prop :=
+abbrev bootstrappedServer.Close.specTag : Prop :=
   ∀ (b : Loc) (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
     (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (t : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

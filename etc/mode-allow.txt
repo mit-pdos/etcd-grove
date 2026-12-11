@@ -10,8 +10,6 @@
 #   members   not an auth mode: client/v3's members specs (D44, `kv.X.specM`, `txn.Commit.specM`: a
 #             `*kv` of the members `ms`, `isKV`, beside `spec`'s one KV); the name's `M` is the members
 #             (decided by etcd-grove-81, 2026-11-15, the mode-cleanup stage)
-#   tag       not an auth mode: the name's `M` is the backend's crash-mode tag (`t : Option Fs.Ino`,
-#             `isStopChansM … t`; d4-hSC, 2026-12-10)
 #   unmoved   not yet over the slot: a later stage moves it (the M rows and corollaries go in stage 3)
 # A finding no line classifies fails `--check`; classify a new one only with its reason.
 
@@ -157,6 +155,3 @@ lit-mode model ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthOnVi
 lit-mode model ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/SvcOnDefs\.lean::adminRepliedV::adminDoneM true$  # 1: the admin model row (`adminDoneM`) the auth-on admin entries' replies are stated over
 lit-mode model ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffWatch\.lean::watchSrvAtV_of_member::srvKVCoreM false$  # 1: the KV model row (`srvKVCoreM`) of an auth-off member, for the auth-off watch entry of `Serve_dist.specOff`
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServer(R|Lent)?\.lean::NewServer\.wp_proof(GAtA_keeps|GAtA|GAt|G|RAt|R|Lent)::authSrvTPAt \(GF := GF\) \(hG := hG\) true$  # 6 (no-mode N3 m5a, 2026-12-06; coordinator-E #84 7466450375): NewServer's token-provider premise at auth on, every built server being at `.on γa` (until m5a `authSrvTPAt on`, at the theorems' mode binder); discharged by `srv_auth_tp_on`; goes when the Bool is dropped (m7); (d4-hSC, 2026-12-10) the lent port of `wp_proofGAtA_keeps`
-# (d4-hSC, 2026-12-10) not an auth-mode twin: its `M` is the backend's mode tag (`isStopChansM … t`), the error paths' close of
-# a crash-mode backend; `bootstrappedServer.Close.spec` is its plain instance (being proved on `d4-hsc-close`)
-twin tag ^Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerLentDefs\.lean::bootstrappedServer\.Close\.specM::

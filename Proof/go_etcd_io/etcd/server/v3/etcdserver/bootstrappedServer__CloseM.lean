@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-Proof of `bootstrappedServer.Close.specM` (`NewServerLentDefs.lean`): `(*bootstrappedServer).Close()` at the backend's
-mode tag, over the record's storage's `Close` at the tag (`bootstrappedStorage.Close.specM`). `bootstrappedServer__Close.lean`'s
+Proof of `bootstrappedServer.Close.specTag` (`NewServerLentDefs.lean`): `(*bootstrappedServer).Close()` at the backend's
+mode tag, over the record's storage's `Close` at the tag (`bootstrappedStorage.Close.specTag`). `bootstrappedServer__Close.lean`'s
 proof with the tag passed through (d4-hsc close, 2026-12-10).
 -/
 module
@@ -28,9 +28,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrappedServer.Close.wp_proofM
-    (hClose : bootstrappedStorage.Close.specM (GF := GF) (hG := hG)) :
-    bootstrappedServer.Close.specM (GF := GF) (hG := hG) := by
+theorem bootstrappedServer.Close.wp_proofTag
+    (hClose : bootstrappedStorage.Close.specTag (GF := GF) (hG := hG)) :
+    bootstrappedServer.Close.specTag (GF := GF) (hG := hG) := by
   intro b bs sto bk γ P W Pk be t
   wp_start as ⟨Hb, #Hsto, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
   iStructNamed Hb
