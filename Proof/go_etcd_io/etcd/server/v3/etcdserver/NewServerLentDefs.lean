@@ -87,6 +87,9 @@ structure NSLentKit (GF : BundledGFunctors) where
   Qk : Fs.Ino → WalH GF → IProp GF
   RD : IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
+  /-- (D30 (4)) which code share `bootstrap`'s crash-mode post gives (`bootOkK`'s `ka`): `dataHalfK` at `false`, the
+  robust path's `dataHalfKA` at `true` (`bootFirstS`). -/
+  ka : Bool := false
 
 
 /-- **`bootstrap`'s contract at a lent first start** (persistent): `bootstrapContractF` with `wal.bootRes cfg` replaced
@@ -112,7 +115,7 @@ def bootContractL (K : NSLentKit GF) (R : IProp GF) (cfg : go_etcd_io.etcd.serve
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         R ∗ threadTok ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗
           ∃ (i0 : Fs.Ino) (h : WalH GF),
-            bootOkK cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗ K.Qb i0 h) }}))
+            bootOkK cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (ka := K.ka) ∗ K.Qb i0 h) }}))
 
 instance bootContractL_persistent (K : NSLentKit GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)

@@ -56,15 +56,15 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
 /-- **The data side's snapshot directory at a lent first start** (a law on `S`, #92 D9's law C; open until the data
-side's instance, `notes/hsc-laws.md`): from code's halves of the data directory's claims (`bootOkK`'s crash-mode
-`dataHalfK`) and what `bootstrap`'s first-start branch left of the data store (`S.Qk`, `S.Fr`), `snapDir_init`'s inputs
+side's instance, `notes/hsc-laws.md`): from code's share of the data directory's claims (`bootOkK`'s crash-mode
+`dataHalfKA`, D30) and what `bootstrap`'s first-start branch left of the data store (`S.Qk`, `S.Fr`), `snapDir_init`'s inputs
 and the stop image's directory row `RD`, the rest `Qs`. -/
 abbrev btfSnapDirF.law (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
     (RD : IProp etcdDistGF) (Qs : Fs.Ino → WalH etcdDistGF → IProp etcdDistGF) : Prop :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl etcdDistGF) (g : DataG)
     (γt : GName) (d' : DataAbs) (i0 : Fs.Ino) (h : WalH etcdDistGF), dc.dd = cfg.DataDir' →
-    dataHalfK cfg.DataDir' ∗ S.Qk cfg dc cl g γt d' i0 ∗ S.Fr cfg dc cl g γt ⊢ |={⊤}=>
+    dataHalfKA cfg.DataDir' ∗ S.Qk cfg dc cl g γt d' i0 ∗ S.Fr cfg dc cl g γt ⊢ |={⊤}=>
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       -- (#92 P17 route (A), interim until P21) the snapshot map `NewServer.specLent`'s `snapDir_init` takes, which
@@ -212,7 +212,8 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
           walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
       RD := RD
-      Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) }
+      Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
+      ka := true }
   have h' := hNS cfg U γ id cs ρ E₀ Nb (fun _ => srvFloorFact E₀) γn dir N.c.γd m γl γa R K
     HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
@@ -263,12 +264,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     iframe Hlnd Hqk Hfr Hhs
     ipureintro; exact hh
   -- the snapshot directory's law at the kit (`btfSnapDirF.law`)
-  ihave Hsdir : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
+  ihave Hsdir : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), dataHalfKSel K.ka cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) $$ []
   · iintro %i0 %h ⟨Hdh, HQk⟩
-    simp only [K]
+    simp only [K, dataHalfKSel, ↓reduceIte]
     icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
     imod (hSD cfg N.c (cl.at N.γkb) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hgm, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr

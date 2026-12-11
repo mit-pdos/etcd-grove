@@ -414,7 +414,7 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-          ∃ (i0 : Fs.Ino) (h : WalH GF), bootOkK cfg γ id cs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+          ∃ (i0 : Fs.Ino) (h : WalH GF), bootOkK cfg γ id cs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (ka := true) ∗
             ⌜h.toWalA = a⌝ ∗ walCreatedS γw γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
             -- (#92 P17 route (A), 7608668884: the snapshot map of 7607355847 is no longer handed out, it stays in the
             -- store's snapshot-directory invariant)

@@ -219,7 +219,7 @@ abbrev NewServer.specLent : Prop :=
         -- (`bootOkK`'s crash-mode `HrDirs`) and what `bootstrap`'s extra post left after the lend (`K.Qk`: the
         -- snapshot map, which the comp custody hands over at `bootstrap`'s pin step, `compX_takeSnapMap`),
         -- `snapDir_init`'s inputs, the stop image's directory row `K.RD` and the rest `K.Qs`
-        "Hsdir" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
+        "Hsdir" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), dataHalfKSel K.ka cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
           snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
           snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
           ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) ∗

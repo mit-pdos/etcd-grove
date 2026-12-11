@@ -176,6 +176,12 @@ def dataHalfKA (dd : GoString) : IProp GF :=
     Fs.osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
     osSpineDur jd [go!"member", go!"snap"] js)
 
+/-- (D30 (4)) **Code's share of a first start's directories at the selector `ka`**: `dataHalfK` (the main tree's first
+start, `bootstrap.firstK.law`) or `dataHalfKA` (the robust path's lent first start, `bootFirstS`). `bootOkK`'s
+crash-mode `HrDirs`. -/
+def dataHalfKSel (ka : Bool) (dd : GoString) : IProp GF :=
+  if ka then dataHalfKA dd else dataHalfK dd
+
 end restartDirs
 
 /-- **The rows' share of a name's claim** (etcd-grove-03 #50 7438061588: the constant `½`; code holds the other half).
@@ -388,7 +394,8 @@ and code's half of the snapshot and data directories' claims (`Hsdo`, `Hsfree`, 
 def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
+    (ka : Bool := false) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -683,7 +690,7 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (`dataHalfK`), which H5 joins with the slot's and splits into `srvRestartDirsQ`, `snapDirOwnQ`, `snapFreeAllQ`
     "HrDirs" ∷ (match t with
       | none => srvRestartDirs cfg.DataDir'
-      | some _ => dataHalfK cfg.DataDir'))
+      | some _ => dataHalfKSel ka cfg.DataDir'))
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
