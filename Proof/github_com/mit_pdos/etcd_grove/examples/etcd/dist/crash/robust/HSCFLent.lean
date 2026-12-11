@@ -78,24 +78,28 @@ payload, the row the restart contract takes (`BootRestartComp`'s pre). -/
 abbrev btfIcF.law (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
     (cl : DataCl etcdDistGF) (clr : Cluster) : Prop :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (g : DataG) (γt : GName),
-    ⊢ □ ∀ i0 : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt).at i0)
+  -- (#92 D28 (2)) at the open's inputs: the client's certificate and output, saved at any names
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (g : DataG) (γt : GName) (fo : DataFO etcdDistGF),
+    fo.IC = cl.IC → fo.Out = cl.Out →
+    ⊢ □ ∀ i0 : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt fo).at i0)
 
 /-- (#92 P13) **`btfIcF.law`'s discharge**: at the data side's create mode `btfMf` (the instance's `mf`), from the
 client's certificate law at its payload `cl.KBc` (the crash mode over `cl.KBc` at the create open's saved predicates,
 the form `BootRestartComp`'s pre takes), through `dataIcLaw`. -/
 theorem btfIcF_of_client (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
     (cl : DataCl etcdDistGF) (clr : Cluster)
-    (hmf : ∀ cfg dc g γt, BtFData.mf (hG := ⟨G, atCtx L⟩) S cfg dc cl g γt = btfMf (hG := ⟨G, atCtx L⟩) cfg dc cl g γt)
-    (hc : ∀ (P : backend.BParams) (g : DataG), ⊢ (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      iprop(□ ∀ i : Fs.Ino, bootIcLaw clr P (.crash i cl.KBc cl.IC cl.Out g.γfic g.γfout g.γfo rfl cl.hKBt)))) :
+    (hmf : ∀ cfg dc g γt fo, BtFData.mf (hG := ⟨G, atCtx L⟩) S cfg dc cl g γt fo =
+      btfMf (hG := ⟨G, atCtx L⟩) cfg dc cl g γt fo)
+    (hc : ∀ (P : backend.BParams) (g : DataG) (gic gout : GName), ⊢ (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      iprop(□ ∀ i : Fs.Ino, bootIcLaw clr P (.crash i cl.KBc cl.IC cl.Out gic gout g.γfo rfl cl.hKBt)))) :
     btfIcF.law L S cl clr := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cfg dc g γt
+  intro cfg dc g γt fo hIC hOut
   rw [hmf]
   unfold btfMf
+  rw [hIC, hOut]
   iapply dataIcLaw
-  iapply (hc _ g)
+  iapply (hc _ g fo.gic fo.gout)
 
 /-- (#92 P20, 7608759900, D20) **`bootFirstS`'s pre-birth premise at M5's client class**: at a client whose class is
 the pre-images (`cl.C.preCreate := bkPreImage`, M5's), the premise is `id`. -/
@@ -186,6 +190,10 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   iintro Hnc
   imod s0SW_fresh C id walA L N n γtw w none ⊤ CoPset.subseteq_top lent_storeSlot $$ Hsk Hws Hnc Hw Hsw
     with ⟨Hnc, Hw, %x, Hph, Hcr, #Hmk⟩
+  -- (#92 D28 (2), E #92 7610301042) the first open's inputs: the client's certificate and output, their saved
+  -- predicates at fresh names (allocated here, under the generation's update: an `imod` inside `bootContractL`'s
+  -- bullet, at its `wp` goal, sent the kernel into a blow-up)
+  imod (dataFOIn_allocV n.g (cl.at N.γkb).IC (cl.at N.γkb).Out) with ⟨%fo, ⟨%hfoI, %hfoO⟩, #Hfo⟩
   ihave %hx := s0ArmMark_agree n.γs x x' $$ [Hmk Hmk']
   · iframe Hmk Hmk'
   subst hx
@@ -223,18 +231,18 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       HIr⟩ HΦ'
     iunfold bootFirstS at Hbf
     ihave Htr := Hbf $$ %n.a %(compWalLife N.γwf n.γbn n.γpn n.g.γwt) %n.γw %n.γk %n.γhw %n.γhw2 %n.γnm %n.γds %γtw
-      %w %N.c %(cl.at N.γkb) %n.g %γt %Lk %Ir
+      %w %N.c %(cl.at N.γkb) %n.g %γt %fo %Lk %Ir
     ispecialize Htr $$ %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hidr, hune, hplain, hfips, hinit, hvs, hbl, hmb,
       Nat.le_trans Hbnd (by decide), Nat.le_trans Hrb (by decide), hidg, hcs, hdirg, hadir, Hdwd, hNdd,
       fun _ => inferInstance, hext, hjd, hsl, hPCi⟩)
-    have hIc' := hIc cfg N.c n.g γt
+    have hIc' := hIc cfg N.c n.g γt fo hfoI hfoO
     rw [← hcl] at hIc'
     ihave #Hic := hIc'
     -- (#92 P27) `bootFirstS` takes the law at `bootstrap`'s row `Ir` (`bootIcLawAt`); the member's law is at every row
-    ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.at N.γkb) n.g γt).at i0) Ir $$ Hic
+    ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.at N.γkb) n.g γt fo).at i0) Ir $$ Hic
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
-      iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic
+      iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic Hfo
       isplitr
       · iexact Hfg'
       isplitr

@@ -84,7 +84,7 @@ theorem osCallPerm_one_excl (L : GooseLocalGS GF) (r : GoString) (q : Qp) :
 of a fresh member (`dataIdleFresh`'s first two arms: no `member`, or `member` without `snap`; the third is refuted by
 the whole call permission), the store at `.first` with the generation's names (`g.γbn`/`g.γpn`/`g.γwt` the WAL store's)
 and code's side (`dataCodeF`), the member's lifecycle half and the snapshot map's authority back, and the first open's
-token and saved predicates (`dataMdG`'s `g.γfo`, `g.γfic`, `g.γfout`, at the client's `cl.IC`/`cl.Out`), and the idle's
+token (`dataMdG`'s `g.γfo`; #92 D28 (2): its certificate's saved predicates are the open's inputs, `DataFO`), and the idle's
 `d.pend = none` (`memBootFK.law`'s premise). -/
 theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (b : DbFresh) (E : CoPset)
     (γbn γpn γwt : GName) (hE : ↑osShN ⊆ E)
@@ -98,9 +98,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
         osSharedInv (L := atCtxD L) c.R -∗ osCallPerm (L := atCtxD L) (callKey c.R c.dd) 1 -∗ token γwt ={E}=∗
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ dataCodeF c g d ∗ dataFresh c.γf (1 : Qp).half b ∗
-        ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ token g.γfo ∗
-        savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
-        savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out) ∗ ⌜d.pend = none⌝)) := by
+        ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ token g.γfo ∗ ⌜d.pend = none⌝)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hidle Hcarry Hfm Hauth #Hsi Hcp Hwt
   iunfold dataIdle at Hidle
@@ -224,16 +222,11 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     with ⟨Hdr1, Hdr2⟩
   -- (H7-birth, (β′)) the first generation's take token, whole at `(none, 0, none)`
   imod dataTakeFirst_alloc (GF := GF) with ⟨%γtk, Htk1, Htk2⟩
-  -- (H7-dataB) the first open's token and saved predicates
+  -- (H7-dataB) the first open's token (#92 D28 (2): its saved predicates are allocated at the open, `DataFO`)
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
-  imod saved_pred_alloc (GF := GF)
-    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
-    DFrac.valid_discard with ⟨%γfic, #Hfic⟩
-  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
-    with ⟨%γfout, #Hfout⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
@@ -298,7 +291,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iunfold dataLive; iexact Hrt
   imodintro
   iexists γt, g
-  iframe Htt Hauth Hfo Hfic Hfout
+  iframe Htt Hauth Hfo
   isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr
   · iunfold isDataStore
@@ -361,9 +354,7 @@ def dataBootFOut (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
     isDataStore c cl g γt ∗ token γt ∗ dataCodeF c g d ∗ dataFresh c.γf (1 : Qp).half b ∗
-    ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ token g.γfo ∗
-    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
-    savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out) ∗ ⌜d.pend = none⌝)
+    ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ token g.γfo ∗ ⌜d.pend = none⌝)
 
 /-- (#92 item 4, gap 4) **The data store at `first` with `member/snap` left by a crash** (`dataIdleFresh`'s third arm;
 `compLeft_split`'s spine disjunct: the data directory's durable spine to `member/snap` in place of its whole call
@@ -457,14 +448,9 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     Ino × DirCl × DataSub × backend.Data) with ⟨%γdr, Hdr⟩
   imod dataTakeFirst_alloc (GF := GF) with ⟨%γtk, Htk1, Htk2⟩
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
-  imod saved_pred_alloc (GF := GF)
-    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
-    DFrac.valid_discard with ⟨%γfic, #Hfic⟩
-  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
-    with ⟨%γfout, #Hfout⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt⟩
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
     iunfold dataHB
@@ -523,7 +509,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   imodintro
   iunfold dataBootFOut
   iexists γt, g
-  iframe Htt Hauth Hfo Hfic Hfout
+  iframe Htt Hauth Hfo
   isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr
   · iunfold isDataStore

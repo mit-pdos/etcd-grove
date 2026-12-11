@@ -600,7 +600,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   · rw [hR]; iexact Hsi
   · rw [hR]; iexact Hdr
   iunfold Perennial.EtcdGrove.Robust.dataBootFOut at HO
-  icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, -, -, -, %hpend⟩
+  icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, -, %hpend⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgn
   subst hgw
   -- (5) the member invariant; (finding 9 (a)) the not-born raft state's receipt, whole and unlent, for the slot

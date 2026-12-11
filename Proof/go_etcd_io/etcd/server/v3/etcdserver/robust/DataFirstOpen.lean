@@ -4,7 +4,7 @@
 existing backend file (the torn `haveWAL` path's `bootstrapBackend(cfg, true)`, `btfTornOpen.law`), on the data store's
 side (ledger "the first start's torn open lend"):
 
-* the open's mode `dataMdG` (the store's payload `dataKB g.o cl` at the store's `cl.IC`/`cl.Out`, `g.γfic`/`g.γfout`),
+* the open's mode `dataMdG` (the store's payload `dataKB g.o cl` at the store's `fo.IC`/`fo.Out`, `fo.gic`/`fo.gout`),
   on both the create and the torn path: (D10, H7-D10e 2026-12-09, ledger "D10") the payload's step and sync laws are
   the client's (`dataKBStep_holds`), so the torn path needs no mode of its own (the frozen payload `dataKBT`, its
   `dataTornMd` and the unstatable `btfTornIc.law` are deleted);
@@ -18,7 +18,7 @@ side (ledger "the first start's torn open lend"):
   rep-independent part (`dataOpen0K`, `DataRestartOpen.dataOpen0G` over any payload).
 
 Code's inputs beyond `btfFx0`'s: the claim's coherence and a committed bound on its writes of `db` (`dataFPn`), the
-the client's step and sync laws at `cl.IC`/`cl.Out` with their saved predicates at `g.γfic`/`g.γfout`, and `d.db = some D0` with
+the client's step and sync laws at `fo.IC`/`fo.Out` with their saved predicates at `fo.gic`/`fo.gout`, and `d.db = some D0` with
 `D0 ≠ ∅` (`btfTornOpen.law`'s premise, SCAFFOLD.md). Defs tier.
 -/
 module
@@ -149,10 +149,10 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 
 /-- **The first start's open's mode** (the first start's crash-mode open, on the no-WAL path and, D10, the torn
-`haveWAL` path): `dataMd` at the store's certificate and output (`cl.IC`, `cl.Out`, saved at `g.γfic`/`g.γfout`) and the
+`haveWAL` path): `dataMd` at the open's inputs `fo` (#92 D28 (2): the certificate and output, saved at `fo.gic`/`fo.gout`) and the
 open token `g.γfo`. -/
-def dataMdG (g : DataG) (cl : DataCl GF) : BModeF HasLC.hasLC GF :=
-  dataMd g cl cl.IC cl.Out g.γfic g.γfout g.γfo
+def dataMdG (g : DataG) (cl : DataCl GF) (fo : DataFO GF) : BModeF HasLC.hasLC GF :=
+  dataMd g cl fo.IC fo.Out fo.gic fo.gout g.γfo
 
 /-- **Code's facts on its claim** (`dataOpenUpdG`'s `Pn`): coherent, and its writes of `db` below a committed bound
 `n'` (so a crash keeping the committed prefix finds `db` as it is). -/
@@ -333,13 +333,13 @@ to `(D0, D0)`, the open's constants `γdt` at `(0, D0)` split between its tie an
 moves the views to `.opened`, shoots the one-shot `γk` at `i0`, and closes the body at `.opened` with the bound raised
 to code's committed `n'` (every write of `db` below it: the name pending at `i0` for every crash, `dataDbOpened`). -/
 theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF)
-    (g : DataG) (γt : GName) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) (J i0 J0 i1 : Fs.Ino)
+    (g : DataG) (fo : DataFO GF) (γt : GName) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) (J i0 J0 i1 : Fs.Ino)
     (D0 : backend.Data) (jm : Fs.Ino) (cm : DirCl) (h0 : Fs.NamesH)
     (hx : x.2.2.1 = some (jm, cm, some (J, h0))) (hdb : d.db = some D0) (hne : D0 ≠ ∅) (hpend : d.pend = none)
     (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ y : Option (Nat × Nat × Fs.Ino) × Fs.Ino, y.2 = i0 → dataFQu0 c cl g γt d x J i0 D0 y ⊢ Qu y) :
     dataFOpenIn c cl g γt d x J0 i1 ⊢
-      dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKB g.o cl) (dataICw g.o cl.IC) (dataOutw g.o cl.Out) g.γfic g.γfout g.γfo Qu
+      dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKB g.o cl) (dataICw g.o fo.IC) (dataOutw g.o fo.Out) fo.gic fo.gout g.γfo Qu
         (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
@@ -528,7 +528,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       imod dataReg_add g.γpr (recHandle c cl g) (i0, D0, g.γfo, g.o) $$ [Hpr] with ⟨Hpr, #Hpin⟩
       · iframe Hpr
         iunfold recHandle
-        iexists dataKB g.o cl, dataICw g.o cl.IC, dataOutw g.o cl.Out, g.γfic, g.γfout, P, W, Pk
+        iexists dataKB g.o cl, dataICw g.o fo.IC, dataOutw g.o fo.Out, fo.gic, fo.gout, P, W, Pk
         isplitr; · ipureintro; rfl
         iexact Hrec
       imod Hclose2 $$ [Hps Hpr Hpk] with -
@@ -601,14 +601,14 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
 
 /-- **The torn open's `newFileM`** (the first start's crash-mode open of the existing `db` at `D0 ≠ ∅`, the data
 store's part of `btfTornOpen.law`; D10: at the store's mode `dataMdG`, its step and sync laws `dataKBStep_holds` from
-the client's at `cl.IC`/`cl.Out`): code's half of the claim on `db` of `J` naming `i0` with its facts (`Pn`, with `hPn : Pn = dataFPn J`: written
+the client's at `fo.IC`/`fo.Out`): code's half of the claim on `db` of `J` naming `i0` with its facts (`Pn`, with `hPn : Pn = dataFPn J`: written
 inside `onFs`'s body, `dataFPn J h` would be elaborated at the binder's file-extension instances, not the ones in scope
 that `dataOpen0K`'s `Pn` and the glue use, and the two do not unify; naming it outside the body fixes the instances;
 callers pass `rfl`),
 code's side `dataFOpenIn` at the row state `x` naming `J` and the claim `h0`, the client's step and sync laws and the
 mode's saved predicates give `newFileM` at `dataMdG g cl`, its update leaving `dataFQu0` (the body at `.opened`) and its frame `dataFQc0`. -/
 theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF)
-    (g : DataG) (γt : GName) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) (J i0 J0 i1 : Fs.Ino)
+    (g : DataG) (fo : DataFO GF) (γt : GName) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) (J i0 J0 i1 : Fs.Ino)
     (D0 : backend.Data) (jm : Fs.Ino) (cm : DirCl) (h0 : Fs.NamesH)
     (hx : x.2.2.1 = some (jm, cm, some (J, h0))) (hdb : d.db = some D0) (hne : D0 ≠ ∅) (hpend : d.pend = none)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
@@ -617,29 +617,30 @@ theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c 
         ⌜dataBkPath cfg = child dr b ∧ NameOk b ∧ h.cur !! b = some (.file i0) ∧ PathFits (dataBkPath cfg)⌝ ∗
         osInv ∗ osSharedInv R ∗ osPathS R dr dq J ∗ osCallPerm (callKey R dr) qc ∗
         osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
-      dataFOpenIn c cl g γt d x J0 i1 ∗ kbStepI cl.KBc cl.IC ∗ kbSyncI cl.KBc cl.Out ∗
-      savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
-      savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out) ⊢
+      dataFOpenIn c cl g γt d x J0 i1 ∗ kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out ∗
+      dataFOIn g fo ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (dataFQu0 c cl g γt d x J i0 D0)
-        (fun y => iprop(⌜y.2 = i0⌝ ∗ dataFQc0 cfg c cl g γt d x J i0 D0)) P W Pk (dataMdG g cl) := by
+        (fun y => iprop(⌜y.2 = i0⌝ ∗ dataFQc0 cfg c cl g γt d x J i0 D0)) P W Pk (dataMdG g cl fo) := by
   subst hPn
   rcases hfs : theFs GF with _ | cf
   · simp only [onFs_none hfs]
     iintro ⟨Hf, -⟩
     iexfalso; iexact Hf
-  iintro ⟨Hn0, Hin, #Hst, #Hsy, #Hsv, #Hso⟩
-  ihave Hupd := dataFirstOpenGlue cfg c cl g γt d x J i0 J0 i1 D0 jm cm h0 hx hdb hne hpend ⟨cf, hfs⟩ _
+  iintro ⟨Hn0, Hin, #Hst, #Hsy, #Hfo⟩
+  iunfold dataFOIn at Hfo
+  icases Hfo with ⟨#Hsv, #Hso⟩
+  ihave Hupd := dataFirstOpenGlue cfg c cl g fo γt d x J i0 J0 i1 D0 jm cm h0 hx hdb hne hpend ⟨cf, hfs⟩ _
     (fun _ _ => .rfl) $$ Hin
-  ihave Hkb := dataKBStep_holds g.o cl cl.IC cl.Out $$ []
+  ihave Hkb := dataKBStep_holds g.o cl fo.IC fo.Out $$ []
   · isplitl []
     · iexact Hst
     · iexact Hsy
   icases Hkb with ⟨#Hst', #Hsy'⟩
   unfold dataMdG dataMd dataMdO
   iapply dataOpen0K cfg J i0 D0 (dataKB g.o cl) (fun Dl Dc => dataKB_timeless g.o cl Dl Dc)
-    (dataICw g.o cl.IC) (dataOutw g.o cl.Out)
-    g.γfic g.γfout g.γfo dsn hnf hdst (dataFOpenW c cl g γt d x J i0 D0) _ _
+    (dataICw g.o fo.IC) (dataOutw g.o fo.Out)
+    fo.gic fo.gout g.γfo dsn hnf hdst (dataFOpenW c cl g γt d x J i0 D0) _ _
     (fun _ _ => by unfold dataFQu0; exact .rfl)
     (fun y hy => by
       unfold dataFQc0
