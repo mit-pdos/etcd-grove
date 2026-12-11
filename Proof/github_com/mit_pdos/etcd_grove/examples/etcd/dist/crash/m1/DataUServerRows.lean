@@ -126,7 +126,7 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : w64 → backend
   iexists bk, γA, cil, d, D, i1
   isplitr
   · ipureintro; exact ⟨hbe.symm, hdat⟩
-  iframe Hbk Hnk Hhalf
+  iframe Hbk Hnk Hhalf Hck
   isplitl [Hrows]
   · iapply bootBackendRows_hp $$ [Hrows]
     iframe Hrows

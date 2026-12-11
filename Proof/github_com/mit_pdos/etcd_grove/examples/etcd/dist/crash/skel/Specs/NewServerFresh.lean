@@ -45,21 +45,42 @@ variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable (R : ImgR GF)
 
-/-- **`NewServer(cfg)` at a first start** (G2; see the file header): `NewServer`'s first-start precondition at the
-request names `ρ` (as `NewServer.wp_proofLent`'s, `NewServerLent.lean`, its kit's rows replaced by `codeFresh`'s
-pieces in the FIX helper's shape: the unborn stores, the member invariant, the boot thread's share, the fresh cell
-with the code's tokens `γh`, `γs`, the armed vacancy, the registry, the rows), to `nsStepC`'s post at keep mode
-`true` (`memberBuiltLK true … (2 ^ 48 - 1) false m γl`). -/
-abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (L : GooseLocalGS GF) : Prop :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  -- `L` is a local instance (a class): shadowed by the heap's local state, so the triple is at `atCtx L`
-  letI : GooseLocalGS GF := atCtx L
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
-    (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (dir : w64 → List GoString)
-    (γsd : GName) (m : lease.Mode) (γl : GName) (γa : auth.AuthNames)
-    (γw γd γc γt γma γh γp γcl γs : GName) (x : CrashNames) (d : DA),
+end specs
+
+/-! ## The laws `NewServer.wp_proofFreshCore` takes, at any heap (the core is generic in it, as `wp_proofLent`) -/
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable (R : ImgR GF)
+
+/-- **`NewServer(cfg)` at a first start, the core's triple** (G2; `NewServer.wp_proofFreshCore`'s conclusion, verbatim,
+`NewServerFreshCore.lean`, at its seam and lend laws): from `codeFresh`'s pieces, the run's request/KV parts at `ρ`
+and the start's facts, `NewServer(cfg)` (`server.go:296-441`) fails with the thread token, or builds the crash-aware
+member's rows (`builtCF`'s) with the Start kit's code-side rows (the code's handover token, receipt 0, the WAL handle's
+and backend's handover parts, the code's WAL half at `Create`'s commit, the opened data store). Law (4)'s wrapper
+(`NewServerFreshLaw4.lean`) takes it; `NewServerFreshCoreLinked.lean` proves it. -/
+abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
+    -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
+    -- `hG`'s, not at `L`
+    letI : GooseLocalGS GF := hG.goose_localGS
+    -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
+      (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
+      (Φs : w64 → w64 → List w8 → GName → IProp GF)
+      (γn : NetNames GF) (dir : w64 → List GoString)
+      (γd : GName)
+      (m : lease.Mode)
+      -- (F7 step 2) the member's lessor name, the caller's
+      (γl : GName)
+      -- (#50 F7 S2, P-A1) the member's auth names, the caller's
+      (γa : auth.AuthNames)
+      -- (G2) the skeleton's names: the unborn stores, the member invariant's, the fresh cell's and the code's tokens,
+      -- the vacancy's arm, the boot share's data state
+      (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -71,7 +92,7 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
     v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
     E₀.Nx = srvApi.kvNx ρ.rd →
     threadBound GF ≤ backend.rdPoolN →
-    receiptBound GF ≤ 2 ^ 48 →
+    receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
     γ.boot.length ≤ 2 ^ 60 →
     ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) → Φs ρ.ids.pfx = srvFloorFact E₀ →
     (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
@@ -79,35 +100,36 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
     netDirOk dir →
     peerURLsDir dir id U.peer →
     etcdURLsFit U.peer → etcdURLsFit U.client →
-    raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+    raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
-    bootCfgOk cfg → bootCfgFresh cfg U → (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit →
+    bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
     R.cl = γ.cl → R.id = id →
-    -- (G1's contract) the walk's premises, and `bootstrap`'s computed names are the server's
-    R.cfgOk cfg → R.dataNamesOk γ.cl (2 ^ 48 - 1) γn.N.img γsd → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+    R.cfgOk cfg → R.dataNamesOk γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
     memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
     letI : MemStorReg GF := ⟨γ.reg⟩
-    {{ "Hγa" ∷ srvAuthNamesFresh γa ∗
-        "#Hbnet" ∷ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
+    {{ "#Hbnet" ∷ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
+        "Hγa" ∷ srvAuthNamesFresh γa ∗
+        -- (F7 step 2) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
         "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
         "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         "Htok" ∷ threadTok ∗
         "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
+        -- (G2) `codeFresh`'s pieces (the unborn stores, the member invariant, the boot share, the fresh cell, the code's tokens)
+        "Hws" ∷ (R.FW L).walProbeU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
+        "#Hmi" ∷ Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K
+          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γw γp γst) (R.WH L γw) (R.U L γw) R.cl R.id γw γds γc γmt γma ∗
+        "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
+        "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
+        "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        -- `codeFresh`'s pieces (FIX's shape)
-        "Hws" ∷ (R.FW L).walProbeU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γd ∗
-        "#Hmi" ∷ memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γma ∗
-        "Hbpre" ∷ bootPreU γd γc d ∗
-                "#Hcell" ∷ freshCell R L γw γd γma γh γp γcl γs ∗ "Hth" ∷ token (GF := GF) γh ∗
-        "Hts" ∷ token (GF := GF) γs ∗
-        "#Hrows" ∷ R.rows L ∗
+        -- (d4-hsc core) raft's boot token and the vacancy armed at the kit's arm (`compK` `.fresh`'s); raft's durable
+        -- state and the WAL's history are lent (`rnFreshLendK`), made from `bootstrap`'s extra post
         "Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ nodeVacantA γ.cl id x) ∗
-        -- the request/KV parts at `ρ` (`NewServer`'s)
         "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
         "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
         "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
@@ -122,29 +144,45 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
         "Hlw" ∷ srvLateFresh ρ ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-        "%Hsloc" ∷ ⌜γ.snapLoc id = some γsd⌝ ∗
+        "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
         "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
         "#Hcci" ∷ context.isClosedchanInit }}
       (App (Val (@! NewServer)) (Val #cfg))
-    {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err);
-        (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
-        (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-          memberBuiltLK true srv ρ E₀ cfg.Logger' γn id (2 ^ 48 - 1) false m γl) }}
-
-
-end specs
-
-/-! ## The laws `NewServer.wp_proofFreshCore` takes, at any heap (the core is generic in it, as `wp_proofLent`) -/
-
-section laws
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable (R : ImgR GF)
+    {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); (
+        (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+        ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+          ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+            (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
+            ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
+              γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
+            -- (L8) the Start kit's code-side rows (the fresh keep's handover at `Start`, `fresh_handover`): the code's
+            -- handover token, the WAL handle's handover part and the backend's handle at the open's link and row, the
+            -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
+            token (GF := GF) γh ∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 ∗
+            (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
+              (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) ∗
+            (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
+              (.made (walMetaEnc id cid) [] 0)) ∗
+            (R.FD L).isDataStoreO γds ∗
+            srvServeStock srv E ∗
+            srvWatchBuilt srv E ∗
+            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+              γrn b (W64 0)
+              (W64 0) bootKVOn N ∗
+            srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
+            srvServeBuilt srv E cfg ∗
+            srvSVRes srv E ∗
+            srvMonitorCfg srv cfg ∗
+            srvReadyCloser srv E ∗
+            srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
+            srvServeSlots γn τ ∗
+            lease.srvInv srv E m ∗
+            leaseTTLRowR srv γ.vs ∗
+            srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+            □ srvAuthStoreOn srv E.authMode E.RD ∗
+            srvStop.keepL srv cfg E γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')) }}
 
 /-- (G1 + D + C, linked) **`bootstrap(cfg)` at a first start, its rows assembled** (the seam of the port): the walk's
 contract (`bootstrap.specFresh`, `skel/Specs/BootFreshRows.lean`) with the data store's `dataU.serverRows.law` and the WAL
@@ -157,7 +195,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  R.cfgOk cfg → R.dataNamesOk γ.cl N img γsd → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+  R.cfgOk cfg → R.dataNamesOk γ.cl N img γsd → R.cl = γ.cl → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
   -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
@@ -224,8 +262,10 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
         bootBackendRows cfg bk γA cil d cl (Lk := Lk)
           (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
-          (some i0) ∗
+          (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
+          (bootGo.withMemBkts D) (some i0) ∗
+        -- (claim tie step 4, lean's `bootOkK` `Hck`) the apply thread's half of the backend's claim ghost, at no claim
+        dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
         dataHalfKA cfg.DataDir' ∗
         (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
           monoNatAuthOwn γrm (1 : Qp).half 0) ∗
