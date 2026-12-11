@@ -39,7 +39,7 @@ theorem os.wp_modelModeKeeps (ty : w32) (Φ : val → IProp GF) :
   try wp_auto
   iapply HΦ
   ipureintro
-  bv_decide
+  apply BitVec.eq_of_getLsbD_eq; intro i hi; simp only [BitVec.getLsbD_and, BitVec.getLsbD_or]; cases BitVec.getLsbD ty i <;> simp
 
 /-- `os.ownFileStat` without the mode (the mode is `os.fileStatDir`'s, or unknown). -/
 def os.ownFileStatM (fs : Loc) (sz : w64) : IProp GF :=
