@@ -36225,4 +36225,54 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (`x.2.1 = grantTTL γr.kv.lt.mt p.2`, its new last conjunct).
 - **Status:** stopped (pg62) at the receive path, on the WIP branch `lease-promise-ghost-s8-wip/2026-12-11` (red);
   `notes/lease-stage-b.md` pg62 lists what is written.
+- **Decision:** coordinator-E #84 7608895673: (1) **`SrvRaft.mt`**, with `γk.lt.mt = γ.mt` in the certificates
+  (`srvImageOn`/`srvImage`) and `γk.lt.mt = γ.raft.mt` in `kvInv`/`kvInvOff`, on the `authOn` pattern; walk first
+  (`tmp/fpwalk.py`/`tmp/fppath.py` on `tmp/pg24/tcb.json`: `srvImageOn`, `srvImage`, `kvInv`, `kvInvOff`; in particular
+  `NewPeerHandler_dist`'s storing side for the certificate); a row on an axiom's post side (claim more) stops before
+  editing, written in pg63 for Frans (with the cindex2 packet). (2) **The restart consumers:** (B)'s backend-record wand
+  on `NewLessor`/`Recover`, discharged by the server from `leaseTTLsMt` + `grantTTL_idem`; no new text; it lands with
+  (B)'s restart arms, after step 4 is green. (3) **`revokeExpiredLease.lean:210`'s `sorry`:** a landing blocker, S9's
+  first item. (Walk done pg63: one post-side row, ledger pg63.)
+
+## 2026-12-11 pg63 (S8c step 4): `SrvRaft.mt`'s fingerprint walk: one post-side row (`bootstrap.wp_proofRestart`), stopped before editing
+
+- **Spec:** ruling (1) of coordinator-E #84 7608895673 on ledger pg62: `SrvRaft.mt : w64 := W64 2`, `γk.lt.mt = γ.mt`
+  in the image certificates' pure conjunct (`srvImageOn`, `ImageOn.lean:77`; `srvImage`, `InvImage.lean:313`), and
+  `γk.lt.mt = γ.raft.mt` in `kvInv` (`KVAuthModel.lean:857`) and `kvInvOff` (`InvRequest.lean:1668`), on the `authOn`
+  pattern. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text; but `srvImageOn` is in an axiom's
+  post (below). SpecPlan: no counterpart.
+- **Fingerprint walk (before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`, the same graph as
+  pg55/pg57's walks):**
+  | target | axiom | path | side |
+  |---|---|---|---|
+  | `srvImageOn` | `bootstrap.wp_proofRestart` | `srvImageOn ← srvImageM ← bootstrapRestartContract ← bootstrap.specRestart` | **post (claim more)**, pass-through: both triples of the contract take the member's snapshot directory as `snapDirPre … (srvImageM γ) … ∨ snapDirInvH … (srvImageM γ) …` (pre, `InvRestart.lean:1163-1165`, `:1221-1223`) and give back `snapDirInvH … (srvImageM γ) …` on success (post, `:1177`, `:1233`); the recovery case also takes the `.snap.db`'s `□ srvImageM γ j Ds` (pre, `:346`) |
+  | `srvImageOn` | `etcd_dist.NewPeerHandler_dist.wp_proof` | `srvImageOn ← srvImageM ← srvNet ← srvProcOk ← srvNetMember ← NewPeerHandler_dist.spec` | pre (relies on more); the storing side is inside the pre, below |
+  | `srvImageOn` | `etcd_dist.Serve_dist.wp_proof` | `srvImageOn ← srvImageM ← srvDiskImageAt ← srvDiskImage ← srvDoneInv ← srvStopRight ← etcdstart.memberUpL ← Serve_dist.spec` | pre (relies on more) |
+  | `srvImage` | none | not in the deep-fingerprint graph | — |
+  | `kvInv` | the 24 of pg55's `gsInvK` row: `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}`, `etcd_dist.{NewPeerHandler_dist,Serve_dist}`, `etcd_noRefusal` (through `isServerReqM`/`srvReqFieldsAtM`), `etcd_dist.{RequestProgress_dist,Watch_dist}` and the 15 `authd` axioms (through `isNewClient ← … ← wgsGuard ← … ← srvKVFacts ← srvKVCore`) | e.g. `kvInv ← srvReqFieldsAtM ← isServerReqM ← EtcdServer.leaseTimeToLive.spec` | premise side, as every earlier strengthening of `kvInv` (S4's `leaseTimeInvK`, S6's `eoInvK`, pg55's `gsInvK`); `New_user_dist`'s occurrence is in its post's `isNewClient` but under `wgsGuard`'s antecedent (`□ (watchSrvFacts V -∗ isWGS …)`, `InvWatch.lean:1483`): claims less; the conjunct is a pure equation of ghost names, which no step changes |
+  | `kvInvOff` | none | not in the deep-fingerprint graph | — |
+  | `SrvRaft` (the structure) | 28 (the 24 above, `bootstrap.{wp_proofOne,wp_proofRestart,wp_proofUnserved,wp_proof_dist}`) | the type of the statements' binders | a new field with a default: read by no statement but through `srvImageOn` and `kvInv` (rows above) |
+- **The storing side (E's question): `NewPeerHandler_dist` stores nothing it does not receive.** Its raft route saves a
+  received `MsgSnap`'s database in the member's snapshot directory, whose invariant is `trState`'s `snapDirInvH sd c.γd
+  γn.N.img Rm` (`TransportState.lean:137`), in the same pre (`srvNetMember`); the network's payload is `srvNet γ`
+  (`srvProcOk`'s `γn.N = srvNet γ.node`), whose `img` is `srvImageM γ` (`InvApplyAll.lean:91`): the image the delivered
+  message carries (`netRecv`, relied on) and the one the directory's invariant asks of a stored file are the same
+  predicate at the same `γ`. The post (`http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ ∗ threadTok) h ∗
+  srvLgReader s`) names no image. So: premise side, the stored certificate the received one.
+- **Defect (the stop):** `bootstrap.wp_proofRestart`'s post gives back the snapshot directory's handle at `srvImageM
+  γ`; with the ruled conjunct, it states that every file of the directory is certified at the cluster's `γ.mt`. A post
+  occurrence: by ruling (1)'s condition, stopped before any edit. It is a pass-through: `snapDirPre` and `snapDirInvH`
+  (`api/rafthttp/Net.lean:333`, `:298`) both hold the same `inv snapDirN (snapDirInvK sd γd γk γl γh img Rm)`; the post
+  re-packs the invariant the pre gave (the `snapDirPre` arm trades its prefix tokens for `snapDirOpen γl`), and
+  `bootstrap` writes no file into the directory (the recovery case takes one: `snapDir_take`). So the post states no
+  certificate the pre did not. Go: every snapshot file in a member's directory was received from a member of the same
+  cluster (rafthttp's `snapshotHandler`, `SaveDBFrom`) or written by the member itself, and `minLeaseTTL` is one value
+  per cluster (ledger pg55's evidence: `server.go:354-359`, `lessor.go:250`), so its leases carry that cluster's
+  `grantTTL mt`. No form of the ruling avoids the row: any certificate that tells the receiver the sender's `mt`
+  changes `srvImageM γ`, the directory's `img` (pg62's alternative, `imageRestAtOn` at `γ.mt`, too).
+- **Proposed change (for Frans, with the cindex2 packet):** accept the row as ruled: `bootstrap.wp_proofRestart` claims
+  more by the pass-through above, the same axiom and directory as pg55's approved claim-more row for `bkRestAtNAL`
+  (whose `imageRestAtOn` is inside the same `srvImageM`). Then pg62's ruling (1) is applied as written.
+- **Status:** stopped (pg63) before any Lean edit; the WIP branch `lease-promise-ghost-s8-wip/2026-12-11` unchanged
+  in Lean (red at `InvImage.lean:345`).
 - **Decision:** (pending)

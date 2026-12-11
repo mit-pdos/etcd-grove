@@ -4204,3 +4204,31 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed (`bkRestAtNAL`'s row is the approved one);
   no axiom; no new `sorry` (the temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+# pg63
+
+## pg63 (2026-12-11, promise ghost session 63: E's pg62 rulings recorded; `SrvRaft.mt`'s walk has a post-side row; stopped before editing, ledger pg63)
+
+- **Read:** pg62, ledger pg62; coordinator-E's rulings (#84 7608895673), recorded in ledger pg62's decision line:
+  (1) `SrvRaft.mt` on the `authOn` pattern, walk first, stop on a post-side row; (2) the restart consumers by (B)'s
+  backend-record wand on `NewLessor`/`Recover`, discharged from `leaseTTLsMt` + `grantTTL_idem`, no new text, with (B)'s
+  restart arms, after step 4 is green; (3) `revokeExpiredLease.lean:210`'s `sorry`: a landing blocker, S9's first item.
+- **The walk** (`tmp/pg63-walk.sh`, `tmp/pg63-path.sh`; outputs `tmp/pg63/walk-*.txt`): `srvImageOn` 3 axioms
+  (`bootstrap.wp_proofRestart`: **post**, the snapshot directory's handle `snapDirInvH … (srvImageM γ)` given back,
+  a pass-through of the pre's invariant; `NewPeerHandler_dist`: pre, its storing side inside the pre's `trState`
+  invariant at the network's own `img`; `Serve_dist`: pre); `srvImage`, `kvInvOff`: no axiom; `kvInv`: the 24 axioms
+  of pg55's `gsInvK` row, premise side (`New_user_dist`'s post occurrence under `wgsGuard`'s antecedent: claims less);
+  `SrvRaft`: 28, read only through those two. Rows in ledger pg63.
+- **Stopped (ledger pg63, pending, for Frans with the cindex2 packet):** the post-side row of `bootstrap.wp_proofRestart`.
+  No Lean edit this session: the WIP is pg62's tree (red at `InvImage.lean:345`, `dbImage_kv_congr`).
+- **Next once pg63 is ruled:** `SrvRaft.mt` (`SrvRaftLog.lean:91`), the certificates' and `kvInv`/`kvInvOff`'s
+  conjuncts, the allocators (`srvLogInv_alloc`, `NewServerAlloc`/`NewServerAllocOn`: `ρ.kv.lt.mt`); then pg62's
+  leftovers: the receive path (`SnapRecvOn.lean:622`, `ApplyAllSnapLemmas.lean:222`, `dbImage_kv_congr`), the
+  sender's `bkRestAtM`/`mergedImgM`/`bkRestIf_of_rb` (`E.mt = γr.kv.lt.mt` by `srvLpFix.mt`), the `obtain`s of
+  `imageLeasesAtT_recs` (`RestartLeasesOn`, `EtcdServer__applySnapshot`, `NewServerR`); narrow, cone against
+  `a347547a75`, tier check; fast-forward. Ruling (2) after that.
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the temporary
+  one at `lessor__Promote.lean` off). `revokeExpiredLease`'s committed `sorry` stays S9's first item (ruling 3).
