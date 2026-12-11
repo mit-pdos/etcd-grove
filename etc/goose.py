@@ -691,7 +691,16 @@ PROJECTS = [
         # `lease-fix10-11-12`: the merge of `lease-fix12` (b4fcf0f, on `lease-fix9`) into `lease-fix10-11`:
         # `MaxLeaseTTL` 9e9 s -> 946080000 s (30 years), so that every expiry now + TTL keeps its monotonic
         # reading (before 2157). notes/lease-fix12-ttl-cap.md.
-        rev="e1c6e849aa4145990d53e3e36cbbf26d524e53c6",
+        # Then (2026-12-09, H7 vse-wo, U1 option (a), approved by coordinator-E) 200aead54, branch
+        # `goose-lean-unsaved-crc/2026-12-09` (on 94728676f): `wal.Unsaved` validates a CRC record before
+        # its `entries && type != EntryType` check, so a CRC record off the chain after the entries is
+        # `ErrCRCMismatch`, not `(false, nil)` (nonissues/etcd-fork-unsaved-crc-after-entries.md; ledger
+        # 2026-12-09 "hNS H7 vse-wo", "U1's gap"), with `TestUnsavedCRCRecordAfterEntries`; and on it
+        # ffcd2bf6e (the fsdir fix, coordinator-E 2026-12-09): `bootstrapBackend` fsyncs the backend's
+        # directory after creating the backend file (`syncBackendDir`, when `!beExist`). One pin for both.
+        # Then (2026-12-10, lease-timing landing, #90) 8b012706e, branch `lease-landing-merge/2026-12-10`: the
+        # lease fixes' e1c6e849a with ffcd2bf6e merged in (both on 94728676f, no conflict). One pin for both lines.
+        rev="8b012706e4ed5e5ceee5e41ab985c8f7ee0d4ede",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

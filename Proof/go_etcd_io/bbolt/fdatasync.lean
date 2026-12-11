@@ -2,7 +2,7 @@
 The proof of `Spec/go_etcd_io/bbolt/fdatasync.lean` (its one spec, #88): `os.File.Fd`, then, outside
 crash mode, `wp_bFdatasyncP` (`Inv/BFileSync.lean`: `syscall.Fdatasync.spec` with the caller's update
 passed through), in crash mode the caller's ghost update at `⊤` and `wp_bFdatasyncCrash`
-(`syscall.Fdatasync.specCrashILARC`), with `errnoErrOk` (`Mmap/Infra`: a failed sync's errno is
+(`syscall.Fdatasync.specCrashILAR`), with `errnoErrOk` (`Mmap/Infra`: a failed sync's errno is
 `fmtErrorOk`).
 -/
 module
@@ -35,11 +35,11 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
     (hSync : syscall.Fdatasync.spec (GF := GF) (hG := hG))
-    (hSAC : syscall.Fdatasync.specCrashILARC (GF := GF) (hG := hG))
+    (hSAC : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG))
     (hErr : errnoErrOk (GF := GF) (hG := hG)) :
     fdatasync.spec (GF := GF) (hG := hG) := by
-  intro db f fd p a a' m bs cv xo dqf dq E P Q hns hE hcm
-  wp_start as ⟨#Hos, #Hinv, #Hcr, Hf, Hfo, Hfd, Hm, HP, Hacc⟩
+  intro db f fd p a a' m bs cv dqf dq E P Q hns hE hcm
+  wp_start as ⟨#Hos, #Hinv, Hf, Hfo, Hfd, Hm, HP, Hacc⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
@@ -49,7 +49,7 @@ theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
   try wp_auto
   cases hc : p.cs with
   | none =>
-    wp_apply wp_bFdatasyncP hSync fd dq (dbFd p.ino) p a a' m bs cv xo E P Q hc rfl hE
+    wp_apply wp_bFdatasyncP hSync fd dq (dbFd p.ino) p a a' m bs cv E P Q hc rfl hE
       $$ [Hfd Hm HP Hacc] as %e ⟨Hfd, Hr⟩
     · iframe; iframe #
     ihave Hfo : fileOwn f fd p.path dq $$ [Hfo]
@@ -73,10 +73,10 @@ theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
   | some c =>
     obtain ⟨rfl, rfl⟩ := hcm (by rw [hc]; exact fun h => nomatch h)
     imod Hacc $$ HP with ⟨%R, %hRp, HR, Hcl⟩
-    wp_apply +noauto wp_bFdatasyncCrash hSAC fd dq (dbFd p.ino) p a a' m bs R xo c hc rfl hns hRp.2
+    wp_apply +noauto wp_bFdatasyncCrash hSAC fd dq (dbFd p.ino) p a a' m bs R c hc rfl hns hRp.2
       $$ [Hfd Hm HR] as %e ⟨Hfd, Hr⟩
     · iframe; iframe #
-    icases Hr with (⟨%he, %m', %R', HW, HR, HC, %hm⟩ | ⟨%he, HW, -⟩)
+    icases Hr with (⟨%he, %m', %R', HW, HR, %hm⟩ | ⟨%he, HW, -⟩)
     rotate_left
     · rw [bWShare_some hc]
       icases HW with ⟨-, -, %hfs⟩
@@ -93,7 +93,7 @@ theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
     iapply HΦ
     iframe Hf Hfd Hfo
     ileft
-    iframe HQ HC
+    iframe HQ
     isplitr
     · ipureintro; simp [errnoErr]
     iexists 0

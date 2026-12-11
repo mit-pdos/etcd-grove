@@ -193,14 +193,23 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         srvKeepPh γph (1 : Qp).half (.restart false false))
   | .gen .., .stopped _ => iprop(False)
 
+/-- (F12, d4's FLAG 1; coordinator-E #84 7578613231) **The slot's phase after a successful call**: a restart's
+`.restart true true`; a first start's `.first true true true`, with `γi` still pending (`srvFirstPend`): `NewServer`
+writes no `Save` (raft runs from `Start`, `server.go:531`; `newRaftNode` only builds the node, `:321`), so the birth
+(the first synced, non-blank `Save`) is after the return. -/
+def srvRunPh : DirState → SrvKeepPh
+  | .fresh _ => .first true true true
+  | _ => .restart true true
+
 /-- **The directory after a successful call** (`solo`: `emp`, the directory is inside the server, `srvStop.keep`;
-`gen`: the slot's phase half at `.restart true true` and the keep row's facts `srvKeepRowF`, the law's `Ok`). -/
-def srvDirRun (κ : SrvCustody GF) (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : IProp GF :=
+`gen`: the slot's phase half at `srvRunPh ds` and the keep row's facts `srvKeepRowF`, the law's `Ok`). -/
+def srvDirRun (κ : SrvCustody GF) (ds : DirState) (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
+    IProp GF :=
   match κ with
   | .solo => iprop(emp)
   | .gen X _ γph _ _ _ _ =>
       letI := X.ext; letI := X.semOk; letI := X.has
-      iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id dd γrn)
+      iprop(srvKeepPh γph (1 : Qp).half (srvRunPh ds) ∗ srvKeepRowF γ id dd γrn)
 
 /-- **The directory after an error** (`solo`: `emp`; `gen`: half of the slot's phase at some phase, the law's
 `Err`). -/

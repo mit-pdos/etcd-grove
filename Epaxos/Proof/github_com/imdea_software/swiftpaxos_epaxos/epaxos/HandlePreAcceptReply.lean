@@ -179,6 +179,41 @@ theorem parLb4_fields (yl1 : epaxos.LeaderBookkeeping) (lb : LbRec) (m : PreAcce
     unfold parLb4; rw [if_neg (by rw [hc]; decide)]
     exact ⟨a1, hal.symm, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩
 
+/- The pure facts the two `ACCEPTED`/`COMMITTED` branches of `wp_handlePreAcceptReply` need, proved
+once here: inside its `all_goals` each is elaborated four times, and each conjunct's check there
+unfolds `parLb4`'s `if`s (about 0.4s a conjunct). -/
+
+theorem lbFields_setStatus (y : epaxos.LeaderBookkeeping) (lb : LbRec) (s : w8)
+    (h : lbFields y lb) : lbFields { y with status' := s } { lb with status := s } := by
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, -, b10, b11, b12⟩ := h
+  exact ⟨b1, b2, b3, b4, b5, b6, b7, b8, rfl, b10, b11, b12⟩
+
+theorem parS_fields (w : InstRec) (lb : LbRec) (m : PreAcceptReply) (mg : w32 × List w32 × Bool)
+    (hd4 : (parLb4 lb m).deps = mg.2.1) :
+    (parInstS w lb m).cmds = lb.cmds ∧ (parInstS w lb m).deps = mg.2.1 ∧
+      (parLbS lb m).cmds = lb.cmds ∧ (parLbS lb m).deps = mg.2.1 ∧
+      (parLbS lb m).clientProposals = lb.clientProposals ∧
+      (parLbS lb m).prepareReplies = lb.prepareReplies ∧
+      lbDepsOwned (parLbS lb m) = false ∧
+      decide ((parInstS w lb m).status = stEXECUTED) = false := by
+  obtain ⟨hs1, hs2, hs3⟩ := parLb4_same lb m
+  refine ⟨hs2, hd4, hs2, hd4, hs1, hs3, ?_, ?_⟩ <;>
+    simp [lbDepsOwned, parLbS, parInstS, stCOMMITTED, stACCEPTED, stPREACCEPTED,
+      stPREACCEPTED_EQ, stEXECUTED]
+
+theorem parF_fields (w : InstRec) (lb : LbRec) (m : PreAcceptReply) (mg : w32 × List w32 × Bool)
+    (hd4 : (parLb4 lb m).deps = mg.2.1) :
+    (parInstF w lb m).cmds = lb.cmds ∧ (parInstF w lb m).deps = mg.2.1 ∧
+      (parLbF lb m).cmds = lb.cmds ∧ (parLbF lb m).deps = mg.2.1 ∧
+      (parLbF lb m).clientProposals = lb.clientProposals ∧
+      (parLbF lb m).prepareReplies = lb.prepareReplies ∧
+      lbDepsOwned (parLbF lb m) = false ∧
+      decide ((parInstF w lb m).status = stEXECUTED) = false := by
+  obtain ⟨hs1, hs2, hs3⟩ := parLb4_same lb m
+  refine ⟨hs2, hd4, hs2, hd4, hs1, hs3, ?_, ?_⟩ <;>
+    simp [lbDepsOwned, parLbF, parInstF, stCOMMITTED, stACCEPTED, stPREACCEPTED,
+      stPREACCEPTED_EQ, stEXECUTED]
+
 set_option maxHeartbeats 8000000 in
 /-- **`handlePreAcceptReply(pareply)`**. -/
 theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
@@ -597,23 +632,13 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
             obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩ := Hyl4.1
             exact ⟨b1, a2, rfl, b10, fun _ => a5 hnex⟩
           have hlf5 : lbFields yl5 (parLbS lb m) := by
-            subst Hyl5
-            obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩ := Hyl4.1
-            exact ⟨b1, b2, b3, b4, b5, b6, b7, b8, rfl, b10, b11, b12⟩
+            subst Hyl5; exact lbFields_setStatus yl4 (parLb4 lb m) _ Hyl4.1
           have hy5 : y5.id' = y.id' ∧ y5.Cmds' = yl.cmds' ∧ y5.Deps' = yl1.deps' ∧ y5.lb' = y.lb' := by
             subst Hy5; exact ⟨rfl, Hyl4.2.2.2.1, Hyl4.2.1, rfl⟩
           have hyl5 : yl5.cmds' = yl.cmds' ∧ yl5.deps' = yl1.deps' ∧
               yl5.clientProposals' = yl.clientProposals' ∧ yl5.prepareReplies' = yl.prepareReplies' := by
             subst Hyl5; exact ⟨Hyl4.2.2.2.1, Hyl4.2.1, Hyl4.2.2.1, Hyl4.2.2.2.2⟩
-          have hF : (parInstS w lb m).cmds = lb.cmds ∧ (parInstS w lb m).deps = mg.2.1 ∧
-              (parLbS lb m).cmds = lb.cmds ∧ (parLbS lb m).deps = mg.2.1 ∧
-              (parLbS lb m).clientProposals = lb.clientProposals ∧
-              (parLbS lb m).prepareReplies = lb.prepareReplies ∧
-              lbDepsOwned (parLbS lb m) = false ∧
-              decide ((parInstS w lb m).status = stEXECUTED) = false := by
-            refine ⟨hs2, hd4, hs2, hd4, hs1, hs3, ?_, ?_⟩ <;>
-              simp [lbDepsOwned, parLbS, parInstS, stCOMMITTED, stACCEPTED, stPREACCEPTED,
-                stPREACCEPTED_EQ, stEXECUTED]
+          have hF := parS_fields w lb m mg hd4
           have hdoK := hF.2.2.2.2.2.2.1
           ihave Hx := slot_close_gen (GF := GF) γ i ⟨toN m.replica, toN m.inst⟩ ptr y5 (parInstS w lb m)
               (parLbS lb m) yl5 gs prs hyf5 rfl hlf5
@@ -708,23 +733,13 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
           obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩ := Hyl4.1
           exact ⟨b1, a2, rfl, b10, fun _ => a5 hnex⟩
         have hlf5 : lbFields yl5 (parLbF lb m) := by
-          subst Hyl5
-          obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩ := Hyl4.1
-          exact ⟨b1, b2, b3, b4, b5, b6, b7, b8, rfl, b10, b11, b12⟩
+          subst Hyl5; exact lbFields_setStatus yl4 (parLb4 lb m) _ Hyl4.1
         have hy5 : y5.id' = y.id' ∧ y5.Cmds' = yl.cmds' ∧ y5.Deps' = yl1.deps' ∧ y5.lb' = y.lb' := by
           subst Hy5; exact ⟨rfl, Hyl4.2.2.2.1, Hyl4.2.1, rfl⟩
         have hyl5 : yl5.cmds' = yl.cmds' ∧ yl5.deps' = yl1.deps' ∧
             yl5.clientProposals' = yl.clientProposals' ∧ yl5.prepareReplies' = yl.prepareReplies' := by
           subst Hyl5; exact ⟨Hyl4.2.2.2.1, Hyl4.2.1, Hyl4.2.2.1, Hyl4.2.2.2.2⟩
-        have hF : (parInstF w lb m).cmds = lb.cmds ∧ (parInstF w lb m).deps = mg.2.1 ∧
-            (parLbF lb m).cmds = lb.cmds ∧ (parLbF lb m).deps = mg.2.1 ∧
-            (parLbF lb m).clientProposals = lb.clientProposals ∧
-            (parLbF lb m).prepareReplies = lb.prepareReplies ∧
-            lbDepsOwned (parLbF lb m) = false ∧
-            decide ((parInstF w lb m).status = stEXECUTED) = false := by
-          refine ⟨hs2, hd4, hs2, hd4, hs1, hs3, ?_, ?_⟩ <;>
-            simp [lbDepsOwned, parLbF, parInstF, stCOMMITTED, stACCEPTED, stPREACCEPTED,
-              stPREACCEPTED_EQ, stEXECUTED]
+        have hF := parF_fields w lb m mg hd4
         have hdoK := hF.2.2.2.2.2.2.1
         ihave Hx := slot_close_gen (GF := GF) γ i ⟨toN m.replica, toN m.inst⟩ ptr y5 (parInstF w lb m)
             (parLbF lb m) yl5 gs prs hyf5 rfl hlf5

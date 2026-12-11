@@ -135,7 +135,8 @@ variable {s : Stuckness} {E : CoPset}
 instance osSharedBody_timeless (R : Roots) : Timeless (PROP := IProp GF)
     iprop(∃ (Vs : Hist) (Γn : GMap (Ino × NameSet) NamesH),
       gElem (gooseOsGS (L := L)) (gooseOsGS (L := L)).γs () (DFrac.own 1) (R, Vs) ∗
-      gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn ∗ ⌜RootsOk R ∧ NamesCoh Vs Γn⌝ ∗
+      gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn ∗
+      ⌜(RootsOk R ∧ (gooseOsGS (L := L)).roots = R) ∧ NamesCoh Vs Γn⌝ ∗
       (letI := (gooseOsGS (L := L)).osAllG; monoNatAuthOwn (gooseOsGS (L := L)).γlen 1 Vs.2.length) ∗
       gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γlog (logMap Vs.2)) := by
   letI := (gooseOsGS (L := L)).osAllG; infer_instance

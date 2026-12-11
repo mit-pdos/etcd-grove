@@ -896,12 +896,14 @@ theorem snapDir_takeQ (sd : GoString) (γd : GName) (img : w64 → backend.Data 
 /-- **`snapDir_takeQ` at any mask holding the directory's namespace** (#92 H7-restcrash, 2026-12-09, ruled by the
 coordinator, option (b): a new lemma beside `snapDir_takeQ`, which is unchanged): the robust data store's take runs
 inside its own opened invariant, at a mask without `dataN` (disjoint from `snapDirN`). The proof is `snapDir_takeQ`'s,
-the invariant opened at `E`. -/
+the invariant opened at `E`. (D26 (b) D2, #92 7609291060, 2026-12-11) The update is given the image's certificate
+at the data `D` the take reads (`□ img i D`), and `Q` is indexed by it: the robust data store mints its take mark at
+the image's data. -/
 theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (i : w64) (R R' Q : IProp GF) :
+    (Rm : w64 → IProp GF) (i : w64) (R R' : IProp GF) (Q : backend.Data → IProp GF) :
     ⊢ £ 1 -∗ snapDirInvB sd γd img Rm -∗ snapSaved γd i -∗ R -∗
-      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ Q ∗ □ Rm i) -∗
-      |NC={E}=> Q ∗ ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
+      (R -∗ Rm i -∗ False) -∗ (∀ D : backend.Data, R -∗ □ img i D ==∗ R' ∗ Q D ∗ □ Rm i) -∗
+      |NC={E}=> ∃ D : backend.Data, Q D ∗ storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
   iintro Hlc #Hh #Hsv HR Hno Hup Hnc
   iunfold snapDirInvB at Hh
   icases Hh with ⟨%γk, %γl, %γh, #Hinv⟩
@@ -924,9 +926,9 @@ theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd 
     iexfalso
     iapply Hno $$ HR Hr
   | some D =>
-    imod Hup $$ HR with ⟨HR', HQ, #Hrm⟩
     icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (D : backend.Data) => iprop(snapFileAt sd Es j D ∗
       □ img j D)) hMi).1 $$ HM with ⟨⟨Hf, #Himg⟩, HM⟩
+    imod Hup $$ %D HR Himg with ⟨HR', HQ, #Hrm⟩
     iunfold snapFileAt at Hf
     icases Hf with (⟨-, Hf⟩ | ⟨%hn, -⟩)
     rotate_left
@@ -956,9 +958,9 @@ theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd 
       · rw [GMap.lookup_delete_ne M hji] at hj
         iapply HRm $$ %j %hj
     imodintro
-    iframe Hnc HQ
+    iframe Hnc
     iexists D
-    iframe Himg
+    iframe HQ Himg
     iapply storage.snapHeld_intro
     iframe HR' Hf
 

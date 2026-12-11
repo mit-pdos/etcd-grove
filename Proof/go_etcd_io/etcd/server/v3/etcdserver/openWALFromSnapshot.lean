@@ -48,6 +48,50 @@ variable [walpb_sem : go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 include walpb_sem raftpb_sem
 
+/-- (F12 (D1)) **`ReadAll`'s post at `hard`, as one disjunction**: at `hard` only the error arm, else either. -/
+theorem ite_hard_or (hard : Bool) (P Q : IProp GF) :
+    (if hard then P else (P ∨ Q)) ⊢ P ∨ (⌜hard = false⌝ ∗ Q) := by
+  cases hard
+  · simp only [Bool.false_eq_true, ite_false]
+    iintro (H | H)
+    · ileft; iexact H
+    · iright; isplitr
+      · ipureintro; first | rfl | trivial
+      iexact H
+  · simp only [ite_true]
+    iintro H; ileft; iexact H
+
+/-- (F12 (D1e)) **The witness at `hard`, split for the callees**: the `hard` flag `hr` passed to `ReadAll` and `Repair`
+(`true` at a hard stop, `walDecStopI`) and `ReadAll`'s `Pt` (`False` at a `Type`-0 record, `walTornI`, R1); at `hard` one
+of the two excludes `ReadAll`'s success. -/
+theorem openWal_hardWit [W : WalFs.WalGS GF] (hard : Bool) (dir : GoString) (i : Nat) :
+    (if hard then (WalFs.walDecStopI dir i ∨ WalFs.walTornI dir i) else (True : IProp GF)) ⊢
+      ∃ (hr : Bool) (Pt : Prop), ⌜hard = true → hr = true ∨ ¬ Pt⌝ ∗
+        □ (if hr then WalFs.walDecStopI dir i else (True : IProp GF)) ∗ □ (⌜Pt⌝ ∨ WalFs.walTornI dir i) := by
+  cases hard
+  · simp only [Bool.false_eq_true, ite_false]
+    iintro -
+    iexists false, True
+    isplitr
+    · ipureintro; intro h; cases h
+    isplitr
+    · simp only [Bool.false_eq_true, ite_false]; imodintro; itrivial
+    imodintro; ileft; ipureintro; trivial
+  · simp only [ite_true]
+    iintro (#Hd | #Ht)
+    · iexists true, True
+      isplitr
+      · ipureintro; intro _; exact Or.inl rfl
+      isplitr
+      · simp only [ite_true]; imodintro; iexact Hd
+      imodintro; ileft; ipureintro; trivial
+    · iexists false, False
+      isplitr
+      · ipureintro; intro _; exact Or.inr id
+      isplitr
+      · simp only [Bool.false_eq_true, ite_false]; imodintro; itrivial
+      imodintro; iright; iexact Ht
+
 theorem openWALFromSnapshot.wp_proof
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
@@ -72,12 +116,13 @@ theorem openWALFromSnapshot.wp_proof
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG)) :
     openWALFromSnapshot.spec (GF := GF) (hG := hG) := by
-  intro inj cfg sp dq so a id cid σ Hs qp hnf hdir hdne hia hca hpf
+  intro hard inj cfg sp dq so a id cid σ Hs qp hnf hdir hdne hia hca hpf
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   haveI := a.sat
   wp_start as ⟨#Hzap, Hsnap, Hfiles, Harea⟩
-  iunfold walFilesSnapT at Hfiles
-  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hor⟩
+  iunfold walFilesSnapTH at Hfiles
+  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hor, #Hhd⟩
+  icases openWal_hardWit hard a.dir i $$ Hhd with ⟨%hr, %Pt, %hhr, #Hhw, #Hpt⟩
   obtain ⟨hf, hcut0⟩ := hf
   iunfold walAreaHeld at Harea
   icases Harea with ⟨#Harea, Hpath, Hres, Hcp2, %har⟩
@@ -244,11 +289,13 @@ theorem openWALFromSnapshot.wp_proof
     · imodintro; iexact Hor1
     iexact Hdisk
   ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
-  wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf (so.map SnapC.model)) qp (Qp.half 1)
-      (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
+  wp_apply (hReadAll hr a.R a.jr a.r a.dir go!"wal" w (snapPairOf (so.map SnapC.model)) qp (Qp.half 1)
+      (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i Pt hia hca)
     $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩
   · iframe; iframe #
-  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
+  -- (F12 (D1)) at `hard` only the error arm: `Fatal` below, or `Repair` (at `false`) and the next `ReadAll`'s failure
+  ihave Hr := ite_hard_or hr _ _ $$ Hr
+  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%hhf, %heq2, %hpt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
     Hlen, Hpurge⟩)
   · -- `ReadAll` failed: `Close`, then `Repair` once
     obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
@@ -318,9 +365,9 @@ theorem openWALFromSnapshot.wp_proof
     iunfold WalFs.walDiskAtI at Hdisk
     ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d1) (fun x => x) WalFs.walAuMask $$ Hdisk
     ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
-    wp_apply (hRepair cfg.Logger' a.R a.jr a.r a.dir go!"wal" qp
+    wp_apply (hRepair hr cfg.Logger' a.R a.jr a.r a.dir go!"wal" qp
         (fun o => iprop(⌜o = some d1⌝ ∗ WalFs.walDirIsI a.dir i (some d1))) i hia hnm hca hpf)
-      $$ [Hpath Hres Hcp Htok Hau] as %brep ⟨Hpath, Hres, Hcp, Htok, %o2, ⟨%ho2, Hdisk⟩⟩
+      $$ [Hpath Hres Hcp Htok Hau] as %brep ⟨Hpath, Hres, Hcp, Htok, ⟨%o2, ⟨%ho2, Hdisk⟩⟩, -⟩
     · iframe; iframe #
     cases brep
     · -- not repaired: `Fatal`
@@ -359,7 +406,16 @@ theorem openWALFromSnapshot.wp_proof
     · iexact Hdisk
     iframe
     ipureintro; exact hf0
-  -- `ReadAll` succeeded: `RecordSnapshotDrop`, then the metadata
+  -- `ReadAll` succeeded (so not `hard`): `RecordSnapshotDrop`, then the metadata
+  subst hhf
+  have hhd : hard = false := by
+    cases hard
+    · rfl
+    · rcases hhr rfl with h | h
+      · cases h
+      · exact absurd hpt h
+  subst hhd
+  simp only [Bool.false_eq_true, ite_false]
   subst heq2
   subst hd2
   wp_auto

@@ -515,6 +515,16 @@ theorem promote_sum_piled_lt {e tgt g D t : Int} (he0 : 0 ≤ e) (he : e < 2 ^ 4
   simp only [maxI64]
   omega
 
+/-- (#90 r57) **A piled refresh's extension is at least `−2^60`** (`addDurationSat(delay, D)`): the delay saturated or
+at least `−2^60` (`promoteLoop_delay_piled`: at least the epoch's start minus the refresh's reading, both in `[1, 2^60)`),
+`D` not negative. What `Lease.refresh.spec`'s wall post asks (S3's 1970 floor keeps a stripped expiry in Go's window). -/
+theorem promote_ext_piled_ge {dl D : Int} (hdl : dl = maxI64 ∨ -(2 ^ 60) ≤ dl) (hD0 : 0 ≤ D) :
+    -(2 ^ 60) ≤ addDurationSatZ dl D := by
+  have h1 := addDurationSatZ_cases dl D
+  have hmx : maxI64 = 9223372036854775807 := rfl
+  have hmn : minI64 = -9223372036854775808 := rfl
+  rcases h1 with ⟨h, -⟩ | ⟨h, -, -⟩ | ⟨h, h'⟩ <;> rw [h] <;> omega
+
 /-- (#90 r41) **`floorOk` of a `.promote` entry at a larger monotonic value** (`reachBound` grows with it): a piled
 refresh without a monotonic reading records its entry at a value raised past `2^62` (the tie's unreachable form), whose
 floor follows from the unraised one's. -/

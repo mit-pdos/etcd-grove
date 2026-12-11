@@ -50,12 +50,10 @@ theorem apply.applierV3Capped.Txn.wp_proof
   icases Hpre with ⟨%Hk, #Hr, %T, %Hwt, #Hcp, Hm⟩
   ihave #Hcp := apply.certPreT_capped E c rq log T (by rw [Hk.2.1]; rfl) $$ Hcp
   icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  wp_apply hCost
-  · iunfold apply.quotaReqOk
-    iright; ileft
-    isplitr
-    · ipureintro; rfl
-    iexists t; iapply txn.txnRequestIs_weak $$ Hr
+  ihave #⟨%tw, -, #Hrw⟩ := txn.txnRequestIs_W r t $$ Hr
+  wp_apply (hCost _ _ r (.txn tw))
+  · simp only [storage.quotaReqOkM]
+    iframe Hrw
   iintro %cost -
   wp_auto
   wp_if_destruct

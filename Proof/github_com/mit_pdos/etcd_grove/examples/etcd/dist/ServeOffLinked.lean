@@ -673,6 +673,12 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 -- END LEASE2
 
 -- BEGIN LAW
+/-- **In lease mode `.none` the lease table names no lessor** (Condition L in Lean, hServe 2026-12-10): its entries
+are `LeaseLeases` at `etcdLeaseLeasesSpecAnyW` and `LeaseTimeToLive` at `etcdLeaseTTLSpecV`, neither of which reads
+`γl` (`etcdLeaseSvc`, `S2Interim.lean`). -/
+theorem etcdLeaseSvc_none_indep (γl γl' : GName) (γk : KVNames) :
+    etcdLeaseSvc (GF := GF) γl γk .none = etcdLeaseSvc γl' γk .none := rfl
+
 /-- **`Serve_dist.servesOff.law`** (see the file header): the table's entries by kind, the KV entries from
 `kvNR.law` (`kvEnts_served`), the Lease entries from the member's run contracts in its mode
 (`leaseEnts_served`), the `Watch` entry from the watch chain (`watchEnt_served`) at the member id the peer
@@ -694,7 +700,7 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
   iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
-    Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
+    Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
   obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
@@ -729,7 +735,9 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
       ipureintro; exact Hrb48
     isplitr
     · iexact Hil
-    iexact Him
+    isplitr
+    · iexact Him
+    iexact HilNR
   -- the Lease entries
   imod (leaseEnts_served s E ρ ρ.rd C.A [ims, is] regs sregs il im iu Γ.kv.lm rfl hlm Γ.kv hk
       (by rw [hA]; rfl) hau Hrb48 HT hP HL hnd) $$ [] with #Hlse
@@ -758,9 +766,13 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
       rw [hl] at he
       have he' := Option.some.inj he
       subst he'
-      rw [← hls] at hl
+      -- the member's lessor where the table reads it; in mode `.none` the table names none
+      have hl' : etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) Γ.kv Γ.kv.lm name = some e := by
+        by_cases hnone : Γ.kv.lm = .none
+        · rw [hnone] at hl ⊢; rw [etcdLeaseSvc_none_indep _ (Γ.ls mid) Γ.kv]; exact hl
+        · rw [hls hnone]; exact hl
       iapply Hlse
-      ipureintro; exact hl
+      ipureintro; exact hl'
     | none =>
       rw [hl] at he
       unfold etcdWatchSvc at he

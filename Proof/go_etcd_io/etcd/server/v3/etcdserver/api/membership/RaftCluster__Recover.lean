@@ -135,7 +135,9 @@ local macro "finish" : tactic => `(tactic| (
     · ipureintro; exact Hvoters
     isplitr
     · iunfold membership.rcLocalIn; iexists lid; iframe Hlid; ipureintro
-      rw [hsome, Hdom'.1, hkeys, ← Hdom0.1, ← hsome]; exact Hlidin
+      rcases Hlidin with Hlidin | Hlidin
+      · left; rw [hsome, Hdom'.1, hkeys, ← Hdom0.1, ← hsome]; exact Hlidin
+      · right; exact Hlidin
     iexists rp'
     iframe Hrf Hrm'
     isplitl [Hvf Hslotw]

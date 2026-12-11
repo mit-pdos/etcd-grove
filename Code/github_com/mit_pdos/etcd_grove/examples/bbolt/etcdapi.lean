@@ -2863,9 +2863,10 @@ noncomputable def etcdOptions.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Server is the server's machine: it opens the database d.Dir/db with etcd's options and serves the
     checker's requests at d.Server, each connection in a goroutine of its own. It never returns once
     it serves; after a crash the machine runs Server again, which reopens the database. It returns at
-    once if d is not well formed, or if the database cannot be opened or the address listened at.
+    once if d is not well formed, or if the database cannot be opened, its directory synced or the address
+    listened at.
 
-    go: server.go:49:6 -/
+    go: server.go:50:6 -/
 noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -2881,6 +2882,7 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r1" (Var "$ret1")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "db" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2936,6 +2938,12 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "l") (Var "$r0")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType server.ty)))) (Pair (Var "s") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Dir"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve syncDir []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (Val doReturn)
   (Val #()))
@@ -2956,7 +2964,7 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
 /-- rollback rolls the open transaction tx back. Rollback cannot fail on an open transaction: etcd's
     backend treats a failure as fatal (lg.Fatal("failed to rollback tx")), and so does the server.
 
-    go: server.go:72:6 -/
+    go: server.go:78:6 -/
 noncomputable def rollback.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Seq (App (Val exceptionDo)
@@ -2977,7 +2985,7 @@ noncomputable def rollback.impl [GooseExts] [GoGlobalContext] : val :=
 /-- end ends the open transaction tx, by Commit if commit (codeErr if it fails: bbolt has then rolled
     tx back), else by Rollback.
 
-    go: server.go:80:6 -/
+    go: server.go:86:6 -/
 noncomputable def «end».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "commit"
@@ -3019,7 +3027,7 @@ noncomputable def «end».impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- forEach is the entries of b, by ForEach (etcd's unsafeForEach).
 
-    go: server.go:92:6 -/
+    go: server.go:98:6 -/
 noncomputable def forEach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Pair'.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Pair'.ty)))) (Val #())))
@@ -3063,7 +3071,7 @@ noncomputable def forEach.impl [GooseExts] [GoGlobalContext] : val :=
     by Next, the entries below op.End, at most op.Limit of them (if not 0); with no End, the entry of
     op.Key alone.
 
-    go: server.go:104:6 -/
+    go: server.go:110:6 -/
 noncomputable def unsafeRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "op"
@@ -3142,7 +3150,7 @@ noncomputable def unsafeRange.impl [GooseExts] [GoGlobalContext] : val :=
 /-- upToKey is what etcd's hashBucketUpToKey reads over the cursor c of a bucket: from First, by
     Next, the entries up to the key last, included.
 
-    go: server.go:124:6 -/
+    go: server.go:130:6 -/
 noncomputable def upToKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "last"
@@ -3203,7 +3211,7 @@ noncomputable def upToKey.impl [GooseExts] [GoGlobalContext] : val :=
     (tx.Cursor) visits the top-level buckets' names by First and Next, and each bucket (tx.Bucket)
     is read by ForEach. Every name at the root is a bucket's.
 
-    go: server.go:138:6 -/
+    go: server.go:144:6 -/
 noncomputable def hashRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Bkt.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Bkt.ty)))) (Val #())))
@@ -3271,7 +3279,7 @@ noncomputable def hashRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Cursor.ty)))) (Pair (Var "c") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Bkt.ty)))) (Var "$res0")))))
 
-/-- go: server.go:155:21 -/
+/-- go: server.go:161:21 -/
 noncomputable def fileWriter.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "b"
@@ -3302,7 +3310,7 @@ noncomputable def fileWriter.Write.impl [GooseExts] [GoGlobalContext] : val :=
     receiver keeps it), which bolt.Open then opens with etcd's options (as etcd opens a received
     snapshot as its backend) and reads as hashRead. An error of the environment gives codeErr.
 
-    go: server.go:162:18 -/
+    go: server.go:168:18 -/
 noncomputable def server.snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "tx"
@@ -3474,7 +3482,7 @@ noncomputable def server.snapshot.impl [GooseExts] [GoGlobalContext] : val :=
     neither). The checker's names and keys are never empty and its values are within bbolt's limits;
     as etcd's backend, the server treats a failure of a write as fatal.
 
-    go: server.go:199:18 -/
+    go: server.go:205:18 -/
 noncomputable def server.runOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "tx"
@@ -3696,7 +3704,7 @@ noncomputable def server.runOp.impl [GooseExts] [GoGlobalContext] : val :=
     Commit) and readTx (Begin(false), the operations, Rollback) do; a writable one ends by Rollback
     unless commit. The code is codeErr if Begin or Commit fails.
 
-    go: server.go:258:18 -/
+    go: server.go:264:18 -/
 noncomputable def server.oneShot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "writable"
@@ -3775,7 +3783,7 @@ noncomputable def server.oneShot.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- view runs ops in a db.View (etcd's Hash and hashBucketUpToKey). The code is codeErr if View fails.
 
-    go: server.go:271:18 -/
+    go: server.go:277:18 -/
 noncomputable def server.view.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ops"
@@ -3852,7 +3860,7 @@ noncomputable def server.view.impl [GooseExts] [GoGlobalContext] : val :=
     as etcd's readTx is shared by its concurrent readers (baseReadTx.UnsafeRange, UnsafeForEach,
     concurrentReadTx); once they are all done, it is rolled back. The code is codeErr if Begin fails.
 
-    go: server.go:288:18 -/
+    go: server.go:294:18 -/
 noncomputable def server.shared.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ops"
@@ -3958,7 +3966,7 @@ noncomputable def server.shared.impl [GooseExts] [GoGlobalContext] : val :=
     values copied are within bbolt's limits (bbolt stored them), so a failure of Put is fatal, as in
     etcd's backend.
 
-    go: server.go:317:6 -/
+    go: server.go:323:6 -/
 noncomputable def defragdb.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "odb"
   (Lam "tmpdb"
@@ -4221,7 +4229,7 @@ noncomputable def defragdb.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- syncDir syncs the directory dir (etcd's syncParentDir: fileutil.OpenDir, then Fsync).
 
-    go: server.go:368:6 -/
+    go: server.go:374:6 -/
 noncomputable def syncDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dir"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -4285,7 +4293,7 @@ noncomputable def syncDir.impl [GooseExts] [GoGlobalContext] : val :=
     A failure before the database is closed leaves it as it was (codeErr); after, as in etcd's
     backend, a failure is fatal.
 
-    go: server.go:387:18 -/
+    go: server.go:393:18 -/
 noncomputable def server.defrag.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "limit"
@@ -4481,7 +4489,7 @@ noncomputable def server.defrag.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- answer sends a transaction's answer: its code and its operations' results.
 
-    go: server.go:429:6 -/
+    go: server.go:435:6 -/
 noncomputable def answer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "code"
@@ -4523,7 +4531,7 @@ noncomputable def answer.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- ops decodes a request's operations.
 
-    go: server.go:440:15 -/
+    go: server.go:446:15 -/
 noncomputable def dec.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -4566,7 +4574,7 @@ noncomputable def dec.ops.impl [GooseExts] [GoGlobalContext] : val :=
     session's is rolled back as soon as its connection fails or idles for ioTimeout, so a client that
     disappears holds the writer's lock or a reader's for that long at most.
 
-    go: server.go:453:18 -/
+    go: server.go:459:18 -/
 noncomputable def server.serve.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -4816,7 +4824,7 @@ noncomputable def server.serve.impl [GooseExts] [GoGlobalContext] : val :=
     and is answered with its code. On any other request, or a failed or idle connection, tx is rolled
     back.
 
-    go: server.go:521:18 -/
+    go: server.go:527:18 -/
 noncomputable def server.serveSession.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "tx"

@@ -861,7 +861,7 @@ theorem lease.lessor.Promote.wp_proof
       -- `2^42` leases, a target of at least 746, the gap from below `promoteLoop_gap`), the entry at the reading plus
       -- the sum meets the floor (`promoteLoop_floor_piled`), and it is at least the first loop's monotonic expiry
       -- (`firstFact`, `promoteLoop_piled_ge_first`)
-      have hpile : (xS3 ∧ ¬ leasesNoExpiry) → S < maxI64 ∧ sint.Z ra.mono - sint.Z ra.s + S < 2 ^ 63 ∧
+      have hpile : (xS3 ∧ ¬ leasesNoExpiry) → -(2 ^ 60) ≤ addDurationSatZ (sint.Z dl) (sint.Z d) ∧ S < maxI64 ∧ sint.Z ra.mono - sint.Z ra.s + S < 2 ^ 63 ∧
           floorOk (sa.2 : Rat) (sint.Z d) (promoteEntry εn (ra.mono, ra.τ) (sint.Z ra.mono + S) (sint.Z t)) ∧
           xvMono (xv (E a.2)) ∧ sint.Z (xv (E a.2)).2 + sint.Z s0 ≤ sint.Z ra.mono + S := by
         intro hC
@@ -908,7 +908,11 @@ theorem lease.lessor.Promote.wp_proof
         have hge := lease.promoteLoop_piled_ge_first (ra := (ra.mono, ra.τ)) Hp hT1' Hpi Ha Hττ' Hrf hn62 Hw1 Hw2
           Hdl (Int.le_trans hs1 hsT) ha1 Hr0a Hd0 rfl hns1 rfl hns' hCs hr1 hr2
         rw [hSdef] at hge
-        refine ⟨hns, hno, hfl, (xvMono_xv _).2 hmono0, ?_⟩
+        have hdel := lease.promoteLoop_delay_piled (sa := sa) (ra := (ra.mono, ra.τ)) Hp hT1' Hpi Ha Hττ' Hrf hn62 Hw1
+          Hw2 Hdl hs1 hsT Hr0a hCs hr1 hr2
+        simp only at hdel
+        have hlo := promote_ext_piled_ge (dl := sint.Z dl) (by omega) Hd0
+        refine ⟨hlo, hns, hno, hfl, (xvMono_xv _).2 hmono0, ?_⟩
         show sint.Z (E a.2).ext' + sint.Z s0 ≤ _
         rw [hsum1]; exact hge
       -- (#90 r42) the entry's value: the expiry's monotonic value, or, without one, past `2^62` and the sum
@@ -923,10 +927,10 @@ theorem lease.lessor.Promote.wp_proof
         · rw [if_neg hv]; omega
       have hfl : (xS3 ∧ ¬ leasesNoExpiry) → floorOk (sa.2 : Rat) (sint.Z d)
           (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)) := fun hC =>
-        floorOk_promoteEntry_mono (hpile hC).2.2.1 (hxge hC.1)
+        floorOk_promoteEntry_mono (hpile hC).2.2.2.1 (hxge hC.1)
       have hv0 : (xS3 ∧ ¬ leasesNoExpiry) → xvMono (xv (E a.2)) ∧
           sint.Z (xv (E a.2)).2 + sint.Z s0 ≤ (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m := fun hC =>
-        ⟨(hpile hC).2.2.2.1, Int.le_trans (hpile hC).2.2.2.2 (hxge hC.1)⟩
+        ⟨(hpile hC).2.2.2.2.1, Int.le_trans (hpile hC).2.2.2.2.2 (hxge hC.1)⟩
       have hxm : if xvMono (xv e') then (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m =
           sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62 ≤ (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m := by
         show if xvMono (xv e') then xm = sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62 ≤ xm
@@ -935,9 +939,9 @@ theorem lease.lessor.Promote.wp_proof
         · rw [if_pos hv, if_pos hv]
         · rw [if_neg hv, if_neg hv]; omega
       -- (#90 r42, r43) the record not `forever` (the refresh's post, for every extension); without a monotonic reading
-      -- its wall past Go's window: the refresh's post takes a non-negative extension, `addDurationSat(delay, extend)`;
-      -- a negative one (a delay below `−extend`, possible when the loop has run longer than the extension) is NOT
-      -- covered (r42 gap, `notes/lease-stage-b.md`)
+      -- its wall past Go's window: (#90 r57) the refresh's post takes an extension of at least `−2^60` (S3's 1970 floor),
+      -- which `addDurationSat(delay, extend)` is (a delay below `−extend` happens when the loop has run longer than the
+      -- extension, but by less than `2^60`)
       have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) (hcapt hS).1
       have hwall : (xS3 ∧ ¬ leasesNoExpiry) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') := by
         intro hC hS _ hnv
@@ -945,9 +949,9 @@ theorem lease.lessor.Promote.wp_proof
           cases h : e'.hasMono
           · rfl
           · exact absurd ((xvMono_xv e').2 h) hnv
-        by_cases hda0 : 0 ≤ addDurationSatZ (sint.Z dl) (sint.Z d)
-        · exact Hwl (hS _) hda0 (hcapt hS).1 hnm (hpile hC).2.1
-        · fail "r42 gap: Lease.refresh.spec's wall post takes `0 ≤ d`; here `d = addDurationSat(delay, extend) < 0`"
+        -- (#90 r57) the extension `addDurationSat(delay, extend)` is at least `−2^60` (`promote_ext_piled_ge`), which
+        -- the refresh's wall post takes under S3's 1970 floor
+        exact Hwl (hS _) (hpile hC).1 (hcapt hS).1 hnm (hpile hC).2.2.1
       -- (#90 r42) the piled lease's `.promote` entry, appended after its first (`lessorTimeMuQ_repromote`)
       ihave #Hwk : lessorWp (GF := GF) γl a.2 εn $$ []
       · iapply HWp; ipureintro; simp [hM]

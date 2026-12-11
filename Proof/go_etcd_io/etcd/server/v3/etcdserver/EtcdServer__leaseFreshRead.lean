@@ -130,7 +130,7 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
     obtain ⟨hw, -, h0, h62⟩ := HS3 (hS3 _)
     have hne : mono ≠ W64 0 := by
       intro e; subst e; simp at h0
-    exact ⟨Hwin hne hw, h0, h62⟩
+    exact ⟨Hwin hne hw, h0, h62.1⟩
   -- (#90 S7b, pg38) the registration at `τ'`, before the read: the committed index `ci` to read at
   imod (leaseFreshRead_register γr τ') $$ Hkv Hτ with ⟨%ci, #Hci, Hreg⟩
   (try wp_auto)
