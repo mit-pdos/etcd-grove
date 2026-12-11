@@ -806,6 +806,23 @@ abbrev rnDurK_alloc.law : Prop :=
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk
 
+/-- (C9, 2026-12-11; ledger "skeleton restart side of ruling (B)") **The allocation at a restart, the WAL slot
+handed** (design §3; `bootstrap.go:847-890`: `wal.Open`, `ReadAll`, the handover to `raftNode`): `rnDurK_alloc.law`'s
+inputs, and the WAL's whole abstract state at the history `Open` read back, `ghostVar γw 1 (walAbsOfHist md Hs n)`,
+with every read of the history committed and its snapshot record certified by `sd` (`walReadsCommitted`, all prefixes:
+the image's `WOk`, `Clb` and record certificates give it, `walReadsCommitted_of_WOk`). The slot is allocated handed:
+the caller keeps `walHandedK νk γw md`, which the next crash's law (`rnDurK_crashW.law`'s `walSlotFacts`) needs. -/
+abbrev rnDurK_allocH.law : Prop :=
+  ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
+    (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta),
+    ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
+    HistOkK (v, none) Hs n → HistReads σ Hs →
+    ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
+      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S -∗
+      walReadsCommitted γn.cl sd 0 Hs -∗ ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ={⊤}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗ walHandedK νk γw md
+
 /-- **The loop's `Save` of a batch without a snapshot** (`rnDur_save_au` with the crash side): from
 the loop's half at the idle view `(v, none)`, a `Save` step to `v'` (`WalSaveStep`), the new prefix
 reading the saved records (`walRead_of_fold`: their base at or below their commit) and the batch's

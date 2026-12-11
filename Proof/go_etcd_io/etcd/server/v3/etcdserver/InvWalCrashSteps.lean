@@ -912,6 +912,64 @@ theorem rnDurK_alloc_law_holds : rnDurK_alloc.law (GF := GF) := by
   isplitr; · ipureintro; exact Hx
   iunfold rnWalViewK; iexists false; iexact Hv
 
+/-- (C9) **The allocation at a restart, the slot handed** (`rnDurK_allocH.law`): `rnDurK_allocFE`'s allocation at
+the flag `false`, the slot's name allocated at the handed pair and discarded, the WAL's abstract state and its reads'
+facts put in the slot. -/
+theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
+  intro γn id x sd h σ Hs n v γw md Hv Hbl Hpn Hda Hho Hrd
+  iintro Hr #Hsc #Hsy #Hhc #Hl HrS #Hrc Hg
+  imod (ghostVar_alloc (GF := GF) ((((v, none) : WalViewK), false) : WalViewK × Bool)) with ⟨%γv, Hvw⟩
+  imod (mono_list_own_alloc (GF := GF) v.l) with ⟨%γc, Hca, #Hcl⟩
+  imod (token_alloc (GF := GF)) with ⟨%γo, Ho⟩
+  imod (token_alloc (GF := GF)) with ⟨%γs, Hs'⟩
+  imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
+  imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
+  imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
+  -- the WAL slot, handed at `(γw, md)`
+  imod (dghostVar_alloc (GF := GF) (some (γw, md) : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
+  imod (dghostVar_persist γu 1 _) $$ Hu with #Hu
+  icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
+  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu⟩
+  have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
+  imod (inv_alloc rnDurKN ⊤ iprop(rnDurBodyK γn id νk h ∨
+      (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
+    $$ [Hv1 Hca Ht Hr HrS Hg] with #Hinv
+  · inext
+    ileft
+    iunfold rnDurBodyK
+    iexists (v, none), σ, Hs, n, false
+    rw [hr]
+    iframe Hv1 Hca Ht Hr Hsc Hsy Hhc
+    isplitr
+    · ipureintro; exact fun h => by cases h
+    isplitr
+    · iunfold rnLogLbsK; iframe Hl
+    isplitr
+    · iapply rnBaseRowK_none (γn.snapLoc id) v σ Hbl Hpn
+    isplitr
+    · ipureintro; exact ⟨Hv, fun _ _ _ hp => by simp at hp, Hho, histReadsK_of_none Hpn Hrd⟩
+    isplitl [HrS]
+    · ileft
+      simp only [durOf]
+      isplitl [HrS]
+      · iexact HrS
+      · iunfold rnPendK; itrivial
+    · iunfold walSlotK; iright; iright; iexists γw, md
+      iunfold walHandedK; iframe Hu Hg Hrc
+  imodintro
+  iexists νk
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  iunfold rnDurInvK
+  iframe Hinv Hs' Ha Hk
+  isplitr
+  · ipureintro; rfl
+  isplitl [Hv2 Ho]
+  · iunfold rnWalViewK; iexists false; iunfold rnWalViewKF; iframe Hv2 Ho
+  isplitr
+  · iunfold walCommitLb; iexact Hcl
+  iunfold walHandedK; iexact Hu
+
 /-- (P5) **The crash-aware durability's allocation at a first start** (`rnDurK_alloc.law` at `walFresh`,
 the empty history, `walView0`): the invariant over the fresh records, raft's state at `RaftState.init`. -/
 theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) :
