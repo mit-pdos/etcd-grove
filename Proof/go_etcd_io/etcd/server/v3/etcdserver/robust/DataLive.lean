@@ -885,14 +885,18 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         iexists bs, h
         isplitr; · ipureintro; exact ⟨hpb.1, hpb.2.1, hpb.2.2, hws⟩
         iframe Hpth Hsn1 Hcb Himg
-      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hlv Hfs HKm Hdm Hlm Hsn] with -
+      -- (P15 (b) (C)) the body's half of `γco` at the old open stays (code keeps its own until `dataLive_dur`)
+      icases Hlv with ⟨Hlv, Hco⟩
+      iunfold dataCoRun at Hco
+      icases Hco with ⟨Hco, -⟩
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hlv Hfs HKm Hdm Hlm Hsn Hco] with -
       · inext; ileft; iunfold dataRep; iexists (dataRenPend d Ds); iframe Hw
         iexists (DataPh.live j false m)
         isimp only [dataBodyAt]
         iexists jd, J, i0, is, Dl, Dc, Ds, x, uint.nat j, x', (renFileEnt J bs J go!"db" is h0 s), no
         isplitr
         · ipureintro
-          exact ⟨by simp [dataRenPend, htd.1], by simp [dataRenPend], hR, hx1, hx2, hjD, hl1, hl2, hDs⟩
+          exact ⟨by simp [dataRenPend, htd.1], by simp [dataRenPend], hR, hjD, hl1, hl2, hDs⟩
         iframe Hborn Hx Hsp
         isplitl [Hn0 Hv2]
         · iunfold dataLiveNameV; iunfold dataRenName
@@ -904,8 +908,8 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
           ipureintro; exact ⟨rfl, hcd, hwd⟩
         isplitl [Hbk]
         · isimp only [dataBkRun, ↓reduceIte] at Hbk; iexact Hbk
-        iframe Hγ Hlv Hfs HKm Hdm Hlm
-        iexact Hsn
+        iframe Hγ Hlv Hfs HKm Hdm Hlm Hsn
+        iexact Hco
       imodintro
       iframe Hlog H1 H2
       iintro -

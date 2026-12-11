@@ -35,7 +35,7 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 def dataRunCL (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γo : GName)
     (n : DataO) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗
-    dataPinK g.γpk (γo, i0, n))
+    dataPinK g.γpk (γo, i0, n) ∗ dataCurOwn g n)
 
 /-- **The kept open at the names `n`** (`dataKeptK` at `n`): the witness of the open in flight and its commit
 invariant as the registry's handle. -/
@@ -48,7 +48,7 @@ theorem dataBody_ropen_runL (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
     (n : DataO) :
     dataBodyAt c cl g d (.ropen γo n) ∗ iprop(dataPinK g.γpk (γo, i0, n) ∗ £ 1) ⊢
       ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.ropen γo n, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) -∗
-        dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗ iprop(True)) := by
+        dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗ dataCurOwn g n) := by
   simp only [dataBodyAt]
   iintro ⟨⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn, Hlv⟩, #Hpin, Hlc⟩
   iunfold dataDbNameV at Hdn
@@ -60,10 +60,15 @@ theorem dataBody_ropen_runL (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
   iintro %he Hv
   simp only [Prod.mk.injEq] at he
   obtain ⟨-, rfl, rfl⟩ := he
-  isplitl; rotate_left; · itrivial
+  -- (P15 (b) (C)) the whole `γco` at the open split: code's half `dataCurOwn g n` (`dataBody_ropen_run`'s)
+  icases Hlv with ⟨Hlv, Hco⟩
+  icases (ghostVar_split_half g.γco (1 : Qp) n).1 $$ Hco with ⟨Hc1, Hc2⟩
+  isplitr [Hc2]; rotate_left; · iunfold dataCurOwn; iexact Hc2
+  ihave Hc1 : iprop(dataCoRun g true n) $$ [Hc1]
+  · iunfold dataCoRun; iframe Hc1; ileft; ipureintro; rfl
   iexists jd, J', i1, Dl, Dc, x, n
-  isplitr; · ipureintro; exact htie
-  iframe Hborn Hx Hsp Hγ Hsn Hlv
+  isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, fun _ => htie.2.2.1, fun _ => htie.2.2.2.1, htie.2.2.2.2⟩
+  iframe Hborn Hx Hsp Hγ Hsn Hlv Hc1
   isplitl [Hdn Hv]
   · iunfold dataDbNameV; iframe Hdn Hv
   simp only [dataBkRun, ↓reduceIte]
@@ -88,13 +93,13 @@ theorem dataPostRunL (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
     iexact HH
   imod dataPin_addPk c cl g (γo, i0, n) $$ Hl1 HH Hbk with #Hpin
   imod dataStore_viewStep c cl g γt d (DataPh.ropen γo n, J, i0) (DataPh.run true, J, i0)
-    iprop(dataPinK g.γpk (γo, i0, n) ∗ £ 1) iprop(True)
-    (dataBody_ropen_runL c cl g d J i0 γo n) $$ Hs Hv Ha [Hl2] Hnc with ⟨Hnc, Hv, Ha, -⟩
+    iprop(dataPinK g.γpk (γo, i0, n) ∗ £ 1) (dataCurOwn g n)
+    (dataBody_ropen_runL c cl g d J i0 γo n) $$ Hs Hv Ha [Hl2] Hnc with ⟨Hnc, Hv, Ha, Hco⟩
   · iframe Hpin Hl2
   imodintro
   iframe Hnc
   iunfold dataRunCL
-  iframe Hs Hborn Ha Hv Hpin
+  iframe Hs Hborn Ha Hv Hpin Hco
 
 /-- **A resource framed into an `osAUnc`'s result, at any mask** (coinduction; `WalFs.osAUnc_frameW` at the mask `M`). -/
 theorem osAUnc_frameM {A : Type} (α : IProp GF) (β Q Q' : A → IProp GF) (Fr : IProp GF) (M : CoPset) :
@@ -157,10 +162,10 @@ in the store (`dataLive_dur`: `live j false m → live j true m` at the recovere
 history), then is the live open's glue (`dataLiveOpenGlue`); `dataLive_dur`'s outputs for code are framed into the
 update's and the open's outputs (`dataLQuJ`, `dataLQcJ`). -/
 theorem dataLiveRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF)
-    (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64) (Ds : backend.Data) (x0 : Nat) (m : DataO)
+    (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64) (Ds : backend.Data) (x0 : Nat) (m o : DataO)
     (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db") (is : Fs.Ino) :
-    fileAtID (dataBkPath cfg) srvRowShare is J (dataLQrM c cl g γt d J j Ds x0 m) ∗
+    fileAtID (dataBkPath cfg) srvRowShare is J (dataLQrM c cl g γt d J j Ds x0 m) ∗ dataCurOwn g o ∗
       token γo ∗ £ 3 ∗ kbStepI cl.KBc IC ∗ kbSyncI cl.KBc Out ∗
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => dataICw m IC p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (dataOutw m Out) ⊢
@@ -179,7 +184,7 @@ theorem dataLiveRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
     exact h1
   have hdbn : NameOk go!"db" := by unfold NameOk; decide
   have hrd : (dataRecD d Ds).db = some Ds := by simp [dataRecD_eq]
-  iintro ⟨Hf, Ht, Hlc, Hst, Hsy, #Hsv, #Hso⟩
+  iintro ⟨Hf, Hco, Ht, Hlc, Hst, Hsy, #Hsv, #Hso⟩
   ihave ⟨Hst, Hsy⟩ := dataKBStep_holds m cl IC Out $$ [Hst Hsy]
   · iframe Hst Hsy
   isimp only [fileAtID, onFs_eq] at Hf
@@ -223,9 +228,9 @@ theorem dataLiveRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
   iintro %h' %P %W %Pk %hi #HPn Hq
   iapply osAUnc_preStep _ _ _ _ iprop(ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗
       dataView g (.live j true m, J, is) ∗ Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h' ∗ dataLDurX c g j)
-    $$ [Ha Hv Htk Hq] [Ht Hlc]
+    $$ [Ha Hv Htk Hq Hco] [Ht Hlc]
   · iintro Hnc
-    imod dataLive_dur c cl g γt d J is j m Ds x0 Qp.quarter h' _ (dataN_sub_openMask _) $$ Hs Ha Hv Htk Hq HPn Hnc
+    imod dataLive_dur c cl g γt d J is j m o Ds x0 Qp.quarter h' _ (dataN_sub_openMask _) $$ Hs Ha Hv Htk Hq HPn Hco Hnc
       with ⟨Hnc, Ha, Hv, Hq, Htf, #Hrm, HX⟩
     imodintro
     iframe Hnc Ha Hv Hq
