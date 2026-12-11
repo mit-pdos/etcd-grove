@@ -66,13 +66,14 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The stores' crash, keyed** (`walU_crashGlue` then the data core): from the WAL store's key `walKeyU γw k w` (the
 client's half before `Create`'s commit, `k = false`; the store's mark after it, `k = true`) and the data store's
-pieces, both stores at rest in the next generation. -/
+pieces, both stores at rest in the next generation. Two credits, the data core's (the hSC lead's credit decision,
+2026-12-11: each core demands what it uses). -/
 theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (k : Bool) (w : WalAbs) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗ WalU.walKeyU γw k w -∗
-      dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      dataAbsU γd q dd -∗ £ 2 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
       Fs.osInv (L := atCtx L') ={⊤}=∗
@@ -96,8 +97,6 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     ipureintro; exact hne.2
   imod WalU.walU_crashGlue L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw k w
       $$ Hwi Hpw Hun Hk Hcr Hos Hsh Hrest with ⟨%w0, %w', %hw, Hwr, Hin⟩
-  ihave Hlc : £ (2 + 2) $$ Hlc
-  icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
   imod hcore etcdCQ (fun st st' h => h.1) L L' V' c img γd q dd R hfs hdf $$ Hdi Hpd Hda Hlc Hcr [Hin] Hic
     with ⟨%d', %hdc, Hdr⟩
   · iunfold WalU.dataIn at Hin
@@ -117,7 +116,7 @@ theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗
       walAbsU (GF := GF) γw (1 : Qp).half w -∗
-      dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      dataAbsU γd q dd -∗ £ 2 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
       Fs.osInv (L := atCtx L') ={⊤}=∗
@@ -142,7 +141,7 @@ theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗ WalU.walHandedU (GF := GF) γw -∗
-      dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      dataAbsU γd q dd -∗ £ 2 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
       Fs.osInv (L := atCtx L') ={⊤}=∗
