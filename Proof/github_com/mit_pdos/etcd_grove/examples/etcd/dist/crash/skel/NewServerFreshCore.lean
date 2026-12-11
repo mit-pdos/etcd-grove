@@ -9,7 +9,7 @@ each kit field replaced by the skeleton resource it stood for; the lead's design
   at the vacancy's arm `x`, from the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend;
 * the snapshot directory (`Hsdir`, `K.RD`, `K.Qs`): `snapDirFresh.law`, the data store's;
 * the frame `R`: none.
-The post is `wp_proofLent`'s rows at the backend's crash tag (`srvBuiltGL (some i0)`, `srvStop.keepL … (dataHalfK cfg.DataDir')`), the
+The post is `wp_proofLent`'s rows at the backend's crash tag (`srvBuiltGL (some i0)`, `srvStop.keepL … (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')`), the
 lender's take-back dropped; the glue to law (4)'s `memberBuiltLK` waits for its crash-aware statement (the lead's
 option (1), FIX). Proof tier (`NewServer.wp_proofFreshCore`). -/
 module
@@ -468,7 +468,7 @@ theorem NewServer.wp_proofFreshCore
             leaseTTLRowR srv γ.vs ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
             □ srvAuthStoreOn srv E.authMode E.RD ∗
-            srvStop.keepL srv cfg E γrn γk (dataHalfK cfg.DataDir')) }} := by
+            srvStop.keepL srv cfg E γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')) }} := by
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
@@ -1443,7 +1443,7 @@ theorem NewServer.wp_proofFreshCore
   -- crash token goes to the post (the plain start's keep row is the lender's)
   iclear Hsdo Hsfree
   -- (G2, F-B2 (a)) the snapshot directory's open handle is the data store's (the seam's post); the stop image's
-  -- directory row is code's halves `dataHalfK` (`HrDirs`)
+  -- directory row is code's share `dataHalfKA` (`HrDirs`, D30 route (A))
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)
@@ -2285,7 +2285,7 @@ theorem NewServer.wp_proofFreshCore
   · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
   ihave HStopK : srvStop.keepL (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk (dataHalfK cfg.DataDir') $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HrDirs]
+      γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir') $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HrDirs]
   · iunfold srvStop.keepL
     iframe Hrsc
     isplitr

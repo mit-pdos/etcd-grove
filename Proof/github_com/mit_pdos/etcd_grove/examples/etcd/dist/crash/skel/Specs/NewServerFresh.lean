@@ -204,7 +204,7 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
 after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data store's code side after the walk
 (`isDataStoreU`, `backendU`, `finU`, `snapU`), `bootOkK`'s backend rows at the crash tag `some i0` (`bootOkK_of_partsF`'s
 inputs, `robust/BootFirstG.lean:196`: the record's field read-only `bkl ↦□ bk` (the store keeps it), `bootBackendRows` with code's share of the path's claim,
-`newPostKM … (some i0)` over `Finalize`'s data, code's halves `dataHalfK`), the snapshot directory's open handle at the
+`newPostKM … (some i0)` over `Finalize`'s data, code's share `dataHalfKA`, D30 route (A)), the snapshot directory's open handle at the
 realization's image predicate `img` and the store's removal counter `γrm` with half its authority (F-B2, revised: the
 other half stays with the store until the handover at `Start`), and the backend's handover part `backendHoU` in place of `backendU` (L7; the open token `bOpen γB 1` goes to `Hnew`).
 `Lk`/`Ir` are the open's (F-Lk: `backendU`/`finU` indexed by them, batch 3 item 8). -/
@@ -222,7 +222,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
           (some i0) ∗
-        dataHalfK cfg.DataDir' ∗
+        dataHalfKA cfg.DataDir' ∗
         (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
           monoNatAuthOwn γrm (1 : Qp).half 0) ∗
         (R.FD L).isDataStoreO γd ∗ (R.FD L).backendHoU γd bkl Lk Ir

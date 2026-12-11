@@ -57,7 +57,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
         (some i0) ∗
-      dataHalfK cfg.DataDir' ⊢
+      dataHalfKA cfg.DataDir' ⊢
     bootOkKP cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
       (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
