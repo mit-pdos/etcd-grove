@@ -18,7 +18,7 @@ of the next entry reads and changes, which is also what a backend's buckets dete
   (`notes/crash-dev/kveq.md`, counterexample 1);
 - the lease-primary claim (`kvClaim`; the meta bucket's claim key).
 
-≈ is the equality (`Skel.Model.Params.ofEq`, rows B2, B3, B5, B6); B4 is `kvImg_sessions_zero`. The step on `KVImg` is the
+≈ is the equality of `KVImg` (`Skel.Model.Params.ofProj`, rows B2, B3, B5, B6; K1's datum `KVD` also carries the pre-`Create` flag, B8); B4 is `kvImg_sessions_zero`. The step on `KVImg` is the
 fold's step on any state projecting to it, which is well defined by `kvOpOn_proj` (the fold's step factors through the
 projection); `img_kvImg` says K1's image of a log is the projection of the fold's.
 
@@ -412,29 +412,42 @@ theorem kvImg_sessions_zero (ch : apply.Chain) (kv : KVImg) (x : LogEntry) (h0 :
     cases kv; rfl
   · cases kv; rfl
 
-/-- **K1's parameters over the real image** (B1, milestone 2): entries are raft's committed-log entries; `KV` is
-`KVImg` from the start state `s0` (the server's: `(srvAuthSt0, γk.log0, [])`, compaction revision `-1`, claim `0`)
-at the chain `ch`; ≈ the equality (B2, B3, B5, B6: `Skel.Model.Params.ofEq`); B4 `kvImg_sessions_zero`. ConfStates and
-`confAt` (I-M) and the WAL's metadata are parameters here (rows outside B1's KV part: `Conf`/`Md`, as `skelP`'s). -/
+/-- **K1's key-value datum**: the log-derived state (`KVImg`, what ≈ compares) and whether the backend is a
+pre-`Create` image (I-F, D3-13: `bkPreImageU`, `bootstrap.go:322-345`), a fact of the bytes no entry reads, which K1's
+I-F carries to `bootstrapBackend`'s spec (B8: `dataOfR`). -/
+abbrev KVD := KVImg × Prop
+
+/-- K1's apply on the datum: the log-derived state's (`applyKV`); the pre-`Create` flag is not read. -/
+def applyKVD (ch : apply.Chain) (kv : KVD) (x : LogEntry) : KVD := (applyKV ch kv.1 x, kv.2)
+
+/-- **K1's parameters over the real image** (B1, milestone 2; B8's `KV`): entries are raft's committed-log entries;
+`KV` is `KVD` from the start state `s0` (the server's: `(srvAuthSt0, γk.log0, [])`, compaction revision `-1`, claim
+`0`; pre-`Create`) at the chain `ch`; ≈ the equality of the log-derived state (B2, B3, B5, B6:
+`Skel.Model.Params.ofProj` with `Prod.fst`); B4 `kvImg_sessions_zero`; pre-`Create` data: the flag, and the initial
+state. ConfStates and `confAt` (I-M) and the WAL's metadata are parameters (rows outside B1's KV part). -/
 def skelPR (ch : apply.Chain) (s0 : OnState) (Conf Md : Type) (confAt : List LogEntry → Conf) : Skel.Model.Params :=
-  Skel.Model.Params.ofEq LogEntry KVImg Conf Md (kvImgOf s0 (-1) (W64 0)) (applyKV ch) confAt sessionsLE
-    (kvImg_sessions_zero ch)
+  Skel.Model.Params.ofProj LogEntry KVD KVImg Conf Md Prod.fst (kvImgOf s0 (-1) (W64 0), True) (applyKVD ch)
+    (fun _ _ e h => by simp only [applyKVD]; rw [h]) confAt sessionsLE
+    (fun kv e h0 => kvImg_sessions_zero ch kv.1 e h0)
+    (fun kv => kv.2 ∧ kv.1 = kvImgOf s0 (-1) (W64 0)) (fun _ h => h.2)
 
 /-- **K1's image of a log is the projection of the fold** (I-B: the image certificate's state, `kvFold`, read through
 `kvImgOf`). -/
 theorem img_kvImg (ch : apply.Chain) (s0 : OnState) (Conf Md : Type) (confAt : List LogEntry → Conf)
     (A : List LogEntry) :
-    Skel.Model.img (skelPR ch s0 Conf Md confAt) A =
+    (Skel.Model.img (skelPR ch s0 Conf Md confAt) A).1 =
       let r := foldLE ch (s0, -1, W64 0) A; kvImgOf r.1 r.2.1 r.2.2 := by
-  suffices h : ∀ (A : List LogEntry) (s : OnState) (cr : Int) (c : w64),
-      A.foldl (applyKV ch) (kvImgOf s cr c) =
-        (let r := foldLE ch (s, cr, c) A; kvImgOf r.1 r.2.1 r.2.2) from h A s0 (-1) (W64 0)
+  suffices h : ∀ (A : List LogEntry) (s : OnState) (cr : Int) (c : w64) (p : Prop),
+      (A.foldl (applyKVD ch) (kvImgOf s cr c, p)).1 =
+        (let r := foldLE ch (s, cr, c) A; kvImgOf r.1 r.2.1 r.2.2) from h A s0 (-1) (W64 0) True
   intro A
   induction A with
-  | nil => intro s cr c; rfl
+  | nil => intro s cr c p; rfl
   | cons x A ih =>
-    intro s cr c
-    rw [List.foldl_cons, applyKV_kvImgOf, ih]
+    intro s cr c p
+    rw [List.foldl_cons]
+    show (A.foldl (applyKVD ch) (applyKV ch (kvImgOf s cr c) x, p)).1 = _
+    rw [applyKV_kvImgOf, ih]
     rfl
 
 /-! ## The bridge to the server's fold (`kvFold γk A`, `crevOf`, `kvClaim`), for K2 -/
@@ -480,7 +493,7 @@ with consistent index 0 (every `KVNames` the image certificate is built with: `s
 entries at positive indices. -/
 theorem img_kvFold (γk : KVNames) (hc0 : γk.c0 = W64 0) (Conf Md : Type) (confAt : List LogEntry → Conf)
     (A : List EntryModel) (hA : ∀ m ∈ A, 0 < uint.Z m.index) :
-    Skel.Model.img (skelPR γk.ch0 (srvAuthSt0, γk.log0, []) Conf Md confAt) (A.map EntryModel.toLE) =
+    (Skel.Model.img (skelPR γk.ch0 (srvAuthSt0, γk.log0, []) Conf Md confAt) (A.map EntryModel.toLE)).1 =
       kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A) := by
   have hA' : ∀ m ∈ A, uint.Z γk.c0 < uint.Z m.index := fun m hm => by
     rw [hc0]; simpa using hA m hm

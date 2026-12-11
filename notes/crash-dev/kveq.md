@@ -182,3 +182,22 @@ same restriction, same place.
 **S-C0, no committed `Compaction` at revision 0**: `compactPropOk`'s `1 ≤ sint.Z r` (`KVModelDefs.lean:172-174`),
 in `plainLogOn`'s disjunction; the fork's `fix.patch` would remove the need (E's ruling pending, #92; B1 names it
 `PendingE.compactZero` and assumes it nowhere).
+
+## B8 (2026-12-11): `αd` over the real image (`skel/MapsR.lean`)
+
+K1's datum is `KVD := KVImg × Prop`: the log-derived state and the pre-`Create` flag (`bkPreImageU`, I-F/D3-13, which
+K1's `preKV` must carry to `bootstrapBackend`'s spec and no entry reads). ≈ compares the `KVImg` part only
+(`Params.ofProj` in `Model/EqKV.lean`, `π = Prod.fst`; `Params.ofEq` is `π = id`); `preKV kv := kv.2 ∧ kv.1 = start`.
+`skelPR` now uses it (`img_kvImg`/`img_kvFold` state the image's `.1`). No edit to `Params` or `DataAbs`.
+
+`dataOfR confOf D = ⟨metaIdx D, (kvOfData D, bkPreImageU D), confOf D⟩`; `kvOfData D` is the start state on a
+pre-`Create` backend, else the `KVImg` that `kvImgIn D` decodes (auth buckets `authBucketsAt`; `Key` bucket and
+compaction records `snap.imageOk D L crev u` with `st = stateAfter L`, `rev = |L|`; lease ids = keys of the `lease`
+bucket; claim = `claimNum` of meta's `leasePrimaryClaim`), by `Classical.choose`. `confOf` is a parameter (as
+`confAt`). Laws proved: `dataAOfR_fresh` (rfl), `dataAOfR_removed`, `dataAOfR_openStep`, `preCreate_dataOfR_empty`,
+`preCreate_dataOfR(_of)`, `bootStage_dataOfR_empty`, `durOut_dataAOfR`, `kvOfData_pre`, `kvOfData_in`.
+
+Left (assumed nowhere): `kvImgIn` functional (needed for `Img C (dataOfR D)` from the image certificate:
+`snap.imageOk` may admit several logs `L` for one bucket; their `stateAfter`/length must agree, and `authBucketsAre`
+must determine the auth state), and `kvImgIn D (kvImgOf (kvFold γk A) …)` from `bkImg`'s rows (`mvccImage`,
+`imageRestAt`, the claim row). MapsLaws' A1-A8 over `skelPR` (a `skelK` with `P := skelPB`) not yet ported.

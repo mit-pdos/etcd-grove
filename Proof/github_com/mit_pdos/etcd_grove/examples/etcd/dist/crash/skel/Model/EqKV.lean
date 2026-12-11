@@ -60,6 +60,37 @@ def Params.ofEq (Ent KV Conf Md : Type) (kv0 : KV) (applyE : KV → Ent → KV) 
   preKV := (· = kv0)
   preKV_eq := fun _ h => h
 
+/-- **K1's parameters with ≈ the equality of a projection** (B8, kveq 2026-12-11): `KV` carries, beside the
+log-derived state `π kv` that the apply reads and changes, facts of the backend no entry reads (I-F's pre-`Create`
+class, D3-13: `bkPreImageU`, which K1's I-F must carry to `bootstrapBackend`'s spec), and ≈ compares the projections.
+`Params.ofEq` is the case `π = id`. The laws: the apply's projection depends only on the projection (`hcongr`, B3's
+content at the parameter level), a no-session entry keeps it (`hsess`, B4), and pre-`Create` data projects to the
+initial state (`hpre`). -/
+def Params.ofProj (Ent KV K Conf Md : Type) (π : KV → K) (kv0 : KV) (applyE : KV → Ent → KV)
+    (hcongr : ∀ a b e, π a = π b → π (applyE a e) = π (applyE b e)) (confAt : List Ent → Conf)
+    (sessions : Ent → Nat) (hsess : ∀ kv e, sessions e = 0 → π (applyE kv e) = π kv)
+    (preKV : KV → Prop) (hpre : ∀ a, preKV a → π a = π kv0) : Params where
+  Ent := Ent
+  KV := KV
+  Conf := Conf
+  Md := Md
+  kv0 := kv0
+  applyE := applyE
+  kvEq := fun a b => π a = π b
+  kvEq_refl := fun _ => rfl
+  kvEq_symm := fun _ _ h => h.symm
+  kvEq_trans := fun _ _ _ h1 h2 => h1.trans h2
+  kvEq_apply := hcongr
+  confAt := confAt
+  sessions := sessions
+  sessions_zero := hsess
+  compactStep := fun a b => π a = π b
+  compactStep_eq := fun _ _ h => h.symm
+  createMeta := id
+  createMeta_eq := fun _ => rfl
+  preKV := preKV
+  preKV_eq := hpre
+
 section lemmas
 variable {Ent KV Conf Md : Type} {kv0 : KV} {applyE : KV → Ent → KV} {confAt : List Ent → Conf}
   {sessions : Ent → Nat} {hsess : ∀ kv e, sessions e = 0 → applyE kv e = kv}
