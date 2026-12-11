@@ -230,15 +230,9 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
       have hm : (ghostOf rp A).length ≤ (ghostOf rp (A ++ unapplied ai ms)).length := by
         have h1 := hGl A; have h2 := hGl (A ++ unapplied ai ms); omega
       omega
-    ihave Hso := srvSnapOwnL_mono lent hmono s ci E γr _ g g' Hgg' $$ Hso
     -- (restart S6a) the removal counter raised to the new applied index (`snapshot`'s `Release`),
-    -- staying at most the ghost index plus one (`ai' ≤ g'`)
-    iunfold srvSnapOwnL at Hso
-    icases Hso with ⟨%γm, %c, #Hsro, %Hc, Hγm, Hsres⟩
-    imod snapRm_raise γm ai' g' c Hc (by word) $$ Hγm with ⟨%c', %Hc', Hγm, #Hrmlb⟩
-    ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
-    ihave Hso : srvSnapOwnL lent s ci E γr γ g' $$ [Hγm Hsres]
-    · iunfold srvSnapOwnL; iexists γm, c'; iframe Hsro Hγm Hsres; ipureintro; exact Hc'
+    -- staying at most the ghost index plus one (`ai' ≤ g'`); at a lent start the store counts
+    imod srvSnapOwnL_advance lent hmono s ci E γr _ g g' ai' Hgg' hag $$ Hso with Hso
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
       ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩
