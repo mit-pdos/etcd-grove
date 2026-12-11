@@ -817,11 +817,12 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)
 
-/-- **The components as a member-disk interface.** -/
+/-- **The components as a member-disk interface.** (S1, d26b 2026-12-11) Its protocol state is `compProto`
+(`slotProto` until then). -/
 abbrev I_comp (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF) :
     MemberDiskI GF where
   disk γm L ds := compDisk C cfg id P γm L ds
-  proto γm L ds := slotProto (hG := ⟨G, atCtx L⟩) C id γm ds
+  proto γm L ds := compProto (hG := ⟨G, atCtx L⟩) C id γm ds
   keep := compKeep C cfg id P
   code := compCode C cfg id P
 

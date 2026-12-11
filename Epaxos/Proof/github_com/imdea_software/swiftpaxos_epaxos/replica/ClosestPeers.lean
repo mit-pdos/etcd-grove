@@ -6,6 +6,7 @@ the own id), read-only from then on.
 module
 
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Beacon
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -859,8 +860,9 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   wp_for HL
   wp_if_destruct
   · have hk4 : k < (nR - 1) := by
-      have : sint.Z (W64 ((nR : Nat) : Int) - W64 1) = nR - 1 := by word
-      rw [this] at Hif; word
+      have : sint.Z (W64 ((nR : Nat) : Int) - W64 1) = nR - 1 := by
+        have h5 := nR_ge; have h7 := nR_le; (clear_props_except [h5, h7]; word)
+      rw [this] at Hif; have h7 := nR_le; (clear_props_except [Hif, Hk, h7]; word)
     have hkz : sint.Z (W64 (k : Int)) = (k : Int) := by word
     obtain ⟨jj, hjj, hUk⟩ := (mem_R5 _).mp (hU.subset (List.getElem_mem (l := updOrder (quorumOf ls) ord id)
       (n := k) (by omega)))
@@ -881,7 +883,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
     icases Hpeers with ⟨%cs, %ws, %als, %ls', Hps, Hws, Has, Hls, %Hlen', Hsl⟩
     ihave %Hll' := ownSlice_len _ _ _ $$ Hls
     have hll' : sint.Z p.lat.len = nR := by
-      have h1 := Hll'.1; rw [Hlen'.2.2.2, hL5] at h1; have := Hll'.2; word
+      have h1 := Hll'.1; rw [Hlen'.2.2.2, hL5] at h1; have h2 := Hll'.2; have h5 := nR_ge; (clear_props_except [h1, h2, h5]; word)
     have hjz : sint.Z (W64 (sint.Z (W32 (jj : Int)))) = (jj : Int) := by word
     rw [hjz, hll', if_pos (by omega)]
     have hgl : ls'[jj]? = some (ls'.getD jj (W64 0)) := by
@@ -911,9 +913,9 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
     ihave %Hvl := ownSlice_len _ _ _ $$ Hlsl
     have hvl : sint.Z lsl.len = (nR - 1) := by
       have h1 := Hvl.1; rw [Hk.2] at h1; exact cp_len_eq_of_toNat_sub1 h1 Hvl.2 (by have := nR_ge; omega)
-    rw [hkz, hvl, if_pos (by omega)]
+    rw [hkz, hvl, if_pos (by omega_only [hk4, hkz, hvl])]
     wp_apply wp_store_slice_index lsl (k : Int) vs _ $$ [Hlsl] as Hlsl
-    · iframe; ipureintro; omega
+    · iframe; ipureintro; omega_only [hk4, Hk]
     wp_for_post
     iframe
     iexists k + 1, _

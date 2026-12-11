@@ -180,7 +180,7 @@ theorem compCrash_filesK_dur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) 
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   imod hR γn id νk h E (fun _ _ => iprop(False)) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hf] with
     (⟨%S, %σ', %l, %Hc, HF, -⟩ | Ht)
-  · iintro %Hs' %n Hr -
+  · iintro %Hs' %n %_ Hr -
     iexfalso
     iunfold walFilesK at Hf
     icases Hf with ⟨%d, Hd, -⟩
@@ -217,6 +217,7 @@ theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
+  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC h W' md m Hc) hE1 hE2 $$
       Hinv Hcl Hlc Hcr Htk Hx Hcb with
     (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
@@ -263,7 +264,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc)
       hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
-  · iintro %Hs %n Hr #Hsy
+  · iintro %Hs %n %_ Hr #Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).2 $$ Hr
@@ -345,7 +346,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       dataBorn (GF := GF) N.c.γf -∗ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) n.a -∗
       Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx L⟩) N.c (P.cl.at N.γkb) n.g d ph -∗
       Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx L⟩) N.c (P.cl.at N.γkb) n.g -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) n.g ph -∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) N.c n.g ph -∗
       Perennial.EtcdGrove.Robust.walHdlS (hG := ⟨G, atCtx L⟩) n.γhw h -∗
       srvDurKeep (hG := ⟨G, atCtx L⟩) γn id νk h -∗ srvWalKeep (hG := ⟨G, atCtx L⟩) h ={⊤}=∗
       ∃ (γm' : GName) (ws : Perennial.EtcdGrove.Robust.DiskImage), compDiskI C cfg id P γm' L' ws ∗

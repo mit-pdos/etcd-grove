@@ -193,13 +193,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   icases Hcall with ⟨%hcall, #Hoi, Hcp⟩
   -- ((a′)) the images guarded by the generation's birth mark
   ihave Hkeep := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd cl.imgC
-    (fun i D => iprop(walBornG γbn ∗ cl.imgC i D)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+    (fun i D => iprop(cl.imgC i D)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) $$ [] [] Hkeep
-  · iintro !> %i %D0 H; iframe Hbn H
+  · iintro !> %i %D0 H; iexact H
   · iintro !> %i H; iframe Hbn; ileft; iexact H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd
-    (fun i D => iprop(walBornG γbn ∗ cl.imgC i D)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+    (fun i D => iprop(cl.imgC i D)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) E
     $$ Hkeep Hoi Hsi with ⟨Hkeep, Hpre⟩
@@ -266,7 +266,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       isplitr
       · iunfold dataPin; iexact Hps
       iunfold snapHandle; iexists γl, γh
-      rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ cl.imgC i D)) from rfl,
+      rw [show dataImgG c cl g = (fun i D => iprop(cl.imgC i D)) from rfl,
         show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) from rfl]
@@ -324,7 +324,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     isplitr; · iexact Hsi
     iexact Hreg
   isplitl [Hpre]
-  · rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ cl.imgC i D)) from rfl,
+  · rw [show dataImgG c cl g = (fun i D => iprop(cl.imgC i D)) from rfl,
       show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) from rfl]

@@ -95,7 +95,7 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       -- (finding 9 (a), E #84 7584437000) arm (iii′)'s receipt, whole and unlent: `unborn` holds `raftState init`
       -- (`compX_unborn_unlent`)
       ghostVar n.γrl (1 : Qp) false ={⊤}=∗
-      ∃ γm' : GName, compDiskF C cfg id P L' ∗ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm')
+      ∃ γm' : GName, compDiskF C cfg id P L' ∗ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm')
 
 /-- (F12, E #84 7583522533) **`compCrashCreated.law` holds**: the store at `Create`'s shot is its open arm at `h`,
 unsaved, with a server's metadata (`compCreated_row`: the closed and fresh arms, `.none` and the closed form refuted);
