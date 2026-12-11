@@ -1206,6 +1206,7 @@ every image before the birth, H7-d11 (a′) 2026-12-09). A peer's snapshot is sa
 `server.go:425`, precedes the first WAL `Save`, `raft.go:264`; rafthttp's handler saves at `api/rafthttp/http.go:279`),
 so a not-born crash keeps the directory whole with its certified files and the snapshot map's authority
 (`dataMemberIdle`'s snap arm); the directory is never lost once the pin is set (`dataMkDur`). -/
+include hG in
 def dataImgG (c : DataN) (cl : DataCl GF) (g : DataG) (i : w64) (D : backend.Data) : IProp GF :=
   iprop(cl.imgC i D)
 

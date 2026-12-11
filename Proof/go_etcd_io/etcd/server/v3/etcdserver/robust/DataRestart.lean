@@ -199,7 +199,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   · iintro !> %i %D0 H; iexact H
   · iintro !> %i H; iframe Hbn; ileft; iexact H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd
-    (fun i D => iprop(walBornG γbn ∗ cl.imgC i D)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+    (fun i D => iprop(cl.imgC i D)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) E
     $$ Hkeep Hoi Hsi with ⟨Hkeep, Hpre⟩
