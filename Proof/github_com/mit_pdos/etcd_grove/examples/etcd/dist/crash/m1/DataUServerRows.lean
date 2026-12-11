@@ -93,7 +93,7 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : w64 → backend
   have hgg := gnAt_agree hg hg2
   subst hgg
   iunfold backendRowsU at Hr
-  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %Qo0, %Qs0, #Hbk, %hp, Hrows, Hrm, Hhalf, Hfin2, Hnw⟩
+  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %Qo0, %Qs0, #Hbk, %hp, Hrows, Hck, Hrm, Hhalf, Hfin2, Hnw⟩
   obtain ⟨hγB, hbe, hsnap, hdat⟩ := hp
   subst hγB
   isimp only [ite_true, ↓reduceIte] at Hnw
