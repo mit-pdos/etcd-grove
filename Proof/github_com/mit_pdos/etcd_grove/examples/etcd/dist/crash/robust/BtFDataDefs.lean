@@ -542,8 +542,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       · iexact Hk
       · iexact Ht
     isplitr [Hk]
-    · ileft
-      iexists blank, jd, cd, ms, n, Dd, b, w
+    · iexists blank, jd, cd, ms, n, Dd, b, w
       isplitr
       · ipureintro
         exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hmk⟩
@@ -824,7 +823,6 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   isplit
   · -- abort: the claim back, the body unchanged
     iintro Hsr
-    ileft
     iexists blank, jd, cd, (some (jm, cm, some (J, h)) : DataSub), n, Dd, b, false
     isplitr
     · ipureintro; exact htie
@@ -900,8 +898,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · rw [hd] at h1; cases h1
     imodintro
     isplitl [Hfr Hl Hfl Hcd Hcm Hsr Hn Hdr Hkf Hγk Hv Hsn Hdb]
-    · ileft
-      iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b, false
+    · iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b, false
       isplitr
       · ipureintro
         exact ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none]),
@@ -1264,8 +1261,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     · iexact Hm
   imodintro
   isplitl [Hfr Hl Hfl Hcd Hsr Hdr Hkf Hγk Hv Hsn Hdb]
-  · ileft
-    iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
+  · iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
     isplitr
     · ipureintro
       exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, fun _ _ => dataMkDur_mono (Nat.le_max_left n N) (htie.2.2 rfl rfl)⟩

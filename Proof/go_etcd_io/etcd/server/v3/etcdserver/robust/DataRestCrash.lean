@@ -113,7 +113,7 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
   icases bigSepL_take hjd $$ HJs with ⟨Hjd, HJs⟩
   icases bigSepL_take ((List.mem_erase_of_ne hjm').2 (hJm jm h1)) $$ HJs with ⟨Hjm, -⟩
   imod dataSnapOpen L' c V' hV2 jd jm J hrd h1 h2 hsd hfit nec $$ Hsi' Hjd Hjm Hio HJn
-    with ⟨-, -, #Hsp', #Hspm, Hown, Hslots, HdbN, Hcall'⟩
+    with ⟨-, -, #Hsp', #Hspm, Hown, Hslots, HdbN, Hcall', -, -⟩
   have hDs : ∀ x ∈ i0 :: D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
     intro x hx i
     rcases List.mem_cons.1 hx with rfl | h
