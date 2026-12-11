@@ -1093,13 +1093,17 @@ theorem bootRestartS_holds
     (hEx : bootstrapBackend.existNamed.law (GF := GF) (hG := hG))
     (hBack : bootRestartS.backend.law (GF := GF) (hG := hG)) :
     bootRestartK.law (GF := GF) (hG := hG)
-      (fun R cfg U γ id N dir w => bootRestartS R cfg U γ id N dir w) := by
-  intro R cfg U γ id N dir w
+      -- (#92 P-HSC 3f, E notice 7618235256) compK's `Bt` carries the call's compactor off (the law's premise)
+      (fun R cfg U γ id N dir w => iprop(bootRestartS R cfg U γ id N dir w ∗
+        ⌜cfg.AutoCompactionRetention' = W64 0⌝)) := by
+  intro R cfg U γ id N dir w hret
   iintro #Hpkg
-  unfold bootRestartS
   isplitl
-  · iapply bootRestartS.kept_holds hC hStep hEx hBack R cfg U γ id N dir w $$ Hpkg
-  · iapply bootRestartS.recover_holds hC hStep hEx hBack R cfg U γ id N dir w $$ Hpkg
+  · unfold bootRestartS
+    isplitl
+    · iapply bootRestartS.kept_holds hC hStep hEx hBack R cfg U γ id N dir w $$ Hpkg
+    · iapply bootRestartS.recover_holds hC hStep hEx hBack R cfg U γ id N dir w $$ Hpkg
+  · ipureintro; exact hret
 
 end proof
 
