@@ -36684,3 +36684,20 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+### 2026-12-11 S-C0 lifted: `Compact(0)` in scope (branch `compact0-lift/2026-12-11`, on `pin-compact-zero/2026-12-11`)
+
+- Specs: `EtcdServer.Compact.spec` (its `1 ≤ r`), `KV.Compact.contract` and the compaction channel's
+  (`mvcc/Api.lean`, `ApiCompactChan.lean`: `1 ≤ sint.Z rev`), `store.compactLockfree.spec` and
+  `store.updateCompactRev.spec` (`1 ≤ sint.Z rev`); defs `compactPropOk` (`KVModelDefs.lean`: `1 ≤ sint.Z r`) and
+  `recsPos` (records `≥ 1`, in `keyImageM`'s on arm and the restore vocabulary). Defect: M2's scope restriction
+  (the user's Q7 (a), approval item 35) excluded `Compact(0)` because `restore()` dropped `UnsafeReadScheduledCompact`'s
+  found flag and never resumed a scheduled record of `0` (`issues/etcd-restore-scheduled-compact-zero.md`); a client's
+  `Compact(0)` was out of every theorem's scope (crash-dev S-C0). Evidence: the fork's `1e4f4bfe8` (the issue's
+  `fix.patch`, `TestCompactZeroCrashDataDiverges` passing with it) and `CmpRecs.resumes` following it
+  (`pin-compact-zero/2026-12-11`): a scheduled record of `0` is resumed, so a record set of signed records
+  (`recsSign`, `≥ 0`) leaves `crev = -1` only with no record. Change: the premises go (`EtcdServer.Compact.spec`'s
+  entirely: Go's `updateCompactRev` answers `ErrCompacted` for `rev ≤ compactMainRev`, at least `-1`, and writes no
+  record; the store's as `0 ≤ sint.Z rev` where the record is written), `compactPropOk` drops its bound, `recsPos`
+  is replaced by `recsSign`. Strictly weaker premises. Decision: coordinator-E #92 (E's ruling (5): the fork takes
+  `fix.patch`; the coordinator's go for the lift, 2026-12-11).
