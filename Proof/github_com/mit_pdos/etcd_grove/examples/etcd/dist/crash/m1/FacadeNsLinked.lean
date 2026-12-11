@@ -74,5 +74,114 @@ theorem m1_walkCallees [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
 
 end callees
 
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+
+/-- The client mask of the WAL store (`WalU.FW`'s `M`) holds the member invariant's namespace. -/
+theorem memberUN_sub_walMU : (↑memberUN : CoPset) ⊆ WalFs.walAuMask \ ↑WalU.walStoreUN := by
+  have h1 : (↑memberUN : CoPset) ## ↑Fs.osN := by unfold memberUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑memberUN : CoPset) ## ↑Fs.osShN := by unfold memberUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑memberUN : CoPset) ## ↑WalFs.walN := by unfold memberUN WalFs.walN; exact ndot_ne_disjoint nroot (by decide)
+  have h4 : (↑memberUN : CoPset) ## ↑WalU.walStoreUN := by
+    unfold memberUN WalU.walStoreUN; exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩,
+    fun hn => h3 q ⟨hq, hn⟩⟩, fun hn => h4 q ⟨hq, hn⟩⟩
+
+section ns
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+/-- The network's image predicate (law (4)'s `dataNamesOk` fixes the store's to it). -/
+abbrev m1Img (c : ClusterNames) (d : Deployment) : w64 → backend.Data → IProp etcdDistGF :=
+  (memberNet c.net (dirD d) c.γ).N.img
+
+/-- Member `i`'s boot-only realization at the network's image predicate. -/
+abbrev m1R (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : ImgR etcdDistGF :=
+  ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i (m1Img c d)) c d bl i)
+
+/-- **What law (4) still owes at member `i`** (milestone 1's explicit leftovers; each field: its row, its owner). -/
+structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
+  /-- pending in the etcdserver Link (`config.go`'s `advertiseMatchesCluster`; `bootstrapCluster`'s one pending callee) -/
+  adv : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF)
+  /-- pending in the etcdserver Link (`bootstrapSnapshot`; the data row D4's callee) -/
+  bsnap : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    EtcdGrove.bootstrapSnapshot.spec (GF := etcdDistGF)
+  /-- row D3 (`bootstrapBackend`, data D3b) -/
+  bb : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
+    dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
+  /-- row D3 (`Finalize`, data D3a) -/
+  fin : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
+    dataU.Finalize.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
+  /-- row D3 (`bootstrappedBackend.Close`, data D3a) -/
+  close : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+    dataU.backendClose.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L)
+  /-- row D5 (`bootCert.law`, the applyOn interim, pending the §5 ruling) -/
+  cert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → bootCert.law ((m1R c d bl i).FD L)
+  /-- #92 model gap 7629824180 (`os.File.Write` of no bytes) -/
+  wWrite : ∀ (L0 : GooseLocalGS etcdDistGF), letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+    ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+    os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩)
+  /-- #92 model gap 7630202916 (`os.RemoveAll` below a directory) -/
+  wRemove : ∀ (L0 : GooseLocalGS etcdDistGF), letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+    ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+    os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩)
+
+/-- **The walk's hypotheses** (`walkF.hyps`, row G1) at member `i`'s realization, from `M1Left`. -/
+theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (h : M1Left c d bl i)
+    (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) : walkF.hyps (m1R c d bl i) L where
+  callees := fun reg => by
+    letI : MemStorReg etcdDistGF := ⟨reg⟩
+    exact m1_walkCallees (hG := ⟨G, atCtx L⟩) (h.adv L)
+  ex := fun cfg hcfg => WalU.walU_exist_spec
+    (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_ExistFree walCodec walSrvMr)
+    (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
+  un := fun cfg hcfg => WalU.walU_unsaved_spec
+    (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply)
+    (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
+  dis := fun cfg hcfg => WalU.walU_discard_spec
+    (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
+    (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
+  cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
+  rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+    (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
+  bb := h.bb L hL
+  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm (h.bsnap L)
+  td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+    (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
+  tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+    (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
+  fin := h.fin L hL
+  close := h.close L hL
+  snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+  em := skelK_IF_removed _
+  di := skelK_IF_discard _
+  op := skelK_IF_open _
+  cert := h.cert L hL
+  cmk := skelK_IF_createMOk _
+  mW := memberUN_sub_walMU
+  mD := FDU_M _ _ _ _ _
+  wh := fun _ => rfl
+
+end ns
+
+end Skel
+end etcd_dist
+
 end EtcdGrove
 end Perennial

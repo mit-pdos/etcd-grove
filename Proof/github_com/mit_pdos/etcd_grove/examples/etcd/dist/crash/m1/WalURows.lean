@@ -12,7 +12,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalU
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalAreaLeftParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
 
 @[expose] public section
 
@@ -28,6 +29,13 @@ namespace Skel
 namespace WalU
 
 open Iris Iris.BI Iris.ProofMode Fs go_etcd_io.etcd.server.v3.etcdserver
+
+/-- A WAL directory of the area `r` is under `r` (`WalAreaLeftParts.lean`'s `isUnder_of_inArea`, copied: that module
+declares `walArea_callKey_dir`, as `RestartWalProbe.lean` does, so the two cannot both be in a linking module's cone). -/
+theorem isUnder_of_inAreaU {r dir nm : GoString} (h : WalFs.InArea r dir nm) : IsUnder r dir := by
+  obtain ⟨-, rfl⟩ := h
+  right
+  exact ⟨nm, by rw [show go!"/" = [slashB] from rfl]⟩
 
 section rows
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -152,7 +160,7 @@ theorem walU_serverRows (ℓ : WalLoc) (cfg : go_etcd_io.etcd.server.v3.config.S
     isplitr
     · ipureintro; exact hdir.trans hwd.symm
     ipureintro
-    refine ⟨⟨jd, hdd ▸ hjd⟩, ?_, isUnder_of_inArea hia, hsw⟩
+    refine ⟨⟨jd, hdd ▸ hjd⟩, ?_, isUnder_of_inAreaU hia, hsw⟩
     rw [hdd]
     exact (ℓ.dd_ne h.r (hdir ▸ hia))
   isplitl [Hrows]
