@@ -25,6 +25,20 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
+
+- **Spec.** New trust-boundary axioms `mvcc.kvEncode_injective` (`storage/mvcc/Model.lean`), `auth.userEncode_inj`
+  (records with valid-UTF-8 roles) and `auth.roleEncode_injective` (`auth/Buckets.lean`). No existing statement changes.
+- **Defect.** K1's `αd` (crash-dev B8, `skel/MapsR.lean`) must recover the log-derived state from a backend's bytes;
+  with opaque encodings two key-values (user, role records) may share an encoding as far as Lean knows, so the
+  decoding `kvImgIn` is not provably functional and `Img C (dataOfR D)` is unprovable.
+- **Evidence.** Not derivable (the round trips are Iris triples of an opaque function); Go: `examples/axiomcx/encinj`,
+  no collision, exact round trip (`notes/axiom-review/encode-injective.md`).
+- **Proposed change.** The three axioms. Reverses auth-schema-srv A6's "no injectivity of `auth.userEncode`, ever" for
+  valid-UTF-8 records. A named hypothesis on theorem A instead was ruled out by E (assumptions are axioms).
+- **Decision.** E (#92, upamanyus-agent's reply to 7635961803, 2026-12-11): axioms, for Frans via etcd-grove-03 as one
+  item with the A6 reversal and the Compact(0) fork pin. Pending Frans.
+
 ## 2026-12-11: the auth model's `delUser` (`Proof/go_etcd_io/etcd/server/v3/auth/Steps.lean`) -- keeps a deleted user's `NoPassword` flag
 
 - **Spec.** `auth.delUser` (the model of `UnsafeDeleteUser`), hence `userDeleteF`'s next state and every statement

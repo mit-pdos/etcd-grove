@@ -157,14 +157,14 @@ drops history the bytes do not keep. The server fold's step factors through this
 `backendLog` reads `stateAfter`, the length and the table's id membership only); `applyKV` is the fold's step at a
 representative, `img_kvImg` says K1's `img` is the projection of the fold over raft entries (`foldLE`, masked at the
 claim), `kvImg_sessions_zero` is B4, `skelPR ch s0 Conf Md confAt` the `Params` (≈ = Eq by `Params.ofEq`). Axioms:
-`propext`, `Classical.choice`, `Quot.sound` only. `PendingE` names E's pending items (Compact(0), `minLeaseTTL`),
+`propext`, `Classical.choice`, `Quot.sound` only. `PendingE` (E's then-pending items, removed after E's rulings, below) was
 assumed nowhere. Bridge (done): `img_kvFold`, K1's `img` of the server's log (`A.map toLE`) is
 `kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A)` at `γk.c0 = 0` and positive indices. Left: `Conf`/`confAt`, and
 rewiring the skeleton from `skelP` to `skelPR` (`dataOf` reading the buckets: B8/K2).
 
 ## Scope assumptions of the theorem that B1 inherits (named; carry to E)
 
-**S-R0, no Range at an explicit revision inside a committed write Txn.** This is where counterexample 1 lives: a
+**S-R0, no Range at an explicit revision inside a committed write Txn** (a scope limit to lift later; E, #92). This is where counterexample 1 lives: a
 `Range` at a revision below the compaction revision fails the whole write txn (`txn/range.go` `checkRange`), so the
 apply's write depends on the compaction revision, not only on the current state. The server fold (and so `KVImg`'s
 step) does not model that refusal: `backendLog`'s txn arm checks only `PathsIgnOk`/`PathsLeaseOk`
@@ -175,13 +175,13 @@ step) does not model that refusal: `backendLog`'s txn arm checks only `PathsIgnO
 `reqPropOk` (`InvRequest.lean`), which require them plain. So it is a scope restriction on the clients of the verified
 deployment (what the proposers accept), not on etcd's API, which accepts any revision.
 
-**S-CH, a fixed apply chain.** The fold uses one chain `γk.ch0`, and `kvInv` pins it to
+**S-CH, a fixed apply chain** (a scope limit to lift later; E, #92). The fold uses one chain `γk.ch0`, and `kvInv` pins it to
 `apply.alarmChain true false false` (`KVAuthModel.lean:858`): no `NOSPACE`/`CORRUPT` alarm is ever active. The
 same restriction, same place.
 
 **S-C0, no committed `Compaction` at revision 0**: `compactPropOk`'s `1 ≤ sint.Z r` (`KVModelDefs.lean:172-174`),
 in `plainLogOn`'s disjunction; the fork's `fix.patch` would remove the need (E's ruling pending, #92; B1 names it
-`PendingE.compactZero` and assumes it nowhere).
+a premise nowhere; E ruled for the fix, below).
 
 ## B8 (2026-12-11): `αd` over the real image (`skel/MapsR.lean`)
 
@@ -222,6 +222,28 @@ B8's ConfState (2026-12-11): `skelPB Conf confAt` and `dataOfR confOf` take the 
 `skel/MemConf.lean` (`raftcrash/2026-12-11` @ d581619c4a) plugs in unchanged once both land: `skelPB MemConf
 (memConfAt boot)` and `dataOfR memConfOf` (`confAt` = the membership `cl.Recover` reads back after the prefix).
 Not merged here, to keep the two branches landing independently.
+
+## E's rulings (#92, 2026-12-11) and what they settled
+
+- **Compact(0):** the fork takes `issues/etcd-restore-scheduled-compact-zero/fix.patch` (pin bump via Frans/03). Until
+  it lands, S-C0 stays the interim scope (`compactPropOk`'s `1 ≤ r`). `PendingE` removed from `KVImg.lean`.
+- **`minLeaseTTL`: no Lean premise; fixed by the Go deployment.** Every dist member's `config.ServerConfig` is the
+  one literal `serverConfig` (`examples/etcd/dist/server/server.go:155`: `TickMs: 100`, `ElectionTicks: 10`), from
+  which etcd derives `MinLeaseTTL = ceil(1.5 s) = 2` (`server/etcdserver/server.go:340-345` at the fork pin);
+  `CheckpointPersist` is `features.NewDefaultServerFeatureGate`'s default, also uniform. Lean's
+  `shouldPersistCheckpoints.spec` returns an arbitrary boolean, and the lessor proofs take `minLeaseTTL` as an
+  arbitrary field; `KVImg` reads lease ids only, so nothing depends on either.
+- **Legacy plain-password entries: no premise needed.** `AuthState` keeps no password; `userChangePasswordF`'s outcome
+  depends only on `selectPwOk` (deterministic: at most 72 bytes, or valid base64); `kvImgIn` decodes `au` through
+  `authBucketsAt`, which quantifies over the stored record, password included, so members whose bcrypt salts differ
+  decode to the same `KVImg`. Known looseness, harmless for theorem A: `adminKindOk`'s `.authUserChangePassword` arm
+  is `True` (`apply/Chain.lean:484`), weaker than the verified proposer (`v3_server.go:916-924` hashes and clears
+  `Password`); its `UserAdd` arm does carry `pwSure`.
+- **S-R0, S-CH (and raftcrash's S-DG, `notes/crash-dev/scope-S-DG.md`): scope limits to lift later** (not
+  permanent), stated in theorem A's header prose (`crash/EtcdBootCOff.lean`) as what the deployment's clients do.
+- **Injectivity of `kvEncode`, `userEncode`, `roleEncode`: trust-boundary axioms** beside the opaque encodings (none
+  follows from the existing round-trip specs: see the axioms' docstrings and `notes/axiom-review/encode-injective.md`);
+  this reverses auth-schema-srv A6's "no injectivity of `userEncode`, ever" (to Frans via 03, one item with the pin).
 
 ## Open follow-up: `Compact(0)` at the client layer (2026-12-11)
 
