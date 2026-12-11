@@ -76,6 +76,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     (hRows : facadeRows.law (ImgR.bootOnly R) (memberClD c d bl).γ (memberIdD d i) γsd)
     (hPfx : dataPfx.law (ImgR.bootOnly R) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (hClId : clId.law (ImgR.bootOnly R) c.γ.cl (memberIdD d i))
+    (hDataCl : dataCl.law (ImgR.bootOnly R) (memberClD c d bl).γ.cl)
     (hBuilt : builtC.law (ImgR.bootOnly R)) (hClb : clbNil.law (ImgR.bootOnly R)) (hMade : αwMadeNil.law (ImgR.bootOnly R))
     (hCfg : cfgOk.law (ImgR.bootOnly R) d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -266,6 +267,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     iexact Hnp
   -- the core's triple, at the seam's law and raft's lend
   have hB := bootFreshK_of_walk (ImgR.bootOnly R) ⟨fl, lctx, nh, gs, th, cr⟩ (hW _) (hDs _) (hWs _)
+    ((hDataCl _).trans hClId.1.symm)
   have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ hB (hLend _ rfl)
   have HbFok : bootFreshOk (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))

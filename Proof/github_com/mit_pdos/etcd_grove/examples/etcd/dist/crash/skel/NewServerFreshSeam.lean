@@ -128,16 +128,17 @@ set_option maxHeartbeats 1600000 in
 /-- **The seam from the walk and the stores' server rows** (see the file header). -/
 theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.specFresh R L)
     (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; dataU.serverRows.law R L)
-    (hWl : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; walU.serverRows.law R L) :
+    (hWl : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; walU.serverRows.law R L)
+    (hDC : (R.FD L).cl = R.cl) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bootFreshK.law R L := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : GooseLocalGS GF := atCtx L
-  intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hF hid hctx hdir hmem
+  intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem
   subst hid hctx hdir
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨#Hpkg, Htok, #Hnet, Hws, Hds, #Hmi, Hbp, %Hpure, #Hzlg, Hfg, %Hvoff, #Hro, Hrauth, #Htp, HLB, HIr⟩ HΦ
   iapply wp_fupd
-  iapply (hW cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hF) $$ [Htok Hws Hds Hbp Hfg Hrauth HLB HIr]
+  iapply (hW cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg (hDC.trans hRcl) hF) $$ [Htok Hws Hds Hbp Hfg Hrauth HLB HIr]
   · iframe Hpkg Htok Hnet Hws Hds Hmi Hbp Hzlg Hfg Hro Hrauth Htp HLB HIr
     ipureintro; exact ⟨Hpure, Hvoff⟩
   inext

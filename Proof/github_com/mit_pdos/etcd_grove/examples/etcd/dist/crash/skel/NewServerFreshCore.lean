@@ -506,7 +506,7 @@ theorem NewServer.wp_proofFreshCore
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
     rw [← HρRaft]; iexact Hsrl
   -- (G2) `bootstrap` by the seam law (the walk's contract with the stores' laws), at the server's link and trivial row
-  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0)
+  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 Hcfg0 Hdn0 HRcl HbFok Hid0 Hctx0 Hdir0 Hmem0)
     $$ [Htok Hws Hds Hbpre Hrauth HlwB] as %b %err Hpost
   · rw [srvLink_B]
     iframe; iframe Hbnet Hcfgro Hzlg Hvoff Hmi

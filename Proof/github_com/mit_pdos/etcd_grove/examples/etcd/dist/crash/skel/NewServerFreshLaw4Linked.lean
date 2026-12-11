@@ -56,6 +56,7 @@ theorem newServer_law_bootOnly_linked (R : ImgR etcdDistGF) (c : ClusterNames) (
     (hRows : facadeRows.law (ImgR.bootOnly R) (memberClD c d bl).γ (memberIdD d i) γsd)
     (hPfx : dataPfx.law (ImgR.bootOnly R) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (hClId : clId.law (ImgR.bootOnly R) c.γ.cl (memberIdD d i))
+    (hDataCl : dataCl.law (ImgR.bootOnly R) (memberClD c d bl).γ.cl)
     (hBuilt : builtC.law (ImgR.bootOnly R)) (hClb : clbNil.law (ImgR.bootOnly R)) (hMade : αwMadeNil.law (ImgR.bootOnly R))
     (hCfg : cfgOk.law (ImgR.bootOnly R) d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -65,7 +66,7 @@ theorem newServer_law_bootOnly_linked (R : ImgR etcdDistGF) (c : ClusterNames) (
     (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (ImgR.bootOnly R) hB hL)
     hW hDs hWs hLend
     (fun L => proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    mvcc.api.mvccApi_names_nonempty_law_holds hRun hRows hPfx hClId hBuilt hClb hMade hCfg hDn
+    mvcc.api.mvccApi_names_nonempty_law_holds hRun hRows hPfx hClId hDataCl hBuilt hClb hMade hCfg hDn
 
 end law4L
 

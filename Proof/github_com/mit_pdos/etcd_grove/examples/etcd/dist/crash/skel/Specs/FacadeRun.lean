@@ -79,6 +79,11 @@ abbrev dataPfx.law [go.Semantics] (gen : GName) (pfx : w64) : Prop :=
     letI : GooseLocalGS GF := atCtx L;
     (R.FD L).isDataStoreU γd ⊢ idPfxInv gen pfx
 
+/-- (K3, facade; row G2h; skel 0f8a26171e: `DataUI.cl`, the store's apply cluster, `bootstrap.go:63-70`) **The data
+store's apply cluster is the member's** (`bootstrap.specFresh`'s `(R.FD L).cl = γ.cl`): the facade's `FDU` sets it to
+`memberCl.γ.cl`. -/
+abbrev dataCl.law (cl : Cluster) : Prop := ∀ L : GooseLocalGS GF, (R.FD L).cl = cl
+
 /-- (K3, facade; row F1) **The realization's member** is the deployment's member `i` (its cluster, its id). -/
 abbrev clId.law (cl : Cluster) (id : w64) : Prop := R.cl = cl ∧ R.id = id
 

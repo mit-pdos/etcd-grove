@@ -195,7 +195,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  R.cfgOk cfg → R.dataNamesOk γ.cl N img γsd → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+  R.cfgOk cfg → R.dataNamesOk γ.cl N img γsd → R.cl = γ.cl → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
   -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
