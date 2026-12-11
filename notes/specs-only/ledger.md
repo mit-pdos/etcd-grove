@@ -32779,3 +32779,10 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   gains it before code's `jd` claim. Producers: `dataSnapOpen` builds it from the settled `namesOf V' jd (.only
   [member])` (`osNames_fresh_dur` at `cs = []`, then `osSpineDur_join` for the two-step spine). Polarity as X4. A proof
   gap, not an etcd bug. Decision: coordinator-E #92 7613915092 (posted 7613895926).
+- **(X3b/c, 2026-12-11) BtFData's start after `TouchDirAll(cfg.DataDir)`.** With X3's separate post, `BtFData.ok.hTD`
+  must name it and `hTM`'s pre must be the same resource, which no BtFData field held. Change: `structure BtFData` gains
+  `Fd'` (after `Fd`); `hTD : … bootFirstG.touchD.law cfg (compLeftAK a dc.dd ∗ S.Fd …) (compLeftAK a dc.dd ∗ S.Fd' …)`;
+  `hTM : … bootFirstG.touchM.law cfg (compLeftAK a dc.dd ∗ S.Fd' …) (compLeftAK a dc.dd) (S.Fsn …)`. `Fd' := Fd` gives the
+  old pair back; the instance takes `Fd' := btfFdT ∗ E` (`btfFdX` with `.touch = none` at the row, TouchDirAll.lean:102)
+  and discharges both (`btfDataC_hTD`/`btfDataC_hTM`); `bootFirstS_holds` threads it, its statement unchanged. A proof
+  gap, not an etcd bug. Decision: coordinator-E #92 7614186571 (posted 7614135642).
