@@ -99,8 +99,7 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
     as Hup
-  · iframe Psrv
-    isplitl [Hmb]
+  · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
   iapply HΦ
@@ -217,8 +216,7 @@ theorem MainLogger.wp_runB
   -- before `Start` at the plain row: the ready channel's receiver share, the peer handler's server's resources
   (try wp_auto)
   wp_apply (hStart srv ρ E₀ γl) $$ [Hmb Htok] as ⟨Hup, #Hrr, %τ', #Hnm', Hsr⟩
-  · iframe Pesrv
-    isplitl [Hmb]
+  · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
   (try wp_auto)
