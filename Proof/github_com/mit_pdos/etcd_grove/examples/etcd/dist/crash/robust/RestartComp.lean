@@ -646,12 +646,6 @@ def compLnAt {α : Type} : DirState → Option α → Option α
   | .fresh _, o => o
   | _, _ => none
 
-/-- (#92 F13 (b)) **The lent rows' vacancy arm at the stores' names `n` and the arm `x`**: `L.Vx n x` at a lent
-custody, nothing at a plain one (`compSWAlloc.law`'s output, which `compK`'s `.fresh` vacancy takes). -/
-def compLentVx {GF : BundledGFunctors} : Option (CompLentK GF) → CompRN GF → CrashNames → IProp GF
-  | none, _, _ => iprop(True)
-  | some Lk, n, x => Lk.Vx n x
-
 /-! ## The member's parameters at the custody `compK` (the glue: `RestartGlue.lean`) -/
 
 section nsK
@@ -667,6 +661,12 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+
+/-- (#92 F13 (b)) **The lent rows' vacancy arm at the stores' names `n` and the arm `x`**: `L.Vx n x` at a lent
+custody, nothing at a plain one (`compSWAlloc.law`'s output, which `compK`'s `.fresh` vacancy takes). -/
+def compLentVx : Option (CompLentK etcdDistGF) → CompRN etcdDistGF → CrashNames → IProp etcdDistGF
+  | none, _, _ => iprop(True)
+  | some Lk, n, x => Lk.Vx n x
 
 /-- **The member's parameters with the custody `compK`** (`CompP.dirC` at some restart names `n`, at raft's names
 `ρ.rd.raft.raft`, member `id`'s data directory `dd`; (P-C6) the data store's names `N.c`, the first-start branch's
