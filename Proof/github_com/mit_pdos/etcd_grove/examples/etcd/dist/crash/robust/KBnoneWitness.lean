@@ -240,9 +240,6 @@ def srvOutKc (c : SrvCKey) (D : Data) : IProp GF := monoNatLbOwn c.2.2.2 (uint.n
 theorem srvOutKc_eq (k : SrvKN GF) : srvOutKc (srvCKeyOf k) = srvOutK k := by
   funext D; unfold srvOutKc srvOutK srvCKeyOf; rfl
 
-/-- (#92 D28 (1), KBrekey) **An image's payload at names `c`**: a run at `c` with `srvKB` at `(D, D)`. -/
-def srvRK (c : SrvCKey) (D : Data) : IProp GF := iprop(∃ k : SrvKN GF, ⌜srvCKeyOf k = c⌝ ∗ srvKB k D D)
-
 /-- `srvKB` reads no name but the certificate names, the counters' and the snapshot's: `γc`'s override keeps it. -/
 theorem srvKB_withC (k : SrvKN GF) (γc : GName) (Dl Dn : Data) : srvKB { k with γc := γc } Dl Dn = srvKB k Dl Dn := rfl
 
@@ -290,36 +287,58 @@ theorem kbRun_rekeyN (γrun : GName) (c : SrvCKey) (D : Data) :
   · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
     cases he
 
-/-- (#92 D28 (1), KBrekey, born arm; E #92 7610760576) **Re-keying from an image's payload at `c`**: the image arm keeps
-its run's shot `γc` (and the pin's half at it) and takes the image payload `srvKB` at `c` (`srvRK`; `srvKB` reads no
-`γc`, `srvKB_withC`); the boot window's arms are re-keyed as before birth (`srvKNAt`), the image payload dropped. -/
-theorem kbRun_rekeyI (γrun : GName) (c : SrvCKey) (D : Data) :
-    kbRunC (GF := GF) γrun D D ∗ srvRK c D ⊢ |==> kbRunK γrun c D D := by
-  unfold kbRunC kbRunK srvRK
-  iintro ⟨⟨%k, Hp, HK⟩, ⟨%kr, %hkr, HR⟩⟩
+/-- (#92 S3, E OK 7615536705) **Re-keying a restart's carried payload from the image certificate**: the image arm moves
+to the new key's names (`srvKNAt k c`, `c = ((γr.cl, γr.boot), ρ, q, p)`): the payload's images from the certificate
+`bkImgAny γr ρ D` (it reads raft's cluster and boot log only), the stored index's lower bounds at `q`, the persisted-index
+floor's authority at `p` at `0`; the snapshot counter's and the durable floor's authorities (`γm`, `γf`) and the pin's
+half at the run's shot `γc` kept. The boot window's arms are re-keyed as before birth (`srvKNAt`: they read `γi`, `γc`
+only), the inputs dropped. -/
+theorem kbRun_rekeyF (γrun : GName) (γr : SrvRaft) (ρ : ReqNames) (q p : GName) (D : Data) :
+    kbRunC (GF := GF) γrun D D ∗ □ bkImgAny γr ρ D ∗ monoNatLbOwn q (uint.nat (metaIdxOf D)) ∗
+      monoNatAuthOwn p 1 0 ⊢ |==> kbRunK γrun ((γr.cl, γr.boot), ρ, q, p) D D := by
+  unfold kbRunC kbRunK
+  iintro ⟨⟨%k, Hp, HK⟩, #Hi, #Hq, Hpf⟩
   iunfold srvKBF at HK
-  icases HK with (⟨#Hk, -, -⟩ | ⟨Hi, Hb⟩)
+  icases HK with (⟨#Hk, HB, %ho⟩ | ⟨Hi0, Hb⟩)
   · imodintro
-    iexists { kr with γc := k.γc }
+    iexists srvKNAt k ((γr.cl, γr.boot), ρ, q, p)
     isplitr
-    · ipureintro; exact hkr
+    · ipureintro; exact srvCKeyOf_at k _
     isplitl [Hp]
     · iexact Hp
     unfold srvKBF
     ileft
     isplitr
     · iexact Hk
-    isplitl [HR]
-    · iapply (srvKB_withC_ent kr k.γc D D); iexact HR
-    ipureintro; exact kbOrd_refl D
+    isplitl [HB Hpf]
+    · iunfold srvKB
+      iunfold srvKB at HB
+      icases HB with ⟨-, Hm, Hf, -, -⟩
+      isplitr
+      · iunfold bkPayload
+        isplitr
+        · imodintro; iExactEq Hi; unfold bkImgAny bkImg; rfl
+        imodintro; iExactEq Hi; unfold bkImgAny bkImg; rfl
+      isplitl [Hm]
+      · iexact Hm
+      isplitl [Hf]
+      · iexact Hf
+      isplitr
+      · isplitr
+        · iexact Hq
+        iexact Hq
+      iexists 0
+      iframe Hpf
+      ipureintro; omega
+    ipureintro; exact ho
   · imodintro
-    iexists srvKNAt k c
+    iexists srvKNAt k ((γr.cl, γr.boot), ρ, q, p)
     isplitr
-    · ipureintro; exact srvCKeyOf_at k c
+    · ipureintro; exact srvCKeyOf_at k _
     isplitl [Hp]
     · iexact Hp
-    iapply srvKBF_boot_at k c D D
-    iframe Hi Hb
+    iapply srvKBF_boot_at k _ D D
+    iframe Hi0 Hb
 
 /-- **The member's data client family** (`DataClF`, hKBnone (C′)): the payload `kbRunC` and the witnesses `kbRunNone`,
 `kbRunShot`, `kbRunOwn` at a lineage `γrun`, the index `metaIdxOf`, the pre-`wal.Create` class `bkPreImage`; the image
@@ -360,10 +379,13 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   keyOf := fun γ ρ q p => ((γ.cl, γ.boot), ρ, q, p)
   ICk := srvICKc
   Outk := srvOutKc
-  RK := srvRK
-  -- (#92 KBrekey, E #92 7610760576) both arms: before birth (`kbRun_rekeyN`) and from an image (`kbRun_rekeyI`)
+  -- (#92 S3) the image certificate: the image map at raft's names and the image's writer
+  Img := bkImgAny
+  hImgP := fun γ ρ D => inferInstance
+  -- (#92 KBrekey, E #92 7610760576) before birth (`kbRun_rekeyN`); (#92 S3) at a restart's first open, from the image
+  -- certificate (`kbRun_rekeyF`)
   KBrekeyN := fun γ c D => kbRun_rekeyN γ c D
-  KBrekeyI := fun γ c D => kbRun_rekeyI γ c D
+  KBrekeyF := fun γ γr ρ q p D => kbRun_rekeyF γ γr ρ q p D
 
 end kbrun
 

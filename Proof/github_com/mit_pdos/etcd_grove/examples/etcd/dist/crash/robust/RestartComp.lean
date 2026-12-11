@@ -149,7 +149,8 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
       nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      compRestI C id γm ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
+      -- (#92 S3 (3), E OK 7615536705) the image's rows at the run's writer `n.ρo` (its key's)
+      compRestIAt C id γm n.ρo ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗
       -- (#92 7607355847, P1) the two stores and the WAL area, persistent, for the custody's `.crashed` arm
       -- (`compKCtx`), which names them beside the member invariant and the slot this law allocates
@@ -202,8 +203,6 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   -- (#92 D28 (1) C1/C3) the generation's key: the image's writer (`compRestI`'s `ρo`) and the run's floors, fresh
   iunfold compRestI at Hrest
   icases Hrest with ⟨%ρo, Hrest⟩
-  ihave Hrest : iprop(compRestI C id γm w.σ w.D w.S) $$ [Hrest]
-  · iunfold compRestI; iexists ρo; iexact Hrest
   imod mono_nat_own_alloc (GF := etcdDistGF) (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf w.D)) with ⟨%γq, Hqa, -⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
   imod (hD L N.c N.γkb (P.cl.keyOf C.γ ρo γq γpf) da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn
@@ -536,7 +535,10 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
           -- (`L.Vx`), as `.fresh`'s
           | some L => iprop(∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x)) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
-        rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK)
+        rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
+        -- (#92 S3 (4), E OK 7615536705) the run's floors for the first open's re-key (`DataClF.KBrekeyF` at `(C.γ,
+        -- n.ρo, n.γq, n.γpf)`): the stored index's lower bound at the image's, the persisted index's authority at `0`
+        monoNatLbOwn n.γq (cl.idx w.D) ∗ monoNatAuthOwn n.γpf 1 0)
     | .fresh cs =>
         letI : MemStorReg GF := ⟨γ.reg⟩
         iprop(compLeftAK n.a N.c.dd ∗

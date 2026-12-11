@@ -102,7 +102,9 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
   letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hpp #Hcf #Hnbg Hrows Hp Hlc2
   iunfold compRestI at Hrows
-  icases Hrows with ⟨%ρo, %Hkc, #Hrf, Hri⟩
+  icases Hrows with ⟨%ρo, Hri⟩
+  iunfold compRestIAt at Hri
+  icases Hri with ⟨%Hkc, #Hrf, Hri⟩
   imod (memberRestartFacts_alloc hnn { C.γ with reg := γm } ρo id
       (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, ⟨%Hrn, %Hgn⟩, Hrb⟩
   have Hkc' : memberNmOk C.γk ρ := ⟨kvCongr_trans Hrn.2.1.symm Hkc.1, Hgn.trans Hkc.2⟩
@@ -135,6 +137,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     isplitl [Hri]
     · iunfold compRestI
       iexists ρo
+      iunfold compRestIAt
       isplitr
       · ipureintro; exact Hkc
       isplitr

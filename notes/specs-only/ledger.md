@@ -32836,3 +32836,6 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   is another helper's, adapted when it lands. No axiom mentions `DataClF`, `RK`, `compRestI`, `memBootR` or `compK`.
 - **Decision:** posted by the d4-hSC lead (#92 7615524844); E OK, all four parts (#92 7615536705); the arm-(B) image at
   index 0 to be confirmed in P-Rows before relied on.
+- **Implemented (2026-12-11, branch `d4-hsc-swap/2026-12-11`):** as written; `kbRun_rekeyF` and `compRestIAt_img`
+  proved. One shape detail: `KBrekeyF` names `monoNatLbOwn`/`monoNatAuthOwn`, so `DataClF`, `CompP` and `CompPKArgs` take
+  `[AllG GF]` (the ghost-state instance, at the member the global context's); no statement's content changes by it.

@@ -55,7 +55,7 @@ theorem compRestD_crash (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (γm 
           memStorRegAuth (hG := (⟨G, atCtx L'⟩ : HeapGS HasLC.hasLC GF)) M) := by
   iintro Hd Hic
   iunfold compRestD at Hd
-  icases Hd with ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw⟩
+  icases Hd with ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hrk, %Htr⟩
   imod crashK.restartFactsK (G := G) L L' { C.γ with reg := γm } ρo id $$ Hrf Hic with
     ⟨%r, %hρ, -, Hrf', Hreg⟩
   have hlb : srvRLogLb (GF := GF) ρo.rd.raft A ⊢
@@ -65,6 +65,8 @@ theorem compRestD_crash (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (γm 
   have hci : iprop(⌜i = W64 0⌝ ∨ srvCIPair (hG := ⟨G, atCtx L⟩) C.γ.cl i (metaTermOf D)) ⊢
       iprop(⌜i = W64 0⌝ ∨ srvCIPair (hG := ⟨G, atCtx L'⟩) C.γ.cl i (metaTermOf D)) := .rfl
   have hcw : confRowW (hG := ⟨G, atCtx L⟩) C.γ.cl i D m ⊢ confRowW (hG := ⟨G, atCtx L'⟩) C.γ.cl i D m := .rfl
+  have hrk : rkCert (hG := ⟨G, atCtx L⟩) C.γ.cl (metaRaftTermOf D) ⊢
+      rkCert (hG := ⟨G, atCtx L'⟩) C.γ.cl (metaRaftTermOf D) := .rfl
   have hi' := Hi
   rw [hρ.1] at hi'
   imodintro
@@ -85,7 +87,9 @@ theorem compRestD_crash (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (γm 
       iexact Hu
     isplitl [Hci]; · iapply hci; iexact Hci
     isplitl [Hca]; · iexact Hca
-    iapply hcw; iexact Hcw
+    isplitl [Hcw]; · iapply hcw; iexact Hcw
+    isplitl [Hrk]; · iapply hrk; iexact Hrk
+    ipureintro; exact Htr
   iexists ∅
   iunfold memStorRegAuth
   iExactEq Hreg; rfl

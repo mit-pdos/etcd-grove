@@ -41,6 +41,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStoreCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvRowsFromImage
 
 @[expose] public section
 
@@ -121,7 +122,7 @@ the next run's payload), the reset `KBreset` (`removeBackendDurably` then `wal.D
 owner's half the removed backend's store keeps (`KBdrop`, `dataKBLeft`) and the shot side re-point the lineage to an
 unshot witness; E #84 7590866513) and the allocation
 `KBalloc` (a member's first start). Witness: `kbRunClF` (`KBnoneWitness.lean`). -/
-structure DataClF (GF : BundledGFunctors) where
+structure DataClF (GF : BundledGFunctors) [AllG GF] where
   KBc : GName → backend.Data → backend.Data → IProp GF
   imgC : w64 → backend.Data → IProp GF
   idx : backend.Data → Nat
@@ -169,19 +170,23 @@ structure DataClF (GF : BundledGFunctors) where
   /-- (#92 D28 (1)) an open's commit certificate and sync output at the run's names `c` -/
   ICk : Key → backend.Data → backend.Data → IProp GF
   Outk : Key → backend.Data → IProp GF
-  /-- (#92 D28 (1), KBrekey) **An image's payload at names `c`** (at the member: some run `k` at `c` with `srvKB k D D`,
-  what a restart's allocation of its rows gives, `SrvRowsFromImage`'s `bkPayload ∗ srvKBC`). -/
-  RK : Key → backend.Data → IProp GF
+  /-- (#92 S3, E OK 7615536705) **The image certificate** of data `D` at raft's names `γ` and the image's writer `ρ`
+  (persistent; at the member `bkImgAny`), what a restart's re-key takes in place of the run's authorities. -/
+  Img : SrvRaft → ReqNames → backend.Data → IProp GF
+  hImgP : ∀ γ ρ D, Persistent (Img γ ρ D)
   /-- (#92 D28 (1), KBrekey, E #92 7610760576) **Re-keying a carried payload at an open, before the first image**: with
   `wal.Create`'s witness unshot, the payload at `(D, D)` is re-keyed at any names `c` (at the member: the boot window's
   pre-image arm reads no certificate name). Witness: `kbRun_rekeyN`. -/
   KBrekeyN : ∀ γ c D, KBc γ D D ∗ KBnone γ ⊢ |==> (KBk γ c D D ∗ KBnone γ)
-  /-- (#92 D28 (1), KBrekey) **Re-keying at an open, from an image's payload at `c`** (born or not). Witness:
-  `kbRun_rekeyI`. -/
-  KBrekeyI : ∀ γ c D, KBc γ D D ∗ RK c D ⊢ |==> KBk γ c D D
+  /-- (#92 S3, E OK 7615536705) **Re-keying a restart's carried payload at its first open**, at the run's key `keyOf γr ρ q
+  p`, from the image certificate at `(γr, ρ)`, the stored index's lower bound at `q` and the persisted-index floor's
+  authority at `p` at `0` (what the restart's boot allocates; the old run's authorities are not needed). Witness:
+  `kbRun_rekeyF` (the image arm moves to the new key's names, the boot window's arms are free). -/
+  KBrekeyF : ∀ γ (γr : SrvRaft) (ρ : ReqNames) (q p : GName) D,
+    KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗ monoNatAuthOwn p 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p) D D
 
 /-- **The component's client at the lineage `γ`.** -/
-abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl GF where
+abbrev DataClF.at {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GName) : DataCl GF where
   KBc := F.KBc γ
   imgC := F.imgC
   idx := F.idx
@@ -207,8 +212,8 @@ abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl
 with the payload keyed (`KBc := KBk γ κ`) and the open's certificate and sync output at `κ` (`ICk κ`, `Outk κ`), so that
 every open of the generation (the first, the restart's, the recovery's, the live installs) steps one payload at one
 run's names; the carried payload `KBc0` stays the lineage's `KBc γ` (what a crash leaves and the next generation
-re-keys at its opens, `KBrekeyN`/`KBrekeyI`). Order, pre-image and drop through `KBk_c`. -/
-abbrev DataClF.atK {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) (κ : F.Key) : DataCl GF where
+re-keys at its opens, `KBrekeyN`/`KBrekeyF`). Order, pre-image and drop through `KBk_c`. -/
+abbrev DataClF.atK {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GName) (κ : F.Key) : DataCl GF where
   KBc := F.KBk γ κ
   imgC := F.imgC
   idx := F.idx
@@ -237,7 +242,7 @@ running generation. Raft's durability (`rnDurInvK` with its crash tokens) and th
 allocated inside `NewServer` (`newRaftNode`, `wal.Open`), after (2) fixed `keep`, so `keep` holds them through this
 slot (at the name `n.γs`, with its token in `keep`), as `I_slot`'s `srvKeepInv` does; its crash law is `compSrvCrash.law` (`CompLaws.lean`), discharged by whoever
 instantiates the custody (proving-2's `CompRN`/`compK`). -/
-structure CompP (GF : BundledGFunctors) where
+structure CompP (GF : BundledGFunctors) [AllG GF] where
   cl : DataClF GF
   walA : GooseLocalGS GF → WalA GF → Prop
   dirC : GooseLocalGS GF → CompN → CompRN GF → ReqNames → DirState → IProp GF
@@ -270,9 +275,9 @@ snapshot directory's rows `snapRowB2`/`snapDirKeep`/`snapDirPre` with the remova
 rest replaces): the restart's facts, raft's log lower bound, the image's KV facts, the consistent index's pair, the
 configuration's rows, the WAL's crash image against raft's durable state. Provisional (`SCAFFOLD.md`, "I_comp"):
 `walDanglingValid` read the files row's history, so it moves to the WAL component's rest. -/
-def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState) :
-    IProp GF :=
-  iprop(∃ ρo : ReqNames, ⌜memberNmOk C.γk ρo⌝ ∗ etcdstart.memberRestartFacts { C.γ with reg := γm } ρo id ∗
+def compRestIAt (C : MemberCl) (id : w64) (γm : GName) (ρo : ReqNames) (σ : StorContents) (D : backend.Data)
+    (S : RaftState) : IProp GF :=
+  iprop(⌜memberNmOk C.γk ρo⌝ ∗ etcdstart.memberRestartFacts { C.γ with reg := γm } ρo id ∗
     ∃ (i : w64) (A : List EntryModel) (m : Membership),
       ⌜ρo.rd.raft.raft = { C.γ with reg := γm } ∧ ρo.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρo.rd.raft A ∗
       ⌜uint.Z i = uint.Z ρo.rd.raft.ai0 + A.length ∧
@@ -283,7 +288,16 @@ def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : b
       (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
       (⌜i = W64 0⌝ ∨ srvCIPair C.γ.cl i (metaTermOf D)) ∗
       confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m ∗
+      -- (#92 S3 (2), E OK 7615536705) the stored raft-term key certified and the stored term `A`'s last: with the rows
+      -- above, the image certificate `bkImgAny` (`compRestIAt_img`)
+      rkCert C.γ.cl (metaRaftTermOf D) ∗ ⌜bkImage.bkTermRow A D⌝ ∗
       wal.crashImageR C.γ.cl S σ)
+
+/-- (#92 S3 (3), E OK 7615536705) **`compRestIAt` at some writer `ρo`** (the restart's boot names its run's key at
+it, `memBootR.law`'s `n.ρo`). -/
+def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState) :
+    IProp GF :=
+  iprop(∃ ρo : ReqNames, compRestIAt C id γm ρo σ D S)
 
 /-- **An image's data rows** (`compRestI` less the WAL's crash image, decision (d), coordinator-approved 2026-12-09):
 the rows about the backend's durable data `D` and the crashed generation's names `ρo`, at the registry `γm`. A crash
@@ -300,16 +314,18 @@ def compRestD (C : MemberCl) (id : w64) (γm : GName) (D : backend.Data) : IProp
         imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A)⌝ ∗
       (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
       (⌜i = W64 0⌝ ∨ srvCIPair C.γ.cl i (metaTermOf D)) ∗
-      confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m)
+      confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m ∗
+      -- (#92 S3 (2)) as `compRestIAt`'s
+      rkCert C.γ.cl (metaRaftTermOf D) ∗ ⌜bkImage.bkTermRow A D⌝)
 
 /-- **`compRestI` splits** into the data rows and the WAL's crash image against raft's durable state (which a crash
 gets from `rnDurK_crash.law`'s post, decision (c)). -/
 theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data)
     (S : RaftState) :
     compRestI (GF := GF) C id γm σ D S ⊣⊢ compRestD (GF := GF) C id γm D ∗ wal.crashImageR (GF := GF) C.γ.cl S σ := by
-  unfold compRestI compRestD
+  unfold compRestI compRestIAt compRestD
   constructor
-  · iintro ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hw⟩
+  · iintro ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hrk, %Htr, Hw⟩
     isplitr [Hw]
     · iexists ρo
       isplitr; · ipureintro; exact Hk
@@ -321,9 +337,11 @@ theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorConten
       isplitl [Hmv]; · iexact Hmv
       isplitl [Hci]; · iexact Hci
       isplitl [Hca]; · iexact Hca
-      iexact Hcw
+      isplitl [Hcw]; · iexact Hcw
+      isplitl [Hrk]; · iexact Hrk
+      ipureintro; exact Htr
     iexact Hw
-  · iintro ⟨⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw⟩, Hw⟩
+  · iintro ⟨⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hrk, %Htr⟩, Hw⟩
     iexists ρo
     isplitr; · ipureintro; exact Hk
     isplitl [Hrf]; · iexact Hrf
@@ -335,7 +353,28 @@ theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorConten
     isplitl [Hci]; · iexact Hci
     isplitl [Hca]; · iexact Hca
     isplitl [Hcw]; · iexact Hcw
+    isplitl [Hrk]; · iexact Hrk
+    isplitr; · ipureintro; exact Htr
     iexact Hw
+
+/-- (#92 S3 (2), E OK 7615536705) **The image certificate from an image's rows**: `compRestIAt` at the writer `ρo`
+gives `bkImgAny` at the member's raft names (at the registry `γm`) and `ρo`, persistently: the committed prefix's lower
+bound, the rest and state facts, the mvcc image, the term row and the certified raft-term key, the configuration's
+rows. -/
+theorem compRestIAt_img (C : MemberCl) (id : w64) (γm : GName) (ρo : ReqNames) (σ : StorContents) (D : backend.Data)
+    (S : RaftState) :
+    compRestIAt (GF := GF) C id γm ρo σ D S ⊢ □ bkImage.bkImgAny { C.γ with reg := γm } ρo D := by
+  unfold compRestIAt
+  iintro ⟨-, -, %i, %A, %m, -, #Hlb, %Hi, #Hmv, -, #Hca, #Hcw, #Hrk, %Htr, -⟩
+  imodintro
+  unfold bkImage.bkImgAny bkImage.bkImg
+  iexists i, A, m
+  isplitr; · iexact Hlb
+  isplitr; · ipureintro; exact ⟨Hi.1, Hi.2.1, Hi.2.2, Htr⟩
+  isplitr; · iexact Hmv
+  isplitr; · iexact Hrk
+  isplitr; · iexact Hca
+  iexact Hcw
 
 /-- **The components' exports to the member invariant** (`CompExports`, coupling revision §§3.1-3.2): the WAL's
 lifecycle (`walFresh`, `walSaved`), the data's (`dataFresh`, `dataBorn`), the born state's data-side certificates

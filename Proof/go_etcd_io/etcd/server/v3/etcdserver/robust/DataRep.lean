@@ -618,8 +618,8 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- (#92 D28 (1) C5, E #92 7613082197) **The restart's one-shot re-key at the backend's data `D`** (the restart contract's
-input to its first open): from the image's payload at the run's names (`DataClF.KBrekeyI` at `RK`, whose authorities
-make it one-shot). -/
+input to its first open): (#92 S3) from the image certificate and the run's floors (`DataClF.KBrekeyF`, whose
+persisted-index authority makes it one-shot). -/
 def dataRekeyAt (cl : DataCl GF) (E : CoPset) (D : backend.Data) : IProp GF :=
   iprop(cl.KBc0 D D ={E}=∗ cl.KBc D D)
 
