@@ -104,6 +104,8 @@ place of `bPath`; the client's payload at the image `S.cl.KBc D D`; the old back
 `srvStopChansM (some i0)`; post: `srvSnapAppliedCrash` (the new backend at the crash mode at its inode, the path's
 share, the ticket `srvLiveTk` back at the image's index) in place of `srvSnapAppliedM`. -/
 abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) : Prop :=
+  -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
+  receiptBound GF ≤ 2 ^ 60 →
   match lent with
   | none =>
       ∀
@@ -153,7 +155,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
         -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)
         (hlp : mvcc.leaseParams d.P)
-        (γp : WTNames) (hrbw : receiptBound GF ≤ 2 ^ 60)
+        (γp : WTNames)
         (stp : Loc) (γd γt : GName) (img : w64 → backend.Data → IProp GF) (nt : Nat)
         (hnt : nt ≤ uint.nat sv.Metadata'.Index' + 1)
         (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
@@ -363,7 +365,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
         -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)
         (hlp : mvcc.leaseParams d.P)
-        (γp : WTNames) (hrbw : receiptBound GF ≤ 2 ^ 60)
+        (γp : WTNames)
         (stp : Loc)
         -- (M6b-6, crash mode) the data store `S`, raft's restart commit `c0`, the old backend's inode `i0` in the directory
         -- `J` (the store's view `(.run true, J, i0)`, code's share of the path's claim at `J`)
