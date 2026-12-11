@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 12 {
-		t.Errorf("random deployments covered %d kinds of workload, not 12", len(kinds))
+	if len(kinds) != 11 {
+		t.Errorf("random deployments covered %d kinds of workload, not 11", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -267,17 +267,7 @@ func TestWellFormed(t *testing.T) {
 	if err := WellFormed(bad); err != nil {
 		t.Errorf("leaseRead beside putget failed: %v", err)
 	}
-	// leaseTiming's MaxTTL bound (MaxTTLBound: an expiry with a monotonic reading)
-	bad.Workloads = []Workload{{Kind: deployment.LeaseTiming, Clients: 1, Writers: 1, Ops: 1, MaxTTL: deployment.MaxTTLBound}}
-	bad.Nodes = testNodes(bad.Workloads)
-	if err := WellFormed(bad); err != nil {
-		t.Errorf("a leaseTiming MaxTTL of MaxTTLBound refused: %v", err)
-	}
-	bad.Workloads[0].MaxTTL = deployment.MaxTTLBound + 1
-	if WellFormed(bad) == nil {
-		t.Error("a leaseTiming MaxTTL of MaxTTLBound+1 passed")
-	}
-	bad.Workloads = []Workload{{Kind: deployment.LeaseTiming + 1}}
+	bad.Workloads = []Workload{{Kind: deployment.Durable + 1}}
 	bad.Nodes = [][]string{{}}
 	if WellFormed(bad) == nil {
 		t.Error("an unknown kind passed")

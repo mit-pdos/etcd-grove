@@ -38,7 +38,7 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
     · exfalso; word
     · wp_apply hNames as %sl Hsl
       ihave %Hl := ownSlice_len _ _ _ $$ Hsl
-      have h11 : kindNameList.length = 12 := rfl
+      have h11 : kindNameList.length = 11 := rfl
       wp_if_destruct
       · exfalso; word
       · wp_apply hNames as %sl2 Hsl2
@@ -59,7 +59,7 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
     · wp_end
     · wp_apply hNames as %sl Hsl
       ihave %Hl := ownSlice_len _ _ _ $$ Hsl
-      have h11 : kindNameList.length = 12 := rfl
+      have h11 : kindNameList.length = 11 := rfl
       wp_if_destruct
       · wp_end
       · exfalso; apply hk; constructor <;> word

@@ -70,7 +70,6 @@ environment (its client's `newClient`), the logic's thread bound, and `EtcdError
 abbrev nodeMachinePure : Prop :=
   Nonempty (WEnv GF) ∧ threadBound GF ≤ 2 ^ 30 ∧ errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
 
-variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- Of any workload, from client machine `c`'s share at the members' endpoints (`wlNodeShare` rotates them where its
 arm needs it; F7 S13), its level token and the pure facts, `NodeMain` does not panic (see the file header). -/
 abbrev NodeMain.spec : Prop :=

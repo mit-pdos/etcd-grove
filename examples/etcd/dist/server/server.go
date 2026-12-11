@@ -128,14 +128,13 @@ func MainBootOnly(d deployment.Deployment, i int) {
 
 // bootOnlyClass says whether d is of the boot-only theorem's class (theorem A's): auth off, no
 // auto-compactor (Retention 0), and no workload whose cluster grants leases (authLease, leaseCatchup,
-// leaseExpiry, leaseTiming: Lean's lmOf d = .none).
+// leaseExpiry: Lean's lmOf d = .none).
 func bootOnlyClass(d deployment.Deployment) bool {
 	if d.Cfg.Auth || d.Cfg.Retention != 0 {
 		return false
 	}
 	for _, w := range d.Workloads {
-		if w.Kind == deployment.AuthLease || w.Kind == deployment.LeaseCatchup || w.Kind == deployment.LeaseExpiry ||
-			w.Kind == deployment.LeaseTiming {
+		if w.Kind == deployment.AuthLease || w.Kind == deployment.LeaseCatchup || w.Kind == deployment.LeaseExpiry {
 			return false
 		}
 	}

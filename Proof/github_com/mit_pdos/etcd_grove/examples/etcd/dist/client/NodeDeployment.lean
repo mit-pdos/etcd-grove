@@ -128,7 +128,6 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 set_option maxHeartbeats 800000 in
-variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem NodeDeployment.wp_proof
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))

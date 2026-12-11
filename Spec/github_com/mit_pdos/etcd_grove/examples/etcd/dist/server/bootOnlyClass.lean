@@ -2,7 +2,7 @@
 
 `server.bootOnlyClass(d)` (`examples/etcd/dist/server`): on the deployment held by the Go value `v`
 (`deploymentRepr`), `true` only if `d` is of the boot-only theorem's class (theorem A's): auth off, no lease
-mode (no `authLease`, `leaseCatchup`, `leaseExpiry` or `leaseTiming` workload: `lmOf d = .none`) and no auto-compactor
+mode (no `authLease`, `leaseCatchup` or `leaseExpiry` workload: `lmOf d = .none`) and no auto-compactor
 (retention `0`).
 -/
 module

@@ -377,7 +377,7 @@ def pwDeployment : Deployment where
     ⟨go!"wf-2", go!"10.77.3.1:2380", go!"10.77.3.1:2379"⟩]
   token := go!"wf-0"
   cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false⟩
-  workloads := [⟨W64 0, W64 2, W64 20, W64 0, W64 0⟩]
+  workloads := [⟨W64 0, W64 2, W64 20⟩]
   nodes := [[go!"10.78.0.1:2379", go!"10.78.0.2:2379"]]
 
 theorem pwDeployment_names : ∀ m ∈ pwDeployment.members, typed.nameOk m.name = true := by
@@ -401,7 +401,7 @@ def witnessDeployment : Deployment where
   members := [witnessMember]
   token := witnessToken
   cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false⟩
-  workloads := [⟨W64 0, W64 2, W64 20, W64 0, W64 0⟩]
+  workloads := [⟨W64 0, W64 2, W64 20⟩]
   nodes := [[go!"10.78.0.1:2379", go!"10.78.0.2:2379"]]
 
 theorem witnessDeployment_names : ∀ m ∈ witnessDeployment.members, typed.nameOk m.name = true := by

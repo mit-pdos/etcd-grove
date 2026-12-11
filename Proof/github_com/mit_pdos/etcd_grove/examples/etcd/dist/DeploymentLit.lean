@@ -45,9 +45,7 @@ abbrev workloadLitE (w : Workload) : Expr :=
   App (Val (GoInstruction (CompositeLiteral deployment.Workload.ty))) (LiteralValue
     [KeyedElement (some (KeyField go!"Kind")) (ElementExpression deployment.Kind.ty (Val #w.kind)),
      KeyedElement (some (KeyField go!"Clients")) (ElementExpression go.int (Val #w.clients)),
-     KeyedElement (some (KeyField go!"Ops")) (ElementExpression go.int (Val #w.ops)),
-     KeyedElement (some (KeyField go!"MaxTTL")) (ElementExpression go.int64 (Val #w.maxTTL)),
-     KeyedElement (some (KeyField go!"Writers")) (ElementExpression go.int (Val #w.writers))])
+     KeyedElement (some (KeyField go!"Ops")) (ElementExpression go.int (Val #w.ops))])
 
 /-- A workload's client machines' addresses, as a slice literal (`deploymentLit`'s element of
 `Nodes`). -/

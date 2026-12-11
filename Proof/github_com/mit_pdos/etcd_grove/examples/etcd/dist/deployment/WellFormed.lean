@@ -133,7 +133,7 @@ theorem strlen_le (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 2 ^ 63)
 theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
     kindKnown k := by
-  have h11 : kindNameList.length = 12 := rfl
+  have h11 : kindNameList.length = 11 := rfl
   unfold kindKnown
   constructor <;> word
 

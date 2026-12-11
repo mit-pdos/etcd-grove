@@ -2,7 +2,7 @@
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/bootOnlyClass.lean`. Lean-first (no Rocq
 counterpart); #92 M3. The configuration's two fields from `deploymentRepr` (`Cfg` is `d.cfg`'s value); then the range
 over the workloads (read-only) with the whole context as its invariant, the counter `j` and the copy `w` existential,
-and the fact that none of the first `j` has kind `6`, `8`, `9` or `11`; `return false` from inside at a lease-granting
+and the fact that none of the first `j` has kind `6`, `8` or `9`; `return false` from inside at a lease-granting
 workload, `true` after, where `lmOf_none` gives `lmOf d = .none`.
 -/
 module
@@ -65,7 +65,7 @@ theorem bootOnlyClass.wp_proof : bootOnlyClass.spec (GF := GF) (hG := hG) := by
   (try wp_auto)
   ihave HI : (∃ (j : Nat) (wv : deployment.Workload),
       "i" ∷ i_ptr ↦ W64 j ∗ "w" ∷ w_ptr ↦ wv ∗ "%Hj" ∷ ⌜j ≤ d.workloads.length⌝ ∗
-      "%Hk" ∷ ⌜∀ w ∈ d.workloads.take j, w.kind ≠ W64 8 ∧ w.kind ≠ W64 9 ∧ w.kind ≠ W64 6 ∧ w.kind ≠ W64 11⌝ : IProp GF) $$ [i w]
+      "%Hk" ∷ ⌜∀ w ∈ d.workloads.take j, w.kind ≠ W64 8 ∧ w.kind ≠ W64 9 ∧ w.kind ≠ W64 6⌝ : IProp GF) $$ [i w]
   · iexists 0, _
     iframe
     ipureintro
@@ -85,12 +85,10 @@ theorem bootOnlyClass.wp_proof : bootOnlyClass.spec (GF := GF) (hG := hG) := by
     · iframe #; ipureintro; rw [hsj]; exact hx
     (try wp_auto)
     simp only [Workload.val]
-    by_cases hbad : ww.kind = W64 6 ∨ ww.kind = W64 8 ∨ ww.kind = W64 9 ∨ ww.kind = W64 11
-    · rcases hbad with h | h | h | h <;> simp only [h, _root_.decide_true, Bool.true_or, Bool.or_true, ↓reduceIte] <;>
+    by_cases hbad : ww.kind = W64 6 ∨ ww.kind = W64 8 ∨ ww.kind = W64 9
+    · rcases hbad with h | h | h <;> simp only [h, _root_.decide_true, Bool.true_or, Bool.or_true, ↓reduceIte] <;>
         (try simp only [decide_eq_false (show (W64 8 : w64) ≠ W64 6 by decide),
           decide_eq_false (show (W64 9 : w64) ≠ W64 6 by decide), decide_eq_false (show (W64 9 : w64) ≠ W64 8 by decide),
-          decide_eq_false (show (W64 11 : w64) ≠ W64 6 by decide), decide_eq_false (show (W64 11 : w64) ≠ W64 8 by decide),
-          decide_eq_false (show (W64 11 : w64) ≠ W64 9 by decide),
           decide_false, Bool.false_or, Bool.or_false, _root_.decide_true, ↓reduceIte]) <;>
         (try wp_auto) <;>
         wp_for_post <;>
@@ -99,12 +97,11 @@ theorem bootOnlyClass.wp_proof : bootOnlyClass.spec (GF := GF) (hG := hG) := by
         (intro h'; cases h')
     · have h6 : ww.kind ≠ W64 6 := fun h => hbad (.inl h)
       have h8 : ww.kind ≠ W64 8 := fun h => hbad (.inr (.inl h))
-      have h9 : ww.kind ≠ W64 9 := fun h => hbad (.inr (.inr (.inl h)))
-      have h11 : ww.kind ≠ W64 11 := fun h => hbad (.inr (.inr (.inr h)))
+      have h9 : ww.kind ≠ W64 9 := fun h => hbad (.inr (.inr h))
       repeat (first
-        | (simp only [decide_eq_false h6, decide_eq_false h8, decide_eq_false h9, decide_eq_false h11, ↓reduceIte]; (try wp_auto))
+        | (simp only [decide_eq_false h6, decide_eq_false h8, decide_eq_false h9, ↓reduceIte]; (try wp_auto))
         | done)
-      try simp only [decide_eq_false h6, decide_eq_false h8, decide_eq_false h9, decide_eq_false h11, Bool.false_eq_true, ↓reduceIte]
+      try simp only [decide_eq_false h6, decide_eq_false h8, decide_eq_false h9, Bool.false_eq_true, ↓reduceIte]
       (try wp_auto)
       wp_for_post
       iframe
@@ -118,7 +115,7 @@ theorem bootOnlyClass.wp_proof : bootOnlyClass.spec (GF := GF) (hG := hG) := by
       simp only [Option.toList_some, List.mem_append, List.mem_singleton] at hw'
       rcases hw' with hw' | rfl
       · exact Hk w hw'
-      · exact ⟨h8, h9, h6, h11⟩
+      · exact ⟨h8, h9, h6⟩
   · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z v.Workloads'.len := by word
     simp only [decide_eq_false hc, false_neq_true, decide_false, _root_.decide_true, Bool.false_eq_true,
       ↓reduceIte]

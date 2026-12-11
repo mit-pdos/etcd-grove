@@ -74,14 +74,11 @@ structure ServerCfg where
 
 /-- Go's `deployment.Workload`: its kind (`deployment.Kind`, an `int`: `KV` 0, `Watch` 1, `Cache` 2,
 `Compact` 3, `PutGet` 4, `Auth` 5, `AuthLease` 6, `LeaseRead` 7, `LeaseCatchup` 8, `LeaseExpiry` 9,
-`Durable` 10, `LeaseTiming` 11) and its parameters (`MaxTTL`, `Writers`: `LeaseTiming`'s largest TTL and
-its writer machines; the other kinds ignore them). -/
+`Durable` 10) and its two parameters. -/
 structure Workload where
   kind : w64
   clients : w64
   ops : w64
-  maxTTL : w64
-  writers : w64
 
 /-- Go's `deployment.Deployment`: the members (in the initial cluster's order), the token, the server
 configuration, the workloads (each run by an orchestrator machine) and, per workload, its client
@@ -167,8 +164,7 @@ variable [GooseExts] [GoGlobalContext]
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
 /-- **The deployment as a Go value**: the composite literal
 `deployment.Deployment{Members: []deployment.Member{{Name: …, Peer: …, Client: …}, …}, Token: …,
-Cfg: deployment.ServerCfg{…}, Workloads: []deployment.Workload{{Kind: …, Clients: …, Ops: …, MaxTTL: …,
-Writers: …}, …},
+Cfg: deployment.ServerCfg{…}, Workloads: []deployment.Workload{{Kind: …, Clients: …, Ops: …}, …},
 Nodes: [][]string{{…}, …}}`, field for field `d`. -/
 def deploymentLit (d : Deployment) : Expr :=
   let str (s : GoString) := ElementExpression go.string (Val #s)
@@ -179,8 +175,7 @@ def deploymentLit (d : Deployment) : Expr :=
       fld go!"Client" go.string (Val #m.client)]))
   let workloadE (w : Workload) := KeyedElement none (ElementExpression deployment.Workload.ty
     (lit deployment.Workload.ty [fld go!"Kind" deployment.Kind.ty (Val #w.kind),
-      fld go!"Clients" go.int (Val #w.clients), fld go!"Ops" go.int (Val #w.ops),
-      fld go!"MaxTTL" go.int64 (Val #w.maxTTL), fld go!"Writers" go.int (Val #w.writers)]))
+      fld go!"Clients" go.int (Val #w.clients), fld go!"Ops" go.int (Val #w.ops)]))
   let nodesE (ns : List GoString) := KeyedElement none (ElementExpression (go.GoType.SliceType go.string)
     (lit (go.GoType.SliceType go.string) (ns.map (fun n => KeyedElement none (str n)))))
   lit deployment.Deployment.ty
