@@ -57,6 +57,7 @@ public import Spec.go_uber_org.zap.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportFull
 public import Perennial.Ghost.GhostMap
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
+public import Proof.go_etcd_io.etcd.server.v3.config.UrlsSorted
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
@@ -724,10 +725,15 @@ def bootCfgFresh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
 
 /-- **The configuration's URLs, read-only** (persistent; D19r (F)): what `bootstrap` reads of the
 configuration beyond its scalar fields (`VerifyBootstrap`, `NewClusterFromURLsMap`, the member's
-id from its peer URLs and the cluster token). -/
+id from its peer URLs and the cluster token). (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the
+in-place sort"; I-B) Each entry of the initial cluster in `URL.String()` order (`config.urlsSorted`): `VerifyBootstrap`'s
+`advertiseMatchesCluster` sorts the configuration's own entry in place (`config.go:263`), which stores nothing on a
+sorted list, so the slices stay read-only; etcd's `types.NewURLs` sorts every entry (`types/urls.go:56`), and each
+deployment here gives a member one URL (`config.urlsSorted_of_length_le_one`). -/
 def bootCfgRO (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) : IProp GF :=
   iprop(cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client ∗
-    cfg.InitialPeerURLsMap' ↦$□ U.initMap ∗ [∗map] k ↦ sl ∈ U.initMap, sl ↦*□ U.initURLs k)
+    cfg.InitialPeerURLsMap' ↦$□ U.initMap ∗ ([∗map] k ↦ sl ∈ U.initMap, sl ↦*□ U.initURLs k) ∗
+    ⌜∀ k, (U.initMap.lookup k).isSome → config.urlsSorted (U.initURLs k)⌝)
 
 instance bootCfgRO_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) : Persistent (bootCfgRO (GF := GF) cfg U) := by
