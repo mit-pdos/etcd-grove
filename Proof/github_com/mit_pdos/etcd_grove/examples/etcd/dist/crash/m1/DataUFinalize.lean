@@ -88,13 +88,14 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`dataU.Finalize.spec` at the realization `FDU`**, over `bootstrappedCluster.Finalize.spec`'s first-start arm. -/
-theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
+theorem dataU.Finalize_holds (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
     (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    bootstrappedCluster.Finalize.spec (GF := GF) → dataU.Finalize.spec (FDU c img p lim L) cfg := by
+    bootstrappedCluster.Finalize.spec (GF := GF) → dataU.Finalize.spec (FDU c imgF p lim L) cfg := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro hFin U c' s bc sto bw γd bkl Lk Ir hsb hhw hmok hinit hid
   simp only [FDU]
+  generalize imgF L = img
   iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU⟩ HΦ
   iunfold backendU at HU
   icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hst, Hv, #Hk, HC, Hfin, Hr⟩

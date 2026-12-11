@@ -3,7 +3,7 @@
 **Milestone 1, the data directory at rest and the pre-handover token (row D1's `RestD`, `PreD`; etcd-grove-d4 hSC,
 2026-12-11).**
 
-* `RestDU c img L d` (I-B, I-F; the closed files of generation `L`): the abstract state at rest and reachable without
+* `RestDU c img L d` (I-B, I-F; the closed files of generation `L`, at its image `img L`; `RestDUi` at a fixed image): the abstract state at rest and reachable without
   a received image (`pend`, `snaps`, `ren` empty), every backend it holds a boot stage (I-F at `w = none`/unsaved:
   `DECISIONS.md` item 3), the data directory's rows at rest (`dataIdleU`, file-level, a `DataCl`-free copy of
   `Robust.dataIdleFresh` with the spine arm's claims tied to their probe leftovers: the claims on `dd`, `member`,
@@ -99,6 +99,49 @@ def dataIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → backend.Da
      ∃ (jm : Ino) (hm : NamesH), ⌜h.cur !! go!"member" = some (.dir jm) ∧ namesSettled jm hm⌝ ∗
        dataMemberIdleU L c img jd h jm hm blank o))
 
+/-- (img family, lead 2026-12-11) **The member directory at rest at a weaker image predicate**: only the raw
+snapshot directory names `img` (`snapCrash.snapDirRaw_mono`). -/
+theorem dataMemberIdleU_img (L : GooseLocalGS GF) (c : Robust.DataN) (img img' : w64 → backend.Data → IProp GF)
+    (jd : Ino) (h : NamesH) (jm : Ino) (hm : NamesH) (blank : Bool) (o : Option backend.Data) :
+    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ dataMemberIdleU L c img jd h jm hm blank o -∗
+      dataMemberIdleU L c img' jd h jm hm blank o := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro #Hi H
+  iunfold dataMemberIdleU at H
+  iunfold dataMemberIdleU
+  icases H with ⟨%hn, Ht, (Ha | ⟨%js, %hs, %hjs, Hcl, #Hsp, Hcall, Hdbn, Hdbi, Hraw⟩)⟩
+  · isplitr; · ipureintro; exact hn
+    iframe Ht; ileft; iexact Ha
+  · isplitr; · ipureintro; exact hn
+    iframe Ht; iright
+    iexists js, hs
+    iframe Hcl Hsp Hcall Hdbn Hdbi
+    isplitr; · ipureintro; exact hjs
+    iapply (snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd img img'
+      (fun _ : w64 => iprop(False)) (fun _ : w64 => iprop(False))) $$ Hi [] Hraw
+    iintro !> %i Hf; iexact Hf
+
+/-- (img family) **The data directory at rest at a weaker image predicate** (`dataMemberIdleU_img`). -/
+theorem dataIdleU_img (L : GooseLocalGS GF) (c : Robust.DataN) (img img' : w64 → backend.Data → IProp GF)
+    (o : Option backend.Data) :
+    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ dataIdleU L c img o -∗ dataIdleU L c img' o := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro #Hi H
+  iunfold dataIdleU at H
+  iunfold dataIdleU
+  icases H with ⟨%jd, %h, %blank, %hj, %hn, Ht, (Ha | ⟨%jm, %hm, %hjm, Hm⟩)⟩
+  · iexists jd, h, blank
+    isplitr; · ipureintro; exact hj
+    isplitr; · ipureintro; exact hn
+    iframe Ht; ileft; iexact Ha
+  · iexists jd, h, blank
+    isplitr; · ipureintro; exact hj
+    isplitr; · ipureintro; exact hn
+    iframe Ht; iright
+    iexists jm, hm
+    isplitr; · ipureintro; exact hjm
+    iapply (dataMemberIdleU_img L c img img' jd h jm hm blank o) $$ Hi Hm
+
 end idle
 
 section rest
@@ -116,12 +159,33 @@ def dataRootU (c : DataNU) (L : GooseLocalGS GF) (R : Roots) : IProp GF :=
   iprop(osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗ ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
     (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1 ∨ ∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js))
 
-/-- **The data directory at rest in generation `L`** (row D1's `RestD`; see the header), at the machine's roots `R`
-(existential: the start state's, `ServerStart`, not known when the realization is chosen). -/
-def RestDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+/-- **The data directory at rest in generation `L`, at a fixed image predicate `img`** (row D1's `RestD`; see the
+header), at the machine's roots `R` (existential: the start state's, `ServerStart`, not known when the realization is
+chosen). -/
+def RestDUi (c : DataNU) (img : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
   iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
     (∃ R : Roots, dataIdleU L (c.toN R) img d.db ∗ dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
+
+/-- **The data directory at rest in generation `L`** (row D1's `RestD`), at the generation's image predicate `img L`
+(img family, lead 2026-12-11: the network's image depends on the generation's heap, `srvImageM γ`, so the store's
+image is per generation; a crash transfers it, the crash rows' premise `□ ∀ i D, img L i D -∗ img L' i D`). -/
+def RestDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    IProp GF :=
+  RestDUi c (img L) L d
+
+/-- (img family) `RestDUi` at a weaker image predicate (`dataIdleU_img`). -/
+theorem RestDUi_img (c : DataNU) (img img' : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ RestDUi (G := G) c img L d -∗ RestDUi c img' L d := by
+  iintro #Hi H
+  iunfold RestDUi at H
+  iunfold RestDUi
+  icases H with ⟨%hd, ⟨%R, Hidle, Hroot⟩, #Hid⟩
+  isplitr; · ipureintro; exact hd
+  iframe Hid
+  iexists R
+  iframe Hroot
+  iapply (dataIdleU_img L (c.toN R) img img' d.db) $$ Hi Hidle
 
 /-- **The pre-handover token** (row D1's `PreD`, C13; `FreshSpecs.preT`). -/
 def PreDU (L : GooseLocalGS GF) (γd : GName) : IProp GF :=

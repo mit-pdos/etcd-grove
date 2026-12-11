@@ -39,10 +39,10 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`dataU.backendClose.spec` at the realization `FDU`**, over `bootstrappedBackend.Close.spec`: `backendU`'s `Close`
 pieces go to the call (at either of `Finalize`'s stages), `isDataStoreO` comes back unchanged. -/
-theorem dataU.backendClose_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
+theorem dataU.backendClose_holds (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
     (L : GooseLocalGS GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    bootstrappedBackend.Close.spec (GF := GF) → dataU.backendClose.spec (FDU c img p lim L) := by
+    bootstrappedBackend.Close.spec (GF := GF) → dataU.backendClose.spec (FDU c imgF p lim L) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro hClose γd bkl Lk Ir fin
   simp only [FDU]

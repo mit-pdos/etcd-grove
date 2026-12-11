@@ -71,10 +71,10 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`dataU.serverRows.law` at the realization `FDU`** (`R.FD L = FDU c img p lim L`), with the realization's
 constants: `R.cfgOk` names the store's data directory, `R.dataNamesOk` its run-level names. -/
-theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF)
-    (lim : w64) (L : GooseLocalGS GF) (hFD : R.FD L = FDU c img p lim L)
+theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (hFD : R.FD L = FDU c img p lim L)
     (hcfg : ∀ cfg, R.cfgOk cfg → cfg.DataDir' = c.dd)
-    (hnames : ∀ cl N img' γsd, R.dataNamesOk L cl N img' γsd → cl = p.cl ∧ N = p.N ∧ img' = img ∧ γsd = c.γsd) :
+    (hnames : ∀ cl N img' γsd, R.dataNamesOk L cl N img' γsd → cl = p.cl ∧ N = p.N ∧ img' = img L ∧ γsd = c.γsd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataU.serverRows.law R L := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩

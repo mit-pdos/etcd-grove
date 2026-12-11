@@ -75,7 +75,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     (hE : ↑osShN ⊆ E) (hfs : ∃ cx, theFs GF = some cx)
     (hc : c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096) (hdf : Fs.DirFits c.dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ RestDU c img L d ={E}=∗ ∃ γd : GName, dataAbsU γd (1 : Qp).half d ∗ isDataStoreU c img γd ∗
+    ⊢ RestDUi c img L d ={E}=∗ ∃ γd : GName, dataAbsU γd (1 : Qp).half d ∗ isDataStoreU c img γd ∗
         dataInvU c img γd ∗ ∃ g : DataGU, ⌜gnAt g γd⌝ ∗ token g.γpre := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
@@ -88,7 +88,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     exact ⟨Sio, hi, h1, h2, hp⟩
   obtain ⟨hrw, hclean, hlen⟩ := hc
   iintro HR
-  iunfold RestDU at HR
+  iunfold RestDUi at HR
   icases HR with ⟨%hd, ⟨%R, Hidle, Hroot⟩, #Hpfx⟩
   obtain ⟨hpend, hsnaps, hren, hdbB⟩ := hd
   have hok : dataAbsOkU d := by
@@ -449,19 +449,21 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iunfold dataCodePreU
       iframe Hfin Hct Hrm2 Hwin2
       iright
-      iunfold dataCodeFSU
+      iunfold dataCodeFSU; iunfold dataCodeFSUT
       iexists jd0, jd0, jd0
       isplitl [Hv2]; · iunfold dataView; iexact Hv2
       iframe Hp0
-      isplitl [Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2]
+      isplitl [Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2 Hspre]
       · iexists jm, js, hd, hm, hs
-        iframe Hsp Hsdm Hcd2 Htd Hcm2 Htm Hdbn2 Hdr2
-        iexists 0
-        iframe Hlb
-        ipureintro; exact settledBelowU_of js hs 0 hss
+        iframe Hsp Hsdm Hcd2 Hcm2 Hdbn2 Hdr2
+        isplitr
+        · iexists 0
+          iframe Hlb
+          ipureintro; exact settledBelowU_of js hs 0 hss
+        iunfold dataFSTouchU
+        ileft; iframe Hspre Htd Htm
       isplitl [Hq]; · iexists qc; rw [← hk]; iexact Hq
       iframe Hk2
-      isplitl [Hspre]; · ileft; iexact Hspre
       iexists γk0
       isplitr; · iunfold dataPin; iexact Hpin
       iunfold snapHandleU; iexists γl, γh; iexact Hsinv
@@ -477,7 +479,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
 /-- **Row D7: the data part of `FreshSpecs.alloc`** (`skel/FacadeFresh.lean`'s `alloc` field, its data conjuncts): the
 data directory at rest gives, at a name `γd`, the abstract state's client half, the store (`FDU`'s `isDataStoreU`), its
 persistent part (`dataInvU`) and the pre-handover token (`PreDU`). Premises: see the file header. -/
-theorem dataAllocU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
+theorem dataAllocU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
     (L : GooseLocalGS GF) (d : DA) (E : CoPset)
     (hE : ↑osShN ⊆ E) (hfs : ∃ cx, theFs GF = some cx)
     (hc : c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096) (hdf : Fs.DirFits c.dd) :
@@ -486,7 +488,8 @@ theorem dataAllocU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : B
         (FDU c img p lim L).dataInvU γd ∗ PreDU L γd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro HR
-  imod dataAllocU_core c img L d E hE hfs hc hdf $$ HR with ⟨%γd, Hda, Hs, Hi, %g, %hg, Hpre⟩
+  iunfold RestDU at HR
+  imod dataAllocU_core c (img L) L d E hE hfs hc hdf $$ HR with ⟨%γd, Hda, Hs, Hi, %g, %hg, Hpre⟩
   imodintro
   iexists γd
   simp only [FDU]
