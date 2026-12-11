@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTakeRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashCreated
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataBootF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BrHist
 
 @[expose] public section
 
@@ -138,14 +139,11 @@ every term the member externalized: raising past it with no vote drops no vote t
 def compArmII [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN etcdDistGF) (S : RaftState) :
     IProp etcdDistGF :=
   -- opened, at the current handle (the first open's, or catch-up's reopen's, `γhw2`)
-  iprop((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗
-      srvWalKeep h ∗
-      ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗
-        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
-        ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝ ∗
-        (∀ j : Nat, ⌜m0 ≤ j ∧ j ≤ Hs.length⌝ -∗
-          ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗
-            (wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0))) ∨
+  -- (#92 (C), E OK 7615988469) the history, its synced mark and the tie in the crash-stable `brHInv` (`BrHist.lean`),
+  -- with its token: catch-up's records reach it from the WAL ops' atomic updates, which give no `notCrashed`
+  iprop((∃ (h : WalH etcdDistGF) (γH γtk : GName), ⌜h.toWalA = n.a⌝ ∗
+      Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ srvWalKeep h ∗
+      brHInv C.γ.cl S h γH γtk ∗ token (GF := etcdDistGF) γtk) ∨
     -- (4(b), the Close-to-reopen window, bootstrap.go:812-817) catch-up's case (B) closed the first handle `h` after
     -- its `Sync`: the whole history `Hs` is synced and kept (the store's open arm at `h`, `walRep h` at its closed
     -- disjunct), the tie at `Hs`, the second one-shot unshot (the slot's quarter)
@@ -158,6 +156,35 @@ def compArmII [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN e
       -- `compRestI`), for `compCrashPreRaft.law`
       (∃ σ0 : StorContents, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0) ∗
       Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw2))
+
+/-- (#92 (C), E OK 7615988469 Q2) **Arm (ii)'s WAL side at its stage `st`** (the slot's half of `s0BrN`'s ghost names
+it): `.closed`, `compArmII`'s not-opened arm; `.opened γH`, its opened arm with the history's view at `γH`; `.shut Hs`,
+its Close-to-reopen arm at `Hs`. Each gives `compArmII` (`compArmIIAt_arm`). -/
+def compArmIIAt [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN etcdDistGF) (S : RaftState) :
+    BrSt → IProp etcdDistGF
+  | .closed => iprop(⌜∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0⌝ ∗
+      (∃ σ0 : StorContents, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0) ∗
+      Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw2)
+  | .opened γH => iprop(∃ (h : WalH etcdDistGF) (γtk : GName), ⌜h.toWalA = n.a⌝ ∗
+      Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ srvWalKeep h ∗
+      brHInv C.γ.cl S h γH γtk ∗ token (GF := etcdDistGF) γtk)
+  | .shut Hs => iprop(∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
+      Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 ∗ srvWalKeep h ∗ walClosedAt h Hs ∗
+      ∃ σ0 : StorContents, ⌜walRead Hs = some σ0⌝ ∗ (wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0))
+
+/-- Arm (ii)'s WAL side at a stage is `compArmII`. -/
+theorem compArmIIAt_arm [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN etcdDistGF)
+    (S : RaftState) (st : BrSt) : compArmIIAt C id n S st ⊢ compArmII C id n S := by
+  cases st with
+  | closed =>
+    unfold compArmIIAt compArmII
+    iintro H; iright; iright; iexact H
+  | opened γH =>
+    unfold compArmIIAt compArmII
+    iintro ⟨%h, %γtk, H⟩; ileft; iexists h, γH, γtk; iexact H
+  | shut Hs =>
+    unfold compArmIIAt compArmII
+    iintro ⟨%h, H⟩; iright; ileft; iexists h, Hs; iexact H
 
 /-- (T6 premise, coordinator-E #84 7583160309, text OK'd 7583283154) **The data rows before `newRaftNode`**: while raft has no node (the run's
 slot at arm (ii): raft's state `S` outside raft's invariant, the WAL's side `compArmII`, exclusive with arm (i) by the

@@ -1019,6 +1019,41 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   iframe Hinv Hv Hst Hap Hlb
   ipureintro; exact ⟨Hx.1, Hx.2, Hh⟩
 
+/-- (#92 S1) The restart's WAL handover is timeless (ghost state, the synced lower bound, pure facts, and the
+dangling records' certificates, `snapshotValid`/`snapSaved`, timeless): a lender's invariant gives it later-ed. -/
+instance rnRestartWal_timeless (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) :
+    Timeless (rnRestartWal (GF := GF) cl sl h σ) := by
+  unfold rnRestartWal walDanglingValid snapSaved; infer_instance
+
+/-- (#92 S1, 2026-12-11; E 7615424385) **`rnRestartAllocK.law` at any mask, its inputs under a later**
+(`rnDurK_alloc_freshE`'s restart twin, for `rnRestartLendK`'s second part): the handover is timeless, raft's state
+goes into the invariant's body only; the durability's crash token `token νk.tk` kept (for the lender). -/
+theorem rnRestartAllocKE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF)
+    (σ : StorContents) (S : RaftState) (l₀ : List LogEntry) (hv : ViewOkB ⟨S, σ.hs, none, l₀⟩ σ) :
+    ⊢ ▷ rnRestartWal γn.cl (γn.snapLoc id) h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗
+      isCommittedLogLb γn.cl l₀ -∗ ▷ raftState γn.cl id S ={E}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
+        rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ token νk.tk := by
+  iintro >Hw #Hc #Hd #Hl HrS
+  iunfold rnRestartWal at Hw
+  icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
+  obtain ⟨hidx, hrd0, hcl, hcm, hnd⟩ := Hp
+  have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
+  have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
+    histOk_restart hrd0 hcl hidx hcm hv.1.1
+  ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
+  · iframe Hc Hd Hdg
+  imod rnDurK_allocFE E γn id x sd h σ Hs Hs.length ⟨S, σ.hs, none, l₀⟩ false (fun h => by cases h) hv.1 hv.2 rfl
+    hv.1.2.2.2.2.1 hok hrd $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
+  ihave #Hinv' := Hinv
+  iunfold rnDurInvK at Hinv'
+  icases Hinv' with ⟨%Hh, -⟩
+  imodintro
+  iexists νk
+  iframe Hinv Hv Hst Hap Hlb Htk
+  ipureintro; exact ⟨Hx.1, Hx.2, Hh⟩
+
 /-- `walSaveH.law` is the contract's `Save` (`walSaveHist_spec`, over the history). -/
 theorem walSaveH_law_holds : walSaveH.law (GF := GF) :=
   fun st h ss si hst sized q hp hs sl esL cs Q => walSaveHist_spec st h ss si hst sized q hp hs sl esL cs Q
