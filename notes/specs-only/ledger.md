@@ -58,6 +58,27 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `bootClusterRows.spec`, `bootClusterRowsR.spec`, `srvMembersDir` -- the persistent "every later `Members()` returns `ps`" is false once a `clusterMem` holder can change the members
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRows.lean` (`bootClusterRows.spec`),
+  `bootClusterRowsR.lean` (`bootClusterRowsR.spec`), and the persistent contract they give,
+  `srvMembersDir` (`Proof/.../etcdserver/InvApRes.lean`), with its inlined copies in `bootOk`'s and `bootOkR`'s
+  `Hmembers` (`InvBoot.lean`, `InvRestart.lean`) and in `ccMembRes`, `applySnapshot.spec`.
+- **Defect.** `srvMembersDir c ps dir` is persistent: every later `c.Members()` answers the members `ps` with the
+  directory's URLs. The cluster's lock invariant (`membership.rcLockInv`, `api/membership/Defs.lean`) bounds the
+  members from above only, so a holder of `clusterMem c mem` who takes the lock may delete a member (Go's
+  `RemoveMember`, or any write of `c.members` under the lock) and keep the invariant; afterwards `Members()`
+  returns fewer members than `ps`. The laws are false in the model.
+- **Evidence.** `InvApRes.lean:380` (`srvMembersDir`: `□ ∀ Φ, … WP c.Members() {{ Φ }}`), `Defs.lean`
+  `membership.rcLockInv` (no lower bound on `ms`); Go `server/etcdserver/api/membership/cluster.go`
+  `Members()` reads `c.members` under the lock each call.
+- **Proposed change.** The rows laws' RHS: `membership.clusterMem c mem ∗ ⌜membersDirOk mem ps dir⌝` (pure, of the
+  members the holder keeps; `⌜c ≠ null⌝` moves to `clusterBuilt(R)`, the parent helper's change). A new spec
+  `membership.RaftCluster.Members.specMem` (`isRaftCluster c ∗ clusterMem c mem`: clones of `mem`'s members,
+  sorted by id, and `clusterMem` back), proved. Consumers carry `⌜membersDirOk⌝` of the current `clusterMem`
+  (`ccMembRes` indexed by the members, kept by the apply thread's writers) and call `Members.specMem`.
+  `srvMembersDir` deleted.
+- **Decision.** Accepted: hSC lead, etcd-grove-d4, 2026-12-11 (approved).
 ## 2026-12-11: `membership.RaftCluster.Recover.specFolded` (owned case) and `bootClusterRows` (rows): `⌜c ≠ null⌝` in their posts unprovable (d4 M1 pending callees, recF; branch `d4-m1-callees-recf/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`,
