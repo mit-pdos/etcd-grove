@@ -275,7 +275,7 @@ not strengthened since `storageVersion`'s writer is behind `monitorStorageVersio
 (`bootstrap.go:78-80`), so the walk exits; nothing comes back. Otherwise no error (F3). The store's
 handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 item 5: the handover at `Start`,
 `ImgR.dataHandover.spec`, takes it with `backendU`). The client's update also says, at its opening, that the backend
-the directory holds is a pre-`Create` image (`bkPreImageU`; I-F, D3-13, lead 2026-12-11): Go calls
+the directory holds, durable or pending (D3-15), is a pre-`Create` image (`bkPreImageU`; I-F, D3-13, lead 2026-12-11): Go calls
 `bootstrapBackend(cfg, false)` only with no WAL (`Exist`'s false, or after `removeBackendDurably` and `Discard`,
 `bootstrap.go:75-96` before `:101`), and while no WAL exists the backend is pre-`Create` (`bootstrap.go:118` before
 every other boot writer); the low-level callee's first-start arm needs it (`BootLeft.lean:343`). -/
@@ -285,7 +285,7 @@ abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS)
-        (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜∀ D0, d.db = some D0 → bkPreImageU D0⌝))
+        (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
@@ -383,11 +383,13 @@ end specs
 is a `bootStage` (K1's `bootStage_img`, with `αd` of the empty backend a boot stage) and an existing one is unchanged. -/
 abbrev IF_open.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop := IF_step.law K openStep
 
-/-- (K1, through the maps) **No WAL: the held backend is a pre-`Create` image** (I-F, D3-13; `bootstrap.go:118` before
+/-- (K1, through the maps) **No WAL: every backend held, durable or pending, is a pre-`Create` image** (I-F, D3-13,
+D3-15: a crashed first start can leave `member/snap/db` as the pending commit, `removeBackendDurably` running only on the
+unsaved-WAL path, `bootstrap.go:89-96`; `bootstrap.go:118` before
 `:126`, reset at `:75-96`): arm `U`'s pure part at `none` gives `bootstrapBackend`'s client fact. K1: `IF`'s `none` arm
 (`preCreate`), with `αw none = none` and `αd`'s `dataOf` taking `preCreate` to `bkPreImageU`. -/
 abbrev IF_preImage.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
-  ∀ C d, K.armU C .none d → ∀ D0, d.db = some D0 → bkPreImageU D0
+  ∀ C d, K.armU C .none d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0
 
 /-- (K3) **The open's certificate law holds at boot** (I-B, I-F; Task 2's Finding 1, `m1-datau-handoff.md`): every
 commit of the backend `bootstrapBackend` opens is a boot stage, because its consistent index is 0 at boot
