@@ -161,6 +161,78 @@ theorem hookFnSpec_of_S (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) 
   iframe Hl HPk Hpay
   ipureintro; exact Hst
 
+/-! ### Option 3 (scratch): the save token consumed by the law -/
+
+/-- **Option 3's law**: the save token `Sv S` (not persistent) is consumed. -/
+def kbIcLawT (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Sv : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), KB Dl Dn -∗ obsInX γ P W Pk S X -∗ Sv S -∗
+    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> KB Dl Dn ∗ obsInX γ P W Pk S X ∗ □ IC Dn S)
+
+instance kbIcLawT_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Sv : Data → IProp GF) :
+    Persistent (kbIcLawT γ P W Pk KB IC Sv) := by
+  unfold kbIcLawT; infer_instance
+
+theorem kbIcLawT_of_kbIcLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Sv : Data → IProp GF) :
+    kbIcLaw (GF := GF) γ P W Pk KB IC ⊢ kbIcLawT γ P W Pk KB IC Sv := by
+  iintro #Hl
+  iunfold kbIcLaw at Hl
+  iunfold kbIcLawT
+  iintro !> %Dl %Dn %S %X HK Ho -
+  imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
+  imodintro
+  iframe HK Ho Hic
+
+theorem kbIcLawT_true (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) :
+    kbIcLawT (GF := GF) γ P W Pk KB IC (fun _ => iprop(True)) ⊢ kbIcLaw γ P W Pk KB IC := by
+  iintro #Hl
+  iunfold kbIcLawT at Hl
+  iunfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  imod Hl $$ %Dl %Dn %S %X HK Ho [] with ⟨HK, Ho, #Hic⟩
+  · itrivial
+  imodintro
+  iframe HK Ho Hic
+
+/-- **Option 3's commit-point input**: the frame's split with the hook's save token. -/
+def certKT (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S : Data)
+    (IC : Data → Data → IProp GF) (Sv : Data → IProp GF) : IProp GF :=
+  iprop((∃ (X : VData) (R : IProp GF),
+      ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝ ∗ Sv S) ∨ □ IC Dn S)
+
+/-- (a) The commit point still gets the certificate, the token consumed. -/
+theorem certKT_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (KB : Data → Data → IProp GF)
+    (Dl Dn S : Data) (IC : Data → Data → IProp GF) (Sv : Data → IProp GF) :
+    kbIcLawT (GF := GF) γ P W Pk KB IC Sv ∗ certKT γ P W Pk F Dn S IC Sv ∗ KB Dl Dn ∗ F
+      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB Dl Dn ∗ F ∗ □ IC Dn S := by
+  iintro ⟨#Hl, Hc, HK, HF⟩
+  unfold certKT
+  icases Hc with (⟨%X, %R, %Hs, Hsv⟩ | #Hic)
+  · ihave HF := Hs.1 $$ HF
+    icases HF with ⟨Ho, HR⟩
+    iunfold kbIcLawT at Hl
+    imod Hl $$ %Dl %Dn %S %X HK Ho Hsv with ⟨HK, Ho, #Hic⟩
+    imodintro
+    iframe Hic HK
+    iapply Hs.2
+    iframe
+  · imodintro
+    iframe HK HF Hic
+
+/-- The commit point builds its input from the hook's token. -/
+theorem certKT_of_hook (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) (X : VData) (R : IProp GF)
+    (Dn : Data) (IC : Data → Data → IProp GF) (Sv : Data → IProp GF) :
+    Sv S ⊢ certKT (GF := GF) γ P W Pk iprop(obsInX γ P W Pk S X ∗ R) Dn S IC Sv := by
+  iintro Hsv
+  unfold certKT
+  ileft
+  iexists X, R
+  iframe Hsv
+  ipureintro; exact ⟨.rfl, .rfl⟩
+
 end backendDraft
 
 /-! ## Part 2: the server's image arm at a save point -/
