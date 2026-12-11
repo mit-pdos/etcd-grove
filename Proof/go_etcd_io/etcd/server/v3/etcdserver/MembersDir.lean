@@ -159,22 +159,23 @@ theorem membersDir_of_vals (mem : GMap w64 apply.MemberM) (ps : List w64) (dir :
 `clusterMem` back (what `srvMembersDir` was, until 2026-12-11, at the members the caller holds). -/
 theorem members_wp_dir (hM : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG))
     (c : Loc) (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString)
-    (h : membersDirOk mem ps dir) (Φ : val → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftCluster c ∗ membership.clusterMem c mem ∗
-      (∀ (sl : GoSlice) (ms : List (Loc × w64)), ⌜ms.map Prod.snd = ps⌝ -∗
-        sl ↦* ms.map Prod.fst -∗ ([∗list] p ∈ ms, memberDirIs dir p.1 p.2) -∗
-        membership.clusterMem c mem -∗ Φ #sl) ⊢
-    WP (App (Val (c @!! go.GoType.PointerType
-      go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Members"))
-      (Val #())) {{ Φ }} := by
-  iintro ⟨#Hpkg, #Hrc, Hcm, HΦ⟩
-  iapply (hM c mem) $$ [Hcm]
+    (h : membersDirOk mem ps dir) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+        membership.isRaftCluster c ∗ membership.clusterMem c mem }}
+      (App (Val (c @!! go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Members")) (Val #()))
+    {{ (sl : GoSlice), RET #sl; ∃ ms : List (Loc × w64), ⌜ms.map Prod.snd = ps⌝ ∗
+        sl ↦* ms.map Prod.fst ∗ ([∗list] p ∈ ms, memberDirIs dir p.1 p.2) ∗
+        membership.clusterMem c mem }} := by
+  iintro %Φ ⟨#Hpkg, #Hrc, Hcm⟩ HΦ
+  wp_apply (hM c mem) $$ [Hcm] as %sl ⟨%l, Hsl, Hl, %Hl, Hcm⟩
   · iframe #; iframe Hcm
-  iintro %sl !> ⟨%l, Hsl, Hl, %Hl, Hcm⟩
   ihave ⟨%ms, %Hms, Hsl, Hms⟩ := membersDir_of_vals mem ps dir sl l h Hl.1 Hl.2 $$ [Hsl Hl]
   · iframe
-  iapply HΦ $$ %sl %ms %Hms Hsl Hms Hcm
+  iapply HΦ
+  iexists ms
+  iframe Hsl Hms Hcm
+  ipureintro; exact Hms
 
 end defs
 

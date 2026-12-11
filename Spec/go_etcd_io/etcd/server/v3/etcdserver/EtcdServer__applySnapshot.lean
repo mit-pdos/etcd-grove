@@ -67,7 +67,8 @@ monitor's shares the swap gathers), the transport's peers are removed and the me
 discharge): the image's facts (`hmeta`, `hxA`, `hst`, `hnl`, `hlease`, `hlp`, `halarm`,
 `hmemb`, `himg`, `hA'`, `hAA'`, `hauthI`), the applied log's prefix and lease mode (`hpre0`, `hlmk`),
 the server's auth mode (`hany`), the auth store's `Recover` facts
-(`snapAuthResM`), the members' directory (`srvMembersDir`) (until J8a-6, 2026-11-01, also `8·|ps|` reader
+(`snapAuthResM`), the members' directory (`membersDirOk` of the image's members; until 2026-12-11 the
+persistent `srvMembersDir`) (until J8a-6, 2026-11-01, also `8·|ps|` reader
 slots of the transport's `lgMu`), `NewUberApplier`'s fields and feature gate, the stores' contracts on
 whichever backend (`alarmApplyOk`, `authApplyOkM`, `lessorApplyOk`, `clusterApplyOk`).
 
@@ -290,7 +291,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            rnTransportAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty) #t : GoInterface) ∗
            trLive γn t c rs ∗ srvMemberIDAddr s ↦□ idm ∗
-           srvMembersDir cl ps dir ∗
+           -- (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …": until then the persistent
+           -- `srvMembersDir cl ps dir`, false) the image's members `memI` (`Recover`'s) the directory's
+           ⌜membersDirOk memI ps dir⌝ ∗
            epMemSnapAddr ep ↦ msi ∗ epConfState ep cs0 ∗ (∃ p : Loc, epReplayConfAddr ep ↦ p) ∗
            srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
            srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
@@ -527,7 +530,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            rnTransportAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty) #t : GoInterface) ∗
            trLive γn t c rs ∗ srvMemberIDAddr s ↦□ idm ∗
-           srvMembersDir cl ps dir ∗
+           -- (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …": until then the persistent
+           -- `srvMembersDir cl ps dir`, false) the image's members `memI` (`Recover`'s) the directory's
+           ⌜membersDirOk memI ps dir⌝ ∗
            epMemSnapAddr ep ↦ msi ∗ epConfState ep cs0 ∗ (∃ p : Loc, epReplayConfAddr ep ↦ p) ∗
            srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
            srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗

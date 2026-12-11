@@ -499,12 +499,10 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- deployment fact): `Members()` returns members whose peer URLs are the directory's;
     -- (2026-10-24, rafthttp stage 6d) raft's peers, in order (both sorted by id: `Members()`'s
     -- `MembersByID`, `bootstrapRaftFromCluster`'s peers from `MemberIDs()`)
-    "#Hmembers" ∷ □ (∀ Φ : val → IProp GF,
-      (∀ (sl : GoSlice) (ms : List (Loc × w64)), ⌜ms.map Prod.snd = ps⌝ -∗
-        sl ↦* ms.map Prod.fst -∗ ([∗list] p ∈ ms, memberDirIs dir p.1 p.2) -∗ Φ #sl) -∗
-      WP (App (Val (bc.cl' @!! go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Members"))
-        (Val #())) {{ Φ }}) ∗
+    -- (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …": until then the persistent
+    -- `Members()` contract, false once the members change) the members `bootstrap` made (`Hmem`'s) the
+    -- directory's, `ps` in order (`membersDirOk`; `Members()` of them: `members_wp_dir`)
+    "#Hmembers" ∷ ⌜membersDirOk (memBoot γ.boot) ps dir⌝ ∗
     -- the cluster's apply contract (unit N4, 2026-10-17) at the backend's batch lock and any frozen
     -- hook (its writes: one write-back each, `membershipBackend`'s `LockInsideApply`/`Unlock`, as the
     -- stores', D14f); (D22, 2026-10-23: the backend over every bucket) its writes' effect on the

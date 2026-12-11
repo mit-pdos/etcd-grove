@@ -120,7 +120,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hro' with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #Hrc,
-    #HclOk, #Hvc, #Hmd, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
+    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
   obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd⟩ := Hp
   -- (auth-lease S3a §5) the lessor's mode the KV names' (`Hmo`), any lease mode
@@ -208,7 +208,14 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icombine Hidm Hmidf gives %Hlide
   subst Hlide
   iunfold ccMembRes at Hmr
-  icases Hmr with ⟨#Hrc', %γN, %c, %ps', %Hcl, Htlive, #Hmd', %Hdk⟩
+  icases Hmr with ⟨#Hrc', %γN, %c, %ps', %Hcl, Htlive, %Hmd', %Hdk⟩
+  -- (2026-12-11) the image's members the directory's: the applied log's (`ccMembRes`), by id and peer URLs (B6′:
+  -- `Hpeer`, `hpeers`), each under its id (`restModel_memIdOk'`)
+  have hmdI : membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ps' γN.dir :=
+    membersDirOk_of_peers _ _ ps' γN.dir Hmd' (fun k => (Hpeer k).trans (hpeers k)) (restModel_memIdOk' _ _ _)
+  ihave #HmdI : iprop(⌜membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ps'
+      γN.dir⌝ : IProp GF) $$ []
+  · ipureintro; exact hmdI
   -- the snapshot state's indices
   iunfold srvSnapState at Hss
   icases Hss with ⟨%sd0, %sm0, %sf0, Hsd0, Hsm0, Hsf0, %Hdm0, #Hmst, #Hslb0⟩
@@ -379,8 +386,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     · iunfold ccMembRes
       iframe Hrc'
       iexists γN, c, ps'
-      iframe Htlive Hmd'
-      ipureintro; exact ⟨Hcl, Hdk⟩
+      iframe Htlive
+      ipureintro; exact ⟨Hcl, hmdI, Hdk⟩
     ipureintro; exact ⟨hcov, hmo⟩
   ihave #Hro1 := srvSnapRO_succ s ci γr γt d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [Hro Half Hauf Hlpf Hclf]

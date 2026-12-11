@@ -29,15 +29,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 (a law, not proved; until stage 2, 2026-11-25, these two rows were trusted clauses of `bootOk`,
 `Hmembers` and `Hisc`, and the whole of `Finalize.spec`'s post was a hypothesis): of the cluster `c`
 as `Finalize` leaves it (its lock, `membership.isRaftCluster`; its id `bootGo.cid`; the apply
-thread's half of its members, `bootGo.memMap`), `srvMembersDir c ps dir` (every later `Members()`
-answers the boot members, in `ps` order, with the directory's URLs, which parse,
-`membership.peerURLsOk`) and `c` not nil. (cluster-writers, 2026-12-08, coordinator-E #84 7525570448;
+thread's half of its members, `bootGo.memMap`), those members the directory's (`membersDirOk memMap ps dir`:
+their ids in ascending order `ps`, each under its id, with the directory's URLs, which parse,
+`membership.peerURLsOk`; the developer invariant I-M). (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec`
+…": until then `srvMembersDir c ps dir`, every later `Members()` answers `ps`, persistent and false once a holder of
+`clusterMem` changes the members, and `c` not nil, which `clusterBuilt` carries since.) (cluster-writers, 2026-12-08, coordinator-E #84 7525570448;
 `notes/specs-only/ledger.md`: until then also `clusterApplyRest c`, the rows of the then names-only
 `SetVersion`, `UpdateAttributes`, `SetDowngradeInfo`, now proved, `clusterApplyRest_of`; the cluster not nil,
 which `clusterApplyRest` carried, is what is left of it: `NewClusterFromURLsMap`'s allocation, not threaded
-through `bootstrapCluster`'s specs yet.) Why it is open: the first needs the lock invariant to carry a property
-of its members (plan §7.1 I5, kept by `AddMember`, `UpdateAttributes` and `Recover`) and `peerURLsOk`
-defined. -/
+through `bootstrapCluster`'s specs yet.) Why it is open: `peerURLsOk` is opaque (the URLs parse: `types.NewURLs` at
+boot). -/
 abbrev bootClusterRows.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c : Loc),
   bootGo.membersOk cfg U →
@@ -45,8 +46,8 @@ abbrev bootClusterRows.spec : Prop :=
     membership.clusterCid c (bootGo.cid U cfg.InitialClusterToken') ∗
     membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken') ⊢
   membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken') ∗
-    srvMembersDir c (bootGo.ps U cfg.InitialClusterToken') (bootGo.dir U cfg.InitialClusterToken') ∗
-    ⌜c ≠ null⌝
+    ⌜membersDirOk (bootGo.memMap U cfg.InitialClusterToken') (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.dir U cfg.InitialClusterToken')⌝
 
 end spec
 
