@@ -870,7 +870,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
       osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (DataPh.first, Jv, iv) ∗
       osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗
-      ∃ γk : GName, dataPin g.γps γk ∗
+      ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk ∗
         snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm' h2,
           some (js, hs.restrict js (.only [go!"db"]))) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
@@ -959,6 +959,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
   iframe Hnc Hvw Hm
   iexists γk
   iframe Hpin HinvH Hdr Hdb2
+  iunfold snapHandleU; iexists γl, γh; iexact Hi
 
 end iris
 
