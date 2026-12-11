@@ -165,6 +165,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (nt : Bool) {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF)
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -258,7 +260,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   iunfold srvRestartDirs at Hdirs
   icases Hdirs with ⟨Hdd, Hmd⟩
   -- (2) `TouchDirAll(cfg.DataDir)`
-  wp_apply (bootFs.restartDir_touch hTouch cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
+  wp_apply (bootFs.restartDir_touch hTouch hTouchD cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
   · iframe Hdd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hdprobe, Hab1⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
@@ -286,7 +288,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (bootFs.restartDir_touch hTouch (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
+  wp_apply (bootFs.restartDir_touch hTouch hTouchD (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
     as %terr Ht
   · iframe Hmd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, Hab2⟩)
@@ -655,6 +657,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (nt : Bool) {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF)
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -758,7 +762,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   iunfold srvRestartDirs at Hdirs
   icases Hdirs with ⟨Hdd, Hmd⟩
   -- (2) `TouchDirAll(cfg.DataDir)`
-  wp_apply (bootFs.restartDir_touch hTouch cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
+  wp_apply (bootFs.restartDir_touch hTouch hTouchD cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
   · iframe Hdd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hdprobe, Hab1⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
@@ -786,7 +790,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (bootFs.restartDir_touch hTouch (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
+  wp_apply (bootFs.restartDir_touch hTouch hTouchD (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
     as %terr Ht
   · iframe Hmd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, Hab2⟩)
@@ -1147,6 +1151,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
 theorem bootstrap.wp_proofRestartBranch
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1181,7 +1187,7 @@ theorem bootstrap.wp_proofRestartBranch
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranch (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartBranchAt walFilesR true (X := Unit) (fun _ _ => iprop(True)) (fun _ _ => iprop(False))
-    hTouch hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hTouchD hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 /-- **The core's first case at the files maybe torn** (`walFilesRT`). (S6, 2026-12-03) From
 `bootstrapBackend.specRestartT` (in place of `bootstrapBackend.tornObl`) and `bootstrapWALFromSnapshot.specTorn`
@@ -1189,6 +1195,8 @@ theorem bootstrap.wp_proofRestartBranch
 theorem bootstrap.wp_proofRestartBranchT
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1226,13 +1234,15 @@ theorem bootstrap.wp_proofRestartBranchT
   bootstrap.wp_proofRestartBranchAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
     (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
-    hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hTouchD hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 
 /-- **The core's second case at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec. -/
 theorem bootstrap.wp_proofRestartRecover
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1267,7 +1277,7 @@ theorem bootstrap.wp_proofRestartRecover
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartRecover (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartRecoverAt walFilesR true (X := Unit) (fun _ _ => iprop(True)) (fun _ _ => iprop(False))
-    hTouch hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hTouchD hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 
 /-- **The core's second case at the files maybe torn** (`walFilesRT`). (S6, 2026-12-03) From
@@ -1275,6 +1285,8 @@ theorem bootstrap.wp_proofRestartRecover
 theorem bootstrap.wp_proofRestartRecoverT
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1312,7 +1324,7 @@ theorem bootstrap.wp_proofRestartRecoverT
   bootstrap.wp_proofRestartRecoverAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
     (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
-    hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hTouchD hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core's two cases** at the crash
 contract's files (`walFilesRT`): `bootstrapCrashContract_of_core`, stated as `bootstrap.specCrashContract` for the

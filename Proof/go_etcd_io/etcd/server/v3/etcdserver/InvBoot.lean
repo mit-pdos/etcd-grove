@@ -95,15 +95,20 @@ variable [sem : go.Semantics]
 **An existing directory `d` of a restarting member, its probe name `.touch` in any state**: `d` (shorter than
 `2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
 some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
-given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
-What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.spec` (`.dir`)) and, on success, gives back with `.touch` naming
-nothing. (A `.touch` directory is not covered: nothing creates one.) -/
+given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves), or
+(M5 (ii) option (B), 2026-12-11) a directory: nothing etcd runs creates one there, but nothing durable excludes it after
+a crash either, and Go handles it: `IsDirWriteable`'s `os.WriteFile` of `.touch` fails with `EISDIR`
+(`client/pkg/fileutil/fileutil.go:36-45`), `TouchDirAll` returns the error and `bootstrap` returns it
+(`server/etcdserver/bootstrap.go:64, :68`; `fileutil.TouchDirAll.specTouchDir`). What `TouchDirAll(d)` takes
+(`fileutil.TouchDirAll.spec` (`.dir`), or `specTouchDir` for a directory) and, on success, gives back with `.touch`
+naming nothing. -/
 def bootFs.restartDir (d : GoString) : IProp GF :=
   backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
     ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
     Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
     (⌜hJ.cur !! go!".touch" = none⌝ ∨
-      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
+      (∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False) ∨
+      ∃ J', ⌜hJ.cur !! go!".touch" = some (.dir J')⌝))
 
 /-- (bootstrap restart S5, 2026-12-03, the coordinator's decision) **The data and member directories of a restarting
 member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`bootstrap.go`, `cfg.DataDir` and
@@ -119,7 +124,8 @@ def bootFs.restartDirQ (d : GoString) (q0 : Qp) : IProp GF :=
     ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
     Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own q0) hJ ∗
     (⌜hJ.cur !! go!".touch" = none⌝ ∨
-      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
+      (∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False) ∨
+      ∃ J', ⌜hJ.cur !! go!".touch" = some (.dir J')⌝))
 
 theorem bootFs.restartDir_Q (d : GoString) : bootFs.restartDir (GF := GF) d = bootFs.restartDirQ d 1 := rfl
 

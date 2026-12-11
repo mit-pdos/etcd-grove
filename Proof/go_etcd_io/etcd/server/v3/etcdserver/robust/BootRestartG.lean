@@ -155,6 +155,8 @@ probes' plain specs that `…wp_filesLent` take, and `bootstrapWALFromSnapshot.w
 `bootstrapWALFromSnapshot.spec`; `bootstrapBackend`'s is the theorems' `hBack`). -/
 structure bootRestartG.callees : Prop where
   hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], fileutil.TouchDirAll.spec (GF := GF) (hG := hG)
+  hTouchD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+    fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG)
   hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG)
   hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
     wal.Exist.spec (GF := GF) walCodec walSrvMr
@@ -1105,7 +1107,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   iunfold srvRestartDirs at Hdirs
   icases Hdirs with ⟨Hdd, Hmd⟩
   -- (2) `TouchDirAll(cfg.DataDir)`
-  wp_apply (bootFs.restartDir_touch hC.hTouch cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
+  wp_apply (bootFs.restartDir_touch hC.hTouch hC.hTouchD cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
   · iframe Hdd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hdprobe, Hab1⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
@@ -1132,7 +1134,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hC.hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (bootFs.restartDir_touch hC.hTouch (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
+  wp_apply (bootFs.restartDir_touch hC.hTouch hC.hTouchD (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
     as %terr Ht
   · iframe Hmd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, Hab2⟩)
@@ -1899,7 +1901,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   iunfold srvRestartDirs at Hdirs
   icases Hdirs with ⟨Hdd, Hmd⟩
   -- (2) `TouchDirAll(cfg.DataDir)`
-  wp_apply (bootFs.restartDir_touch hC.hTouch cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
+  wp_apply (bootFs.restartDir_touch hC.hTouch hC.hTouchD cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
   · iframe Hdd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hdprobe, Hab1⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
@@ -1926,7 +1928,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hC.hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (bootFs.restartDir_touch hC.hTouch (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
+  wp_apply (bootFs.restartDir_touch hC.hTouch hC.hTouchD (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
     as %terr Ht
   · iframe Hmd; try iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, Hab2⟩)

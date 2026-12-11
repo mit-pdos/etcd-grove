@@ -304,6 +304,38 @@ theorem touch_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) 
     iapply (fileStart_eq (L := L') i f).1
     iexact Hf
 
+/-- (M5 (ii) option (B), 2026-12-11) **A probe name after a crash, whatever it holds**: `touch_crash` without its
+premise that `.touch` is nothing or a file; a directory there is `touchLeftD`'s other arm (no file taken). -/
+theorem touch_crashD (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (j : Ino) (h' : NamesH) (hcur : h'.cur !! go!".touch" = V'.now.entry j go!".touch")
+    (hD : ∀ i ∈ D, V'.now.entry j go!".touch" ≠ some (.file i)) :
+    crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' ⊢
+      ∃ D1 : List Ino, ⌜∀ i ∈ D1, V'.now.entry j go!".touch" = some (.file i)⌝ ∗
+        touchLeftD (hG := ⟨G, L'⟩) h' ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D1 ++ D) tt V' := by
+  rcases hen : V'.now.entry j go!".touch" with _ | (i | J')
+  · iintro Hr
+    icases touch_crash Q L L' D tt V' j h' hcur (.inl hen) hD $$ Hr with ⟨%D1, %hD1, Ht, Hr⟩
+    iexists D1
+    iframe Hr
+    isplitr
+    · ipureintro; rw [← hen]; exact hD1
+    unfold touchLeftD; ileft; iexact Ht
+  · iintro Hr
+    icases touch_crash Q L L' D tt V' j h' hcur (.inr ⟨i, hen⟩) hD $$ Hr
+      with ⟨%D1, %hD1, Ht, Hr⟩
+    iexists D1
+    iframe Hr
+    isplitr
+    · ipureintro; rw [← hen]; exact hD1
+    unfold touchLeftD; ileft; iexact Ht
+  · iintro Hr
+    iexists []
+    rw [List.nil_append]
+    iframe Hr
+    isplitr
+    · ipureintro; intro i hi; cases hi
+    unfold touchLeftD; iright; iexists J'; ipureintro; rw [hcur, hen]
+
 theorem bigSepL_take {Φ : Ino → IProp GF} {l : List Ino} {x : Ino} (hx : x ∈ l) :
     ([∗list] j ∈ l, Φ j) ⊢ Φ x ∗ [∗list] j ∈ l.erase x, Φ j :=
   (BigSepL.bigSepL_perm (List.perm_cons_erase hx)).1.trans BigSepL.bigSepL_cons.1

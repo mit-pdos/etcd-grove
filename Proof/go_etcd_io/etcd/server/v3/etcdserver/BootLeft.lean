@@ -62,6 +62,14 @@ def touchLeft (h : Fs.NamesH) : IProp GF :=
   iprop(⌜h.cur !! go!".touch" = none⌝ ∨
     ∃ i, ⌜h.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False)
 
+/-- (M5 (ii) option (B), 2026-12-11) **The probe name `.touch` after any crash**: `touchLeft`, or a directory. What a
+crash's durable tree gives where nothing excludes a directory at `.touch` (a born member's data and member directories,
+whose `.touch` claims no lend fact follows): `bootFs.restartDir`'s three cases, the directory one handled by Go as an
+error (`TouchDirAll`'s `IsDirWriteable` fails with `EISDIR`, `client/pkg/fileutil/fileutil.go:36-45`; `bootstrap`
+returns it, `server/etcdserver/bootstrap.go:64, :68`). -/
+def touchLeftD (h : Fs.NamesH) : IProp GF :=
+  iprop(touchLeft h ∨ ∃ J', ⌜h.cur !! go!".touch" = some (.dir J')⌝)
+
 /-- **The file of inode `i` at `member/snap/db`, as a crash inside first starts leaves it** (see the file header),
 given whole with every byte durable: an interrupted `init`'s bytes (`bbolt.initLeft`, which a writable `Open`
 initializes again), only before `wal.Create` (`blank = false`); or (hF0e S3d, 2026-12-06) at any `blank`, an

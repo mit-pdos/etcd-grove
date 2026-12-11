@@ -11,6 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAllTouchDir
 
 @[expose] public section
 
@@ -30,10 +31,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`TouchDirAll(lg, d)` on a restart's existing directory**: an error (printable), or the directory with `.touch`
-naming nothing and the above-root invariant. -/
+naming nothing and the above-root invariant. A `.touch` directory (M5 (ii) option (B), 2026-12-11) is the error arm
+(`fileutil.TouchDirAll.specTouchDir`, `hTD`: `IsDirWriteable`'s write of `.touch` fails with `EISDIR`). -/
 theorem bootFs.restartDir_touch
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hTD : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.specTouchDir (GF := GF) (hG := hG))
     (d : GoString) (lg : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         bootFs.restartDir d }}
@@ -48,10 +52,23 @@ theorem bootFs.restartDir_touch
     iexfalso; iexact Hd
   rw [backend.onFs_some hfs]
   icases Hd with ⟨%R, %J, %dq, %hJ, %qc, %hlen, #Hos, #Hsh, #Hab, Hp, Hperm, Hn, Ht⟩
-  ihave Ht : WalFs.tmpEnt (GF := GF) (hJ.cur !! go!".touch") $$ [Ht]
-  · icases Ht with (%h0 | ⟨%i, %h0, Ht⟩)
-    · rw [h0]; unfold WalFs.tmpEnt; iempintro
-    · rw [h0]; unfold WalFs.tmpEnt; iexact Ht
+  ihave Ht : iprop(WalFs.tmpEnt (GF := GF) (hJ.cur !! go!".touch") ∨
+      ∃ J', ⌜hJ.cur !! go!".touch" = some (.dir J')⌝) $$ [Ht]
+  · icases Ht with (%h0 | ⟨%i, %h0, Ht⟩ | ⟨%J', %h0⟩)
+    · ileft; rw [h0]; unfold WalFs.tmpEnt; iempintro
+    · ileft; rw [h0]; unfold WalFs.tmpEnt; iexact Ht
+    · iright; iexists J'; ipureintro; exact h0
+  icases Ht with (Ht | ⟨%J', %h0⟩)
+  rotate_left
+  · -- `.touch` a directory: the probe fails (`specTouchDir`)
+    have hT1 := hTD lg R d J J' dq qc (.only [go!".touch"]) 1 hJ hlen (by simp [Fs.NameSet.Mem]) h0
+    wp_apply hT1 $$ [Hp Hperm Hn] as %err ⟨%hne, #Hfe, -⟩
+    · iframe; iframe #
+    iapply HΦ
+    ileft
+    isplitr
+    · ipureintro; exact hne
+    iexact Hfe
   icases (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
   ihave #HL := osNamesLend_own (GF := GF) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
   -- (#92 item 7) the `.dir` arm's log bound: the trivial one (its commit bound is not used here)
