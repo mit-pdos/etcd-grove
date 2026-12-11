@@ -1784,9 +1784,11 @@ theorem dataBody_crash_firstLeft (Q : OsState → OsState → Prop) (L L' : Goos
   iexact Hr
 
 
-/-- `first`: route (A)'s claims (`crashRest_region'` over `dataClA`, the probes' files `touch_crash`), the `db` row
+/-- `first`: route (A)'s claims (`crashRest_region'` over `dataClW`, the probes' files `touch_crash`), the `db` row
 (`dbKeepF_crashD`) and, once `member/snap` is made, the snapshot directory's invariant (`snapDir_crash_law_holds`, from
-the handle `γps` pins). -/
+the handle `γps` pins). In the window (`w`, #92 7608694065: `member/snap` made, its invariant not yet allocated) the
+directory is rebuilt raw from the new generation's claims (`snapCrash.snapDirRawNA_fresh`, the body's whole-claim half
+giving its names, `dataWinH`), and the images' map never left `compX.unborn` (`dataSnaps_unbornLost` at `false`). -/
 theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   intro Q L L' D tt V' Js c cl g d hQ hfs hV2 hw hJs hlk hsd hfit hD
   have hfs0 := hfs
