@@ -36954,3 +36954,34 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `expiryEvK_of_commit`, `hinc`/`hgr` not started.
 - **Decision:** coordinator-E, #84 7615818946: **(P1)**. `Promote.spec` takes the server's update at its reading
   check; the exact text is to be drafted for E before any edit (not drafted yet: pg84 did step 3 only).
+
+## 2026-12-11 pg85 (S9): `closeOkK_of_seal`'s `hgr` at `Expired`'s grant arm needs a `Grant.spec`/`srvWg` text (the grant entry's reading against the grant stamp `τ0`)
+
+- **Spec:** S9's mint at the proposal (`EtcdServer__revokeExpiredLease.lean`, the committed `sorry` under `iintro %hS3`,
+  goal `promisesPastUpTo ρ.kv lid rq.leaseRevokeClaim`), through `closeOkK_of_seal` (`LeaseTimeGhost.lean`), whose
+  premise `hgr` is `□ ∀ τ0 t, id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t ={⊤∖promiseN}=∗ ⌜promiseUntilK τ0 t ≤ xs.E⌝` (every
+  promise of the grant path is bounded by the seal's entry `xs`). Texts involved: `lease.lessor.Grant.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Grant.lean:57`), `srvWg` (`LeaseTimeGhost.lean`, the server's `Wg`).
+- **Defect.** `Expired`'s sealed arm gives, for a segment that began with a grant, only `⌜x0.kind = .grant⌝ ∗ □
+  lessorWg γl id ε` (with `x0` the segment's first entry, `xs` its last; `x0.E ≤ xs.E` not checked here). `x0.E` is
+  the lessor's own reading at `Grant` plus the TTL. The grant stamp `τ0` (`γk.lt.gs`, carried by `srvWg`'s `∃ τ0, id
+  ↪[γk.lt.gs]□ τ0`) is a server-side real time, but no text relates it to `Grant`'s
+  reading: `Grant.spec` takes no `reachedBy`/real-time lower bound and its post says nothing of the entry's reading
+  (unlike `Promote.spec`'s `reachedBy X` and `X ≤ τs`), and `srvWg` names `τ0` with no relation to the lessor's entry.
+  So `promiseUntilK τ0 t ≤ xs.E` is not derivable (and `t` = the entry's TTL needs `ttlK`/`ttlRec` at `x0.t`, which
+  `ttlRec` gives).
+- **Proposed change (decision pending; texts to draft for E, not written):** (G1) `Grant.spec` takes `realTimeLb τ0`
+  (or `reachedBy τ0`, as `Promote.spec`) and its payload wand is `lessorWg γl id ε` given the entry's reading `≥ τ0`:
+  i.e. the lessor's `Wg` payload is applied to a lower bound the entry satisfies (`lessorWgAt γl id ε τ0`, sealed
+  under the lock with the grant entry: `x0.kind = .grant → τ0 + x0.t ≤ x0.E` in the anchor's units), and `Expired`'s
+  grant arm gives it; or (G2) `srvWg` carries the stamp's relation to the lessor's grant entry through a server-side
+  ghost written at the apply thread's `Grant` call (where the stamp is minted relative to `Grant` is to be
+  checked), needing `Grant.spec`'s post to name the entry it appended (`renewTok`-style
+  `grantTok γl id ε x0`). Both are `Grant.spec` texts. Rows: `Grant.spec`'s (to walk by full name), `srvWg` (premise
+  side through `srvWPins`).
+- **Also open (not texts yet):** `hinc` (`renewTok γl id ε n' x` impossible for `n' ≠ n`): a segment `n' < n` exists
+  only if `id` was granted twice in `ε`, which the KV's distinct grant ids exclude (`kvLeases_grant_fresh`,
+  `kvGrantIds_nodup`), but no text carries that to the lessor's segment index; and `D = γk.lt.D` for the promote arm
+  (`epochStart γl ε τs ms D`'s `D` against the server's): not attempted.
+- **Status:** stopped (pg85) before any edit for `hgr`; the commit's half (pg84) green.
+- **Decision:** pending.

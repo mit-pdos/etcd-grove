@@ -4910,3 +4910,32 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   pg58).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   moved within `revokeExpiredLease.lean`, now under `iintro %hS3`); the temporary one at `lessor__Promote.lean` off.
+
+## pg85 (2026-12-11, promise ghost session 85: S9 step 3 green (the commit's half of the expiry evidence); `hgr` stopped at a `Grant.spec`/`srvWg` text, ledger pg85)
+
+- **Read:** pg84.
+- **The red build fixed** (pg84's next step): `GrantFresh.kvLeases_revoked_gone` moved into `section defs` (it needs
+  `GooseSemantics`, through `kvModelSt`); its `by_contra` and `KVPropOff`'s `hc`'s replaced by
+  `Classical.byContradiction fun hn => …`; three more errors behind them: `KVPropOff`'s log lower bound from `srvRLog`
+  (an explicit `show srvRLog γ (L ++ [e]) ⊢ monoListLbOwn …` around `monoListLbOwn_get`: `IntoWand` does not unfold
+  `srvRLog`); `promiseClaim.law`, `promiseClaim_law_holds`, `expiryEvK_of_commit` moved to a section of their own,
+  `srvK`, without the lessor's `Assumptions` (`KVPropOff` has none; texts unchanged, they never used it);
+  `revokeExpiredLease`'s `ihave Hev … $$ [Hlc2 HGe]` (`HGe` was not passed in).
+- **Builds:** VM narrow green (`tmp/pg44/pg85-n4.log`; n1-n3 the errors above); cone against `6c46ad092b` green (104
+  leaves, `tmp/pg44/pg85-c1.log`), the temporary `sorry` toggled on for the build and off after; `etc/tier-check.py
+  --check` ok (191 known).
+- **Branches:** `lease-promise-ghost/2026-12-10` fast-forwarded to the WIP's head; the WIP branch
+  `lease-promise-ghost-s9-wip/2026-12-11` deleted (local and remote).
+- **Item 3 (pg82):** `hgr` stopped (ledger pg85, decision pending): `Expired`'s grant arm gives `⌜x0.kind = .grant⌝ ∗ □
+  lessorWg γl id ε` and nothing relates the grant stamp `τ0` (`srvWg`'s `∃ τ0, id ↪[γk.lt.gs]□ τ0`) to `Grant`'s
+  reading: `Grant.spec` takes no real-time lower bound (unlike `Promote.spec`'s `reachedBy X`). Options (G1) `Grant.spec`
+  takes `realTimeLb τ0` and its `Wg` payload names the bound, (G2) a server ghost at `Grant`'s call with a post naming the
+  appended entry; both `Grant.spec` texts. `hinc` (no second segment of `id` in `ε`: the KV's distinct grant ids, no
+  text carries them to the lessor's segment index) and `Expired`'s `D = γk.lt.D` noted, not attempted.
+- **Not started:** `promisesPastUpTo_mint` at the proposal (the committed `sorry` at `revokeExpiredLease.lean:213`,
+  `KV-DEP: §10 expiry evidence`), the `promoStartK` map (E's (P1), its `Promote.spec` text drafted by another session).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean`, under `iintro %hS3`, stays); the temporary one at `lessor__Promote.lean` off.
