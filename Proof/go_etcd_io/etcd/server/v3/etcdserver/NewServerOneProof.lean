@@ -136,8 +136,8 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl γa
     HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl Hmrb Hmto
     -- (the `cmp` removal's Stage A1) the auto-compactor off: a stop's image restarts with retention 0
-    -- (`bootContract`'s stopped case, Stage B′)
-    Hret0
+    -- (`bootContract`'s stopped case, Stage B′); the restart takes the compactor's slot (M6b-1 step 4)
+    (v3compactor.bootCfg_off _ _ _ Hret0)
     HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hfnc Hdwd Hbwb
   iapply h' $$ [-HΦ HR]

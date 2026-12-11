@@ -75,6 +75,8 @@ theorem NewStore.wp_proof
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -97,7 +99,7 @@ theorem NewStore.wp_proof
   obtain ⟨hcfg, hreach, hpend⟩ := Hpre
   -- the index's names; the storage at its image
   imod idxFresh_alloc (GF := GF) with ⟨%γi, Hifresh⟩
-  icases newStore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases newStore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B Pk σ.log σ.crev u γl γi
       $$ [$Hbpkg $Hsch $Hfor]
     with ⟨%bk, %r, %R, %Hb, Hrcpt, #Hrc, #Hsess, HbkT, HcrT, Himg, HndO, Hrg, Hreg, Hw1, Hw2,
@@ -119,7 +121,7 @@ theorem NewStore.wp_proof
     $$ [HbkT HcrT Himg Hrcpt HndO Hrg Hreg Hw1 Hw2 Hsr Hrts Hlrd Hro HLo Hifresh Hok0 Hctx]
     as %s ⟨%γ, %Hγ, #Hs, ⟨%rd, Hro, #Hrdc⟩, Hcok, #Hhk, ⟨%rv, %wv, HrvF, #HrvI, HwvF, #HwvI⟩,
       Hrds, #HcL, -, Hcl, -, HfsQ, Hwsd, Hfrag, Hret, #Hcp, #Hwreg, ⟨%pr, %hpr, Hnc⟩, HLo, HrB,
-      Hlc1⟩
+      Hlc1, HrevL⟩
   · iframe Hpkg Hzl Hle Hro Hifresh Hok0 Hsess HbkT HcrT Himg Hrcpt HndO Hrg Hreg Hw1 Hw2 Hsr Hrts
       Hlrd HLo Hctx
     isplitr
@@ -265,6 +267,8 @@ theorem NewStore.wp_proof
     ipureintro; exact hlp
   isplitl [Htks]
   · iunfold mvccReaders; iexact Htks
+  isplitl [HrevL]
+  · iunfold mvccRevLent; iexact HrevL
   iframe HLo Hrc Hres
   iexists rd
   iframe Hro

@@ -68,6 +68,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- **The image's leases at the mode** (`applySnapshot.specSnapM`'s `hnl`, both arms; auth-lease S3a, Draft rev 5 §5,
+frozen; M6b-6: named once for the two arms): with auth on, a key the image's history attaches to a lease attaches it
+to a live one of the mode's table (`keysLeasesLive`); off, the history attaches no lease to a key. -/
+abbrev snapImageLeasesOk (E : apply.AEnv GF) (γr : ReadNames) (A' : List EntryModel) : Prop :=
+  if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+    id ∈ (appliedTableM γr A').ids else mvcc.LogNoLease (kvModel γr.kv A')
+
 theorem kbP_mk (d : mvcc.KBReal) (a : backend.BNames) (b : Loc) (g : GName) :
     ({ d with γB := a, be := b, gx := g, cm := false } : mvcc.KBReal).P = d.P := rfl
 theorem kbgx_mk (d : mvcc.KBReal) (a : backend.BNames) (b : Loc) (g : GName) :

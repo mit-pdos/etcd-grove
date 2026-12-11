@@ -96,6 +96,8 @@ private theorem restore_of_storage
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -131,7 +133,7 @@ private theorem restore_of_storage
       □ (⧗ 1 ={⊤}=∗ backend.wbTok d'.γB) := by
   iintro ⟨#Hbpkg, #Hsch, Hfor⟩
   iunfold mvccStorageFor at Hfor
-  icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, -, -, #Hsup,
+  icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, -, -, #Hsup,
     Hopen⟩
   obtain ⟨hB, hP, hcm, himg, hlp⟩ := Hf
   subst hB
@@ -171,9 +173,9 @@ private theorem restore_of_storage
       unfold restoreFixM; simp [hcm]
     rw [hfx]
     iintro Hfix
-    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk' γ.bucket
-      (γ.withPhys p).idx r hsign $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfix $Hfv]
+      (γ.withPhys p).idx r hsign $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv]
     iapply HbkTR $$ %s %(γ.withPhys p)
     ipureintro; exact ⟨hp.1, hp.2, rfl⟩
   isplitr
@@ -240,6 +242,8 @@ theorem watchableStore.Restore.wp_api
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -307,7 +311,7 @@ theorem watchableStore.Restore.wp_api
     iexists o
     iframe Hfs Hsc Hstc Htok Hstop
   -- the new storage
-  icases restore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases restore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B' Pk' σ'.log σ'.crev u st (γ : StoreNames)
       $$ [$Hbpkg $Hspkg $Hfor]
     with ⟨%d', %r, %R, %Hb, #Hrc, #Hrc2, HbkT, HcrT, Himg, #HndO, Hrr, Hreg, Hsr, #Hwts',
@@ -538,6 +542,8 @@ theorem store.Restore.wp_api
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -605,7 +611,7 @@ theorem store.Restore.wp_api
     iexists o
     iframe Hfs Hsc Hstc Htok Hstop
   -- the new storage
-  icases restore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases restore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B' Pk' σ'.log σ'.crev u s (γ : StoreNames)
       $$ [$Hbpkg $Hspkg $Hfor]
     with ⟨%d', %r, %R, %Hb, #Hrc, #Hrc2, HbkT, HcrT, Himg, #HndO, Hrr, Hreg, Hsr, #Hwts',

@@ -8,6 +8,88 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: d4-hSC rmopt (C) revised: the backend mode's saved output is `dataOutw o cl.Out` at the open's names `o`, not `cl.Out`; `SrvLent.Out` replaced by a non-persistent `SrvLent.Bk` (the store's current open, with code's half of its retirement one-shot) (etcd-grove-d4 helpers rmopt and btfs3, branch `d4-hsc-rmopt/2026-12-11`; posted to E as #92 7617211485)
+
+- **Spec.** `SrvLent`, `srvSnapResL` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvLentMode.lean`), `srvLentOf`
+  (`.../SrvLentTie.lean`), `srvSnapBootL_of_M`/`isServerBuiltC_of_gapL` (`SnapOwnL.lean`, `AuthCompRowsL.lean`),
+  `srvSnapAppliedCrash` and `applySnapshot.specSnapM (some _)`'s crash pre (`SnapLiveDefs.lean`,
+  `Spec/.../EtcdServer__applySnapshot.lean`), `dataFloorDur.law` (`robust/DataFloorDurLaw.lean`); store side
+  (btfs3): `dataLiveH`, `dataCurO`, the body's run/live arms at the half, `dataLive_dur`'s pre. SpecPlan: none.
+- **Defect.** E's (C) (#92 7616738695) ties `srvSnapResL (some L)`'s `bModeGout` row to `L.Out := S.cl.Out`. The member's
+  backends are opened at `dataMdO o cl IC Out …` (`robust/DataRestartOpen.lean:63`), whose saved output is
+  `dataOutw o Out = dataRetired o ∨ Out` (`robust/DataRep.lean:650`), with `o` the open's names: `g.o` at the first
+  open, a fresh `m` at each live install (`ropen γo m` → `run true` at `m`, `robust/DataLive.lean` header). No fixed
+  `L.Out` agrees with it, and `bSynced`'s `□ (dataRetired o ∨ cl.Out D)` needs `dataRetired o` refuted, which only
+  the body's `dataLive o` did. A spec/proof gap, not an etcd bug: Go commits through the current backend
+  (`server.go:2144` at `ffcd2bf6`), which after a live install is the new open (`:1092` `SetBackend(newbe)`, after
+  `OpenSnapshotBackend`'s rename and `syncDir`, `storage/backend.go:71-77`), so the open is never retired at the commit.
+- **Change (before → after).** `SrvLent.Out : backend.Data → IProp GF` (E's (C)) becomes `SrvLent.Bk : backend.BNames →
+  Fs.Ino → IProp GF`; `srvSnapResL (some L)`'s row `L.Bk d.γB i`; at the member `Bk γB i := ∃ o gout, bModeGout γB
+  gout ∗ savedPredOwn gout DFrac.discard (dataOutw o S.cl.Out) ∗ dataLiveH o`. Producers: `srvSnapBootL_of_M` and
+  `isServerBuiltC_of_gapL` take it as a premise (NewServer's lent arm, from `dataRunC`'s half and KeepB's `cmtInvKc`);
+  `srvSnapAppliedCrash` gains it (from `dataOpenDone_step` and `dataLive_open`); `applySnapshot.specSnapM (some _)`'s
+  crash pre carries code's `dataLiveH n` into `dataLive_dur`. The law: premise `dataCurO g ph o ∗ bSynced γB D ∗
+  bModeTag γB (some i0) ∗ bModeGout γB gout ∗ savedPredOwn gout DFrac.discard (dataOutw o cl.Out)` in place of
+  `□ cl.Out D` and the phase condition, `dataCurO` returned (the `▷` handled in the store, no `DataCl` timeless field).
+  `rmOpt_of_floor` takes `SrvLentAt`'s index reader as a pure hypothesis (proof-internal).
+- **Decision:** approved, coordinator-E #92 7617223469 (the joint text posted as 7617211485).
+
+## 2026-12-11: d4-hSC rmopt: a lent start's supply of the snapshot's removal facts (`SrvLent.rmOpt (some L)`) is unprovable over today's texts: `srvRmSup`'s update has no crash token, `srvSnapResL (some L)` does not tie the backend mode's output to the store's `cl.Out`, and the supply cannot return the store's `dbIdxLb` (P15 (b) batch (A), (C), (D); etcd-grove-d4 helper rmopt, branch `d4-hsc-rmopt/2026-12-11`)
+
+- **Spec.** `srvRmSup` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRmSup.lean`, named by `EtcdServer.snapshot.spec`
+  and `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`), `SrvLent` and `srvSnapResL`
+  (`.../SrvLentMode.lean`), `srvLentOf` (`.../SrvLentTie.lean`). SpecPlan: names none of them (no divergence).
+- **Defect.** Discharging `SrvLent.rmOpt (some (srvLentOf RD S c0 s))` from the store's `dataFloorDur.law` fails at three
+  points. (A) The law opens `inv dataN` and, at `run true`, `inv cmtN`, whose crashed arms only `notCrashed` refutes;
+  `notCrashed` belongs to the state interpretation (Perennial `GooseLang/NotCrashed.lean`), so it is no resource row and
+  `srvRmSup`'s plain `={⊤}=∗` cannot use it. (C) The law needs `□ S.cl.Out D`; `srvKVSyncedAt` gives only `bSynced B.γB
+  D`, whose crash arm has an existential `Out` not tied to the store's (its plain arm is refuted by `srvStopChansM (some
+  i)`'s `bModeTag d.γB (some i)`). (D) The law returns `dbIdxLb c.γix ai`, which the lent `SaveSnap` needs, and the
+  supply's conclusion has no place for it. A spec/proof gap, not an etcd bug: Go commits first (`server.go:2144`
+  `s.KV().Commit()`), then `SaveSnap` and `Release` (`:2165`), at the fork `ffcd2bf6`.
+- **Evidence.** `/shared/tmp/etcd-grove-d4/hsc/p15-b-rmopt-texts.md`, `p15-b-draft.md` ("The batch for E");
+  `InvBackend.lean` `bSynced`, `bModeGout_savedPred_agree`.
+- **Change (before → after).** (A) `srvRmSup E ai Rm Rt := □ (srvKVSyncedAt E ai -∗ Rt ={⊤}=∗ Rt ∗ □ ∀ j, …)` becomes
+  `srvRmSup E ai Rm Sv Rt := □ (srvKVSyncedAt E ai -∗ Rt -∗ |NC={⊤}=> Rt ∗ Sv ai ∗ □ ∀ j, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm
+  j)` (with (D)'s `Sv`); the snapshot specs quantify `Sv` beside `Rm` and name `srvRmSup E ai Rm Sv Rt`. (C) `SrvLent`
+  gains a field `Out : backend.Data → IProp GF` (at the member `S.cl.Out`), and `srvSnapResL (some L)` the row `∃ gout,
+  backend.bModeGout d.γB gout ∗ savedPredOwn gout DFrac.discard L.Out`, produced from the commit invariant's persistent
+  parts at the lent start's open and at `applySnapshot`'s crash post. (D) `SrvLent` gains a field `Sv : w64 → IProp GF`
+  (at the member `dbIdxLb S.c.γix`), returned by the supply. The store's law is stated in
+  `robust/DataFloorDurLaw.lean` (`|NC={⊤}=>` form; the take ticket code's free half only, Option U having retired the
+  revival mark). A plain start supplies `Sv := fun _ => True`. No axiom names any of them.
+- **Decision:** approved, coordinator-E #92 7616738695 (the P15 (b) batch: (A)-(D), the law in its `|NC` form).
+
+## 2026-12-11: d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
+
+- **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
+  `snapshot.wp_proof`), `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+  (`.../EtcdServer__snapshotIfNeededAndCompactRaftLog.lean`, theorem `wp_proofBatch`). SpecPlan: its
+  `snapshotIfNeededAndCompactRaftLog` names no removal facts (no divergence).
+- **Defect.** Both take `srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai)` at entry: `Release`'s removal facts below `ai`
+  from a counter the caller raised before the call. At a plain start the server owns that counter (`snapRm_raise` in
+  `applyAll`). At a lent (crash-mode) start the facts are the data store's `dataRmG` (`L.Rm`, P17), whose counter `γrm`
+  stays at most the durable floor plus one (`dataFloorT`: `n ≤ x + 1`, `x ≤ x0 ≤ max c0 ai`): before the snapshot's own
+  commit nothing bounds the durable index by `ai`, so `applyAll.specBatch (some L)` cannot meet the premise once
+  `ai > c0 + 1`. A spec/proof gap, not an etcd bug: Go commits first (`server.go:2144` `s.KV().Commit()`, "guarantees
+  that Backend's consistent_index is >= index of last snapshot") and releases after (`:2165` `storage.Release`).
+- **Evidence.** `server.go` at the fork `ffcd2bf6`, `snapshot` (:2121-2173); `robust/DataRep.lean` `dataFloorT`,
+  `dataRmG`; #92 7615831282 (the gap), 7615873257 (E's ruling).
+- **Change (before → after).** In both specs `(γm : GName)` becomes `(Rm : w64 → IProp GF) (Rt : IProp GF)` and the
+  premise `srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai)` becomes `srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt`, the
+  post gaining `Rt` (`SnapRmSup.lean`): `srvSnapDirR` is `srvSnapDir` with the removal facts `Rm` exposed;
+  `srvRmSup E ai Rm Rt := □ (srvKVSyncedAt E ai -∗ Rt ={⊤}=∗ Rt ∗ □ ∀ j, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm j)`, the
+  witness `srvKVSyncedAt E ai` the commit's synced data `D` of the current backend `B` (`bSynced B.γB D`, `E.BkTie =
+  srvBkTie B`) storing a consistent index at least `ai` (`metaIs D (k, t)`, `ai ≤ k`; the commit's request is the
+  stored-index window's, `commitReqD_freeze`, closed at once by `unfreeze`). A premise weakened (the callee's
+  obligation grows: `snapshot.wp_proof` uses the supply between `Commit` and `Release`; it takes the hooks' specs and
+  `srvTermPos_of_cluster.law` as new callees). The plain caller (`applyAll.wp_proofBatch`) supplies it from its own
+  counter at `Rt := True` (`srvSnapDir_sup`); the lent one (`applyAll.wp_proofBatchL`) at `Rt` its ticket, from the
+  store's floor raise at the durable commit (P15 2+3 batch, a named hypothesis until it lands). No axiom reaches either
+  spec.
+- **Decision:** approved, coordinator-E #92 7615873257 (option (a)); the witness form fitted to the store's draft law
+  (`dataFloorDur.law`: `□ cl.Out D ∗ ⌜ai ≤ cl.idx D⌝`, design helper of the P15 batch).
+
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
@@ -32658,6 +32740,48 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `compK`'s `.crashed` `rows` carry `P.cl.RK κn ws.D` (M4); the `BtFData` instance's `S.Fx` carries the first open's
   one-shot re-key (Gap 2). Each shown discharged when its instance is built.
 - **Decision:** posted (#92 7613073300); E OK (#92 7613082197).
+## 2026-12-10 — `KV.Rev`/`KV.FirstRev` over `revRd γ rt` (the `Rev` right), for a graceful stop with the auto-compactor running (branch `robust-m6/2026-12-09`; coordinator-E #84 7554226631 route (a); approved, coordinator-E, #84 7580308647's reply 7580368226)
+
+- **Spec:** `KV.Rev.contract`, `KV.FirstRev.contract`, `New.spec`, `NewStore.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`),
+  new `mvccRevN`, `mvccRevTok`, `mvccRevLent`, `revRd`, laws `mvccRevTok_of`, `mvccRevTok_persistent`, `mvccRevLent_excl`
+  (SpecPlan `Api.lean:120-240, 340-360, 660-750`); `EtcdServer.Compact.spec`; the server's `srvCompactR`,
+  `srvStop.censusPart`/`census_readers`, `srvStop.scope`, `srvStopReq_intro`.
+- **Defect:** `KV.Rev.contract` takes a reader token (`mvccReaders γ 1`), which stands for a storage reader and is
+  what the stop's census needs back for `mvccClosed_rest.law`. The compactor holds one for life (`srvCompactR`),
+  so a graceful stop is proved only at `AutoCompactionRetention = 0` (`srvStop.scope`). Go's compactor outlives
+  `Cleanup` (`backend.Close` before `compactor.Stop`, which does not wait) and calls only `Rev()` and a non-physical
+  `Compact` (tail `Rev()`), which take `s.mu`, `s.revMu` and `readTx.mu` and read no storage.
+- **Evidence:** `nonissues/etcd-compactor-stopped-after-backend-close.md` (298/300 rounds in flight across Cleanup, no
+  panic); `kv_view.go:32-36`, `kvstore_txn.go:46-64`, `read_tx.go:130-131`; the census `StopApi.lean:169`.
+- **Change (before → after):** the contracts take `revRd γ rt` for every `rt` (`rt = false`: the old text); a store
+  gives `mvccRevLent γ false`, lent once as the persistent `mvccRevTok γ` under `ThreadBoundLe GF mvccRevN`. Realized
+  by a level-1 thread pool of the store's spare `s.mu`/`s.revMu` slots and a level-0 loan from the current backend's
+  `rdPool` (made a level-0 pool), with lock-only `readTx.RLock`/`RUnlock` specs; no constant moves.
+  **Deviations from SpecPlan:** `mvccClosed_rest.law` unchanged (main's `storageRest` is open shares only; the pool
+  holds none); no carved `kbBareSlot`s and no Restore swap: carving `mvccRevN` from mvcc's stock leaves the server
+  138 tokens short (`srvRevokePoolN + 2` = 268,435,457 > 268,435,319).
+  The server: `srvCompactR` holds `mvccRevTok`; the census keeps the compactor's token at any retention;
+  `srvStop.scope := ⌜ρ.rd.kv.au = false⌝`; `EtcdServer.Compact.spec` over `revRd E.γ rt`.
+- **Decision:** approved, coordinator-E, 7580308647's reply (#84 7580368226): (1) route (a) with pool option (ii) and `rdPool` at level 0; (2) the two SpecPlan departures (`mvccClosed_rest.law` unchanged; no carved slots, no Restore swap); (3) the moved tcb rows classified per row after the build, the claim-more rows to Frans through 03 before queueing.
+
+## 2026-12-10 — M6b-1 step 4: NewServerR/NewServerRAt take `v3compactor.bootCfg` (branch `robust-m6s4/2026-12-10`; approved, coordinator-E #84 7589908319)
+
+- **Spec:** `NewServer.specR` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean`) and its realization's statement
+  `NewServer.specRAt` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerRAt.lean`).
+- **Defect:** the graceful restart took `cfg.AutoCompactionRetention' = W64 0` (the `cmp` removal's Stage A: the restart
+  covered only a server with the auto-compactor off), while the first start (`NewServer.specG`) takes the compactor's slot
+  `v3compactor.bootCfg`. Since M6b-1 step 3 the stop takes its census at any retention, so the restriction was the restart's
+  alone.
+- **Evidence:** `NewServerR.lean`'s `num != 0` arm, dead until now, is proved as the first start's (`v3compactor.bootCfg_build`,
+  `v3compactor.New` in revision or periodic mode, the compactor's calls holding `srvCompactR` with the persistent `mvccRevTok`
+  lent after `mvcc.New`); the post is unchanged.
+- **Change (before → after):** `cfg.AutoCompactionRetention' = W64 0 →` → `v3compactor.bootCfg cfg.AutoCompactionMode'
+  cfg.AutoCompactionRetention' ρ.rd.kv.cret →` (strictly weaker premise: `v3compactor.bootCfg_off`); the docstring's scope "at
+  any compaction retention". The proofs take `mvccRevTok_of`/`mvccRevTok_persistent` and `EtcdServer.Compact.spec` as callees.
+  Callers discharge it from their retention-0 fact with `v3compactor.bootCfg_off` (`etcdstart/newServerMode`,
+  `NewServer.wp_proof_stopped`, which keeps `MemberDir.bootContract`'s `retention = 0` tie). Not changed: `NewServerCrash.spec`,
+  `MemberDir.bootContract`, `srvModeOk`, `srvMemberDir`.
+- **Decision:** approved, coordinator-E #84 7589908319.
 ### 2026-12-11 #92 D29 (d26b, hSC): D26 (2a) does not cover the not-born crash that loses a made snapshot directory
 - **Spec:** D26 route (b) part (2a) (#92 7609291060, approved with S1 by E 7610259402): `dataImgG` bare `cl.imgC`; the
   store's not-born rows keep `snapDirRaw … cl.imgC Rm` with the snapshot map's authority; `I_comp.proto`'s `.fresh` arm
@@ -33186,3 +33310,45 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `BtFData`, `bootFirstS`, `compK`, `compPK`, `CompP`, `memBootFK`, `specCaseComp`, `DataCl(F)` or `dataCodeF` (grep of
   every `axiom` in the tree, 2026-12-11).
 - **Decision:** lead posted (#92 7618316121); E OK (#92 7618348864); applied by the hSCF-glue helper, 2026-12-11.
+### 2026-12-11 #92 (H): `srvSnapRO`/`srvSnapROL` carry the configuration's fsync on (branch `d4-hsc-aasnap/2026-12-11`)
+
+- Specs: `srvSnapRO` (`SnapRO.lean`) and `srvSnapROL` (`SnapROL.lean`, the same text at any removal facts). Defect:
+  `applySnapshot.specSnapM (some _)`'s crash arm takes `hnf : cfg.UnsafeNoFsync' = false` (the crash-mode open of
+  `OpenSnapshotBackend`, which copies `s.Cfg`, server.go:1080 at the fork's `94728676f`, and opens the backend with the
+  config's `UnsafeNoFsync`, backend.go:78), at the configuration the bundle's rebuild row gives
+  (`srvCfgAddr s ↦□ {cfg with …}`). Nothing in `applyAll.specSnapM (some L)`'s pre fixes that field: the bundle's `cfg`
+  is existential under `□`, so no pure premise of the proof can name it (a pure `∀ cfg, …` is false). Evidence: the
+  rows of `isServerM`/`srvFieldsAtM`, `isServerApplyAll`, `srvSnapROL`, `srvLiveTkS`, `SrvLentAt`, none naming
+  `UnsafeNoFsync`. Change (A): the bundle's pure part gains `cfg.UnsafeNoFsync' = false` (last conjunct), discharged
+  by its three producers (`NewServer`, `NewServerR`, `NewServerLent`) from their `bootCfgOk` (InvBoot.lean:345, last
+  conjunct). Internal predicate; no trusted spec or axiom changed. Classification: spec gap, not an etcd bug.
+- **Decision:** coordinator-E #92 7615873257 (option (A)), relayed by the d4-hSC lead.
+
+## 2026-12-11 — integ: keepfix (c) step 2's rows carried into rmopt's lent arms of `applyAll.specSnapM`/`applySnapshot.specSnapM` (branch `d4-hsc-integ/2026-12-11`; coordinator-E #92 7618156959, awaiting ack)
+
+- **Spec:** `EtcdServer.applyAll.specSnapM (some L)` and `EtcdServer.applySnapshot.specSnapM (some _)` (rmopt's crash
+  arms, M6b-6, E #92 7608759900).
+- **Defect:** rmopt split both specs into a `none` and a `some _` arm before cindex2's keepfix (c) step 2 (2026-12-10)
+  added the raft-term mirror's facts to them; the merge of the two lines left the `some _` arms without them, and `run`'s
+  loop needs `srvRtMirror` at every mode. A proof gap of the merge, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** server/etcdserver/server.go:1080 (`applySnapshot`'s `OpenSnapshotBackend`, which opens
+  the received db at the mirror's raft term, `SetRaftTerm` before it as at the plain arm).
+- **Change:** the `some _` arms gain the plain arm's rows: `applyAll`'s pre `□ srvRtMirror γr.raft.raft.cl γ.m0.1 γn.t0
+  rtm` and post `srvRtMirror γr.raft.raft.cl γ'.m0.1 γn.t0 (rtMax rtm rt)`; `applySnapshot`'s pre `□ srvRtCert
+  γr.raft.raft.cl sv.Metadata'.Index' rt ∗ □ rkCert γr.raft.raft.cl (metaRaftTermOf D)`. Proof: ApplyAllSnapCrash ports
+  ApplyAllSnap's derivation (`srvRtMirror_step`/`_swap`, `srvRtCert_of_cov`, the image's third certificate row).
+- **Decision:** lead OK; E notified (#92 7618156959), awaiting ack.
+
+## 2026-12-11 — integ: D28 (1) C5's shot moved off the open-in-flight witness `dataROpenW` onto the restart's `dataROpenWS`; the live install's open takes none (branch `d4-hsc-integ/2026-12-11`; coordinator-E #92 7618379473, E OK 7618405276)
+
+- **Spec:** `dataROpenW` (DataRestartOpen), `dataLiveOpenGlue`/`dataLive_open`'s pre (DataLive), new `dataROpenWS`.
+- **Defect:** C5 (#92 7613082197) put `dataUkShot g` in `dataROpenW` and in the live open's pre. The live install
+  (rmopt's M6b-6 `dataLiveRecOpen`) has no shot: a generation can be born unshot (first payload ∅ or unkeyed,
+  `dataKBLeftU`'s second arm, BtFOpenC:155), so the live open's witness was unbuildable. A proof gap of the merge of the
+  two lines, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** server/etcdserver/server.go:1080, server/storage/backend.go:71 (rename), :78
+  (`OpenBackend`): the live install's open; bootstrap's restart open unchanged.
+- **Change:** `dataROpenW` loses `dataUkShot g`; `dataROpenWS := dataROpenW ∗ dataUkShot g` at every restart-path use
+  (`dataQu0`, `dataQc0`, the recovery's `Qu`/`Qc`, `dataKeptK`, …: unchanged up to unfolding); the live open's pre
+  loses the shot (weaker pre, weaker witness; `dataPostRunL` dropped it).
+- **Decision:** E OK (#92 7618405276; posted as 7618379473).

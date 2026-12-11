@@ -616,7 +616,7 @@ backend_VerifyBackendConsistency: verify_Verify
 # rewired), no longer the trust boundary
 MemoryStorage__CreateSnapshot: @
 verifyConsistentIndexIsLatest: verify_Verify SnapshotMetadata__GetIndex
-EtcdServer__snapshot: EtcdServer__Logger EtcdServer__MemberID types_ID__String EtcdServer__KV =mvcc.api.mvccApi_shapes_law MemoryStorage__CreateSnapshot errors_Is consistentIndex__ConsistentIndex verifyConsistentIndexIsLatest SnapshotMetadata__GetIndex zap_Logger__Info zap_Uint64 zap_String zap_Bool
+EtcdServer__snapshot: EtcdServer__Logger EtcdServer__MemberID types_ID__String EtcdServer__KV =mvcc.api.mvccApi_shapes_law MemoryStorage__CreateSnapshot errors_Is consistentIndex__ConsistentIndex verifyConsistentIndexIsLatest SnapshotMetadata__GetIndex zap_Logger__Info zap_Uint64 zap_String zap_Bool storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =srvTermPos_of_cluster_holds
 # (2026-10-26) translated and proved: the compaction over raft's `MemoryStorage.Compact` (linked
 # in raft's Link)
 MemoryStorage__Compact: @
