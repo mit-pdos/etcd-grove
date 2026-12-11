@@ -940,7 +940,7 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
   -- the `db` entry: at rest, or in the removal window (the unlink kept or lost)
   ihave Hdb : iprop(∃ (hsX : NamesH) (o : Option backend.Data), ⌜V'.now.entry js go!"db" = hsX.cur !! go!"db" ∧
       (o = none ∨ o = d.db)⌝ ∗ dataSnapDbIdle L hsX blank o) $$ [Hwin Hdbi]
-  · icases Hwin with (%hw0 | %hw1)
+  · icases Hwin with (⟨%hw0, -⟩ | ⟨%hw1, -⟩)
     · obtain ⟨e, -⟩ := hw0
       iexists hs0, a.db
       isplitr
@@ -1109,7 +1109,7 @@ theorem dataFirstU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdb, Hsnaps, Hauth⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdb, Hsnaps, Hauth, -⟩
   obtain ⟨ha, hft, -, hmk⟩ := htie
   have had : a.db = d.db := by rcases ha with rfl | ⟨-, rfl⟩ <;> rfl
   iunfold dataDirsFU at Hdirs

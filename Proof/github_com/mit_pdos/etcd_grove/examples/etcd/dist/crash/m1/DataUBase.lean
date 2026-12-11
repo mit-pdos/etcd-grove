@@ -61,11 +61,13 @@ structure DataGU where
   γct : GName
   γfin : GName
   γrm : GName
+  /-- (D3-9) `removeBackendDurably`'s window flag (`dataWinU`). -/
+  γwin : GName
   R : Fs.Roots
 
 /-- The names as a list (for their encoding). -/
 def DataGU.toList (g : DataGU) : List GName :=
-  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm]
+  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm, g.γwin]
 
 theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) (hR : g.R = g'.R) : g = g' := by
   cases g; cases g'; simp_all [DataGU.toList]

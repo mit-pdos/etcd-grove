@@ -60,12 +60,12 @@ theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (i
   have hgg := gnAt_agree hg hg'
   subst hgg
   iunfold dataCodePreU at Hpre
-  icases Hpre with ⟨(⟨%x, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  icases Hpre with ⟨(⟨%x, Hfx⟩ | Hfs), Hfin, Hct, Hrm, Hwc⟩
   · -- the `dataDirs` arm: the row names `member/snap` (the snapshotter's pin), then the arm's triple
-    iapply (dataRemoveFxPin_wp hspec c img g γd cfg hdd x γk Q) $$ [Hfx Hau]
-    · iframe Hpkg Hz Hs Hpin Hfx Hau
+    iapply (dataRemoveFxPin_wp hspec c img g γd cfg hdd x γk Q) $$ [Hfx Hwc Hau]
+    · iframe Hpkg Hz Hs Hpin Hfx Hwc Hau
     · inext
-      iintro %err ⟨%he, ⟨%x', Hfx'⟩, HQ⟩
+      iintro %err ⟨%he, ⟨%x', Hfx'⟩, Hwc, HQ⟩
       iapply HΦ
       isplitr; · ipureintro; exact he
       iframe HQ Hsnap
@@ -74,13 +74,13 @@ theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (i
       isplitr; · ipureintro; exact hg
       iframe Hs
       iunfold dataCodePreU
-      iframe Hfin Hct Hrm
+      iframe Hfin Hct Hrm Hwc
       ileft; iexists x'; iexact Hfx'
   · -- the spine arm
-    iapply (dataRemoveFS_wp hspec c img g γd γk cfg hdd Q) $$ [Hfs Hau]
-    · iframe Hpkg Hz Hs Hpin Hfs Hau
+    iapply (dataRemoveFS_wp hspec c img g γd γk cfg hdd Q) $$ [Hfs Hwc Hau]
+    · iframe Hpkg Hz Hs Hpin Hfs Hwc Hau
     · inext
-      iintro %err ⟨%he, Hfs', HQ⟩
+      iintro %err ⟨%he, Hfs', Hwc, HQ⟩
       iapply HΦ
       isplitr; · ipureintro; exact he
       iframe HQ Hsnap
@@ -89,7 +89,7 @@ theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (i
       isplitr; · ipureintro; exact hg
       iframe Hs
       iunfold dataCodePreU
-      iframe Hfin Hct Hrm
+      iframe Hfin Hct Hrm Hwc
       iright; iexact Hfs'
 
 end top
