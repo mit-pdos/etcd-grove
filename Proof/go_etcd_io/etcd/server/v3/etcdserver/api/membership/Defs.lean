@@ -175,13 +175,26 @@ def membership.ownMember (m : Loc) : IProp GF :=
 def membership.membersAt (sl : GoSlice) (ms : List Loc) : IProp GF :=
   iprop(sl ↦* ms ∗ [∗list] m ∈ ms, membership.ownMember m)
 
-/-- The local member's entry (persistent): `c.localID` holds `lid`, read-only (`SetID` writes it
-at bootstrap, before the cluster is shared), and the members map `ms` has an entry for it. -/
-def membership.rcLocalIn (c : Loc) (ms : GMap w64 Loc) : IProp GF :=
-  iprop(∃ lid : w64, membership.rcLocalIDAddr c ↦□ lid ∗ ⌜ms !! lid ≠ none⌝)
+/-- **The local member `lid` in the cluster** (pure; F12 F-1, E1′, 2026-12-10, coordinator-E #84 7593848300,
+`notes/specs-only/ledger.md`): in the members map `ms`, or a member of the cluster's URL map `U` (a boot
+member: `U` is fixed when the mutex is made, at a restart the boot log's members' URLs) never removed (`rm`).
+Go's restart from an image inside the bootstrap batch loads only the first boot members (`Recover`), and the
+replay of the rest of the batch adds the others, the local one among them; until then it is absent from the
+map (the fork's `IsLocalMemberLearner` answers `false` for it). Until 2026-12-10: `ms !! lid ≠ none`. -/
+def membership.localIn (U : w64 → Option (List GoString)) (lid : w64) (ms : GMap w64 Loc)
+    (rm : GMap w64 Bool) : Prop :=
+  ms !! lid ≠ none ∨ (U lid ≠ none ∧ rm !! lid = none)
 
-instance membership.rcLocalIn_persistent (c : Loc) (ms : GMap w64 Loc) :
-    Persistent (membership.rcLocalIn (GF := GF) c ms) := by
+/-- The local member's entry (persistent): `c.localID` holds `lid`, read-only (`SetID` writes it
+at bootstrap, before the cluster is shared), and (F12 F-1, 2026-12-10) it is in the cluster
+(`localIn`: in the members map `ms`, or a boot member of `U` not in the removed map `rm`). -/
+def membership.rcLocalIn (c : Loc) (U : w64 → Option (List GoString)) (ms : GMap w64 Loc)
+    (rm : GMap w64 Bool) : IProp GF :=
+  iprop(∃ lid : w64, membership.rcLocalIDAddr c ↦□ lid ∗ ⌜membership.localIn U lid ms rm⌝)
+
+instance membership.rcLocalIn_persistent (c : Loc) (U : w64 → Option (List GoString))
+    (ms : GMap w64 Loc) (rm : GMap w64 Bool) :
+    Persistent (membership.rcLocalIn (GF := GF) c U ms rm) := by
   unfold membership.rcLocalIn; infer_instance
 
 /-- **The cluster `c`'s version slot at the ghost name `γcv`** (prove-ps2-bootstage1, 2026-11-23, #34
@@ -229,6 +242,15 @@ theorem membership.memUrlsOk_self (mem : GMap w64 apply.MemberM) :
   intro k mm h
   simp [membership.memUrls, h]
 
+/-- (F12 F-1, 2026-12-10) A member of `mem` is a member of its URL map (`bootstrappedCluster.Finalize.spec`'s
+restart premise at `memUrls mem`). -/
+theorem membership.memUrls_ne_none (mem : GMap w64 apply.MemberM) (k : w64) (h : (mem !! k).isSome) :
+    membership.memUrls mem k ≠ none := by
+  unfold membership.memUrls
+  cases hm : mem !! k with
+  | none => rw [hm] at h; simp at h
+  | some mm => simp
+
 /-- The lock invariant's pure part: the members map's size bound, and (T4, 2026-12-05) the URL clause
 (`memUrlsOk`). -/
 def membership.memSzOk (U : w64 → Option (List GoString)) (ms : GMap w64 Loc)
@@ -275,8 +297,8 @@ theorem membership.allVoters_delete (mem : GMap w64 apply.MemberM) (id : w64)
 /-- What `c`'s mutex guards (of it, what `Members`, `IsLocalMemberLearner` and `IsIDRemoved`
 read): the members map, its members (since D43 M5b, 2026-10-26, half of the map and of each member,
 `memAt`: the apply thread's `clusterMem` holds the other half, which its writers combine with this
-one under the lock; owned whole until then), the local member among them (`rcLocalIn`:
-`membership.localKept`); and (D21 M2, 2026-10-19) the removed members' map, empty: a static
+one under the lock; owned whole until then), the local member among them or (F12 F-1, 2026-12-10) a boot member
+not yet added (`rcLocalIn`: `membership.localKept`); and (D21 M2, 2026-10-19) the removed members' map, empty: a static
 cluster booted once removes none (`removed`'s writers, `RemoveMember` and `UnsafeLoad` from
 `Recover` -- a restart or an applied snapshot -- are outside the run; `NewClusterFromURLsMap`
 makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`); and (#85, 2026-12-04)
@@ -285,7 +307,7 @@ the downgrade slot (`rcDgSlot c`); and (T4, 2026-12-05) the members' peer URLs `
 def membership.rcLockInv (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜membership.memSzOk U ms mem⌝ ∗ ⌜membership.allVoters mem⌝ ∗
-    membership.rcLocalIn c ms ∗
+    membership.rcLocalIn c U ms ∅ ∗
     ∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVerSlot c γcv ∗ membership.rcDgSlot c)
 
@@ -358,7 +380,11 @@ entry). In general etcd the local member is removed when the server applies its 
 which it stops (`issues/etcd-unary-interceptor-learner-removed.md`: the server's unary
 interceptor's `IsMemberExist(MemberID()) && IsLearner()` races with that removal); that run is
 outside this model. The same fact as `isRaftCluster c` (`localKept_of_isRaftCluster`), named for
-the specs that rely on it (`EtcdServer.IsLearner`'s and the interceptors'). -/
+the specs that rely on it (`EtcdServer.IsLearner`'s and the interceptors'). (F12 F-1, 2026-12-10, ledger) At a
+restart inside the bootstrap batch the local member is absent until the replay applies its boot entry: the
+lock invariant then keeps it a boot member never removed (`localIn`), and the fork's `IsLocalMemberLearner`
+answers `false` for it rather than panic (upstream panics: `issues/etcd-unary-interceptor-learner-removed.md`,
+second trigger). -/
 def membership.localKept (c : Loc) : IProp GF := membership.isRaftCluster c
 
 instance membership.localKept_persistent (c : Loc) :
@@ -404,10 +430,11 @@ instance membership.isRaftClusterG_persistent (c : Loc) (RM : membership.RcSide 
     Persistent (membership.isRaftClusterG (GF := GF) c RM) := by
   unfold membership.isRaftClusterG; infer_instance
 
-/-- The static side condition: the local member in the map, the removed map empty, (#84 (ii),
-2026-12-05) every member a voter. -/
-def membership.rcStatic : membership.RcSide GF :=
-  fun lid ms mem rm => iprop(⌜ms !! lid ≠ none ∧ rm = ∅ ∧ membership.allVoters mem⌝)
+/-- The static side condition at the URL map `U`: the local member in the map or (F12 F-1, 2026-12-10)
+a boot member of `U` never removed (`localIn`), the removed map empty, (#84 (ii), 2026-12-05) every
+member a voter. -/
+def membership.rcStatic (U : w64 → Option (List GoString)) : membership.RcSide GF :=
+  fun lid ms mem rm => iprop(⌜membership.localIn U lid ms rm ∧ rm = ∅ ∧ membership.allVoters mem⌝)
 
 /-- The dynamic side condition: the removed map, half of it the apply thread's
 (`membership.rcRemovedOwn`), which `RemoveMember` extends. -/
@@ -420,7 +447,7 @@ def membership.rcRemovedOwn (γ : GName) (rm : GMap w64 Bool) : IProp GF :=
 
 /-- `rcLockInv` is the static instance. -/
 theorem membership.rcLockInv_static (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) :
-    membership.rcLockInv (GF := GF) c γcv U ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv U := by
+    membership.rcLockInv (GF := GF) c γcv U ⊣⊢ membership.rcLockInvG c (membership.rcStatic U) γcv U := by
   unfold membership.rcLockInv membership.rcLockInvG membership.rcStatic membership.rcLocalIn
   constructor
   · iintro ⟨%ms, %mem, Hmems, %Hsz, %Hv, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
@@ -447,7 +474,7 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) (U : w64 → Option
 
 /-- `isRaftCluster` is the static instance. -/
 theorem membership.isRaftClusterU_static (c : Loc) (U : w64 → Option (List GoString)) :
-    membership.isRaftClusterU (GF := GF) c U ⊣⊢ membership.isRaftClusterGU c membership.rcStatic U := by
+    membership.isRaftClusterU (GF := GF) c U ⊣⊢ membership.isRaftClusterGU c (membership.rcStatic U) U := by
   unfold membership.isRaftClusterU membership.isRaftClusterV membership.isRaftClusterGU
   constructor
   · iintro ⟨%γcv, H⟩
@@ -459,10 +486,11 @@ theorem membership.isRaftClusterU_static (c : Loc) (U : w64 → Option (List GoS
     rw [(membership.rcLockInv_static c γcv U).to_eq]
     iexact H
 
-/-- `isRaftCluster` is the static instance. -/
+/-- `isRaftCluster` is the static instance (at its URL map `U`, F12 F-1). -/
 theorem membership.isRaftCluster_static (c : Loc) :
-    membership.isRaftCluster (GF := GF) c ⊣⊢ membership.isRaftClusterG c membership.rcStatic := by
-  unfold membership.isRaftCluster membership.isRaftClusterG
+    membership.isRaftCluster (GF := GF) c ⊣⊢
+      ∃ U, membership.isRaftClusterGU c (membership.rcStatic U) U := by
+  unfold membership.isRaftCluster
   constructor
   · iintro ⟨%U, H⟩
     iexists U
@@ -472,6 +500,16 @@ theorem membership.isRaftCluster_static (c : Loc) :
     iexists U
     rw [(membership.isRaftClusterU_static c U).to_eq]
     iexact H
+
+/-- `isRaftCluster` gives the general form at the static side condition of some URL map (F12 F-1). -/
+theorem membership.isRaftCluster_staticG (c : Loc) :
+    membership.isRaftCluster (GF := GF) c ⊢ ∃ U, membership.isRaftClusterG c (membership.rcStatic U) := by
+  iintro H
+  ihave ⟨%U, H⟩ := (membership.isRaftCluster_static c).1 $$ H
+  iexists U
+  unfold membership.isRaftClusterG
+  iexists U
+  iexact H
 
 /-- **The version slot at boot** (#34 stage 1, I2): `NewCluster`'s literal leaves `c.version` nil;
 a fresh ghost variable at `false` makes the slot, and (AR-8) the apply thread's half of it. -/
@@ -522,7 +560,7 @@ all voters (`bootGo.memberOf`'s). -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
     (U : w64 → Option (List GoString)) (rp : Loc) (hsz : membership.memSzOk U ms mem)
     (hv : membership.allVoters mem) :
-    membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
+    membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c U ms ∅ ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
     |==> ∃ γcv : GName, membership.rcLockInv c γcv U ∗ ghostVar γcv (1 : Qp).half false := by

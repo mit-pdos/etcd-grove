@@ -293,17 +293,16 @@ theorem bootSaved_peerURLs (P : List EntryM) :
     | none => simpa using ih
     | some cc => simp [membership.ccMemberAt, ih]
 
-/-- **One boot entry**: its `AddNode` validates and saves its member. -/
-theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.RestM)
-    (h : bootInv ps P r) (hty : e.Type' = W32 1) (hidx : 0 < uint.Z e.Index')
-    (cc : ConfChangeM) (hd : ccDecodeV1 e.Data' = some cc) (hok : ccAddOk (GMap.listToSet ps) cc)
+/-- **A boot entry's `AddNode` validates** against the buckets after the boot entries before it (`bootInv`'s
+bucket half; F12 (A2), 2026-12-10: out of `boot_step`, for `restModelAt_catch`). -/
+theorem boot_valid (ps : List w64) (P : List EntryM) (r : apply.RestM)
+    (h : bootInv ps P r) (cc : ConfChangeM) (hok : ccAddOk (GMap.listToSet ps) cc)
     (hnew : cc.nodeId ∉ (bootSaved P).map (·.id)) (hndP : ((bootSaved P).map (·.id)).Nodup)
     (hu : ∀ mm ∈ bootSaved P, ∀ u ∈ mm.peerURLs, utf8Valid u)
     (hdisj : ∀ mm ∈ bootSaved P, ∀ u ∈ mm.peerURLs, u ∉ (membership.ccMemberOf cc.context).peerURLs) :
-    bootInv ps (P ++ [e]) (restEntry (W64 0) (EntryModel.ofM e) r) := by
-  obtain ⟨hm, hb, hrm⟩ := h
-  obtain ⟨hty0, hin, hctx, hl⟩ := hok
-  have hin' : cc.nodeId ∈ ps := (GMap.elem_of_list_to_set _ _).1 hin
+    membership.ccValidOn r.bk cc = true := by
+  obtain ⟨-, hb, hrm⟩ := h
+  obtain ⟨hty0, -, hctx, -⟩ := hok
   -- the members read decode to the saved ones, none removed
   obtain ⟨-, hmems⟩ := membership.membersOf_decode_holds (r.bk.lookup go!"members")
     (r.bk.lookup go!"members_removed") (bootSaved P) [] hb hndP
@@ -327,6 +326,20 @@ theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.Rest
     · rw [hmems] at hk
       obtain ⟨mm, hf, rfl⟩ := Option.map_eq_some_iff.1 hk
       exact hdisj mm (List.mem_of_find?_eq_some hf) u hupus hu'
+  exact hvalid
+
+/-- **One boot entry**: its `AddNode` validates and saves its member. -/
+theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.RestM)
+    (h : bootInv ps P r) (hty : e.Type' = W32 1) (hidx : 0 < uint.Z e.Index')
+    (cc : ConfChangeM) (hd : ccDecodeV1 e.Data' = some cc) (hok : ccAddOk (GMap.listToSet ps) cc)
+    (hnew : cc.nodeId ∉ (bootSaved P).map (·.id)) (hndP : ((bootSaved P).map (·.id)).Nodup)
+    (hu : ∀ mm ∈ bootSaved P, ∀ u ∈ mm.peerURLs, utf8Valid u)
+    (hdisj : ∀ mm ∈ bootSaved P, ∀ u ∈ mm.peerURLs, u ∉ (membership.ccMemberOf cc.context).peerURLs) :
+    bootInv ps (P ++ [e]) (restEntry (W64 0) (EntryModel.ofM e) r) := by
+  have hvalid := boot_valid ps P r h cc hok hnew hndP hu hdisj
+  obtain ⟨hm, hb, hrm⟩ := h
+  obtain ⟨hty0, hin, -, hl⟩ := hok
+  have hin' : cc.nodeId ∈ ps := (GMap.elem_of_list_to_set _ _).1 hin
   have htyne : (EntryModel.ofM e).typ ≠ W32 0 := by
     simp only [EntryModel.ofM, hty]; decide
   have hv3 : decide (uint.Z (W64 0) < uint.Z (EntryModel.ofM e).index) = true := by

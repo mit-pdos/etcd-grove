@@ -99,6 +99,32 @@ def etcdAuthenticateSpecMd (γa : auth.AuthNames) :
     GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
   etcdAuthenticateSpecWMd γa
 
+/-- **`etcdAuthenticateSpecWMd`, the continuation also told that the reply's token has a positive index**
+(`auth.tokIdxPos t`: `<prefix>.<index>`, index ≥ 1; #84 part 2 authnPos A′, 2026-12-08): what the member's handler
+gives (`etcd_authenticateHandlerOkMdP`), a token `Authenticate` assigns being at its entry's consistent index. -/
+def etcdAuthenticateSpecWPMd (γa : auth.AuthNames) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
+    ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗
+      ⌜auth.tokIdxPos t⌝ -∗ Φ t)
+
+/-- `etcdAuthenticateSpecWPMd` at the messages' models. -/
+def etcdAuthenticateSpecPMd (γa : auth.AuthNames) :
+    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+  etcdAuthenticateSpecWPMd γa
+
+/-- The positive-index spec is the plain one's, at a continuation that ignores the index. -/
+theorem etcdAuthenticateSpecWMd_P (γa : auth.AuthNames) (md : GrpcMd) (m : GoString × GoString)
+    (Φ : GoString → IProp GF) (Ψe : GoString → IProp GF) :
+    etcdAuthenticateSpecWMd γa md m Φ Ψe ⊢ etcdAuthenticateSpecWPMd γa md m Φ Ψe := by
+  unfold etcdAuthenticateSpecWMd etcdAuthenticateSpecWPMd
+  iintro ⟨#HΨ, H⟩
+  isplitr
+  · iexact HΨ
+  iintro %t Hi Hp %-
+  iapply H $$ %t Hi Hp
+
 end proofs
 
 end client

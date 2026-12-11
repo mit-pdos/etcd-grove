@@ -100,7 +100,8 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0⌝ ∗
         (ciApplying ci m.index m.term ∗
           ⌜m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
-            uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝) ∗
+            uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+          ⌜uint.Z (ciEff γ st.k) + 1 = uint.Z m.index ∧ 1 ≤ uint.Z (ciEff γ st.k)⌝) ∗
         srvTokRights E (ciEff γ st.k) ∗
         -- (keepfix (c) step 2, 2026-12-10) the mirror certified for the entry (the batch's cover,
         -- `srvRtCov`): the triple the hook and the deferred `SetConsistentIndex` store (`srvCITriple`)

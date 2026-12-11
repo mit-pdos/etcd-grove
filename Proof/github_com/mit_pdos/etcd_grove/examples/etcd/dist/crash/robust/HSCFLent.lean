@@ -21,6 +21,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompLendFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFCreateUpd
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFDataDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartComp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentSpec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerFreshRows
@@ -65,7 +66,43 @@ abbrev btfSnapDirF.law (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG
     (γt : GName) (d' : DataAbs) (i0 : Fs.Ino) (h : WalH etcdDistGF), dc.dd = cfg.DataDir' →
     dataHalfK cfg.DataDir' ∗ S.Qk cfg dc cl g γt d' i0 ∗ S.Fr cfg dc cl g γt ⊢ |={⊤}=>
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗ RD ∗ Qs i0 h
+      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+      -- (#92 P17 route (A), interim until P21) the snapshot map `NewServer.specLent`'s `snapDir_init` takes, which
+      -- `bootFirstS`'s post no longer hands out; P21 replaces this row by the store's `snapHandle`
+      ghostMapAuth dc.γd 1 (∅ : GMap w64 Unit) ∗ RD ∗ Qs i0 h
+
+/-- (#92 P13, 7608547864, D13) **The open's certificate law at the data side's create mode, at the member's client
+`cl` and cluster `clr`** (`bootFirstS`'s pre row, which was `BtFData.ok.hIc` at every client: false at `cl.IC :=
+False`). A law on the one client `cl` of the member, discharged by `btfIcF_of_client` from the client's law at its
+payload, the row the restart contract takes (`BootRestartComp`'s pre). -/
+abbrev btfIcF.law (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
+    (cl : DataCl etcdDistGF) (clr : Cluster) : Prop :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (g : DataG) (γt : GName),
+    ⊢ □ ∀ i0 : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt).at i0)
+
+/-- (#92 P13) **`btfIcF.law`'s discharge**: at the data side's create mode `btfMf` (the instance's `mf`), from the
+client's certificate law at its payload `cl.KBc` (the crash mode over `cl.KBc` at the create open's saved predicates,
+the form `BootRestartComp`'s pre takes), through `dataIcLaw`. -/
+theorem btfIcF_of_client (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
+    (cl : DataCl etcdDistGF) (clr : Cluster)
+    (hmf : ∀ cfg dc g γt, BtFData.mf (hG := ⟨G, atCtx L⟩) S cfg dc cl g γt = btfMf (hG := ⟨G, atCtx L⟩) cfg dc cl g γt)
+    (hc : ∀ (P : backend.BParams) (g : DataG), ⊢ (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      iprop(□ ∀ i : Fs.Ino, bootIcLaw clr P (.crash i cl.KBc cl.IC cl.Out g.γfic g.γfout g.γfo rfl cl.hKBt)))) :
+    btfIcF.law L S cl clr := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro cfg dc g γt
+  rw [hmf]
+  unfold btfMf
+  iapply dataIcLaw
+  iapply (hc _ g)
+
+/-- (#92 P20, 7608759900, D20) **`bootFirstS`'s pre-birth premise at M5's client class**: at a client whose class is
+the pre-images (`cl.C.preCreate := bkPreImage`, M5's), the premise is `id`. -/
+theorem btfPreCreate_of_eq (cl : DataCl etcdDistGF)
+    (h : cl.C.preCreate = Perennial.EtcdGrove.bkImage.bkPreImage) :
+    ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D := by
+  rw [h]; exact fun _ hD => hD
 
 /-- The lent rows at S0's slot: the data side's `RD`, `Qs` and the member's id and directory; the vacancy's arm is
 the slot's arm mark (P12). -/
@@ -90,7 +127,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     (hSD : btfSnapDirF.law L S RD Qs)
     (C : MemberCl) (id0 : w64) (dd0 : GoString) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (hwalA : ∀ a : WalA etcdDistGF, (a.r, a.jr) ∈ a.R → a.dir = srvWalDirOf dd0 → walA L a)
-    (N : CompN) (cl : DataCl etcdDistGF) (n : CompRN etcdDistGF) (rows : ImgRowsK etcdDistGF)
+    (N : CompN) (cl : DataClF etcdDistGF)
+    -- (#92 P13) the open's certificate law at the member's client and cluster (`btfIcF_of_client`)
+    (hIc : btfIcF.law L S (cl.at N.γkb) C.γ.cl)
+    -- (#92 P20) the client's pre-birth class contains the pre-images (`btfPreCreate_of_eq` at M5's)
+    (hPCi : ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D)
+    (n : CompRN etcdDistGF) (rows : ImgRowsK etcdDistGF)
     (Bt : IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (cs : List (List w8)) :
@@ -108,7 +150,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   simp only at hid hdd
   subst hid hdd
   iunfold compKCtx at Hctx
-  icases Hctx with ⟨%γt, %γtw, %γtm, #Hds, #Hws, #Hai, #Hmi, #Hsk⟩
+  icases Hctx with ⟨%hslC, %γt, %γtw, %γtm, #Hds, #Hws, #Hai, #Hmi, #Hsk⟩
   icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
   obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
@@ -128,13 +170,17 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   -- the member fact at the store's payload (`memberInvX`, the data side's `Pm`), and `Create`'s accessor
-  ihave #Hpmx : memberInvX (compWalLife N.γwf n.γbn n.γpn n.g.γwt) cl.C N.c n.g n.γnm n.γhw n.γds $$ []
+  ihave #Hpmx : memberInvX (compWalLife N.γwf n.γbn n.γpn n.g.γwt) (cl.at N.γkb) N.c n.g n.γnm n.γhw n.γds $$ []
   · iunfold memberInvX
-    iexists C, id, N.γwf, γtm, n.γrl
+    iexists C, id, N.γwf, γtm, n.γrl, cl.KBshot N.γkb
+    isplitr
+    · ipureintro; exact ⟨cl.hKSt N.γkb, cl.KBreset N.γkb, cl.KBshoot N.γkb⟩
     isplitr
     · ipureintro; rw [hbn, hpn]
     iexact Hmi
   ihave #Hcu := dataCreateUpdX _ _ _ _ _ _ _ $$ Hpmx
+  -- (#92 KBshoot) the member's shot at `Create`'s end, from the same fact
+  ihave #Hsh := dataCreateShootX _ _ _ _ _ _ _ $$ Hpmx
   -- the generation runs: code's writer at the fresh phase, its creation token and arm mark
   iapply (wp_notCrashed_acc (G := HeapGS.goose_globalGS) (L := HeapGS.goose_localGS) _ _ rfl)
   iintro Hnc
@@ -156,15 +202,14 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
           walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
-          (∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
-          (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
+          (∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Eb := iprop(True)
       x := x
       Qr := fun h => s0PhL L n x h
       Qa := fun _ νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)
-      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
-          ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
+      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
+          walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
       RD := RD
       Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) }
   have h' := hNS cfg U γ id cs ρ E₀ Nb (fun _ => srvFloorFact E₀) γn dir N.c.γd m γl γa R K
@@ -178,13 +223,16 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       HIr⟩ HΦ'
     iunfold bootFirstS at Hbf
     ihave Htr := Hbf $$ %n.a %(compWalLife N.γwf n.γbn n.γpn n.g.γwt) %n.γw %n.γk %n.γhw %n.γhw2 %n.γnm %n.γds %γtw
-      %w %N.c %cl %n.g %γt %Lk %Ir
+      %w %N.c %(cl.at N.γkb) %n.g %γt %Lk %Ir
     ispecialize Htr $$ %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hidr, hune, hplain, hfips, hinit, hvs, hbl, hmb,
       Nat.le_trans Hbnd (by decide), Nat.le_trans Hrb (by decide), hidg, hcs, hdirg, hadir, Hdwd, hNdd,
-      fun _ => inferInstance, hext, hjd, hsl⟩)
+      fun _ => inferInstance, hext, hjd, hsl, hPCi⟩)
+    have hIc' := hIc cfg N.c n.g γt
+    rw [← hcl] at hIc'
+    ihave #Hic := hIc'
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
-      iframe; iframe Hzlg Hro Hai Hcu Hpmx Hds Htp Hws
+      iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic
       isplitr
       · iexact Hfg'
       isplitr
@@ -192,12 +240,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       iexists H; iexact Hbn
     iapply HΦ'
     iframe HR'
-    icases Hpost with ⟨Htok', (%Herr | ⟨%Herr, %i0, %h, Hok, %hh, Hcre, Hqk, Hfr, Hsd⟩)⟩
+    icases Hpost with ⟨Htok', (%Herr | ⟨%Herr, %i0, %h, Hok, %hh, Hcre, Hqk, Hfr⟩)⟩
     · iframe Htok'; ileft; iframe %Herr
     · iframe Htok'; iright; isplitr; · ipureintro; exact Herr
       iexists i0, h
       simp only [K]
-      iframe Hok Hqk Hfr Hsd Hph'
+      iframe Hok Hqk Hfr Hph'
       isplitr
       · ipureintro; exact hh
       iExactEq Hcre; rfl
@@ -206,14 +254,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       rnFreshLendK γ id h K.x (fun _ => iprop(True)) (K.Qr h) (K.Qa h) ∗ K.Qk i0 h) $$ []
   · iintro %i0 %h HQb
     simp only [K, walCreatedS]
-    icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, ⟨%γd', %hsl', Hgm⟩, Hph⟩
-    have hγd : γd' = N.c.γd := by rw [hsl] at hsl'; exact (Option.some.inj hsl').symm
-    subst hγd
-    ihave Hlnd := compLend C id walA L N n cl.C γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
+    icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, Hph⟩
+    ihave Hlnd := compLend C id walA L N n cl.C ((cl.at N.γkb).KBnone) (cl.KBshot N.γkb) γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
       $$ Hsk Hmi Hws [Hph]
     · unfold s0PhL; iframe Hph Hhs
     imodintro
-    iframe Hlnd Hqk Hfr Hgm Hhs
+    iframe Hlnd Hqk Hfr Hhs
     ipureintro; exact hh
   -- the snapshot directory's law at the kit (`btfSnapDirF.law`)
   ihave Hsdir : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
@@ -222,8 +268,8 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) $$ []
   · iintro %i0 %h ⟨Hdh, HQk⟩
     simp only [K]
-    icases HQk with ⟨⟨%d', Hqk⟩, Hfr, Hgm, #Hhs, %hh⟩
-    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hrd, Hqs⟩
+    icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
+    imod (hSD cfg N.c (cl.at N.γkb) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hgm, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr
     imodintro
     iframe Hso Hsf Hgm Hrd Hqs Hhs

@@ -250,6 +250,9 @@ theorem EtcdServer.applyAll.wp_proofBatch
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok
+      -- (authnPos P2) the applied index at most the consistent index: `ai = |A| ≤ |ghostOf rp A| ≤ g ≤ ciEff`
+      (by have h1 := hGl A; have : 0 ≤ uint.Z γr.raft.ai0 := by word
+          omega)
       (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE
     (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1

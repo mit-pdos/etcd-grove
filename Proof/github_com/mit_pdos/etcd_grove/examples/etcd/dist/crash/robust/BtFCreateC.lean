@@ -74,6 +74,16 @@ abbrev btfSlotAcc (a : WalA GF) (γhw : GName) : IProp GF :=
       ∀ h : WalH GF, ⌜h.toWalA = a⌝ -∗ walHdlS γhw h -∗ srvWalKeep h -∗ walHistH h [] true ={Ei,
         WalFs.walAuMask \ ↑walStoreN}=∗ emp)
 
+/-- (#92 P24′ re-scope, KBshoot; coordinator-E #92 7609354561) **The member's shot at `Create`'s end**: given the
+handle's first one-shot shot at some `h` (`walHdlS γhw h`, which `Create`'s end commit makes, wal.go:269, after
+`Fsync(pdir)`) and `notCrashed` (given back), at the mask the end commit runs at (`walAuMask` less the store's
+`walStoreN`). Its provider (`dataCreateShootX`, from the member's fact `memberInvX`) moves the member invariant's
+unsaved tie from its unnamed-window disjunct (`phaseOk C .none b ∗ KBn`) to `walCreated γhw ∗ KBs`
+(`DataClF.KBshoot`), so that a later commit of the backend past `phaseOk .none` keeps the tie. Persistent. -/
+abbrev btfCreShoot (γhw : GName) : IProp GF :=
+  iprop(□ ∀ h : WalH GF, walHdlS γhw h -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    |={WalFs.walAuMask \ ↑walStoreN}=> notCrashed (hC := hG.goose_localGS.goose_crashGS))
+
 /-- **What `Create`'s end leaves code** once the slot has taken the created WAL's keep and history (P2; `walCreatedF`
 less what `btfSlotAcc` takes back): the one-shot shot at `h` and code's half of the abstract state at `made md [] 0`. -/
 def walCreatedS (γw γhw : GName) (h : WalH GF) (md : WalMeta) : IProp GF :=
@@ -230,14 +240,14 @@ theorem walStoreF_createEndA (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ 
     (⊢ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ Q w)) tok -∗
       walAreaInv a -∗
       walRWF γw γk γhw γhw2 (.made (walMetaEnc id cid) [] 0) (some (i, false, (id, cid))) -∗
-      btfSlotAcc a γhw -∗
+      btfSlotAcc a γhw -∗ btfCreShoot γhw -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) }> @ WalFs.walAuMask, ∅
         <{ walHistH h [] true,
           COMM (notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walCreatedS γw γhw h (walMetaEnc id cid)) }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨ha, hinc, hmd⟩ := hh
-  iintro #Hinv #Hai Hw Hacc Hnc
+  iintro #Hinv #Hai Hw Hacc #Hsh Hnc
   icases (walRWF_some γw γk γhw γhw2 _ i false (id, cid)).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
@@ -307,6 +317,8 @@ theorem walStoreF_createEndA (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ 
     ihave Hkeep := srvWalKeep_of_area h a ha $$ [Hai Ht]
     · iframe Hai Ht
     imod Hback $$ %h %ha HS Hkeep HH with -
+    -- (#92 KBshoot) the member's tie moves to the shot side, the handle shot
+    imod Hsh $$ %h HS Hnc with Hnc
     imod Hclose $$ [Hw' HQ Hq2f Hk2] with -
     · inext; ileft; iexists WalAbs.made (walMetaEnc id cid) [] 0
       simp only []
@@ -340,16 +352,17 @@ what code keeps of the created WAL (`walCreatedS`). -/
 theorem walCreateUsFA (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γhw2 γnm γds γtw : GName)
     (w0 : WalAbs) (hw0 : w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0) (i : Nat) (ic : w64 × w64) (id cid : w64) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
-      walAreaInv a ∗ walRWF γw γk γhw γhw2 w0 (some (i, true, ic)) ∗ btfCreUpd X ∗ btfSlotAcc a γhw ⊢
+      walAreaInv a ∗ walRWF γw γk γhw γhw2 w0 (some (i, true, ic)) ∗ btfCreUpd X ∗ btfSlotAcc a γhw ∗
+      btfCreShoot γhw ⊢
     wal.createUs a id cid
       (fun i' => walRWF γw γk γhw γhw2 (.made (walMetaEnc id cid) [] 0) (some (i', false, (id, cid))))
       (fun h => walCreatedS γw γhw h (walMetaEnc id cid)) := by
-  iintro ⟨#Hs, #Hai, Hw, #Hu, Hq⟩
+  iintro ⟨#Hs, #Hai, Hw, #Hu, Hq, #Hsh⟩
   unfold wal.createUs
   isplitl [Hw]
   · iapply (walStoreF_renameC a X (token γtw) γw γk γhw γhw2 γnm γds hw0 i ic id cid) $$ Hs Hw Hu
   · iintro %i' %h %hh HQ1 Hnc
-    iapply (walStoreF_createEndA a X (token γtw) γw γk γhw γhw2 γnm γds id cid i' h hh) $$ Hs Hai HQ1 Hq Hnc
+    iapply (walStoreF_createEndA a X (token γtw) γw γk γhw γhw2 γnm γds id cid i' h hh) $$ Hs Hai HQ1 Hq Hsh Hnc
 
 end proof
 

@@ -1941,44 +1941,62 @@ theorem bModeGout_savedPred_agree (γ : BNames) (gout gout' : GName) (Out Out' :
   iapply saved_pred_agree gout DFrac.discard DFrac.discard Out Out' D $$ Hs Hs'
 
 /-- (T1, B4-R R4 point 3, 2026-12-05) **The crash record's token at the fraction `dq`, with the value `b`** (the name
-`gk` in the tag's value): a `Bool` `dghostVar`, `false` while the record is the backend's, `true` (discarded) once
-the crash-mode `Close` handed the record to bbolt (`recClosed`). -/
-def recTokD (γ : BNames) (dq : DFrac) (b : Bool) : IProp GF :=
+`gk` in the tag's value): an `Option Data` `dghostVar`, `none` while the record is the backend's, `some C`
+(discarded) once the crash-mode `Close` handed the record to bbolt at the data `C` (`recClosedAt`). (B1, H7-D10e
+2026-12-09, ledger "T+B1": was a `Bool`, `true` at `Close`; the closed data recorded, so that a taker of the
+closed file knows it is the data `Close` reported, `cmtKc_takeAt`.) -/
+def recTokD (γ : BNames) (dq : DFrac) (b : Option Data) : IProp GF :=
   iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic gout : GName),
     dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
     dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName) ∗ dghostVar gk dq b)
 
-instance recTokD_timeless (γ : BNames) (dq : DFrac) (b : Bool) : Timeless (recTokD (GF := GF) γ dq b) := by
+instance recTokD_timeless (γ : BNames) (dq : DFrac) (b : Option Data) : Timeless (recTokD (GF := GF) γ dq b) := by
   unfold recTokD; infer_instance
 
 /-- (G1 (β); T1, 2026-12-05: half of a `Bool` token) **The crash record's token** (the stop's half): in crash mode the
 commit invariant holds the whole token while the backend runs (`recTokF`), the stopping commit keeps one half beside
 the record and hands out the other (`stopOutM`), and `Close`, holding it, joins the two at its commit and discards
 them at `true` (`recClosed`). -/
-def recTok (γ : BNames) : IProp GF := recTokD γ (DFrac.own (1 : Qp).half) false
+def recTok (γ : BNames) : IProp GF := recTokD γ (DFrac.own (1 : Qp).half) none
 
 instance recTok_timeless (γ : BNames) : Timeless (recTok (GF := GF) γ) := by
   unfold recTok; infer_instance
 
 /-- (T1) **The crash record's whole token** (the running backend's commit invariant). -/
-def recTokF (γ : BNames) : IProp GF := recTokD γ (DFrac.own 1) false
+def recTokF (γ : BNames) : IProp GF := recTokD γ (DFrac.own 1) none
 
 instance recTokF_timeless (γ : BNames) : Timeless (recTokF (GF := GF) γ) := by
   unfold recTokF; infer_instance
 
-/-- (T1, 2026-12-05) **The crash-mode `Close` committed** (persistent): the record's token discarded at `true`, at
-`Close`'s commit point, where the record went to bbolt and the durable file it left joined the commit invariant's
-stopped side (`cmtBodyK`). With it a taker refutes the running and the stopped-unclosed sides (`cmtKc_take`). -/
-def recClosed (γ : BNames) : IProp GF := recTokD γ DFrac.discard true
+/-- (B1, H7-D10e 2026-12-09) **The crash-mode `Close` committed at the data `C`** (persistent): the record's token
+discarded at `some C`, at `Close`'s commit point, where the record (at `C`) went to bbolt and the durable file it
+left (holding `C`) joined the commit invariant's stopped side (`cmtBodyK`). -/
+def recClosedAt (γ : BNames) (C : Data) : IProp GF := recTokD γ DFrac.discard (some C)
+
+instance recClosedAt_timeless (γ : BNames) (C : Data) : Timeless (recClosedAt (GF := GF) γ C) := by
+  unfold recClosedAt; infer_instance
+
+instance recClosedAt_persistent (γ : BNames) (C : Data) : Persistent (recClosedAt (GF := GF) γ C) := by
+  unfold recClosedAt recTokD; infer_instance
+
+/-- (T1, 2026-12-05) **The crash-mode `Close` committed** (persistent), at some data (`recClosedAt`). With it a taker
+refutes the running and the stopped-unclosed sides (`cmtKc_take`). -/
+def recClosed (γ : BNames) : IProp GF := iprop(∃ C : Data, recClosedAt γ C)
 
 instance recClosed_timeless (γ : BNames) : Timeless (recClosed (GF := GF) γ) := by
   unfold recClosed; infer_instance
 
 instance recClosed_persistent (γ : BNames) : Persistent (recClosed (GF := GF) γ) := by
-  unfold recClosed recTokD; infer_instance
+  unfold recClosed; infer_instance
+
+theorem recClosed_of_at (γ : BNames) (C : Data) : recClosedAt (GF := GF) γ C ⊢ recClosed γ := by
+  unfold recClosed
+  iintro H
+  iexists C
+  iexact H
 
 /-- Two shares of the token agree, their fractions compose. -/
-theorem recTokD_valid (γ : BNames) (dq dq' : DFrac) (b b' : Bool) :
+theorem recTokD_valid (γ : BNames) (dq dq' : DFrac) (b b' : Option Data) :
     recTokD (GF := GF) γ dq b ∗ recTokD γ dq' b' ⊢ ⌜✓ (dq • dq') ∧ b = b'⌝ := by
   unfold recTokD
   iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, %gout, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', %gout', #Hn', #Ht', Hk'⟩⟩
@@ -1994,31 +2012,39 @@ theorem recTokD_valid (γ : BNames) (dq dq' : DFrac) (b b' : Bool) :
 theorem recTok_recTokF (γ : BNames) : recTok (GF := GF) γ ∗ recTokF γ ⊢ False := by
   unfold recTok recTokF
   iintro ⟨H1, H2⟩
-  ihave %Hv := recTokD_valid γ (DFrac.own 1) (DFrac.own (1 : Qp).half) false false $$ [$H2 $H1]
+  ihave %Hv := recTokD_valid γ (DFrac.own 1) (DFrac.own (1 : Qp).half) (none : Option Data) (none : Option Data) $$ [$H2 $H1]
   exfalso
   exact absurd Hv.1 (dfrac_own_one_op_invalid _)
 
 /-- The stop's half and the closed witness exclude each other. -/
 theorem recTok_recClosed (γ : BNames) : recTok (GF := GF) γ ∗ recClosed γ ⊢ False := by
-  unfold recTok recClosed
-  iintro H
-  ihave %Hv := recTokD_valid γ _ _ false true $$ H
+  unfold recTok recClosed recClosedAt
+  iintro ⟨H1, %C, H2⟩
+  ihave %Hv := recTokD_valid γ (DFrac.own (1 : Qp).half) DFrac.discard (none : Option Data) (some C) $$ [$H1 $H2]
   exfalso
-  exact absurd Hv.2 (by decide)
+  exact absurd Hv.2 (by simp)
 
 /-- The whole token and the closed witness exclude each other. -/
 theorem recTokF_recClosed (γ : BNames) : recTokF (GF := GF) γ ∗ recClosed γ ⊢ False := by
-  unfold recTokF recClosed
-  iintro H
-  ihave %Hv := recTokD_valid γ _ _ false true $$ H
+  unfold recTokF recClosed recClosedAt
+  iintro ⟨H1, %C, H2⟩
+  ihave %Hv := recTokD_valid γ (DFrac.own 1) DFrac.discard (none : Option Data) (some C) $$ [$H1 $H2]
   exfalso
-  exact absurd Hv.2 (by decide)
+  exact absurd Hv.2 (by simp)
+
+/-- (B1) Two closed witnesses agree on the data. -/
+theorem recClosedAt_agree (γ : BNames) (C C' : Data) : recClosedAt (GF := GF) γ C ∗ recClosedAt γ C' ⊢ ⌜C = C'⌝ := by
+  unfold recClosedAt
+  iintro H
+  ihave %Hv := recTokD_valid γ DFrac.discard DFrac.discard (some C) (some C') $$ H
+  ipureintro
+  exact Option.some.inj Hv.2
 
 /-- The whole token is the stop's two halves. -/
 theorem recTokF_halves (γ : BNames) : recTokF (GF := GF) γ ⊢ recTok γ ∗ recTok γ := by
   unfold recTokF recTok recTokD
   iintro ⟨%gm, %gc, %gt, %t, %gk, %gic, %gout, #Hn, #Ht, Hk⟩
-  have h := dghostVar_split (GF := GF) gk false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+  have h := dghostVar_split (GF := GF) gk (none : Option Data) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
   rw [DFrac.op_own, Qp.half_add_half] at h
   icases h $$ Hk with ⟨Hk1, Hk2⟩
   isplitl [Hk1]
@@ -2027,9 +2053,10 @@ theorem recTokF_halves (γ : BNames) : recTokF (GF := GF) γ ⊢ recTok γ ∗ r
   · iexists gm, gc, gt, t, gk, gic, gout
     iframe Hn Ht Hk2
 
-/-- (T1) **`Close`'s commit**: the stop's two halves, flipped to `true` and discarded, give the closed witness. -/
-theorem recTok_close (γ : BNames) : recTok (GF := GF) γ ∗ recTok γ ⊢ |==> recClosed γ := by
-  unfold recTok recClosed recTokD
+/-- (T1; B1, 2026-12-09) **`Close`'s commit at the data `C`**: the stop's two halves, set to `some C` and discarded,
+give the closed witness at `C`. -/
+theorem recTok_closeAt (γ : BNames) (C : Data) : recTok (GF := GF) γ ∗ recTok γ ⊢ |==> recClosedAt γ C := by
+  unfold recTok recClosedAt recTokD
   iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, %gout, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', %gout', #Hn', #Ht', Hk'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
@@ -2037,8 +2064,8 @@ theorem recTok_close (γ : BNames) : recTok (GF := GF) γ ∗ recTok γ ⊢ |==>
   icombine Ht Ht' gives %Hag'
   simp only [Prod.mk.injEq] at Hag'
   obtain ⟨-, -, rfl, -, -⟩ := Hag'
-  imod dghostVar_update_halves true gk false false $$ Hk Hk' with ⟨Hk, -⟩
-  imod dghostVar_persist gk (1 : Qp).half true $$ Hk with #Hk
+  imod dghostVar_update_halves (some C) gk (none : Option Data) none $$ Hk Hk' with ⟨Hk, -⟩
+  imod dghostVar_persist gk (1 : Qp).half (some C) $$ Hk with #Hk
   imodintro
   iexists gm, gc, gt, t, gk, gic, gout
   iframe Hn Ht Hk
@@ -2296,13 +2323,14 @@ def BModeF.at : BModeF hlc GF → Fs.Ino → BMode hlc GF
 the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or the backend stopped, the record
 kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload and the durable
 file `Close` left, at the payload's committed data (K-20, option (a) decided by etcd-grove-03: a crash after `Close`
-finds the file here; the closer gets only the inode, `bClosedM`). -/
+finds the file here; the closer gets only the inode, `bClosedM`). (B1, H7-D10e 2026-12-09) The closed side at the
+data `Dn` `Close` recorded (`recClosedAt γ Dn`): the file and payload left there are at `Dn`. -/
 def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (γt : GName) : IProp GF :=
   iprop((∃ Dc Dl : Data, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
       cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨
     (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn ∗ recTok γ) ∨
-      (recClosed γ ∗ ((∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn) ∨ token γt)))))
+      (∃ Dn : Data, recClosedAt γ Dn ∗ ((∃ Dl : Data, dbFileDurC i0 Dn ∗ KB Dl Dn) ∨ token γt)))))
 
 /-- **The commit invariant in crash mode** (K-10, 2026-12-03): the content, or the crashed side `crashed ∗ token γt`
 (`srvKeepInv`'s P4-4 option 1): the generation's crash handler, which holds `token γt`, takes the content and closes
@@ -2455,6 +2483,15 @@ def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF
 instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
     Persistent (isBackend γ P W Pk b) := by
   unfold isBackend isBackendX; infer_instance
+
+/-- (#89 step 1, 2026-12-10) **A backend's metrics invariant** (`metricsInv`, what `Size` reads). -/
+theorem metricsInv_of_isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
+    isBackend γ P W Pk b ⊢ metricsInv b := by
+  iintro #Hb
+  iunfold isBackend at Hb
+  iunfold isBackendX at Hb
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
+  iexact Hm
 
 /-- (Sweep repairs 1, B4) **A backend's `ETCD_VERIFY` off** (what the lock checks and
 `VerifyBackendConsistency` take). -/

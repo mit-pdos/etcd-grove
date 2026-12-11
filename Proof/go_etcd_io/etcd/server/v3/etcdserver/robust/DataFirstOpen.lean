@@ -4,7 +4,7 @@
 existing backend file (the torn `haveWAL` path's `bootstrapBackend(cfg, true)`, `btfTornOpen.law`), on the data store's
 side (ledger "the first start's torn open lend"):
 
-* the open's mode `dataMdG` (the store's payload `dataKB g cl` at the store's `cl.IC`/`cl.Out`, `g.γfic`/`g.γfout`),
+* the open's mode `dataMdG` (the store's payload `dataKB g.o cl` at the store's `cl.IC`/`cl.Out`, `g.γfic`/`g.γfout`),
   on both the create and the torn path: (D10, H7-D10e 2026-12-09, ledger "D10") the payload's step and sync laws are
   the client's (`dataKBStep_holds`), so the torn path needs no mode of its own (the frozen payload `dataKBT`, its
   `dataTornMd` and the unstatable `btfTornIc.law` are deleted);
@@ -175,7 +175,7 @@ def dataFOpenIn (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : Data
 def dataFOpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs)
     (x : Fs.Ino × DirCl × DataSub × backend.Data) (J i0 : Fs.Ino) (D0 : backend.Data) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.opened, J, i0) ∗
-    ghostVar g.γdr (1 : Qp).half x ∗ dataPinK g.γpr (i0, D0, g.γfo))
+    ghostVar g.γdr (1 : Qp).half x ∗ dataPinK g.γpr (i0, D0, g.γfo, g.o))
 
 /-- **The first open's update output** (`newFileM`'s `Qc`): the witness and the update's quarter of the claim. -/
 def dataFQu0 (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs)
@@ -328,7 +328,7 @@ sibling): code's side `dataFOpenIn` gives the store's update at the store's payl
 body at `.first` at `d` (the view's halves agree) with its row state at code's `x` (so its snapshot directory is code's
 `J` and its claim's history code's); the row's file at the non-empty `D0` (`dataFirstTie`) is the file `i0` the claim
 names (`dbTie` at the claim's coherence) and is lent settled (`dbKeepFS_lendC`), with the body's half of the claim
-joined to code's quarter, and the payload `dataKB g cl D0 D0` (the lifecycle's `dataKBLeft` at `D0`, `γdb` whole set
+joined to code's quarter, and the payload `dataKB g.o cl D0 D0` (the lifecycle's `dataKBLeft` at `D0`, `γdb` whole set
 to `(D0, D0)`, the open's constants `γdt` at `(0, D0)` split between its tie and the body: D10). The abort puts the row back at `.first`; the commit registers the record (a credit),
 moves the views to `.opened`, shoots the one-shot `γk` at `i0`, and closes the body at `.opened` with the bound raised
 to code's committed `n'` (every write of `db` below it: the name pending at `i0` for every crash, `dataDbOpened`). -/
@@ -339,7 +339,8 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ y : Option (Nat × Nat × Fs.Ino) × Fs.Ino, y.2 = i0 → dataFQu0 c cl g γt d x J i0 D0 y ⊢ Qu y) :
     dataFOpenIn c cl g γt d x J0 i1 ⊢
-      dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKB g cl) cl.IC cl.Out g.γfic g.γfout g.γfo Qu (dataFPn J) := by
+      dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKB g.o cl) (dataICw g.o cl.IC) (dataOutw g.o cl.Out) g.γfic g.γfout g.γfo Qu
+        (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
   haveI hneF : FsNoErrAll := by
@@ -384,7 +385,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   subst hph
   isimp only [dataBodyAt] at Hbody
   icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
-    Hsnaps, %p, Hdb, %w, Hdt⟩ | HL)
+    Hsnaps, %p, Hdb, %w, Hdt, Hlv⟩ | HL)
   rotate_left
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
@@ -412,7 +413,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   rotate_left
   · iexfalso; ipureintro; rw [hwin.1] at hdb; cases hdb
   iunfold dataKBLeft at HKL
-  icases HKL with (%he | ⟨%Dk, %hk, HKc⟩)
+  icases HKL with (⟨%he, -⟩ | ⟨%Dk, %hk, HKc⟩)
   · iexfalso; ipureintro; simp only [hdb, Option.getD_some] at he; exact hne he
   have hDk : Dk = D0 := by rw [hdb] at hk; exact (Option.some.inj hk).symm
   subst Dk
@@ -444,7 +445,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     · simp only [bbolt.openFileC, hi]
       iunfold bbolt.fileHoldsMDurCI
       ileft; iexact Hf
-    iapply dataKB_intro g cl xf D0 hxD0
+    iapply dataKB_intro g.o cl xf D0 hxD0
     iframe Hdb HKc Hdt2
   iframe Hnc
   isplit
@@ -457,8 +458,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       · iexact Hf
       · iexfalso; ipureintro; exact hne he
     imod Hback $$ Hf with Hkf
-    iunfold dataKB at HK
-    icases HK with ⟨Hdb, HKc, HT⟩
+    icases dataKB_live g.o cl D0 D0 $$ [$Hlv $HK] with ⟨Hlv, Hdb, HKc, HT⟩
     iunfold dataKBTie at HT
     icases HT with ⟨%w2, Hw2, -⟩
     icases ghostVar_agree g.γdt _ _ _ _ $$ Hdt1 Hw2 with %hw2
@@ -467,7 +467,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     · iframe Hdt1 Hw2
     imod Hmcl with -
     icases (h34 h0).1 $$ Hn with ⟨Hn2, Hq⟩
-    imod Hclose $$ [Hw Hfr HKc Hwt Hfl Hcd Hcm Hn2 Hcn Hdr2 Hkf Hγk Hvb Hsnaps Hdb Hdt] with -
+    imod Hclose $$ [Hw Hfr HKc Hwt Hfl Hcd Hcm Hn2 Hcn Hdr2 Hkf Hγk Hvb Hsnaps Hdb Hdt Hlv] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.first
       isimp only [dataBodyAt]
       ileft
@@ -498,7 +498,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         iexists Jv, iv; iexact Hvb
       iframe Hsnaps
       iexists ((D0, D0) : backend.Data × backend.Data); iframe Hdb
-      iexists ((xf, D0) : Nat × backend.Data); iexact Hdt
+      iexists ((xf, D0) : Nat × backend.Data); iframe Hdt Hlv
     imodintro
     try dsimp only
     iframe Ha Hvw Hk Hdr Ht Hlc Hq
@@ -525,10 +525,10 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       imod lc_fupd_elim_later $$ Hl1 Hrb with Hrb
       iunfold dataHB at Hrb
       icases Hrb with ⟨Hps, Hpr, Hpk⟩
-      imod dataReg_add g.γpr (recHandle c cl g) (i0, D0, g.γfo) $$ [Hpr] with ⟨Hpr, #Hpin⟩
+      imod dataReg_add g.γpr (recHandle c cl g) (i0, D0, g.γfo, g.o) $$ [Hpr] with ⟨Hpr, #Hpin⟩
       · iframe Hpr
         iunfold recHandle
-        iexists dataKB g cl, cl.IC, cl.Out, g.γfic, g.γfout, P, W, Pk
+        iexists dataKB g.o cl, dataICw g.o cl.IC, dataOutw g.o cl.Out, g.γfic, g.γfout, P, W, Pk
         isplitr; · ipureintro; rfl
         iexact Hrec
       imod Hclose2 $$ [Hps Hpr Hpk] with -
@@ -553,7 +553,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         · rw [Nat.max_eq_right hle]; iexact Hcl
         · rw [Nat.max_eq_left hle]; iexact Hcn
       isimp only [DataSub.snapMade] at Hsnaps
-      imod Hclose $$ [Hw Hfr Hfl Hcd Hcm Hn2 Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hdt1 Hsnaps] with -
+      imod Hclose $$ [Hw Hfr Hfl Hcd Hcm Hn2 Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hdt1 Hsnaps Hlv] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.opened
         isimp only [dataBodyAt]
         iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), max n n', D0, i0, D0, D0, b, xf
@@ -584,7 +584,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
           iexists g.γfo
           iframe Hpin Ht Hl2 Hl3 Hγk
           iexists J; iexact Hvb
-        iframe Hdt1 Hsnaps
+        iframe Hdt1 Hsnaps Hlv
       imodintro
       iapply hQu (none, i0) rfl
       iunfold dataFQu0
@@ -618,8 +618,8 @@ theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c 
         osInv ∗ osSharedInv R ∗ osPathS R dr dq J ∗ osCallPerm (callKey R dr) qc ∗
         osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
       dataFOpenIn c cl g γt d x J0 i1 ∗ kbStepI cl.KBc cl.IC ∗ kbSyncI cl.KBc cl.Out ∗
-      savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
-      savedPredOwn g.γfout DFrac.discard cl.Out ⊢
+      savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
+      savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out) ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (dataFQu0 c cl g γt d x J i0 D0)
         (fun y => iprop(⌜y.2 = i0⌝ ∗ dataFQc0 cfg c cl g γt d x J i0 D0)) P W Pk (dataMdG g cl) := by
@@ -631,13 +631,14 @@ theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c 
   iintro ⟨Hn0, Hin, #Hst, #Hsy, #Hsv, #Hso⟩
   ihave Hupd := dataFirstOpenGlue cfg c cl g γt d x J i0 J0 i1 D0 jm cm h0 hx hdb hne hpend ⟨cf, hfs⟩ _
     (fun _ _ => .rfl) $$ Hin
-  ihave Hkb := dataKBStep_holds g cl cl.IC cl.Out $$ []
+  ihave Hkb := dataKBStep_holds g.o cl cl.IC cl.Out $$ []
   · isplitl []
     · iexact Hst
     · iexact Hsy
   icases Hkb with ⟨#Hst', #Hsy'⟩
-  unfold dataMdG dataMd
-  iapply dataOpen0K cfg J i0 D0 (dataKB g cl) (fun Dl Dc => dataKB_timeless g cl Dl Dc) cl.IC cl.Out
+  unfold dataMdG dataMd dataMdO
+  iapply dataOpen0K cfg J i0 D0 (dataKB g.o cl) (fun Dl Dc => dataKB_timeless g.o cl Dl Dc)
+    (dataICw g.o cl.IC) (dataOutw g.o cl.Out)
     g.γfic g.γfout g.γfo dsn hnf hdst (dataFOpenW c cl g γt d x J i0 D0) _ _
     (fun _ _ => by unfold dataFQu0; exact .rfl)
     (fun y hy => by
