@@ -385,7 +385,6 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     imod Hclose $$ [Hw Hfr HKL Hwt Hfl Hcd Hcm Hn2 Hcn Hdr2 Hkf Hγk Hvb Hsnaps Hdb Hdt Hlive] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.first
       isimp only [dataBodyAt]
-      ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, b, false
       isplitr; · ipureintro; exact ⟨hft, hgone, hmk⟩
       iframe Hfr
@@ -510,7 +509,10 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
           obtain ⟨d1, d2, d3, d4, d5⟩ := hdirs
           exact ⟨d1, d2, d3, d4, dataLeftHA_mono jd cd _ n (max n n') blank (Nat.le_max_left n n')
             (dataLeftHA_crOut jd cd jm cm J h0 n blank oc d5)⟩
-        iframe Hcd Hcn' Hdr2
+        isplitl [Hcd]
+        · iapply (dataRowOwn_congr (some (jm, cm, some (J, h0))) (some (jm, cm, some (J, crOutHA J h0 oc))) jd cd
+            rfl).1; iexact Hcd
+        iframe Hcn' Hdr2
         isplitl [Hcm Hn]
         · isimp only [dataSubRowA, Bool.false_eq_true, ↓reduceIte]
           iframe Hcm Hn
