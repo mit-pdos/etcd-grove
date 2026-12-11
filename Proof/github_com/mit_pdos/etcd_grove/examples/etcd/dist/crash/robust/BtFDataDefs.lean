@@ -51,8 +51,9 @@ store's lifecycle half (`compWalLife`) at the data store's names `g.γbn`, `g.γ
 `γhw`, `γds`, for the unsaved WAL's tie). Persistent (an `∃` over an `inv`). -/
 def memberInvX (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) : IProp GF :=
   iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt γrl : GName) (KBs : IProp GF),
-    -- (hKBnone (C′), E #84 7591413896) the tie's shot side, timeless, and the client's reset at the removal
-    ⌜Timeless KBs ∧ (cl.KBown ∗ KBs ⊢ |==> (cl.KBnone ∗ cl.KBown))⌝ ∗
+    -- (hKBnone (C′), E #84 7591413896) the tie's shot side, timeless, and the client's reset at the removal; (#92
+    -- KBshoot, E #92 7609354561) and `wal.Create`'s shot into it (`DataClF.KBshoot`, spent by `btfCreShoot`)
+    ⌜Timeless KBs ∧ (cl.KBown ∗ KBs ⊢ |==> (cl.KBnone ∗ cl.KBown)) ∧ (cl.KBnone ⊢ |==> KBs)⌝ ∗
     ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗
     memberInvR (compX Cm id dc g γrl) cl.C cl.KBnone KBs γwf dc.γf γt γnm γhw γds)
 
@@ -292,7 +293,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (
   unfold memberInvX memberInvR compX
   dsimp only
   iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩ Hnc #Hds Hγ HX
-  obtain ⟨hKBt, hKBr⟩ := hKB
+  obtain ⟨hKBt, hKBr, -⟩ := hKB
   haveI := hKBt
   haveI := cl.hKNt
   subst hX
@@ -1303,7 +1304,7 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
   unfold memberInvX memberInvR compX
   dsimp only
   iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩ #Hds #Hws Hnc Ha Hv Hx #HN Hw
-  obtain ⟨hKBt, hKBr⟩ := hKB
+  obtain ⟨hKBt, hKBr, -⟩ := hKB
   haveI := hKBt
   haveI := cl.hKNt
   subst hX

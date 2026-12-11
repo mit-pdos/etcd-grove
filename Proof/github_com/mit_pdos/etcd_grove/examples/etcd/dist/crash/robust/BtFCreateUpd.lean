@@ -210,6 +210,65 @@ theorem dataCreateUpdX (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (
   iapply dataCreateUpd Cm id dc g γrl cl.C cl.KBnone KBs γwf γt γnm γhw γds _ memberN_sub_disc w0 hw0 md
     $$ Hmi Hnc HX
 
+/-- (#92 KBshoot) **The unsaved tie at `Create`'s end**: with the handle's first one-shot shot (`walHdlS γhw h`, the
+second disjunct's `walCreated`) and `wal.Create`'s shot `KBn ==∗ KBs`, the unnamed-window disjunct moves to the shot
+side; the other disjuncts and phases are kept. -/
+theorem phaseTie_compX_shoot (Cm : MemberCl) (id : w64) (dc : DataN) (g : DataG) (γrl : GName) (C : CoupleCtx)
+    (KBn KBs : IProp GF) (γnm γhw : GName) (s : Bool) (k : WalFresh) (b : DbFresh) (h : WalH GF)
+    (hs : KBn ⊢ |==> KBs) :
+    walHdlS γhw h ⊢ phaseTie (compX (GF := GF) Cm id dc g γrl) C KBn KBs γnm γhw s k b -∗
+      |==> phaseTie (compX (GF := GF) Cm id dc g γrl) C KBn KBs γnm γhw s k b := by
+  iintro #HS Hti
+  cases k with
+  | unsaved md =>
+    simp only [phaseTie]
+    icases Hti with (H1 | H2 | ⟨%hok, Hn⟩)
+    · imodintro; ileft; iexact H1
+    · imodintro; iright; ileft; iexact H2
+    · ihave Hs : iprop(|==> KBs) $$ [Hn]
+      · iapply hs; iexact Hn
+      imod Hs
+      imodintro
+      iright; ileft
+      iframe Hs
+      simp only [compX]
+      iexists h; iexact HS
+  | none => imodintro; iexact Hti
+  | pending md => imodintro; iexact Hti
+
+/-- (#92 KBshoot) **`btfCreShoot` from the member's fact** (`memberInvX`, the data side's `Pm`): at `Create`'s end,
+the member invariant opened (`memberN_sub_disc`), its not-born arm's tie moved by `phaseTie_compX_shoot` with the
+fact's `cl.KBnone ⊢ |==> KBs` (`DataClF.KBshoot` at the instance); the born arm kept, the crashed arm refuted. -/
+theorem dataCreateShootX (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
+    memberInvX X cl dc g γnm γhw γds ⊢ btfCreShoot γhw := by
+  unfold memberInvX
+  iintro ⟨%Cm, %id, %γwf, %γt, %γrl, %KBs, %hKB, %hX, #Hmi⟩
+  obtain ⟨hKBt, -, hKBs⟩ := hKB
+  haveI := hKBt
+  haveI := cl.hKNt
+  imodintro
+  iintro %h #HS Hnc
+  unfold memberInvR
+  imod inv_acc memberN_sub_disc $$ Hmi with ⟨Hm, Hclm⟩
+  icases Hm with (Hm | Hm | ⟨>Hcr, -⟩)
+  · imod later_exists_except0 $$ Hm with ⟨%k, Hm⟩
+    imod later_exists_except0 $$ Hm with ⟨%b, Hm⟩
+    imod later_exists_except0 $$ Hm with ⟨%s, Hm⟩
+    icases Hm with ⟨Hwf, Hdf, Hpo, Hrs, Hti, Hpc, Hr⟩
+    haveI := phaseTie_compX_timeless Cm id dc g γrl cl.C cl.KBnone KBs γnm γhw s k b
+    imod Hti
+    imod (phaseTie_compX_shoot Cm id dc g γrl cl.C cl.KBnone KBs γnm γhw s k b h hKBs) $$ HS Hti with Hti
+    imod Hclm $$ [Hwf Hdf Hpo Hrs Hti Hpc Hr] with -
+    · inext
+      ileft
+      iexists k, b, s
+      iframe Hwf Hdf Hpo Hrs Hti Hpc Hr
+    imodintro; iexact Hnc
+  · imod Hclm $$ [Hm] with -
+    · inext; iright; ileft; iexact Hm
+    imodintro; iexact Hnc
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+
 /-- **`dataCreateUpdF.law`** for any data side whose `Pm` is `memberInvX` (as `dataDiscardUpdF_holds`). -/
 theorem dataCreateUpdF_holds (S : BtFData GF)
     (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds) :
