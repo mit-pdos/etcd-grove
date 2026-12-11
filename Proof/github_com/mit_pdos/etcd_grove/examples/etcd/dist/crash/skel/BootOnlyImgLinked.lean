@@ -42,8 +42,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 `bootstrap.go:52-158`), at every Go context, deployment, bootstrap log, global ghost state, network names, cluster
 names and member of a well-formed deployment of the boot-only class (auth off, no lease mode, no auto-compaction:
 `server.bootOnlyClass`, `examples/etcd/dist/server/server.go`; `MainBootOnly` returns at once otherwise) under the
-receipt bound (all three in scope where it is used, `etcdBootOnly_img`; facade finding F3, 2026-12-11: `FreshSpecs.first`
-is not provable for every deployment): some `R` meets them at the start's names (`StartOk`); the realization is
+receipt bound, the deployment's environment `EtcdEnv d` and FIPS mode off (all in scope where it is used,
+`etcdBootOnly_img`; facade finding F3, 2026-12-11: `FreshSpecs.first` is not provable for every deployment; G2 r2,
+2026-12-11: law (4)'s core needs `backendUnderQuota`/`diskOk` and `GodebugFips140Off`, as `RestartGlue.lean:402`): some `R` meets them at the start's names (`StartOk`); the realization is
 `ImgR.bootOnly R`. -/
 def ImgOpenLaws : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -55,7 +56,7 @@ def ImgOpenLaws : Prop :=
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (c : ClusterNames) (i : Nat),
       d.WellFormed → (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0) →
-      receiptBound etcdDistGF ≤ etcdSteps →
+      receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → crypto.fips140.GodebugFips140Off →
       ∃ R : ImgR etcdDistGF, Robust.MemberDiskI.StartOk c d boot → ImgR.BootHyps R c d boot i
 
 set_option maxHeartbeats 1600000 in
@@ -90,8 +91,8 @@ theorem etcdBootOnly_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           [∗list] j ↦ _m ∈ ([] : List (Expr × state)), Ps j := by
   intro G hb
   exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb
-    (fun π c i => ImgR.IB (ImgR.bootOnly (Classical.choose (hL d boot (π := π) c i Hd Hcls hb))))
-    (fun c i hok => laws_bootOnly _ c d boot i (Classical.choose_spec (hL d boot c i Hd Hcls hb) hok))
+    (fun π c i => ImgR.IB (ImgR.bootOnly (Classical.choose (hL d boot (π := π) c i Hd Hcls hb Henv Hfips))))
+    (fun c i hok => laws_bootOnly _ c d boot i (Classical.choose_spec (hL d boot c i Hd Hcls hb Henv Hfips) hok))
 
 end bridge
 
