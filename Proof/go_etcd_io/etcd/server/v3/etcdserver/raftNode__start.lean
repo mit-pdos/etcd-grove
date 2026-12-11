@@ -232,7 +232,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       -- (S1) the restart point's backend log at or below the hard state's commit, for `onStop`
       ihave %Ha0p := rnRestartOk_a0_le γ _ Hc0 $$ Hrok
       imod rn_ready_recv E γ L' p S ro rd HLi Hc0 $$ Henv Hrsb Hrok Hcfg Hgot
-        with (⟨%ce, %es, %p', %S', %r', %qms, Hdata, Hbusy, #Hdlb, #Hhsc, %HidxN, %Hcm⟩ | Hsnap)
+        with (⟨%ce, %es, %p', %S', %r', %qms, Hdata, Hbusy, #Hdlb, #Hhsc, %HidxN, %Hcm, %Hbt⟩ | Hsnap)
       rotate_left
       · -- (2026-10-31, #3) **The `Ready`-snapshot branch** (raft.go:256-342): the snapshot cloned
         -- twice (`raftSnap`, the apply thread's), the batch on `applyc` (`rnApSnap`), `SaveSnap`,
@@ -242,7 +242,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         -- `Append`, notifyc's second send, `Advance`'s snapshot clause over `snapReceipt`, and
         -- `raftAdvancedC` closed with the frozen dummy entry
         letI : MemStorReg GF := ⟨γ.reg⟩
-        icases Hsnap with ⟨%es, %A', %p', %l, %S', %r', %qms, Hdata, Hbusy, #Hhsc, %HidxN, %Hcm⟩
+        icases Hsnap with ⟨%es, %A', %p', %l, %S', %r', %qms, Hdata, Hbusy, #Hhsc, %HidxN, %Hcm, %Hbt⟩
         iunfold rnBusySP at Hbusy
         icases Hbusy with ⟨Hpend, Hbcv, %Hbs⟩
         obtain ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa⟩ := Hbs
@@ -719,6 +719,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · rw [HbA]; iexact HcL
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
               HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl (by rw [← Hp']; exact Hcm)
+              (fun hv => by rw [← Hp']; exact Hbt hv)
               $$ Hdur Hwv HcLS Hdc Hsp Hrec []
           · -- (#92 D22) the received snapshot's record synced by its `SaveSnap` (wal.go:1588)
             iintro %m0 %_
@@ -1560,6 +1561,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         · iapply deliveredLogLb_committed $$ Hdlb
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
             HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl (by rw [← Hp']; exact Hcm)
+            (fun hv => by rw [← Hp']; exact Hbt hv)
             $$ Hdur Hwv HcLv' Hdc Hsp Hrec []
         · -- (#92 D22) no received snapshot pending
           iintro %m0 %hm0
