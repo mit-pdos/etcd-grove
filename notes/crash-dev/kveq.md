@@ -160,3 +160,24 @@ claim), `kvImg_sessions_zero` is B4, `skelPR ch s0 Conf Md confAt` the `Params` 
 `propext`, `Classical.choice`, `Quot.sound` only. `PendingE` names E's pending items (Compact(0), `minLeaseTTL`),
 assumed nowhere. Left: `foldLE` ↔ `kvFold γk A` (EntryModel, `claimMask`; `kvRaftOfOn_ops`), `Conf`/`confAt`, and
 rewiring the skeleton from `skelP` to `skelPR` (`dataOf` reading the buckets: B8/K2).
+
+## Scope assumptions of the theorem that B1 inherits (named; carry to E)
+
+**S-R0, no Range at an explicit revision inside a committed write Txn.** This is where counterexample 1 lives: a
+`Range` at a revision below the compaction revision fails the whole write txn (`txn/range.go` `checkRange`), so the
+apply's write depends on the compaction revision, not only on the current state. The server fold (and so `KVImg`'s
+step) does not model that refusal: `backendLog`'s txn arm checks only `PathsIgnOk`/`PathsLeaseOk`
+(`KVModelDefs.lean:469-477`). Where the existing proof discharges it: the KV invariant keeps the committed log plain,
+`kvInv`'s `plainLogOn γk.lm L` (`KVAuthModel.lean:854-858`), whose txn arms (`plainReqL` → `txnPlainL` → `txnLeased`,
+`KVModelDefs.lean:223`; `plainCover` → `txnPlainK`) all require every `get` at revision 0 (`opLeased`/`opPlainK`/
+`opPlain`, `txn/TxnRun.lean:544, 625-640, 722`), and entries enter `L` only through the verified proposers'
+`reqPropOk` (`InvRequest.lean`), which require them plain. So it is a scope restriction on the clients of the verified
+deployment (what the proposers accept), not on etcd's API, which accepts any revision.
+
+**S-CH, a fixed apply chain.** The fold uses one chain `γk.ch0`, and `kvInv` pins it to
+`apply.alarmChain true false false` (`KVAuthModel.lean:858`): no `NOSPACE`/`CORRUPT` alarm is ever active. The
+same restriction, same place.
+
+**S-C0, no committed `Compaction` at revision 0**: `compactPropOk`'s `1 ≤ sint.Z r` (`KVModelDefs.lean:172-174`),
+in `plainLogOn`'s disjunction; the fork's `fix.patch` would remove the need (E's ruling pending, #92; B1 names it
+`PendingE.compactZero` and assumes it nowhere).

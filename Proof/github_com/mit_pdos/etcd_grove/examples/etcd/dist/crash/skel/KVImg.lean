@@ -437,6 +437,57 @@ theorem img_kvImg (ch : apply.Chain) (s0 : OnState) (Conf Md : Type) (confAt : L
     rw [List.foldl_cons, applyKV_kvImgOf, ih]
     rfl
 
+/-! ## The bridge to the server's fold (`kvFold γk A`, `crevOf`, `kvClaim`), for K2 -/
+
+theorem kvCrevEntry_above (c₀ : w64) (ch : apply.Chain) (cr : Int) (m : EntryModel)
+    (h : uint.Z c₀ < uint.Z m.index) : kvCrevEntry c₀ ch cr m = crevStepLE ch cr m.toLE := by
+  have h1 : uint.Z (W64 0) < uint.Z (W64 1) := by decide
+  unfold crevStepLE kvCrevEntry EntryModel.toLE
+  simp only [h, h1, decide_true]
+
+theorem maskEntry_toLE (c₀ c : w64) (m : EntryModel) (h : uint.Z c₀ < uint.Z m.index) :
+    (maskEntry c₀ c m).toLE = maskLE c m.toLE := by
+  classical
+  unfold maskEntry maskLE
+  by_cases hs : revokeSkipped c₀ c m
+  · rw [ite_eq_left hs, ite_eq_left ((revokeSkipped_above c₀ c m h).1 hs)]; rfl
+  · rw [ite_eq_right hs, ite_eq_right (fun h' => hs ((revokeSkipped_above c₀ c m h).2 h'))]
+
+theorem kvEntryOn_mask (c₀ c : w64) (ch : apply.Chain) (s : OnState) (m : EntryModel)
+    (h : uint.Z c₀ < uint.Z m.index) :
+    kvEntryOn c₀ ch s (maskEntry c₀ c m) = kvOpOn ch s (maskLE c m.toLE) := by
+  have hi : (maskEntry c₀ c m).index = m.index := by
+    classical
+    unfold maskEntry; split <;> rfl
+  rw [kvEntryOn_above c₀ ch s _ (by rw [hi]; exact h), maskEntry_toLE c₀ c m h]
+
+/-- **`foldLE` is the server's fold** above the start (`kvRaftOfOn` over the claim-masked log, `kvCrevOf`,
+`claimAfter`), from any state. -/
+theorem foldLE_map_toLE (c₀ : w64) (ch : apply.Chain) :
+    ∀ (A : List EntryModel) (s : OnState) (cr : Int) (c : w64), (∀ m ∈ A, uint.Z c₀ < uint.Z m.index) →
+      foldLE ch (s, cr, c) (A.map EntryModel.toLE) =
+        (kvRaftOfOn c₀ ch s (claimMaskFrom c₀ c A), kvCrevOf c₀ ch cr A, claimAfter c₀ c A)
+  | [], _, _, _, _ => rfl
+  | m :: A, s, cr, c, h => by
+    have hm := h m (List.mem_cons_self ..)
+    have hA : ∀ m' ∈ A, uint.Z c₀ < uint.Z m'.index := fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+    rw [List.map_cons, foldLE, ← kvEntryOn_mask c₀ c ch s m hm, ← kvCrevEntry_above c₀ ch cr m hm,
+      ← claimStep_above c₀ c m hm, foldLE_map_toLE c₀ ch A _ _ _ hA]
+    rfl
+
+/-- **K1's image of the server's log is the projection of `kvFold`** (I-B; K2's bridge to `dbImageOn`): at a start
+with consistent index 0 (every `KVNames` the image certificate is built with: `srvImageOn`'s `γk.c0 = W64 0`) and
+entries at positive indices. -/
+theorem img_kvFold (γk : KVNames) (hc0 : γk.c0 = W64 0) (Conf Md : Type) (confAt : List LogEntry → Conf)
+    (A : List EntryModel) (hA : ∀ m ∈ A, 0 < uint.Z m.index) :
+    Skel.Model.img (skelPR γk.ch0 (srvAuthSt0, γk.log0, []) Conf Md confAt) (A.map EntryModel.toLE) =
+      kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A) := by
+  have hA' : ∀ m ∈ A, uint.Z γk.c0 < uint.Z m.index := fun m hm => by
+    rw [hc0]; simpa using hA m hm
+  refine (img_kvImg γk.ch0 _ Conf Md confAt (A.map EntryModel.toLE)).trans ?_
+  simp only [foldLE_map_toLE γk.c0 γk.ch0 A _ _ _ hA']
+  rfl
+
 end model
 
 end Skel
