@@ -228,5 +228,188 @@ theorem isServerRunCL_none (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (T
 
 end bridges
 
+section lemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {γr0 : SrvRaft}
+
+/-- `srvBuiltRestartR_first` at the mode: a first start's construction conjuncts, the snapshot rows `srvSnapBootL`. -/
+theorem srvBuiltRestartRL_first (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (b : GoInterface) (E : apply.AEnv GF) (γr : ReadNames) (γn : RNNames GF) (ai₀ at₀ c₀ : w64)
+    (x₀ : apply.ApplyKV) (ha0 : γn.a0 = []) (hai : ai₀ = W64 0) (hc : c₀ = ai₀) (ht0 : γn.t0 = W64 0) :
+    (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
+        rnSnapOnce (GF := GF) γn.node.reg γn.node.cl γn.key ms γn.γs ai₀ at₀ γr.cursor γn.nl γn.snap0) ∗
+      rnLoopTok γn [] ∗ rnApplyTok γn [] ∗ applyBuiltC C s γ ci b E γr ai₀ c₀ x₀ lw ∗
+      srvSnapBootL lent s ci E γr γ ⊢
+    srvBuiltRestartRL lent C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw := by
+  iintro ⟨⟨%ms, #Hms, Hsnap⟩, Hloop, Happly, Happ, Hsnapb⟩
+  iunfold srvBuiltRestartRL
+  iexists []
+  rw [ha0, ht0]
+  rw [show W64 (([] : List EntryModel).length) = ai₀ by rw [hai]; rfl]
+  iframe Hloop Happly
+  isplitr
+  · ipureintro; exact ⟨List.nil_prefix, Or.inl rfl⟩
+  isplitl [Hsnap]
+  · iexists ms; iframe Hms
+    iapply rnSnapOnceR_first $$ Hsnap
+  isplitl [Happ]
+  · iapply applyBuiltR_first C s γ ci b E γr ai₀ c₀ x₀ hc $$ Happ
+  icases srvSnapOwnL_of_boot lent s ci E γr γ (ai₀ + ai₀) $$ Hsnapb
+    with ⟨Hso, -⟩
+  iexact Hso
+
+/-- (P10, D6) **`start`'s construction premise at a lent first start** (`isServerBuiltC_of_gap` at the crash mode): from
+`NewServer.wp_proofLent`'s built part `srvBuiltGL (some i0)` and its build gap, the loop's WAL view that raft's lend
+parks (`rnWalViewKF … rnViewK0 f`: with `rnLoopTokPreK` it gives the loop's token, `rnLoopTok_of_preKF`), the snapshot
+install's ticket `L.Tk` and the stop's slot at the mode. The loop's share is keep mode's (`rnWalTokLK`, which
+`rnWalTokLM true` is). -/
+theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
+    (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (hC : E.authMode = (AuthC.on γa).mode) :
+    srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+        rnWalViewKF γn.walK rnViewK0 f ∗ L.Tk ∗ srvStop.slotL (some L) s E γn Er ⊢
+      isServerBuiltCL (some L) (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) := by
+  have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
+  have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
+  try dsimp only [AuthC.isOn] at hK
+  unfold srvBuiltGL srvBuildGap srvUberRowM
+  iintro ⟨⟨#Hci, #Hlp, ⟨%v, #Hfb⟩, #Hreqb, ⟨%vr, #Hrdb⟩, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci',
+      #Hrn, %HEr, Hrunh, Hwth, Hwtl, %Hdisk, %Hslg, %Hρrd, #Hmid, %Hmidc, #HmetaSnap, Hloop, Hsend, Happly, Hrdone,
+      #Hcci, #Hwci, Hw, Haw, Htpp, Hdone, Hstop, Hstopping,
+      Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr,
+      ⟨%kv, #Hkv, #HisKV, %HkvE⟩, HWB, #HNR, #Hcv, %Hbound, #Hrvkb,
+      ⟨%ua, Hua, #HuB, #Hfor, Hakv⟩, Hwtok, Hsnapb⟩, Hsnap, Hview, Htk, Hsk⟩
+  obtain ⟨h1, h2, h3, h4a, h4b⟩ := HEr
+  -- the loop's token from the parked view (D6)
+  ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
+  · iframe Hloop Hview
+  -- the snapshot path's rows at the mode, with the ticket
+  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ $$ [Hsnapb Htk]
+  · iframe Hsnapb Htk
+  -- the apply thread's resources (`isServerBuilt_of_gapOn`'s, then `isServerBuiltM_C`'s)
+  ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
+  ihave Happ : applyBuiltOn s γ ci b E γr ai₀ c₀ x₀ ρ.lw $$ [Happ Hua Hakv]
+  · unfold applyBuiltNAM applyBuiltNAOn applyBuiltOn
+    rw [srvRestM_nil E γr (Hrw rfl).2]
+    icases Happ with ⟨%st₀, %a, %t, %fl, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal,
+      Hkr, Hfs⟩
+    iexists st₀, a, t, fl
+    iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Har Hrdat Hao Hal Hfs
+    isplitr
+    · ipureintro; exact Hok
+    isplitl [Hua Hakv]
+    · iexists ua
+      iframe Hua HuB Hfor Hakv
+    iapply kvRun_nil_on $$ Hkr
+  ihave Happ := hA.1 $$ Happ
+  ihave HBr := srvBuiltRestartRL_first (some L) (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4a h3.2.2
+    (by have := h3.1; have := h3.2.2; subst ai₀; word) h4b $$ [Hsnap Hloop Happly Happ Hsnapb]
+  · iframe Hsnap Hloop Happly Happ Hsnapb
+  ihave #Hfb2 : (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) $$ []
+  · unfold srvFieldsBuiltNA
+    iexists v
+    unfold srvFieldsBuilt
+    iframe Hfb
+  ihave #Hrdb2 : (∃ v : ReadFields, srvReadBuilt s E v) $$ []
+  · unfold srvReadBuiltNK
+    iexists { vr with kv := kv }
+    unfold srvReadBuilt
+    iframe Hkv HisKV Hrdb
+    ipureintro; exact HkvE
+  ihave #Hkvi2 := hK.1 $$ Hkvi
+  have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
+    ⟨h1, h2, h3⟩
+  unfold isServerBuiltCL srvBuiltRCL
+  iframe Hsk
+  iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
+  iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
+  iframe Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
+  iframe %
+
+/-- `isServerBuiltC_mid` at the mode. -/
+theorem isServerBuiltCL_mid (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    isServerBuiltCL (GF := GF) lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      isServerBuiltCL lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+        srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg⌝ := by
+  iintro H
+  iunfold isServerBuiltCL at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRCL at H
+  iNamed H
+  have hm : γn.id ∈ ρ.raft.raft.cfg := by rw [ReqNames.raft, Hρrd]; exact Hmidc
+  iframe Hmid
+  isplitl
+  · iunfold isServerBuiltCL
+    iframe Hskeep
+    iunfold srvBuiltRCL
+    iframe % # ∗
+  ipureintro; exact hm
+
+/-- `isServerBuiltC_cv` at the mode. -/
+theorem isServerBuiltCL_cv (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    isServerBuiltCL (GF := GF) lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      isServerBuiltCL lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗ clusterVersionOk s := by
+  iintro H
+  iunfold isServerBuiltCL at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRCL at H
+  iNamed H
+  iframe Hcv
+  iunfold isServerBuiltCL
+  iframe Hskeep
+  iunfold srvBuiltRCL
+  iframe % # ∗
+
+/-- `isServerBuiltC_rn` at the mode. -/
+theorem isServerBuiltCL_rn (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    isServerBuiltCL (GF := GF) lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      isServerBuiltCL lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+        isRaftNode Er γn (srvRAddr s) := by
+  iintro H
+  iunfold isServerBuiltCL at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRCL at H
+  iNamed H
+  iframe Hrn
+  iunfold isServerBuiltCL
+  iframe Hskeep
+  iunfold srvBuiltRCL
+  iframe % # ∗
+
+/-- `srvBuiltRestartR_verApp` at the mode. -/
+theorem srvBuiltRestartRL_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
+    (hE : srvEnvOk s γ ci E cl γr0 lw) (lent : Option (SrvLent GF)) (C : AuthC) (b : GoInterface)
+    (γr : ReadNames) (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) :
+    srvBuiltRestartRL lent C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw ⊢ membership.rcVerApp cl ∗
+      (membership.rcVerApp cl -∗ srvBuiltRestartRL lent C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw) := by
+  iintro H
+  iunfold srvBuiltRestartRL at H
+  icases H with ⟨%P, %HP, Hms, Hloop, Happ, Happly, Hso⟩
+  ihave ⟨Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ $$ Happly
+  iframe Hva
+  iintro Hva
+  ihave Happly := Hback $$ Hva
+  iunfold srvBuiltRestartRL
+  iexists P
+  iframe Hms Hloop Happ Happly Hso
+  ipureintro; exact HP
+
+end lemmas
+
 end EtcdGrove
 end Perennial

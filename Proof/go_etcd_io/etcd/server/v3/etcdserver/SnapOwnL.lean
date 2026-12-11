@@ -155,6 +155,10 @@ theorem srvStop.keepML_none (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (γrn : RNNames GF) (γk : GName) :
     srvStop.keepML (GF := GF) none s cfg E γrn γk = srvStop.keep s cfg E γrn γk := rfl
 
+theorem srvStop.keepML_some (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
+    srvStop.keepML (GF := GF) (some L) s cfg E γrn γk = srvStop.keepL s cfg E γrn γk L.RD := rfl
+
 /-- **The stop's slot at the start mode** (`srvStop.slot`'s shape over `srvStop.keepML`; `srvStop.slotL_none`). -/
 def srvStop.slotL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
     IProp GF :=
@@ -169,9 +173,9 @@ theorem srvStop.slot_introL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.se
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (Er : RNEnv GF) (h : Er.ST = srvTrStopK γk) :
     srvStop.keepL s cfg E γrn γk L.RD ⊢ srvStop.slotL (GF := GF) (some L) s E γrn Er := by
   unfold srvStop.slotL
-  simp only [srvStop.keepML]
   iintro H
   iexists cfg, γk
+  rw [srvStop.keepML_some]
   iframe H
   ipureintro; exact h
 
@@ -199,6 +203,11 @@ def srvStop.restL (lent : Option (SrvLent GF)) (s : Loc) (cfg : go_etcd_io.etcd.
       (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
       L.RD)
 
+theorem srvStop.restL_none (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF)
+    (γrn : RNNames GF) :
+    srvStop.restL (GF := GF) none s cfg E γrn =
+      iprop(srvStop.cleanupPart s E ∗ srvStop.censusPart s E cfg ∗ srvStop.imagePart s cfg γrn) := rfl
+
 /-- **The keep, split for `run`'s shutdown, at the start mode**: `raftNode.stop`'s pieces from the live transport
 (`srvStop.raft_stop` at `none`; `srvTrStopK_of` at a lent start), and the cleanup's rows (`srvStop.restL`). -/
 theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
@@ -207,7 +216,7 @@ theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
       (srvTrStop s -∗ rnStopClaim γrn ∗ srvTrStopK γk) ∗ srvStop.restL lent s cfg E γrn := by
   cases lent with
   | none =>
-    simp only [srvStop.keepML, srvStop.restL]
+    rw [srvStop.keepML_none, srvStop.restL_none]
     iintro H
     icases (srvStop.keep_split s cfg E γrn γk) $$ H with ⟨Hrp, Hclp, Hcsp, Himp⟩
     isplitl [Hrp]
@@ -216,8 +225,8 @@ theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
       iframe Hrp Ht
     iframe Hclp Hcsp Himp
   | some L =>
-    simp only [srvStop.keepML, srvStop.restL]
-    unfold srvStop.keepL
+    rw [srvStop.keepML_some]
+    unfold srvStop.keepL srvStop.restL
     iintro H
     icases H with ⟨Hc, #Hk, Hrest⟩
     isplitl [Hc]
@@ -235,11 +244,11 @@ theorem srvStop.dataDirFieldL (lent : Option (SrvLent GF)) (s : Loc)
   cases lent with
   | none => exact srvStop.dataDirField s cfg E γrn γk
   | some L =>
-    simp only [srvStop.keepML]
+    rw [srvStop.keepML_some]
     unfold srvStop.keepL
     iintro ⟨Hc, #Hk, Hl, #Ha, Hr, #Hret, Hcp, Hreg, #Hdd, Hrest⟩
     iframe Hdd
-    iframe Hc Hk Hl Ha Hr Hret Hcp Hreg Hdd Hrest
+    iframe Hc Hk Hl Ha Hr Hret Hcp Hreg Hrest
 
 /-- **The done-escrow's image at the start mode**: the stopped member's image at `none` (`srvDoneInv`'s,
 `srvStopImgL_none`); at a lent start the crash stop's `IL L ρ γrn dd` (what the stop leaves at the crash mode,
