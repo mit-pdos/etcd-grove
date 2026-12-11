@@ -472,7 +472,7 @@ theorem EtcdServer.snapshot.wp_proof
       -- (R2b-1 stage 5) the `SaveSnap` as the WAL contract's atomic update (`rnDur_ownSnap_au`):
       -- the handed log holds the snapshot's index at its term (the applied log's, committed)
       iunfold rnWalHanded at Hwh
-      icases Hwh with ⟨%lw, #Hwlb, #Hwc, %Hwn⟩
+      icases Hwh with ⟨%lw, #Hwlb, #Hwc, %Hwn, #Hwsy⟩
       iunfold srvRLogLb at HAw
       icases HAw with ⟨#HAc, -⟩
       ihave %Hag := isCommittedLogLb_agree γr.raft.raft.cl _ lw $$ [HAc Hwc]
@@ -494,6 +494,13 @@ theorem EtcdServer.snapshot.wp_proof
         · simp only [srvLE, Hpre, List.nil_append, List.getLast?_map, Option.map_map]
           simpa [EntryModel.toLE, Function.comp_def] using h0
       obtain ⟨e, He, Het⟩ := snap_handed_entry _ lw _ at' hLlen hpos' hLlast hLpfx
+      -- (#92 D22, local form) the handed log non-empty: the WAL's first record synced (the notifyc payload)
+      ihave #Hsy1 : (letI := γn.wal.h.W; WalFs.walSyncedLb γn.wal.h.dir γn.wal.h.γ.inc 1) $$ []
+      · icases Hwsy with (%hlw | #H1)
+        · iexfalso; ipureintro
+          have := hLpfx.length_le
+          rw [hlw, hLlen] at this; simp at this; omega
+        · iexact H1
       -- (R2d, Q14 (a)) the snapshot's certificate, for the WAL record's
       ihave #HsvW : snapshotValid γn.node.cl (SnapshotM.mk [] (memSnapMade ai at' c []).Metadata') $$ []
       · rw [Hγn]; iExactEq HsvS; rfl
@@ -504,7 +511,7 @@ theorem EtcdServer.snapshot.wp_proof
       ihave HAU := rnDurK_ownSnap_law_holds γn.node γn.id γn.walK γn.wal.h (memSnapMade ai at' c []).Metadata'
         lw e al (by simpa [memSnapMade] using hpos') (by simpa [memSnapMade] using He)
         (by simpa [memSnapMade] using Het) (by have h1 := Hfv.1; have h2 := Hfv.2.2.2.2.1; omega)
-        $$ Hdur Hwap Hwlb HsvW Hsdi
+        $$ Hdur Hwap Hwlb HsvW Hsdi Hsy1
       wp_bind (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty)
         go!"SaveSnap" #stp)) (Val #snap'))
       iapply HSaveSnap $$ [Hwo Hrdw HAU]

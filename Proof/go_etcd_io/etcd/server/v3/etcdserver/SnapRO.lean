@@ -454,7 +454,10 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
       -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes, which
       -- `OpenSnapshotBackend`'s `BackendPath()` needs (`filepath.Join`'s premise): at a first start
       -- from `bootCfgFresh`'s `DirFits`, at a restart from the image's WAL area (`srvFiles_dataDir_len`)
-      cfg.DataDir'.length < 2 ^ 60⌝ ∗
+      cfg.DataDir'.length < 2 ^ 60 ∧
+      -- (#92 (H), 2026-12-11, E 7615873257) the database syncing (`OpenSnapshotBackend`'s open at the configuration's
+      -- `UnsafeNoFsync`, which the crash-mode open takes; the producers' `bootCfgOk`)
+      cfg.UnsafeNoFsync' = false⌝ ∗
     -- the configuration's fields the snapshot path reads, its feature gate
     -- (premise-fixes-6: until then `cfg.Logger' ≠ null` in the pure part) a zap logger
     srvCfgFieldAddr s go!"Logger" ↦□ cfg.Logger' ∗ zapLoggerOk cfg.Logger' ∗
@@ -555,7 +558,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   icombine Hcl H17 gives %e4
   simp only [auth.authIface, lease.lessorIface, interface_mkOk_inj] at e2 e3
   obtain ⟨hkb0, hdbo, hmm, hbuq, hsl, hdir, hsop, hbr, hci, hhk, hwf, hlim, hlp, halbi, hmbP,
-    -, hrb, hdd⟩ := Hp
+    -, hrb, hdd, hnf⟩ := Hp
   rw [hkb] at hkb0
   obtain rfl := srvBkTie_inj d d0 hkb0
   have e2' : ast = ast0 := by
@@ -569,7 +572,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   isplitr
   · ipureintro
     refine ⟨hkb', hdbo, hmm, hbuq, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      hRO, hrb, hdd⟩ <;> rw [hP] <;> assumption
+      hRO, hrb, hdd, hnf⟩ <;> rw [hP] <;> assumption
   have e5 : (E.onBe b P f c RO RW γl).authMode = E.authMode := rfl
   have e6 : (E.onBe b P f c RO RW γl).RD = E.RD := rfl
   have e7 : (E.onBe b P f c RO RW γl).γ = E.γ := rfl

@@ -259,7 +259,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       £ 1 -∗ £ 1 -∗ £ 1 -∗
       dataH (hG := ⟨G, atCtx L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) g ph ={⊤}=∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) c g ph ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (w' : WalAbs) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         ⌜W'.roots = a.R ∧ walAbsCrash w w'⌝ ∗
         walRepC (hG := ⟨G, atCtx L'⟩) { a with W := W' } w' ∗

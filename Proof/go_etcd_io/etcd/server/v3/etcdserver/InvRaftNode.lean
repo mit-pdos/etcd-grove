@@ -2162,9 +2162,12 @@ def rnHands (_γ : RNNames GF) (ce : List EntryModel) : Bool := ccIn ce
 
 /-- (2026-11-03, R2b-1 stage 5) **The handed log is at least `n` long** (persistent): a committed log
 of length at least `n` the loop handed at a `Save` (`walCommitLb`); what the apply thread's own
-snapshot at an applied index `n` takes (the batch's `raftAdvancedC`, closed after the `Save`). -/
+snapshot at an applied index `n` takes (the batch's `raftAdvancedC`, closed after the `Save`). (#92 D22, local
+form, E 7609771475: the notifyc payload) A non-empty handed log has the WAL's first record synced (the batch
+entered: `rnDurK_enter.law`'s post), what the apply thread's own `SaveSnap` takes (`rnDurK_ownSnap.law`). -/
 def rnWalHanded (γ : RNNames GF) (n : Nat) : IProp GF :=
-  iprop(∃ l : List LogEntry, walCommitLb γ.wal l ∗ isCommittedLogLb γ.node.cl l ∗ ⌜n ≤ l.length⌝)
+  iprop(∃ l : List LogEntry, walCommitLb γ.wal l ∗ isCommittedLogLb γ.node.cl l ∗ ⌜n ≤ l.length⌝ ∗
+    (⌜l = []⌝ ∨ (letI := γ.wal.h.W; WalFs.walSyncedLb γ.wal.h.dir γ.wal.h.γ.inc 1)))
 
 instance rnWalHanded_persistent (γ : RNNames GF) (n : Nat) : Persistent (rnWalHanded (GF := GF) γ n) := by
   unfold rnWalHanded; infer_instance
@@ -2172,11 +2175,12 @@ instance rnWalHanded_persistent (γ : RNNames GF) (n : Nat) : Persistent (rnWalH
 /-- `rnWalHanded` at the server's log `L` handed at a `Save` (its lower bound, committed). -/
 theorem rnWalHanded_intro (γ : RNNames GF) (L : List EntryModel) :
     walCommitLb (GF := GF) γ.wal (srvLE γ.srv L) -∗ isCommittedLogLb γ.node.cl (srvLE γ.srv L) -∗
+      (⌜srvLE γ.srv L = []⌝ ∨ (letI := γ.wal.h.W; WalFs.walSyncedLb γ.wal.h.dir γ.wal.h.γ.inc 1)) -∗
       rnWalHanded γ (γ.pre ++ L).length := by
-  iintro #Hlb #Hc
+  iintro #Hlb #Hc #Hsy
   iunfold rnWalHanded
   iexists srvLE γ.srv L
-  iframe Hlb Hc
+  iframe Hlb Hc Hsy
   ipureintro
   simp [srvLE, RNNames.srv]
 

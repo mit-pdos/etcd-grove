@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAre
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.MemberBootNM
 
 @[expose] public section
 
@@ -413,12 +414,15 @@ variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **An empty data directory, wholly claimed, is the data component at rest for a fresh member** (`dataIdle … false`
 at the empty abstract state `DataAbs.empty`: `dataIdleFresh`'s first arm, no `member`, at the start's whole claim on
 the data directory `jd`, empty and settled). At the ambient file-extension instances (a caller holding the claim at an
-area's instances `a.ext` rewrites by `a.has.sem_eq`, as `CrashImageKRFHolds.lean`'s `hext`). -/
+area's instances `a.ext` rewrites by `a.has.sem_eq`, as `CrashImageKRFHolds.lean`'s `hext`). (D6/S1, d26b 2026-12-11)
+With the snapshot map's authority, which the idle's first arm holds (the first start's slice's, `slotProtoF`'s until
+then). -/
 theorem compDataIdle_fresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Fs.Ino) (h : Fs.NamesH)
     (hR : (c.dd, jd) ∈ c.R) (hs : namesSettled jd h) (he : ∀ b, h.cur !! b = none) :
-    Fs.osNames (L := Perennial.EtcdGrove.Robust.atCtxD L) jd (.except []) (DFrac.own 1) h ⊢
+    Fs.osNames (L := Perennial.EtcdGrove.Robust.atCtxD L) jd (.except []) (DFrac.own 1) h ∗
+      ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ⊢
       dataIdle L c cl false DataAbs.empty := by
-  iintro Hn
+  iintro ⟨Hn, Ha⟩
   unfold dataIdle
   isplitr
   · ipureintro; rfl
@@ -432,7 +436,7 @@ theorem compDataIdle_fresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (j
   isplitr
   · iunfold touchLeft; ileft; ipureintro; exact he _
   ileft
-  iframe Hn
+  iframe Hn Ha
   ipureintro; exact ⟨he _, rfl, rfl⟩
 
 /-- **The lifecycles at a first start** (`compDiskF`'s ghost rows): the WAL's lifecycle `walFresh` at `.none`, both
@@ -666,14 +670,15 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   obtain ⟨hNR, hNrw, hNdd, hNγd, hNkb⟩ := hN
   subst hNkb
   ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c (P.cl.at N.γkb) jd hn (by rw [hNR, hNdd]; exact hdR) hs
-    he $$ Hnm
+    he $$ [Hnm Hsd]
+  · iframe Hnm; rw [hNγd]; iexact Hsd
   imodintro
   isplitr []
   · isplitr [Hgs]
     · isplitl []
       · iexact Hcf
       iexists c.reg (d.ids.getD i (W64 0)), Perennial.EtcdGrove.Robust.MemberDur.fresh
-      simp only [compDisk, slotProto]
+      simp only [compDisk, compProto]
       isplitl [Hrc Hkn Hak Htok Hpath Hcp Hw1 Hw2 Hdf Hdc Hdi Hp Hkf Hw Hst Hcok Hrev Ht]
       · iunfold compDiskF
         iexists N, a, WalAbs.none, DataAbs.empty, WalFresh.none, DbFresh.absent
@@ -712,11 +717,8 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
         iframe Hak Htok
         iexists jd
         iframe Hpath Hcp
-      · iunfold slotProtoF
+      · iunfold compProtoF
         iframe Hrs Hv Hreg
-        iexists γd
-        iframe Hsd
-        ipureintro; exact hγd
     · iexact Hgs
   · iframe Hpeers Haddr Hnbg
 
@@ -732,11 +734,11 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
-      compRestF C id -∗ slotProtoF C id γm ={⊤ \ ↑memberRobustN}=∗
+      compRestF C id -∗ compProtoF C id γm ={⊤ \ ↑memberRobustN}=∗
       ∃ (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
         ⌜memberNmOk C.γk ρ ∧ ρ.rd.raft = ⟨{ C.γ with reg := γm }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
         srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀ ∗
-        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm ∗
+        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ compProtoF C id γm ∗
         -- (#92 item 4) the keep's ids row `compIdsK`'s not-born arm: the prefix's facts and the node's boot fact
         ⌜idPfxOk (idPfxOf (W16 (uint.Z id)))⌝ ∗ idPfxInv C.gen (idPfxOf (W16 (uint.Z id))) ∗
         nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl) := by
@@ -746,18 +748,27 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   iintro #Hm #Hcf Hr Hp
   iunfold compRestF at Hr
   icases Hr with ⟨%n, %x, %γs, %cok, %rev, %Hx, ⟨Hkey, Hkf, #Hnbg⟩, Hwt, ⟨Hst, Hcok', Hrev'⟩, Ht⟩
-  iunfold slotProtoF at Hp
-  icases Hp with ⟨Hrs, Hv, Hsd, Hreg⟩
-  imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl γm C.issued C.cnt C.wn C.fs C.gen C.γk
+  iunfold compProtoF at Hp
+  icases Hp with ⟨Hrs, Hv, Hreg⟩
+  -- (S1, d26b 2026-12-11) `memberBoot_of_sliceK`'s steps, at the boot without the snapshot map (`memberBootNM_ofK`)
+  ihave #Hcfc : iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen) $$ []
+  · iexact Hcf
+  iunfold etcdstart.clusterFacts at Hcfc
+  icases Hcfc with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
+  imod (etcdstart.idPfxInv_of_tokOrInv C.gen (idPfxOf (W16 (uint.Z id))) (⊤ \ ↑memberRobustN)) $$ Ht with #Hpi0
+  letI := srvAnyStor (GF := etcdDistGF)
+  ihave Hnb0 : nodeBoot C.γ.cl srvClusterN C.ps C.ctxs id $$ []
+  · iapply (nodeBoot_of_G C.γ.cl srvClusterN C.ps C.ctxs id C.bl)
+    iframe Hnbg Hm
+  imod (etcdstart.memberBootNM_ofK C.γ C.ps C.ctxs γm C.issued C.cnt C.wn C.fs C.gen C.γk
       (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
-      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
-      (⊤ \ ↑memberRobustN)) $$ Hm Hcf [Hkey Hkf Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht] with ⟨%ρ, %Hρ, Hmb⟩
-  · iunfold memberSliceK
-    iframe Hkey Hkf Hnbg Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht
+      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n)
+      $$ Hsrl0 Hcl0 H00 Hpm0 Hrc0 Hkv0 [Hkey Hkf Hnb0 Hrs Hv] Hwt Hreg Hst Hcok' Hrev' Hpi0 with ⟨%ρ, %Hρ, Hmb⟩
+  · iframe Hkey Hkf Hnb0 Hrs Hv
   have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
-  iunfold memberBoot at Hmb
+  iunfold etcdstart.memberBootNM at Hmb
   icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
@@ -800,13 +811,9 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     iexact Hlw
   isplitl [Hnb]
   · iexact Hnb
-  isplitl [Hrs Hv Hsdir Hreg]
-  · iunfold slotProtoF
+  isplitl [Hrs Hv Hreg]
+  · iunfold compProtoF
     iframe Hrs Hv
-    isplitl [Hsdir]
-    · iexists γd
-      iframe Hsdir
-      ipureintro; exact Hsloc
     iExactEq Hreg; rfl
   isplitr
   · ipureintro
