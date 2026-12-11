@@ -44,11 +44,11 @@ theorem dataU.backendClose_holds (c : DataNU) (img : w64 → backend.Data → IP
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     bootstrappedBackend.Close.spec (GF := GF) → dataU.backendClose.spec (FDU c img p lim L) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  intro hClose γd bkl Lk Ir
+  intro hClose γd bkl Lk Ir fin
   simp only [FDU]
   iintro %Φ ⟨#Hpkg, HO, HU⟩ HΦ
   iunfold backendU at HU
-  icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hs, Hv, #Hk, HC, Hst⟩
+  icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hs, Hv, #Hk, HC, Hst, Hr⟩
   iunfold bkCloseU at HC
   icases HC with ⟨%bk, %P, %W, %Pk, %be, %t, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
   wp_apply (hClose bkl bk γB P W Pk be t) $$ [Hopen]

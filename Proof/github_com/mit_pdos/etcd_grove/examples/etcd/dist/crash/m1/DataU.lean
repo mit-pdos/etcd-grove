@@ -565,17 +565,16 @@ def bkCloseU (bkl : Loc) (γB : BNames) : IProp GF :=
     ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
     backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t ∗ backend.bOpen γB 1)
 
-/-- **`backendU`** (`DataUI`): the store's persistent part, code's half of the view at `moved` (the body's other half,
-at the backend file `i0` its name `db` names), the backend file's one-shot shot at `i0`, the backend's `Close` pieces
-(`bkCloseU`), and the half of `Finalize`'s stage: unset with the open backend's rows before `Finalize`
-(`bootstrapBackend`'s post), or set (`Finalize` moved its rows into `finU`, which `dataU.serverRows.law` consumes, or
-its error arm dropped them). -/
+/-- **`backendU`** (`DataUI`) at `Finalize`'s stage `fin` (skeleton D3-3, lead 2026-12-11): the store's persistent part,
+code's half of the view at `moved` (the body's other half, at the backend file `i0` its name `db` names), the backend
+file's one-shot shot at `i0`, the backend's `Close` pieces (`bkCloseU`), and half of `Finalize`'s stage at `fin`: unset
+with the open backend's rows (`bootstrapBackend`'s post, what `Finalize` takes), or set (`Finalize` moved its rows into
+`finU`, which `dataU.serverRows.law` consumes with this, returning `backendHoU`). -/
 def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (fin : Bool) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames) (be : Loc), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
     dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
-    ((ghostVar g.γfin (1 : Qp).half false ∗ backendRowsU p Lk Ir g bkl i0 γB be false) ∨
-      ghostVar g.γfin (1 : Qp).half true))
+    ghostVar g.γfin (1 : Qp).half fin ∗ (if fin then iprop(emp) else backendRowsU p Lk Ir g bkl i0 γB be false))
 
 /-- **The `Close` pieces without the open token** (`bkCloseU` but `bOpen`): what the handover keeps of the record and
 the backend's persistent handles once the server holds the open token (G2's `serverRows` lends it into `Hnew`). -/
