@@ -524,6 +524,12 @@ theorem rnBaseRowK_ownSnap (sl : Option GName) (v : WalView) (σ : StorContents)
     · iunfold walBaseIn; imodintro; ileft; ipureintro; simp only [StorContents.b]; exact h
   · iexact Hm
 
+/-- (C11) **A read `σ` is committed in `l`** (`walReadsCommitted`'s pure part): its commit within `l` and at or above
+its base, and its entries from the base to the commit `l`'s. -/
+def ReadCmt (σ : StorContents) (l : List LogEntry) : Prop :=
+  σ.b ≤ σ.commit ∧ σ.commit ≤ l.length ∧
+    ∀ i, σ.b < i → i ≤ σ.commit → (σ.ents[i - σ.b - 1]?).map LogEntry.ofEntryM = l[i - 1]?
+
 /-- (C11, 2026-12-11; I-W at raft's level) **Every successful read of a prefix `j ≥ k` of the history is committed
 up to its commit index** (persistent): a committed log `l` with the read's base at most its commit, its commit within
 `l`, and the entries between them `l`'s (the dist skeleton's `walOk` of `rsOf σ`). A `Save` adds one read, of a state
@@ -531,8 +537,7 @@ raft has committed through its commit (`durCommitted`); a snapshot record's pref
 base within the handed log. -/
 def walReadsCommitted (cl : Cluster) (k : Nat) (Hs : WalHist) : IProp GF :=
   iprop(□ ∀ (j : Nat) (σ : StorContents), ⌜k ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ -∗
-    ∃ l : List LogEntry, isCommittedLogLb cl l ∗ ⌜σ.b ≤ σ.commit ∧ σ.commit ≤ l.length ∧
-      ∀ i, σ.b < i → i ≤ σ.commit → (σ.ents[i - σ.b - 1]?).map LogEntry.ofEntryM = l[i - 1]?⌝)
+    ∃ l : List LogEntry, isCommittedLogLb cl l ∗ ⌜ReadCmt σ l⌝)
 
 instance walReadsCommitted_persistent (cl : Cluster) (k : Nat) (Hs : WalHist) :
     Persistent (walReadsCommitted (GF := GF) cl k Hs) := by
@@ -543,6 +548,10 @@ skeleton's `walAbsU γw`) and the WAL's metadata `md` (`wal.Create`'s bytes): th
 def walHandedK (νk : WalNamesK GF) (γw : GName) (md : Robust.WalMeta) : IProp GF :=
   dghostVar νk.γu DFrac.discard (some (γw, md))
 
+instance walHandedK_persistent (νk : WalNamesK GF) (γw : GName) (md : Robust.WalMeta) :
+    Persistent (walHandedK (GF := GF) νk γw md) := by
+  unfold walHandedK; infer_instance
+
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot"; design §3) **The WAL
 slot** of the body at the history `Hs` and synced lower bound `n`: unhanded (a first start before `Start`, and every
 user that never hands over), or handed at `γw`, `md`: the WAL's whole abstract state, recomputed from the history
@@ -552,15 +561,10 @@ def walSlotK (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) : IPro
     (∃ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md ∗
       ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ∗ walReadsCommitted cl 0 Hs))
 
-/-- (C11) **A read `σ` is committed in `l`** (`walReadsCommitted`'s pure part): its commit within `l` and at or above
-its base, and its entries from the base to the commit `l`'s. -/
-def ReadCmt (σ : StorContents) (l : List LogEntry) : Prop :=
-  σ.b ≤ σ.commit ∧ σ.commit ≤ l.length ∧
-    ∀ i, σ.b < i → i ≤ σ.commit → (σ.ents[i - σ.b - 1]?).map LogEntry.ofEntryM = l[i - 1]?
-
 /-- (C11) **A `SaveSnap` at or below the commit keeps a read committed** in the same log. -/
 theorem ReadCmt.saveSnap {τ : StorContents} {l : List LogEntry} (m : SnapshotMetadataM)
     (hm : uint.nat m.Index' ≤ τ.commit) (h : ReadCmt τ l) : ReadCmt (walSaveSnap τ m) l := by
+  unfold ReadCmt at h ⊢
   obtain ⟨h1, h2, h3⟩ := h
   unfold walSaveSnap
   split
@@ -568,7 +572,8 @@ theorem ReadCmt.saveSnap {τ : StorContents} {l : List LogEntry} (m : SnapshotMe
   · next hlt =>
     simp only [StorContents.b, StorContents.commit] at hlt hm h1 h2 h3 ⊢
     refine ⟨by omega, h2, fun i hi hic => ?_⟩
-    rw [if_pos hm, List.getElem?_drop, ← h3 i (by omega) hic]
+    try rw [if_pos hm]
+    rw [List.getElem?_drop, ← h3 i (by omega) hic]
     congr 2; omega
 
 /-- (C11) **The durable state's records are committed** where raft's durable state is (`durCommitted`'s pure part,
@@ -576,15 +581,20 @@ the records within it by `StorageHoldsHF`). -/
 theorem ReadCmt.of_holds {S : RaftState} {σ : StorContents} {fp : List EntryM} (h : StorageHoldsHF S σ)
     (hf : FullOk S.base fp) (hc : uint.nat S.commit ≤ (fp ++ S.ents).length) :
     ReadCmt σ (strip ((fp ++ S.ents).take (uint.nat S.commit))) := by
+  unfold ReadCmt
   obtain ⟨h1, -, h3, -, -, h6, h7, -, -⟩ := h
   have hfl := hf.1
-  refine ⟨h6, by simp [strip]; omega, fun i hi hic => ?_⟩
+  have hlen : σ.commit ≤ (strip ((fp ++ S.ents).take (uint.nat S.commit))).length := by
+    simp only [strip, List.length_map, List.length_take, List.length_append] at hc ⊢; omega
+  refine ⟨h6, hlen, fun i hi hic => ?_⟩
   have hb : uint.nat S.base.index' ≤ σ.b := by simp only [StorContents.b]; word
+  have e2 : fp.length = uint.nat S.base.index' := by word
+  have e1 : (uint.Z σ.base.index' - uint.Z S.base.index').toNat = σ.b - uint.nat S.base.index' := by
+    simp only [StorContents.b]; word
   rw [h3]
-  simp only [strip, List.getElem?_map, List.getElem?_take, RaftState.entsFrom, List.getElem?_drop]
-  rw [if_pos (by omega), List.getElem?_append_right (by simp only [StorContents.b] at hb hi; omega)]
+  simp only [strip, List.getElem?_map, List.getElem?_take, RaftState.entsFrom, List.getElem?_drop, e1]
+  rw [if_pos (by omega), List.getElem?_append_right (by omega), e2]
   congr 2
-  simp only [StorContents.b] at hb hi ⊢
   omega
 
 instance walReadsCommitted_timeless (cl : Cluster) (k : Nat) (Hs : WalHist) :
