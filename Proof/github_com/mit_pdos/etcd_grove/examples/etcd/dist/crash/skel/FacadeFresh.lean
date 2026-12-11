@@ -302,6 +302,23 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen -∗
       R.rows L ={⊤ \ ↑Robust.memberRobustN}=∗ R.Run L)
 
+/-- (K3, the hand-off inside `FreshSpecs.first`'s proof; facade finding F3, 2026-12-11; I-N, I-S; `server.go:328`
+`idutil.NewGenerator` at the member's prefix, `bootstrap.go:252` `snap.New` at the member's snapshot directory) **The
+start's per-member ghost parts go to the data directory's first at-rest representation**: from the files' part `RD0 L`
+(the data helper's, the empty data directory on the machine), the member's request-id prefix token (`idPfxTok`,
+`idutil/Defs.lean:569`; its invariant `idPfxInv` rides `RestD` across crashes, R1) and the snapshot directory's empty
+receipts' authority at the member's `snapLoc` (the start's `memberSlice`, `etcdstart/AllocN.lean:253`), the data
+directory at rest at `DA.fresh`. The facade helper's proof of `first` applies it to the start's share; the data helper
+proves it. Not a field of `FreshSpecs`. -/
+abbrev facade_restFirst.law (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (⊢ RD0 L -∗ idPfxTok (memberClD c d bl).gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) -∗
+      (∃ γsd : GName, ⌜(memberClD c d bl).γ.snapLoc (memberIdD d i) = some γsd⌝ ∗
+        ghostMapAuth γsd 1 (∅ : GMap w64 Unit)) ={⊤}=∗
+      R.RestD (atCtx L) DA.fresh)
+
 end hyps
 
 /-! ## The laws at a first start -/
@@ -528,7 +545,11 @@ abbrev ImgR.dataHandover.spec : Prop :=
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
 durable invariant (`rnDurInvK` with its fresh flag), leaving raft's mark `RH`, raft's pre-handover part `PreR` (its
 crash back to the initial state, `FreshSpecs.raftCrashPre`, until `Start`) and the started node for the code
-(`CodeR L .fresh`). -/
+(`CodeR L .fresh`). **Realization constraint** (G2's finding, 2026-12-11): `newRaftNode` reads raft's state at
+`StartNode` and allocates its crash-aware durability only later (`bootstrap.go:677-681` at the fork pin `ffcd2bf6`); a crash in between must not
+lose `raftState … init`. So a realization's `CodeR L .fresh` is lend-shaped (`rnFreshLendK`, `InvNodeStart.lean:306`,
+`newRaftNode`'s `RNLend` parameter): its read returns the state and its allocation moves it into `rnDurInvK`, with the
+lender's `Qr`/`Qa` in an invariant reachable from `RH L ∗ PreR L`; this ghost step is then that lend's handing out. -/
 abbrev ImgR.raftStart.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;

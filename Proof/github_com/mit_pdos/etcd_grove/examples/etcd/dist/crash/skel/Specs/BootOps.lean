@@ -48,13 +48,18 @@ section ifaces
 * `walHandedU γw`: the store's mark that `Create` committed (design §3's `walHanded`), handed to the client at the
   commit, which deposits it in the member invariant's arm `R`: from then on the store's abstract state is `made`,
   and a crash leaves it `made md [] _`;
+* `walHistLendU γw hw`: the created WAL's empty history `walHistH hw [] true` as the store lends it to raft's durable
+  invariant at `StartNode`'s durability allocation (`newRaftNode`, `bootstrap.go:677-681` at the fork pin `ffcd2bf6`; G2: `walU.histLend.law`,
+  `walU.serverRows.law`, stated in G2's own specs file), the store keeping its files and `walAbsU ½` for its crash
+  (I-W, I-R);
 * `M`: the mask the store serves its clients' updates at, holding `memberUN`. -/
-structure WalUI (GF : BundledGFunctors) where
+structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   isWalStoreU : GName → IProp GF
   walInvU : GName → IProp GF
   walSeenU : GName → IProp GF
   walHandleU : GName → Loc → IProp GF
   walHandedU : GName → IProp GF
+  walHistLendU : GName → WalH GF → IProp GF
   M : CoPset
 
 /-- **The data component's interface at boot stages** (I-B, I-F; design §7 Task 2, shape S2; `bootstrap.go:302-345`,
