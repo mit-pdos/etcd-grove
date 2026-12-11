@@ -39,6 +39,7 @@ nothing) and the GETs go to addresses `bootRTOk` names.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFsCtx
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaxMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
@@ -65,8 +66,12 @@ initial-cluster entry, at most `etcd_dist.typed.maxMembers` entries, this member
 round-tripper contract `bootRTOk` for the other members' peer URLs, and (B4, interim) a first start's leftovers
 `wal.bootResLeftD` in place of `wal.bootRes`; otherwise `bootstrap.spec`'s premises, precondition and post, its
 last conjunct `∃ H, bootNetOk H cfg U` included (hNS H7 (n), 2026-12-09, the ledger's entry of that date: N5 had added
-it to `bootstrap.spec` only; the dist callers derive it from `bootRTOk`, `etcd_dist.bootNetOk_of_bootRTOk`). -/
+it to `bootstrap.spec` only; the dist callers derive it from `bootRTOk`, `etcd_dist.bootNetOk_of_bootRTOk`). (#85, 2026-12-10) First premise, `bootFs.fsCtx.law`: the program has the file
+extension's instances with `FsNoErrAll`, which the success arm's `bootOk` (through `backend.onFs`) states. -/
 abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
+  -- (#85 fsCtx, 2026-12-10, the ledger's entry of that date) the program has the file extension's instances with
+  -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
+  bootFs.fsCtx.law (GF := GF) →
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   -- the restriction: `etcd_safe`'s shape

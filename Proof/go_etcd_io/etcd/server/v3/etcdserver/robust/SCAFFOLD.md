@@ -1707,14 +1707,20 @@ consumed by nobody: `compCrash_*`'s `hdc` unread).
   unshot), proved: `srvKBF_KBpre` (`dist/crash/robust/DataClWitness.lean`).
 - **Retired**: the torn open's mode (`dataTornMd`, `dataKBT`, `ICT`/`OutT`, `DataG.γtic/γtout`), `btfTornIc.law` and
   ruling (b); the torn OPEN item above is dissolved.
-- **OPEN (R1/B1, 2026-12-09): `dataRen_step`'s `hTie` (`ropen → ren j`), the one `sorry` of D10.** The rename takes
+- **Discharged (T+B1, spike-htie 2026-12-10, not landed: waits for E):** both `hTie`s, `dataRen_step`'s and
+  `dataRen_stepL`'s. `Close` records the data it closed (`recClosedAt γ D0`, B1); `bkRecPartsQ`'s update receives it with
+  the recovery's strict tie `∃ m, metaIs D0 m ∧ m.1 < j` (T, proved in `bootstrapBackend` from the consistent-index
+  protocol); `cmtKc_take` returns `recClosedAt γ Dn'`, which agrees with `D0`; `cl.idxMeta` reads `idx D0 = m.1`. Then
+  `dataRen_step`: `idx Ds = j` (`hidx` on `dataRecLaw`, from `imageRestAt` + `dataClAt` at `bootRestartS.recover_holds`);
+  `dataRen_stepL`: the revival's `hjD : j ≤ idx Ds` (no new premise). The item below is history.
+- **DONE (2026-12-10, `spike-htie/2026-12-10`, E #92 7594156605/7599191778, ledger "#92 hTie"): both `hTie` (`dataRen_step`, `dataRen_stepL`) discharged by B1 + T as (a1); `dataRecLaw`/`L` take `hIM` (the index reader), `dataRecLaw` `hidx`; `bootRestartS_holds` can be wired into `hBt`.** History: (R1/B1, 2026-12-09) `dataRen_step`'s `hTie` (`ropen → ren j`), the one `sorry` of D10. The rename takes
   the stale open's payload at whatever pair `(Dl', Dn')` its commits left (tie: the open's floor `x` below both, `Dn'`
   live), resyncs it to `(Dn', Dn')` (the commit invariant's `kbSyncI`, `cmtInvKc_sync`), moves it to `(Dn', Ds)` by the
   client's `dataKBRen cl Ds`, now form B (`kbRenB`: from any pair whose committed data's index is at most `Ds`'s;
   witness at the member's payload `srvKB_kbRenB`, `dist/crash/robust/DataClWitness.lean`), and sets the abstract state
   to `dataRenPend { d with db := some Dn' } Ds` (`dataQrJ` hides `Dn'`; `dataRecD` forgets it). The open obligation is
   `have hTie : cl.idx Dn' ≤ cl.idx Ds := sorry` (the current data's tie to the image): `RecoverSnapshotBackend`
-  compares the index it reads from the current backend (`storage/backend.go:116-118`), and no spec in reach exports
+  compares the index it reads from the current backend (`storage/backend.go:109-111`), and no spec in reach exports
   that comparison. Discharged by T (the recovery spec's tie) or B1 (the closed data recorded), `recovery-spec-sketch.md`;
   `hidx : idx D ≤ idx Ds` at the open's data is gone from `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` (the pre of
   `bootRestartS.recover` still states it, unused). Reached only by `dataRecLaw` → `dataRestartModes_of`, BootRestartComp's

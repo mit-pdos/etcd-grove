@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
+
+- **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
+  `bootstrap.wp_proofOne`), `bootstrap.specUnserved` (`.../bootstrapUnserved.lean`, axiom `bootstrap.wp_proofUnserved`),
+  `bootstrap.specDist` (`.../bootstrapDist.lean`, axiom `bootstrap.wp_proof_dist`). SpecPlan: none.
+- **Defect.** The success arm's `bootOk` reaches `backend.onFs`, which is `False` unless `backend.theFs GF = some c`
+  (`Proof/go_etcd_io/etcd/server/v3/storage/backend/InvBbolt.lean`: `theFs` is `some` iff an `FsCtx GF` exists, which
+  holds `FsNoErrAll`, the file system failing on no path). The premises give only the WAL area's `NoIoErr`
+  (`wal.bootRes`/`wal.bootResLeftD`), not `FsNoErrAll`. Under a file semantics where the WAL area never fails but
+  another path can, a successful run of `bootstrap` contradicts the post: the three axioms are false as stated (a
+  spec/proof gap, not an etcd bug: Go's `bootstrap` is not at fault, the axioms promise a fact of the environment).
+- **Evidence.** #85, lead's fsCtx post (#85 7598665942).
+- **Change (before → after).** Each of the three specs gains the outermost premise `bootFs.fsCtx.law (GF := GF) →`
+  (`bootFs.fsCtx.law : Prop := ∃ c, backend.theFs GF = some c`, new defs module
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFsCtx.lean`). A premise more: the axioms claim less. Callers pass it
+  up to the closed theorems, which discharge it from their `etcdFsNoErr` (`backend.theFs_eq`).
+- **Decision:** approved, coordinator-E #85 7598656944 (a premise added to an axiom claims less), on the condition that
+  every caller of `specOne` and `specUnserved` supplies the premise.
+
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and
@@ -30291,6 +30310,34 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `dataRestartModes_of`, `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`, none used by a `Link`/`Results`).
 - **Decision:** the coordinator, via the H7 lead, 2026-12-09: land with the one commented `hTie` provided no
   sorry-free root regresses (checked before writing it; `tcb-report --roots` after the round).
+### 2026-12-09 #92 H7-D10e: T, the recovery's index read tied to the closed backend's data (`RecoverSnapshotBackend.spec`'s `Tie`, `bkRecParts`' `c`, `DataCl.idxMeta`)
+- **Spec:** `rsbRecPreM`, `storage.RecoverSnapshotBackend.spec` (`Spec/.../storage/RecoverSnapshotBackend.lean`);
+  `bkRecParts` and `bootstrapBackend.specRestartAtM`'s two recovery laws (`Spec/.../etcdserver/bootstrapBackendRestartAt.lean`);
+  `recSnapPreM` (`Spec/.../etcdserver/recoverSnapshot.lean`, instance only); law texts that name `bkRecParts`: CORE's
+  `BootRestartG.lean` (3), `CrashContractK.srvRecLaw`, ours `bootRevTake`, `dataRecLaw`/`dataRestartModes`; `DataCl`
+  (+`idxMeta`) (`robust/DataRep.lean`).
+- **Defect:** D10 R1 leaves `dataRen_step`'s `hTie : idx Dn' ≤ idx Ds` open (entry "D10 R1" above). Half of what it needs
+  is the code's comparison at the data the old backend closed with: `RecoverSnapshotBackend` reads the index from the
+  open backend (`storage/backend.go:116`), compares it with the snapshot's (`:118`) and closes the backend (`:123`), and no
+  index is written in between. The spec states the comparison only at the protocol ghost `c` (`pureMeta γA.m0`,
+  `recoverSnapshot.lean:521-522`), tied to no data the rename's update sees.
+- **Change (T):**
+  - `RecoverSnapshotBackend.spec` takes a caller-chosen `Tie : Data → Prop` with a persistent law from the stopped
+    view, `Rt ∗ □ (∀ D0, bStopView γo P0 W0 Pk0 D0 ∗ Rt ={⊤}=∗ bStopView … D0 ∗ Rt ∗ ⌜Tie D0⌝)`, and `Rt` in both posts.
+  - `rsbRecPreM`'s rename update takes `∀ D0, recClosedM γo t -∗ ⌜Tie D0⌝ -∗ renStep …` (B1 will make the witness
+    `recClosedAtM γo t D0`). The plain instance is `Tie := True`, `Rt := True`.
+  - `bkRecParts` gains the read index `c`: its update takes `∀ D0, recClosedM γo t -∗ ⌜∃ m, metaIs D0 m ∧ m.1 = c⌝ -∗
+    renStep …`; `specRestartAtM` passes `m0.1`.
+  - At bootstrap (`recoverSnapshot`) `Tie D0 := ∃ m, metaIs D0 m ∧ m.1 = π0.m0.1` and `Rt := applyThread γA s`, proved
+    from `batchLockInv`, `metaTMR`, `hkOwn` agreement, `metaIs_of_hkData`, `consInvAt`/`consFrozen` and `bootWinSt_ciEff`.
+  - `DataCl.idxMeta : metaIs D m → idx D = uint.nat m.1`, the client's index reader against the meta keys.
+  `hTie` stays open: it needs B1 (the taken payload at the closed data).
+- **Evidence:** etcd fork `storage/backend.go:113-124`; the hook saves `ci` (`storage/hooks.go:46`), which in the boot window
+  is the opened index (`bootWinSt`, `InvApply.lean:916`); `recovery-spec-sketch.md` §1-2 (H7 logs, d10).
+- **TCB:** no axiom statement reaches `bkRecParts`/`rsbRecPreM` (scan of all definitions and axioms, 2026-12-09); none of
+  the 23 definitions that do is in the theorem-loc TCB of `etcdBootCOff_holds`, `clusterStartDCC` or `member_crash_boot_R`.
+- **Decision:** the coordinator, via the H7 lead, 2026-12-09: T approved (B1 later, measured separately); the CORE and
+  `CrashContractK` text moves: pending.
 ### 2026-12-09 #92 H7-restcrash: `newServerF.law`, `NewServer`'s first-start arm at the component custody
 - **Spec:** `I_comp_laws` / `I_comp_newServer` / `I_comp_newServer_fresh` (CompLaws.lean); new law `newServerF.law`
   (RestartComp.lean, beside `newServerR.law`).
@@ -31761,6 +31808,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   generated initializer proof. Reach: 13 axioms, all taking `isPkgInit storage` in their pre (claim less); none produces it.
   `/shared/tmp/etcd-grove-d4/i89/STEP9-INIT.md`.
 - **Decision:** approved, coordinator-E #89 7594903130 (land on its own, before step 9).
+### 2026-12-10 #89 step 5: `EtcdServer.Alarm` specified over `raftRequest`'s contract `authRaftOk`, not SpecPlan's vocabulary; an unknown action panics the handler, which SpecPlan's contract already excludes (branch `i89d4-alarmrpc/2026-12-10`)
+- **Spec:** new `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Alarm.lean` (proved, `Proof/.../EtcdServer__Alarm.lean`;
+  vocabulary `AlarmEntry.lean`'s `irrAlarm`); SpecPlan's `SpecPlan/Spec/.../etcdserver/EtcdServer__Alarm.lean` and
+  `SpecPlan/Spec/.../api/v3rpc/maintenanceServer__Alarm.lean`.
+- **Divergence (real spec vs plan):** the plan's spec is over the cluster model (`isServer`, `srvGate`, `alarmReqOwn r dq ir`,
+  `irrUpd`; post fired / unfired / indefinite). The main tree has none of that vocabulary for the server's request path yet, and
+  `raftRequest.spec`'s `reqPropOkM` has no alarm request (`rqOk .alarm` is `False`, `apply/Chain.lean`; #89 step 3). So the real
+  spec is the auth entry points' shape (`AuthEnable`, `UserDelete`): the pre `apply.alarmRequestIs r am` (read-only, any action)
+  and `ufRoIs`, the contract `authRaftOk s ctx (irrAlarm am) AlarmResponse.ty P Q`; the post `applyErrIs err ∗ authEntryOut Q
+  resp err`. It converges on the plan when step 3 gives `reqPropOkM` an alarm arm: then the contract becomes `raftRequest.spec`'s
+  instance, as for the auth requests (the plan's S4).
+- **The unknown action (no plan defect):** for an action outside GET/ACTIVATE/DEACTIVATE Go's applier answers `nil, nil`
+  (`apply/backend.go:132-133` at the pin), `EtcdServer.Alarm` returns a nil `*AlarmResponse` with a nil error, and
+  `maintenanceServer.Alarm` panics on `resp.Header` (`v3rpc/maintenance.go:263`): an etcd bug,
+  `issues/etcd-alarm-unknown-action-nil-response-panic.md` (test fails at the fork pin `ffcd2bf6e` and upstream `79f496b3b`).
+  The plan's `maintenanceServer.Alarm.spec` is NOT false: its `HandlerTriple` takes the method's contract `etcdUnary γ ep m`,
+  whose `reqModels m c rq` holds of an `AlarmRequest` only through `alarmReqHolds c ir` for `.alarmList`/`.alarmDisarm`/
+  `.alarmActivate` (`SpecPlan/Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Api.lean:686-735`): an unknown action models no
+  request, so the action premise is already there (the caller's, through the contract). What the bug costs is outside every
+  spec: a client that sends no contract (a raw gRPC client) crashes the member. The real spec is true of it (`authEntryOut`
+  allows a null response on success).
+- **Decision:** approved, coordinator-E #89 7599252529 (the real spec's text; its 12 fingerprint rows "same"). E's "the plan's
+  handler spec gains the action premise": it has it already (`etcdUnary`'s `reqModels`, above), so the plan's text is unchanged;
+  reported back on #89.
 ### 2026-12-10 — `hKBnone`: the data client as a family over a lineage (`DataClF`), the member invariant's phase tie
 
 - **Spec:** `I_comp_crash`'s parked `hKBnone : ⊢ ⌜k = .none⌝ -∗ P.cl.KBnone` (`CompLaws.lean`); `CompP.cl : DataCl`;
@@ -31795,3 +31866,118 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   beside `hKOt`: `DataCl.hKNt : Timeless KBnone`, `DataClF.hKNt`/`hKSt` (`KBnone γ`, `KBshot γ`), and `⌜Timeless KBs⌝`
   in `memberInvX`'s existential. The removal and `wal.Discard` open the member invariant without a later credit and now
   use the tie's `KBnone`/`KBs` (the reset), not only carry it back. Concrete: `kbRunNone`, `kbRunShot` (ghost vars).
+
+### 2026-12-10 #92 hTie (liveinst lead): T as (a1) + B1, landed on current lean; `idxMeta` as a premise
+- **Spec:** the 2026-12-09 H7-D10e entries "T" and B1 (above) as built on `robust-d10-tb1/2026-12-09`. (T) is (a1), E #92 7594156605: `bkRecPartsQ`'s update takes `⌜∃ m, metaIs D0 m ∧ m.1 < j⌝`; no index argument `c`.
+- **Defect:** `dataRen_step`'s and `dataRen_stepL`'s `have hTie : cl.idx Dn' ≤ cl.idx Ds := sorry` (D10 R1). `cmtKc_take` forgot the data `Close` closed, and every bound the payload carries is a lower one.
+- **Evidence:** fork `storage/backend.go` `RecoverSnapshotBackend` reads the index (:109), compares it (:111) and closes (:116). Between the open and `Close`, the hooks write only 0-guarded or identical values (`cindex.go` :117-128; proving-2 #84 7587438575, accepted by E in 7587499186).
+- **Change:**
+  - B1 (`recTokD` over `Option Data`, `recClosedAt`, `cmtKc_takeAt`) and T (RSB's `Tie`/`Rt`), as built on 12-09.
+  - `dataRen_step` uses `hidx : cl.idx Ds = uint.nat j`, discharged at `BootRestartComp`'s recover case from `imageRestAt` + `metaIdxOf_encMeta`.
+  - `dataRen_stepL` (the revival) uses its `hjD`, with no new premise.
+  - **Proof-internal deviation from the 12-09 text:** the index reader's law is the premise `hIM : ∀ D m, metaIs D m → cl.idx D = uint.nat m.1` on `dataRen_step`/`_stepL`, `dataRecLaw`/`L` and `dataRestartModes_of`, in place of the `DataCl` field `idxMeta`. Its callers in `BootRestartComp` discharge it from `dataClAt` + `metaIdxOf_encMeta`. The reason: kbnone's `DataClF` (a field of `CompPKArgs`) builds `DataCl`, so a `DataCl` field would have forced a `DataClF` field. `DataCl`/`DataClF` stay as on lean.
+- **TCB:**
+  - 16 axiom rows move, all through `cmtBodyK`, `recTok`, `recTokD` and `recTokF` (`recClosed` → `recClosedAt`). They are a subset of the 27 E approved as SAME (#92 7599191778); the other 11 axioms have since left lean.
+  - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
+- **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
+
+### 2026-12-11 #92 D29 (d26b, hSC): D26 (2a) does not cover the not-born crash that loses a made snapshot directory
+- **Spec:** D26 route (b) part (2a) (#92 7609291060, approved with S1 by E 7610259402): `dataImgG` bare `cl.imgC`; the
+  store's not-born rows keep `snapDirRaw … cl.imgC Rm` with the snapshot map's authority; `I_comp.proto`'s `.fresh` arm
+  without the empty map. P17's `btfSnapDirF.law` (branch `d4-hsc-p17ns`, `HSCFLent.lean:65`) hands the first start
+  `snapDirInvH … dc.γd cl.imgC (dataRmG dc g)` before the birth.
+- **Defect:** the not-born crash at which the crash loses the made directory (`dataSnaps_unbornLost` with `made = true`,
+  `DataCrash.lean` :1924, :1969 (`.first`), :2222 (`member` lost), :2268 (`member/snap` lost) at `origin/lean`
+  `1a8fd06e60`) took `ghostMapAuth γd 1 ∅` out of the old invariant (`snapCrash.snapDirKeep_takeAuth`) by refuting every
+  image with the unborn mark. With the image bare, only `E ∖ M` is refuted (`dataRmG`'s guard); a saved index whose file
+  is in `M` (durably named in a directory whose own name was not yet durable: `TouchDirAll` syncs no parent) is not.
+  The authority is then at some `E ≠ ∅` with persistent `snapSaved γd i`, which cannot be reset, and the next first
+  start's fresh directory cannot hold such an `E` (`snapDirBody` needs `Rm i` for `i ∈ E ∖ M`, and the next generation's
+  `dataRmG` is guarded by its own birth mark). In the logic such saves exist: the handle (at `cl.imgC`) is out before
+  the birth.
+- **Evidence (Go):** no save precedes the birth: `bootstrapNewWAL`/`wal.Create` (fork `94728676f`, `wal.go:269`
+  `Fsync(pdir)`, which also makes `member/snap`'s name durable) runs in `bootstrap`, before `tr.Start`
+  (`server.go`); `SaveDBFrom` is only reached from the transport's snapshot handler. A proof gap, not an etcd bug.
+- **Rejected:** (B) a third disjunct of `dataRmG`, "lost before the birth at `i`" (a persistent per-member mark): the
+  two takes (`dataLiveTake`, `DataLive.lean:346`; the revival take, `DataRestartOpen.lean:2332`) discharge
+  `snapDir_takeQ_mask`'s `R -∗ Rm i -∗ False` (`rafthttp/Net.lean:905`) from store-local state, and a later generation
+  may save and take the same index again; the mark cannot be refuted. Raising the counter `γrm` past the stale indices
+  fails at the first start's floor `x = 0`. (D) keeping the guard in the invariant: P17's law needs the invariant at
+  `cl.imgC = γn.N.img` before the birth. (C) tying the transport's handle to the birth: the handle is persistent.
+- **Closure (rule #8) of `dataRmG`:** no axiom; through `snapHandle` → `dataHB` → `dataH` → `isDataStore`:
+  `compCrashCreated.law`, `compCrashPreRaft.law`, `compCrashLent.law`, `dataBootR.law`, `newServerF.law`,
+  `newServerR.law`, `btfTornOpen.law`, `CompPKLaws`, `bootFirstS`, `bootRestartS` (`.recover` names it directly),
+  `btfFx`/`btfFx0` (BtFData's `Fx`/`Fx0`), `I_comp`/`I_compD`; P17's `btfSnapDirF.law`. Outside the store `Rm` is
+  opaque (the receiver supplies it at `ReleaseSnapDBs`); only the store destructs it (`dataRmW_*`, the two takes).
+- **Also rejected:** (U) a law that no durable save enters a not-born generation's directory before the birth: no ghost
+  producer, and a law cannot land without its discharge.
+- **Refuted (D+T)** (the guard kept, the bare handle converted once born, E's yes 7610707769 withdrawn by the hSC lead):
+  in the proof the birth is the first WAL `Save`'s write and sync (`walFresh_birth`; `compWalLife`), not `wal.Create`
+  (after which the WAL is `made md [] 0`, unsaved, `walCreatedS`), so `walBornG` is not held at `Transport.Start`; and
+  in Go a peer's snapshot is saved before the birth: `tr.Start` (`server.go:426`) precedes the first `Save`
+  (`raft.go:276`, in `raftNode.start`, from `s.start()`, `server.go:532`), and rafthttp's snapshot handler calls
+  `SaveDBFrom` (`api/rafthttp/http.go:279`) before `Process` (:307). Certified leftovers before the birth are real (D26's
+  `TestBootFreshSnapDirLeftovers`); the guard never excluded them, it made the transport's pre-birth save unprovable.
+- **The lost directory in Go:** the fork's `fileutil.TouchDirAll` syncs the parent of each directory it makes, and of an
+  existing one (`client/pkg/fileutil/fileutil.go:57-62, :80-84`; fork 71f99a4bf; `nonissues/
+  etcd-fileutil-touchdirall-parent-unsynced.md`, `etcd-member-dir-not-synced.md`), and `bootstrap` calls it on the data,
+  member and snapshot directories (`bootstrap.go:63, :67, :243`) before it returns: no save lands in a directory whose
+  path a crash can lose. The proof has the commit bound (`fileutil.TouchDirAll.spec`'s `.dir` arm, #92 item 7); the
+  store's lost cases are reachable only because it sets the pin (and the directory's invariant) at the mkdir inside
+  `TouchDirAll`, before the parent's sync.
+- **Proposed change (b′):** the store sets the pin and allocates the directory's invariant at `TouchDirAll(SnapDir)`'s
+  return, after the parent's sync; its rows from then on hold the durable spine (as `.moved`/`.run` do), so the
+  `made = true` lost cases are refuted by the file system; a crash between the mkdir and the return is the `made =
+  false` case (the unset pin refutes the receipt). D6 as designed (bare `dataImgG`; the kept not-born directory whole
+  with the authority in the store's rows) and S1 as approved; `dataRmG` keeps its guard (no Release before the birth);
+  `btfSnapDirF.law` (P17) unchanged. No other law text.
+- **Alternative (D+T′), kept for the record:** the image's guard a life-long persistent mark "the path is durable"
+  (`dataImgG := spineDurG c ∗ cl.imgC`, a new `DataN.γsp`, minted at `TouchDirAll(SnapDir)`'s return or at a crash
+  that keeps the path, carried by the durable rows, its unminted token the not-durable rows' refuter); the bare handle
+  at `Transport.Start` by `snapDirInvH_iff` (a proved lemma, `inv_iff`). Also needs D6/S1 for the kept case; adds the
+  name, about 15 carrying rows and a text change (`btfSnapDirF.law`'s post at the guarded handle). The fallback if (b′)
+  proves infeasible.
+- **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); E approved D29's route (#92 7610843631): (D+T) withdrawn, D6/S1 stand. Go lines at the pinned fork (`git -C .lake/go-src/etcd show ffcd2bf6:<path>`).
+### 2026-12-11 #92 D6 + S1 + (b′), implemented (d26b, hSC; branch `d4-hsc-d26b/2026-12-11`)
+- **Spec:** D26 (2a)'s D6 and S1 (E #92 7610259402), D29's (b′) (E 7610843631), arm 3 (the hSC lead). One line per law
+  text, as E asked:
+  - `compCrashPreRaft.law` (`CompLaws.lean`): post `∃ γm', compDiskF … ∗ slotProtoF C id γm'` → `… ∗ compProtoF C id γm'`.
+  - `compCrashLent.law` (`CompLaws.lean`): post `compDisk … ∗ slotProto C id γm' ds'` → `… ∗ compProto C id γm' ds'`.
+  - `compCrashCreated.law` (`CompCrashCreated.lean`): post `∃ γm', compDiskF … ∗ slotProtoF C id γm'` → `… ∗ compProtoF C id γm'`.
+  - `memBootR.law` (`RestartComp.lean`): premise `slotProto C id γm (.image ws)` → `compProto C id γm (.image ws)`
+    (the same resource: `compProto`'s `.image` arm is `slotProtoI … w.S`).
+  `compProto`/`compProtoF` (`SlotDefs.lean`, robust-only; `slotProtoF` unchanged for `I_slot`): `compProtoF` is
+  `slotProtoF` less the empty snapshot map (`raftState init ∗ nodeVacant ∗ ghostMapAuth γm 1 ∅`). `I_comp.proto :=
+  compProto`. No other law, `compX`/`CompCustody`/`bootFirstS` text or `BtFData.ok` field changes (`compX.unborn`'s
+  text stays: `auth ∨ pin` at `snapLoc id`).
+- **Definitions changed (not law texts):** `dataImgG` bare `cl.imgC`; `dataUnbornIn c g` gains the map's part (`auth ∨
+  ∃γk, dataPin`), `dataUnbornOut` only `walUnbornG`; the not-born idle rows hold the authority (no-member and no-snap
+  arms `ghostMapAuth c.γd 1 ∅`; the snap arm `snapDirRaw … cl.imgC (fun _ => False)`); `dataFirstLeft` holds
+  `dataSnapsB … true` (arm 3: `dataBootF_snapLeft` allocates the directory's invariant and sets the pin), without
+  `snapDirRawNA`; `dataBootFOut`'s map `auth ∨ pin`; `dataMkDur` ((b′): the made directories' names durable), in
+  `.first`'s main tie (when made) and `.opened`'s. `memberBootNM`/`memberBootNM_ofK` (`crash/robust/MemberBootNM.lean`):
+  robust-local copies of etcdstart's `memberBoot`/`memberBoot_ofK` without the map (the hSC lead's (i); no etcdstart
+  statement changes), for `compCodeRows_first`.
+- **`s0_gate`:** rebuilt after the four texts (see the branch's STATUS entry).
+- **Decision:** E #92 7610259402 (D6/S1), 7610843631 (D29's route); memberBootNM: the hSC lead (proof-internal).
+
+### 2026-12-11 #92 D22, local form: raft's durability invariant's `SnapLoneK` (branch `d4-hsc-tornL/2026-12-11`)
+
+- Specs: `rnDurK_crash.law`, `rnDurK_save.law`, `rnDurK_enter.law`, `rnDurK_ownSnap.law` and `HistOkK`
+  (`InvWalCrash.lean`); `rnWalHanded` (`InvRaftNode.lean`). Defect: `wal.ValidSnapshotEntries.tornLawF.law`'s torn
+  arm needs a fact of the pre-crash history at synced mark 0 that nothing provided; the earlier approved fix (1)
+  (a snapshot record in the history implies mark at least 1) is false of Go: a received snapshot's `SaveSnapshot`
+  writes its record before its sync (wal.go:1552-1590 at the fork's `94728676f`, sync at :1588), so a crash at mark 0
+  can leave `[..., SaveSnapshot(i)]`. Evidence: wal.go:1588 (`SaveSnapshot` syncs before returning), :1513/:1540 (a
+  `Save` of entries syncs; an entry-less one only on `MustSync`). Change: `HistOkK` gains `SnapLoneK` (at mark 0:
+  entry-less `Save`s, the pending batch's `Save` last, or the view's pending received snapshot last, above every
+  saved commit), whence `snapLone` (`storage/WalHist.lean`) of a crash at mark 0; the crash law's callback takes
+  `⌜n = 0 → snapLone Hs⌝`; `rnDurK_save.law` takes the pending received snapshot's record synced (`SaveSnap`'s post,
+  which the loop dropped) and its COMM gives the `Save`'s record (`walOpAt`, `WalRecsH.lean`); `rnDurK_enter.law`'s
+  unsynced case takes that record entry-less (`¬ walMustSync`, raftNode__start) and its post gives
+  `⌜v'.l = []⌝ ∨ walSyncedLb 1` (`histOk_idle_nil`), which `rnWalHanded` carries to the apply thread's own
+  `SaveSnap`; `rnDurK_ownSnap.law` takes `walSyncedLb 1`. Internal laws and predicates; no trusted spec or axiom
+  changed. `tornLawF.law` at `snapLone H0` and its proof follow on `d4-hsc-torn` (they need `d4-hsc-walpre`'s
+  `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
+  saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
+  with E by the d4-hSC lead as proof-internal refinements.
