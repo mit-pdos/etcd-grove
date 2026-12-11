@@ -951,6 +951,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The index `i` of the lessor `γl`'s history is the snapshot `σ`** (persistent). -/
+def lessorAt (γl : GName) (i : Nat) (σ : LSnap) : IProp GF :=
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ monoListIdxOwn γr.1 i σ)
+
+instance lessorAt_persistent (γl : GName) (i : Nat) (σ : LSnap) :
+    Persistent (lessorAt (GF := GF) γl i σ) := by
+  unfold lessorAt; infer_instance
+
 /-- **The apply thread's half of the lessor `γl`'s epoch**, at `ε` (exclusive). -/
 def epochHalf (γl : GName) (ε : Nat) : IProp GF :=
   iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoNatAuthOwn γt.ep (1 : Qp).half ε)
@@ -1165,11 +1173,12 @@ def xS3 : Prop :=
 
 /-- **An entry's payload**: a grant entry of epoch `ε` carries `Wg γl id ε τ0` at a bound `τ0` of its reading's real
 time (#90 pg89, ledger pg85 G1) and (#90 pg91, ledger pg90 U1) under S3 its deadline `Grant`'s `hnw` (its reading's
-monotonic value plus its TTL at most `m`), a promote entry `Wp γl id ε`. -/
+monotonic value plus its TTL at most `m`), and (#90 pg95, ledger pg93 (c′)) a snapshot of the reader history where `id`
+is live (the grant's, made before the entry), a promote entry `Wp γl id ε`. -/
 def xPayload (γl : GName) (id : w64) (x : XEntry) : IProp GF :=
   match x.kind with
-  | .grant => iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗
-      lessorWg γl id x.ep τ0)
+  | .grant => iprop((∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗
+      lessorWg γl id x.ep τ0) ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝)
   | .promote => lessorWp γl id x.ep
   | .renew => iprop(True)
 
@@ -1197,11 +1206,11 @@ instance xStartA_persistent (Es : GMap Nat (Rat × Int × Int)) (x : XEntry) :
   unfold xStartA; infer_instance
 
 /-- **A lease's history's facts** (pure: (mono) and L1 at every started epoch, `epochMonoS`, `epochFloor`; (#90 r29)
-no epoch starts with a `.renew`, `epochFirstOk`; per entry: its bound its anchor's, the anchor a reading of this boot,
+no epoch starts with a `.renew`, `epochFirstOk`; (#90 pg95, ledger pg93 (c′)) at most one `.grant`; per entry: its bound its anchor's, the anchor a reading of this boot,
 the payload; (#90 r29) a `.promote` entry's recorded start anchored, `xStartA`). -/
 def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × Int × Int)) : IProp GF :=
   iprop(⌜epochMonoS Es h ∧ (∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
-      epochFloor h ε τs D) ∧ epochFirstOk h⌝ ∗
+      epochFloor h ε τs D) ∧ epochFirstOk h ∧ h.countP (fun x => x.kind = .grant) ≤ 1⌝ ∗
     ([∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x ∗ ttlRec γl id x.t) ∗
     [∗list] x ∈ h, xStartA Es x)
 
@@ -1486,23 +1495,6 @@ def lessorTimeMuT (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) : IPro
 end tieIris
 
 
-section defsHF
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [Gg : GooseGlobalGS hlc GF] [GoLocalContext]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
-attribute [local instance] GooseGlobalGS.gooseInvGS
-
-/-- **The index `i` of the lessor `γl`'s history is the snapshot `σ`** (persistent). -/
-def lessorAt (γl : GName) (i : Nat) (σ : LSnap) : IProp GF :=
-  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ monoListIdxOwn γr.1 i σ)
-
-instance lessorAt_persistent (γl : GName) (i : Nat) (σ : LSnap) :
-    Persistent (lessorAt (GF := GF) γl i σ) := by
-  unfold lessorAt; infer_instance
-
-end defsHF
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]

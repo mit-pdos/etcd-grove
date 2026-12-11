@@ -585,6 +585,62 @@ theorem hist_append_set (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   imodintro
   iframe
 
+/-- (#90 pg95, ledger pg93 (c′)) **A fresh grant's id is in no snapshot** (`Grant`, before its reader append): the
+id is not in the last snapshot's map `M`, and either the lessor is monotone (`histMono`: no id leaves the maps) or the
+id is not in `U` (`histIn`). Read under the reader invariant; the caller's resources come back. -/
+theorem lessor_fresh_absent (γl : GName) (γr : LessorRdNames) (hs : List LSnap) (M : GMap w64 Loc)
+    (I : GMap LeaseItem w64) (T : GMap w64 w64) (id : w64) (U : List w64) (E : CoPset) (hE : ↑lessorRdN ⊆ E)
+    (hlast : hs.getLast? = some (M, I, T)) (hM : M.lookup id = none) :
+    lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗
+      (lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗ leaseEver γl U ⊢
+    |={E}=> monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ (lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
+      leaseEver γl U ∗ ⌜¬ everIn hs id⌝ := by
+  iintro ⟨#Hri, #Hp, Hl, #Hfr, HUo⟩
+  iunfold lessorRdInv at Hri
+  icases Hri with ⟨%γr1, #Hp1, #Hinv, -⟩
+  iunfold leaseEver at HUo
+  icases HUo with ⟨%γr2, #Hp2, HUo⟩
+  ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
+  subst H1
+  ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
+  subst H2
+  ihave %Hfr' : ⌜γr.2.2.1 = true ∨ id ∉ U⌝ $$ []
+  · icases Hfr with (#Hmode | %Hn)
+    · ihave %Hm := lessorModeIs_pin γl true γr $$ [$Hmode $Hp]
+      ipureintro; exact Or.inl Hm
+    · ipureintro; exact Or.inr Hn
+  iinv Hinv with Hb Hclose
+  iunfold lessorRdBody at Hb
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases HU with ⟨%U0, HU, %HUi⟩
+  ihave %HUe := dghostVar_agree γr.2.2.2.1 _ _ _ _ $$ HUo HU
+  subst HUe
+  ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Hl Ha
+  obtain ⟨-, rfl⟩ := Hh
+  have hev : ¬ everIn hs id := by
+    rcases Hfr' with h | h
+    · exact not_everIn_of_mono hlast (Hmono h) hM
+    · exact not_everIn_of_histIn HUi.2.1 h
+  imod Hclose $$ [Ha HS HU HQ HW] with -
+  · inext
+    iunfold lessorRdBody
+    iexists hs, Sm0
+    iframe Ha HS Htie Hids HW HQ
+    isplitr
+    · ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hmono
+    iexists U
+    iframe HU
+    ipureintro; exact HUi
+  imodintro
+  iframe Hl Hfr
+  isplitl [HUo]
+  · iunfold leaseEver
+    iexists γr
+    iframe Hp HUo
+  ipureintro; exact hev
+
 /-- **`Grant`'s step**: a fresh `*Lease` `l` of `id` (its `ID` owned whole, so not in the item
 sets' map, so in no snapshot) is registered with the empty set, its `ID` made read-only, and the
 snapshot with `l` in the lease map appended. -/

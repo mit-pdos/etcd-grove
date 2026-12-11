@@ -248,6 +248,19 @@ theorem lease.lessor.Grant.wp_proof
     -- (#90 pg53 (B)) the new lease's TTL record, from `Grant.spec`'s TTL wand
     have hokR : id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L := ⟨hid0, httl, hnot⟩
     ihave #HttlR := HttlW $$ %hokR Hmt
+    -- (#90 pg95, ledger pg93 (c′)) before the reader append: no snapshot has `id`, so its time history has no
+    -- `.grant` entry yet (`lessorTimeMuNG`, kept to the time append)
+    icases Hhist with ⟨%γrh, %hsh, #Hprh, Hlh, %Hlasth⟩
+    obtain ⟨Th, Hlasth⟩ := Hlasth
+    imod (lessor_fresh_absent γl γrh hsh M I Th id U ⊤ (fun _ _ => CoPset.mem_full) Hlasth hM)
+      $$ [$Hrd $Hprh $Hlh $Hfr $HUo] with ⟨Hlh, Hfr, HUo, %Hev⟩
+    imod (lessorTimeMuT_noGrant γl M dc id γrh (1 : Qp).half.half hsh ⊤ (fun _ _ => CoPset.mem_full) Hev)
+      $$ [$Hrd $Htm $Hprh $Hlh] with ⟨Htm, Hlh⟩
+    ihave Hhist : (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
+        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hlh]
+    · iexists γrh, hsh
+      iframe Hprh Hlh
+      ipureintro; exact ⟨Th, Hlasth⟩
     imod closers_grant γl lp L M id l rc I I0 sm (grantTTL mt ttl) ⊤ (fun _ _ => CoPset.mem_full)
       Hlnn hM HL U ttl (grantTTL_ge mt ttl) w
       $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $Httl $HttlR $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
@@ -301,17 +314,26 @@ theorem lease.lessor.Grant.wp_proof
     ihave Hupd : |={⊤}=> (lessorTimeMuT (GF := GF) γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 (xv e) ∗
         epochHalf γl ε) $$ [Htm Heh Hwgd]
     · rcases Hjf with ⟨hdcN, -, he⟩ | ⟨hdcP, a, hoa, hτa, hw5, hw6, hw7⟩
-      · have L := lessorTimeMuT_insert_forever (GF := GF) γl M dc id l (grantTTL mt ttl) hM hdcN
+      · ihave Htm := lessorTimeMuNG_weak (GF := GF) γl M dc id $$ Htm
+        have L := lessorTimeMuT_insert_forever (GF := GF) γl M dc id l (grantTTL mt ttl) hM hdcN
         rw [show (xvForever : w64 × w64) = xv e from by rw [he]; rfl] at L
         imod L $$ [$Htm $Httl] with ⟨Htm, Hxe⟩
         imodintro; iframe
       · subst hoa
         icases Hwgd with (#Hend | #Hwgw)
-        · ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
+        · ihave Htm := lessorTimeMuNG_weak (GF := GF) γl M dc id $$ Htm
+          ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
           exact absurd hnil hdcP
         have hok : id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L := ⟨hid0, httl, hnot⟩
         ihave #Hwg := Hwgw $$ %hok
         ihave #HttlG0 := HttlW $$ %hok Hmt
+        ihave #Hwit : (∃ (i : Nat) (σ : LSnap), lessorAt (GF := GF) γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) $$ []
+        · ihave #Hlv := Hlive
+          iunfold leaseLiveFrom at Hlv
+          icases Hlv with ⟨%iw, %σw, %hσw, #Hat⟩
+          iexists iw, σw
+          iframe Hat
+          ipureintro; rw [hσw.2]; rfl
         ihave #HttlG : ▷ ttlRec (GF := GF) γl id (sint.Z (grantTTL mt ttl)) $$ []
         · inext; iexact HttlG0
         ihave #Hst2 := Hstr
@@ -338,7 +360,7 @@ theorem lease.lessor.Grant.wp_proof
             (sint.Z (grantTTL mt ttl)) ht0 ht1 hs0 (fun hS hn hsum => hw6 hS ht0 hn hsum)
             (fun _ => ⟨ht0, ht1⟩) τ0 hτa
             (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [if_pos hm7]; omega))
-          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc $HttlG] with ⟨Htm, Hxe, Heh, -⟩
+          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc $HttlG $Hwit] with ⟨Htm, Hxe, Heh, -⟩
         imodintro; iframe
     iapply fupd_wp
     imod Hupd with ⟨Htm, Hxe, Heh⟩

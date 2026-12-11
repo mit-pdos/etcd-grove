@@ -5240,3 +5240,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - The `sorry` at `revokeExpiredLease.lean:213` stays. No `TopLevelRobustness` statement, `Link` hypothesis or axiom text
   changed; no axiom; no new `sorry`; the temporary one at `lessor__Promote.lean` off.
+
+## pg95 (2026-12-11, promise ghost session 95: pg94's items 1-5 green, (c′)'s clause and the law `renewTok_grant_once`; the close (item 6) not started)
+
+- **Read:** pg90-pg94; ledger pg93. Recorded E's confirmation (#84 7619676516) in ledger pg93's decision line: the count
+  `h.countP (·.kind = .grant) ≤ 1` in `xhistOk`'s pure part (no mode), the per-entry `∃ i σ, lessorAt γl i σ ∗
+  ⌜(σ.1.lookup id).isSome⌝` in `xPayload`'s grant arm, `lessorTimeMuNG` as plumbing; the law's statement, `Grant.spec`
+  and every pre and post unchanged.
+- **Done (pg94's items 1-5, all in the lease package's defs and `Grant`'s proof):**
+  1. `InvLessor.lean`: `lessorAt` (and its instance) moved up before `epochHalf`; `xPayload`'s grant arm `(∃ τ0, …) ∗ ∃ (i
+     : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`; `xhistOk`'s pure part `… ∧ epochFirstOk h ∧ h.countP
+     (fun x => x.kind = .grant) ≤ 1`.
+  2. `LessorTimeAppend.lean`: `xhist_append_coreR`/`_core` take `hgo : x.kind = .grant → h1.countP … = 0` (last
+     argument); the renew/promote callers pass the kind's refutation; `xhistOk_nil` the count `0`.
+  3. `LessorTimeTie.lean`: `lessorTimeMuNG` (as `lessorTimeMuT … 1` with `id`'s history's property also "no `.grant`"
+     and `id` in `H`), `lessorTimeMuNG_weak`, `xPayload_grant_wit`, `xhist_noGrant_core` (induction: a grant entry's
+     `lessorAt` found in the reader history's authority contradicts `¬ everIn hs id`), `xhist_noGrant` (under the time
+     invariant), `lessorTimeMuT_noGrant` (`lessorRdInv ∗ lessorTimeMuT … 1 ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 q hs
+     ∗ ⌜¬ everIn hs id⌝ ⊢ |={E}=> lessorTimeMuNG … ∗ …`); `lessorTimeMuT_grant`/`_grantMint` take `lessorTimeMuNG` and
+     the witness. `LessorLemmas.lean`: `lessor_fresh_absent` (the mode split: `histMono` with the last snapshot, or
+     `histIn` with `id ∉ U`; under the reader invariant).
+  4. `lessor__Grant.lean`: before `closers_grant`, `lessor_fresh_absent` then `lessorTimeMuT_noGrant` on `Hhist`'s
+     quarter; the non-primary and ended arms weaken (`lessorTimeMuNG_weak`); the witness from `closers_grant`'s `Hlive`.
+  5. The law, `LessorTimeTie.lean` beside `renewTok_le_seal` (imports `LessorGrantOnce`): `renewTok_grant_once γl id ε
+     ε' n n' x x' E hE : lessorRdInv γl ∗ renewTok γl id ε n x ∗ renewTok γl id ε' n' x' ∗ ⌜x.kind = .grant ∧ x'.kind =
+     .grant⌝ ⊢ |={E}=> ⌜ε = ε' ∧ n = n' ∧ x = x'⌝` (E's text), over `grant_tokens_eq`. No `etc/api/lease.txt` exists.
+- **Builds:** VM narrow green (`tmp/pg44/pg95-n3.log`; n1 `hcnt` before the history's `subst`, n2 `seal_facts`' three-part
+  premise); cone against `d948b35080`: cone green (230 leaves, `tmp/pg44/pg95-c1.log`), the temporary `sorry` toggled on for
+  the builds and off after.
+- **Not started (item 6, unchanged plan):** pg90's small pieces, `hgr`, `hinc` (its grant/grant pair now
+  `renewTok_grant_once`; the promote/grant pair the KV lemma), `D`, the revoke path (`epochStart_ws`, `lessorWs_pin`,
+  `promoStartK`, `closeOkK_of_seal`), `promisesPastUpTo_mint`. Note for it: `revokeExpiredLease.lean:107` drops
+  `Expired`'s post (`⟨Hrd, Hloan, -, -⟩`); the close needs its sealed arm (`sealed γl id ε (segIdx h ε) x`, `x.E ≤ τn`,
+  `realTimeLb τn`, the first entry's arm) kept. The `sorry` at `revokeExpiredLease.lean:213` stays.
+- **No pg95 ledger entry:** no text beyond the approved.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
+  at `lessor__Promote.lean` off.

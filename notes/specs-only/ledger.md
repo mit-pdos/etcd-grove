@@ -37252,4 +37252,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** RULED by E (#84 7619233366): **(c′)**, the same clause and law as (c) with no mode premise (the law
   `lessorRdInv γl ∗ renewTok γl id ε n x ∗ renewTok γl id ε' n' x' ∗ ⌜x.kind = .grant ∧ x'.kind = .grant⌝ ⊢ |={E}=> ⌜ε =
   ε' ∧ n = n' ∧ x = x'⌝` in the lease package; a clause only if needed, proved at both modes; no pre or post changed).
-  (c″) rejected.
+  (c″) rejected. CONFIRMED by E (#84 7619676516, after pg94's finding) the clause as: the count `h.countP (·.kind =
+  .grant) ≤ 1` per id in `xhistOk`'s pure part, no mode; the per-entry `∃ i σ, lessorAt γl i σ ∗ ⌜(σ.1.lookup
+  id).isSome⌝` in `xPayload`'s grant arm; `lessorTimeMuNG` as plumbing. The law's statement, `Grant.spec` and every pre
+  and post unchanged.

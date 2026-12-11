@@ -2,7 +2,7 @@
 The pure half of ledger pg93's (c′) (#90 S9, ruled by E #84 7619233366): a lease's expiry history with at most one
 `.grant` entry has its grant entries equal, of one epoch, in segment `1`. The law of the lease API
 (`lessorRdInv γl ∗ renewTok … x ∗ renewTok … x' ∗ ⌜both .grant⌝ ⊢ |={E}=> ⌜ε = ε' ∧ n = n' ∧ x = x'⌝`) is this, over
-the invariant's count clause (`notes/lease-stage-b.md`, pg94: not yet in `xhistOk`).
+the invariant's count clause (`xhistOk`'s, #90 pg95; the law: `LessorTimeTie.lean`'s `renewTok_grant_once`).
 -/
 module
 
