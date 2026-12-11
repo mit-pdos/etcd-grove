@@ -1764,7 +1764,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       $$ Hr Hcr Hsi' Hc1 Hc2 HJs Hsn HH Hb Hun
   simp only [dataUnbornIn, dataUnbornOut, dataCarryAt]
   imod osSharedInv_rootsOk (L := atCtxD L') c.R (E := ⊤) (by simp) $$ Hsi' with %hRok
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, ⟨%x, ⟨Hix, -⟩, %hfl⟩, Hdirs, Hdb, Hsnaps, -⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, HKL, ⟨%x, ⟨Hix, -⟩, %hfl⟩, Hdirs, Hdb, Hsnaps, -⟩
   obtain ⟨hft, hgone, -⟩ := htie
   obtain ⟨hxz, -⟩ := hfl
   iunfold dataDirs at Hdirs

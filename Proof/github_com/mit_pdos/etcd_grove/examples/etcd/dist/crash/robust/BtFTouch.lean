@@ -85,6 +85,18 @@ theorem dataGoneTie_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub} {n : Na
       rw [← hV1 K go!"member" (by decide)]
       exact hg
 
+/-- (window) `dataWinH` across such a step: it reads the data directory's claims only in its premise. -/
+theorem dataWinH_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub} {n : Nat}
+    (hH : ∀ K : Nat → Prop, (∀ c ∈ cd'.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
+      ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y)
+    (H : dataWinH cd ms n) : dataWinH cd' ms n := by
+  intro K hK
+  have hcd := hH K (fun c hc => hK c (dataHs_cd_memT cd' ms c hc))
+  exact H K (fun c hc => by
+    rcases dataHs_mem_cdT cd cd' ms c hc with h | h
+    · exact hcd c h
+    · exact hK c h)
+
 /-- `dataMsTie` across such a step. -/
 theorem dataMsTie_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub}
     (hV1 : ∀ K b, b ≠ go!".touch" → cd'.val jd K b = cd.val jd K b)
@@ -95,11 +107,11 @@ theorem dataMsTie_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub}
 
 /-- **A lent probe step on the data directory's claim** (`touchOk`) keeps the `.first` body's crash facts. -/
 theorem dataTouchD_step {jd : Fs.Ino} {cd0 : DirCl} {ms : DataSub} {n : Nat} {blank : Bool}
-    {d : DataAbs} {h h' : Fs.NamesH} (hok : touchOk jd h h')
+    {d : DataAbs} {h h' : Fs.NamesH} {w : Bool} (hok : touchOk jd h h')
     (H : dataGoneTie jd (cd0.setTouch h) ms n d ∧ dataLeftHA jd (cd0.setTouch h) ms n blank ∧
-      dataMsTie jd (cd0.setTouch h) ms) :
+      dataMsTie jd (cd0.setTouch h) ms ∧ (w = true → dataWinH (cd0.setTouch h) ms n)) :
     dataGoneTie jd (cd0.setTouch h') ms n d ∧ dataLeftHA jd (cd0.setTouch h') ms n blank ∧
-      dataMsTie jd (cd0.setTouch h') ms := by
+      dataMsTie jd (cd0.setTouch h') ms ∧ (w = true → dataWinH (cd0.setTouch h') ms n) := by
   rcases hok with hh | ⟨x, e, c, hh, -, -, hwr, -, hnd⟩
   · rw [hh]; exact H
   subst hh
@@ -128,7 +140,8 @@ theorem dataTouchD_step {jd : Fs.Ino} {cd0 : DirCl} {ms : DataSub} {n : Nat} {bl
     obtain ⟨c'', hc'', hsub⟩ := DirCl.setTouch_hs_sub cd0 h (h.log x e c)
       (fun y hy => by simp [Fs.NamesH.log, hy]) c' hc'
     exact hK c'' hc'' y e' E (hsub _ hy) hyn
-  exact ⟨dataGoneTie_touchD hV1 hH H.1, dataLeftHA_touchD hV1 hV2 hH H.2.1, dataMsTie_touchD hV1 H.2.2⟩
+  exact ⟨dataGoneTie_touchD hV1 hH H.1, dataLeftHA_touchD hV1 hV2 hH H.2.1, dataMsTie_touchD hV1 H.2.2.1,
+    fun hw => dataWinH_touchD (jd := jd) hH (H.2.2.2 hw)⟩
 
 end pure
 
@@ -171,12 +184,12 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
   iintro Hnc
   imod dataFirstAcc c cl g γt Fs.osAuMask dataN_sub_osAuMaskT Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
   icases dataFirst_open c cl g d _ $$ Hb Hdr with
-    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
   subst jdb cdb msb Ddb
-  obtain ⟨hgone, hL, hmt, -, -, -⟩ := hp
+  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
   icases (DirCl.own_setTouch jd _ cd0 h).1 $$ Hcdb with ⟨Hn, Hrest⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
@@ -190,7 +203,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
     ihave Hcd := (DirCl.own_setTouch jd _ cd0 h).2 $$ [Hn Hrest]
     · iframe Hn Hrest
     have hp' : dataGoneTie jd (cd0.setTouch h) ms n d ∧ dataLeftHA jd (cd0.setTouch h) ms n blank ∧
-        dataMsTie jd (cd0.setTouch h) ms := ⟨hgone, hL, hmt⟩
+        dataMsTie jd (cd0.setTouch h) ms ∧ (w = true → dataWinH (cd0.setTouch h) ms n) := ⟨hgone, hL, hmt, hW⟩
     ihave Hbody := Hback $$ %(cd0.setTouch h) %ms %hp' Hcd Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
@@ -204,7 +217,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
       ((jd, cd0.setTouch (hn o), ms, Dd) : Fs.Ino × DirCl × DataSub × backend.Data)
       g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
     imod Hmcl with -
-    have hp' := dataTouchD_step (cd0 := cd0) (ms := ms) hok ⟨hgone, hL, hmt⟩
+    have hp' := dataTouchD_step (cd0 := cd0) (ms := ms) hok ⟨hgone, hL, hmt, hW⟩
     ihave Hcd := (DirCl.own_setTouch jd _ cd0 (hn o)).2 $$ [Hn Hrest]
     · iframe Hn Hrest
     ihave Hbody := Hback $$ %(cd0.setTouch (hn o)) %ms %hp' Hcd Hsr Hdr2 Hdbf Hsnaps
@@ -225,11 +238,12 @@ theorem dataFirstFacts (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (J
   iintro #Hs Hnc Hvw Hdr
   imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
   icases dataFirst_open c cl g d x $$ Hb Hdr with
-    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
-  obtain ⟨hgone, hL, hmt, hR, hcl, hlen⟩ := hp
-  have hp' : dataGoneTie jdb cdb msb n d ∧ dataLeftHA jdb cdb msb n blank ∧ dataMsTie jdb cdb msb :=
-    ⟨hgone, hL, hmt⟩
+  obtain ⟨hgone, hL, hmt, hR, hcl, hlen, hW⟩ := hp
+  have hp' : dataGoneTie jdb cdb msb n d ∧ dataLeftHA jdb cdb msb n blank ∧ dataMsTie jdb cdb msb ∧
+      (w = true → dataWinH cdb msb n) :=
+    ⟨hgone, hL, hmt, hW⟩
   ihave Hbody := Hback $$ %cdb %msb %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro

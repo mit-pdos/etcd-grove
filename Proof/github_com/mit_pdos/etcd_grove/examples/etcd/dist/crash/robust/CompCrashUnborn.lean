@@ -136,7 +136,7 @@ theorem dataBodyAt_unbornRw [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
     Perennial.EtcdGrove.Robust.dataBodyAt c cl g d ph ⊢ ⌜c.dd ≠ c.rw⌝ := by
   rcases hph with rfl | rfl | rfl
   · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, Hd, -⟩ | HL)
+    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, -, -, -, -, Hd, -⟩ | HL)
     · iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
       icases Hd with ⟨%h, -⟩
       ipureintro; exact h.2.1

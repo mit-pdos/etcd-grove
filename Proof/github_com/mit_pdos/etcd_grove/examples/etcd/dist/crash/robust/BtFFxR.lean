@@ -70,9 +70,10 @@ theorem btfFxR_close (R : DataN → Ino × DirCl × DataSub × backend.Data → 
         osPathS dc.R dc.dd (DFrac.own 1) jd ∗ osCallPerm (callKey dc.R dc.dd) 1 ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x' ∗
         R dc x' { d with db := none } ∗
-        (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl.C dc g γnm γhw γds) ⊢
+        (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl.C dc g γnm γhw γds) ∗
+        (∃ γp : GName, dataPin g.γps γp) ⊢
       ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ btfFxR R dc cl g γt d' := by
-  iintro ⟨#Hds, Ha, Hv, Hp, Hc, Hk, Hx, HR, Hmi⟩
+  iintro ⟨#Hds, Ha, Hv, Hp, Hc, Hk, Hx, HR, Hmi, Hpin⟩
   iexists { d with db := none }
   isplitr
   · ipureintro; rfl
@@ -87,7 +88,7 @@ theorem btfFxR_close (R : DataN → Ino × DirCl × DataSub × backend.Data → 
     ipureintro; exact hxj
   isplitr
   · ipureintro; exact ⟨hpn, .inl rfl⟩
-  iframe HR Hmi
+  iframe HR Hmi Hpin
 
 open backend storage in
 /-- (H7-d11 2026-12-09; restated by H7-data2 2026-12-09 at `hNoWal`'s current text, `BootFirstComp.lean`) **`hNoWal`**,
@@ -114,7 +115,7 @@ theorem hNoWal_noneR [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : Bt
   intro cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
   rw [hFx0, hFx, hPm]
   unfold btfFx0 btfFxR ncfupd
-  iintro ⟨Hws, #Hpm, Htie, Hpart, Hrw, Hds, %x, Hcx, %hp, HR0⟩ Hnc
+  iintro ⟨Hws, #Hpm, Htie, Hpart, Hrw, Hds, %x, Hcx, %hp, HR0, %γp, #Hpin⟩ Hnc
   icases Htie with (%ht | ⟨%j, Hmk⟩)
   · imodintro
     isplitl [Hnc]
@@ -132,8 +133,10 @@ theorem hNoWal_noneR [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : Bt
     · ipureintro; exact ⟨hp.1, ht⟩
     isplitl [HR0]
     · iapply hK; iexact HR0
-    iexists X, γnm, γhw, γds
-    iexact Hpm
+    isplitr
+    · iexists X, γnm, γhw, γds
+      iexact Hpm
+    iexists γp; iexact Hpin
   · ihave Hf : iprop(|={⊤}=> False) $$ [Hws Hrw Hmk Hnc]
     · iapply (walCheckedF_noMark a X (token γtw) γw γk γhw γhw2 γnm γds w' i ic j ⊤ CoPset.subseteq_top hic)
       iframe Hws Hrw Hmk Hnc
@@ -150,7 +153,7 @@ theorem dataDiscardUpdF_holdsR (S : BtFData GF) (R : DataN → Fs.Ino × DirCl �
   intro cfg X dc cl g γt γnm γhw γds d _ hdb
   simp only [hPm, hFx, btfDiscUpd]
   unfold btfFxR dataCodeFoR
-  iintro #Hm %md Hnc ⟨#Hds, %x, ⟨Hγ, Hrest⟩, %hpd, HR, Hmi⟩ HX
+  iintro #Hm %md Hnc ⟨#Hds, %x, ⟨Hγ, Hrest⟩, %hpd, HR, Hmi, Hpin⟩ HX
   imod dataDiscardUpd_disc' X cl.C dc cl g γt γnm γhw γds d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
   imodintro
   isplitl [Hnc]
@@ -167,7 +170,9 @@ theorem dataDiscardUpdF_holdsR (S : BtFData GF) (R : DataN → Fs.Ino × DirCl �
     · ipureintro; exact hpd
     isplitl [HR]
     · iexact HR
+    isplitl [Hmi]
     · iexact Hmi
+    · iexact Hpin
   · iexact HX
 
 
@@ -197,7 +202,7 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   obtain ⟨γwf, hXe⟩ := hXe
   subst hXe
   iunfold btfFx0 at Hfx0
-  icases Hfx0 with ⟨#Hds, %x, Hcx, %hp, HR0⟩
+  icases Hfx0 with ⟨#Hds, %x, Hcx, %hp, HR0, %γp, #Hpin⟩
   obtain ⟨hpn, jm, cm, J, h, hx⟩ := hp
   icases hRm dc x d jm cm J h hx $$ HR0 with ⟨%dq, %qc, %hf, #Hos, #Hsi, HpJ, Hperm, Hn, Hback⟩
   obtain ⟨hfit, hdbf⟩ := hf
@@ -234,7 +239,7 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
         (fun xe hxe hw => (hxj.1 jm cm J h hx xe hxe go!"db" (by decide) hw).elim),
         hcoh.2 _ (fun _ _ => trivial) _ hmem, hdb]
     imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt d x jm cm J J0 i0 h 0 a γw γk γhw γhw2 γnm γds γtw w k
-      hx hk hnp hnone $$ Hpm Hds Hws Hnc Ha Hv Hx H0 Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
+      γp hx hk hnp hnone $$ Hpm Hpin Hds Hws Hnc Ha Hv Hx H0 Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
     rw [noRm_eq hpn]
     ihave HR := Hback $$ %h %hdb HpJ Hperm Hn
     imodintro
@@ -266,11 +271,13 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · iexact Hx
     isplitl [HR]
     · iexact HR
-    iexists (compWalLife γwf g.γbn g.γpn g.γwt), γnm, γhw, γds
-    iexact Hpm
+    isplitr
+    · iexists (compWalLife γwf g.γbn g.γpn g.γwt), γnm, γhw, γds
+      iexact Hpm
+    iexists γp; iexact Hpin
   · -- `db` names the file `i`: the lent unlink, then the close at the sync's bound
-    ihave Hau := dataRmAU dc cl g γt d x jm cm J J0 i0 h i a γwf γw γk γhw γhw2 γnm γds γtw w k hx hpn hk hnp
-      $$ Hds Hws Ha Hv Hx Hw
+    ihave Hau := dataRmAU dc cl g γt d x jm cm J J0 i0 h i a γwf γw γk γhw γhw2 γnm γds γtw w k γp hx hpn hk hnp
+      $$ Hpin Hds Hws Ha Hv Hx Hw
     wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hn Hau]
       as %err ⟨Hz', HpJ, Hperm, %herr, Hpost⟩
     · iframe Hz Hos Hsi HpJ Hperm Hn
@@ -291,8 +298,8 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     iintro Hnc
     imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt (rmWin d)
       (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), x.2.2.2) jm cm J J0 i0
-      (rmOutHo J i h (some (y, s))) n a γw γk γhw γhw2 γnm γds γtw w k rfl hk hnp (rmOutHo_gone J i h y s n hy)
-      $$ Hpm Hds Hws Hnc Ha Hv Hx Hn' Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
+      (rmOutHo J i h (some (y, s))) n a γw γk γhw γhw2 γnm γds γtw w k γp rfl hk hnp (rmOutHo_gone J i h y s n hy)
+      $$ Hpm Hpin Hds Hws Hnc Ha Hv Hx Hn' Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
     rw [rmClose_eq hpn]
     ihave HR := Hback $$ %(rmOutHo J i h (some (y, s))) %hcur HpJ Hperm Hn
     imodintro
@@ -324,8 +331,10 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · iexact Hx
     isplitl [HR]
     · iexact HR
-    iexists (compWalLife γwf g.γbn g.γpn g.γwt), γnm, γhw, γds
-    iexact Hpm
+    isplitr
+    · iexists (compWalLife γwf g.γbn g.γpn g.γwt), γnm, γhw, γds
+      iexact Hpm
+    iexists γp; iexact Hpin
 
 
 open Fs in

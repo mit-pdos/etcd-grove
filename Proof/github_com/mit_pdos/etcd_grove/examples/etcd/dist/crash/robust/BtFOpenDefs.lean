@@ -51,12 +51,14 @@ def dataCodeFoR (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × Da
 /-- **The open's input** (the instance's `S.Fx`), at the data state `d`: the store, code's side at `first` at its row
 state `x`, nothing pending and the pre-image tie, the open's rows `R` at `x`, and (D18, the d4-hSC lead's (a), 2026-12-10) the member's
 persistent fact at some WAL-store names (`memberInvX`; producers hold `Pm`, `memberInvXs_x`): a create at `d.db = none`
-moves the lifecycle `absent → stage ∅` at its commit, whose other half is the member invariant's. -/
+moves the lifecycle `absent → stage ∅` at its commit, whose other half is the member invariant's; and (as `btfFx`,
+hss3's pin threading) code's snapshot pin `dataPin g.γps γk`, which shuts the window at the removal and the open. -/
 def btfFxR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
     (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
   iprop(isDataStore dc cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFoR dc g d x ∗
     ⌜d.pend = none ∧ (d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D)⌝ ∗ R dc x d ∗
-    ∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl.C dc g γnm γhw γds)
+    (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl.C dc g γnm γhw γds) ∗
+    ∃ γk : GName, dataPin g.γps γk)
 
 /-- Code's side after the snapshot step, at its row state, is the open's (touch-only and code's claims dropped). -/
 theorem dataCodeFx_oR (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :

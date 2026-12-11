@@ -97,18 +97,18 @@ theorem btfDataC_hBEx (P : BtFDataP GF) (hEx : bootstrapBackend.existHalf.law (G
   rw [← hdd]
   iintro %Φ ⟨#Hpkg, Hfx⟩ HΦ
   iunfold btfFxR at Hfx
-  icases Hfx with ⟨#Hds, %xr, Hc, %hp, HR, Hmi⟩
+  icases Hfx with ⟨#Hds, %xr, Hc, %hp, HR, Hmi, Hpin⟩
   icases hR dc xr d $$ HR with ⟨Hx, Hback⟩
   iunfold btfRowsX at Hx
   icases Hx with ⟨%jm, %cm, %J, %h, %ht, Hpre⟩
   wp_apply (hEx (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h) $$ [Hpre] as %x ⟨Hpre, %hx⟩
   · iframe Hpre
   iapply HΦ
-  isplitl [Hc Hback Hpre Hmi]
+  isplitl [Hc Hback Hpre Hmi Hpin]
   · iunfold btfFxR
     iframe Hds
     iexists xr
-    iframe Hc Hmi
+    iframe Hc Hmi Hpin
     isplitr
     · ipureintro; exact hp
     iapply Hback

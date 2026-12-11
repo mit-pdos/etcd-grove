@@ -306,7 +306,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iexists .first
     simp only [dataBodyAt]
     ileft
-    iexists false, jd, cd, ms, 0, ∅, b
+    iexists false, jd, cd, ms, 0, ∅, b, false
     isplitr
     · ipureintro
       exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0, hsn⟩
@@ -325,7 +325,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
         · iunfold dataTakeFree; iexact Htk2
       ipureintro; exact ⟨rfl, fun _ _ => Nat.zero_le _⟩
     isplitl [Hcd Hsub Hlb Hdr1]
-    · iunfold dataDirs
+    · iapply (dataDirsF_false c g false jd cd ms 0 ∅).2
+      iunfold dataDirs
       isplitr; · ipureintro; exact ⟨hjd, hrw, hclean, hlen, hlh⟩
       iframe Hcd Hsub Hlb Hdr1
       ipureintro; exact hmt
@@ -335,7 +336,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iexists jd, jd; iunfold dataView; iexact Hv1
     isplitl [Hps1 HS]
     · rw [hsm]
-      simp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+      simp only [dataSnapsB, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; exact hsn
       isplitl [Hps1]
       · iunfold dataPinNone; iexact Hps1
