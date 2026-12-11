@@ -64,7 +64,7 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 /-- `dataFirstAccDU2` at a row given by its parts. -/
 theorem dataFirstAccDU3 (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (E : CoPset)
     (hE : ↑dataN ⊆ E) (Jv iv : Ino) (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Data) :
-    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    ⊢ dataStoreInvU c img g γd -∗ dataPinCU g ms -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       dataView g.toG (.first, Jv, iv) -∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ={E, E \ ↑dataN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, Jv, iv) ∗
@@ -99,14 +99,14 @@ theorem dataStoreInvU_si (c : DataNU) (img : w64 → backend.Data → IProp GF) 
 /-- **The row's directories, read from the body** (`dataMsTie`): the store opened and closed as it was. -/
 theorem dataMsTieReadU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Jv iv : Ino)
     (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Data) :
-    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    ⊢ dataStoreInvU c img g γd -∗ dataPinCU g ms -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       dataView g.toG (.first, Jv, iv) -∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, Jv, iv) ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
       ⌜dataMsTie jd cd ms ∧ (c.dd, jd) ∈ g.R ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096⌝ := by
-  iintro #Hs Hnc Hvw Hdr
-  imod dataFirstAccDU3 c img g γd ⊤ CoPset.subseteq_top Jv iv jd cd ms Dd $$ Hs Hnc Hvw Hdr with
+  iintro #Hs #Hpin Hnc Hvw Hdr
+  imod dataFirstAccDU3 c img g γd ⊤ CoPset.subseteq_top Jv iv jd cd ms Dd $$ Hs Hpin Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
   obtain ⟨hgone, hL, hmt, hmk, hR, hcl, hlen⟩ := hp
   imod Hback $$ %cd %ms %n %(And.intro hgone (And.intro hL (And.intro hmt hmk))) Hcdb Hsr Hcn Hdr2 Hdbf Hsnaps Hauth with -
@@ -119,7 +119,7 @@ body's, the data directory's claims split at `member` on both halves, the row st
 absent in code's claim when the row has no member directory, else the row's directory. -/
 theorem dataPrepMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Jv iv : Ino)
     (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Data) :
-    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    ⊢ dataStoreInvU c img g γd -∗ dataPinCU g ms -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       dataView g.toG (.first, Jv, iv) -∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) -∗
       cd.own jd (1 : Qp).half ={⊤}=∗
@@ -131,9 +131,9 @@ theorem dataPrepMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
           (ms = none → hm.cur !! go!"member" = none) ∧
           (∀ jm cm ss, ms = some (jm, cm, ss) → hm.cur !! go!"member" = some (.dir jm)) ∧
           (∀ K b, (DirCl.split go!"member" hm h2).val jd K b = cd.val jd K b)⌝ := by
-  iintro #Hs Hnc Hvw Hdr Hcd
+  iintro #Hs #Hpin Hnc Hvw Hdr Hcd
   ihave #Hsi := dataStoreInvU_si c img g γd $$ Hs
-  imod dataFirstAccDU3 c img g γd ⊤ CoPset.subseteq_top Jv iv jd cd ms Dd $$ Hs Hnc Hvw Hdr with
+  imod dataFirstAccDU3 c img g γd ⊤ CoPset.subseteq_top Jv iv jd cd ms Dd $$ Hs Hpin Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
   obtain ⟨hgone, hL, hmt, hmk, hR, hcl, hlen⟩ := hp
   imod dirCl_toNameU g.R jd go!"member" cd osShN_sub_noDataT $$ Hsi Hcdb Hcd with ⟨%hm, %h2, Hcdb, Hm, He, %hS⟩
@@ -195,10 +195,10 @@ both halves, the crash facts carried (`dataTouch_step`, `dataMkDur_step`). -/
 theorem dataProbeLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (jd : Ino)
     (Dd : backend.Data) (jm : Ino) (cm0 : DirCl) (ss : Option (Ino × NamesH)) (P : DirCl → Prop) (Jv iv : Ino)
     (N : NameSet) (hN : cm0.touchN = N) :
-    dataStoreInvU (GF := GF) c img g γd ⊢
+    dataStoreInvU (GF := GF) c img g γd ∗ dataPinCU g (some (jm, cm0, ss)) ⊢
       osNamesLend jm N (1 : Qp).half (touchOk jm) (dataLdPU g jd Dd jm cm0 ss P Jv iv) := by
   subst hN
-  iintro #Hs
+  iintro ⟨#Hs, #Hpin0⟩
   unfold osNamesLend
   iintro !> %A %h %β %β' %hn %hsplit HLd
   iunfold dataLdPU at HLd
@@ -211,8 +211,9 @@ theorem dataProbeLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   iintro !> ⟨Hdr, Hvw⟩
   unfold Fs.osAUncPre
   iintro Hnc
+  ihave #Hpin := dataPinCU_cm g jm cm0 (cm0.setTouch h) ss $$ Hpin0
   imod dataFirstAccDU3 c img g γd Fs.osAuMask dataN_sub_osAuMaskU Jv iv jd cd0 (some (jm, cm0.setTouch h, ss)) Dd
-    $$ Hs Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
+    $$ Hs Hpin Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
   obtain ⟨hgone, hL, hmt, hmk, -, -, -⟩ := hp
   icases dataSubRowA_take false _ _ jm (cm0.setTouch h) ss $$ Hsr with ⟨Hcm, Hss⟩
   icases (DirCl.own_setTouch jm _ cm0 h).1 $$ Hcm with ⟨Hn, Hrest⟩
@@ -274,6 +275,8 @@ theorem dataMkLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
     dataStoreInvU (GF := GF) c img g γd ⊢ osNamesLendMk jd (.only [go!"member"]) (1 : Qp).half go!"member"
       (dataLdMU g jd h2 Dd Jv iv) (dataLdJMU g jd h2 Dd Jv iv) := by
   iintro #Hs
+  ihave #Hp0 : dataPinCU (GF := GF) g (none : DataSub) $$ []
+  · iapply dataPinCU_noSnap g none rfl
   unfold osNamesLendMk
   isplitl []
   · iintro !> %h %hnone HLd
@@ -293,7 +296,7 @@ theorem dataMkLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
     unfold Fs.osAUncPre
     iintro Hnc
     imod dataFirstAccDU3 c img g γd Fs.osAuMask dataN_sub_osAuMaskU Jv iv jd (DirCl.split go!"member" h h2) none Dd
-      $$ Hs Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
+      $$ Hs Hp0 Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
     obtain ⟨hgone, hL, hmt, hmk, -, -, -⟩ := hp
     icases (DirCl.own_splitT jd _ go!"member" h h2).1 $$ Hcdb with ⟨Hm, He⟩
     imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
@@ -381,13 +384,14 @@ theorem dataMkLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
   · iintro !> %J
     ihave H := dataProbeLendMU c img g γd jd Dd J (DirCl.whole dataNh0) none
       (fun cd' => ∃ hm, cd' = DirCl.split go!"member" hm h2 ∧ hm.cur !! go!"member" = some (.dir J)) Jv iv
-      (.except []) rfl $$ Hs
+      (.except []) rfl $$ [Hs]
+    · iframe Hs; iapply dataPinCU_noSnap g _ rfl
     iexact H
 
 /-- **Code's claim on `member` is the body's** (the old `dataAgreeM`). -/
 theorem dataAgreeMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Jv iv jd : Ino)
     (cd : DirCl) (ms : DataSub) (Dd : backend.Data) (hm : NamesH) :
-    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    ⊢ dataStoreInvU c img g γd -∗ dataPinCU g ms -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       dataView g.toG (DataPh.first, Jv, iv) -∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) -∗
       osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) hm ={⊤}=∗
@@ -395,8 +399,8 @@ theorem dataAgreeMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : 
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
       osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) hm ∗
       ⌜dataMsTie jd cd ms ∧ ∀ h1 h2, cd = DirCl.split go!"member" h1 h2 → h1 = hm⌝ := by
-  iintro #Hs Hnc Hvw Hdr Hm
-  imod dataFirstAccDU3 c img g γd ⊤ CoPset.subseteq_top Jv iv jd cd ms Dd $$ Hs Hnc Hvw Hdr with
+  iintro #Hs #Hpin Hnc Hvw Hdr Hm
+  imod dataFirstAccDU3 c img g γd ⊤ CoPset.subseteq_top Jv iv jd cd ms Dd $$ Hs Hpin Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
   obtain ⟨hgone, hL, hmt, hmk, -, -, -⟩ := hp
   ihave Hag := dirCl_agreeM jd cd hm $$ [Hcdb Hm]
@@ -424,6 +428,8 @@ theorem dataCodeAtJU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
       dataCodeFxU c img g ((jd, DirCl.split go!"member" h' h2, (some (J, DirCl.whole hJ, none) : DataSub), Dd) :
         Ino × DirCl × DataSub × backend.Data) := by
   iintro #Hs Hnc HLdJ HJ HtJ Hm He Hp Hcp Hk Hnc0 HtD
+  ihave #Hp0 : dataPinCU (GF := GF) g (some (J, DirCl.whole hJ, none) : DataSub) $$ []
+  · iapply dataPinCU_noSnap g _ rfl
   ihave #Hsi := dataStoreInvU_si c img g γd $$ Hs
   unfold dataLdJMU dataLdPU
   icases HLdJ with ⟨%cd', Hdr, Hvw, %hP⟩
@@ -431,7 +437,7 @@ theorem dataCodeAtJU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
   subst hcd'
   simp only [DirCl.setTouch]
   imod dataAgreeMU c img g γd Jv iv jd (DirCl.split go!"member" hm' h2) (some (J, DirCl.whole hJ, none)) Dd h'
-    $$ Hs Hnc Hvw Hdr Hm with ⟨Hnc, Hvw, Hdr, Hm, %hag⟩
+    $$ Hs Hp0 Hnc Hvw Hdr Hm with ⟨Hnc, Hvw, Hdr, Hm, %hag⟩
   obtain ⟨hmt, hag⟩ := hag
   have hmh : hm' = h' := hag hm' h2 rfl
   subst hmh
@@ -465,6 +471,7 @@ theorem dataCodeAtJU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
   simp only [DirCl.val]
   rw [hvJ]
   iframe HtD HtJ
+  iapply dataSnapInvCU_noSnap c img g _ rfl
 
 end iris
 
@@ -500,16 +507,17 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
   icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
   obtain ⟨jx, cd, ms, Dd⟩ := x
   iunfold dataCodeFxU at Hc
-  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM⟩
+  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM, #Hsic⟩
   obtain ⟨hjd, hmt0⟩ := hx
   dsimp only at hjd hmt0
   subst jx
+  ihave #Hpin := dataSnapInvCU_pinCU c img g ms $$ Hsic
   iunfold dataRowC at Hrc
   icases Hrc with ⟨Hcd, Hms⟩
   dsimp only
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  imod dataPrepMU c img g γd Jv iv jd cd ms Dd $$ Hs Hnc Hvw Hdr Hcd with ⟨Hnc, Hvw, %hm, %h2, Hdr, Hm, He, %hpre⟩
+  imod dataPrepMU c img g γd Jv iv jd cd ms Dd $$ Hs Hpin Hnc Hvw Hdr Hcd with ⟨Hnc, Hvw, %hm, %h2, Hdr, Hm, He, %hpre⟩
   obtain ⟨hR, hcl, hlen, hnone, hdir, hval⟩ := hpre
   imodintro
   isplitl [Hnc]
@@ -583,6 +591,9 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         dsimp only [dataMTouchU]
         rw [splitM_val_touch]
         iframe HtD
+        isplitl []
+        · iempintro
+        iapply dataSnapInvCU_noSnap c img g (none : DataSub) rfl
       · rcases nd with i | J
         · simp only [tmpSubQ]; iexfalso; iexact Htq
         simp only [tmpSubQ]
@@ -633,7 +644,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     ihave HpJ := Fs.osPathS_child g.R c.dd go!"member" (DFrac.own (1 : Qp).half.half) jd jm hm nameOk_memberT hmj
       $$ Hpa Hma
     ihave #HL := dataProbeLendMU c img g γd jd Dd jm cm ss (fun cd' => cd' = DirCl.split go!"member" hm h2) Jv iv
-      cm.touchN rfl $$ Hs
+      cm.touchN rfl $$ [Hs Hpin]
+    · iframe Hs Hpin
     imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
     have hT1 := hT cfg.Logger' g.R (child c.dd go!"member") (.dir jm 0) (DFrac.own (1 : Qp).half.half) 1 cm.touchN
       (1 : Qp).half (1 : Qp).half cm.touchH
@@ -673,7 +685,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     ihave Hcm := (DirCl.own_setTouch jm _ cm h').2 $$ [Hmt Hrest]
     · iframe Hmt Hrest
     imod dataMsTieReadU c img g γd Jv iv jd (DirCl.split go!"member" hm h2) (some (jm, cm.setTouch h', ss)) Dd
-      $$ Hs Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %hmt'⟩
+      $$ Hs [] Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %hmt'⟩
+    · iapply dataPinCU_cm g jm cm (cm.setTouch h') ss $$ Hpin
     imodintro
     iframe Hnc
     iapply HΦ
@@ -714,6 +727,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     dsimp only [dataMTouchU]
     rw [splitM_val_touch, hv']
     iframe HtD Htd'
+    iapply dataSnapInvCU_eq c img g (ms := some (jm, cm, ss)) (ms' := some (jm, cm.setTouch h', ss))
+      (by rcases ss with _ | _ <;> rfl) $$ Hsic
 
 end wp
 

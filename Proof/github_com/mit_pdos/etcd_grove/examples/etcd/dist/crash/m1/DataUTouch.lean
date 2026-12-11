@@ -166,6 +166,10 @@ theorem dataSnapInvCU_pinCU (c : DataNU) (img : w64 → backend.Data → IProp G
 theorem dataPinCU_noSnap (g : DataGU) (ms : DataSub) (h : DataSub.snapMade ms = false) : ⊢ dataPinCU (GF := GF) g ms := by
   unfold dataPinCU; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
 
+theorem dataPinCU_cm (g : DataGU) (jm : Ino) (cm cm' : DirCl) (ss : Option (Ino × NamesH)) :
+    dataPinCU (GF := GF) g (some (jm, cm, ss)) ⊢ dataPinCU g (some (jm, cm', ss)) := by
+  rcases ss with _ | _ <;> exact .rfl
+
 theorem dataPinCU_made (g : DataGU) (ms : DataSub) (h : DataSub.snapMade ms = true) :
     dataPinCU (GF := GF) g ms ⊢ ∃ γk : GName, dataPin g.γps γk := by
   unfold dataPinCU; rw [h]; exact .rfl
