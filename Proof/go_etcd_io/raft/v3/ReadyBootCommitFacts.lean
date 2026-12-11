@@ -27,6 +27,5 @@ theorem readyEnterAt_bootCommit_holds : readyEnterAt_bootCommit.law (GF := GF) :
   unfold readyEnterAt ApiImpl.readyEnterAtI
   iintro ⟨%γn, %ds', %es, %L, %W, %E0, %nb, %Hp, -⟩
   ipureintro
-  right
   unfold Cluster.bootLen
   exact Hp.2.2.2.2.2.2.2.2.2.2

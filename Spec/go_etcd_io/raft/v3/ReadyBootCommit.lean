@@ -44,8 +44,8 @@ abbrev readyEnterAt_bootCommit.law : Prop :=
     (ms : List QMsg) (wp : WritePt),
     id ∈ γ.bootVoters →
     readyEnterAt (GF := GF) n γ N id st st' ms wp ⊢
-      ⌜(st'.hardState.Term' = W64 0 ∧ st'.hardState.Vote' = W64 0 ∧ st'.hardState.Commit' = W64 0) ∨
-        γ.bootLen ≤ uint.nat st'.hardState.Commit'⌝ ∗ readyEnterAt n γ N id st st' ms wp
+      -- (T-b′, boot1p 2026-12-11) no empty disjunct: a cumulative hard state of a boot member is never empty
+      ⌜γ.bootLen ≤ uint.nat st'.hardState.Commit'⌝ ∗ readyEnterAt n γ N id st st' ms wp
 
 end spec
 

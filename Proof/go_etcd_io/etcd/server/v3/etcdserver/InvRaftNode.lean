@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NotifyC2
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+import Proof.go_etcd_io.raft.v3.ReadyBootCommitFacts
 
 @[expose] public section
 
@@ -1308,13 +1309,16 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
         rnHsC γ p' (L ++ ce') ∗
         ⌜srvIdxOkW E.γr.raft.ai0 (L ++ ce')⌝ ∗
         -- (S1) raft's commit never drops (`readyRest_commit_mono`), for the loop's fact
-        ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝) ∨
+        ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝ ∗
+        -- (boot1p (1′)) at a boot voter, the hard state commits past the bootstrap log (`readyEnterAt_bootCommit.law`)
+        ⌜γ.id ∈ γ.node.cl.bootVoters → γ.node.cl.bootLen ≤ uint.nat p'.Commit'⌝) ∨
       -- (2026-10-30, the repair: snapshots allowed) a `Ready` with a snapshot
       (∃ (es' A' : List EntryModel) (p' : HardStateM) (l : SnapLoan) (S' : RaftState)
           (r' : StateType) (ms : List QMsg),
         rnReadySnap E γ rd L es' A' p p' l S S' r r' ms ∗ rnBusySP γ L A' es' p p' l S S' r r' ms ∗
         rnHsC γ p' A' ∗
-        ⌜srvIdxOkW E.γr.raft.ai0 A'⌝ ∗ ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝)) := by
+        ⌜srvIdxOkW E.γr.raft.ai0 A'⌝ ∗ ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝ ∗
+        ⌜γ.id ∈ γ.node.cl.bootVoters → γ.node.cl.bootLen ≤ uint.nat p'.Commit'⌝)) := by
   letI := srvStor (GF := GF) γ.node
   iintro #Henv #Hbr #Hrok Hcfg Hgot
   iunfold readyGot at Hgot
@@ -1322,6 +1326,22 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     Henter, #Hdlb0, #Hhsc⟩
   -- (2026-11-29, #66) the server writes the batch in one write: *enter* at the write point
   -- `WritePt.init`
+  -- (boot1p (1′)) the batch's hard state past the bootstrap log, at a boot voter
+  have Hbt : ∀ (st st' : NodeDriverState) (wp : WritePt),
+      readyEnterAt (GF := GF) γ.nl γ.node.cl srvClusterN γ.id st st' ms wp ⊢
+      ⌜γ.id ∈ γ.node.cl.bootVoters → γ.node.cl.bootLen ≤ uint.nat st'.hardState.Commit'⌝ ∗
+        readyEnterAt γ.nl γ.node.cl srvClusterN γ.id st st' ms wp := by
+    intro st st' wp
+    by_cases hv : γ.id ∈ γ.node.cl.bootVoters
+    · refine (readyEnterAt_bootCommit_holds _ _ _ _ _ _ _ _ hv).trans ?_
+      iintro ⟨%H, Hr⟩
+      iframe Hr
+      ipureintro; exact fun _ => H
+    · iintro Hr
+      iframe Hr
+      ipureintro; exact fun h => absurd h hv
+  icases Hbt _ _ _ $$ Henter with ⟨%Hbt', Henter⟩
+  simp only [rnDrvSt, NodeDriverState.afterReady] at Hbt'
   ihave Henter := readyEnterAt_init γ.nl γ.node.cl srvClusterN γ.id _ _ ms $$ Henter
   ihave #HmsgSrc : □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ rnMessageSource γ q) $$ []
   · iintro !> %q %hq
@@ -1554,7 +1574,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
       · ileft; ipureintro; rw [hA']; simpa only [strip, List.length_map] using Hz
       · iright; iframe Hc; ipureintro; rw [hA']
         exact ⟨by simpa only [strip, List.length_map] using Hle.1, Hle.2 Hbpos⟩
-    ipureintro; exact ⟨HLiW, Hcm⟩
+    ipureintro; exact ⟨HLiW, Hcm, Hbt'⟩
   | none =>
   simp only [NodeDriverState.afterReady]
   ihave #Hfits : readyFits γ.node.cl srvClusterN $$ []
@@ -1728,7 +1748,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     · ileft; ipureintro; rw [Hdel]; simpa only [List.length_append] using Hz
     · iright; iframe Hc; ipureintro; rw [Hdel]
       exact ⟨by simpa only [List.length_append] using Hle.1, Hle.2 Hbpos⟩
-  ipureintro; exact ⟨HLiW, Hcm⟩
+  ipureintro; exact ⟨HLiW, Hcm, Hbt'⟩
 
 /-! ## The other components -/
 
