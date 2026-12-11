@@ -17,9 +17,14 @@ data side's laws at `btfDataC P` (`BtFInst.lean`), assembled from the instance's
   directory's fit) from `Fsn`'s rest `E` (P15, held for E: until the open's resources have a source, `E` is a
   parameter, `hE`).
 
-One field stays a hypothesis, in its `BtFData.ok` form at `btfDataC P`: `hFd` (`dataCodeF` to `P.Fd`): `dataCodeF`'s
-spine arm `dataCodeFS` (a crashed first start's `member/snap`) has no step proved yet at the instance (the touch laws'
-spine cases; hss7's `dataSnapStepSS` is the snapshot step's), and `E` has no source (P15).
+At the concrete rows (`btfDataC_okC`) no field stays a hypothesis; what is left are named hypotheses of the theorem:
+- `hFd` is the identity on `dataCodeF`'s two arms (`Fd = (btfFdX ∨ btfFdS) ∗ E`), given `hE0` (the rest `E` from
+  nothing: until P15's redesign (E #92 7615595371) supplies the open's inputs through `bootFirstS`'s pre and `hOpen`, `E`
+  is a parameter, and `hE` reads `btfOpenE`, `d.pend = none` and the data directory's fit off it);
+- the spine arm (item 4, a crashed first start's `member/snap`, `dataCodeFS`): the two touches `hTDs`/`hTMs` (their lend
+  from the leftover body `dataFirstLeft` needs code's spine side to tell `dataBodyAt .first`'s arms apart, hss7's design
+  batch, a `DataRep` change for E) and the snapshot step `hSSs` (`dataSnapStepSS` to `Fx0`, whose spine arm is hss7's
+  design).
 
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
