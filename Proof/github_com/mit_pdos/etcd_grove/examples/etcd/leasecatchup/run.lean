@@ -95,10 +95,21 @@ theorem run.wp_proof
   icases Hup with ⟨%γ, %γn, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %cid₁, %cid₂, %cid₃, %mid₁, %mid₂,
     %mid₃, %R₁, %R₂, %R₃, %s₁, %s₂, %s₃, %br₁, %br₂, %br₃, Hcl⟩
   iunfold cluster3.clusterAt at Hcl
-  icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, -, #Hm₃, Hctl₁, Hctl₂, Hctl₃, -, -, -, -⟩
+  icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, -, #Hm₃, Hctl₁, Hctl₂, Hctl₃, -, -, -, Hetcd, %Hks⟩
   -- members 1 and 3: the grant and the listing at their lessors' histories, at their bridges
   ihave ⟨#HG₁b, -⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₁
   ihave ⟨#HG₃b, #HL₃b⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₃
+  -- (#90, step 3) the auth-off grants' caller hands in its lease right (`kvLeaseRight`) at members 1's and 3's
+  -- KV names: the start's KV half (`etcdKV`) in the clients' invariant, whose updates give it
+  imod (kvHalfInv_alloc ρ₁.rd.kv _ ⊤) $$ Hetcd with #Hci
+  ihave #HKR₁ : kvLeaseRight ρ₁.kv $$ []
+  · simp only [ReqNames.kv]
+    iapply kvLeaseRight_of_inv; iexact Hci
+  ihave #HKR₃ : kvLeaseRight ρ₃.kv $$ []
+  · simp only [ReqNames.kv]
+    iapply kvLeaseRight_of_inv
+    rw [kvHalfInv_st Hks.2.1.1]
+    iexact Hci
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   -- `c3, err := etcdstart.NewClients([]string{cfg.Bridge3}, lg)`
   wp_apply wp_slice_literal (V := GoString) (l := [clusterCfg.Bridge3'])
@@ -144,11 +155,15 @@ theorem run.wp_proof
   wp_auto
   -- 1. `g1, err := grant(c3)`, `Q`: `g1` granted at an index of member 3's lessor history
   wp_apply (wp_grant c3 [clusterCfg.Bridge3'] _
-      (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E₃ ρ₃.rd false) (mvcc.api.mvccLeases E₃.γ))
+      (leaseRightPre ρ₃.kv
+        (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E₃ ρ₃.rd false) (mvcc.api.mvccLeases E₃.γ)))
       (fun m => iprop(∃ i : Nat, lease.leaseGrantedAt (mvcc.api.mvccLeases E₃.γ) i m.id))) $$ [$Hlt] as %g1 %gerr ⟨Hlt, Hg1⟩
   · iframe #
     isplitl; rotate_left; · ipureintro; exact hAs
     imodintro; inext
+    iunfold leaseRightPre
+    isplitl []
+    · iexact HKR₃
     iunfold etcdLeaseGrantSpec, etcdLeaseGrantSpecW
     iintro %m - - Hgi
     iexact Hgi
@@ -199,11 +214,15 @@ theorem run.wp_proof
       have h : sint.Z j < sint.Z (W64 20) := by simpa using Hif
       exact h
     wp_apply (wp_grant c1 [clusterCfg.Bridge1'] _
-        (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E₁ ρ₁.rd false) (mvcc.api.mvccLeases E₁.γ))
+        (leaseRightPre ρ₁.kv
+          (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E₁ ρ₁.rd false) (mvcc.api.mvccLeases E₁.γ)))
         (fun _ => iprop(True))) $$ [$Hlt] as %f %ferr ⟨Hlt, Hf⟩
     · iframe #
       isplitl; rotate_left; · ipureintro; exact hAs
       imodintro; inext
+      iunfold leaseRightPre
+      isplitl []
+      · iexact HKR₁
       iunfold etcdLeaseGrantSpec, etcdLeaseGrantSpecW
       iintro %m - - -
       itrivial

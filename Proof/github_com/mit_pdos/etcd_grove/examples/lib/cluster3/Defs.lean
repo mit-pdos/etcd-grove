@@ -21,10 +21,10 @@ the store's fact for watches (`mvcc.watchNoDup`), which compaction off gives
 **The lease mode** (`m`, the caller's; lease-mono3, 2026-11-06, `notes/lease-mono3-plan.md`, Scope
 §1 and Q2): the members' lessors in the mode `m` (`lease.Mode`, the KV names' `lm`), `.none` by
 default. In the mode `none` a member registers etcd's KV calls at its client address and the cluster
-gives the client's `etcdKV`; in a mode that grants leases it registers instead the lease reads
+gives the client's `etcdKV` (#90, step 3: in every mode); in a mode that grants leases it registers instead the lease reads
 (`client.etcdLeaseReadAt`) and the lease mode's grant and listing (`etcdstart.etcdLeaseServedAt`, as
-lease-grant's `kv_lease_served` does: the KV calls make no claim in a cluster that grants leases, and
-no client's `etcdKV` exists there, `srvClusterBoot_alloc`). At `.none` every definition below is
+lease-grant's `kv_lease_served` does: the KV calls make no claim in a cluster that grants leases, whose
+client's `etcdKV` goes to the clients' invariant `kvHalfInv`). At `.none` every definition below is
 its text before lease-mono3 (the `_none` laws after each: `clusterAt_none` and `clusterUp_none` by
 `rfl`, `memberServed_none` and `memberAt_none` by `etcdKVAt`'s law `etcdKVAt_eq` and the `∗`s'
 associativity); in the monotone mode a member of the started cluster gives its bridge's grant and
@@ -363,7 +363,8 @@ theorem memberAt_mono (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
     (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
     memberAt γn s id ρ E cid mid R b c γ .mono ⊢
       isGrpcRpc b go!"/etcdserverpb.Lease/LeaseGrant"
-          (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ)) ∗
+          (leaseRightPre ρ.kv
+            (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))) ∗
         isGrpcRpc b go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpec (mvcc.api.mvccLeases E.γ)) := by
   iintro #Hm
   iunfold memberAt at Hm
@@ -379,7 +380,7 @@ theorem memberAt_mono (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
 caller can state what it builds on them: the partition example's clients, at `watchEnv` of the
 members' watch servers): the members' slice and the bridges'; each member (`memberAt`) with its
 place in the network (a reader's token of its transport), each bridge owned and not blackholed;
-in the mode `none`, the client's view of etcd's KV at the start store; the members' KV state
+the client's view of etcd's KV at the start store (in every lease mode, #90); the members' KV state
 variables agreeing, the
 first's at retention `0`. -/
 def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
@@ -394,11 +395,9 @@ def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config
     etcdstart.srvPeerCtl γn s₁ id₁ ∗ etcdstart.srvPeerCtl γn s₂ id₂ ∗ etcdstart.srvPeerCtl γn s₃ id₃ ∗
     bridge.ownBridge br₁ cfg.Client1' false ∗ bridge.ownBridge br₂ cfg.Client2' false ∗
     bridge.ownBridge br₃ cfg.Client3' false ∗
-    -- (lease-mono3) the client's `etcdKV` in the mode `none` only: a cluster that grants leases
-    -- has none (`srvClusterBoot_alloc`)
-    (match m with
-    | .none => etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog))
-    | _ => iprop(True)) ∗
+    -- (#90, ledger 2026-12-08, step 3) the client's `etcdKV`, in every lease mode (until then in the
+    -- mode `none` only); a granting cluster's workload puts it in the clients' invariant (`kvHalfInv`)
+    etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
     ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
       ρ₁.rd.kv.cret = 0⌝)
 

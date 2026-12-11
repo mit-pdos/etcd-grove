@@ -54,12 +54,12 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 `i` holds `o`, present as pinned (`p`), blank, clean when present; the representation back from the same view. -/
 theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     (w : Perennial.EtcdGrove.Robust.WalAbs) :
-    walRunRep a i p false x w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    walRunRep a i p (none : HandV) x w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
         ⌜o.isSome = p ∧ (∀ d, o = some d → walNoSaveD d) ∧
           (walIsMade w = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝ ∗
         (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i) ∗
-        (WalFs.walDirIsI a.dir i o -∗ walRunRep a i p false x w))) := by
+        (WalFs.walDirIsI a.dir i o -∗ walRunRep a i p (none : HandV) x w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRunRep]
@@ -73,7 +73,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     iframe Hd Hcl
     ipureintro; exact ho
   · simp only [walRunRep]
-    iintro ⟨%hm, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%hc, -⟩)⟩
+    iintro ⟨%hm, (⟨-, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, %hc, -⟩)⟩
     rotate_left
     · cases hc
     iexists some d
@@ -88,6 +88,8 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     isplitr
     · ipureintro; exact hm
     ileft
+    isplitr
+    · ipureintro; trivial
     iexists d
     iunfold WalFs.walDiskAtI
     iframe Hd Hcl Hn
@@ -108,14 +110,14 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 /-- What a read's update gives back: the pin and the handed bit's halves, and the view's facts. -/
 def viewQ (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) (o : Option WalDur) : IProp GF :=
   iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) ∗
-    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜o.isSome = p ∧ (∀ d, o = some d → walNoSaveD d) ∧
+    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ ⌜o.isSome = p ∧ (∀ d, o = some d → walNoSaveD d) ∧
       (m = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝)
 
 /-- **A read's update served by the store** (I-F; the crash-aware shape of `wal.Exist.spec`/`wal.Unsaved.spec`): at
 the pinned incarnation `i`, the view is the representation's (`walRunRep_view`, the store not handed), unchanged. -/
 theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) :
     storeInv a γw -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) -∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false -∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
@@ -130,7 +132,9 @@ theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : 
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hc, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -151,10 +155,10 @@ theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : 
     ihave Hrep := Hback $$ Hd
     imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists w, i, p, false, x
+        iexists w, i, p, (none : HandV), x
         iframe Hw Hrep Hct Hs Hc
         ipureintro; exact hc
       · iexact Hl
@@ -165,10 +169,10 @@ theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : 
     ihave Hrep := Hback $$ Hd
     imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists w, i, p, false, x
+        iexists w, i, p, (none : HandV), x
         iframe Hw Hrep Hct Hs Hc
         ipureintro; exact hc
       · iexact Hl
@@ -184,9 +188,9 @@ theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Opt
     (hE : ↑walStoreUN ⊆ E) :
     storeInv a γw -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) -∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ={E}=∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) ∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCleanI a.dir i) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi Hnc Hpin Hhd
@@ -196,7 +200,9 @@ theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Opt
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hc, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -209,10 +215,10 @@ theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Opt
   ihave Hrep := Hback $$ Hd
   imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
   · inext; ileft
-    iunfold storeBody
+    iunfold storeBody; ileft
     isplitr [Hl]
     · iunfold storeCore
-      iexists w, i, true, false, x
+      iexists w, i, true, (none : HandV), x
       iframe Hw Hrep Hct Hs Hc
       ipureintro; exact hc
     · iexact Hl
@@ -242,9 +248,9 @@ unnamed view, `wal.ExistFalseOk`) refutes the created state. -/
 theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) :
     storeInv a γw -∗ Perennial.EtcdGrove.Robust.walAreaInv a -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) -∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ={⊤}=∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ x' : Option (List w8), ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x') ∗
-        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜m = true → p = true ∧ x'.isSome = true⌝ := by
+        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ ⌜m = true → p = true ∧ x'.isSome = true⌝ := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi #Hai Hnc Hpin Hhd
   iunfold storeInv at Hsi
@@ -253,7 +259,9 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -265,10 +273,10 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
   rcases w with _ | ⟨md, _ | ⟨c', H⟩, k⟩
   · imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i, p, false, x
+        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i, p, (none : HandV), x
         iframe Hw Hrep Hct Hs Hhs
         ipureintro; exact hc
       · iexact Hl
@@ -279,7 +287,7 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
     ipureintro; intro h; cases h
   · irevert Hrep
     simp only [walRunRep]
-    iintro ⟨%hk, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%hc', -⟩)⟩
+    iintro ⟨%hk, (⟨-, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, %hc', -⟩)⟩
     rotate_left
     · cases hc'
     obtain ⟨rfl, rfl⟩ := hk
@@ -293,16 +301,18 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
       with ⟨Hpin, Hs⟩
     imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists Perennial.EtcdGrove.Robust.WalAbs.made md [] 0, i, true, false, some ([] : List w8)
+        iexists Perennial.EtcdGrove.Robust.WalAbs.made md [] 0, i, true, (none : HandV), some ([] : List w8)
         iframe Hw Hct Hhs
         isplitl [Hd]
         · simp only [walRunRep]
           isplitr
           · ipureintro; simp
           ileft
+          isplitr
+          · ipureintro; trivial
           iexists { d with named := true }
           iunfold WalFs.walDiskAtI
           iframe Hd Hcl Hn
@@ -345,7 +355,7 @@ theorem walU_exist
   subst hdir
   iintro %Φ ⟨#Hpkg, Hst⟩ HΦ
   iunfold walProbeU at Hst
-  icases Hst with ⟨%v, Hat, Hhd, Hk⟩
+  icases Hst with ⟨%v, Hat, Hhd⟩
   obtain ⟨i, p, m, x0⟩ := v
   iunfold walStoreAt at Hat
   icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
@@ -387,7 +397,7 @@ theorem walU_exist
     · ipureintro; rfl
     iunfold isWalStoreU
     iexists i, p, x
-    iframe Hhd Hk
+    iframe Hhd
     iunfold walStoreAtF
     iexists a
     iframe Hsi Hai Hpin
@@ -416,7 +426,7 @@ theorem walU_exist
     · ipureintro; rfl
     iunfold walSeenU
     iexists i, m, x
-    iframe Hhd Hk
+    iframe Hhd
     iunfold walStoreAt
     iexists a
     iframe Hsi Hai Hpin
@@ -442,7 +452,7 @@ theorem walU_unsaved
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold walSeenU at Hst
-  icases Hst with ⟨%i, %m, %x, Hat, Hhd, Hk⟩
+  icases Hst with ⟨%i, %m, %x, Hat, Hhd⟩
   iunfold walStoreAt at Hat
   icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -479,7 +489,7 @@ theorem walU_unsaved
   · ipureintro; exact hok
   iunfold walSeenU
   iexists i, m, x
-  iframe Hhd Hk
+  iframe Hhd
   iunfold walStoreAt
   iexists a
   iframe Hsi Hai Hpin
@@ -527,12 +537,12 @@ abbrev discU (γw : GName) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → I
 /-- What `Discard`'s first update gives: the client's result, the pin at the renamed WAL, the handed bit clear. -/
 def discQ1 (γw : GName) (i : Nat) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
   iprop((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i + 1, true, false, (none : Option (List w8))) ∗
-    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false)
+    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))
 
 /-- What `Discard`'s second update gives: the client's result, the pin at no WAL, the handed bit clear. -/
 def discQ2 (γw : GName) (i : Nat) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
   iprop((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i + 2, false, false, (none : Option (List w8))) ∗
-    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false)
+    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))
 
 /-- **`Discard`'s first update on the store** (`wal.Discard.spec`'s `AU₁`, at the rename `unsaved.go:114`; I-F): the
 pinned present WAL at `i` renamed away, unnamed at `i + 1`, clean by the update's wand; the client's update `w ↦ none`
@@ -540,7 +550,7 @@ committed there (F1: abstract `none` admits the unnamed WAL a crash may keep). -
 theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Option (List w8))
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
     storeInv a γw -∗ discU γw Q -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) -∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false -∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        Fs.osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
         (fun d (_ : Unit) => iprop(WalFs.walDiskAtI a.dir (i + 1) { d with named := false } ∗
@@ -549,7 +559,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi Hc Hpin Hhd
   iapply Fs.osAUncX_coiter _ _ _ iprop(discU γw Q ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) ∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false) WalFs.walAuMask $$ [] [Hc Hpin Hhd]
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV)) WalFs.walAuMask $$ [] [Hc Hpin Hhd]
   rotate_left
   · iframe Hc Hpin Hhd
   iintro !> ⟨Hc, Hpin, Hhd⟩
@@ -561,7 +571,9 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -592,10 +604,10 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
     · iunfold WalFs.walDiskAtI at Hd; iexact Hd
     imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists x0, i, true, false, x
+        iexists x0, i, true, (none : HandV), x
         iframe Hw Hrep Hct Hs Hhs
         ipureintro; exact hc
       · iexact Hl
@@ -615,10 +627,10 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
     · iunfold walAbsU; iexact Hα
     imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i + 1, true, false, (none : Option (List w8))
+        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i + 1, true, (none : HandV), (none : Option (List w8))
         iframe Hct Hhs
         isplitl [Hw]
         · iunfold walAbsU; iexact Hw
@@ -636,7 +648,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
           iright; iexact Hcl1
         isplitl [Hs]
         · rw [show walIsMade Perennial.EtcdGrove.Robust.WalAbs.none = false from rfl]; iexact Hs
-        ipureintro; intro h; cases h
+        ipureintro; intro _ h; cases h
       · iexact Hl
     imodintro
     iunfold discQ1
@@ -669,7 +681,9 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -697,10 +711,10 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
     · iunfold WalFs.walDiskAtI at Hd; iexact Hd
     imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i + 1, true, false, (none : Option (List w8))
+        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i + 1, true, (none : HandV), (none : Option (List w8))
         iframe Hw Hrep Hct Hs Hhs
         ipureintro; exact hc
       · iexact Hl
@@ -712,10 +726,10 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
       with ⟨Hpin, Hs⟩
     imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
-        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i + 2, false, false, (none : Option (List w8))
+        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i + 2, false, (none : HandV), (none : Option (List w8))
         iframe Hw Hct Hhs
         isplitl [Hd]
         · simp only [walRunRep]
@@ -727,7 +741,7 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
           ileft; ipureintro; rfl
         isplitl [Hs]
         · rw [show walIsMade Perennial.EtcdGrove.Robust.WalAbs.none = false from rfl]; iexact Hs
-        ipureintro; intro h; cases h
+        ipureintro; intro _ h; cases h
       · iexact Hl
     imodintro
     iframe Hnc
@@ -755,7 +769,7 @@ theorem walU_discard
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, Hst, Hc⟩ HΦ
   iunfold walSeenU at Hst
-  icases Hst with ⟨%i, %m, %x, Hat, Hhd, Hk⟩
+  icases Hst with ⟨%i, %m, %x, Hat, Hhd⟩
   iunfold walStoreAt at Hat
   icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -783,7 +797,7 @@ theorem walU_discard
     · ipureintro; exact he
     iunfold isWalStoreU
     iexists i + 2, false, (none : Option (List w8))
-    iframe Hhd Hk
+    iframe Hhd
     iunfold walStoreAtF
     iexists a
     iframe Hsi Hai Hpin

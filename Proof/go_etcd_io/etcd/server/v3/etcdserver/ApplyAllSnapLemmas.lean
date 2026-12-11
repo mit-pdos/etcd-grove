@@ -61,7 +61,7 @@ theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyK
   isplitl
   · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe H1 H2 H3; ipureintro; exact ⟨He, Hch⟩
   ipureintro
-  unfold kvAuth kvFold
+  unfold kvAuth
   rw [← He]
 
 /-- **The applied auth state's revision is at least 1, with auth on** (auth-schema-srv A6's L-rev: the
@@ -135,7 +135,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     have := congrArg Option.isSome (hpeers k); simpa only [Option.isSome_map] using this
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
-  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpM_open E γr A r0 $$ Hrest
+  iunfold srvRestRpM at Hrest
+  icases Hrest with ⟨Hrest, Hclh⟩
+  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpMB_open E γr A r0 $$ Hrest
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, %Hw, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
@@ -147,16 +149,19 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
     intro B; rw [h0', h1', h2', hc0, hch, hlog0]
   have hk : ∀ B, kvModel γk' B = kvModel γr.kv B := by
-    intro B; unfold kvModel kvFold; rw [hR]
+    intro B; unfold kvModel kvFold; rw [hR, h0', hc0]
   have hsa : ∀ B, kvAuth γk' B = kvAuth γr.kv B := by
-    intro B; unfold kvAuth kvFold; rw [hR]
+    intro B; unfold kvAuth kvFold; rw [hR, h0', hc0]
   have hcr : ∀ B, crevOf γk' B = crevOf γr.kv B := by
     intro B; simp only [crevOf, h0', h1', hc0, hch]
   iunfold dbImageOn at Hdb
   icases Hdb with ⟨%A', %u, #HA'0, %hA', #Him0⟩
   ihave #HA' : srvRLogLb γr.raft A' $$ []
   · rw [hraft]; iexact HA'0
-  obtain ⟨hlen', himA, hst⟩ := hA'
+  obtain ⟨hlen', himA, hst, hclI⟩ := hA'
+  have hclaimI : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A' := by
+    rw [hclI]; simp [kvClaim, h0', hc0]
   simp only at hlen'
   rw [hz] at hlen'
   rw [hk, hcr] at hst
@@ -218,7 +223,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
     have hT : kvLeases γk' A' = appliedTableM γr A' := by
-      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
+      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR, h0', hc0]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
@@ -228,16 +233,18 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hc
-  have hlive : keysLeasesLive (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A') := by
-    rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ A' hl0
+  have hlive : keysLeasesLive (kvFold γr.kv A') := by
+    unfold kvFold; rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ _ hl0
   imodintro
   isplitl [Hhi]
   · iunfold kvAppliedOn
     iunfold kvAppliedLOn
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE]
-  · iapply srvRestRpM_close
+  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE Hclh]
+  · iunfold srvRestRpM
+    iframe Hclh
+    iapply srvRestRpMB_close
     iexists f0
     iframe HrL HrG HrQ HrE
     isplitr
@@ -264,7 +271,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     hauthI := authBucketsAt_rbData d D _ hauth
     hmemb := image_membBucketsNAL d hrest'
     himg := clusterImageOk_of_NAL d _ hrest' Himg
-    hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩ }
+    hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩
+    hclaim := hclaimI }
   isplitr
   · ipureintro; exact hfacts
   isplitr

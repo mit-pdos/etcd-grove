@@ -160,6 +160,14 @@ structure BNames where
   claimed part's writer contents and pending flag `v`, half the claim invariant's, half the claimed
   part's); the authority the claim invariant's (A6.2 of `auth-schema-srv`, 2026-11-17) -/
   rbc : GName
+  /-- `monoNat` (claim tie step 4, G1(a), ledger 2026-12-08): the open-value keys' flag (`P.ok`): at
+  its value at the open while no put of one happened. Half its authority the batch lock's (inside
+  `fkHalf`, `okHalf`), half the client's (`okOwn`: the apply thread's, the claim key's only writer);
+  the readers keep a lower bound (`okRd`, inside `fkRd`). -/
+  okf : GName
+  /-- `dghostVar (Nat × OkVals)`, discarded at allocation (G1(a)): the open-value flag's value and the
+  keys' values at the open (`okOpen`) -/
+  okv : GName
 
 section phys
 variable [GooseExts]
@@ -477,16 +485,67 @@ theorem plHook_persist (γ : BNames) (f : GoFunc) : plHook (GF := GF) γ f ⊢ |
 /-- One write-back's budget (an `Unlock` costs one). -/
 def wbTok (γ : BNames) : IProp GF := ownToks γ.wb 1
 
+/-- **The client's half of the open-value keys' flag** (`γ.okf`; claim tie step 4, G1(a), ledger
+2026-12-08): at its value at the open (`okOpen`), every state of the backend, every reader's too,
+holds the open's values at the open-value keys (`okRd_open`); a put of one needs it and gives it back
+raised (`hkPut`). The constructor gives it at `0` (`okOpen γ 0 (okData P D)`). -/
+def okOwn (γ : BNames) (n : Nat) : IProp GF := monoNatAuthOwn γ.okf (1 : Qp).half n
+
+instance okOwn_timeless (γ : BNames) (n : Nat) : Timeless (okOwn (GF := GF) γ n) := by
+  unfold okOwn; infer_instance
+
+/-- **The open-value keys as opened** (persistent, G1(a)): the flag's value `n` and the keys'
+values `d` at the open. -/
+def okOpen (γ : BNames) (n : Nat) (d : OkVals) : IProp GF :=
+  dghostVar γ.okv DFrac.discard ((n, d) : Nat × OkVals)
+
+instance okOpen_persistent (γ : BNames) (n : Nat) (d : OkVals) :
+    Persistent (okOpen (GF := GF) γ n d) := by
+  unfold okOpen; infer_instance
+
+instance okOpen_timeless (γ : BNames) (n : Nat) (d : OkVals) :
+    Timeless (okOpen (GF := GF) γ n d) := by
+  unfold okOpen; infer_instance
+
 /-- The client's half of the hook's own keys: the writer's contents hold `d` there
 (`hkData`). Only its holder can put a hook's own key (`UnsafePut`), and it agrees with every
 state of the batch lock. -/
 def hkOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
   ghostVar γ.hkd (1 : Qp).half d
 
-/-- What a put of key `k` in bucket `n` needs and gives of the hook's own keys, the writer's
-contents being `S`: the client's half if `k` is a hook's own key, else nothing. -/
-def hkPut (γ : BNames) (P : BParams) (n k : GoString) (S : Data) : IProp GF :=
+/-- The hook's own keys' part of `hkPut`: the client's half if `k` is a hook's own key. -/
+def hkPutH (γ : BNames) (P : BParams) (n k : GoString) (S : Data) : IProp GF :=
   if P.hk n k then hkOwn γ (hkData P S) else iprop(True)
+
+/-- The open-value keys' part of `hkPut` (G1(a), 2026-12-08): the client's flag, at some value, if
+`k` is an open-value key (a put of one raises it; the post does not say so, as `fkPut`'s). -/
+def okPut (γ : BNames) (P : BParams) (n k : GoString) : IProp GF :=
+  if P.ok n k then iprop(∃ f : Nat, okOwn γ f) else iprop(True)
+
+/-- What a put of key `k` in bucket `n` needs and gives of the hook's own keys, the writer's
+contents being `S`: the client's half if `k` is a hook's own key, else nothing; and (claim tie step
+4, G1(a), ledger 2026-12-08) the open-value keys' flag if `k` is one of those. -/
+def hkPut (γ : BNames) (P : BParams) (n k : GoString) (S : Data) : IProp GF :=
+  if P.ok n k then iprop(hkOwn γ (hkData P S) ∗ ∃ f : Nat, okOwn γ f) else hkPutH γ P n k S
+
+theorem hkPut_split (γ : BNames) (P : BParams) (n k : GoString) (S : Data) :
+    hkPut (GF := GF) γ P n k S ⊣⊢ hkPutH γ P n k S ∗ okPut γ P n k := by
+  unfold hkPut okPut
+  cases ho : P.ok n k
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    constructor
+    · iintro H; isplitl [H]
+      · iexact H
+      · itrivial
+    · iintro ⟨H, -⟩; iexact H
+  · have hk := BParams.hk_of_ok ho
+    unfold hkPutH
+    simp only [hk, ↓reduceIte]
+    exact .rfl
+
+theorem okPut_of_not_ok (γ : BNames) (P : BParams) (n k : GoString) (h : P.ok n k = false) :
+    ⊢ okPut (GF := GF) γ P n k := by
+  unfold okPut; simp only [h, Bool.false_eq_true, ↓reduceIte]; iintro; itrivial
 
 /-- One tracked bucket's ghost element (`γ.rbk`, a ghost map over the tracked buckets' names
 `γ.rbD`), at fraction `q`: the bucket's contents in the writer's contents (absent if absent) and
@@ -768,20 +827,64 @@ def fkCl (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
     dlsOwn γ (∅ : GMap (GoString × GoString) GoString) ∗
     fkVR γ ((fkWInit P D, hvWInit P D), fkInit D, fkVals D))
 
-/-- The batch lock's half of the flag, with what it and the ghost value say of its state
-(`fkOkG`), and (2026-11-04) its half of the compaction keys' values at the writer's contents'. -/
-def fkHalf (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
+/-- **What the constructor gives the client of the open-value keys** over bbolt's data `D` (claim tie
+step 4, G1(a) part 2, ledger 2026-12-08): the client's half of their flag at `0`, and the open's record,
+the flag at `0` with `D`'s values there (`okRd_open`'s premises). -/
+def okCl (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
+  iprop(okOwn γ 0 ∗ okOpen γ 0 (okData P D))
+
+/-- **The batch lock's half of the open-value keys' flag** (G1(a), 2026-12-08), with the open's
+record and what they say of its state (`okOkG`). -/
+def okHalf (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
+  iprop(∃ (f : Nat) (g : Nat × OkVals), monoNatAuthOwn γ.okf (1 : Qp).half f ∗ okOpen γ g.1 g.2 ∗
+    ⌜okOkG P f g st⌝)
+
+/-- **A reader's lower bound of the open-value keys' flag** (G1(a)), taken when its state `rv` was
+set, with the open's record (persistent). -/
+def okRd (γ : BNames) (P : BParams) (rv : RView) : IProp GF :=
+  iprop(∃ (f : Nat) (g : Nat × OkVals), monoNatLbOwn γ.okf f ∗ okOpen γ g.1 g.2 ∗ ⌜okOkRvG P f g rv⌝)
+
+instance okRd_persistent (γ : BNames) (P : BParams) (rv : RView) :
+    Persistent (okRd (GF := GF) γ P rv) := by
+  unfold okRd; infer_instance
+
+instance okRd_timeless (γ : BNames) (P : BParams) (rv : RView) :
+    Timeless (okRd (GF := GF) γ P rv) := by
+  unfold okRd; infer_instance
+
+/-- The batch lock's half of the compaction keys' flag, with what it and the ghost value say of its
+state (`fkOkG`), and (2026-11-04) its half of the compaction keys' values at the writer's contents'. -/
+def fkHalfF (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
   iprop((∃ (f : Nat) (g : FkG), monoNatAuthOwn γ.fk (1 : Qp).half f ∗ fkVR γ g ∗ ⌜fkOkG P f g st⌝) ∗
     fkdOwn γ (fkVals st.S) ∗ dlsOwn γ (dlR P st.dl))
 
-/-- A reader's lower bound of the flag, taken when its state `rv` was set, with the ghost value
-(persistent). -/
-def fkRd (γ : BNames) (P : BParams) (rv : RView) : IProp GF :=
+/-- The batch lock's halves of the tracked keys' flags: the compaction keys' (`fkHalfF`) and
+(G1(a), 2026-12-08) the open-value keys' (`okHalf`). -/
+def fkHalf (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
+  iprop(fkHalfF γ P st ∗ okHalf γ P st)
+
+/-- A reader's lower bound of the compaction keys' flag, taken when its state `rv` was set, with the
+ghost value (persistent). -/
+def fkRdF (γ : BNames) (P : BParams) (rv : RView) : IProp GF :=
   iprop(∃ (f : Nat) (g : FkG), monoNatLbOwn γ.fk f ∗ fkVR γ g ∗ ⌜fkOkRvG P f g rv⌝)
+
+instance fkRdF_persistent (γ : BNames) (P : BParams) (rv : RView) :
+    Persistent (fkRdF (GF := GF) γ P rv) := by
+  unfold fkRdF; infer_instance
+
+/-- A reader's lower bounds of the tracked keys' flags: the compaction keys' (`fkRdF`) and (G1(a),
+2026-12-08) the open-value keys' (`okRd`), set wherever the reader's state is. -/
+def fkRd (γ : BNames) (P : BParams) (rv : RView) : IProp GF :=
+  iprop(fkRdF γ P rv ∗ okRd γ P rv)
 
 instance fkRd_persistent (γ : BNames) (P : BParams) (rv : RView) :
     Persistent (fkRd (GF := GF) γ P rv) := by
   unfold fkRd; infer_instance
+
+/-- The open-value keys' lower bound inside a reader's (`fkRd`). -/
+theorem fkRd_okRd (γ : BNames) (P : BParams) (rv : RView) :
+    fkRd (GF := GF) γ P rv ⊢ okRd γ P rv := by
+  unfold fkRd; iintro ⟨-, H⟩; iexact H
 
 /-- What a put of key `k` in bucket `n` needs and gives back of the flag: the client's half, at
 some value, if `k` is a compaction key, else nothing. (The put raises the flag to at least `1`;

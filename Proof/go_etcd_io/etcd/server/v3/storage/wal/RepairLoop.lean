@@ -14,7 +14,8 @@ shape:
 * any other error (a stop, a failed `Unmarshal`, a reader's I/O error): the stream back, and
   `errors.Is(err, io.ErrUnexpectedEOF)` answers `true` only if `off` is the end of the frames or, past a torn head, a point of the reader's path (`RepairEnd`)
   (`errUeAns`): on a stop and a failed `Unmarshal` because they are at the end (`repairAt_stop`,
-  `repairAt_fail`), on an I/O error because it answers `false`.
+  `repairAt_fail`), on an I/O error because it answers `false`; and, the frames not torn, only if the reader's
+  stop there is soft (`RepairEndS`, F12 (D1)): at a hard stop `decUeS` makes it answer `false` (`errUeAns_hard`).
 
 The I/O arm (`errUeAns_ioe`, from the arm's `notUeof`, and the stream the arm now keeps) is proved
 (`wal-vsnap2`, 2026-11-14); the answer on `Decode`'s own errors at the end of the frames (`errUeAns_end`: any,
@@ -46,6 +47,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [bufio_sem : _root_.Perennial.bufio.Assumptions]
+variable [errs_sem : _root_.Perennial.errors.Assumptions]
 
 /-- **`errors.Is(err, io.ErrUnexpectedEOF)` answers `true` only if `P`** (persistent). -/
 def errUeAns (err ueof : GoInterface) (P : Prop) : IProp GF :=
@@ -99,6 +101,39 @@ theorem errUeAns_end (IoE : GoInterface → Prop) (eof ueof err : GoInterface) (
     iapply errUeAns_ioe ueof err P
     iframe Hn Hu
 
+/-- The answer at a hard stop: `false` (`decUeS`'s `errTreeNot err ueof`, F12 (D1)), so any `P`. -/
+theorem errUeAns_hard (IoE : GoInterface → Prop) (eof ueof err : GoInterface) (P : Prop) :
+    decEnv (GF := GF) IoE eof ueof ∗ errTreeNot err ueof ⊢ errUeAns err ueof P := by
+  iintro ⟨#Henv, #Htr⟩
+  ihave %hp := decEnv_ueof_ptr IoE eof ueof $$ Henv
+  iunfold decEnv at Henv
+  icases Henv with ⟨#Hio, -⟩
+  ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+  · iPkgInit
+  ihave #Hn := errIsNot_of_tree err ueof hp $$ Herrs Htr
+  iunfold errIsNot at Hn
+  icases Hn with ⟨-, #Hq⟩
+  unfold errUeAns
+  iintro !> %Φ
+  iintro !> - HΦ
+  wp_apply Hq
+  iapply HΦ
+  ipureintro
+  intro h; cases h
+
+/-- The answer at a stop `s` of the reader from `(off, c)`, `Decode`'s error `err`: at a soft stop `P` holds; at a
+hard one the answer is `false` (`decUeS`). -/
+theorem errUeAns_stop (IoE : GoInterface → Prop) (eof ueof err : GoInterface) (s : WalStop) (P : Prop)
+    (hP : s.unexpectedEOF = true → P) (hn : err ≠ GoInterface.nil) (he : s ≠ .eof) :
+    decEnv (GF := GF) IoE eof ueof ∗ decUe err ∗ decUeS ueof s err ⊢ errUeAns err ueof P := by
+  iintro ⟨#Henv, #Hue, #HuS⟩
+  cases hu : s.unexpectedEOF
+  · ihave #Htr := decUeS_not_elim ueof err s hu he $$ HuS
+    iapply errUeAns_hard IoE eof ueof err P
+    iframe Henv Htr
+  · iapply errUeAns_end IoE eof ueof err P (hP hu) hn
+    iframe Henv Hue
+
 /-- The files' streams, the dropped ones and those left in the decoder. -/
 theorem streams_take_drop (d : Loc) (IoE : GoInterface → Prop) (eof : GoInterface) (fs : List (DecFile GF))
     (k off : Nat) (c : w32) (live : Bool) :
@@ -134,9 +169,9 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
       (∃ (r : WalRec) (off' : Nat) (c' : w32),
           ⌜err = GoInterface.nil ∧ goDecode walCodec [F.bs] off c = .ok r [F.bs] off' c'⌝ ∗ ownRec rp r ∗
           ownDecoder d IoE eof [F] off' c' true) ∨
-      (⌜err = eof⌝ ∗ ∃ q, F.S q) ∨
+      (⌜err = eof ∧ RepairEndS walCodec F.bs rs off c⌝ ∗ ∃ q, F.S q) ∨
       (⌜err ≠ GoInterface.nil ∧ err ≠ eof⌝ ∗ (∃ q, F.S q) ∗
-        errUeAns err ueof (RepairEnd walCodec F.bs rs off c)) := by
+        errUeAns err ueof (RepairEndS walCodec F.bs rs off c)) := by
   iintro ⟨#Henv, #Hue, Hp⟩
   ihave %hnn := decEnv_nonnil IoE eof ueof $$ Henv
   ihave #Henv2 := Henv
@@ -146,7 +181,7 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
   icases Hok with ⟨%hne, -⟩
   have hF : [F].map (·.bs) = [F.bs] := rfl
   iunfold decPostB at Hp
-  icases Hp with (⟨%k, Ht, Hm⟩ | ⟨%hI, #Hnu, -, %k, %off', %c', Ht, Hd⟩ | ⟨%k, %s, %off', %c', ⟨%hgf, %hse⟩, -, Hd⟩)
+  icases Hp with (⟨%k, Ht, Hm⟩ | ⟨%hI, #Hnu, -, %k, %off', %c', Ht, Hd⟩ | ⟨%k, %s, %off', %c', ⟨%hgf, %hse⟩, #HuS, -, Hd⟩)
   · rw [hF]
     generalize hg : goDecode walCodec [F.bs] off c = g
     cases g with
@@ -165,16 +200,17 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
       simp only [List.drop_zero]
       iexact Hd
     | stop s fs' off' c' =>
-      icases Hm with ⟨⟨%he, -⟩, -, Hd⟩
+      icases Hm with ⟨⟨%he, -⟩, #HuS, -, Hd⟩
       ihave Hs := streams_take_drop d IoE eof [F] k off' c' _ $$ [$Ht $Hd]
       ihave Hs := (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ (F : DecFile GF) => iprop(∃ q, F.S q))).1 $$ Hs
+      obtain ⟨hend, hcE⟩ := repairAt_stop walCodec_ok hRF hat hg
+      have hst := walDecodeFrom_stop_of_goDecode hg
       by_cases hs : s = .eof
       · subst hs
         iright; ileft
         iframe Hs
-        ipureintro; exact he
+        ipureintro; exact ⟨he, hend, fun hn => ⟨hcE hn, .inl (by rw [hst])⟩⟩
       iright; iright
-      have hend := repairAt_stop walCodec_ok hRF hat hg
       have hne2 : err ≠ GoInterface.nil ∧ err ≠ eof := by
         cases s <;> simp only [stopErr] at he
         · exact absurd rfl hs
@@ -187,8 +223,9 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
       isplitr
       · ipureintro; exact hne2
       iframe Hs
-      iapply errUeAns_end IoE eof ueof err _ hend hne2.1
-      iframe Henv Hue
+      iapply errUeAns_stop IoE eof ueof err s _
+        (fun hu => ⟨hend, fun hn => ⟨hcE hn, .inr (by rw [hst]; exact hu)⟩⟩) hne2.1 hs
+      iframe Henv Hue HuS
   · -- a reader's I/O error: the stream back (the arm keeps the files), the answer `false`
     ihave Hs := streams_take_drop d IoE eof [F] k off' c' _ $$ [$Ht $Hd]
     ihave Hs := (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ (F : DecFile GF) => iprop(∃ q, F.S q))).1 $$ Hs
@@ -198,9 +235,10 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
     iframe Hs
     iapply errUeAns_ioe ueof err _
     iframe Hnu Hueof
-  · have hfs' : ([F].drop k).map (·.bs) = [F.bs] := goFail_one hgf
+  · have hst := walDecodeFrom_stop_of_goFail (by rw [hF] at hgf; exact hgf)
+    have hfs' : ([F].drop k).map (·.bs) = [F.bs] := goFail_one hgf
     obtain rfl := drop_one_map hfs'
-    have hend := repairAt_fail walCodec_ok hRF hat (by rw [hF] at hgf; exact hgf)
+    obtain ⟨hend, hcE⟩ := repairAt_fail walCodec_ok hRF hat (by rw [hF] at hgf; exact hgf)
     simp only [List.drop_zero]
     ihave Hs := ownDecoder_streams d IoE eof [F] off' c' false $$ Hd
     ihave Hs := (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ (F : DecFile GF) => iprop(∃ q, F.S q))).1 $$ Hs
@@ -213,8 +251,9 @@ theorem repair_decNorm (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoI
     isplitr
     · ipureintro; exact hne2
     iframe Hs
-    iapply errUeAns_end IoE eof ueof err _ hend hne2.1
-    iframe Henv Hue
+    iapply errUeAns_stop IoE eof ueof err (.badRec t) _
+      (fun hu => ⟨hend, fun hn => ⟨hcE hn, .inr (by rw [hst]; exact hu)⟩⟩) hne2.1 (by simp)
+    iframe Henv Hue HuS
 
 end norm
 

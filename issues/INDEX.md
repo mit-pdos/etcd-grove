@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (112)
+## Not reported (115)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -19,6 +19,8 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a restarted member panics on a leader transfer to it while it applies the entries replayed from its WAL](etcd-compact-past-raft-applied.md) | yes | etcd-io/etcd#9079 issue closed; etcd-io/etcd#12134 pr merged; etcd-io/etcd#7470 issue closed; etcd-io/etcd#18825 pr merged; etcd-io/etcd#17098 issue closed |
 | [etcdserver: two membership changes while the leader's apply loop lags can lose an acknowledged write](etcd-leader-advance-before-applyconfchange.md) | yes | etcd-io/raft#80 issue open; etcd-io/raft#354 issue open |
 | [etcdserver: while a member restores a snapshot, `LeaseLeases` and `LeaseTimeToLive` with keys skip the lease-key permission check](etcd-lease-auth-snapshot-restore-keyless.md) | yes | etcd-io/etcd#15656 pr merged |
+| [etcdserver: a keep-alive acknowledged by a deposed leader is lost, and the lease expires before its TTL](etcd-lease-renew-stale-leader.md) | yes | etcd-io/etcd#15247 issue closed; etcd-io/etcd#16822 pr merged; etcd-io/etcd#18428 pr merged; etcd-io/etcd#14094 issue closed |
+| [etcdserver: a deposed leader reports a just-granted lease as not found](etcd-lease-timetolive-stale-leader-not-found.md) | yes | etcd-io/etcd#15247 issue closed |
 | [etcdserver: a leader that steps down while saving a Ready can send a follower a snapshot of a term above the follower's term](etcd-merged-snapshot-stale-term.md) | yes | etcd-io/etcd#7470 issue closed; etcd-io/etcd#7513 pr merged; etcd-io/raft#47 pr open; etcd-io/raft#108 issue open |
 | [etcdserver: a member that catches up by a snapshot rejects writes with "database space exceeded" while its db is under its quota](etcd-quota-stale-backend-after-snapshot.md) | yes | etcd-io/etcd#20553 pr merged |
 | [rafthttp: a raft message the member rejects makes the peer handler panic and answer 500 instead of 403](etcd-rafthttp-pipeline-process-error-panic.md) | yes | etcd-io/etcd#10569 issue closed; etcd-io/etcd#17078 pr merged; etcd-io/etcd#3579 pr merged |
@@ -74,6 +76,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
 | [lease: a crash can apply half of a lease checkpoint batch, resetting the other leases' remaining TTL after restart](etcd-lease-checkpoint-entry-half-applied.md) | no |  |
 | [etcdserver: Grant without an ID fails with "lease already exists" when two members' IDs agree in their low 15 bits](etcd-lease-id-mask-member-prefix.md) | no | etcd-io/etcd#20729 pr merged |
+| [lease: a keep-alive sent to a leader whose apply loop lags can go unanswered forever](etcd-lease-promote-demotec-overwrite.md) | no | etcd-io/etcd#6570 pr merged |
 | [etcdserver: `LeaseTimeToLive` with `Keys` returns key names the caller may not read](etcd-lease-timetolive-keys-toctou.md) | no | etcd-io/etcd#15656 pr merged |
 | [v3rpc: a follower's `LeaseTimeToLive` crashes the member when the leader's peer URL replies without a response header](etcd-leasehttp-timetolive-nil-header-panic.md) | no |  |
 | [leasehttp: a follower's `LeaseTimeToLive` crashes the member when the leader's peer URL answers 200 with an empty body](etcd-leasehttp-timetolive-nil-response-panic.md) | no |  |
@@ -139,7 +142,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [cache: the cache never becomes ready again after a compaction cancels its upstream watch](cache-ready-after-retry.md) | no | etcd-io/etcd#22614 issue open; etcd-io/etcd#22618 pr open; etcd-io/etcd#22408 pr open; etcd-io/etcd#21536 issue closed; etcd-io/etcd#20691 pr merged |
 | [Go: `x.(T)` and `==` fail on an interface value read through a `*I1` to `*I2` conversion](go-itab-reinterpret-assert.md) | no | golang/go#82470 issue open; golang/go#18595 issue closed; golang/go#26094 issue closed |
 
-## Reported by others (36)
+## Reported by others (37)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -147,6 +150,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [backend: after two puts of one key in one write session, reads return the older value until the next commit](etcd-backend-duplicate-put-stale-read.md) | yes | etcd-io/etcd#21986 issue open; etcd-io/etcd#21987 pr open; etcd-io/etcd#22298 pr open; etcd-io/etcd#21985 pr closed |
 | [mvcc: compacting at the revision of a txn that deletes a key and puts it again loses the key's value](etcd-compaction-delete-then-put.md) | yes | etcd-io/etcd#22376 issue open; etcd-io/etcd#22377 pr open; etcd-io/etcd#22395 pr open |
 | [clientv3: after a keep-alive stream loses its leader, canceling one `KeepAlive` closes another caller's channel](etcd-lease-close-require-leader-ctx-misaligned.md) | yes | etcd-io/etcd#22081 issue open; etcd-io/etcd#22087 pr open; etcd-io/etcd#21872 pr closed; etcd-io/etcd#22094 issue open |
+| [etcdserver: a leader that resumes after a stall revokes leases the client renewed through the new leader](etcd-lease-revoke-stale-leader.md) | yes | etcd-io/etcd#22714 issue open; etcd-io/etcd#22850 pr open; etcd-io/etcd#22730 pr open; etcd-io/etcd#15247 issue closed; etcd-io/etcd#16822 pr merged; etcd-io/etcd#18428 pr merged; etcd-io/etcd#18069 issue closed; etcd-io/etcd#16285 pr closed; etcd-io/raft#73 issue open |
 | [etcdserver: keys-only ranges return lease 0 unless sorted by value (regression in v3.7)](etcd-range-keys-only-lease.md) | yes | etcd-io/etcd#22209 issue open; etcd-io/etcd#22550 pr open; etcd-io/etcd#22212 pr closed; etcd-io/etcd#21791 pr merged |
 | [etcdserver: a follower that receives two snapshots in quick succession panics with "failed to open snapshot backend"](etcd-release-snapdb-before-open.md) | yes | etcd-io/etcd#18055 issue open; etcd-io/etcd#20133 issue closed; etcd-io/etcd#20657 issue closed; etcd-io/etcd#21082 pr closed; etcd-io/etcd#22046 pr open |
 | [etcdserver: a txn may put a key in one nested txn and delete it in a later sibling, though it may not modify a key twice](etcd-txn-check-intervals-sibling.md) | yes | etcd-io/etcd#16380 issue closed; etcd-io/etcd#16395 pr closed; etcd-io/etcd#22395 pr open |

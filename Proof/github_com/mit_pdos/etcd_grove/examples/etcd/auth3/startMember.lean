@@ -96,13 +96,13 @@ theorem startMember.wp_proof
       (etcdstart.etcdURLsFit_httpURL peerAddr Hpf) (etcdstart.etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot: auth on grants no lease
       (lease.bootCfg_none _ _ (lease.runCfg_lm hslg))
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
-      (etcdstart.bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
+      (etcdstart.bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
       ⟨rfl, etcdstart.discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩
       HwbN)
     $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres

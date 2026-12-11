@@ -155,7 +155,7 @@ macro "bootRestart_torn_tail" : tactic => `(tactic| (
     rw [h1] at Hs1
     simp at Hs1
   wp_apply (hBWT Hnt cfg bkl (DFrac.own 1) bk (DFrac.own 1)
-      (some ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) a id cid σ Hs qp Hcok.2.2.2.2.2.2 Hadir' Hdne Hia Hca
+      (some ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) a id cid σ Hs qp Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hia Hca
       Hpf hne) $$ [Hbk Hsnap Hfs Harea] as %bw %e Hf
   · simp only [snapOptCC]
     iframe Hbk Hsnap Hfs Harea; try iframe #
@@ -370,10 +370,12 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hbi
     word
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
-      Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩))
-      $$ [Hfg Hvoff Hbf Hfw Harea HRk Htake HLB HIr] as %bkl %berr Hb
-  · iframe Hfg Hvoff Hbf Hfw Harea HLB HIr; try iframe #
+      (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) bootQMono_true)
+      $$ [Hfg Hvoff Hbf Hfw Harea HRk Htake HLB HIr HQt] as %bkl %berr Hb
+  · iframe Hfg Hvoff Hbf Hfw Harea HLB HIr HQt; try iframe #
     isplitr
     · ipureintro
       refine ⟨Hadir', Hdne, Hia, Hca, Hpf, fun h => absurd h (by simp only; word), Hm0, rfl,
@@ -446,7 +448,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   have Hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by
     rw [Hm0eq]; exact Hic
   wp_apply (bootRestart.walFromSnap_wp hBW cfg bkl bk co a id cid σ Hs qp γA cil d γ.cl N D Hfnc
-      Hcok.2.2.2.2.2.2 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Harea, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents, Hreo,
       %Hσr⟩
   · iframe Hbk Hsnap Hfw Harea Hrows Hnew; try iframe #
@@ -471,6 +473,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
     iunfold bootBackendNew at Hnew
+    icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
@@ -500,6 +503,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
   iunfold bootBackendNew at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
@@ -632,8 +636,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
+    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     iexact HprtOk
   imod Hok
   imodintro
@@ -863,10 +867,13 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: the recovery arm (the backend behind the WAL's base)
   have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir
-      Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩)) $$ [Hfg Hvoff Hbf Hfw Harea Hsh HRk Htake HLB HIr]
+      (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) bootQMono_true)
+      $$ [Hfg Hvoff Hbf Hfw Harea Hsh HRk Htake HLB HIr HQt]
       as %bkl %berr Hb
-  · iframe Hfg Hvoff Hbf Hfw Harea HLB HIr; try iframe #
+  · iframe Hfg Hvoff Hbf Hfw Harea HLB HIr HQt; try iframe #
     isplitr
     · ipureintro
       exact ⟨Hadir', Hdne, Hia, Hca, Hpf, fun _ => Hso, HmD, rfl, fun _ => Hms⟩
@@ -939,7 +946,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have Hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by
     rw [Hm0eq]; exact Hrf.2.2.1
   wp_apply (bootRestart.walFromSnap_wp hBW cfg bkl bk co a id cid σ Hs qp γA cil d γ.cl N Ds Hfnc
-      Hcok.2.2.2.2.2.2 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Harea, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents, Hreo,
       %Hσr⟩
   · iframe Hbk Hsnap Hfw Harea Hrows Hnew; try iframe #
@@ -964,6 +971,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
     iunfold bootBackendNew at Hnew
+    icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
@@ -993,6 +1001,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
   iunfold bootBackendNew at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
@@ -1125,8 +1134,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
+    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     iexact HprtOk
   imod Hok
   imodintro

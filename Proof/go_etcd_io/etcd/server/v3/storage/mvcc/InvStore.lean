@@ -110,19 +110,26 @@ def kbHV (k v : GoString) : Prop :=
 
 /-- The backend's parameters of a real instance: the hook's buckets all but `Key`, `Key` the one
 safe-range bucket, the hook's own keys the consistent index's three in `Meta` (its index, its term and,
-keepfix (c), the raft term saved with it; 2026-10-13, unit 7: only the server's pre-commit hook writes them), the tracked buckets the rest buckets (D22,
+keepfix (c), the raft term saved with it; 2026-10-13, unit 7: only the server's pre-commit hook writes them) and
+(claim tie step 4, ledger 2026-12-08) the lease-primary claim's key (`ApplyLeasePrimary` writes it under the
+batch lock, holding the hook keys' client half), the tracked buckets the rest buckets (D22,
 2026-10-23: the backend over every bucket), the compaction keys' values the store's revisions
 (`metaRevVal`; question 4, 2026-10-29), and (the backend-model predicate stage, 2026-12-05) the
 safe-range keys mvcc's revision keys (`bucketKeyOk`, which `store.hashByRev`'s walk decodes) and the
-consistent index's and term's values 8 bytes (`UnsafeDetectSchemaVersion` decodes them). -/
+consistent index's and term's values 8 bytes (`UnsafeDetectSchemaVersion` decodes them); (claim tie step 4,
+G1(a) part 2, ledger 2026-12-08) the claim key the open-value key (`OK`). -/
 def KBReal.P (d : KBReal) : backend.BParams :=
   { BT := d.BT, HB := fun n => decide (n ≠ keyName), SB := fun n => decide (n = keyName),
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
-        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ restBuckets),
-    hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV }
+    hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV,
+    -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the claim key an open-value key (`okKey`): the backend
+    -- tracks its value from the open (`okOpen`, `okRd_open`), and its put needs the client's flag (`okOwn`)
+    OK := true }
 
 /-- Off `Meta`, a real instance has no hook key, so a put there meets `UnsafePut`'s hook premise (the
 backend-model predicate stage, 2026-12-05). -/
@@ -273,15 +280,15 @@ instance dbNames_countable : Pos.Countable backend.DBNames := bbolt.boltName_cou
 
 instance bNames_countable : Pos.Countable backend.BNames :=
   countableOfLeftInverse
-    (fun x : backend.BNames => ((x.dls, x.fkd, x.dbf, x.rq, x.rbr, x.rbc), x.rbD, (x.fkv, x.fk, x.dlb, x.dlg, x.cln, x.rbk, x.hkd, x.db, x.view, x.rd, x.hist, x.cached, x.cur, x.hook,
-      x.opn, x.wb, x.rdt, x.txa, x.txb, x.rvs, x.cvw, x.wbc, x.used, x.cls, x.sdn, x.stk)))
-    (fun pr0 => let pr := pr0.2; let r0' := pr.2; let r := r0'.2; let r' := r.2; let r0 := r'.2; let q0 := r0.2; let q := q0.2; let p := q.2; ⟨p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
+    (fun x : backend.BNames => (((x.dls, x.fkd, x.dbf, x.rq, x.rbr, x.rbc), x.rbD, (x.fkv, x.fk, x.dlb, x.dlg, x.cln, x.rbk, x.hkd, x.db, x.view, x.rd, x.hist, x.cached, x.cur, x.hook,
+      x.opn, x.wb, x.rdt, x.txa, x.txb, x.rvs, x.cvw, x.wbc, x.used, x.cls, x.sdn, x.stk)), (x.okf, x.okv)))
+    (fun z => let pr0 := z.1; let pr := pr0.2; let r0' := pr.2; let r := r0'.2; let r' := r.2; let r0 := r'.2; let q0 := r0.2; let q := q0.2; let p := q.2; ⟨p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
       p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.1,
       p.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
       p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
       p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
       p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, p.1, q.1, q0.1, r0.1, r'.1, r.1, r0'.1, pr0.1.2.2.1, pr0.1.2.2.2.1, pr.1, pr0.1.2.1, pr0.1.1,
-      pr0.1.2.2.2.2.1, pr0.1.2.2.2.2.2⟩)
+      pr0.1.2.2.2.2.1, pr0.1.2.2.2.2.2, z.2.1, z.2.2⟩)
     (fun _ => rfl)
 
 /-- A real instance's parameters are its record's, whatever its compaction mode (the server's
@@ -2082,7 +2089,8 @@ def isLessor (le : GoInterface) (γl : GName) : IProp GF :=
         (w : Option lease.LWin),
       {{ lease.leaseOwnW γl L I w ∗ ⌜lease.winStep w I (lease.insertAll I l id)⌝ ∗ ⌜id ∈ L⌝ ∗
           ⌜∀ it ∈ l, I.lookup it = none ∨ I.lookup it = some id⌝ ∗
-          ⌜∀ it ∈ l, (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗ items ↦*{dq} l }}
+          ⌜lease.itemCost (lease.insertAll I l id) < receiptBound GF⌝ ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗
+          items ↦*{dq} l }}
         (App (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty)
           go!"Attach" #lp)) (Val #id)) (Val #items))
       {{ RET #(GoInterface.nil); lease.leaseOwnW γl L (lease.insertAll I l id) w ∗ items ↦*{dq} l }}) ∗
@@ -3542,6 +3550,88 @@ the loan is the transaction's, `storeTxnWriteIs`'s `Hcres`). -/
 def wrToks (γ : StoreNames) (n : Nat) (L : Log) : IProp GF :=
   iprop(ownToks γ.revs n ∗ ⌜L.length ≤ logCh L + 2⌝)
 
+/-- **The writer's receipt for the pending item map** (C′ step 3, #90, 2026-12-09): a persistent
+receipt paying the lessor's item map at the pending state (`lease.itemCostRcpt`, over `pendItems
+ilog pend`). The writer's state (`writerL`, at `pend = []`) and the write transaction
+(`storeTxnWriteIs`, `storeTxnWriteCore`) hold it; `put` raises it by `string(key)`'s receipt before
+`Attach`, a delete keeps it (`pendCost_del`), `End` carries it to the committed log
+(`pendCost_commit`), and `restore` makes it from `restoreChunk`'s receipt. -/
+def pendCost (ilog : Log) (pend : List Change) : IProp GF :=
+  iprop(∃ A : Nat, lease.itemCostRcpt A (pendItems ilog pend))
+
+instance pendCost_persistent (ilog : Log) (pend : List Change) :
+    Persistent (pendCost (GF := GF) ilog pend) := by
+  unfold pendCost; infer_instance
+
+instance pendCost_timeless (ilog : Log) (pend : List Change) :
+    Timeless (pendCost (GF := GF) ilog pend) := by
+  unfold pendCost; infer_instance
+
+/-- The pending item map after the commit is the committed log's. -/
+theorem pendItems_commit (ilog : Log) (pend : List Change) :
+    pendItems (ilog ++ [pend]) [] = pendItems ilog pend := by
+  unfold pendItems; rw [stateAfter_append]; rfl
+
+/-- **The receipt on an equal item map.** -/
+theorem pendCost_eq {ilog ilog' : Log} {pend pend' : List Change}
+    (h : pendItems ilog' pend' = pendItems ilog pend) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost ilog' pend' := by
+  unfold pendCost; rw [h]
+
+/-- **The receipt on a cheaper item map.** -/
+theorem pendCost_le {ilog ilog' : Log} {pend pend' : List Change}
+    (h : lease.itemCost (pendItems ilog' pend') ≤ lease.itemCost (pendItems ilog pend)) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost ilog' pend' := by
+  unfold pendCost lease.itemCostRcpt
+  iintro ⟨%A, #Hr, %Hc⟩
+  iexists A
+  iframe Hr
+  ipureintro
+  omega
+
+/-- **`End` carries the receipt to the committed log.** -/
+theorem pendCost_commit (ilog : Log) (pend : List Change) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost (ilog ++ [pend]) [] :=
+  pendCost_eq (pendItems_commit ilog pend)
+
+/-- **A delete keeps the receipt** (the item map loses the key). -/
+theorem pendCost_del (ilog : Log) (pend : List Change) (k : GoString) :
+    pendCost (GF := GF) ilog pend ⊢ pendCost ilog (pend ++ [.del k]) := by
+  unfold pendCost lease.itemCostRcpt
+  iintro ⟨%A, #Hr, %Hc⟩
+  iexists A
+  iframe Hr
+  ipureintro
+  have : lease.itemCost (pendItems ilog (pend ++ [.del k])) ≤ lease.itemCost (pendItems ilog pend) := by
+    apply lease.itemCost_le_of_sub
+    intro it id h
+    rw [pendItems_del_lookup] at h
+    split at h
+    · cases h
+    · exact ⟨id, h⟩
+  omega
+
+/-- The receipt bounds the pending item map's cost by the receipt bound. -/
+theorem pendCost_lt (ilog : Log) (pend : List Change) :
+    pendCost (GF := GF) ilog pend ⊢ ⌜lease.itemCost (pendItems ilog pend) < receiptBound GF⌝ := by
+  unfold pendCost
+  iintro ⟨%A, #Hr⟩
+  iapply lease.itemCostRcpt_lt $$ Hr
+
+/-- The item map of a new store's log is empty. -/
+theorem pendItems_init : pendItems [[], []] [] = ∅ := by
+  apply GMap.ext; intro it; rfl
+
+/-- **A new store's receipt**, at `⧖0`. -/
+theorem pendCost_init : ⊢ |==> pendCost (GF := GF) [[], []] [] := by
+  unfold pendCost
+  rw [pendItems_init]
+  iintro
+  imod lease.itemCostRcpt_empty (GF := GF) with #H
+  imodintro
+  iexists 0
+  iexact H
+
 /-- **The writer's state** (D22 receiver epochs, S2, 2026-10-22; until then in the batch lock's
 resource, which `store.Restore` never takes): the index writer's handle at the committed log
 `ilog` with no pending change, half the committed-log ghost variable (the other half under
@@ -3560,6 +3650,7 @@ def writerL (s : Loc) (γ : StoreNames) : IProp GF :=
     "Hcur" ∷ (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half}
       (W64 ((ilog.length : Int) - 1) : w64) : IProp GF) ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog [] ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
@@ -6139,6 +6230,7 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
     "HY" ∷ slotY γ ilog ∗
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog pend ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
@@ -6187,6 +6279,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     "HY" ∷ slotY γ ilog ∗
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog pend ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗

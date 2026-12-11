@@ -58,9 +58,11 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         · exact growsOk_refl _
         · split
           · rcases hm ht hd rq hdec with h | hc
-            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩
+            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩ | hpr
               · exact chainLog_growsOk rq lt log hp.1 hl ch
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
+                exact growsOk_refl _
+              · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
                 exact growsOk_refl _
             · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
               exact growsOk_refl _
@@ -140,17 +142,15 @@ theorem restoreLogOk_kvRaftOfOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (st 
 
 /-- The mode-on model at a prefix is a prefix of the model at the log. -/
 theorem kvModelOn_prefix [GooseExts] (γk : KVNames) {A A' : List EntryModel}
-    (h : A <+: A') : kvModel γk A <+: kvModel γk A' := by
-  obtain ⟨t, rfl⟩ := h
-  unfold kvModel kvFold
-  rw [kvRaftOfOn_append]
-  exact kvRaftOfOn_extends _ _ _ t
+    (h : A <+: A') : kvModel γk A <+: kvModel γk A' :=
+  kvModel_prefix γk A A' h
 
 /-- The restored log's tail of a mode-on model from `[[], []]`. -/
 theorem kvModelOn_split [GooseExts] (γk : KVNames) (A : List EntryModel)
     (h : γk.log0 = [[], []]) :
     [[], []] ++ (kvModel γk A).drop 2 = kvModel γk A := by
-  have hp : γk.log0 <+: kvModel γk A := kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A
+  have hp : γk.log0 <+: kvModel γk A :=
+    kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 A)
   rw [h] at hp
   obtain ⟨t, ht⟩ := hp
   rw [← ht]
@@ -378,6 +378,10 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D))).lookup n) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
+  /-- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log
+  (`dbImageOn`'s) -/
+  hclaim : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A'
 
 /-- **A mode-on log grants no lease** (`kvTableOf_plainM`'s twin). -/
 theorem kvTableOf_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
@@ -545,7 +549,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   have hrr : γr.raft.raft = γ := by rw [hraft]
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
-  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestM_open E γr A $$ Hrest
+  iunfold srvRestM at Hrest
+  icases Hrest with ⟨Hrest, Hclh⟩
+  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestMB_open E γr A $$ Hrest
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, %Hw, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
@@ -557,16 +563,19 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
     intro B; rw [h0', h1', h2', hc0, hch, hlog0]
   have hk : ∀ B, kvModel γk' B = kvModel γr.kv B := by
-    intro B; unfold kvModel kvFold; rw [hR]
+    intro B; unfold kvModel kvFold; rw [hR, h0', hc0]
   have hsa : ∀ B, kvAuth γk' B = kvAuth γr.kv B := by
-    intro B; unfold kvAuth kvFold; rw [hR]
+    intro B; unfold kvAuth kvFold; rw [hR, h0', hc0]
   have hcr : ∀ B, crevOf γk' B = crevOf γr.kv B := by
     intro B; simp only [crevOf, h0', h1', hc0, hch]
   iunfold dbImageOn at Hdb
   icases Hdb with ⟨%A', %u, #HA'0, %hA', #Him0⟩
   ihave #HA' : srvRLogLb γr.raft A' $$ []
   · rw [hraft]; iexact HA'0
-  obtain ⟨hlen', himA, hst⟩ := hA'
+  obtain ⟨hlen', himA, hst, hclI⟩ := hA'
+  have hclaimI : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A' := by
+    rw [hclI]; simp [kvClaim, h0', hc0]
   simp only at hlen'
   rw [hz] at hlen'
   rw [hk, hcr] at hst
@@ -614,7 +623,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
     have hT : kvLeases γk' A' = appliedTableM γr A' := by
-      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
+      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR, h0', hc0]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
@@ -624,16 +633,18 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hc
-  have hlive : keysLeasesLive (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A') := by
-    rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ A' hl0
+  have hlive : keysLeasesLive (kvFold γr.kv A') := by
+    unfold kvFold; rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ _ hl0
   imodintro
   isplitl [Hhi]
   · iunfold kvAppliedOn
     iunfold kvAppliedLOn
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE]
-  · iapply srvRestM_close
+  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE Hclh]
+  · iunfold srvRestM
+    iframe Hclh
+    iapply srvRestMB_close
     iexists f0
     iframe HrL HrG HrQ HrE
     isplitr
@@ -660,7 +671,8 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     hauthI := authBucketsAt_rbData d D _ hauth
     hmemb := image_membBucketsNAL d hrest'
     himg := clusterImageOk_of_NAL d _ hrest' Himg
-    hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩ }
+    hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩
+    hclaim := hclaimI }
   isplitr
   · ipureintro; exact hfacts
   isplitr
@@ -679,9 +691,8 @@ theorem kv_cert_jumpOn (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iintro #Hinv Ha #Hlb
   iunfold kvAppliedLOn at Ha
   icases Ha with ⟨#HA, Hhi, #Hc, %Hl⟩
-  have hs2 : s.2.1 = kvModel γk A := by unfold kvModel kvFold; rw [Hl]
-  have hq : (kvAuth γk A', kvModel γk A', kvLeases γk A') =
-      kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A' :=
+  have hs2 : s.2.1 = kvModel γk A := by unfold kvModel; rw [Hl]
+  have hq : (kvAuth γk A', kvModel γk A', kvLeases γk A') = kvFold γk A' :=
     rfl
   rw [hs2]
   have hpre : kvModel γk A <+: kvModel γk A' := kvModelOn_prefix γk hA

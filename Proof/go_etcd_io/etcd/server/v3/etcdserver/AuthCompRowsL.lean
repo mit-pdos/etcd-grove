@@ -96,7 +96,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
-    "Hlc" ∷ (∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗
+    "Hlc" ∷ ((∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗ srvLeaseStartOwn s) ∗
     "Hsc" ∷ (∃ n : w64, srvSnapCountAddr s ↦ n) ∗
     "Hscu" ∷ (∃ n : w64, srvSnapCatchUpAddr s ↦ n ∗
       ⌜clusterNoSnap γr.raft.raft.cl → receiptBound GF ≤ uint.Z n⌝) ∗
@@ -392,6 +392,29 @@ theorem isServerBuiltCL_rn (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (�
   iunfold srvBuiltRCL at H
   iNamed H
   iframe Hrn
+  iunfold isServerBuiltCL
+  iframe Hskeep
+  iunfold srvBuiltRCL
+  iframe % # ∗
+
+/-- `isServerBuiltC_lead` at the mode (lease timing S5 stage B; ported to the start mode at the merge of lean
+`2c9e2ede02`, 2026-12-11). -/
+theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    isServerBuiltCL (GF := GF) lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      isServerBuiltCL lent C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗ srvLeadInv s := by
+  iintro H
+  iunfold isServerBuiltCL at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRCL at H
+  iNamed H
+  ihave #Hfb' := Hfb
+  icases Hfb' with ⟨%v, Hfb'⟩
+  iunfold srvFieldsBuilt at Hfb'
+  icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  iframe Hli
   iunfold isServerBuiltCL
   iframe Hskeep
   iunfold srvBuiltRCL

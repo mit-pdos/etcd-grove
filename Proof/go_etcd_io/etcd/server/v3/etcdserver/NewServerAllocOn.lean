@@ -87,7 +87,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
         -- (no-mode N3 m5a) the cluster's workload pin
         kvWlIs γk wl ∗
         -- (m4, m5a) the other half of the KV state the clients', unless the share invariant's (a granting
-        -- cluster with auth off)
+        -- cluster with auth off; #90: no share invariant since the deposits' port, the proofs give it in every mode)
         (if γk.lg = true ∧ γk.au = false then iprop(True) else
           etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) ∗
         -- (5b) the client's view of the auth history, at the start
@@ -211,13 +211,15 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- the mode-`on` KV invariant at the bootstrap log
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au, 0, 0, 0, 0⟩
   -- (no-mode N3 m5a) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
   imod ghostVar_alloc (GF := GF) (kvStateOf (kvModel γk0 (bootEntries γ.boot)))
     with ⟨%γst, Hstv⟩
-  let γk : KVNames := { γk0 with st := γst }
+  -- (#90, ported from `lease-kvswitch`) the deposits' variable, at no id
+  imod ghostVar_alloc (GF := GF) ([] : List w64) with ⟨%γdep, Hdepv⟩
+  let γk : KVNames := { γk0 with st := γst, dep := γdep }
   have hm : kvModel γk (bootEntries γ.boot) =
       kvModel γk0 (bootEntries γ.boot) := rfl
   have hpe : kvWlIs (GF := GF) { γk00 with wlg := gw } wl = kvWlIs γk wl := rfl
@@ -239,13 +241,20 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints
   imod (srvPropMint_alloc ⟨γ, [], W64 0⟩ γk.ids ⊤) $$ Hfresh with #Hpm
   imod (srvRdCtxInv_alloc ⟨γ, [], W64 0⟩ issued ⊤) $$ Hrdf [Hctxs] with #Hrc
   · simp only [hcl]; iexact Hctxs
+  -- (#90, ported from `lease-kvswitch`) the KV invariant gives the clients' half in every mode now (no share
+  -- invariant); the statement's `if` kept for its callers
+  ihave Hetcd : iprop(if γk.lg = true ∧ γk.au = false then iprop(True) else
+      etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) $$ [Hetcd]
+  · split
+    · itrivial
+    · iexact Hetcd
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
   iframe Hsrl Hkv Hpin Hetcd Hhv Hcl H0 Hpm Hrc
@@ -328,18 +337,18 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
   imodintro
   iexists ⟨0, ⟨cursor, γa, γc, γn, γl, γp, ⟨γ, [], W64 0⟩,
     ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
-      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩⟩, γlw⟩
+      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep⟩⟩, γlw⟩
   isplitr
   · ipureintro
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩, rfl⟩
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl⟩, rfl⟩
   isplitr
   · dsimp only
     rw [kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
-      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩ γk
+      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep⟩ γk
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl⟩]
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩]
     iexact Hkv
   isplitl [Hp Hsl Hpend]
   · iunfold idShare
@@ -383,7 +392,9 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
     -- (no-mode N3 m5a) the deployment's auth setting (`KVNames.au`, the caller's), and the cluster's
     -- workload pin (FIT (A) step 2, `srvClusterBoot_allocGW`'s), none in a deployment that may enable auth
     (au : Bool := false) (wl : Option KVWl := none)
-    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl) :
+    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl)
+    -- (#90, the clock tie's mirror) the KV names' clock name, the caller's (`srvClusterBoot_allocGW`'s)
+    (clk : GName := 0) :
     ⊢ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -392,7 +403,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
           -- (F7 S13) the KV names' raft log is raft's (`kvInv` does not say it)
           γk.rlog = γ.log ∧
           -- (no-mode N3 m5a) the deployment's auth setting the caller's
-          γk.au = au⌝ ∗
+          γk.au = au ∧ γk.clk = clk⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
@@ -401,7 +412,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
         -- (no-mode N3 m5a) the cluster's workload pin
         kvWlIs γk wl ∗
         -- (m4, m5a) the other half of the KV state the clients', unless the share invariant's (a granting
-        -- cluster with auth off)
+        -- cluster with auth off; #90: no share invariant since the deposits' port, the proofs give it in every mode)
         (if γk.lg = true ∧ γk.au = false then iprop(True) else
           etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) ∗
         -- (5b) the client's view of the auth history, at the start
@@ -520,13 +531,15 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   -- the mode-`on` KV invariant at the bootstrap log (`srvClusterBootOn_alloc`'s)
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au, 0, 0, clk, 0⟩
   -- (no-mode N3 m5a) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
   imod ghostVar_alloc (GF := GF) (kvStateOf (kvModel γk0 (bootEntries γ.boot)))
     with ⟨%γst, Hstv⟩
-  let γk : KVNames := { γk0 with st := γst }
+  -- (#90, ported from `lease-kvswitch`) the deposits' variable, at no id
+  imod ghostVar_alloc (GF := GF) ([] : List w64) with ⟨%γdep, Hdepv⟩
+  let γk : KVNames := { γk0 with st := γst, dep := γdep }
   have hm : kvModel γk (bootEntries γ.boot) =
       kvModel γk0 (bootEntries γ.boot) := rfl
   have hpe : kvWlIs (GF := GF) { γk00 with wlg := gw } wl = kvWlIs γk wl := rfl
@@ -548,19 +561,26 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints
   imod (srvPropMint_alloc ⟨γ, [], W64 0⟩ γk.ids ⊤) $$ Hfresh with #Hpm
   imod (srvRdCtxInv_alloc ⟨γ, [], W64 0⟩ issued ⊤) $$ Hrdf [Hctxs] with #Hrc
   · simp only [hcl]; iexact Hctxs
+  -- (#90, ported from `lease-kvswitch`) the KV invariant gives the clients' half in every mode now (no share
+  -- invariant); the statement's `if` kept for its callers
+  ihave Hetcd : iprop(if γk.lg = true ∧ γk.au = false then iprop(True) else
+      etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) $$ [Hetcd]
+  · split
+    · itrivial
+    · iexact Hetcd
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
   iframe Hsrl Hkv Hpin Hetcd Hhv Hcl H0 Hpm Hrc
   isplitr
   · ipureintro
-    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitr
   · ipureintro; rw [hcl]; exact Hns
   isplitl [Hps Hfs Hsd Hboots Hslots]

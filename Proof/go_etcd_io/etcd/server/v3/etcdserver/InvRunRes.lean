@@ -114,9 +114,9 @@ theorem srvIdxOk_batch_last [GooseExts] (ai₀ ai : w64) (A B : List EntryModel)
 
 /-- `batchStep` depends on the consistent index only through the comparison with the entry's
 index. -/
-theorem batchStep_congr (c c' : w64) (m : EntryModel)
+theorem batchStep_congr (c c' cl : w64) (m : EntryModel)
     (h : uint.Z c < uint.Z m.index ↔ uint.Z c' < uint.Z m.index) :
-    batchStep c m = batchStep c' m := by
+    batchStep c cl m = batchStep c' cl m := by
   funext x x'
   unfold batchStep
   have : decide (uint.Z c < uint.Z m.index) = decide (uint.Z c' < uint.Z m.index) :=
@@ -130,24 +130,25 @@ theorem ciJ_iff (c c₀ ai : w64) (hJ : ciJ c c₀ ai) (m : EntryModel)
   · exact Iff.rfl
   · constructor <;> intro <;> omega
 
-theorem entriesStep_congr (c c' : w64) (L : List EntryModel)
+theorem entriesStep_congr (c c' : w64) (cf : List EntryModel → w64) (L : List EntryModel)
     (h : ∀ m ∈ L, (uint.Z c < uint.Z m.index ↔ uint.Z c' < uint.Z m.index))
     (x x' : apply.ApplyKV) :
-    entriesStep c L x x' → entriesStep c' L x x' := by
-  induction L generalizing x with
+    entriesStep c cf L x x' → entriesStep c' cf L x x' := by
+  induction L generalizing x cf with
   | nil => simp [entriesStep]
   | cons m L ih =>
-    have hm := batchStep_congr c c' m (h m (List.mem_cons_self ..))
+    have hm := batchStep_congr c c' (cf []) m (h m (List.mem_cons_self ..))
     rintro ⟨x1, h1, h2⟩
-    exact ⟨x1, hm ▸ h1, ih (fun m' hm' => h m' (List.mem_cons_of_mem _ hm')) x1 h2⟩
+    exact ⟨x1, hm ▸ h1, ih (fun p => cf (m :: p)) (fun m' hm' => h m' (List.mem_cons_of_mem _ hm')) x1 h2⟩
 
-theorem entriesStep_append' (c : w64) (A B : List EntryModel) (x₀ x x' : apply.ApplyKV)
-    (h1 : entriesStep c A x₀ x) (h2 : entriesStep c B x x') : entriesStep c (A ++ B) x₀ x' := by
-  induction A generalizing x₀ with
-  | nil => simp only [entriesStep] at h1; subst h1; simpa using h2
+theorem entriesStep_append' (c : w64) (cf : List EntryModel → w64) (A B : List EntryModel)
+    (x₀ x x' : apply.ApplyKV) (h1 : entriesStep c cf A x₀ x)
+    (h2 : entriesStep c (fun p => cf (A ++ p)) B x x') : entriesStep c cf (A ++ B) x₀ x' := by
+  induction A generalizing x₀ cf with
+  | nil => simp only [entriesStep] at h1; subst h1; exact h2
   | cons m A ih =>
     obtain ⟨x1, hm, hr⟩ := h1
-    exact ⟨x1, hm, ih x1 hr⟩
+    exact ⟨x1, hm, ih (fun p => cf (m :: p)) x1 hr h2⟩
 
 theorem unapplied_all (ai : w64) (L : List EntryModel) (h : ∀ m ∈ L, uint.Z ai < uint.Z m.index) :
     unapplied ai L = L := by
@@ -400,7 +401,9 @@ def srvRunFieldsAt (s : Loc) (γr : ReadNames) (γg : GoNames) (γcx : context.C
     srvStatsAddr s ↦□ v.stats ∗ v2stats.isServerStats v.stats ∗
     srvLeaderChangedAddr s ↦□ v.leaderChanged ∗ isNotifier v.leaderChanged ∗
     sync.isRWMutexGuard (srvLeadTimeMuAddr s) (leadTimeP s) ∗
-    srvCommittedInv s γr ∗ srvGoAttachOk s γg)
+    srvCommittedInv s γr ∗ srvGoAttachOk s γg ∗
+    -- (lease timing S5 stage B, 2026-12-06) the confirmation and wake-up fields (`InvLeasePrimary.lean`)
+    srvLeaseConfInv s)
 
 instance srvRunFieldsAt_persistent (s : Loc) (γr : ReadNames) (γg : GoNames)
     (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF) :
@@ -416,8 +419,8 @@ def srvMetaSnap (cl : Cluster) (γ : ApplyNames) : IProp GF :=
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)))
 

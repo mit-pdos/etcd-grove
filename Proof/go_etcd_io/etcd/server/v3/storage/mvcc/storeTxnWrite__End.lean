@@ -209,6 +209,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     imod Hcb $$ Hcert' [HXL HY] with ⟨HXL, HY, HR⟩
     · iframe HXL HY
     ihave Hrtk := mvcc.wr_commit γ ilog pend hne' $$ [$Hrtk $Hloan]
+    ihave #Hpc' := mvcc.pendCost_commit (GF := GF) ilog pend $$ Hpc
     ihave HL : mvcc.writerL s γ $$ [Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk]
     · iunfold mvcc.writerL
       iexists (ilog ++ [pend]), n

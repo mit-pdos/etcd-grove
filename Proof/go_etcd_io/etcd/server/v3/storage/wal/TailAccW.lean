@@ -31,7 +31,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
-variable {tt : Bool → GoString → Prop}
+variable {tt : TornTag → GoString → Prop}
 
 /-- **The parked halves with a tail replaced** by one of the same inode (any length), the changes in
 flight changed on the tail only, which is out. -/
@@ -187,12 +187,12 @@ theorem walTailKeyLB_tt (T : GMap GoString GName) (Ls : GMap GoString WalLay) (d
         walLentRes (W := W) T Ls (tcIf (fun d => d ≠ dir ∨ ((∃ k t, ok = some (k, true, t)) ∧ bt = true)) tt) := by
   rcases ok with _ | ⟨k, _ | _, t⟩
   · rw [walTailKeyLB_of_ne _ _ _ _ (fun _ _ h => by cases h), walTailKeyL_none]
-    exact walLentRes_tt_key dir γ hT _ (fun d e h => ⟨Or.inl e, h⟩)
+    exact walLentRes_tt_key dir γ hT _ (fun k hk d e h => (tcIf_bad hk).2 ⟨Or.inl e, h⟩)
   · rw [walTailKeyLB_of_ne _ _ _ _ (fun _ _ h => by cases h), walTailKeyL_some]
-    exact walLentRes_tt_lentT dir γ k t hT _ (fun d e h => ⟨Or.inl e, h⟩)
+    exact walLentRes_tt_lentT dir γ k t hT _ (fun k hk d e h => (tcIf_bad hk).2 ⟨Or.inl e, h⟩)
   · rw [walTailKeyLB_true]
-    exact walLentRes_tt_lentB dir γ k bt t hT _ (fun d e h => ⟨Or.inl e, h⟩)
-      (fun hb h => ⟨Or.inr ⟨⟨k, t, rfl⟩, hb⟩, h⟩)
+    exact walLentRes_tt_lentB dir γ k bt t hT _ (fun k hk d e h => (tcIf_bad hk).2 ⟨Or.inl e, h⟩)
+      (fun hb k' hk h => (tcIf_bad hk).2 ⟨Or.inr ⟨⟨k, t, rfl⟩, hb⟩, h⟩)
 
 /-- **The lent registry under a replacement of the tail's layout, by the tail's right** (the W7-W12 log,
 thirteenth session): `walLentRes_insert_same` (by the key: F-Z kept; registered, not yet zeroed: F-Z or
@@ -274,7 +274,9 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
               DirKeysOk C Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl n K c) ∧
             TailRK ok (tailLay lay pre g wr') ∧
             (∀ k t, ok = some (k, true, t) → bt = true → TailTorn C Mr d lay → TornHandle C Mr d lay →
-              TornHandle C Mr d (tailLay lay pre g wr'))⌝ -∗
+              TornHandle C Mr d (tailLay lay pre g wr')) ∧
+            (∀ k t, ok = some (k, true, t) → bt = true → TailHard C Mr d lay → ¬ TailTorn C Mr d lay →
+              HardHandle C Mr d lay → HardHandle C Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF (L := L) F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
           walInvBody (L := L) (W := W) C Mr R jr r s) := by
@@ -325,7 +327,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   rw [Htg]
   iframe Hlast Hk Hv Hv'
   iintro %g %wr' %F' %hp Hseg Hvn
-  obtain ⟨hino, hname, hF', hwr', hW', hDK', hR', hTH⟩ := hp
+  obtain ⟨hino, hname, hF', hwr', hW', hDK', hR', hTH, hHH⟩ := hp
   -- the other segments' parts, unchanged
   have hpre_ne : ∀ g' ∈ pre, g'.ino ≠ g0.ino := by
     intro g' hg' he
@@ -378,16 +380,25 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           | some (_, true, _), _, hR' => hR'),
         (fun h => absurd h (by rw [HT]; simp)), hR', rfl, rfl⟩
     ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := tailLay lay pre g wr']> Ls))
-      (fun d' ⟨hor, ht⟩ => by
+      (fun kk hkk d' h0 => by
+        rw [tcIf_bad hkk] at h0
+        obtain ⟨hor, ht⟩ := h0
         by_cases e : d' = dir
         · subst e
           obtain ⟨⟨k, t, hk⟩, hb⟩ := hor.resolve_left (fun h => h rfl)
-          obtain ⟨x, la, h1, h2, h3, h4⟩ := ht
-          rw [hl] at h2; cases h2
-          rw [hd] at h1; cases h1
-          exact ⟨d, tailLay lay pre g wr', hd, GMap.lookup_insert _ _ _, h3.congr_lay rfl rfl rfl,
-            hTH k t hk hb h3 h4⟩
-        · exact tornIn_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) ht) (cleanZ_lay (lay' := tailLay lay pre g wr') hl rfl rfl) $$ HL
+          cases kk
+          · obtain ⟨x, la, h1, h2, h3, h4⟩ := ht
+            rw [hl] at h2; cases h2
+            rw [hd] at h1; cases h1
+            exact ⟨d, tailLay lay pre g wr', hd, GMap.lookup_insert _ _ _, h3.congr_lay rfl rfl rfl,
+              hTH k t hk hb h3 h4⟩
+          · obtain ⟨x, la, h1, h2, h3, h4, h5⟩ := ht
+            rw [hl] at h2; cases h2
+            rw [hd] at h1; cases h1
+            exact ⟨d, tailLay lay pre g wr', hd, GMap.lookup_insert _ _ _, h3.congr_lay rfl rfl rfl,
+              fun h' => h4 (h'.congr_lay rfl rfl rfl), hHH k t hk hb h3 h4 h5⟩
+          · exact absurd rfl hkk
+        · exact tornClean_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) kk ht) (cleanZ_lay (lay' := tailLay lay pre g wr') hl rfl rfl) $$ HL
     iframe HTa HL
     isplitr
     · ipureintro

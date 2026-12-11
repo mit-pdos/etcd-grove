@@ -100,21 +100,22 @@ theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) :
         · rw [hb]; exact hp
         · rw [hb]; exact List.mem_append_left _ hp
         · exfalso
-          rcases hpl m List.mem_cons_self ht hd rq hdec with (((h1 | h | h) | h) | h)
+          rcases hpl m List.mem_cons_self ht hd rq hdec with (((h1 | h | h | h) | h) | h)
           · have := (plainReqL_facts _ rq h1).2.2; rw [hk] at this; simp [putgetKind] at this
           · rw [h.2.1] at hk; cases hk
           · cases h.1
+          · rw [h.1] at hk; cases hk
           · have := h.1; unfold apply.adminKindOk at this; rw [hk] at this; exact this
           · rw [h.1.1] at hk; cases hk
 
-/-- `appliedTableM` across a suffix: the off table's fold, or the mode-`on` model's from the
-prefix's state. -/
+/-- `appliedTableM` across a suffix: the mode-`on` model's from the prefix's state, over the suffix
+as the fold sees it (lease timing S5 stage B: masked from the prefix's claim). -/
 theorem appliedTableM_true_append (γr : ReadNames) (A B : List EntryModel) :
     appliedTableM γr (A ++ B) =
-      (kvRaftOfOn γr.kv.c0 γr.kv.ch0
-        (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)) B).2.2 := by
-  rw [appliedTableM_true]; unfold kvLeases kvFold
-  rw [← List.append_assoc, kvRaftOfOn_append]
+      (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (kvFold γr.kv (γr.raft.pre ++ A))
+        (claimMaskFrom γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) B)).2.2 := by
+  rw [appliedTableM_true]; unfold kvLeases kvFold kvClaim claimMask
+  rw [← List.append_assoc, claimMaskFrom_append, kvRaftOfOn_append]
 
 theorem appliedTableM_nodup (γr : ReadNames) (A : List EntryModel) :
     (appliedTableM γr A).ids.Nodup := by
@@ -126,9 +127,10 @@ theorem appliedTableM_ids_granted (γr : ReadNames) (hpre : γr.raft.pre = [])
     (A' : List EntryModel) (u : w64) (hu : u ∈ (appliedTableM γr A').ids) : u ∈ srvGrantLog A' := by
   rw [appliedTableM_true, hpre, List.nil_append] at hu
   obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu
-  rcases kvRaftOfOn_table_mem _ _ A' _ q hq with h | h
+  unfold kvLeases kvFold claimMask at hq
+  rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
   · cases h
-  · exact h
+  · exact srvGrantLog_claimMask h
 
 /-- **The monotone mode, at either auth mode**: the mode's plain log (`plainLogM` off, `plainLogOn`
 on) keeps every lease of the applied table in the snapshot's. -/
@@ -141,7 +143,8 @@ theorem appliedTableM_mono_mem (γr : ReadNames) {A A' : List EntryModel}
   intro p hp
   rw [appliedTableM_true_append]
   rw [appliedTableM_true] at hp
-  exact kvRaftOfOn_table_mono _ _ B _ (fun e he => hpl' e (List.mem_append_right _ he)) p hp
+  exact kvRaftOfOn_table_mono _ _ _ _ (claimMaskFrom_forall
+      (fun e he => hpl' e (List.mem_append_right _ he)) (fun _ _ _ hd => absurd rfl hd)) p hp
 
 theorem appliedTableM_mono_sub (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
@@ -157,9 +160,10 @@ theorem appliedTableM_rev_mem (γr : ReadNames) {A A' : List EntryModel}
     (hu : q.1 ∈ srvGrantLog A) (hq : q ∈ appliedTableM γr A') : q ∈ appliedTableM γr A := by
   obtain ⟨B, rfl⟩ := hpre
   rw [appliedTableM_true_append] at hq
-  rcases kvRaftOfOn_table_mem _ _ B _ q hq with h | h
+  rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
   · rw [appliedTableM_true]; exact h
-  · exfalso
+  · replace h := srvGrantLog_claimMask h
+    exfalso
     have he : srvGrantLog (A ++ B) = srvGrantLog A ++ srvGrantLog B := by
       unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]
     rw [he] at hnd
@@ -196,18 +200,12 @@ theorem kv_grantLog_nodup_on (γ : ServerRaftNames) (γk : KVNames)
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L A $$ Hr HL HB with ⟨HL, %Hp⟩
-  iunfold kvGrantIds at HG
-  icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ Hh HUs] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw
-    isplitr
-    · ipureintro; exact Hok
-    iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
+  ihave ⟨%hnd, HG⟩ := kvGrantDepM_nodup γk L $$ HG
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
   intro hlm
-  have hnd : (logRevGrantIds γk.lm L).Nodup := by
-    exact kvGrantIds_nodup_of HU
   have h1 := Hp.2.2.filterMap (leRevGrantId γk.lm)
   rw [filterMap_leRevGrantId_opsOf, ← logRevGrantIds_noFill γk.lm L Hp.2.1] at h1
   have hn := hnd.sublist h1.sublist

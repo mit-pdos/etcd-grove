@@ -77,32 +77,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
-noncomputable instance GenericClientStream_typed_pointsto {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.GenericClientStream Req' Res') where
+noncomputable instance GenericClientStream_typed_pointsto {«Req#tp'» : Type} [TypedPointsto (GF := GF) «Req#tp'»] {«Res#tp'» : Type} [TypedPointsto (GF := GF) «Res#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») where
   typedPointstoDef l v dq := iprop(
-    "ClientStream" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' dq ∗
+    "ClientStream" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») go!"ClientStream" l) v.ClientStream' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance GenericClientStream_into_val_typed (Req : go.GoType) {Req' : Type} [ZeroVal Req'] [TypedPointsto (GF := GF) Req'] [IntoValTyped (GF := GF) Req' Req] (Res : go.GoType) {Res' : Type} [ZeroVal Res'] [TypedPointsto (GF := GF) Res'] [IntoValTyped (GF := GF) Res' Res] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.GenericClientStream Req' Res') (google_golang_org.grpc.GenericClientStream.underlying Req Res) := by
+noncomputable instance GenericClientStream_into_val_typed («Req#tp» : go.GoType) {«Req#tp'» : Type} [ZeroVal «Req#tp'»] [TypedPointsto (GF := GF) «Req#tp'»] [IntoValTyped (GF := GF) «Req#tp'» «Req#tp»] («Res#tp» : go.GoType) {«Res#tp'» : Type} [ZeroVal «Res#tp'»] [TypedPointsto (GF := GF) «Res#tp'»] [IntoValTyped (GF := GF) «Res#tp'» «Res#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») (google_golang_org.grpc.GenericClientStream.underlying «Req#tp» «Res#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance GenericClientStream_access_load_ClientStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericClientStream Req' Res')) (dq : DFrac) :
+noncomputable instance GenericClientStream_access_load_ClientStream {«Req#tp'» : Type} [TypedPointsto (GF := GF) «Req#tp'»] {«Res#tp'» : Type} [TypedPointsto (GF := GF) «Res#tp'»] (l : Loc) (v : (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») go!"ClientStream" l) v.ClientStream' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») go!"ClientStream" l) v.ClientStream' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance GenericClientStream_access_store_ClientStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericClientStream Req' Res')) (ClientStream' : google_golang_org.grpc.ClientStream) :
+noncomputable instance GenericClientStream_access_store_ClientStream {«Req#tp'» : Type} [TypedPointsto (GF := GF) «Req#tp'»] {«Res#tp'» : Type} [TypedPointsto (GF := GF) «Res#tp'»] (l : Loc) (v : (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'»)) (ClientStream' : google_golang_org.grpc.ClientStream) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) v.ClientStream' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream Req' Res') go!"ClientStream" l) ClientStream' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ClientStream' := ClientStream' } : (google_golang_org.grpc.GenericClientStream Req' Res')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») go!"ClientStream" l) v.ClientStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'») go!"ClientStream" l) ClientStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ClientStream' := ClientStream' } : (google_golang_org.grpc.GenericClientStream «Req#tp'» «Res#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -117,32 +117,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.Assumptions]
 
-noncomputable instance GenericServerStream_typed_pointsto {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.GenericServerStream Req' Res') where
+noncomputable instance GenericServerStream_typed_pointsto {«Req#tp'» : Type} [TypedPointsto (GF := GF) «Req#tp'»] {«Res#tp'» : Type} [TypedPointsto (GF := GF) «Res#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») where
   typedPointstoDef l v dq := iprop(
-    "ServerStream" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' dq ∗
+    "ServerStream" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») go!"ServerStream" l) v.ServerStream' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance GenericServerStream_into_val_typed (Req : go.GoType) {Req' : Type} [ZeroVal Req'] [TypedPointsto (GF := GF) Req'] [IntoValTyped (GF := GF) Req' Req] (Res : go.GoType) {Res' : Type} [ZeroVal Res'] [TypedPointsto (GF := GF) Res'] [IntoValTyped (GF := GF) Res' Res] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.GenericServerStream Req' Res') (google_golang_org.grpc.GenericServerStream.underlying Req Res) := by
+noncomputable instance GenericServerStream_into_val_typed («Req#tp» : go.GoType) {«Req#tp'» : Type} [ZeroVal «Req#tp'»] [TypedPointsto (GF := GF) «Req#tp'»] [IntoValTyped (GF := GF) «Req#tp'» «Req#tp»] («Res#tp» : go.GoType) {«Res#tp'» : Type} [ZeroVal «Res#tp'»] [TypedPointsto (GF := GF) «Res#tp'»] [IntoValTyped (GF := GF) «Res#tp'» «Res#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») (google_golang_org.grpc.GenericServerStream.underlying «Req#tp» «Res#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance GenericServerStream_access_load_ServerStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericServerStream Req' Res')) (dq : DFrac) :
+noncomputable instance GenericServerStream_access_load_ServerStream {«Req#tp'» : Type} [TypedPointsto (GF := GF) «Req#tp'»] {«Res#tp'» : Type} [TypedPointsto (GF := GF) «Res#tp'»] (l : Loc) (v : (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») go!"ServerStream" l) v.ServerStream' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») go!"ServerStream" l) v.ServerStream' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance GenericServerStream_access_store_ServerStream {Req' : Type} [TypedPointsto (GF := GF) Req'] {Res' : Type} [TypedPointsto (GF := GF) Res'] (l : Loc) (v : (google_golang_org.grpc.GenericServerStream Req' Res')) (ServerStream' : google_golang_org.grpc.ServerStream) :
+noncomputable instance GenericServerStream_access_store_ServerStream {«Req#tp'» : Type} [TypedPointsto (GF := GF) «Req#tp'»] {«Res#tp'» : Type} [TypedPointsto (GF := GF) «Res#tp'»] (l : Loc) (v : (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'»)) (ServerStream' : google_golang_org.grpc.ServerStream) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) v.ServerStream' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream Req' Res') go!"ServerStream" l) ServerStream' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ServerStream' := ServerStream' } : (google_golang_org.grpc.GenericServerStream Req' Res')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») go!"ServerStream" l) v.ServerStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'») go!"ServerStream" l) ServerStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ServerStream' := ServerStream' } : (google_golang_org.grpc.GenericServerStream «Req#tp'» «Res#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

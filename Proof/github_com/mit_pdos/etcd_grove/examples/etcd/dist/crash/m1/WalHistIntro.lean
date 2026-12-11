@@ -48,6 +48,20 @@ theorem walHistH_blank (h : WalH GF) (d : WalDur) (hd : walNoSaveD d) (hm : d.me
   · rw [hH]; unfold walEntsSized; simp
   · rw [hH]; rfl
 
+/-- **`walHistH` reads only the WAL's area, incarnation, history authority and metadata** (not the shared handle's
+names `γ.γ`, `γ.γl`, nor the handle `w`): the lend (`bootstrap.go:677-681`) hands raft the store's history at the
+handle's record. -/
+theorem walHistH_congr (h h' : WalH GF) (Hs : WalHist) (b : Bool) (hA : h'.toWalA = h.toWalA)
+    (hi : h'.γ.inc = h.γ.inc) (hg : h'.γh = h.γh) (hm : h'.md = h.md) :
+    walHistH h Hs b ⊢ walHistH h' Hs b := by
+  obtain ⟨A, inj, w, γ, md, γh⟩ := h
+  obtain ⟨A', inj', w', γ', md', γh'⟩ := h'
+  simp only at hA hi hg hm
+  subst hA hg hm
+  unfold walHistH
+  simp only
+  rw [hi]
+
 end intro
 
 end WalU

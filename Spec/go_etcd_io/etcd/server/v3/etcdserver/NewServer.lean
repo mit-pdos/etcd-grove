@@ -232,7 +232,7 @@ abbrev NewServer.specG : Prop :=
   -- heartbeat, a scope restriction: `raftNode.bootCfg`), and the transport's on its directory, of
   -- raft's peers (the members it names exactly raft's, at most `peersMax`: `rafthttp.bootCfg`, a
   -- coupling the transport owns)
-  raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
   -- (the auth plan's E2i) with auth on, the simple token provider with a positive TTL that fits
   -- `time.Duration(cfg.TokenTTL) * time.Second`
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
@@ -432,7 +432,7 @@ abbrev NewServer.specGAt : Prop :=
   netDirOk dir →
   peerURLsDir dir id U.peer →
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
@@ -537,7 +537,7 @@ abbrev NewServer.specGAtA : Prop :=
   netDirOk dir →
   peerURLsDir dir id U.peer →
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →

@@ -34,32 +34,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedBucketRateLimiter_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') where
+noncomputable instance TypedBucketRateLimiter_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "Limiter" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') go!"Limiter" l) v.Limiter' dq ∗
+    "Limiter" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») go!"Limiter" l) v.Limiter' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedBucketRateLimiter_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter.underlying T) := by
+noncomputable instance TypedBucketRateLimiter_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedBucketRateLimiter_access_load_Limiter {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedBucketRateLimiter_access_load_Limiter {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') go!"Limiter" l) v.Limiter' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') go!"Limiter" l) v.Limiter' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») go!"Limiter" l) v.Limiter' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») go!"Limiter" l) v.Limiter' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedBucketRateLimiter_access_store_Limiter {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T')) (Limiter' : Loc) :
+noncomputable instance TypedBucketRateLimiter_access_store_Limiter {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'»)) (Limiter' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') go!"Limiter" l) v.Limiter' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T') go!"Limiter" l) Limiter' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Limiter' := Limiter' } : (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») go!"Limiter" l) v.Limiter' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'») go!"Limiter" l) Limiter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Limiter' := Limiter' } : (k8s_io.client_go.util.workqueue.TypedBucketRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -74,83 +74,83 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') where
+noncomputable instance TypedItemExponentialFailureRateLimiter_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "failuresLock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failuresLock" l) v.failuresLock' dq ∗
-    "failures" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failures" l) v.failures' dq ∗
-    "baseDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"baseDelay" l) v.baseDelay' dq ∗
-    "maxDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"maxDelay" l) v.maxDelay' dq ∗
+    "failuresLock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' dq ∗
+    "failures" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failures" l) v.failures' dq ∗
+    "baseDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"baseDelay" l) v.baseDelay' dq ∗
+    "maxDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter.underlying T) := by
+noncomputable instance TypedItemExponentialFailureRateLimiter_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_failuresLock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_failuresLock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failuresLock" l) v.failuresLock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failuresLock" l) v.failuresLock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_failuresLock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (failuresLock' : _root_.Perennial.sync.Mutex) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_failuresLock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (failuresLock' : _root_.Perennial.sync.Mutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failuresLock" l) v.failuresLock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failuresLock" l) failuresLock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failuresLock' := failuresLock' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failuresLock" l) failuresLock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failuresLock' := failuresLock' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_failures {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_failures {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failures" l) v.failures' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failures" l) v.failures' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failures" l) v.failures' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failures" l) v.failures' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_failures {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (failures' : GoMap) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_failures {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (failures' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failures" l) v.failures' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"failures" l) failures' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failures' := failures' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failures" l) v.failures' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"failures" l) failures' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failures' := failures' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_baseDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_baseDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"baseDelay" l) v.baseDelay' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"baseDelay" l) v.baseDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"baseDelay" l) v.baseDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"baseDelay" l) v.baseDelay' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_baseDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (baseDelay' : _root_.Perennial.time.Duration) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_baseDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (baseDelay' : _root_.Perennial.time.Duration) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"baseDelay" l) v.baseDelay' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"baseDelay" l) baseDelay' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with baseDelay' := baseDelay' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"baseDelay" l) v.baseDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"baseDelay" l) baseDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with baseDelay' := baseDelay' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_maxDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_load_maxDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"maxDelay" l) v.maxDelay' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"maxDelay" l) v.maxDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_maxDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (maxDelay' : _root_.Perennial.time.Duration) :
+noncomputable instance TypedItemExponentialFailureRateLimiter_access_store_maxDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (maxDelay' : _root_.Perennial.time.Duration) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"maxDelay" l) v.maxDelay' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T') go!"maxDelay" l) maxDelay' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxDelay' := maxDelay' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'») go!"maxDelay" l) maxDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxDelay' := maxDelay' } : (k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -165,100 +165,100 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedItemFastSlowRateLimiter_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') where
+noncomputable instance TypedItemFastSlowRateLimiter_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "failuresLock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failuresLock" l) v.failuresLock' dq ∗
-    "failures" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failures" l) v.failures' dq ∗
-    "maxFastAttempts" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"maxFastAttempts" l) v.maxFastAttempts' dq ∗
-    "fastDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"fastDelay" l) v.fastDelay' dq ∗
-    "slowDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"slowDelay" l) v.slowDelay' dq ∗
+    "failuresLock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' dq ∗
+    "failures" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failures" l) v.failures' dq ∗
+    "maxFastAttempts" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"maxFastAttempts" l) v.maxFastAttempts' dq ∗
+    "fastDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"fastDelay" l) v.fastDelay' dq ∗
+    "slowDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"slowDelay" l) v.slowDelay' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedItemFastSlowRateLimiter_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter.underlying T) := by
+noncomputable instance TypedItemFastSlowRateLimiter_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_load_failuresLock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_load_failuresLock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failuresLock" l) v.failuresLock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failuresLock" l) v.failuresLock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_store_failuresLock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (failuresLock' : _root_.Perennial.sync.Mutex) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_store_failuresLock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (failuresLock' : _root_.Perennial.sync.Mutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failuresLock" l) v.failuresLock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failuresLock" l) failuresLock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failuresLock' := failuresLock' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failuresLock" l) v.failuresLock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failuresLock" l) failuresLock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failuresLock' := failuresLock' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_load_failures {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_load_failures {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failures" l) v.failures' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failures" l) v.failures' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failures" l) v.failures' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failures" l) v.failures' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_store_failures {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (failures' : GoMap) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_store_failures {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (failures' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failures" l) v.failures' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"failures" l) failures' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failures' := failures' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failures" l) v.failures' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"failures" l) failures' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with failures' := failures' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_load_maxFastAttempts {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_load_maxFastAttempts {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"maxFastAttempts" l) v.maxFastAttempts' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"maxFastAttempts" l) v.maxFastAttempts' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"maxFastAttempts" l) v.maxFastAttempts' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"maxFastAttempts" l) v.maxFastAttempts' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_store_maxFastAttempts {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (maxFastAttempts' : w64) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_store_maxFastAttempts {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (maxFastAttempts' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"maxFastAttempts" l) v.maxFastAttempts' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"maxFastAttempts" l) maxFastAttempts' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxFastAttempts' := maxFastAttempts' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"maxFastAttempts" l) v.maxFastAttempts' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"maxFastAttempts" l) maxFastAttempts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxFastAttempts' := maxFastAttempts' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_load_fastDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_load_fastDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"fastDelay" l) v.fastDelay' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"fastDelay" l) v.fastDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"fastDelay" l) v.fastDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"fastDelay" l) v.fastDelay' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_store_fastDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (fastDelay' : _root_.Perennial.time.Duration) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_store_fastDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (fastDelay' : _root_.Perennial.time.Duration) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"fastDelay" l) v.fastDelay' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"fastDelay" l) fastDelay' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with fastDelay' := fastDelay' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"fastDelay" l) v.fastDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"fastDelay" l) fastDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with fastDelay' := fastDelay' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_load_slowDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_load_slowDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"slowDelay" l) v.slowDelay' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"slowDelay" l) v.slowDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"slowDelay" l) v.slowDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"slowDelay" l) v.slowDelay' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedItemFastSlowRateLimiter_access_store_slowDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (slowDelay' : _root_.Perennial.time.Duration) :
+noncomputable instance TypedItemFastSlowRateLimiter_access_store_slowDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (slowDelay' : _root_.Perennial.time.Duration) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"slowDelay" l) v.slowDelay' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T') go!"slowDelay" l) slowDelay' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with slowDelay' := slowDelay' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"slowDelay" l) v.slowDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'») go!"slowDelay" l) slowDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with slowDelay' := slowDelay' } : (k8s_io.client_go.util.workqueue.TypedItemFastSlowRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -273,32 +273,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedMaxOfRateLimiter_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') where
+noncomputable instance TypedMaxOfRateLimiter_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "limiters" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') go!"limiters" l) v.limiters' dq ∗
+    "limiters" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») go!"limiters" l) v.limiters' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedMaxOfRateLimiter_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter.underlying T) := by
+noncomputable instance TypedMaxOfRateLimiter_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedMaxOfRateLimiter_access_load_limiters {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedMaxOfRateLimiter_access_load_limiters {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') go!"limiters" l) v.limiters' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') go!"limiters" l) v.limiters' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») go!"limiters" l) v.limiters' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») go!"limiters" l) v.limiters' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedMaxOfRateLimiter_access_store_limiters {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T')) (limiters' : GoSlice) :
+noncomputable instance TypedMaxOfRateLimiter_access_store_limiters {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'»)) (limiters' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') go!"limiters" l) v.limiters' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T') go!"limiters" l) limiters' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with limiters' := limiters' } : (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») go!"limiters" l) v.limiters' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'») go!"limiters" l) limiters' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with limiters' := limiters' } : (k8s_io.client_go.util.workqueue.TypedMaxOfRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -313,49 +313,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedWithMaxWaitRateLimiter_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') where
+noncomputable instance TypedWithMaxWaitRateLimiter_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "limiter" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"limiter" l) v.limiter' dq ∗
-    "maxDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"maxDelay" l) v.maxDelay' dq ∗
+    "limiter" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"limiter" l) v.limiter' dq ∗
+    "maxDelay" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedWithMaxWaitRateLimiter_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter.underlying T) := by
+noncomputable instance TypedWithMaxWaitRateLimiter_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedWithMaxWaitRateLimiter_access_load_limiter {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedWithMaxWaitRateLimiter_access_load_limiter {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"limiter" l) v.limiter' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"limiter" l) v.limiter' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"limiter" l) v.limiter' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"limiter" l) v.limiter' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedWithMaxWaitRateLimiter_access_store_limiter {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T')) (limiter' : (k8s_io.client_go.util.workqueue.TypedRateLimiter T')) :
+noncomputable instance TypedWithMaxWaitRateLimiter_access_store_limiter {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'»)) (limiter' : (k8s_io.client_go.util.workqueue.TypedRateLimiter «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"limiter" l) v.limiter' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"limiter" l) limiter' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with limiter' := limiter' } : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"limiter" l) v.limiter' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"limiter" l) limiter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with limiter' := limiter' } : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedWithMaxWaitRateLimiter_access_load_maxDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T')) (dq : DFrac) :
+noncomputable instance TypedWithMaxWaitRateLimiter_access_load_maxDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"maxDelay" l) v.maxDelay' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"maxDelay" l) v.maxDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedWithMaxWaitRateLimiter_access_store_maxDelay {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T')) (maxDelay' : _root_.Perennial.time.Duration) :
+noncomputable instance TypedWithMaxWaitRateLimiter_access_store_maxDelay {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'»)) (maxDelay' : _root_.Perennial.time.Duration) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"maxDelay" l) v.maxDelay' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T') go!"maxDelay" l) maxDelay' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxDelay' := maxDelay' } : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"maxDelay" l) v.maxDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'») go!"maxDelay" l) maxDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxDelay' := maxDelay' } : (k8s_io.client_go.util.workqueue.TypedWithMaxWaitRateLimiter «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -370,100 +370,100 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedDelayingQueueConfig_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') where
+noncomputable instance TypedDelayingQueueConfig_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "Logger" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Logger" l) v.Logger' dq ∗
-    "Name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Name" l) v.Name' dq ∗
-    "MetricsProvider" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq ∗
-    "Clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Clock" l) v.Clock' dq ∗
-    "Queue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Queue" l) v.Queue' dq ∗
+    "Logger" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Logger" l) v.Logger' dq ∗
+    "Name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Name" l) v.Name' dq ∗
+    "MetricsProvider" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq ∗
+    "Clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq ∗
+    "Queue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Queue" l) v.Queue' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedDelayingQueueConfig_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig.underlying T) := by
+noncomputable instance TypedDelayingQueueConfig_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_load_Logger {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedDelayingQueueConfig_access_load_Logger {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Logger" l) v.Logger' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Logger" l) v.Logger' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Logger" l) v.Logger' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Logger" l) v.Logger' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_store_Logger {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (Logger' : Loc) :
+noncomputable instance TypedDelayingQueueConfig_access_store_Logger {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (Logger' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Logger" l) v.Logger' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Logger" l) Logger' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Logger' := Logger' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Logger" l) v.Logger' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Logger" l) Logger' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Logger' := Logger' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_load_Name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedDelayingQueueConfig_access_load_Name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Name" l) v.Name' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Name" l) v.Name' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_store_Name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (Name' : GoString) :
+noncomputable instance TypedDelayingQueueConfig_access_store_Name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (Name' : GoString) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Name" l) v.Name' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Name" l) Name' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Name" l) v.Name' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Name" l) Name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_load_MetricsProvider {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedDelayingQueueConfig_access_load_MetricsProvider {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_store_MetricsProvider {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (MetricsProvider' : k8s_io.client_go.util.workqueue.MetricsProvider) :
+noncomputable instance TypedDelayingQueueConfig_access_store_MetricsProvider {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (MetricsProvider' : k8s_io.client_go.util.workqueue.MetricsProvider) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"MetricsProvider" l) MetricsProvider' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsProvider' := MetricsProvider' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"MetricsProvider" l) MetricsProvider' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsProvider' := MetricsProvider' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_load_Clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedDelayingQueueConfig_access_load_Clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Clock" l) v.Clock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Clock" l) v.Clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_store_Clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (Clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
+noncomputable instance TypedDelayingQueueConfig_access_store_Clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (Clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Clock" l) v.Clock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Clock" l) Clock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clock' := Clock' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Clock" l) v.Clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Clock" l) Clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clock' := Clock' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_load_Queue {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedDelayingQueueConfig_access_load_Queue {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Queue" l) v.Queue' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Queue" l) v.Queue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Queue" l) v.Queue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Queue" l) v.Queue' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedDelayingQueueConfig_access_store_Queue {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (Queue' : (k8s_io.client_go.util.workqueue.TypedInterface T')) :
+noncomputable instance TypedDelayingQueueConfig_access_store_Queue {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (Queue' : (k8s_io.client_go.util.workqueue.TypedInterface «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Queue" l) v.Queue' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T') go!"Queue" l) Queue' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Queue' := Queue' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Queue" l) v.Queue' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'») go!"Queue" l) Queue' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Queue' := Queue' } : (k8s_io.client_go.util.workqueue.TypedDelayingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -478,134 +478,134 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance delayingType_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.delayingType T') where
+noncomputable instance delayingType_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.delayingType «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "TypedInterface" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"TypedInterface" l) v.TypedInterface' dq ∗
-    "clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"clock" l) v.clock' dq ∗
-    "stopCh" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopCh" l) v.stopCh' dq ∗
-    "stopOnce" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopOnce" l) v.stopOnce' dq ∗
-    "heartbeat" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"heartbeat" l) v.heartbeat' dq ∗
-    "waitingForAddCh" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"waitingForAddCh" l) v.waitingForAddCh' dq ∗
-    "metrics" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"metrics" l) v.metrics' dq ∗
+    "TypedInterface" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"TypedInterface" l) v.TypedInterface' dq ∗
+    "clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"clock" l) v.clock' dq ∗
+    "stopCh" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopCh" l) v.stopCh' dq ∗
+    "stopOnce" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopOnce" l) v.stopOnce' dq ∗
+    "heartbeat" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"heartbeat" l) v.heartbeat' dq ∗
+    "waitingForAddCh" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"waitingForAddCh" l) v.waitingForAddCh' dq ∗
+    "metrics" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"metrics" l) v.metrics' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance delayingType_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.delayingType T') (k8s_io.client_go.util.workqueue.delayingType.underlying T) := by
+noncomputable instance delayingType_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.delayingType «T#tp'») (k8s_io.client_go.util.workqueue.delayingType.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance delayingType_access_load_TypedInterface {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_TypedInterface {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"TypedInterface" l) v.TypedInterface' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"TypedInterface" l) v.TypedInterface' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"TypedInterface" l) v.TypedInterface' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"TypedInterface" l) v.TypedInterface' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_TypedInterface {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (TypedInterface' : (k8s_io.client_go.util.workqueue.TypedInterface T')) :
+noncomputable instance delayingType_access_store_TypedInterface {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (TypedInterface' : (k8s_io.client_go.util.workqueue.TypedInterface «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"TypedInterface" l) v.TypedInterface' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"TypedInterface" l) TypedInterface' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TypedInterface' := TypedInterface' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"TypedInterface" l) v.TypedInterface' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"TypedInterface" l) TypedInterface' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TypedInterface' := TypedInterface' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_load_clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"clock" l) v.clock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"clock" l) v.clock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (clock' : _root_.Perennial.k8s_io.utils.clock.Clock) :
+noncomputable instance delayingType_access_store_clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (clock' : _root_.Perennial.k8s_io.utils.clock.Clock) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"clock" l) v.clock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"clock" l) clock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"clock" l) v.clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"clock" l) clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_load_stopCh {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_stopCh {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopCh" l) v.stopCh' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopCh" l) v.stopCh' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopCh" l) v.stopCh' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopCh" l) v.stopCh' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_stopCh {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (stopCh' : GoChan) :
+noncomputable instance delayingType_access_store_stopCh {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (stopCh' : GoChan) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopCh" l) v.stopCh' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopCh" l) stopCh' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopCh' := stopCh' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopCh" l) v.stopCh' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopCh" l) stopCh' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopCh' := stopCh' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_load_stopOnce {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_stopOnce {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopOnce" l) v.stopOnce' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopOnce" l) v.stopOnce' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopOnce" l) v.stopOnce' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopOnce" l) v.stopOnce' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_stopOnce {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (stopOnce' : _root_.Perennial.sync.Once) :
+noncomputable instance delayingType_access_store_stopOnce {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (stopOnce' : _root_.Perennial.sync.Once) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopOnce" l) v.stopOnce' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"stopOnce" l) stopOnce' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopOnce' := stopOnce' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopOnce" l) v.stopOnce' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"stopOnce" l) stopOnce' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopOnce' := stopOnce' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_load_heartbeat {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_heartbeat {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"heartbeat" l) v.heartbeat' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"heartbeat" l) v.heartbeat' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"heartbeat" l) v.heartbeat' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"heartbeat" l) v.heartbeat' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_heartbeat {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (heartbeat' : _root_.Perennial.k8s_io.utils.clock.Ticker) :
+noncomputable instance delayingType_access_store_heartbeat {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (heartbeat' : _root_.Perennial.k8s_io.utils.clock.Ticker) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"heartbeat" l) v.heartbeat' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"heartbeat" l) heartbeat' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with heartbeat' := heartbeat' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"heartbeat" l) v.heartbeat' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"heartbeat" l) heartbeat' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with heartbeat' := heartbeat' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_load_waitingForAddCh {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_waitingForAddCh {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"waitingForAddCh" l) v.waitingForAddCh' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"waitingForAddCh" l) v.waitingForAddCh' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"waitingForAddCh" l) v.waitingForAddCh' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"waitingForAddCh" l) v.waitingForAddCh' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_waitingForAddCh {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (waitingForAddCh' : GoChan) :
+noncomputable instance delayingType_access_store_waitingForAddCh {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (waitingForAddCh' : GoChan) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"waitingForAddCh" l) v.waitingForAddCh' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"waitingForAddCh" l) waitingForAddCh' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with waitingForAddCh' := waitingForAddCh' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"waitingForAddCh" l) v.waitingForAddCh' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"waitingForAddCh" l) waitingForAddCh' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with waitingForAddCh' := waitingForAddCh' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_load_metrics {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (dq : DFrac) :
+noncomputable instance delayingType_access_load_metrics {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"metrics" l) v.metrics' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"metrics" l) v.metrics' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"metrics" l) v.metrics' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"metrics" l) v.metrics' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance delayingType_access_store_metrics {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType T')) (metrics' : k8s_io.client_go.util.workqueue.retryMetrics) :
+noncomputable instance delayingType_access_store_metrics {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (metrics' : k8s_io.client_go.util.workqueue.retryMetrics) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"metrics" l) v.metrics' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType T') go!"metrics" l) metrics' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with metrics' := metrics' } : (k8s_io.client_go.util.workqueue.delayingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"metrics" l) v.metrics' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.delayingType «T#tp'») go!"metrics" l) metrics' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with metrics' := metrics' } : (k8s_io.client_go.util.workqueue.delayingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -620,66 +620,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance waitFor_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.waitFor T') where
+noncomputable instance waitFor_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.waitFor «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "data" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"data" l) v.data' dq ∗
-    "readyAt" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"readyAt" l) v.readyAt' dq ∗
-    "index" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"index" l) v.index' dq ∗
+    "data" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"data" l) v.data' dq ∗
+    "readyAt" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"readyAt" l) v.readyAt' dq ∗
+    "index" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"index" l) v.index' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance waitFor_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.waitFor T') (k8s_io.client_go.util.workqueue.waitFor.underlying T) := by
+noncomputable instance waitFor_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.waitFor «T#tp'») (k8s_io.client_go.util.workqueue.waitFor.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance waitFor_access_load_data {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor T')) (dq : DFrac) :
+noncomputable instance waitFor_access_load_data {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"data" l) v.data' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"data" l) v.data' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance waitFor_access_store_data {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor T')) (data' : T') :
+noncomputable instance waitFor_access_store_data {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (data' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"data" l) v.data' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"data" l) data' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : (k8s_io.client_go.util.workqueue.waitFor T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"data" l) v.data' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"data" l) data' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance waitFor_access_load_readyAt {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor T')) (dq : DFrac) :
+noncomputable instance waitFor_access_load_readyAt {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"readyAt" l) v.readyAt' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"readyAt" l) v.readyAt' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"readyAt" l) v.readyAt' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"readyAt" l) v.readyAt' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance waitFor_access_store_readyAt {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor T')) (readyAt' : _root_.Perennial.time.Time) :
+noncomputable instance waitFor_access_store_readyAt {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (readyAt' : _root_.Perennial.time.Time) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"readyAt" l) v.readyAt' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"readyAt" l) readyAt' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readyAt' := readyAt' } : (k8s_io.client_go.util.workqueue.waitFor T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"readyAt" l) v.readyAt' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"readyAt" l) readyAt' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readyAt' := readyAt' } : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance waitFor_access_load_index {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor T')) (dq : DFrac) :
+noncomputable instance waitFor_access_load_index {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"index" l) v.index' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"index" l) v.index' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"index" l) v.index' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"index" l) v.index' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance waitFor_access_store_index {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor T')) (index' : w64) :
+noncomputable instance waitFor_access_store_index {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (index' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"index" l) v.index' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor T') go!"index" l) index' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with index' := index' } : (k8s_io.client_go.util.workqueue.waitFor T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"index" l) v.index' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.waitFor «T#tp'») go!"index" l) index' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with index' := index' } : (k8s_io.client_go.util.workqueue.waitFor «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -717,168 +717,168 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance defaultQueueMetrics_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') where
+noncomputable instance defaultQueueMetrics_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"clock" l) v.clock' dq ∗
-    "depth" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"depth" l) v.depth' dq ∗
-    "adds" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"adds" l) v.adds' dq ∗
-    "latency" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"latency" l) v.latency' dq ∗
-    "workDuration" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"workDuration" l) v.workDuration' dq ∗
-    "addTimes" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"addTimes" l) v.addTimes' dq ∗
-    "processingStartTimes" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"processingStartTimes" l) v.processingStartTimes' dq ∗
-    "unfinishedWorkSeconds" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' dq ∗
-    "longestRunningProcessor" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"longestRunningProcessor" l) v.longestRunningProcessor' dq ∗
+    "clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"clock" l) v.clock' dq ∗
+    "depth" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"depth" l) v.depth' dq ∗
+    "adds" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"adds" l) v.adds' dq ∗
+    "latency" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"latency" l) v.latency' dq ∗
+    "workDuration" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"workDuration" l) v.workDuration' dq ∗
+    "addTimes" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"addTimes" l) v.addTimes' dq ∗
+    "processingStartTimes" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"processingStartTimes" l) v.processingStartTimes' dq ∗
+    "unfinishedWorkSeconds" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' dq ∗
+    "longestRunningProcessor" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"longestRunningProcessor" l) v.longestRunningProcessor' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance defaultQueueMetrics_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') (k8s_io.client_go.util.workqueue.defaultQueueMetrics.underlying T) := by
+noncomputable instance defaultQueueMetrics_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») (k8s_io.client_go.util.workqueue.defaultQueueMetrics.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance defaultQueueMetrics_access_load_clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"clock" l) v.clock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"clock" l) v.clock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (clock' : _root_.Perennial.k8s_io.utils.clock.Clock) :
+noncomputable instance defaultQueueMetrics_access_store_clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (clock' : _root_.Perennial.k8s_io.utils.clock.Clock) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"clock" l) v.clock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"clock" l) clock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"clock" l) v.clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"clock" l) clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_depth {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_depth {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"depth" l) v.depth' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"depth" l) v.depth' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"depth" l) v.depth' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"depth" l) v.depth' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_depth {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (depth' : k8s_io.client_go.util.workqueue.GaugeMetric) :
+noncomputable instance defaultQueueMetrics_access_store_depth {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (depth' : k8s_io.client_go.util.workqueue.GaugeMetric) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"depth" l) v.depth' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"depth" l) depth' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with depth' := depth' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"depth" l) v.depth' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"depth" l) depth' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with depth' := depth' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_adds {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_adds {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"adds" l) v.adds' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"adds" l) v.adds' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"adds" l) v.adds' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"adds" l) v.adds' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_adds {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (adds' : k8s_io.client_go.util.workqueue.CounterMetric) :
+noncomputable instance defaultQueueMetrics_access_store_adds {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (adds' : k8s_io.client_go.util.workqueue.CounterMetric) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"adds" l) v.adds' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"adds" l) adds' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with adds' := adds' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"adds" l) v.adds' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"adds" l) adds' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with adds' := adds' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_latency {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_latency {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"latency" l) v.latency' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"latency" l) v.latency' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"latency" l) v.latency' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"latency" l) v.latency' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_latency {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (latency' : k8s_io.client_go.util.workqueue.HistogramMetric) :
+noncomputable instance defaultQueueMetrics_access_store_latency {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (latency' : k8s_io.client_go.util.workqueue.HistogramMetric) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"latency" l) v.latency' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"latency" l) latency' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with latency' := latency' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"latency" l) v.latency' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"latency" l) latency' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with latency' := latency' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_workDuration {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_workDuration {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"workDuration" l) v.workDuration' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"workDuration" l) v.workDuration' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"workDuration" l) v.workDuration' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"workDuration" l) v.workDuration' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_workDuration {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (workDuration' : k8s_io.client_go.util.workqueue.HistogramMetric) :
+noncomputable instance defaultQueueMetrics_access_store_workDuration {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (workDuration' : k8s_io.client_go.util.workqueue.HistogramMetric) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"workDuration" l) v.workDuration' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"workDuration" l) workDuration' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with workDuration' := workDuration' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"workDuration" l) v.workDuration' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"workDuration" l) workDuration' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with workDuration' := workDuration' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_addTimes {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_addTimes {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"addTimes" l) v.addTimes' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"addTimes" l) v.addTimes' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"addTimes" l) v.addTimes' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"addTimes" l) v.addTimes' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_addTimes {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (addTimes' : GoMap) :
+noncomputable instance defaultQueueMetrics_access_store_addTimes {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (addTimes' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"addTimes" l) v.addTimes' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"addTimes" l) addTimes' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with addTimes' := addTimes' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"addTimes" l) v.addTimes' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"addTimes" l) addTimes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with addTimes' := addTimes' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_processingStartTimes {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_processingStartTimes {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"processingStartTimes" l) v.processingStartTimes' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"processingStartTimes" l) v.processingStartTimes' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"processingStartTimes" l) v.processingStartTimes' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"processingStartTimes" l) v.processingStartTimes' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_processingStartTimes {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (processingStartTimes' : GoMap) :
+noncomputable instance defaultQueueMetrics_access_store_processingStartTimes {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (processingStartTimes' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"processingStartTimes" l) v.processingStartTimes' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"processingStartTimes" l) processingStartTimes' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with processingStartTimes' := processingStartTimes' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"processingStartTimes" l) v.processingStartTimes' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"processingStartTimes" l) processingStartTimes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with processingStartTimes' := processingStartTimes' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_unfinishedWorkSeconds {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_unfinishedWorkSeconds {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_unfinishedWorkSeconds {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (unfinishedWorkSeconds' : k8s_io.client_go.util.workqueue.SettableGaugeMetric) :
+noncomputable instance defaultQueueMetrics_access_store_unfinishedWorkSeconds {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (unfinishedWorkSeconds' : k8s_io.client_go.util.workqueue.SettableGaugeMetric) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"unfinishedWorkSeconds" l) unfinishedWorkSeconds' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unfinishedWorkSeconds' := unfinishedWorkSeconds' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"unfinishedWorkSeconds" l) v.unfinishedWorkSeconds' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"unfinishedWorkSeconds" l) unfinishedWorkSeconds' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unfinishedWorkSeconds' := unfinishedWorkSeconds' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_load_longestRunningProcessor {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (dq : DFrac) :
+noncomputable instance defaultQueueMetrics_access_load_longestRunningProcessor {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"longestRunningProcessor" l) v.longestRunningProcessor' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"longestRunningProcessor" l) v.longestRunningProcessor' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"longestRunningProcessor" l) v.longestRunningProcessor' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"longestRunningProcessor" l) v.longestRunningProcessor' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance defaultQueueMetrics_access_store_longestRunningProcessor {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (longestRunningProcessor' : k8s_io.client_go.util.workqueue.SettableGaugeMetric) :
+noncomputable instance defaultQueueMetrics_access_store_longestRunningProcessor {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (longestRunningProcessor' : k8s_io.client_go.util.workqueue.SettableGaugeMetric) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"longestRunningProcessor" l) v.longestRunningProcessor' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics T') go!"longestRunningProcessor" l) longestRunningProcessor' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with longestRunningProcessor' := longestRunningProcessor' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"longestRunningProcessor" l) v.longestRunningProcessor' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'») go!"longestRunningProcessor" l) longestRunningProcessor' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with longestRunningProcessor' := longestRunningProcessor' } : (k8s_io.client_go.util.workqueue.defaultQueueMetrics «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -893,16 +893,16 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance noMetrics_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.noMetrics T') where
+noncomputable instance noMetrics_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.noMetrics «T#tp'») where
   typedPointstoDef l v dq := iprop(
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance noMetrics_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.noMetrics T') (k8s_io.client_go.util.workqueue.noMetrics.underlying T) := by
+noncomputable instance noMetrics_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.noMetrics «T#tp'») (k8s_io.client_go.util.workqueue.noMetrics.underlying «T#tp») := by
   solve_into_val_typed_struct
 
 end def_
@@ -1019,83 +1019,83 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedQueueConfig_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedQueueConfig T') where
+noncomputable instance TypedQueueConfig_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "Name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Name" l) v.Name' dq ∗
-    "MetricsProvider" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq ∗
-    "Clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Clock" l) v.Clock' dq ∗
-    "Queue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Queue" l) v.Queue' dq ∗
+    "Name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Name" l) v.Name' dq ∗
+    "MetricsProvider" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq ∗
+    "Clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq ∗
+    "Queue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Queue" l) v.Queue' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedQueueConfig_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedQueueConfig T') (k8s_io.client_go.util.workqueue.TypedQueueConfig.underlying T) := by
+noncomputable instance TypedQueueConfig_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») (k8s_io.client_go.util.workqueue.TypedQueueConfig.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedQueueConfig_access_load_Name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedQueueConfig_access_load_Name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Name" l) v.Name' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Name" l) v.Name' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_store_Name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (Name' : GoString) :
+noncomputable instance TypedQueueConfig_access_store_Name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (Name' : GoString) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Name" l) v.Name' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Name" l) Name' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Name" l) v.Name' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Name" l) Name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_load_MetricsProvider {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedQueueConfig_access_load_MetricsProvider {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_store_MetricsProvider {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (MetricsProvider' : k8s_io.client_go.util.workqueue.MetricsProvider) :
+noncomputable instance TypedQueueConfig_access_store_MetricsProvider {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (MetricsProvider' : k8s_io.client_go.util.workqueue.MetricsProvider) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"MetricsProvider" l) MetricsProvider' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsProvider' := MetricsProvider' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"MetricsProvider" l) MetricsProvider' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsProvider' := MetricsProvider' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_load_Clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedQueueConfig_access_load_Clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Clock" l) v.Clock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Clock" l) v.Clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_store_Clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (Clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
+noncomputable instance TypedQueueConfig_access_store_Clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (Clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Clock" l) v.Clock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Clock" l) Clock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clock' := Clock' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Clock" l) v.Clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Clock" l) Clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clock' := Clock' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_load_Queue {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedQueueConfig_access_load_Queue {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Queue" l) v.Queue' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Queue" l) v.Queue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Queue" l) v.Queue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Queue" l) v.Queue' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedQueueConfig_access_store_Queue {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (Queue' : (k8s_io.client_go.util.workqueue.Queue T')) :
+noncomputable instance TypedQueueConfig_access_store_Queue {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (Queue' : (k8s_io.client_go.util.workqueue.Queue «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Queue" l) v.Queue' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig T') go!"Queue" l) Queue' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Queue' := Queue' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Queue" l) v.Queue' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'») go!"Queue" l) Queue' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Queue' := Queue' } : (k8s_io.client_go.util.workqueue.TypedQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1110,219 +1110,219 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance Typed_typed_pointsto {t' : Type} [TypedPointsto (GF := GF) t'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.Typed t') where
+noncomputable instance Typed_typed_pointsto {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.Typed «t#tp'») where
   typedPointstoDef l v dq := iprop(
-    "queue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"queue" l) v.queue' dq ∗
-    "dirty" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"dirty" l) v.dirty' dq ∗
-    "processing" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"processing" l) v.processing' dq ∗
-    "cond" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"cond" l) v.cond' dq ∗
-    "shuttingDown" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"shuttingDown" l) v.shuttingDown' dq ∗
-    "drain" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"drain" l) v.drain' dq ∗
-    "metrics" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"metrics" l) v.metrics' dq ∗
-    "unfinishedWorkUpdatePeriod" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' dq ∗
-    "clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"clock" l) v.clock' dq ∗
-    "wg" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"wg" l) v.wg' dq ∗
-    "stopCh" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopCh" l) v.stopCh' dq ∗
-    "stopOnce" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopOnce" l) v.stopOnce' dq ∗
+    "queue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"queue" l) v.queue' dq ∗
+    "dirty" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"dirty" l) v.dirty' dq ∗
+    "processing" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"processing" l) v.processing' dq ∗
+    "cond" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"cond" l) v.cond' dq ∗
+    "shuttingDown" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"shuttingDown" l) v.shuttingDown' dq ∗
+    "drain" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"drain" l) v.drain' dq ∗
+    "metrics" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"metrics" l) v.metrics' dq ∗
+    "unfinishedWorkUpdatePeriod" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' dq ∗
+    "clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"clock" l) v.clock' dq ∗
+    "wg" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"wg" l) v.wg' dq ∗
+    "stopCh" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopCh" l) v.stopCh' dq ∗
+    "stopOnce" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopOnce" l) v.stopOnce' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance Typed_into_val_typed (t : go.GoType) {t' : Type} [ZeroVal t'] [TypedPointsto (GF := GF) t'] [IntoValTyped (GF := GF) t' t] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.Typed t') (k8s_io.client_go.util.workqueue.Typed.underlying t) := by
+noncomputable instance Typed_into_val_typed («t#tp» : go.GoType) {«t#tp'» : Type} [ZeroVal «t#tp'»] [TypedPointsto (GF := GF) «t#tp'»] [IntoValTyped (GF := GF) «t#tp'» «t#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.Typed «t#tp'») (k8s_io.client_go.util.workqueue.Typed.underlying «t#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance Typed_access_load_queue {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_queue {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"queue" l) v.queue' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"queue" l) v.queue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"queue" l) v.queue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"queue" l) v.queue' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_queue {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (queue' : (k8s_io.client_go.util.workqueue.Queue t')) :
+noncomputable instance Typed_access_store_queue {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (queue' : (k8s_io.client_go.util.workqueue.Queue «t#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"queue" l) v.queue' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"queue" l) queue' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with queue' := queue' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"queue" l) v.queue' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"queue" l) queue' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with queue' := queue' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_dirty {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_dirty {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"dirty" l) v.dirty' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"dirty" l) v.dirty' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"dirty" l) v.dirty' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"dirty" l) v.dirty' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_dirty {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dirty' : (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set' t')) :
+noncomputable instance Typed_access_store_dirty {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dirty' : (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set' «t#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"dirty" l) v.dirty' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"dirty" l) dirty' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with dirty' := dirty' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"dirty" l) v.dirty' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"dirty" l) dirty' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with dirty' := dirty' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_processing {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_processing {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"processing" l) v.processing' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"processing" l) v.processing' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"processing" l) v.processing' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"processing" l) v.processing' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_processing {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (processing' : (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set' t')) :
+noncomputable instance Typed_access_store_processing {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (processing' : (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set' «t#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"processing" l) v.processing' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"processing" l) processing' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with processing' := processing' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"processing" l) v.processing' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"processing" l) processing' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with processing' := processing' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_cond {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_cond {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"cond" l) v.cond' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"cond" l) v.cond' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"cond" l) v.cond' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"cond" l) v.cond' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_cond {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (cond' : Loc) :
+noncomputable instance Typed_access_store_cond {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (cond' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"cond" l) v.cond' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"cond" l) cond' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cond' := cond' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"cond" l) v.cond' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"cond" l) cond' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cond' := cond' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_shuttingDown {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_shuttingDown {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"shuttingDown" l) v.shuttingDown' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"shuttingDown" l) v.shuttingDown' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"shuttingDown" l) v.shuttingDown' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"shuttingDown" l) v.shuttingDown' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_shuttingDown {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (shuttingDown' : Bool) :
+noncomputable instance Typed_access_store_shuttingDown {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (shuttingDown' : Bool) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"shuttingDown" l) v.shuttingDown' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"shuttingDown" l) shuttingDown' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with shuttingDown' := shuttingDown' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"shuttingDown" l) v.shuttingDown' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"shuttingDown" l) shuttingDown' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with shuttingDown' := shuttingDown' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_drain {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_drain {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"drain" l) v.drain' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"drain" l) v.drain' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"drain" l) v.drain' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"drain" l) v.drain' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_drain {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (drain' : Bool) :
+noncomputable instance Typed_access_store_drain {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (drain' : Bool) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"drain" l) v.drain' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"drain" l) drain' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with drain' := drain' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"drain" l) v.drain' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"drain" l) drain' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with drain' := drain' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_metrics {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_metrics {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"metrics" l) v.metrics' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"metrics" l) v.metrics' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"metrics" l) v.metrics' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"metrics" l) v.metrics' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_metrics {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (metrics' : (k8s_io.client_go.util.workqueue.queueMetrics t')) :
+noncomputable instance Typed_access_store_metrics {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (metrics' : (k8s_io.client_go.util.workqueue.queueMetrics «t#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"metrics" l) v.metrics' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"metrics" l) metrics' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with metrics' := metrics' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"metrics" l) v.metrics' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"metrics" l) metrics' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with metrics' := metrics' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_unfinishedWorkUpdatePeriod {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_unfinishedWorkUpdatePeriod {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_unfinishedWorkUpdatePeriod {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (unfinishedWorkUpdatePeriod' : _root_.Perennial.time.Duration) :
+noncomputable instance Typed_access_store_unfinishedWorkUpdatePeriod {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (unfinishedWorkUpdatePeriod' : _root_.Perennial.time.Duration) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"unfinishedWorkUpdatePeriod" l) unfinishedWorkUpdatePeriod' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unfinishedWorkUpdatePeriod' := unfinishedWorkUpdatePeriod' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"unfinishedWorkUpdatePeriod" l) v.unfinishedWorkUpdatePeriod' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"unfinishedWorkUpdatePeriod" l) unfinishedWorkUpdatePeriod' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unfinishedWorkUpdatePeriod' := unfinishedWorkUpdatePeriod' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_clock {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_clock {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"clock" l) v.clock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"clock" l) v.clock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_clock {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
+noncomputable instance Typed_access_store_clock {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"clock" l) v.clock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"clock" l) clock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"clock" l) v.clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"clock" l) clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_wg {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_wg {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"wg" l) v.wg' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"wg" l) v.wg' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"wg" l) v.wg' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"wg" l) v.wg' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_wg {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (wg' : _root_.Perennial.sync.WaitGroup) :
+noncomputable instance Typed_access_store_wg {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (wg' : _root_.Perennial.sync.WaitGroup) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"wg" l) v.wg' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"wg" l) wg' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wg' := wg' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"wg" l) v.wg' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"wg" l) wg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wg' := wg' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_stopCh {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_stopCh {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopCh" l) v.stopCh' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopCh" l) v.stopCh' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopCh" l) v.stopCh' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopCh" l) v.stopCh' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_stopCh {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (stopCh' : GoChan) :
+noncomputable instance Typed_access_store_stopCh {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (stopCh' : GoChan) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopCh" l) v.stopCh' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopCh" l) stopCh' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopCh' := stopCh' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopCh" l) v.stopCh' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopCh" l) stopCh' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopCh' := stopCh' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_load_stopOnce {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (dq : DFrac) :
+noncomputable instance Typed_access_load_stopOnce {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopOnce" l) v.stopOnce' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopOnce" l) v.stopOnce' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopOnce" l) v.stopOnce' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopOnce" l) v.stopOnce' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Typed_access_store_stopOnce {t' : Type} [TypedPointsto (GF := GF) t'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed t')) (stopOnce' : _root_.Perennial.sync.Once) :
+noncomputable instance Typed_access_store_stopOnce {«t#tp'» : Type} [TypedPointsto (GF := GF) «t#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (stopOnce' : _root_.Perennial.sync.Once) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopOnce" l) v.stopOnce' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed t') go!"stopOnce" l) stopOnce' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopOnce' := stopOnce' } : (k8s_io.client_go.util.workqueue.Typed t')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopOnce" l) v.stopOnce' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.Typed «t#tp'») go!"stopOnce" l) stopOnce' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopOnce' := stopOnce' } : (k8s_io.client_go.util.workqueue.Typed «t#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1337,100 +1337,100 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance TypedRateLimitingQueueConfig_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') where
+noncomputable instance TypedRateLimitingQueueConfig_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "Logger" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Logger" l) v.Logger' dq ∗
-    "Name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Name" l) v.Name' dq ∗
-    "MetricsProvider" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq ∗
-    "Clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Clock" l) v.Clock' dq ∗
-    "DelayingQueue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"DelayingQueue" l) v.DelayingQueue' dq ∗
+    "Logger" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Logger" l) v.Logger' dq ∗
+    "Name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Name" l) v.Name' dq ∗
+    "MetricsProvider" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq ∗
+    "Clock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq ∗
+    "DelayingQueue" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"DelayingQueue" l) v.DelayingQueue' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedRateLimitingQueueConfig_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig.underlying T) := by
+noncomputable instance TypedRateLimitingQueueConfig_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_load_Logger {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedRateLimitingQueueConfig_access_load_Logger {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Logger" l) v.Logger' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Logger" l) v.Logger' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Logger" l) v.Logger' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Logger" l) v.Logger' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_store_Logger {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (Logger' : Loc) :
+noncomputable instance TypedRateLimitingQueueConfig_access_store_Logger {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (Logger' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Logger" l) v.Logger' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Logger" l) Logger' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Logger' := Logger' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Logger" l) v.Logger' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Logger" l) Logger' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Logger' := Logger' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_load_Name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedRateLimitingQueueConfig_access_load_Name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Name" l) v.Name' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Name" l) v.Name' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_store_Name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (Name' : GoString) :
+noncomputable instance TypedRateLimitingQueueConfig_access_store_Name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (Name' : GoString) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Name" l) v.Name' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Name" l) Name' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Name" l) v.Name' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Name" l) Name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_load_MetricsProvider {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedRateLimitingQueueConfig_access_load_MetricsProvider {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_store_MetricsProvider {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (MetricsProvider' : k8s_io.client_go.util.workqueue.MetricsProvider) :
+noncomputable instance TypedRateLimitingQueueConfig_access_store_MetricsProvider {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (MetricsProvider' : k8s_io.client_go.util.workqueue.MetricsProvider) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"MetricsProvider" l) v.MetricsProvider' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"MetricsProvider" l) MetricsProvider' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsProvider' := MetricsProvider' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"MetricsProvider" l) v.MetricsProvider' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"MetricsProvider" l) MetricsProvider' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricsProvider' := MetricsProvider' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_load_Clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedRateLimitingQueueConfig_access_load_Clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Clock" l) v.Clock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Clock" l) v.Clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Clock" l) v.Clock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_store_Clock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (Clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
+noncomputable instance TypedRateLimitingQueueConfig_access_store_Clock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (Clock' : _root_.Perennial.k8s_io.utils.clock.WithTicker) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Clock" l) v.Clock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"Clock" l) Clock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clock' := Clock' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Clock" l) v.Clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"Clock" l) Clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clock' := Clock' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_load_DelayingQueue {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (dq : DFrac) :
+noncomputable instance TypedRateLimitingQueueConfig_access_load_DelayingQueue {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"DelayingQueue" l) v.DelayingQueue' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"DelayingQueue" l) v.DelayingQueue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"DelayingQueue" l) v.DelayingQueue' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"DelayingQueue" l) v.DelayingQueue' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRateLimitingQueueConfig_access_store_DelayingQueue {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (DelayingQueue' : (k8s_io.client_go.util.workqueue.TypedDelayingInterface T')) :
+noncomputable instance TypedRateLimitingQueueConfig_access_store_DelayingQueue {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (DelayingQueue' : (k8s_io.client_go.util.workqueue.TypedDelayingInterface «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"DelayingQueue" l) v.DelayingQueue' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T') go!"DelayingQueue" l) DelayingQueue' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DelayingQueue' := DelayingQueue' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"DelayingQueue" l) v.DelayingQueue' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'») go!"DelayingQueue" l) DelayingQueue' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DelayingQueue' := DelayingQueue' } : (k8s_io.client_go.util.workqueue.TypedRateLimitingQueueConfig «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1445,49 +1445,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.workqueue.Assumptions]
 
-noncomputable instance rateLimitingType_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.rateLimitingType T') where
+noncomputable instance rateLimitingType_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "TypedDelayingInterface" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"TypedDelayingInterface" l) v.TypedDelayingInterface' dq ∗
-    "rateLimiter" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"rateLimiter" l) v.rateLimiter' dq ∗
+    "TypedDelayingInterface" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"TypedDelayingInterface" l) v.TypedDelayingInterface' dq ∗
+    "rateLimiter" ∷ typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"rateLimiter" l) v.rateLimiter' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance rateLimitingType_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.rateLimitingType T') (k8s_io.client_go.util.workqueue.rateLimitingType.underlying T) := by
+noncomputable instance rateLimitingType_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») (k8s_io.client_go.util.workqueue.rateLimitingType.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance rateLimitingType_access_load_TypedDelayingInterface {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType T')) (dq : DFrac) :
+noncomputable instance rateLimitingType_access_load_TypedDelayingInterface {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"TypedDelayingInterface" l) v.TypedDelayingInterface' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"TypedDelayingInterface" l) v.TypedDelayingInterface' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"TypedDelayingInterface" l) v.TypedDelayingInterface' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"TypedDelayingInterface" l) v.TypedDelayingInterface' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance rateLimitingType_access_store_TypedDelayingInterface {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType T')) (TypedDelayingInterface' : (k8s_io.client_go.util.workqueue.TypedDelayingInterface T')) :
+noncomputable instance rateLimitingType_access_store_TypedDelayingInterface {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'»)) (TypedDelayingInterface' : (k8s_io.client_go.util.workqueue.TypedDelayingInterface «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"TypedDelayingInterface" l) v.TypedDelayingInterface' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"TypedDelayingInterface" l) TypedDelayingInterface' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TypedDelayingInterface' := TypedDelayingInterface' } : (k8s_io.client_go.util.workqueue.rateLimitingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"TypedDelayingInterface" l) v.TypedDelayingInterface' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"TypedDelayingInterface" l) TypedDelayingInterface' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TypedDelayingInterface' := TypedDelayingInterface' } : (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance rateLimitingType_access_load_rateLimiter {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType T')) (dq : DFrac) :
+noncomputable instance rateLimitingType_access_load_rateLimiter {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"rateLimiter" l) v.rateLimiter' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"rateLimiter" l) v.rateLimiter' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"rateLimiter" l) v.rateLimiter' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"rateLimiter" l) v.rateLimiter' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance rateLimitingType_access_store_rateLimiter {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType T')) (rateLimiter' : (k8s_io.client_go.util.workqueue.TypedRateLimiter T')) :
+noncomputable instance rateLimitingType_access_store_rateLimiter {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'»)) (rateLimiter' : (k8s_io.client_go.util.workqueue.TypedRateLimiter «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"rateLimiter" l) v.rateLimiter' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType T') go!"rateLimiter" l) rateLimiter' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with rateLimiter' := rateLimiter' } : (k8s_io.client_go.util.workqueue.rateLimitingType T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"rateLimiter" l) v.rateLimiter' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'») go!"rateLimiter" l) rateLimiter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with rateLimiter' := rateLimiter' } : (k8s_io.client_go.util.workqueue.rateLimitingType «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

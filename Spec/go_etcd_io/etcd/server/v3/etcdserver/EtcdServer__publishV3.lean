@@ -47,7 +47,7 @@ abbrev EtcdServer.publishV3.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (d : _root_.Perennial.time.Duration) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜ρ.kv.au = on⌝ ∗
-      srvMonitorPermitM on s E ρ ∗ srvReadyCloser s E ∗ raftPool (srvLgReader s) ∗ levelTok 1 ∗
+      srvMonitorPermitM on s E ρ ∗ srvPublishRes s E ∗ raftPool (srvLgReader s) ∗ levelTok 1 ∗
       isServerReadM on s E γr ∗ □ (|==> idCred ρ.ids 1) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"publishV3")) (Val #d))
   {{ RET #(); levelTok 1 }}

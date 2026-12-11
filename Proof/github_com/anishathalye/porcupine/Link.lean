@@ -11,6 +11,7 @@ module
 public import Proof.github_com.anishathalye.porcupine.CheckOperations
 public import Proof.github_com.anishathalye.porcupine.CheckOperationsTimeout
 public import Proof.github_com.anishathalye.porcupine.CheckOperationsVerbose
+public import Proof.github_com.anishathalye.porcupine.CheckOperationsVerboseP
 public import Proof.github_com.anishathalye.porcupine.LinearizationInfo__PartialLinearizations
 public import Proof.github_com.anishathalye.porcupine.bitsetIndex
 public import Proof.github_com.anishathalye.porcupine.bitset__clear
@@ -24,9 +25,11 @@ public import Proof.github_com.anishathalye.porcupine.byTime__Swap
 public import Proof.github_com.anishathalye.porcupine.cacheContains
 public import Proof.github_com.anishathalye.porcupine.cacheKey
 public import Proof.github_com.anishathalye.porcupine.checkOperations
+public import Proof.github_com.anishathalye.porcupine.checkOperationsP
 public import Proof.github_com.anishathalye.porcupine.checkParallel
 public import Proof.github_com.anishathalye.porcupine.checkSingle
 public import Proof.github_com.anishathalye.porcupine.fillDefault
+public import Proof.github_com.anishathalye.porcupine.fillDefaultP
 public import Proof.github_com.anishathalye.porcupine.insertBefore
 public import Proof.github_com.anishathalye.porcupine.lift
 public import Proof.github_com.anishathalye.porcupine.makeEntries
@@ -173,6 +176,18 @@ theorem wp_CheckOperationsTimeout [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 theorem wp_CheckOperationsVerbose [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.porcupine.CheckOperationsVerbose.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.CheckOperationsVerbose.wp_proof wp_checkOperations
+
+theorem wp_fillDefaultP :
+    EtcdGrove.porcupine.fillDefault.specP (GF := GF) (hG := hG) :=
+  EtcdGrove.porcupine.fillDefault.wp_proofP
+
+theorem wp_checkOperationsP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.porcupine.checkOperations.specP (GF := GF) (hG := hG) :=
+  EtcdGrove.porcupine.checkOperations.wp_proofP wp_fillDefaultP wp_makeEntries wp_checkParallel
+
+theorem wp_CheckOperationsVerboseP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.porcupine.CheckOperationsVerbose.specP (GF := GF) (hG := hG) :=
+  EtcdGrove.porcupine.CheckOperationsVerbose.wp_proofP wp_checkOperationsP
 
 end links_hasLC
 

@@ -12,6 +12,7 @@ Defs tier: the data core is a hypothesis; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalU
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalULend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUMaps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
@@ -70,7 +71,7 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (k : Bool) (w : WalAbs) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walKeyU γw k w -∗
+    ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗ WalU.walKeyU γw k w -∗
       dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
@@ -80,7 +81,7 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
           dataCrashP (skelK (GF := GF) cl) dd d'⌝ ∗
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iintro #Hwi #Hdi Hpw Hpd Hk Hda Hlc #Hcr Hrest Hic #Hos
+  iintro #Hwi #Hdi Hpw Hun Hpd Hk Hda Hlc #Hcr Hrest Hic #Hos
   ihave ⟨#Hdi, %R, #Hsh, %hdf⟩ : iprop(dataInvU c img γd ∗ ∃ R : Roots, Fs.osSharedInv (L := atCtx L) R ∗
       ⌜DirFits c.dd⌝) $$ [Hdi]
   · iframe Hdi
@@ -94,7 +95,7 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     iframe Hsi
     ipureintro; exact hne.2
   imod WalU.walU_crashGlue L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw k w
-      $$ Hwi Hpw Hk Hcr Hos Hsh Hrest with ⟨%w0, %w', %hw, Hwr, Hin⟩
+      $$ Hwi Hpw Hun Hk Hcr Hos Hsh Hrest with ⟨%w0, %w', %hw, Hwr, Hin⟩
   ihave Hlc : £ (2 + 2) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
   imod hcore etcdCQ (fun st st' h => h.1) L L' V' c img γd q dd R hfs hdf $$ Hdi Hpd Hda Hlc Hcr [Hin] Hic
@@ -114,7 +115,7 @@ theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗
+    ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗
       walAbsU (GF := GF) γw (1 : Qp).half w -∗
       dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
@@ -123,9 +124,9 @@ theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
       ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashP (skelK (GF := GF) cl) dd d'⌝ ∗
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iintro #Hwi #Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
+  iintro #Hwi #Hdi Hpw Hun Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashK hcore cl ℓ c img hdd hfs L L' V' γw γd q false w dd
-      $$ Hwi Hdi Hpw Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
+      $$ Hwi Hdi Hpw Hun Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
   · iunfold WalU.walKeyU; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hw
   obtain ⟨hc, h0, -, hd⟩ := h
   obtain rfl := h0 rfl
@@ -140,7 +141,7 @@ theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walHandedU (GF := GF) γw -∗
+    ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗ WalU.walHandedU (GF := GF) γw -∗
       dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
@@ -148,9 +149,9 @@ theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
       ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (skelK (GF := GF) cl) dd d'⌝ ∗
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (.made md [] 0) ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iintro #Hwi #Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
+  iintro #Hwi #Hdi Hpw Hun Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashK hcore cl ℓ c img hdd hfs L L' V' γw γd q true .none dd
-      $$ Hwi Hdi Hpw Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
+      $$ Hwi Hdi Hpw Hun Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
   · iunfold WalU.walKeyU; simp only [↓reduceIte]; iexact Hw
   obtain ⟨hc, -, h1, hd⟩ := h
   obtain ⟨md, rfl⟩ := h1 rfl
@@ -160,6 +161,56 @@ theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
   iexists md, d'
   iframe Hwr Hdr
   ipureintro; exact hd
+
+/-- **The stores' crash with the WAL lent** (`FreshSpecs`' crash after `StartNode`'s lend, the WAL's part of arm `B` of
+raft's lender; the hSC lead's crashRS contract of 2026-12-11): the WAL lent core (`walU_lentCore`, one credit) then the
+data core (two): the WAL survives as `made md [] 0`. -/
+theorem walData_crashL (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
+    (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
+    (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (dd : DA) (γ : SrvRaft) (id : w64)
+    (νk : WalNamesK GF) (h : WalH GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    letI := srvStor (GF := GF) γ;
+    ⊢ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walLentR ℓ γw h -∗ rnDurInvK γ id νk h -∗
+      token (GF := GF) νk.ν.stop -∗ ghostVar (GF := GF) νk.ν.view (1 : Qp).half (rnViewK0, true) -∗
+      dataAbsU γd q dd -∗ £ 4 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
+      Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
+      Fs.osInv (L := atCtx L') ={⊤}=∗
+      ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (skelK (GF := GF) cl) dd d'⌝ ∗
+        WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (.made md [] 0) ∗ RestDU c img L' d' := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := GF) γ
+  iintro #Hdi Hpw Hpd Hlr #Hd Hst Hv Hda Hlc #Hcr Hrest Hic #Hos
+  ihave ⟨#Hdi, %R, #Hsh, %hdf⟩ : iprop(dataInvU c img γd ∗ ∃ R : Roots, Fs.osSharedInv (L := atCtx L) R ∗
+      ⌜DirFits c.dd⌝) $$ [Hdi]
+  · iframe Hdi
+    iunfold dataInvU at Hdi
+    icases Hdi with ⟨%g, -, #Hs⟩
+    iunfold dataStoreInvU at Hs
+    icases Hs with ⟨-, #HH, -, %hne⟩
+    iunfold dataHU at HH
+    icases HH with ⟨-, -, #Hsi, -⟩
+    iexists g.R
+    iframe Hsi
+    ipureintro; exact hne.2
+  ihave Hlc : £ (1 + 3) $$ Hlc
+  icases lc_split.1 $$ Hlc with ⟨Hl1, Hlc⟩
+  imod WalU.walU_lentCore L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw γ id νk h
+      $$ Hpw Hlr Hd Hst Hv Hl1 Hcr Hos Hsh Hrest with ⟨%md, Hwr, Hin⟩
+  ihave Hlc : £ (2 + 1) $$ Hlc
+  icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
+  imod hcore etcdCQ (fun st st' h => h.1) L L' V' c img γd q dd R hfs hdf $$ Hdi Hpd Hda Hlc Hcr [Hin] Hic
+    with ⟨%d', %hdc, Hdr⟩
+  · iunfold WalU.dataIn at Hin
+    iunfold dataInU
+    rw [hdd]
+    iexact Hin
+  imodintro
+  iexists md, d'
+  iframe Hwr Hdr
+  ipureintro
+  exact dataCrashP_of_holds cl dd d' hdc
 
 end comp
 

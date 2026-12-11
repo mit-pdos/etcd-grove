@@ -215,6 +215,16 @@ translate = ["!*",
   # leadership check and a `LeaseRevoke` per lease in goroutines of their own; until then names
   # only, run's open premise `srvRevokeOpen`
   "EtcdServer.revokeExpiredLeases", "maxPendingRevokes",
+  # (#90 S5 stage B, 2026-12-06) the lease-timing fix (lease_primary.go): the lessor's primacy decided by
+  # the log, the claim-tagged revocation, the acknowledgement window; the schema's claim record
+  # (`UnsafeUpdateLeasePrimaryClaim`, `ReadLeasePrimaryClaim`) stays names only, a contract
+  "leaseClaim", "leaseConfirmation", "EtcdServer.ApplyLeasePrimary", "EtcdServer.LeaseClaimCurrent",
+  "EtcdServer.loadLeaseClaim", "EtcdServer.leasePromote", "EtcdServer.leaseDemote",
+  "EtcdServer.kickLeasePrimary", "EtcdServer.leasePrimaryLoop", "EtcdServer.claimLeasePrimary",
+  "EtcdServer.confirmLeaseClaim", "EtcdServer.leaseFreshRead", "EtcdServer.waitLeaseAckWindow",
+  "EtcdServer.leaseRenewAsPrimary", "EtcdServer.leaseTimeToLiveAsPrimary", "EtcdServer.revokeExpiredLease",
+  # (#90, 2026-12-07, lease-fix4) the time-to-live answer's keys bound
+  "leaseTTLKeysMaxBytes", "leaseTTLKeyFits",
   # (prove-etcdserver, 2026-11-20) the corruption checker's constructor (an allocation), and the
   # three monitors that return at once with their check off (`monitorKVHash`, `monitorCompactHash`,
   # `monitorDowngrade`, with the version adapter's constructor): until then names-only axioms

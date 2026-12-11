@@ -92,7 +92,7 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
   iintro %Lk %Ir %Φ !> ⟨HR, Hpre⟩ HΦ
   icases Hpre with ⟨%Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
-    obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
+    obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
   obtain ⟨h1, hpeer, hcl, hhosts⟩ := hsh
   iapply (hb hC cfg U γ N Lk Ir addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
   iunfold addrsFree at HR

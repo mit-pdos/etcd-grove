@@ -539,7 +539,9 @@ the error outcome stays T4's `□ ∀ d, Ψe d` and the auth-on servers' budgets
 def txnRefusalM (on : Bool) (t : TxnModel) : Option v3rpc.CheckErr :=
   if on then none else txnRefusal t
 
-/-- **etcd's `Txn` in the auth mode `on`**: a writing one's update by `v3rpc.kvOpAuM`; the reply with
+/-- **etcd's `Txn` in the auth mode `on`**: a writing one's update by `v3rpc.kvOpAuM`, the
+transaction plain or, at the revocable lease mode, plain but for its puts' leases (`txnPlainL`; in either
+auth mode since the `Serve_dist`-cone change 1 (a), 2026-12-07); the reply with
 the revision's lower bound with auth off, with the transaction's auth facts with auth on. The error
 outcome (kvscw P4, #84; T3's arms with auth off, T4's `□ ∀ d, Ψe d` with auth on): a transaction the
 handler's check refuses (`txnRefusal`) at its error's description, with no update; otherwise at every
@@ -559,7 +561,7 @@ def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
           v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
@@ -744,7 +746,7 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       · ipureintro; exact H
       iexact Ha
     · iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, H.2.1.imp id (fun h => Or.inr ⟨by trivial, h⟩), H.2.2⟩
+      · ipureintro; exact ⟨H.1, H.2.1.imp id Or.inr, H.2.2⟩
       iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Ha
   iexists c, F, n
   iframe Hc HF Hn
@@ -943,7 +945,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (false = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
@@ -953,7 +955,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (Or.inl ⟨trivial, H.2.1⟩), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1000,7 +1002,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (false = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
@@ -1010,7 +1012,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (Or.inl ⟨trivial, H.2.1⟩), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro

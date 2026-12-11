@@ -240,7 +240,7 @@ theorem Compact.wp_proof
       | nil => intro h; simp at h
       | cons v0 rest => intro h; simp at h; exact ⟨v0, rest, rfl, h⟩
     rw [hF] at hresps
-    ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_getElem ps m.resps $$ Hms
+    ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_at ps m.resps $$ Hms
     rw [hresps] at Hpl
     obtain ⟨p0, rfl⟩ : ∃ p0, ps = [p0] := by
       match ps, Hpl with
