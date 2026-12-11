@@ -493,8 +493,11 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids, #Hpo⟩
   · iframe Hs Ht Hw Hnc
+  -- (#92 D22 part 3, item 6, A1 step 5) the store's start fact read as a lone history (`walPreOk_lone`)
+  imod Perennial.EtcdGrove.Robust.walPreOk_lone a ⊤ (fun _ _ => CoPset.mem_full) $$ [Hai Hnc Hpo] with ⟨Hnc, #Hpl⟩
+  · iframe Hai Hnc Hpo
   imodintro
   iframe Hnc
   obtain ⟨id, cid, hids⟩ := hids
@@ -502,10 +505,12 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
   obtain ⟨hia, hca, hP⟩ := hfa
   ihave #Hlent := walStoreLentF a X γw γk γhw γhw2 γnm γds γtw w i t ic hfr $$ Hs Ht
+  iunfold walPreLone at Hpl
+  icases Hpl with ⟨%H0, #Hp0, %hH0⟩
   wp_apply (hT walStoreN (walTWt γw γk γhw γhw2 w i t ic) (walTRows a γnm γds w i t ic) walTRowsP .handle lg a i id cid
-      EtcdGrove.walFresh 1 cfg.DataDir' had hia hca hP walStoreN_sub_walAuMask
-      (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle (fun d h => h.1)
-        (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)))
+      EtcdGrove.walFresh 1 cfg.DataDir' H0 had hia hca hP walStoreN_sub_walAuMask
+      (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle (fun d h => ⟨h.1, h.2.1⟩)
+        (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)) hH0)
     $$ [Hfh Hw Hheld] as %sl %err ⟨Hheld, Hfh, Hw, Hres⟩
   · iframe; iframe #
   iapply HΦ
@@ -600,7 +605,7 @@ theorem walHaveTornW
   obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids, -⟩
   · iframe Hs Ht Hw Hnc
   imodintro
   iframe Hnc

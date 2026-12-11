@@ -159,6 +159,7 @@ theorem walHistH_opAt_agree (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : N
     have hpre : walSrvHist H0 <+: walSrvHist d.H := by
       unfold walSrvHist; exact (hv.2.map _).map _
     exact prefix_getElem? hpre hp
+
 /-- (4(b), c10, coordinator-E #84 7595595651) **The WAL `h`'s files were closed at the history `Hs`** (persistent):
 a lower bound of `h`'s history records reading `Hs`, and the whole of `Hs` synced. What catch-up's case (B) keeps of
 the first handle after its `Sync` and `Close(.shared)` (bootstrap.go:812-817), for the slot's Close-to-reopen window

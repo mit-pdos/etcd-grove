@@ -151,7 +151,7 @@ theorem bootFirstK_existAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   subst hha'
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with ⟨Hdd, Hpo, Hrow⟩
   icases Hrow with (Hown | Hlent)
   rotate_left
   · icases Hlent with ⟨-, Hlent⟩
@@ -176,11 +176,11 @@ theorem bootFirstK_existAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   isplit
   · iintro Hd
     imod Hclose with -
-    imod Hcl $$ %blank [Hdd Hfacts Hd Hw1] Hdk with -
+    imod Hcl $$ %blank [Hdd Hpo Hfacts Hd Hw1] Hdk with -
     · inext
       iunfold walNoSaveR
       simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-      iframe Hdd
+      iframe Hdd Hpo
       ileft
       iexists i, o
       iframe Hw1
@@ -190,11 +190,11 @@ theorem bootFirstK_existAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
     iframe Hph Hw Hnc
   · iintro Hd
     imod Hclose with -
-    imod Hcl $$ %blank [Hdd Hfacts Hd Hw1] Hdk with -
+    imod Hcl $$ %blank [Hdd Hpo Hfacts Hd Hw1] Hdk with -
     · inext
       iunfold walNoSaveR
       simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-      iframe Hdd
+      iframe Hdd Hpo
       ileft
       iexists i, o
       iframe Hw1
@@ -233,7 +233,7 @@ theorem bootFirstK_cleanCopy (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
   subst hha'
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with ⟨Hdd, Hpo, Hrow⟩
   icases Hrow with (Hown | Hlent)
   rotate_left
   · icases Hlent with ⟨-, Hlent⟩
@@ -252,11 +252,11 @@ theorem bootFirstK_cleanCopy (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
   icases Hf with ⟨Hd, >%hD, >Hcln, Hrest⟩
   icases Hcln with (%hn | #Hcln)
   · cases hn
-  imod Hcl $$ %blank [Hdd Hd Hw1 Hrest] Hdk with -
+  imod Hcl $$ %blank [Hdd Hpo Hd Hw1 Hrest] Hdk with -
   · inext
     iunfold walNoSaveR
     simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-    iframe Hdd
+    iframe Hdd Hpo
     ileft
     iexists i, some d
     iframe Hw1
@@ -301,7 +301,7 @@ theorem srvKeepFirst_unlend (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
   rw [walLentI_toWalA (hLa.trans hha.symm)]
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with ⟨Hdd, Hpo, Hrow⟩
   icases Hrow with (Hown | Hlent)
   · imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩
     imod later_exists_except0 $$ Hown with ⟨%o1, Hown⟩
@@ -322,11 +322,11 @@ theorem srvKeepFirst_unlend (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
   ihave ⟨Hci, -, -⟩ := walLentC_agree h γs i o $$ Hc Hs
   ihave Hf := walLentCI_F0I h i o $$ Hci
   imod ghostVar_update_halves (GF := GF) (WalRowSt.own i o) kp.γw _ _ $$ Hw1 Hw with ⟨Hw1, Hw2⟩
-  imod Hcl $$ %false [Hdd Hf Hw1] Hdk with -
+  imod Hcl $$ %false [Hdd Hpo Hf Hw1] Hdk with -
   · inext
     iunfold walNoSaveR
     simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-    iframe Hdd
+    iframe Hdd Hpo
     ileft
     iexists i, o
     iframe Hf Hw1

@@ -426,7 +426,7 @@ theorem walNoSaveR_notBlank (h : WalH GF) (γw : GName) (st : WalRowSt)
   iintro Hrow Hw
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨-, Hrow⟩
+  icases Hrow with ⟨-, -, Hrow⟩
   ihave Hrow := later_or.1 $$ Hrow
   icases Hrow with (Hown | Hlent)
   · imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩

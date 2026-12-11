@@ -54,13 +54,14 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
     (hE : ↑walLentN ⊆ E) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ⊢ |={E}=>
-      (WalFs.walAbsentI (W := W') h.dir 0 ∗ ⌜blank = false⌝) ∨
+      Robust.walPreOk { h.toWalA with W := W' } ∗
+      ((WalFs.walAbsentI (W := W') h.dir 0 ∗ ⌜blank = false⌝) ∨
       (∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝ ∗
         ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝) ∗
-        WalFs.walCleanI (W := W') h.dir 0) := by
+        WalFs.walCleanI (W := W') h.dir 0)) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF walNoSaveF0 walNoSaveF1 walLentF
-  iintro ⟨Hcs, -, (⟨%i, %o, Hd, %ho, Hcl, Hb⟩ | ⟨Hh, #Hcl, %hb⟩ | ⟨%hbf, %γl, %γs, Htk, #Hinv⟩)⟩
+  iintro ⟨Hcs, -, #Hpo, (⟨%i, %o, Hd, %ho, Hcl, Hb⟩ | ⟨Hh, #Hcl, %hb⟩ | ⟨%hbf, %γl, %γs, Htk, #Hinv⟩)⟩
   rotate_right
   · -- (hNS H7, F1) the row lent: open the lend, keep its content across the crash (the keep lemmas give the old
     -- fragment back), close it again
@@ -74,6 +75,9 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
     icases Hi with (⟨%i, %o, Hd, %ho, Hcl, Hs⟩ | Hf)
     rotate_right
     · iexfalso; iapply walLent_tok_excl γl $$ Hf Htk
+    icases Robust.walPreOk_crash h.toWalA W' i o (fun d hd => by rw [(ho d hd).1]; exact snapLone_nil) $$ [Hcs Hd] with
+      ⟨⟨Hcs, Hd⟩, #Hpo'⟩
+    · iframe Hpo Hcs Hd
     cases o with
     | none =>
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
@@ -82,7 +86,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       imod Hclose $$ [Hd Hcl Hs] with -
       · inext; ileft; iexists i, none; rw [e1]; iframe Hd Hcl Hs; ipureintro; exact ho
       imodintro
-      ileft; iframe Ha; ipureintro; exact hbf
+      iframe Hpo'; ileft; iframe Ha; ipureintro; exact hbf
     | some d =>
       have hd := ho d rfl
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
@@ -96,13 +100,13 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
           · ipureintro; exact ho
           iright; iexact Hcl
         imodintro
-        ileft; iframe Ha; ipureintro; exact hbf
+        iframe Hpo'; ileft; iframe Ha; ipureintro; exact hbf
       · imod Hclose $$ [Hd Hs] with -
         · inext; ileft; iexists i, some d; rw [e1]; iframe Hd Hs; isplitr
           · ipureintro; exact ho
           iright; iexact Hcl
         imodintro
-        iright
+        iframe Hpo'; iright
         iexists _
         iframe Hd' Hcl'
         isplitr
@@ -116,6 +120,9 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
           simpa using hk
         iright; ipureintro; exact hbf
   · imodintro
+    icases Robust.walPreOk_crash h.toWalA W' i o (fun d hd => by rw [(ho d hd).1]; exact snapLone_nil) $$ [Hcs Hd] with
+      ⟨⟨Hcs, Hd⟩, #Hpo'⟩
+    · iframe Hpo Hcs Hd
     cases o with
     | none =>
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
@@ -126,7 +133,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         · exact absurd hb.1 (by simp)
         · ipureintro; exact hb
       icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
-      ileft; iframe Ha; ipureintro; exact hbf
+      iframe Hpo'; ileft; iframe Ha; ipureintro; exact hbf
     | some d =>
       have hd := ho d rfl
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
@@ -150,7 +157,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       · icases WalFs.walNamed_crash_keep h.W W' h.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
         icases WalFs.walDiskAt_crash_clean_named_keep h.W W' h.dir i d hd.1 $$ Hcs Hd Hn Hcl with
           ⟨-, %I, %k, %hIk, Hd', #Hcl'⟩
-        iright
+        iframe Hpo'; iright
         iexists _
         iframe Hd' Hcl'
         isplitr
@@ -161,8 +168,8 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         iexact Hn'
       · icases WalFs.walDiskAt_crash_clean_keep0 h.W W' h.dir i d hd.1 $$ Hcs Hd Hcl with
           ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, %hk⟩, Hd', #Hcl'⟩)⟩
-        · ileft; iframe Ha; ipureintro; exact hb
-        · iright
+        · iframe Hpo'; ileft; iframe Ha; ipureintro; exact hb
+        · iframe Hpo'; iright
           iexists _
           iframe Hd' Hcl'
           isplitr
@@ -170,9 +177,15 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
           iright; ipureintro; exact hb
   · imodintro
     obtain ⟨hb, hmd⟩ := hb
+    icases walHistH_nil_preH_crash h W' $$ [Hcs Hh] with ⟨Hcs, Hh, %H1, #Hp1, Ho⟩
+    · iframe Hcs Hh
+    icases Robust.walPreOk_of_entry h.toWalA W' H1 $$ [Ho] with #Hpo'
+    · iframe Hpo; isplitr [Ho]
+      · iexact Hp1
+      iexact Ho
     icases walHistH_crash_blank_clean h W' $$ [Hcs Hh] with ⟨-, ⟨%d', Hd, %hd, #Hn, #Hcl'⟩⟩
     · iframe Hcs Hh Hcl
-    iright
+    iframe Hpo'; iright
     iexists d'
     iframe Hd Hcl'
     isplitr
@@ -266,12 +279,13 @@ theorem walAreaBlankA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok ∗
       WalFs.walDiskAtI a.dir 0 d ∗ WalFs.walNamed a.dir 0 ∗ WalFs.walUnlockedTok ∗
-      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ WalFs.walCleanI a.dir 0) ⊢
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ WalFs.walCleanI a.dir 0) ∗ Robust.walPreOk a ⊢
     walAreaBlankA a dir := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨id, cid, hf, hc⟩ := walFilesFactsC_noSave hd
-  iintro ⟨Hok, Hdur, Hp, Hres, Hcp, Hct, Hd, Hn, Hu, Hc, #Ht⟩
+  iintro ⟨⟨Hok, Hdur, Hp, Hres, Hcp, Hct, Hd, Hn, Hu, Hc, #Ht⟩, #Hpo⟩
   iunfold walAreaBlankA
+  iframe Hpo
   isplitr [Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hc]
   · ipureintro; exact hp
   isplitl [Hok Hdur Hp Hres Hcp Hct]
@@ -292,12 +306,13 @@ theorem walAreaUnnamedA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok ∗
       WalFs.walDiskAtI a.dir 0 d ∗ WalFs.walUnlockedTok ∗
-      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ WalFs.walCleanI a.dir 0) ⊢
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗ WalFs.walCleanI a.dir 0) ∗ Robust.walPreOk a ⊢
     walAreaUnnamedA a dir := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨id, cid, hf, hc⟩ := walFilesFactsC_noSave hd
-  iintro ⟨Hok, Hdur, Hp, Hres, Hcp, Hct, Hd, Hu, Hc, #Ht⟩
+  iintro ⟨⟨Hok, Hdur, Hp, Hres, Hcp, Hct, Hd, Hu, Hc, #Ht⟩, #Hpo⟩
   iunfold walAreaUnnamedA
+  iframe Hpo
   isplitr [Hok Hdur Hp Hres Hcp Hct Hd Hu Hc]
   · ipureintro; exact hp
   isplitl [Hok Hdur Hp Hres Hcp Hct]
@@ -312,20 +327,22 @@ theorem walNoSaveF_dirDurable (h : WalH GF) (blank : Bool) :
     walNoSaveF h blank ⊢ walNoSaveF h blank ∗ WalFs.dirDurable (W := h.W) h.r := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF walNoSaveF0 walNoSaveF1
-  iintro ⟨#Hd, Hr⟩
+  iintro ⟨#Hd, #Hpo, Hr⟩
   isplitl [Hr]
-  · iframe Hd Hr
+  · iframe Hd Hpo Hr
   · iexact Hd
 
 /-- (hF0e S3b, 2026-12-07) **The WAL directory after the crash, as the slot's WAL row leaves it**
 (`memberFirst_walCrash`'s post): at the new generation's names `W'`, incarnation `0`, no WAL (only at `blank =
-false`), or a WAL `Create` wrote with nothing saved to it, named at `blank = true`, its incarnation recorded clean. -/
+false`), or a WAL `Create` wrote with nothing saved to it, named at `blank = true`, its incarnation recorded clean.
+(#92 D22 part 3, item 6, A1, 2026-12-11) With the new generation's start fact `Robust.walPreOk`. -/
 def walRowLeft (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
-  iprop((WalFs.walAbsentI (W := W') h.dir 0 ∗ ⌜blank = false⌝) ∨
+  iprop(Robust.walPreOk { h.toWalA with W := W' } ∗
+    ((WalFs.walAbsentI (W := W') h.dir 0 ∗ ⌜blank = false⌝) ∨
     (∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝ ∗
       ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝) ∗
-      WalFs.walCleanI (W := W') h.dir 0))
+      WalFs.walCleanI (W := W') h.dir 0)))
 
 /-- (hF0e S3b, 2026-12-07) **`memberWalArea_left` from the WAL directory after the crash** (`walRowLeft`) and the area
 root's durability at the new generation, in place of the slot's row and the crash view: what a row whose history is
@@ -339,7 +356,7 @@ theorem memberWalArea_leftC [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (
       WalFs.walAreaOk (W := W') walCodec walSrvMr h.R h.jr h.r ∗
       Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes (W := W') h.jr ∗
       Fs.osCallPerm (Fs.callKey h.R h.r) 1 ∗ WalFs.walUnlockedTok (W := W') ∗ WalFs.walCrashTok (W := W')) ⊢
-    (⌜blank = false⌝ ∗ walAreaFreshA { h.toWalA with W := W' } dir) ∨
+    (⌜blank = false⌝ ∗ walAreaFreshA { h.toWalA with W := W' } dir ∗ Robust.walPreOk { h.toWalA with W := W' }) ∨
       (⌜blank = true⌝ ∗ walAreaBlankA { h.toWalA with W := W' } dir) ∨
       (⌜blank = false⌝ ∗ walAreaUnnamedA { h.toWalA with W := W' } dir) := by
   letI := h.ext; letI := h.semOk; letI := h.has
@@ -351,10 +368,11 @@ theorem memberWalArea_leftC [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (
     rwa [Qp.half_add_half] at h2
   iintro ⟨#Hdur, Hrow, Hok, Hp, Hres, Hcp, Hu, Hct⟩
   iunfold walRowLeft at Hrow
-  icases Hrow with (⟨Ha, %hb⟩ | ⟨%d', Hd, %hd, (⟨%hb, #Hn⟩ | %hb), #Ht⟩)
+  icases Hrow with ⟨#Hpo, (⟨Ha, %hb⟩ | ⟨%d', Hd, %hd, (⟨%hb, #Hn⟩ | %hb), #Ht⟩)⟩
   · ileft
     isplitr
     · ipureintro; exact hb
+    iframe Hpo
     iapply walAreaFreshA_intro { h.toWalA with W := W' } dir hp
     iframe Hok Hdur Hp Hres Hcp Hu Hct Ha
   · iright; ileft
@@ -362,13 +380,13 @@ theorem memberWalArea_leftC [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (
     · ipureintro; exact hb
     icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
     iapply walAreaBlankA_intro { h.toWalA with W := W' } dir d' hp hd
-    iframe Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hcd Ht
+    iframe Hpo Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hcd Ht
   · iright; iright
     isplitr
     · ipureintro; exact hb
     icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
     iapply walAreaUnnamedA_intro { h.toWalA with W := W' } dir d' hp hd
-    iframe Hok Hdur Hp Hres Hcp Hct Hd Hu Hcd Ht
+    iframe Hpo Hok Hdur Hp Hres Hcp Hct Hd Hu Hcd Ht
 
 /-- (B4 S19, 2026-12-04) **The new generation's WAL area in `wal.bootResLeftD`'s three-case form**, from the crash view,
 the slot's WAL row `walNoSaveF h blank` and the area's pieces at the new generation's WAL names `W'` (what
@@ -387,7 +405,7 @@ theorem memberWalArea_left [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (h
       WalFs.walAreaOk (W := W') walCodec walSrvMr h.R h.jr h.r ∗
       Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes (W := W') h.jr ∗
       Fs.osCallPerm (Fs.callKey h.R h.r) 1 ∗ WalFs.walUnlockedTok (W := W') ∗ WalFs.walCrashTok (W := W')) ⊢ |={E}=>
-    ((⌜blank = false⌝ ∗ walAreaFreshA { h.toWalA with W := W' } dir) ∨
+    ((⌜blank = false⌝ ∗ walAreaFreshA { h.toWalA with W := W' } dir ∗ Robust.walPreOk { h.toWalA with W := W' }) ∨
       (⌜blank = true⌝ ∗ walAreaBlankA { h.toWalA with W := W' } dir) ∨
       (⌜blank = false⌝ ∗ walAreaUnnamedA { h.toWalA with W := W' } dir)) := by
   letI := h.ext; letI := h.semOk; letI := h.has

@@ -29612,6 +29612,41 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   Change: the law, a hypothesis (never an axiom): at area D's files, `ValidSnapshotEntries` errs or returns only pairs
   at index 0, the files given back. Discharged with `tornLaw` and `tornLawL` by a VSE spec strengthening (the torn arm
   with the write order), a separate helper's. Decision: approved by the coordinator via the H7 lead (2026-12-09).
+- **`wal.ValidSnapshotEntries.tornLawF.law` amended and proved (#92 D22/P22, 7608877123; WAL part (A'),
+  7608937704; 2026-12-10).** Spec: the law (robust, `WalFreshOps.lean`), and the WAL layer's `PreTie`/`PreMono`
+  (`storage/wal/Inv.lean`) and `walCrashPre` (`storage/wal/Crash.lean`). Defect: the law took no fact of the pre-crash
+  history `H0` that VSE's torn arm names (`walPreH`), so a torn `snap i` with a torn state committing `i` (from
+  `H0 = [Save(c ≥ i), SaveSnapshot(i)]`, which the WAL layer allows) gives a pair at `i`: unprovable as stated; and its
+  post's `snaps ≠ []` needs `d.cut = 0`, which its row premise lacked. The crash view stated the new generation's
+  `walPreH` as `lay.pre ∨ dd.H`, which no client can relate to anything it holds (`PreTie` tied `lay.pre` to the old
+  generation's element only while the old tail had a target, and a pending cut's alternative layout keeps a target
+  the cut layout lost). Change: (A') `PreTie` also ties every layout's `pre` to its directory's element or to `[]`
+  (`Create`'s); `PreMono` keeps a `pre` or starts it at `[]` (`PreKeep`); `walCrashPre`'s element is the old
+  history, `[]`, or the old generation's element; new `walPreH_crash` exports it for a named WAL. The law takes
+  `d.cut = 0` in its rows and `walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝`, and is proved (`tornLawF_holds`,
+  `WalFreshTornF.lean`, from VSE's spec). Its producer (area D's representation carrying `walNoSnapH` across crashes,
+  part 3) is open. `walPreH`'s meaning unchanged; no trusted spec or axiom changed. Decision: (A) approved by
+  coordinator-E (7608937704), (A') by the d4-hSC lead within it; the law's text (part 1) pending E.
+- **`tornLawF.law` at `snapLone H0`, and raft's durability invariant's `SnapLoneK` (#92 D22, local form, E 7609771475,
+  walOpAt 7609929119; 2026-12-11).** Specs: the law (robust, `WalFreshOps.lean`); `rnDurK_crash.law`,
+  `rnDurK_save.law`, `rnDurK_enter.law`, `rnDurK_ownSnap.law` and `HistOkK` (`InvWalCrash.lean`); `rnWalHanded`
+  (`InvRaftNode.lean`). Defect: the law's premise `walNoSnapH H0` (no snapshot record in the pre-crash history) is
+  false of Go: a received snapshot's `SaveSnapshot` writes its record before its sync (wal.go:1552-1590), so a crash
+  at synced mark 0 leaves `H0 = [..., SaveSnapshot(i)]`; the earlier approved fix (1) (a snapshot in the history
+  implies mark at least 1) is false at the same window. Evidence: `SaveSnapshot` syncs at wal.go:1588 at the fork's
+  `94728676f`; a `Save` of entries syncs (wal.go:1513/1540), an entry-less one only on `MustSync`. Change: the law
+  takes `snapLone H0` (`storage/WalHist.lean`: a snapshot record is last, above 0, after entry-less `Save`s committing
+  below it), with which VSE's torn arm still gives only the base pair (`tornOp_lone`, `walValidSnaps_lone`).
+  `HistOkK` gains `SnapLoneK` (at mark 0: entry-less `Save`s, the pending batch's `Save` last, or the view's pending
+  received snapshot last, above every saved commit); the crash law's callback takes `⌜n = 0 → snapLone Hs⌝`;
+  `rnDurK_save.law` takes the pending received snapshot's record synced (`SaveSnap`'s post, which the loop dropped)
+  and gives the `Save`'s record (`walOpAt`, `WalRecsH.lean`); `rnDurK_enter.law`'s unsynced case takes that record
+  entry-less (`¬ walMustSync`, raftNode__start), and gives `⌜v'.l = []⌝ ∨ walSyncedLb 1` (`histOk_idle_nil`), which
+  `rnWalHanded` (the `raftAdvancedC` payload) carries to the apply thread's own `SaveSnap`, whose law takes
+  `walSyncedLb 1`. Internal laws and predicates only; no trusted spec or axiom changed. Open: area D's representation
+  carrying `walPreH ∗ ⌜snapLone H0⌝` (the law's producer). Decision: coordinator-E, items 1-6 (7609771475), `walOpAt`
+  (7609929119); the payload's form (`rnWalHanded`'s row from the enter's post) a proof-internal refinement of item 5,
+  OK'd by the d4-hSC lead.
 - **Gap 4: `Exist`'s `false` at an unnamed unsaved WAL (#92 H7, H7-discard, 2026-12-09; ruling (b)).** Specs:
   `walExistF.law`'s false arm (FCORE, `BootFirstComp.lean:158-159` at `c8fb550aef`), `walFreshPin`'s checked phase
   and `walStoreF_rename` (robust, `WalRestart.lean`, `WalCreateOps.lean`). Defect: `Exist` answers `false` on a fresh,

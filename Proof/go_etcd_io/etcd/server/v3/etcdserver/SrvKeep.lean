@@ -165,9 +165,12 @@ WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S2
 across a crash `walDiskAt_crash_clean_named_keep`), so that the crash law finds the never-torn wand at the new
 generation (`memberFirst_walCrash`). (hNS H4 (4b), 2026-12-08) The two arms
 are `walNoSaveF0`, `walNoSaveF1`, each with the old arm's text; the meaning is unchanged. (hNS H7, F1, ledger (o)'s
-correction, proof-internal) The third arm: the WAL row lent (`walLentF`), at `blank = false`. -/
+correction, proof-internal) The third arm: the WAL row lent (`walLentF`), at `blank = false`. (#92 D22 part 3, item 6,
+A1, 2026-12-11, coordinator-E #92 7612397617) The generation's start fact of the WAL directory (`Robust.walPreOk`,
+persistent), from the area at the slot's allocation, which a crash carries to the next generation's area
+(`Robust.walPreOk_crash`). -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank ∨
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ Robust.walPreOk h.toWalA ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank ∨
     (⌜blank = false⌝ ∗ ∃ γl γs, walLentF h γl γs)))
 
 /-- (hNS H4 (4b), 2026-12-08; Q-D) **The slot row's form of `walNoSaveF`** (`srvKeepAt`'s `.first false`): the opened
@@ -175,9 +178,10 @@ arm `walNoSaveF1` at `e ∧ blank` (put there by `bootstrapContractK`'s `blank` 
 row's `γc` tie makes it the only possible arm there), else `walNoSaveF0`, or (hNS H7, F1, ledger (l)/(o), coordinator-E
 #84 7541221981) at `blank = false` the row lent (`walLentF`). (hNS H7, (d)+F1 amendment (α), coordinator-E #84
 7542444690) With half of the row's state ghost `γw` (the key's `k.γw`; code holds the other half): the arm `walNoSaveF0`'s
-incarnation and state, or the lend's name. -/
+incarnation and state, or the lend's name. (#92 D22 part 3, item 6, A1, 2026-12-11, coordinator-E #92 7612397617)
+With `walNoSaveF`'s start fact `Robust.walPreOk h.toWalA`. -/
 def walNoSaveR (h : WalH GF) (blank e : Bool) (γw : GName) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.dirDurable (W := h.W) h.r ∗
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ Robust.walPreOk h.toWalA ∗
     if e && blank then walNoSaveF1 h blank else
       ((∃ i o, walNoSaveF0I h blank i o ∗ ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∨
        (⌜blank = false⌝ ∗ ∃ γl γs, walLentF h γl γs ∗ ghostVar γw (1 : Qp).half (WalRowSt.lent γl))))
@@ -187,16 +191,16 @@ theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) (γw : GName) :
   unfold walNoSaveR walNoSaveF
   cases (e && blank)
   · simp only [Bool.false_eq_true, ite_false]
-    iintro ⟨#Hd, (⟨%i, %o, H, -⟩ | ⟨%hb, %γl, %γs, H, -⟩)⟩
-    · iframe Hd
+    iintro ⟨#Hd, #Hpo, (⟨%i, %o, H, -⟩ | ⟨%hb, %γl, %γs, H, -⟩)⟩
+    · iframe Hd Hpo
       ileft; iapply (walNoSaveF0_iff h blank).2; iexists i, o; iexact H
-    · iframe Hd
+    · iframe Hd Hpo
       iright; iright; isplitr
       · ipureintro; exact hb
       iexists γl, γs; iexact H
   · simp only [ite_true]
-    iintro ⟨#Hd, H⟩
-    iframe Hd
+    iintro ⟨#Hd, #Hpo, H⟩
+    iframe Hd Hpo
     iright; ileft; iexact H
 
 /-- (hNS H7, N2 B2, 2026-12-08; etcd-grove-03 #84 7516156641) **A directory's claims in the slot's row**: on all its
@@ -516,12 +520,13 @@ half, `false`), the loop's half of the WAL view at `rnViewK0` with the fresh fla
 history is empty, `rnDurBodyK`), the empty snapshot map at `γd` (`snapDirKeep` is allocated at `γi`'s shot, not at
 `newRaftNode`), the data directory's row at `blank = e = true` (`dataKeepF`, as `.first false _ true`'s), and the WAL
 area's persistent pieces carried from `.first false`'s row at the flip (the root's durability, the incarnation
-recorded clean, the area facts): what a crash here needs to leave a first start's leftovers (`memberFirstL`). -/
+recorded clean, the area facts; #92 D22 part 3, item 6, A1, 2026-12-11: the start fact `Robust.walPreOk`, from
+`walNoSaveR`): what a crash here needs to leave a first start's leftovers (`memberFirstL`). -/
 def srvFirstPend (k : SrvKN GF) (γd : GName) (dd : GoString) : IProp GF :=
   letI := k.h.ext; letI := k.h.semOk; letI := k.h.has
   iprop(dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewKF k.νk rnViewK0 true ∗
     ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true k.γc k.γo k.γk k.γdr ∗
-    WalFs.dirDurable (W := k.h.W) k.h.r ∗ WalFs.walCleanI (W := k.h.W) k.h.dir k.h.γ.inc ∗
+    WalFs.dirDurable (W := k.h.W) k.h.r ∗ WalFs.walCleanI (W := k.h.W) k.h.dir k.h.γ.inc ∗ Robust.walPreOk k.h.toWalA ∗
     ⌜WalFs.InArea k.h.r k.h.dir go!"wal" ∧ cleanAbsPath k.h.r ∧ k.h.Sio.path k.h.dir ∧ (k.h.r, k.h.jr) ∈ k.h.R⌝)
 
 /-- **The run's names' pure facts** for member `id` of raft names `γ` (up to the request registry) with

@@ -120,7 +120,7 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   have hpa' : h.dir = srvWalDirOf N.c.dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir :=
     ⟨hpa.1, hia, hpa.2.1, hpa.2.2⟩
   -- the store's open arm at `Create`'s shot: unsaved, a server's metadata
-  icases compCreated_row n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0 Hq2] with ⟨%hc, HH0, -⟩
+  icases compCreated_row n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0 Hq2] with ⟨%hc, #Hpo, HH0, -⟩
   · iframe Hwr Hs HH0 Hq2
   -- (hKBnone (C′)) the tie's lineage witness at the unsaved WAL: the shot side, or the unshot one with the backend at a
   -- phase `.none` admits
@@ -146,7 +146,7 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         Fs.osPathS (L := atCtx L') h.R h.r (DFrac.own 1) h.jr -∗
         Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.r) 1 -∗
         iprop((walHistH h [] true ∗ ⌜∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗
-          WalFs.dirDurable (W := h.W) h.r) ∗
+          WalFs.dirDurable (W := h.W) h.r ∗ Perennial.EtcdGrove.Robust.walPreOk h.toWalA) ∗
           (P.cl.KBshot N.γkb ∨ (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ (P.cl.at N.γkb).KBnone))) ={⊤}=∗
         compRowOutP (hG := ⟨G, atCtx L'⟩) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) { h.toWalA with W := W' } N.c.dd
           (Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b) := by
@@ -158,7 +158,7 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     (Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b) (fun e => e) hW
     $$ Hcf Hcr Hos Hrest Hic Hlc Hk [HH0 HKb] Hf1 Hf2 Hdf Hun Hrl Hunb Hids Hbody HH Htok
   iframe HKb
-  iframe HH0 Hd0
+  iframe HH0 Hd0 Hpo
   ipureintro; exact hc.2
 
 end laws

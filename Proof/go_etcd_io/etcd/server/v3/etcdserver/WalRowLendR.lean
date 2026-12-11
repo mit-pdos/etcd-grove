@@ -44,13 +44,13 @@ theorem walNoSaveR_lend (h : WalH GF) (e : Bool) (γw : GName) (i : Nat) (o : Op
         ghostVar γs (1 : Qp).half (i, o) := by
   unfold walNoSaveR
   simp only [Bool.and_false, Bool.false_eq_true, ite_false]
-  iintro ⟨#Hdd, (⟨%i', %o', Hf, Hw⟩ | ⟨-, %γl, %γs, -, Hw⟩)⟩ Hc
+  iintro ⟨#Hdd, #Hpo, (⟨%i', %o', Hf, Hw⟩ | ⟨-, %γl, %γs, -, Hw⟩)⟩ Hc
   · icases ghostVar_agree (GF := GF) γw _ _ _ _ $$ Hw Hc with %Heq
     cases Heq
     ihave Hci := walNoSaveF0I_CI h false i o $$ Hf
     imod walRow_lend h γw i o E $$ Hci Hw Hc with ⟨%γl, %γs, HF, Hw1, Hw2, Ht, #Hinv, Hs⟩
     imodintro
-    iframe Hdd
+    iframe Hdd Hpo
     isplitl [HF Hw1]
     · iright
       isplitr
@@ -74,7 +74,7 @@ theorem walNoSaveR_unlend (h : WalH GF) (e : Bool) (γw γl γs : GName) (i : Na
       walNoSaveR h false e γw ∗ ghostVar γw (1 : Qp).half (WalRowSt.own i o) := by
   unfold walNoSaveR
   simp only [Bool.and_false, Bool.false_eq_true, ite_false]
-  iintro ⟨#Hdd, (⟨%i', %o', -, Hw⟩ | ⟨-, %γl', %γs', HF, Hw⟩)⟩ Hc Ht Hs #Hinv
+  iintro ⟨#Hdd, #Hpo, (⟨%i', %o', -, Hw⟩ | ⟨-, %γl', %γs', HF, Hw⟩)⟩ Hc Ht Hs #Hinv
   · iexfalso
     icases ghostVar_agree (GF := GF) γw _ _ _ _ $$ Hw Hc with %Heq
     cases Heq
@@ -87,7 +87,7 @@ theorem walNoSaveR_unlend (h : WalH GF) (e : Bool) (γw γl γs : GName) (i : Na
     ihave Hf := walLentCI_F0I h i o $$ Hci
     imod ghostVar_update_halves (GF := GF) (WalRowSt.own i o) γw _ _ $$ Hw Hc with ⟨Hw1, Hw2⟩
     imodintro
-    iframe Hdd Hw2
+    iframe Hdd Hpo Hw2
     ileft
     iexists i, o
     iframe Hf Hw1
@@ -110,7 +110,7 @@ theorem walNoSaveR_createEnd (h h' : WalH GF) (eA : h.toWalA = h'.toWalA) (γw �
   subst eA hinc
   unfold walNoSaveR
   simp only [Bool.and_false, Bool.false_eq_true, ite_false, Bool.and_self, ↓reduceIte]
-  iintro ⟨#Hdd, (⟨%i', %o', -, Hw⟩ | ⟨-, %γl', %γs', HF, Hw⟩)⟩ Hc Ht Hs #Hinv
+  iintro ⟨#Hdd, #Hpo, (⟨%i', %o', -, Hw⟩ | ⟨-, %γl', %γs', HF, Hw⟩)⟩ Hc Ht Hs #Hinv
   · iexfalso
     icases ghostVar_agree (GF := GF) γw _ _ _ _ $$ Hw Hc with %Heq
     cases Heq
@@ -128,7 +128,7 @@ theorem walNoSaveR_createEnd (h h' : WalH GF) (eA : h.toWalA = h'.toWalA) (γw �
     isplitl [Hd]
     · iunfold WalFs.walDiskAtI; iexact Hd
     iintro Hwh
-    iframe Hdd
+    iframe Hdd Hpo
     iunfold walNoSaveF1
     iframe Hwh Hcln
     ipureintro
