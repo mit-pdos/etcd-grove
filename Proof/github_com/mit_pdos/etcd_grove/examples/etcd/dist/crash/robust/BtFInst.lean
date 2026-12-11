@@ -25,6 +25,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalDirty
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFSnapMap
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFRekey
 
 @[expose] public section
 
@@ -77,7 +78,9 @@ def btfDataC (P : BtFDataP GF) : BtFData GF where
   Fd' := P.Fd'
   Fsn := P.Fsn
   Fx0 := fun cfg dc cl g γt d => iprop(btfFx0 P.R0 dc cl g γt d ∗ btfOpenE cfg cl g)
-  Fx := fun cfg dc cl g γt d => iprop(btfFxR P.R dc cl g γt d ∗ btfOpenE cfg cl g)
+  -- (#92 C6 (b2), E #92 7614541191) and the generation's mark shot at `wal.Exist`'s `false` (`btfRekeyNoWal`: the
+  -- carried payload re-keyed), or the data reading as `∅`
+  Fx := fun cfg dc cl g γt d => iprop(btfFxR P.R dc cl g γt d ∗ btfOpenE cfg cl g ∗ (dataUkShot g ∨ ⌜btfD0 d = ∅⌝))
   Fr := P.Fr
   mf := btfMf
   D0 := fun _ _ _ _ _ d => btfD0 d
@@ -235,8 +238,9 @@ theorem btfDataC_remove [go.BasicIntoValInj] (P : BtFDataP GF) (T : BtFWal GF)
   · iintro ⟨⟨Hu, Hs, %d', %hd, Hx⟩, HE⟩
     iframe Hu Hs
     iexists d'
+    isplitr; · ipureintro; exact hd
     iframe Hx HE
-    ipureintro; exact hd
+    iright; ipureintro; simp only [btfD0, hd, Option.getD_none]
   · iintro ⟨Hs, Hm, Hu, Hx, HE⟩
     iframe Hs Hu Hx HE
     iapply memberInvXs_x
@@ -281,12 +285,33 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
     cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
   simp only [btfDataCx, btfDataC] at h ⊢
   unfold ncfupd at h ⊢
-  iintro ⟨Hs, Hm, Ht, Hp, Hw, Hx, HE⟩ Hnc
-  ihave Hm := memberInvXs_x $$ Hm
-  imod h $$ [Hs Hm Ht Hp Hw Hx] Hnc with ⟨Hnc, Hp, Hw, Hx⟩
-  · iframe Hs Hm Ht Hp Hw Hx
+  iintro ⟨#Hs, #Hm, Ht, Hp, Hw, Hx, HE⟩ Hnc
+  ihave #Hmx := memberInvXs_x $$ Hm
+  imod h $$ [Ht Hp Hw Hx] Hnc with ⟨Hnc, Hp, Hw, Hx⟩
+  · iframe Hs Hmx Ht Hp Hw Hx
+  -- (#92 C6 (b2), E #92 7614541191) the carried payload re-keyed under the member invariant's `wal.Create` witness
+  iunfold btfFxR at Hx
+  icases Hx with ⟨#Hds, %x, Hc, %hpx, HR, HX, Hpin⟩
+  iunfold dataCodeFoR at Hc
+  icases Hc with ⟨Ha, %jd, %J, %i0, Hv, HpD, HcD, Hk, %hxj, Hdr⟩
+  imod btfRekeyNoWal X cl dc g γt γnm γhw γds a γw γk γhw2 γtw w' i ic hw' hic d hpx.1 J i0 x
+    $$ [Hw Ha Hv Hdr Hnc] with ⟨Hnc, Hw, Ha, Hv, Hdr, Hor⟩
+  · iframe Hmx Hs Hw Hds Ha Hv Hdr Hnc
   imodintro
-  iframe Hnc Hp Hw Hx HE
+  iframe Hnc Hp Hw HE
+  isplitr [Hor]
+  · iunfold btfFxR
+    iframe Hds
+    iexists x
+    iframe HR HX Hpin
+    isplitl
+    · iunfold dataCodeFoR
+      iframe Ha
+      iexists jd, J, i0
+      iframe Hv HpD HcD Hk Hdr
+      ipureintro; exact hxj
+    · ipureintro; exact hpx
+  · unfold btfD0; iexact Hor
 
 /-- **`hOpen`** at `btfDataC`: bopen's `btfOpenR` at the open's rows (`hR`), with `btfOpenE`'s facts. -/
 theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d) :
@@ -298,11 +323,11 @@ theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, 
         ((btfDataC P).mf cfg dc cl g γt fo) := by
   intro cfg dc cl g γt fo hdd hI hO
   simp only [btfDataC]
-  iintro #Hfo %d ⟨Hx, HE⟩
+  iintro #Hfo %d ⟨Hx, HE, #Hor⟩
   iunfold btfOpenE at HE
   icases HE with ⟨Hres, %hnf, %hpc⟩
   iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc fo ⟨hI, hO⟩ d)
-  iframe Hx Hres Hfo
+  iframe Hx Hres Hfo Hor
 
 /-- **`hPath`** at `btfDataC`: bopen's `btfPathR`. -/
 theorem btfDataC_hPath [go.BasicIntoValInj] (P : BtFDataP GF) :
