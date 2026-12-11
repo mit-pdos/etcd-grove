@@ -2,24 +2,23 @@
 
 **The server's stop at a lent (crash-mode) first start, option (b)** (P10 piece 3, 2026-12-10; #92 7608364206, rows
 8-9 of the scope table). At a lent first start the stop holds less than the graceful image needs: the directories'
-halves `RD` (`srvStop.keepL`, `dataHalfK`) instead of `srvRestartDirs`, code's share `bPathQ … srvRowShare` of the
+halves `L.RD` (`srvStop.keepL`, `dataHalfK`) instead of `srvRestartDirs`, code's share `bPathQ … srvRowShare` of the
 backend path's claim instead of `bPath`, and the stop channels at the crash tag (`isStopChansM … (some i0)`), so that
 `Cleanup` gives back `bClosedM … (some i0)` (the inode and `recClosedAt`, the file staying in the commit invariant)
 instead of the file. It cannot build `srvDiskImage`; under option (b) the done-escrow holds the leftovers instead
-(`srvStopLeft`), which the robust line never reads as a graceful image (`compK.dir (.stopped _) = False`).
+(`srvStopLeft`, piece 1's `srvStopImgL`'s `IL`), which the robust line never reads as a graceful image
+(`compK.dir (.stopped _) = False`).
 
-* the rows at the first-start mode `lent : Option (IProp GF)` (`MemberDir.srvKeepK`'s: `none` the plain start, `some RD`
-  a lent one whose stop keeps the directory row `RD`), each with its plain instance by `rfl`: `srvSnapResL`,
-  `srvSnapOwnL` (the inode existential inside the crash arm: a snapshot install changes it), `applyResStopRL`;
-* the keep's image part at `RD` (`srvStop.imagePartL`), `srvStop.keepL_split`, `srvStop.image_inputsL`;
-* the leftovers `srvStopLeft` and the escrow at the mode, `srvStopImgL`/`srvDoneInvL` (`srvDoneInvL_none`: `srvDoneInv`);
-* `stopCleanupImage.specCrash` and its proof `stop_cleanup_crash`: `stop_cleanup_image`'s census and `Cleanup`, with
-  no image (no `bPath_join`, no `srvFilesRTA`): the leftovers.
+Over piece 1's rows at the start mode `lent : Option (SrvLent GF)` (`SnapOwnL.lean`, `RunResL.lean`):
+* `srvStop.image_inputsL`: the cleanup's rows of a lent start's keep (`srvStop.restL (some L)`) as `Cleanup`, the census
+  and the leftovers take them;
+* `srvStopLeft L γr γrn dd`, the leftovers;
+* `stopCleanupImage.specCrash` (`stopCleanupImage.specL srvStopLeft (some L)` at every `L`) and its proof
+  `stop_cleanup_crash`: `stop_cleanup_image`'s census and `Cleanup`, with no image (no `bPath_join`, no `srvFilesRTA`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunResL
 
 @[expose] public section
 
@@ -39,137 +38,48 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`srvSnapRes` at the first-start mode**: at `none` `srvSnapRes`; at a lent start `srvSnapResM (some i0)` at some
-inode `i0` (by mode, not by inode: a snapshot install opens the new backend at another). -/
-def srvSnapResL (lent : Option (IProp GF)) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) :
-    IProp GF :=
-  match lent with
-  | none => srvSnapRes s E γA cl
-  | some _ => iprop(∃ i0 : Fs.Ino, srvSnapResM (some i0) s E γA cl)
-
-theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) :
-    srvSnapResL (GF := GF) none s E γA cl = srvSnapRes s E γA cl := rfl
-
-/-- **`srvSnapOwn` at the first-start mode** (its snapshot path's resources `srvSnapResL lent`). -/
-def srvSnapOwnL (lent : Option (IProp GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
-    (ai : w64) : IProp GF :=
-  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapResL lent s E γA γr.raft.raft.cl)
-
-theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
-    srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl
-
-/-- **`applyResStopR` at the first-start mode** (its snapshot resources `srvSnapOwnL lent`). -/
-def applyResStopRL (lent : Option (IProp GF)) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt)
-    (A : List EntryModel) : IProp GF :=
-  iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
-      (sa : auth.AuthState) (g : w64),
-    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
-    epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
-    epCsAt C.ρ.raft (ghostOf rp A) cs ∗
-    srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
-    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
-    srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa ∗
-    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
-    srvRestRM B.E C.γr rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
-    (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
-    (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
-    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗
-    ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
-      uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
-      lastTermIs A at' ∧
-      uint.Z g = uint.Z C.ai₀ + (ghostOf rp A).length ∧ rp.b ≤ A.length ∧
-      (∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) ∧
-      uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
-      uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
-
-theorem applyResStopRL_none (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) :
-    applyResStopRL (GF := GF) none K C rp A = applyResStopR K C rp A := rfl
-
-/-- **The keep's image part at the directory row `RD`** (`srvStop.imagePart` with `RD` for `srvRestartDirs
-cfg.DataDir'`; not sealed: `srvStop.keepL`'s rows are not). -/
-def srvStop.imagePartL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (γrn : RNNames GF) (RD : IProp GF) : IProp GF :=
-  iprop((letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
-        memStorCells M)) ∗
-    srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
-    srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ cfg.DedicatedWALDir' ∗
-    (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
-      ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ∗
-    (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
-    RD)
-
-/-- **A lent start's keep, split into its consumers' parts** (`srvStop.keep_split`'s, the image's at `RD`). -/
-theorem srvStop.keepL_split [raftAsm : go_etcd_io.raft.v3.Assumptions] (s : Loc)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (RD : IProp GF) :
-    srvStop.keepL (GF := GF) s cfg E γrn γk RD ⊢
-      srvStop.raftPart s γrn γk ∗ srvStop.cleanupPart s E ∗ srvStop.censusPart s E cfg ∗
-        srvStop.imagePartL s cfg γrn RD := by
-  unfold srvStop.keepL srvStop.imagePartL
-  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hret, Hcp, Hreg, Hdd, Hwd, Hst, Hwa, Hrd⟩
-  ihave ⟨H1, H2, H3⟩ := srvStop.parts_intro s cfg E γrn γk $$ [Hc Hk Hl Ha Hr Hret Hcp]
-  · iframe
-  iframe
-
-/-- **The image's inputs at a lent start** (`srvStop.image_inputs` with the row `RD` as kept; the data directory's
-field the stop's `dd`). -/
-theorem srvStop.image_inputsL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (γrn : RNNames GF) (dd : GoString) (RD : IProp GF) :
-    srvStop.imagePartL (GF := GF) s cfg γrn RD ∗ srvDataDir s dd ⊢
+/-- **The cleanup's rows of a lent start's keep, at the data directory `dd`** (`srvStop.image_inputs` with the row
+`L.RD` as kept, and `Cleanup`'s and the census's sealed parts, `srvStop.cleanupCensus_intro`): the storage registry's
+authority, the raft wrapper's storage writing the WAL in `srvWalDirOf dd`, the WAL area's share, and `L.RD`. -/
+theorem srvStop.image_inputsL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E : apply.AEnv GF) (γrn : RNNames GF) (dd : GoString) :
+    srvStop.restL (GF := GF) (some L) s cfg E γrn ∗ srvDataDir s dd ⊢
+      srvStop.cleanupPart s E ∗ srvStop.censusPart s E cfg ∗
       (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
       (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
         ⌜γrn.wal.h.dir = srvWalDirOf dd⌝) ∗
-      (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗ ⌜cfg.DataDir' = dd⌝ ∗ RD := by
-  unfold srvStop.imagePartL
-  iintro ⟨⟨Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd⟩, #Hdir⟩
+      (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗ L.RD := by
+  unfold srvStop.restL
+  iintro ⟨⟨Hl, Ha, Hr, Hret, Hcp, Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd⟩, #Hdir⟩
   iunfold srvDataDir at Hdir
-  icases Hdir with ⟨#Hdd', #Hwd'⟩
-  icombine Hdd Hdd' gives %Heq1
+  icases Hdir with ⟨-, #Hwd'⟩
   icombine Hwd Hwd' gives %Heq2
-  iframe Hreg Hwa Hrd
-  isplitl []
-  · iexists st
-    iframe Hst
-    ipureintro
-    rw [Hw, Heq2]
-  ipureintro; exact Heq1
+  ihave ⟨H1, H2⟩ := srvStop.cleanupCensus_intro s cfg E $$ [Hl Ha Hr Hret Hcp]
+  · iframe
+  iframe H1 H2 Hreg Hwa Hrd
+  iexists st
+  iframe Hst
+  ipureintro
+  rw [Hw, Heq2]
 
-/-- **What a lent start's stop leaves** (option (b): the done-escrow's at the crash mode, in place of the graceful
-`srvDiskImage`): member `id`'s vacancy, its durable raft state `S` and the closed WAL's files holding `σ` (nothing
-purged, maybe torn: `walFilesRT`, at a WAL area in `dd`'s WAL directory, with the area's share), the storage registry's
-authority, the closed backend's inode with `Close`'s commit witness at its data `D` (`bClosedM … (some i0)`: the file is
-in the commit invariant's stopped side), code's share of the backend path's claim, and the directory row `RD`. Every row
-is one the graceful image holds or is made from; none is invented. -/
-def srvStopLeft (RD : IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) : IProp GF :=
-  iprop((∃ x, nodeVacantA γ.cl id x) ∗
-    (∃ (S : RaftState) (σ : StorContents), raftState γ.cl id S ∗ ⌜StorageHoldsHF S σ⌝ ∗
-      ∃ (Hs : WalHist) (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs ∗
+/-- **What a lent start's stop leaves** (option (b): the done-escrow's at the crash mode, piece 1's `srvStopImgL`'s
+`IL`, in place of the graceful `srvDiskImage`), at the read names `γr` and the raft wrapper's names `γrn`: the member's
+vacancy, its durable raft state `S` and the closed WAL's files holding `σ` (nothing purged, maybe torn: `walFilesRT`, at
+a WAL area in `dd`'s WAL directory, with the area's share), the storage registry's authority, the closed backend's inode
+with `Close`'s commit witness at its data `D` (`bClosedM … (some i0)`: the file is in the commit invariant's stopped
+side), code's share of the backend path's claim, the directory row `L.RD` and the install's ticket `L.Tk` (unopened, as
+the stop got it). Every row is one the stop holds; none is invented. -/
+def srvStopLeft (L : SrvLent GF) (γr : ReadNames) (γrn : RNNames GF) (dd : GoString) : IProp GF :=
+  iprop((∃ x, nodeVacantA γr.raft.raft.cl γrn.id x) ∗
+    (∃ (S : RaftState) (σ : StorContents), raftState γr.raft.raft.cl γrn.id S ∗ ⌜StorageHoldsHF S σ⌝ ∗
+      ∃ (Hs : WalHist) (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a γrn.id cid σ Hs ∗
         (∃ qp, walAreaHeld a qp)) ∗
-    (letI : MemStorReg GF := ⟨γ.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
+    (letI : MemStorReg GF := ⟨γr.raft.raft.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
     (∃ (γB : backend.BNames) (i0 : Fs.Ino) (D : backend.Data) (J : Fs.Ino),
       backend.bClosedM γB (some i0) D ∗ backend.bPathQ γB.db (config.backendPathOf dd) srvRowShare J) ∗
-    RD)
-
-/-- **What the stop escrows at the first-start mode**: the graceful image at `none`, the leftovers at `some RD`. -/
-def srvStopImgL (lent : Option (IProp GF)) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IProp GF :=
-  match lent with
-  | none => srvDiskImage γ ρ id dd
-  | some RD => srvStopLeft RD γ id dd
-
-/-- **The done-escrow at the first-start mode** (`srvDoneInvG` at `srvStopImgL lent`). -/
-def srvDoneInvL (lent : Option (IProp GF)) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
-    (c : GName) : IProp GF :=
-  srvDoneInvG (srvStopImgL lent γ ρ id dd) c
-
-instance srvDoneInvL_persistent (lent : Option (IProp GF)) (γ : SrvRaft) (ρ : ReqNames) (id : w64)
-    (dd : GoString) (c : GName) : Persistent (srvDoneInvL (GF := GF) lent γ ρ id dd c) := by
-  unfold srvDoneInvL; infer_instance
-
-theorem srvDoneInvL_none (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (c : GName) :
-    srvDoneInvL (GF := GF) none γ ρ id dd c = srvDoneInv γ ρ id dd c := rfl
+    L.RD ∗ L.Tk)
 
 end rows
 
@@ -181,39 +91,11 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.Cleanup()` at a lent first start's stop** (`stopCleanupImage.spec` at the mode `some RD`): the same
-premises, the apply thread's at the crash mode (`applyResStopRL (some RD)`) and the keep's image part at `RD`
-(`srvStop.imagePartL`); the post the leftovers `srvStopLeft` in place of the image. A `Prop`, for `run`'s proof at the
-mode. -/
+/-- **`s.Cleanup()` at a lent first start's stop** (`stopCleanupImage.specL` at the mode `some L`, the done image the
+leftovers `srvStopLeft`): `stopCleanupImage.spec`'s premises with the apply thread's at the crash mode
+(`applyResStopRL (some L)`) and the keep's cleanup rows `srvStop.restL (some L)`. A `Prop`, for `run.wp_proofL`. -/
 abbrev stopCleanupImage.specCrash : Prop :=
-  ∀ (RD : IProp GF) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) (Er : RNEnv GF)
-    (γg : GoNames) (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF)
-    (TM : MetaCI → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dd : GoString),
-    C.E.authMode = K.mode → C.ρ.rd.kv.au = false →
-    (Er.C = srvCM C.ρ C.E C.ai₀ C.c₀ C.x₀ ∧ Er.γr = C.γr ∧
-      (uint.Z C.c₀ ≤ uint.Z C.ai₀ ∧ C.rn.pre = [] ∧ C.ai₀ = W64 0)) →
-    storage.diskOk →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr ∗
-        isRaftNode Er C.rn (srvRAddr C.s) ∗
-        srvMemberIDAddr C.s ↦□ C.rn.id ∗
-        srvRunFieldsAt C.s C.γr γg γcx v SP ∗
-        applyResStopRL (some RD) K C rp A ∗
-        srvStop.cleanupPart C.s C.E ∗ srvStop.censusPart C.s C.E cfg ∗ srvStop.imagePartL C.s cfg C.rn RD ∗
-        srvDataDir C.s dd ∗ srvCfgFieldAddr C.s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvStopReaders C.E ∗
-        srvBootApplied C.ρ ∗
-        (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
-        (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
-          rnWalClosed C.rn (srvRAddr C.s) σ ∗
-          ⌜StorageHoldsHF S σ ∧ (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
-          walBaseIn (C.rn.node.snapLoc C.rn.id) σ (C.rn.pre ++ A).length ∗
-          walSnapCert C.rn.node.cl σ ∗
-          (∃ l', isCommittedLogLb C.rn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) ∗
-        srvWTPool C.E C.wt ∗ isServerApplyAll C.s C.γr ∗ £ 2 ∗
-        dghostVar C.wt.reg DFrac.discard (some γg.run) ∗ goWaited γg }}
-      (App (Val (C.s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
-    {{ RET #(); srvStopLeft RD C.ρ.rd.raft.raft C.rn.id dd }}
+  ∀ L : SrvLent GF, stopCleanupImage.specL (GF := GF) (hG := hG) srvStopLeft (some L)
 
 /-- `stopCleanupImage.specCrash`'s proof: `stop_cleanup_image`'s steps up to `Cleanup` (the census, the stop commit's
 request, the auth store closed off) at the crash tag, then the leftovers, with none of the image's steps (no
@@ -236,9 +118,13 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     stopCleanupImage.specCrash (GF := GF) (hG := hG) := by
-  intro RD K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
-  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, #Hret0, Hrds, #Hba, Hvac,
+  intro L K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
+  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, #Hret0, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
+  -- the keep's cleanup rows: `Cleanup`'s and the census's parts, the registry, the WAL's directory and area, `L.RD`
+  icases srvStop.image_inputsL L C.s cfg C.E C.rn dd $$ [Hrest Hdd] with
+    ⟨Hclp, Hcsp, ⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, HRD⟩
+  · iframe Hrest Hdd
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
   · iunfold isServerC at Hsrv0
     icases Hsrv0 with ⟨-, -, -, -, -, -, -, %h⟩
@@ -289,7 +175,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvSnapOwnL at Hso
   icases Hso with ⟨%γm, %cm, -, -, -, Hsr⟩
   simp only [srvSnapResL]
-  icases Hsr with ⟨%i0, Hsr⟩
+  icases Hsr with ⟨⟨%i0, Hsr⟩, HTk⟩
   iunfold srvSnapResM at Hsr
   icases Hsr with ⟨%d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
@@ -416,10 +302,6 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnEnvOk at Henv
   icases Henv with ⟨-, %hraft, -⟩
   have hγ : C.γr.raft.raft = C.rn.node := by rw [← hEr.2.1]; exact hraft.1
-  -- the keep's image part: the registry, the WAL's directory and area, `RD`
-  icases srvStop.image_inputsL C.s cfg C.rn dd RD $$ [Himp Hdd] with
-    ⟨⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, -, HRD⟩
-  · iframe Himp Hdd
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
   iunfold rnWalClosedW at Hw
@@ -434,9 +316,10 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hpath with ⟨%J, Hpath⟩
   imodintro
   iapply HΦ
+  simp only [srvStopImgL]
   iunfold srvStopLeft
   rw [hρ, hγ]
-  iframe Hvac HRD
+  iframe Hvac HRD HTk
   isplitl [Hrst Hw Hwarea]
   · iexists S, σ
     iframe Hrst
