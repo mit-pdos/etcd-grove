@@ -32559,3 +32559,11 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   - 16 axiom rows move, all through `cmtBodyK`, `recTok`, `recTokD` and `recTokF` (`recClosed` → `recClosedAt`). They are a subset of the 27 E approved as SAME (#92 7599191778); the other 11 axioms have since left lean.
   - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
 - **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
+
+## 2026-12-11 — D30: `bootFirstG.snap.law`'s post `dataHalfK` unsatisfiable beside the snapshot directory's invariant (branch `d4-hsc-bss/2026-12-11`; coordinator-E #92 7611183093)
+
+- **Spec:** `bootFirstG.snap.law` (`robust/BootFirstG.lean`), `btfSnapDirF.law` (`robust/HSCFLent.lean`), `bootOkK`'s crash-mode `HrDirs` (`InvBoot.lean`), `NewServer.specLent`'s `Hsdir`.
+- **Defect:** the post's `dataHalfK` holds code's ½ of the snapshot directory `js`'s claims `.except [db]` and code's ½ of the data and member directories' claims whole. From the return (D29: the pin and the invariant at `TouchDirAll(SnapDir)`'s return, bootstrap.go:243 at ffcd2bf6) `snapDirInvK` holds `js`'s names but the snapshot names and each snapshot name, which overlap `.except [db]` (`NamesCoh.disj`). The invariant's and `R0`'s paths to `js` need shares of `member`/`snap` beyond the store's ½ and code's ½. `btfFx0`'s `osCallPerm (callKey R dd) 1` and `dataHalfK`'s `qc` exceed 1. A spec/proof gap, not an etcd bug.
+- **Evidence:** hss5's analysis to the lead (2026-12-11), `NamesCoh.disj` (`GooseLang/Ext/Fs/NamesGhost.lean:176`).
+- **Change:** (1) at the return code's ½ of `member` and `snap` is discarded into `osSpineDur jd [member, snap] js` (moved to `etcdserver/OsSpineDur.lean`); (2) the post gives `dataHalfKA dd` (new, `InvBoot.lean`; `dataHalfK` and the main tree unchanged); (3) `btfSnapDirF.law` takes `dataHalfKA`; (4) `bootOkK` gets `(ka : Bool := false)`, `HrDirs` at `dataHalfKSel ka`; `NSLentKit` gets `ka := false`, `Hsdir` at `dataHalfKSel K.ka`; `bootFirstS`'s post at `ka := true`. Instance (no law text): `btfFx0` without `dataRowC`, call permission `∃ q`, `R0` at any `dq`.
+- **Decision:** (1)-(4) approved by E #92 7611183093; (4)'s exact texts posted to E (pending).

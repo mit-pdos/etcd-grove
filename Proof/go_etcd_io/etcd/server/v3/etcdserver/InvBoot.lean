@@ -66,6 +66,7 @@ public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftNodeApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDir
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OsSpineDur
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
 public import Spec.os.OpenFileTruncS
@@ -153,6 +154,27 @@ def dataHalfK (dd : GoString) : IProp GF :=
     Fs.osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗
     Fs.osNames jm (.except []) (DFrac.own (1 : Qp).half) hm ∗
     Fs.osNames js (.except [go!"db"]) (DFrac.own (1 : Qp).half) hs)
+
+/-- (D30, 2026-12-11, coordinator-E #92 7611183093; ledger "D30") **Code's share of a lent first start's data and
+member directories, route (A)** (`bootFirstG.snap.law`'s post, `btfSnapDirF.law`'s input; the robust path only,
+`dataHalfK` stays the main tree's): code's halves of the data directory `jd`'s claims but `member` and of the member
+directory `jm`'s but `snap`, and the durable spine `member/snap` to the snapshot directory `js` (`osSpineDur`, each
+name's claim at a discarded fraction with its crash promise), which `bootstrapSnapshot`'s return makes from code's
+halves of `member` and `snap` once both `mkdir`s are committed. No claim on `js`'s names: from the return they are the
+snapshot directory's invariant's (`snapDirInvK`: the names but the snapshot names, and each snapshot name) and `db`'s
+(the store's half and code's, `R0`). `dataHalfK`'s `js` conjunct overlapped the invariant's claims (`NamesCoh.disj`),
+and its whole `member`/`snap` halves left no share for the invariant's and `R0`'s paths. With the root `dd`'s spine
+and call permission and the file system's invariants; the pure part: each directory's names only its probe `.touch`
+(naming nothing) and its child. -/
+def dataHalfKA (dd : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (dq : DFrac) (qc : Qp) (jd jm js : Fs.Ino) (hd hm : Fs.NamesH),
+    ⌜dd.length < 2 ^ 60 ∧
+      hd.cur !! go!".touch" = none ∧ (∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+      hm.cur !! go!".touch" = none ∧ (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"])⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R dd dq jd ∗ Fs.osCallPerm (Fs.callKey R dd) qc ∗
+    Fs.osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+    Fs.osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
+    osSpineDur jd [go!"member", go!"snap"] js)
 
 end restartDirs
 
