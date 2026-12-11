@@ -280,11 +280,12 @@ def builtI [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   | .fresh =>
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
     iprop(R.BuiltC L srv ρ E₀ lg γn idm lm γl ∗
-      ∃ (γw γd γa γh γp γk γs : GName) (h bk : Loc) (w : WalAbs) (C : List R.K.P.Ent),
+      ∃ (γw γd γa γh γp γk γs : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : WalAbs)
+        (C : List R.K.P.Ent),
         ⌜R.K.αw w ≠ .none ∧ WOk C (R.K.αw w) [0]⌝ ∗
         freshCell R L γw γd γa γh γp γk γs ∗ token (GF := GF) γh ∗ snapAvailR (GF := GF) γa 0 ∗ R.K.Clb C ∗
         (R.FW L).walHandleHoU γw h ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗
-        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bk)
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bk Lk Ir)
 
 /-- **The realization with its built row** (skeleton batch 3, L8): `ImgR.I` with `builtO := builtI` (what (4)
 `newServer` gives and (6) `start` consumes). -/
