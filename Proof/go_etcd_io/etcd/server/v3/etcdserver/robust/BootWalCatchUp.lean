@@ -53,7 +53,7 @@ lens** (`bootstrapWALFromSnapshot.wp_filesLentG` with `catchUpWithBackend.spec` 
 the `SetRaftTerm` raise at the final hard state's term (`HPm`, over `PostWA`). Post: catch-up's error, with the WAL
 closed and the backend's resources back; or `nil` at a continuation point `σ'`/`Hs'`: the not-ahead pair (`CIf m`,
 `m.1 ≤` the commit, nothing moved) or the read's pair (`CIf (ci, ciTerm)`, `catchUpRes`), the WAL record with its
-snapshot pointer `sp'` (the old one, or the reopen's, `snapCCcs`), the entries, the area frame, `PostWA w σ' Hs'` and
+snapshot pointer `sp'` (the old one at the old base, R16-3, or the reopen's, `snapCCcs`), the entries, the area frame, `PostWA w σ' Hs'` and
 `KrB be`. -/
 theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace)
@@ -91,7 +91,8 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
              ∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci' ciTerm rt' cs al⌝)) ∗
           bwl ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl sp' mp ∗ bp ↦{bdq} bb ∗
           snapOptCC bb.snapshot' sdq so ∗
-          (⌜sp' = bb.snapshot'⌝ ∨ ∃ co' : Option CSC, snapCCcs sp' ⟨co', some σ'.base.index', some σ'.base.term', []⟩) ∗
+          (⌜sp' = bb.snapshot' ∧ σ'.base = σ.base⌝ ∨
+            ∃ co' : Option CSC, snapCCcs sp' ⟨co', some σ'.base.index', some σ'.base.term', []⟩) ∗
           RT ∗ ciRaftTerm γ (rtMax rt σ'.hs.Term') ∗ R ∗
           (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
            iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
@@ -166,7 +167,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
          (∃ ci' ciTerm rt' : w64, □ CIf (ci', ciTerm) ∗ ⌜uint.nat σ.hs.Commit' < uint.nat ci' ∧ ciTerm ≠ W64 0 ∧
            ∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci' ciTerm rt' cs al⌝)) ∗
         «$r0_ptr» ↦ bootstrappedWAL.mk cfg.Logger' true w' hp' esl' sp' mp' ∗ snapOptCC bb.snapshot' sdq so ∗
-        (⌜sp' = bb.snapshot'⌝ ∨
+        (⌜sp' = bb.snapshot' ∧ σ'.base = σ.base⌝ ∨
           ∃ co' : Option CSC, snapCCcs sp' ⟨co', some σ'.base.index', some σ'.base.term', []⟩) ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
              iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
@@ -192,7 +193,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
       · ileft; iexists m; iframe Hm; ipureintro; exact ⟨hm, rfl, rfl⟩
       iframe Hbw Hsnap Hcp Hpath Hres Hst Hesl Hents HPA HKrB
       isplitr
-      · ileft; ipureintro; rfl
+      · ileft; ipureintro; exact ⟨rfl, rfl⟩
       ileft; ipureintro; rfl
     · -- catch-up's error
       imodintro
@@ -228,7 +229,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
         · iExactEq Hbw; rfl
         iframe Hsnap Hfr Hesl Hents HPA HKrB
         isplitr
-        · ileft; ipureintro; rfl
+        · ileft; ipureintro; exact ⟨rfl, by rw [hσ']⟩
         isplitr
         · ileft; ipureintro; rfl
         rw [hσ']; iexact Hst'

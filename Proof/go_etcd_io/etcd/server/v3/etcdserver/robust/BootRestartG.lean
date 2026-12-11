@@ -779,6 +779,20 @@ def bootRestartG.walMid (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
         mp ↦ snapshotMetadata.mk id cid ∗ hsOpt hp σ'.hs ∗ entsPtsZ true esl DFrac.discard σ'.ents ∗
         bootWalPostG cfg a id cid σ' Hs' (PostH σ' Hs') w)) }}
 
+/-- **`bootRestartG.walMid` is antitone in code's witness `W0`** (a stronger pre). -/
+theorem bootRestartG.walMid_W0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat)
+    (i : w64) (D : backend.Data) (σ : StorContents) (Hs : WalHist) (W0 W0' Sl : IProp GF) (a : WalA GF)
+    (id cid : w64) (i0 : Fs.Ino) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (Rel : StorContents → WalHist → Prop) (PostH : StorContents → WalHist → WalH GF → IProp GF)
+    (hW : W0' ⊢ W0)
+    (h : bootRestartG.walMid (GF := GF) (hG := hG) cfg cl N i D σ Hs W0 Sl a id cid i0 Lk Ir Rel PostH) :
+    bootRestartG.walMid (GF := GF) (hG := hG) cfg cl N i D σ Hs W0' Sl a id cid i0 Lk Ir Rel PostH := by
+  intro bkl bk co qp γA cil d hm0 hbD
+  iintro %Φ ⟨H1, H2, H3, H4, H5, Hw, Hr⟩ HΦ
+  ihave Hw := hW $$ Hw
+  iapply (h bkl bk co qp γA cil d hm0 hbD) $$ %Φ [H1 H2 H3 H4 H5 Hw Hr] HΦ
+  iframe H1 H2 H3 H4 H5 Hw Hr
+
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
 /-- **The not-ahead instance of `bootRestartG.walMid`** (`walFromSnap_wp` at the files' read: the backend's index at
 most the files' commit, nothing moves). -/
@@ -846,6 +860,8 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (PostW : Loc → IProp GF) (PostH : StorContents → WalHist → WalH GF → IProp GF)
     (Rel : StorContents → WalHist → Prop)
+    -- (4(b) run 17, P16-2, coordinator-E #84 7604489483) the caller's resources `walMid` takes with code's witness
+    (Kw : IProp GF)
     (hL : bootRestartG.lens (GF := GF) (hG := hG) Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW)
     (hBack : ∀ x, bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (bootFwL Wt Sl o0 a id cid σ Hs) FwT
       (Ph x) (Tk x))
@@ -862,7 +878,8 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
       {{ (b : Bool), RET #b; Fx ∗ ⌜b = false → D = ∅⌝ }})
     -- (4(b) A5) the WAL from the backend's snapshot, left open: the continuation point `σ'`/`Hs'` with `Rel`
-    (hWFS : bootRestartG.walMid (GF := GF) (hG := hG) cfg γ.cl N i D σ Hs (Wt o0) Sl a id cid i0 Lk Ir Rel PostH)
+    (hWFS : bootRestartG.walMid (GF := GF) (hG := hG) cfg γ.cl N i D σ Hs iprop(Wt o0 ∗ Kw) Sl a id cid i0 Lk Ir Rel
+      PostH)
     -- the raft names (`specRestartBranchAt`'s)
     (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
     (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps) (Hlog : srvBootLogOk ps γ.boot)
@@ -894,7 +911,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗ memStorCells M ∗
         -- the WAL lent: code's witness, the rows, the code-held part, the area's share
-        Wt o0 ∗ Sl ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+        Wt o0 ∗ Kw ∗ Sl ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         -- the backend's file input and `specRestartAtM`'s laws, the kept open's path law
         Fx ∗
         (Fx -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
@@ -936,7 +953,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair #HrtC #HrkC
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
-  wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, Hw, #HSl, Hfh, ⟨%qp, Harea⟩, #Htp, HFx, HnewF, #HicL0,
+  wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, Hw, HKw, #HSl, Hfh, ⟨%qp, Harea⟩, #Htp, HFx, HnewF, #HicL0,
     #HicLJ, #Hstop, HKp, #HpathL, Hdirs, Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
   icases walAreaHeld_facts a qp $$ Harea with ⟨Harea, %Hfacts⟩
@@ -1257,9 +1274,9 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   icases walAreaHeld_parts a qp $$ Harea with ⟨Hapart, #Hreb⟩
   ihave Harea := Hreb $$ Hapart
   -- (4(b) A5) the step left open (`hWFS`): the tail below is at its continuation point `σ'`/`Hs'`
-  wp_apply (hWFS bkl bk co qp γA cil d Hm0eq HbD) $$ [Hbk Hsnap Hw Hfh Harea Hrows HmR Hnew Htok]
+  wp_apply (hWFS bkl bk co qp γA cil d Hm0eq HbD) $$ [Hbk Hsnap Hw HKw Hfh Harea Hrows HmR Hnew Htok]
     as %bwl %werr ⟨Htok, Hwr⟩
-  · iframe Hbk Hsnap Hw Hfh Harea Hrows HmR Hnew Htok; iframe #
+  · iframe Hbk Hsnap Hw HKw Hfh Harea Hrows HmR Hnew Htok; iframe #
   icases Hwr with (⟨%Hne, Hbk, Hnew⟩ | ⟨%Heq, %σ', %Hs', %w, %hp, %esl, %mp, %sp, %co', %Hσ', Hbw, Hbk, Hsnap,
     Hrows, Hnew, Hapart, #HrtC', Hmp, Hhs, Hez, HPW⟩)
   · obtain ⟨wi, rfl⟩ : ∃ wi, werr = GoInterface.ok wi := by
@@ -1577,17 +1594,25 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ := Hpure
   haveI inj : go.BasicIntoValInj := inferInstance
   have Hdne : a.dir ≠ [] := by rw [Hadir]; unfold srvWalDirOf; simp
-  have hWFS := bootRestartG.walMid_le hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg PostH hPostW
-    γ.cl N i D i0 Lk Ir Hfnc Hcok.2.2.2.2.2.2 (by rw [Hadir, Hwd]) Hdne Hic Hrf Hb0
+  have hWFS := bootRestartG.walMid_W0 cfg γ.cl N i D σ Hs (Wt o0) iprop(Wt o0 ∗ True) Sl a id cid i0 Lk Ir _ _
+    (by iintro ⟨Hw, -⟩; iexact Hw)
+    (bootRestartG.walMid_le hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg PostH hPostW
+      γ.cl N i D i0 Lk Ir Hfnc Hcok.2.2.2.2.2.2 (by rw [Hadir, Hwd]) Hdne Hic Hrf Hb0)
   iintro #Hpkg Himg #Hpair #HrtC #HrkC
   ihave Hcore := bootstrap.wp_restartKeptCore hC nt Ph Tk Nk Wt RowsT RowsP Sl o0 o1 iw FwT cfg U γ id N dir ps σ Hs i L D
-    M a cid Rk γd img Rm Lk Ir PostW (fun _ _ => PostH) (fun σ' Hs' => σ' = σ ∧ Hs' = Hs) hL hBack hTT Fx md0 i0
+    M a cid Rk γd img Rm Lk Ir PostW (fun _ _ => PostH) (fun σ' Hs' => σ' = σ ∧ Hs' = Hs) iprop(True) hL hBack hTT Fx
+    md0 i0
     Qu0 Qc0 Qs Kp Qk c2 s2 bmJ QuJ QcJ QrJ hfr hmd0 hExFx hWFS Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
     ⟨Hbi, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ Hsot $$ Hpkg Himg Hpair
     HrtC HrkC
   icases Hcore with #Hcore
   iintro !> %Φ Hpre HΦ
-  ispecialize Hcore $$ %Φ Hpre
+  icases Hpre with ⟨H1, H2, H3, H4, H5, H6, Hw, Hr⟩
+  ispecialize Hcore $$ %Φ [H1 H2 H3 H4 H5 H6 Hw Hr]
+  · iframe H1 H2 H3 H4 H5 H6 Hw
+    isplitl []
+    · itrivial
+    iexact Hr
   iapply Hcore
   iintro %b %err
   ispecialize HΦ $$ %b %err

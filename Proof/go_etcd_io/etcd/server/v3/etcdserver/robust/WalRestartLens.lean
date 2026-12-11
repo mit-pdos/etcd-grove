@@ -456,10 +456,11 @@ theorem catchUpStore_close [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.ser
 /-- (4(b) A3, run 12; P8's store instance, coordinator-E #84 7600881143) **The backend's part of catch-up's kit**
 (`lensA`'s `KrB be` in the store's instance): the backend `be` that `buildConfStateFromV3store` reads in case (B),
 holding a member, its members bucket `D`'s, with the resources `catchUpKit`'s case (B) takes and its `reopenK` gives
-back (`bkRPool`, `threadTok`, `rbOwnIn`; `isBackend` and `rbNoClaim` persistent). -/
-def catchUpBk (D : backend.Data) (be : GoInterface) : IProp GF :=
-  iprop(∃ (kb : mvcc.KBReal) (Wb Pk : IProp GF) (bk : GMap GoString backend.BktData),
-    ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #kb.be ∧
+back (`bkRPool`, `threadTok`, `rbOwnIn`; `isBackend` and `rbNoClaim` persistent). The backend's names `kb Wb Pk bk`
+are parameters (run 17, P16-1, coordinator-E #84 7604489483), so that the caller gets back the backend it lent. -/
+def catchUpBkAt (D : backend.Data) (kb : mvcc.KBReal) (Wb Pk : IProp GF) (bk : GMap GoString backend.BktData)
+    (be : GoInterface) : IProp GF :=
+  iprop(⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #kb.be ∧
       membership.membersDecode bk ∧ (membership.membersOfBk bk).1 ≠ ∅ ∧ kb.P.has mvcc.membersBI ∧
       kb.P.has mvcc.membersRemovedBI ∧ (D.lookup go!"members").getD ∅ = (bk.lookup go!"members").getD ∅⌝ ∗
     backend.isBackend kb.γB kb.P Wb Pk kb.be ∗ backend.bkRPool kb.γB kb.P kb.be ∗ threadTok ∗
