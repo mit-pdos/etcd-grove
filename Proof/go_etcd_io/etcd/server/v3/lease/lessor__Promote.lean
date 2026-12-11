@@ -150,12 +150,19 @@ theorem lease.promote_finishQ (γl : GName) (M : GMap w64 Loc) (c : GoChan) (εn
     (Dn : w64 → Prop) (sa : w64 × Nat) (hall : ∀ id, (M.lookup id).isSome → Dn id) (X : Rat)
     (hX : X ≤ (sa.2 : Rat)) :
     lessorRdInv (GF := GF) γl ∗ xAnchor sa ∗
-      lessorTimeMuQ γl M c εn (xS3 ∧ ¬ leasesNoExpiry) (sa.2 : Rat) D mb Dn ⊢
+      lessorTimeMuQ γl M c εn (xS3 ∧ ¬ leasesNoExpiry) (sa.2 : Rat) D mb Dn ∗
+      □ (∀ τs : Rat, ∀ ms : Int, ∀ D' : Int, epochRec γl εn τs ms D' -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl εn) ⊢
       |={⊤}=> lessorTimeMuT γl M c 1 ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D' : Int), epochRec γl εn τs ms D' ∗ ⌜X ≤ τs⌝) := by
-  iintro ⟨#Hri, #Hxa, Hq⟩
+  iintro ⟨#Hri, #Hxa, Hq, #HWs⟩
   ihave Hp := lessorTimeMuQ_done (GF := GF) γl M c εn _ _ D mb Dn hall $$ Hq
+  -- (#90 pg86, W4) the caller's start pin's fact, at the start this records (`X ≤ sa.2`)
+  ihave Hw1 : iprop(epochRec (GF := GF) γl εn (sa.2 : Rat) (sint.Z sa.1) D -∗ lessorWs γl εn) $$ []
+  · iintro #Hr
+    ihave H2 := HWs $$ %(sa.2 : Rat) %(sint.Z sa.1) %D Hr
+    iapply H2
+    ipureintro; exact hX
   imod (lessorTimeMuP_finish (GF := GF) γl M c εn (xS3 ∧ ¬ leasesNoExpiry) (sa.2 : Rat) (sint.Z sa.1) D sa
-    ⟨rfl, rfl⟩ ⊤ (fun _ _ => CoPset.mem_full) (fun h1 h2 => ⟨h1, h2⟩)) $$ [$Hri $Hxa $Hp] with ⟨Ht, Hc⟩
+    ⟨rfl, rfl⟩ ⊤ (fun _ _ => CoPset.mem_full) (fun h1 h2 => ⟨h1, h2⟩)) $$ [$Hri $Hxa $Hp $Hw1] with ⟨Ht, Hc⟩
   imodintro
   iframe Ht
   iintro %hC
@@ -170,13 +177,20 @@ theorem lease.promote_finishQ (γl : GName) (M : GMap w64 Loc) (c : GoChan) (εn
 `lessorTimeMuQ_finish0`. (S7c) Its start recorded at the caller's `(τs, ms, D)` (`epochRec`). -/
 theorem lease.promote_finish0 (γl : GName) (M : GMap w64 Loc) (dc c : GoChan) (ε εn : Nat) (Hεn : ε < εn) (hc : c ≠ chan.nil)
     (hM : ∀ id, M.lookup id = none) (τs : Rat) (ms D : Int) :
-    lessorRdInv (GF := GF) γl ∗ xTtlsCapped M ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ⊢
+    lessorRdInv (GF := GF) γl ∗ xTtlsCapped M ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗
+      □ (∀ τs' : Rat, ∀ ms' : Int, ∀ D' : Int, epochRec γl εn τs' ms' D' -∗ ⌜τs ≤ τs'⌝ -∗ lessorWs γl εn) ⊢
       |={⊤}=> lessorTimeMuT γl M c 1 ∗ epochHalf γl εn ∗ epochRec γl εn τs ms D := by
-  iintro ⟨#Hri, #Hcap, Ht, Heh⟩
+  iintro ⟨#Hri, #Hcap, Ht, Heh, #HWs⟩
   imod (lessorTimeMuT_bump (GF := GF) γl M dc c ε εn Hεn False τs D 0 ⊤ (fun _ _ => CoPset.mem_full) hc)
     $$ [$Hri $Ht $Heh $Hcap] with ⟨Hq, Heh, -, -⟩
+  -- (#90 pg86, W4) the caller's start pin's fact, at the start this records (`τs` itself)
+  ihave Hw1 : iprop(epochRec (GF := GF) γl εn τs ms D -∗ lessorWs γl εn) $$ []
+  · iintro #Hr
+    ihave H2 := HWs $$ %τs %ms %D Hr
+    iapply H2
+    ipureintro; exact Rat.le_refl
   imod (lessorTimeMuQ_finish0 (GF := GF) γl M c εn False τs ms D 0 ⊤ (fun _ _ => CoPset.mem_full) hM)
-    $$ [$Hri $Hq] with ⟨Ht, Hrec⟩
+    $$ [$Hri $Hq $Hw1] with ⟨Ht, Hrec⟩
   imodintro; iframe Ht Heh Hrec
 
 /-- (S7c, ruling #84 7602833783 (1)) **The first refresh's reading is at or after `X`**: real time has reached `X`
@@ -220,7 +234,7 @@ theorem lease.lessor.Promote.wp_proof
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) := by
   intro lp γl d ε εn qL LL X
-  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hεn, %Hb, %Hrb, %Hd0, %HdM, HLL, #HWps, #HXr⟩
+  wp_start as ⟨#Hinv, #Hcfg, Htt, Heh, %Hεn, %Hb, %Hrb, %Hd0, %HdM, HLL, #HWps, #HXr, #HWs⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv
@@ -573,7 +587,7 @@ theorem lease.lessor.Promote.wp_proof
               simp at h2
           -- (S7c) over an empty map the start recorded at `X` itself
           imod (lease.promote_finish0 (GF := GF) γl M dc0 c ε εn Hεn Hcnn hM X 0 (sint.Z d))
-            $$ [$Hrdi $Hcap $Htm $Heh] with ⟨Htm, Heh, #Hrec⟩
+            $$ [$Hrdi $Hcap $Htm $Heh $HWs] with ⟨Htm, Heh, #Hrec⟩
           imodintro
           iframe Htm Heh
           iintro %_hC
@@ -581,7 +595,7 @@ theorem lease.lessor.Promote.wp_proof
           iframe Hrec
           ipureintro; exact Rat.le_refl
         · imod (lease.promote_finishQ (GF := GF) γl M c εn (sint.Z d) (sint.Z mT) _ sa hall X HXs)
-            $$ [$Hrdi $Hsxa $Htm] with ⟨Htm, Hrec⟩
+            $$ [$Hrdi $Hsxa $Htm $HWs] with ⟨Htm, Hrec⟩
           imodintro; iframe Htm Heh Hrec
       iapply fupd_wp
       imod Hfin with ⟨Htm, Heh, Hrec⟩
@@ -994,7 +1008,8 @@ theorem lease.lessor.Promote.wp_proof
       ihave Hmeta := lease.pend_done (GF := GF) γl ls' E M (sint.nat n) hdone $$ HmP
       -- (#90 r42) the epoch's start recorded (`promote_finishQ`): the time share at the new `demotec`
       iapply fupd_wp
-      imod (lease.promote_finishQ (GF := GF) γl M c εn (sint.Z d) (sint.Z mτ) _ sa hall X HXs) $$ [$Hrdi $Hsxa $Htm]
+      imod (lease.promote_finishQ (GF := GF) γl M c εn (sint.Z d) (sint.Z mτ) _ sa hall X HXs)
+        $$ [$Hrdi $Hsxa $Htm $HWs]
         with ⟨Htm, Hrec⟩
       imodintro
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩

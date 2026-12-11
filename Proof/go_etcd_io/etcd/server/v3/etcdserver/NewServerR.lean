@@ -1011,11 +1011,11 @@ theorem NewServer.wp_proofRG
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) trivial HlP hrecs hreq
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) trivial HlP hrecs hreq
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩
@@ -3146,7 +3146,7 @@ theorem NewServer.wp_proofRG
           · ihave #HlpinsW : srvWPins (GF := GF) ρ.rd.kv γl $$ []
             · isplitl []
               · iexact Hlpins
-              · iexact HltPin
+              · iframe HltPin HlsPin
             iapply (srvLessorEpoch_intro s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]
             iframe lessor Hlinv Hleh HlpinsW HlPool Hlee
             -- (S5c of the promise ghost, ledger 2026-12-10 pg19) a restart is not revocable (`Hlmr`)

@@ -865,6 +865,27 @@ theorem ttlK_of_ttlRec (γk : KVNames) (γl : GName) (id ttl : w64) :
   ipureintro
   exact ⟨hP.1, BitVec.eq_of_toInt_eq hP.2⟩
 
+/-- (#90 pg86, W4; pg82's T2 text, ruling (2) of #84 7614652907, coordinator-E #84 7616100597) **The epoch `ε` of the
+lessor `γl` started from a promotion record** (persistent): a claim `k` (`ε` itself) with its promotion record at the
+reached time `τp` and lessor `γl`, and, in the class the lessor's floor facts are proved in, the epoch's start recorded
+at or after `τp`. What the revoke path reads off `Expired`'s `epochStart` through the start pin (`srvWls`). -/
+def promoStartK (γk : KVNames) (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗
+    □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝))
+
+instance promoStartK_persistent (γk : KVNames) (γl : GName) (ε : Nat) :
+    Persistent (promoStartK (GF := GF) γk γl ε) := by
+  unfold promoStartK; infer_instance
+
+/-- (#90 pg86, W4) **The server's start pin** (`Ws`): `promoStartK` in a revocable deployment, `True` otherwise (no
+promotion record outside one, as `srvWl`, `srvWlp`, `srvWlg`, `srvWlt`). -/
+def srvWls (γk : KVNames) (γl : GName) (ε : Nat) : IProp GF :=
+  if γk.lm = .revocable then promoStartK γk γl ε else iprop(True)
+
+instance srvWls_persistent (γk : KVNames) (γl : GName) (ε : Nat) :
+    Persistent (srvWls (GF := GF) γk γl ε) := by
+  unfold srvWls; split <;> infer_instance
+
 /-- The server's pins as `NewServer` passes them (`srvWl`, `srvWlp`, `srvWlg`) satisfy the lessor's law. -/
 theorem srv_wvLawT (γk : KVNames) :
     lease.wvLaw (GF := GF) (lease.wvPred (srvWl γk) (srvWlp γk) (srvWlg γk)) := by
@@ -880,14 +901,17 @@ theorem srv_wvLawT (γk : KVNames) :
 7595910631, ledger 2026-12-10 pg23) `W` and `Wp` the server's (`srvWl`, `srvWlp`): in a revocable deployment
 `lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk)` (`srvWPins_revocable`), trivial otherwise. (#90 S8c, 5e text 4,
 pg70's step 3) The grant slot `Wg` the server's (`srvWlg`; until then `True`). (#90 pg66, S8c's (B), ledger pg65 (R1)) And the lessor's
-TTL pin at the server's (`srvWlt`, `NewLessor`'s), from which `applySnapshot` gives `Recover` its records' TTL records. -/
+TTL pin at the server's (`srvWlt`, `NewLessor`'s), from which `applySnapshot` gives `Recover` its records' TTL records.
+(#90 pg86, W4, coordinator-E #84 7616100597, ledger pg86) And the lessor's start pin at the server's (`srvWls`: the
+epoch's `promoStartK`), which every started epoch carries (`lease.epochRec_ws`). -/
 abbrev srvWPins (γk : KVNames) (γl : GName) : IProp GF :=
-  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (srvWlg γk) ∗ lease.lessorTtlPin γl (srvWlt γk))
+  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (srvWlg γk) ∗ lease.lessorTtlPin γl (srvWlt γk) ∗
+    lease.lessorStartPin γl (srvWls γk))
 
 /-- In a revocable deployment the server's pins are `srvW`, `srvWp` and `srvWg`. -/
 theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocable) :
     srvWPins (GF := GF) γk γl = iprop(lease.lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk) ∗
-      lease.lessorTtlPin γl (srvWlt γk)) := by
+      lease.lessorTtlPin γl (srvWlt γk) ∗ lease.lessorStartPin γl (srvWls γk)) := by
   have h1 : srvWl (GF := GF) γk = srvW γk := by
     funext a b c; simp only [srvWl, if_pos h]
   have h2 : srvWlp (GF := GF) γk = srvWp γk := by
@@ -937,7 +961,7 @@ theorem renewWit_of_pins (γk : KVNames) (γl : GName) (id ttl : w64) (k ε : Na
       ▷ ∃ (e : w64) (P : List EntryModel), ⌜uint.nat e = ε⌝ ∗ uint.nat e ↪[γk.lt.eo]□ (some γl : Option GName) ∗
         monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = e ∧ id ∈ (kvLeases γk P).ids⌝ ∗ ttlK γk id ttl := by
   rw [srvWPins_revocable γk γl hrv]
-  iintro ⟨#Hp, #Htp⟩ #Hwv #Hrec
+  iintro ⟨#Hp, #Htp, -⟩ #Hwv #Hrec
   ihave #HW := lease.lessorWv_pin γl (srvW γk) (srvWp γk) (srvWg γk) k [id] ε $$ [$Hp $Hwv]
   ihave #HT := ttlK_of_ttlRec γk γl id ttl $$ [$Htp $Hrec]
   inext

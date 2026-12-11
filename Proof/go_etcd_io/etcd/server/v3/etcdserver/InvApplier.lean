@@ -723,6 +723,44 @@ theorem srvWPins_wp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
     (srvWlg γk) (1, γl, [id], ε) = srvWlp γk γl id ε from rfl]
   imodintro; iexact Hw
 
+/-- (#90 pg86, W4, ledger pg86) **`Promote`'s start pin's fact at the server's pins**: from the claim's promotion
+record at `X` (in a revocable deployment), the new epoch's start recorded at or after `X` gives the lessor's record of
+`srvWls` (`promoStartK`); trivially otherwise. What `leasePromote` gives `Promote`. -/
+theorem srvWPins_promoStart (γk : KVNames) (γl : GName) (index : w64) (X : Rat) :
+    srvWPins (GF := GF) γk γl ∗ (⌜¬ γk.lm = .revocable⌝ ∨ promoRecK γk index X γl) ⊢
+      □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, lease.epochRec γl (uint.nat index) τs ms D -∗ ⌜X ≤ τs⌝ -∗
+        lease.lessorWs γl (uint.nat index)) := by
+  unfold srvWPins
+  by_cases hrv : γk.lm = .revocable
+  · have e : srvWls (GF := GF) γk γl (uint.nat index) = promoStartK γk γl (uint.nat index) := by
+      unfold srvWls; rw [if_pos hrv]
+    iintro ⟨⟨-, -, #Hsp⟩, #Hr⟩
+    icases Hr with (%hn | #Hr)
+    · iexfalso; ipureintro; exact hn hrv
+    iintro !> %τs %ms %D #Hrec %hX
+    iapply (lease.lessorWs_of_pin (GF := GF) γl (srvWls γk) (uint.nat index))
+    iframe Hsp
+    rw [e]
+    iintro !>
+    iunfold promoStartK
+    iexists index, X
+    iframe Hr
+    isplitr
+    · ipureintro; rfl
+    iintro !> %_
+    iexists τs, ms, D
+    iframe Hrec
+    ipureintro; exact hX
+  · have e : srvWls (GF := GF) γk γl (uint.nat index) = iprop(True) := by
+      unfold srvWls; rw [if_neg hrv]
+    iintro ⟨⟨-, -, #Hsp⟩, -⟩
+    iintro !> %τs %ms %D - %_
+    iapply (lease.lessorWs_of_pin (GF := GF) γl (srvWls γk) (uint.nat index))
+    iframe Hsp
+    rw [e]
+    iintro !>
+    itrivial
+
 /-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of each id of a list from the server's
 (`srvWlp`) of each: `Promote`'s payload over the live list (`leasePromote`'s). -/
 theorem srvWPins_wpL (γk : KVNames) (γl : GName) (ε : Nat) (L : List w64) :
@@ -784,13 +822,15 @@ and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `app
 server's pins (`srvWPins_wpL`). (S7c of the promise ghost, rulings #84 7602833783 (1) and 7603320159; ledger
 2026-12-11 pg41, pg42) `Promote`'s reading check and record (`lease.lessor.Promote.spec`'s): a bound `X` real time has
 reached (`lease.reachedBy X`) or a non-positive one, and, in the class `xS3 ∧ ¬ leasesNoExpiry`, the new epoch's start
-recorded at or after it (`lease.epochRec`). -/
+recorded at or after it (`lease.epochRec`). (#90 pg86, W4, ledger pg86) And the caller's start pin's fact of the new
+epoch from that record (`lease.lessorWs`; the server's from `srvWPins`, `srvWPins_ws`). -/
 def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
     □ (∀ (d : w64) (γl : GName) (ε n : Nat) (q : Qp) (L : List w64) (X : Rat),
       {{ threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ ∗
           lease.leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lease.lessorWp γl id n) ∗
-          (lease.reachedBy X ∨ ⌜X ≤ 0⌝) }}
+          (lease.reachedBy X ∨ ⌜X ≤ 0⌝) ∗
+          □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, lease.epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝ -∗ lease.lessorWs γl n) }}
         (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
       {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L ∗
           (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
@@ -1090,7 +1130,7 @@ theorem srvLessorEpoch_ttlPin (s : Loc) (γk : KVNames) (γl : GName) (c : w64) 
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
   ihave #Hpins2 := Hpins
-  icases Hpins2 with ⟨-, #Ht⟩
+  icases Hpins2 with ⟨-, #Ht, -⟩
   iframe Ht
   iunfold srvLessorEpoch
   iexists l, ε

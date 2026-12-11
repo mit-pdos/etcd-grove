@@ -36954,6 +36954,11 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `expiryEvK_of_commit`, `hinc`/`hgr` not started.
 - **Decision:** coordinator-E, #84 7615818946: **(P1)**. `Promote.spec` takes the server's update at its reading
   check; the exact text is to be drafted for E before any edit (not drafted yet: pg84 did step 3 only).
+  Superseded: coordinator-E, #84 7616100597: **W4** (the P1 draft's "smaller alternative",
+  `/shared/tmp/lease-p1-promote-draft.md` §7), provided the pin walk is clean: a fourth saved-predicate pin `Ws γl ε`,
+  fixed when the lessor is created and recorded per started epoch (the `W`/`Wp`/`Wg`/`Wt` pattern); the revoke path goes
+  from `epochStart` to `promoStartK` through it; the update runs at `promote_finishQ`/`promote_finish0`, under the write
+  lock (`Expired` takes the lessor lock). Walk clean, texts in ledger pg86.
 
 ## 2026-12-11 pg85 (S9): `closeOkK_of_seal`'s `hgr` at `Expired`'s grant arm needs a `Grant.spec`/`srvWg` text (the grant entry's reading against the grant stamp `τ0`)
 
@@ -36984,4 +36989,57 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `kvGrantIds_nodup`), but no text carries that to the lessor's segment index; and `D = γk.lt.D` for the promote arm
   (`epochStart γl ε τs ms D`'s `D` against the server's): not attempted.
 - **Status:** stopped (pg85) before any edit for `hgr`; the commit's half (pg84) green.
-- **Decision:** pending.
+- **Decision:** coordinator-E, #84 7616416261: **(G1)**, `Grant.spec` takes `realTimeLb τ0`, and the `Wg` payload names
+  it. Not applied yet (pg86 did W4).
+
+## 2026-12-11 pg86 (S9): W4, the lessor's start pin `Ws` (pg83's decision, E #84 7616100597): the texts
+
+- **Spec:** E's W4 (ledger pg83's decision line): a saved-predicate pin `Ws γl ε` fixed by `NewLessor`, recorded per
+  started epoch, which the server instantiates with `promoStartK`, so that the revoke path goes from `Expired`'s
+  `epochStart γl ε …` to `promoStartK γk γl ε`; recorded at `promote_finishQ`/`promote_finish0` under the write lock.
+- **Walk** (`tmp/pg86/walk.sh` on `tmp/pg24/tcb.json`, by full name; `tmp/fppath.py` for the paths):
+  `lease.lessorTimePins` 0, `lease.NewLessor.spec` 0, `lease.newLessor.spec` 0, `srvWPins` 0, `lease.wvPred` 0,
+  `lease.lessorTtlPin` 0 (none in the axioms' graph); `lease.lessorTimeInv` 21 and `lease.LessorTimeNames` 24, premise
+  side: every path enters through the lessor's invariant (`inv lessorTimeN (lessorTimeInv …)` in `lessorRdInv`, reached
+  from a pre: `srvLessorRd` (`leaseTimeToLive`, `Serve_dist`), `isServerReadM` (`rangeStream`), `mvcc.isStore` through
+  the client's (`*_dist` rows), `kvInv` through `isServerReqM` (`monitorClusterVersions`, `monitorStorageVersion`,
+  `etcd_noRefusal`, whose `isServerReqM` is left of its `⊢`)). No axiom has any of them in its post: clean.
+- **Why a pin of its own (`LessorTimeNames.ws`, the `Wt` pattern) and not a fourth `wvPred` index** (the draft's
+  wording): `Renew.spec`'s post gives `lessorWv γl k [id] ε` at an existential `k`, and `renewWit_of_pins`
+  (`LeaseTimeGhost.lean`) reads a claim prefix with `id` live off every `k` (`srvWv_claimPrefix`); an index `3` meaning
+  `Ws` would make that false at `k = 3` and need a `Renew.spec` text (`k ≤ 2`). A pin of its own changes neither
+  `lessorTimePins` nor `wvPred`.
+- **Texts (approved by E #84 7616100597 subject to a clean walk; the walk is clean):**
+  - `LessorTimeNames` gains `ws : GName` ("(#90 pg86, W4) the epochs' start pin: a saved predicate over `(γl, ε)`,
+    `lessorWs`"), its `Countable`/`DecidableEq` instances with it.
+  - The record and the pin (`InvLessor.lean`, beside `ttlRec`/`lessorTtlPin`):
+    `def lessorWs (γl : GName) (ε : Nat) : IProp GF := iprop(∃ (γt : LessorTimeNames) (Φ : GName × Nat → IProp GF),
+    lessorPinT γl γt ∗ savedPredOwn γt.ws DFrac.discard Φ ∗ □ Φ (γl, ε))` (persistent);
+    `def lessorStartPin (γl : GName) (Ws : GName → Nat → IProp GF) : IProp GF := iprop(∃ γt : LessorTimeNames,
+    lessorPinT γl γt ∗ savedPredOwn γt.ws DFrac.discard (fun a : GName × Nat => Ws a.1 a.2))` (persistent);
+    laws `lessorWs_of_pin : lessorStartPin γl Ws ∗ □ Ws γl ε ⊢ lessorWs γl ε` and `lessorWs_pin : lessorStartPin γl
+    Ws ∗ lessorWs γl ε ⊢ ▷ □ Ws γl ε` (as `ttlRec_of_pin`/`ttlRec_pin`).
+  - `lessorTimeInv γl γt` gains, last, `∗ ([∗map] ε ↦ _ ∈ Es, lessorWs γl ε)`: every recorded start carries its `Ws`.
+    The law from a start: `epochRec_ws (hE : ↑lessorTimeN ⊆ E) : lessorRdInv γl ∗ epochRec γl ε τs ms D ⊢ |={E}=> ▷
+    lessorWs γl ε`, and `epochStart_ws` the same from `epochStart` (through `epochStart_rec`).
+  - The records: `lessorTimeMuP_finish`, `lessorTimeMuQ_finish0` and `lessorTimeMu_start` (every `Es` insert) take
+    `(epochRec γl ε τs ms D -∗ lessorWs γl ε)` at the start they record; `promote_finishQ`/`promote_finish0` take the
+    caller's `□ (∀ τs ms D, epochRec γl εn τs ms D -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl εn)` and instantiate it (`X ≤ sa.2`,
+    `X ≤ X`).
+  - `lease.lessor.Promote.spec`'s pre gains `∗ □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝
+    -∗ lessorWs γl n)` (the W4 form of P1's update: its output is the saved predicate); its post unchanged. `lessorOk`'s
+    `Promote` triple (`InvApplier.lean`) gains the same conjunct; `lessorOk_of_lessorInv` forwards it.
+  - `lease.NewLessor.spec`, `.specAt`, `lease.newLessor.spec`, `.specAt`: a binder `(Ws : GName → Nat → IProp GF)`
+    after `Wt`, and the post's `∗ lease.lessorStartPin γl Ws`.
+  - The server: `promoStartK` (`LeaseTimeInv.lean`, pg82's T2 text) `∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗
+    promoRecK γk k τp γl ∗ □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε
+    τs ms D ∗ ⌜τp ≤ τs⌝)`; `srvWls γk γl ε := if γk.lm = .revocable then promoStartK γk γl ε else True` (E's `Ws :=
+    fun γl ε => promoStartK γk γl ε` in a revocable deployment; outside one there is no promotion record, as for
+    `srvWl`/`srvWlp`/`srvWlg`/`srvWlt`); `srvWPins γk γl` gains, last, `∗ lease.lessorStartPin γl (srvWls γk)`;
+    `NewServer`/`NewServerR` pass `srvWls γk`.
+  - `leasePromote` supplies `Promote`'s new conjunct from the spend's `promoRecK γk index X γl` (revocable; `k :=
+    index`, `τp := X`, the guarded record from the one given) through `srvWPins` (`lessorWs_of_pin`), `True` otherwise.
+  - mvccfull passes `Ws := fun _ _ => True`.
+- **¬leasesNoExpiry consumers:** unchanged (`promoStartK`'s guard is the T2 text's; no new consumer).
+- **Status:** walk clean; written (pg86), WIP red at `LessorTimeTie.lean:2089`, `:2321` (`notes/lease-stage-b.md` pg86).
+- **Decision:** approved, E #84 7616100597, subject to a clean walk (clean).

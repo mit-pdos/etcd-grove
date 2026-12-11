@@ -4939,3 +4939,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean`, under `iintro %hS3`, stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg86 (2026-12-11, promise ghost session 86: S9, W4 (the lessor's start pin `Ws`) written; WIP, red; branch `lease-promise-ghost-s9-wip/2026-12-11`)
+
+- **Rulings recorded:** E's W4 (#84 7616100597) in ledger pg83's decision line; E's G1 on pg85 (#84 7616416261: `Grant.spec`
+  takes `realTimeLb τ0`, the `Wg` payload names it) in ledger pg85's decision line (not applied).
+- **Walk** (`tmp/pg86/walk.sh`, `tmp/pg24/tcb.json`, by full name): `lease.lessorTimePins` 0, `lease.NewLessor.spec` 0,
+  `lease.newLessor.spec` 0, `srvWPins` 0, `lease.wvPred` 0, `lease.lessorTtlPin` 0; `lease.lessorTimeInv` 21,
+  `lease.LessorTimeNames` 24, all premise side (through `inv lessorTimeN` in `lessorRdInv`, from pres: `srvLessorRd`,
+  `isServerReadM`, `mvcc.isStore`, `kvInv`/`isServerReqM`; `etcd_noRefusal`'s `isServerReqM` left of its `⊢`). Clean.
+- **Texts:** ledger pg86 (approved subject to the walk). A pin of its own (`LessorTimeNames.ws`, the `Wt` pattern), not a
+  fourth `wvPred` index: `Renew.spec`'s `lessorWv γl k [id] ε` at an existential `k` and `renewWit_of_pins` would break
+  at `k = 3`.
+- **Written (all of step 3's list):** `LessorTimeNames.ws` (+ instances); `lessorWs`, `lessorStartPin`, `lessorWs_of_pin`,
+  `lessorWs_pin` (`InvLessor.lean`); `lessorTimeInv`'s last conjunct `[∗map] ε ↦ _S ∈ Es, lessorWs γl ε`, threaded through
+  every opening (`Hwss`) in `LessorTimeTie`/`LessorTimeAppend`; the three `Es` inserts (`lessorTimeMuP_finish`,
+  `lessorTimeMuQ_finish0` with `epochRec … -∗ lessorWs`, `lessorTimeMu_start` with `epochStart … -∗ lessorWs`: it has no
+  `epochRec` in scope, an unused lemma); `epochRec_ws`, `epochStart_ws`; `promote_finishQ`/`promote_finish0` and
+  `Promote.spec`'s pre `□ (∀ τs ms D, epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl n)`; `lessorOk` the same,
+  `LessorOk.lean` forwards; `NewLessor.spec`/`specAt`, `newLessor.spec`/`specAt` binder `Ws`, post `lessorStartPin γl Ws`,
+  `NewLessorAlloc` allocates it; `promoStartK`, `srvWls`, `srvWPins`' last conjunct (`LeaseTimeGhost.lean`),
+  `srvWPins_promoStart` (`InvApplier.lean`); `leasePromote` gives it from the spend's `promoRecK` (`Hsp` gains `⌜¬ rev⌝ ∨
+  promoRecK`); `NewServer`/`NewServerR` pass `srvWls`, bind `#HlsPin`; destructurings fixed in `renewWit_of_pins`,
+  `InvApplier.lean:1133`, `SnapApplyWalk.lean:827`; mvccfull `Ws := True`.
+- **Build:** VM narrow (`tmp/pg44/pg86-n1.log`): **red**, first errors in `LessorTimeTie.lean` (the rest not checked):
+  `LessorTimeTie.lean:2089:64` `icases: invalid hypothesis Hwss` (in the new `epochRec_ws`: after
+  `ihave Hwss := Hwacc $$ []` there is no `Hwss`; give the accessor its element, `Hwacc $$ [Hw1]` or `$$ Hw1`, as
+  `LessorTimeTie.lean:1322`'s pattern does for a non-persistent one); `LessorTimeTie.lean:2321:6` `iapply: cannot apply
+  [∗map] … Std.insert Sl …` (the `Sl.insert` site, ~2265 before the edit: the goal's tail is now `Sl-map ∗ Ws-map`, so
+  `isplitr`/`isplitl [Hwss]` before the `iapply (BigSepM.bigSepM_insert …)` for the seals, `iframe Hwss` after). Cone and
+  tier check not run (red).
+- **Next:** fix the two errors, rebuild narrow (`tmp/pg44/b.sh` with the targets of `pg86-n1.log`), then the cone
+  (`tmp/pg45/cone.sh`, base `04803af753`), `etc/tier-check.py --check`, fast-forward `lease-promise-ghost/2026-12-10`,
+  delete the WIP. Then the revoke path (`Expired`'s `epochStart` → `epochStart_ws` → `lessorWs_pin` at `srvWPins` →
+  `promoStartK` → `closeOkK_of_seal`'s older arm), G1 for `hgr`, `hinc`, `D = γk.lt.D`, the mint at the proposal.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.

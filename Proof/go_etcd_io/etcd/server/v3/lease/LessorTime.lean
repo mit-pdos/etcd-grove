@@ -114,6 +114,9 @@ structure LessorTimeNames where
   fz : GName
   /-- (#90 pg53, S8c) the TTL pin: a saved predicate over `(γl, id, t)` (`ttlRec`). -/
   wt : GName
+  /-- (#90 pg86, W4; coordinator-E #84 7616100597) the epochs' start pin: a saved predicate over `(γl, ε)`
+  (`lessorWs`), recorded per started epoch. -/
+  ws : GName
 
 /-! ### Histories -/
 
@@ -990,13 +993,14 @@ instance XEntry.countable : Pos.Countable XEntry :=
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
 
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
-  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
+  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
+      p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
-  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz, a.wt)) =
-      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz, b.wt)))
+  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz, a.wt, a.ws)) =
+      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz, b.wt, b.ws)))
     (by cases a; cases b; simp [and_assoc])
 
 end lease

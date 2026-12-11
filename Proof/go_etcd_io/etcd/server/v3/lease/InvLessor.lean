@@ -810,6 +810,16 @@ def ttlRec (γl : GName) (id : w64) (t : Int) : IProp GF :=
 instance ttlRec_persistent (γl : GName) (id : w64) (t : Int) : Persistent (ttlRec (GF := GF) γl id t) := by
   unfold ttlRec; infer_instance
 
+/-- (#90 pg86, W4; coordinator-E #84 7616100597, ledger pg86) **The lessor `γl`'s start pin holds of the epoch `ε`**
+(persistent): what the creator's `Ws` says of a started epoch, recorded with every start (`lessorTimeInv`'s last
+conjunct), as `ttlRec` is the TTL pin's. -/
+def lessorWs (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (Φ : GName × Nat → IProp GF), lessorPinT γl γt ∗
+    savedPredOwn γt.ws DFrac.discard Φ ∗ □ Φ (γl, ε))
+
+instance lessorWs_persistent (γl : GName) (ε : Nat) : Persistent (lessorWs (GF := GF) γl ε) := by
+  unfold lessorWs; infer_instance
+
 /-- **The snapshot `σ`'s TTLs are its leases' `ttl` fields** (the lease-expiry plan's R5,
 2026-11-04; persistent): it has a TTL exactly for its live ids, and each live lease's `ttl` field
 holds it, read-only (`Grant` and `Recover` write the field before the lease enters the map, nothing
@@ -1056,6 +1066,16 @@ instance lessorTtlPin_persistent (γl : GName) (Wt : GName → w64 → Int → I
     Persistent (lessorTtlPin (GF := GF) γl Wt) := by
   unfold lessorTtlPin; infer_instance
 
+/-- (#90 pg86, W4; coordinator-E #84 7616100597, ledger pg86) **The lessor `γl`'s start pin is `Ws`** (persistent;
+`NewLessor` pins it): every started epoch `ε` carries `Ws γl ε` (`lessorWs`). -/
+def lessorStartPin (γl : GName) (Ws : GName → Nat → IProp GF) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗
+    savedPredOwn γt.ws DFrac.discard (fun a : GName × Nat => Ws a.1 a.2))
+
+instance lessorStartPin_persistent (γl : GName) (Ws : GName → Nat → IProp GF) :
+    Persistent (lessorStartPin (GF := GF) γl Ws) := by
+  unfold lessorStartPin; infer_instance
+
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
 (as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading
 `y` of the boot bounds the entry's `E` (`entry_reach_le`: `x.E ≤ max τ_a τ_y`, whichever came first). -/
@@ -1185,7 +1205,8 @@ minter, holding a reader's share, refutes the freeze). (#90 r11 item 1) The star
 epoch's element (`lessorTimeMuT_bump`). (#90 r26) A seal of a `.promote` entry is of an epoch whose start is
 recorded (`Es`): `Promote` records its epoch's start only at its end, under the write lock, so its second
 `.promote` append to a lease (the piled refresh, `lessorTimeMuQ_repromote`) refutes a seal of the first. (#90 r28) Each seal's persistent element `k ↪[γt.sl]□ x`
-is kept beside it, so that a reader finding its segment already sealed returns that seal (`Expired`'s post). -/
+is kept beside it, so that a reader finding its segment already sealed returns that seal (`Expired`'s post). (#90 pg86,
+W4, ledger pg86) Every recorded start carries the creator's start pin's fact (`lessorWs`), last. -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat × Nat) XEntry) (Ee : GMap Nat Unit)
       (Es : GMap Nat (Rat × Int × Int)) (f : Option w64),
@@ -1195,7 +1216,8 @@ def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
       ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h ∧ fzOk f id h (fun ε n => Sl.lookup (id, ε, n))⌝) ∗
     ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x →
       (H.lookup k.1).isSome ∧ (x.kind = .promote → (Es.lookup k.2.1).isSome)⌝ ∗
-    ([∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝))
+    ([∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝) ∗
+    ([∗map] ε ↦ _S ∈ Es, lessorWs γl ε))
 
 /-- The words of an expiry the time ghost records (`xe`): its wall and monotonic words, what `IsZero`, `hasMono`
 and `ext'` read (milestone 2d). -/
@@ -2797,6 +2819,35 @@ theorem ttlRec_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id :
   subst E
   ihave #Hag := saved_pred_agree γt.wt DFrac.discard DFrac.discard Φ
     (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2) (γl, id, t) $$ Hs' Hs
+  inext
+  ihave #Hiff := internalEq_iff _ _ $$ Hag
+  iintro !>
+  icases Hiff with ⟨Hto, -⟩
+  iapply Hto $$ HΦ
+
+/-- (#90 pg86, W4) **A start record from the pin**: what the pin `Ws` holds of `(γl, ε)` is a record. -/
+theorem lessorWs_of_pin (γl : GName) (Ws : GName → Nat → IProp GF) (ε : Nat) :
+    lessorStartPin (GF := GF) γl Ws ∗ □ Ws γl ε ⊢ lessorWs γl ε := by
+  iintro ⟨#Hp, #HW⟩
+  iunfold lessorStartPin at Hp
+  icases Hp with ⟨%γt, #HpT, #Hs⟩
+  iunfold lessorWs
+  iexists γt, (fun a : GName × Nat => Ws a.1 a.2)
+  iframe HpT Hs
+  iexact HW
+
+/-- (#90 pg86, W4) **A start record meets the pin**, after a step (the saved predicates agree under a later). -/
+theorem lessorWs_pin (γl : GName) (Ws : GName → Nat → IProp GF) (ε : Nat) :
+    lessorStartPin (GF := GF) γl Ws ∗ lessorWs γl ε ⊢ ▷ □ Ws γl ε := by
+  iintro ⟨#Hp, #Hr⟩
+  iunfold lessorStartPin at Hp
+  iunfold lessorWs at Hr
+  icases Hp with ⟨%γt, #HpT, #Hs⟩
+  icases Hr with ⟨%γt', %Φ, #HpT', #Hs', #HΦ⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$HpT $HpT']
+  subst E
+  ihave #Hag := saved_pred_agree γt.ws DFrac.discard DFrac.discard Φ
+    (fun a : GName × Nat => Ws a.1 a.2) (γl, ε) $$ Hs' Hs
   inext
   ihave #Hiff := internalEq_iff _ _ $$ Hag
   iintro !>

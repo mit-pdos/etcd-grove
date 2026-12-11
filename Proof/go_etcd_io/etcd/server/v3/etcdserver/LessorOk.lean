@@ -93,7 +93,7 @@ theorem lessorOk_of_lessorInv
   · ipureintro; rfl
   isplitr
   · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
-    iintro !> %d %γe %ε %n %q %L %X %Φ !> ⟨Htt, Hep, %Hεn, %Hd0, HLL, #HWp, #HX⟩ HΦ
+    iintro !> %d %γe %ε %n %q %L %X %Φ !> ⟨Htt, Hep, %Hεn, %Hd0, HLL, #HWp, #HX, #HWs⟩ HΦ
     iunfold lessorEpoch at Hep
     icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
     have hlp : lp' = lp := by

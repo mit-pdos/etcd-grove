@@ -824,7 +824,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (#90 pg66, S8c's (B), ledger pg65 (R1)) the records' TTL records, from the server's TTL pin (`srvWPins`'s) and
   -- `srvWlt` of each record at the cluster's minimum, the lessor's cell's
   ihave #HpinsE2 := HpinsE
-  icases HpinsE2 with ⟨-, #HtpE⟩
+  icases HpinsE2 with ⟨-, #HtpE, -⟩
   ihave #HTtlR : □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
       lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
       lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL mt tr))) $$ []
