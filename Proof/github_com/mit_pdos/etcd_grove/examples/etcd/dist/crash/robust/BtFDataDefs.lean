@@ -202,13 +202,13 @@ theorem btfKeep_lit : btfKeep.law (GF := GF) btfR0lit btfRlit := by
 theorem dataCodeFx_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
     dataCodeFx0 (GF := GF) c g d x ⊢ dataCodeFo (GF := GF) c g d := by
   unfold dataCodeFx0 dataCodeFo
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, -, Hr⟩
   iframe Ha
   iexists jd, J, i0
   iframe Hv Hp Hc Hk
   iexists x
   iframe Hr
-  ipureintro; exact hx.2
+  ipureintro; exact hx
 
 open backend storage in
 /-- (H7-d11 2026-12-09; restated by H7-data2 2026-12-09 at `hNoWal`'s current text, `BootFirstComp.lean`) **`hNoWal`**,
@@ -1606,7 +1606,7 @@ open Fs in
 `btfFx0 R0` and `Fx` `btfFx R`, over code's removal rows (`btfRmRows.law`), `Wu`'s lens (`walUnsavedLensF.law`),
 `removeBackendDurably.spec` and no file-system error (`hne`: the deployment's, `etcdFsNoErr`; it rules out the spec's
 `nil` after an unlink that is not durable, or not done, which only a file-system fault allows). `db` names nothing:
-no unlink, the close at the bound `0` (code's claim writes no `db`, `dataJsTouchOnly`). `db` names a file: the unlink's
+no unlink, the close at `dataCodeFx0`'s committed bound `n` (the claim coherent, `h.next ≤ n`: every entry is kept). `db` names a file: the unlink's
 `osAUnc` (`dataRmAU`), then the close at the sync's bound (`dataCloseRm`); the open's input at `{d with db := none}`. -/
 theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)

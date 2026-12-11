@@ -181,7 +181,7 @@ open Fs in
 `btfFx0 R0` and `Fx` `btfFx R`, over code's removal rows (`btfRmRows.law`), `Wu`'s lens (`walUnsavedLensF.law`),
 `removeBackendDurably.spec` and no file-system error (`hne`: the deployment's, `etcdFsNoErr`; it rules out the spec's
 `nil` after an unlink that is not durable, or not done, which only a file-system fault allows). `db` names nothing:
-no unlink, the close at the bound `0` (code's claim writes no `db`, `dataJsTouchOnly`). `db` names a file: the unlink's
+no unlink, the close at `dataCodeFx0`'s committed bound `n` (the claim coherent, `h.next ≤ n`). `db` names a file: the unlink's
 `osAUnc` (`dataRmAU`), then the close at the sync's bound (`dataCloseRm`); the open's input at `{d with db := none}`. -/
 theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)

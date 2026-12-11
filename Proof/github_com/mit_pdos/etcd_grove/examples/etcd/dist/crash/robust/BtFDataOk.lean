@@ -12,10 +12,14 @@ data side's laws at `btfDataC P` (`BtFInst.lean`), assembled from the instance's
 - `hOpen`, `hPath`: `btfDataC_hOpen`/`btfDataC_hPath` (bopen's `btfOpenR`/`btfPathR`), `P.R` giving the open's rows
   `btfRowsR`.
 
-Two fields stay hypotheses, in their `BtFData.ok` form at `btfDataC P`:
-- `hFd` (`dataCodeF` to `P.Fd`): `dataCodeF`'s spine arm `dataCodeFS` (a crashed first start's `member/snap`) has no
-  step proved yet (the touch and snapshot laws' spine cases, SCAFFOLD in `DataRep.lean`);
-- `hSS` (the snapshot step `bootstrapSnapshot`): hSS's (hss3), which also supplies `btfOpenE` in `Fx0`.
+- `hSS` (the snapshot step `bootstrapSnapshot`): `btfDataC_hSS` over hss7's `dataSnapStepS_fsnM` (`DataSnapLend.lean`),
+  at the concrete rows (`btfDataC_okC`), with the open's inputs `btfOpenE` (with `d.pend = none` and the data
+  directory's fit) from `Fsn`'s rest `E` (P15, held for E: until the open's resources have a source, `E` is a
+  parameter, `hE`).
+
+One field stays a hypothesis, in its `BtFData.ok` form at `btfDataC P`: `hFd` (`dataCodeF` to `P.Fd`): `dataCodeF`'s
+spine arm `dataCodeFS` (a crashed first start's `member/snap`) has no step proved yet at the instance (the touch laws'
+spine cases; hss7's `dataSnapStepSS` is the snapshot step's), and `E` has no source (P15).
 
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
@@ -201,7 +205,7 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
     iexact Hsi
   iapply wp_fupd
   wp_apply (dataSnapStepS_fsnM hBS cfg dc cl g γt d (ghostVar γw (1 : Qp).half w) hdd hfit) $$ [Hc Hγw]
-  · iframe Hpkg Hzl Hos Hab
+  · iframe Hzl Hos Hab
     isplitl [Hc]
     · iunfold dataFsnM
       iframe Hds

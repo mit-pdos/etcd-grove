@@ -64,11 +64,11 @@ def btfFxR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs
 theorem dataCodeFx_oR (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
     dataCodeFx0 (GF := GF) c g d x ⊢ dataCodeFoR (GF := GF) c g d x := by
   unfold dataCodeFx0 dataCodeFoR
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, -, Hr⟩
   iframe Ha
   iexists jd, J, i0
   iframe Hv Hp Hc Hk Hr
-  ipureintro; exact hx.2
+  ipureintro; exact hx
 
 /-- `dataCodeFoR` forgets its row state (`dataCodeFo`). -/
 theorem dataCodeFoR_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
