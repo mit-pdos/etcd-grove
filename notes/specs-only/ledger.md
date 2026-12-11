@@ -36160,3 +36160,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `TopLevelRobustness` statement or `Link` hypothesis names `minTTLCfg` (grep).
 - **Status:** stopped (pg58) before any edit of pg57's items 1-3 (all three need the cell at `E.mt` at `NewServer`).
 - **Decision:** coordinator-E, #84 7608011188: approved (1-3 as written).
+
+## 2026-12-11 pg59 (S8c): `Apply.spec`'s post has no `Outcome` for `grantTTLMt` (stopped at that post)
+
+- **Spec:** pg56 as approved (#84 7607356144): `⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq v3 o t⌝` in `grantPost`,
+  `dispatch.spec` and `Apply.spec`. Spec `apply.uberApplier.Apply.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/uberApplier__Apply.lean:72`). Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found pg59, editing the posts):** `Apply.spec`'s post is over the wrapper's outcome `out : ApplyOut`
+  (`skipped | rejected | dispatched o skip`), not an `Outcome`: its rest is `grantRestA t rq v3 out …`
+  (`GrantRest.lean:30`: `grantRest t rq v3 o` at `.dispatched o _`, the identity otherwise). The approved text
+  `grantTTLMt E.mt rq v3 o t` names an `o` this post does not bind (pg56's text was written from `dispatch.spec`'s
+  post, which has one).
+- **Proposed change (for E):** in `Apply.spec`, `⌜apply.grantTTLOk rq t⌝` becomes
+  ```lean
+  ⌜apply.grantTTLOk rq t ∧ ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝
+  ```
+  (`grantRestA`'s own case split: vacuous at `skipped`/`rejected`, whose `t` `grantRestA` does not use). The proof
+  of `Apply` from `dispatch.spec`'s post: the dispatched arm is `dispatch`'s conjunct, the other arms vacuous.
+- **Polarity:** the post of a spec claims more, as pg56's (no axiom reaches `Apply.spec`: pg57's walk).
+- **Status:** stopped (pg59) before editing `Apply.spec`; `grantPost` and `dispatch.spec` edited on the WIP branch
+  `lease-promise-ghost-s8-wip/2026-12-11` (unbuilt).
+- **Decision:** pending.

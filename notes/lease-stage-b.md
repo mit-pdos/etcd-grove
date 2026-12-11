@@ -4036,3 +4036,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+## pg59 (2026-12-11, promise ghost session 59: pg58 approved and applied; pg57's items in WIP; `Apply.spec` stopped, ledger pg59)
+
+- **Read:** pg58, ledger pg56-pg58. coordinator-E #84 7608011188: pg58 approved (1-3), recorded in ledger pg58's decision
+  line.
+- **The check (before any edit):** `lease.minTTLCfg` reaches no `Spec/**/TopLevelRobustness.lean` statement. Import
+  closure (`tmp/pg59/closure.py`): the etcd/k8s statement files import `LeaseCfgApi` transitively, but `etc/theorem-tcb.py`
+  on `etcd_restart_robust_single_process`, `k8s_safe_nocrash`, `k8s_robust_single_process`, `etcd_kv_safe_nocrash`
+  (`tmp/pg59/tcb/`): `minTTLCfg` in no premise; only in comments of axiom vocabulary. `etcd_robust.spec`'s named
+  definitions (`Deployment`, `BootFacts`, `EtcdEnv`, `ServerStart`, `etcdEnvAssumption`) mention it nowhere (grep:
+  its only non-comment uses are the `NewServer*` specs' premises, `MemberDir.cfgOk` and the proofs' discharges
+  `lease.minTTLCfg_of _ rfl rfl rfl …` at the deployments' 1.5·10^9 ns, which `decide` still proves).
+- **Done (main branch, green):** pg58 1-3 exact: `time.Duration.Seconds_ptr.spec`'s post Perennial's again (fourth
+  conjunct), its proof `exact Hf`; `lease.minTTLCfg` `∧ sint.Z (lease.minTTLOf cfg) < 2 ^ 53` (last), `minTTLCfg_mt`
+  reprojected; `lease.minTTLsecs_eq` (`LeaseCfgApi.lean`, after `minTTLsecs_le`; not used yet); `NewServer`/`NewServerR`
+  pass `minTTLsecs_le` the post's first four conjuncts.
+- **WIP (`lease-promise-ghost-s8-wip/2026-12-11`, unbuilt, red):** pg57 (1) `isApplyLessor le γ mt …` (Grant post
+  `t = grantTTL mt ttl`), `isApplyLessorAny` `∃ mt RO`, `backendOptsOk`/`authIs`/`newAuthApplierV3.spec`/`InvRead`/
+  `InvBuild`/`InvStart`/`ReadOn` at `E.mt`, the `isApplyLessorAny_of` callers; (2) the cell premise in
+  `isApplyLessor_of_lessorInv`, `snap_isApplyLessor` (implicit `mt`), `lessor_apply_contract`; (3) `srvLpFix`'s `E.mt =
+  γk.lt.mt` with `srvLpFix.mt`, the literal environments' `mt := ρ.rd.kv.lt.mt` (`NewServer`, `NewServerR`),
+  `snap_backendOptsOk`'s cell at `ρ.kv.lt.mt`; pg56: `grantPost`, `dispatch.spec` with `grantTTLMt E.mt`, proved in
+  `applierV3backend__LeaseGrant.lean`.
+- **Left:** the cell's source: `srvSnapRO` (at `E.mt`; `srvSnapRO_succ` keeps it by `beSucc`'s `onBe`),
+  `applySnapshot.spec`'s pre at `ρ.kv.lt.mt` (from `srvSnapRO` by `srvLpFix.mt`), `SnapApplyWalk`/`SnapApplyPost`
+  threading, `NewServer`/`NewServerR` from `NewLessor`'s dropped `-` cell (`NewServer.lean:883`, `NewServerR.lean:1007`)
+  by `minTTLsecs_eq`, and the `snap_isApplyLessor` calls (`NewServer.lean:2018`, `NewServerR.lean:2154`) framing it; the
+  `srvSnapRO` destructurings (`InvRun`, `StopShutdown`, `ApplyAllSnap`, `ApplyAllSnapLemmas`, `SnapRO`); `dispatch`'s
+  proofs of `grantTTLMt`; `Apply.spec` (ledger pg59); pg54's five places, `AEnv.mt` in `srvRestAt`, restart consumers.
+- **Stopped (ledger "2026-12-11 pg59 (S8c)", decision pending):** `Apply.spec`'s post binds `out : ApplyOut`, no `o`;
+  proposed `∀ o skip, out = .dispatched o skip → grantTTLMt E.mt rq v3 o t`.
+- **Builds:** VM narrow green (`tmp/pg44/pg59-n1.log`); the cone of the main commit against `94808f06d9`
+  (`tmp/pg44/pg59-c1.log`, 101 leaves, with the temporary `sorry`): green; `etc/tier-check.py --check`: ok (191 known).
+  The WIP is not built (no errors known yet).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
