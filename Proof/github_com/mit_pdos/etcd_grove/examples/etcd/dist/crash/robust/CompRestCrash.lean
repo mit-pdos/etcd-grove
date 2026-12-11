@@ -308,7 +308,7 @@ theorem memberWal_crashTorn (L L' : GooseLocalGS GF) (h : WalH GF) (dir : GoStri
     letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ srvWalKeep (hG := ⟨G, atCtx L⟩) h -∗ WalFs.dirDurable (W := h.W) h.r -∗
       (∃ (i : Nat) (σ : StorContents) (id cid : w64),
-        walFilesK h.toWalA id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) -∗
+        walFilesK h.toWalA id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝ ∗ Perennial.EtcdGrove.Robust.walPreLone h.toWalA) -∗
       walKBU C KBn KBs b' -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.osInv (L := atCtx L') -∗

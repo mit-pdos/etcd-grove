@@ -97,7 +97,7 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
     iframe Hd Hcl
     ipureintro; exact hd
   · unfold walFilesKN
-    icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf⟩
+    icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf, #Hpl⟩
     iexists d
     iframe Hd
     isplitr
@@ -112,7 +112,7 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
     isplitl [Hd]
     · try unfold walFilesKN
       iexists d
-      iframe Hd Hn Hs
+      iframe Hd Hn Hs Hpl
       ipureintro; exact hf
     ipureintro; exact hmd
 

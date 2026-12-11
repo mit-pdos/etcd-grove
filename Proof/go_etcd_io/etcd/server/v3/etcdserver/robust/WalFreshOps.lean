@@ -114,7 +114,7 @@ theorem walRestAt_raiseM (a : WalA GF) (γnm : GName) (i : Nat) (w : WalAbs) (E 
   rotate_left
   · exfalso; obtain ⟨md', h⟩ := hw; cases h
   simp only [walRestAt, walNilAt]
-  iintro ⟨#Hai, Hnc, #Hmi, %hm, (⟨%d, Hd, #Hcl, %hd⟩ | ⟨%σ, %id, %cid, Hk, %hmd⟩)⟩
+  iintro ⟨#Hai, Hnc, #Hmi, %hm, (⟨%d, Hd, #Hcl, %hd⟩ | ⟨%σ, %id, %cid, Hk, %hmd, #Hpl⟩)⟩
   · iunfold walAreaInv at Hai
     icases Hai with ⟨#Hinv, -⟩
     iunfold walMintedAt at Hmi
@@ -134,7 +134,7 @@ theorem walRestAt_raiseM (a : WalA GF) (γnm : GName) (i : Nat) (w : WalAbs) (E 
     iframe Hcl
     ipureintro; exact ⟨hd.1, hd.2, rfl⟩
   · imod walFilesK_raise a id cid i σ E hE $$ [Hai Hnc Hk] with ⟨Hnc, Hk⟩
-    · iframe Hai Hnc Hk
+    · iframe Hai Hnc Hk Hpl
     imodintro
     iframe Hnc
     iright
@@ -616,7 +616,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         iexact Hd
     · subst hm
       unfold walFilesKN
-      icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf⟩
+      icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf, #Hpl⟩
       isplitr
       · ipureintro; exact Or.inr ⟨md, rfl⟩
       iexists some d
@@ -630,7 +630,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         isplitl [Hd]
         · try unfold walFilesKN
           iexists d
-          iframe Hn Hs
+          iframe Hn Hs Hpl
           isplitl [Hd]
           · iunfold WalFs.walDiskAtI; iexact Hd
           ipureintro; exact hf
@@ -653,7 +653,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         isplitl [Hd]
         · try unfold walFilesKN
           iexists d
-          iframe Hn Hs
+          iframe Hn Hs Hpl
           isplitl [Hd]
           · iunfold WalFs.walDiskAtI; iexact Hd
           ipureintro; exact hf
@@ -673,7 +673,7 @@ theorem walRestDN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
   · simp only [walRestDN]
     iintro ⟨%hm, %σ, %id, %cid, Hk, %hmd⟩
     unfold walFilesKN
-    icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf⟩
+    icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf, #Hpl⟩
     iexists d
     iframe Hd
     isplitr
@@ -688,7 +688,7 @@ theorem walRestDN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     isplitl [Hd]
     · try unfold walFilesKN
       iexists d
-      iframe Hd Hn Hs
+      iframe Hd Hn Hs Hpl
       ipureintro; exact hf
     ipureintro; exact hmd
   · simp only [walRestDN]; iintro H; iexfalso; iexact H
@@ -1584,7 +1584,7 @@ theorem walRestAtN_viewH (a : WalA GF) (i : Nat) (w : WalAbs) :
       · iunfold WalFs.walDiskAtI; iexact Hd
       ipureintro; exact hd
     · unfold walFilesKN
-      icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+      icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf, #Hpl⟩
       iexists some d
       iunfold WalFs.walDiskAtI at Hd
       isplitl [Hd]
@@ -1602,7 +1602,7 @@ theorem walRestAtN_viewH (a : WalA GF) (i : Nat) (w : WalAbs) :
       · iexists d
         isplitl [Hd]
         · iunfold WalFs.walDiskAtI; iexact Hd
-        iframe Hn Hsy
+        iframe Hn Hsy Hpl
         ipureintro; exact hf
       ipureintro; exact hmd
   · simp only [walRestAtN]; iintro H; iexfalso; iexact H

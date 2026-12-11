@@ -213,7 +213,7 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
       · iexact Hc
       iexact Ht
     unfold walFilesKN
-    icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+    icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf, #Hpl⟩
     iexists id, cid, σ, d
     isplitl [Hd]
     · iexact Hd
@@ -223,7 +223,7 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
     isplitl [Hd' Hback]
     · iapply Hback $$ %σ %id %cid [Hd'] %hmd
       iexists d'
-      iframe Hd' Hn Hsy
+      iframe Hd' Hn Hsy Hpl
       ipureintro; exact ⟨hf'.1, hf'.2.1, hf'.2.2.1, hf'.2.2.2.1.trans hf.2.2.2⟩
     isplitl [Hm]
     · iexact Hm

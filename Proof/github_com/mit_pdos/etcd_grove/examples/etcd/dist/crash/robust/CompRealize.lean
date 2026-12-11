@@ -588,27 +588,28 @@ def walRepCF (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) : 
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ ((WalFs.walNamed a.dir i ∗ walKBU C KBn KBs b) ∨
             (⌜phaseOk C .none b⌝ ∗ KBn))) ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗
-          ⌜md = walMetaEnc id cid⌝ ∗ walKBU C KBn KBs b)))
+          ⌜md = walMetaEnc id cid⌝ ∗ walKBU C KBn KBs b ∗ Perennial.EtcdGrove.Robust.walPreLone a)))
   | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
 
 /-- (Area D) **A torn blank WAL's closed files cross a crash into `walRepCF`'s right disjunct**, at any backend phase
-`b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash`. -/
+`b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash_pre` (with `walPreLone`). -/
 theorem walRepCF_torn_crash (C : CoupleCtx) (KBn KBs : IProp GF) (b' : DbFresh) (a : WalA GF) (W' : WalFs.WalGS GF)
     (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝ ∗
+        Perennial.EtcdGrove.Robust.walPreLone a) ∗
       walKBU C KBn KBs b' ⊢
       walRepCF C KBn KBs b' { a with W := W' } (.made md [] 0) := by
   iintro ⟨Hc, Hf, HK⟩
-  ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash a W' md $$ [Hc Hf]
+  ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash_pre a W' md $$ [Hc Hf]
   · iframe Hc Hf
   simp only [walRepCF]
   isplitr
   · ipureintro; trivial
   iright
-  icases H with ⟨%i, %σ, %id, %cid, Hk, %hmd⟩
+  icases H with ⟨%i, %σ, %id, %cid, Hk, %hmd, #Hpl⟩
   iexists i, σ, id, cid
-  iframe Hk HK
+  iframe Hk HK Hpl
   ipureintro; exact hmd
 
 /-- `walRepC .none` is a `walRepCF … .none` (`walNoneT`'s first two disjuncts), with the unshot witness. -/

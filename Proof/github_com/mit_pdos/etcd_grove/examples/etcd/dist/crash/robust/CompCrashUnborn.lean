@@ -193,7 +193,7 @@ def compRowU (h : WalH GF) : IProp GF :=
         (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i)))) ∨
     (∃ md : WalMeta, WalFs.dirDurable (W := h.W) h.r ∗
       ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK h.toWalA id cid i σ [] false ∗
-        ⌜md = walMetaEnc id cid⌝))
+        ⌜md = walMetaEnc id cid⌝ ∗ Perennial.EtcdGrove.Robust.walPreLone h.toWalA))
 
 /-- (hKBnone (C′), 2026-12-10) **A crash-made WAL row with the lineage witness**: at an unsaved phase, the WAL at
 rest at every backend phase (the shot side inside); or under `Pn`, the unshot witness, which the WAL at rest takes back
@@ -225,7 +225,7 @@ def compRowUN (h : WalH GF) : IProp GF :=
         (⌜true = false⌝ ∨ (⌜true = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i)))) ∨
     (∃ md : WalMeta, WalFs.dirDurable (W := h.W) h.r ∗
       ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK h.toWalA id cid i σ [] false ∗
-        ⌜md = walMetaEnc id cid⌝))
+        ⌜md = walMetaEnc id cid⌝ ∗ Perennial.EtcdGrove.Robust.walPreLone h.toWalA))
 
 /-- (F12 T6, F2) **`compRowOut` with the `.none` outcome under `Pn`** (`compCrash_unbornF`'s data-crash output: `Pn` the
 backend's `phaseOk C .none b`, or `False` from a named row). -/

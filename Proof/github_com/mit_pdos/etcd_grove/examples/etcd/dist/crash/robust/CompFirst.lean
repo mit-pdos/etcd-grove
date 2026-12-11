@@ -124,7 +124,7 @@ theorem walRepCF_boot (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : Wa
     · ipureintro; rintro ⟨md, h⟩; cases h
     iright; iexact HKn
   · simp only [walRepCF]
-    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hd, (⟨#Hn, HK⟩ | ⟨%hp, HKn⟩)⟩ | ⟨%i, %σ, %id, %cid, Hk, %hmd, HK⟩)⟩
+    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hd, (⟨#Hn, HK⟩ | ⟨%hp, HKn⟩)⟩ | ⟨%i, %σ, %id, %cid, Hk, %hmd, HK, #Hpl⟩)⟩
     · ihave Hr : iprop(Perennial.EtcdGrove.Robust.walRestAt a i (.made md [] m)) $$ [Hd]
       · simp only [Perennial.EtcdGrove.Robust.walRestAt, Perennial.EtcdGrove.Robust.walNilAt]
         isplitr
@@ -177,7 +177,7 @@ theorem walRepCF_boot (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : Wa
         · ipureintro; exact hm
         iright
         iexists σ, id, cid
-        iframe Hk
+        iframe Hk Hpl
         ipureintro; exact hmd
       unfold walKBU
       icases HK with (HKs | ⟨%hp, HKn⟩)
