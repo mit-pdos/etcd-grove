@@ -887,6 +887,7 @@ def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF
     backendHoU := backendHoU c img
     snapU := snapU c img
     openCertU := openCertU p.cl
+    cl := p.cl
     finU := finU p
     M := dataMU }
 
