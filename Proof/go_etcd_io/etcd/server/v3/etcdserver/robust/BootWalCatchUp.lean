@@ -527,6 +527,12 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [MemStorReg GF]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
+variable [walpb_sem : go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
+variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 
 /-- (4(b) A4, G7) **Catch-up's final hard state's term certifies the backend's index**: `catchUpHS`'s term is the
 ahead raft term `rt` (certified, `□ srvRtCert cl i rt`), the backend's entry term `t` (then `t = rt`: a committed
@@ -562,6 +568,264 @@ theorem catchUp_termCert (cl : Cluster) (σ : StorContents) (i t rt : w64) (hc :
       imodintro; iexact Hc
     · rw [show (catchUpHS σ.hs i t rt).Term' = σ.hs.Term' by unfold catchUpHS; simp [h1, h2]]
       imodintro; iintro !>; iapply Hσ; ipureintro; omega
+
+/-- `catchUpRes`'s hard state is `catchUpHS`'s. -/
+theorem catchUpRes_hs (σ : StorContents) (Hs : WalHist) (ci t rt : w64) (cs : ConfStateM) (al : Bool) :
+    (catchUpRes σ Hs ci t rt cs al).1.hs = catchUpHS σ.hs ci t rt := by
+  unfold catchUpRes; split <;> rfl
+
+open Robust in
+include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
+/-- (4(b) A4, sweep19 G8) **The ahead instance of `bootRestartG.walMid`** (the store's, `σ.commit < i`): A1's
+`bootstrapWALFromSnapshot.wp_filesLentA` over the store's lens (`bootRestartG.lensA_storeR` at the kept backend's names
+`(γA, d)`), the backend lent to catch-up's read and given back pooled (`bootBackendNewMIn_lend`), the meta view
+through the boot window (`bootLend`) with its raft-term reads certified (`metaRkOk_rkCert`), the read pinned to the
+contract's `(i, t)` (`pureMeta_readCIAU_eq`), and `SetRaftTerm`'s raise certified at catch-up's final term
+(`catchUp_termCert`). Code's witness carries the caller's `Kw`: its state at the restart history, the hook, the
+slot's quarter of `γhw2`, the cluster and the backend's pair. -/
+theorem bootRestartG.walMid_ahead (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
+    (hC : bootRestartG.callees (GF := GF) (hG := hG)) [inj : go.BasicIntoValInj]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw γhw2 γnm γds : GName)
+    (tok : IProp GF) [Timeless tok]
+    (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
+    (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
+    (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') (hdne : a.dir ≠ [])
+    (cl : Cluster) (N : Nat) (i : w64) (D : backend.Data) (Qa : WalHist → IProp GF)
+    (hHf : ∃ d, walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d) (hi : uint.nat i ≤ 2 ^ 61 - 1)
+    (hX2 : ∀ (Hs2 : WalHist) (c2 : StorContents) (H2 : List StorContents),
+      (∃ (rt : w64) (cs : ConfStateM) (al : Bool), Hs2 = (catchUpRes σ o.Hs i (metaTermOf D) rt cs al).2) →
+      ¬ catchUpInLogσ σ (uint.nat i) (metaTermOf D) → c2 :: H2 = walReadsOf Hs2 →
+      X o.drop.w ⊢ X (o.closedAt md Hs2 c2 H2).w)
+    (hDm : ∀ (bk : GMap GoString backend.BktData) (keys : List w64), membership.membersDecode bk →
+      (D.lookup go!"members").getD ∅ = (bk.lookup go!"members").getD ∅ →
+      (∀ k, k ∈ keys ↔ ((membership.membersOfBk bk).1 !! k).isSome) → keys.Nodup → keys.length < 2 ^ 32)
+    (hbkF : ∀ d : mvcc.KBReal, membership.membersDecode (backend.rbData d.P D) ∧
+      (membership.membersOfBk (backend.rbData d.P D)).1 ≠ ∅)
+    (i0 : Fs.Ino) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (hF : cfg.ForceNewCluster' = false) (hU : cfg.UnsafeNoFsync' = false) (hDD : cfg.DataDir'.length < 2 ^ 60)
+    (hb0 : σ.b = 0 → σ.base.term' = W64 0) (hahead : σ.commit < uint.nat i)
+    (hT : threadBound GF ≤ backend.rdPoolN) :
+    bootRestartG.walMid (GF := GF) (hG := hG) cfg cl N i D σ o.Hs
+      iprop(walRWQ γw γk γhw γhw2 o ∗
+        (Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i (metaTermOf D) D Qa ∗ walHdlQ γhw2 ∗
+          isCluster cl srvClusterN ∗ srvCIPair cl i (metaTermOf D)))
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+        walAreaInv a) a o.ic.1 o.ic.2 i0 Lk Ir
+      (catchUpRel σ o.Hs i (metaTermOf D) D) (catchUpPostH a X γw γk γhw γhw2 γnm γds tok o md Qa) := by
+  intro bkl bk co qp γA cil d hm0 hbD
+  iintro %Φ ⟨#Hpkg, #Hzlg, #HrtC, Hbk, Hsnap, ⟨Hw, HQa, #Hhook, Hq2, #HisC, #Hpair⟩, #HSl, Hfh, Harea, Hrows,
+    #HmR, Hnew, Htok⟩ HΦ
+  icases HSl with ⟨#Hst, #Hai⟩
+  icases walAreaHeld_facts a qp $$ Harea with ⟨Harea, %har⟩
+  obtain ⟨hia, hca, hpf⟩ := har
+  have hi0 : γA.m0.1 ≠ W64 0 := by
+    rw [hm0]; intro h; simp only at h; subst h; simp at hahead
+  iunfold bootBackendRowsRX at Hrows
+  iNamed Hrows
+  icases Hthr with ⟨%k, Hat, %hk, #Hsup⟩
+  have hs : bootWinSt γA ⟨k, γA.m0.1, W64 0, false⟩ := ⟨rfl, hk.symm⟩
+  obtain ⟨hbe, -, -, -, -, -, -, -, -, -, -, hmb, hmrb, -⟩ := id Hbe
+  -- the meta view: the boot window's, its raft-term reads certified
+  iunfold bootMetaAtR at HmR
+  icases HmR with ⟨-, #HmbR⟩
+  ihave #HL := bootLend (Lk := Lk) γA ⟨k, γA.m0.1, W64 0, false⟩ hs $$ Hcons
+  ihave #Hmb := isMetaBackend_gate bk.be' (⊤ \ ↑applyN) (pureMeta γA.m0) (bootView γA)
+    (metaSlot d.γB d.P d.be) iprop(token γA.pend ∗ metaSlot d.γB d.P d.be)
+    (applyThread γA ⟨k, γA.m0.1, W64 0, false⟩) $$ HL HmbR
+  ihave #Hmb2 := isMetaBackend_monoR bk.be' (⊤ \ ↑applyN) (pureMeta γA.m0)
+    iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+    iprop(iprop(token γA.pend ∗ metaSlot d.γB d.P d.be) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+    (rkBootView cl γA) (rkCert cl) $$ [] Hmb
+  · iintro !> %x Hx
+    iunfold rkBootView at Hx
+    iapply metaRkOk_rkCert $$ Hx
+  ihave #Hrd := pureMeta_readCIAU_eq (GF := GF) γA.m0 hi0 (⊤ \ ↑applyN)
+  -- the backend lent to catch-up's read
+  imod bootBackendNewMIn_lend hT ⊤ cl N γA d D (some i0) Ir bk.be'
+    ⟨hbe, (hbkF d).1, (hbkF d).2, hmb, hmrb, rbData_members d D⟩ $$ [Hnew Htok] with ⟨HKrB, Hslot, Hback⟩
+  · iframe Hnew Htok
+  -- the store's lens at the kept backend's names
+  obtain ⟨hL, hLP⟩ : ∃ hL : bootRestartG.lensA (GF := GF) (hG := hG) walStoreN (walRWQ γw γk γhw γhw2)
+      (walClosedRowsX a X) (fun _ => iprop(True))
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+        walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md))
+      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i (metaTermOf D) D Qa ∗ walHdlQ γhw2 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a)
+      (catchUpBkAt D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
+        (backend.rbData d.P D))
+      (rkCert cl) (fun m => iprop(⌜m = γA.m0⌝)),
+      hL.PostWA = catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i (metaTermOf D) D Qa := ⟨bootRestartG.lensA_storeR hStep hC cfg a X hX γw γk γhw γhw2 γnm γds tok o σ md c H m ho hdr hσ hc hrf
+    hdir cl i (metaTermOf D) D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
+    (backend.rbData d.P D) Qa (fun m => iprop(⌜m = γA.m0⌝)) (rkCert cl)
+    (fun m => by iintro %h; ipureintro; rw [h, hm0])
+    (fun ci rt => by
+      change iprop(⌜rt ≠ W64 0⌝ ∗ srvRtCert cl ci rt) ⊢ _
+      iintro ⟨%h, #Hc⟩; imodintro; iframe Hc; ipureintro; exact h)
+    hHf hi ⟨hia, hca, hpf⟩ hdne hX2 hDm, rfl⟩
+  iapply wp_fupd
+  wp_apply (bootstrapWALFromSnapshot.wp_filesLentA hC walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X)
+      (fun _ => iprop(True))
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+        walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md))
+      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i (metaTermOf D) D Qa ∗ walHdlQ γhw2 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a)
+      (catchUpBkAt D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
+        (backend.rbData d.P D))
+      (rkCert cl) (fun m => iprop(⌜m = γA.m0⌝)) hL cfg bkl (DFrac.own 1) bk (DFrac.own 1)
+      (some ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) qp (⊤ \ ↑applyN)
+      (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+      iprop(iprop(token γA.pend ∗ metaSlot d.γB d.P d.be) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+      cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) iprop(True) hF hU hdir hdne hia hca hpf Hci rfl hrf)
+    $$ [Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt HKrB HQa Hq2]
+    as %bwl %err Hp
+  · simp only [snapOptCC]
+    iframe Hbk Hsnap Hfh Hw Harea Hzlg HisCI Hrt HKrB
+    isplitr
+    · iframe Hst Hai
+    isplitr
+    · iexact Hmb2
+    isplitl [Hslot Hat]
+    · iframe Hslot Hat
+    isplitr
+    · iintro !>; iexact Hrd
+    isplitr
+    · iintro !> %_ _ _; ipureintro; exact hDD
+    isplitl [HQa Hq2]
+    · iframe HQa Hhook Hq2 Hpkg Hai
+    -- `SetRaftTerm`'s raise, at catch-up's final term
+    iintro %w %σ' %Hs' HPA HCIr %kk %tt HRT HP
+    icases HCIr with (⟨%mm, %hmm, %hle⟩ | ⟨%ci', %ciT, %rt', %hcf, %hcc⟩)
+    · exfalso
+      rw [hmm, hm0] at hle
+      simp only at hle
+      have : σ.commit = uint.nat σ.hs.Commit' := rfl
+      omega
+    obtain ⟨hci', -, cs0, al0, hres0⟩ := hcc
+    have hσ'c : σ'.hs.Commit' = i := by
+      rw [show σ' = (catchUpRes σ o.Hs ci' ciT rt' cs0 al0).1 from congrArg Prod.fst hres0, catchUpRes_hs,
+        catchUpHS_commit]
+      have := congrArg Prod.fst hcf; rw [hm0] at this; exact this
+    have hne : σ' ≠ σ := by
+      intro he; rw [he] at hσ'c
+      have : σ.commit = uint.nat σ.hs.Commit' := rfl
+      rw [hσ'c] at this; omega
+    rw [hLP]
+    icases catchUpPostWA_facts cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i (metaTermOf D) D Qa w σ' Hs' hne
+      $$ HPA with ⟨⟨%rt, %cs, %al, %hp, #Hc⟩, HPA⟩
+    obtain ⟨hrt, -, hres⟩ := hp
+    have hσ'hs : σ'.hs = catchUpHS σ.hs i (metaTermOf D) rt := by
+      rw [show σ' = (catchUpRes σ o.Hs i (metaTermOf D) rt cs al).1 from congrArg Prod.fst hres, catchUpRes_hs]
+    imod catchUp_termCert cl σ i (metaTermOf D) rt hc hrt $$ [] with #Hcert
+    · iframe HisC Hpair Hc HrtC
+    have hle0 : uint.nat γA.m0.1 ≤ uint.nat i := by rw [hm0]; exact Nat.le_refl _
+    ihave Hrs := srvCIP_raiseBoot (Lk := Lk) cl γA i σ'.hs.Term' hle0 (metaSlot d.γB d.P d.be)
+      ⟨k, γA.m0.1, W64 0, false⟩ $$ Hcons [Hcert]
+    · iright; rw [hσ'hs]; iexact Hcert
+    imod Hrs $$ %kk %tt HRT HP with ⟨HP', HRT, HR⟩
+    imodintro
+    iframe HP' HRT HR HPA
+  icases Hp with (⟨%herr, Hbk, -, ⟨Hslot, -⟩, -, HKrB⟩ |
+    ⟨%herr, %σ', %Hs', %w, %hp, %esl, %sp', %mp, %esL, %ents, %hpure, #HCIr, Hbw, Hbk, Hsnap, Hsn, ⟨Hslot, Hat⟩,
+      Hrt, -, Hfr, Hmp, #Hhs, #Hesl, #Hents, HPA, HKrB⟩)
+  · -- catch-up's error: the backend back, pooled
+    ihave Hb := Hback $$ HKrB Hslot
+    icases Hb with ⟨Hpool, Htok⟩
+    imodintro
+    iapply HΦ
+    iframe Htok
+    ileft
+    iframe Hbk Hpool
+    ipureintro; exact herr
+  -- `nil`: the read is the contract's `(i, t)`, so the continuation point moved
+  icases HCIr with (⟨%mm, %hmm, %hle⟩ | ⟨%ci', %ciT, %rt', %hcf, %hcc⟩)
+  · exfalso
+    rw [hmm, hm0] at hle
+    simp only at hle
+    have : σ.commit = uint.nat σ.hs.Commit' := rfl
+    omega
+  obtain ⟨hents, hsz, d', hfc, -, -⟩ := hpure
+  obtain ⟨-, -, cs0, al0, hres0⟩ := hcc
+  have hσ'c : σ'.hs.Commit' = i := by
+    rw [show σ' = (catchUpRes σ o.Hs ci' ciT rt' cs0 al0).1 from congrArg Prod.fst hres0, catchUpRes_hs,
+      catchUpHS_commit]
+    have := congrArg Prod.fst hcf; rw [hm0] at this; exact this
+  have hne : σ' ≠ σ := by
+    intro he; rw [he] at hσ'c
+    have : σ.commit = uint.nat σ.hs.Commit' := rfl
+    rw [hσ'c] at this; omega
+  rw [hLP]
+  icases catchUpPostWA_facts cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i (metaTermOf D) D Qa w σ' Hs' hne
+    $$ HPA with ⟨⟨%rt, %cs, %al, %hp, #Hc⟩, HPA⟩
+  obtain ⟨hrt, hv3, hres⟩ := hp
+  have hσ'e : σ' = (catchUpRes σ o.Hs i (metaTermOf D) rt cs al).1 := congrArg Prod.fst hres
+  have hσ'hs : σ'.hs = catchUpHS σ.hs i (metaTermOf D) rt := by rw [hσ'e, catchUpRes_hs]
+  imod catchUp_termCert cl σ i (metaTermOf D) rt hc hrt $$ [] with #Hcert
+  · iframe HisC Hpair Hc HrtC
+  have hrd : walRead Hs' = some σ' := hfc.2.1
+  have hrf' : walReadFacts σ' := by rw [hσ'e]; exact (catchUpRes_facts hrf hahead hi).1
+  have hb0' : σ'.b = 0 → σ'.base.term' = W64 0 := by
+    have h1 := hσ'e
+    unfold catchUpRes at h1
+    split at h1
+    · subst h1; exact hb0
+    · subst h1
+      intro hb
+      exfalso
+      simp [StorContents.b] at hb
+      rw [hb] at hahead; simp at hahead
+  ihave HPW := catchUpPostWA_post cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i (metaTermOf D) D Qa w σ' Hs' hne
+    hσ hahead hrd $$ HPA
+  ihave Hb := Hback $$ HKrB Hslot
+  icases Hb with ⟨Hpool, Htok⟩
+  ihave Hez : entsPtsZ true esl DFrac.discard σ'.ents $$ [Hents]
+  · iunfold entsPtsZ
+    iexists esL
+    isplitr
+    · iexact Hesl
+    rw [← hents]
+    iapply walEntsIn_entRZ esL ents hsz $$ Hents
+  ihave Hrt : ciRaftTerm γA.ci σ'.hs.Term' $$ [Hrt]
+  · rw [rtMax_zero_left]; iexact Hrt
+  ihave #Hcert' : (□ srvRtCert cl σ'.hs.Commit' σ'.hs.Term') $$ []
+  · rw [hσ'c, hσ'hs]; iexact Hcert
+  ihave Hsn' : (|==> ∃ co' : Option CSC, snapCCcs sp' ⟨co', some σ'.base.index', some σ'.base.term', []⟩)
+    $$ [Hsnap Hsn]
+  · icases Hsn with (⟨%hsp, %hbase⟩ | Hsn)
+    · subst hsp
+      simp only [snapOptCC]
+      imod ownSnapCC_snapCCcs bk.snapshot' _ $$ Hsnap with Hsnap
+      imodintro
+      iexists co
+      rw [hbase]
+      iexact Hsnap
+    · imodintro; iexact Hsn
+  imod Hsn' with ⟨%co', Hsn'⟩
+  imodintro
+  iapply HΦ
+  iframe Htok
+  iright
+  isplitr
+  · ipureintro; exact herr
+  iexists σ', Hs', w, hp, esl, mp, sp', co'
+  isplitr
+  · ipureintro; exact ⟨Or.inr ⟨hahead, rt, cs, al, hrt, hv3, hres⟩, hrf', hb0'⟩
+  iframe Hbw Hbk Hsn' Hpool Hfr Hmp Hhs Hez HPW
+  isplitl [Hat Hrt Happ Hown HmetaB Hlate Hpath]
+  · iunfold bootBackendRowsRAtX
+    isplitr
+    · ipureintro; exact Hci
+    iframe HisCI HbtEnd Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
+    isplitl [Hat]
+    · iexists k
+      iframe Hat Hsup
+      ipureintro; exact hk
+    isplitr
+    · ipureintro; exact HγB
+    ipureintro; exact Hbe
+  iright; iexact Hcert'
 
 end ahead
 
