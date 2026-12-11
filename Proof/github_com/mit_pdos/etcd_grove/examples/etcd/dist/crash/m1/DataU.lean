@@ -183,7 +183,8 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
       c.dd.length < 4096 ∧ settledBelowU js hs0 n⌝ ∗ osCommitLb n ∗
     (⌜hs = hs0 ∧ a.pend = none⌝ ∨
      ⌜(∃ (i : Ino) (x s : Nat), hs = hs0.log x (rmFileEnt js go!"db" i s)
-        (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝) ∗
+        (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝ ∗
+     ghostVar g.γfin ((1 : Qp).half) ((false, none) : Bool × Option (GName × GName))) ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
     dataSnapDbIdleH hs0 blank a.db ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
@@ -366,6 +367,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
+/-- (D3-9, the data lead's decision 2026-12-11) **`removeBackendDurably`'s window is held by code's call**: the
+body's internal state `a` is the abstract one, or (the window, D2) the body holds half of `Finalize`'s stage at its
+initial value, lent by code's `dataCodePreU` (which holds the whole) for the call's duration and returned at the
+client's commit (`dataFx_finalU`/`dataFirstU_closeRm`). So code holding `isDataStoreU` refutes the window
+(`ghostVar` validity): in Go `removeBackendDurably` returns only after its fsync (`bootstrap.go:304-314`), and no other
+call sees the window. (The spine arm's window, `dataFirstLeftU`'s second history, holds the same half.) No new name. -/
+def dataWinU (g : DataGU) (d : DA) (a : Robust.DataAbs) : IProp GF :=
+  iprop(⌜a = d.toAbs⌝ ∨ ghostVar g.γfin ((1 : Qp).half) ((false, none) : Bool × Option (GName × GName)))
+
+instance dataWinU_timeless (g : DataGU) (d : DA) (a : Robust.DataAbs) : Timeless (dataWinU (GF := GF) g d a) := by
+  unfold dataWinU; infer_instance
+
 /-- **The body at the abstract state `d`, in the sub-state `ph`** (`Robust.dataBodyAt`'s pre-birth arms without the
 overlay; see the file header). In `first` the old ties are at a body-internal state `a`: the abstract state, or
 (D2) `removeBackendDurably`'s window from its unlink to the client's commit, where the abstract `d` is unchanged and the
@@ -378,7 +391,8 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
       ⌜(a = d.toAbs ∨ (d.pend = none ∧ a = ⟨d.db, some ∅⟩)) ∧ dataFirstTie a Dd ∧ dataGoneTie jd cd ms n a ∧
         (w = false → Robust.DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗
       dataDirsFU (c.toN g.R) g.toG w blank jd cd ms n Dd ∗ dataDbFirstFU w (c.toN g.R) g.toG blank jd cd ms n Dd ∗
-      dataSnapsWU (c.toN g.R) g.toG w (Robust.DataSub.snapMade ms) ∗ dataSnapAuthWU c img w ms) ∨
+      dataSnapsWU (c.toN g.R) g.toG w (Robust.DataSub.snapMade ms) ∗ dataSnapAuthWU c img w ms ∗
+      dataWinU g d a) ∨
       dataFirstLeftU c img g d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data),
