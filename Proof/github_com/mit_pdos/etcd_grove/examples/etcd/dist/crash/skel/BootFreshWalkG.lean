@@ -113,8 +113,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
             (bv : bootstrappedRaft) (bkl h ss be : Loc),
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
           ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
-          bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be Lk Ir ∗
-          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir true ∗ D.snapU γd ss ∗
+          bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be Lk Ir cfg ∗
+          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir cfg true ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
           W.walHandleU γw h ∗
           walAbsU γw (1 : Qp).half
@@ -362,7 +362,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir false) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir cfg false) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
@@ -395,7 +395,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir true) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir cfg true) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
