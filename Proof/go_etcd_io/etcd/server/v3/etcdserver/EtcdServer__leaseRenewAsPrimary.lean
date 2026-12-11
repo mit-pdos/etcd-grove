@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Renew
 public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -80,6 +81,15 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   ihave #Hlr' := Hlr
   iunfold srvLessorRd at Hlr'
   icases Hlr' with ⟨%lp, #Hlf, #Hinv⟩
+  -- (#90 pg49) `Renew`'s optional send time and epoch bound: none and `0` (its mint is not used yet)
+  ihave #Hinv2 := Hinv
+  iunfold lease.lessorInv at Hinv2
+  icases Hinv2 with ⟨-, -, -, #Hrdi⟩
+  ihave #Hτn : lease.realTimeLbX (GF := GF) none $$ []
+  · iunfold lease.realTimeLbX; itrivial
+  iapply fupd_wp
+  imod (lease.epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
+  imodintro
   (try wp_auto)
   -- `claim := s.leaseClaimMine.Load()`
   wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim -
@@ -93,11 +103,14 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     iright; ileft; iexists eNP; iframe HNP; ipureintro; rfl
   (try wp_auto)
   -- `ttl, err := s.lessor.Renew(id)`
-  wp_apply (hRen lp γl id) $$ [Htok] as %ttl %rerr ⟨Htok, #Hre⟩
+  wp_apply (hRen lp γl id none 0) $$ [Htok] as %ttl %rerr ⟨Htok, Hre⟩
   · iframe #; iframe Htok; ipureintro; exact Hbound
-  ihave #Hre' : leaseRenewErr (GF := GF) rerr $$ []
-  · iunfold leaseRenewErr; iexact Hre
-  iclear Hre
+  ihave #Hre' : leaseRenewErr (GF := GF) rerr $$ [Hre]
+  · iunfold leaseRenewErr
+    icases Hre with (⟨%h, -⟩ | Hr | Hr)
+    · ileft; ipureintro; exact h
+    · iright; ileft; iexact Hr
+    · iright; iright; iexact Hr
   ihave #Hre := Hre'
   iclear Hre'
   (try wp_auto)
@@ -126,11 +139,14 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     (try wp_auto)
     -- `ttl, err = s.lessor.Renew(id)`
     iclear Hre Hrea HT Htree
-    wp_apply (hRen lp γl id) $$ [Htok] as %ttl2 %rerr ⟨Htok, #Hre⟩
+    wp_apply (hRen lp γl id none 0) $$ [Htok] as %ttl2 %rerr ⟨Htok, Hre⟩
     · iframe #; iframe Htok; ipureintro; exact Hbound
-    ihave #Hre' : leaseRenewErr (GF := GF) rerr $$ []
-    · iunfold leaseRenewErr; iexact Hre
-    iclear Hre
+    ihave #Hre' : leaseRenewErr (GF := GF) rerr $$ [Hre]
+    · iunfold leaseRenewErr
+      icases Hre with (⟨%h, -⟩ | Hr | Hr)
+      · ileft; ipureintro; exact h
+      · iright; ileft; iexact Hr
+      · iright; iright; iexact Hr
     ihave #Hre := Hre'
     iclear Hre'
     (try wp_auto)
