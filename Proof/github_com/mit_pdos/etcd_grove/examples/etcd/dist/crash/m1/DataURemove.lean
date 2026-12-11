@@ -1394,7 +1394,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   obtain ⟨hne, hfit⟩ := hfs
   iunfold dataCodeFSU at Hfs
   icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, Hcd, Htd, Hcm, Htm, Hcl, Hx, %nc, #Hnc0,
-    %hset⟩, ⟨%q, Hq⟩, Hk, Hpre⟩
+    %hset⟩, ⟨%q, Hq⟩, Hk, Hpre, #Hph⟩
   iunfold osPathS at Hpd
   icases Hpd with ⟨%r, %j0, %cs, %hp, Hspn⟩
   have hRok := hp.1
@@ -1477,7 +1477,8 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
         ipureintro; exact hset
       isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
       isplitl [Hk]; · iexact Hk
-      iexact Hpre
+      isplitl [Hpre]; · iexact Hpre
+      iexact Hph
     · iexact HQ
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
     ihave Hau1 := dataRmAUFS c img g γd γk0 js hs i J0 i0 hi $$ Hs Hpin Hx Hk Hv
@@ -1529,7 +1530,8 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
         ipureintro; exact hset'
       isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
       isplitl [Hk]; · iexact Hk
-      iexact Hpre
+      isplitl [Hpre]; · iexact Hpre
+      iexact Hph
     · iexact HQ
 
 

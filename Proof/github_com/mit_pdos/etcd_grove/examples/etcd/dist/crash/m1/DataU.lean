@@ -481,10 +481,10 @@ def dataMTouchU (ms : DataSub) : IProp GF :=
   | some (jm, cm, _) => WalFs.tmpEnt (cm.val jm (fun _ => True) go!".touch")
   | none => iprop(emp)
 
-/-- (F-D4-5, the data helper's decision with D4, 2026-12-11; the pin: coordinator's OK 2026-12-11) **Code's copy of the snapshot directory's opened invariant and of the store's pin** once the row names `member/snap` (`snapDirInvH`, persistent; `snapDir_init` gives it at `TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨ snapDirInvH`) at a data directory a first start of this generation already pinned. The pin (`dataPin g.γps γk`, persistent, no new name) carries the developer fact that the snapshot directory made at this row is the one the store's pin names (set at `bootstrapSnapshot`'s return, after `TouchDirAll(SnapDir)` synced its parent, `client/pkg/fileutil/fileutil.go:57-62, :80-84`): it excludes `bootstrapSnapshot`'s window (`dataPinQU`) wherever code holds its side, and gives `snapU`'s pinned handle at a restart. `emp` before. -/
+/-- (F-D4-5, the data helper's decision with D4, 2026-12-11; the pin: coordinator's OK 2026-12-11) **Code's copy of the snapshot directory's opened invariant and of the store's pin with the handle it pins** (`snapHandleU`, the registry slot's: what `snapU` needs at `bootstrapSnapshot`'s return, where no later credit reads the registry; D4 task 4, 2026-12-11) once the row names `member/snap` (`snapDirInvH`, persistent; `snapDir_init` gives it at `TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨ snapDirInvH`) at a data directory a first start of this generation already pinned. The pin (`dataPin g.γps γk`, persistent, no new name) carries the developer fact that the snapshot directory made at this row is the one the store's pin names (set at `bootstrapSnapshot`'s return, after `TouchDirAll(SnapDir)` synced its parent, `client/pkg/fileutil/fileutil.go:57-62, :80-84`): it excludes `bootstrapSnapshot`'s window (`dataPinQU`) wherever code holds its side, and gives `snapU`'s pinned handle at a restart. `emp` before. -/
 def dataSnapInvCU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub) : IProp GF :=
   if Robust.DataSub.snapMade ms then
-    iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ∃ γk : GName, dataPin g.γps γk)
+    iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk)
   else iprop(emp)
 
 theorem dataSnapInvCU_noSnap (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub)
@@ -542,7 +542,8 @@ mode, over the snapshot directory's invariant and its prefix. (F-D4-3, choice (a
 directories' claims (`dataFirstLeftU` the other half) and their probe leftovers whole (`touchLeft`, `IsDirWriteable`'s
 `.touch`, `client/pkg/fileutil/fileutil.go:36-45`), the view at `.run false` (the spine marker, `dataFirstLeftU`), and
 (D2 finding 11) a commit bound past every unlink it logged on `db` (`settledBelowU js hs nc`), so that a body in
-`removeBackendDurably`'s window at a call's entry stays closable. -/
+`removeBackendDurably`'s window at a call's entry stays closable. (D4 task 4, 2026-12-11) And the store's pin with its
+handle (the spine arm's, registered at the alloc): `snapU` at `bootstrapSnapshot`'s `.restart`, where no credit reads the registry. -/
 def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(∃ (jd J i0 : Ino), dataView g.toG (.run false, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
     (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗
@@ -552,7 +553,8 @@ def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
       ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-    (snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm)))
+    (snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm)) ∗
+    (∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk))
 
 /-- (E1, the data helper's decision 2026-12-11) **The open backend's names `Finalize`'s stage records**: the open
 token's names (`bOpen γ q` reads only `γ.opn`, `γ.cls`), so that `backendU`'s `Close` pieces and `finU`'s rows, split by
