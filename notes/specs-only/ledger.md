@@ -31698,17 +31698,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   opaque (the receiver supplies it at `ReleaseSnapDBs`); only the store destructs it (`dataRmW_*`, the two takes).
 - **Also rejected:** (U) a law that no durable save enters a not-born generation's directory before the birth: no ghost
   producer, and a law cannot land without its discharge.
-- **Proposed change (D+T):** the store's invariant keeps the guarded image (`dataImgG = walBornG g.γbn ∗ cl.imgC`, as on
-  `lean`), so both not-born crashes stay refuted by the guard (no D6 redefinition); the handle at the bare `cl.imgC` is
-  made only once the generation is born, from the guarded one, by `rafthttp.snapDirInvH_iff` (`Net.lean`, proved:
-  `□ (∀ i D, img i D ∗-∗ img' i D) -∗ snapDirInvH sd γd img Rm -∗ snapDirInvH sd γd img' Rm`, over `snapDirInvK_mono`,
-  `snapDirBody_mono` and Iris's `inv_iff`). Text: `btfSnapDirF.law` (`HSCFLent.lean:65-71`, branch `d4-hsc-p17ns`), its
-  post at `(dataImgG dc cl g)` in place of `cl.imgC`; the kit's `Hsdir` (`HSCFLent.lean:273`, a proof) converts with
-  `walBornG n.g.γbn` carried by the kit's `Qk` (defined in that proof) from the lend after `wal.Create`. Generic texts
-  unchanged (`NewServerLentSpec.lean:226`, `Transport__Start.lean:58`). Nothing before `Transport.Start` takes the bare
-  handle: `NewServerLent.lean` applies `Hsdir` at :1328, just before `Transport.Start` (:1347), after `bootstrap` and
-  `newRaftNode` (whose spec takes no handle); Go: `bootstrapNewWAL` `bootstrap.go:201` inside `bootstrap()`
-  (`server.go:296`), `tr.Start` `server.go:425`. With the guard kept, D6 and S1 (the reshaped idle rows, `compProto`,
-  the four law texts) are not needed: the found directory at a first start is empty of images in the logic, as in Go.
-- **Decision:** pending, (D+T) and the addendum (S1's four texts unchanged; no `compProto`, idle reshape or arm 3) posted to E
-  on #92 by the hSC lead. Landed now: the lemmas only; T's text edit waits for E, on `d4-hsc-p17ns`.
+- **Refuted (D+T)** (the guard kept, the bare handle converted once born, E's yes 7610707769 withdrawn by the hSC lead):
+  in the proof the birth is the first WAL `Save`'s write and sync (`walFresh_birth`; `compWalLife`), not `wal.Create`
+  (after which the WAL is `made md [] 0`, unsaved, `walCreatedS`), so `walBornG` is not held at `Transport.Start`; and
+  in Go a peer's snapshot is saved before the birth: `tr.Start` (`server.go:425`) precedes the first `Save`
+  (`raft.go:264`, in `raftNode.start`, from `s.start()`, `server.go:801`), and rafthttp's snapshot handler calls
+  `SaveDBFrom` (`api/rafthttp/http.go:279`) before `Process` (:307). Certified leftovers before the birth are real (D26's
+  `TestBootFreshSnapDirLeftovers`); the guard never excluded them, it made the transport's pre-birth save unprovable.
+- **The lost directory in Go:** the fork's `fileutil.TouchDirAll` syncs the parent of each directory it makes, and of an
+  existing one (`client/pkg/fileutil/fileutil.go:57-62, :80-84`; fork 71f99a4bf; `nonissues/
+  etcd-fileutil-touchdirall-parent-unsynced.md`, `etcd-member-dir-not-synced.md`), and `bootstrap` calls it on the data,
+  member and snapshot directories (`bootstrap.go:64, :68, :211`) before it returns: no save lands in a directory whose
+  path a crash can lose. The proof has the commit bound (`fileutil.TouchDirAll.spec`'s `.dir` arm, #92 item 7); the
+  store's lost cases are reachable only because it sets the pin (and the directory's invariant) at the mkdir inside
+  `TouchDirAll`, before the parent's sync.
+- **Proposed change (b′):** the store sets the pin and allocates the directory's invariant at `TouchDirAll(SnapDir)`'s
+  return, after the parent's sync; its rows from then on hold the durable spine (as `.moved`/`.run` do), so the
+  `made = true` lost cases are refuted by the file system; a crash between the mkdir and the return is the `made =
+  false` case (the unset pin refutes the receipt). D6 as designed (bare `dataImgG`; the kept not-born directory whole
+  with the authority in the store's rows) and S1 as approved; `dataRmG` keeps its guard (no Release before the birth);
+  `btfSnapDirF.law` (P17) unchanged. No other law text.
+- **Alternative (D+T′), kept for the record:** the image's guard a life-long persistent mark "the path is durable"
+  (`dataImgG := spineDurG c ∗ cl.imgC`, a new `DataN.γsp`, minted at `TouchDirAll(SnapDir)`'s return or at a crash
+  that keeps the path, carried by the durable rows, its unminted token the not-durable rows' refuter); the bare handle
+  at `Transport.Start` by `snapDirInvH_iff` (a proved lemma, `inv_iff`). Also needs D6/S1 for the kept case; adds the
+  name, about 15 carrying rows and a text change (`btfSnapDirF.law`'s post at the guarded handle). The fallback if (b′)
+  proves infeasible.
+- **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); record posted to E.

@@ -360,61 +360,6 @@ theorem snapDirInvH_bare (sd : GoString) (γd : GName) (img : w64 → backend.Da
   iintro ⟨%γk, %γl, %γh, #Hi, -⟩
   iexists γk, γl, γh; iexact Hi
 
-/-- (D29, d26b, 2026-12-11) The directory's contents at other certificates, along a persistent implication. -/
-theorem snapDirBody_mono (sd : GoString) (γd : GName) (img img' : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ snapDirBody (GF := GF) sd γd img Rm -∗ snapDirBody sd γd img' Rm := by
-  iintro #Him Hb
-  unfold snapDirBody
-  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
-  iexists M, E, F
-  iframe Ha HF HEs HRm
-  isplitr
-  · ipureintro; exact hMF
-  iapply BigSepM.bigSepM_impl $$ HM []
-  iintro !> %i %D %_ ⟨Hf, #Hi⟩
-  iframe Hf
-  iintro !>
-  iapply Him $$ Hi
-
-/-- (D29) The invariant's body at other certificates, along a persistent implication. -/
-theorem snapDirInvK_mono (sd : GoString) (γd γk γl γh : GName) (img img' : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ snapDirInvK (GF := GF) sd γd γk γl γh img Rm -∗
-      snapDirInvK sd γd γk γl γh img' Rm := by
-  iintro #Him Hi
-  unfold snapDirInvK
-  icases Hi with ⟨Ho, Hb⟩
-  iframe Ho
-  icases Hb with (Hb | Hc)
-  · ileft; iapply snapDirBody_mono sd γd img img' Rm $$ Him Hb
-  · iright; iexact Hc
-
-/-- (D29, d26b, 2026-12-11) **The open handle at equivalent certificates** (`inv_iff`): what a born generation's
-`walBornG` gives a store's handle at the guarded image (`walBornG ∗ cl.imgC`) at the bare one. -/
-theorem snapDirInvH_iff (sd : GoString) (γd : GName) (img img' : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    ⊢ □ (∀ i D, img i D ∗-∗ img' i D) -∗ snapDirInvH (GF := GF) sd γd img Rm -∗ snapDirInvH sd γd img' Rm := by
-  iintro #Hiff Hh
-  unfold snapDirInvH
-  icases Hh with ⟨%γk, %γl, %γh, #Hi, #Ho⟩
-  iexists γk, γl, γh
-  iframe Ho
-  iapply inv_iff $$ Hi
-  inext
-  iintro !>
-  isplit
-  · iintro Hk
-    iapply snapDirInvK_mono sd γd γk γl γh img img' Rm $$ [] Hk
-    iintro !> %i %D H
-    icases Hiff $$ %i %D with ⟨H1, -⟩
-    iapply H1 $$ H
-  · iintro Hk
-    iapply snapDirInvK_mono sd γd γk γl γh img' img Rm $$ [] Hk
-    iintro !> %i %D H
-    icases Hiff $$ %i %D with ⟨-, H2⟩
-    iapply H2 $$ H
-
 /-- The prefix's handle's bare one (F1 option 2), keeping the prefix's. -/
 theorem snapDirPre_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
     (Rm : w64 → IProp GF) :
