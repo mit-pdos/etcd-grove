@@ -9,7 +9,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.readInt64
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.decodeFrameSize
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__Reset
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__GetType
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__Validate
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__ValidateW
 public import Spec.google_golang_org.protobuf.proto.UnmarshalWalRecordE
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader__FileInfo
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader__Err
@@ -17,7 +17,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FileBufReader__Read
 public import Spec.go_etcd_io.etcd.pkg.v3.crc.digest__Sum32
 public import Spec.io.ReadFull
 public import Spec.encoding.binary.ReadInt64LE
-public import Spec.fmt.ErrorfErrsNot
+public import Spec.fmt.ErrorfWraps
 public import Proof.errors.ErrTree
 public import Spec.go_etcd_io.etcd.pkg.v3.crc.digest__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecLemmas
@@ -46,8 +46,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
     (HUnm : proto.UnmarshalWalRecordE.spec (GF := GF) (hG := hG))
     (HReset : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Reset.spec (GF := GF) (hG := hG))
     (HGetType : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetType.spec (GF := GF) (hG := hG))
-    (HValidate : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.spec (GF := GF) (hG := hG))
-    (HErrorf : fmt.ErrorfErrsNot.spec (GF := GF) (hG := hG))
+    (HValidate : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.specW (GF := GF) (hG := hG))
+    (HErrorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (HTorn : go_etcd_io.etcd.server.v3.storage.wal.decoder.isTornEntry.spec (GF := GF) (hG := hG))
     (HRI : go_etcd_io.etcd.server.v3.storage.wal.readInt64.spec (GF := GF) (hG := hG))
     (HDFS : go_etcd_io.etcd.server.v3.storage.wal.decodeFrameSize.spec (GF := GF) (hG := hG))
@@ -90,6 +90,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
       isplitl []
       · ipureintro; simp [stopErr]
+      isplitl []
+      · iapply decUeS_eof
       isplitl [Hr]
       · iapply blank_ownRecAny; iexact Hr
       iunfold ownDecoder
@@ -199,6 +201,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
     ihave #HUtt : errTreeTerm (GF := GF)
         (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x2) $$ []
     · iapply errTreeTerm_errorString
+    have heofW : ∀ tii, eof = interface.ok tii → tii.ty ≠ go.GoType.PointerType fmt.wrapError.ty :=
+      fun tii h => (heofT tii h).2
+    have hueofW : ∀ tii, ueof = interface.ok tii → tii.ty ≠ go.GoType.PointerType fmt.wrapError.ty := by
+      rw [hu]; exact fun tii h => (errorString_target x2 tii h).2
+    ihave #HYu : errIsYes (GF := GF) ueof ueof $$ []
+    · rw [hu]; iapply errIsYes_errorString_self x2 $$ Herrs
     iunfold isEofOk at Heok
     icases Heok with ⟨%Hneq, #Heok⟩
     ihave #Hrs := fbr_readerStream HRead IoE eof F fbr b fi GoInterface.nil $$ [Hf HF]
@@ -296,6 +304,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
             iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
           isplitl []
           · ipureintro; simp [stopErr]
+          isplitl []
+          · iapply decUeS_eof
           isplitl [Hr]
           · iapply blank_ownRecAny; iexact Hr
           iunfold ownDecoder
@@ -408,6 +418,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
         · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
         isplitl []
         · ipureintro; exact ⟨h1, trivial⟩
+        isplitl []
+        · iapply (decUeS_self ueof _ .shortLen rfl h1); iexact HYu
         isplitl [Hr]
         · iapply blank_ownRecAny; iexact Hr
         iunfold ownDecoder
@@ -483,14 +495,18 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
           interface.mkOk go.int64 #(W64 pad),
           interface.mkOk go.int64 #(W64 F.bs.length - W64 off - W64 pad)]
           [⟨go.GoType.PointerType errors.errorString.ty, #x2⟩] ⟨go.GoType.PointerType errors.errorString.ty, #x2⟩
-          eof ?wf ?ww (by simp) heofT $$ [Hasl] as %e1 ⟨-, #Hn1T, #Ht1T⟩
+          ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨-, #Hw1⟩
       case wf => errargs_wf
       case ww => wraps_err
       · iframe
-        isplitl []
-        · iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
-          iexact HUerr
-        iframe HUt HUtt
+        iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+        iexact HUerr
+      ihave #Hn1T : errTreeNot (GF := GF) (GoInterface.ok e1) eof $$ []
+      · iapply errTreeNot_wrapsTo e1 _ eof heofW; iframe Hw1 HUt
+      ihave #Ht1T : errTreeTerm (GF := GF) (GoInterface.ok e1) $$ []
+      · iapply errTreeTerm_wrapsTo e1 _; iframe Hw1 HUtt
+      ihave #Hy1 : errIsYes (GF := GF) (GoInterface.ok e1) ueof $$ []
+      · rw [hu]; iapply (errIsYes_wrapsTo e1 x2) $$ Herrs; iexact Hw1
       ihave #Hn1 := errIsNot_of_tree _ eof (fun tii h => (heofT tii h).1) $$ Herrs Hn1T
       ihave #Ht1 := errIsTerm_of_tree _ $$ Herrs Ht1T
       ihave %hn1 := errIsNot_ne _ _ $$ Hn1
@@ -504,6 +520,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       · iapply decAns_of_not; iexact Hn1
       iapply decPost_stop C d rp IoE eof ueof F fs off c c _ .tooLarge hstep
         (by simp only [stopErr]; exact ⟨by simp, hn1⟩)
+      isplitl []
+      · iapply (decUeS_yes ueof _ .tooLarge rfl); iexact Hy1
       isplitl [Hr]
       · iapply blank_ownRecAny; iexact Hr
       iapply ownDecoder_intro d IoE eof sl fbr fbrs h F fs (F.bs.take off ++ ys) off c _ hoff
@@ -594,6 +612,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
             (Or.inr (Or.inr (by first | exact hu.symm | exact h1))); iexact HeokA
         iapply decPost_stop C d rp IoE eof ueof F fs off c c _ .shortData hstep
           (by simp only [stopErr]; first | exact hu.symm | exact h1)
+        isplitl []
+        · iapply (decUeS_self ueof _ .shortData rfl (by first | exact hu.symm | exact h1)); iexact HYu
         isplitl [Hr]
         · iapply blank_ownRecAny; iexact Hr
         iapply ownDecoder_intro d IoE eof sl fbr fbrs h F fs (F.bs.take off ++ ys ++ ys2) off c
@@ -652,9 +672,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       rw [hrbn, h0n]; simp [subslice]
     rw [hsub2]
     wp_auto
-    wp_apply HUnm _ _ (DFrac.own 1) rp eof $$ [Hdm Hr] as %err3 ⟨Hdm, Hres⟩
+    wp_apply HUnm _ _ (DFrac.own 1) rp eof ueof $$ [Hdm Hr] as %err3 ⟨Hdm, Hres⟩
     · iframe
-      iframe Heof
+      iframe Heof Hueof
     ihave Hdat := (ownSlice_slice (W64 0) (W64 rb) dsl (DFrac.own 1) ys2
       ⟨by rw [hz0]; decide, by rw [hz0, hrbz]; omega, by rw [hrbz]; omega⟩).2 $$ [Hd0 Hdm Hd2]
     · rw [hsub2]; iframe
@@ -696,7 +716,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       iexists fii
       iframe HSize HName
       ipureintro; rfl
-    icases Hres with (⟨%r, ⟨%herr3, %hdec⟩, Hrec⟩ | ⟨⟨%herr3, %hdec⟩, #Hn3, #Ht3⟩)
+    icases Hres with (⟨%r, ⟨%herr3, %hdec⟩, Hrec⟩ | ⟨⟨%herr3, %hdec, %hdn⟩, #Hn3, #Ht3, #HnU3⟩)
     rotate_left
     · -- `proto.Unmarshal` failed
       obtain ⟨ei3, rfl⟩ : ∃ ei, err3 = GoInterface.ok ei := by
@@ -711,7 +731,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       rw [hlast]
       have hfr : RecFail C fs.isEmpty F.bs off (.badRec (isTorn fs.isEmpty off ys2)) :=
         ⟨ys2, rb, by rw [hfrm, ite_eq_right htl, ite_eq_right hnsd, hdata], by rw [hC]; exact hdec,
-          rfl⟩
+          by rw [hC]; exact hdn, rfl⟩
       cases ht : isTorn fs.isEmpty off ys2
       all_goals rw [ht] at hfr
       all_goals
@@ -726,6 +746,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
             | (iapply decAns_of_not; iexact Hn3)
         iapply decPost_fail C d rp IoE eof ueof F fs off c _ _ hfr
           (by simp only [stopErr]; first | exact hu.symm | exact ⟨by simp, hn3⟩)
+        isplitl []
+        · first
+            | (iapply (decUeS_self ueof _ (.badRec true) rfl hu.symm); iexact HYu)
+            | (iapply (decUeS_not ueof _ (.badRec false) rfl (by simp)); iexact HnU3)
         iapply Hown c _ (by simp)
         iframe
         iframe Hmu Hf HF Hsl Hfio
@@ -777,16 +801,16 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
     · iframe
       iframe Htab
     wp_apply HSum lc _ tab (DFrac.own 1) $$ Hlc as Hlc
-    icases Hcm with ⟨%ecm, #Hecm, #Hecmok, #Hecmn, #Hecmt⟩
-    wp_apply HValidate rp r (hash.crc32.crc32c c r.data) ecm eof heofT
+    icases Hcm with ⟨%ecm, #Hecm, #Hecmok, #Hecmn, #Hecmu, #Hecmt⟩
+    wp_apply HValidate rp r (hash.crc32.crc32c c r.data) ecm
       $$ [Hrv Hrdata] as %err4 ⟨Hrec, Hv⟩
-    · iframe Hecm Hecmok Hecmn Hecmt
+    · iframe Hecm Hecmok
       iunfold ownRec
       iexists v
       iframe
       iframe Ht Hc
     have hCc : C.crc32c c r.data = hash.crc32.crc32c c r.data := by rw [hC]; rfl
-    icases Hv with (%hv | ⟨%hne, %ei4, %he4, #Hei4, #Hn4, #Ht4⟩)
+    icases Hv with (%hv | ⟨%hne, %ei4, %he4, #Hei4, #Hw4⟩)
     · -- the CRC matches: the record is accepted
       obtain ⟨rfl, hcrc⟩ := hv
       wp_auto
@@ -842,26 +866,42 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       iintro %asl ⟨Hasl, -⟩
     all_goals first
       | (wp_apply HErrorf _ _ [GoInterface.ok ei4, interface.mkOk go.string #nm,
-            interface.mkOk go.int64 #(W64 off)] [ei4] ei4 eof ?wf ?ww (by simp) heofT $$ [Hasl]
-            as %e5 ⟨-, #Hn5T, #Ht5T⟩
+            interface.mkOk go.int64 #(W64 off)] [ei4] ei4 ?wf ?ww (by simp) $$ [Hasl]
+            as %e5 ⟨-, #Hw5⟩
          case wf => errargs_wf
          case ww => wraps_err
          · iframe
-           isplitl []
-           · iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
-             iexact Hei4
-           iframe Hn4 Ht4)
+           iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+           iexact Hei4
+         ihave #Hn4T : errTreeNot (GF := GF) (GoInterface.ok ei4) eof $$ []
+         · iapply errTreeNot_wrapsTo ei4 _ eof heofW; iframe Hw4 Hecmn
+         ihave #Hu4T : errTreeNot (GF := GF) (GoInterface.ok ei4) ueof $$ []
+         · iapply errTreeNot_wrapsTo ei4 _ ueof hueofW; iframe Hw4 Hecmu
+         ihave #Ht4T : errTreeTerm (GF := GF) (GoInterface.ok ei4) $$ []
+         · iapply errTreeTerm_wrapsTo ei4 _; iframe Hw4 Hecmt
+         ihave #Hn5T : errTreeNot (GF := GF) (GoInterface.ok e5) eof $$ []
+         · iapply errTreeNot_wrapsTo e5 _ eof heofW; iframe Hw5 Hn4T
+         ihave #Ht5T : errTreeTerm (GF := GF) (GoInterface.ok e5) $$ []
+         · iapply errTreeTerm_wrapsTo e5 _; iframe Hw5 Ht4T
+         ihave #HS5 : decUeS (GF := GF) ueof (.crcErr false) (GoInterface.ok e5) $$ []
+         · iapply (decUeS_not ueof _ (.crcErr false) rfl (by simp))
+           iapply errTreeNot_wrapsTo e5 _ ueof hueofW; iframe Hw5 Hu4T)
       | (wp_apply HErrorf _ _ [interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x2,
             interface.mkOk go.string #nm, interface.mkOk go.int64 #(W64 off)]
             [⟨go.GoType.PointerType errors.errorString.ty, #x2⟩] ⟨go.GoType.PointerType errors.errorString.ty, #x2⟩
-            eof ?wf ?ww (by simp) heofT $$ [Hasl] as %e5 ⟨-, #Hn5T, #Ht5T⟩
+            ?wf ?ww (by simp) $$ [Hasl] as %e5 ⟨-, #Hw5⟩
          case wf => errargs_wf
          case ww => wraps_err
          · iframe
-           isplitl []
-           · iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
-             iexact HUerr
-           iframe HUt HUtt)
+           iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+           iexact HUerr
+         ihave #Hn5T : errTreeNot (GF := GF) (GoInterface.ok e5) eof $$ []
+         · iapply errTreeNot_wrapsTo e5 _ eof heofW; iframe Hw5 HUt
+         ihave #Ht5T : errTreeTerm (GF := GF) (GoInterface.ok e5) $$ []
+         · iapply errTreeTerm_wrapsTo e5 _; iframe Hw5 HUtt
+         ihave #HS5 : decUeS (GF := GF) ueof (.crcErr true) (GoInterface.ok e5) $$ []
+         · iapply (decUeS_yes ueof _ (.crcErr true) rfl)
+           rw [hu]; iapply (errIsYes_wrapsTo e5 x2) $$ Herrs; iexact Hw5)
     all_goals
       ihave #Hn5 := errIsNot_of_tree _ eof (fun tii h => (heofT tii h).1) $$ Herrs Hn5T
       ihave #Ht5 := errIsTerm_of_tree _ $$ Herrs Ht5T
@@ -874,6 +914,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       · iapply decAns_of_not; iexact Hn5
       iapply decPost_stop C d rp IoE eof ueof F fs off c _ _ _ hstep
         (by simp only [stopErr]; exact ⟨by simp, hn5⟩)
+      isplitl []
+      · iexact HS5
       isplitl [Hr]
       · iunfold ownRecAny; iexists _; iexact Hr
       iapply Hown _ _ (by simp)

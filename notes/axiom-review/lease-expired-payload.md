@@ -37,3 +37,11 @@ Go behavior under the premise. Survives.
 
 **To retire it**: a Perennial model of `time.Now`'s monotonic reading, with `leasesNoExpiry` restated
 over the readings (then this is a lemma of `Remaining`'s proof).
+
+## 2026-12-06: retired (S5 stage A)
+
+`lease.Lease.expired.wp_proof` is a theorem now, over `Remaining.spec`, whose proof takes the interim clock
+axioms (`time.Until.interim_atomic_wp_proof`) and, for the payload `¬ leasesNoExpiry`, the narrower
+`lease.leasesNoExpiryUntil.wp_proof`: under `leasesNoExpiry`, `time.Until` of a non-zero value of a `Lease`'s
+`expiry` field is positive (`Spec/go_etcd_io/etcd/server/v3/lease/LeasesNoExpiryUntil.lean`). The argument above
+for the payload is the argument for it; it says nothing else (`notes/lease-timing-s5.md` §11).

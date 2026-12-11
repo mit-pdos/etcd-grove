@@ -72,6 +72,10 @@ def EtcdPb.leaseRevokeReqSchema : FieldSchema := [(1, [0])]
 etcdserverpb.ResponseHeader). -/
 def EtcdPb.leaseRevokeRespSchema : FieldSchema := [(1, [2])]
 
+/-- `etcdserverpb.LeasePrimaryRequest` (`raft_internal.proto`, proto3): 1 `member_id` (optional
+uint64). -/
+def EtcdPb.leasePrimaryReqSchema : FieldSchema := [(1, [0])]
+
 /-- `etcdserverpb.DeleteRangeRequest` (`rpc.proto`, proto3): 1 `key` (optional bytes), 2 `range_end`
 (optional bytes), 3 `prev_kv` (optional bool). -/
 def EtcdPb.delRangeReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [0])]
@@ -488,7 +492,8 @@ def EtcdPb.downgradeInfoSetReqSchema : FieldSchema := [(1, [0]), (2, [2])]
 etcdserverpb.TxnRequest), 7 `compaction` (optional etcdserverpb.CompactionRequest), 8 `lease_grant`
 (optional etcdserverpb.LeaseGrantRequest), 9 `lease_revoke` (optional
 etcdserverpb.LeaseRevokeRequest), 10 `alarm` (optional etcdserverpb.AlarmRequest), 11
-`lease_checkpoint` (optional etcdserverpb.LeaseCheckpointRequest), 100 `header` (optional
+`lease_checkpoint` (optional etcdserverpb.LeaseCheckpointRequest), 12 `lease_revoke_claim` (optional
+uint64), 13 `lease_primary` (optional etcdserverpb.LeasePrimaryRequest), 100 `header` (optional
 etcdserverpb.RequestHeader), 1000 `auth_enable` (optional etcdserverpb.AuthEnableRequest), 1011
 `auth_disable` (optional etcdserverpb.AuthDisableRequest), 1012 `authenticate` (optional
 etcdserverpb.InternalAuthenticateRequest), 1013 `auth_status` (optional
@@ -510,10 +515,10 @@ membershippb.DowngradeInfoSetRequest), 9900 `downgrade_version_test` (optional
 etcdserverpb.DowngradeVersionTestRequest). -/
 def EtcdPb.irrSchema : FieldSchema :=
   [(1, [0]), (3, [2]), (4, [2]), (5, [2]), (6, [2]), (7, [2]), (8, [2]), (9, [2]), (10, [2]),
-   (11, [2]), (100, [2]), (1000, [2]), (1011, [2]), (1012, [2]), (1013, [2]), (1100, [2]),
-   (1101, [2]), (1102, [2]), (1103, [2]), (1104, [2]), (1105, [2]), (1106, [2]), (1107, [2]),
-   (1200, [2]), (1201, [2]), (1202, [2]), (1203, [2]), (1204, [2]), (1300, [2]), (1301, [2]),
-   (1302, [2]), (9900, [2])]
+   (11, [2]), (12, [0]), (13, [2]), (100, [2]), (1000, [2]), (1011, [2]), (1012, [2]), (1013, [2]),
+   (1100, [2]), (1101, [2]), (1102, [2]), (1103, [2]), (1104, [2]), (1105, [2]), (1106, [2]),
+   (1107, [2]), (1200, [2]), (1201, [2]), (1202, [2]), (1203, [2]), (1204, [2]), (1300, [2]),
+   (1301, [2]), (1302, [2]), (9900, [2])]
 
 -- END etc/gen-pbschema.py
 

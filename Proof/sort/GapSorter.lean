@@ -2,7 +2,7 @@
 The sorter whose `Less` reads a clock (`sorterGap x R clk key`), for the near-order proof of
 `sort.Sort` (#90, `notes/sort-gap-proof.md`): `Len` and `Swap` as `sorterAnySpec`'s, and `Less(i, j)`
 on `a`, `b`, given the clock at `t` (`clk t`, exclusive: the cursor), reads it at `t ≤ u ≤ v`, gives
-`clk v` back, and is right when `true` (`key a < key b`), wrong by at most `v − u` when `false`
+`clk v` back, and is right when `true` (`key a ≤ key b`), wrong by at most `v − u` when `false`
 (`key b ≤ key a + (v − u)`). The text is the `some g` arm of `sorterGapSpec` in the drafted spec
 (`notes/sort-gapless.md` on `lease-sortax/2026-12-08`, `g.clk`, `g.key`), so that it is that arm by
 `rfl` when the spec lands.
@@ -47,7 +47,7 @@ def sorterGap (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp
       ⌜0 ≤ sint.Z i ∧ 0 ≤ sint.Z j ∧ l[sint.nat i]? = some a ∧ l[sint.nat j]? = some b⌝ -∗
       {{ R l ∗ clk t }} (App (App (Val #(methods x.ty go!"Less" x.v)) (Val #i)) (Val #j))
       {{ (r : Bool), RET #r; R l ∗ ∃ u v : Int, clk v ∗
-          ⌜t ≤ u ∧ u ≤ v ∧ (r = true → key a < key b) ∧
+          ⌜t ≤ u ∧ u ≤ v ∧ (r = true → key a ≤ key b) ∧
             (r = false → key b ≤ key a + (v - u))⌝ }}) ∗
     □ (∀ (l : List E) (i j : w64) (a b : E),
       ⌜0 ≤ sint.Z i ∧ 0 ≤ sint.Z j ∧ l[sint.nat i]? = some a ∧ l[sint.nat j]? = some b⌝ -∗
@@ -76,7 +76,7 @@ theorem wp_gap_Less (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int →
     {{ sorterGap x R clk key ∗ R l ∗ clk t }}
       (App (App (Val #(methods x.ty go!"Less" x.v)) (Val #i)) (Val #j))
     {{ (r : Bool), RET #r; R l ∗ ∃ v : Int, clk v ∗
-        ⌜t ≤ v ∧ (r = true → key a < key b) ∧ (r = false → key b ≤ key a + (v - t))⌝ }} := by
+        ⌜t ≤ v ∧ (r = true → key a ≤ key b) ∧ (r = false → key b ≤ key a + (v - t))⌝ }} := by
   iintro %Φ ⟨#Hs, Hl, Hc⟩ HΦ
   unfold sorterGap
   icases Hs with ⟨-, #HLess, -⟩

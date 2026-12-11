@@ -31,12 +31,18 @@ translate = ["!*",
   # swapped in through `demoteOuter`; the sort of `leasesByExpiry` with the level-0 token)
   "lessor.Promote",
   "lessor.clearScheduledLeasesCheckpoints", "lessor.clearLeaseExpiredNotifier",
-  "NewLease", "Lease.persistTo", "Lease.TTL", "Lease.getRemainingTTL", "Lease.refresh",
+  "NewLease", "Lease.persistTo", "Lease.TTL", "Lease.getRemainingTTL", "Lease.refresh", "Lease.refreshKeepLater",
   "Lease.forever", "Lease.Keys",
   "lessor.Leases", "lessor.unsafeLeases", "leasesByExpiry", "leasesByExpiry.Len",
   "leasesByExpiry.Less", "leasesByExpiry.Swap", "Lease.Remaining",
   # (#85, 2026-12-04) `Demoted`, with its body: the peer lease handler's (`leasehttp`) time-to-live answer
   "Lease.Demoted",
+  # (lease-fix5, 2026-12-08, #90) `Expired`, with its body: the expiry check `revokeExpiredLease` makes
+  # under the lessor's read lock (notes/lease-fix5-race.md)
+  "lessor.Expired",
+  # (lease-fix10-11, 2026-12-08, #90) the integer, saturating arithmetic of `Promote`'s pile-up delay and
+  # of `refresh`'s expiry (notes/lease-fix10-int-delay.md), with their bodies: proved
+  "promoteDelay", "addDurationSat", "ttlDuration",
   "LeaseQueue.Len", "LeaseQueue.Less", "LeaseQueue.Swap", "LeaseQueue.Push", "LeaseQueue.Pop",
   "newLeaseExpiredNotifier", "LeaseExpiredNotifier.RegisterOrUpdate",
   # (prove-ps2-newlessor3, 2026-11-21) the constructor and the expiry loop, with their bodies:

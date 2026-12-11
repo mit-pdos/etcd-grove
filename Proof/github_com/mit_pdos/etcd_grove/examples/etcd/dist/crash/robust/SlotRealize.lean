@@ -80,7 +80,10 @@ def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : R
       (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
         (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
           imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      -- (claim tie A3 G2(a)) the stored claim is its log's (`srvCrashImageAt`'s)
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗

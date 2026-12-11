@@ -50,7 +50,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   iintro ⟨⟨%Hrd, #Hci, #Hlp, Hv, #Hat, #Hgen, #Hrn, %Hrdb⟩, #Hcl, #Hci', #Hhook, #HhkAt, #HbhF, #HB⟩
   icases Hv with ⟨%v, Hf⟩
   icases Hf with ⟨#Hlg, #Hlgn, #Hw, #Hwi, %HP, %Henv, #Hhk, #Hles, #Hlok, #Hfc, #Hal,
-    #Hclv, #Hrc, #Hq, #Hlm, #Hmid, #Hli, #He, #Ht, #Hn, #Has, #Hbeh⟩
+    #Hclv, #Hrc, #Hq, #Hlm, #Hmid, #Hli, #He, #Ht, #Hn, #Has, #Hbeh, #Hlcl⟩
   -- (2026-11-02) the new backend with the server's hooks: the old one's hooks are `s.beHooks`
   iunfold srvBeHooked at Hbeh
   icases Hbeh with ⟨%d0, %bh, %lgh, %gx0, -, #HbhF0, #Hbh, -, -⟩
@@ -63,16 +63,19 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     iframe HbhF Hbh HhkAt HB
     isplitr
     · ipureintro
-      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl⟩
+      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl⟩
     · iintro !> %D -
       inext
       itrivial
   icombine Hcl Hclv gives %Heq
   subst Heq
+  -- (the claim tie's ghost) the lease-primary resource's form, kept (`onBe` keeps `LR`, `γcl`, `γbe`, `γlv`)
+  have hfix : srvLpFix s E := by
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv; exact h
   have hok : srvEnvOk s (snapγ γ π0 d'.γB) ci
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) ci d' g d'.γB al ast lp v.cluster d'.be γL) v.cluster
       ρ.raft.raft ρ.lw :=
-    ⟨Henv.1, rfl, Henv.2.2.1, d'.γB, _, rfl, rfl, d', al, ast, lp, rfl, rfl, rfl, hmb⟩
+    ⟨Henv.1, rfl, Henv.2.2.1, d'.γB, _, rfl, rfl, d', al, ast, lp, rfl, rfl, rfl, hmb, hfix⟩
   rw [srvAtomicsM_snapE (on := true), srvGenAt_snapE]
   isplitr
   · ipureintro; exact Hrd
@@ -88,8 +91,12 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     -- (the lease-expiry plan's X4) `lessorOk` at the environment's flag and the deployment's auth setting, unchanged
     rw [snapE_lg]
     iframe #
-    ipureintro
-    exact ⟨⟨rfl, rfl, hgnn⟩, hok⟩
+    isplitr
+    · ipureintro
+      exact ⟨rfl, rfl, hgnn⟩
+    isplitr
+    · ipureintro; exact hok
+    iExactEq Hlcl; rfl
   iframe #
   ipureintro; simp only [snapE_authMode]; exact Hrdb
 

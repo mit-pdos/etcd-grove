@@ -33,6 +33,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseSrc
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseTimeToLive_Handler
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseLeases_Handler
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
@@ -62,10 +63,12 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **`LeaseGrant` and `LeaseLeases` registered at the specs at the lessor `(mvcc.api.mvccLeases E.γ)`'s
 history** (persistent). Per member, not per cluster: `LeaseLeases` is a member-local read (see
-the file header). -/
+the file header). (#90, ledger 2026-12-08) A grant's caller hands in its lease right at the KV names
+(`leaseRightPre γr.kv`). -/
 def etcdLeaseGrantAt (addr : GoString) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
-      (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)) ∗
+      (leaseRightPre γr.kv
+        (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))) ∗
     isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpec (mvcc.api.mvccLeases E.γ)))
 
 instance etcdLeaseGrantAt_persistent (addr : GoString) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -78,7 +81,8 @@ elimination a client uses in place of unfolding the definition). -/
 theorem etcdLeaseGrantAt_elim (addr : GoString) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdLeaseGrantAt addr E γr ⊢
       isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
-          (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)) ∗
+          (leaseRightPre γr.kv
+            (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpec (mvcc.api.mvccLeases E.γ)) := by
   iintro #H
   iunfold etcdLeaseGrantAt at H
@@ -91,10 +95,12 @@ carries its lease live in the lessor `(mvcc.api.mvccLeases E.γ)`'s history and 
 lease's read-only `ttl` field at least the request); a TTL reply, at the caller's lower bound of the history, the lease's TTL there or its absence, under the
 lease-TTL row of the server `s` (`etcdLeaseTTLSpecLive`); a listing, the lease ids of a snapshot no
 older than the caller's lower bound (`etcdLeaseLeasesSpecLive`: no grant listed, the lessor may have
-revoked it). -/
+revoked it). (#90, ledger 2026-12-08) A grant's caller hands in its lease right at the KV names
+(`leaseRightPre γr.kv`). -/
 def etcdLeaseGrantLiveAt (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
-      (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)) ∗
+      (leaseRightPre γr.kv
+        (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))) ∗
     isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow s (mvcc.api.mvccLeases E.γ))) ∗
     isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ)))
 

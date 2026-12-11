@@ -50,9 +50,12 @@ def bootP (lim : w64) : backend.BParams :=
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
-        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ mvcc.restBuckets), hookMax := 4, limit := lim,
-    FV := mvcc.metaRevVal, KV := mvcc.bucketKeyOk, HV := mvcc.kbHV }
+    FV := mvcc.metaRevVal, KV := mvcc.bucketKeyOk, HV := mvcc.kbHV,
+    -- (claim tie step 4, G1(a) part 2) `KBReal.P`'s open-value key
+    OK := true }
 
 theorem bootKB_P_eq (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (bootKB γB be gx lim).P = bootP lim := rfl

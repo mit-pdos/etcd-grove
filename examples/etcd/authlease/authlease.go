@@ -23,9 +23,9 @@
 //
 // A refusal is any error. Nothing requires a permitted call to succeed: an error from a step of the
 // set-up, of the lease set-up, of a barrier, of root's reads or of u's last revocation ends Main
-// with Failed. No lease expires during the run: the TTL is etcd's MaxLeaseTTL (about 285 years), so
-// that the process-wide premise that no lease expires (lease.leasesNoExpiry) holds however long the
-// process runs, also when examples/etcd/all runs this example beside unbounded workloads.
+// with Failed. No lease expires during the run: the TTL is etcd's lease.MaxLeaseTTL (30 years since
+// lease-fix12), so that the process-wide premise that no lease expires (lease.leasesNoExpiry) holds
+// however long a run goes, also when examples/etcd/all runs this example beside unbounded workloads.
 //
 // With the examples' peers (the raft handler only), a permitted TimeToLive or KeepAlive at a member
 // other than the leader reports the lease absent (TTL -1, no keys): the follower's forwarding to
@@ -44,6 +44,7 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"go.etcd.io/etcd/server/v3/etcdserver"
+	"go.etcd.io/etcd/server/v3/lease"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/auth"
 	"github.com/mit-pdos/etcd-grove/examples/lib/authwork"
@@ -69,10 +70,11 @@ const (
 const Token = "authlease-1787"
 
 // The TTL the leases are granted with, in seconds: etcd's lease.MaxLeaseTTL, the largest Grant
-// accepts (lessor.go refuses only a TTL above it), so that no lease of the run ever expires, however
-// long the process runs (examples/etcd/all's etcd_safe composes this example with workloads of any
-// length, under the one process-wide premise lease.leasesNoExpiry).
-const grantTTL = 9000000000
+// accepts (lessor.go refuses only a TTL above it; 30 years since lease-fix12, etcd-grove#90), so
+// that no lease of the run ever expires, however long a run goes (examples/etcd/all's etcd_safe
+// composes this example with workloads of any length, under the one process-wide premise
+// lease.leasesNoExpiry).
+const grantTTL = lease.MaxLeaseTTL
 
 // The users' passwords (authkv's SetUp's), and the token no provider issued (authkv's).
 const (

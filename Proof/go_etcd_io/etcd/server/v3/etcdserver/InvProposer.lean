@@ -74,6 +74,8 @@ def apply.irrEmpty : apply.IRRModel where
   leaseRevoke := none
   alarm := none
   leaseCheckpoint := none
+  leaseRevokeClaim := W64 0
+  leasePrimary := none
   authEnable := false
   authDisable := false
   authStatus := false
@@ -207,6 +209,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"LeaseRevoke" (fun l => apply.optReqIs l rq.leaseRevoke apply.leaseRevokeIs) ∗
     apply.irrField p go!"Alarm" (fun l => apply.optReqIs l rq.alarm apply.alarmRequestIs) ∗
     apply.irrField p go!"LeaseCheckpoint" (fun l => apply.optReqIs l rq.leaseCheckpoint apply.leaseCheckpointIs) ∗
+    structFieldRef etcdserverpb.InternalRaftRequest go!"LeaseRevokeClaim" p ↦□ rq.leaseRevokeClaim ∗
+    apply.irrField p go!"LeasePrimary" (fun l => apply.optReqIs l rq.leasePrimary apply.leasePrimaryIs) ∗
     apply.irrField p go!"AuthEnable" (fun l => apply.presentUfIs etcdserverpb.AuthEnableRequest l rq.authEnable) ∗
     apply.irrField p go!"AuthDisable" (fun l => apply.presentUfIs etcdserverpb.AuthDisableRequest l rq.authDisable) ∗
     apply.irrField p go!"AuthStatus" (fun l => apply.presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
@@ -252,7 +256,7 @@ whole state; 2026-10-19, D21 M6: its update fired at most once, its result left 
 theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
     (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗ putPermit γk op Q ⊢
-      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold putPermit
   iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro ⟨%Hl, Hau⟩
@@ -275,7 +279,7 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
     simp only [irrPut, Option.some.injEq] at hop'
     subst hop'
     exact Hl
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
+  refine ⟨Or.inl ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
   unfold reqKVOp; rw [hk]; rfl
 
@@ -283,7 +287,7 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermit γk op Q ⊢
-      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold deletePermit
   have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
     simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
@@ -302,7 +306,7 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
     rw [hk]
     exact ⟨by simp [apply.noSideEffect, irrDeleteRange, apply.irrEmpty],
       by simp [apply.needAdminPermission, irrDeleteRange, apply.irrEmpty]⟩
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
+  refine ⟨Or.inl ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
   unfold reqKVOp; rw [hk]; rfl
 
@@ -311,7 +315,7 @@ transaction whose puts name the lease `0` under `IgnoreLease` (`hz`, kvscw P5: `
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) (hz : tw.wireOk) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
-      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold txnPermit
   have hk : apply.dispatchKind (irrTxn tw) = .txn := by
     simp [apply.dispatchKind, irrTxn, apply.irrEmpty]
@@ -325,18 +329,26 @@ theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState �
   · iexists wl; iframe Hpin; ipureintro
     exact reqInWO_of_op (by unfold reqKVOp; rw [hk]; rfl) Hwl
   ipureintro
-  have hpl : plainCover (irrTxn tw) := by
-    unfold plainCover
-    rw [hk]
-    refine ⟨by simp [apply.noSideEffect, irrTxn, apply.irrEmpty],
-      by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_, ?_⟩
-    · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
-    · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
-    rqShape_of_txn _ hpl hk ?_ ?_, rfl⟩
+  have hns : apply.noSideEffect (irrTxn tw) = false := by simp [apply.noSideEffect, irrTxn, apply.irrEmpty]
+  have hna : apply.needAdminPermission (irrTxn tw) = false := by
+    simp [apply.needAdminPermission, irrTxn, apply.irrEmpty]
+  -- a plain transaction, or (#90 step 2, ledger 2026-12-08) one with leased puts at the revocable mode
+  have hp : plainReqL γk.lm (irrTxn tw) := by
+    rcases Ht.1 with Hp | ⟨Hl, Hp⟩
+    · have hpl : plainCover (irrTxn tw) := by
+        unfold plainCover
+        rw [hk]
+        refine ⟨hns, hna, ?_, ?_⟩
+        · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Hp
+        · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
+      exact plainReqL_of_plainReq _ _ ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩
+    · refine Or.inr ⟨Hl, hns, hna, Or.inr ⟨hk, fun t' h => ?_⟩⟩
+      simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Hp
+  refine ⟨hp, ?_, rqShape_txnL _ _ hk ?_ ?_ ?_, rfl⟩
   · unfold reqKVOp; rw [hk]; rfl
   · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1
   · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2
+  · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
 
 end defs
 
@@ -893,9 +905,39 @@ def kvApplyErrIs (err : GoInterface) : IProp GF :=
 instance kvApplyErrIs_persistent (err : GoInterface) : Persistent (kvApplyErrIs (GF := GF) err) := by
   unfold kvApplyErrIs; infer_instance
 
-/-- A rejection's error, other than the auth store's, over a backend error of `txn.checkErrIs`. -/
+/-- (Lease timing S5 stage B, ledger 2026-12-07) No layer of the chain rejects with `ErrNotPrimary`: only
+`dispatch`'s claim check, ahead of it (`apply.dispatchStepCl`), does. -/
+theorem chainStep_noNotPrimary (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) :
+    ¬ apply.chainStep apply.backendStep c rq log (.rejected .notPrimary) := by
+  induction c with
+  | backend =>
+    simp only [apply.chainStep, apply.backendStep]
+    split <;> simp
+  | corrupt c ih =>
+    simp only [apply.chainStep]; split
+    · intro h; cases h
+    · exact ih
+  | capped c ih =>
+    simp only [apply.chainStep]; split
+    · intro h; cases h
+    · split
+      · rintro (h | h)
+        · cases h
+        · exact ih h
+      · exact ih
+  | auth on c ih =>
+    simp only [apply.chainStep]; split
+    · rintro (⟨-, h⟩ | h)
+      · cases h
+      · exact ih h
+    · exact ih
+  | quota c ih =>
+    simp only [apply.chainStep]; exact ih
+
+/-- A rejection's error, other than the auth store's and the claim check's, over a backend error of
+`txn.checkErrIs`. -/
 theorem rejErrIs_kvApply (bk : GoInterface → IProp GF) (k : apply.RejectKind) (err : GoInterface)
-    (hk : k ≠ .auth) (hbk : ∀ e, bk e ⊢ txn.checkErrIs e) :
+    (hk : k ≠ .auth) (hnp : k ≠ .notPrimary) (hbk : ∀ e, bk e ⊢ txn.checkErrIs e) :
     apply.rejErrIs bk k err ⊢ kvApplyErrIs err := by
   unfold kvApplyErrIs
   cases k <;> simp only [apply.rejErrIs]
@@ -903,6 +945,7 @@ theorem rejErrIs_kvApply (bk : GoInterface → IProp GF) (k : apply.RejectKind) 
   · iintro H; iright; ileft; iexact H
   · exact absurd rfl hk
   · iintro H; iright; iright; iapply hbk; iexact H
+  · exact absurd rfl hnp
 
 /-- A put's backend rejection is one of `txn.checkErrIs`. -/
 theorem putRejErr_check (e : GoInterface) :
@@ -949,6 +992,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
     have hnauth : o ≠ .rejected .auth := fun h =>
       apply.chainStep_noAuthRej _ _ _ (by rw [Hao, hoff])
         (by rcases hkd with h | h | h <;> simp [h, apply.isKVKind]) hna (h ▸ hstep)
+    have hnnp : o ≠ .rejected .notPrimary := fun h => chainStep_noNotPrimary _ _ _ (h ▸ hstep)
     simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
     icases Hres with ⟨-, %v', #Hv', Hans, -⟩
     icombine Hv Hv' gives %Hvv
@@ -960,7 +1004,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
       | rejected k =>
         isimp only [apply.putAnswerIs, apply.putOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
-        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) putRejErr_check) $$ Hans
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk])) putRejErr_check) $$ Hans
       | applied l ns =>
         isimp only [apply.putAnswerIs, apply.putOutcomeIs] at Hans
         icases Hans with ⟨⟨-, Hans⟩, -⟩
@@ -971,7 +1015,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
       | rejected k =>
         isimp only [apply.deleteAnswerIs, apply.deleteOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
-        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun e => by
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk])) (fun e => by
           exact false_elim)) $$ Hans
       | applied l ns =>
         isimp only [apply.deleteAnswerIs, apply.deleteOutcomeIs] at Hans
@@ -983,8 +1027,8 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
       | rejected k =>
         isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
-        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk]))
-          (fun e => by iintro H; iexact H)) $$ Hans
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk]))
+          (fun e => txn.checkErrIsAt_checkErrIs _ _ e)) $$ Hans
       | applied l ns =>
         isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
         icases Hans with ⟨⟨-, Hans⟩, -⟩

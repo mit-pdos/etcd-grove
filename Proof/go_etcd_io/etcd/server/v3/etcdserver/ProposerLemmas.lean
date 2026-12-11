@@ -121,7 +121,7 @@ theorem irrIs_of_noHdr (p h : Loc) (rq : apply.IRRModel) (hm : apply.HeaderModel
     apply.internalRaftRequestFullIs p (apply.withHeader rq hm) := by
   iintro ⟨Hno, #Hh, #Hhm, #Hhuf⟩
   iunfold irrNoHdrIs at Hno
-  icases Hno with ⟨⟨%Hpn, #HID, #H1, #H2, #H3, #H4, #H5f, #H6, #H7, #H8, #H9, #H10f, #H11f, #H12f,
+  icases Hno with ⟨⟨%Hpn, #HID, #H1, #H2, #H3, #H4, #H5f, #H6, #H7, #H8, #H9, #Hrc, #Hlp, #H10f, #H11f, #H12f,
     #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20f, #H21f, #H22, #H23, #H24, #H25, #H26, #H27,
     #H28, #H29, #H30f⟩, #Huf⟩
   -- the presence-only sub-messages (kvscw-r1d): their presence for the applier's view, their unknown fields for

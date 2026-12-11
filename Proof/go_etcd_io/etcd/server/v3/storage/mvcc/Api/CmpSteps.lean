@@ -261,7 +261,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
     iunfold writerL
     iexists L, ntok
     simp only [named]
-    iframe Htoks Hw Hclog Hwv Hcur Hlrd Hcert Hrtk
+    iframe Htoks Hw Hclog Hwv Hcur Hlrd Hcert Hpc Hrtk
     isplitr
     · ipureintro; exact Hbudget
     isplitr

@@ -44,6 +44,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreatePure
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutName
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedFreshDec
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedSoft
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedUntouched
 public import Spec.fmt.ErrorfErrs
 
@@ -87,7 +88,7 @@ local macro "unsaved_putbackP" : tactic => `(tactic| (
   imodintro
   iframe Hnc))
 
--- A return of `false`, the pin put back, in `wal.Unsaved.wp_proof`: `t` for a fresh WAL at a clean incarnation,
+-- A return of `false`, the pin put back, in `wal.Unsaved.wp_proof`: `t` for a soft blank WAL (`UnsSoft`, F12 (D1)),
 -- `u` (U1) for an untouched WAL at a tail not torn (`¬ TailTorn → d.H = [] → err = nil → False`).
 set_option hygiene false in
 local macro "unsaved_false" t:term "," u:term : tactic => `(tactic| (
@@ -102,6 +103,10 @@ local macro "unsaved_false" t:term "," u:term : tactic => `(tactic| (
   · ipureintro; exact fun hb => (by cases hb)
   isplitr
   · ipureintro; exact hG _ $t
+  isplitr
+  · iapply unsaved_clause dir ic (TailTorn walCodec Mr d lay) (TailHard walCodec Mr d lay) _ _ o
+      (¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) (d.H = []) hfreshU
+      (fun hH hnt hnh _ => hSoftF $t hH hnt hnh) $$ Htorn Hhard
   icases Htorn with (%hnt | #Ht)
   · ileft; ipureintro; exact fun _ he hf => $u hnt (hfreshU hf) he
   · iright; iexact Ht))
@@ -164,7 +169,7 @@ local macro "unsaved_entries" cz:term : tactic => `(tactic| (
     wp_apply Hclz $$ [Hclo] as %e3 -
     · iexact Hclo
     (try wp_auto)
-    unsaved_false (fun hc hH => absurd (hbent rfl).1 (by rw [hent hc hH]; simp)),
+    unsaved_false (fun hs => absurd ((hrdS hs).2 (hent hs (hbent rfl).1)) (hbent rfl).2),
       (fun hnt hH _ => (hbent rfl).2
         (untRecs_after_ent (hUR hnt hH) (vsLoop_ok hL hgd hnc).2.recs (hentE (hbent rfl).1)))
   (try wp_auto)))
@@ -201,7 +206,7 @@ local macro "unsaved_crc_switch" : tactic => `(tactic| (
     iexists acc ++ [rd], fsD.drop k, kD + k, off', rd.crc, e', ent
     iframe
     ipureintro
-    exact ⟨hL', hFA', hLO', hkD', hacc', hent, hentE'⟩
+    exact ⟨hL', hFA', hLO', hkD', hacc', hent', hentE'⟩
   · exfalso; exact Hif hT))
 
 /-- See the spec file's header. -/
@@ -252,7 +257,7 @@ theorem wal.Unsaved.wp_proof
   iintro Hnc
   imod walInv_openAllC walCodec Mr R jr r dir nm N _ h Wn Q ic hin (hok.1 nm hnm) cln
     $$ Hinv Hsi Hnc Hu Hau HN Hsf Hcln with ⟨Hnc, HN, Hsf, %o, HQ, Hcase⟩
-  icases Hcase with (⟨⟨%ho, %hNnm, %hcn⟩, Hu⟩ | ⟨%d, %lay, %X, %hj, ⟨%hle, %hpin⟩, Hpin, #Hstp, #Htorn, -, %htz⟩)
+  icases Hcase with (⟨⟨%ho, %hNnm, %hcn⟩, Hu⟩ | ⟨%d, %lay, %X, %hj, ⟨%hle, %hpin⟩, Hpin, #Hstp, #Htorn, #Hhard, -, %htz⟩)
   · -- no WAL: `readWALNames` fails
     subst ho
     imodintro
@@ -275,6 +280,8 @@ theorem wal.Unsaved.wp_proof
     · ipureintro; exact fun hb => (by cases hb)
     isplitr
     · ipureintro; exact fun _ ⟨_, h, _⟩ => by cases h
+    isplitr
+    · ileft; ipureintro; rintro ⟨-, _, h, _⟩; cases h
     ileft; ipureintro; exact fun _ _ ⟨_, h, _⟩ => by cases h
   · -- a WAL: every segment pinned
     obtain ⟨hljr, hX, hcoh, habs, hid, hnd, hsn⟩ := hpin
@@ -283,12 +290,17 @@ theorem wal.Unsaved.wp_proof
       rintro ⟨dc, rfl, hH, -, -⟩
       have h' : walDurLe dc d := hle
       exact h'.1.symm.trans hH
-    have hfresh : cln = true → (∃ dc : WalDur, o = some dc ∧ dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) → d.H = [] :=
-      fun _ hf => hfreshU hf
-    have hG : ∀ e : GoInterface, (cln = true → d.H = [] → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) →
+    -- (F12 (D1)) a soft blank WAL (`UnsSoft`); the clean token's zeroed tail is one
+    have hsoftCl : cln = true → d.H = [] → UnsSoft walCodec Mr d lay := fun hc hH =>
+      ⟨hH, tailZeros_not_tailTorn _ _ (htz hc), tailZeros_not_tailHard _ _ (htz hc)⟩
+    have hG : ∀ e : GoInterface, (UnsSoft walCodec Mr d lay → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) →
         (cln = true → (∃ dc : WalDur, o = some dc ∧ dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) →
           (false = true ∧ e = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) :=
-      fun _ h hc hf => Or.inr (h hc (hfresh hc hf))
+      fun _ h hc hf => Or.inr (h (hsoftCl hc (hfreshU hf)))
+    have hSoftF : (UnsSoft walCodec Mr d lay → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) →
+        d.H = [] → ¬ TailTorn walCodec Mr d lay → ¬ TailHard walCodec Mr d lay →
+          ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p) :=
+      fun h hH hnt hnh => h ⟨hH, hnt, hnh⟩
     unfold walPinAllRes
     icases Hpin with ⟨%I, #Hkey, Hl, ⟨Htf, Hnf⟩, Ho, HS, Hj⟩
     icases walLockedTokI_incQ (W := W) I $$ Hl with ⟨HI, Hl⟩
@@ -324,7 +336,7 @@ theorem wal.Unsaved.wp_proof
       subst herr
       unsaved_putbackP
       (try wp_auto)
-      unsaved_false (fun _ _ hno => hrw.elim
+      unsaved_false (fun _ hno => hrw.elim
         (fun h => h ⟨hno.mono (fun p hp => Or.inl hp), hpf, hno.mono (fun _ h => h.elim)⟩)
         (fun h => h g0.name hg0N hg0S ⟨hs0.1, _, _, hs0.2⟩)), (fun _ _ he => by cases he)
     subst herr
@@ -364,7 +376,7 @@ theorem wal.Unsaved.wp_proof
       rw [e]
       unsaved_putbackP
       (try wp_auto)
-      unsaved_false (fun _ hH => absurd (fresh_one_seg habs hH).1 hf0), (fun _ hH _ => absurd (fresh_one_seg habs hH).1 hf0)
+      unsaved_false (fun hs => absurd (fresh_one_seg habs hs.1).1 hf0), (fun _ hH _ => absurd (fresh_one_seg habs hH).1 hf0)
     have e : (W64 ↑(lay.first + 0) = W64 0) := by rw [hf0]; rfl
     simp only [e, _root_.decide_true, Bool.not_true]
     (try wp_auto)
@@ -379,7 +391,7 @@ theorem wal.Unsaved.wp_proof
         have hs1 := (scanWalName_walFileName sq 0).2
         rw [← hsq, hs0.2] at hs1
         injection hs1 with _ h2 <;> exact h2) hix
-      unsaved_false (fun _ hH => (hix' hH).elim), (fun _ hH _ => hix' hH)
+      unsaved_false (fun hs => (hix' hs.1).elim), (fun _ hH _ => hix' hH)
     simp only [hix, _root_.decide_true, Bool.not_true]
     (try wp_auto)
     have hwsN : ∀ n ∈ ws, ∃ s i, n = fmt.walNameStr s i := by
@@ -401,7 +413,7 @@ theorem wal.Unsaved.wp_proof
       simp only [Bool.not_false]
       unsaved_putbackP
       (try wp_auto)
-      unsaved_false (fun _ hH => absurd (hvb hH) (by simp)), (fun _ hH _ => absurd (hvb hH) (by simp))
+      unsaved_false (fun hs => absurd (hvb hs.1) (by simp)), (fun _ hH _ => absurd (hvb hH) (by simp))
     simp only [Bool.not_true]
     (try wp_auto)
     -- every segment opened read-only from the first
@@ -439,7 +451,7 @@ theorem wal.Unsaved.wp_proof
         rw [hn, walFileName_length]; decide
       unsaved_putbackP
       (try wp_auto)
-      unsaved_false (fun _ _ hno => hnb ⟨hno.mono (fun p hp => Or.inr (hp ▸ Or.inr ⟨g.name, by simp⟩)),
+      unsaved_false (fun _ hno => hnb ⟨hno.mono (fun p hp => Or.inr (hp ▸ Or.inr ⟨g.name, by simp⟩)),
         pathFits_of_dirFits hdl hgl⟩), (fun _ _ he => by cases he)
     subst herr2
     iunfold wal.walCloser at Hclz
@@ -491,18 +503,13 @@ theorem wal.Unsaved.wp_proof
       rwa [List.drop_zero, ← hbs] at this
     have hR0 := readFiles_ok' walCodec_ok hU habs hid.1 hid.2.1 0 lay.segs List.drop_zero
       habs.nonempty (fs.map (·.bs)) hbs
-    -- (option 1) a fresh WAL's reader: `Create`'s three records, then the end; its one file
-    have hR0F : cln = true → d.H = [] →
-        (rdRest walCodec (fs.map (·.bs)) 0 0#32).recs = recsOf walCodec Mr d.metadata [] ∧
+    -- (F12 (D1)) a soft blank WAL's reader: `Create`'s three records, entry records, then a soft stop
+    have hR0S : UnsSoft walCodec Mr d lay → ∃ Y : List WalRec, (∀ y ∈ Y, y.typ = entryType) ∧
+        (rdRest walCodec (fs.map (·.bs)) 0 0#32).recs = recsOf walCodec Mr d.metadata [] ++ Y ∧
         ((rdRest walCodec (fs.map (·.bs)) 0 0#32).stop = .eof ∨
-          (rdRest walCodec (fs.map (·.bs)) 0 0#32).stop = .shortLen) := fun hc hH => by
+          (rdRest walCodec (fs.map (·.bs)) 0 0#32).stop.unexpectedEOF = true) := fun hs => by
       rw [rdRest_start, hbs]
-      exact fresh_decode walCodec_ok habs hid.1 hid.2.1 (htz hc) hH
-    have hfiles : cln = true → d.H = [] → ∃ n, fs.map (·.bs) =
-        [recFrames walCodec (recsOf walCodec Mr d.metadata []) ++ List.replicate n (0#8)] ∧
-        RecsFit walCodec (recsOf walCodec Mr d.metadata []) := fun hc hH => by
-      rw [hbs]
-      exact fresh_files habs hid.1 hid.2.1 (htz hc) hH
+      exact unsaved_soft_read walCodec_ok habs hid.1 hid.2.1 hs
     -- (U1) an untouched WAL at a tail not torn: the reader reads `Create`'s records, then a pending entry run
     have hUR : ¬ TailTorn walCodec Mr d lay → d.H = [] →
         UntRecs Mr d.metadata (rdRest walCodec (fs.map (·.bs)) 0 0#32).recs :=
@@ -524,7 +531,8 @@ theorem wal.Unsaved.wp_proof
         "entries" ∷ entries_ptr ↦ ent ∗
         "%hinv" ∷ ⌜VsLoop walCodec (rdRest walCodec (fs.map (·.bs)) 0 0#32) acc (fsD.map (·.bs)) off c ∧
           FilesAt walCodec (fsD.map (·.bs)) off c ∧ LaterOk walCodec (fsD.map (·.bs)) ∧ fsD = fs.drop kD ∧
-          UnsAcc U (acc.map (fun r => (r.typ, r.data))) ∧ (cln = true → d.H = [] → ent = false) ∧
+          UnsAcc U (acc.map (fun r => (r.typ, r.data))) ∧
+          (UnsSoft walCodec Mr d lay → ent = true → (recsOf walCodec Mr d.metadata []).length ≤ acc.length) ∧
           (ent = true → ∃ x ∈ acc, x.typ = entryType)⌝ : IProp GF)
         $$ [err Hpost entries]
     · iexists [], fs, 0, 0, 0#32, err0, false
@@ -533,7 +541,7 @@ theorem wal.Unsaved.wp_proof
       isplitl []
       · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
       ipureintro
-      exact ⟨vsLoop_start _ _, hFA, hLO, trivial, UnsAcc.nil U, fun _ _ => trivial, fun h => by cases h⟩
+      exact ⟨vsLoop_start _ _, hFA, hLO, trivial, UnsAcc.nil U, fun _ h => (by cases h), fun h => by cases h⟩
     irename «rec» => Hrecp
     wp_for HI
     obtain ⟨hL, hFAi, hLOi, hkD, hacc, hent, hentE⟩ := hinv
@@ -546,15 +554,9 @@ theorem wal.Unsaved.wp_proof
       (try wp_auto)
       iunfold decPost at Hpost
       icases Hpost with ⟨Hpb, #Hans, #Hue⟩
-      -- (option 1) on a fresh WAL no `Unmarshal` fails: the error is the reader's stop's
-      have hnfX : cln = true ∧ d.H = [] → ∀ s fs' off' c',
-          ¬ GoFail walCodec (fsD.map (·.bs)) off c s fs' off' c' := fun ⟨hc, hH⟩ s fs' off' c' => by
-        obtain ⟨n, hL1, hfit⟩ := hfiles hc hH
-        rw [hkD, List.map_drop]
-        exact fresh_noGoFail_drop walCodec_ok hfit hL1 kD (by rw [← List.map_drop, ← hkD]; exact hFAi)
-          s fs' off' c'
-      ihave ⟨Hall, #Hcase⟩ := vse_exit_streamsF walCodec_ok dec rcp IoE eof ueof fs fsD kD off c
-        (GoInterface.ok ei) _ acc hL hFAi hLOi hkD (by simp) (cln = true ∧ d.H = []) hnfX $$ [Hpb Hleft]
+      -- (F12 (D1)) the error is the reader's stop's, a failed `Unmarshal` included (`rdRest_goFail`)
+      ihave ⟨Hall, #Hcase⟩ := vse_exit_streamsS walCodec_ok dec rcp IoE eof ueof fs fsD kD off c
+        (GoInterface.ok ei) _ acc hL hLOi hkD (by simp) $$ [Hpb Hleft]
       · iframe
       ihave ⟨HS, Hclo⟩ := vse_close dir lay.segs fs fls lfs htie hcbs $$ [Hall]
       · iframe Hall; iexact Hfrf
@@ -563,7 +565,7 @@ theorem wal.Unsaved.wp_proof
       · exact absurd hn0 (by simp)
       ihave %hueofp := decEnv_ueof_ptr IoE eof ueof $$ Hde
       wp_join (Q := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ err_ptr ↦ GoInterface.ok ei ∗
-          (if b then ⌜cln = true → d.H = [] → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝
+          (if b then ⌜UnsSoft walCodec Mr d lay → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝
            else ⌜∃ rest, (rdRest walCodec (fs.map (·.bs)) 0 0#32).recs = acc ++ rest ∧
             ∀ y ∈ rest.head?, y.typ = 0#64⌝)))
         at (If _ _ (Val #false)) with [err]
@@ -578,36 +580,30 @@ theorem wal.Unsaved.wp_proof
           · ipureintro; rfl
           iframe err
           simp only [Bool.false_eq_true, ↓reduceIte]
-          icases Hcase with (%h | ⟨%hio, -⟩)
-          · ipureintro; exact h.1
+          icases Hcase with (⟨%h, -⟩ | ⟨%hio, -⟩)
+          · ipureintro; exact ⟨[], by rw [h.1, List.append_nil], by simp⟩
           · exact absurd (heof ▸ hio) hIoEof
         · simp only [heof, decide_false]
           (try wp_auto)
-          -- `errors.Is(err, io.ErrUnexpectedEOF)`: `false` on an I/O error; it returns otherwise
-          icases Hcase with (%hrec | ⟨%hio, #Hn⟩)
-          · by_cases hfr : cln = true ∧ d.H = []
-            · -- a fresh WAL: the reader stopped at a short length word, `io.ErrUnexpectedEOF`
-              have hue : GoInterface.ok ei = ueof := by
-                have hst := hrec.2 hfr
-                rcases (hR0F hfr.1 hfr.2).2 with hs | hs <;> rw [hs] at hst
-                · exact absurd hst heof
-                · exact hst
-              ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
-              · iPkgInit
-              ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
-              · iPkgInit
-              subst hue
-              ihave #Hus := ueof_self IoE eof (GoInterface.ok ei) $$ [Hio Herrs Hde]
-              · iframe #
-              wp_apply Hus as %b2 %hb2
-              subst hb2
+          -- `errors.Is(err, io.ErrUnexpectedEOF)`: `true` at a soft stop, `false` on an I/O error; it returns
+          icases Hcase with (⟨%hrec, #HuS⟩ | ⟨%hio, #Hn⟩)
+          · by_cases hfr : UnsSoft walCodec Mr d lay
+            · -- a soft blank WAL: the reader stopped at a stop `errors.Is` takes for `io.ErrUnexpectedEOF`
+              have hu : (rdRest walCodec (fs.map (·.bs)) 0 0#32).stop.unexpectedEOF = true := by
+                obtain ⟨-, -, -, hst⟩ := hR0S hfr
+                rcases hst with h | h
+                · exfalso; apply heof; have h2 := hrec.2; rw [h] at h2; exact h2
+                · exact h
+              ihave #Hy := decUeS_yes_elim ueof (GoInterface.ok ei) _ hu $$ HuS
+              iunfold errIsYes at Hy
+              wp_apply Hy
               (try wp_auto)
               iexists false
               isplitr
               · ipureintro; rfl
               iframe err
               simp only [Bool.false_eq_true, ↓reduceIte]
-              ipureintro; exact hrec.1
+              ipureintro; exact ⟨[], by rw [hrec.1, List.append_nil], by simp⟩
             iunfold decUe at Hue
             icases Hue with (%hn | #Ht | #Hn)
             · cases hn
@@ -622,13 +618,13 @@ theorem wal.Unsaved.wp_proof
                 · ipureintro; rfl
                 iframe err
                 simp only [↓reduceIte]
-                ipureintro; exact fun hc hH => absurd ⟨hc, hH⟩ hfr
+                ipureintro; exact fun hs => absurd hs hfr
               · iexists false
                 isplitr
                 · ipureintro; rfl
                 iframe err
                 simp only [Bool.false_eq_true, ↓reduceIte]
-                ipureintro; exact hrec.1
+                ipureintro; exact ⟨[], by rw [hrec.1, List.append_nil], by simp⟩
             · iunfold notUeof at Hn
               icases Hn with ⟨#Hn1, #Ht⟩
               ihave #Hq := Hn1 $$ %ueof Hueof
@@ -640,7 +636,7 @@ theorem wal.Unsaved.wp_proof
               · ipureintro; rfl
               iframe err
               simp only [↓reduceIte]
-              ipureintro; exact fun hc hH => absurd ⟨hc, hH⟩ hfr
+              ipureintro; exact fun hs => absurd hs hfr
           · iunfold notUeof at Hn
             icases Hn with ⟨#Hn1, #Ht⟩
             ihave #Hq := Hn1 $$ %ueof Hueof
@@ -652,7 +648,7 @@ theorem wal.Unsaved.wp_proof
             · ipureintro; rfl
             iframe err
             simp only [↓reduceIte]
-            ipureintro; exact fun _ _ hno => hIoW _ hio (hno.mono (fun _ h => h.elim))
+            ipureintro; exact fun _ hno => hIoW _ hio (hno.mono (fun _ h => h.elim))
       iintro ⟨%b, %hv, err, Hb⟩
       subst hv
       cases b
@@ -678,7 +674,8 @@ theorem wal.Unsaved.wp_proof
         iframe HQ
         isplitr
         · ipureintro
-          refine fun _ => ⟨rfl, ?_⟩
+          intro _
+          refine ⟨rfl, ?_⟩
           obtain ⟨dc, rfl, hdc'⟩ : ∃ dc, o = some dc ∧ walDurLe dc d := by
             cases o with
             | none => exact absurd hle (by simp [walOptLe])
@@ -686,6 +683,8 @@ theorem wal.Unsaved.wp_proof
           exact ⟨dc, rfl, by rw [hdc'.1]; exact hbl⟩
         isplitr
         · ipureintro; exact fun _ _ => Or.inl ⟨rfl, rfl⟩
+        isplitr
+        · ileft; ipureintro; rintro ⟨h | h, -⟩ <;> simp at h
         ileft; ipureintro; exact fun hb => by cases hb
       · -- the decoder's error: `false`
         simp only [↓reduceIte]
@@ -716,15 +715,34 @@ theorem wal.Unsaved.wp_proof
     (try wp_auto)
     have hdec0 : ¬ (rd.typ = crcType ∧ crcRecBad c' rd) → RecDec U rd := fun hnc =>
       (hR0 rd (vsLoop_ok hL hgd hnc).1).1
-    -- (option 1) on a fresh WAL the record is one of `Create`'s
-    have hrdT : cln = true → d.H = [] → rd.typ ≠ crcType → rd.typ = metadataType ∨ rd.typ = snapshotType :=
-      fun hc hH hnc => by
-        have hm := (vsLoop_ok hL hgd (fun h => hnc h.1)).1
-        rw [(hR0F hc hH).1] at hm
-        rcases fresh_typ (C := walCodec) (Mr := Mr) d.metadata rd hm with h | h | h
+    -- (F12 (D1)) on a soft blank WAL the record is one of `Create`'s while `acc` is shorter, an entry after
+    have hrdS : UnsSoft walCodec Mr d lay →
+        (acc.length < (recsOf walCodec Mr d.metadata []).length → rd ∈ recsOf walCodec Mr d.metadata []) ∧
+        ((recsOf walCodec Mr d.metadata []).length ≤ acc.length → rd.typ = entryType) := fun hs => by
+      obtain ⟨Y, hYe, hrec, hst⟩ := hR0S hs
+      by_cases hcb : rd.typ = crcType ∧ crcRecBad c' rd
+      · exfalso
+        have h1 := (rdRest_crcRec hgd hcb).2
+        rw [← hL.stop] at h1
+        rcases hst with h | h <;> rw [h1] at h <;> simp [WalStop.unexpectedEOF] at h
+      · obtain ⟨-, hL'⟩ := vsLoop_ok hL hgd hcb
+        have h2 := hL'.recs.symm.trans hrec
+        rw [List.append_assoc, List.singleton_append] at h2
+        obtain ⟨m1, m2⟩ := mem_of_append_cons h2
+        exact ⟨m1, fun hl => hYe rd (m2 hl)⟩
+    have hrdT : UnsSoft walCodec Mr d lay → rd.typ ≠ crcType →
+        rd.typ = metadataType ∨ rd.typ = snapshotType ∨ rd.typ = entryType := fun hs hnc => by
+      obtain ⟨m1, m2⟩ := hrdS hs
+      by_cases hl : acc.length < (recsOf walCodec Mr d.metadata []).length
+      · rcases fresh_typ (C := walCodec) (Mr := Mr) d.metadata rd (m1 hl) with h | h | h
         · exact absurd h hnc
         · exact Or.inl h
-        · exact Or.inr h
+        · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (m2 (by omega)))
+    have hent' : UnsSoft walCodec Mr d lay → ent = true →
+        (recsOf walCodec Mr d.metadata []).length ≤ (acc ++ [rd]).length := fun hs he => by
+      have := hent hs he
+      simp only [List.length_append, List.length_singleton]; omega
     -- (U1) on an untouched WAL at a tail not torn, a record the reader accepts is `Create`'s or an entry record
     have hUmem : ¬ TailTorn walCodec Mr d lay → d.H = [] → ¬ (rd.typ = crcType ∧ crcRecBad c' rd) →
         rd.typ = crcType ∨ rd.typ = metadataType ∨ rd.typ = snapshotType ∨ rd.typ = entryType :=
@@ -770,7 +788,7 @@ theorem wal.Unsaved.wp_proof
       · -- checked
         ihave #Hde2 := Hde
         iunfold decEnv at Hde2
-        icases Hde2 with ⟨-, -, #Hfmt, -, -, #Heof2, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, #Hcmt⟩, -⟩
+        icases Hde2 with ⟨-, -, #Hfmt, -, -, #Heof2, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt⟩, -⟩
         ihave %heofT := decEnv_eof_target _ _ _ $$ Hde
         wp_apply wp_Validate rcp rd c' ecm eof heofT $$ [Hr] as %verr ⟨Hr, Hv⟩
         · iframe Hr; iframe #
@@ -791,11 +809,12 @@ theorem wal.Unsaved.wp_proof
           ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hw
           iunfold wal.errVar at HeX
           icases HeX with ⟨%eX, #HeX, -, #HeXt, -⟩
-          unsaved_close (fun hc hH => by
+          unsaved_close (fun hsS => by
             have hb : crcRecBad c' rd := ⟨by assumption, hne⟩
             have hs := (rdRest_crcRec hgd ⟨hT, hb⟩).2
             rw [← hL.stop] at hs
-            rcases (hR0F hc hH).2 with h | h <;> rw [h] at hs <;> cases hs), (fun _ _ he => by cases he)
+            obtain ⟨-, -, -, hst⟩ := hR0S hsS
+            rcases hst with h | h <;> rw [hs] at h <;> simp [WalStop.unexpectedEOF] at h), (fun _ _ he => by cases he)
     have hn3 : rd.typ ≠ crcType := Hif
     have hnc : ¬ (rd.typ = crcType ∧ crcRecBad c' rd) := fun h => hn3 h.1
     (try wp_auto)
@@ -819,31 +838,37 @@ theorem wal.Unsaved.wp_proof
       rw [rdCrc_ne hn3] at hL' hFA'
       iframe
       ipureintro
-      refine ⟨hL', hFA', hLO', hkD', ?_, fun hc hH => absurd (hrdT hc hH hn3)
-        (by rw [hT]; simp [entryType, metadataType, snapshotType]),
+      refine ⟨hL', hFA', hLO', hkD', ?_, fun hs _ => ?_,
         fun _ => ⟨rd, List.mem_append_right _ (List.mem_singleton_self rd), hT⟩⟩
+      rotate_left
+      · obtain ⟨m1, -⟩ := hrdS hs
+        by_cases hl : acc.length < (recsOf walCodec Mr d.metadata []).length
+        · exfalso
+          rcases fresh_typ (C := walCodec) (Mr := Mr) d.metadata rd (m1 hl) with h | h | h <;> rw [hT] at h <;>
+            simp [entryType, crcType, metadataType, snapshotType] at h
+        · simp only [List.length_append, List.length_singleton]; omega
       rw [List.map_append]
       refine hacc.snoc ?_ ?_ ?_ <;> simp [hT, entryType, stateType, snapshotType, snapDropType]
     have hn0 : rd.typ ≠ entryType := Hif
     wp_if_destruct
     · -- SnapDropType (`case StateType, SnapDropType`, R3-38): `false`
       first
-        | unsaved_close (fun hc hH => by
-            rcases hrdT hc hH (by rw [Hif]; simp [snapDropType, crcType]) with h | h <;> rw [Hif] at h <;>
-              simp [snapDropType, metadataType, snapshotType] at h), (fun hnt hH _ => by
+        | unsaved_close (fun hs => by
+            rcases hrdT hs (by rw [Hif]; simp [snapDropType, crcType]) with h | h | h <;> rw [Hif] at h <;>
+              simp [snapDropType, metadataType, snapshotType, entryType] at h), (fun hnt hH _ => by
             rcases hUmem hnt hH hnc with h | h | h | h <;> rw [Hif] at h <;>
               simp [snapDropType, crcType, metadataType, snapshotType, entryType] at h)
-        | (wp_pures; unsaved_close (fun hc hH => by
-            rcases hrdT hc hH (by rw [Hif]; simp [snapDropType, crcType]) with h | h <;> rw [Hif] at h <;>
-              simp [snapDropType, metadataType, snapshotType] at h), (fun hnt hH _ => by
+        | (wp_pures; unsaved_close (fun hs => by
+            rcases hrdT hs (by rw [Hif]; simp [snapDropType, crcType]) with h | h | h <;> rw [Hif] at h <;>
+              simp [snapDropType, metadataType, snapshotType, entryType] at h), (fun hnt hH _ => by
             rcases hUmem hnt hH hnc with h | h | h | h <;> rw [Hif] at h <;>
               simp [snapDropType, crcType, metadataType, snapshotType, entryType] at h))
     have hnd : rd.typ ≠ snapDropType := Hif
     wp_if_destruct
     · -- StateType: `false`
-      unsaved_close (fun hc hH => by
-        rcases hrdT hc hH (by rw [Hif]; simp [stateType, crcType]) with h | h <;> rw [Hif] at h <;>
-          simp [stateType, metadataType, snapshotType] at h), (fun hnt hH _ => by
+      unsaved_close (fun hs => by
+        rcases hrdT hs (by rw [Hif]; simp [stateType, crcType]) with h | h | h <;> rw [Hif] at h <;>
+          simp [stateType, metadataType, snapshotType, entryType] at h), (fun hnt hH _ => by
         rcases hUmem hnt hH hnc with h | h | h | h <;> rw [Hif] at h <;>
           simp [stateType, crcType, metadataType, snapshotType, entryType] at h)
     have hn2 : rd.typ ≠ stateType := Hif
@@ -861,11 +886,12 @@ theorem wal.Unsaved.wp_proof
       wp_if_destruct
       rotate_left
       · -- a snapshot above index 0: `false`
-        unsaved_close (fun hc hH => absurd ((fresh_unsAcc (C := walCodec) (Mr := Mr) hU d.metadata
-          (rd.typ, rd.data) (by
-            have hm := (vsLoop_ok hL hgd hnc).1
-            rw [(hR0F hc hH).1] at hm
-            exact List.mem_map_of_mem (f := fun r => (r.typ, r.data)) hm)).2 hT p hp) Hif), (fun hnt hH _ => by
+        unsaved_close (fun hs => absurd (by
+          obtain ⟨m1, m2⟩ := hrdS hs
+          by_cases hl : acc.length < (recsOf walCodec Mr d.metadata []).length
+          · exact (fresh_unsAcc (C := walCodec) (Mr := Mr) hU d.metadata (rd.typ, rd.data)
+              (List.mem_map_of_mem (f := fun r => (r.typ, r.data)) (m1 hl))).2 hT p hp
+          · exfalso; have h := m2 (by omega); rw [hT] at h; simp [snapshotType, entryType] at h) Hif), (fun hnt hH _ => by
           rcases untRecs_mem (hUR hnt hH) (vsLoop_ok hL hgd hnc).1 with hm | hm
           · exact absurd ((fresh_unsAcc (C := walCodec) (Mr := Mr) hU d.metadata (rd.typ, rd.data)
               (List.mem_map_of_mem (f := fun r => (r.typ, r.data)) hm)).2 hT p hp) Hif
@@ -885,7 +911,7 @@ theorem wal.Unsaved.wp_proof
       rw [rdCrc_ne hn3] at hL' hFA'
       iframe
       ipureintro
-      refine ⟨hL', hFA', hLO', hkD', ?_, hent, hentE'⟩
+      refine ⟨hL', hFA', hLO', hkD', ?_, hent', hentE'⟩
       rw [List.map_append]
       refine hacc.snoc hn2 hnd (fun _ p' hp' => ?_)
       rw [hp] at hp'
@@ -909,7 +935,7 @@ theorem wal.Unsaved.wp_proof
       rw [rdCrc_ne hn3] at hL' hFA'
       iframe
       ipureintro
-      refine ⟨hL', hFA', hLO', hkD', ?_, hent, hentE'⟩
+      refine ⟨hL', hFA', hLO', hkD', ?_, hent', hentE'⟩
       rw [List.map_append]
       exact hacc.snoc hn2 hnd (fun h => absurd h hn1)
     have hnm : rd.typ ≠ metadataType := Hif
@@ -929,10 +955,11 @@ theorem wal.Unsaved.wp_proof
       · iframe
         try simp only [BigSepL.bigSepL_nil]
         iempintro
-      unsaved_close (fun hc hH => by
-        rcases hrdT hc hH hn3 with h | h
+      unsaved_close (fun hs => by
+        rcases hrdT hs hn3 with h | h | h
         · exact absurd h hnm
-        · exact absurd h hn1), (fun _ _ he => by cases he)
+        · exact absurd h hn1
+        · exact absurd h hn0), (fun _ _ he => by cases he)
 
 end proof
 

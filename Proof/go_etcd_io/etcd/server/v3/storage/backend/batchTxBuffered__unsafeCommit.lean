@@ -286,6 +286,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     icases fkHalf_rd γ P st' (st'.S, ⟨∅, W64 0⟩)
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
         (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
+      (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
       $$ Hfkh with ⟨Hfkh, #HfkS⟩
     ihave HF := obsInX_of_lock γ P W Pk st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
     wp_apply (hBC γ P W Pk b t db st' false nc _ md hA) $$
@@ -319,6 +320,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         iexact Hpre
       icases fkHalf_rd γ P st' (st'.C, st'.R.reset)
         (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.C) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inr rfl) f w h))
+        (okRvOf_commit (st := st') (Or.inr rfl))
         $$ Hfkh with ⟨Hfkh, #Hfkr⟩
       ihave Hupd := trkSide_updR γ P st' (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
         (st'.C, st'.R.reset) false false Sc (fun n _ v => v = bktOf st.S n) Rr E hE Hsc.1 rfl rfl rfl
@@ -373,6 +375,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         iexact Hpre
       icases fkHalf_rd γ P st' (st'.S, st'.R.reset)
         (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Or.inl rfl) f w h))
+        (okRvOf_commit (st := st') (Or.inl rfl))
         $$ Hfkh with ⟨Hfkh, #Hfkr⟩
       ihave Hupd := trkSide_updR γ P st' (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
         (st'.S, st'.R.reset) false false Sc (fun n _ v => v = bktOf st.S n) Rr E hE Hsc.1 rfl rfl rfl
@@ -413,6 +416,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     icases fkHalf_rd γ P st' (st'.S, ⟨∅, W64 0⟩)
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
         (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
+      (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
       $$ Hfkh with ⟨Hfkh, #HfkS⟩
     ihave HF := obsInX_of_lock γ P W Pk st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
     wp_apply (hBC γ P W Pk b t db st' true nc _ md hA) $$
@@ -437,6 +441,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       iexact Hpre
     icases fkHalf_rd γ P st' (st'.S, st'.R.reset)
       (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Or.inl rfl) f w h))
+      (okRvOf_commit (st := st') (Or.inl rfl))
       $$ Hfkh with ⟨Hfkh, #Hfkr⟩
     ihave Hupd := trkSide_updR γ P st' (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
       (st'.S, st'.R.reset) false false Sc (fun n _ v => v = bktOf st.S n) Rr E hE Hsc.1 rfl rfl rfl
@@ -464,8 +469,8 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     iunfold bDBOutGX
     iexists db, st'.S
     iframe Hbdb Hdb Hhalf
-    unfold bStopG fkHalf
-    icases Hfkh with ⟨-, Hfkd, Hdls⟩
+    unfold bStopG fkHalf fkHalfF
+    icases Hfkh with ⟨⟨-, Hfkd, Hdls⟩, -⟩
     iunfold trkSide at Hhkd
     icases Hhkd with ⟨Hhkd, -⟩
     ihave Hhkd := trkHalf_mono γ P _ _ (fun _ => True) (fun _ _ => trivial) $$ Hhkd

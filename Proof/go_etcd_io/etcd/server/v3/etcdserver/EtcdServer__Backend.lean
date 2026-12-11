@@ -27,8 +27,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.Backend.wp_proof : EtcdServer.Backend.spec (GF := GF) (hG := hG) := by
-  intro s γbe γlv
-  wp_start as Hrd
+  intro s γbe γlv K
+  wp_start as ⟨Hrd, HK⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold srvBemuReaderAt at Hrd
@@ -38,15 +38,30 @@ theorem EtcdServer.Backend.wp_proof : EtcdServer.Backend.spec (GF := GF) (hG := 
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold bemuP at HP
   icases HP with ⟨%d, Hb, Hg, #Hro, Hop⟩
-  (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hrd
-  · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro Hop
-  iapply HΦ
-  iunfold srvBemuReaderAt
-  iframe Hrd
-  iexists d
-  iframe Hro
-  ipureintro; rfl
+  -- the caller's share of `γbe` agrees with the lock's
+  cases K with
+  | none =>
+    (try wp_auto)
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hrd
+    · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro Hop
+    iapply HΦ
+    iunfold srvBemuReaderAt
+    iframe Hrd HK
+    iexists d
+    iframe Hro
+    ipureintro; exact ⟨rfl, fun p h => by cases h⟩
+  | some p =>
+    icombine HK Hg gives %Hag
+    obtain ⟨-, Hk⟩ := Hag
+    (try wp_auto)
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hrd
+    · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro Hop
+    iapply HΦ
+    iunfold srvBemuReaderAt
+    iframe Hrd HK
+    iexists d
+    iframe Hro
+    ipureintro; exact ⟨rfl, fun p' h => by cases h; exact Hk⟩
 
 end proof
 

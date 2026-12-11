@@ -1,0 +1,51 @@
+/-
+`s.leasePromote(index)`: under `leasePrimaryMu`, the lessor's `Promote(D)` and `leaseClaimMine` to
+`index`; then `kickLeasePrimary`.
+(lease timing S5 stage B, #90, 2026-12-06; the fork's `lease_primary.go` at etcd `102a12b5d8`; the
+first slice, safety: ledger 2026-12-06 "the fix's lease-primary functions"). Lean-first; vocabulary
+`InvLeasePrimary.lean`.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`s.leasePromote(index)`**, at the server's lease-primary fields and its lessor (`lessorOk`, whose
+`Promote` borrows the caller's thread token): it returns the token. (Lease stage B, #90 ruling 1, ledger 2026-12-08)
+With the apply thread's half of the lessor's epoch at `ε` (`lessorEpoch`), below the claim `index`, which the promotion
+moves to the claim number `uint.nat index` (the post; epochs are numbered by claim, `notes/decisions.md`).
+(#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) To a ghost `n > ε` at least the claim `index`
+(`Promote(n)`), with the lessor's reader pool: the stored claim is then tied to the lessor's epoch (`claimMineTie`).
+(#90 r47, ledger 2026-12-09 r47) The ghost is the claim itself, `n = uint.nat index` (the caller keeps its epoch at most
+its claim, `srvLessorEpoch`): the lessor's epoch after the promotion is the claim number. -/
+abbrev EtcdServer.leasePromote.spec : Prop :=
+  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗
+      threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leasePromote")) (Val #index))
+  {{ RET #(); threadTok ∗ lessorEpoch l γl (uint.nat index) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

@@ -97,8 +97,8 @@ abbrev bootstrapBackend.metaSnap.law : Prop :=
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗
           bootMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
 
@@ -112,8 +112,8 @@ theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF 
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) := by
   iintro #Hinv
@@ -121,10 +121,10 @@ theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF 
   iintro !> %π %γB %P %D %Hp Hk Hf
   icases H $$ %π %γB %P %D %Hp Hk Hf with ⟨Hk, Hf, HW⟩
   iframe Hk Hf
-  iintro %Ir' %W %b Hb Hsl
+  iintro %Ir' %Q' %W %b Hb Hsl
   iapply applyMetaAt_of_boot
   iframe Hsl
-  iapply HW $$ %Ir' %W %b Hb
+  iapply HW $$ %Ir' %Q' %W %b Hb
 
 end laws
 

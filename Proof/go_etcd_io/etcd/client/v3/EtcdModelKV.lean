@@ -462,6 +462,8 @@ def etcdModelOfKV (γ : KMNames) : EtcdModel GF where
   etcdStep_compose := kmStep_compose γ
   etcdStep_restrict := kmStep_restrict γ
   etcdStep_delete_present := kmStep_delete_present γ
+  etcdRevokeOk := fun _ => iprop(False)
+  etcdRevokeOk_persistent := fun _ => by infer_instance
 
 theorem etcdModelOfKV_etcdState (γ : KMNames) :
     (etcdModelOfKV (GF := GF) γ).etcdState = kmEtcdState γ := rfl

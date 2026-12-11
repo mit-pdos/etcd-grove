@@ -35,9 +35,10 @@ def plainOrCmp (rq : apply.IRRModel) : Prop := plainCover rq ∨ compactPropOk r
 
 theorem plainOrCmp_of_entryM (m : EntryModel) (h : plainEntryM .none m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
-    (hdec : apply.irrDecode m.data = some rq) : plainOrCmp rq := by
-  rcases plainEntryM_lg_false m h ht hd rq hdec with h | h
-  · exact Or.inl h.1
+    (hdec : apply.irrDecode m.data = some rq) : plainOrCmp rq ∨ primaryPropOk rq := by
+  rcases plainEntryM_lg_false m h ht hd rq hdec with h | h | h
+  · exact Or.inl (Or.inl h.1)
+  · exact Or.inl (Or.inr h)
   · exact Or.inr h
 
 /-- Neither skipped nor rejected: `Apply`'s rest-bucket effect is `dispatch`'s. -/
@@ -74,6 +75,36 @@ theorem applyStep_cmp (rq : apply.IRRModel) (hc : compactPropOk rq) (v3 : Bool)
       · rw [hd]; rfl
       · exact apply.chainStep_cmp_log rq hk hc.2.2 x.log x.chain o hd
 
+/-- **`Apply` on a lease-primary claim keeps the chain and the KV's log** (lease timing S5 stage B: no
+store kind, `dispatch`'s outcome leaves the log). -/
+theorem applyStep_primary (rq : apply.IRRModel) (hl : primaryPropOk rq) (v3 : Bool)
+    (x x' : apply.ApplyKV) (out : apply.ApplyOut) (h : apply.applyStep rq v3 x x' out) :
+    x'.chain = x.chain ∧ x'.log = x.log := by
+  have hk := hl.1
+  cases out with
+  | skipped => rw [h.2]; exact ⟨rfl, rfl⟩
+  | rejected => rw [h.2]; exact ⟨rfl, rfl⟩
+  | dispatched o skip =>
+    obtain ⟨-, hd, hl', hch, -⟩ := h
+    refine ⟨?_, ?_⟩
+    · rcases hch with h | ⟨-, hka, -⟩
+      · exact h
+      · rw [hk] at hka; cases hka
+    · rw [hl']
+      unfold apply.dispatchStep at hd
+      simp only [hk, apply.preV3Kind, apply.storeKind, Bool.false_eq_true, _root_.false_or,
+        ↓reduceIte, reduceCtorEq] at hd
+      split at hd
+      · rw [hd]; rfl
+      · exact hd
+
+/-- A lease-primary claim's entry leaves the model's log. -/
+theorem kvEntry_primary (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
+    (m : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
+    (hl : primaryPropOk rq) : kvEntry c₀ ch lt log m = log :=
+  kvEntry_nonwrite _ _ _ _ m (Or.inr (Or.inr fun rq' h => by
+    rw [hdec] at h; cases h; exact primaryPropOk_nonwrite rq hl))
+
 /-- A compaction entry leaves the model's log. -/
 theorem kvEntry_cmp (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
     (m : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
@@ -84,8 +115,8 @@ theorem kvEntry_cmp (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvc
 /-- **A raft entry's step on an entry plain in the mode**, at a `kvExact` chain: the chain
 unchanged and the log as `kvEntry` says (a compaction: unchanged). -/
 theorem batchStep_plainM (c₀ : w64) (lt : LeaseTable) (m : EntryModel)
-    (x x' : apply.ApplyKV) (hp : plainEntryM .none m) (hoff : x.chain.kvExact = true)
-    (h : batchStep c₀ m x x') :
+    (x x' : apply.ApplyKV) {cl : w64} (hp : plainEntryM .none m) (hoff : x.chain.kvExact = true)
+    (h : batchStep c₀ cl m x x') :
     x'.chain = x.chain ∧ x'.log = kvEntry c₀ x.chain lt x.log m := by
   by_cases hcm : ∃ rq, m.typ = W32 0 ∧ m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧
       compactPropOk rq
@@ -99,12 +130,26 @@ theorem batchStep_plainM (c₀ : w64) (lt : LeaseTable) (m : EntryModel)
     obtain ⟨rq', id, hdec', -, h⟩ := h
     rw [hdec] at hdec'
     cases hdec'
-    exact applyStep_cmp rq hc _ x x' out h
+    exact apply.applyStepCl_keep (applyStep_cmp rq hc _ x x' out) h
+  by_cases hlm : ∃ rq, m.typ = W32 0 ∧ m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧
+      primaryPropOk rq
+  · obtain ⟨rq, ht, hd, hdec, hl⟩ := hlm
+    rw [kvEntry_primary c₀ x.chain lt x.log m rq hdec hl]
+    unfold batchStep at h
+    rw [if_pos ht] at h
+    obtain ⟨out, h⟩ := h
+    unfold entryStep at h
+    rw [if_neg hd] at h
+    obtain ⟨rq', id, hdec', -, h⟩ := h
+    rw [hdec] at hdec'
+    cases hdec'
+    exact apply.applyStepCl_keep (applyStep_primary rq hl _ x x' out) h
   · have hpl : plainEntry m := by
       intro ht hd rq hdec
-      rcases plainEntryM_lg_false m hp ht hd rq hdec with h | hc
+      rcases plainEntryM_lg_false m hp ht hd rq hdec with h | hc | hl
       · exact h
       · exact absurd ⟨rq, ht, hd, hdec, hc⟩ hcm
+      · exact absurd ⟨rq, ht, hd, hdec, hl⟩ hlm
     exact batchStep_plain c₀ lt m x x' hpl hoff h
 
 /-- **A compaction dispatched at the start's chain is applied** (the chain reaches the backend). -/
@@ -168,20 +213,42 @@ theorem cmpEntryOk_transfer (γ : ServerRaftNames) (γk : KVNames)
 /-! ### The lease-grant stage's M1 lemmas at `lg` (commit 4): a grant beside the plain requests -/
 
 /-- **A covered request, a compaction in M2's scope, or a grant the cluster admits** (the
-lease-grant stage, §2.9's `srvRest_applyG` premise): what a committed entry plain in the modes
+lease-grant stage, §2.9's `srvRestB_applyG` premise): what a committed entry plain in the modes
 `cmp`, `lg` decodes to; (the lease-expiry plan's X7) or a revocation in the revocable mode
 (`revokePropOk`). At `lg = false`, `plainOrCmp`. -/
 def plainOrCmpG (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
-  plainOrCmp rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq
+  plainOrCmp rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq
 
 theorem plainOrCmpG_of_entryM (lm : lease.Mode) (m : EntryModel) (h : plainEntryM lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
-    (hdec : apply.irrDecode m.data = some rq) : plainOrCmpG lm rq := by
-  rcases h ht hd rq hdec with h | h | h | h
-  · exact Or.inl (Or.inl h.1)
-  · exact Or.inl (Or.inr h)
-  · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr h)
+    (hdec : apply.irrDecode m.data = some rq) : plainOrCmpG lm rq ∨ (plainReqL lm rq ∧ ¬ plainReq rq) := by
+  rcases h ht hd rq hdec with h | h | h | h | h
+  · by_cases hp : plainReq rq
+    · exact Or.inl (Or.inl (Or.inl hp.1))
+    · exact Or.inr ⟨h, hp⟩
+  · exact Or.inl (Or.inl (Or.inr h))
+  · exact Or.inl (Or.inr (Or.inl h))
+  · exact Or.inl (Or.inr (Or.inr (Or.inl h)))
+  · exact Or.inl (Or.inr (Or.inr (Or.inr h)))
+
+/-- (#90 step 2, ledger 2026-12-08) **An entry of the auth-off log at the lease mode `lm`** is one the generic
+arms cover, or a leased put or transaction (`kvCover`'s facts): `plainOrCmpG_of_entryOn`'s, for the
+replayed entries' arms. -/
+theorem plainOrCmpG_of_entryML (lm : lease.Mode) (m : EntryModel) (h : plainEntryM lm m)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
+    (hdec : apply.irrDecode m.data = some rq) : plainOrCmpG lm rq ∨ kvCover rq :=
+  (plainOrCmpG_of_entryM lm m h ht hd rq hdec).imp_right (fun h => kvCover_of_plainReqL lm rq h.1)
+
+/-- A request of the auth-on log the generic arms cover is covered (`plainCover`). -/
+theorem plainCover_of_L_G (lm : lease.Mode) (rq : apply.IRRModel) (h1 : plainReqL lm rq)
+    (h2 : plainOrCmpG lm rq) : plainCover rq := by
+  have hk := (plainReqL_facts lm rq h1).2.2
+  rcases h2 with (hc | hc) | hg | hr | hl
+  · exact hc
+  · exact absurd hc.1.1 (plainReqL_nonCmp lm rq h1)
+  · exfalso; rw [hg.2.1] at hk; simp [putgetKind] at hk
+  · exfalso; rw [hr.2.1] at hk; simp [putgetKind] at hk
+  · exfalso; rw [hl.1] at hk; simp [putgetKind] at hk
 
 /-- A grant the cluster admits is neither skipped nor rejected: `Apply`'s rest-bucket effect is
 `dispatch`'s. -/
@@ -204,34 +271,26 @@ theorem restOut_revoke (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
   | rejected => exact absurd h.1 (by rw [hr.2.1]; decide)
   | dispatched o skip => rfl
 
+/-- A lease-primary claim is neither skipped nor rejected (as `restOut_grant`). -/
+theorem restOut_primary (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut) (r : apply.RestM) (hl : primaryPropOk rq)
+    (h : apply.applyStep rq v3 x x' out) :
+    apply.restOut rq v3 out r = apply.restAfter rq v3 r := by
+  cases out with
+  | skipped => exact absurd h.1 (by rw [hl.2.2]; decide)
+  | rejected => exact absurd h.1 (by rw [hl.2.1]; decide)
+  | dispatched o skip => rfl
+
 theorem restOut_plainOrCmpG (lm : lease.Mode) (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
     (out : apply.ApplyOut) (r : apply.RestM) (hp : plainOrCmpG lm rq ∨ kvCover rq)
     (h : apply.applyStep rq v3 x x' out) :
     apply.restOut rq v3 out r = apply.restAfter rq v3 r := by
-  rcases hp with (hp | hg | hr) | hc
+  rcases hp with (hp | hg | hr | hl) | hc
   · exact restOut_plainOrCmp rq v3 x x' out r hp h
   · exact restOut_grant rq v3 x x' out r hg.2 h
   · exact restOut_revoke rq v3 x x' out r hr.2 h
+  · exact restOut_primary rq v3 x x' out r hl h
   · exact restOut_plain rq v3 x x' out r hc h
-
-/-- **A lease-free state has no lease's keys** (`leaseDels` is `[]`). -/
-theorem leaseDels_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64) :
-    mvcc.leaseDels s id = [] := by
-  unfold mvcc.leaseDels mvcc.leaseDelKeys
-  split
-  · rfl
-  · rename_i h0
-    rw [List.filter_eq_nil_iff.2 (fun v hv => by
-      rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
-    rfl
-
-/-- The model's revocation deletes nothing of a lease-free state, `0` aside. -/
-theorem revokeChanges_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64)
-    (h0 : id ≠ W64 0) : revokeChanges s id = [] := by
-  unfold revokeChanges
-  rw [List.filter_eq_nil_iff.2 (fun v hv => by
-    rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
-  rfl
 
 /-- **A revocation's step through the chain keeps a lease-free log** (its deletions, `leaseDels`,
 are none). -/
@@ -264,6 +323,144 @@ theorem chainStep_revoke_logAfter (rq : apply.IRRModel) (hk : apply.dispatchKind
     · subst h; rfl
     · exact chainStep_revoke_logAfter rq hk log hz c o h
 
+/-! #### A revocation deletes its lease's keys (#90 step 2, ledger 2026-12-08)
+
+The auth-off log admits leased puts at the revocable mode, so a revocation's deletions are no longer empty: at a
+state whose keys' leases are `0` or live (in the table `lt`, without `0`; the KV fold's, `liveSt_kvRaftOfOn`),
+every backend outcome of a revocation leaves the model's log (`backendLog`): a live lease's keys deleted, a
+dead lease's none. -/
+
+/-- The lessor's deletions are the model's for a lease other than `0`. -/
+theorem leaseDels_eq_revokeChanges (s : List EtcdKv) (id : w64) (h0 : id ≠ W64 0) :
+    mvcc.leaseDels s id = revokeChanges s id := by
+  unfold mvcc.leaseDels mvcc.leaseDelKeys revokeChanges
+  rw [if_neg h0, List.map_map]
+  rfl
+
+/-- A lease out of `ids` has no key in a state whose keys' leases are `0` or in `ids`. -/
+theorem leaseDels_dead (s : List EtcdKv) (ids : List w64) (id : w64)
+    (hlive : ∀ kv ∈ s, kv.lease = W64 0 ∨ kv.lease ∈ ids) (hm : id ∉ ids) :
+    mvcc.leaseDels s id = [] := by
+  unfold mvcc.leaseDels mvcc.leaseDelKeys
+  split
+  · rfl
+  · rename_i h0
+    rw [List.filter_eq_nil_iff.2 (fun v hv => by
+      simp only [decide_eq_true_eq]
+      intro e
+      rcases hlive v hv with h | h
+      · exact h0 (e.symm.trans h)
+      · exact hm (by rw [← e]; exact h))]
+    rfl
+
+/-- **The backend's revocation is the model's**, at a state whose keys' leases are live. -/
+theorem backendStep_revokeL (lt : LeaseTable) (rq : apply.IRRModel)
+    (hk : apply.dispatchKind rq = .leaseRevoke) (log : mvcc.Log)
+    (hlive : ∀ kv ∈ mvcc.stateAfter log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids) (h0 : W64 0 ∉ lt.ids)
+    (o : apply.Outcome) (h : apply.backendStep rq log o) :
+    o.logAfter log = backendLog lt rq log := by
+  simp only [apply.backendStep, hk] at h
+  obtain ⟨id, hid, rfl⟩ := h
+  show mvcc.commitLog log _ = _
+  unfold backendLog
+  rw [hk]
+  dsimp only
+  rw [hid]
+  dsimp only
+  split
+  · rename_i hm
+    rw [leaseDels_eq_revokeChanges _ _ (fun e => h0 (e ▸ hm))]
+  · rename_i hm
+    rw [leaseDels_dead _ _ _ hlive hm]
+    rfl
+
+/-- **A revocation's step through the chain is the model's** (`chainStep_plain`'s), unless the chain is not
+`kvExact` (the log unchanged). -/
+theorem chainStep_revokeL (lt : LeaseTable) (rq : apply.IRRModel) (hr : apply.revokeKindOk rq)
+    (log : mvcc.Log) (hlive : ∀ kv ∈ mvcc.stateAfter log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids)
+    (h0 : W64 0 ∉ lt.ids) : ∀ (c : apply.Chain) (o : apply.Outcome),
+      apply.chainStep apply.backendStep c rq log o →
+      o.logAfter log = chainLog c rq lt log ∨ (o.logAfter log = log ∧ c.kvExact = false)
+  | .backend, o, h => Or.inl (backendStep_revokeL lt rq hr.1 log hlive h0 o h)
+  | .corrupt c, o, h => by
+    simp only [apply.chainStep] at h
+    simp only [chainLog, apply.Chain.kvExact, apply.Chain.authOn, apply.Chain.capFree]
+    split at h
+    · rename_i hk; rw [if_pos hk, h]; left; rfl
+    · rename_i hk; rw [if_neg hk]; exact chainStep_revokeL lt rq hr log hlive h0 c o h
+  | .capped c, o, h => by
+    simp only [apply.chainStep] at h
+    simp only [chainLog, apply.Chain.kvExact, apply.Chain.authOn, apply.Chain.capFree]
+    split at h
+    · rename_i hk; rw [if_pos hk, h]; left; rfl
+    · rename_i hk
+      rw [if_neg hk]
+      split at h
+      · rcases h with h | h
+        · right; rw [h]; exact ⟨rfl, by simp⟩
+        · rcases chainStep_revokeL lt rq hr log hlive h0 c o h with h | ⟨h, -⟩
+          · left; exact h
+          · right; exact ⟨h, by simp⟩
+      · rcases chainStep_revokeL lt rq hr log hlive h0 c o h with h | ⟨h, -⟩
+        · left; exact h
+        · right; exact ⟨h, by simp⟩
+  | .auth on c, o, h => by
+    simp only [apply.chainStep] at h
+    simp only [chainLog]
+    have hlift : c.kvExact = false → (apply.Chain.auth on c).kvExact = false := by
+      simp only [apply.Chain.kvExact, apply.Chain.authOn, apply.Chain.capFree]
+      intro h; cases ho : on <;> cases ha : c.authOn <;> simp_all
+    split at h
+    · rcases h with ⟨hm, h⟩ | h
+      · cases hon : on
+        · -- auth disabled: a revocation is not rejected (no admin field, a kind the store passes)
+          exfalso
+          rw [hon] at hm
+          rcases hm with hm | hm | hm
+          · cases hm
+          · rw [hr.2.1] at hm; cases hm
+          · exact hm.2.2.2.2 hr.1
+        · right; rw [h]
+          exact ⟨rfl, by simp [apply.Chain.kvExact, apply.Chain.authOn]⟩
+      · rcases chainStep_revokeL lt rq hr log hlive h0 c o h with h | ⟨h1, h2⟩
+        · left; exact h
+        · right; exact ⟨h1, hlift h2⟩
+    · rcases chainStep_revokeL lt rq hr log hlive h0 c o h with h | ⟨h1, h2⟩
+      · left; exact h
+      · right; exact ⟨h1, hlift h2⟩
+  | .quota c, o, h => by
+    simp only [apply.chainStep] at h
+    simp only [chainLog, apply.Chain.kvExact, apply.Chain.authOn, apply.Chain.capFree]
+    exact chainStep_revokeL lt rq hr log hlive h0 c o h
+
+/-- **`Apply` on a revocation, at a `kvExact` chain**: the chain kept and the log `dispatchLog`'s. -/
+theorem applyStep_revokeL (lt : LeaseTable) (rq : apply.IRRModel) (hr : apply.revokeKindOk rq) (v3 : Bool)
+    (x x' : apply.ApplyKV) (out : apply.ApplyOut)
+    (hlive : ∀ kv ∈ mvcc.stateAfter x.log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids) (h0 : W64 0 ∉ lt.ids)
+    (hoff : x.chain.kvExact = true) (h : apply.applyStep rq v3 x x' out) :
+    x'.chain = x.chain ∧ x'.log = dispatchLog x.chain rq v3 lt x.log := by
+  cases out with
+  | skipped => exact absurd h.1 (by rw [hr.2.2]; decide)
+  | rejected => exact absurd h.1 (by rw [hr.2.1]; decide)
+  | dispatched o skip =>
+    obtain ⟨-, hd, hl, hch, -⟩ := h
+    refine ⟨?_, ?_⟩
+    · rcases hch with h | ⟨-, hka, -⟩
+      · exact h
+      · rw [hr.1] at hka; cases hka
+    · rw [hl]
+      unfold apply.dispatchStep at hd
+      unfold dispatchLog
+      split at hd
+      · rename_i hc; rw [if_pos hc, hd]; rfl
+      · rename_i hc
+        rw [if_neg hc]
+        rw [if_pos (Or.inl (by rw [hr.1]; rfl))] at hd
+        rw [if_pos (by rw [hr.1]; rfl)]
+        rcases chainStep_revokeL lt rq hr x.log hlive h0 x.chain o hd with h | ⟨-, h⟩
+        · exact h
+        · rw [hoff] at h; cases h
+
 /-- **`Apply` on a revocation keeps the chain and a lease-free log**. -/
 theorem applyStep_revoke (rq : apply.IRRModel) (hr : apply.revokeKindOk rq) (v3 : Bool)
     (x x' : apply.ApplyKV) (out : apply.ApplyOut) (hz : mvcc.LogNoLease x.log)
@@ -285,45 +482,6 @@ theorem applyStep_revoke (rq : apply.IRRModel) (hr : apply.revokeKindOk rq) (v3 
       · rw [hd]; rfl
       · rw [if_pos (Or.inl (by rw [hk]; rfl))] at hd
         exact chainStep_revoke_logAfter rq hk x.log (mvcc.stateAfter_leaseZero _ hz) x.chain o hd
-
-/-- A revocation entry leaves a lease-free model's log, at a table without `0`. -/
-theorem kvEntry_revoke (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
-    (m : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
-    (hr : apply.revokeKindOk rq) (hz : mvcc.LogNoLease log) (h0 : W64 0 ∉ lt.ids) :
-    kvEntry c₀ ch lt log m = log := by
-  have hs := mvcc.stateAfter_leaseZero _ hz
-  have hb : backendLog lt rq log = log := by
-    unfold backendLog
-    rw [hr.1]
-    dsimp only
-    split
-    · rename_i id _
-      split
-      · rename_i hm
-        have : id ≠ W64 0 := fun e => h0 (e ▸ hm)
-        rw [revokeChanges_leaseZero _ hs id this]; rfl
-      · rfl
-    · rfl
-  have hc : ∀ c : apply.Chain, chainLog c rq lt log = log := by
-    intro c
-    induction c with
-    | backend => exact hb
-    | corrupt c ih => simp only [chainLog]; split <;> first | rfl | exact ih
-    | capped c ih => simp only [chainLog]; split <;> first | rfl | exact ih
-    | auth _ c ih => exact ih
-    | quota c ih => exact ih
-  unfold kvEntry
-  split
-  · split
-    · rfl
-    · simp only [hdec]
-      unfold dispatchLog
-      split
-      · rfl
-      · split
-        · exact hc ch
-        · rfl
-  · rfl
 
 /-- **`Apply` on a grant keeps the chain and the KV's log** (a grant writes no revision,
 `chainStep_grant_logAfter`; it is no alarm request). -/
@@ -365,13 +523,17 @@ theorem kvEntry_grant (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : m
 unchanged). -/
 theorem batchStep_plainMG (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m : EntryModel)
     (x x' : apply.ApplyKV) (hp : plainEntryM lm m) (hoff : x.chain.kvExact = true)
-    (hz : mvcc.LogNoLease x.log) (h0 : W64 0 ∉ lt.ids)
-    (h : batchStep c₀ m x x') :
+    (hlive : ∀ kv ∈ mvcc.stateAfter x.log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids) (h0 : W64 0 ∉ lt.ids)
+    {cl : w64}
+    (hpq : ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq → plainOrCmpG lm rq)
+    (hcs : ∀ rq, apply.irrDecode m.data = some rq →
+      ¬ apply.claimSkips cl rq (decide (uint.Z c₀ < uint.Z m.index)))
+    (h : batchStep c₀ cl m x x') :
     x'.chain = x.chain ∧ x'.log = kvEntry c₀ x.chain lt x.log m := by
   by_cases hrm : ∃ rq, m.typ = W32 0 ∧ m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧
       revokePropOk lm rq
-  · obtain ⟨rq, ht, hd, hdec, hr⟩ := hrm
-    rw [kvEntry_revoke c₀ x.chain lt x.log m rq hdec hr.2 hz h0]
+  · -- (#90 step 2) a revocation deletes its live lease's keys, as the model's
+    obtain ⟨rq, ht, hd, hdec, hr⟩ := hrm
     unfold batchStep at h
     rw [if_pos ht] at h
     obtain ⟨out, h⟩ := h
@@ -380,7 +542,12 @@ theorem batchStep_plainMG (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m : 
     obtain ⟨rq', id, hdec', -, h⟩ := h
     rw [hdec] at hdec'
     cases hdec'
-    exact applyStep_revoke rq hr.2 _ x x' out hz h
+    have hst := applyStep_revokeL lt rq hr.2 _ x x' out hlive h0 hoff
+      (apply.applyStep_of_Cl (hcs rq hdec) h)
+    refine ⟨hst.1, ?_⟩
+    rw [hst.2]
+    unfold kvEntry
+    simp only [if_pos ht, if_neg hd, hdec]
   by_cases hgm : ∃ rq, m.typ = W32 0 ∧ m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧
       grantPropOk lm rq
   · obtain ⟨rq, ht, hd, hdec, hg⟩ := hgm
@@ -393,14 +560,15 @@ theorem batchStep_plainMG (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m : 
     obtain ⟨rq', id, hdec', -, h⟩ := h
     rw [hdec] at hdec'
     cases hdec'
-    exact applyStep_grant rq hg.2 _ x x' out h
+    exact apply.applyStepCl_keep (applyStep_grant rq hg.2 _ x x' out) h
   · have hpl : plainEntryM .none m := by
       intro ht hd rq hdec
-      rcases hp ht hd rq hdec with h | h | h | h
-      · exact Or.inl h
+      rcases hp ht hd rq hdec with h | h | h | h | h
+      · exact Or.inl (Or.inl ⟨plainCover_of_L_G lm rq h (hpq rq ht hd hdec), (plainReqL_facts lm rq h).2.2⟩)
       · exact Or.inr (Or.inl h)
       · exact absurd ⟨rq, ht, hd, hdec, h⟩ hgm
       · exact absurd ⟨rq, ht, hd, hdec, h⟩ hrm
+      · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
     exact batchStep_plainM c₀ lt m x x' hpl hoff h
 
 
@@ -410,14 +578,22 @@ and a table without `0`, the log after any outcome of the backend on the entry's
 theorem backendStep_kvEntryM (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m : EntryModel)
     (log : mvcc.Log) (rq : apply.IRRModel) (oc : apply.Outcome) (hp : plainEntryM lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
-    (hv : decide (uint.Z c₀ < uint.Z m.index) = true) (hz : mvcc.LogNoLease log) (h0 : W64 0 ∉ lt.ids)
-    (hb : apply.backendStep rq log oc) :
+    (hv : decide (uint.Z c₀ < uint.Z m.index) = true)
+    (hlive : ∀ kv ∈ mvcc.stateAfter log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids) (h0 : W64 0 ∉ lt.ids)
+    (hpq : plainOrCmpG lm rq) (hb : apply.backendStep rq log oc) :
     oc.logAfter log = kvEntry c₀ (apply.alarmChain false false false) lt log m := by
   have hb' : apply.chainStep apply.backendStep .backend rq log oc := hb
-  rcases hp ht hd rq hdec with hpl | hc | hg | hr
-  · rw [backendStep_plain lt rq log oc hpl.1 hb]
+  rcases hp ht hd rq hdec with hpl | hc | hg | hr | hl
+  rotate_right
+  · rw [kvEntry_primary c₀ _ lt log m rq hdec hl]
+    have hk := hl.1
+    unfold apply.backendStep at hb
+    rw [hk] at hb
+    rcases hb with hb | hb <;> rw [hb] <;> rfl
+  · have hpc := plainCover_of_L_G lm rq hpl hpq
+    rw [backendStep_plain lt rq log oc hpc hb]
     have hng : apply.dispatchKind rq ≠ .leaseGrant := by
-      intro hk; have h := hpl.1; unfold plainCover at h; rw [hk] at h; exact h
+      intro hk; have h := hpc; unfold plainCover at h; rw [hk] at h; exact h
     unfold kvEntry
     rw [if_pos ht, if_neg hd, hdec]
     simp only [hv]
@@ -439,8 +615,10 @@ theorem backendStep_kvEntryM (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m
     exact apply.chainStep_cmp_log rq hc.1.1 hc.2.2 log .backend oc hb'
   · rw [kvEntry_grant c₀ _ lt log m rq hdec hg.2]
     exact apply.chainStep_grant_logAfter rq hg.2.1 log .backend oc hb'
-  · rw [kvEntry_revoke c₀ _ lt log m rq hdec hr.2 hz h0]
-    exact chainStep_revoke_logAfter rq hr.2.1 log (mvcc.stateAfter_leaseZero _ hz) .backend oc hb'
+  · -- (#90 step 2) a revocation deletes its live lease's keys
+    rw [← kvEntry_chainLog c₀ _ lt log m rq ht hd hdec (of_decide_eq_true hv) (by rw [hr.2.1]; decide)]
+    simp only [apply.alarmChain, apply.baseChain, chainLog, Bool.false_eq_true, ↓reduceIte]
+    exact backendStep_revokeL lt rq hr.2.1 log hlive h0 oc hb
 
 /-! ### A revocation's rest (the lease-expiry plan's X7) -/
 
@@ -600,7 +778,7 @@ theorem plainOrCmp_nonLease (rq : apply.IRRModel) (hp : plainOrCmp rq) :
   · rw [hc.1.1]; exact ⟨by decide, by decide⟩
 
 open Iris.ProofMode in
-/-- **`srvRest` one entry later, a covered request or a compaction** (`srvRest_applyG` at a request
+/-- **`srvRestB` one entry later, a covered request or a compaction** (`srvRestB_applyG` at a request
 that neither grants nor revokes). -/
 theorem srvRest_applyP (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (f : w64 → w64)
@@ -615,9 +793,9 @@ theorem srvRest_applyP (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
         (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRest E γr (A ++ [m]) :=
+      srvRestB E γr (A ++ [m]) :=
   have hk := plainOrCmp_nonLease rq hp
-  srvRest_applyG E γr A m rq v3 x x' out f ht hd hdec hv3 hch hk.2 (fun h => absurd h hk.1)
+  srvRestB_applyG E γr A m rq v3 x x' out f ht hd hdec hv3 hch hk.2 (fun h => absurd h hk.1)
     (fun r => restOut_plainOrCmp rq v3 x x' out r hp hs) hs hfb
 
 /-- `srvRest_applyP` for a triple whose post carries no grant conjuncts (`kvSpecL`'s): a plain
@@ -633,7 +811,7 @@ theorem srvRest_applyP0 (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
         (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRest E γr (A ++ [m]) := by
+      srvRestB E γr (A ++ [m]) := by
   have hk := (plainOrCmp_nonLease rq hp).1
   iintro ⟨HGI, HRq, HLt, HR, HU⟩
   iapply srvRest_applyP E γr A m rq v3 x x' out f ht hd hdec hv3 hch hp hs hfb
@@ -659,27 +837,54 @@ theorem srvGrantIf_permP [go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions
   srvGrantIf_perm E rq (fun h => absurd h (plainOrCmp_nonLease rq hp).1)
 
 theorem plainOrCmpG_rev (lm : lease.Mode) (rq : apply.IRRModel)
-    (hp : plainOrCmp rq ∨ grantPropOk lm rq) :
+    (hp : plainOrCmp rq ∨ grantPropOk lm rq ∨ primaryPropOk rq) :
     apply.dispatchKind rq ≠ .leaseRevoke := by
-  rcases hp with hp | hg
+  rcases hp with hp | hg | hl
   · exact (plainOrCmp_nonLease rq hp).2
   · rw [hg.2.1]; decide
+  · rw [hl.1]; decide
 
 theorem plainOrCmpG_grant (lm : lease.Mode) (rq : apply.IRRModel) (hp : plainOrCmpG lm rq) :
     apply.dispatchKind rq = .leaseGrant → grantPropOk lm rq := by
   intro hk
-  rcases hp with hp | hg | hr
+  rcases hp with hp | hg | hr | hl
   · exact absurd hk (plainOrCmp_nonLease rq hp).1
   · exact hg
   · rw [hr.2.1] at hk; cases hk
+  · rw [hl.1] at hk; cases hk
 
 /-- **Not a revocation, the grant's form** (`plainOrCmpG` without its revocation disjunct). -/
 theorem plainOrCmpG_nonRev (lm : lease.Mode) (rq : apply.IRRModel) (hp : plainOrCmpG lm rq)
-    (hk : apply.dispatchKind rq ≠ .leaseRevoke) : plainOrCmp rq ∨ grantPropOk lm rq := by
-  rcases hp with hp | hg | hr
+    (hk : apply.dispatchKind rq ≠ .leaseRevoke) :
+    plainOrCmp rq ∨ grantPropOk lm rq ∨ primaryPropOk rq := by
+  rcases hp with hp | hg | hr | hl
   · exact Or.inl hp
-  · exact Or.inr hg
+  · exact Or.inr (Or.inl hg)
   · exact absurd hr.2.1 hk
+  · exact Or.inr (Or.inr hl)
+
+/-- **A lease-primary claim's step through the chain keeps the log** (lease timing S5 stage B: no
+layer rejects it but the backend's, which applies nothing). -/
+theorem chainStep_primary_logAfter (rq : apply.IRRModel) (hl : primaryPropOk rq) (log : mvcc.Log) :
+    ∀ (c : apply.Chain) (o : apply.Outcome), apply.chainStep apply.backendStep c rq log o →
+      o.logAfter log = log
+  | .backend, o, h => by
+    simp only [apply.chainStep, apply.backendStep, hl.1] at h
+    rcases h with rfl | rfl <;> rfl
+  | .corrupt c, o, h => by
+    simp only [apply.chainStep, apply.corruptRejects, hl.1, Bool.false_eq_true, ↓reduceIte] at h
+    exact chainStep_primary_logAfter rq hl log c o h
+  | .capped c, o, h => by
+    simp only [apply.chainStep, apply.cappedRejects, hl.1, Bool.false_eq_true, ↓reduceIte,
+      reduceCtorEq] at h
+    exact chainStep_primary_logAfter rq hl log c o h
+  | .auth on c, o, h => by
+    simp only [apply.chainStep, apply.authChecks, hl.1, hl.2.1, Bool.false_eq_true, _root_.or_self,
+      ↓reduceIte] at h
+    exact chainStep_primary_logAfter rq hl log c o h
+  | .quota c, o, h => by
+    simp only [apply.chainStep] at h
+    exact chainStep_primary_logAfter rq hl log c o h
 
 /-- **No revocation, the live set and the rest as the grant's** (the lease-expiry plan's X7): a
 request not dispatched as a revocation leaves `revokeIdsA`/`revokeRestA` the identity. -/
@@ -701,12 +906,12 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (lt : LeaseTable) (x : apply.ApplyKV) (m : EntryModel) (rq : apply.IRRModel) (v3 : Bool) (lm : lease.Mode)
     (hp : plainOrCmpG lm rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index))
-    (hz : mvcc.LogNoLease x.log) (h0 : W64 0 ∉ lt.ids) :
+    (hlive : ∀ kv ∈ mvcc.stateAfter x.log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids) (h0 : W64 0 ∉ lt.ids) :
     kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
-  rcases hp with hp | hg | hr
+  rcases hp with hp | hg | hr | hl
   · exact kv_certPre_M E γ γk hNx c₀ lt x m rq v3 hp hoff ht hd hdec hv
-  rotate_left
-  · rw [kvEntry_revoke c₀ x.chain lt x.log m rq hdec hr.2 hz h0]
+  rotate_right
+  · rw [kvEntry_primary c₀ x.chain lt x.log m rq hdec hl]
     iintro ⟨#Hc, #HcT⟩
     cases v3
     · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -714,10 +919,26 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
       unfold apply.certPre
       imodintro
       iintro %oc %hs
-      rw [chainStep_revoke_logAfter rq hr.2.1 x.log (mvcc.stateAfter_leaseZero _ hz) x.chain oc hs, hNx]
+      rw [chainStep_primary_logAfter rq hl x.log x.chain oc hs, hNx]
       isplitl []
       · iexact Hc
       · iexact HcT
+  rotate_left
+  · -- (#90 step 2) a revocation's outcomes delete its live lease's keys, the model's log
+    iintro ⟨#Hc, #HcT⟩
+    cases v3
+    · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
+    · have hv' : uint.Z c₀ < uint.Z m.index := of_decide_eq_true hv.symm
+      simp only [apply.certPreV, ↓reduceIte]
+      unfold apply.certPre
+      imodintro
+      iintro %oc %hs
+      rcases chainStep_revokeL lt rq hr.2 x.log hlive h0 x.chain oc hs with h | ⟨-, h⟩
+      · rw [h, kvEntry_chainLog c₀ x.chain lt x.log m rq ht hd hdec hv' (by rw [hr.2.1]; decide), hNx]
+        isplitl []
+        · iexact Hc
+        · iexact HcT
+      · rw [hoff] at h; cases h
   rw [kvEntry_grant c₀ x.chain lt x.log m rq hdec hg.2]
   iintro ⟨#Hc, #HcT⟩
   cases v3
@@ -737,7 +958,7 @@ theorem srvRest_applyPG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (f : w64 → w64)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
-    (hp : plainOrCmp rq ∨ grantPropOk E.lm rq) (hs : apply.applyStep rq v3 x x' out)
+    (hp : plainOrCmp rq ∨ grantPropOk E.lm rq ∨ primaryPropOk rq) (hs : apply.applyStep rq v3 x x' out)
     (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗ grantReqA E rq v3 out ∗
       ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTable γr A).ids) out⌝ ∗
@@ -746,9 +967,13 @@ theorem srvRest_applyPG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
         (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRest E γr (A ++ [m]) :=
-  have hp' : plainOrCmpG E.lm rq := by rcases hp with h | h; exact Or.inl h; exact Or.inr (Or.inl h)
-  srvRest_applyG E γr A m rq v3 x x' out f ht hd hdec hv3 hch (plainOrCmpG_rev _ rq hp)
+      srvRestB E γr (A ++ [m]) :=
+  have hp' : plainOrCmpG E.lm rq := by
+    rcases hp with h | h | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inr (Or.inr (Or.inr h))
+  srvRestB_applyG E γr A m rq v3 x x' out f ht hd hdec hv3 hch (plainOrCmpG_rev _ rq hp)
     (plainOrCmpG_grant _ rq hp') (fun r => restOut_plainOrCmpG E.lm rq v3 x x' out r (Or.inl hp') hs) hs hfb
 
 /-- A revocation is no cluster request (its rest effect, `restAfter`, the identity). -/
@@ -771,7 +996,8 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
     (hch0 : γr.kv.ch0 = apply.alarmChain false false false)
     (hr : apply.revokeKindOk rq) (hs : apply.applyStep rq v3 x x' out) (R : apply.RestM)
-    (hR : ∀ id, apply.restRevoke id R = R) :
+    (hR : ∀ id, apply.restRevoke id R = R)
+    (hsk : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
     (appliedTable γr (A ++ [m])).ids = apply.revokeIdsA rq v3 out (appliedTable γr A).ids ∧
       apply.revokeRestA (appliedTable γr A).ids rq v3 out
           (apply.restLeasesWith f (appliedTable γr A).ids R) =
@@ -779,7 +1005,7 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
   have hk := hr.1
   have htab : appliedTable γr (A ++ [m]) =
       dispatchTable γr.kv.ch0 rq v3 (appliedTable γr A) := by
-    rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]; rw [← hv3]
+    rw [appliedTable_snoc γr A m hsk]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]; rw [← hv3]
   rw [htab]
   generalize appliedTable γr A = lt
   cases v3 with
@@ -831,7 +1057,7 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
             intro e; subst e; exact hm ha)]
 
 open Iris.ProofMode in
-/-- **`srvRest` one entry later, a revocation** (the lease-expiry plan's X7): in the revocable mode
+/-- **`srvRestB` one entry later, a revocation** (the lease-expiry plan's X7): in the revocable mode
 (so a granting cluster), at the start's chain: the live set without the lease (the table's
 `backendTable`), the image without its record (`restRevoke_leasesWith`; the model's rest holds
 none, `restRevoke_restModel`), the rest otherwise the identity's. -/
@@ -841,14 +1067,15 @@ theorem srvRest_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
     (hch0 : γr.kv.ch0 = apply.alarmChain false false false)
     (hr : revokePropOk E.lm rq) (hs : apply.applyStep rq v3 x x' out)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f)
+    (hsk : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
     srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
       apply.ltHalf E (apply.revokeIdsA rq v3 out (srvIds E (appliedTable γr A).ids)) ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRestA (srvIds E (appliedTable γr A).ids) rq v3 out
         (apply.restOut rq v3 out (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRest E γr (A ++ [m]) := by
+      srvRestB E γr (A ++ [m]) := by
   have hk := hr.2.1
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
   have hnc := dispatchKind_leaseRevoke_noCluster rq hk
@@ -860,14 +1087,15 @@ theorem srvRest_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     rw [restOut_revoke rq v3 x x' out r hr.2 hs, hra]
   obtain ⟨hT, hR⟩ := revokeA_table γr A m rq v3 x x' out f ht hd hdec hv3 hch hch0 hr.2 hs
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
-    (fun id => restRevoke_restModel id _ _ _)
+    (fun id => restRevoke_restModel id _ _ _) hsk
   have hsub : ∀ p ∈ appliedTable γr (A ++ [m]), p ∈ appliedTable γr A := by
     have htab : appliedTable γr (A ++ [m]) =
         dispatchTable γr.kv.ch0 rq v3 (appliedTable γr A) := by
-      rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]; rw [← hv3]
+      rw [appliedTable_snoc γr A m hsk]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]
+      rw [← hv3]
     rw [htab]
     exact dispatchTable_sub_nonGrant _ rq v3 _ (by rw [hk]; decide)
-  unfold srvRest srvRestAt srvGrantIf srvIds srvReqsIf
+  unfold srvRestB srvRestAt srvGrantIf srvIds srvReqsIf
   simp only [hlg, ↓reduceIte, hro]
   rw [hR, ← hT, hre]
   iintro ⟨#HG, #HQ, HL, ⟨%t, -, HR⟩, HU⟩
@@ -879,7 +1107,7 @@ theorem srvRest_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
   iapply srvReqs_sub E _ _ hsub $$ HQ
 
 open Iris.ProofMode in
-/-- **`srvRest` one entry later, through `Apply`'s post** (its revocation wrappers over the grant's):
+/-- **`srvRestB` one entry later, through `Apply`'s post** (its revocation wrappers over the grant's):
 a revocation by `srvRest_applyR`, anything else by `srvRest_applyPG`. -/
 theorem srvRest_applyPGR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (f : w64 → w64)
@@ -887,6 +1115,7 @@ theorem srvRest_applyPGR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
     (hch0 : γr.kv.ch0 = apply.alarmChain false false false)
     (hp : plainOrCmpG E.lm rq) (hs : apply.applyStep rq v3 x x' out)
+    (hsk : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)
     (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗ grantReqA E rq v3 out ∗
       ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTable γr A).ids) out⌝ ∗
@@ -897,18 +1126,19 @@ theorem srvRest_applyPGR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
           (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRest E γr (A ++ [m]) := by
+      srvRestB E γr (A ++ [m]) := by
   by_cases hk : apply.dispatchKind rq = .leaseRevoke
   · have hr : revokePropOk E.lm rq := by
-      rcases hp with hp | hg | hr
+      rcases hp with hp | hg | hr | hl
       · exact absurd hk (plainOrCmp_nonLease rq hp).2
       · rw [hg.2.1] at hk; cases hk
       · exact hr
+      · rw [hl.1] at hk; cases hk
     have hng : apply.dispatchKind rq ≠ .leaseGrant := by rw [hk]; decide
     rw [apply.grantIdsA_nonGrant _ _ _ _ hng]
     simp only [apply.grantRestA_nonGrant _ _ _ _ _ hng]
     iintro ⟨#HG, #HQ, -, -, HL, HR, HU⟩
-    iapply srvRest_applyR E γr A m rq v3 x x' out f ht hd hdec hv3 hch hch0 hr hs hfb
+    iapply srvRest_applyR E γr A m rq v3 x x' out f ht hd hdec hv3 hch hch0 hr hs hfb hsk
     iframe HG HQ HL HR HU
   · iintro ⟨#HG, #HQ, #HGr, %Hgo, HL, HR, HU⟩
     ihave ⟨HL, HR⟩ := revokeA_drop E rq v3 out _ _ _ hk $$ [$HL $HR]
@@ -916,6 +1146,55 @@ theorem srvRest_applyPGR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
       (plainOrCmpG_nonRev _ rq hp hk) hs hfb
     iframe HG HQ HGr HL HR HU
     ipureintro; exact Hgo
+
+open Iris.ProofMode in
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **`srvRestB` one entry later, a skipped revocation**: a
+claimed revocation the claim after `pre ++ A` supersedes, which `dispatch` answers `ErrNotPrimary`
+(`.rejected .notPrimary`), changing nothing; the masked table keeps it (`appliedTable_snoc_skip`), and the
+rest model is unchanged by a revocation. Takes `srvRest_applyPGR`'s premise. -/
+theorem srvRest_applySkip (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (v3 : Bool) (x : apply.ApplyKV) (out : apply.ApplyOut) (f : w64 → w64)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index))
+    (hp : plainOrCmpG E.lm rq) (hk : apply.dispatchKind rq = .leaseRevoke) (sk : Bool)
+    (hout : out = .dispatched (.rejected .notPrimary) sk)
+    (hsk : revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
+    srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗ grantReqA E rq v3 out ∗
+      ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTable γr A).ids) out⌝ ∗
+      apply.ltHalf E (apply.revokeIdsA rq v3 out
+        (apply.grantIdsA rq v3 out (srvIds E (appliedTable γr A).ids))) ∗
+      (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRestA (srvIds E (appliedTable γr A).ids) rq v3 out
+        (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
+          (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
+            (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))))) ∗
+      srvEver E (A ++ [m]) ⊢
+      srvRestB E γr (A ++ [m]) := by
+  have hr : revokePropOk E.lm rq := by
+    rcases hp with hp | hg | hr | hl
+    · exact absurd hk (plainOrCmp_nonLease rq hp).2
+    · rw [hg.2.1] at hk; cases hk
+    · exact hr
+    · rw [hl.1] at hk; cases hk
+  have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
+  have hnc := dispatchKind_leaseRevoke_noCluster rq hk
+  have hra : ∀ r, apply.restAfter rq v3 r = r := fun r => apply.restAfter_other rq v3 r hnc.1 hnc.2
+  have hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
+      restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) := by
+    rw [← List.append_assoc, restModel_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3, hra]
+  have hng : apply.dispatchKind rq ≠ .leaseGrant := by rw [hk]; decide
+  subst hout
+  rw [apply.grantIdsA_nonGrant _ _ _ _ hng]
+  simp only [apply.grantRestA_nonGrant _ _ _ _ _ hng, apply.revokeIdsA, apply.revokeRestA,
+    apply.revokeIds_rejected, apply.revokeRest_rejected, apply.restOut, hra]
+  unfold srvRestB srvRestAt srvGrantIf srvIds srvReqsIf
+  simp only [hlg, ↓reduceIte]
+  rw [appliedTable_snoc_skip γr A m hsk, hre]
+  iintro ⟨#HG, #HQ, -, -, HL, ⟨%t, -, HR⟩, HU⟩
+  iframe HL HG HU HQ
+  iexists f
+  iframe HR
+  ipureintro; exact hfb hlg
 
 open Iris.ProofMode in
 /-- **What `applyEntryNormal` hands `Apply` for a revocation** (`revokeOwn`): the applier row's
@@ -927,10 +1206,11 @@ theorem revokeOwn_take [go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions] 
       apply.revokeOwn E rq ∗ (apply.revokeOwn E rq -∗ (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by
   by_cases hk : apply.dispatchKind rq = .leaseRevoke
   · have hr : revokePropOk E.lm rq := by
-      rcases hp with (hp | hg | hr) | hc
+      rcases hp with (hp | hg | hr | hl) | hc
       · exact absurd hk (plainOrCmp_nonLease rq hp).2
       · rw [hg.2.1] at hk; cases hk
       · exact hr
+      · rw [hl.1] at hk; cases hk
       · exfalso; unfold kvCover at hc; rw [hk] at hc; exact hc
     have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
     unfold apply.revokeOwn apply.rdHeld srvGrantIf srvGrantable
@@ -1152,12 +1432,15 @@ theorem kv_entry_grantFresh (γ : ServerRaftNames) (γk : KVNames)
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
+  iunfold kvGrantDep at HG
+  icases HG with ⟨HG, HD⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ HUs] with -
+  imod Hclose $$ [HL Hσ HUs HD] with -
   · inext; iexists L; iframe HL Hσ Hw
     isplitr
     · ipureintro; exact Hok
+    iunfold kvGrantDep; iframe HD
     iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
   imodintro
   ipureintro
@@ -1181,12 +1464,15 @@ theorem kv_grantLog_nodup (γ : ServerRaftNames) (γk : KVNames) (A : List Entry
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L A $$ Hr HL HB with ⟨HL, %Hp⟩
+  iunfold kvGrantDep at HG
+  icases HG with ⟨HG, HD⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ HUs] with -
+  imod Hclose $$ [HL Hσ HUs HD] with -
   · inext; iexists L; iframe HL Hσ Hw
     isplitr
     · ipureintro; exact Hok
+    iunfold kvGrantDep; iframe HD
     iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
   imodintro
   ipureintro
@@ -1377,7 +1663,7 @@ theorem lessorErrIs_notNoSpace (err : GoInterface) :
   iintro #Hv #Hli #Hle
   iunfold lease.lessorErrIs at Hle
   icases Hle with ⟨%g, %e, %hg, #He, %heq⟩
-  icases Hv with ⟨-, -, -, #LNF, -, -, -, #ANF, -, -, -, #AEx, #ATL⟩
+  icases Hv with ⟨-, -, -, #LNF, -, -, -, #ANF, -, -, -, #AEx, #ATL, -⟩
   icases Hli with ⟨#VNF, #VEx, #VTL, -⟩
   rcases hg with rfl | rfl | rfl
   · iapply errVarIs_notNoSpace _ err $$ LNF ANF
@@ -1560,7 +1846,9 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
     unfold apply.dispatchAnswer
     rw [hk]
     dsimp only
-    icases Hans with ⟨%r, %hresp, Hrv⟩
+    -- (lease timing S5 stage B) the skip disjunct: `ErrNotPrimary`'s rejection, not an applied revocation
+    icases Hans with (⟨%hcon, -⟩ | ⟨%r, %hresp, Hrv⟩)
+    · cases hcon.1
     simp only [apply.revokeOutcomeIs]
     icases Hrv with ⟨%hrn, #HaE, #HrE⟩
     ihave #Hn : notNoSpaceErr v.Err' $$ []
@@ -1577,6 +1865,7 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
       · ipureintro; exact hnn
       iexists v
       iframe Hvv HeI
+      iright
       iexists r
       isplitr
       · ipureintro; exact hresp
@@ -1584,6 +1873,41 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
       (try iframe HrE)
       ipureintro; exact hrn
     iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
+
+/-- **A lease-primary claim's result** (lease timing S5 stage B): dispatched, its answer's error `nil`, at any
+chain. -/
+theorem applyResultIs_notNoSpace_primary (E : apply.AEnv GF) (rq : apply.IRRModel)
+    (x x' : apply.ApplyKV) (ar : Loc) (out : apply.ApplyOut) (hl : primaryPropOk rq)
+    (hs : apply.applyStep rq true x x' out) :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
+      go_etcd_io.etcd.server.v3.lease.leaseInit -∗
+      apply.grantResA E rq out ar -∗ apply.applyResultIs rq true x.log ar out -∗
+      apply.grantResA E rq out ar ∗ apply.applyResultIs rq true x.log ar out ∗
+      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
+        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
+        notNoSpaceErr err) := by
+  iintro #Hv #Hli Hg H
+  iframe Hg
+  obtain ⟨hk, hna, hns⟩ := hl
+  cases out with
+  | skipped => exact absurd hs.1 (by rw [hns]; decide)
+  | rejected => exact absurd hs.1 (by rw [hna]; decide)
+  | dispatched o skip =>
+    simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
+    icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
+    ihave %Hae : iprop(⌜v.Resp' = GoInterface.nil ∧ v.Err' = GoInterface.nil⌝) $$ [Hans]
+    · unfold apply.dispatchAnswer; rw [hk]; iexact Hans
+    isplitl []
+    · isplitr
+      · ipureintro; exact hnn
+      iexists v
+      iframe Hvv HeI
+      unfold apply.dispatchAnswer; rw [hk]
+      ipureintro; exact Hae
+    iright; iexists v.Err'
+    isplitl []
+    · iapply apply.result_err_ro; iexact Hvv
+    iunfold notNoSpaceErr; ileft; ipureintro; exact Hae.2
 
 /-- **`apply.Apply`'s result at the start's chain, at `lg`** (given back with the grant's answer):
 a covered request or a compaction (`applyResultIs_notNoSpace_M`), or an admitted grant
@@ -1599,7 +1923,10 @@ theorem applyResultIs_notNoSpace_G (E : apply.AEnv GF) (lm : lease.Mode) (rq : a
       (⌜ar = null⌝ ∨ ∃ err : GoInterface,
         structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
         notNoSpaceErr err) := by
-  rcases hp with hp | hg | hr
+  rcases hp with hp | hg | hr | hl
+  rotate_right
+  · -- a lease-primary claim: dispatched, its answer's error `nil`
+    exact applyResultIs_notNoSpace_primary E rq x x' ar out hl hs
   · iintro #Hv #Hli Hg H
     iframe Hg
     iapply applyResultIs_notNoSpace_M rq x x' ar out hp hch hs $$ Hv H
@@ -1607,6 +1934,53 @@ theorem applyResultIs_notNoSpace_G (E : apply.AEnv GF) (lm : lease.Mode) (rq : a
   · iintro #Hv #Hli Hg H
     iframe Hg
     iapply applyResultIs_notNoSpace_revoke rq x x' ar out hr.2 hch hs $$ Hv Hli H
+
+open Iris.ProofMode in
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **A skipped claimed revocation's result**: its error is
+`lease.ErrNotPrimary`, apart from `ErrNoSpace` (`applyErrVars`). -/
+theorem applyResultIs_notNoSpace_skip (rq : apply.IRRModel) (log : mvcc.Log) (ar : Loc) (sk : Bool)
+    (hk : apply.dispatchKind rq = .leaseRevoke) :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
+      apply.applyResultIs rq true log ar (.dispatched (.rejected .notPrimary) sk) -∗
+      apply.applyResultIs rq true log ar (.dispatched (.rejected .notPrimary) sk) ∗
+      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
+        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
+        notNoSpaceErr err) := by
+  iintro #Hv H
+  ihave #Hv2 := Hv
+  icases Hv2 with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, #HL, #HA⟩
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
+  icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
+  unfold apply.dispatchAnswer
+  rw [hk]
+  dsimp only
+  simp only [apply.revokeOutcomeIs, apply.rejErrIs]
+  icases Hans with (⟨%hc, #He⟩ | ⟨%r, %hr, %hn, #He⟩)
+  · ihave #He2 := He
+    iunfold txn.errVarIs at He2
+    ihave #Hn := errVarIs_notNoSpace _ v.Err' $$ HL HA He2
+    isplitl []
+    · isplitr
+      · ipureintro; exact hnn
+      iexists v
+      iframe Hvv HeI
+      ileft
+      iframe He
+      ipureintro; exact hc
+    iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
+  · ihave #He2 := He
+    iunfold txn.errVarIs at He2
+    ihave #Hn := errVarIs_notNoSpace _ v.Err' $$ HL HA He2
+    isplitl []
+    · isplitr
+      · ipureintro; exact hnn
+      iexists v
+      iframe Hvv HeI
+      iright
+      iexists r
+      iframe He
+      ipureintro; exact ⟨hr, hn⟩
+    iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
 
 end nospace
 

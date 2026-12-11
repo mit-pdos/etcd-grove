@@ -1030,40 +1030,65 @@ def srvRestAt (E : apply.AEnv GF) (T : LeaseTable) (r : apply.RestM) : IProp GF 
       apply.ltHalf E T.ids ∗ srvGrantable E ∗ srvReqs E T)
   else E.RO r
 
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **The apply thread's lease-primary claim after the applied
+log `A`**: the claim of the committed log through `A` (`kvClaim`; no-mode N3: the auth-on arm, the claim
+`dispatch.spec` is called at). -/
+def srvClaimM [GooseExts] (γr : ReadNames) (A : List EntryModel) : w64 :=
+  kvClaim γr.kv A
+
+/-- (claim tie step 4, A3) With no raft prefix, the claim of `A`. -/
+theorem srvClaimM_pre_nil [GooseExts] (γr : ReadNames) (A : List EntryModel)
+    (_h : γr.raft.pre = []) : srvClaimM γr A = kvClaim γr.kv A := rfl
+
 /-- **The apply thread's rest buckets at the applied log `A`** (`AEnv.RO` at `restModel` of the
 log through `A`, from the start's consistent index and the boot log). (The lease-grant stage, 2.9,
 2026-11-03) In a cluster that grants leases (`E.lg`), with the record of every lease of the applied
 table (`appliedTable`), at some TTLs (`∃ f`, B1; since S2–S4, Q-S6 (A-ii), at least the
 table's requests), the apply thread's half of the lessor's live set
-at those ids (`ltHalf`) and `srvGrantable`; at `E.lg = false` what it was (`srvRest_false`). (The
+at those ids (`ltHalf`) and `srvGrantable`; at `E.lg = false` what it was (`srvRestB_false`). (The
 lease-expiry plan's E3 (c), 2026-11-05) In a cluster that grants leases, also the apply thread's
 half of the ids the lessor ever had (`srvEver`). -/
-def srvRest (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+def srvRestB (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
   if E.lg then
     iprop(srvRestAt E (appliedTable γr A) (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗
       srvEver E A)
   else E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
 
 /-- In a cluster that grants none, what it was. -/
-theorem srvRest_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (h : E.lg = false) :
-    srvRest E γr A = E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
-  unfold srvRest; rw [h]; rfl
+theorem srvRestB_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (h : E.lg = false) :
+    srvRestB E γr A = E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
+  unfold srvRestB; rw [h]; rfl
 
-/-- **`srvRest` at a given lease table `T`** (auth-lease S3a, Draft rev 5 §4, form decided by
+/-- **`srvRestB` at a given lease table `T`** (auth-lease S3a, Draft rev 5 §4, form decided by
 etcd-grove-81: the table a parameter, since `InvRest` is below the mode-`on` model; `srvRestM` in
 `ApplyRDefs` instantiates it at `appliedTableM`). -/
-def srvRestT (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) : IProp GF :=
+def srvRestTB (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) : IProp GF :=
   if E.lg then
     iprop(srvRestAt E T (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A)
   else E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
 
+theorem srvRestB_eq_T (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+    srvRestB E γr A = srvRestTB E γr (appliedTable γr A) A := rfl
+
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's rest buckets at the
+applied log `A`, with its half of the claim ghost** at the claim of the log through `A` (`srvClaimM`): the
+rows `srvRestB`. -/
+def srvRest (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+  iprop(srvRestB E γr A ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A)))
+
+/-- (the claim tie's ghost) **`srvRest` at a given lease table `T` and claim `c`**: the rows `srvRestTB`, the
+apply thread's half of the claim ghost at `c`. -/
+def srvRestT (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
+    IProp GF :=
+  iprop(srvRestTB E γr T A ∗ apply.claimHalf E c)
+
 theorem srvRest_eq_T (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRest E γr A = srvRestT E γr (appliedTable γr A) A := rfl
+    srvRest E γr A = srvRestT E γr (appliedTable γr A) (kvClaim γr.kv (γr.raft.pre ++ A)) A := rfl
 
 /-- At `E.lg = false` the table does not matter. -/
-theorem srvRestT_lg_false (E : apply.AEnv GF) (γr : ReadNames) (T T' : LeaseTable) (A : List EntryModel)
-    (h : E.lg = false) : srvRestT E γr T A = srvRestT E γr T' A := by
-  unfold srvRestT; rw [h]; rfl
+theorem srvRestTB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (T T' : LeaseTable) (A : List EntryModel)
+    (h : E.lg = false) : srvRestTB E γr T A = srvRestTB E γr T' A := by
+  unfold srvRestTB; rw [h]; rfl
 
 open Iris.ProofMode in
 /-- **The receive side's refutation of the leased arm** (2.9, S-A; the lease-expiry plan's X2,
@@ -1072,16 +1097,16 @@ mono)` (`lease.srvInv`'s, `srvSnapRO`'s) at a mode `m` other than `revocable` wh
 the environment's: so `m = none`, the cluster grants none, and the image is what it was. (Until then
 `srvGrantable` carried the monotone mode, which refuted a revocable lessor in any granting cluster;
 the revocable mode's granting cluster is restored from a snapshot only from S4 on.) -/
-theorem srvRest_revocable [go_etcd_io.etcd.server.v3.lease.Assumptions] (E : apply.AEnv GF)
+theorem srvRestB_revocable [go_etcd_io.etcd.server.v3.lease.Assumptions] (E : apply.AEnv GF)
     (γr : ReadNames) (A : List EntryModel) (m : lease.Mode) (hm : m ≠ .revocable)
     (hlg : E.lg = decide (m ≠ .none)) :
     lease.lessorModeIs (mvcc.api.mvccLeases E.γ) (decide (m = .mono)) ∗ lease.lessorRevocable (mvcc.api.mvccLeases E.γ) ∗
-      srvRest E γr A ⊢
+      srvRestB E γr A ⊢
       ⌜E.lg = false⌝ ∗ E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
   cases m with
   | none =>
     have h : E.lg = false := by simpa using hlg
-    rw [srvRest_false E γr A h]
+    rw [srvRestB_false E γr A h]
     iintro ⟨-, -, H⟩; iframe H; ipureintro; exact h
   | mono =>
     iintro ⟨#Hm, #Hrv, -⟩
@@ -1102,11 +1127,11 @@ theorem srvEver_false (E : apply.AEnv GF) (A : List EntryModel) (h : E.lg = fals
   ipureintro; exact ⟨fun _ => rfl, fun _ u hu => absurd hu List.not_mem_nil⟩
 
 open Iris.ProofMode in
-/-- **`srvRest` at the table and the image, with the ids** (at any `E.lg`). -/
-theorem srvRest_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRest E γr A ⊣⊢ srvRestAt E (appliedTable γr A)
+/-- **`srvRestB` at the table and the image, with the ids** (at any `E.lg`). -/
+theorem srvRestB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+    srvRestB E γr A ⊣⊢ srvRestAt E (appliedTable γr A)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A := by
-  unfold srvRest
+  unfold srvRestB
   cases h : E.lg
   · have hat : srvRestAt E (appliedTable γr A)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) =
@@ -1253,32 +1278,32 @@ theorem srvGrantIf_perm [go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
     iapply HG
   · iintro -; iapply (apply.grantPermRq_of_not_grant E rq hk)
 
-/-- **`srvRest` opened, at any `E.lg`** (`srvRestAt_open`): what `applyEntryNormal` hands
+/-- **`srvRestB` opened, at any `E.lg`** (`srvRestAt_open`): what `applyEntryNormal` hands
 `apply.Apply` (the image `rs`, the half at `T := srvIds …`, the permits). -/
-theorem srvRest_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRest E γr A ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
+theorem srvRestB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+    srvRestB E γr A ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRest_eq_at E γr A).1 $$ H
+  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
   iframe H1 H2 H3 H4 HU
   ipureintro; exact Hf
 
 open Iris.ProofMode in
-/-- **`srvRest` closed again** (`srvRest_open`'s converse). -/
-theorem srvRest_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+/-- **`srvRestB` closed again** (`srvRestB_open`'s converse). -/
+theorem srvRestB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
-      srvRest E γr A := by
+      srvRestB E γr A := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
-  iapply (srvRest_eq_at E γr A).2
+  iapply (srvRestB_eq_at E γr A).2
   iframe HU
   iapply (srvRestAt_open E _ _).2
   iexists f
@@ -1349,15 +1374,15 @@ theorem srvEver_same (E : apply.AEnv GF) (A : List EntryModel) (m : EntryModel) 
 open Iris.ProofMode in
 /-- **The rest buckets at the start** (`NewServer`, 2.13): with an empty prefix the table is empty,
 so the image is the boot's, at any TTLs; (E3 (c)) the lessor has had no lease. -/
-theorem srvRest_init (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
+theorem srvRestB_init (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
     E.RO (restModel γr.kv.c0 γr.raft.raft.boot []) ∗ apply.ltHalf E [] ∗ srvGrantIf E ∗
-      apply.everOwn E [] ⊢ srvRest E γr [] := by
+      apply.everOwn E [] ⊢ srvRestB E γr [] := by
   have hT : srvIds E (appliedTable γr []).ids = [] := by
     unfold srvIds appliedTable; rw [h]; split <;> rfl
   have hT0 : (appliedTable γr []).ids = [] := by unfold appliedTable; rw [h]; rfl
   have hTn : appliedTable γr [] = [] := by unfold appliedTable; rw [h]; rfl
   iintro ⟨HR, HL, HG, HU⟩
-  iapply srvRest_close
+  iapply srvRestB_close
   rw [hT, h, List.append_nil]
   iexists (fun _ => W64 0)
   rw [apply.restLeasesWith_nil]
@@ -1375,24 +1400,24 @@ theorem srvRest_init (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = [
 
 open Iris.ProofMode in
 /-- **The rest buckets one entry later**, of an entry that leaves the lease table (`restEntry`). -/
-theorem srvRest_snoc (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRestB_snoc (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (hT : appliedTable γr (A ++ [m]) = appliedTable γr A) :
     srvRestAt E (appliedTable γr A)
         (restEntry γr.kv.c0 m (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      srvEver E A ⊢ srvRest E γr (A ++ [m]) := by
+      srvEver E A ⊢ srvRestB E γr (A ++ [m]) := by
   iintro ⟨H, HU⟩
-  iapply (srvRest_eq_at E γr (A ++ [m])).2
+  iapply (srvRestB_eq_at E γr (A ++ [m])).2
   rw [hT, ← List.append_assoc, restModel_append]
   iframe H
   iapply srvEver_snoc $$ HU
 
 open Iris.ProofMode in
 /-- An entry with no data leaves them. -/
-theorem srvRest_nodata (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
-    (ht : m.typ = W32 0) (hd : m.data = []) : srvRest E γr A ⊢ srvRest E γr (A ++ [m]) := by
+theorem srvRestB_nodata (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ = W32 0) (hd : m.data = []) : srvRestB E γr A ⊢ srvRestB E γr (A ++ [m]) := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRest_eq_at E γr A).1 $$ H
-  iapply srvRest_snoc E γr A m (appliedTable_nodata γr A m ht hd)
+  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
+  iapply srvRestB_snoc E γr A m (appliedTable_nodata γr A m ht hd)
   rw [restEntry_nodata _ _ _ ht hd]
   iframe H HU
 
@@ -1450,7 +1475,7 @@ generic in `E.lg`, so the auth-on arm uses it too, m5): from `Apply`'s post at t
 `srvRestAt_open` (the half, the record at its TTL `t`, the outcome's verdict `grantOutOkA`), a
 request that revokes nothing and, if a grant, one the cluster admits (`grantPropOk`), whose rest
 effect is `restAfter`'s. -/
-theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRestB_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (f : w64 → w64)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
@@ -1466,7 +1491,7 @@ theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
         (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRest E γr (A ++ [m]) := by
+      srvRestB E γr (A ++ [m]) := by
   have hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
       apply.restAfter rq v3 (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
     rw [← List.append_assoc, restModel_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3]
@@ -1477,7 +1502,7 @@ theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
   cases hlg : E.lg
   · have hk : apply.dispatchKind rq ≠ .leaseGrant := fun hk => by
       exact (hg hk).1 (apply.AEnv.lm_of_lg_false hlg)
-    rw [srvRest_false E γr _ hlg, hre]
+    rw [srvRestB_false E γr _ hlg, hre]
     simp only [srvIds, hlg, Bool.false_eq_true, ↓reduceIte, apply.restLeasesWith_nil,
       apply.grantRestA_nonGrant _ _ _ _ _ hk]
     iexact HR
@@ -1488,7 +1513,7 @@ theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
       (appliedTable γr A).ids
       (apply.restAfter rq v3 (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) Hgo
     have hTt : appliedTable γr (A ++ [m]) = dispatchTable x.chain rq v3 (appliedTable γr A) := by
-      rw [appliedTable_snoc]
+      rw [appliedTable_snoc γr A m (not_revokeSkipped_of_dec hdec hrev)]
       unfold kvTable
       rw [if_pos ht, if_neg hd]
       simp only [hdec]
@@ -1500,7 +1525,7 @@ theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
       rw [hTt]
       exact dispatchTableA_ttls rq v3 x x' out _ hrev hgk hs Hgo f' t
         (leaseTTLsGeReq_congr (hfb hlg) hfT) Htt hfN
-    unfold srvRest srvRestAt srvGrantIf
+    unfold srvRestB srvRestAt srvGrantIf
     irevert Hrq
     unfold srvReqsIf
     simp only [hlg, ↓reduceIte]

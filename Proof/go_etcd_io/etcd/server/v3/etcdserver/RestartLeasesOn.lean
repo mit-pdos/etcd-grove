@@ -55,7 +55,7 @@ from a start log that attaches no key to a lease. -/
 theorem kvFold_keysLeasesLive (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0) :
     keysLeasesLive (kvFold γk L) := by
   unfold kvFold
-  exact keysLeasesLive_kvRaftOfOn _ _ _ L h0
+  exact keysLeasesLive_kvRaftOfOn _ _ _ _ h0
 
 end pure
 
@@ -79,7 +79,7 @@ theorem imageLeasesOn_recs (d : mvcc.KBReal) {γr : ReadNames} {A' : List EntryM
       (∀ x ∈ recs, x.2.2 = W64 0) ∧
       ∀ x ∈ recs, sint.Z (tableReq (kvLeases γr.kv (γr.raft.pre ++ A')) x.1) ≤ sint.Z x.2.1 := by
   have hn := kvLeases_nodup γr.kv (γr.raft.pre ++ A')
-  obtain ⟨recs, hrecs, hperm, h0, hge⟩ := imageLeasesAtT_recs hn (imageLeasesAtT_of_bkRestAtNAL d h)
+  obtain ⟨recs, hrecs, hperm, h0, hge, -⟩ := imageLeasesAtT_recs hn (imageLeasesAtT_of_bkRestAtNAL d h)
   exact ⟨recs, hrecs, hperm, h0, tableReq_le_recs _ recs hn hperm hge⟩
 
 end lemmas

@@ -2,7 +2,7 @@
 **A member's fresh auth names, sealed** (the one-spec plan's M1, `notes/etcd-one-spec-plan.md` §2.6; agent OS-M1a,
 2026-12-06). Lean-first (no Rocq counterpart).
 
-`namesFresh γa` (no-mode N3 m5a, 2026-12-06: every server at auth on; until then `namesFresh on γa`, nothing at auth
+`namesFresh γa` (no-mode N3 m5a, 2026-12-06: every server at auth on; until then `namesFresh γa`, nothing at auth
 off): the fresh authorities `NewServer` takes for the auth names `γa` (the issued tokens'
 authority, the issue rights' empty authority, the boot authorities `authBootFresh`, and the readiness cell's whole
 authority at `0`: the resources of etcdserver's `srvAuthNamesFresh` and of the distributed `authNamesFreshD`). Sealed (`@[no_expose]`): a client allocates it (`namesFresh_alloc`) and the server's proof
