@@ -252,6 +252,7 @@ theorem srvImg_at_save (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk :
       obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ bkImgAny (srvCKeyγ κ) κ.2.1 S ∗ ⌜metaIdxOf S ≠ W64 0⌝ := by
+  unfold rowImgAtSave.law at hR
   iintro !> %S %X Ho #Hsv
   imod hKV $$ %S %X Ho with ⟨Ho, #Hkv⟩
   iunfold srvIcKVd at Hkv
