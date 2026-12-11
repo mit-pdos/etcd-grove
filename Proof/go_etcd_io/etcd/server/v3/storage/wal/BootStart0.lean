@@ -68,7 +68,7 @@ theorem walStart_boot0 (hPre : AbsDiskGpreS GF) (L : GooseLocalGS GF) (C : WalCo
     ipureintro
     intro dir d hd; simp [walBoot0St] at hd
   imod walGhost_init hPre R (walBoot0St r) (walKeysInArea_boot0 r) ∅ ∅ $$ Hst with
-    ⟨%W, %hWR, Hg, Hown, HIq, #Hp, Hu, Hc, Hcr, Ht, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, Hla, Hta, #_Hcl, Hpre⟩
+    ⟨%W, %hWR, Hg, Hown, HIq, #Hp, Hu, Hc, Hcr, Ht, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, Hla, Hta, #_Hcl, Hpre, -⟩
   imodintro
   iexists W
   isplitr

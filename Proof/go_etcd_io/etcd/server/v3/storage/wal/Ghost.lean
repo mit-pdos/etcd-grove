@@ -3375,7 +3375,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
             iprop(k ↪[γtz]□ u)) hl) $$ Htze
         · unfold walPreAuth walPreStart
           iframe Hpre Hpree Hpst
-          iexists P0; iframe Hpst; ipureintro; intro d x hx; exact Or.inr hx
+          ipureintro; intro d x hx; exact Or.inr hx
 
 end init
 
