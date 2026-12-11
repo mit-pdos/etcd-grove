@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 
 @[expose] public section
 
@@ -34,6 +35,43 @@ namespace etcd_dist
 namespace Skel
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section dirs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+-- (G2) verbatim from the archive (`origin/d4-hsc-integ/2026-12-11`, `InvBoot.lean:158-183`; D30, coordinator-E #92
+-- 7611183093), for the data store's `dataU.serverRows.law` (route (A))
+/-- (D30, 2026-12-11, coordinator-E #92 7611183093; ledger "D30") **Code's share of a lent first start's data and
+member directories, route (A)** (`bootFirstG.snap.law`'s post, `btfSnapDirF.law`'s input; the robust path only,
+`dataHalfK` stays the main tree's): code's halves of the data directory `jd`'s claims but `member` and of the member
+directory `jm`'s but `snap`, and the durable spine `member/snap` to the snapshot directory `js` (`osSpineDur`, each
+name's claim at a discarded fraction with its crash promise), which `bootstrapSnapshot`'s return makes from code's
+halves of `member` and `snap` once both `mkdir`s are committed. No claim on `js`'s names: from the return they are the
+snapshot directory's invariant's (`snapDirInvK`: the names but the snapshot names, and each snapshot name) and `db`'s
+(the store's half and code's, `R0`). `dataHalfK`'s `js` conjunct overlapped the invariant's claims (`NamesCoh.disj`),
+and its whole `member`/`snap` halves left no share for the invariant's and `R0`'s paths. With the root `dd`'s spine
+and call permission and the file system's invariants; the pure part: each directory's names only its probe `.touch`
+(naming nothing) and its child. -/
+def dataHalfKA (dd : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (dq : DFrac) (qc : Qp) (jd jm js : Fs.Ino) (hd hm : Fs.NamesH),
+    ⌜dd.length < 2 ^ 60 ∧
+      hd.cur !! go!".touch" = none ∧ (∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+      hm.cur !! go!".touch" = none ∧ (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"])⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R dd dq jd ∗ Fs.osCallPerm (Fs.callKey R dd) qc ∗
+    Fs.osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+    Fs.osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
+    osSpineDur jd [go!"member", go!"snap"] js)
+
+/-- (D30 (4)) **Code's share of a first start's directories at the selector `ka`**: `dataHalfK` (the main tree's first
+start, `bootstrap.firstK.law`) or `dataHalfKA` (the robust path's lent first start, `bootFirstS`). `bootOkK`'s
+crash-mode `HrDirs`. -/
+def dataHalfKSel (ka : Bool) (dd : GoString) : IProp GF :=
+  if ka then dataHalfKA dd else dataHalfK dd
+
+end dirs
 
 section rows
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -136,7 +174,7 @@ def srvBuiltGF (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Lo
 post", option (1)): what `NewServer`'s constructors build at a first start over the skeleton (`etcdserver/server.go`
 `NewServer`, before `Start`; `NewServer.wp_proofFreshCore`'s success rows but the Start kit): the server's built part
 at the backend's crash tag `some i0` with the removal counter at `½` (`srvBuiltGF`), the build gap, the serve, monitor,
-network and lease rows, and the stop's keep with code's halves of the data directory (`srvStop.keepL … dataHalfK`), at
+network and lease rows, and the stop's keep with code's share of the data directory (`srvStop.keepL … dataHalfKA`, D30 route (A)), at
 some configuration `cfg` with the run's logger `lg`. In place of `memberBuiltLK true …`, whose `isServerBuiltC` is
 plain-mode. A realization choice (the lead's ruling): the facade sets `R.BuiltC L := builtCF` (at `⟨G, atCtx L⟩`). -/
 def builtCF (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64)
@@ -162,7 +200,7 @@ def builtCF (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     leaseTTLRowR srv ρ.rd.raft.raft.vs ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ srvAuthStoreOn srv E.authMode E.RD ∗
-    srvStop.keepL srv cfg E γrn γk (dataHalfK cfg.DataDir'))
+    srvStop.keepL srv cfg E γrn γk (dataHalfKA cfg.DataDir'))
 
 
 
@@ -178,7 +216,8 @@ variable [MemStorReg GF]
 
 /-- **`bootOkK` with the backend record's field read-only** (`"#Hbk" ∷ sto.backend' ↦□ bk`; the data helper's ruling:
 the data store holds the bootstrapped backend's field persistently, as `bootstrap.lean:229` persists it, since
-`backendClose` and the server's rows both read it). Otherwise `bootOkK`'s text (`InvBoot.lean:366`), copied. -/
+`backendClose` and the server's rows both read it). Otherwise `bootOkK`'s text (`InvBoot.lean:366`), copied, with the crash arm's directory row `dataHalfKA` (D30 route (A),
+the archive's `dataHalfKSel true`). -/
 def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
@@ -477,7 +516,7 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (`dataHalfK`), which H5 joins with the slot's and splits into `srvRestartDirsQ`, `snapDirOwnQ`, `snapFreeAllQ`
     "HrDirs" ∷ (match t with
       | none => srvRestartDirs cfg.DataDir'
-      | some _ => dataHalfK cfg.DataDir'))
+      | some _ => dataHalfKA cfg.DataDir'))
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
