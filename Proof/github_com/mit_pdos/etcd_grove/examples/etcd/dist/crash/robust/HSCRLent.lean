@@ -109,6 +109,75 @@ theorem compLendR_factsC (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDist
   iframe Hph Hnc Hcb Hcat
   ipureintro; exact hseed
 
+/-- (P-HSC 3e) **A restart's writer is at the image phase**: at a restart code's WAL witness is at a saved state
+(`n.o.w = .made md (c0 :: H) m`, `bootRestartS.kept`/`.recover`'s premise `o.w = .made …`, which the caller reads off
+the image rows), so `s0SW`'s fresh form is refuted: its creation token puts the slot at arm (iii), whose half of the
+not-born mark the WAL store refutes at that state (at `m = 0`, `.pending`: the store holds the whole mark; at `m > 0`
+the state is not fresh, the store's lifecycle half is its born arm, `walBornG`). Out: code's halves of the phase at
+some `.image S` and of arm (ii)'s WAL stage at `.closed` (`s0SW_image_br`: `bootRestartS`'s `Br .closed`). Any mask
+holding the slot and the store. -/
+theorem s0SW_image (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (γtw : GName) (md : WalMeta)
+    (c0 : StorContents) (H : List StorContents) (m : Nat) (ho : n.o.w = .made md (c0 :: H) m)
+    (E : CoPset) (hS : (↑s0SlotN : CoPset) ⊆ E) (hW : (↑walStoreN : CoPset) ⊆ E \ ↑s0SlotN) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ⊢ s0SrvK C id walA L N n -∗
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
+          compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
+      notCrashed (hC := L.goose_crashGS) -∗ ghostVar n.γw (1 : Qp).half n.o.w -∗
+      s0SW C id walA L n.γs ={E}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ ghostVar n.γw (1 : Qp).half n.o.w ∗
+        ∃ S : RaftState, ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S) ∗
+          ghostVar (s0BrN n.γs) (1 : Qp).half BrSt.closed := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro #Hsl #Hws Hnc Hγ Hsw
+  unfold s0SW
+  icases Hsw with (Hi | ⟨%x, -, Htk, -⟩)
+  · imodintro; iframe Hnc Hγ Hi
+  unfold s0SrvK
+  imod inv_acc hS $$ Hsl with ⟨Hs, -⟩
+  icases Hs with (⟨-, Hs⟩ | ⟨>Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  unfold s0Body
+  icases later_or.1 $$ Hs with (Hs | Hs)
+  rotate_left
+  · icases Hs with ⟨>Htk', -⟩
+    iexfalso; iapply token_exclusive (s0CrN n.γs) $$ Htk Htk'
+  imod later_exists_except0 $$ Hs with ⟨%x', Hs⟩
+  icases Hs with ⟨-, Hu⟩
+  unfold s0ArmU
+  icases Hu with ⟨-, -, -, >Hu, -⟩
+  iunfold walStore at Hws
+  imod inv_acc hW $$ Hws with ⟨Hi, -⟩
+  imod Hi with Hi
+  icases Hi with (⟨%w', Hγ', -, Hlife⟩ | ⟨Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases ghostVar_agree n.γw _ _ _ _ $$ Hγ Hγ' with %hw
+  rw [ho] at hw
+  subst hw
+  iunfold compWalLife at Hlife
+  icases Hlife with (Hlu | ⟨%md', -, -, #Hbg⟩)
+  rotate_left
+  · iexfalso; iapply Perennial.EtcdGrove.Robust.walBornG_unbornH n.γbn $$ [Hbg Hu]
+    iframe Hbg Hu
+  iunfold compWalLifeU at Hlu
+  icases Hlu with ⟨%k, %hk, -, Huk, -⟩
+  cases m with
+  | succ m => simp [WalAbs.fresh?] at hk
+  | zero =>
+    simp only [WalAbs.fresh?, Option.some.injEq] at hk
+    subst hk
+    unfold compUnbornK
+    icases Huk with ⟨Hu1, (Hu2 | %hne)⟩
+    rotate_left
+    · exact (hne md rfl).elim
+    ihave Hg := Perennial.EtcdGrove.Robust.walUnbornH_join n.γbn $$ [Hu1 Hu2]
+    · iframe Hu1 Hu2
+    iexfalso; iapply Perennial.EtcdGrove.Robust.walUnbornG_unbornH n.γbn $$ [Hg Hu]
+    iframe Hg Hu
+
 /-- **What the kit law's producer chooses per call** (`NSRLentKit`'s free fields at compK): `bootstrap`'s extra success
 post `Qb` and its error post `Eb`, the snapshot install's ticket `Tk`, and what the lend law leaves `Qs`. -/
 structure CompRKitP where
