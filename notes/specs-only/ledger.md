@@ -37086,3 +37086,71 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **¬leasesNoExpiry consumers:** unchanged from pg83 (no new consumer).
 - **Status:** stopped (pg88) before any Lean edit; `lease-promise-ghost/2026-12-10` at its pg87 head.
 - **Decision:** approved, coordinator-E, #84 7617283391: T1-T5 as proposed, with the lessor half (`lessorWvAt`) as listed (pg89 applies them).
+
+## 2026-12-11 pg90 (S9): `closeOkK_of_seal`'s `hgr`, `hinc`, the older arm's `D` and TTL need lessor/server texts beyond the approved (stopped before any Lean edit)
+
+- **Spec:** the committed `sorry` at `EtcdServer__revokeExpiredLease.lean:213` (`promisesPastUpTo ρ.kv lid
+  rq.leaseRevokeClaim` under `xS3`), through `Expired`'s sealed arm → `closeOkK_of_seal` (`LeaseTimeGhost.lean:1063`) →
+  `promisesPastUpTo_mint` (pg82's plan, approved). Its hypotheses checked against what `Expired.spec`'s post
+  (`Spec/.../lease/lessor__Expired.lean`), the lessor's history invariant (`xhistOk`, `InvLessor.lean:1192`) and the
+  claim tie's `srvWPins` give.
+- **What is derivable (no text):** `x0.E ≤ xs.E` (the brief's check): `epochMonoS` is not needed. `x0`, the segment's
+  first entry, is a `.grant` in the grant arm, so it is a `renewTok γl id ε (segIdx h ε) x0` (`renewTok`'s kinds are
+  `.renew ∨ .grant`; `x0 ∈ segIn h ε = segAt h ε (segIdx h ε)`), and `renewTok_le_seal` (`LessorTimeTie.lean:2369`,
+  the `hseg` hypothesis) gives `x0.E ≤ xs.E`. `ε ↪[eo]□ some γl` and `τ0`'s agreement with the KV stamp from `□ lessorWg
+  γl id ε τ0` through `srvWPins` (`lessorWv_pin`, `srvWg`'s `id ↪[gs]□ τ0`). `hinc`'s promote/grant pair: `srvWp`'s and
+  `srvWg`'s `lastIsClaim` prefixes of one `rlog` are comparable, hence equal (a KV lemma to write), and give `id` live
+  and not live at it.
+- **Defect 1 (`hgr`: the grant entry's deadline).** `hgr` needs `promiseUntilK τ0 t ≤ x0.E`, i.e. (with `entryOk`,
+  `x0.E = reachBound x0.a x0.m`, and `promise_le_reach`) `τ0 ≤ x0.a.2` (`Expired`'s grant arm, pg89) and
+  `sint.Z x0.a.1 + t * 10^9 ≤ x0.m`. The latter is `grantMint`'s `hnw` at `Grant` (under `xS3`, `renewNoWrap`), not kept:
+  `xhistOk`'s per-entry facts are `entryOk`, `xAnchor`, `xPayload` only.
+- **Defect 2 (the TTL, `hgr` and the older arm's `Httl`).** `hgr` takes the KV TTL `t` (`ttlK γk id t`) and the older
+  arm needs `□ ∀ t, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝`. No entry's `x.t` is tied to the lessor's TTL record (`ttlRec γl
+  id t`, the `Wt` pin → `srvWlt` → with `ttlK`, one lease's `tr` at two comparable prefixes, a KV lemma): `xhistOk`
+  names no `ttlRec`, and `Expired` gives none.
+- **Defect 3 (`D = γk.lt.D`, the older arm's `floorOk τs γk.lt.D xs`).** `Expired`'s `epochStart γl ε τs ms D` names the
+  epoch's `D`, and the revoke path's `promoStartK γk γl ε` (via `epochStart_ws`/`lessorWs_pin`, W4) gives `∃ τs ms D,
+  epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝`, at its own existential `D` (the `es` element's agreement makes it `Expired`'s, but
+  nothing makes it `γk.lt.D`). `leasePromote` calls `Promote` at `config.leaseD x` with `sint.Z (config.leaseD x) =
+  γk.lt.D` (`srvLeaseClaimInv`), but `Promote.spec`'s pre `□ (∀ τs ms D, epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝ -∗ lessorWs
+  γl n)` quantifies `D`, so `srvWPins_promoStart` (`InvApplier.lean:729`) cannot record it.
+- **Defect 4 (`hinc`'s grant/grant pair).** Two segments of `ε` both started by a `.grant` of `id` carry two `□ lessorWg
+  γl id ε τ0`, whose server contents (`srvWg`: `id` not live at `ε`'s claim prefix, live at a later prefix, the stamp)
+  are both satisfied by one KV grant: the KV's distinct grant ids (`logRevGrantIds … Nodup`) do not reach the lessor's
+  segment index. Refuting it needs an exclusive per-id fact the lessor's history holds per `.grant` entry.
+- **Walk** (`tmp/pg90/walk.sh` on `tmp/pg24/tcb.json`, by full name; outputs `tmp/pg90/walk/`): `lease.xhistOk`,
+  `lease.xPayload`, `lease.lessorTimeInv` 21 rows each (pg86/pg88's 21, premise side: `xhistOk` ← `lessorTimeInv` ←
+  `lessorRdInv`); `lease.lessor.Expired.spec`, `lease.lessor.Promote.spec`, `promoStartK`, `srvWls`, `lease.ttlRec`,
+  `srvWg`, `lease.lessorStartPin` 0 (not in that graph: the json predates them; `ttlRec`, `promoStartK` reach it only
+  through `lessorTimeInv`/`srvWPins`, premise side, pg86). No `TopLevelRobustness` statement, `Link` hypothesis or axiom
+  text is touched by U1-U4.
+- **Proposed texts (decision pending; none written):**
+  - (U1, Defects 1-2) `xhistOk`'s per-entry list `[∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x ∗
+    ttlRec γl id x.t`, and `xPayload`'s `.grant` arm `∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t *
+    1000000000 ≤ x.m)⌝ ∗ lessorWg γl id x.ep τ0` (the appends have them: `Grant`'s `hnw` and its `ttlRec` from the
+    `Wt` pin; `Renew`/`Promote` the lease's `ttlTie` record).
+  - (U2, Defects 1-2) `Expired.spec`'s sealed arm adds `∗ ttlRec γl id x.t` after `⌜x.E ≤ (τn : Rat)⌝`, and its grant
+    arm reads `∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧ (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝
+    ∗ □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t` (post side of a lease-package spec; 0 rows).
+  - (U3, Defect 3) `Promote.spec`'s (and `lessorOk`'s, `promote_finishQ`/`promote_finish0`'s) pre `□ (∀ τs ms,
+    epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl n)` (`d` `Promote`'s `D` argument, the value it records);
+    `promoStartK γk γl ε := ∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗ □ (⌜lease.xS3 ∧ ¬
+    lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms : Int), lease.epochRec γl ε τs ms γk.lt.D ∗ ⌜τp ≤ τs⌝)` (pg82's T2 at
+    `D := γk.lt.D`); `srvWPins_promoStart` at `D := γk.lt.D`, `leasePromote` from `srvLeaseClaimInv`'s `sint.Z
+    (config.leaseD x) = γk.lt.D`.
+  - (U4, Defect 4; recommended (a), E to choose) (a) a fifth lessor pin, exclusive: `NewLessor.spec`/`newLessor.spec`
+    binder `Wo : GName → w64 → IProp GF` with law `∀ γ id, Wo γ id ∗ Wo γ id ⊢ False`, pinned `lessorOncePin γl Wo`
+    (the `Wt` pattern, `LessorTimeNames.wo`); `xhistOk`'s per-entry list adds `(if x.kind = .grant then lessorWo γl id
+    else True)` (not persistent: the list moves out of `xhistOk_persistent`'s users' `#`); `Grant.spec`'s pre adds
+    `lessorWo γl id`; the server's `Wo γ id := id ↪[γk.lt.go] ()` (an exclusive element of a new `KVNames.lt` map,
+    minted by the revocable grant's commit, `eoGsInvK_snocK_grant`, once per id by `logRevGrantIds`' `Nodup`), handed
+    through `leLend`'s primary arm with `Wg`. (b) `closeOkK_of_seal` without `hinc`, its (S) arm bounded per segment
+    by a seal of every older segment of `ε` (`Expired` returns the seals of all of `ε`'s segments): a lessor-side text
+    of `Expired.spec` and `sealOk`, larger.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard: `Expired`'s
+  `b = true → ¬ leasesNoExpiry` with its sealed arm's `xS3`, against `promoStartK`'s `⌜xS3 ∧ ¬ leasesNoExpiry⌝`, U3
+  keeps the guard; pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
+- **Status:** stopped (pg90) before any Lean edit; `lease-promise-ghost/2026-12-10` at `786a4981ce` plus this notes commit.
+- **Decision:** pending.

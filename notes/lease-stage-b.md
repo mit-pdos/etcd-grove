@@ -5088,3 +5088,30 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg90 (2026-12-11, promise ghost session 90: S9's close stopped before any Lean edit; `hgr`, `hinc`, the older arm's `D` and TTL need texts, ledger pg90 (pending))
+
+- **Read:** pg82-pg89; ledger 2026-12-08 "expiry evidence in two halves", pg82-pg88 (approved).
+- **Checked (items 1-4 of the brief):** `x0.E ≤ xs.E` needs no `epochMonoS`: the grant arm's `x0` is a `renewTok` of the
+  sealed segment, so `renewTok_le_seal` bounds it. Everything else `closeOkK_of_seal` needs at the seal stops at a text:
+  (1) `hgr`'s `sint.Z x0.a.1 + t·10⁹ ≤ x0.m` (`Grant`'s `hnw`) is not kept in the history; (2) no entry's `x.t` is tied
+  to the lessor's TTL record (`hgr`'s `t`, the older arm's `Httl`); (3) `promoStartK`'s `D` is existential, so
+  `floorOk τs γk.lt.D xs` has no source (`Promote.spec`'s pre quantifies `D`); (4) `hinc`'s grant/grant pair (two
+  `.grant` segments of `ε`, both satisfied by one KV grant) needs an exclusive per-id fact in the lessor's history. The
+  promote/grant pair of `hinc` is derivable (comparable `lastIsClaim` prefixes are equal; a KV lemma).
+- **Ledger pg90 (pending):** U1 `xhistOk`'s per-entry `ttlRec γl id x.t` and `xPayload`'s grant arm with `xS3 → sint.Z
+  x.a.1 + x.t * 1000000000 ≤ x.m`; U2 `Expired.spec`'s sealed arm gives `ttlRec` of `x` and `x0` and the grant arm's
+  deadline; U3 `Promote.spec`'s pre at `epochRec … (sint.Z d)` and `promoStartK` at `D := γk.lt.D`; U4 (a) an exclusive
+  fifth pin `Wo` (grant once) held per `.grant` entry, or (b) `Expired` returns every segment's seal.
+- **Walk:** `tmp/pg90/walk.sh` (outputs `tmp/pg90/walk/`): `xhistOk`, `xPayload`, `lessorTimeInv` 21 rows each (premise
+  side, as pg86/pg88); `Expired.spec`, `Promote.spec`, `promoStartK`, `srvWls`, `ttlRec`, `srvWg`, `lessorStartPin` 0.
+- **Not started (all wait on pg90):** `hgr`, `hinc`, `D = γk.lt.D`, the revoke path's `Ws` use, the mint at the proposal
+  (`revokeExpiredLease.lean:213`). Independent pieces that could be written without a text (left for the session that
+  applies pg90, as they are only useful with it): `renewTok` of a `.grant` `segFirst`, the KV lemma "comparable
+  `lastIsClaim` prefixes are equal", the `srvWlt`/`ttlK` agreement (one lease's TTL at two comparable prefixes).
+- **Builds:** none (no Lean edit); the tree is `786a4981ce`'s Lean (green). No WIP branch created.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
