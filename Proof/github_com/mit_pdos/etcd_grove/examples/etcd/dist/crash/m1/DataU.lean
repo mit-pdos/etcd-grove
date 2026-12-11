@@ -150,6 +150,7 @@ stable under a `.touch`-only step that writes a file or removes it (`IsDirWritea
 `client/pkg/fileutil/fileutil.go:36-45`). -/
 def touchAllU (j : Ino) (h : NamesH) : Prop := ∀ K : Nat → Prop, touchP (h.valAfter j K)
 
+
 /-- **The spine arm's row state** (D2 finding 12): the row state `γdr` names the claim on `member/snap/db` at its
 history `hs`, halves in the body (`dataFirstLeftU`) and code (`dataCodeFSU`), so that `removeBackendDurably`'s unlink
 agrees the two halves of that claim without the shared mode's invariant. (F-D4-10, the data lead's decision
@@ -191,7 +192,7 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
     dataSnapDbIdleH hs0 blank a.db ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
     dataSnapsB (c.toN g.R) g.toG true ∗
-    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm⌝ ∗ osSpineDur jd [go!"member"] jm ∗
+    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm ∧ dataLeftNamesU hd hm⌝ ∗ osSpineDur jd [go!"member"] jm ∗
       osSpineDur jm [go!"snap"] js ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
@@ -396,11 +397,25 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
       dataSnapsWU (c.toN g.R) g.toG w (Robust.DataSub.snapMade ms) ∗ dataSnapAuthWU c img w ms ∗
       dataWinU g d a) ∨
       dataFirstLeftU c img g d)
-  | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
+  | .opened => iprop((∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data),
       ⌜dataDbTie d.toAbs Dl Dc ∧ dataGoneTie jd cd ms n d.toAbs ∧ dataMkDur jd cd ms n⌝ ∗
       dataDirs (c.toN g.R) g.toG false blank jd cd ms n Dd ∗
-      dataDbOpened (c.toN g.R) g.toG ms n i0 Dd ∗ dataSnapsB (c.toN g.R) g.toG true)
+      dataDbOpened (c.toN g.R) g.toG ms n i0 Dd ∗ dataSnapsB (c.toN g.R) g.toG true) ∨
+    -- (D3-17, the data lead's decision 2026-12-11) the open over a crashed first start's spine (`dataFirstLeftU`'s
+    -- claims, the file lent to the record): a first start crashed after `bootstrapSnapshot` (bootstrap.go:69) leaves
+    -- `member/snap` durable and no WAL (:118), so the next first start opens over the spine (:101); the spine's
+    -- `.only` claims are discarded, so `dataDirs` cannot hold them
+    (∃ (jd jm js : Ino) (hd hm hs : NamesH) (n : Nat) (i0 : Ino) (D Dl Dc : backend.Data),
+      ⌜dataDbTie d.toAbs Dl Dc ∧ (c.dd, jd) ∈ g.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧
+        touchAllU jd hd ∧ touchAllU jm hm ∧ dataLeftNamesU hd hm⌝ ∗ osCommitLb n ∗
+      osSpineDur jd [go!"member", go!"snap"] js ∗ osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗
+      osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
+      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
+      ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ∗
+      dataDbOpened (c.toN g.R) g.toG (some (jm, .whole hm, some (js, hs))) n i0 D ∗
+      dataSnapsB (c.toN g.R) g.toG true))
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (J i0 : Ino) (Dl Dc : backend.Data),
       ⌜dataDbTie d.toAbs Dl Dc⌝ ∗ dataDirs (c.toN g.R) g.toG true blank jd cd ms n Dd ∗

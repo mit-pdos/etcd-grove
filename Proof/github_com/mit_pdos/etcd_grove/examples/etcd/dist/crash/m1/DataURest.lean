@@ -53,6 +53,14 @@ theorem DataNU.toN_R (c : DataNU) (R : Roots) : (c.toN R).R = R := rfl
 theorem DataNU.toN_dd (c : DataNU) (R : Roots) : (c.toN R).dd = c.dd := rfl
 theorem DataNU.toN_γd (c : DataNU) (R : Roots) : (c.toN R).γd = c.γsd := rfl
 
+/-- (D3-18, the data lead's decision 2026-12-11) **A first start's data and member directories name only the probe and
+the child** (I-F; `bootstrap.go:63-69`: `TouchDirAll` and the `MkdirAll`s are a first start's only writes to them):
+the off-spine claims `hd` (data dir, `.except [member]`) and `hm` (member dir, `.except [snap]`) name nothing but
+`.touch` (and the child, which the spine holds). What `dataHalfKA`'s pure part needs in the spine arm. -/
+def dataLeftNamesU [GooseExts] (hd hm : NamesH) : Prop :=
+  (∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+  (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"])
+
 section idle
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -79,7 +87,7 @@ def dataMemberIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → back
       osNames (L := Robust.atCtxD L) jm (.except []) (DFrac.own 1) hm ∗
       ⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) ∨
      ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
-       (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm'⌝ ∗ osSpineDur jd [go!"member"] jm ∗
+       (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm' ∧ dataLeftNamesU hd' hm'⌝ ∗ osSpineDur jd [go!"member"] jm ∗
          osSpineDur jm [go!"snap"] js ∗
          osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗ touchLeft hd' ∗
          osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm' ∗ touchLeft hm') ∗
