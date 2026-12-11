@@ -201,6 +201,61 @@ theorem dataSnapInvCU_eq (c : DataNU) (img : w64 → backend.Data → IProp GF) 
     dataSnapInvCU (GF := GF) c img g ms ⊢ dataSnapInvCU c img g ms' := by
   unfold dataSnapInvCU; rw [h]
 
+theorem dataCallCU_take (g : DataGU) (c : DataNU) (ms : DataSub) :
+    dataCallCU (GF := GF) g c ms ⊢ ∃ q : Qp, osCallPerm (callKey g.R c.dd) q ∗
+      (osCallPerm (callKey g.R c.dd) q -∗ dataCallCU g c ms) := by
+  unfold dataCallCU
+  rcases DataSub.snapMade ms with _ | _ <;> simp only [Bool.false_eq_true, ↓reduceIte]
+  · iintro H; iexists 1; iframe H; iintro H; iexact H
+  · iintro ⟨%q, H⟩; iexists q; iframe H; iintro H; iexists q; iexact H
+
+theorem dirCl_member_touch (h1 hd h' : NamesH) :
+    (DirCl.split go!"member" h1 hd).touchN = .except [go!"member"] ∧ (DirCl.split go!"member" h1 hd).touchH = hd ∧
+      (DirCl.split go!"member" h1 hd).setTouch h' = DirCl.split go!"member" h1 h' := by
+  have hne : (go!"member" : GoString) ≠ go!".touch" := by decide
+  simp only [DirCl.touchN, DirCl.touchH, DirCl.setTouch, hne, ↓reduceIte]
+  exact ⟨trivial, trivial, trivial⟩
+
+theorem dirCl_snap_touch (h2 hm h' : NamesH) :
+    (DirCl.split go!"snap" h2 hm).touchN = .except [go!"snap"] ∧ (DirCl.split go!"snap" h2 hm).touchH = hm ∧
+      (DirCl.split go!"snap" h2 hm).setTouch h' = DirCl.split go!"snap" h2 h' := by
+  have hne : (go!"snap" : GoString) ≠ go!".touch" := by decide
+  simp only [DirCl.touchN, DirCl.touchH, DirCl.setTouch, hne, ↓reduceIte]
+  exact ⟨trivial, trivial, trivial⟩
+
+/-- Code's claims at a row, the data directory's `.touch` claim apart (`TouchDirAll(dataDir)`'s probe). -/
+theorem dataRowCU_touchD (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Data) :
+    dataRowCU (GF := GF) (jd, cd, ms, Dd) ⊢ osNames jd cd.touchN (DFrac.own (1 : Qp).half) cd.touchH ∗
+      ∀ h' : NamesH, osNames jd cd.touchN (DFrac.own (1 : Qp).half) h' -∗ dataRowCU (jd, cd.setTouch h', ms, Dd) := by
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · simp only [dataRowCU, dataRowC]
+    iintro ⟨Hcd, Hms⟩
+    icases (DirCl.own_touch jd (1 : Qp).half cd).1 $$ Hcd with ⟨Hn, Hrest⟩
+    iframe Hn
+    iintro %h' Hn
+    ihave Hcd := (DirCl.own_setTouch jd (1 : Qp).half cd h').2 $$ [Hn Hrest]
+    · iframe Hn Hrest
+    iframe Hcd Hms
+  · simp only [dataRowCU, dataRowC]
+    iintro ⟨Hcd, Hms⟩
+    icases (DirCl.own_touch jd (1 : Qp).half cd).1 $$ Hcd with ⟨Hn, Hrest⟩
+    iframe Hn
+    iintro %h' Hn
+    ihave Hcd := (DirCl.own_setTouch jd (1 : Qp).half cd h').2 $$ [Hn Hrest]
+    · iframe Hn Hrest
+    iframe Hcd Hms
+  · simp only [dataRowCU]
+    iintro ⟨%h1, %hd, %h2, %hm, %he, Hd, Hm, #Hsp⟩
+    obtain ⟨rfl, rfl⟩ := he
+    obtain ⟨e1, e2, -⟩ := dirCl_member_touch h1 hd hd
+    rw [e1, e2]
+    iframe Hd
+    iintro %h' Hd
+    rw [(dirCl_member_touch h1 hd h').2.2]
+    iexists h1, h', h2, hm
+    iframe Hd Hm Hsp
+    ipureintro; exact ⟨rfl, rfl⟩
+
 /-- The spine arm's view is at `.run false`: code's view at `first` refutes it. -/
 theorem dataFirstLeftU_view (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (Jv iv : Ino) :
     dataFirstLeftU (GF := GF) c img g d ∗ dataView g.toG (.first, Jv, iv) ⊢ False := by
@@ -477,11 +532,10 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   dsimp only at hjd hmt
   subst jx
   ihave #Hpin := dataSnapInvCU_pinCU c img g ms $$ Hsic
-  iunfold dataRowC at Hrc
-  icases Hrc with ⟨Hcd, Hms⟩
+  icases dataCallCU_take g c ms $$ Hcp with ⟨%qc, Hcp, Hcpb⟩
   have hlen' : c.dd.length < 2 ^ 60 := by have := hfs.2.1; omega
   rw [← hdd]
-  icases (DirCl.own_touch (GF := GF) jd (1 : Qp).half cd).1 $$ Hcd with ⟨Hn, Hrest⟩
+  icases dataRowCU_touchD jd cd ms Dd $$ Hrc with ⟨Hn, Hrest⟩
   imod Fs.osNames_histCoh g.R jd cd.touchN _ cd.touchH CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh⟩
   have hv : cd.val jd (fun _ => True) go!".touch" = cd.touchH.cur !! go!".touch" := by
     rw [DirCl.val_touch]
@@ -491,7 +545,7 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   ihave #HL := dataProbeLendDU (GF := GF) c img g γd jd cd ms Dd Jv iv $$ [Hs Hpin]
   · iframe Hs Hpin
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
-  have hT1 := hT cfg.Logger' g.R c.dd (.dir jd 0) (DFrac.own 1) 1 cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
+  have hT1 := hT cfg.Logger' g.R c.dd (.dir jd 0) (DFrac.own 1) qc cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
     (dataLdDU g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)
   simp only [TouchAt.ino, TouchAt.base] at hT1
   iapply wp_ncfupd_post _ _ rfl
@@ -514,8 +568,8 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd2, Hdr2, Hback⟩
   imod Hback $$ %(cd.setTouch h') %hp Hcd2 Hdr2 with -
   have hmt' : dataMsTie jd (cd.setTouch h') ms := hp.2.2.1
-  ihave Hcd := (DirCl.own_setTouch (GF := GF) jd (1 : Qp).half cd h').2 $$ [Hn Hrest]
-  · iframe Hn Hrest
+  ihave Hcd := Hrest $$ %h' Hn
+  ihave Hcp := Hcpb $$ Hcp
   imodintro
   iframe Hnc
   iapply HΦ
@@ -539,9 +593,8 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
     iexists nc
     iframe Hlb
     ipureintro; exact hjs
-  isplitl [Hcd Hms]
-  · iunfold dataRowC
-    iframe Hcd Hms
+  isplitl [Hcd]
+  · iexact Hcd
   dsimp only
   rw [hv']
   iexact Htd'

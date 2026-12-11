@@ -490,6 +490,19 @@ theorem dataSnapInvCU_noSnap (c : DataNU) (img : w64 → backend.Data → IProp 
     (h : Robust.DataSub.snapMade ms = false) : ⊢ dataSnapInvCU (GF := GF) c img g ms := by
   unfold dataSnapInvCU; rw [h]; exact .rfl
 
+/-- (option (a), 2026-12-11) **Code's call permission on the data directory**: whole before `member/snap` is made (`TouchDirAll`'s `.absent` arm needs it); some share after, `bootstrapSnapshot`'s return having put a share in the snapshot directory's invariant (`snap.snapDirOwn`). -/
+def dataCallCU (g : DataGU) (c : DataNU) (ms : DataSub) : IProp GF :=
+  if Robust.DataSub.snapMade ms then iprop(∃ q : Qp, osCallPerm (callKey g.R c.dd) q) else osCallPerm (callKey g.R c.dd) 1
+
+/-- (option (a), 2026-12-11) **Code's claims at the row**: `dataRowC` before `member/snap` is made; after it, the `.except` halves of the data and member directories' claims split at `member`/`snap`, with `member/snap` in the durable spine (code's `.only` halves went to the snapshot directory's invariant and the spine at `bootstrapSnapshot`'s return, `bootstrap.go:69`, after `TouchDirAll`'s parent sync, `client/pkg/fileutil/fileutil.go:57-62`). -/
+def dataRowCU (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
+  match x with
+  | (jd, cd, some (jm, cm, some (js, _)), _) => iprop(∃ (h1 hd h2 hm : NamesH),
+      ⌜cd = DirCl.split go!"member" h1 hd ∧ cm = DirCl.split go!"snap" h2 hm⌝ ∗
+      osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ osSpineDur jd [go!"member", go!"snap"] js)
+  | _ => dataRowC x
+
 /-- **Code's side at the row state `x`, at the whole call permission** (`Robust.dataCodeFx` without the abstract
 state's half, which the client holds through `dataAbsU`): the view's half at `first`, the data directory's path and
 its whole call permission, half of `γk` unshot, half of the row state and code's halves of the directories' claims
@@ -501,11 +514,23 @@ the two leaves the file, which the next `TouchDirAll`'s probe takes (`TouchDirAl
 the old `dataMTouch`, `robust/DataTouchM.lean:440`). -/
 def dataCodeFxU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(∃ (jd J i0 : Ino), dataView g.toG (.first, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
-    osCallPerm (callKey g.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+    dataCallCU g c x.2.2.1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
     ⌜x.1 = jd ∧ Robust.dataMsTie x.1 x.2.1 x.2.2.1⌝ ∗ (∃ nc : Nat, osCommitLb nc ∗ ⌜dataJsTouchOrRmBelow x nc⌝) ∗
-    ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x ∗ dataDbClaimCU x.2.2.1 ∗
+    ghostVar g.γdr (1 : Qp).half x ∗ dataRowCU x ∗ dataDbClaimCU x.2.2.1 ∗
     WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗ dataMTouchU x.2.2.1 ∗
     dataSnapInvCU c img g x.2.2.1)
+
+theorem dataCallCU_noSnap (g : DataGU) (c : DataNU) (ms : DataSub) (h : Robust.DataSub.snapMade ms = false) :
+    dataCallCU (GF := GF) g c ms ⊣⊢ osCallPerm (callKey g.R c.dd) 1 := by
+  unfold dataCallCU; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+
+theorem dataRowCU_noSnap (x : Ino × DirCl × DataSub × backend.Data) (h : Robust.DataSub.snapMade x.2.2.1 = false) :
+    dataRowCU (GF := GF) x ⊣⊢ dataRowC x := by
+  obtain ⟨jd, cd, ms, Dd⟩ := x
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · exact .rfl
+  · exact .rfl
+  · simp [Robust.DataSub.snapMade] at h
 
 /-- **Code's side at a boot from a `member/snap` a crashed first start left** (`Robust.dataCodeFS` without the abstract
 state's half). (F-D4-3, (E)) `TouchDirAll(dd)`, `TouchDirAll(member)` and `bootstrapSnapshot` run over the existing
