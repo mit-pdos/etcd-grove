@@ -273,7 +273,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     isplitr
     · -- `bootstrap`'s restart branch (`compK`'s `boot` at `.crashed w'`), from `bootRestartK.law`
       simp only [compK]
-      iapply (hBt ⟨fl, lctx, nh, gs, th, cr⟩)
+      -- (#92 P-HSC 3f) at the call's configuration, whose retention is the deployment's (`Hret`)
+      iapply (hBt ⟨fl, lctx, nh, gs, th, cr⟩ _ _ _ _ _ _ _ _ Hret)
       iexact Pesrv
     isplitl [Htok]
     · iexact Htok

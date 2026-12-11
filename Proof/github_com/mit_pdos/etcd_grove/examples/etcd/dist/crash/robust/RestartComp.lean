@@ -619,8 +619,11 @@ server package's initialization (as today's `hCCi` from `hCrashC`). `Bt` is the 
 abbrev bootRestartK.law
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp GF) : Prop :=
-  ∀ R cfg U γ id N dir w, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-    Bt R cfg U γ id N dir w
+  ∀ R cfg U γ id N dir w,
+    -- (#92 P-HSC 3f, E notice 7618235256) at a configuration with the compactor off (the lent restart's
+    -- `NewServer.specRLent` premise, which compK's `Bt` carries: `bootRestartS ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝`)
+    cfg.AutoCompactionRetention' = W64 0 →
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢ Bt R cfg U γ id N dir w
 
 /-- (P-C6) **`bootstrap`'s first-start branch over the stores holds** (hypothesis, `bootRestartK.law`'s twin): its
 contract `BtF` at every call shape and contexts `cs`, from the server package's initialization. `BtF` is the

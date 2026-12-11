@@ -104,7 +104,7 @@ abbrev compRCtr (L : GooseLocalGS etcdDistGF) (K : NSRLentKit etcdDistGF) (R : I
 abbrev compRLend (L : GooseLocalGS etcdDistGF) (K : NSRLentKit etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) : Prop :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  ⊢ nsrLendLaw K cfg γ id
+  (⊢ nsrLendLaw K cfg γ id)
 
 /-- (P-HSC 5) **The kit's ticket is monotone** (`specRLent`'s premise; `srvBuiltSK`'s restart arm). -/
 abbrev compRTk (K : NSRLentKit etcdDistGF) : Prop := SrvLent.TkMono K.lent
