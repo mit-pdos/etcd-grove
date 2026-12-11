@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Facade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 
 @[expose] public section
 
@@ -95,6 +96,12 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
   live WAL at the handle `h` `Create` returned (`bootstrap.go:894`) and the live data store at the backend `bk`
   `bootstrapBackend` returned (`bootstrap.go:103`), indexed by the handle (one meaning per name: `CodeW`/`CodeD` keep
   the restart's);
+- `BuiltC L srv ρ E₀ lg γn idm lm γl`: the **crash-aware built member's rows** of a first start (skeleton batch 3, L8;
+  I-F, I-B, I-R; DECISIONS.md "Law (4)'s post", option (1): `memberBuiltLK`'s rows with the server's built row at the
+  backend's crash tag, the snapshot and stop rows from the data store's code handle, no lent keep; G2 realizes it):
+  what `NewServer`'s constructors build at a crash-aware first start (`etcdserver/server.go` `NewServer`, before
+  `Start`), in place of the plain-mode `memberBuiltLK true …` (whose `isServerBuiltC` rows a crash-aware first start
+  does not have, G2's finding); `ImgR.IB`'s row at `.fresh` (`builtI`);
 - `FW L`, `FD L`: the unborn stores' interfaces at a first start (`skel/Specs/BootOps.lean`; Tasks 1-2: I-W, I-F; I-B,
   I-F), whose crash parts a fresh boot keeps (`keepFresh`) and whose handles its code gets (`codeFresh`);
 - `PreW L γw`, `PreD L γd`: the unborn stores' **pre-handover parts** (I-W, I-B, I-F; design §3 "the one-way
@@ -134,6 +141,7 @@ structure ImgR (GF : BundledGFunctors) where
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   FW : GooseLocalGS GF → WalUI GF
   FD : GooseLocalGS GF → DataUI GF
   PreW : GooseLocalGS GF → GName → IProp GF
@@ -231,7 +239,7 @@ rows. -/
 def codeFresh (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iprop(∃ (γw γd γc γt γa γh γp γl γs γr : GName) (x : CrashNames) (d : DA),
-    (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
+    (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
     memberInvU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d ∗
     freshCell R L γw γd γa γh γp γl γs ∗ token (GF := GF) γh ∗ token (GF := GF) γs ∗
     nodeVacantA R.cl R.id x ∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗ R.Run L ∗ R.rows L)
@@ -250,6 +258,40 @@ def ImgR.I : Robust.MemberDiskI GF where
   proto := fun _ L ds => R.ProtoP L ds
   keep := fun _ L => keepI R L
   code := fun _ L ds => codeI R L ds
+
+/-- **The built member's row** (skeleton batch 3, L8; I-F, I-R, I-W, I-B, I-S; `examples/etcd/dist/server/server.go`
+`MainLogger`: `NewServer` then `s.Start()`, `etcdserver/server.go:531`), by the disk's state:
+* at a first start (`.fresh`): the crash-aware rows `BuiltC` and **the Start kit**, the inputs of the fresh keep's
+  handover at `Start` (`fresh_handover`, `FacadeFresh.lean`): the handover cell `freshCell` with the code's handover
+  token `γh`, the receipt of `Create`'s index-0 record (`wal.go:181`), a committed lower bound `Clb C` at which the WAL's
+  state `w` (born: `αw w ≠ none`) is K1's slice (`WOk C (αw w) [0]`), the WAL handle's handover part `walHandleHoU`
+  (`Create`'s handle, `bootstrap.go:894`, after G2's `serverRows` took the lend), the WAL's `walAbsU ½ w`, the opened data
+  store `isDataStoreO` and its open backend `backendU` (`bootstrapBackend`'s, `bootstrap.go:103`);
+* at an image: the plain-mode row `memberBuiltLK true … (2^48-1) false …` (the restart's (4) and (6) are M2's, as today's
+  `I_slot`'s). -/
+def builtI [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (L : GooseLocalGS GF) (ds : MemberDur) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
+    (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp GF :=
+  match ds with
+  | .image _ =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    memberBuiltLK true srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl
+  | .fresh =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+    iprop(R.BuiltC L srv ρ E₀ lg γn idm lm γl ∗
+      ∃ (γw γd γa γh γp γk γs : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : WalAbs)
+        (C : List R.K.P.Ent),
+        ⌜R.K.αw w ≠ .none ∧ WOk C (R.K.αw w) [0]⌝ ∗
+        freshCell R L γw γd γa γh γp γk γs ∗ token (GF := GF) γh ∗ snapAvailR (GF := GF) γa 0 ∗ R.K.Clb C ∗
+        (R.FW L).walHandleHoU γw h ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bk Lk Ir)
+
+/-- **The realization with its built row** (skeleton batch 3, L8): `ImgR.I` with `builtO := builtI` (what (4)
+`newServer` gives and (6) `start` consumes). -/
+def ImgR.IB [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] : Robust.MemberDiskI GF :=
+  { ImgR.I R with builtO := some (fun _ L ds => builtI R L ds) }
 
 /-- **The K3 obligations** (each a component's spec over its representation; the Go each reflects):
 - `restTransfer` (I-W, I-B; `Fs` crash: the closed files of generation `L0` are those of `L'`, through the file

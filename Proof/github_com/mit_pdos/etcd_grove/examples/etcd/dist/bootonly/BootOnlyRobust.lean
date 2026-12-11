@@ -73,7 +73,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
     (Hcok : memberClOk (memberClD c d boot))
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.Laws I c d boot i) :
+    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.LawsB I c d boot i) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (bootOnlyProg d i)
       env (Robust.memberPcRD (GF := etcdDistGF) I c d boot i) := by
@@ -235,9 +235,13 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- the `NewServer` step: at the step, with `notCrashed`, open the generation slot; the booted arm is excluded by
       -- the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by a credit, then (2)
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
-          (d.members.map peerOf) (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
-      · iunfold server.MainLogger.nsStepC
+      -- (batch 3, L8) the step's row: the interface's built row at the names the slot held (dropped below:
+      -- `MainBootOnly` returns after `NewServer`)
+      ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
+          (fun srv ρ E₀ γl => iprop(∃ x : GName × Perennial.EtcdGrove.Robust.MemberDur, I.built x.1 ⟨fl, lctx, nh, gs, th, cr⟩ x.2 srv ρ E₀ lg
+            (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) .none γl))
+          (fun _ => True) cv lg (d.members.map peerOf) (c.view false) $$ [Hslot' Htkb Hlc4]
+      · iunfold server.MainLogger.nsStepB
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
@@ -262,15 +266,29 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           iframe Hnc
           ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
             Hpk Hzlg Hcfg Hdf Hcfe Hcode
-          iunfold server.MainLogger.nsStepC at Hns
-          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+          iunfold server.MainLogger.nsStepB at Hns
+          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre
+          iintro %srv %err Hr
+          iapply HΦ'
+          icases Hr with (Hr | ⟨%he, Ht, %ρ, %E₀, %γl, %hc, Hb⟩)
+          · ileft; iexact Hr
+          iright
+          isplitr
+          · ipureintro; exact he
+          isplitl [Ht]
+          · iexact Ht
+          iexists ρ, E₀, γl
+          isplitr
+          · ipureintro; exact hc
+          iexists (γm, ds)
+          iexact Hb
         · imod Htkb2 with Htkb2
           iexfalso
           iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
-      iunfold server.MainLogger.nsStepC at HNS
+      iunfold server.MainLogger.nsStepB at HNS
       wp_apply HNS $$ [Htok] as %srv %err Hres
       · isplitr
         · ipureintro; exact Hsc
@@ -394,7 +412,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
     (hLaws : ∀ (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.MemberDiskI.Laws (I c i) c d boot i) :
+      Robust.MemberDiskI.LawsB (I c i) c d boot i) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
@@ -472,7 +490,7 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (I : NetProtoGS → ClusterNames → Nat → Robust.MemberDiskI etcdDistGF),
     (∀ [π : NetProtoGS] (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.MemberDiskI.Laws (I π c i) c d boot i) →
+      Robust.MemberDiskI.LawsB (I π c i) c d boot i) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (bootServers d σs)[i]? = some m →
@@ -711,10 +729,10 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb
     (fun _ c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-    (fun c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
+    (fun c i hok => (I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
-      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC)
+      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC).toLawsB)
 
 end bridge
 
