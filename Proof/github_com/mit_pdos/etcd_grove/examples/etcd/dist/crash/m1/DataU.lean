@@ -888,6 +888,9 @@ and a batch limit `lim` (unused since D3-5: `openCertU` holds at every limit), i
 def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   { isDataStoreU := isDataStoreU c img
+    -- (D3-12, PROVISIONAL 2026-12-11: the store after `touchData`; the data lead's text recording the data
+    -- directory's `.touch` absence replaces this on d4-m1-data-touch)
+    isDataStoreUD := isDataStoreU c img
     isDataStoreUM := isDataStoreUM c img
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img
