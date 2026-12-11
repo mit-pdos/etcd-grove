@@ -224,8 +224,8 @@ the reading is a reading of this boot at a real time `τ` real time has reached 
 `realTimeLb τ`): `Expired`'s seal bounds the sealed entry's `E` with it (`entry_reach_le`). (#90 r51) Under S3 an
 expiry without a monotonic reading at or past 2125 (`xWallT`) has a positive result (`time.Until`'s wall branch); (#90 r53)
 so has the zero time (`forever`: `Remaining`'s `IsZero` branch, `MaxInt64`). -/
-def remainingAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time)
-    (nx : Bool) (r d : w64) : IProp GF :=
+def remainingAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (nx : Bool)
+    (e : _root_.Perennial.time.Time) (r d : w64) : IProp GF :=
   iprop(⌜nx = true⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     machineClockLb mono ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
     ⌜xS3 → e.hasMono = true → 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗

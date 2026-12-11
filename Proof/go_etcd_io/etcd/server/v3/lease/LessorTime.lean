@@ -1044,14 +1044,15 @@ instance XEntry.countable : Pos.Countable XEntry :=
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
 
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
-  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws))
+  countableOfLeftInverse
+    (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws, γ.nx))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
-  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz, a.wt, a.ws)) =
-      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz, b.wt, b.ws)))
+  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), ((a.es, a.wv, a.xe), (a.fz, a.wt, a.ws, a.nx))) =
+      ((b.ep, b.xh, b.sl, b.ee), ((b.es, b.wv, b.xe), (b.fz, b.wt, b.ws, b.nx))))
     (by cases a; cases b; simp [and_assoc])
 
 end lease

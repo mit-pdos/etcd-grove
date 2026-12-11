@@ -375,7 +375,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
           ∀ (τs : Rat) (ms D : Int), Es0.lookup x.ep = some (τs, ms, D) →
             epochFloor h1 x.ep τs D → epochFloor (h1 ++ [x]) x.ep τs D⌝ ∗ ⌜R⌝) ∗
       (⌜f0 = none⌝ -∗ ∀ sx : XEntry, ⌜x.kind ≠ .grant⌝ -∗ ⌜lastInEpoch h1 x.ep = some sx⌝ -∗
-        ⌜sx.kind = .promote → (Es0.lookup x.ep).isSome⌝ -∗ ⌜¬ leasesNoExpiry⌝ -∗ xClockPast sx.m -∗ False) ⊢
+        ⌜sx.kind = .promote → (Es0.lookup x.ep).isSome⌝ -∗ ⌜γt.nx = false⌝ -∗ xClockPast sx.m -∗ False) ⊢
       |={E}=> ghostMapAuth γt.xh (1 : Qp).half H ∗ monoListAuthOwn γh (1 : Qp).half (h1 ++ [x]) ∗
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
         ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ⌜R⌝ := by
@@ -514,7 +514,7 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
           ∀ (τs : Rat) (ms D : Int), Es0.lookup x.ep = some (τs, ms, D) →
             epochFloor h1 x.ep τs D → epochFloor (h1 ++ [x]) x.ep τs D⌝) ∗
       (⌜f0 = none⌝ -∗ ∀ sx : XEntry, ⌜x.kind ≠ .grant⌝ -∗ ⌜lastInEpoch h1 x.ep = some sx⌝ -∗
-        ⌜¬ leasesNoExpiry⌝ -∗ xClockPast sx.m -∗ False) ⊢
+        ⌜γt.nx = false⌝ -∗ xClockPast sx.m -∗ False) ⊢
       |={E}=> ghostMapAuth γt.xh (1 : Qp).half H ∗ monoListAuthOwn γh (1 : Qp).half (h1 ++ [x]) ∗
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
         ghostMapAuth γt.es (1 : Qp).half Es0 := by
