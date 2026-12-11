@@ -968,10 +968,13 @@ def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF 
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
 `srvLessorEpoch` at the store's lessor name; (S5c of the promise ghost, ledger 2026-12-10 pg19) and its claim evidence
 (`E.LPEv`, in `apply.lpOk`) the server's `srvLPEv`; (#90 pg57 (3), ledger 2026-12-11 pg57) and its lessor's minimum
-TTL (`E.mt`, `isApplyLessor`'s) the cluster's `γk.lt.mt`. A tuple, so that a literal environment proves it by `rfl`. -/
+TTL (`E.mt`, `isApplyLessor`'s) the cluster's `γk.lt.mt`; (#90 S8c, 5e texts 3/4′, (B)) and its grant evidence
+(`E.GrantEv`, `E.GrantTtlEv`, `apply.grantEv`'s) the server's `srvGrantEv`, `srvGrantTtlEv`. A tuple, so that a literal
+environment proves it by `rfl`. -/
 def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
-  (E.LR, E.LE, E.LPEv, E.mt) =
-    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg, γk.lt.mt)
+  (E.LR, E.LE, E.LPEv, E.GrantEv, E.GrantTtlEv, E.mt) =
+    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg,
+      srvGrantEv γk, srvGrantTtlEv γk, γk.lt.mt)
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
 epoch; (S5c, ledger 2026-12-10 pg19) in a revocable deployment with the epoch ended (`NewLessor`'s at `0`) and the
@@ -1000,10 +1003,21 @@ theorem srvLessorEpoch_intro (s lp : Loc) (γk : KVNames) (γl : GName) (ε : Na
 
 /-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
 half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at that epoch (#90 r47: which keeps
-the claim's bound). -/
+the claim's bound). (#90 S8c, 3′ and (B′), ledger pg68/pg70 reading 2) The payload in the primary arm, from a grant's
+evidence (`srvGrantEv`; until the real `srvWlg`, `Wg` trivial), and, from the lessor's TTL pin (a premise: the conjunct
+is outside the epoch), the TTL record of every grant's TTL evidence (`srvGrantTtlEv`). -/
 theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
-    ⊢ □ (∀ c : w64, srvLessorEpoch (GF := GF) s γk γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
-      (∀ id : w64, lease.lessorWg γl id ε) ∗ (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) := by
+    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ⊢
+      □ (∀ c : w64, srvLessorEpoch (GF := GF) s γk γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
+        (lease.epochEnded γl ε ∨ □ (∀ id : w64, srvGrantEv γk id (uint.nat c) -∗ lease.lessorWg γl id ε)) ∗
+        (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) ∗
+      □ (∀ (id : w64) (ttl : w64), srvGrantTtlEv γk id ttl -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
+  iintro #Hpin
+  isplitl []
+  rotate_left
+  · iintro !> %id %ttl #Hev
+    iapply ttlRec_of_grantTtlEv γk γl id ttl
+    iframe Hpin Hev
   iintro !> %c Hse
   iunfold srvLessorEpoch at Hse
   icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc, Hrv⟩
@@ -1012,7 +1026,8 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
   iexists ε
   iframe Heh
   isplitr
-  · iintro %id
+  · iright
+    iintro !> %id -
     iapply srvWPins_wg γk γl id ε $$ Hpins
   iintro Heh'
   iunfold srvLessorEpoch
@@ -1022,6 +1037,27 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
   · iunfold lessorEpoch
     iexists lp
     iframe Hinv Heh' Hpins
+    ipureintro; exact Hlp
+  · ipureintro; exact Hc
+
+/-- (#90 S8c, ledger pg70 reading 2) **The server's lessor-epoch resource holds the lessor's TTL pin** (its `srvWPins`'). -/
+theorem srvLessorEpoch_ttlPin (s : Loc) (γk : KVNames) (γl : GName) (c : w64) :
+    srvLessorEpoch (GF := GF) s γk γl c ⊢ srvLessorEpoch s γk γl c ∗ lease.lessorTtlPin γl (srvWlt γk) := by
+  iintro Hse
+  iunfold srvLessorEpoch at Hse
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc, Hrv⟩
+  iunfold lessorEpoch at Hep
+  icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
+  ihave #Hpins2 := Hpins
+  icases Hpins2 with ⟨-, #Ht⟩
+  iframe Ht
+  iunfold srvLessorEpoch
+  iexists l, ε
+  iframe Hl Hpool Hrv
+  isplitl
+  · iunfold lessorEpoch
+    iexists lp
+    iframe Hinv Heh Hpins
     ipureintro; exact Hlp
   · ipureintro; exact Hc
 
@@ -1038,16 +1074,34 @@ theorem srvLpFix.lpev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFi
     E.LPEv = srvLPEv γk E.lg :=
   (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).1
 
+/-- (#90 S8c) A server environment's grant evidence is the server's. -/
+theorem srvLpFix.gev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.GrantEv = srvGrantEv γk :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).1
+
+/-- (#90 S8c) A server environment's grant TTL evidence is the server's. -/
+theorem srvLpFix.gtev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.GrantTtlEv = srvGrantTtlEv γk :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).1
+
 /-- (#90 pg57 (3)) A server environment's lessor minimum TTL is the cluster's. -/
 theorem srvLpFix.mt {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
     E.mt = γk.lt.mt :=
-  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).2
 
-/-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s). -/
-theorem srvLpFix.leLend {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) : ⊢ apply.leLend (GF := GF) E := by
+/-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s); (#90 S8c,
+ledger pg70 reading 2) from the lessor's TTL pin. -/
+theorem srvLpFix.leLend {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    lease.lessorTtlPin (GF := GF) (mvcc.api.mvccLeases E.γ) (srvWlt γk) ⊢ apply.leLend (GF := GF) E := by
   unfold apply.leLend
-  rw [h.le]
+  rw [h.le, h.gev, h.gtev, h.mt]
   exact srvLeLend s γk _
+
+/-- (#90 S8c) A server environment's `E.LE` holds the lessor's TTL pin (`srvLessorEpoch_ttlPin`). -/
+theorem srvLpFix.ttlPin {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) (c : w64) :
+    E.LE c ⊢ E.LE c ∗ lease.lessorTtlPin (GF := GF) (mvcc.api.mvccLeases E.γ) (srvWlt γk) := by
+  rw [h.le]
+  exact srvLessorEpoch_ttlPin s γk _ c
 
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its

@@ -4524,3 +4524,41 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg73 (2026-12-11, promise ghost session 73: pg70's order, steps 1 and 2's definitions; WIP, red at the grant arm's producer)
+
+- **Read:** pg70, pg72; ledger pg22/pg23 (5e texts 3/4), pg53 ((B)), pg68 (3′, (B′)), pg70 (4′; readings 1 and 2), all
+  approved. No new text needed (no ledger entry).
+- **Done (WIP `lease-promise-ghost-s8-wip/2026-12-11`):**
+  - `apply/Chain.lean`: `AEnv.GrantEv` (default `True`), `AEnv.GrantTtlEv` (default `True`); `grantEv` beside `lpEv`
+    (reading 1: `E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl` under `⌜grantIdsOk T g.id g.ttl⌝`), with
+    `grantEv_nonGrant`, `grantEv_v2`; `grantPre` gains `(⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗
+    E.GrantTtlEv g.id g.ttl)`; `leLend` 3′ (the right arm `□ (∀ id, E.GrantEv id (uint.nat c) -∗ lessorWg id ε)`) and
+    (B′)'s separate conjunct `□ (∀ id ttl, E.GrantTtlEv id ttl -∗ ttlRec … (sint.Z (grantTTL E.mt ttl)))`.
+  - `dispatch.spec`, `uberApplier.Apply.spec`, `Apply.specRec` (and `Apply_specRec_win`): `grantEv` beside `lpEv`;
+    `dispatch`'s grant arm feeds it to `grantPre`. The four grant appliers and `newAuthApplierV3`'s promoted grant
+    thread the new conjunct; the backend's applier builds `Grant`'s payload from 3′'s arms, `grantIdsOk` decided first.
+  - `LeaseTimeGhost.lean`: `srvGrantEv` (4′, guard `γk.lm = .revocable ∧ ε ≠ 0`), `srvGrantTtlEv` (pg53 (B)),
+    `ttlRec_of_grantTtlEv` (the TTL pin `srvWlt` gives the record).
+  - `InvApplier.lean`: `srvLpFix` a 6-tuple (`… E.GrantEv, E.GrantTtlEv, E.mt`), `srvLpFix.gev`/`.gtev` (and `.mt`
+    re-indexed); `srvLeLend` takes the TTL pin (reading 2), gives the primary arm (`Wg` still trivial: `srvWlg` is step
+    3) and the TTL conjunct; `srvLpFix.leLend` from the pin; `srvLessorEpoch_ttlPin`, `srvLpFix.ttlPin` (the pin out of
+    `E.LE`). The pin supplied at `NewServer`/`NewServerR` (`HltPin`) and, through a new `snap_backendOptsOk` premise, at
+    `SnapApplyPost` (from the old environment's `E.LE`, `srvLpFix.ttlPin`). The 40 literal environments gain
+    `GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv`.
+  - `applyEntryNormal`: `grantEv` at the v2 arm (`grantEv_v2`) and the three non-grant v3 arms (`grantEv_nonGrant`).
+- **Not done (next, in order):** the grant arm's producer (`EtcdServer__applyEntryNormal.lean`, the `ihave Hle` of the
+  grant arm, ~line 1874: `Hge` is passed but not built): `kv_grantPfx_on` (the requested prefix `L₀` of
+  `srvReqLogLb_of_rlogLb` through the grant, split as `kv_claimPfx_on` does with `opsOf_split_last` into `Pg ++ [e]`;
+  `kvLeases`/`kvClaim` across `srvEqv` by `kvModel_eqv`/`kvClaim_eqv`), a pure lemma "a log whose claim is `ε ≠ 0` has a
+  prefix `Pc` with `lastIsClaim γk Pc ε`" (reverse induction with `claimStep_cases`; no length bound needed: `ε ≠ 0`
+  excludes the wrap), `id ∉ (kvLeases Pc).ids` by `kvLeases_grant_fresh` from `Nodup (logRevGrantIds (Pg ++ [e]))`
+  (`kvInv_grantIds_nodup`), `(id, ttl) ∈ kvLeases (A ++ [m])` by `grant_lease_in`-style reasoning from `grantIdsOk`,
+  the stamp from `gsInvK`. Then steps 3-5 of pg70's order (real `srvWlg`, `Grant.spec`'s TTL wand, `isApplyLessor`'s
+  wand, `LessorDerive`, mvccfull's `Grant`).
+- **Builds:** VM narrow (10 targets): red at the first module, `apply/Chain.lean:3056` (`leLend`'s (B′) conjunct: the binder `∀ id ttl : w64,` inside `iprop` elaborated as a `Prop`); rewritten to `∀ (id : w64) (ttl : w64),` there and in `srvLeLend`, not rebuilt. Nothing downstream of `Chain` was checked. Cone not run. Tier check not run (red).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

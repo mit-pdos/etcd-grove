@@ -746,6 +746,64 @@ theorem srvWlt_elim (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
     iintro - %h'
     iexfalso; ipureintro; exact h h'
 
+/-- (#90 S8c, 5e text 4′, ledger pg70, coordinator-E #84 7610566420) **The server's evidence of a grant of `id` at the
+claim `ε`** (`E.GrantEv`, `srvLpFix`): in a revocable deployment at a claim past `0`, a committed prefix `P` at the
+claim, live `id`, with distinct grant ids, above a prefix `Pc` ending with the claim's entry at which `id` is not live,
+and `id`'s grant stamp: `srvWg`'s body without its `eo` record. `True` otherwise. Persistent. -/
+def srvGrantEv (γk : KVNames) (id : w64) (ε : Nat) : IProp GF :=
+  if γk.lm = .revocable ∧ ε ≠ 0 then
+    iprop((∃ (P Pc : List EntryModel), monoListLbOwn γk.rlog P ∗
+        ⌜uint.nat (kvClaim γk P) = ε ∧ Pc <+: P ∧ lastIsClaim γk Pc ε ∧ id ∉ (kvLeases γk Pc).ids ∧
+          id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝) ∗
+      ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+  else iprop(True)
+
+instance srvGrantEv_persistent (γk : KVNames) (id : w64) (ε : Nat) :
+    Persistent (srvGrantEv (GF := GF) γk id ε) := by
+  unfold srvGrantEv; split <;> infer_instance
+
+/-- (#90 S8c, ledger pg53 (B)) **The server's evidence of a grant of `id` at the request TTL `ttl`**
+(`E.GrantTtlEv`, `srvLpFix`): in a revocable deployment, a committed prefix whose lease table holds `(id, ttl)`;
+`True` otherwise. Persistent. -/
+def srvGrantTtlEv (γk : KVNames) (id ttl : w64) : IProp GF :=
+  if γk.lm = .revocable then
+    iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝)
+  else iprop(True)
+
+instance srvGrantTtlEv_persistent (γk : KVNames) (id ttl : w64) :
+    Persistent (srvGrantTtlEv (GF := GF) γk id ttl) := by
+  unfold srvGrantTtlEv; split <;> infer_instance
+
+/-- (#90 S8c, (B′)) **A grant's TTL evidence is a TTL record** of the server's lessor (through its pin `srvWlt`), at the
+cluster's minimum TTL. -/
+theorem ttlRec_of_grantTtlEv (γk : KVNames) (γl : GName) (id ttl : w64) :
+    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ srvGrantTtlEv γk id ttl ⊢
+      lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) := by
+  by_cases hrv : γk.lm = .revocable
+  · have e1 : srvGrantTtlEv (GF := GF) γk id ttl =
+        iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝) := by
+      unfold srvGrantTtlEv; rw [if_pos hrv]
+    have e2 : srvWlt (GF := GF) γk γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) =
+        iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
+          ⌜(id, tr) ∈ kvLeases γk P ∧ sint.Z (lease.grantTTL γk.lt.mt ttl) = sint.Z (lease.grantTTL γk.lt.mt tr)⌝) := by
+      unfold srvWlt; rw [if_pos hrv]
+    rw [e1]
+    iintro ⟨#Hp, %P, #HP, %hP⟩
+    iapply lease.ttlRec_of_pin γl (srvWlt γk) id _
+    iframe Hp
+    rw [e2]
+    imodintro
+    iexists P, ttl
+    iframe HP
+    ipureintro; exact ⟨hP, rfl⟩
+  · have e2 : srvWlt (GF := GF) γk γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) = iprop(True) := by
+      unfold srvWlt; rw [if_neg hrv]
+    iintro ⟨#Hp, -⟩
+    iapply lease.ttlRec_of_pin γl (srvWlt γk) id _
+    iframe Hp
+    rw [e2]
+    imodintro; itrivial
+
 /-- (#90 pg53, S8c) **A TTL record of the server's lessor is `ttlK`'s** (in a revocable deployment), after a step. -/
 theorem ttlK_of_ttlRec (γk : KVNames) (γl : GName) (id ttl : w64) :
     lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ lease.ttlRec γl id (sint.Z ttl) ⊢

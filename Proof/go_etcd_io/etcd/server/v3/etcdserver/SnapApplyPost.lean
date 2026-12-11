@@ -213,6 +213,10 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases HsrvA with ⟨%HρA, -, -, ⟨%vA, HfA⟩, -⟩
   iunfold srvFieldsAtM at HfA
   icases HfA with ⟨-, -, -, -, -, %HenvA, -⟩
+  -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, out of the apply thread's epoch half (`srvLpFix.ttlPin`)
+  have hfixA := HenvA
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfixA⟩ := hfixA
+  ihave ⟨Hle, #HtPin⟩ := srvLpFix.ttlPin hfixA _ $$ Hle
   -- (d6 round (B) B2) the store's builders at the new names' channel (`envAus_tie_link`): the new applier's options
   ihave ⟨#HwTieP, %HwOkP⟩ := srvKVInvsM_winTie s E γr $$ Hkvi
   ihave #HsrvLp := Hsrv

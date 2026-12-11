@@ -104,13 +104,15 @@ theorem snap_backendOptsOk {γL : GName}
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗
       -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's
-      lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ⊢
+      lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+      -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, for `leLend`'s TTL conjunct
+      lease.lessorTtlPin (mvcc.api.mvccLeases E.γ) (srvWlt ρ.kv) ⊢
     apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
   iintro ⟨#Hpkg, #HS, #Hlg, #HCI, #HB, #Hhook, #HisM, #Haus, #HalA, #HauA, #HleA, #HclA, #Hlcfg,
-    #Hvcn, #Hlinv, #Hmtc⟩
+    #Hvcn, #Hlinv, #Hmtc, #HtPin⟩
   iunfold apply.backendOptsOk
   simp only [snapE_kv, snapE_γ, snapE_Pk, snapE_f, snapE_BkTie, snapE_RD, snapE_authMode, snapE_FS,
     snapE_ciC, snapE_RO, snapE_RW]
@@ -148,6 +150,7 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isConsistentIndexer hCIg s _ ci _ γr.raft.raft ρ.lw $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
     iapply (srvLpFix.leLend hfix)
+    iexact HtPin
 
 end proof
 end EtcdGrove

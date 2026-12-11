@@ -36,7 +36,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   -- `mPostW_backend`, `threadTok`, `newHeader`'s `E.Nx`)
   wp_start as ⟨#Hb, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, -, HU, HUf, HLE⟩
+  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, -, HU, HUf, HLE, Hgev⟩
   obtain ⟨Hlg, Hg, Hk⟩ := Hrq
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.kvRest at Hkv
@@ -56,11 +56,19 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   iunfold apply.isApplyLessor at Hle
   -- (lease stage B, ruling 1 (b)) the lessor's epoch half and the grant's payload out of `E.LE` (`leLend`)
   iunfold apply.leLend at Hlend
-  icases Hlend $$ %cl HLE with ⟨%ε, Heh, #Hwg, Hback⟩
-  ihave #Hwg1 := Hwg $$ %g.id
+  icases Hlend with ⟨#Hlend, -⟩
+  icases Hlend $$ %cl HLE with ⟨%ε, Heh, Hwg, Hback⟩
+  -- (#90 S8c, 3′) the payload: the ended arm, or, at a grant that succeeds (decided), the evidence's
   ihave Hpay : iprop(lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨
-      □ (⌜grantIdsOk L g.id g.ttl⌝ -∗ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε)) $$ []
-  · iright; imodintro; iintro -; iexact Hwg1
+      □ (⌜grantIdsOk L g.id g.ttl⌝ -∗ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε)) $$ [Hwg Hgev]
+  · icases Hwg with (#Hee | #Hwg)
+    · ileft; iexact Hee
+    · iright
+      by_cases hok : grantIdsOk L g.id g.ttl
+      · ihave ⟨Hge, -⟩ := Hgev $$ %hok
+        ihave #Hwg1 := Hwg $$ %g.id Hge
+        imodintro; iintro -; iexact Hwg1
+      · imodintro; iintro %h; exact absurd h hok
   icases Hle with ⟨-, %li, %Hli, #HGrant, -⟩
   ihave #Hr' := Hr
   iunfold apply.leaseGrantIs at Hr'

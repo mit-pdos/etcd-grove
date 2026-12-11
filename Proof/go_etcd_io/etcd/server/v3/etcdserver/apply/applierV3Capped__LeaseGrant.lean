@@ -32,7 +32,7 @@ theorem apply.applierV3Capped.LeaseGrant.wp_proof :
   intro E Ch c inner p r rq g log T rs U cl Pre Q Post info
   wp_start as ⟨-, -, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, -, -, HltT, HRO, Hpre, -, HU, -, HLE⟩
+  icases Hgp with ⟨%Hrq, -, -, HltT, HRO, Hpre, -, HU, -, HLE, -⟩
   obtain ⟨-, Hg, Hk⟩ := Hrq
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
