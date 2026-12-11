@@ -53,10 +53,10 @@ theorem removeBackendDurably_member (D : DataUI GF) (cfg : go_etcd_io.etcd.serve
     (hS : dataU.removeBackendDurably.spec D cfg) (hem : IF_removed.law K) (hM : (↑memberUN : CoPset) ⊆ D.M)
     (d0 : DA) (ss : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        D.isDataStoreU γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+        D.isDataStoreUS γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
       (App (Val (@! removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err;
-        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.snapU γd ss ∗ bootPreU γd γc d0.removed }} := by
+        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ bootPreU γd γc d0.removed }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hs, Hss, #Hmi, Hb⟩ HΦ
   iapply (hS γd ss (fun _ _ => bootPreU (GF := GF) γd γc d0.removed)) $$ [Hs Hss Hb]
   · iframe Hpkg Hz Hs Hss
@@ -107,7 +107,7 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
-        D.isDataStoreU γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
+        D.isDataStoreUS γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
