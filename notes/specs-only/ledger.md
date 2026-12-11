@@ -31742,3 +31742,57 @@ pass at fork `ffcd2bf`).
   `bootRestartG.walMid`'s pre takes (the recovered disjunct keeps `bootBackendNewM`). Claims more on proved posts
   only.
 - **Decision:** approved, coordinator-E #84 7605822332 (N′).
+
+### 2026-12-10 — #92 hSCF texts: the component custody's first start, lent (P1-P12)
+
+One block for the statement changes made while proving `hSCF` (`CompPKLaws.hSCF`) at the concrete custody `compK`
+(`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/RestartComp.lean`, `BootFirstComp.lean`,
+`S0Witness.lean`, `MemberDirLent.lean`). All are spec gaps in the custody's texts: Go does what the proof needs, and none
+of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Evidence: the #92 posts named per item
+(consolidated D1-D6: 7607355847's thread).
+
+- **P1 (D1, D4).** *Defect:* `compK`'s `dir` named neither the stores, nor the WAL area, nor `memberInvR` at the
+  stores' names `n`. `BtF` and `newRaftNode`'s lent start could not see `n`, and `SW` alone could not pin the slot to
+  `n`. *Change:* `compK` takes `C`, `N`, `cl` and `srvK`, and each live `dir` arm ends with `compKCtx C id N cl n srvK`.
+  *Decision:* E, #92 7607355847.
+- **P2 (D2).** *Defect:* `bootFirstS`'s pre took `walHdlQ γhw`, which is the keep slot's quarter (arm (iii)).
+  *Change:* it takes the slot's accessor `btfSlotAcc a γhw` at `Create`'s end. *Decision:* E, #92 7607355847.
+- **P3 (D3).** *Defect:* `bootFirstS`'s `X w0 ==∗ X (.made md [] 0)` cannot be proved at `X = compWalLife`.
+  *Change:* the persistent accessor `btfCreUpd X` (witness `dataCreateUpdX`). *Decision:* E, #92 7607355847.
+- **P4 (D4).** Covered by P1 (the slot is named at `n`). *Decision:* E, #92 7607355847.
+- **P5/P6 (D5, D6).** *Defect:* `specCaseComp`'s post was plain-mode, and its built part needed the loop's WAL view,
+  which a lent first start gives to the lender. *Change:* `CompCustody.lent : DirState → Option (IProp GF)`, default
+  `fun _ => none`, selects the built part and the stop keep (`MemberDir.srvBuiltSK`, `MemberDir.srvKeepK`). At `none`
+  these are today's rows, by `rfl`, and `ofSrv` is `fun _ => none`, so `specCase_iff_specCaseComp` stays `Iff.rfl`.
+  (`lent` takes the directory state since 2026-12-10, so that only a first start is lent.) *Decision:* E,
+  #92 7607355847.
+- **(Lk/Ir).** *Change:* `bootFirstS` quantifies the caller's link and row. *Decision:* E, #92 7607355847.
+- **P7 (D7).** *Defect:* S0's keep slot had no witness code could hold of arm (iii′) at `newRaftNode`.
+  *Change:* the slot's phase ghost, with code's half in `s0SW` and `s0SW'`. *Decision:* E, #92 7607355847.
+- **P8 (D8).** *Defect:* at a lent first start the call's raft names were not the member's. `compLend` needs
+  `γ.cl = C.γ.cl`, and `wp_proofLent` needs `γ.snapLoc id = some N.c.γd`. *Change:* a tie in compK's `.fresh` dir,
+  vacuous at `Ln = none`. *Decision:* E, #92 7608239305.
+- **P9 (D9).** *Defect:* compK's `run`/`lent` could not carry the lent start's take-back, whose rows are the data
+  side's (`S`-dependent). *Change:* compK takes `Ln : Option (CompLentK GF)`. At `none` it is today's custody; at
+  `some L` (`.fresh` only), `run` holds `compLend`'s `Qa` view, `L.Qs` and the snapshot directory's crash token, and
+  `lent` is `some L.RD`. *Decision:* E, #92 7608239305.
+- **P10 (D10).** *Defect:* `newServerF.law`'s post (`memberBuiltLK`, `srvStop.slot`) is plain-mode, so it is
+  unsatisfiable from a lent start. *Change:* tag-index them (the lead's text; until then the consumers stay at
+  `Ln = none`). *Evidence:* #92 7608225632. *Decision:* pending.
+- **P11a (D11).** *Defect:* `bootFirstS`'s area premises (`a.dir`, `a.ext`, the data directory's row) and
+  `compLend`'s `walA L n.a` are not in compK's `.fresh` dir. compK is generic in the call's id and directory, but the
+  lent rows live at the member's. *Change:* `CompLentK` gains `id dd`, and the `.fresh` tie at `some L` adds `id = L.id`,
+  `dd = L.dd`, `N.c.dd = dd`, `n.a.dir = srvWalDirOf dd`, `(n.a.r, n.a.jr) ∈ n.a.R`, the data directory's row,
+  `n.a.ext` and `n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn` (compPK's names, as `compDiskF`'s). *Evidence:* #92 7608298970.
+  *Decision:* E, #92 7608323347.
+- **P11b (D11).** *Defect:* `bootFirstS`'s Go-side premises (the `bootGo` ties, and the peers' network
+  `bootNetOk`) have no source in `specCaseComp`'s pre: `MemberDir.cfgOk` leaves them in `bootContract` until M2.
+  *Change:* `bootGoTies` (new), and compK's `boot` at `(.fresh cs, some L)` is `⌜bootGoTies cfg U γ id dir cs⌝ ∗
+  (∃ H, bootNetOk H cfg U) ∗ BtF …`. This is placed in `boot`, not in `specCaseComp`'s pre, so that `Iff.rfl` is kept.
+  **M2's move of the `bootGo` ties into `cfgOk` removes this.** *Evidence:* #92 7608298970. *Decision:* E,
+  #92 7608323347.
+- **P12 (D12).** *Defect:* the lent vacancy's arm and the slot's phase arm were not tied. The only agreement
+  (`nodeVacantA_crashTok_agree`) needs the slot's crash token now, but it sits under the slot invariant's later and is
+  not timeless. *Change:* `CompLentK.Vx`, with the lent vacancy row `∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x`. S0's side
+  is a persistent arm mark `s0ArmN`, minted at allocation, which `s0SW`'s fresh disjunct and arm (iii) agree with.
+  *Evidence:* the lead's D12 post (#92). *Decision:* the lead's ruling (a), posted to E.

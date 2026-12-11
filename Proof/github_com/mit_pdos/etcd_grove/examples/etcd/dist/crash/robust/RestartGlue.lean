@@ -784,7 +784,7 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
     · iExactEq Hmi; rfl
     iexact Hk
   -- (#92 D8/P8) the tie, vacuous at the plain custody (`Ln = none`)
-  ipureintro; intro h; exact absurd h (by simp)
+  ipureintro; intro L hL; cases hL
 
 /-- **M5: `I_comp`'s laws at `P := compPK`** (item 3 of the 12-09 handoff): `I_comp_laws` at the member's parameters
 with the custody `compK`, at member `i`'s id and data directory. The three laws on `P` that the glues discharge are no
