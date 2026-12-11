@@ -33,9 +33,6 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust
 
 section ifaces
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **The unborn WAL component's interface** (I-W, I-F; design §3 "the unborn representation", Task 1; `wal.go`,
 `unsaved.go` at the fork). Opaque here; Task 1's `isWalStoreU` realizes it.
