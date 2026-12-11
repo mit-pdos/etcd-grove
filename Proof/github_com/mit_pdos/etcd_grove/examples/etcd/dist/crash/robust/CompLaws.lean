@@ -1482,7 +1482,7 @@ theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List 
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L .fresh -∗
-      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) SrvLent.startOk cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
   hNSF L γm cv lg hL hT
 
@@ -1504,7 +1504,7 @@ theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GNa
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L (.image w) -∗
-      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) SrvLent.startOk cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
   I_comp_newServer_image_X (compRP Wc Dc) c d boot i P hNS w L γm cv lg hL hT
 
@@ -1513,7 +1513,8 @@ theorem I_comp_newServer (Wc : WalA etcdDistGF → GName → GName → GName →
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hNS : newServerR.law (compRP Wc Dc) c d boot i P) (hNSF : newServerF.law c d boot i P) :
-    MemberDiskI.newServer.law (I_compD c d boot i P) c d boot i (fun _ => True) := by
+    MemberDiskI.newServer.law (I_compD c d boot i P) c d boot i
+      (fun L => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk) := by
   intro L γm ds cv lg hL hT
   cases ds with
   | fresh => exact I_comp_newServer_fresh c d boot i P hNSF L γm cv lg hL hT
@@ -1546,15 +1547,16 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → GNam
     -- `newServerF.law` at `Pm := True`); the linking module passes `EtcdServer.wp_Start` at `none` and, until
     -- `wp_StartL` (`StartLentLinked.lean`), its TEMPORARY `hStartL_tmp` at `some _` (`I_comp_lawsPK1`)
     (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk lent →
+        EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF hPC hnn
   crash := I_comp_crash c d boot i P hS hKB hR hSB hPR hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide)) hKP
     hBF hCL
   restCrash := I_comp_restCrash c d boot i P hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
-  newServer := ⟨fun _ => True, I_comp_newServer Wc Dc c d boot i P hNS hNSF,
-    fun L lent _ => hStart L lent⟩
+  newServer := ⟨fun L => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk,
+    I_comp_newServer Wc Dc c d boot i P hNS hNSF, fun L lent h => hStart L lent h⟩
 
 end laws
 

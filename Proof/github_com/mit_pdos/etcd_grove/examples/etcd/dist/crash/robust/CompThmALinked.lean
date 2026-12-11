@@ -118,12 +118,15 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
     -- (`StartLentLinked.lean`); the component's laws build at any mode (`newServerR.law`/`newServerF.law` at `Pm := True`)
     (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) :
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; Ls.TkMono → SrvLent.rmOpt (some Ls) → Ls.Tie →
+        EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) :
     MemberDiskI.Laws (I_compD c d boot i (A.P (memberClD c d boot) d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' A.RDr hL.hW hL.hD hL.hM hL.hSC hL.hSCF
     hL.hBt hL.hBtF hL.hSWA hL.hSKp hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
-    (fun L lent => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      EtcdServer.Start.spec_atAll EtcdServer.wp_Start (hStartL_tmp L) lent trivial)
+    (fun L lent hok => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      match lent, hok with
+      | none, _ => EtcdServer.wp_Start
+      | some Ls, ⟨hmono, hrm, hTie⟩ => hStartL_tmp L Ls hmono hrm hTie)
 
 end compA
 
@@ -159,7 +162,8 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
     -- (`StartLentLinked.lean`); `I_comp_laws`' `hStartL_tmp`
     (∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; Ls.TkMono → SrvLent.rmOpt (some Ls) → Ls.Tie →
+        EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →

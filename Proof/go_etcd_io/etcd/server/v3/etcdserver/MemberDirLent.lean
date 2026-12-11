@@ -19,6 +19,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnLSnap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentTie
 
 @[expose] public section
 
@@ -37,6 +39,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+-- (#92 P-HSC 7) the lent restart arm's `SrvLent.Tie` (the member store's certificate law)
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace MemberDir
 
@@ -69,13 +74,15 @@ def srvBuiltSK (lent : Option (IProp GF)) (fr : Bool) (γa : auth.AuthNames) (sr
   -- point `at₀`/`A'`, some ticket `Tk`, monotone in the applied index (amendment (i), E OK 7616536106: the lent
   -- `Start` reads `L.TkMono`). (integ, 2026-12-11) The mode's other fields `Mem`/`Sv` (rmopt's `SrvLent`, #92
   -- 7616738695) existential with them.
-  | some RD, false => iprop(∃ (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Mem : Loc → ReadNames → w64 → Nat → Prop)
-      (Rm : w64 → IProp GF) (Sv : w64 → IProp GF),
-      ⌜SrvLent.TkMono ⟨RD, Tk, Mem, Rm, Sv⟩⌝ ∗
-      -- (integ) the mode's member guarantee at the start's read names (rmopt's `srvStop.keepML`, which the slot carries)
-      ⌜Mem srv (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk)).γr γrn.id
-        γrn.commit0⌝ ∗
-      srvBuiltRCL (some ⟨RD, Tk, Mem, Rm, Sv⟩) (.on γa) srv γA ci TM E ρ ρ.rd
+  | some RD, false => iprop(∃ Ls : SrvLent GF,
+      -- (#92 P-HSC 7, defect 7) the mode is at the custody's row `RD`, and carries what the lent `Start`
+      -- (`EtcdServer.wp_StartL`) takes of it: its ticket monotone, the floor raise, the tie to the member's store
+      ⌜Ls.RD = RD ∧ Ls.TkMono ∧ SrvLent.rmOpt (some Ls) ∧ Ls.Tie ∧
+        -- (integ) the mode's member guarantee at the start's read names (rmopt's `srvStop.keepML`, which the slot
+        -- carries)
+        Ls.Mem srv (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk)).γr γrn.id
+          γrn.commit0⌝ ∗
+      srvBuiltRCL (some Ls) (.on γa) srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW)
 
@@ -100,6 +107,13 @@ theorem srvKeepK_none (srv : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Server
     srvKeepK (GF := GF) none srv cfg E γrn γk = srvStop.keep srv cfg E γrn γk := rfl
 
 end MemberDir
+
+/-- (#92 P-HSC 7, defect 7) **The start modes the lent `Start` is proved at** (`EtcdServer.wp_StartL`'s premises):
+any at `none`; at `some L` its ticket monotone, its floor raise and its tie to the member's store. `MemberDiskI.Laws`'
+`Pm` at the component custody (the lent restart's built part `srvBuiltSK (some RD) false` carries them). -/
+def SrvLent.startOk : Option (SrvLent GF) → Prop
+  | none => True
+  | some L => L.TkMono ∧ SrvLent.rmOpt (some L) ∧ L.Tie
 
 end rows
 

@@ -331,8 +331,10 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   -- `srvBuiltSK (some RDr) false` is `srvBuiltRCL (some ⟨RDr, Tk⟩)` at some ticket `Tk`
   isimp only [MemberDir.srvKeepK, compK] at Hkeep
   isimp only [MemberDir.srvBuiltSK, compK] at Hbuilt
-  icases Hbuilt with ⟨%Tk, %Mem, %Rm, %Sv, %_hTk, %hMem, Hbuilt⟩
-  ihave Hsb : isServerBuiltCL (some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Mem, Rm, Sv⟩) (.on γa) srv γA ci TM E ρ ρ.rd
+  -- (#92 P-HSC 7) at the arm's mode `Ls`, which carries the lent `Start`'s facts (`SrvLent.startOk`)
+  icases Hbuilt with ⟨%Ls, %hLs, Hbuilt⟩
+  obtain ⟨hRD, hTk, hrm, hTie, hMem⟩ := hLs
+  ihave Hsb : isServerBuiltCL (some Ls) (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
@@ -340,7 +342,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iunfold isServerBuiltCL
     isplitl [Hbuilt]
     · iExactEq Hbuilt; rfl
-    iapply (srvStop.slot_introL ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Mem, Rm, Sv⟩ srv _ E γrn γk' _ rfl hMem) $$ Hkeep
+    iapply (srvStop.slot_introL Ls srv _ E γrn γk' _ rfl hMem)
+    rw [hRD]
+    iexact Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
@@ -361,10 +365,10 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · ipureintro; rfl
   isplitl [Htok]
   · iexact Htok
-  -- (#92 S2) the restart's member at the lent mode `some ⟨RDr, Tk⟩` (the swap's `Pm := True`)
-  iexists ρ, E₀, γl, some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Mem, Rm, Sv⟩
+  -- (#92 S2) the restart's member at the lent mode `some Ls` (#92 P-HSC 7: `Pm := SrvLent.startOk`)
+  iexists ρ, E₀, γl, some Ls
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, hTk, hrm, hTie⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -871,7 +875,8 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
     -- `newServerF.law` at `Pm := True`); the linking module passes `EtcdServer.wp_Start` at `none` and, until
     -- `wp_StartL` (`StartLentLinked.lean`), its TEMPORARY `hStartL_tmp` at `some _` (`I_comp_lawsPK1`)
     (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk lent →
+        EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
       c d boot i :=
