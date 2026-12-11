@@ -153,107 +153,6 @@ theorem dataSnapsBU_eq (c : DataNU) (g : DataGU) {m1 m2 : Bool} (h : m1 = m2) :
     dataSnapsB (GF := GF) (c.toN g.R) g.toG m1 ⊢ dataSnapsB (c.toN g.R) g.toG m2 := by
   subst h; exact .rfl
 
-/-- **The store at `first`, opened at a step, with code's row, closed at any new row** (`dataFirstAccDU` with a
-closing at new claims `cd'`, a new sub-row `ms'` and a new commit bound `n'`): the body's halves of the claims and of
-the row state, its `db` row (`dataDbFirst`), the snapshot directory's pin and authority, the commit bound and the crash
-facts, at code's row `x`. -/
-theorem dataFirstAccDU2 (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (E : CoPset)
-    (hE : ↑dataN ⊆ E) (Jv iv : Ino) (x : Ino × DirCl × DataSub × backend.Data) :
-    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      dataView g.toG (.first, Jv, iv) -∗ ghostVar g.γdr (1 : Qp).half x ={E, E \ ↑dataN}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, Jv, iv) ∗
-      ghostVar g.γdr (1 : Qp).half x ∗
-      ∃ (blank : Bool) (n : Nat) (a : DataAbs),
-        ⌜dataGoneTie x.1 x.2.1 x.2.2.1 n a ∧ dataLeftHA x.1 x.2.1 x.2.2.1 n blank ∧ dataMsTie x.1 x.2.1 x.2.2.1 ∧
-          (DataSub.snapMade x.2.2.1 = true → dataMkDur x.1 x.2.1 x.2.2.1 n) ∧
-          (c.dd, x.1) ∈ g.R ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096⌝ ∗
-        x.2.1.own x.1 (1 : Qp).half ∗ dataSubRowA false (1 : Qp).half (1 : Qp).half x.2.2.1 ∗ osCommitLb n ∗
-        ghostVar g.γdr (1 : Qp).half x ∗ dataDbFirst (c.toN g.R) g.toG blank x.2.2.1 n x.2.2.2 ∗
-        dataSnapsB (c.toN g.R) g.toG (DataSub.snapMade x.2.2.1) ∗ dataSnapAuthU c img x.2.2.1 ∗
-        (∀ (cd' : DirCl) (ms' : DataSub) (n' : Nat),
-          ⌜dataGoneTie x.1 cd' ms' n' a ∧ dataLeftHA x.1 cd' ms' n' blank ∧ dataMsTie x.1 cd' ms' ∧
-            (DataSub.snapMade ms' = true → dataMkDur x.1 cd' ms' n')⌝ -∗
-          cd'.own x.1 (1 : Qp).half -∗ dataSubRowA false (1 : Qp).half (1 : Qp).half ms' -∗ osCommitLb n' -∗
-          ghostVar g.γdr (1 : Qp).half (x.1, cd', ms', x.2.2.2) -∗
-          dataDbFirst (c.toN g.R) g.toG blank ms' n' x.2.2.2 -∗ dataSnapsB (c.toN g.R) g.toG (DataSub.snapMade ms') -∗
-          dataSnapAuthU c img ms' ={E \ ↑dataN, E}=∗ True) := by
-  iintro #Hs Hnc Hvw Hx
-  iunfold dataStoreInvU at Hs
-  icases Hs with ⟨#Hinv, -⟩
-  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
-  imod Hi with (Hrep | ⟨#Hcr, -⟩)
-  rotate_left
-  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  iunfold dataRepU at Hrep
-  icases Hrep with ⟨%d, Hw, Hrest⟩
-  iunfold dataRestU at Hrest
-  icases Hrest with ⟨%hok, Hrm, %ph, Hb⟩
-  rcases ph with _ | _ | _ | _ | _ | _ | _
-  rotate_left
-  · -- opened
-    simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩
-    rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
-    · iunfold dataDbOpened at Hop; iexfalso; iexact Hop
-    · iunfold dataDbOpened at Hop; iexfalso; iexact Hop
-    · iunfold dataDbOpened at Hop
-      icases Hop with ⟨-, %γo, -, -, -, -, -, %J, Hv⟩
-      icases dataView_agree g.toG _ _ $$ Hvw Hv with %hv
-      simp at hv
-  · -- moved
-    simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, -, -, -, Hnv, -⟩
-    iunfold dataDbNameV at Hnv
-    icases Hnv with ⟨-, Hv⟩
-    icases dataView_agree g.toG _ _ $$ Hvw Hv with %hv
-    simp at hv
-  · simp only [dataBodyU]; iexfalso; iexact Hb
-  · simp only [dataBodyU]; iexfalso; iexact Hb
-  · simp only [dataBodyU]; iexfalso; iexact Hb
-  · simp only [dataBodyU]; iexfalso; iexact Hb
-  -- first
-  simp only [dataBodyU]
-  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsnaps, Hauth⟩ | HL)
-  rotate_left
-  · iexfalso; iapply dataFirstLeftU_rowC c img g d x
-    iframe HL Hx
-  obtain ⟨ha, hft, hgone, hmk⟩ := htie
-  iunfold dataDirs at Hdirs
-  icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hcn, Hdr, %hmt⟩
-  obtain ⟨hR, hrw, hcl, hlen, hL⟩ := hdirs
-  icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
-  subst hxe
-  imodintro
-  iframe Hnc Hvw Hx
-  iexists blank, n, a
-  isplitr
-  · ipureintro; exact ⟨hgone, hL, hmt, hmk, hR, hcl, hlen⟩
-  iframe Hcd Hsr Hcn Hdr Hdbf Hsnaps Hauth
-  iintro %cd' %ms' %n' %hp Hcd Hsr #Hcn' Hdr Hdbf Hsnaps Hauth
-  obtain ⟨hg', hL', hmt', hmk'⟩ := hp
-  iapply Hclose
-  inext
-  ileft
-  iunfold dataRepU
-  iexists d
-  iframe Hw
-  iunfold dataRestU
-  isplitr
-  · ipureintro; exact hok
-  iframe Hrm
-  iexists DataPh.first
-  simp only [dataBodyU]
-  ileft
-  iexists blank, jd, cd', ms', n', Dd, a
-  isplitr
-  · ipureintro; exact ⟨ha, hft, hg', hmk'⟩
-  iframe Hdbf Hsnaps Hauth
-  iunfold dataDirs
-  isplitr
-  · ipureintro; exact ⟨hR, hrw, hcl, hlen, hL'⟩
-  iframe Hcd Hsr Hcn' Hdr
-  ipureintro; exact hmt'
-
 /-- A path's three pieces: a half and two quarters. -/
 theorem osPathS_hqq (R : Roots) (d : GoString) (j : Ino) :
     osPathS (GF := GF) R d (DFrac.own 1) j ⊣⊢
@@ -324,10 +223,11 @@ theorem dataSnapBorrowU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   dsimp only at hx
   subst hx
   iunfold dataCodeFxU at Hc
-  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hxx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM⟩
+  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hxx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM, #Hsic⟩
   obtain ⟨hjd, -⟩ := hxx
   dsimp only at hjd
   subst jx
+  ihave #Hpin := dataSnapInvCU_pinCU c img g _ $$ Hsic
   iunfold dataRowC at Hrc
   icases Hrc with ⟨Hcd, Hcm⟩
   ihave Hdbc := (dataDbClaimCU_some jm cm js hs).1 $$ Hdbc
@@ -335,7 +235,7 @@ theorem dataSnapBorrowU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   -- the store opened: both halves split, at `member` and at `snap`
   imod dataFirstAccDU2 c img g γd ⊤ CoPset.subseteq_top Jv iv
     ((jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data)
-    $$ Hs Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
+    $$ Hs Hpin Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
   obtain ⟨hgone, hL, hmt, hmk, hR, hcl, hlen⟩ := hp
   dsimp only at hgone hL hmt hmk
   icases dataSubRowA_take false _ _ jm cm (some (js, hs)) $$ Hsr with ⟨Hcmb, Hss⟩
@@ -446,6 +346,7 @@ theorem dataSnapBorrowU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   dsimp only [dataMTouchU]
   rw [hS1'.1, hS2'.1]
   iframe HtD HtM
+  iapply dataSnapInvCU_eq c img g (ms := some (jm, cm, some (js, hs))) (ms' := some (jm, DirCl.split go!"snap" h'' h3, some (js, hs'))) rfl $$ Hsic
 
 end iris
 

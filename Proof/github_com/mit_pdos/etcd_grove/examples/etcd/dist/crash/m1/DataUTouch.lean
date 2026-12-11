@@ -148,38 +148,90 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- The spine arm holds the row state whole: code's half refutes it. -/
-theorem dataFirstLeftU_rowC (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (x : Ino × DirCl × DataSub × backend.Data) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
-  unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, ⟨%y, H1⟩, -⟩, H2⟩
-  ihave %h := ghostVar_valid_2 g.γdr y 1 x (1 : Qp).half $$ H1 H2
-  exfalso
-  have h1 := h.1
-  rw [Qp.le_iff] at h1
-  simp only [Qp.val_add, Qp.val_half, Qp.val_one] at h1
-  grind
+/-- **Code's copy of the store's pin at the row's sub-row** (`dataSnapInvCU`'s pin, persistent): once the row names
+`member/snap`, the pin set; nothing before. What excludes `bootstrapSnapshot`'s window (`dataPinQU`) at an accessor. -/
+def dataPinCU (g : DataGU) (ms : DataSub) : IProp GF :=
+  if DataSub.snapMade ms then iprop(∃ γk : GName, dataPin g.γps γk) else iprop(True)
 
-/-- **The store at `first`, opened at a step, with code's row** (`notCrashed` refutes the crashed side; code's view
-at `first` refutes `opened`/`moved`, its half of the row state the spine arm): the body's row is code's `x`, with its
-crash facts, the body's half of the data directory's claims and of the row state; closed at new claims of the data
-directory `cd'` keeping the facts, the rest of the body as it was. -/
-theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (E : CoPset) (hE : ↑dataN ⊆ E) (Jv iv : Ino)
-    (x : Ino × DirCl × DataSub × backend.Data) :
-    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+instance dataPinCU_persistent (g : DataGU) (ms : DataSub) : Persistent (dataPinCU (GF := GF) g ms) := by
+  unfold dataPinCU; split <;> infer_instance
+
+theorem dataSnapInvCU_pinCU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub) :
+    dataSnapInvCU (GF := GF) c img g ms ⊢ dataPinCU g ms := by
+  unfold dataSnapInvCU dataPinCU
+  rcases DataSub.snapMade ms with _ | _ <;> simp only [Bool.false_eq_true, ↓reduceIte]
+  · iintro -; ipureintro; trivial
+  · iintro ⟨-, H⟩; iexact H
+
+theorem dataPinCU_noSnap (g : DataGU) (ms : DataSub) (h : DataSub.snapMade ms = false) : ⊢ dataPinCU (GF := GF) g ms := by
+  unfold dataPinCU; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+
+theorem dataPinCU_made (g : DataGU) (ms : DataSub) (h : DataSub.snapMade ms = true) :
+    dataPinCU (GF := GF) g ms ⊢ ∃ γk : GName, dataPin g.γps γk := by
+  unfold dataPinCU; rw [h]; exact .rfl
+
+theorem dataSubRowFU_true (ms : DataSub) : dataSubRowFU (GF := GF) true ms ⊢ ⌜DataSub.snapMade ms = true⌝ := by
+  unfold dataSubRowFU; simp only [↓reduceIte]
+  iintro ⟨%h, -⟩; ipureintro; exact h
+
+theorem dataSnapsWU_true (c : DataN) (g : DataG) (m : Bool) : dataSnapsWU (GF := GF) c g true m ⊢ dataPinQU g.γps := by
+  unfold dataSnapsWU; simp only [↓reduceIte]; exact .rfl
+
+theorem dataSnapsWU_false (c : DataN) (g : DataG) (m : Bool) : dataSnapsWU (GF := GF) c g false m ⊣⊢ dataSnapsB c g m := by
+  unfold dataSnapsWU; simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+
+theorem dataSnapAuthWU_false (c : DataNU) (img : w64 → backend.Data → IProp GF) (ms : DataSub) :
+    dataSnapAuthWU (GF := GF) c img false ms ⊣⊢ dataSnapAuthU c img ms := by
+  unfold dataSnapAuthWU; simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+
+theorem dataDbFirstFU_falseE (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) : dataDbFirstFU (GF := GF) false c g blank jd cd ms n Dd ⊣⊢ dataDbFirst c g blank ms n Dd := by
+  rw [dataDbFirstFU_false]; exact .rfl
+
+instance dataSnapInvCU_persistentT (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub) :
+    Persistent (dataSnapInvCU (GF := GF) c img g ms) := by
+  unfold dataSnapInvCU; split <;> infer_instance
+
+theorem dataSnapInvCU_eq (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) {ms ms' : DataSub}
+    (h : DataSub.snapMade ms = DataSub.snapMade ms') :
+    dataSnapInvCU (GF := GF) c img g ms ⊢ dataSnapInvCU c img g ms' := by
+  unfold dataSnapInvCU; rw [h]
+
+/-- The spine arm's view is at `.run false`: code's view at `first` refutes it. -/
+theorem dataFirstLeftU_view (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (Jv iv : Ino) :
+    dataFirstLeftU (GF := GF) c img g d ∗ dataView g.toG (.first, Jv, iv) ⊢ False := by
+  unfold dataFirstLeftU
+  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩, H2⟩
+  icases dataView_agree g.toG _ _ $$ Hv H2 with %hv
+  simp at hv
+
+/-- **The store at `first`, opened at a step, with code's row, closed at any new row**: `notCrashed` refutes the
+crashed side, code's view at `first` refutes `opened`, `moved` and the spine arm, and code's pin (`dataPinCU`) or the
+row's sub-row refutes `bootstrapSnapshot`'s window (`w = true`: its body holds a quarter of the unset pin, and its
+row names `member/snap`). The body's halves of the claims and of the row state, its `db` row (`dataDbFirst`), the
+snapshot directory's pin and authority, the commit bound and the crash facts, at code's row `x`; closed at new claims
+`cd'`, a new sub-row `ms'` and a new commit bound `n'`, out of the window. -/
+theorem dataFirstAccDU2 (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (E : CoPset)
+    (hE : ↑dataN ⊆ E) (Jv iv : Ino) (x : Ino × DirCl × DataSub × backend.Data) :
+    ⊢ dataStoreInvU c img g γd -∗ dataPinCU g x.2.2.1 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       dataView g.toG (.first, Jv, iv) -∗ ghostVar g.γdr (1 : Qp).half x ={E, E \ ↑dataN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, Jv, iv) ∗
       ghostVar g.γdr (1 : Qp).half x ∗
       ∃ (blank : Bool) (n : Nat) (a : DataAbs),
         ⌜dataGoneTie x.1 x.2.1 x.2.2.1 n a ∧ dataLeftHA x.1 x.2.1 x.2.2.1 n blank ∧ dataMsTie x.1 x.2.1 x.2.2.1 ∧
-          (DataSub.snapMade x.2.2.1 = true → dataMkDur x.1 x.2.1 x.2.2.1 n)⌝ ∗
-        x.2.1.own x.1 (1 : Qp).half ∗ ghostVar g.γdr (1 : Qp).half x ∗
-        (∀ cd' : DirCl,
-          ⌜dataGoneTie x.1 cd' x.2.2.1 n a ∧ dataLeftHA x.1 cd' x.2.2.1 n blank ∧ dataMsTie x.1 cd' x.2.2.1 ∧
-            (DataSub.snapMade x.2.2.1 = true → dataMkDur x.1 cd' x.2.2.1 n)⌝ -∗
-          cd'.own x.1 (1 : Qp).half -∗ ghostVar g.γdr (1 : Qp).half (x.1, cd', x.2.2.1, x.2.2.2) ={E \ ↑dataN, E}=∗
-          True) := by
-  iintro #Hs Hnc Hvw Hx
+          (DataSub.snapMade x.2.2.1 = true → dataMkDur x.1 x.2.1 x.2.2.1 n) ∧
+          (c.dd, x.1) ∈ g.R ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096⌝ ∗
+        x.2.1.own x.1 (1 : Qp).half ∗ dataSubRowA false (1 : Qp).half (1 : Qp).half x.2.2.1 ∗ osCommitLb n ∗
+        ghostVar g.γdr (1 : Qp).half x ∗ dataDbFirst (c.toN g.R) g.toG blank x.2.2.1 n x.2.2.2 ∗
+        dataSnapsB (c.toN g.R) g.toG (DataSub.snapMade x.2.2.1) ∗ dataSnapAuthU c img x.2.2.1 ∗
+        (∀ (cd' : DirCl) (ms' : DataSub) (n' : Nat),
+          ⌜dataGoneTie x.1 cd' ms' n' a ∧ dataLeftHA x.1 cd' ms' n' blank ∧ dataMsTie x.1 cd' ms' ∧
+            (DataSub.snapMade ms' = true → dataMkDur x.1 cd' ms' n')⌝ -∗
+          cd'.own x.1 (1 : Qp).half -∗ dataSubRowA false (1 : Qp).half (1 : Qp).half ms' -∗ osCommitLb n' -∗
+          ghostVar g.γdr (1 : Qp).half (x.1, cd', ms', x.2.2.2) -∗
+          dataDbFirst (c.toN g.R) g.toG blank ms' n' x.2.2.2 -∗ dataSnapsB (c.toN g.R) g.toG (DataSub.snapMade ms') -∗
+          dataSnapAuthU c img ms' ={E \ ↑dataN, E}=∗ True) := by
+  iintro #Hs #Hpin Hnc Hvw Hx
   iunfold dataStoreInvU at Hs
   icases Hs with ⟨#Hinv, -⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -215,13 +267,30 @@ theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   · simp only [dataBodyU]; iexfalso; iexact Hb
   -- first
   simp only [dataBodyU]
-  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsnaps, Hauth⟩ | HL)
+  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdbf, Hsnaps, Hauth⟩ | HL)
   rotate_left
-  · iexfalso; iapply dataFirstLeftU_rowC c img g d x
-    iframe HL Hx
+  · iexfalso; iapply dataFirstLeftU_view c img g d Jv iv
+    iframe HL Hvw
   obtain ⟨ha, hft, hgone, hmk⟩ := htie
+  rcases w with _ | _
+  rotate_left
+  · -- the window: its row names `member/snap`, so code's pin is set, against the body's quarter of the unset pin
+    iunfold dataDirsFU at Hdirs
+    icases Hdirs with ⟨-, -, Hsr, -, Hdr, -⟩
+    icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
+    subst hxe
+    ihave %hsm := dataSubRowFU_true ms $$ Hsr
+    icases dataPinCU_made g ms hsm $$ Hpin with ⟨%γk, Hp⟩
+    ihave Hq := dataSnapsWU_true (c.toN g.R) g.toG _ $$ Hsnaps
+    iexfalso
+    iapply dataPinQU_pinned g.γps γk
+    iframe Hp Hq
+  ihave Hdirs := (dataDirsFU_false (c.toN g.R) g.toG blank jd cd ms n Dd).1 $$ Hdirs
+  ihave Hdbf := (dataDbFirstFU_falseE (c.toN g.R) g.toG blank jd cd ms n Dd).1 $$ Hdbf
+  ihave Hsnaps := (dataSnapsWU_false (c.toN g.R) g.toG _).1 $$ Hsnaps
+  ihave Hauth := (dataSnapAuthWU_false c img ms).1 $$ Hauth
   iunfold dataDirs at Hdirs
-  icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr, %hmt⟩
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hcn, Hdr, %hmt⟩
   obtain ⟨hR, hrw, hcl, hlen, hL⟩ := hdirs
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
   subst hxe
@@ -229,9 +298,9 @@ theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   iframe Hnc Hvw Hx
   iexists blank, n, a
   isplitr
-  · ipureintro; exact ⟨hgone, hL, hmt, hmk⟩
-  iframe Hcd Hdr
-  iintro %cd' %hp Hcd Hdr
+  · ipureintro; exact ⟨hgone, hL, hmt, hmk rfl, hR, hcl, hlen⟩
+  iframe Hcd Hsr Hcn Hdr Hdbf Hsnaps Hauth
+  iintro %cd' %ms' %n' %hp Hcd Hsr #Hcn' Hdr Hdbf Hsnaps Hauth
   obtain ⟨hg', hL', hmt', hmk'⟩ := hp
   iapply Hclose
   inext
@@ -246,15 +315,52 @@ theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   iexists DataPh.first
   simp only [dataBodyU]
   ileft
-  iexists blank, jd, cd', ms, n, Dd, a
+  iexists blank, jd, cd', ms', n', Dd, a, false
   isplitr
-  · ipureintro; exact ⟨ha, hft, hg', hmk'⟩
-  iframe Hdbf Hsnaps Hauth
-  iunfold dataDirs
+  · ipureintro; exact ⟨ha, hft, hg', fun _ => hmk'⟩
+  isplitl [Hcd Hsr Hcn' Hdr]
+  · iapply (dataDirsFU_false (c.toN g.R) g.toG blank jd cd' ms' n' Dd).2
+    iunfold dataDirs
+    isplitr
+    · ipureintro; exact ⟨hR, hrw, hcl, hlen, hL'⟩
+    iframe Hcd Hsr Hcn' Hdr
+    ipureintro; exact hmt'
+  isplitl [Hdbf]
+  · iapply (dataDbFirstFU_falseE (c.toN g.R) g.toG blank jd cd' ms' n' Dd).2; iexact Hdbf
+  isplitl [Hsnaps]
+  · iapply (dataSnapsWU_false (c.toN g.R) g.toG _).2; iexact Hsnaps
+  · iapply (dataSnapAuthWU_false c img ms').2; iexact Hauth
+
+/-- **The store at `first`, opened at a step, with code's row** (`dataFirstAccDU2` closed at new claims of the data
+directory `cd'` only): the body's row is code's `x`, with its crash facts, the body's half of the data directory's
+claims and of the row state; closed at new claims `cd'` keeping the facts, the rest of the body as it was. -/
+theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (E : CoPset) (hE : ↑dataN ⊆ E) (Jv iv : Ino)
+    (x : Ino × DirCl × DataSub × backend.Data) :
+    ⊢ dataStoreInvU c img g γd -∗ dataPinCU g x.2.2.1 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      dataView g.toG (.first, Jv, iv) -∗ ghostVar g.γdr (1 : Qp).half x ={E, E \ ↑dataN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, Jv, iv) ∗
+      ghostVar g.γdr (1 : Qp).half x ∗
+      ∃ (blank : Bool) (n : Nat) (a : DataAbs),
+        ⌜dataGoneTie x.1 x.2.1 x.2.2.1 n a ∧ dataLeftHA x.1 x.2.1 x.2.2.1 n blank ∧ dataMsTie x.1 x.2.1 x.2.2.1 ∧
+          (DataSub.snapMade x.2.2.1 = true → dataMkDur x.1 x.2.1 x.2.2.1 n)⌝ ∗
+        x.2.1.own x.1 (1 : Qp).half ∗ ghostVar g.γdr (1 : Qp).half x ∗
+        (∀ cd' : DirCl,
+          ⌜dataGoneTie x.1 cd' x.2.2.1 n a ∧ dataLeftHA x.1 cd' x.2.2.1 n blank ∧ dataMsTie x.1 cd' x.2.2.1 ∧
+            (DataSub.snapMade x.2.2.1 = true → dataMkDur x.1 cd' x.2.2.1 n)⌝ -∗
+          cd'.own x.1 (1 : Qp).half -∗ ghostVar g.γdr (1 : Qp).half (x.1, cd', x.2.2.1, x.2.2.2) ={E \ ↑dataN, E}=∗
+          True) := by
+  iintro #Hs #Hpin Hnc Hvw Hx
+  imod dataFirstAccDU2 c img g γd E hE Jv iv x $$ Hs Hpin Hnc Hvw Hx with
+    ⟨Hnc, Hvw, Hx, %blank, %n, %a, %hp, Hcd, Hsr, #Hcn, Hdr, Hdbf, Hsnaps, Hauth, Hback⟩
+  obtain ⟨hg, hL, hmt, hmk, -, -, -⟩ := hp
+  imodintro
+  iframe Hnc Hvw Hx
+  iexists blank, n, a
   isplitr
-  · ipureintro; exact ⟨hR, hrw, hcl, hlen, hL'⟩
-  iframe Hcd Hsr Hcn Hdr
-  ipureintro; exact hmt'
+  · ipureintro; exact ⟨hg, hL, hmt, hmk⟩
+  iframe Hcd Hdr
+  iintro %cd' %hp' Hcd Hdr
+  iapply Hback $$ %cd' %x.2.2.1 %n %hp' Hcd Hsr Hcn Hdr Hdbf Hsnaps Hauth
 
 /-- **The data directory's probe lender's token**: code's half of the row state at the data directory's claims
 `cd0.setTouch h` (the probe's claim at `h`), and code's half of the view at `first`. -/
@@ -275,9 +381,9 @@ opened (`dataFirstAccDU`), the body's half of that claim given; at the commit th
 history on both halves, the crash facts carried (`dataTouchD_stepU`). -/
 theorem dataProbeLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (jd : Ino) (cd0 : DirCl)
     (ms : DataSub) (Dd : backend.Data) (Jv iv : Ino) :
-    dataStoreInvU (GF := GF) c img g γd ⊢
+    dataStoreInvU (GF := GF) c img g γd ∗ dataPinCU g ms ⊢
       osNamesLend jd cd0.touchN (1 : Qp).half (touchOk jd) (dataLdDU g jd cd0 ms Dd Jv iv) := by
-  iintro #Hs
+  iintro ⟨#Hs, #Hpin⟩
   unfold osNamesLend
   iintro !> %A %h %β %β' %hn %hsplit HLd
   iunfold dataLdDU at HLd
@@ -291,7 +397,7 @@ theorem dataProbeLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   unfold Fs.osAUncPre
   iintro Hnc
   imod dataFirstAccDU (GF := GF) c img g γd Fs.osAuMask dataN_sub_osAuMaskU Jv iv
-    ((jd, cd0.setTouch h, ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hnc Hvw Hdr with
+    ((jd, cd0.setTouch h, ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hpin Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd, Hdr2, Hback⟩
   dsimp only at hp
   icases (DirCl.own_setTouch (GF := GF) jd (1 : Qp).half cd0 h).1 $$ Hcd with ⟨Hn, Hrest⟩
@@ -362,10 +468,11 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
   obtain ⟨jx, cd, ms, Dd⟩ := x
   iunfold dataCodeFxU at Hc
-  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM⟩
+  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM, #Hsic⟩
   obtain ⟨hjd, hmt⟩ := hx
   dsimp only at hjd hmt
   subst jx
+  ihave #Hpin := dataSnapInvCU_pinCU c img g ms $$ Hsic
   iunfold dataRowC at Hrc
   icases Hrc with ⟨Hcd, Hms⟩
   have hlen' : c.dd.length < 2 ^ 60 := by have := hfs.2.1; omega
@@ -377,7 +484,8 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
     exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
   dsimp only
   rw [hv]
-  ihave #HL := dataProbeLendDU (GF := GF) c img g γd jd cd ms Dd Jv iv $$ Hs
+  ihave #HL := dataProbeLendDU (GF := GF) c img g γd jd cd ms Dd Jv iv $$ [Hs Hpin]
+  · iframe Hs Hpin
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
   have hT1 := hT cfg.Logger' g.R c.dd (.dir jd 0) (DFrac.own 1) 1 cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
     (dataLdDU g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)
@@ -398,7 +506,7 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   icases HLd with ⟨Hdr, Hvw⟩
   -- the row's naming tie, read from the body (the lend kept it at each step)
   imod dataFirstAccDU (GF := GF) c img g γd ⊤ CoPset.subseteq_top Jv iv
-    ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hnc Hvw Hdr with
+    ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hpin Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd2, Hdr2, Hback⟩
   imod Hback $$ %(cd.setTouch h') %hp Hcd2 Hdr2 with -
   have hmt' : dataMsTie jd (cd.setTouch h') ms := hp.2.2.1
@@ -419,7 +527,7 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   iexists ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data)
   iunfold dataCodeFxU
   iexists jd, Jv, iv
-  iframe Hvw Hp Hcp Hk Hdr Hdbc HtM
+  iframe Hvw Hp Hcp Hk Hdr Hdbc HtM Hsic
   isplitr
   · ipureintro; exact ⟨rfl, hmt'⟩
   isplitl [Hnc0]
