@@ -501,7 +501,7 @@ abbrev ImgR.walHandover.spec : Prop :=
     ⊢ (R.FW L).walHandleU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C -∗
       rcpts (snapAvailR (GF := GF) γa) A ={E}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K γa WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗ WK ∗ tokW ∗
-        R.CodeW L γw
+        R.CodeWF L γw h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only
@@ -511,7 +511,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (bk : Loc),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreU γd -∗ (R.FD L).backendU γd bk -∗ R.PreD L γd ={E}=∗
-      ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd
+      ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗ R.CodeDF L γd bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
@@ -537,7 +537,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     ⊢ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleU γw h -∗
       walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreU γd -∗ (R.FD L).backendU γd bk ={E}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ R.CodeW L γw ∗ R.CodeD L γd := by
+      notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw h ∗ R.CodeDF L γd bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
   iunfold freshCell at Hcell
