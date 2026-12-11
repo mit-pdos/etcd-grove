@@ -974,6 +974,9 @@ theorem node.run.gated_of
     -- (2026-11-01, durability stage II (n)) the batch's entered term, within the budget
     icases (persistent_entails_left (ownRawNodeReady_term_tc γ.raft nv.rn' id rs rdv' ce es
       ms false L h)) $$ [$Hhh $Hrn] with ⟨⟨-, Hrn⟩, %Htc⟩
+    -- (2026-12-10, bootcommit) its commit index at least the commit lower bound
+    icases (persistent_entails_left (ownRawNodeReady_clb γ.raft nv.rn' id rs rdv' ce es
+      ms false L h)) $$ [$Hhh $Hrn] with ⟨⟨-, Hrn⟩, %Hclbh⟩
     -- (2026-11-01, durability stage II (n)) the cut's resources: `run`'s share of the generation,
     -- its half of `dur`, `bw`, the generation's free queue
     iunfold nodeLiveRaw at Hlive
@@ -1073,12 +1076,12 @@ theorem node.run.gated_of
           · iExactEq Hhw; rfl
           iframe Hce Hcommitted Hents Hmsgs Hmt Hcr Htk Hrsts Hhw' Hss Hri
           isplitl [Happ]
-          · rw [← Hstor, ← Hsnγ]
+          · rw [← Hstor.1, ← Hsnγ]
             iexact Happ
           isplitr
           · icases Hcef with (%Hn | #Hcf)
             · exact absurd rfl Hn
-            rw [← Hstor]; iexact Hcf
+            rw [← Hstor.1]; iexact Hcf
           isplitr
           · iexists h; iframe Hhh; ipureintro; rfl
           ipureintro; exact ⟨Hrdz, Hbatch⟩
@@ -1103,7 +1106,7 @@ theorem node.run.gated_of
           · ipureintro; exact Hllast l rfl
           isplitr
           · ipureintro; exact Hlo
-          rw [← Hstor, ← Hsnγ]
+          rw [← Hstor.1, ← Hsnγ]
           iexact Happ
       -- the batch, cut; (2026-11-12) the escrow's element, gated (untraced: nothing)
       try imodintro
@@ -1127,6 +1130,8 @@ theorem node.run.gated_of
       · ipureintro; exact Hrf
       isplitr
       · ipureintro; exact Hdtv
+      isplitr
+      · ipureintro; exact Nat.le_trans Hstor.2 (by word)
       iexact Hlw
     inext
     iintro -
@@ -1262,7 +1267,10 @@ theorem node.run.gated_of
     rw [Ha5]
     iframe Hlb1 Hcfg
     isplitr
-    · ipureintro; rw [Ha4]; exact Hstor1
+    · ipureintro
+      -- (2026-12-10, bootcommit) `Advance` keeps the commit lower bound
+      have hc : (advRS rs1 t ca).clb = rs1.clb := by unfold advRS; cases rs1.slent <;> rfl
+      exact ⟨by rw [Ha4]; exact Hstor1.1, by rw [hc]; exact Hstor1.2⟩
     ileft
     isplitr
     · ipureintro; exact ⟨rfl, Ha1, Ha2, Ha3⟩

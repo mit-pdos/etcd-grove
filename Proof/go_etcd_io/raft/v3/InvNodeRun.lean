@@ -455,7 +455,9 @@ theorem ownRawNodeReady_abandon_keep (γ : RaftNames) (rn : Loc) (id : w64) (rs 
         ⌜ms.length ≤ n ∧ (es ≠ [] → u = true) ∧ (L.isSome = true → u = true) ∧
          (∀ e, ce.getLast? = some e → uint.Z e.Index' ≤ uint.Z c ∧
            uint.Z e.Index' = (rs.delivered.length : Int) + (ce.length : Int)) ∧
-         HsLe rs.phs hb⌝ ∗
+         HsLe rs.phs hb ∧
+         -- (2026-12-10, bootcommit) the commit lower bound not lowered
+         uint.Z rs.clb ≤ uint.Z c⌝ ∗
         ownRawNode γ rn id { rs with outlb := n, unst := u, clb := c, hlb := hb } := by
   iintro Hmsgs Hmsgs_cap Hown H
   iunfold ownRawNodeReady at H
@@ -521,7 +523,7 @@ theorem ownRawNodeReady_abandon_keep (γ : RaftNames) (rn : Loc) (id : w64) (rs 
   isplitr
   · ipureintro
     refine ⟨Hmslen.length_le, fun h => by rw [Hes] at h; exact decide_eq_true (.inl h),
-      fun h => decide_eq_true (.inr h), fun e He => ?_, Hphs.1⟩
+      fun h => decide_eq_true (.inr h), fun e He => ?_, Hphs.1, Hrs_clb⟩
     obtain ⟨-, H2, H3⟩ := Hceok e He
     refine ⟨H2, ?_⟩
     rw [H3, Hdlen]
@@ -2245,6 +2247,23 @@ theorem ownRawNodeReady_term_tc (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
   rw [Heq, Hpvoff.2.1]
   exact Hpvoff.2.2.1
 
+/-- (2026-12-10, bootcommit) A `Ready`'s hard state after it is at the node's commit index (`hardState()`,
+or `prevHardSt`'s, the node's then), so at least the commit lower bound `clb`. -/
+theorem ownRawNodeReady_clb (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (rd : Ready)
+    (ce es : List EntryM) (ms : List QMsg) (hb : Bool) (L : Option SnapLoan) (h : HardStateM) :
+    hsOptC rd.HardState' h ∗ ownRawNodeReady (GF := GF) γ rn id rs rd ce es ms hb L ⊢
+      ⌜uint.Z rs.clb ≤ uint.Z (phsNext rs.phs h).Commit'⌝ := by
+  iintro ⟨#Hh, H⟩
+  iunfold ownRawNodeReady at H
+  icases H with ⟨%s, %c, %fp, %ds, %rnv, %sv, %hprev, H⟩
+  iNamed H
+  icases Hrdhard with ⟨%hrd, #Hh', -, %Heq⟩
+  ihave %He := hsOptC_agree rd.HardState' h hrd $$ [$Hh $Hh']
+  subst He
+  ipureintro
+  rw [Heq]
+  exact Hrs_clb
+
 /-- Both halves of `rof`: no `Ready` handed out. -/
 def rofFull (γ : NodeNames) : IProp GF :=
   iprop(∃ x : List EntryM × List EntryM × List EntryM × HardStateM × Option SnapLoan,
@@ -2256,7 +2275,7 @@ armed), or one handed out and its `Advance` awaited (`ac` is `n.advancec`). (D22
 handed out none is lent; `run`'s record of the one handed out names its loan (`rs.slent`). -/
 def headRest (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoChan) (rd : Ready) :
     IProp GF :=
-  iprop(termLB γ.bud rs.tc ∗ ⌜rs.storage = γ.stor⌝ ∗ runCfg γ rs ∗
+  iprop(termLB γ.bud rs.tc ∗ ⌜RunNodeOk γ rs⌝ ∗ runCfg γ rs ∗
     ((⌜ac = chan.nil ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
         dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗
         durRest γ rs false ∗
@@ -2275,7 +2294,7 @@ fresh one with its snapshot, if any (`L`). -/
 def runMid (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd : Ready) : IProp GF :=
   iprop((⌜ac = nv.advancec'⌝ ∗ runHead γ id nv ac rc rd) ∨
     (⌜ac = chan.nil⌝ ∗ ∃ rs : RNState, termLB γ.bud rs.tc ∗
-      ⌜rs.storage = γ.stor ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
+      ⌜RunNodeOk γ rs ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
       dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗ runCfg γ rs ∗
       durRest γ rs false ∗
       ((⌜rc = chan.nil⌝ ∗ ownRawNode γ.raft nv.rn' id rs) ∨
@@ -2368,7 +2387,7 @@ theorem headRest_nil (γ : NodeNames) (nv : node) (rs : RNState) (rc : GoChan) (
     (Hnn : nv.advancec' ≠ chan.nil) :
     ⊢ headRest (GF := GF) γ nv rs chan.nil rc rd -∗
       termLB γ.bud rs.tc ∗
-      ⌜rs.storage = γ.stor ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
+      ⌜RunNodeOk γ rs ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
       dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗ runCfg γ rs ∗
       durRest γ rs false ∗
       (⌜rc = chan.nil⌝ ∨ (⌜rc = nv.readyc'⌝ ∗ staleOk γ rd rs)) := by
@@ -2457,7 +2476,7 @@ theorem runMid_head (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd
       from rfl]
     iframe Hlb Hcfg
     isplitr
-    · ipureintro; exact Hst
+    · ipureintro; exact ⟨Hst.1, Nat.le_trans Hst.2 (by have := Hnuc.2.2.2.2.2; word)⟩
     ileft
     iframe Hdlv Hrof
     isplitr
@@ -2473,7 +2492,7 @@ theorem runMid_head (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd
     iframe Hrdsoft Hrdh0 Hhsw' Hce Hce_cap Hcommitted HentsR Hrsts
     ipureintro
     refine ⟨fun h => Hnuc.2.2.1 ?_, Hnuc.2.1, by simpa using Hshape, Hnuc.1, Hnuc.2.2.2.1, Hhb,
-      Hnuc.2.2.2.2⟩
+      Hnuc.2.2.2.2.1⟩
     cases L with
     | none => exact absurd (Hsz rfl) h
     | some _ => rfl
@@ -2539,7 +2558,7 @@ theorem runMid_ready (γ : NodeNames) (id : w64) (nv : node) (ac : GoChan) (rd :
     (Hnn : nv.readyc' ≠ chan.nil) (Hnn' : nv.advancec' ≠ chan.nil) :
     ⊢ runMid (GF := GF) γ id nv ac nv.readyc' rd -∗
       ⌜ac = chan.nil⌝ ∗ ∃ rs : RNState, termLB γ.bud rs.tc ∗
-        ⌜rs.storage = γ.stor ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
+        ⌜RunNodeOk γ rs ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
         dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗ runCfg γ rs ∗
         durRest γ rs false ∗
         ((∃ (ce es : List EntryM) (ms : List QMsg) (L : Option SnapLoan),
@@ -2571,7 +2590,7 @@ theorem runMid_busy (γ : NodeNames) (id : w64) (nv : node) (rc : GoChan) (rd : 
     ⊢ runMid (GF := GF) γ id nv nv.advancec' rc rd -∗
       ∃ (rs : RNState) (d ce : List EntryM), ownRawNode γ.raft nv.rn' id rs ∗
         termLB γ.bud rs.tc ∗ runCfg γ rs ∗
-        ⌜rs.storage = γ.stor ∧ rc = chan.nil ∧ rs.unst = false ∧ rs.delivered = d ++ ce⌝ ∗
+        ⌜RunNodeOk γ rs ∧ rc = chan.nil ∧ rs.unst = false ∧ rs.delivered = d ++ ce⌝ ∗
         dghostVar γ.rof (DFrac.own (1 : Qp).half) (d, ce, rs.unpersisted, rs.phs, rs.slent) ∗
         durRest γ rs true := by
   iintro H

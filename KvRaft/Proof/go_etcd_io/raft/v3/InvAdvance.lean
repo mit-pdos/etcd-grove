@@ -160,7 +160,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
     -- the receipt: the `Ready`'s entries are appended
     icases Hrcpt with ⟨%a, Hrcpt, %Ha⟩
     ihave Hrcpt' : appendReceipt rs.storage rs.unpersisted a $$ [Hrcpt]
-    · rw [Hstor.1]; iexact Hrcpt
+    · rw [Hstor.1.1]; iexact Hrcpt
     imod ownRawNode_appended γ.raft rn id rs Hsl a (fun hne e0 he => by
         have := Ha hne e0 he; rw [Hdel]; simpa [dlvAfter] using this) $$ Hrn Hrcpt' with Hrn
     imod ownRawNode_raise_floor γ.raft rn id { rs with unpersisted := [] } rfl Hsl
@@ -233,7 +233,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
         · iexists _
           iframe Hrof Hrof'
         isplitl [Hrcpt]
-        · simp only [loanRet, Hsl]; rw [Hstor.1]; iexact Hrcpt
+        · simp only [loanRet, Hsl]; rw [Hstor.1.1]; iexact Hrcpt
         have H1 : rs.slent = none → rs.unpersisted = [] := fun h => by rw [Hsl] at h; cases h
         isplitr
         · ipureintro; exact ⟨Hstor.1, Hunst, H1⟩
@@ -273,7 +273,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
         · iexists _
           iframe Hrof Hrof'
         isplitl [Hrcpt]
-        · simp only [loanRet, Hsl]; rw [Hstor.1]; iexact Hrcpt
+        · simp only [loanRet, Hsl]; rw [Hstor.1.1]; iexact Hrcpt
         have H1 : rs.slent = none → rs.unpersisted = [] := fun h => by rw [Hsl] at h; cases h
         isplitr
         · ipureintro; exact ⟨Hstor.1, Hunst, H1⟩
