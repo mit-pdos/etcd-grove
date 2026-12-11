@@ -440,7 +440,7 @@ theorem raftNode_of_RestartNode
       iunfold rnRestartVac at Hvac
       icases Hvac with ⟨Hvac, -, -⟩
       isplitl [Hwrec]
-      · simp only [rnBootWal, RNBoot.view]
+      · simp only [rnBootWal, RNBoot.view, named]
         iframe Hcert HP Hwdur
         isplitr
         · ipureintro; exact Hwvok
