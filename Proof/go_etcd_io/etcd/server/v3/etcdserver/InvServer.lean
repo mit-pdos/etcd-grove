@@ -203,7 +203,7 @@ def applyBackend (γ : ApplyNames) (ci : Loc) (b : GoInterface) : IProp GF :=
 writes in flight. -/
 def hookDone (γ : ApplyNames) (TM : MetaCI → IProp GF) : IProp GF :=
   iprop(∃ mm : MetaCI, ghostVar γ.mt (1 : Qp).half mm.1 ∗ TM mm ∗ applyRegdF γ ∗
-    (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ))
+    (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ) ∗ aoOk γ mm.1)
 
 /-- The protocol's state after reading `ci` (`ConsistentIndex`/`UnsafeConsistentIndex`):
 loaded if it was 0. -/

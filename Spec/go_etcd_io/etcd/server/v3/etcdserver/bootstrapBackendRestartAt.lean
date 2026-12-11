@@ -418,10 +418,10 @@ theorem bootBackendRowsRX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp Hp' : IProp GF) (Lk : TLink GF) :
     (Hp -∗ Hp') ∗ bootBackendRowsRX cfg bk γA cil d cl Hp Lk ⊢ bootBackendRowsRX cfg bk γA cil d cl Hp' Lk := by
   unfold bootBackendRowsRX
-  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18⟩
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
+  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18, H19⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H19
   iapply Hw
-  iexact H17
+  iexact H18
 
 
 /-- **`specRestartAt` is `specRestartAtM`'s plain instance** (`Fx := fileHolds`, every mode `.plain`, `Qc0 = Qs = Kp =

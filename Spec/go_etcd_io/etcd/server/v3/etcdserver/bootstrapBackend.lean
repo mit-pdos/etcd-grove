@@ -228,10 +228,10 @@ theorem bootBackendRows_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (Hp -∗ Hp') ∗ bootBackendRows cfg bk γA cil d cl (Lk := Lk) (Hp := Hp) ⊢
       bootBackendRows cfg bk γA cil d cl (Lk := Lk) (Hp := Hp') := by
   unfold bootBackendRows
-  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17⟩
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H17
+  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
   iapply Hw
-  iexact H16
+  iexact H17
 
 open Iris.ProofMode in
 /-- **The first start's case of `bootstrapBackend.spec`** (`haveWAL = false`), in the shape `bootstrap`'s first

@@ -408,7 +408,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold isServerM at HsrvCI
   icases HsrvCI with ⟨-, #HCI, -, -⟩
   iunfold isServerCI at HCI
-  icases HCI with ⟨#Hcif, #Hisci, #Hinv, #Hend⟩
+  icases HCI with ⟨#Hcif, #Hisci, #Hinv, #Hend, #HaoOn⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   -- `s.bemu.Lock()`: `bemu`'s whole lock invariant
@@ -430,7 +430,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
   ihave Hcreate := snap_create (Rw := TRow.triv) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a HlateW []
+    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI [] Hinv Hpd0 Hmt0a HlateW []
+  · iunfold aoOk; iright; iexact HaoOn
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -910,7 +911,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iunfold isServerCI; iframe Hcif Hisci
     rw [show bootEnded (GF := GF) (γ.withPh π') = bootEnded γ from rfl]
     iframe Hend
-    iExactEq Hinv; rfl
+    isplit
+    · iExactEq Hinv; rfl
+    iapply applyOn_withPh_ent γ π' $$ HaoOn
   wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
   wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
@@ -937,7 +940,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold srvCIP
     isplitl
     · iexact HcpI
-    ileft; ipureintro; exact hrt
+    ileft; isplitr
+    · ipureintro; exact hrt
+    iunfold applyOn at HaoOn; iexact HaoOn
   wp_apply hU64 as %fl5 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [fl5]
   isplitr

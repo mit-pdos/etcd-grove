@@ -744,7 +744,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     · iunfold bootClusterDone
       iframe Hvcn HclBe Hmem Hcl Hrc Hrcd Hcid Hclg Hmembers
       try (ipureintro; exact Hclnn)
-    isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
+    isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath Hao]
     · iunfold bootBackendRows
       iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hao Hcons Hbh HmetaSnap HhkAt Hbfile
       ipureintro; exact ⟨Hci, HγB, Hbe⟩
@@ -917,7 +917,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   · iunfold bootClusterDone
     iframe Hvcn HclBe Hmem Hcl Hrc Hrcd Hcid Hclg Hmembers
     try (ipureintro; exact Hclnn)
-  isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
+  isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath Hao]
   · iunfold bootBackendRows
     iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hao Hcons Hbh HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
