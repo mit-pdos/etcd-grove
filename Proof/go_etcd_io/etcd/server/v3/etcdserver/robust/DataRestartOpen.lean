@@ -2073,8 +2073,7 @@ theorem dataImgG_parts (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (D : b
     dataImgG c cl g j D ⊢ cl.imgC j D := by
   iintro Hg
   iunfold dataImgG at Hg
-  icases Hg with ⟨-, Hc⟩
-  iexact Hc
+  iexact Hg
 
 /-- ((β′), H7-restcrash 2026-12-09) **A born body's floor, lent out** with a continuation that takes it back (the
 pre-birth arms refute the birth certificate `dataBorn`: their lifecycle half is `dataFresh`). (liveinst T1, D-T1.4′,

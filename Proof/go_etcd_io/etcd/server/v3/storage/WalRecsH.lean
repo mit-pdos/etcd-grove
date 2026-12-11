@@ -123,6 +123,42 @@ theorem walHistH_synced0 (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     · exact Or.inl ⟨hi, d', hd, Nat.zero_le _⟩
     · exact Or.inr hlt
 
+/-- (#92 D22, local form, E 7609929119) **The WAL `h`'s history holds `o` at `pos`** (persistent): a lower bound
+of `h`'s history records whose server view has `o` there. What the loop keeps of its `Save`'s record for the
+*enter*'s unsynced case (`rnDurK_enter.law`: the record a `Save` of no entries). -/
+def walOpAt (h : WalH GF) (pos : Nat) (o : WalOp) : IProp GF :=
+  iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ ⌜(walSrvHist H0)[pos]? = some o⌝)
+
+instance walOpAt_persistent (h : WalH GF) (pos : Nat) (o : WalOp) : Persistent (walOpAt (GF := GF) h pos o) := by
+  unfold walOpAt; infer_instance
+
+instance walOpAt_timeless (h : WalH GF) (pos : Nat) (o : WalOp) : Timeless (walOpAt (GF := GF) h pos o) := by
+  unfold walOpAt; infer_instance
+
+theorem walHistH_opAt (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : Nat) (o : WalOp)
+    (hp : Hs[pos]? = some o) :
+    walHistH (GF := GF) h Hs sized ⊢ walHistH h Hs sized ∗ walOpAt h pos o := by
+  letI := h.W
+  unfold walHistH walOpAt
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  ihave #Hl := monoListLbOwn_get h.γh 1 d.H $$ Ha
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · iexists d.H; iframe Hl; ipureintro; rw [hf.2.2.2.1]; exact hp
+
+theorem walHistH_opAt_agree (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : Nat) (o : WalOp) :
+    walHistH (GF := GF) h Hs sized ∗ walOpAt h pos o ⊢ walHistH h Hs sized ∗ ⌜Hs[pos]? = some o⌝ := by
+  letI := h.W
+  unfold walHistH walOpAt
+  iintro ⟨⟨%d, Hd, Ha, #Hn, %hf⟩, ⟨%H0, #Hl, %hp⟩⟩
+  ihave %hv := mono_list_auth_lb_valid h.γh 1 d.H H0 $$ Ha Hl
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · ipureintro
+    rw [← hf.2.2.2.1]
+    have hpre : walSrvHist H0 <+: walSrvHist d.H := by
+      unfold walSrvHist; exact (hv.2.map _).map _
+    exact prefix_getElem? hpre hp
 /-- (4(b), c10, coordinator-E #84 7595595651) **The WAL `h`'s files were closed at the history `Hs`** (persistent):
 a lower bound of `h`'s history records reading `Hs`, and the whole of `Hs` synced. What catch-up's case (B) keeps of
 the first handle after its `Sync` and `Close(.shared)` (bootstrap.go:812-817), for the slot's Close-to-reopen window

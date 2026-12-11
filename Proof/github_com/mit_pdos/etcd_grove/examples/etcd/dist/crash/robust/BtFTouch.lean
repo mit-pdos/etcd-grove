@@ -106,6 +106,33 @@ theorem dataMsTie_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub}
   obtain ⟨h1, h2⟩ := H jm cm ss he
   exact ⟨(hV1 _ _ (by decide)).trans h1, h2⟩
 
+/-- ((b′), d26b × bss 2026-12-11) `dataMkDur` across the data directory's probe step (`member` unchanged). -/
+theorem dataMkDur_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub} {n : Nat}
+    (hV1 : ∀ K b, b ≠ go!".touch" → cd'.val jd K b = cd.val jd K b)
+    (hH : ∀ K : Nat → Prop, (∀ c ∈ cd'.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
+      ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y)
+    (H : dataMkDur jd cd ms n) : dataMkDur jd cd' ms n := by
+  intro K hK jm cm js hs he
+  have hcd := hH K (fun c hc => hK c (dataHs_cd_memT cd' ms c hc))
+  obtain ⟨h1, h2⟩ := H K (fun c hc => by
+    rcases dataHs_mem_cdT cd cd' ms c hc with h | h
+    · exact hcd c h
+    · exact hK c h) jm cm js hs he
+  exact ⟨(hV1 _ _ (by decide)).trans h1, h2⟩
+
+/-- ((b′)) `dataMkDur` at the probe's step (`dataTouchD_step`'s hypotheses). -/
+theorem dataTouchD_mkdur {jd : Fs.Ino} {cd0 : DirCl} {ms : DataSub} {n : Nat} {h h' : Fs.NamesH}
+    (hok : touchOk jd h h') (H : dataMkDur jd (cd0.setTouch h) ms n) : dataMkDur jd (cd0.setTouch h') ms n := by
+  rcases hok with hh | ⟨x, e, c, hh, -, -, hwr, -, -⟩
+  · rw [hh]; exact H
+  subst hh
+  refine dataMkDur_touchD (fun K b hb => DirCl.setTouch_val_ne jd K cd0 h _ b hb
+      (valAfter_log_nw h jd K b x e c (fun hw => hb (hwr b hw)))) ?_ H
+  intro K hK c' hc' y e' E hy hyn
+  obtain ⟨c'', hc'', hsub⟩ := DirCl.setTouch_hs_sub cd0 h (h.log x e c)
+    (fun y hy => by simp [Fs.NamesH.log, hy]) c' hc'
+  exact hK c'' hc'' y e' E (hsub _ hy) hyn
+
 /-- **A lent probe step on the data directory's claim** (`touchOk`) keeps the `.first` body's crash facts. -/
 theorem dataTouchD_step {jd : Fs.Ino} {cd0 : DirCl} {ms : DataSub} {n : Nat} {blank : Bool}
     {d : DataAbs} {h h' : Fs.NamesH} {w : Bool} (hok : touchOk jd h h')
@@ -190,7 +217,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
   subst jdb cdb msb Ddb
-  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
+  obtain ⟨hgone, hL, hmt, -, -, -, hW, hmk⟩ := hp
   icases (DirCl.own_setTouch jd _ cd0 h).1 $$ Hcdb with ⟨Hn, Hrest⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
@@ -205,7 +232,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
     · iframe Hn Hrest
     have hp' : dataGoneTie jd (cd0.setTouch h) ms n d ∧ dataLeftHA jd (cd0.setTouch h) ms n blank ∧
         dataMsTie jd (cd0.setTouch h) ms ∧ (w = true → dataWinH jd (cd0.setTouch h) ms n) := ⟨hgone, hL, hmt, hW⟩
-    ihave Hbody := Hback $$ %(cd0.setTouch h) %ms %hp' Hcd Hsr Hdr2 Hdbf Hsnaps
+    ihave Hbody := Hback $$ %(cd0.setTouch h) %ms %hp' %hmk Hcd Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
     try dsimp only
@@ -223,7 +250,8 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
     · iframe Hn Hrest
     ihave Hdbf := dataDbFirstF_cd w c g blank jd (cd0.setTouch h) (cd0.setTouch (hn o)) ms n Dd
       (fun _ => dataWinK_stepD hok) $$ Hdbf
-    ihave Hbody := Hback $$ %(cd0.setTouch (hn o)) %ms %hp' Hcd Hsr Hdr2 Hdbf Hsnaps
+    ihave Hbody := Hback $$ %(cd0.setTouch (hn o)) %ms %hp' %(fun hw hs => dataTouchD_mkdur hok (hmk hw hs))
+      Hcd Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
     try dsimp only
@@ -243,11 +271,11 @@ theorem dataFirstFacts (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (J
   icases dataFirst_open c cl g d x $$ Hb Hdr with
     ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
-  obtain ⟨hgone, hL, hmt, hR, hcl, hlen, hW⟩ := hp
+  obtain ⟨hgone, hL, hmt, hR, hcl, hlen, hW, hmk⟩ := hp
   have hp' : dataGoneTie jdb cdb msb n d ∧ dataLeftHA jdb cdb msb n blank ∧ dataMsTie jdb cdb msb ∧
       (w = true → dataWinH jdb cdb msb n) :=
     ⟨hgone, hL, hmt, hW⟩
-  ihave Hbody := Hback $$ %cdb %msb %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
+  ihave Hbody := Hback $$ %cdb %msb %hp' %hmk Hcdb Hsr Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro
   iframe Hnc Hvw Hdr

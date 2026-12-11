@@ -271,7 +271,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
     iexact Hdr
-  obtain ⟨hft, hgone⟩ := htie
+  obtain ⟨hft, hgone, hmk⟩ := htie
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
   · iframe Hsp Hsnaps
@@ -357,7 +357,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isimp only [dataBodyAt]
       ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, b, false
-      isplitr; · ipureintro; exact ⟨hft, hgone⟩
+      isplitr; · ipureintro; exact ⟨hft, hgone, hmk⟩
       iframe Hfr
       isplitl [HKL Hwt]
       · iunfold dataFirstLife
@@ -436,6 +436,19 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
         subst hoc
         have := hgone K (fun c hc y e E hm hy => hK c hc y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_left n n'))) hg
         simpa only [dStep, Option.getD_some] using this
+    -- ((b′)) the made directories' names durable, at the open's history and bound
+    have hmk' : dataMkDur jd cd (some (jm, cm, some (J, crOutHA J h0 oc))) (max n n') := by
+      intro K hK jm0 cm0 js0 hs0 he
+      simp only [Option.some.injEq, Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+      refine hmk rfl rfl K (fun c hc y e E hm hy => ?_) jm cm J h0 rfl
+      simp only [dataHs, List.mem_append, List.mem_singleton] at hc
+      have hy' := Nat.lt_of_lt_of_le hy (Nat.le_max_left n n')
+      rcases hc with (hc | hc) | hc
+      · exact hK c (by simp [dataHs, hc]) y e E hm hy'
+      · exact hK c (by simp [dataHs, hc]) y e E hm hy'
+      · rw [hc] at hm
+        exact hK _ (by simp [dataHs]) y e E (crOutHA_ents J h0 oc _ hm) hy'
     ihave Hcn' : iprop(osCommitLb (max n n')) $$ [Hcn]
     · rcases Nat.le_total n n' with hle | hle
       · rw [Nat.max_eq_right hle]; iexact Hcl
@@ -455,7 +468,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
         freshStep b, xf
       isplitr
       · ipureintro
-        refine ⟨⟨by simp only [dStep, hD0], .inl ⟨hpend, rfl⟩⟩, hgone', freshTie_step cl.C d b hpend hfr, ?_, ?_,
+        refine ⟨⟨by simp only [dStep, hD0], .inl ⟨hpend, rfl⟩⟩, hgone', hmk', freshTie_step cl.C d b hpend hfr, ?_, ?_,
           hxf.1⟩
         · rw [hxf.1]; exact Nat.zero_le _
         · rw [hxf.1]; exact Nat.zero_le _

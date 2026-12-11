@@ -1114,7 +1114,7 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.at N.γkb) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.at N.γkb) n.g -∗
       nodeCrashTok C.γ.cl id x ={⊤}=∗
-      ∃ γm' : GName, compDiskF C cfg id P L' ∗ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
+      ∃ γm' : GName, compDiskF C cfg id P L' ∗ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
   obtain ⟨hdd, hwa, hR', hgeo, hγbn, hγpn⟩ := hN
@@ -1152,9 +1152,13 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
   -- the data body before the birth
   icases dataBodyAt_unbornPh N.c (P.cl.at N.γkb) n.g d ph (1 : Qp).half b $$ Hdf Hbody with ⟨%hph3, Hdf, Hbody⟩
   icases (and_intro (dataBodyAt_unbornRw N.c (P.cl.at N.γkb) n.g d ph hph3) .rfl) $$ Hbody with ⟨%hrwN, Hbody⟩
-  ihave Hui : Perennial.EtcdGrove.Robust.dataUnbornIn n.g ph $$ [Hunb]
+  -- raft's initial state and the snapshot map's part (S1, d26b 2026-12-11: the map goes to the store's crash)
+  icases compX_unborn_unlent C id N.c n.g n.γrl $$ [Hun Hrl] with ⟨-, Hrs, %γd, %hsl2, Hm⟩
+  · iframe Hun Hrl
+  obtain rfl : γd = N.c.γd := Option.some.inj (hsl2.symm.trans hsl)
+  ihave Hui : Perennial.EtcdGrove.Robust.dataUnbornIn N.c n.g ph $$ [Hunb Hm]
   · rcases hph3 with rfl | rfl | rfl <;>
-      (simp only [Perennial.EtcdGrove.Robust.dataUnbornIn]; rw [hγbn]; iexact Hunb)
+      (simp only [Perennial.EtcdGrove.Robust.dataUnbornIn]; rw [hγbn]; iframe Hunb Hm)
   -- the credits
   icases (lc_split (n := 1) (m := 2)).1 $$ Hlc with ⟨Hc1, Hl2⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hc2, Hc3⟩
@@ -1284,23 +1288,11 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
     · iexact Hf2
   -- raft's vacancy
   imod nodeCrash (GF := etcdDistGF) C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hnv
-  -- raft's initial state and the snapshot map
-  icases compX_unborn_unlent C id N.c n.g n.γrl $$ [Hun Hrl] with ⟨-, Hrs, %γd, %hsl2, Hm⟩
-  · iframe Hun Hrl
-  obtain rfl : γd = N.c.γd := Option.some.inj (hsl2.symm.trans hsl)
-  ihave Hmap : iprop(ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit)) $$ [Hm Huo]
-  · icases Hm with (Hm | ⟨%γk, #Hpin⟩)
-    · iexact Hm
-    · rcases hph3 with rfl | rfl | rfl <;>
-        (isimp only [Perennial.EtcdGrove.Robust.dataUnbornOut] at Huo
-         icases Huo with ⟨-, Hw⟩
-         ispecialize Hw $$ %γk Hpin
-         iexact Hw)
   -- a fresh registry
   imod ghost_map_alloc_empty (GF := etcdDistGF) (K := Loc) (V := MemStorNamesRec) with ⟨%γm', Hreg⟩
   imodintro
   iexists γm'
-  isplitr [Hreg Hrs Hnv Hmap]
+  isplitr [Hreg Hrs Hnv]
   · iunfold compDiskF
     iexists N, { h.toWalA with W := W' }, w', d', k', b'
     isplitr
@@ -1326,13 +1318,9 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
       iexact Hak
     iunfold compDdRow at Hddr
     iexact Hddr
-  · iunfold slotProtoF
+  · iunfold compProtoF
     isplitl [Hrs]; · iexact Hrs
     isplitl [Hnv]; · iexact Hnv
-    isplitl [Hmap]
-    · iexists N.c.γd
-      isplitr; · ipureintro; exact hsl
-      iexact Hmap
     iexact Hreg
 
 /-- **`I_comp_crash`'s not-born case with the WAL store fresh** (U-F, slot arm (iii): raft never started, the WAL not
@@ -1387,7 +1375,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.at N.γkb) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.at N.γkb) n.g -∗
       nodeCrashTok C.γ.cl id x ={⊤}=∗
-      ∃ γm' : GName, compDiskF C cfg id P L' ∗ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
+      ∃ γm' : GName, compDiskF C cfg id P L' ∗ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
   obtain ⟨hdd, hwa, hR', hgeo, hγbn, hγpn⟩ := hN

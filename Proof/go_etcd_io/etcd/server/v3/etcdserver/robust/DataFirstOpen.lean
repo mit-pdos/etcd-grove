@@ -391,7 +391,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
     iexact Hdr
-  obtain ⟨hft, hgone⟩ := htie
+  obtain ⟨hft, hgone, hmk⟩ := htie
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
   · iframe Hsp Hsnaps
@@ -478,7 +478,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       isimp only [dataBodyAt]
       ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, D0, b, false
-      isplitr; · ipureintro; exact ⟨hft, hgone⟩
+      isplitr; · ipureintro; exact ⟨hft, hgone, hmk⟩
       iframe Hfr
       isplitl [HKc Hwt]
       · iunfold dataFirstLife
@@ -567,7 +567,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), max n n', D0, i0, D0, D0, b, xf
         isplitr
         · ipureintro
-          refine ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, ?_, hfr, ?_, ?_, hxf.1⟩
+          refine ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, ?_, dataMkDur_mono (Nat.le_max_left n n') (hmk rfl rfl), hfr, ?_, ?_, hxf.1⟩
           · intro K hK hg
             exact hgone K (fun c hc y e E hm hy => hK c hc y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_left n n'))) hg
           · rw [hxf.1]; exact Nat.zero_le _
