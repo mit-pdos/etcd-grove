@@ -277,12 +277,12 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
-  obtain ⟨-, -, Hcrh, Hhr, -, Hcm⟩ := Hho0
+  obtain ⟨⟨-, -, Hcrh, Hhr, -, Hcm⟩, -⟩ := Hho0
   icases Hraft with (⟨HrS, Hpend⟩ | ⟨-, Htk'⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
   -- the WAL's crash, with the history borrowed
-  imod Hwal $$ %Hs %n Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
+  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
