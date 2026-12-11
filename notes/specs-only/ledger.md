@@ -32784,3 +32784,46 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   with `wp_StartL` or after it.
 - **Decision:** posted by the d4-hSC lead (#92, from the swap helper's phase 1); E OK (#92 7615765770); the `Laws.newServer`
   amendment and `hStartL_tmp` disclosed and corrected by the lead (#92 7616046560).
+
+### 2026-12-11 #92 S2: compK's `.crashed` start is lent; `srvBuiltSK` at the start kind
+- **Spec:** `compK` (robust/RestartComp.lean) and `CompPKArgs` (robust/CompThmALinked.lean), `MemberDir.srvBuiltSK`
+  (etcdserver/MemberDirLent.lean), `NewServer.specCaseComp` (robust/RestartComp.lean).
+- **Defect:** `compK`'s restart (`.crashed`) is a plain start: `specCaseComp`'s post there holds `srvStop.keep`, which needs
+  all of `srvRestartDirs`, and the plain built part. A crash-mode restart's code holds only its halves (`bootOkRK (some
+  i0)`'s path half), so `hSC` is not provable at today's `compK`; and `srvBuiltSK (some _)` is at the first start's
+  point (`at₀ = 0`), false at a restart.
+- **Evidence:** Go's restart opens the backend and the WAL of the crashed image (etcd ffcd2bf6
+  server/etcdserver/bootstrap.go:322-354, :670-676); P10's lent mode (`srvBuiltRCL (some L)`, `srvStop.keepL … RD`) is
+  the crash-mode form. A spec gap, not an etcd bug.
+- **Change:** `compK` and `CompPKArgs` gain `RDr : IProp GF`, the restart image's directory row, and `lent ds := match
+  ds, Ln with | .fresh _, some L => some L.RD | .crashed _, _ => some RDr | _, _ => none`. (#92 7616046560 item 2(c),
+  E OK 7616101108) the `.crashed` dir's vacancy is at the keep slot's arm at a lent custody, as `.fresh`'s: `match Ln
+  with | none => ∃ x, nodeVacantA γ.cl id x | some L => ∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x`. `srvBuiltSK` takes the
+  start kind `fr : Bool` after `lent` (`specCaseComp` passes `ds matches .fresh _`): `none, _` `srvBuiltS` (unchanged);
+  `some _, true` the first start's (unchanged); `some RD, false` `∃ Tk, srvBuiltRCL (some ⟨RD, Tk⟩) (.on γa) srv γA ci TM
+  E ρ ρ.rd (srvErM ρ E₀ 0 0 (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk)) γrn b 0 at₀ 0 (startKV ρ.rd.kv A')
+  N LW`. Polarity: `specCaseComp`'s post at `.crashed` weaker (`keepL RDr`), so `hSC` is easier; its consumer
+  `newServerR_of_specCaseComp` builds `memberBuiltLK … (some ⟨RDr, Tk⟩)` (`srvStop.slot_introL`), at the swap's `Pm :=
+  True`. No axiom or opaque mentions `compK`, `srvBuiltSK`, `srvKeepK` or `specCaseComp`.
+- **Decision:** posted by the d4-hSC lead (#92 7615400544); E OK (#92 7615424385); 2(c) E OK (#92 7616101108).
+
+### 2026-12-11 #92 S3: the restart's re-key from the image certificate (`KBrekeyF`)
+- **Spec:** `DataClF` (robust/CompRealize.lean: `RK`, `KBrekeyI`), `compRestD`/`compRestI` (robust/CompRealize.lean),
+  `memBootR.law` (robust/RestartComp.lean), `compKBRowsPre.law` (robust/CompLaws.lean), `compK`'s `.crashed` dir.
+- **Defect:** a re-key from the floors alone is false at the witness: arm (I) of `srvKBF` needs `□ bkImgAny` at the new
+  key's names, which holds `srvRLogLb ρ.rd.raft A` and `rkCert` (BackendImage.lean:65-77); for a fresh ρ with `A ≠ []`
+  neither the payload nor a floor gives it. The old `RK` asked for more than a restart has (the γm/γf/νk authorities).
+- **Evidence:** Go's restart backend open reads the db (etcd ffcd2bf6 server/etcdserver/bootstrap.go:322-354); Save and
+  apply run concurrently (bootstrap.go:80-88), so a restart payload can be in arm (B) (boot data). A spec gap in our D28
+  (1)/M4 texts, not an etcd bug.
+- **Change:** (1) `DataClF.Img : SrvRaft → ReqNames → backend.Data → IProp GF` (persistent) and `KBrekeyF : ∀ γ γr ρ q p D,
+  KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗ monoNatAuthOwn p 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p) D D` in place of
+  `RK`/`KBrekeyI` (witness: `Img := bkImgAny`, `kbRun_rekeyF`); `RK`, `KBrekeyI`, `srvRK`, `kbRun_rekeyI` and the M4 row of
+  `notes/hsc-laws.md` deleted. (2) `compRestD`/`compRestI` carry `rkCert C.γ.cl (metaRaftTermOf D) ∗ ⌜bkTermRow A D⌝`; a
+  lemma gives `compRestIAt … ρo ⊢ □ bkImgAny {C.γ with reg := γm} ρo D`; `compKBRowsPre.law`'s conclusion stronger (its
+  witness still discharges; `compKBRows.law` stays tracked as false, finding 10). (3) `compRestIAt C id γm ρo σ D S`,
+  `compRestI := ∃ ρo, compRestIAt …`; `memBootR.law`'s input at `n.ρo`. (4) `compK`'s `.crashed` dir gains `monoNatLbOwn
+  n.γq (idx w.D) ∗ monoNatAuthOwn n.γpf 1 0`. The P15 key change (5 names, `γph`; `dataRekeyAt` from `KBrekeyF ∗ Ph κn`)
+  is another helper's, adapted when it lands. No axiom mentions `DataClF`, `RK`, `compRestI`, `memBootR` or `compK`.
+- **Decision:** posted by the d4-hSC lead (#92 7615524844); E OK, all four parts (#92 7615536705); the arm-(B) image at
+  index 0 to be confirmed in P-Rows before relied on.
