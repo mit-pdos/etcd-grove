@@ -32111,6 +32111,27 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   real in Go (a crash between `IsDirWriteable`'s write and remove). *Change:* that arm carries the `touchLeft`s,
   `dataBootF` keeps them, and `hFd` becomes the identity. It lands with P15 (ii), on btfs (`DataRep`/`DataBootF`).
   *Evidence:* #92 7608707362. *Decision:* E, #92 7608713869. Not applied on this branch.
+- **P24′ (a) `KB0 : ⊢ KBc ∅ ∅` withdrawn (false).** *Defect:* under any exclusive `KBnone`, the payload at `∅` holds
+  an exclusive half: the lineage's pin (`kbRunC γ ∅ ∅ = ∃ k, ghostVar γ ½ k.γc ∗ srvKBF k ∅ ∅`), or the attempt record
+  of the posted (c). So `KBc ∅ ∅` is not free, and `KB0` is false at every such client (and at D15's countermodel's
+  repair). *Evidence:* #92 7609184092 (the check); lean's `DataCl.KBown`/`KBdrop` (`dataKBLeft`'s empty arm holds
+  `cl.KBown`, DataRep.lean). *Change:* none (never applied). *Decision:* lead, #92 7609184092.
+- **P24′ (c)/(d) superseded by robust-kbnone** (landed, abbc7aaf51): the per-attempt record `(e, created)` at `γe` is
+  not built. lean's design is the data client as a family over a lineage (`DataClF`, `CompN.γkb`), its witness
+  `kbRunClF` (a member-wide pin over the run's `wal.Create` one-shot `γc`), `KBreset` at `wal.Discard`
+  (bootstrap.go:93-96) giving `KBnone` back, and `hKBnone`/`hUnsCarry` proved. What remains of (α): no `DataClF` law
+  turns `KBnone γ` into `KBshot γ` (`kbRun_shoot` is the witness's, unused), so nothing produces `phaseTie`'s
+  `walCreated ∗ KBs` disjunct at `Create`'s end; proposed `KBshoot : ∀ γ, KBnone γ ==∗ KBshot γ` (held for E).
+  (b) needs no change (the `sd = srvSnapSd γd γf` tie is per run `k`, inside `srvKB`'s image arm).
+  *Evidence:* #92 re-scope report (lead's post after 7609184092). *Decision:* pending E.
+- **D28.** *Defect:* `DataClF.IC : Data → Data → IProp` is not indexed by the lineage, while the payload
+  `kbRunC γ Dl Dc = ∃ k, ghostVar γ ½ k.γc ∗ srvKBF k Dl Dc` pins only the run's `γc`: the run `k` is existential. The
+  first open needs `kbStepI cl.KBc cl.IC` (DataFirstOpen.lean:620), and the member's certificate `srvICKF k` names the
+  run's `k.γ`, `k.ρo`, `k.γq` (`bkImgAny k.γ k.ρo S`, `monoNatLbOwn k.γq`), so no single `IC` agrees with the payload's
+  `k`. *Proposed change:* `IC` (and `Out`) indexed by the lineage, and the pin over the run's names (not only `γc`), so
+  `IC γ Dn S` can name them; or the names `γ`, `ρo`, `γq` member-wide. Spec/proof gap, not an etcd bug (Go's commit
+  certificates are per open of one file). *Evidence:* KBnoneWitness.lean (`kbRunC`, `kbRunClF`'s `IC := IC`, the
+  caller's); BackendKeep.lean (`srvICK`, `srvICKF`). *Decision:* pending E.
 ## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
 
 - **Specs.**
