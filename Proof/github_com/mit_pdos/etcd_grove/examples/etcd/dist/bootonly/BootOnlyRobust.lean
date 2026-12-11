@@ -1,30 +1,37 @@
 /- Lean-first (no Rocq counterpart).
 
-# `etcd/dist/bootonly`: the boot-only start over the member-disk facade (#92 M3)
+# `etcd/dist/bootonly`: the boot-only crash statement's proof (#92 M3)
 
 The skeleton of `etcd_robust` over the member-disk facade: every member runs `server.MainBootOnly` (`bootOnlyProg`,
-`BootOnlyDefs.lean`) on a machine that may crash and restart, through a generic realization of the facade.
+`Spec/.../dist/bootonly/BootOnlyDefs.lean`) on a machine that may crash and restart, through a generic realization of the facade.
+`etcd_bootonly_robust.spec` (`Spec/.../dist/bootonly/TopLevelRobustness.lean`) is proved from theorem A's open laws
+but `Serve` (`BootOnlyOpenLaws`), a hypothesis; no `sorry` (`#print axioms etcd_bootonly_robust_of_laws`: the
+trust-boundary axioms only, 2026-12-09).
 
-These are ordinary theorems, not a top-level robustness statement: they rest on theorem A's open laws but `Serve`
-(`BootOnlyOpenLaws`), on the `sorry`s of the facade's realization (`SCAFFOLD.md`), and take the deployment class
-(`Hd`, `Hcls`) as premises. The top-level statement `etcd_bootonly_robust` (`Spec/.../bootonly/TopLevelRobustness.lean`)
-is held (coordinator-E, #84): `MainBootOnly` is to check `WellFormed` and the class in Go instead of taking them as
-premises; it comes with that change.
+Named `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`, while it rests on that hypothesis: `etc/proof_roots.py`
+takes every `Proof/**/TopLevelRobustness.lean` as a root of the trust-base report. Renamed when it is discharged.
 
 - `member_bootonly_R`: `member_crash_boot_R` (`ThmA.lean`) for `bootOnlyProg`: the same generation slot, (2) `boot`
   and (4) `newServer` at the `NewServer` step, the same crash handler ((3) and (5)); the run is `MainBootOnly`'s, which
   returns after `NewServer` (its built server dropped), so no `Start`, no peer listener, no `Serve`.
 - `clusterStartBootOnly_R`, `etcdBootOnly_R`: `clusterStartDCC_R` and `etcdBootCOff_R` for `bootServers` and no stable
-  machine, **over every realization `I` with `MemberDiskI.Laws`**.
+  machine, **over every realization `I` with `MemberDiskI.Laws`**, on a deployment of theorem A's class (`Hd`, `Hcls`,
+  as `etcdBootCOff_R`).
+- `bootOnlyBadWp`: on any other deployment, `MainBootOnly` returns at its Go checks (`deployment.WellFormed`,
+  `server.bootOnlyClass`), before using a file or the network.
 - `etcdBootOnly_viaSlot`: `etcdBootOnly_R` at today's slot, closed by `I_slot_laws`. The component realization
   (`I_comp`, `I_comp_laws`) is to close it later instead.
+- `etcd_bootonly_robust_of_laws`: the statement, by the deployment's case (as `etcd_safe_of_boot`): of the class over
+  `etcdBootOnly_viaSlot`, otherwise over `bootOnlyBadWp`; then `robust_of_dist_crash_adequacy_etcdNet` and
+  `etcdNetExts_robust_stall`. The statement has no premise on the deployment: `Hd` and `Hcls` come from the Go checks.
 
 Listed in `etc/tier-linking.txt` (it applies `ThmA`'s and `SlotRealize`'s linking theorems and linked callees).
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyDefs
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.bootOnlyClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExtsCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
@@ -144,7 +151,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
       · iPkgInit
       (try wp_auto)
-      -- `deployment.WellFormed(d) != nil || i < 0 || i >= len(d.Members)`: false
+      -- `deployment.WellFormed(d) != nil`: false
       wp_apply (wp_WellFormed v d Hfips) $$ [] as %err %Herr
       · iframe #
       cases err with
@@ -165,6 +172,18 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       ihave %Hsl := ownSlice_len $$ Hmem
       have hsl := Hsl.1
       rw [List.length_map] at hsl
+      repeat' (first
+        | wp_if_destruct
+        | wp_auto)
+      -- `!bootOnlyClass(d)`: return (the class holds here, `Hcls`, but the run needs only the call's spec)
+      wp_apply (server.bootOnlyClass.wp_proof v d) $$ [] as %bcl -
+      · iexact Hrepr'
+      cases bcl
+      · simp only [Bool.not_false]
+        (try wp_auto)
+        iapply HΦ; itrivial
+      simp only [Bool.not_true]
+      -- `i < 0 || i >= len(d.Members)`: false
       repeat' (first
         | wp_if_destruct
         | wp_auto)
@@ -525,6 +544,69 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
   · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
     iempintro
 
+/-- **A member's boot-only program on a deployment the program refuses** (outside `etcd_bootonly_robust`'s proof of
+the class): from no package initialized and the main thread's token, under any ghost state over the statement's local
+context, `MainBootOnly` checks `deployment.WellFormed` (`wp_WellFormed`: `nil` only for a well-formed deployment) and
+then `bootOnlyClass` (`true` only in the class) and returns at the first that fails, before using a file or the
+network (as `serverBadWp` for `MainDeployment`). -/
+theorem bootOnlyBadWp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [srv_sem : server.Assumptions]
+    (d : Deployment)
+    (Hbad : ¬ (d.WellFormed ∧ (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)))
+    (Hfips : crypto.fips140.GodebugFips140Off) (k : Nat)
+    [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
+    (hL : L.goose_go_local_context = lctx)
+    (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
+      WP (bootOnlyProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  try simp only at hL
+  subst hL
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
+  iintro Hgs Htok
+  imod (prometheus.regKeys_alloc (GF := etcdDistGF) server.regQs server_regQsOk) with ⟨%γreg, Hregs⟩
+  letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
+  ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) server.regQs $$ Hregs
+  ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
+  imodintro
+  unfold bootOnlyProg
+  wp_apply (server.wp_initialize' Hfips hE _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  · iframe
+  wp_bind (deploymentLit d)
+  iapply wp_deploymentLit
+  iintro %v #Hrepr
+  -- `MainBootOnly(d, k)`
+  wp_func_call
+  wp_call
+  try wp_auto
+  wp_apply (wp_WellFormed v d Hfips) $$ [] as %err %Herr
+  · iframe #
+  cases err with
+  | ok ei =>
+    -- `deployment.WellFormed(d) != nil`: return
+    have hne : interface.ok ei ≠ interface.nil := fun h => by cases h
+    repeat' (first
+      | (ipureintro; rfl)
+      | (wp_if_destruct <;> try (exfalso; exact hne (by simpa using Hif)))
+      | wp_auto)
+  | nil =>
+    have Hd := Herr rfl
+    repeat' (first
+      | wp_if_destruct
+      | wp_auto)
+    -- `!bootOnlyClass(d)`: return, since `d` is well formed and so outside the class
+    wp_apply (server.bootOnlyClass.wp_proof v d) $$ [] as %bcl %Hbcl
+    · iexact Hrepr
+    cases bcl
+    · simp only [Bool.not_false]
+      repeat' (first
+        | (ipureintro; rfl)
+        | wp_if_destruct
+        | wp_auto)
+    · exact absurd ⟨Hd, Hbcl rfl⟩ Hbad
+
 end crash
 
 /-! ## Closed over today's slot (`I_slot`, `I_slot_laws`), at theorem A's open laws -/
@@ -638,6 +720,70 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
 end bridge
 
 end Robust
+
+/-! ## The statement -/
+
+section top
+
+open Robustness
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock etcdFsSemOk
+
+/-- **`etcd_bootonly_robust`, from theorem A's open laws but `Serve`** (`BootOnlyOpenLaws`): by the crash adequacy
+`robust_of_dist_crash_adequacy_etcdNet` at D4b's issue record (`etcdNetExtsStall`, the thread bound `etcdThreads`,
+every receipt bound up to `etcdSteps`, no stable machine), then `etcdNetExts_robust_stall` to
+`RobustWithAssumption etcdEnvAssumption` over the real extensions; each member's `FsInit` from its `ServerStart`. As
+`etcd_safe_of_boot`, by the deployment's case, which `MainBootOnly` checks in Go:
+- well formed and of theorem A's class: at its addresses, over `etcdBootOnly_viaSlot`;
+- otherwise: at no address, each member's program returning in every generation (`bootOnlyBadWp`,
+  `crashBootBad_of_wp`).
+Renamed to `TopLevelRobustness.lean` (`theorem etcd_bootonly_robust`) once its hypothesis is discharged
+(`SCAFFOLD.md`). -/
+theorem etcd_bootonly_robust_of_laws (hL : Robust.BootOnlyOpenLaws) : etcd_bootonly_robust.spec := by
+  intro _ _ _ _ _ d boot Hbf Henv σs g Hσs HEnv Hbinlog Hfips
+  refine etcdNetExts_robust_stall ?_
+  have Hfs : ∀ m, m ∈ bootServers d σs ++ ([] : List (Expr × state)) →
+      Fs.FsInit (extLocal Fs.fsExt m.2.world) := by
+    intro m hm
+    simp only [List.append_nil, bootServers, List.mem_mapIdx] at hm
+    obtain ⟨i, hi, rfl⟩ := hm
+    have hi' : i < d.members.length := Hσs.1 ▸ hi
+    exact (Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
+      ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)).1
+  by_cases Hgood : d.WellFormed ∧ (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+  · exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
+      (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) Hgood.1.addrs.1 Hgood.1.addrs.2 Hfs
+      (fun _ hb => Robust.etcdBootOnly_viaSlot hL d Hgood.1 Hgood.2 boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb)
+  · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
+      (bootServers d σs) [] g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) Hfs
+      (fun _ hb => ?_)
+    iintro -
+    imodintro
+    iexists (fun _ (L : GooseLocalGS etcdDistGF) => ownGoState (hG := L.goose_go_stateGS) ∅),
+      (fun _ => (iprop(True) : IProp etcdDistGF))
+    isplitr
+    · ipureintro
+      intro i m hm
+      simp only [bootServers, List.getElem?_mapIdx] at hm
+      obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp hm
+      have hbl := Hbinlog σ (List.mem_of_getElem? hσ)
+      exact crashBootBad_of_wp _ _
+        (fun L hL hE => bootOnlyBadWp d Hgood Hfips i L hL ((congrFun hE _).trans hbl))
+    isplitr
+    · ipureintro
+      intro j m hm
+      simp at hm
+    isplitl
+    · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => by
+        iintro - %L %_ %_ - Hgs
+        imodintro
+        iexact Hgs))
+      iempintro
+    · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
+      iempintro
+
+end top
 
 end etcd_dist
 end EtcdGrove

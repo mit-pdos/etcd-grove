@@ -4283,13 +4283,22 @@ and `ExponentialBuckets` specs); its untranslated `init` function, which the tru
     [(x, 'hist') for x in ['snapMarshallingSec', 'snapSaveSec', 'snapFsyncSec', 'snapDBSaveSec',
                            'snapDBFsyncSec']]), ['ErrNoDBSnapshot'])
 SPECIAL['go_etcd_io.etcd.server.v3.storage'] = _more_metrics(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (`quota.go`, 2026-11-19; until then untranslated, `opaqueInitsOk`): the
-gauge `quotaBackendBytes` (over prometheus's `NewGauge` spec) and the strings `DefaultQuotaSize` and
-`maxQuotaSize` (`humanize.Bytes` of the constant quotas, over its spec); and its untranslated `init`
-function, which the trust-boundary axiom `initFuncsOk` says returns.''',
+    doc='''Its fact (`quotaInit`, `etcdserver/apply/Base.lean`; #89 step 9, 2026-12-10, `True` until then):
+what `NewBackendQuota` reads of `quota.go`'s variables, the gauge `quotaBackendBytes` (read-only, its `Set`
+returns), the strings `DefaultQuotaSize` and `maxQuotaSize` (read-only) and the `sync.Once`
+`quotaLogOnce` (Perennial's `isOnce`, from `sync.init_Once` on the zero `Once`). Its initializer
+initializes its imports, allocates its variables and runs their translated initializers (`quota.go`,
+2026-11-19; until then untranslated, `opaqueInitsOk`): the gauge `quotaBackendBytes` (over prometheus's
+`NewGauge` spec) and the strings `DefaultQuotaSize` and `maxQuotaSize` (`humanize.Bytes` of the constant
+quotas, over its spec), and (#89 step 1, 2026-12-10) the zero `sync.Once` `quotaLogOnce`; and its
+translated `init` function (`prometheus.MustRegister` of the gauge).''',
     imports=['Proof.github_com.dustin.go_humanize.Bytes'],
-    alloc_types={'DefaultQuotaSize': 'GoString', 'maxQuotaSize': 'GoString'},
+    finish=['ipersist HquotaBackendBytes', 'ipersist HDefaultQuotaSize', 'ipersist HmaxQuotaSize',
+            'imod (_root_.Perennial.sync.init_Once _ iprop(True) iprop(True) ⊤) $$ [HquotaLogOnce] with #HOnce',
+            '· iframe'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold go_etcd_io.etcd.server.v3.storage.quotaInit', 'iframe #'],
+    alloc_types={'DefaultQuotaSize': 'GoString', 'maxQuotaSize': 'GoString',
+                 'quotaLogOnce': '_root_.Perennial.sync.Once'},
     before={x: ['try wp_auto',
                 f'wp_apply EtcdGrove.go_humanize.Bytes.wp_proof $$ {{Hd:github_com.dustin.go_humanize}} as %s{x} -',
                 'try wp_auto'] for x in ['DefaultQuotaSize', 'maxQuotaSize']}),
@@ -5010,7 +5019,7 @@ zapcore's fact), `_globalS = _globalL.Sugar()` (a copy of the logger) and the in
         '  iexists _',
         '  iframe',
         '  ipureintro',
-        '  exact ⟨rfl, rfl, rfl, rfl, rfl, dc, rfl⟩',
+        '  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, dc, rfl⟩',
         '',
         '/-- (prove-initleft) `l.Sugar()` on a `Logger`: a copy of it (`clone`), its caller skip plus 2. -/',
         'theorem EtcdGrove.zap_wp_Sugar_init (l : Loc) (v : _root_.Perennial.go_uber_org.zap.Logger) :',

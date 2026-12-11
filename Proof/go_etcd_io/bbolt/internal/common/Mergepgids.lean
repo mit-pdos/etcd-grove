@@ -2,6 +2,7 @@ module
 public import Spec.go_etcd_io.bbolt.internal.common.Mergepgids
 public import Proof.go_etcd_io.bbolt.internal.common.SliceLemmas
 public import Perennial.Proof.sort
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -211,10 +212,10 @@ theorem Mergepgids.wp_proof : Mergepgids.spec (GF := GF) (hG := hG) := by
   have hnlen : sint.nat n ≤ ls.length := by rw [HLl.1]; word
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, Hn0, by word⟩)]
   icases (ownSlice_split_all n L qL ls ⟨Hn0, hnle⟩).1 $$ HL with ⟨HL1, HL2⟩
-  icases (ownSlice_split (k + n) dst _ junk k (a.len + b.len) ⟨Hk, by word, by word⟩).1 $$ Hjunk
+  icases (ownSlice_split (k + n) dst _ junk k (a.len + b.len) ⟨Hk, by word, by (clear_props_except [HLl, HMl, Hal, Hbl, Hdl, Hlen, Hsum, hnle]; word)⟩).1 $$ Hjunk
     with ⟨Hj1, Hj2⟩
   wp_apply wp_slice_append_prefix dst k ms _ (slice.slice L w64 (W64 0) n) _ qL n
-    (bbolt_slice_prefix_len L n) Hk (by word) $$ [HM Hj1 HL1] as ⟨HM, HL1⟩
+    (bbolt_slice_prefix_len L n) Hk (by (clear_props_except [HLl, HMl, Hdl, Hdwf, Hlen, Hsum, hnle]; word)) $$ [HM Hj1 HL1] as ⟨HM, HL1⟩
   · iframe
   have Hstep := merge_step (sint.nat n) Hms Hls Hfs Hle hh0 hbelow
   wp_if_destruct
@@ -225,18 +226,18 @@ theorem Mergepgids.wp_proof : Mergepgids.spec (GF := GF) (hG := hG) := by
     wp_for_post
     have hNe : a.len + b.len = k + n + F.len := by word
     rw [hNe]
-    wp_apply wp_slice_append_prefix dst (k + n) (ms ++ ls) _ F fs qF F.len rfl (by word)
-      (by word) $$ [HM Hj2 HF] as ⟨HM, HF⟩
+    wp_apply wp_slice_append_prefix dst (k + n) (ms ++ ls) _ F fs qF F.len rfl (by (clear_props_except [HLl, HMl, Hdl, Hlen, Hn0, Hsum, hnle]; word))
+      (by (clear_props_except [HFl, HLl, HMl, Hdl, Hdwf, Hlen, Hsum, hnle]; word)) $$ [HM Hj2 HF] as ⟨HM, HF⟩
     · iframe
     ihave HL := (ownSlice_split_all n L qL ls ⟨Hn0, hnle⟩).2 $$ [HL1 HL2]
     · rw [hnL, List.take_length, List.drop_length]; iframe
     ihave Hab := Hback $$ HL HF
     ihave Hd := ownSlice_combine (k + n + F.len) dst _ (ms ++ ls ++ fs) _ (W64 0) dst.len
-      ⟨by simp only [List.length_append]; word, by decide, by word, by word⟩ $$ HM Hdst2
+      ⟨by simp only [List.length_append]; (clear_props_except [HFl, HLl, HMl, Hdl, Hif, Hlen, Hsum, hnle]; word), by decide, by (clear_props_except [HFl, HLl, HMl, Hdl, Hlen, Hn0, Hsum, hnle]; word), by (clear_props_except [HFl, HLl, HMl, Hdl, Hlen, Hsum, hnle]; word)⟩ $$ HM Hdst2
     ihave Hd := ownSlice_trivial_slice_2 $$ Hd
     ispecialize HΦ $$ %(ms ++ ls ++ fs)
     have hd : sint.nat (k + n + F.len) = xs.length + ys.length := by
-      rw [← hNe, Hal.1, Hbl.1]; word
+      rw [← hNe, Hal.1, Hbl.1]; (clear_props_except [Hal, Hbl, Hdl, Hlen]; word)
     rw [hd]
     iapply HΦ
     iframe

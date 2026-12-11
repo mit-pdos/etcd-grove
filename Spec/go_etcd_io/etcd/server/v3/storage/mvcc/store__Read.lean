@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ReadCbC
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnSteps
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnBare
 
 @[expose] public section
 
@@ -61,6 +62,23 @@ abbrev mvcc.store.Read.spec : Prop :=
         ownToks γ.revs m ∗ mvcc.crevLb γ.idx crev ∗ mvcc.crevPermAt γ crev ∗ mvcc.certOk γ log ∗
         ⌜log₀ <+: log ∧ log.length + m + 3 ≤ 2 ^ 63 ∧ c ≤ crev⌝ ∗ mvcc.logLent γ.idx oa ∗
         ⌜∀ q L, oa = some (q, L) → log = L⌝ ∗ F log crev }}
+
+/-- **`s.Read(mode, trace)` lock-only** (M6b-1, 2026-12-10; `TxnBare.lean`): `Rev()`/`FirstRev()` with the
+`Rev` right. The caller brings a slot of each of the store's two locks (`revSlot`, under a later: a
+thread pool's loan) and its thread's level-`0` token, which the backend's lock-only read (`bareRdC`, in
+`SharedBufReadTxMode`: `mode` is not `ConcurrentReadTxMode`) takes for the shared read transaction's lock;
+no reader of the store's readers' pool, nothing read. The caller's read callback runs at the read, under
+`s.revMu`, as in `spec`, and its result `F log crev` is returned with the transaction (`isTxnBare`) at the
+log read and the compaction revision observed. -/
+abbrev mvcc.store.Read.specBare : Prop :=
+  ∀ (s : Loc) (γ : mvcc.StoreNames) (mode : w32) (trace : Loc) (F : mvcc.Log → Int → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.isStore s γ ∗ ▷ mvcc.revSlot s γ ∗ levelTok 0 ∗ ⌜mode ≠ W32 1⌝ ∗ ⌜trace ≠ null⌝ ∗
+      mvcc.readCbC γ F }}
+    (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"Read")) (Val #mode)) (Val #trace))
+  {{ (mw : Loc), RET #(interface.mkOk (go.GoType.PointerType metricsTxnWrite.ty) #mw);
+      ∃ (log : mvcc.Log) (rev : w64) (crev : Int), mvcc.isTxnBare mw s γ trace log rev crev ∗
+        F log crev }}
 
 end spec
 

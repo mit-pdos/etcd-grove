@@ -1,5 +1,8 @@
 # `auth.NewAuthStore.wp_proof` as restated by #89 step 1c-A
 
+**Retired (2026-12-10):** the axiom `auth.NewAuthStore.wp_proof` was deleted (dead: nothing used it; branch
+`nas-delete/2026-12-10`, coordinator-E #92 7591800611; ledger 2026-12-10).
+
 Review by the `axiom` skill, 2026-12-05: fresh, by a non-author, of branch `i89-authca` (`613f0f7497`,
 the one commit after `81ddf16344`), at the etcd pin `d60ae05` (`.lake/go-src/etcd`), Go go1.27.3. Go
 evidence and reading; no Lean run (no VM build of the branch; the author reports it built).

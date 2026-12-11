@@ -34,8 +34,8 @@ restrictions (`ClockReadingOk`, `clockSemStall`, Perennial `clock-hist/2026-12-0
     and it keeps `Promote`'s piled-up expiries in `int64` (fewer than `2^42` leases at its sort, refreshed
     at 750 a second, on top of a reading and the loop's elapsed time each below `2^60`). Tightened from
     `2^62` (about 146 years) on 2026-12-09 (#90 7543894695).
-  - the wall clock's seconds are in Go's window and **before 2125** (`wallLimitSec`, 2125-01-01T00:00:00Z
-    in seconds since the Unix epoch). The cache's deadline `t0.Add(ttl · 777777000 ns)` lies up to about 24.7
+  - the wall clock's seconds are in Go's window, **at or after 1970** (`wallFloorSec`, 0: the Unix epoch)
+    and **before 2125** (`wallLimitSec`, 2125-01-01T00:00:00Z in seconds since the Unix epoch). The cache's deadline `t0.Add(ttl · 777777000 ns)` lies up to about 24.7
     years after the reading, and Go's `Time.Add` keeps the monotonic reading only while the wall seconds it
     packs stay in the window (`addSec`, up to 2157); with the reading before 2125 they do, so the cache's
     `Before` compares monotonic values, never the wall clock.
@@ -71,17 +71,23 @@ reading's wall clock is earlier (`ReadingOk`), so that the lease cache's deadlin
 later, keeps its monotonic reading. -/
 def wallLimitSec : Int := 4891363200
 
+/-- 1970-01-01T00:00:00Z in seconds since the Unix epoch: every reading's wall clock is at or after it
+(`ReadingOk`), so that an expiry the lessor's `Promote` moves back by less than `2^60` ns (about 36.5 years)
+stays in Go's window (`time.wallMonoWindow`, from 1885) when it loses its monotonic reading. -/
+def wallFloorSec : Int := 0
+
 /-- **S3's condition on a reading** `(sec, nsec, mono, real)` (the wall clock, the monotonic value, its real
 time in whole nanoseconds), after the boot's previous reading `prev` (monotonic value and real time; `none` for
 the boot's first): `(mono, real)` is within the drift bound of `prev` (`driftOk`, ρ = 10%); `mono` is in
 `(0, 2^60)` nanoseconds (the machine's uptime, `CLOCK_MONOTONIC`: under 36 years); and the wall clock's seconds
-`sec` are in Go's window (`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), so that `time.Now` keeps the
-monotonic reading, and so does `Time.Add` of the lease cache's deadline. In the form of S2's restrictions
-(`ClockStepSat`, `clockSemStall`). -/
+`sec` are in Go's window (`time.wallMonoWindow`), at or after 1970 (`wallFloorSec`) and before 2125
+(`wallLimitSec`), so that `time.Now` keeps the monotonic reading, and so does `Time.Add` of the lease cache's
+deadline. In the form of S2's restrictions (`ClockStepSat`, `clockSemStall`). -/
 def ReadingCond (prev : Option (w64 × Nat)) : ClockRead → Prop
   | (sec, _nsec, mono, real) =>
     (∀ p, prev = some p → driftOk p (mono, real)) ∧
-    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60 ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec
+    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 60 ∧ time.wallMonoWindow sec ∧
+    wallFloorSec ≤ sint.Z sec ∧ sint.Z sec < wallLimitSec
 
 /-- **A reading step is allowed**: from the machine's clock state `s` to `s'`, with the result `e'`: the reading
 `(sec, nsec, mono)` that `e'` returns, at the real time `real` that `s'` records with it (`s'.last`), satisfies
@@ -110,7 +116,8 @@ end env
 `2^62` to `2^60` on 2026-12-09, #90 7543894695), with the reading's components as projections. -/
 theorem readingCond_eq : ∀ (prev : Option (w64 × Nat)) (x : ClockRead), ReadingCond prev x ↔
     ((∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
-      0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 60 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec)
+      0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 60 ∧ time.wallMonoWindow x.1 ∧
+      wallFloorSec ≤ sint.Z x.1 ∧ sint.Z x.1 < wallLimitSec)
   | _, (_, _, _, _) => Iff.rfl
 
 end Clock

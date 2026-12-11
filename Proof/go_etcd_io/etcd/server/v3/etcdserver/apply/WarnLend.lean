@@ -630,7 +630,7 @@ theorem warnRespOk_authnOut (hW : warnLend.law (GF := GF) (hG := hG)) (γa : aut
   have hro := warnRespOk_roC hSz pbAuthenticateRespC hAu etcdserverpb.AuthenticateResponse.ty rfl resp
   simp only [pbAuthenticateRespC_roC] at hro
   unfold authnOut
-  iintro (⟨%h, He⟩ | ⟨%h, %c, #Hro, %Huf, Htok⟩)
+  iintro (⟨%h, He⟩ | ⟨%h, %c, #Hro, %Huf, Htok, %Htip⟩)
   · ihave #Hd := warnRespOk_null etcdserverpb.AuthenticateResponse.ty resp iprop(True) h.2
     iframe Hd
     ileft
@@ -643,7 +643,7 @@ theorem warnRespOk_authnOut (hW : warnLend.law (GF := GF) (hG := hG)) (γa : aut
     · ipureintro; exact h
     iexists c
     iframe Hro Htok
-    ipureintro; exact Huf
+    ipureintro; exact ⟨Huf, Htip⟩
 
 end lemmas
 

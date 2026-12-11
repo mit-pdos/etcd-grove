@@ -106,6 +106,17 @@ instance osPathS_discard_persistent (R : Roots) (p : GoString) (j : Ino) :
   haveI := fun j0 cs => osSpine_discard_persistent (L := L) cs j0 j
   infer_instance
 
+/-- (#92 A4, 2026-12-10) **Two paths' spines under roots of one generation name the same directory**: the roots
+agree (`osRoots_agree`), then `osPathS_agree`. What pins a path kept in a timeless body (with its `osRoots`, where
+`osSharedInv` cannot be kept) to another holder's. -/
+theorem osPathS_agree_roots (R R' : Roots) (p : GoString) (dq1 dq2 : DFrac) (j1 j2 : Ino) :
+    osRoots (L := L) R -∗ osRoots (L := L) R' -∗ osPathS (L := L) R p dq1 j1 -∗ osPathS (L := L) R' p dq2 j2 -∗
+      ⌜j1 = j2⌝ := by
+  iintro Hr Hr' Hp Hp'
+  icases osRoots_agree (L := L) R R' $$ Hr Hr' with %h
+  subst h
+  iapply osPathS_agree R p dq1 dq2 j1 j2 $$ Hp Hp'
+
 end agree
 
 end Fs

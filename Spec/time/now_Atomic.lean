@@ -31,7 +31,8 @@ variable [package_sem : time.Assumptions]
 monotonic reading `mono` at least the bound `r` held, at the real time `τ'`; the
 caller's update keeps `Q τ' mono`; the new bound `mono`. (#90, 2026-12-09, ledger) Under S3's restriction of the
 clock (`ClockStepSat ReadingCond`), what `ReadingCond` says of the reading: the wall clock's seconds are in Go's
-window (`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), and the monotonic value is in `(0, 2^62)`. -/
+window (`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), and the monotonic value is in `(0, 2^62)`. (#90 r57,
+ledger 2026-12-10 r57) And the wall clock's seconds at or after 1970 (`wallFloorSec`, S3's amended `ReadingCond`). -/
 abbrev time.now.atomicSpec : Prop :=
   ∀ (r : w64) (Q : Nat → w64 → IProp GF),
   {{ machineClockLb r ∗ readAU r Q }}
@@ -39,7 +40,8 @@ abbrev time.now.atomicSpec : Prop :=
   {{ (sec : w64) (nsec : w32) (mono : w64), RET (PairV (PairV #sec #nsec) #mono);
       ⌜0 ≤ sint.Z nsec ∧ sint.Z nsec < 1000000000⌝ ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
       ⌜ClockStepSat ReadingCond → time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec ∧
-        0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
+        0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62 ∧
+          wallFloorSec ≤ sint.Z sec⌝ ∗
       machineClockLb mono ∗ ∃ τ' : Nat, Q τ' mono }}
 
 end spec

@@ -174,16 +174,18 @@ theorem lease.Lease.refresh.wp_proof
   · ipureintro
     intro hS hd0 ht0 hnm' hsum
     refine ⟨?_, HnsAdd HnsNow⟩
-    obtain ⟨hwin, -, hp, hm⟩ := HSn hS
+    obtain ⟨hwin, -, hp, hm, hfl⟩ := HSn hS
+    simp only [Clock.wallFloorSec] at hfl
     have hm0 : mono ≠ W64 0 := by
       intro h0; rw [h0] at hp; exact absurd hp (by decide)
     have hnm : now.hasMono = true := Hwin hm0 hwin
+    have hws := Hws hnm
     have hsm := startNano_lt_reading Hs0eq Hr0 hp
     have hext : sint.Z now.ext' = sint.Z mono - sint.Z s := by
       rw [Hmono hnm]; word
     have hdd := sint_W64_range (addDurationSatZ_range (sint.Z d)
       (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))))
-    have hdn : 0 ≤ addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) := by
+    have hdn : -(2 ^ 60) ≤ addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) := by
       generalize sint.Z (if 0 < sint.Z r then r else t) = T at ht0 ⊢
       unfold addDurationSatZ ttlDurationZ clampI64 maxI64 minI64
       split <;> omega
@@ -195,7 +197,7 @@ theorem lease.Lease.refresh.wp_proof
       omega
   ipureintro
   intro hS hd0 hdD ht0 ht
-  obtain ⟨hwin, hwl, hp, hm⟩ := HSn hS
+  obtain ⟨hwin, hwl, hp, hm, -⟩ := HSn hS
   have hm0 : mono ≠ W64 0 := by
     intro h0; rw [h0] at hp; exact absurd hp (by decide)
   have hnm : now.hasMono = true := Hwin hm0 hwin

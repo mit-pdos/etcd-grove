@@ -1686,7 +1686,8 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     ihave #HsrdM : isServerReadM ρ.kv.au s E ρ.rd $$ []
     · iexact Hsrd'
     iapply wp_fupd
-    iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') Hr1) $$
+    -- (M6b-1) `Compact` at a reader token (`revRd_false`)
+    iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') false Hr1) $$
       [Hlt Hlg Hrd Hsr Hid Hreq Hru]
     · iframe #
       iframe Hlt Hlg Hrd Hid
@@ -1696,6 +1697,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iframe Hreq Hru
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
+    irevert Hsr; rw [mvcc.api.revRd_false]; iintro Hsr
     iunfold compactOutIs at Hout
     icases Hout with (⟨%Herr, %h, %log, #Hhd, %Hhn, Hids, Revision, #Hpbr, #Hpbh, #Hlc, %Hl⟩ | ⟨%Herr, #HaE⟩)
     · iunfold apply.hdrFields at Hids
