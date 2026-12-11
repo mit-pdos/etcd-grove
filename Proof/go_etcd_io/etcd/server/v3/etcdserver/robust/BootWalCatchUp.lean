@@ -446,7 +446,10 @@ theorem catchUpPostWA_post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     have hnd' : walRestartHist (o.closedAt md Hs' c2 H2).Hs = Hs' := hnd
     isplitl [Hsh Hst Hg]
     rotate_left
-    · rw [← hnd']; iframe HQ Hsy
+    · iapply (show Qa h (walRestartHist (o.closedAt md Hs' c2 H2).Hs) ∗
+          Robust.walHSyncedLb h (walRestartHist (o.closedAt md Hs' c2 H2).Hs).length ⊢
+          Qa h Hs' ∗ Robust.walHSyncedLb h Hs'.length by rw [hnd'] <;> exact BIBase.Entails.rfl)
+      iframe HQ Hsy
     unfold walRestartPostH2
     have hdw : (o.closedAt md Hs' c2 H2).drop.w = (o.closedAt md Hs' c2 H2).w :=
       walAbsDrop_of_restartHist hnd (o.closedAt md Hs' c2 H2).w
