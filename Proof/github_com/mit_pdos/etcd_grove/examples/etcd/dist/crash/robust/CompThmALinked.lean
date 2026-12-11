@@ -52,6 +52,8 @@ structure CompPKArgs where
   srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF
   SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
   SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
+  /-- (#92 S2) the restart image's directory row, what a (lent) restart's stop keeps (`compK`'s `RDr`) -/
+  RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -79,11 +81,11 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L) none) (.crashed w)
+        (A.SW L) (A.SW' L) (A.RDr L) none) (.crashed w)
   hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L) none) (.fresh cs)
+        (A.SW L) (A.SW' L) (A.RDr L) none) (.fresh cs)
   hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
   hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
   hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW
@@ -118,7 +120,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) :
     MemberDiskI.Laws (I_compD c d boot i (A.P (memberClD c d boot) d i)) c d boot i :=
-  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
+  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' A.RDr hL.hW hL.hD hL.hM hL.hSC hL.hSCF
     hL.hBt hL.hBtF hL.hSWA hL.hSKp hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
     (fun L lent => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.Start.spec_atAll EtcdServer.wp_Start (hStartL_tmp L) lent trivial)

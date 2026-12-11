@@ -381,7 +381,7 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
-          MemberDir.srvBuiltSK (K.lent ds) γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+          MemberDir.srvBuiltSK (K.lent ds) (ds matches .fresh _) γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM K.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg ∗
           MemberDir.netUp γn srv id τ ∗
@@ -516,16 +516,25 @@ in every generation's names.
 (#92 7607355847, P1) **`compK` takes the member `C`, the life-long names `N` (in place of `N.c` alone), the data client
 `cl` and the keep slot `srvK`**, and each live `dir` arm (`.crashed`, `.fresh`) ends with `compKCtx C id N cl n srvK`:
 the stores, the WAL area, the member invariant and the slot at `n` (D1, D4: `NewServer`'s component case had no view of
-them at `n`). -/
+them at `n`).
+(#92 S2, E OK 7615424385) **The restart is lent**: `lent (.crashed _) = some RDr`, the restart image's directory row,
+which the stop keeps (`srvStop.keepL … RDr`; a crash-mode restart's code holds only its halves of `srvRestartDirs`), and
+the built part is `srvBuiltRCL (some ⟨RDr, Tk⟩)` (`MemberDir.srvBuiltSK`'s restart arm); at a lent custody (`Ln = some
+L`) the `.crashed` vacancy is at the keep slot's arm (`L.Vx`), as `.fresh`'s (7616046560 item 2(c), E OK 7616101108). -/
 def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : CompN → CompRN GF → IProp GF)
     (rows : ImgRowsK GF)
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp GF)
     (BtF : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → List (List w8) → IProp GF)
-    (SW SW' : GName → IProp GF) (Ln : Option (CompLentK GF)) : CompCustody GF where
+    (SW SW' : GName → IProp GF) (RDr : IProp GF) (Ln : Option (CompLentK GF)) : CompCustody GF where
   dir γ ρ id dd ds := match ds with
-    | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+    | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗
+        (match Ln with
+          | none => iprop(∃ x, nodeVacantA γ.cl id x)
+          -- (#92 S2, 7616046560 item 2(c), E OK 7616101108) at a lent custody, the vacancy at the keep slot's arm
+          -- (`L.Vx`), as `.fresh`'s
+          | some L => iprop(∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x)) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
         rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK)
     | .fresh cs =>
@@ -577,9 +586,11 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
     | _, _ => iprop(∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ ⌜h.toWalA = n.a⌝))
   err := iprop(True)
   keeps := true
-  -- (#92 D9/P9) at `Ln = some L` the first start is lent: the stop keeps the data side's directory row `L.RD`
+  -- (#92 D9/P9) at `Ln = some L` the first start is lent: the stop keeps the data side's directory row `L.RD`;
+  -- (#92 S2, E OK 7615424385) the restart is lent: the stop keeps the restart image's directory row `RDr`
   lent ds := match ds, Ln with
     | .fresh _, some L => some L.RD
+    | .crashed _, _ => some RDr
     | _, _ => none
 
 /-- **`bootstrap`'s restart branch over the stores holds** (hypothesis; M4-A's composite `bootstrapWALFromSnapshot`
@@ -636,7 +647,8 @@ def compPK (C : MemberCl) (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDis
   cl := cl
   walA := walA
   dirC L N n ρ dsd :=
-    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none).dir ρ.rd.raft.raft ρ id
+    -- (#92 S2) `dir` reads no `RDr` (only `lent` does)
+    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) emp none).dir ρ.rd.raft.raft ρ id
       dd dsd
   srvK := srvK
 
