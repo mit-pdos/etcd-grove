@@ -32880,3 +32880,28 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   share of its call permission: stronger code side (`hFd`'s premise: the caller, `dataBootF`, supplies it). No `.law` or
   axiom text changes.
 - **Decision:** posted by the hSC lead; coordinator-E OK (#92 7615873257).
+### 2026-12-11 #92 P15 (KBsync, preCreate, F-d: the first open's inputs from real sources)
+- **Spec:** `DataClF` (CompRealize; new field `KBsync`); `BtFData.hOpen` (BootFirstComp: two new premises and a `£ 3`
+  argument); `bootFirstS`'s pre (`£ 3`, and the pure premise `⊢ kbSyncI cl.KBc cl.Out`); `compK`'s `.fresh` dir
+  (RestartComp: `£ 3`); `memBootFK.law` (CompLaws: `£ 3` beside its `£ 1`).
+- **Defect:** the instance's `hOpen` (`btfOpenR`) needs the client's sync law `kbSyncI cl.KBc cl.Out`, the pre-image
+  class `∀ D, bkPreImage D → cl.C.preCreate D` and three credits (the crash-mode open's, as the restart's
+  `dataOpenIn`, DataRestartOpen:94), and none of these was in anything `hOpen` received: they sat in `btfOpenE` inside
+  `Fx0`/`Fx`, from an unsourced parameter `E` of `btfDataC_okC`. A proof gap, not an etcd bug.
+- **Evidence:** the payload's resync after a durable commit is `srvKBF_sync` (BackendKeep:281) at the member's run, at
+  the run's key's output `srvOutKc` (`srvOutKc_eq`); `bootFirstS` already takes the pre-image class (P20, `hPCi` at
+  HSCFLent); `I_comp_boot_fresh` has `£ 4` and spends one on the slot (`compSWAlloc.law`), dropping the other three
+  (CompLaws:651).
+- **Change:** (1) `DataClF.KBsync : ∀ γ c, ⊢ kbSyncI (KBk γ c) (Outk c)`, witness `kbRunK_sync` (`srvKBF_sync`,
+  `srvOutKc_eq`). `DataCl` is unchanged (a field there would need `.at`'s unkeyed `kbSyncI (KBc γ) Out`, which the
+  witness does not give, and is a DataRep text). (2) `hOpen` gains, after `cfg.UnsafeNoFsync' = false →`, `(∀ D,
+  bkImage.bkPreImage D → cl.C.preCreate D) → (⊢ kbSyncI cl.KBc cl.Out) →`, and takes `£ 3 -∗` before `dataFOIn g fo`.
+  (3) `bootFirstS`'s pure premises gain `(⊢ kbSyncI cl.KBc cl.Out)` (discharged at the lent first start by
+  `cl.KBsync N.γkb κ`, `atK`'s fields), and its pre `£ 3`; `bootFirstS_holds` passes both and the existing pre-image
+  premise to `hOpen`. (4) The credits' route: `memBootFK.law` takes `£ 3` beside `£ 1`; `compK`'s `.fresh` dir holds
+  `£ 3` (`memBootFK_compPK` frames it), the lent first start's kit `Pb` carries it to `bootstrap`'s contract.
+  (5) The instance: `btfOpenRes := token g.γfo ∗ kbStepI cl.KBc cl.IC ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅)` and `btfOpenE :=
+  btfOpenRes`; `btfOpenR` takes the sync law and the pre-image class as hypotheses and the credits as a resource. What
+  `E` still supplies: `kbStepI` and `KBfresh` (P15 option 2 + 3, being drafted). Every change strengthens a premise's
+  supply or adds a resource the caller has; no axiom or law weakens.
+- **Decision:** E OK for KBsync, preCreate and F-d (#92 7615595371); applied by btfs3, 2026-12-11.

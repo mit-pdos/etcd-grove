@@ -240,6 +240,26 @@ def srvOutKc (c : SrvCKey) (D : Data) : IProp GF := monoNatLbOwn c.2.2.2 (uint.n
 theorem srvOutKc_eq (k : SrvKN GF) : srvOutKc (srvCKeyOf k) = srvOutK k := by
   funext D; unfold srvOutKc srvOutK srvCKeyOf; rfl
 
+/-- (#92 P15 KBsync, E #92 7615595371) **`DataClF.KBsync` at the member's payload**: the run's resync (`srvKBF_sync`) at
+its key's output (`srvOutKc_eq`). -/
+theorem kbRunK_sync (γrun : GName) (c : SrvCKey) : ⊢ kbSyncI (kbRunK (GF := GF) γrun c) (srvOutKc c) := by
+  unfold kbSyncI
+  iintro !> %Dl %Dn HK
+  unfold kbRunK
+  icases HK with ⟨%k, %hk, Hp, HK⟩
+  subst hk
+  rw [srvOutKc_eq]
+  ihave #Hs := srvKBF_sync k
+  iunfold kbSyncI at Hs
+  imod Hs $$ %Dl %Dn HK with ⟨HK, #Ho⟩
+  imodintro
+  isplitl [Hp HK]
+  · iexists k
+    isplitr
+    · ipureintro; rfl
+    iframe Hp HK
+  iexact Ho
+
 /-- (#92 D28 (1), KBrekey) **An image's payload at names `c`**: a run at `c` with `srvKB` at `(D, D)`. -/
 def srvRK (c : SrvCKey) (D : Data) : IProp GF := iprop(∃ k : SrvKN GF, ⌜srvCKeyOf k = c⌝ ∗ srvKB k D D)
 
@@ -364,6 +384,8 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   -- (#92 KBrekey, E #92 7610760576) both arms: before birth (`kbRun_rekeyN`) and from an image (`kbRun_rekeyI`)
   KBrekeyN := fun γ c D => kbRun_rekeyN γ c D
   KBrekeyI := fun γ c D => kbRun_rekeyI γ c D
+  -- (#92 P15 KBsync) the run's resync at its key
+  KBsync := fun γ c => kbRunK_sync γ c
 
 end kbrun
 

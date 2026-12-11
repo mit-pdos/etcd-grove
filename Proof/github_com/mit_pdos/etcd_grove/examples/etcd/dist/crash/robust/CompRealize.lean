@@ -179,6 +179,11 @@ structure DataClF (GF : BundledGFunctors) where
   /-- (#92 D28 (1), KBrekey) **Re-keying at an open, from an image's payload at `c`** (born or not). Witness:
   `kbRun_rekeyI`. -/
   KBrekeyI : ∀ γ c D, KBc γ D D ∗ RK c D ⊢ |==> KBk γ c D D
+  /-- (#92 P15 KBsync, E #92 7615595371) **The keyed payload's resync after a durable commit** (`kbSyncI`, what every
+  open's commit invariant keeps): at a run's names `c`, the payload at `(Dl, Dn)` becomes `(Dn, Dn)` with the run's sync
+  output `Outk c Dn`. `bootFirstS` takes it at the generation's client (`atK`), for the first open (`BtFData.hOpen`).
+  Witness: `kbRunK_sync` (`srvKBF_sync`). -/
+  KBsync : ∀ γ c, ⊢ Perennial.EtcdGrove.backend.kbSyncI (KBk γ c) (Outk c)
 
 /-- **The component's client at the lineage `γ`.** -/
 abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl GF where

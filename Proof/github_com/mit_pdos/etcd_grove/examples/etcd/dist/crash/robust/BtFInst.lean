@@ -64,11 +64,12 @@ structure BtFDataP (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   Fxh : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
   Fxh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
 
-/-- **The open's inputs beside code's rows** (P14, P15, P20, bopen's `btfOpenR` hypotheses): the open's resources
-`btfOpenRes` (its token, three credits, the mode's saved predicates, the payload's step and sync invariants and its
-initial value), no `UnsafeNoFsync` at the configuration, and every pre-image admitted before `wal.Create`. -/
-def btfOpenE (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(btfOpenRes cl g ∗ ⌜cfg.UnsafeNoFsync' = false ∧ ∀ D, bkImage.bkPreImage D → cl.C.preCreate D⌝)
+/-- **The open's inputs beside code's rows** (P15, bopen's `btfOpenR` resources): the open's resources `btfOpenRes`
+(its token, the payload's step law and its initial value). (#92 P15, E #92 7615595371) No `UnsafeNoFsync` fact and no
+pre-image class: `hOpen` has them from `bootFirstS`'s premises; nor the credits and the sync law (`hOpen`'s `£ 3`, its
+`kbSyncI` premise). (`cfg` unused, kept for the fields' shape.) -/
+def btfOpenE (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : DataCl GF) (g : DataG) : IProp GF :=
+  btfOpenRes cl g
 
 /-- **The data store's first-start side** (`BtFData` at the real store): the open's input `btfFxR P.R` (bopen's, `BtFOpenDefs.lean`), the backend
 file's side after the snapshot `btfFx0 P.R0`, the open's data `btfD0`, the mode `btfMf` (`dataMdG`), the member's fact
@@ -315,19 +316,19 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
 
 /-- **`hOpen`** at `btfDataC`: bopen's `btfOpenR` at the open's rows (`hR`), with `btfOpenE`'s facts. -/
 theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d) :
-    ∀ cfg dc cl g γt (fo : DataFO GF), dc.dd = cfg.DataDir' → fo.IC = cl.IC → fo.Out = cl.Out →
-    ⊢ dataFOIn g fo -∗ ∀ (d : DataAbs), (btfDataC P).Fx cfg dc cl g γt d -∗
+    ∀ cfg dc cl g γt (fo : DataFO GF), dc.dd = cfg.DataDir' → cfg.UnsafeNoFsync' = false →
+    (∀ D, bkImage.bkPreImage D → cl.C.preCreate D) → (⊢ kbSyncI cl.KBc cl.Out) → fo.IC = cl.IC → fo.Out = cl.Out →
+    ⊢ £ 3 -∗ dataFOIn g fo -∗ ∀ (d : DataAbs), (btfDataC P).Fx cfg dc cl g γt d -∗
       ∀ (P' : backend.BParams) (W Pk : backend.BNames → IProp GF),
       backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' ((btfDataC P).D0 cfg dc cl g γt d)
         ((btfDataC P).Qc0 cfg dc cl g γt d) ((btfDataC P).Qo0 cfg dc cl g γt d) P' W Pk
         ((btfDataC P).mf cfg dc cl g γt fo) := by
-  intro cfg dc cl g γt fo hdd hI hO
+  intro cfg dc cl g γt fo hdd hnf hpc hsy hI hO
   simp only [btfDataC]
-  iintro #Hfo %d ⟨Hx, HE, #Hor⟩
-  iunfold btfOpenE at HE
-  icases HE with ⟨Hres, %hnf, %hpc⟩
-  iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc fo ⟨hI, hO⟩ d)
-  iframe Hx Hres Hfo Hor
+  iintro Hlc #Hfo %d ⟨Hx, Hres, #Hor⟩
+  iunfold btfOpenE at Hres
+  iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc hsy fo ⟨hI, hO⟩ d)
+  iframe Hx Hres Hlc Hfo Hor
 
 /-- **`hPath`** at `btfDataC`: bopen's `btfPathR`. -/
 theorem btfDataC_hPath [go.BasicIntoValInj] (P : BtFDataP GF) :

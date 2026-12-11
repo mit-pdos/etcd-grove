@@ -560,12 +560,14 @@ def btfRowsR (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : 
     bootstrapBackend.existHalfPre (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h ∗
     □ dataFPn J h)
 
-/-- **The open's resources `btfFxR` does not hold** (P15): the open token and three credits (`dataFOpenIn`'s), the
-client's step and sync laws at `cl.IC`/`cl.Out`, and the client's payload at `(∅, ∅)` (#92 D28 (2): the mode's saved
-predicates are the open's inputs `dataFOIn g fo`, not the store's)
-(the payload the open takes at the empty data, where the lifecycle holds none). -/
+/-- **The open's resources `btfFxR` does not hold** (P15): the open token, the client's step law at `cl.IC`, and the
+payload at `(∅, ∅)` made from the owner's side (`KBfresh`; the payload the open takes at the empty data, where the
+lifecycle holds none). (#92 D28 (2): the mode's saved predicates are the open's inputs `dataFOIn g fo`, not the
+store's.) (#92 P15, E #92 7615595371) The three credits and the sync law are no longer here: `hOpen` takes them from
+`bootFirstS` (its pre's `£ 3`, its premise `⊢ kbSyncI cl.KBc cl.Out`); the step law and `KBfresh` wait on P15's option
+2 + 3. -/
 def btfOpenRes (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(token g.γfo ∗ £ 3 ∗ kbStepI cl.KBc cl.IC ∗ kbSyncI cl.KBc cl.Out ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅))
+  iprop(token g.γfo ∗ kbStepI cl.KBc cl.IC ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅))
 
 /-- **The open's update output** (`Qc0`): code's witness after the commit at the outcome's inode, at the abstract
 state `dStep d`. -/
@@ -622,9 +624,9 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
     (hR : ∀ dc x d, R dc x d ⊢ btfRowsR dc x d)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (hdd : dc.dd = cfg.DataDir') (hnf : cfg.UnsafeNoFsync' = false)
-    (hpc : ∀ D, bkImage.bkPreImage D → cl.C.preCreate D) (fo : DataFO GF) (hfo : fo.IC = cl.IC ∧ fo.Out = cl.Out)
-    (d : DataAbs) :
-    btfFxR R dc cl g γt d ∗ (dataUkShot g ∨ ⌜btfD0 d = ∅⌝) ∗ btfOpenRes cl g ∗ dataFOIn g fo ⊢
+    (hpc : ∀ D, bkImage.bkPreImage D → cl.C.preCreate D) (hsy : ⊢ kbSyncI cl.KBc cl.Out) (fo : DataFO GF)
+    (hfo : fo.IC = cl.IC ∧ fo.Out = cl.Out) (d : DataAbs) :
+    btfFxR R dc cl g γt d ∗ (dataUkShot g ∨ ⌜btfD0 d = ∅⌝) ∗ btfOpenRes cl g ∗ £ 3 ∗ dataFOIn g fo ⊢
       ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
         backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (btfD0 d)
           (btfQc0R cfg dc cl g γt d) (btfQo0R cfg dc cl g γt d) P W Pk (btfMf cfg dc cl g γt fo) := by
@@ -632,13 +634,13 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
   unfold btfFxR dataFOIn btfMf
   rw [hI, hO]
   rcases hfs : theFs GF with _ | cf
-  · iintro ⟨⟨-, %x, -, -, HR, -, -⟩, -, -, -⟩
+  · iintro ⟨⟨-, %x, -, -, HR, -, -⟩, -, -, -, -⟩
     ihave HR := hR dc x d $$ HR
     iunfold btfRowsR at HR
     icases HR with ⟨%jm, %cm, %J, %h, -, Hpre, -⟩
     simp only [bootstrapBackend.existHalfPre, onFs_none hfs]
     iexfalso; iexact Hpre
-  iintro ⟨⟨#Hds, %x, Hc, %hp, HR, ⟨%X, %γnm, %γhw, %γds, #Hmi⟩, Hpin⟩, #Hor, Hres, #Hsv, #Hso⟩
+  iintro ⟨⟨#Hds, %x, Hc, %hp, HR, ⟨%X, %γnm, %γhw, %γds, #Hmi⟩, Hpin⟩, #Hor, Hres, Hlc, #Hsv, #Hso⟩
   ihave HR := hR dc x d $$ HR
   iunfold btfRowsR at HR
   icases HR with ⟨%jm, %cm, %J, %h, %ht, Hpre, #HPn⟩
@@ -646,7 +648,8 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
   iunfold dataCodeFoR at Hc
   icases Hc with ⟨Ha, %jd, %J0, %i1, Hvw, -, -, Hk, -, Hdr⟩
   iunfold btfOpenRes at Hres
-  icases Hres with ⟨Ht, Hlc, #Hst, #Hsy, #Hfr⟩
+  icases Hres with ⟨Ht, #Hst, #Hfr⟩
+  ihave #Hsy := hsy
   ihave Hupd := btfOpenGlue cfg dc cl g fo γt d x J J0 i1 (btfD0 d) jm cm h X γnm γhw γds hx rfl hp.1 hfile hnone
     ⟨cf, hfs⟩ (hpc ∅ (.inl rfl)) (btfQc0R cfg dc cl g γt d)
     (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hmi Hpin]
