@@ -432,7 +432,9 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The member-level image rows `NewServer`'s restart reads** beside the stores (today's `srvCrashImageRest` less its
 file rows: the image's KV, configuration and log facts at the writer's names; a parameter until the member-level split
-of `srvCrashImageRest` is written, `memBootR.law`'s output). -/
+of `srvCrashImageRest` is written, `memBootR.law`'s output). (#92 P-M5a, E OK 7623167748) At the stores' names
+`(N, n)`: the restart's data-store inputs are at `n.g`, as the kit's removal facts (`dataRmG N.c n.g`) and `compKCtx`'s
+store are (M5's rows: `m5Rin`). -/
 abbrev ImgRowsK (GF : BundledGFunctors) :=
   CompN → CompRN GF → SrvRaft → ReqNames → w64 → GoString → DirImage → IProp GF
 
