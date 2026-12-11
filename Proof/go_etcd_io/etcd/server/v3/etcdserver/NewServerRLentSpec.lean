@@ -249,7 +249,7 @@ abbrev NewServer.specRLent : Prop :=
           srvMonitorCfg srv cfg ∗
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
-          ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
+          srvServeSlots γn τ ∗
           (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
             ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
               ls.length = recs.length⌝ ∗

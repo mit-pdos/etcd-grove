@@ -527,11 +527,7 @@ theorem NewServer.wp_proofRLent
     refine ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
       restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, ?_⟩
-    first
-      | exact ⟨Hγsz, ⟨Hpw, Hplw, Hdag⟩, Hwvok⟩
-      | exact ⟨Hγsz, Hpw, Hplw, Hdag, Hwvok⟩
-      | exact ⟨Hγsz, Hwvok, Hpw, Hplw, Hdag⟩
-      | exact ⟨⟨Hpw, Hplw, Hdag⟩, Hγsz, Hwvok⟩
+    exact ⟨Hγsz, ⟨Hpw, Hplw, Hdag⟩, Hwvok⟩
   -- (P-NSR) the lent restart's own: the loop's token but for its view, which the lender's take-back returns
   iunfold rnRestartOwn at Hown
   icases Hown with ⟨Hloop, %HwkX, Hview, HQa⟩
@@ -864,9 +860,6 @@ theorem NewServer.wp_proofRLent
     · iframe HbkP HoX HoB
     icases HbkP with ⟨-, HoPs⟩
     imod hSR _ _ _ _ _ $$ HstoF with Hst
-    ihave Hst : iprop([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (),
-        backend.bOpen (GF := GF) d.γB backend.rdOpen) $$ [Hst]
-    · iExactEq Hst; rw [mvcc.api.etcdStorage_rest]
     iunfold apply.bkRT at HrtA
     icases HrtA with ⟨-, HoA⟩
     imod srvWTPool_reclaim ({ E₀ with γbe := γbe } : apply.AEnv GF) γp _ _ $$ [Hlc1 HWreg HγbA]
@@ -878,7 +871,9 @@ theorem NewServer.wp_proofRLent
     ihave HoW : backend.bOpen (GF := GF) d.γB backend.rdOpen $$ [HoW]
     · iExactEq HoW; rfl
     have hS := backend.rdStockN_val
-    ihave Hshares := rep_cons1 _ _ $$ Hst HoA
+    ihave Hshares := rep_cons1 (backend.bOpen (GF := GF) d.γB backend.rdOpen) (backend.rdStockN - 2)
+      $$ [Hst] HoA
+    · iExactEq Hst; rw [mvcc.api.etcdStorage_rest]
     ihave Hshares := rep_cons1 _ _ $$ Hshares HoW
     ihave Hshares := rep_cast _ _ backend.rdStockN $$ Hshares []
     · ipureintro; omega
@@ -1601,9 +1596,8 @@ theorem NewServer.wp_proofRLent
   · iapply srvTrKey_of_trTok γn γk s t c HcR $$ [HtokS]
     iframe #
     iexact HtokS
-  ihave HServe : ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn ⟨t, c⟩)
-      $$ [HlgServe HtokServe]
-  · unfold srvServeRes
+  ihave HServe : srvServeSlots γn ⟨t, c⟩ $$ [HlgServe HtokServe]
+  · unfold srvServeSlots srvServeRes
     simp only
     rw [HcR]
     iapply replicate_sep $$ [HlgServe HtokServe]
