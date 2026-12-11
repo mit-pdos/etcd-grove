@@ -5388,3 +5388,35 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg99 (2026-12-11, promise ghost session 99: ledger pg98 approved and walked; T-pg98a/b written (WIP, red); the mint's conjunct needs a length bound, ledger pg99 (pending))
+
+- **Read:** pg97, pg98; ledger pg97, pg98.
+- **Condition (E #84 7621163876):** walk of `Perennial.EtcdGrove.grantOutK` and `Perennial.EtcdGrove.grantOutKAt` by full
+  name (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`, `tmp/pg24/walk-grantOutK.txt`): 0 rows (neither is in the pg24 graph), so
+  all premise side. Recorded in ledger pg98's decision line (APPROVED).
+- **Written (WIP branch `lease-promise-ghost-s9-wip/2026-12-11`):**
+  - T-pg98b: `lastIsClaim` moved, unchanged, from `LeaseTimeInv.lean` to `InvRequest.lean` (section `kvPure`, after
+    `kvLeases`).
+  - T-pg98a: the conjunct in `grantOutK`'s revocable arm (before `kvRes`) and in `grantOutKAt` (at `c`).
+  - `grantOut_mint` opens it (`#Hnl`) and passes it to `promiseOkK_grant` (`EtcdServer__LeaseGrant.lean:73`'s error
+    should be gone); `eoGsInvK_snocK_grant`'s `have e` restated with the conjunct.
+- **Stopped (ledger pg99, pending):** the conjunct is not provable in `eoGsInvK_snocK_grant`. Under `□` with a pure
+  conclusion and no update, only the lower bound of `L ++ [m]` is available (not the authority, not `kvInv`). A lower
+  bound `Pc` with `L ++ [m] <+: Pc` and `lastIsClaim γk Pc (kvClaim γk L)` means the `w64` claim wrapped between
+  `L ++ [m]` and `Pc`'s last entry: excluding it needs `Pc.length < 2^64`, which only `kvInv_rlogLb_len` gives (under
+  an update). Proposed T-pg99a: in all four texts (T-pg97a/b/c, T-pg98a) `⌜Pc.length < 2 ^ 64 → lastIsClaim … → id ∉
+  …⌝`; `hgr`'s promote arm supplies the length of `srvWp`'s prefix by `kvInv_rlogLb_len`; `eoGsInvK_snocK_grant` takes
+  a pure `hfr` (`kvLeases_grant_fresh`, from its callers, which hold `LogNoLease γk.log0`).
+- **Expected red (no build this session):** `eoGsInvK_snocK_grant` (the new conjunct not framed: the `iframe` after
+  `imodintro` leaves it), so `LeaseTimeGhost` and everything above it.
+- **Next (once pg99 is decided):** T-pg99a in the four texts; `eoGsInvK_snocK_grant`'s proof (both comparability cases,
+  `hfr`) and its two callers (`KVPropOff.lean:528`, `ProposeOn.lean:1003`); narrow, cone against `f6aeb10039`, tier
+  check; fast-forward. Then `hgr` (promote arm: `srvWp`'s prefix, its length by `kvInv_rlogLb_len`, against `Hnl`;
+  grant arm: pg90's plan) and the revoke path (pg96/pg97's list), closing `revokeExpiredLease.lean:213`.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard, not reached;
+  pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no
+  consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.

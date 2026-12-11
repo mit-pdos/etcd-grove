@@ -417,6 +417,8 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
       have e : grantOutK (GF := GF) γk rq τ0 γg L = iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
           (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
             ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+          □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+            ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
           kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L)) := by
         unfold grantOutK; rw [hr, hg]
       rw [e]

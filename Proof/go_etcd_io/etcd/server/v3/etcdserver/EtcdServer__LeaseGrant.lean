@@ -61,7 +61,7 @@ theorem grantOut_mint (γs : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
   · have hri := hr hrv
     unfold grantOutK
     rw [hri, hg]
-    iintro #Hkv ⟨#Hgs, #Hst, #Hpw, #Hres⟩ Htokg Hlc1 Hlc2 #HID #HTTL
+    iintro #Hkv ⟨#Hgs, #Hst, #Hpw, #Hnl, #Hres⟩ Htokg Hlc1 Hlc2 #HID #HTTL
     ihave %hD := kvInv_D γs γk $$ Hkv
     ihave #Hpinv : inv promiseN (promiseInvK (GF := GF) γk) $$ []
     · iunfold kvInv at Hkv
@@ -70,7 +70,7 @@ theorem grantOut_mint (γs : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
       icases Hl with ⟨#H, -⟩
       iexact H
     ihave ⟨#Hw, #Httl⟩ := Hpw $$ %(Int.le_trans h1 h2)
-    ihave #Hok := promiseOkK_grant γk i (kvClaim γk L) (((oτ0.getD 0 : Nat) : Rat)) _ hD $$ Hw Hgs Hst Httl
+    ihave #Hok := promiseOkK_grant γk i (kvClaim γk L) (((oτ0.getD 0 : Nat) : Rat)) _ hD $$ Hw Hgs Hst Httl Hnl
     imod kvRes_take γg _ (kvModelSt γk L) ⊤ CoPset.subseteq_top $$ Hres Htokg Hlc1 with Hgo
     imod promiseK_mint γk i _ _ $$ Hpinv Hlc2 Hok with #Hvu
     imodintro

@@ -37333,4 +37333,41 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     predicate, the result predicate `raftRequest`'s callers pass for a grant).
 - **Alternative not taken:** `raftRequest`'s post giving a lower bound through the entry (`srvRLogLb ρ.raft (L ++ [e])`):
   a `Spec/` change, and the entry's position in the requested log would still need the equivalence argument.
+- **Decision:** APPROVED (T-pg98a/b as proposed), E #84 7621163876, on the condition of the walk. Walk: 0 rows, all premise side (`tmp/fpwalk.py` on `tmp/pg24/tcb.json` by full name, `Perennial.EtcdGrove.grantOutK` and `Perennial.EtcdGrove.grantOutKAt`, `tmp/pg24/walk-grantOutK.txt`: neither is in the pg24 graph, so no axiom's deep fingerprint reaches them); approved by E #84 7621163876.
+
+## 2026-12-11 pg99 (S9): T-pg98a's conjunct is not provable at the commit without a length bound on `Pc` (T-pg98a/b written; stopped at `eoGsInvK_snocK_grant`)
+
+- **Spec:** the conjunct T-pg98a adds to `grantOutK`'s revocable arm (`InvRequest.lean`, and `grantOutKAt`,
+  `KVLemmas.lean`), `□ (∀ Pc, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉
+  (kvLeases γk Pc).ids⌝)`, the same text as T-pg97a's in `promiseOkK`'s grant disjunct, T-pg97b's `hgr` premise and
+  T-pg97c's `promiseOkK_grant` premise. `eoGsInvK_snocK_grant` (`LeaseTimeGhost.lean:387`) was to prove it.
+- **Defect.** The conjunct is under `□` with a pure conclusion and no update, so inside it the proof has only
+  persistent resources: the lower bound `monoListLbOwn γk.rlog (L ++ [m])` (`monoListLbOwn_get` of the authority), not
+  the authority `srvRLog γ (L ++ [m])` (exclusive) and no invariant. A lower bound `Pc` is comparable with `L ++ [m]`
+  (`mono_list_lb_valid`). If `Pc <+: L ++ [m]`, the argument of ledger pg98 holds (`kvClaim_mono_prefix` under
+  `kvLogSmall`, `kvClaim_snoc_grant`: `Pc <+: L`; `id` is not among `L`'s grant ids, `hnd`). If `L ++ [m] <+: Pc`,
+  with `Pc = P' ++ [e]`, `lastIsClaim` asks `uint.nat (kvClaim γk P') + 1 = uint.nat (kvClaim γk L) =
+  uint.nat (kvClaim γk (L ++ [m]))` with `L ++ [m] <+: P'`: the claim, a `w64` that `claimStep` raises by one per
+  `LeasePrimary` entry, wrapped around between `L ++ [m]` and `P'`. Excluding that needs `P'.length < 2^64` (as
+  `lastIsClaim_prefix_eq` takes it), and nothing persistent bounds a lower bound's length: the only bound is the KV
+  invariant's (`kvInv_rlogLb_len`, `srvIdxOkW γ.ai0 L`), under an update at a mask containing `kvN`. So the conjunct
+  as approved is not derivable at the mint (at `c = 0` it is vacuous; at `c ≠ 0` it is not).
+- **Proposed texts (decision pending; none written):**
+  - T-pg99a: in all four places (T-pg97a `promiseOkK`'s grant disjunct, T-pg97b `closeOkK_of_seal`'s `hgr`, T-pg97c
+    `promiseOkK_grant`, T-pg98a `grantOutK`/`grantOutKAt`), the pure part takes the length as a premise:
+    `□ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat c) →
+    id ∉ (kvLeases γk Pc).ids⌝)` (`c` the claim of each place; at `hgr`, `ε`).
+  - Proofs only: `eoGsInvK_snocK_grant` proves it (both cases above; the second now by `kvClaim_mono_prefix` at `P'`,
+    `P'.length < Pc.length < 2^64`), with a new pure hypothesis `hfr : ∀ (Pc : List EntryModel) (x : w64), γk.lm =
+    .revocable → x ∉ logRevGrantIds γk.lm Pc → x ∉ (kvLeases γk Pc).ids` (LeaseTimeGhost does not import
+    `GrantFresh`), which its two callers (`KVPropOff.lean:528`, `ProposeOn.lean:1003`) supply as
+    `kvLeases_grant_fresh γk Pc Hok.2.2.2.2.2.1.2` (the `LogNoLease γk.log0` they already pass to `grant_lease_in`).
+    `hgr`'s promote arm (`revokeExpiredLease`) supplies the length of `srvWp`'s prefix by `kvInv_rlogLb_len` (`kvN`
+    inside `hgr`'s mask `⊤ \ ↑promiseN`), as pg97 (a) did for `srvWp_srvWg_false`.
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes (all four are defs-tier
+    predicates or lemmas).
+- **Alternative not taken:** the conjunct under an update at a mask containing `kvN` (`-∗ |={E}=> ⌜…⌝`): the same
+  supply at `hgr`, but the mint would have to prove an update (it could, from `kvInv`), and the text grows a mask.
+- **Walk:** to be run on the decision (`tmp/fpwalk.py` on `grantOutK`, `grantOutKAt`, `promiseOkK`, by full name);
+  pg98's walk of `grantOutK`/`grantOutKAt` found 0 rows (not in the pg24 graph), pg97's of `promiseOkK` 24 rows.
 - **Decision:** pending.

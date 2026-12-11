@@ -36,11 +36,6 @@ def promiseN : Namespace := nroot .@ "lease_promise"
 /-- The promotion records' invariant's namespace. -/
 def promoN : Namespace := nroot .@ "lease_promo"
 
-/-- **The prefix `P` ends with the claim `ε`'s entry**: its latest claim is `ε`, the one before it `ε - 1`. -/
-def lastIsClaim (γk : KVNames) (P : List EntryModel) (ε : Nat) : Prop :=
-  uint.nat (kvClaim γk P) = ε ∧ ∃ (P' : List EntryModel) (e : EntryModel), P = P' ++ [e] ∧
-    uint.nat (kvClaim γk P') + 1 = ε
-
 section srv
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

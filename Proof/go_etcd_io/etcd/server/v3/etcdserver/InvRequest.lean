@@ -454,6 +454,11 @@ def kvAuth (γk : KVNames) (L : List EntryModel) : auth.AuthState := (kvFold γk
 `kvTableOf γk.c0 γk.ch0 [] L`: `kvLeases_off`). -/
 def kvLeases (γk : KVNames) (L : List EntryModel) : LeaseTable := (kvFold γk L).2.2
 
+/-- **The prefix `P` ends with the claim `ε`'s entry**: its latest claim is `ε`, the one before it `ε - 1`. -/
+def lastIsClaim (γk : KVNames) (P : List EntryModel) (ε : Nat) : Prop :=
+  uint.nat (kvClaim γk P) = ε ∧ ∃ (P' : List EntryModel) (e : EntryModel), P = P' ++ [e] ∧
+    uint.nat (kvClaim γk P') + 1 = ε
+
 theorem kvModel_nil (γk : KVNames) : kvModel γk [] = γk.log0 := rfl
 
 theorem kvLeases_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
@@ -2330,6 +2335,8 @@ def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L
   | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
       (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
         ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+      □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+          ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
       kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
   | _, _ => iprop(True)
 
