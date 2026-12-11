@@ -78,6 +78,22 @@ theorem bootBackendRows_be (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H16 H17
   ipureintro; exact H13
 
+/-- Two quarters of a ghost variable at one value are its half. -/
+theorem ghostVar_quarters_half (γ : GName) (a : Bool × Option (GName × GName)) :
+    ghostVar (GF := GF) γ (1 : Qp).half.half a ∗ ghostVar γ (1 : Qp).half.half a ⊢ ghostVar γ (1 : Qp).half a := by
+  conv => rhs; rw [← Qp.half_add_half (1 : Qp).half]
+  iintro ⟨H1, H2⟩
+  iframe H1
+  iexact H2
+
+/-- A ghost variable's half as two quarters. -/
+theorem ghostVar_half_quarters (γ : GName) (a : Bool × Option (GName × GName)) :
+    ghostVar (GF := GF) γ (1 : Qp).half a ⊢ ghostVar γ (1 : Qp).half.half a ∗ ghostVar γ (1 : Qp).half.half a := by
+  conv => lhs; rw [← Qp.half_add_half (1 : Qp).half]
+  iintro H
+  iapply ghostVar_split
+  iexact H
+
 end lemmas
 
 section fin
@@ -99,9 +115,9 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
   iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU⟩ HΦ
   iunfold backendU at HU
   icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hst, Hv, #Hk, HC, Hfin, Hr⟩
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hr
+  isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hr
   iunfold backendRowsU at Hr
-  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %Qo0, %Qs0, #Hbk, %hp, Hrows, Hnw⟩
+  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %Qo0, %Qs0, #Hbk, %hp, Hrows, Hrm, Hhalf, Hfin2, Hnw⟩
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hnw
   icases Hnw with ⟨Hnk, Hwb⟩
   obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
@@ -117,9 +133,13 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
   have hgg := gnAt_agree hg hg'
   subst hgg
   iunfold dataCodePostU at Hcode
-  icases Hcode with ⟨%i0', %b, #Hk', Hfin', Hrm⟩
+  icases Hcode with ⟨%i0', %b, %o, #Hk', Hfc, #Hsi⟩
+  -- `Finalize`'s stage set: backendU's and the rows' quarters with code's half
+  ihave Hfin := ghostVar_quarters_half g.γfin _ $$ [Hfin Hfin2]
+  · iframe Hfin Hfin2
+  imod ghostVar_update_halves (true, some (bOpenNames d.γB)) g.γfin _ _ $$ Hfin Hfc with ⟨Hfin, Hfc⟩
+  icases ghostVar_half_quarters g.γfin _ $$ Hfin with ⟨Hfin, Hfin2⟩
   subst hsb
-  imod ghostVar_update_halves true g.γfin _ _ $$ Hfin Hfin' with ⟨Hfin, Hfin'⟩
   wp_apply (hFin cfg U c' s bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.N D (DFrac.own 1) (DFrac.own 1)
       DFrac.discard (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) ((mfU (GF := GF) g).at i0).tagOf
@@ -132,16 +152,16 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
   icases bootNewPostIn_bootLeft_split _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, Hopen⟩
   iapply HΦ
   iframe Hc Hs Hw
-  isplitl [Hfin' Hrm]
+  isplitl [Hfc]
   · iunfold isDataStoreO
     iexists g
     iframe Hst'
     isplitr
     · ipureintro; exact hg
     iunfold dataCodePostU
-    iexists i0', true
-    iframe Hk' Hfin' Hrm
-  -- `backendU … true`: the view, `γk`, the `Close` pieces back, the stage set
+    iexists i0', true, some (bOpenNames d.γB)
+    iframe Hk' Hfc Hsi
+  -- `backendU … true`: the view, `γk`, the `Close` pieces back, backendU's quarter of the stage set
   ihave HbU : iprop(backendU c img p γd sto.backend' Lk Ir cfg true) $$ [Hv Hfin Hopen]
   · iunfold backendU
     iexists g, J, i0, d.γB, d.be
@@ -171,7 +191,7 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
   · ipureintro; exact hg
   iunfold backendRowsU
   iexists bk, γA, cil, d, D, Qo0, Qs0
-  iframe Hbk Hrows
+  iframe Hbk Hrows Hrm Hhalf Hfin2
   isplitr
   · ipureintro; exact ⟨rfl, rfl, hsnap, hdat⟩
   isimp only [ite_true, ↓reduceIte]
