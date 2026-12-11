@@ -34,6 +34,10 @@ def walDanglingValidC (cl : Cluster) (sl : Option GName) (c : Nat) (Hs : WalHist
       snapshotValid cl (SnapshotM.mk [] m) ∗
       (⌜uint.nat m.Index' ≤ c⌝ ∨ ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
 
+instance walDanglingValidC_persistent (cl : Cluster) (sl : Option GName) (c : Nat) (Hs : WalHist) :
+    Persistent (walDanglingValidC (GF := GF) cl sl c Hs) := by
+  unfold walDanglingValidC; infer_instance
+
 theorem walDanglingValidC_of (cl : Cluster) (sl : Option GName) (c : Nat) (Hs : WalHist) :
     walDanglingValid (GF := GF) cl sl Hs ⊢ walDanglingValidC cl sl c Hs := by
   iintro #H
@@ -41,8 +45,9 @@ theorem walDanglingValidC_of (cl : Cluster) (sl : Option GName) (c : Nat) (Hs : 
   iunfold walDanglingValidC
   imodintro
   iintro %m %al %hm
-  icases H $$ %m %al %hm with ⟨Hv, Hs⟩
-  iframe Hv
+  icases H $$ %m %al %hm with ⟨#Hv, Hs⟩
+  isplitr
+  · iexact Hv
   iright; iexact Hs
 
 /-- **Catch-up (or not ahead) at the backend's index `i` turns it into `walDanglingValid`** at the caught-up history's
@@ -99,8 +104,9 @@ theorem walDanglingValidC_catchUp (cl : Cluster) (sl : Option GName) {σ σ' : S
   imodintro
   iintro %m %al' %hm
   have ⟨hm0, hi⟩ := hpure m al' hm
-  icases H $$ %m %al' %hm0 with ⟨Hv, Hs⟩
-  iframe Hv
+  icases H $$ %m %al' %hm0 with ⟨#Hv, Hs⟩
+  isplitr
+  · iexact Hv
   icases Hs with (%hle | Hs)
   · exfalso; omega
   · iexact Hs
@@ -123,7 +129,8 @@ theorem walDanglingValidC_window (cl : Cluster) (sl : Option GName) (Hs : WalHis
     ipureintro; exact ⟨hmem, hlt⟩
   · simp only [List.mem_singleton, WalOpG.snap.injEq] at hmem
     obtain ⟨rfl, rfl⟩ := hmem
-    iframe Hv
+    isplitr
+    · iexact Hv
     ileft; ipureintro; exact hc
 
 end laws
