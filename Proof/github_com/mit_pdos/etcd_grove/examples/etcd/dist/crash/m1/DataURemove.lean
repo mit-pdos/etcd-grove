@@ -1102,7 +1102,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   imodintro
   iframe Hnc
   iapply wp_ncfupd_post _ _ rfl
-  have hS := hspec cfg g.R J (.only [go!"db"]) (DFrac.own q0) (1 : Qp).half (1 : Qp).half (1 : Qp).half h
+  have hS := hspec cfg g.R J (.only [go!"db"]) DFrac.discard q0 (1 : Qp).half (1 : Qp).half h
   rw [← hdd] at hS
   have hne' : FsNoErrOn (backendPathsOf c.dd) := hne.on
   rcases hcur with hdb | ⟨i, hi⟩

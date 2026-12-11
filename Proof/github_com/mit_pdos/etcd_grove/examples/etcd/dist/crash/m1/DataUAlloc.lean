@@ -117,7 +117,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   imod Robust.dataReg_alloc (GF := GF) (bkHandleU (GF := GF)) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γpre, Hpre⟩
   imod token_alloc (GF := GF) with ⟨%γct, Hct⟩
-  imod ghostVar_alloc (GF := GF) false with ⟨%γfin, Hfin⟩
+  imod ghostVar_alloc (GF := GF) ((false, none) : Bool × Option (GName × GName)) with ⟨%γfin, Hfin⟩
   imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γgic, #Hgic⟩
   imod saved_pred_alloc (GF := GF) (Outu (GF := GF)) DFrac.discard DFrac.valid_discard with ⟨%γgout, #Hgout⟩
@@ -298,7 +298,8 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iunfold dataCodeFxU
       iexists jd0, jd0, jd0
       isplitl [Hv2]; · iunfold dataView; iexact Hv2
-      iframe Hpath Hcp
+      iframe Hpath
+      isplitl [Hcp]; · iapply (dataCallCU_noSnap g c ms hsm).2; iexact Hcp
       isplitl [Hk2]; · iexact Hk2
       isplitr; · ipureintro; exact ⟨rfl, hmt⟩
       isplitr
@@ -310,7 +311,8 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
         subst he
         simp [Robust.DataSub.snapMade] at hsm
       isplitl [Hdr2]; · iexact Hdr2
-      iframe Hrc Ht1 Ht2
+      isplitl [Hrc]; · iapply (dataRowCU_noSnap ((jd0, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) hsm).2; iexact Hrc
+      iframe Ht1 Ht2
       isplitr; · iapply dataDbClaimCU_noSnap ms hsm
       iapply dataSnapInvCU_noSnap c img g ms hsm
     isplitr
