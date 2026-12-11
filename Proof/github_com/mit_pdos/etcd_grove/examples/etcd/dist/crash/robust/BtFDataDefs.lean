@@ -767,7 +767,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     isplitl [HL]; · iexact HL
     iexact Hx
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsB_pinned c g d γk _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
+  icases dataSnapsW_pinned c g d γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -908,7 +908,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · iexact Hγk
         · iexact Hv
       isplitl [Hsn]
-      · simp only [DataSub.snapMade, Bool.not_false, Bool.and_true]
+      · simp only [dataSnapsW, DataSub.snapMade, Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
         rw [dataSnapsB_rmWin]; iexact Hsn
       · iexact Hdb
     isplitl [Hk]
@@ -1205,7 +1205,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     isplitl [HL]; · iexact HL
     iexact Hx
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsB_pinned c g d1 γk _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
+  icases dataSnapsW_pinned c g d1 γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -1277,7 +1277,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
       · iexact Hγk
       · iexact Hv
     isplitl [Hsn]
-    · simp only [DataSub.snapMade, Bool.not_false, Bool.and_true]
+    · simp only [dataSnapsW, DataSub.snapMade, Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
       rw [dataSnapsB_close]; iexact Hsn
     · iexact Hdb
   isplitl [Hx]

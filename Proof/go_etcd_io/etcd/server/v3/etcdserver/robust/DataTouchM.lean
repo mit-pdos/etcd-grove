@@ -748,6 +748,10 @@ theorem dataDbFirstF_noSs (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd 
   · rfl
   · exact absurd rfl (h jm cm js hs)
 
+theorem dataSnapsW_eq (c : DataN) (g : DataG) (w : Bool) (d : DataAbs) {m1 m2 : Bool} (h : m1 = m2) :
+    dataSnapsW (GF := GF) c g w m1 d ⊢ dataSnapsW c g w m2 d := by
+  subst h; exact .rfl
+
 theorem dataSnapsB_eq (c : DataN) (g : DataG) (d : DataAbs) {m1 m2 : Bool} (h : m1 = m2) :
     dataSnapsB (GF := GF) c g m1 d ⊢ dataSnapsB c g m2 d := by
   subst h; exact .rfl
@@ -810,13 +814,13 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n)⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
-      dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
+      dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsW c g w (DataSub.snapMade ms) d ∗
       (∀ (cd' : DirCl) (ms' : DataSub),
         ⌜dataGoneTie jd cd' ms' n d ∧ dataLeftHA jd cd' ms' n blank ∧ dataMsTie jd cd' ms' ∧
           (w = true → dataWinH jd cd' ms' n)⌝ -∗
         cd'.own jd (1 : Qp).half -∗ dataSubRowF w ms' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
-        dataDbFirstF w c g blank jd cd' ms' n Dd -∗ dataSnapsB c g (DataSub.snapMade ms' && !w) d -∗
+        dataDbFirstF w c g blank jd cd' ms' n Dd -∗ dataSnapsW c g w (DataSub.snapMade ms') d -∗
         dataBodyAt c cl g d .first) := by
   simp only [dataBodyAt]
   iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩ | HL) Hx
@@ -1067,8 +1071,8 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
     ihave Hsr := Hss $$ %(cm0.setTouch (hn o)) Hcm
     ihave Hdbf := dataDbFirstF_carry w c g blank jd jd cd0 cd0 jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss n Dd
       (fun _ => dataWinK_step hok) $$ Hdbf
-    ihave Hsnaps := dataSnapsB_eq c g d
-      (congrArg (· && !w) (DataSub.snapMade_cm jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss)) $$ Hsnaps
+    ihave Hsnaps := dataSnapsW_eq c g w d
+      (DataSub.snapMade_cm jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss) $$ Hsnaps
     ihave Hbody := Hback $$ %cd0 %(some (jm, cm0.setTouch (hn o), ss)) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
@@ -1184,8 +1188,8 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
             (some (J, DirCl.whole hJ, none)) n Dd) $$ [Hdbf]
         · iapply dataDbFirstF_of_false; iapply dataDbFirst_mk c g blank J (DirCl.whole hJ) n Dd
           iapply dataDbFirstF_to_false; iexact Hdbf
-        ihave Hsnaps := dataSnapsB_eq c g d (m1 := DataSub.snapMade (none : DataSub) && !false)
-          (m2 := DataSub.snapMade (some (J, DirCl.whole hJ, none)) && !false) rfl $$ Hsnaps
+        ihave Hsnaps := dataSnapsW_eq c g false d (m1 := DataSub.snapMade (none : DataSub))
+          (m2 := DataSub.snapMade (some (J, DirCl.whole hJ, none))) rfl $$ Hsnaps
         ihave Hbody := Hback $$ %(DirCl.split go!"member" (mkMemberH jd J s x h) h2)
           %(some (J, DirCl.whole hJ, none)) %hp1 Hcdb Hsr Hdr2 Hdbf Hsnaps
         imod Hcl $$ Hbody with -
