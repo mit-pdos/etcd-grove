@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RoTxnApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ShapesLaw
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StorageOpen
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StorageOpenM
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnOpsApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WatchLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WatchTxnApi
@@ -223,6 +224,13 @@ theorem mvccApi_mvccImage_commitE_law_holds : mvccImage_commitE.law (GF := GF) :
 theorem mvccApi_etcdStorage_open_law_holds : etcdStorage_open.law (GF := GF) :=
   etcdStorage_open.law_holds
 
+/-- (d4-hSC, 2026-12-10) The open at the backend's mode tag (`EtcdBackendM.lean`). -/
+theorem mvccApi_etcdStorage_openM_law_holds : etcdStorage_openM.law (GF := GF) :=
+  etcdStorage_openM.law_holds
+
+theorem mvccApi_backendRestM_open_law_holds : backendRestM_open.law (GF := GF) :=
+  backendRestM_open.law_holds
+
 theorem mvccApi_metricsTxnWrite_Rev_wp_api : ∀ t : Loc, Txn.Rev.contract (GF := GF) (go.GoType.PointerType metricsTxnWrite.ty) #t :=
   metricsTxnWrite.Rev.wp_api
     mvcc.metricsTxnWrite.wp_Rev
@@ -413,6 +421,8 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccStLb_prefix_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccImage_commitE_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_etcdStorage_open_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_etcdStorage_openM_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_backendRestM_open_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_metricsTxnWrite_Rev_wp_api
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_metricsTxnWrite_FirstRev_wp_api
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_metricsTxnWrite_Changes_wp_api

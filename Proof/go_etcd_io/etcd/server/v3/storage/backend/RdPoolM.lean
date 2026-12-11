@@ -1,0 +1,60 @@
+/- Lean-first (no Rocq counterpart).
+**`newPostKP` at the backend's mode tag** (d4-hSC, 2026-12-10): the constructor's pooled post with its stop
+channels at the tag `t` (`isStopChansM … t`), as `newPostKM` is `newPostK`'s. The plain `newPostKP` is the tag
+`none`'s (`newPostKP_eq_M`, `rfl`); a crash-mode first start's `bootstrap` opens at `some i0`, whose stop channels
+are not the plain ones (`bModeTag`), so the open laws over `newPostKP` do not apply to it. Only what `Close` gives
+back differs between the tags (`bClosedM`); the store's open (`mvcc.api.etcdStorage_openM.law`) only passes the
+stop channels through.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace backend
+
+open Iris Iris.BI Iris.ProofMode
+
+section poolLC
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- **`newPostKP` at the mode tag `t`**: its stop channels at `t` (`isStopChansM`). -/
+def newPostKPM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino) : IProp GF :=
+  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+    bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
+    rbOwn γ (rbData P D) ∗ rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot b)
+
+/-- The plain pooled post is the tag `none`'s (`isStopChans` is `isStopChansM … none`). -/
+theorem newPostKP_eq_M (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
+    newPostKP (GF := GF) γ P W Pk K b D = newPostKPM γ P W Pk K b D none := rfl
+
+/-- **`newPostKPM`, by name** (as `newPostKP_named`). -/
+theorem newPostKPM_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc)
+    (D : Data) (t : Option Fs.Ino) :
+    newPostKPM (GF := GF) γ P W Pk K b D t ⊢
+      iprop("#HnB" ∷ isBackend γ P (W γ) (Pk γ) b ∗ "#HnSC" ∷ isStopChansM γ P (W γ) (Pk γ) b t ∗
+        "HnK" ∷ K γ ∗
+        "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
+        "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗
+        "HnRT" ∷ ([∗list] _x ∈ List.replicate rdStockN (), rdTok γ P b) ∗
+        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot b) := by
+  unfold newPostKPM rdStock; exact .rfl
+
+end poolLC
+
+end backend
+end EtcdGrove
+end Perennial
