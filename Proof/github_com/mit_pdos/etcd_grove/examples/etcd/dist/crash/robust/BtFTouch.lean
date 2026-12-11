@@ -196,7 +196,8 @@ def dataLdD (g : DataG) (jd : Fs.Ino) (cd0 : DirCl) (ms : DataSub) (Dd : backend
 opened, the token's row agreed with the body's, the body's half given; at the commit the row state moves to the step's
 history on both halves, the crash facts carried (`dataTouchD_step`). -/
 theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd : Fs.Ino) (cd0 : DirCl)
-    (ms : DataSub) (Dd : backend.Data) (Jv iv : Fs.Ino) :
+    (ms : DataSub) (Dd : backend.Data) (Jv iv : Fs.Ino)
+    (hcd : ∀ y h1 h2, cd0 = DirCl.split y h1 h2 → y = go!".touch" → DataSub.snapMade ms = false) :
     isDataStore c cl g γt ⊢ osNamesLend jd cd0.touchN (1 : Qp).half (touchOk jd) (dataLdD g jd cd0 ms Dd Jv iv) := by
   iintro #Hs
   unfold osNamesLend
@@ -219,7 +220,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
   obtain ⟨e1, e2, e3, e4⟩ := hxe
   subst jdb cdb msb Ddb
   obtain ⟨hgone, hL, hmt, -, -, -, hW, hmk⟩ := hp
-  icases (DirCl.own_setTouch jd _ cd0 h).1 $$ Hcdb with ⟨Hn, Hrest⟩
+  icases dataRowOwn_lendT ms jd cd0 h hcd $$ Hcdb with ⟨Hn, Hrest⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [Hn]
@@ -229,8 +230,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
   · -- abort: the body as it was
     iintro Hn
     imod Hmcl with -
-    ihave Hcd := (DirCl.own_setTouch jd _ cd0 h).2 $$ [Hn Hrest]
-    · iframe Hn Hrest
+    ihave Hcd := Hrest $$ %h Hn
     have hp' : dataGoneTie jd (cd0.setTouch h) ms n d ∧ dataLeftHA jd (cd0.setTouch h) ms n blank ∧
         dataMsTie jd (cd0.setTouch h) ms ∧ (w = true → dataWinH jd (cd0.setTouch h) ms n) := ⟨hgone, hL, hmt, hW⟩
     ihave Hbody := Hback $$ %(cd0.setTouch h) %ms %hp' %hmk Hcd Hsr Hdr2 Hdbf Hsnaps
@@ -247,8 +247,7 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
       g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
     imod Hmcl with -
     have hp' := dataTouchD_step (cd0 := cd0) (ms := ms) hok ⟨hgone, hL, hmt, hW⟩
-    ihave Hcd := (DirCl.own_setTouch jd _ cd0 (hn o)).2 $$ [Hn Hrest]
-    · iframe Hn Hrest
+    ihave Hcd := Hrest $$ %(hn o) Hn
     ihave Hdbf := dataDbFirstF_cd w c g blank jd (cd0.setTouch h) (cd0.setTouch (hn o)) ms n Dd
       (fun _ => dataWinK_stepD hok) $$ Hdbf
     ihave Hbody := Hback $$ %(cd0.setTouch (hn o)) %ms %hp' %(fun hw hs => dataTouchD_mkdur hok (hmk hw hs))
@@ -360,7 +359,7 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
   dsimp only
   rw [hv]
-  ihave #HL := dataProbeLendD c cl g γt jd cd ms Dd Jv iv $$ Hs
+  ihave #HL := dataProbeLendD c cl g γt jd cd ms Dd Jv iv (fun _ _ _ _ _ => hsm) $$ Hs
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
   have hT1 := hT lg c.R c.dd (.dir jd 0) (DFrac.own 1) 1 cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
     (dataLdD g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)

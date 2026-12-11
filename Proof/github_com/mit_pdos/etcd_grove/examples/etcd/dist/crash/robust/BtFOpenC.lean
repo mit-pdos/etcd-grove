@@ -299,12 +299,8 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   simp only at hph
   subst hph
   isimp only [dataBodyAt] at Hbody
-  icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
-    Hsnaps, %p, Hdb, %w, Hdt, Hlive⟩ | HL)
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
-    isplitl [HL]; · iexact HL
-    iexact Hdr
+  icases Hbody with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
+    Hsnaps, %p, Hdb, %w, Hdt, Hlive⟩
   obtain ⟨hft, hgone, hmk⟩ := htie
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩

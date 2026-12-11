@@ -762,6 +762,24 @@ theorem initImgC_crash {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
     rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, hbs,
     fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩
 
+/-- (#92 R1′ P4) **An empty file at the new generation is `init`'s leftover**: at size 0 no page holds a byte
+(`pageIn 0 b` is false), so `InitImg` holds vacuously, and `initMeta`'s candidates past the size are the zero ones.
+What an empty settled `db` (bbolt re-initializes a size-0 file, `db.needsInit`) is to the crash-mode `Open`. -/
+theorem initImgC_empty (f : OsFile) (h0 : f.contents = []) : initImgC (initMeta f) f.contents := by
+  have hfs : f.size = f.contents.length := (contents_length' f).symm
+  have hz : f.size = 0 := by rw [hfs, h0]; rfl
+  have hpg : ∀ b, pageIn f.size b = false := by
+    intro b; simp only [pageIn, hz, decide_eq_false_iff_not]; omega
+  have hI : InitImg f := by
+    refine ⟨by omega, ?_, ?_, .inl ?_⟩
+    · intro b hb; rw [hpg b] at hb; cases hb
+    · intro b hb; rw [hpg b] at hb; cases hb
+    · intro b _ hb; rw [hpg b] at hb; cases hb
+  unfold initImgC
+  exact ⟨rfl, hfs, hfs, hfs, by rw [h0]; decide, rfl, ⟨[f.size], rfl, fun x hx => by
+    rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, fun k x hx => by rw [h0] at hx; simp at hx,
+    fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩
+
 /-- **A settled durable file the new tree names, at the new generation, settled again** (W6, moved here
 from `backend/CrashLaws.lean` by #88 W3a, text unchanged; `fileHoldsMDur_crash` with the new generation's
 `OsMeta`, `initMeta`: no sync cut, the crash sizes the size): what a crash leaves of a file the crash-mode
