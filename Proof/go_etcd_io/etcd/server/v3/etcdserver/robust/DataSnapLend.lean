@@ -1295,7 +1295,103 @@ theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt :
   iexists γk
   iframe Hpin Hh Hdr Hdb2
 
+
+/-- (D30 (1)) **`member`'s claim leaves its directory at every crash keeping the committed entries**, from the made
+row's `dataMkDur` at a data directory split at `member`: a crash `K` keeping `h1`'s entries below `n` reads `member` as
+`K ∨ (· < n)` does (`valAfter_congr_wS`), which keeps every claim's entries below `n`. -/
+theorem crashLeaves_member_of_mkDur {jd jm js : Ino} {h1 h2 : NamesH} {cm : DirCl} {hs : NamesH} {n : Nat}
+    (H : dataMkDur jd (DirCl.split go!"member" h1 h2) (some (jm, cm, some (js, hs))) n) :
+    CrashLeaves h1 jd go!"member" (· = some (.dir jm)) n := by
+  intro K hK
+  obtain ⟨h, -⟩ := H (fun y => K y ∨ y < n) (fun _ _ y _ _ _ hy => Or.inr hy) jm cm js hs rfl
+  simp only [DirCl.val, ↓reduceIte] at h
+  rw [valAfter_congr_wS h1 jd go!"member" K (fun y => K y ∨ y < n) (fun y e E hy _ => by
+    by_cases hlt : y < n
+    · exact ⟨fun _ => Or.inr hlt, fun _ => hK (y, e, E) hy hlt⟩
+    · exact ⟨Or.inl, fun h => h.resolve_right hlt⟩)]
+  exact h
+
+/-- (D30 (1)) **`snap`'s claim leaves its directory at every crash keeping the committed entries** (as
+`crashLeaves_member_of_mkDur`, for `member`'s claims split at `snap`). -/
+theorem crashLeaves_snap_of_mkDur {jd jm js : Ino} {cd : DirCl} {hm h2 hs : NamesH} {n : Nat}
+    (H : dataMkDur jd cd (some (jm, DirCl.split go!"snap" hm h2, some (js, hs))) n) :
+    CrashLeaves hm jm go!"snap" (· = some (.dir js)) n := by
+  intro K hK
+  obtain ⟨-, h⟩ := H (fun y => K y ∨ y < n) (fun _ _ y _ _ _ hy => Or.inr hy) jm _ js hs rfl
+  simp only [DirCl.val, ↓reduceIte] at h
+  rw [valAfter_congr_wS hm jm go!"snap" K (fun y => K y ∨ y < n) (fun y e E hy _ => by
+    by_cases hlt : y < n
+    · exact ⟨fun _ => Or.inr hlt, fun _ => hK (y, e, E) hy hlt⟩
+    · exact ⟨Or.inl, fun h => h.resolve_right hlt⟩)]
+  exact h
+
+/-- (D30 (1), the return's second step) **The data directory's claims split at `member`** (after `dataReturnS`, the
+pin set): as `dataPrepS` for `jd` at `member`. The body's half and code's half of `cd` are joined and split at `member`
+(`dirCl_toName`, the crash facts carried by `DirCl.Same`), and the row goes to `cd := .split member h1 h2`. The pin
+refutes the window (`dataSnapsW_pinned`), so the made row's `dataMkDur` holds at the row's commit bound `n`. Code gets
+the halves of `(jd, .only [member])`, where `member` names the row's member directory (`dataMsTie`), and of
+`(jd, .except [member])`, with `osCommitLb n` and the row's `dataMkDur` at the split: the former for `codeSpine_discard`
+(`crashLeaves_member_of_mkDur`, `crashLeaves_snap_of_mkDur`), the latter for `dataHalfKA`. -/
+theorem dataSplitMS (c : DataN) (cl : DataCl GF) (g : DataG) (γt γk : GName) (Jv iv jd : Ino) (cd : DirCl) (jm : Ino)
+    (cm : DirCl) (js : Ino) (hs : NamesH) (Dd : backend.Data) :
+    ⊢ isDataStore c cl g γt -∗ notCrashed -∗ dataView g (DataPh.first, Jv, iv) -∗ dataPin g.γps γk -∗
+      ghostVar g.γdr (1 : Qp).half
+        ((jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) -∗
+      cd.own jd (1 : Qp).half ={⊤}=∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ ∃ (h1 h2 : NamesH) (n : Nat),
+        ghostVar g.γdr (1 : Qp).half ((jd, DirCl.split go!"member" h1 h2, (some (jm, cm, some (js, hs)) : DataSub), Dd) :
+          Ino × DirCl × DataSub × backend.Data) ∗
+        osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 ∗
+        osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) h2 ∗ osCommitLb n ∗
+        ⌜h1.cur !! go!"member" = some (.dir jm) ∧
+          dataMkDur jd (DirCl.split go!"member" h1 h2) (some (jm, cm, some (js, hs))) n⌝ := by
+  iintro #Hs Hnc Hvw #Hpin Hdr Hcd
+  ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
+  imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+  icases dataFirst_openW c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨e1, e2, e3, e4⟩ := hxe
+  subst jdb cdb msb Ddb
+  obtain ⟨hgone, hL, hmt, -, -, -, hW, hmk⟩ := hp
+  icases dataSnapsW_pinned c g γk w _ $$ [Hsnaps] with ⟨%hwm, Hsb⟩
+  · iframe Hpin Hsnaps
+  have hw : w = false := by cases w <;> simp_all [DataSub.snapMade]
+  subst hw
+  ihave Hsnaps := dataSnapsW_of_B c g _ $$ Hsb
+  have hmk0 := hmk rfl rfl
+  imod dirCl_toName c.R jd go!"member" cd osShN_sub_noDataT $$ Hsi Hcdb Hcd with ⟨%h1, %h2, Hcdb, Hm, He, %hS⟩
+  imod Fs.osNames_histCoh c.R jd (.only [go!"member"]) _ h1 osShN_sub_noDataT $$ Hsi Hm with ⟨Hm, %hcoh⟩
+  imod ghostVar_update_halves ((jd, DirCl.split go!"member" h1 h2, (some (jm, cm, some (js, hs)) : DataSub), Dd) :
+    Ino × DirCl × DataSub × backend.Data) g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+  have hS' := hS n
+  have hmt' := dataMsTie_cd hS' hmt
+  have hmk' := dataMkDur_cd hS' hmk0
+  have hp4 : dataGoneTie jd (DirCl.split go!"member" h1 h2) (some (jm, cm, some (js, hs))) n d ∧
+      dataLeftHA jd (DirCl.split go!"member" h1 h2) (some (jm, cm, some (js, hs))) n blank ∧
+      dataMsTie jd (DirCl.split go!"member" h1 h2) (some (jm, cm, some (js, hs))) ∧
+      (false = true → dataWinH jd (DirCl.split go!"member" h1 h2) (some (jm, cm, some (js, hs))) n) :=
+    ⟨dataGoneTie_cd hS' hgone, dataLeftHA_cd hS' hL, hmt', fun hf => by cases hf⟩
+  ihave Hdbf := dataDbFirstF_cd false c g blank jd cd (DirCl.split go!"member" h1 h2) _ n Dd
+    (fun _ => dataWinK_cd hS') $$ Hdbf
+  ihave Hbody := Hback $$ %false %(DirCl.split go!"member" h1 h2) %(some (jm, cm, some (js, hs))) %n %hp4
+    %(fun _ _ => hmk') Hcdb Hsr Hcn Hdr2 Hdbf Hsnaps
+  imod Hcl $$ Hbody with -
+  imodintro
+  iframe Hnc Hvw
+  iexists h1, h2, n
+  iframe Hdr Hm He Hcn
+  ipureintro
+  have hval : (DirCl.split go!"member" h1 h2).val jd (fun _ => True) go!"member" = h1.cur !! go!"member" := by
+    simp only [DirCl.val, ↓reduceIte]
+    exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"member" (by simp [NameSet.Mem])
+  refine ⟨?_, hmk'⟩
+  rw [← hval]
+  exact (hmt' jm cm _ rfl).1
+
 end iris
+
 
 end Robust
 end EtcdGrove
