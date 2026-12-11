@@ -87,6 +87,7 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
+set_option maxHeartbeats 1600000 in
 /-- **`dataU.Finalize.spec` at the realization `FDU`**, over `bootstrappedCluster.Finalize.spec`'s first-start arm. -/
 theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
     (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
@@ -141,7 +142,7 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
     iexists i0', true
     iframe Hk' Hfin' Hrm
   -- `backendU … true`: the view, `γk`, the `Close` pieces back, the stage set
-  ihave HbU : iprop(backendU c img p γd sto.backend' Lk Ir true) $$ [Hv Hfin Hopen]
+  ihave HbU : iprop(backendU c img p γd sto.backend' Lk Ir cfg true) $$ [Hv Hfin Hopen]
   · iunfold backendU
     iexists g, J, i0, d.γB, d.be
     iframe Hst Hv Hk Hfin
