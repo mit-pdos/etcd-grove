@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.LeaseClaimCurrent.wp_proof :
     EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG) := by
-  intro s γcl claim h E γr Ps hγ
+  intro s γcl D claim h E γr Ps hγ
   subst hγ
   wp_start as ⟨#Hci, Hh, #Hainv, #HPs⟩
   (try wp_auto)

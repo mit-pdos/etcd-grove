@@ -127,7 +127,7 @@ theorem EtcdServer.leasePromote.wp_proof
   · iframe HWp HX
     isplitr
     · ipureintro; exact Hn.1
-    ipureintro; exact config.leaseD_range x Hxok
+    ipureintro; exact config.leaseD_range x Hxok.1
   (try wp_auto)
   -- (#90 r46) the claim stored is tied to the lessor's epoch: `Promote` raised it to `index`
   iunfold lessorEpoch at Hep

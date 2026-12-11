@@ -919,7 +919,7 @@ def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
 N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
 id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
 def srvLeaseFacts (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) : IProp GF :=
-  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv γk s ∗
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl γk.lt.D ∗ srvLeaseConfInv γk s ∗
     srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
 
 instance srvLeaseFacts_persistent (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) :
@@ -1148,7 +1148,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s E.γcl)
+      srvLeaseClaimInv s E.γcl ρ.kv.lt.D)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :

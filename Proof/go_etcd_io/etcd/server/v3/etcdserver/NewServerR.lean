@@ -1462,12 +1462,13 @@ theorem NewServer.wp_proofRG
   imod sync.init_Mutex iprop(True) ⊤ _ $$ leasePrimaryMu [] with #Hlpm
   · inext; itrivial
   ipersist LeasePromoteExtensionS
-  ihave #Hlci : srvLeaseClaimInv (GF := GF) s γcl $$ []
+  ihave #Hlci : srvLeaseClaimInv (GF := GF) s γcl ρ.rd.kv.lt.D $$ []
   · iunfold srvLeaseClaimInv
     iframe Hlcinv Hlpm
     iexists _
     iframe LeasePromoteExtensionS
-    ipureintro; exact Hbco.2.2.2.2.2.2.2
+    -- (pg52, ledger 2026-12-11 pg51 (2)) the extension is the cluster's `D` (`lease.minTTLCfg_D`)
+    ipureintro; exact ⟨Hbco.2.2.2.2.2.2.2, lease.minTTLCfg_D cfg Hmtc⟩
   -- `srv.loadLeaseClaim(srv.be)` (the fork's): its read through the backend's shared read transaction
   -- (`bk_metaReadTxAnyX`), on the meta reader's token (`HrtX`, lent and given back)
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []

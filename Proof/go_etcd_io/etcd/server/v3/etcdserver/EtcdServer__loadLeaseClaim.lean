@@ -102,7 +102,7 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
       ihave ⟨%hE, Hch, #Hainv⟩ : iprop(⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗
           dghostVar γcl (DFrac.own (1 : Qp).half.half) c ∗ srvAppliedInvM s E γr) $$ [Hch]
       · iexact Hch
-      ihave #HciE : srvLeaseClaimInv (GF := GF) s E.γcl $$ []
+      ihave #HciE : srvLeaseClaimInv (GF := GF) s E.γcl γk.lt.D $$ []
       · rw [← hE.1]; iexact Hci
       ihave HchE : dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c $$ [Hch]
       · rw [← hE.1]; iexact Hch
@@ -125,7 +125,7 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
       ihave ⟨%hE, Hch, #Hainv⟩ : iprop(⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗
           dghostVar γcl (DFrac.own (1 : Qp).half.half) c ∗ srvAppliedInvM s E γr) $$ [Hch]
       · iexact Hch
-      ihave #HciE : srvLeaseClaimInv (GF := GF) s E.γcl $$ []
+      ihave #HciE : srvLeaseClaimInv (GF := GF) s E.γcl γk.lt.D $$ []
       · rw [← hE.1]; iexact Hci
       ihave HchE : dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c $$ [Hch]
       · rw [← hE.1]; iexact Hch

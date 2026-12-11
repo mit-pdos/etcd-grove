@@ -30,11 +30,12 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {D : Int}
 
 /-- **`Load` of `leaseClaimLatest`**: a pointer at the claim the ghost holds (`claimPtrAt`); (the claim tie's
 ghost, ledger 2026-12-07) with the caller's optional half of it (`claimHalfOpt`), that claim the half's. -/
 theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl D ∗
         claimHalfOpt γcl h }}
       (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Load")) (Val #()))
@@ -77,7 +78,7 @@ theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
 `claimFloor` at the authority's index bounds every applied prefix the caller lists (`claimFloor_applieds`). -/
 theorem srvClaimLatest_wp_loadF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ps : List (List EntryModel))
     (h : Option w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s E.γcl ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s E.γcl D ∗
         srvAppliedInvM s E γr ∗ ([∗list] P ∈ Ps, appliedPrefixLb γr P) ∗ claimHalfOpt E.γcl h }}
       (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Load")) (Val #()))
@@ -138,7 +139,7 @@ theorem srvClaimLatest_wp_loadF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
 
 /-- **`Store` into `leaseClaimMine`** of a value tied to the lessor's epoch (`claimMineTie`: #90 r46). -/
 theorem srvClaimMine_wp_store (s : Loc) (γcl : GName) (v : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl D ∗
         claimMineTie s v }}
       (App (Val ((srvClaimMineAddr s) @!! go.GoType.PointerType
           _root_.Perennial.sync.atomic.Uint64.ty @!! go!"Store")) (Val #v))
@@ -168,7 +169,7 @@ theorem srvClaimMine_wp_store (s : Loc) (γcl : GName) (v : w64) :
 /-- **`Store` into `leaseClaimLatest`** of a pointer at the claim `c'` (`claimPtrAt`), (the claim tie's ghost,
 ledger 2026-12-07) with the apply thread's half of the claim: both halves move to `c'`. -/
 theorem srvClaimLatest_wp_store (s : Loc) (γcl : GName) (p : Loc) (c c' : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl D ∗
         claimPtrAt p c' ∗ dghostVar γcl (DFrac.own (1 : Qp).half) c }}
       (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Store")) (Val #p))
@@ -201,7 +202,7 @@ thread's `¼` of `E.γcl`, the floor's `¼` in an applied index's invariant over
 claim invariant's `½` to a claim `c'` at least `c` (`appliedFloor_raise`). -/
 theorem srvClaimLatest_wp_storeF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (p : Loc) (c c' : w64)
     (hc : uint.Z c ≤ uint.Z c') :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s E.γcl ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s E.γcl D ∗
         srvAppliedInvM s E γr ∗ claimPtrAt p c' ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c }}
       (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Store")) (Val #p))
@@ -241,7 +242,7 @@ theorem srvClaimLatest_wp_storeF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
 
 /-- **`Load` of `leaseClaimMine`**: some value, tied to the lessor's epoch (`claimMineTie`: #90 r46). -/
 theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl D }}
       (App (Val ((srvClaimMineAddr s) @!! go.GoType.PointerType
           _root_.Perennial.sync.atomic.Uint64.ty @!! go!"Load")) (Val #()))
     {{ (m : w64), RET #m; claimMineTie s m }} := by
@@ -438,7 +439,7 @@ fields, the lessor and its contract, the member id and the leadership. -/
 theorem isServer_leasePrimary (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServer (GF := GF) s γ ci TM E ρ γr ⊢ ∃ (l : GoInterface) (id : w64),
-      srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk ρ.kv E.lg ρ.kv.au l ∗
+      srvLeaseClaimInv s E.γcl ρ.kv.lt.D ∗ srvLessorAddr s ↦□ l ∗ lessorOk ρ.kv E.lg ρ.kv.au l ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s := by
   iintro #H
   iunfold isServer at H

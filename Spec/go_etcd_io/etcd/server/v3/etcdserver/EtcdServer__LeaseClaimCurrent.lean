@@ -39,10 +39,10 @@ timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) With the caller's h
 bounds every listed prefix's claim (the claim is the latest, which the floor bounds; pg38, coordinator-E #84
 7601674157: for the claim `0` too, no `claim ≠ 0` premise). -/
 abbrev EtcdServer.LeaseClaimCurrent.spec : Prop :=
-  ∀ (s : Loc) (γcl : GName) (claim : w64) (h : Option w64) (E : apply.AEnv GF) (γr : ReadNames)
+  ∀ (s : Loc) (γcl : GName) (D : Int) (claim : w64) (h : Option w64) (E : apply.AEnv GF) (γr : ReadNames)
     (Ps : List (List EntryModel)),
   γcl = E.γcl →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl D ∗
       claimHalfOpt γcl h ∗ srvAppliedInvM s E γr ∗ ([∗list] P ∈ Ps, appliedPrefixLb γr P) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseClaimCurrent")) (Val #claim))
   {{ (b : Bool), RET #b; ⌜claimAnsOk claim b h⌝ ∗

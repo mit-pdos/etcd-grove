@@ -86,7 +86,7 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
         · iapply BigSepL.bigSepL_nil.2; iempintro
         · iintro %_ %hl
           exact absurd hl hrev
-    wp_apply hLC s E.γcl claim none E γr Ps rfl $$ [] as %cur ⟨-, %Hle, -⟩
+    wp_apply hLC s E.γcl _ claim none E γr Ps rfl $$ [] as %cur ⟨-, %Hle, -⟩
     · iframe #
       iunfold claimHalfOpt
       (try isplitr) <;> first | itrivial | (iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True))); ipureintro; trivial)

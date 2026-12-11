@@ -53,7 +53,7 @@ abbrev EtcdServer.loadLeaseClaim.spec : Prop :=
   ∀ (inst : Option (apply.AEnv GF)) (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (bi : GoInterfaceOk) (RT : IProp GF) (c : w64)
     (γr : ReadNames) (A₀ : List EntryModel) (v : Option GoString),
   claimNum v = srvClaimM γr A₀ →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk.lt.D ∗
       (match inst with
         | none => dghostVar γcl (DFrac.own (1 : Qp).half) c
         | some E => ⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗

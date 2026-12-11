@@ -116,21 +116,22 @@ instance claimMineTie_persistent (s : Loc) (m : w64) : Persistent (claimMineTie 
 /-- **The server's claim fields** (persistent, from `NewServer`): `leaseClaimLatest` and
 `leaseClaimMine` in an invariant, and `leasePrimaryMu` a lock (its invariant `True` in this slice: the next
 slice's ties `leaseClaimMine` to the lessor's promotion under it); and the configuration's
-`LeasePromoteExtension`, read-only, at a value `leasePrimaryLoop`'s ticker takes (`config.leaseExtOk`).
-(Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) `leaseClaimLatest` at the claim `c`
+`LeasePromoteExtension`, read-only, at a value `leasePrimaryLoop`'s ticker takes (`config.leaseExtOk`) and
+whose extension is the cluster's `D` (`sint.Z (config.leaseD x) = D`, from `NewServer`'s `lease.minTTLCfg_D`;
+ledger 2026-12-11 pg51 (2): `waitLeaseAckWindow`'s bound). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) `leaseClaimLatest` at the claim `c`
 (`claimPtrAt`: nil iff `c = 0`, else numbered `c`) that the invariant's half of the ghost variable `γcl` holds
 (the apply thread's half, `apply.claimHalf`, the other): `ApplyLeasePrimary` and `loadLeaseClaim`, the apply
 thread's, move both; `LeaseClaimCurrent` with the apply thread's half reads it. `leaseClaimMine` any value. -/
-def srvLeaseClaimInv (s : Loc) (γcl : GName) : IProp GF :=
+def srvLeaseClaimInv (s : Loc) (γcl : GName) (D : Int) : IProp GF :=
   iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m c : w64),
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
       dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
       sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie s m) ∗
     sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
-    ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x⌝)
+    ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = D⌝)
 
-instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) :
-    Persistent (srvLeaseClaimInv (GF := GF) s γcl) := by
+instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) (D : Int) :
+    Persistent (srvLeaseClaimInv (GF := GF) s γcl D) := by
   unfold srvLeaseClaimInv; infer_instance
 
 end defsClaim

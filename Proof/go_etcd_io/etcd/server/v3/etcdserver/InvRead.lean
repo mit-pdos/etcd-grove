@@ -121,7 +121,7 @@ def srvReadFieldsAt (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : ReadFie
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
     -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
-    srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv γr.kv s)
+    srvLeaseClaimInv s E.γcl γr.kv.lt.D ∗ srvLeaseConfInv γr.kv s)
 
 instance srvReadFieldsAt_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v : ReadFields) : Persistent (srvReadFieldsAt s E γr v) := by

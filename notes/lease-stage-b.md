@@ -3799,3 +3799,39 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
   `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg52 (2026-12-11, promise ghost session 52: S8b step 3's `waitLeaseAckWindow` done, the `D` tie threaded)
+
+- **Rulings recorded** (coordinator-E #84 7605950328, in the ledger's pg51 decision line, with "fpwalk at landing"):
+  (1) (A), the nil arm guarded by `⌜claim ≠ W64 0⌝`; (2) (A), `srvLeaseClaimInv s γcl D` with the tie.
+- **Done:**
+  - `srvLeaseClaimInv (s) (γcl) (D : Int)`: the extension's conjunct `⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x)
+    = D⌝`, made in `NewServer`/`NewServerR` from `lease.minTTLCfg_D cfg Hmtc` at `ρ.rd.kv.lt.D`. Threaded: the
+    fields (`srvFieldsAtM`, `srvFieldsAt` at `ρ.kv.lt.D`; `srvFieldsBuilt(NA)` at `γk.lt.D`; `srvReadFieldsAt(M)` at
+    `γr.kv.lt.D`; `srvLeaseFacts` at `γk.lt.D`), `srvLrOwn_lend_core`, `isServer_leasePrimary`; the
+    `LeasePrimaryOps` triples take a section `{D}`; specs `loadLeaseClaim`, `leasePromote`, `leaseDemote` at
+    `γk.lt.D`, `revokeExpiredLease` at `ρ.kv.lt.D`, `LeaseClaimCurrent` with a new binder `(D : Int)` after `γcl` (its
+    caller `srv_lpOk` has `srvLeaseFacts` at `γk`, unrelated to the applied invariant's `γr`). Proofs destructuring
+    the conjunct take `.1` (`leasePromote`, `leasePrimaryLoop`).
+  - `EtcdServer.waitLeaseAckWindow.spec`: binder `oτ0` after `claim`, pre `∗ lease.realTimeLbX oτ0`, post pg51 (1)
+    (A)'s text exactly. Proof: the `Since` read with `Clock.readAU_reading` over `lease.realTimeLbX_readAU`; the
+    `nil` return takes `srvLeaseConf_wp_load`'s conjunct (stamp, `xAnchorAt cf.at' τc`), `startNano` agreement,
+    `lease.xAnchor_mono_lt`/`xAnchor_pairOk` and the pure `ackWindow_bound` (the `subMono` exact under S3, then
+    the drift bound and `δ(1+ρ) ≤ D(1−ρ)`). The `<-ctx.Done()` arm now reads `Err()` with the `ContextClosed` the
+    receive gives (`leaseCtx_wp_ErrDone`, `isContext_wp_ErrDone`, `LeasePrimaryCtx.lean`): non-nil, so the nil arm
+    is vacuous on every other return. (The old `leaseCtx_wp_Err`, any error, would have made the nil arm false.)
+  - Callers `leaseRenewAsPrimary`, `leaseTimeToLiveAsPrimary` pass `none` and drop the nil arm.
+- **Builds (VM):** narrow green (`tmp/pg44/pg52-b2.log`); cone since `d6b51ed235` (`tmp/pg45/cone.sh`, 100 leaves):
+  green (`tmp/pg44/pg52-cone2.log`; the first run, `pg52-cone1.log`, failed at `srv_lpOk`, fixed by
+  `LeaseClaimCurrent`'s `D` binder). `etc/tier-check.py --check`: ok.
+- **Next:** S8c (with `ttlRec`, pg50 ruling (1)) and 5e; then `leaseRenewAsPrimary`'s mint (passing `oτ0` to
+  `waitLeaseAckWindow` and `Renew`), `LeaseRenew` (`oτ0`), `LeaseHandler` (`none`).
+- **S8c (with 5e) needs next:** as pg50's list: the `gs`/`go` names and authorities in `kvInv`'s body, the grant
+  commit's stamp/registration/mint/token (`register_mint`, `promiseOkK_grant`, `promiseK_mint`), `LeaseGrant.spec`'s
+  approved text (§2.4), `grantedOnce` re-pointed (§2.2), pg22's texts 1-4 (§3), `srvWPins`' `Wg` pin real
+  (`srvWlg γk := if revocable then srvWg γk else True`), `ttlRec` (live arm `Grant`, restart arm `lessor_rd_alloc`);
+  `expiryEvK_of_commit` (pg47) is 5e's commit arm's.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg52 adds none. The pass-throughs of the
+  guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.

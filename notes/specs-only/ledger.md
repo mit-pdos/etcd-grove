@@ -35771,4 +35771,11 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     beyond pg46 (A).
 - **Status:** stopped (pg51) before `waitLeaseAckWindow.spec`'s edit; pg50 (3)'s `time.Since.atomicSpec` and
   `srvLeaseConf_wp_load`'s conjunct are on `lease-promise-ghost/2026-12-10`, green.
-- **Decision:** pending (E).
+- **Decision:** coordinator-E #84 7605950328 (recorded pg52): (1) **(A)**, the nil arm guarded, the text above
+  exactly (`⌜err = nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ⌜claim ≠ W64 0⌝ -∗ ∃ τc : Rat, stampOkK γr.kv
+  claim τc ∗ (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜(τ0 : Rat) ≤ τc + (γr.kv.lt.D : Rat) / (1 + Clock.rho)⌝)`). (2) **(A)**,
+  `srvLeaseClaimInv s γcl D` with `⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = D⌝`, made in `NewServer` from
+  `lease.minTTLCfg_D`: parameter threading (about 55 uses; `D` is the KV names' `lt.D` at each use: `γk.lt.D`,
+  `ρ.kv.lt.D`, `γr.kv.lt.D`). The fingerprint walk is run at landing (fpwalk at landing). Applied pg52
+  (`LeaseClaimCurrent.spec` takes `D` as a binder after `γcl`: its caller `srv_lpOk` has no tie between its `γk`
+  and the applied invariant's `γr`).
