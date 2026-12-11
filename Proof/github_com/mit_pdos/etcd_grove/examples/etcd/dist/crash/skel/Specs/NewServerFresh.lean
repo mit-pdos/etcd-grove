@@ -105,7 +105,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
     bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
     R.cl = γ.cl → R.id = id →
-    R.cfgOk cfg → R.dataNamesOk γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+    R.cfgOk cfg → R.dataNamesOk L γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
     memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
     letI : MemStorReg GF := ⟨γ.reg⟩
@@ -195,7 +195,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  R.cfgOk cfg → R.dataNamesOk γ.cl N img γsd → R.cl = γ.cl → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+  R.cfgOk cfg → R.dataNamesOk L γ.cl N img γsd → R.cl = γ.cl → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
   -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
@@ -254,7 +254,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd γd : GName) (bkl be ss : Loc),
-    R.cfgOk cfg → R.dataNamesOk cl N img γsd →
+    R.cfgOk cfg → R.dataNamesOk L cl N img γsd →
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk Ir cfg true -∗ (R.FD L).finU γd bkl be Lk Ir cfg -∗
       (R.FD L).snapU γd ss ={⊤}=∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),

@@ -365,16 +365,17 @@ the `.lent` step (`dataBootSnapLentU`: the directory made, its invariant allocat
 `member/snap`, or at the spine arm (a crashed first start's `member/snap`), `bootstrapSnapshot`'s `.restart` mode over
 code's copy of the snapshot directory's handle (`snapDirInvH`, or the spine's prefix `snapDirPre`). The snapshotter's
 `snapU` from code's copy of the pin with its handle. -/
-theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data → IProp GF)
+theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hdd : c.dd = cfg.DataDir')
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       EtcdGrove.bootstrapSnapshot.spec (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataU.bootstrapSnapshot.spec (FDU c img p lim L) cfg := by
+    dataU.bootstrapSnapshot.spec (FDU c imgF p lim L) cfg := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro γd
   simp only [FDU]
+  generalize imgF L = img
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUM at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
@@ -405,13 +406,13 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w
       icases dataCodeFxU_snapE c img g x' hmade $$ Hfx' with ⟨Hfx', -, %γk, #Hpin, #Hh⟩
       iapply HΦ
       isplitl [Hfx' Hfin Hct Hrm]
-      · iunfold isDataStoreU
+      · iunfold isDataStoreUS
         iexists g
         isplitr; · ipureintro; exact hg
         iframe Hs
-        iunfold dataCodePreU
+        iunfold dataCodePreUS
         iframe Hfin Hct Hrm
-        ileft; iexists x'; iexact Hfx'
+        ileft; iexists x'; iframe Hfx'; ipureintro; exact hmade
       · iunfold snapU
         iexists g
         isplitr; · ipureintro; exact hg
@@ -425,13 +426,13 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w
         iright; iexact HinvH
       iapply HΦ
       isplitl [Hfx Hfin Hct Hrm]
-      · iunfold isDataStoreU
+      · iunfold isDataStoreUS
         iexists g
         isplitr; · ipureintro; exact hg
         iframe Hs
-        iunfold dataCodePreU
+        iunfold dataCodePreUS
         iframe Hfin Hct Hrm
-        ileft; iexists _; iexact Hfx
+        ileft; iexists _; iframe Hfx; ipureintro; rfl
       · iunfold snapU
         iexists g
         isplitr; · ipureintro; exact hg
@@ -449,21 +450,21 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w
     · iframe Hz Hab Hsd
     iapply HΦ
     isplitl [Hv Hp Hsp1 HsM Hed Hem Hdb Hdr Hnc0 Hcp Hk Hfin Hct Hrm]
-    · iunfold isDataStoreU
+    · iunfold isDataStoreUS
       iexists g
       isplitr; · ipureintro; exact hg
       iframe Hs
-      iunfold dataCodePreU
+      iunfold dataCodePreUS
       iframe Hfin Hct Hrm
       iright
-      iunfold dataCodeFSU; iunfold dataCodeFSUT
+      iunfold dataCodeFSUT
       iexists jd, J, i0
       iframe Hv Hp Hcp Hk
       isplitl [Hed Hem Hdb Hdr Hnc0]
       · iexists jm, js, hd, hm, hs
         iframe Hsp1 HsM Hed Hem Hdb Hdr Hnc0
-        iunfold dataFSTouchU
-        iright; iframe HinvH; ipureintro; exact ht
+        iunfold dataFSTouchUS
+        iframe HinvH; ipureintro; exact ht
       iexists γk; iframe Hpin Hh
     · iunfold snapU
       iexists g

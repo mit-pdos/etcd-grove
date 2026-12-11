@@ -46,7 +46,7 @@ def RD0U (c : DataNU) (L : GooseLocalGS GF) : IProp GF :=
     osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1)
 
 /-- **The data directory's first at-rest representation** (`facade_restFirst.law`'s data part). -/
-theorem restFirstU (c : DataNU) (img : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) :
+theorem restFirstU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RD0U c L -∗ idPfxTok c.gen c.pfx -∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ={⊤}=∗
       RestDU c img L DA.fresh := by
@@ -58,6 +58,7 @@ theorem restFirstU (c : DataNU) (img : w64 → backend.Data → IProp GF) (L : G
   imod idPfxInv_alloc c.gen c.pfx ⊤ $$ Ht with #Hpi
   imodintro
   iunfold RestDU
+  iunfold RestDUi
   isplitr
   · ipureintro
     refine ⟨rfl, rfl, rfl, ?_⟩

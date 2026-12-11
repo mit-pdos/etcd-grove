@@ -703,6 +703,28 @@ def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
 def isDataStoreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreUM c img g)
 
+/-- (D3-14) **The spine arm's probe state after `bootstrapSnapshot`** (`bootstrap.go:69`, after both `TouchDirAll`s
+returned `nil`, `:63-67`): the snapshot directory's invariant, `.touch` naming nothing in either directory. -/
+def dataFSTouchUS (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
+  iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+    ⌜hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝)
+
+/-- (D3-14, lead 2026-12-11) **Code's side before the open, the snapshot directory made** (`bootstrapSnapshot`
+returned, `bootstrap.go:69`; `removeBackendDurably`, `:75`, and `bootstrapBackend`, `:101`, run there): the dataDirs
+arm's row names `member/snap` (`snapMade`; its `dataRowCU` records both probes gone), or the spine arm at
+`dataFSTouchUS`. -/
+def dataCodePreUS (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
+      ⌜Robust.DataSub.snapMade x.2.2.1 = true⌝ ∗ dataCodeFxU c img g x) ∨
+      dataCodeFSUT c img g (dataFSTouchUS c img g)) ∗
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
+
+/-- **`isDataStoreUS`** (`DataUI`, D3-14): the store at `γd` before the backend's open, after `bootstrapSnapshot`
+(its post; `removeBackendDurably`'s pre and post; `bootstrapBackend`'s pre). -/
+def isDataStoreUS (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreUS c img g)
+
 /-- **`isDataStoreO`** (`DataUI`, C): the store at `γd` after the backend's open. -/
 def isDataStoreO (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePostU c img g)
@@ -956,25 +978,27 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- **`ImgR.FD`** (row D1): the boot-stage data store of the member whose names are `c`, at the server's parameters `p`
+/-- **`ImgR.FD`** (row D1): the boot-stage data store of the member whose names are `c`, at the generation's image
+predicate `img L` (img family, lead 2026-12-11), at the server's parameters `p`
 and a batch limit `lim` (unused since D3-5: `openCertU` holds at every limit), in generation `L`, at the program's local context
 (`Robust.atCtxD L`, as `RestDU`'s rows and the WAL helper's `FW`). -/
-def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
+def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  { isDataStoreU := isDataStoreU c img
-    isDataStoreUD := isDataStoreUD c img
-    isDataStoreUM := isDataStoreUM c img
-    isDataStoreO := isDataStoreO c img
-    dataInvU := dataInvU c img
-    backendU := backendU c img p
-    backendHoU := backendHoU c img
-    snapU := snapU c img
+  { isDataStoreU := isDataStoreU c (img L)
+    isDataStoreUD := isDataStoreUD c (img L)
+    isDataStoreUM := isDataStoreUM c (img L)
+    isDataStoreUS := isDataStoreUS c (img L)
+    isDataStoreO := isDataStoreO c (img L)
+    dataInvU := dataInvU c (img L)
+    backendU := backendU c (img L) p
+    backendHoU := backendHoU c (img L)
+    snapU := snapU c (img L)
     openCertU := openCertU p.cl
     cl := p.cl
     finU := finU p
     M := dataMU }
 
-theorem FDU_M (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) :
+theorem FDU_M (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) :
     (↑memberUN : CoPset) ⊆ (FDU c img p lim L).M := memberUN_sub_dataMU
 
 end fam
