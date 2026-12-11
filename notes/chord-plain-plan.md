@@ -51,6 +51,14 @@ Measured (`TestStress`, 5 nodes in one process over loopback, `-race`), after th
 
 Before the fixes, every run crashed in under a second.
 
+**Phase 1, the fork's rewrites** (Q1, Q2): `codec.go` replaces gob (`marshal`-encoded frames, as
+`Paxos/`'s fork; total decoding, tested on every prefix and on random bytes), and `powerOffset` and
+`distance` are byte arithmetic (`fix_bigint_test.go`: the same results as upstream's `math/big`
+versions on 500,000 random inputs). `TestStress` after them, 20 s, `-race`: without churn 9412
+lookups, all answered and passing; with churn 1023 lookups, 926 answered, all passing `LookupOk`,
+26 out of order, no race. go-chord's own tests pass without `-race`; with it, `TestLeave` and
+`TestTCPLeave` fail as they did before (a race in the test file's `MultiLocalTrans`, and timing).
+
 ## 2. The statement (to write in phase 1; vr's form)
 
 `chord_robust.spec`: for every deployment `d`, local states `σ` and `threads`,

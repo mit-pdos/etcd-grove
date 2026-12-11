@@ -23,3 +23,8 @@ no: an error from a transport call is handled like any other error.
 
 The reply bodies hold the error in a field of interface type `error`, which gob encodes only for
 registered concrete types.
+
+The fork's wire format (`codec.go`, notes/chord-plain-plan.md Q1) sends an error as its message, so
+the caller gets the error and the connection stays pooled (`TestErrorReplyDelivered`). With it, the
+workload's churn stress test (20 s, 5 nodes, `-race`) returned 26 out-of-order answers of 926, where
+it returned 493 of 1322 with gob.

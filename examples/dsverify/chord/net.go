@@ -1,7 +1,6 @@
 package chord
 
 import (
-	"encoding/gob"
 	"fmt"
 	"log"
 	"net"
@@ -14,8 +13,8 @@ import (
 TCPTransport provides a TCP based Chord transport layer. This allows Chord
 to be implemented over a network, instead of only using the LocalTransport. It is
 meant to be a simple implementation, optimizing for simplicity instead of performance.
-Messages are sent with a header frame, followed by a body frame. All data is encoded
-using the GOB format for simplicity.
+A request and its reply are each one frame, in the wire format of codec.go (the fork's; upstream
+encoded them with gob).
 
 Internally, there is 1 Goroutine listening for inbound connections, 1 Goroutine PER
 inbound connection.
@@ -33,12 +32,9 @@ type TCPTransport struct {
 }
 
 type tcpOutConn struct {
-	host   string
-	sock   *net.TCPConn
-	header tcpHeader
-	enc    *gob.Encoder
-	dec    *gob.Decoder
-	used   time.Time
+	host string
+	sock *net.TCPConn
+	used time.Time
 }
 
 const (
@@ -50,42 +46,6 @@ const (
 	tcpClearPredReq
 	tcpSkipSucReq
 )
-
-type tcpHeader struct {
-	ReqType int
-}
-
-// Potential body types
-type tcpBodyError struct {
-	Err error
-}
-type tcpBodyString struct {
-	S string
-}
-type tcpBodyVnode struct {
-	Vn *Vnode
-}
-type tcpBodyTwoVnode struct {
-	Target *Vnode
-	Vn     *Vnode
-}
-type tcpBodyFindSuc struct {
-	Target *Vnode
-	Num    int
-	Key    []byte
-}
-type tcpBodyVnodeError struct {
-	Vnode *Vnode
-	Err   error
-}
-type tcpBodyVnodeListError struct {
-	Vnodes []*Vnode
-	Err    error
-}
-type tcpBodyBoolError struct {
-	B   bool
-	Err error
-}
 
 // Creates a new TCP transport on the given listen address with the
 // configured timeout duration.
@@ -168,12 +128,10 @@ func (t *TCPTransport) getConn(host string) (*tcpOutConn, error) {
 	// Setup the socket
 	sock := conn.(*net.TCPConn)
 	t.setupConn(sock)
-	enc := gob.NewEncoder(sock)
-	dec := gob.NewDecoder(sock)
 	now := time.Now()
 
 	// Wrap the sock
-	out = &tcpOutConn{host: host, sock: sock, enc: enc, dec: dec, used: now}
+	out = &tcpOutConn{host: host, sock: sock, used: now}
 	return out, nil
 }
 
@@ -199,8 +157,9 @@ func (t *TCPTransport) setupConn(c *net.TCPConn) {
 	c.SetKeepAlive(true)
 }
 
-// Gets a list of the vnodes on the box
-func (t *TCPTransport) ListVnodes(host string) ([]*Vnode, error) {
+// call sends the request body req to host and returns the reply's body, or an error, within
+// t.timeout. (Upstream wrote each RPC's exchange out in full; the fork shares it.)
+func (t *TCPTransport) call(host string, req []byte) ([]byte, error) {
 	// Get a conn
 	out, err := t.getConn(host)
 	if err != nil {
@@ -208,36 +167,28 @@ func (t *TCPTransport) ListVnodes(host string) ([]*Vnode, error) {
 	}
 
 	// Response channels
-	respChan := make(chan []*Vnode, 1)
+	respChan := make(chan []byte, 1)
 	errChan := make(chan error, 1)
 
 	go func() {
-		// Send a list command
-		out.header.ReqType = tcpListReq
-		body := tcpBodyString{S: host}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
+		// Send the request
+		if err := writeFrame(out.sock, req); err != nil {
+			out.sock.Close()
 			errChan <- err
 			return
 		}
 
 		// Read in the response
-		resp := tcpBodyVnodeListError{}
-		if err := out.dec.Decode(&resp); err != nil {
+		resp, err := readFrame(out.sock)
+		if err != nil {
+			out.sock.Close()
 			errChan <- err
 			return
 		}
 
 		// Return the connection
 		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- resp.Vnodes
-		} else {
-			errChan <- resp.Err
-		}
+		respChan <- resp
 	}()
 
 	select {
@@ -248,307 +199,106 @@ func (t *TCPTransport) ListVnodes(host string) ([]*Vnode, error) {
 	case res := <-respChan:
 		return res, nil
 	}
+}
+
+// callVnodes makes a request whose reply is a list of vnodes.
+func (t *TCPTransport) callVnodes(host string, req []byte) ([]*Vnode, error) {
+	resp, err := t.call(host, req)
+	if err != nil {
+		return nil, err
+	}
+	d := newDecoder(resp)
+	vns := d.getVnodes()
+	rerr := d.getError()
+	if !d.done() {
+		return nil, errDecode
+	}
+	if rerr != nil {
+		return nil, rerr
+	}
+	return vns, nil
+}
+
+// callNone makes a request whose reply is only an error.
+func (t *TCPTransport) callNone(host string, req []byte) error {
+	resp, err := t.call(host, req)
+	if err != nil {
+		return err
+	}
+	d := newDecoder(resp)
+	rerr := d.getError()
+	if !d.done() {
+		return errDecode
+	}
+	return rerr
+}
+
+// Gets a list of the vnodes on the box
+func (t *TCPTransport) ListVnodes(host string) ([]*Vnode, error) {
+	req := putString(putInt(nil, tcpListReq), host)
+	return t.callVnodes(host, req)
 }
 
 // Ping a Vnode, check for liveness
 func (t *TCPTransport) Ping(vn *Vnode) (bool, error) {
-	// Get a conn
-	out, err := t.getConn(vn.Host)
+	req := putVnode(putInt(nil, tcpPing), vn)
+	resp, err := t.call(vn.Host, req)
 	if err != nil {
 		return false, err
 	}
-
-	// Response channels
-	respChan := make(chan bool, 1)
-	errChan := make(chan error, 1)
-
-	go func() {
-		// Send a list command
-		out.header.ReqType = tcpPing
-		body := tcpBodyVnode{Vn: vn}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Read in the response
-		resp := tcpBodyBoolError{}
-		if err := out.dec.Decode(&resp); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Return the connection
-		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- resp.B
-		} else {
-			errChan <- resp.Err
-		}
-	}()
-
-	select {
-	case <-time.After(t.timeout):
-		return false, fmt.Errorf("Command timed out!")
-	case err := <-errChan:
-		return false, err
-	case res := <-respChan:
-		return res, nil
+	d := newDecoder(resp)
+	b := d.getBool()
+	rerr := d.getError()
+	if !d.done() {
+		return false, errDecode
 	}
+	if rerr != nil {
+		return false, rerr
+	}
+	return b, nil
 }
 
 // Request a nodes predecessor
 func (t *TCPTransport) GetPredecessor(vn *Vnode) (*Vnode, error) {
-	// Get a conn
-	out, err := t.getConn(vn.Host)
+	req := putVnode(putInt(nil, tcpGetPredReq), vn)
+	resp, err := t.call(vn.Host, req)
 	if err != nil {
 		return nil, err
 	}
-
-	respChan := make(chan *Vnode, 1)
-	errChan := make(chan error, 1)
-
-	go func() {
-		// Send a list command
-		out.header.ReqType = tcpGetPredReq
-		body := tcpBodyVnode{Vn: vn}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Read in the response
-		resp := tcpBodyVnodeError{}
-		if err := out.dec.Decode(&resp); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Return the connection
-		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- resp.Vnode
-		} else {
-			errChan <- resp.Err
-		}
-	}()
-
-	select {
-	case <-time.After(t.timeout):
-		return nil, fmt.Errorf("Command timed out!")
-	case err := <-errChan:
-		return nil, err
-	case res := <-respChan:
-		return res, nil
+	d := newDecoder(resp)
+	pred := d.getVnode()
+	rerr := d.getError()
+	if !d.done() {
+		return nil, errDecode
 	}
+	if rerr != nil {
+		return nil, rerr
+	}
+	return pred, nil
 }
 
 // Notify our successor of ourselves
 func (t *TCPTransport) Notify(target, self *Vnode) ([]*Vnode, error) {
-	// Get a conn
-	out, err := t.getConn(target.Host)
-	if err != nil {
-		return nil, err
-	}
-
-	respChan := make(chan []*Vnode, 1)
-	errChan := make(chan error, 1)
-
-	go func() {
-		// Send a list command
-		out.header.ReqType = tcpNotifyReq
-		body := tcpBodyTwoVnode{Target: target, Vn: self}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Read in the response
-		resp := tcpBodyVnodeListError{}
-		if err := out.dec.Decode(&resp); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Return the connection
-		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- resp.Vnodes
-		} else {
-			errChan <- resp.Err
-		}
-	}()
-
-	select {
-	case <-time.After(t.timeout):
-		return nil, fmt.Errorf("Command timed out!")
-	case err := <-errChan:
-		return nil, err
-	case res := <-respChan:
-		return res, nil
-	}
+	req := putVnode(putVnode(putInt(nil, tcpNotifyReq), target), self)
+	return t.callVnodes(target.Host, req)
 }
 
 // Find a successor
 func (t *TCPTransport) FindSuccessors(vn *Vnode, n int, k []byte) ([]*Vnode, error) {
-	// Get a conn
-	out, err := t.getConn(vn.Host)
-	if err != nil {
-		return nil, err
-	}
-
-	respChan := make(chan []*Vnode, 1)
-	errChan := make(chan error, 1)
-
-	go func() {
-		// Send a list command
-		out.header.ReqType = tcpFindSucReq
-		body := tcpBodyFindSuc{Target: vn, Num: n, Key: k}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Read in the response
-		resp := tcpBodyVnodeListError{}
-		if err := out.dec.Decode(&resp); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Return the connection
-		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- resp.Vnodes
-		} else {
-			errChan <- resp.Err
-		}
-	}()
-
-	select {
-	case <-time.After(t.timeout):
-		return nil, fmt.Errorf("Command timed out!")
-	case err := <-errChan:
-		return nil, err
-	case res := <-respChan:
-		return res, nil
-	}
+	req := putBytes(putInt(putVnode(putInt(nil, tcpFindSucReq), vn), uint64(n)), k)
+	return t.callVnodes(vn.Host, req)
 }
 
 // Clears a predecessor if it matches a given vnode. Used to leave.
 func (t *TCPTransport) ClearPredecessor(target, self *Vnode) error {
-	// Get a conn
-	out, err := t.getConn(target.Host)
-	if err != nil {
-		return err
-	}
-
-	respChan := make(chan bool, 1)
-	errChan := make(chan error, 1)
-
-	go func() {
-		// Send a list command
-		out.header.ReqType = tcpClearPredReq
-		body := tcpBodyTwoVnode{Target: target, Vn: self}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Read in the response
-		resp := tcpBodyError{}
-		if err := out.dec.Decode(&resp); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Return the connection
-		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- true
-		} else {
-			errChan <- resp.Err
-		}
-	}()
-
-	select {
-	case <-time.After(t.timeout):
-		return fmt.Errorf("Command timed out!")
-	case err := <-errChan:
-		return err
-	case <-respChan:
-		return nil
-	}
+	req := putVnode(putVnode(putInt(nil, tcpClearPredReq), target), self)
+	return t.callNone(target.Host, req)
 }
 
 // Instructs a node to skip a given successor. Used to leave.
 func (t *TCPTransport) SkipSuccessor(target, self *Vnode) error {
-	// Get a conn
-	out, err := t.getConn(target.Host)
-	if err != nil {
-		return err
-	}
-
-	respChan := make(chan bool, 1)
-	errChan := make(chan error, 1)
-
-	go func() {
-		// Send a list command
-		out.header.ReqType = tcpSkipSucReq
-		body := tcpBodyTwoVnode{Target: target, Vn: self}
-		if err := out.enc.Encode(&out.header); err != nil {
-			errChan <- err
-			return
-		}
-		if err := out.enc.Encode(&body); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Read in the response
-		resp := tcpBodyError{}
-		if err := out.dec.Decode(&resp); err != nil {
-			errChan <- err
-			return
-		}
-
-		// Return the connection
-		t.returnConn(out)
-		if resp.Err == nil {
-			respChan <- true
-		} else {
-			errChan <- resp.Err
-		}
-	}()
-
-	select {
-	case <-time.After(t.timeout):
-		return fmt.Errorf("Command timed out!")
-	case err := <-errChan:
-		return err
-	case <-respChan:
-		return nil
-	}
+	req := putVnode(putVnode(putInt(nil, tcpSkipSucReq), target), self)
+	return t.callNone(target.Host, req)
 }
 
 // Register for an RPC callbacks
@@ -637,6 +387,22 @@ func (t *TCPTransport) listen() {
 	}
 }
 
+// notFound is the error of a request for a vnode this transport does not have.
+func notFound(vn *Vnode) error {
+	if vn == nil {
+		return fmt.Errorf("Target VN not found! Target nil")
+	}
+	return fmt.Errorf("Target VN not found! Target %s:%s", vn.Host, vn.String())
+}
+
+// lookup is the local vnode vn names (false for nil).
+func (t *TCPTransport) lookup(vn *Vnode) (VnodeRPC, bool) {
+	if vn == nil {
+		return nil, false
+	}
+	return t.get(vn)
+}
+
 // Handles inbound TCP connections
 func (t *TCPTransport) handleConn(conn *net.TCPConn) {
 	// Defer the cleanup
@@ -647,42 +413,40 @@ func (t *TCPTransport) handleConn(conn *net.TCPConn) {
 		conn.Close()
 	}()
 
-	dec := gob.NewDecoder(conn)
-	enc := gob.NewEncoder(conn)
-	var sendResp interface{}
 	for {
-		// Get the header, into a fresh value: gob does not send a zero field (tcpPing's
-		// ReqType), so decoding into the previous request's header would keep its type
-		header := tcpHeader{}
-		if err := dec.Decode(&header); err != nil {
+		// Get the request
+		body, err := readFrame(conn)
+		if err != nil {
 			if atomic.LoadInt32(&t.shutdown) == 0 && err.Error() != "EOF" {
-				log.Printf("[ERR] Failed to decode TCP header! Got %s", err)
+				log.Printf("[ERR] Failed to read TCP request! Got %s", err)
 			}
 			return
 		}
+		d := newDecoder(body)
+		reqType := d.getInt()
 
-		// Read in the body and process request
-		switch header.ReqType {
+		// Read in the arguments and process request
+		var resp []byte
+		switch reqType {
 		case tcpPing:
-			body := tcpBodyVnode{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			vn := d.getVnode()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
 
 			// Generate a response
-			_, ok := t.get(body.Vn)
+			_, ok := t.lookup(vn)
 			if ok {
-				sendResp = tcpBodyBoolError{B: ok, Err: nil}
+				resp = putError(putBool(nil, ok), nil)
 			} else {
-				sendResp = tcpBodyBoolError{B: ok, Err: fmt.Errorf("Target VN not found! Target %s:%s",
-					body.Vn.Host, body.Vn.String())}
+				resp = putError(putBool(nil, ok), notFound(vn))
 			}
 
 		case tcpListReq:
-			body := tcpBodyString{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			d.getString()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
 
@@ -697,114 +461,101 @@ func (t *TCPTransport) handleConn(conn *net.TCPConn) {
 			t.lock.RUnlock()
 
 			// Make response
-			sendResp = tcpBodyVnodeListError{Vnodes: trimSlice(res)}
+			resp = putError(putVnodes(nil, trimSlice(res)), nil)
 
 		case tcpGetPredReq:
-			body := tcpBodyVnode{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			vn := d.getVnode()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
 
 			// Generate a response
-			obj, ok := t.get(body.Vn)
-			resp := tcpBodyVnodeError{}
-			sendResp = &resp
+			obj, ok := t.lookup(vn)
 			if ok {
 				node, err := obj.GetPredecessor()
-				resp.Vnode = node
-				resp.Err = err
+				resp = putError(putVnode(nil, node), err)
 			} else {
-				resp.Err = fmt.Errorf("Target VN not found! Target %s:%s",
-					body.Vn.Host, body.Vn.String())
+				resp = putError(putVnode(nil, nil), notFound(vn))
 			}
 
 		case tcpNotifyReq:
-			body := tcpBodyTwoVnode{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			target := d.getVnode()
+			vn := d.getVnode()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
-			if body.Target == nil {
+			if target == nil {
 				return
 			}
 
 			// Generate a response
-			obj, ok := t.get(body.Target)
-			resp := tcpBodyVnodeListError{}
-			sendResp = &resp
+			obj, ok := t.lookup(target)
 			if ok {
-				nodes, err := obj.Notify(body.Vn)
-				resp.Vnodes = trimSlice(nodes)
-				resp.Err = err
+				nodes, err := obj.Notify(vn)
+				resp = putError(putVnodes(nil, trimSlice(nodes)), err)
 			} else {
-				resp.Err = fmt.Errorf("Target VN not found! Target %s:%s",
-					body.Target.Host, body.Target.String())
+				resp = putError(putVnodes(nil, nil), notFound(target))
 			}
 
 		case tcpFindSucReq:
-			body := tcpBodyFindSuc{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			target := d.getVnode()
+			num := d.getInt()
+			key := d.getBytes()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
 
 			// Generate a response
-			obj, ok := t.get(body.Target)
-			resp := tcpBodyVnodeListError{}
-			sendResp = &resp
+			obj, ok := t.lookup(target)
 			if ok {
-				nodes, err := obj.FindSuccessors(body.Num, body.Key)
-				resp.Vnodes = trimSlice(nodes)
-				resp.Err = err
+				nodes, err := obj.FindSuccessors(int(num), key)
+				resp = putError(putVnodes(nil, trimSlice(nodes)), err)
 			} else {
-				resp.Err = fmt.Errorf("Target VN not found! Target %s:%s",
-					body.Target.Host, body.Target.String())
+				resp = putError(putVnodes(nil, nil), notFound(target))
 			}
 
 		case tcpClearPredReq:
-			body := tcpBodyTwoVnode{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			target := d.getVnode()
+			vn := d.getVnode()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
 
 			// Generate a response
-			obj, ok := t.get(body.Target)
-			resp := tcpBodyError{}
-			sendResp = &resp
+			obj, ok := t.lookup(target)
 			if ok {
-				resp.Err = obj.ClearPredecessor(body.Vn)
+				resp = putError(nil, obj.ClearPredecessor(vn))
 			} else {
-				resp.Err = fmt.Errorf("Target VN not found! Target %s:%s",
-					body.Target.Host, body.Target.String())
+				resp = putError(nil, notFound(target))
 			}
 
 		case tcpSkipSucReq:
-			body := tcpBodyTwoVnode{}
-			if err := dec.Decode(&body); err != nil {
-				log.Printf("[ERR] Failed to decode TCP body! Got %s", err)
+			target := d.getVnode()
+			vn := d.getVnode()
+			if !d.done() {
+				log.Printf("[ERR] Failed to decode TCP body!")
 				return
 			}
 
 			// Generate a response
-			obj, ok := t.get(body.Target)
-			resp := tcpBodyError{}
-			sendResp = &resp
+			obj, ok := t.lookup(target)
 			if ok {
-				resp.Err = obj.SkipSuccessor(body.Vn)
+				resp = putError(nil, obj.SkipSuccessor(vn))
 			} else {
-				resp.Err = fmt.Errorf("Target VN not found! Target %s:%s",
-					body.Target.Host, body.Target.String())
+				resp = putError(nil, notFound(target))
 			}
 
 		default:
-			log.Printf("[ERR] Unknown request type! Got %d", header.ReqType)
+			log.Printf("[ERR] Unknown request type! Got %d", reqType)
 			return
 		}
 
 		// Send the response
-		if err := enc.Encode(sendResp); err != nil {
+		if err := writeFrame(conn, resp); err != nil {
 			log.Printf("[ERR] Failed to send TCP body! Got %s", err)
 			return
 		}
