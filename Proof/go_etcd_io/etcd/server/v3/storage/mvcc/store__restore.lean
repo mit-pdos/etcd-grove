@@ -170,7 +170,10 @@ theorem mvcc.store.restore.wp_proof
     have Hsr := Hsr r rfl
     have hxs : xs = r.sched.getD (W64 0) := by
       rcases Hsr with ⟨-, h⟩ | ⟨-, h, rfl⟩ <;> rw [h] <;> rfl
+    have hfd : sfound = r.sched.isSome := by
+      rcases Hsr with ⟨h1, h⟩ | ⟨h1, h, -⟩ <;> rw [h, h1] <;> rfl
     subst hxs
+    subst hfd
     (try wp_auto)
     -- `keysGauge.Set(0)`
     ihave Hinit : (mvccInit : IProp GF) $$ []
@@ -531,13 +534,12 @@ theorem mvcc.store.restore.wp_proof
     inext
     iintro HRevQ
     (try wp_auto)
-    -- `if scheduledCompact <= s.compactMainRev { scheduledCompact = 0 }`: what is resumed
-    have hres : r.resumes = true ↔ r.schedRev ≠ 0 ∧ r.finRev < r.schedRev := by
+    -- `if scheduledCompact <= s.compactMainRev { scheduledCompactFound = false }`: what is resumed
+    have hres : r.resumes = true ↔ r.sched.isSome = true ∧ r.finRev < r.schedRev := by
       unfold mvcc.CmpRecs.resumes; simp
-    wp_join (iprop("scheduledCompact" ∷ scheduledCompact_ptr ↦
-          (if r.resumes then r.sched.getD (W64 0) else W64 0) ∗ "s" ∷ s_ptr ↦ s ∗
+    wp_join (iprop("scheduledCompactFound" ∷ scheduledCompactFound_ptr ↦ r.resumes ∗ "s" ∷ s_ptr ↦ s ∗
         "Hcmp" ∷ s.[store, go!"compactMainRev"] ↦{dqc} (r.fin.getD (W64 (-1)))))
-      with [scheduledCompact s Hcmp] as ⟨scheduledCompact, s, Hcmp⟩
+      with [scheduledCompactFound s Hcmp] as ⟨scheduledCompactFound, s, Hcmp⟩
     · have hr : r.resumes = false := by
         cases h : r.resumes
         · rfl
@@ -546,21 +548,16 @@ theorem mvcc.store.restore.wp_proof
           rw [← hfr, ← hsr] at hlt
           omega
       rw [hr]
-      simp only [Bool.false_eq_true, ↓reduceIte]
       iframe
-    · cases h : r.resumes
-      · have hz : r.schedRev = 0 := by
-          apply Classical.byContradiction
-          intro hne
-          have hlt : r.finRev < r.schedRev := by rw [← hfr, ← hsr]; omega
-          rw [hres.2 ⟨hne, hlt⟩] at h; cases h
-        have h0 : r.sched.getD (W64 0) = W64 0 := by
-          rw [← hsr] at hz; apply BitVec.eq_of_toNat_eq; word
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        rw [h0]
-        iframe
-      · simp only [↓reduceIte]
-        iframe
+    · have hr : r.resumes = r.sched.isSome := by
+        cases hs : r.sched.isSome
+        · cases h : r.resumes
+          · rfl
+          · rw [(hres.1 h).1] at hs; cases hs
+        · have hlt : r.finRev < r.schedRev := by rw [← hfr, ← hsr]; omega
+          exact hres.2 ⟨hs, hlt⟩
+      rw [hr]
+      iframe
     -- `for key, lid := range keyToLease`: each key attached to its lease (`Attach` returns `nil`)
     icases HLs with ⟨#Hlessor, Hown, %Hlok, %Hrb62⟩
     ihave %HBlt := preceipt_lt (GF := GF) B $$ HB
@@ -676,12 +673,6 @@ theorem mvcc.store.restore.wp_proof
       iframe Hpc Hown
       iapply HK $$ HD
     simp only [hres', ↓reduceIte] at *
-    have hsc : r.sched.getD (W64 0) ≠ W64 0 := by
-      intro h
-      have := (hres.1 hres').1
-      rw [← hsr, h] at this
-      exact this rfl
-    rw [decide_eq_false hsc]
     (try wp_auto)
     wp_apply HK $$ [$HD] as %ch %err HFin
     (try wp_auto)

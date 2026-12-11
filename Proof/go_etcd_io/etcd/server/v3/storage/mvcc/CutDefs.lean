@@ -82,14 +82,16 @@ def CmpRecs.empty : CmpRecs := ⟨none, none⟩
 /-- The finished record, `-1` if absent (`restore()`'s first `compactMainRev`). -/
 def CmpRecs.finRev (r : CmpRecs) : Int := (r.fin.map sint.Z).getD (-1)
 
-/-- The scheduled record as `restore()` reads it: `0` if absent (`UnsafeReadScheduledCompact`'s
-`(0, false)`, whose found flag `restore()` drops). -/
+/-- The scheduled record's revision as `restore()` reads it: `0` if absent
+(`UnsafeReadScheduledCompact`'s `(0, false)`). -/
 def CmpRecs.schedRev (r : CmpRecs) : Int := (r.sched.map sint.Z).getD 0
 
-/-- **`restore()` resumes the scheduled compaction**: the scheduled record (read as above) is not
-`0` and is past the finished one (`kvstore.go:389-391`, `:411`). A scheduled record of `0` is never
-resumed (`nonissues/etcd-restore-scheduled-compact-zero.md`). -/
-def CmpRecs.resumes (r : CmpRecs) : Bool := decide (r.schedRev ≠ 0 ∧ r.finRev < r.schedRev)
+/-- **`restore()` resumes the scheduled compaction**: there is a scheduled record and it is past the
+finished one (`kvstore.go`'s `restore()`: `scheduledCompactFound`, cleared when `scheduledCompact <=
+s.compactMainRev`). Since the fork's `1e4f4bfe8` (`issues/etcd-restore-scheduled-compact-zero.md`'s
+fix) the found flag decides, so a scheduled record of `0` is resumed too; before it, `restore()`
+dropped the flag and never resumed a record of `0`. -/
+def CmpRecs.resumes (r : CmpRecs) : Bool := decide (r.sched.isSome ∧ r.finRev < r.schedRev)
 
 /-- **The compaction revision `restore()` leaves** (`compactMainRev` after it): the scheduled one if
 it is resumed (`compactLockfree` → `updateCompactRev`, which succeeds: past the finished one, and

@@ -417,11 +417,8 @@ theorem image_of_obs (R : Log) (hR : ∀ cs ∈ R, cs ≠ []) (hb : LogB ([[], [
     | none => simp
     | some x =>
       have := hs x h
-      simp only [Option.map_some, Option.getD_some, decide_eq_true_eq, Option.some.injEq,
-        exists_eq_left']
-      constructor
-      · exact fun h' => h'.2
-      · exact fun h' => ⟨by omega, h'⟩
+      simp only [Option.map_some, Option.getD_some, Option.isSome_some, true_and,
+        decide_eq_true_eq, Option.some.injEq, exists_eq_left']
   · intro h; rw [← hrc]; unfold CmpRecs.crev; rw [ite_eq_left_of_eq_true _ _ (eq_true h)]
   · exact restoreCur_cut' R hR hb rc hrec _ (hrc ▸ hcut)
 

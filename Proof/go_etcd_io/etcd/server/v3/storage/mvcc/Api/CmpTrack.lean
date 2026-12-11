@@ -105,8 +105,8 @@ theorem cmpOk_sched {L : Log} (hb : LogB L) {m : Bucket} {X : backend.VData}
     simp only [Option.map_some, Option.getD_some, hz, hf]
     split
     · rfl
-    · rename_i hn; simp only [decide_eq_true_eq, not_and, Int.not_lt] at hn
-      have := hn (by omega); omega
+    · rename_i hn; simp only [Option.isSome_some, true_and, decide_eq_true_eq, Int.not_lt] at hn
+      omega
   obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf⟩ := h
   refine ⟨⟨ents, ?_, hB, ⟨hrec.1, fun x hx => ?_⟩, ⟨hpos.1, fun x hx => ?_⟩, fun k hk => ?_, hjp,
     hj0, ?_, hjf⟩, hcr'⟩
@@ -134,8 +134,9 @@ theorem cmpOk_fin {L : Log} (hb : LogB L) (hL : 0 < L.length) {m : Bucket} {X : 
     revert hj1 hjf
     unfold CmpRecs.crev CmpRecs.resumes
     rw [hf, hs]
+    try simp only
     intro hj1 hjf
-    by_cases hr : rc.schedRev ≠ 0 ∧ rc.finRev < rc.schedRev
+    by_cases hr : rc.sched.isSome = true ∧ rc.finRev < rc.schedRev
     · simp only [hr, and_self, decide_true, ↓reduceIte] at hj1 ⊢
       by_cases hc : c₁ < rc.schedRev
       · simp [hr.1, hc]
@@ -143,7 +144,7 @@ theorem cmpOk_fin {L : Log} (hb : LogB L) (hL : 0 < L.length) {m : Bucket} {X : 
         simp [hc, this, hr.1]
     · simp only [hr, decide_false, Bool.false_eq_true, ↓reduceIte] at hj1 ⊢
       have hc : c₁ = rc.finRev := by omega
-      have : ¬ (rc.schedRev ≠ 0 ∧ c₁ < rc.schedRev) := by rw [hc]; exact hr
+      have : ¬ (rc.sched.isSome = true ∧ c₁ < rc.schedRev) := by rw [hc]; exact hr
       simp only [this, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact hc
   refine ⟨⟨ents, ?_, hB, ⟨fun x hx => ?_, hrec.2⟩, ⟨fun x hx => ?_, hpos.2⟩, ?_, hjp, hj0, ?_,
