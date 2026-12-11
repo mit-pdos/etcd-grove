@@ -42,7 +42,8 @@ open Iris Iris.BI Iris.ProofMode Iris.Std backend
 the pre-handover token `γpre` (`PreD`); the backend file's one-shot `γk`; the store's view `γv`; the first start's row
 state `γdr` (halves: body, code); the snapshot directory's pin `γps`; the registries of the crash-mode opens' records
 `γpr` and of the commit invariants `γpk`; the open's mode names (the certificate's and the output's saved predicates
-`γgic`, `γgout`, the commit invariant's crashed-side token `γct`). -/
+`γgic`, `γgout`, the commit invariant's crashed-side token `γct`); `Finalize`'s stage `γfin` (a boolean, halves: code's
+and `backendU`'s: whether `bootstrappedCluster.Finalize` took the backend's rows into `finU`). -/
 structure DataGU where
   γt : GName
   γpre : GName
@@ -55,10 +56,11 @@ structure DataGU where
   γgic : GName
   γgout : GName
   γct : GName
+  γfin : GName
 
 /-- The names as a list (for their encoding). -/
 def DataGU.toList (g : DataGU) : List GName :=
-  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct]
+  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin]
 
 theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) : g = g' := by
   cases g; cases g'; simp_all [DataGU.toList]
