@@ -122,7 +122,7 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
             tailG d lay' g.ino (F' !! g.ino) = tg ∧
             (p = true → TailTorn C Mr d lay → TornHandle C Mr d lay →
               TailTorn C Mr d lay' ∧ TornHandle C Mr d lay') ∧ (TailZeros lay → TailZeros lay') ∧
-            lay'.tgt = lay.tgt ∧ (TailZeros lay' ∨ lay'.pre = lay.pre)⌝ ==∗
+            lay'.tgt = lay.tgt ∧ lay'.pre = lay.pre⌝ ==∗
           walLentTokT (W := W) dir γ lay'.old.length p t ∗
             walTailsRes (W := W) C Mr s (<[dir := lay']> Ls) F') ∧
          (walTailsRes (W := W) C Mr s Ls F ∗ walLentTokT (W := W) dir γ k p t)) := by
@@ -150,10 +150,7 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
   isplit
   · iintro %lay' %g %F' %hp'
     obtain ⟨hg', hZ, hB', hF, hFo, he, hTT, hCZ, hLt, hLp⟩ := hp'
-    have hPM : PreMono Ls (<[dir := lay']> Ls) := by
-      rcases hLp with hz' | hp'
-      · exact preMono_insert_nt (oldTgt_zeros hz')
-      · exact preMono_insert_same hl hCZ hLt hp'
+    have hPM : PreMono Ls (<[dir := lay']> Ls) := preMono_insert_same hl hCZ hLt hLp
     -- `dir` is not torn by the kind-`false` token (`TornReg`); by a kind-`true` one (Repair) it stays
     -- torn (`hTT`)
     ihave ⟨Hk, HL⟩ : walLentTokT (W := W) dir γ k p t ∗
