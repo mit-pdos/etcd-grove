@@ -593,6 +593,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
         walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
       (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md)) where
   hlent := by
+    unfold walRWB
     iintro ⟨#Hst, -⟩
     iapply ((walStoreR_lent a X γw γk γhw γhw2 γnm γds tok).trans
       (srvFilesLent_frameW walStoreN (walRW γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True))
@@ -631,7 +632,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     ihave #Hsy2 : walHSyncedLb h (walRestartHist o.Hs).length $$ []
     · subst ha; unfold walHSyncedLb; rw [hinc]; iexact Hsy
     have hp : h.toWalA = a ∧ walRead (walRestartHist o.Hs) = walRead o.Hs ∧
-        walOkFrom (walRestartHist o.Hs).length (walRestartHist o.Hs) := ⟨ha, walRead_restartHist, hok⟩
+        walOkFrom (walRestartHist o.Hs).length (walRestartHist o.Hs) := ⟨ha, walRead_restartHist o.Hs, hok⟩
     imod Hk $$ %h %(walRestartHist o.Hs) %hp HS Hkeep HH Hsy2 with HQ
     imodintro
     iframe Hnc Hcp Hpath Hres
