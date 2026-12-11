@@ -90,7 +90,7 @@ theorem etcdBootOnly_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           [∗list] j ↦ _m ∈ ([] : List (Expr × state)), Ps j := by
   intro G hb
   exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb
-    (fun π c i => ImgR.I (ImgR.bootOnly (Classical.choose (hL d boot (π := π) c i Hd Hcls hb))))
+    (fun π c i => ImgR.IB (ImgR.bootOnly (Classical.choose (hL d boot (π := π) c i Hd Hcls hb))))
     (fun c i hok => laws_bootOnly _ c d boot i (Classical.choose_spec (hL d boot c i Hd Hcls hb) hok))
 
 end bridge

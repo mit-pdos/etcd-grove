@@ -36,7 +36,8 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- **What member `i`'s realization needs besides its components' K3 obligations** (the hypotheses of A's instance):
 the components' specs at an image and the committed-log law; the facade's image is K1's (`rel`); the fresh path's
-specs (`FreshSpecs`: (1), (2) at `.fresh`, (3) of a fresh-booted generation); (4) `newServer`. -/
+specs (`FreshSpecs`: (1), (2) at `.fresh`, (3) of a fresh-booted generation); (4) `newServer` and (6) `start` at
+the realization with its built row `ImgR.IB` (batch 3, L8). -/
 structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -49,7 +50,11 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
   /-- (1), (2) at a fresh disk and (3) of a fresh-booted generation: K2-boot's fresh path (`FacadeFresh.lean`). -/
   fr : FreshSpecs R c d bl i
-  newServer : Robust.MemberDiskI.newServer.law (ImgR.I R) c d bl i
+  newServer : Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i
+  /-- (6) `start` (K3, batch 3 L8; I-F, I-R, I-W, I-B; `etcdserver/server.go:531`): a crash-aware `EtcdServer.Start`
+  from `builtI`'s row, which at a first start runs the fresh keep's handover (`fresh_handover`) before the raft loop's
+  first `Ready`. -/
+  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
 `imgR_restCrash` at the deployment's crash premise `etcdCQ`; (1) and (4) from the hypotheses. -/
@@ -60,13 +65,14 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (h : ImgR.Hyps R c d bl i) : Robust.MemberDiskI.Laws (ImgR.I R) c d bl i := by
+    (h : ImgR.Hyps R c d bl i) : Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i := by
   exact {
     first := imgR_first R c d bl i h.fr
     boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel (imgR_bootFresh R c d bl i h.fr)
     crash := imgR_crash R h.specs h.cmp etcdCQ (imgR_freshCrash R c d bl i h.fr (imgR_runCrash_law R h.specs h.cmp etcdCQ))
     restCrash := imgR_restCrash R h.specs (memberClD c d bl) etcdCQ
-    newServer := h.newServer }
+    newServer := h.newServer
+    start := h.start }
 
 /-- **Theorem A's first class over the K1-based realization** (`etcdBootCOff_R` at `ImgR.I`): A's body for every
 family of realizations whose hypotheses hold, with the canonical dist `Serve`. -/
@@ -99,7 +105,7 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb Rf hH hServe
-  exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb (fun π boot c i => ImgR.I (Rf π boot c i))
+  exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb (fun π boot c i => ImgR.IB (Rf π boot c i))
     (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) hServe
 
 end thm
