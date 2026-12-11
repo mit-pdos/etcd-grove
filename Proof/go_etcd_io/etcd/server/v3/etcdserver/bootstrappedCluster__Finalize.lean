@@ -73,7 +73,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuilt at Hcb
-    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+    icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
       Hrmm, Hdgf, Hdgp, -, Hvc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
@@ -329,7 +329,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuiltR at Hcb
-    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+    icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
       Hrmm, Hdg, -, -, Hvc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []

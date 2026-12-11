@@ -50,7 +50,8 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   in-memory members at `mem` (`clusterMem`), with B6′ (`mem'`'s members `mem`'s by id and peer URLs, and
   its named limit) and (#84 (ii), 2026-12-05) `mem'`'s members voters (`allVoters mem'`): it returns, the in-memory members `mem'`, everything else
   given back. Why: `Recover.spec`'s docstring.
-* **owned** (not shared yet), (B9, 2026-12-04) `mem'` of at most `2^62` members (until F12 F-1,
+* **owned** (not shared yet), `c` not nil (2026-12-11, ledger: recF; Go's `c.Lock()`, `cluster.go:263`,
+  panics on a nil `c`, the model's `&c.Mutex` does not, so the post's `c ≠ null` is the caller's), (B9, 2026-12-04) `mem'` of at most `2^62` members (until F12 F-1,
   2026-12-10, ledger, also the local id `lid` among `mem'`'s ids: a restart inside the bootstrap batch loads only
   the first boot members, the local one possibly not among them): the mutex free (the zero value), the local id `lid`, the cluster id and the
   logger read-only, any members map `ms` (at `mem`), removed map, version and downgrade record, a reader's
@@ -105,6 +106,8 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
         (∃ cid : w64, membership.clusterCid c cid) ∗
         backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem
       else
+        -- (2026-12-11, ledger: recF) `c` not nil (the model's `&c.Mutex` does not fault on a nil `c`)
+        ⌜c ≠ null⌝ ∗
         membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
         membership.rcLocalIDAddr c ↦□ lid ∗ membership.clusterCid c cid ∗
         membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc ∗

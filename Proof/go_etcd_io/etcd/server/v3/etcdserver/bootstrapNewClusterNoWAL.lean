@@ -378,6 +378,8 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   iunfold clusterBuilt
   rw [← hmem, bootGo.cid_eq U tok HiOk' ids Hids]
   iexists ms, lgc, rp, dp
+  isplitr
+  · ipureintro; exact Hcnn
   iframe
   iframe #
 
