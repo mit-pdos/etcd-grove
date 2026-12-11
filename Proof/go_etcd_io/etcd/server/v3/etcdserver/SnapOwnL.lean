@@ -109,10 +109,12 @@ theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
-  unfold srvSnapBootM srvSnapBootL srvSnapResL srvSnapResM srvBkPathM
+  rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
+  unfold srvSnapBootM srvSnapResM srvBkPathM
   iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, #Hro, Htk⟩
   ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB.db %(config.backendPathOf dd) %J Hp
-  iframe Hro
+  isplitr
+  · iexact Hro
   iexists i0, J, d, al, dd
   iframe Hsc Hbo Hal Hdd Hp Hbf Htk
   ipureintro; exact Htie
@@ -132,6 +134,15 @@ theorem srvSnapResL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     · ipureintro; exact Htie
     iapply (hmono i J ai ai' h) $$ Htk
 
+/-- At the plain mode the rows are `srvSnapOwn`'s (`srvSnapOwnL_none`), as entailments for the proof mode. -/
+theorem srvSnapOwnL_none_to (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
+    srvSnapOwnL (GF := GF) none s ci E γr γA ai ⊢ srvSnapOwn s ci E γr γA ai := by
+  rw [srvSnapOwnL_none]
+
+theorem srvSnapOwnL_none_of (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
+    srvSnapOwn (GF := GF) s ci E γr γA ai ⊢ srvSnapOwnL none s ci E γr γA ai := by
+  rw [srvSnapOwnL_none]
+
 /-- `srvSnapOwn_mono` at the mode, the ticket monotone (`SrvLent.monoOpt`). -/
 theorem srvSnapOwnL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (s ci : Loc)
     (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai') :
@@ -148,10 +159,12 @@ theorem srvSnapOwnL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     have : uint.nat ai ≤ uint.nat ai' := by word
     omega
   | some L =>
-    unfold srvSnapOwnL
+    rw [srvSnapOwnL.eq_2, srvSnapOwnL.eq_2]
     iintro ⟨#Hro, Hres⟩
     ihave Hres := hres $$ Hres
-    iframe Hro Hres
+    isplitr
+    · iexact Hro
+    iexact Hres
 
 /-- **The snapshot path's resources past a batch** (`applyAll`'s batch, the applied index `ai'` at most the new ghost
 one `g'`): at `none` the server's removal counter raised to `ai'` (`snapRm_raise`, `snapshot`'s `Release`); at a lent
@@ -188,9 +201,13 @@ theorem srvSnapOwnL_of_boot (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply
       ipureintro; exact Nat.zero_le _
     · iexists γm; iexact Hro
   | some L =>
-    unfold srvSnapBootL srvSnapOwnL srvSnapROM
+    rw [srvSnapBootL.eq_2, srvSnapOwnL.eq_2, srvSnapROM.eq_2]
     iintro ⟨#Hro, Hres⟩
-    iframe Hro Hres
+    isplitl [Hres]
+    · isplitr
+      · iexact Hro
+      iexact Hres
+    iexact Hro
 
 /-- `srvSnapOwn_ro` at the mode. -/
 theorem srvSnapOwnL_ro (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
@@ -207,9 +224,13 @@ theorem srvSnapOwnL_ro (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv
       ipureintro; exact Hc
     · iexists γm; iexact Hro
   | some L =>
-    unfold srvSnapOwnL srvSnapROM
+    rw [srvSnapOwnL.eq_2, srvSnapROM.eq_2]
     iintro ⟨#Hro, Hres⟩
-    iframe Hro Hres
+    isplitl [Hres]
+    · isplitr
+      · iexact Hro
+      iexact Hres
+    iexact Hro
 
 end snap
 
