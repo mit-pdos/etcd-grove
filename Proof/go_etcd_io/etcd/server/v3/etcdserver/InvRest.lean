@@ -396,6 +396,66 @@ def clusterVerLogOk [GooseExts] (L : List EntryModel) : Prop := ∀ m ∈ L, clu
 def restModel [GooseExts] (c0 : w64) (bootLog : List EntryM) (L : List EntryModel) : apply.RestM :=
   L.foldl (fun r m => restEntry c0 m r) (restBoot bootLog)
 
+/-- (F12 (A2), 2026-12-10, coordinator-E #84 7579347796) **The rest state at the start, with the in-memory members the
+boot log's first `k`** (a first start: `k = bootLog.length`, `NewClusterFromURLsMap`'s; a restart from an image at `i`:
+`k = min i bootLen`, `Finalize`'s `cl.Recover` reads the `members` bucket, which holds the first `i` boot entries'
+members). The buckets are the first start's (`restBootBk`): the boot entries in the committed log put their members in
+the bucket again. `restBoot (bootLog.take k)` by definition (`restModelAt_eq_take`). -/
+def restBootAt [GooseExts] (bootLog : List EntryM) (k : Nat) : apply.RestM := ⟨restBootBk, memBoot (bootLog.take k)⟩
+
+/-- (F12 (A2)) **The rest buckets and members at the committed log `L`, from in-memory members the boot log's first
+`k`** (`restModel` from `restBootAt`): a restart's model inside the bootstrap batch. At `k ≥ bootLog.length` it is
+`restModel` (`restModelAt_full`); once `L` holds the boot log, too, under the boot log's facts (`restModelAt_catch`,
+`ClusterImageRest.lean`). -/
+def restModelAt [GooseExts] (c0 : w64) (bootLog : List EntryM) (k : Nat) (L : List EntryModel) : apply.RestM :=
+  L.foldl (fun r m => restEntry c0 m r) (restBootAt bootLog k)
+
+/-- `restModelAt` is `restModel` of the boot log's prefix (definitional). -/
+theorem restModelAt_eq_take [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (L : List EntryModel) :
+    restModelAt c0 b k L = restModel c0 (b.take k) L := rfl
+
+/-- **At `k` at least the boot log's length, `restModelAt` is `restModel`.** -/
+theorem restModelAt_full [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (L : List EntryModel)
+    (h : b.length ≤ k) : restModelAt c0 b k L = restModel c0 b L := by
+  rw [restModelAt_eq_take, List.take_of_length_le h]
+
+/-- A conf change's effect on the buckets is a function of the buckets (`ccValidOn` reads only them). -/
+theorem ccRest_bk_congr [GooseExts] (v3 : Bool) (cc : ConfChangeM) (r1 r2 : apply.RestM)
+    (h : r1.bk = r2.bk) : (ccRest v3 cc r1).bk = (ccRest v3 cc r2).bk := by
+  unfold ccRest
+  by_cases hc : v3 = true ∧ membership.ccValidOn r2.bk cc = true
+  · have hc1 : v3 = true ∧ membership.ccValidOn r1.bk cc = true := by rw [h]; exact hc
+    rw [if_pos hc1, if_pos hc]
+    by_cases h0 : cc.type = W32 0
+    · rw [if_pos h0, if_pos h0]; simp only [apply.RestM.putIn_bk, h]
+    · rw [if_neg h0, if_neg h0]
+      by_cases h1 : cc.type = W32 1
+      · rw [if_pos h1, if_pos h1]; simp only [apply.RestM.putIn_bk, apply.RestM.delIn_bk, h]
+      · rw [if_neg h1, if_neg h1]; exact h
+  · have hc1 : ¬ (v3 = true ∧ membership.ccValidOn r1.bk cc = true) := by rw [h]; exact hc
+    rw [if_neg hc1, if_neg hc]; exact h
+
+/-- **A log of conf entries changes the buckets as `restModel` does.** No unconditional form holds: a normal entry's
+attribute update (`apply.restUpdateAttrs`) reads the in-memory members, so a member absent from `restModelAt`'s writes
+no bucket. -/
+theorem restModelAt_bk_conf [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (L : List EntryModel)
+    (h : ∀ m ∈ L, m.typ ≠ W32 0) : (restModelAt c0 b k L).bk = (restModel c0 b L).bk := by
+  unfold restModelAt restModel
+  suffices H : ∀ (r1 r2 : apply.RestM), r1.bk = r2.bk →
+      (L.foldl (fun r m => restEntry c0 m r) r1).bk = (L.foldl (fun r m => restEntry c0 m r) r2).bk from
+    H _ _ rfl
+  induction L with
+  | nil => intro r1 r2 hb; exact hb
+  | cons m L ih =>
+    intro r1 r2 hb
+    rw [List.foldl_cons, List.foldl_cons]
+    refine ih (fun m' hm' => h m' (List.mem_cons_of_mem _ hm')) _ _ ?_
+    unfold restEntry
+    rw [if_neg (h m List.mem_cons_self), if_neg (h m List.mem_cons_self)]
+    cases ccDecodeV1 m.data with
+    | none => exact hb
+    | some cc => exact ccRest_bk_congr _ cc r1 r2 hb
+
 /-- A put in another bucket leaves a bucket. -/
 theorem putIn_other (r : apply.RestM) (n k v n' : GoString) (h : n ≠ n') :
     (r.putIn n k v).bk.lookup n' = r.bk.lookup n' := by

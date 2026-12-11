@@ -78,8 +78,9 @@ theorem dataBodyAt_bornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
     iapply dataBorn_fresh c.γf _ b $$ [Hf]
     iframe Hb Hf
   | run o => iframe Hbody; ipureintro; simp
-  | ropen γo => iframe Hbody; ipureintro; simp
+  | ropen γo n => iframe Hbody; ipureintro; simp
   | ren j => iframe Hbody; ipureintro; simp
+  | live j dur m => iframe Hbody; ipureintro; simp
 
 /-- `walRestartHist` of the empty history. -/
 theorem walRestartHist_nil : walRestartHist ([] : WalHist) = [] := by
@@ -179,7 +180,7 @@ theorem compCrash_filesK_dur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) 
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   imod hR γn id νk h E (fun _ _ => iprop(False)) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hf] with
     (⟨%S, %σ', %l, %Hc, HF, -⟩ | Ht)
-  · iintro %Hs' %n Hr -
+  · iintro %Hs' %n %_ Hr -
     iexfalso
     iunfold walFilesK at Hf
     icases Hf with ⟨%d, Hd, -⟩
@@ -216,6 +217,7 @@ theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
+  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC h W' md m Hc) hE1 hE2 $$
       Hinv Hcl Hlc Hcr Htk Hx Hcb with
     (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
@@ -262,7 +264,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc)
       hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
-  · iintro %Hs %n Hr #Hsy
+  · iintro %Hs %n %_ Hr #Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).2 $$ Hr
@@ -302,14 +304,14 @@ theorem dataCarry_bornRows (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (c
       ∃ D : backend.Data, ⌜d'.db = some D⌝ ∗ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm D) := by
   unfold Perennial.EtcdGrove.Robust.dataCarry
   simp only [↓reduceIte]
-  iintro ⟨⟨#Hb, %D, %hD, Hkb⟩, Hx, Hs⟩
+  iintro ⟨⟨#Hb, %D, %hD, Hkb⟩, Hx⟩
   icases sep_keep_pers (hG := ⟨G, atCtx L⟩) (hKB D D) $$ Hkb with ⟨Hkb, #Hr⟩
-  isplitl [Hkb Hx Hs]
+  isplitl [Hkb Hx]
   · isplitl [Hkb]
     · isplitr; · iexact Hb
       iexists D; isplitr; · ipureintro; exact hD
       iexact Hkb
-    iframe Hx Hs
+    iexact Hx
   · iexists D; isplitr; · ipureintro; exact hD.1
     iexact Hr
 
@@ -324,7 +326,7 @@ durability, `compCrash_bornDurG`), the data rows from the carried payload (`hKB`
 `dirDurable_crash_keep`). `hKB` and `hWA` are `compKBRows.law`'s and `compWalA_crash.law`'s instances. -/
 theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF := GF) (hG := ⟨G, atCtx L⟩))
-    (hKB : ∀ Dl Dc : backend.Data, P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm Dc))
+    (hKB : ∀ (γ : GName) (Dl Dc : backend.Data), P.cl.KBc γ Dl Dc ⊢ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm Dc))
     (hWA : ∀ (a : WalA GF) (W' : WalFs.WalGS GF), P.walA L a → W'.roots = a.R → P.walA L' { a with W := W' })
     (hE2 : ↑srvClusterN ⊆ (⊤ : CoPset) \ ↑rnDurKN)
     (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
@@ -342,9 +344,9 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 4 -∗
       walRepR (hG := ⟨G, atCtx L⟩) n.a n.γk n.γhw n.γnm n.γds w -∗ walSaved (GF := GF) N.γwf md -∗
       dataBorn (GF := GF) N.c.γf -∗ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) n.a -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx L⟩) N.c P.cl n.g d ph -∗
-      Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx L⟩) N.c P.cl n.g -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) n.g ph -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx L⟩) N.c (P.cl.at N.γkb) n.g d ph -∗
+      Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx L⟩) N.c (P.cl.at N.γkb) n.g -∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) N.c n.g ph -∗
       Perennial.EtcdGrove.Robust.walHdlS (hG := ⟨G, atCtx L⟩) n.γhw h -∗
       srvDurKeep (hG := ⟨G, atCtx L⟩) γn id νk h -∗ srvWalKeep (hG := ⟨G, atCtx L⟩) h ={⊤}=∗
       ∃ (γm' : GName) (ws : Perennial.EtcdGrove.Robust.DiskImage), compDiskI C cfg id P γm' L' ws ∗
@@ -369,12 +371,12 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     icases Hok with ⟨Hc, -⟩
     iexact Hc
   -- the data body is past the move
-  icases dataBodyAt_bornPh (GF := GF) N.c P.cl n.g d ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
+  icases dataBodyAt_bornPh (GF := GF) N.c (P.cl.at N.γkb) n.g d ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
   icases (lc_split (n := 3) (m := 1)).1 $$ Hlc with ⟨Hl3, Hl1⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hc1, Hl2⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hc2, Hc3⟩
   -- the file system's crash and the data body's
-  imod compCrash_data L L' h hext Q hQ hA1 V' N.c P.cl n.g d ph ⟨hph.1, hph.2.1⟩ hR' hne hr hia hsd hfit hfs hrb henc
+  imod compCrash_data L L' h hext Q hQ hA1 V' N.c (P.cl.at N.γkb) n.g d ph ⟨hph.1, hph.2.1⟩ hR' hne hr hia hsd hfit hfs hrb henc
       $$ Hwk Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hun
     with ⟨%W', %d', %born, %D2, ⟨%hWR, Hcw, Hu, Hcp, Hct, #Hok⟩, %hdc, -, Hidle, Hcar, -⟩
   -- the born outcome
@@ -424,7 +426,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases Hbc with ⟨Hrc, %hm, -⟩
   have hne' : Hc ≠ [] := by intro e; subst e; simp at hm
   -- the data rows of the carried payload
-  icases dataCarry_bornRows C id L L' N.c P.cl d' hKB $$ Hcar with ⟨Hcar, %D, %hD, #HrD⟩
+  icases dataCarry_bornRows C id L L' N.c (P.cl.at N.γkb) d' (hKB N.γkb) $$ Hcar with ⟨Hcar, %D, %hD, #HrD⟩
   icases HrD with ⟨%γm, HrD⟩
   imod compRestI_crash C id L L' γm D S σ l hS $$ HrD Hic [Hsc] [Hlb] with ⟨%γm', Hri, Hreg⟩
   · rw [← hγ]; iexact Hsc

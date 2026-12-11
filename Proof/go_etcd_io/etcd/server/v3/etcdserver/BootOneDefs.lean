@@ -29,7 +29,7 @@ variable [MemStorReg GF]
 /-- **`bootstrap.spec` gives `bootstrap.specOne`**: the latter is the former under two more premises. -/
 theorem bootstrap.specOne_of_spec (h : bootstrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specOne (GF := GF) (hG := hG) := by
-  intro i1 i2 cfg U γ N Lk Ir hone _ hnf hidr hune hU hfips hiok hvs hbl hmem
+  intro _ i1 i2 cfg U γ N Lk Ir hone _ hnf hidr hune hU hfips hiok hvs hbl hmem
   -- (hNS H7, N5, 2026-12-08) `bootstrap.spec`'s `bootNetOk`: no other member
   have hlone : ∀ k, (U.initMap !! k).isSome → k = cfg.Name' := by
     obtain ⟨sl, hsl⟩ := hone

@@ -1,5 +1,5 @@
 /-
-`(*kv).Get(ctx, key, opts...)` across machines, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`(*kv).Get(ctx, key, opts...)` across machines, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-10 (#92 authd stage A), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVGetOnDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -40,7 +40,7 @@ cluster-level `readAuthedD`). Serializable reads are not covered (no workload se
 
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review: done, `f9-auth-combined-review.md`, SOUND): `authFloorD` also says every state member `mid` records from the floor's index `i` on is the history's after a committed prefix `L' ⊒ L₀` (`srvReqLogLb γR L'`), the shape `readCheckedD` has after N1 (`f7-getOn-n1.md`'s R1 argument). **Strengthened before approval, again** (F7 S5 review `f7-s5-review.md`, 2026-11-26): that conjunct under an update at a mask holding `authTieReadMask` (§2.2: as a plain wand it was false in the logic), and `outTokOk` covering the `authorization` key too (§1: UNSOUND before, an anonymous caller could send root's token under it).
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-10 over the client's generic spec (#92 authd stage A); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVGetOnDist.lean`). Reviews (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND (condition C), with precision note N1 on `readAuthedD`. **Changed since**: N1 applied (`readCheckedD` gives `srvReqLogLb γR L` at the permitted prefix `L`; a stronger post), not yet reviewed (`f7-changed-since-review.md`). **Re-reviewed** `f7-getOn-n1.md` (2026-11-26): SOUND with N1, given `serializable = false` (keep that
 premise). **Retirement obligation R1** (from that review): a lemma that derives the committed `L` from
 `authHistTie E ρ`: from `authStateAt γa i (kvAuth L')`, `i ≤ j` and `authStateAt γa j st`,
@@ -58,7 +58,6 @@ abbrev KV_GetOn_dist.spec : Prop :=
     (L₀ : List EntryModel)
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd) (key : GoString)
     (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF),
-  (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOk (principalOf cfg) om →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗

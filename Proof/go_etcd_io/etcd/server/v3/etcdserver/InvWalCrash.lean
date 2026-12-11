@@ -153,9 +153,26 @@ conditions, (P5) the crash prefixes' saved commits at most the last (`HistCommit
 F1) the whole history's saved commits monotone (`walCommitMono`, what the restart contracts' `walFilesC` takes). (P5 (b),
 2026-11-26: no longer the eager fold's `committed ≤ lastIndex`, `walCommitLeFrom walFresh Hs`; the reads
 above the last commit, `HistReadsK`, give what the next `Save` needs.) -/
-def HistOkK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
+def HistOkK0 (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
   n ≤ Hs.length ∧ PosOkK vk Hs ∧ CrashReadsHold Hs n (crashOk vk) ∧ HistReadOk Hs n ∧
     HistCommitMono Hs n ∧ walCommitMono Hs
+
+/-- (#92 D22, local form, E 7609771475) **At synced mark 0, the history's records are `Save`s of no entries,
+the pending batch's `Save` last, or the view's pending received snapshot last, above every saved commit**: what
+a history nothing of which is synced can hold (`SaveSnapshot` syncs before returning, wal.go:1588; a `Save` of
+entries syncs, wal.go:1513/1540; a pending received snapshot's next `Save`, and the apply thread's own snapshot,
+come after a sync, `rnDurK_save.law`/`rnDurK_ownSnap.law`), so that a crash at mark 0 leaves a lone snapshot
+record at most (`snapLone`, `snapLone_of_histOk`: what `ValidSnapshotEntries`' torn read needs). -/
+def SnapLoneK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
+  n = 0 → ∀ k o, Hs[k]? = some o →
+    (∃ h, o = WalOpG.save h []) ∨
+    (k + 1 = Hs.length ∧ (∃ v0 γb, vk.2 = some (v0, γb, k)) ∧ ∃ h es, o = WalOpG.save h es) ∨
+    (∃ m al, o = WalOpG.snap m al ∧ vk.1.pend = some m ∧ k + 1 = Hs.length ∧ 0 < uint.nat m.Index' ∧
+      ∀ o' ∈ Hs.take k, ∀ h es, o' = WalOpG.save h es → uint.nat h.Commit' < uint.nat m.Index')
+
+/-- **The history's crash facts** with (#92 D22) `SnapLoneK`. -/
+def HistOkK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
+  HistOkK0 vk Hs n ∧ SnapLoneK vk Hs n
 
 /-- (P5 (b)) **What a restart reads from the history `I` were the last saved commit `c`**: the snapshot
 records above `c` dropped, the rest of the live history (`walLive`, R3-38) folded (`walRead I` is `walReadAt I` at `I`'s last saved commit). -/
@@ -640,10 +657,15 @@ abbrev rnDurK_save.law : Prop :=
       durCommitted γn.cl v'.S -∗
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
       rnPendRec γn id νk.x v.S v'.S n st st' ms q -∗
+      -- (#92 D22, local form, E 7609771475) a pending received snapshot's record synced (its `SaveSnap`
+      -- synced before returning, wal.go:1588)
+      (∀ m, ⌜v.pend = some m⌝ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)) -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }>
         @ WalFs.walAuMask, ∅
         <{ walHistH h (Hs ++ [WalOpG.save hs es]) true,
           COMM rnWalViewK νk (v', some (v, γb, Hs.length)) ∗ walCommitLb νk.ν v'.l ∗
+            -- (#92 D22, E 7609929119) the `Save`'s record at its position, for the *enter*'s unsynced case
+            walOpAt h Hs.length (WalOpG.save hs es) ∗
             ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs es]) = some σ') ∧ walLastHS Hs = v.hs⌝ }>
 
 /-- **The received snapshot's `SaveSnap`** (`rnDur_saveSnap_au` with the crash side): the view's
@@ -678,9 +700,14 @@ abbrev rnDurK_enter.law : Prop :=
     (⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ £ 1 -∗ rnWalViewK νk (v', some (v, γb, pos)) -∗
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
       ((letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (pos + 1)) ∨
-        ⌜∀ σ, ImgOk v.S v.l σ → σ.commit ≤ uint.nat v'.hs.Commit' → ImgOk v'.S v'.l σ⌝) ={⊤}=∗
+        -- (#92 D22, E 7609929119) unsynced: the batch's record a `Save` of no entries (`¬ walMustSync`)
+        ((∃ hs0, walOpAt h pos (WalOpG.save hs0 [])) ∗
+          ⌜∀ σ, ImgOk v.S v.l σ → σ.commit ≤ uint.nat v'.hs.Commit' → ImgOk v'.S v'.l σ⌝)) ={⊤}=∗
       notCrashed ∗ rnWalViewK νk (v', none) ∗ nodeDriver n γn.cl srvClusterN st' ∗
-        readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q)
+        readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q ∗
+        -- (#92 D22, local form) a non-empty handed log has the first record synced (`histOk_idle_nil`): the
+        -- notifyc payload (`rnWalHanded`)
+        (⌜v'.l = []⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)))
 
 /-- **The apply thread's own `SaveSnap`** (`rnDur_ownSnap_au` with the crash side): at an index of a
 handed log `l` it learned, at the term `l` has there; every complete prefix keeps holding the state
@@ -693,6 +720,9 @@ abbrev rnDurK_ownSnap.law : Prop :=
     uint.nat md.Index' ≤ 2 ^ 61 - 1 →
     ⊢ rnDurInvK γn id νk h -∗ token νk.ν.app -∗ walCommitLb νk.ν l -∗
       snapshotValid γn.cl (SnapshotM.mk [] md) -∗ □ νk.sd md.Index' -∗
+      -- (#92 D22, local form, E 7609771475) the history synced past its first record (the loop's `Save` of the
+      -- batch that handed `l` synced, the notifyc payload)
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
         <{ walHistH h (Hs ++ [WalOpG.snap md al]) true,
           COMM token νk.ν.app }>
@@ -758,6 +788,12 @@ abbrev rnRestartAllocK.law : Prop :=
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀
 
+/-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise). -/
+theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (A : WalHist → Nat → IProp GF) :
+    (∀ Hs n, A Hs n) ⊢ ∀ Hs n, ⌜φ Hs n⌝ -∗ A Hs n := by
+  iintro H %Hs %n %_
+  iapply H
+
 /-- **The crash** (the deliverable for T7, `notes/etcd-dist-d6.md` §10): after the crash of the
 generation (`crashed`), with the invariant's crash token and raft's crash token of the arm `νk.x`,
 the WAL's crash `Φ` runs with the history borrowed (`walHistH` at the history `Hs`, the synced lower
@@ -789,6 +825,8 @@ abbrev rnDurK_crash.law : Prop :=
     (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
       (∀ (Hs : WalHist) (n : Nat),
+        -- (#92 D22, local form, E 7609771475) at synced mark 0, a lone snapshot record at most (`SnapLoneK`)
+        ⌜n = 0 → snapLone Hs⌝ -∗
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗

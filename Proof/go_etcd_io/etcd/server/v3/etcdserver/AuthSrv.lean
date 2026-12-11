@@ -9,8 +9,8 @@ call gives, with no error, a mode `M` (`M.isOn = on`) and the auth store's const
 mode (`authStoreKit M tp`): `NewAuthStore`'s axiom's triple with the apply contract in the mode
 `M` (`authApplyOkM`), at a resource `K` the kit holds.
 
-* **auth off** (`authSrvTP_off`): from `NewTokenProvider`'s proof and `NewAuthStore`'s axiom, the
-  mode `off` (`NewServer.spec`'s, the closed theorems').
+* **auth off**: `authSrvTP_off` (from `NewTokenProvider`'s proof and `NewAuthStore`'s mode-`off`
+  axiom) and `authStoreKit_off` were deleted with that axiom, 2026-12-10: nothing used them.
 * **auth on** (`authSrvTPAt_on`, at the caller's names since #50 F7 S2): the simple provider (`"simple"`, a positive TTL); the auth names
   allocated over the boot state with the provider's token names (`auth.authBoot_alloc`), the store
   from its proof in the mode `on γa` (`auth.newAuthStore_on`), its request side and apply contract
@@ -37,7 +37,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthReqDerive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.auth.Boot
 public import Proof.go_etcd_io.etcd.server.v3.auth.TokenKeeperRun
-public import Spec.go_etcd_io.etcd.server.v3.auth.NewAuthStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Spec.go_uber_org.zap.Defs
+public import Proof.go_etcd_io.etcd.server.v3.auth.TokenOff
 public import Spec.go_etcd_io.etcd.server.v3.auth.NewTokenProvider
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Close
 
@@ -312,108 +314,8 @@ theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)
   · iframe Hpkg Hinv Ht
   iexact HΦ
 
-/-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom, holding the token provider a disabled
-store needs (`auth.tokenProviderOff tp`, #89 step 1c: the axiom's premise, `NewTokenProvider`'s). -/
-theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (tp : GoInterface) :
-    auth.tokenProviderOff tp ⊢ authStoreKit (GF := GF) .off tp := by
-  iintro Htpo
-  iunfold authStoreKit
-  iexists (auth.tokenProviderOff tp)
-  iframe Htpo
-  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨Htpo, #Hpkg, #Hlg, -, -, -, -, %Hab, #Habbe,
-    #Hablg, #HB, Ho, Hh, Hwb, Hrb, HkIn, %Hr, %Hhas⟩ HΦ
-  -- (#89 step 1d.1) the axiom's four write-back tokens: the kit's two and `authKitIn`'s two
-  simp only [authKitIn]
-  icases HkIn with ⟨Hw3, Hw4⟩
-  ihave Hwb : ownToks d.γB.wb 4 $$ [Hwb Hw3 Hw4]
-  · rw [show (4 : Nat) = 2 + (1 + 1) from rfl]
-    iapply (ownToks_add (1 + 1) 2 d.γB.wb).2
-    iframe Hwb
-    iapply (ownToks_add 1 1 d.γB.wb).2
-    iunfold backend.wbTok at Hw3 Hw4
-    iframe Hw3 Hw4
-  -- (the auth-on snapshot plan's Prove step) the axiom at the auth buckets, idle
-  ihave Hrb := backend.rbOwnIn_part _ _ _ $$ Hrb
-  iapply (h30 lg ab tp cost abl d W Pk qo authBkts r (fun _ h => h) Hhas.1 Hhas.2.1
-    Hhas.2.2) $$ [Ho Hh Hwb Hrb Htpo]
-  · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb Htpo
-    isplitr
-    · iapply zapLoggerOk_orNil; iexact Hlg
-    have Hr := Hr.resolve_right (fun h => absurd h.1 (by decide))
-    ipureintro; exact ⟨Hab, Hr.1.imp_right And.right, Hr.2⟩
-  iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC⟩
-  iapply HΦ
-  iframe Ho Hh
-  isplitl [Hr]
-  · simp only [authKitOut]; iexact Hr
-  have hR : backend.authRdN - 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
-    rw [sync.rwmutex.actualMaxReaders_unseal]; unfold backend.authRdN; decide
-  icases replicate_takeN _ (backend.authRdN - 1) _ hR $$ Hsl with ⟨Hsl, -⟩
-  ihave Hsl : authRdSupply RD $$ [Hsl]
-  · unfold authRdSupply; iexact Hsl
-  iexists RD, stl
-  iframe Hbe Hsl
-  isplitr
-  · ipureintro; exact Hst
-  isplitr
-  · iintro !> -; iexact Hreq
-  isplitr
-  · iExactEq Hok; rfl
-  isplitr
-  · unfold authStoreLatestM; itrivial
-  isplitr
-  · unfold authStoreLbM; itrivial
-  isplitr
-  · unfold authPublishM; itrivial
-  isplitr
-  · iintro !> %h; exact absurd h (by decide)
-  isplitr
-  · unfold authApplyResPre
-    itrivial
-  isplitr
-  · unfold authCapM; itrivial
-  isplitr
-  · iunfold authAbandonM
-    iintro !> %_st _ _
-    unfold authOpenM
-    imodintro; itrivial
-  isplitr
-  · iintro !> -
-    iexact HauR
-  isplitr
-  · iintro !> -
-    iexact HauC
-  isplitr
-  · unfold authSnapKitM; itrivial
-  iintro !> %h; exact absurd h (by decide)
-
-/-- **`authSrvTP false`**, of `NewTokenProvider`'s proof and `NewAuthStore`'s axiom. -/
-theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
-    (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) :
-    authSrvTP (GF := GF) false := by
-  intro lg opts iw ttl γy
-  iintro %Φ ⟨#Hpkg, #Hlg, -, -⟩ HΦ
-  iapply (h25 lg opts iw ttl) $$ [Hpkg]
-  · iframe Hpkg; iapply zapLoggerOk_orNil; iexact Hlg
-  iintro !> %tp %err ⟨%Htp, Hres⟩
-  iapply HΦ
-  isplitr
-  · ipureintro; exact Htp
-  iintro %Herr
-  -- (#89 step 1c) the provider a disabled store needs, of either case of `NewTokenProvider`'s post
-  ihave Htpo : auth.tokenProviderOff tp $$ [Hres]
-  · icases Hres with (⟨-, Hoff⟩ | ⟨%p, %γt, %γf, ⟨%Herr', %Htp'⟩, -, #Hok, Had, -⟩)
-    · iapply Hoff; ipureintro; exact Herr
-    · subst Htp'
-      iapply auth.tokenProviderOff_simple p γt γf $$ [$Hok $Had]
-  imodintro
-  iexists .off
-  isplitr
-  · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), (fun _ h => by cases h), fun _ => rfl⟩
-  iapply (authStoreKit_off h30 tp) $$ Htpo
-
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,
-2026-11-26, `authSrvTPAt_off`, a copy of `authSrvTP_off`'s proof): with auth off the names `γa` are unused, the
+2026-11-26, `authSrvTPAt_off`, a copy of `authSrvTP_off`'s proof, deleted 2026-12-10): with auth off the names `γa` are unused, the
 premises the auth-on ones (vacuous) and the post's mode off either way. -/
 theorem authSrvTPAt_of_TP (on : Bool) (hon : on = false) (h : authSrvTP (GF := GF) on) :
     authSrvTPAt (GF := GF) on := by

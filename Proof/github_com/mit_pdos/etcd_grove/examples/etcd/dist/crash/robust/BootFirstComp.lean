@@ -79,8 +79,8 @@ structure BtFData (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   View/RT/BL rows, the cindex view and rows). -/
   Fxh : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
   Fxh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
-  /-- (#92 7563300177) the member's persistent fact, `memberInvX X cl.C dc g` once compK `.fresh` carries it -/
-  Pm : (WalAbs → IProp GF) → CoupleCtx → DataN → DataG → GName → GName → GName → IProp GF
+  /-- (#92 7563300177) the member's persistent fact, `memberInvX X cl dc g` once compK `.fresh` carries it -/
+  Pm : (WalAbs → IProp GF) → DataCl GF → DataN → DataG → GName → GName → GName → IProp GF
 
 /-- **The data side's laws** (named hypothesis of `bootFirstS_holds`; the data helper's): `Pm` persistent; from the
 store and code's side at `first` at the state `d`, the start `Fd`; the two touches with the WAL area's rows passing
@@ -111,7 +111,7 @@ structure BtFData.ok (S : BtFData GF) : Prop where
       -- (#92 H7-gnm, applied by H7 2026-12-09) an `Exist` pin (`walCheckedF_noMark` refutes the mark there)
       ic.2 = W64 0 →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
-      S.Pm X cl.C dc g γnm γhw γds ∗
+      S.Pm X cl dc g γnm γhw γds ∗
       -- (#92 7565228978 item 1) compK `.fresh`'s tie at this `a` (`hFd`'s premise, kept; #92 H7-gnm, applied by H7
       -- 2026-12-09: its WAL disjunct is the store's named mark)
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
@@ -182,7 +182,7 @@ abbrev dataRemoveF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
     bootFirstG.rmBackend.law cfg
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
-        S.Pm X cl.C dc g γnm γhw γds ∗ T.Wu cfg a X γw γk γhw γnm γds γtw ∗ S.Fx0 cfg dc cl g γt d)
+        S.Pm X cl dc g γnm γhw γds ∗ T.Wu cfg a X γw γk γhw γnm γds γtw ∗ S.Fx0 cfg dc cl g γt d)
       -- (F12 T6, F2; #84 7579284874) and the generation's backend-removed flag shot (for `wal.Discard`'s pre)
       iprop(T.Wu cfg a X γw γk γhw γnm γds γtw ∗ walRmShot γds ∗ ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ S.Fx cfg dc cl g γt d')
 
@@ -192,7 +192,7 @@ abbrev dataRemoveF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
 abbrev dataDiscardUpdF.law (S : BtFData GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
     (g : DataG) (γt γnm γhw γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.db = none →
-    S.Pm X cl.C dc g γnm γhw γds ⊢ btfDiscUpd X (S.Fx cfg dc cl g γt d)
+    S.Pm X cl dc g γnm γhw γds ⊢ btfDiscUpd X (S.Fx cfg dc cl g γt d)
 
 /-- **The WAL store's first-start laws** (named hypotheses `walExistF.law`, `walUnsavedF.law`, `walDiscardF.law`,
 `walUnsavedLensF.law`; proving-3's WAL helper's, #92 7562496710), on the store at its fresh arm with code's unpinned
@@ -263,6 +263,8 @@ abbrev walTornF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    -- (#92, H7 2026-12-09, applied by H7) the torn path's one config fact (openWALFromSnapshot's SetUnsafeNoFsync)
+    cfg.UnsafeNoFsync' = false →
     bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γnm γds γtw ∗ S.Fx0 cfg dc cl g γt d)
       (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γds γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) ∧
     bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γds γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl))
@@ -279,6 +281,8 @@ abbrev walHaveErrF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    -- (#92, H7 2026-12-09, applied by H7) the torn path's one config fact (openWALFromSnapshot's SetUnsafeNoFsync)
+    cfg.UnsafeNoFsync' = false →
     bootFirstG.haveBackend.law cfg iprop(T.We cfg a X γw γk γhw γnm γds γtw ∗ S.Fx0 cfg dc cl g γt d)
       (fun bkl => iprop(T.We1 cfg a X γw γk γhw γnm γds γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) ∧
     bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.We1 cfg a X γw γk γhw γnm γds γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl))
@@ -312,7 +316,7 @@ def btfKit (S : BtFData GF) (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γh
   iprop((∀ (w0 : WalAbs) (md : WalMeta), ⌜w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0⌝ -∗ X w0 ==∗ X (.made md [] 0)) ∗
     walHdlQ γhw ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
-    walAreaInv a ∗ S.Pm X cl.C dc g γnm γhw γds ∗
+    walAreaInv a ∗ S.Pm X cl dc g γnm γhw γds ∗
     -- (#92 7565228978 item 1) compK `.fresh`'s tie at the area `a`, for `hNoWal` (persistent; #92 H7-gnm, applied by
     -- H7 2026-12-09: the store's named mark)
     (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
@@ -354,8 +358,8 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         compLeftAK a dc.dd ∗ walRWF γw γk γhw w none ∗ walHdlQ γhw ∗
         walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
         (∀ (w0 : WalAbs) (md : WalMeta), ⌜w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0⌝ -∗ X w0 ==∗ X (.made md [] 0)) ∗
-        -- (#92 7563300177) the member's persistent fact (`memberInvX X cl.C dc g` once compK `.fresh` carries it)
-        □ S.Pm X cl.C dc g γnm γhw γds ∗
+        -- (#92 7563300177) the member's persistent fact (`memberInvX X cl dc g` once compK `.fresh` carries it)
+        □ S.Pm X cl dc g γnm γhw γds ∗
         -- the data: code's side at `first` and the store's invariant
         -- (applied by H7, 2026-12-09) compK `.fresh`'s row: code's side at the crash's `d`, with its tie
         -- (#92 H7-gnm, applied by H7 2026-12-09) the tie's WAL disjunct: the WAL store's named mark
@@ -533,8 +537,8 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   have hTM := bootFirstG.touchM.frame cfg _ _ _ iprop(walRWF γw γk γhw w none ∗ btfKit S a X γw γk γhw γnm γds γtw dc cl g d)
     (hS.hTM cfg dc cl g γt a d hdd)
   have hSS := hS.hSS cfg dc cl g γt d hdd
-  have hTo := hTorn cfg a X γw γk γhw γnm γds γtw dc cl g γt d Hadir Hwd hdd
-  have hEr := hHErr cfg a X γw γk γhw γnm γds γtw dc cl g γt d Hadir Hwd hdd
+  have hTo := hTorn cfg a X γw γk γhw γnm γds γtw dc cl g γt d Hadir Hwd hdd hnf
+  have hEr := hHErr cfg a X γw γk γhw γnm γds γtw dc cl g γt d Hadir Hwd hdd hnf
   have hHB := bootFirstG.haveBackend.or cfg _ _ _ _ hTo.1 hEr.1
   have hDW := bootFirstG.haveDirW.or cfg _ _ _ _ hTo.2.1 hEr.2.1
   have hHT := bootFirstG.haveTorn.or cfg _ _ hTo.2.2 hEr.2.2
@@ -619,20 +623,32 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       · iexists d'; iexact Hx
   have hcore := bootstrap.wp_firstG (κ := DataAbs) hC cfg U γ N TLink.triv (fun _ => iprop(True))
     _ _ _ _ _ _ _ _ _ _ _ _ hTD hTM hSS a _ _ hEx' _ hUn' hHB hDW hHT hRm' hDis'
-    (S.mf cfg dc cl g γt) (S.D0 cfg dc cl g γt) (S.Qc0 cfg dc cl g γt) (S.Qo0 cfg dc cl g γt) (S.xb cfg dc cl g γt)
+    (S.mf cfg dc cl g γt) (S.D0 cfg dc cl g γt) (S.Qc0 cfg dc cl g γt) (S.Qo0 cfg dc cl g γt)
+    (S.Qo0 cfg dc cl g γt) (S.xb cfg dc cl g γt)
     (S.Qk cfg dc cl g γt) (fun d' => hS.hBEx cfg dc cl g γt d' hdd) (fun d' => hS.hPre cfg dc cl g γt d' hdd)
     (hS.hmd cfg dc cl g γt)
     hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem Hwd
   iapply wp_fupd
   imod (hS.hFd cfg dc cl g γt a γnm γds d hdd hpend) $$ Htie Hds Hdc with Hd
   ihave #Hic := hS.hIc cfg dc cl g γt γ.cl
-  ihave #Hpl := hS.hPath cfg dc cl g γt hdd
+  ihave #Hpl0 := hS.hPath cfg dc cl g γt hdd
+  -- (#92 item 8) no synced frame here yet: the trivial sync law, the path law at `bootQoS _ Qo Qo = Qo`
+  ihave #Hpl : iprop(∀ (d' : DataAbs) (be : Bool) (i0 : Fs.Ino),
+      bootPathLaw cfg (bootQoS be (S.Qo0 cfg dc cl g γt d') (S.Qo0 cfg dc cl g γt d')) i0 (S.mf cfg dc cl g γt)
+        (S.Qk cfg dc cl g γt d' i0)) $$ []
+  · iintro %d' %be %i0
+    rw [bootQoS_self]
+    iapply Hpl0
+  ihave Hsl : iprop(∀ d' : DataAbs, bootSyncLaw (S.mf cfg dc cl g γt) (S.Qo0 cfg dc cl g γt d')
+      (S.Qo0 cfg dc cl g γt d')) $$ []
+  · iintro %d'
+    iapply bootSyncLaw_self
   ihave Hop := hS.hOpen cfg dc cl g γt hdd
   ihave HK : btfKit S a X γw γk γhw γnm γds γtw dc cl g d $$ [Hu Hhq]
   · unfold btfKit
     iframe Hu Hhq Hs Hai Hpm Htie
-  wp_apply hcore $$ [Hzap Hfg Hvoff Hro Hreg Hl Hw HK Hd Hop Hnet] as %b %err Hb
-  · iframe Hzap Hfg Hvoff Hro Hreg Hop Hic Hpl Htp Hnet; try iframe Hpkg
+  wp_apply hcore $$ [Hzap Hfg Hvoff Hro Hreg Hl Hw HK Hd Hop Hsl Hnet] as %b %err Hb
+  · iframe Hzap Hfg Hvoff Hro Hreg Hop Hic Hsl Hpl Htp Hnet; try iframe Hpkg
     isplitr
     · ipureintro; exact ⟨Hcok, Hfresh, Hwb, Hdb⟩
     isplitl [Hl Hw HK Hd]

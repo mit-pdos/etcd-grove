@@ -37,8 +37,8 @@ slice's guard and the payload's `¬ leasesNoExpiry`, auth-lease S3c; S3b dropped
 spec (the post gains the token branch). (2) It takes the implementation's own call, `IsAuthEnabled`'s
 contract at `st`'s method, not an API predicate of the store: an implementation that read
 `as.enabled` under `enabledMu` itself would not meet it. The reason: in the mode `off` the server's
-store is `NewAuthStore`'s axiom (`authStoreKit_off`), which gives contracts, not `authInv`, so the
-caller holds no `authInv` to hand over; with the off-mode store proved, the spec takes
+store was `NewAuthStore`'s axiom (`authStoreKit_off`; both deleted 2026-12-10, unused), which gave
+contracts, not `authInv`, so the caller held no `authInv` to hand over; with the off-mode store proved, the spec takes
 `authInv st R .off ∗ enabledRd st .off` instead.
 
 (Review round 1, S3, 2026-11-06: until then the contract answered `⌜b = false⌝`, which its one

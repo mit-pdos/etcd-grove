@@ -474,6 +474,9 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
   · simp only [snapOptCC]
     iframe Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt
     iframe Hzap Hmb Hopen HisCI Hmono HSl Hor
+    -- the View bound's guard at `Pt = True`
+    iintro !> -
+    ipureintro; trivial
   ihave Hnew := Hback $$ Hslot
   ihave Hrt : ciRaftTerm γA.ci σ.hs.Term' $$ [Hrt]
   · rw [rtMax_zero_left]; iexact Hrt
@@ -588,7 +591,8 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
       wal.restartOkL cfg id cid bw.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
+      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem
+        (membership.memUrls (restModel (W64 0) γ.boot L).mem) ∗
       bootBackendRowsRAtX cfg bk γA cil d γ.cl σ.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk ∗
       -- (keepfix (c) step 2, T4) the hard state's term certifies its commit (`bootOkRK`'s `HrtC`)
       (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') ∗
@@ -1147,8 +1151,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (some i0) (fun h => nomatch h)
-      (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (membership.memUrls (restModel (W64 0) γ.boot L).mem) (some i0) (fun h => nomatch h)
+      (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
@@ -1787,8 +1791,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (some i1) (fun h => nomatch h)
-      (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (membership.memUrls (restModel (W64 0) γ.boot Ls).mem) (some i1) (fun h => nomatch h)
+      (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT

@@ -55,7 +55,7 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
     simp only [walPhC]
     rw [walProbeC_true20]
     iintro Hc
-    icases walUnnP_view a i .none $$ Hc with ⟨-, %d, Hd, %hd, Hback⟩
+    icases walUnnP_view a i t .none $$ Hc with ⟨-, %d, Hd, %hd, Hback⟩
     iexists d
     iunfold WalFs.walDiskAtI
     iframe Hd
@@ -66,8 +66,8 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
   rw [if_neg h1]
   by_cases h2' : ic.1 = W64 2
   · rw [if_pos h2']
-    simp only [walUnnP]
-    iintro ⟨%h, -⟩
+    unfold walUnnPT walUnnP
+    iintro ⟨%id, %cid, -, %h, -⟩
     cases h
   rw [if_neg h2']
   by_cases h2 : ic.2 = W64 2
