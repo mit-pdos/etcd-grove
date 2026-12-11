@@ -32759,3 +32759,32 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   phase at its `S`). No pin on the arm `x`: `nodeVacantA_crashTok_agree` (raft InvNodeRule.lean:979) ties code's vacancy
   to the slot's crash token. Polarity: `s0SW` stronger (hSC's pre stronger, hSC easier); no axiom names the changed defs.
 - **Decision:** posted by the lead; E OK (#92 7615765770).
+
+### 2026-12-11 #92 (C) brSlotAcc (the restart's WAL history crash-stable; branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `compArmII`'s opened arm (CompLaws), `bootRestartS.kept`/`.recover`'s pre and post (BootRestartComp), the
+  store instance's lens lemmas (`walStoreR_handle`, `walStoreR_reopenStep`, the settles, `catchUp_recordAU`, CatchUpStore's
+  kit); new: `brHN`/`brHBody`/`brHInv`/`brHView` (BrHist.lean), `BrSt` and its S0 name `s0BrN`, `brSlotAcc`
+  (BtRSlotAcc.lean), `s0_brSlotAcc`.
+- **Defect:** (B1) between the first open and `newRaftNode`, nothing that survives a crash holds the WAL history: the
+  restart's lens hands `walHistH` to code (`walStoreR_handle`, WalRestartOps.lean:170; the store's arm is lent,
+  `walLentAt`), while the crash needs it (`walRepR_born_crash`, WalBornCrash.lean:111, through `walHistH_crashK`) and
+  `compArmII`'s opened arm claims it too: the slot and code both claim it, no slot arm is consistent across `bootstrap`
+  (the slot's quarter `walHdlQ γhw` is needed by the shot and held only by `compArmII`'s not-opened arm). (B2) the
+  history cannot sit in the S0 slot either: catch-up's records commit inside the WAL ops' atomic updates
+  (`WAL.Save.spec`/`SaveSnapshot.spec`/`Close.spec`), which give no `notCrashed`, and the slot's closed side
+  (`crashed ∗ token n.γs`) cannot then be refuted.
+- **Evidence:** the lemmas cited; Go keeps the history in one process and syncs catch-up's records before `newRaftNode`
+  (bootstrap.go:792-818 at `ffcd2bf6`, wal.go:983, :1586-1588). A proof gap, not an etcd bug.
+- **Change:** route (ii), the `rnDurInvK` pattern: the history, its synced mark and the per-prefix tie live in
+  `brHInv cl S h γH γtk := inv brHN (brHBody cl S h γH ∨ token γtk)` (no crashed side), code holding the history ghost's
+  other half `brHView γH Hs m0`; `compArmII`'s opened arm holds `brHInv … ∗ token γtk` in place of `walHistH`, the mark
+  and the tie (weaker as the crash laws' input: `compCrashPreRaft.law`'s discharge opens `brHN`, the arm's token refuting
+  its token side, and puts `walHistH` back after `walHistH_crashK`). The restart contract takes the slot's accessor
+  `brSlotAcc` (its four steps: the first open's shot, the second one-shot's settle, case (B)'s close, its reopen's shot)
+  and a stage `Br` (S0: `ghostVar (s0BrN γs) ½ st`, its own name, E's Q2) in place of the bare quarters `walHdlQ γhw`,
+  `walHdlQ γhw2` and the per-record state `Qa`/`catchUpHook`; its post returns the stage at `.opened γH`, code's view and
+  the synced mark at the caught-up history (`walSyncedLb … (walRestartHist Hs').length`, available on all three paths:
+  case (A)'s `Sync` spec post, case (B)'s reopen, `RecordSnapshotDrop`), no longer `walHistH`/`srvWalKeep`. The record
+  steps open `brHN` and extend the tie by `catchupTieA`/`catchupTieB`, from the pre row `brRecTie` (the pair, and for case
+  (B)'s second record the record's `snapshotValid`: open, the (1′) block, E's Q3).
+- **Decision:** posted by the lead (#92 7615968853); E OK route (ii), Q2 own name, Q3 pre row (#92 7615988469).
