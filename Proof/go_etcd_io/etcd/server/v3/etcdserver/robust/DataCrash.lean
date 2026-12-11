@@ -1945,14 +1945,12 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   imod dataSnapOpen L' c V' hV2 jd jm js hrd hem hes hsd hfit nec $$ Hsi' Hjd Hjm Hio HJn
     with ⟨Hjd, Hjm, #Hsp', Hraw, Hslots, HdbN, Hcall⟩
   -- the `db` row
-  isimp only [dataDbFirst] at Hdb
-  icases Hdb with ⟨-, Hdbk, -⟩
   ihave Hdbs : iprop(|={⊤}=> ∃ (D3 : List Ino) (d' : DataAbs),
       ⌜dataAbsCrash d d' ∧ d'.pend = none ∧ d'.snaps = d.snaps ∧
         ∀ x ∈ D3, V'.now.entry js go!"db" = some (.file x)⌝ ∗
       dataSnapDbIdle L' (namesOf V' js (.only [go!"db"])) blank d'.db ∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D3 ++ (D2 ++ (D1 ++ D))) tt V')
-      $$ [Hdbk Hr]
+      $$ [Hdb Hr]
   · rcases hdb3 with h0 | ⟨i, hi'⟩
     · have hz := hG0 (by simp only [dataDbGoneK]; exact .inr (.inr h0))
       obtain ⟨d', hc, hp', hz', hsn⟩ := first_out_gone hft hz
@@ -1964,8 +1962,8 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
         exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, hz'⟩
       rw [List.nil_append]; iexact Hr
     · have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hi'
-      ihave Hdbk := dbKeepFS_weak (G := G) (L := atCtxD L) js hs n blank Dd $$ Hdbk
-      icases dbKeepF_crashD Q (atCtxD L) (atCtxD L') (D2 ++ (D1 ++ D)) tt V' js hs n blank Dd K i hKs hent hi'
+      ihave Hdbk := dataDbFirstF_atK w c g blank jd cd jm cm js hs n Dd K i hKc hmem hsnap hi' $$ Hdb
+      icases dbKeepFAt_crashD Q (atCtxD L) (atCtxD L') (D2 ++ (D1 ++ D)) tt V' js blank Dd i hent
           (fun hm => hDdb i hm hent) $$ Hr Hdbk with ⟨Hdbl, Hr⟩
       obtain ⟨d', hc, hp', hdd, hsn⟩ := first_out_kept hft
       imodintro

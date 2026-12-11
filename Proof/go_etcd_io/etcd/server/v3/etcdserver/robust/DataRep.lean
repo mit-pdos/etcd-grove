@@ -873,6 +873,23 @@ def dbKeepFAt (i : Ino) (blank : Bool) (D : bbolt.Data) : IProp GF :=
     ⌜sIno s = some i⌝ ∗
     ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝ ∗ dbIdle (L := L) blank D s)
 
+/-- (window) **The row read at a crash keeping its claim's entries below `n`**. -/
+theorem dbKeepFS_at (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) (K : Nat → Prop)
+    (i : Ino) (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
+    (hf : hs.valAfter js K go!"db" = some (.file i)) :
+    dbKeepFS (L := L) js hs n blank D ⊢ dbKeepFAt (L := L) i blank D := by
+  unfold dbKeepFS dbKeepFAt
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hv2, Ht, %hwf, Hid⟩
+  iexists γk, s
+  isplitl [Hv1]; · iexact Hv1
+  isplitl [Hi]; · iexact Hi
+  isplitl [Hok]; · iexact Hok
+  isplitr; · ipureintro; exact ht K hK i hf
+  isplitl [Hv2]; · iexact Hv2
+  isplitl [Ht]; · iexact Ht
+  isplitr; · ipureintro; exact hwf
+  iapply dbIdleS_weak; iexact Hid
+
 /-- (window) **The window row read at a crash keeping `x`**: the state names the file the crash finds. -/
 theorem dbKeepFSX_at (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) (K : Nat → Prop)
     (i : Ino) (hKx : K x) (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
@@ -967,7 +984,7 @@ def dataWinK [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n x : Nat) : Pr
 /-- (window, the lead's (c)) **The `db` row at the window flag `w`**: `dataDbFirst` outside the window; in it, at the
 `mkdir`'s index `x` (`dataWinK`, an entry of `js`'s claim), the row's tie only at crashes keeping `x` (`dbKeepFSX`):
 the commit bound need not cover `x` until `bootstrapSnapshot` returns, and a new directory's claim says nothing of
-crashes dropping its `mkdir` (#92, hss3: `osNames_newDir_fresh` covers `K x` only). Not yet the arm's (wiring: hss-design.md). -/
+crashes dropping its `mkdir` (#92, hss3: `osNames_newDir_fresh` covers `K x` only). The `.first` arm's row. -/
 def dataDbFirstF (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
     (n : Nat) (Dd : backend.Data) : IProp GF :=
   match w, ms with
@@ -980,6 +997,28 @@ def dataDbFirstF (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
 
 theorem dataDbFirstF_false (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
     (Dd : backend.Data) : dataDbFirstF (GF := GF) false c g blank jd cd ms n Dd = dataDbFirst c g blank ms n Dd := rfl
+
+/-- (window) **The row's half of the view**, lent and taken back (every arm of `dataDbFirstF` ends in it). -/
+theorem dataDbFirstF_view (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
+    (n : Nat) (Dd : backend.Data) :
+    dataDbFirstF (GF := GF) w c g blank jd cd ms n Dd ⊢ ∃ J i0 : Ino, dataView g (.first, J, i0) ∗
+      (dataView g (.first, J, i0) -∗ dataDbFirstF w c g blank jd cd ms n Dd) := by
+  rcases w with _ | _ <;> rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;>
+    simp only [dataDbFirstF, dataDbFirst]
+  all_goals first
+    | (iintro ⟨%h1, H2, %J, %i0, Hv⟩
+       iexists J, i0; iframe Hv; iintro Hv
+       isplitr; · ipureintro; exact h1
+       iframe H2; iexists J, i0; iexact Hv)
+    | (iintro ⟨%h1, H2, H3, %J, %i0, Hv⟩
+       iexists J, i0; iframe Hv; iintro Hv
+       isplitr; · ipureintro; exact h1
+       iframe H2 H3; iexists J, i0; iexact Hv)
+    | (iintro ⟨%x, %h1, H2, H3, %J, %i0, Hv⟩
+       iexists J, i0; iframe Hv; iintro Hv
+       iexists x
+       isplitr; · ipureintro; exact h1
+       iframe H2 H3; iexists J, i0; iexact Hv)
 
 /-- (window, the lead's (c): the crash side) **The window's `db` row at a crash keeping `member/snap` at `js`**: the
 crash keeps the claims' entries below `n`, `member` at `jm` and `snap` at `js`, so it keeps the `mkdir` (`dataWinK`),
@@ -998,6 +1037,24 @@ theorem dataDbFirstF_win_at (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
   iapply dbKeepFSX_at (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd K i hKx
     (fun y e E hy hl => hK hs (by simp [dataHs]) y e E hy hl) hf
   iexact Hk
+
+/-- (window) **The `db` row at a crash keeping the claims below `n`, `member` at `jm` and `snap` at `js`**, either flag:
+the row's state names the file the crash finds in `js` (`dbKeepFS_at`, `dataDbFirstF_win_at`). -/
+theorem dataDbFirstF_atK (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (jm : Ino)
+    (cm : DirCl) (js : Ino) (hs : NamesH) (n : Nat) (Dd : backend.Data) (K : Nat → Prop) (i : Ino)
+    (hK : ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs))), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y)
+    (hmem : cd.val jd K go!"member" = some (.dir jm)) (hsnap : cm.val jm K go!"snap" = some (.dir js))
+    (hf : hs.valAfter js K go!"db" = some (.file i)) :
+    dataDbFirstF (GF := GF) w c g blank jd cd (some (jm, cm, some (js, hs))) n Dd ⊢
+      dbKeepFAt (G := hG.goose_globalGS) (L := hG.goose_localGS) i blank Dd := by
+  rcases w with _ | _
+  · simp only [dataDbFirstF, dataDbFirst]
+    iintro ⟨-, Hk, -⟩
+    iapply dbKeepFS_at (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank Dd K i
+      (fun y e E hy hl => hK hs (by simp [dataHs]) y e E hy hl) hf
+    iexact Hk
+  · exact dataDbFirstF_win_at c g blank jd cd jm cm js hs n Dd K i hK hmem hsnap hf
+
 
 /-- **A pin** (P4): the one-shot `γp` set, for good, at `x`. -/
 def dataPin {A : Type} [Pos.Countable A] (γp : GName) (x : A) : IProp GF := dghostVar γp DFrac.discard (some x)
@@ -1751,7 +1808,7 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dataFirstLife cl g d b ∗
       (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
-      dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗
+      dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirstF w c g blank jd cd ms n Dd ∗
       dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w) ∨
       dataFirstLeft c cl g d)
@@ -1792,7 +1849,7 @@ def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : B
       dataFirstLife cl g d b ∗
       (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
-      dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗
+      dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirstF w c g blank jd cd ms n Dd ∗
       dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w)
 
@@ -2081,6 +2138,20 @@ instance dataDbFirst_timeless (c : DataN) (g : DataG) (blank : Bool) (ms : DataS
   · infer_instance
   · infer_instance
 
+instance dbKeepFSX_timelessR (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
+    Timeless (dbKeepFSX (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank D) := by
+  unfold dbKeepFSX; infer_instance
+
+instance dataDbFirstF_timeless (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl)
+    (ms : DataSub) (n : Nat) (Dd : backend.Data) :
+    Timeless (dataDbFirstF (GF := GF) w c g blank jd cd ms n Dd) := by
+  rcases w with _ | _
+  · exact dataDbFirst_timeless (GF := GF) c g blank ms n Dd
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · exact dataDbFirst_timeless (GF := GF) c g blank none n Dd
+  · exact dataDbFirst_timeless (GF := GF) c g blank (some (jm, cm, none)) n Dd
+  · unfold dataDbFirstF; infer_instance
+
 instance dataDbOpened_timeless (c : DataN) (g : DataG) (ms : DataSub) (n : Nat) (i0 : Ino) (D : backend.Data) :
     Timeless (dataDbOpened (GF := GF) c g ms n i0 D) := by
   unfold dataDbOpened
@@ -2160,6 +2231,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun w blank jd cd ms n Dd => dataDirsF_timeless (GF := GF) c g w blank jd cd ms n Dd
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun blank ms n Dd => dataDbFirst_timeless (GF := GF) c g blank ms n Dd
+  haveI := fun w blank jd cd ms n Dd => dataDbFirstF_timeless (GF := GF) w c g blank jd cd ms n Dd
   haveI := dataKBLeft_timeless (GF := GF) cl d
   haveI := fun b => dataFirstLife_timeless (GF := GF) cl g d b
   haveI := dataFirstLeft_timeless (GF := GF) c cl g d

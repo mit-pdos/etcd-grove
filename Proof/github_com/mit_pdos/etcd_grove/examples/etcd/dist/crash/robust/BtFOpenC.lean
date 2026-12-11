@@ -315,7 +315,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   icases dataKBLeft_lendE cl d Dd hD0 $$ [HKL Hke] with ⟨HKc, HKback⟩
   · iframe HKL Hke
   -- the row's file, lent
-  isimp only [dataDbFirst] at Hdbf
+  isimp only [dataDbFirstF, dataDbFirst] at Hdbf
   icases Hdbf with ⟨%hok, Hkf, Hγk, %Jv, %iv, Hvb⟩
   icases dbKeepFS_lendO (G := hG.goose_globalGS) hG.goose_localGS J h0 n blank Dd hcoh hfile hnone $$ Hkf
     with ⟨Hf, Hback⟩
@@ -376,7 +376,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
           iframe Hcm Hn2
         · ipureintro; exact hmt
       isplitl [Hkf Hγk Hvb]
-      · isimp only [dataDbFirst]
+      · isimp only [dataDbFirstF, dataDbFirst]
         iframe Hkf Hγk
         isplitr; · ipureintro; exact hok
         iexists Jv, iv; iexact Hvb

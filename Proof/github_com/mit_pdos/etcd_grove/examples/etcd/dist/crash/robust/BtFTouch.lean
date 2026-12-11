@@ -220,6 +220,8 @@ theorem dataProbeLendD (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
     have hp' := dataTouchD_step (cd0 := cd0) (ms := ms) hok ⟨hgone, hL, hmt, hW⟩
     ihave Hcd := (DirCl.own_setTouch jd _ cd0 (hn o)).2 $$ [Hn Hrest]
     · iframe Hn Hrest
+    ihave Hdbf := dataDbFirstF_cd w c g blank jd (cd0.setTouch h) (cd0.setTouch (hn o)) ms n Dd
+      (fun _ => dataWinK_stepD hok) $$ Hdbf
     ihave Hbody := Hback $$ %(cd0.setTouch (hn o)) %ms %hp' Hcd Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
