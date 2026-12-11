@@ -32808,6 +32808,13 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `newServerR_of_specCaseComp` builds `memberBuiltLK … (some ⟨RDr, Tk⟩)` (`srvStop.slot_introL`), at the swap's `Pm :=
   True`. No axiom or opaque mentions `compK`, `srvBuiltSK`, `srvKeepK` or `specCaseComp`.
 - **Decision:** posted by the d4-hSC lead (#92 7615400544); E OK (#92 7615424385); 2(c) E OK (#92 7616101108).
+- **Amendment (2026-12-11, (i)):** the lent restart arm carries the ticket's monotonicity: `some RD, false => ∃ Tk,
+  ⌜SrvLent.TkMono ⟨RD, Tk⟩⌝ ∗ srvBuiltRCL (some ⟨RD, Tk⟩) …`. Defect: `wp_StartL` (the lent `Start`) needs `L.TkMono` at
+  the mode `newServerR_of_specCaseComp` builds (`some ⟨RDr, Tk⟩`), which the bare `∃ Tk` does not give. Polarity:
+  `specCaseComp`'s post at `.crashed` stronger (hSC's prover owes `TkMono` of its `Tk`, at the member `srvLiveTkS`'s,
+  `srvLiveTkS_mono`). Alternative (ii), `Tk := srvLiveTkS s S c0` in place of the `∃`, not writable on this branch
+  (`SrvData`/`srvLiveTkS` are m6b6's; `srvBuiltSK` sees no data store). Posted by the d4-hSC lead; E OK (#92
+  7616536106).
 
 ### 2026-12-11 #92 S3: the restart's re-key from the image certificate (`KBrekeyF`)
 - **Spec:** `DataClF` (robust/CompRealize.lean: `RK`, `KBrekeyI`), `compRestD`/`compRestI` (robust/CompRealize.lean),
