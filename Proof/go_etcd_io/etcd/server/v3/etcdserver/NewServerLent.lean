@@ -1314,10 +1314,12 @@ theorem NewServer.wp_proofLent
   obtain rfl := Hfe false rfl
   (try wp_auto)
   -- the post-lock hook: `srv.be.SetTxPostLockInsideApplyHook(srv.getTxPostLockInsideApplyHook())`
+  -- (applyOn scratch, D5) the apply phase turned on before the hook that applies is installed
+  imod (applyPend_shoot γA) $$ Hao with #HaoOn
   ihave #HsCI : isServerCI s γA cil γ.cl TRow.triv (srvLink γ ρ.lw) $$ []
   · iunfold isServerCI
     rw [← Hci.1]
-    iframe consistIndex Hcons HisCI HbtEnd
+    iframe consistIndex Hcons HisCI HbtEnd HaoOn
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P) γ ρ.lw) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)

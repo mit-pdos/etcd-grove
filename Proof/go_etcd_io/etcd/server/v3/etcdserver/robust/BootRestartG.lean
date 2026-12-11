@@ -270,7 +270,7 @@ def bootBackendRowsRAtX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (b
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp : IProp GF)
     (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗ "#Hao" ∷ applyOn γA ∗
     "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
@@ -316,7 +316,7 @@ theorem bootBackendRowsRAtX_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   iNamed H
   isplitl
   · iunfold bootBackendRowsRAtX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hao Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · ipureintro
     exact ⟨Hbe.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
@@ -490,7 +490,7 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
   · iunfold bootBackendRowsRAtX
     isplitr
     · ipureintro; exact Hci
-    iframe HisCI HbtEnd Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
+    iframe HisCI HbtEnd Hao Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
     isplitl [Hat]
     · iexists k
       iframe Hat Hsup
@@ -624,7 +624,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iunfold srvMembersDir at Hmembers
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
-    Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
+    Hrms Hmembers HclBe Hmem HisCI HbtEnd Hao Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
     Hnew Hlate Hpath Hbfile Hdirs Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
@@ -1048,7 +1048,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   ihave Hrows : bootBackendRowsRX cfg bk γA cil d γ.cl (bootPathRow cfg d.γB.db (some i0)) Lk
     $$ [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRowsRX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hao Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   iunfold bootFwL at HFw
   icases HFw with ⟨-, Hw, -, Hfh⟩
@@ -1680,7 +1680,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   ihave Hrows : bootBackendRowsRX cfg bk γA cil d γ.cl (bootPathRow cfg d.γB.db (some i1)) Lk
     $$ [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRowsRX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hao Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   iunfold bootFwL at HFw
   icases HFw with ⟨-, Hw, -, Hfh⟩

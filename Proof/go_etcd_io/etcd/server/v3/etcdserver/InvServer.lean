@@ -90,7 +90,7 @@ link `Lk` (`consInv γ Rw Lk`; every user at the default `TLink.triv` until step
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn γ.ao) ∗ inv applyN (consInv γ Rw Lk) ∗
-    bootEnded γ)
+    bootEnded γ ∗ applyOn γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
     (Lk : TLink GF) : Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk) := by

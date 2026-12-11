@@ -260,7 +260,7 @@ def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Lk : TLink GF := TLink.triv) :
     IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗ "#Hao" ∷ applyOn γA ∗
     "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
@@ -351,7 +351,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, [], ps, [], cid, cil, γA, d
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hrcd Hcid Hclg Hvcn
-    Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
+    Hrms Hmembers HclBe Hmem HisCI HbtEnd Hao Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
     Hnew Hlate Hpath Hbfile Hdirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr

@@ -50,7 +50,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   iunfold isServerCI at Hsrv
-  icases Hsrv with ⟨#Hfld, #Hci, #Hinv, -⟩
+  icases Hsrv with ⟨#Hfld, #Hci, #Hinv, -, #HaoOn⟩
   wp_auto
   wp_apply hA ci i t $$ [$Happ] as Happ
   (try wp_auto)
@@ -74,7 +74,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
         (lkStepR_srvLink_hook γ γr γw (stLoaded γ st) i)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       -- (keepfix (c)) the applying triple's predicate, the caller's
-      iright; imodintro; iapply (srvCIP_of_triple0 cl γ.reg γ.dn i t rt); iexact HP
+      iright; imodintro; iapply (srvCIP_of_triple0 cl γ i t rt) $$ HP HaoOn
     iintro Hst Hrt Hlh
     (try wp_auto)
     iapply HΦ

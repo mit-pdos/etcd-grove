@@ -155,7 +155,7 @@ theorem bootBackendRowsRAt_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iNamed H
   isplitl
   · iunfold bootBackendRowsRAt
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hao Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · ipureintro
     exact ⟨Hbe.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2⟩

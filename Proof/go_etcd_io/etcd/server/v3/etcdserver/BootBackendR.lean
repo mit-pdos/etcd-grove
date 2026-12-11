@@ -39,7 +39,7 @@ load's supply `ciLoadSup`. -/
 def bootBackendRowsR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗ "#Hao" ∷ applyOn γA ∗
     "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩

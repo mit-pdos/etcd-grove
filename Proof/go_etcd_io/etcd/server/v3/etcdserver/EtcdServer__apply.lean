@@ -349,7 +349,7 @@ theorem EtcdServer.apply.wp_proofOn
   iunfold batchCommittedIdx at Hbc
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
-  icases Hsci' with ⟨#Hcif, #Hci, #Hinv, -⟩
+  icases Hsci' with ⟨#Hcif, #Hci, #Hinv, -, #HaoOn⟩
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hls, #Hlok, #Hfc, #Hals,
     #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
@@ -1013,7 +1013,7 @@ theorem EtcdServer.apply.wp_proofOn
               hpre.1 (Int.le_refl _) hpre.2.2.2.1 (srvLink γr.raft.raft ρ.lw)
               (lkStep_srvLink_advance γ γr.raft.raft ρ.lw _ _)) $$ [Hst Hrtm] [Happ Hbe Hl Hu]
             · iframe Hcipkg Hci Hinv Hst Hrtm
-              iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
+              iright; imodintro; iapply srvCIP_of_triple0 $$ HcpT HaoOn
             iintro Hst Hrtm
             iframe
             ipureintro; rfl

@@ -269,6 +269,14 @@ theorem aoOk_withPh_ent (γ : ApplyNames) (π : ApplyPhys) (k : w64) :
     aoOk (GF := GF) γ k ⊢ aoOk (γ.withPh π) k := by
   unfold aoOk applyOn; exact .rfl
 
+theorem applyOn_withPh_ent (γ : ApplyNames) (π : ApplyPhys) :
+    applyOn (GF := GF) γ ⊢ applyOn (γ.withPh π) := by
+  unfold applyOn; exact .rfl
+
+theorem applyPend_withPh_ent (γ : ApplyNames) (π : ApplyPhys) :
+    applyPend (GF := GF) γ ⊢ applyPend (γ.withPh π) := by
+  unfold applyPend; exact .rfl
+
 theorem applyOn_withPh (γ : ApplyNames) (π : ApplyPhys) :
     applyOn (GF := GF) (γ.withPh π) = applyOn γ := rfl
 

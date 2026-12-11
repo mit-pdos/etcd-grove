@@ -180,7 +180,7 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
   · iunfold bootBackendRowsRAt
     isplitr
     · ipureintro; exact Hci
-    iframe HisCI HbtEnd Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
+    iframe HisCI HbtEnd Hao Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
     isplitl [Hat]
     · iexists k
       iframe Hat Hsup

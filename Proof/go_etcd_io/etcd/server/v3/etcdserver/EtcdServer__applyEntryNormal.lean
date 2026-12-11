@@ -199,7 +199,7 @@ local macro "tail_skip" : tactic => `(tactic| (
       (by rw [ciEff_stLoaded]; exact hce) (srvLink γr.raft.raft ρ.lw)
       (lkStep_srvLink_advance γ γr.raft.raft ρ.lw _ _)) $$ [Hst Hrtm] [-]
   · iframe Pci Hci Hinv Hst Hrtm
-    iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
+    iright; imodintro; iapply srvCIP_of_triple0 $$ HcpT HaoOn
   iintro Hst Hrtm
   (try wp_auto)
   iapply HΦ
@@ -1240,7 +1240,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
       wp_apply hL s fv.memberID as %ldr -
       · iframe Hmid Hlead
       iunfold isServerCI at Hsci
-      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
+      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -, #HaoOn⟩
       imod skip_done_srv γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm (kvModel_snoc_nonwrite γr.kv A m (Or.inl hnil))
         $$ Hinv Hlp HAm Hst with Hst
       cases ldr
@@ -1263,7 +1263,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         tail_skip
     · -- data: the applier, in one critical section after the hook, or without writes
       iunfold isServerCI at Hsci
-      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
+      icases Hsci with ⟨#Hcif, #Hci, #Hinv, -, #HaoOn⟩
       have hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
           uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st := ⟨Hp, hi, hlt, hce, hld⟩
       have hdata : m.data ≠ [] := by
