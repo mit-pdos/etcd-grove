@@ -756,6 +756,7 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   iunfold etcdstart.clusterFacts at Hcfc
   icases Hcfc with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
   imod (etcdstart.idPfxInv_of_tokOrInv C.gen (idPfxOf (W16 (uint.Z id))) (⊤ \ ↑memberRobustN)) $$ Ht with #Hpi0
+  letI := srvAnyStor (GF := etcdDistGF)
   ihave Hnb0 : nodeBoot C.γ.cl srvClusterN C.ps C.ctxs id $$ []
   · iapply (nodeBoot_of_G C.γ.cl srvClusterN C.ps C.ctxs id C.bl)
     iframe Hnbg Hm
