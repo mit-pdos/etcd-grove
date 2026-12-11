@@ -9,7 +9,7 @@ each kit field replaced by the skeleton resource it stood for; the lead's design
   at the vacancy's arm `x`, from the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend;
 * the snapshot directory (`Hsdir`, `K.RD`, `K.Qs`): `snapDirFresh.law`, the data store's;
 * the frame `R`: none.
-The post is `wp_proofLent`'s rows at the backend's crash tag (`srvBuiltGL (some i0)`, `srvStop.keepL … (RDd γds)`), the
+The post is `wp_proofLent`'s rows at the backend's crash tag (`srvBuiltGL (some i0)`, `srvStop.keepL … (dataHalfK cfg.DataDir')`), the
 lender's take-back dropped; the glue to law (4)'s `memberBuiltLK` waits for its crash-aware statement (the lead's
 option (1), FIX). Proof tier (`NewServer.wp_proofFreshCore`). -/
 module
@@ -346,10 +346,9 @@ theorem NewServer.wp_proofFreshCore
     (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG))
     -- (G2) the skeleton: the generation `L` the heap is at, the realization `R`, the WAL's lend `WL` and the stop image's
     -- directory row `RD`, and the three named laws (`skel/Specs/NewServerFresh.lean`)
-    (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF) (RDd : GName → IProp GF)
+    (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
-    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R L)
-    (hSdirL : Perennial.EtcdGrove.etcd_dist.Skel.snapDirFresh.law R L RDd) :
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R L) :
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -366,7 +365,7 @@ theorem NewServer.wp_proofFreshCore
       (γa : auth.AuthNames)
       -- (G2) the skeleton's names: the unborn stores, the member invariant's, the fresh cell's and the code's tokens,
       -- the vacancy's arm, the boot share's data state
-      (γw γds γc γt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
+      (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -405,7 +404,7 @@ theorem NewServer.wp_proofFreshCore
         -- (G2) `codeFresh`'s pieces (the unborn stores, the member invariant, the boot share, the fresh cell, the code's tokens)
         "Hws" ∷ (R.FW L).isWalStoreU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
         "#Hmi" ∷ Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K
-          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γp γst) (R.WH L γw) R.cl R.id γw γds γc γt γma ∗
+          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γp γst) (R.WH L γw) R.cl R.id γw γds γc γmt γma ∗
         "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
@@ -442,7 +441,6 @@ theorem NewServer.wp_proofFreshCore
             (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
             ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
-            (∃ γt : GName, snapDirKeep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt)) ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
@@ -459,10 +457,10 @@ theorem NewServer.wp_proofFreshCore
             leaseTTLRowR srv γ.vs ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
             □ srvAuthStoreOn srv E.authMode E.RD ∗
-            srvStop.keepL srv cfg E γrn γk (RDd γds)) }} := by
+            srvStop.keepL srv cfg E γrn γk (dataHalfK cfg.DataDir')) }} := by
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γt γma γh γp γcl γst x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid HbFok Hid0 Hctx0 Hdir0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -496,8 +494,11 @@ theorem NewServer.wp_proofFreshCore
   ihave #Htp : srvTermPos (GF := GF) γ.cl $$ []
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
     rw [← HρRaft]; iexact Hsrl
+  -- (G2, F-B2 (a)) the member's removal counter `γt` (`snapRmM γt`, restart S6a), before `bootstrap`: the data store
+  -- allocates the snapshot directory's invariant at its keys
+  imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γt, Hγt, -⟩
   -- (G2) `bootstrap` by the seam law (the walk's contract with the stores' laws), at the server's link and trivial row
-  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γw γds γc γt γma γp γst dd0 HbFok Hid0 Hctx0 Hdir0)
+  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γn.N.img (snapRmM γt) γd γw γds γc γmt γma γp γst dd0 HbFok Hid0 Hctx0 Hdir0)
     $$ [Htok Hws Hds Hbpre Hrauth HlwB] as %b %err Hpost
   · rw [srvLink_B]
     iframe; iframe Hbnet Hcfgro Hzlg Hvoff Hmi
@@ -508,7 +509,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Htp
     first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
   icases Hpost with ⟨Htok, Hb⟩
-  icases Hb with (%Herr | ⟨%Herr, %i0, %hw0, %cid0, Hb, HWL, Hds, Hhdl, HwAbs, #H0⟩)
+  icases Hb with (%Herr | ⟨%Herr, %i0, %hw0, %cid0, Hb, HWL, Hds, Hhdl, HwAbs, #H0, #Hsdir⟩)
   · -- `bootstrap` failed
     cases err with
     | nil => exact absurd rfl Herr
@@ -609,7 +610,7 @@ theorem NewServer.wp_proofFreshCore
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
-  imod (hLend γ id hw x γw γds γc γt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec⟩
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec⟩
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -1424,7 +1425,6 @@ theorem NewServer.wp_proofFreshCore
   -- the names raft's names give the member (`RaftNames.reSnapLoc`, `snapDir_init`)
   -- (2026-10-26, D22 J1a) with the member's removal fact (`snapRmM`, restart S6a; J0 item 3's
   -- `srvSnapRm` until then), over the member's removal counter `γt`, allocated here at `0`
-  imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γt, Hγt, -⟩
   -- (restart S6a, M1) its ghost map named by the directory's right (`bootOk`'s `Hsdo`)
   -- (D6-T6) and the (open: F1 option 2) handle; the crash token's invariant (`snapDirKeep`) is the crash frame's,
   -- which this generation-0 proof does not thread yet (T7)
@@ -1432,9 +1432,8 @@ theorem NewServer.wp_proofFreshCore
   -- `HrDirs`) through the kit's law `Hsdir`, which leaves the stop image's directory row `Kl.RD`; the snapshot directory's
   -- crash token goes to the post (the plain start's keep row is the lender's)
   iclear Hsdo Hsfree
-  imod (hSdirL cfg.DataDir' γds γd) $$ HrDirs Hds with ⟨Hsdo, Hsfree, Hsdir, HdirRD⟩
-  imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
-    with ⟨Hsdk, #Hsdir⟩
+  -- (G2, F-B2 (a)) the snapshot directory's open handle is the data store's (the seam's post); the stop image's
+  -- directory row is code's halves `dataHalfK` (`HrDirs`)
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)
@@ -2277,7 +2276,7 @@ theorem NewServer.wp_proofFreshCore
   · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
   ihave HStopK : srvStop.keepL (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk (RDd γds) $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HdirRD]
+      γrn γk (dataHalfK cfg.DataDir') $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HrDirs]
   · iunfold srvStop.keepL
     iframe Hrsc
     isplitr
@@ -2318,7 +2317,7 @@ theorem NewServer.wp_proofFreshCore
       iframe Hcell
       iapply memStorCells_empty
     iframe DataDirS DedicatedWALDirS
-    isplitr [Hwarea HdirRD]
+    isplitr [Hwarea HrDirs]
     · iexists rvr.raftNodeConfig'.storage'
       iframe storageC
       ipureintro
@@ -2327,7 +2326,7 @@ theorem NewServer.wp_proofFreshCore
     isplitl [Hwarea]
     · rw [Hrnν]; iexact Hwarea
     -- (d4-hsc core) the image's directory row, what the kit's law left of code's halves
-    iexact HdirRD
+    iexact HrDirs
   -- (revoke-open, 2026-11-06) the revocation's inner pool: `srvRevokePoolN` of `leadTimeMu`'s rest
   -- and of the auth store's stock of tickets (`authRdN`'s `2 ^ 28`), paired, at level 1
   icases replicate_takeN _ srvRevokePoolN _ (by
@@ -2412,8 +2411,6 @@ theorem NewServer.wp_proofFreshCore
   isplitr
   · ipureintro; exact ⟨hγs, HM0.2.1 trivial, Hγl, Hrnν, HwkX⟩
   -- (G2) the snapshot directory's crash token (the lender's take-back is the keep's: dropped here)
-  isplitl [Hsdk]
-  · iexists γt; iexact Hsdk
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hgap Hserve HSV HMon Hrc Hnm HtokP HServe

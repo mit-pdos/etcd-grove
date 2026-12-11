@@ -153,7 +153,8 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
+    (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (γsd : GName)
+    (γw γd γc γt γa γp γs : GName) (d0 : DA),
   bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
   letI : MemStorReg GF := ⟨γ.reg⟩
@@ -173,7 +174,9 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreU γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendU γd bkl) ∗
-        walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0) }}
+        walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0 ∗
+        -- (F-B2 (a)) the snapshot directory's open handle, allocated by the data store at the caller's keys
+        □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img Rm) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend
@@ -189,16 +192,6 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
       snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h ={⊤}=∗
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
         rnFreshLendK γ id h x (fun _ => iprop(True)) Qr Qa
-
-/-- (D, the data helper's) **The snapshot directory's inputs at a first start** (`snapDir_init`'s; `bootstrap.go:63-70`):
-from code's halves of the data directory's claims (`bootOkK`'s crash-mode `HrDirs`, `dataHalfK`) and the data store's code
-side, the directory's right, its free names, the snapshot map at `∅`, and the stop image's directory row `RD`. -/
-abbrev snapDirFresh.law (L : GooseLocalGS GF) (RD : GName → IProp GF) : Prop :=
-  letI : GooseLocalGS GF := hG.goose_localGS
-  ∀ (dd : GoString) (γd γsd : GName),
-    ⊢ dataHalfK dd -∗ (R.FD L).isDataStoreU γd ={⊤}=∗
-      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf dd)) ∗ snapFreeAll (snap.snapDBPath (config.snapDirOf dd)) ∗
-      ghostMapAuth γsd 1 (∅ : GMap w64 Unit) ∗ RD γd
 
 end laws
 
