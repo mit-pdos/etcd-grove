@@ -14,6 +14,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompPKLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.HSCFLent
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentLinked
 
 @[expose] public section
 
@@ -116,6 +118,41 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
   M5). -/
   hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P (memberClD c d boot) d i)
+
+/-- (#92 F1, F8, F12) **`CompPKLaws.hSCF` at S0's lent first start**: at the custody's arguments `srvK`/`SW`/`SW'` S0's
+slot and writers at the member's WAL area (`compWalAOf`), `BtF := bootFirstS S T` and the lent rows `Ln := some (s0LentK
+RD Qs id dd)` at the member's id and data directory, `hSCF` is `specCaseComp_lentFresh` at the linked
+`NewServer.specLent` (`wp_NewServerLent`, F1), the area's membership by `compWalAOf`'s definition (F8). The data side's
+laws (`hPm`, `hSD`, `hPk`, `hIc`) and the client's pre-birth class (`hPCi`) are the instance's (F2-F6, F9-F11, F14). -/
+theorem hSCF_s0Lent (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (cl : DataClF etcdDistGF) (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
+    (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+      SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
+    (RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF)
+    (S : ∀ L : GooseLocalGS etcdDistGF, BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
+    (T : ∀ L : GooseLocalGS etcdDistGF, BtFWal etcdDistGF (hG := ⟨G, atCtx L⟩))
+    (hPm : ∀ L X Cc dc g γnm γhw γds, BtFData.Pm (hG := ⟨G, atCtx L⟩) (S L) X Cc dc g γnm γhw γds =
+      memberInvXs (hG := ⟨G, atCtx L⟩) X Cc dc g γnm γhw γds)
+    (RD : GooseLocalGS etcdDistGF → IProp etcdDistGF)
+    (Qs : GooseLocalGS etcdDistGF → Fs.Ino → WalH etcdDistGF → IProp etcdDistGF)
+    (hSD : ∀ L, btfSnapDirF.law L (S L) (RD L) (Qs L))
+    (hPCi : ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D)
+    (hPk : DataClF.PkOf.law cl)
+    (hIc : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
+      btfIcF.law L (S L) (cl.atK N.γkb (cl.keyOf (memberClD c d boot).γ n.ρo n.γq n.γpf n.γph)) (memberClD c d boot).γ.cl) :
+    ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
+      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n
+          (s0SrvK (memberClD c d boot) (memberIdD d i) (compWalAOf (memberCfgD d i).DataDir') L) (rows L) (Bt L)
+          (bootFirstS (hG := ⟨G, atCtx L⟩) (S L) (T L))
+          (s0SW (memberClD c d boot) (memberIdD d i) (compWalAOf (memberCfgD d i).DataDir') L)
+          (s0SW' (memberClD c d boot) (memberIdD d i) (compWalAOf (memberCfgD d i).DataDir') L) (RDr L)
+          (some (s0LentK (RD L) (Qs L) (memberIdD d i) (memberCfgD d i).DataDir'))) (.fresh cs) :=
+  fun L N n cs =>
+    specCaseComp_lentFresh L (wp_NewServerLent (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) (S L) (T L) (hPm L)
+      (RD L) (Qs L) (hSD L) (memberClD c d boot) (memberIdD d i) (memberCfgD d i).DataDir'
+      (compWalAOf (memberCfgD d i).DataDir') (fun _ h1 h2 => ⟨h1, h2⟩) N cl hPCi hPk n (rows L) (hIc L N n) (Bt L) cs
+      (RDr L)
 
 /-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
 theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
