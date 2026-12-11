@@ -49,6 +49,10 @@ structure DataNU where
 the generation's in the store, `DataGU.R`): the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/
 def DataNU.toN (c : DataNU) (R : Roots) : Robust.DataN := ⟨R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
 
+theorem DataNU.toN_R (c : DataNU) (R : Roots) : (c.toN R).R = R := rfl
+theorem DataNU.toN_dd (c : DataNU) (R : Roots) : (c.toN R).dd = c.dd := rfl
+theorem DataNU.toN_γd (c : DataNU) (R : Roots) : (c.toN R).γd = c.γsd := rfl
+
 section idle
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
