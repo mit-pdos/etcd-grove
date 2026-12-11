@@ -814,7 +814,7 @@ theorem RawNode.Bootstrap.wp_proof
       iapply ownRawNode_intro_tr γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := RNMode.static,
-            cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 }
+            cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1, clb := W64 bootLog.length }
           ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState) _ [] ({ rnv with prevHardSt' := es } : RawNode) sv
           (HardStateM.mk (W64 0) (W64 0) (W64 0)) [] HNrel.2
           (fun _ => by rw [R7]; exact (GMap.elem_of_list_to_set _ _).2 R6) Hasync
@@ -825,7 +825,10 @@ theorem RawNode.Bootstrap.wp_proof
           ⟨fun h => (by cases h), rfl, by simp only; rw [HNt]; exact Int.le_refl _,
             fun h => (by simp only at h; rw [HNr] at h; cases h),
             fun h => (h (by rw [HNls]; simp only [logAppend, Hsn])).elim⟩
-          (by simp only; rw [HNgh]) (by simp only; rw [HNgh]) (uint_Z_nonneg _) (HrnflB _ rfl)
+          (by simp only; rw [HNgh]) (by simp only; rw [HNgh])
+          -- (2026-12-10, bootcommit) the commit lower bound at the bootstrap log, committed
+          (by show uint.Z (W64 bootLog.length) ≤ uint.Z sk.logst.committed; rw [HNls]
+              show _ ≤ uint.Z ents.len; rw [Hlenw]; exact Int.le_refl _) (HrnflB _ rfl)
           -- (D22 S-d3a) no snapshot lent
           ⟨by simp only; rw [HNgh]; rfl, fun _ => ⟨by simp only; rw [HNgh], fun _ _ _ _ h => (by cases h)⟩,
             fun l h => (by cases h),
@@ -900,7 +903,7 @@ theorem RawNode.Bootstrap.wp_proof
       iapply ownRawNode_intro_tr (Hcftie := RNTie.of_eq (fun _ => Hcft) rfl) γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := .dyn dec (cfgState (GMap.listToSet ps) ∅) h0 h1,
-            cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 }
+            cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1, clb := W64 bootLog.length }
           ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState) _ [] ({ rnv with prevHardSt' := es } : RawNode) sv
           (HardStateM.mk (W64 0) (W64 0) (W64 0)) [] HNrel.2 (fun h => by cases h) Hasync
           (by rw [HNls]; simp only [logAppend, Hapg0]; rfl)
@@ -910,7 +913,10 @@ theorem RawNode.Bootstrap.wp_proof
           ⟨fun _ _ h => (by simp only at h; rw [HNr] at h; cases h), rfl, by simp only; rw [HNt]; exact Int.le_refl _,
             fun h => (by simp only at h; rw [HNr] at h; cases h),
             fun h => (h (by rw [HNls]; simp only [logAppend, Hsn])).elim⟩
-          (by simp only; rw [HNgh]) (by simp only; rw [HNgh]) (uint_Z_nonneg _) (HrnflB _ rfl)
+          (by simp only; rw [HNgh]) (by simp only; rw [HNgh])
+          -- (2026-12-10, bootcommit) the commit lower bound at the bootstrap log, committed
+          (by show uint.Z (W64 bootLog.length) ≤ uint.Z sk.logst.committed; rw [HNls]
+              show _ ≤ uint.Z ents.len; rw [Hlenw]; exact Int.le_refl _) (HrnflB _ rfl)
           -- (D22 S-d3a) no snapshot lent
           ⟨by simp only; rw [HNgh]; rfl, fun _ => ⟨by simp only; rw [HNgh], fun _ _ _ _ h => (by cases h)⟩,
             fun l h => (by cases h),

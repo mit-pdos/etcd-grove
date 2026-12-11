@@ -687,7 +687,11 @@ private theorem wp_StartNode_impl
       rw [Hnvrn]
       iframe Hnp Hrn Hrof1 Hrof2
       isplitr
-      · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      · ipureintro
+        -- (2026-12-10, bootcommit) the commit lower bound at the bootstrap log (`setupNode`'s)
+        refine ⟨rfl, rfl, rfl, ?_⟩
+        show γ.raft.reBoot.length ≤ uint.nat (W64 γ.raft.reBoot.length)
+        have := Hbl.2.1; word
       iframe Hdlv1 Htlb1
       iframe Hpend Hlive1 Hdur1 Hfree
       isplitr [Hbw]
