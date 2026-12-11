@@ -156,8 +156,13 @@
 //	model_os_open_above.go        Open/Sync/Close above a root       Impl.lean: Open (OpenOutside), OutSync, OutClose
 //	model_os_filestat_name.go     fileStat.Name: base of the path    os.lean: fileStat, model.base; os.toml
 //	model_os_removeall.go         RemoveAll over dir-fd calls        model.go: RemoveAll, modelRemoveAllFrom;
-//	                              (2026-12-06), rename-free          Unlinkat, Rmdirat, Openat
-//	model_os_writefile.go         WriteFile; an empty Write          os.lean: File.Write.impl; WriteFile
+//	                              (2026-12-06), rename-free; Go's    Unlinkat, Rmdirat, Openat
+//	                              1024-name chunks and passes
+//	                              (2026-12-11, #92; pending review)
+//	model_os_writefile.go         WriteFile; an empty Write: the     model.go: File.Write; Impl.lean:
+//	                              zero-byte write(2), errno 0 on a   WriteEmpty; Assumptions.lean: IoCovers
+//	                              writable fd under NoIoErr          (WriteEmpty); WriteFile
+//	                              (2026-12-11, #92; pending review)
 //	model_os_write_error.go       a failed Write: the landed count,  os.lean: File.Write.impl
 //	                              the offset moved past it
 //	model_os_dir_offset.go        a directory's offset: not modelled models/os/model.go: Readdirnames, Seek

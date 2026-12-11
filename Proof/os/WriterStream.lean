@@ -255,7 +255,7 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
   by_cases hx : xs = []
   · subst hx
     wp_apply os.File.Write.wp_empty f fd name dqf p dqp _ hfd $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, #Hek⟩
-    · iframe
+    · iframe; try iframe #
     iapply HΦ
     iframe Hp
     rcases err with ei | _

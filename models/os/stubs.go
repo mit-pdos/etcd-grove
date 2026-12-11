@@ -57,6 +57,18 @@ func fsPWrite(fd int, off int64, data string) (int, uintptr) {
 	return m, modelGcErrno(err)
 }
 
+// fsWriteEmpty is a zero-byte write(fd): the errno. GooseLang: the extension's WriteEmpty (any errno,
+// nothing changing; NoIoErr makes it 0 on a writable fd of a covered file). Go: write(2) of no bytes,
+// EINTR retried, as poll.FD.Write issues it for an empty slice (ignoringEINTRIO).
+func fsWriteEmpty(fd int) uintptr {
+	for {
+		_, err := syscall.Write(fd, nil)
+		if err != syscall.EINTR {
+			return modelGcErrno(err)
+		}
+	}
+}
+
 // fsFdKind is what fd is: 0 a file's, 1 a directory's, 2 a directory's outside the roots' trees.
 // GooseLang: the extension's FdKind, a query of its state. Go: an fstat (never 2).
 func fsFdKind(fd int) uintptr {

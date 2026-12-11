@@ -90,7 +90,8 @@ other operation is: not the first steps of a change (which make no system call a
 `mmap`/`munmap`, `fallocate(KEEP_SIZE)`, `lstat` (`LstatDir`: its outcome does not tell a failed
 `lstat` of a directory from a non-directory, so there is no success to name), the model's queries
 (`PathKind`, `FdKind`: one answer from each state, nothing to exclude), or the calls on a directory
-outside the roots' trees. The OFD lock requests (`OfdLock`) and the directory reads (`DirReadNext`)
+outside the roots' trees. A zero-byte `write(2)` (`WriteEmpty`, 2026-12-11, etcd-grove#92, pending
+review) is covered on a writable fd of a covered inode only: on a read-only one Linux answers `EBADF`. The OFD lock requests (`OfdLock`) and the directory reads (`DirReadNext`)
 are covered on an fd of a covered inode (since 2026-11-19), a lock call only when it is blocking
 (`fcntl(F_OFD_SETLKW)`): a non-blocking one may fail with `EAGAIN` whatever the model's locks
 (`LockStep`, `locks_spurious_eagain.go`); a covered blocking one ends with errno 0 or waits (its wait, a
@@ -105,6 +106,7 @@ def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   | "Fsync" | "Close" | "Fstat" =>
       ∃ (fd : w64) (d : OsFd), v = #fd ∧ FdOpen st fd d ∧ S.ino st d.ino
   | "PRead" => ∃ (fd : w64) (d : OsFd) (w : val), v = PairV (#fd) w ∧ FdOpen st fd d ∧ S.ino st d.ino
+  | "WriteEmpty" => ∃ (fd : w64) (d : OsFd), v = #fd ∧ FdOpen st fd d ∧ d.writable ∧ S.ino st d.ino
   | "PWriteFinish" | "FtruncateFinish" | "FallocFinish" =>
       ∃ (t : Nat) (c : OsChange), v = osTokV t ∧ st.proc.inflight !! t = some c ∧ S.ino st c.ino
   | "DirSync" | "DirClose" =>
@@ -191,7 +193,10 @@ end noIoErr
 `S` covers (`IoCovers`) has errno 0 whenever the semantics has an outcome with errno 0 for that call
 from that state (`ErrnoZero`). It excludes, on those files: a failing `fsync`/`fdatasync` (`EIO`,
 `ENOSPC`, `EDQUOT`); a `pwrite` ending with an errno (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`) where a write
-of at least one byte could land (its offset below `maxBytes`, or no data); a failing `ftruncate` or
+of at least one byte could land (its offset below `maxBytes`, or no data); a failing zero-byte `write(2)`
+on a writable fd of a covered file (`WriteEmpty`, since 2026-12-11, etcd-grove#92, pending review: the
+errors `write(2)` may detect for it are this assumption's (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`, `EPERM`)
+or `EBADF` on an fd not open for writing, which is not covered; measured, `model_os_writefile.go`); a failing `ftruncate` or
 `fallocate` of a size up to `maxBytes`; a failing `fstat`, `pread` or `close` of a covered file, or
 `fsync`/`close` of a covered directory; a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
 on a covered path that fits (`PathFits`), and (since 2026-12-06, #88, pending review) a failing
