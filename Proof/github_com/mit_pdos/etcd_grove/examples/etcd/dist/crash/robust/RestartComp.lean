@@ -149,6 +149,9 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ws : DiskImage) (N : CompN) (n : CompRN etcdDistGF) (w : WalAbs)
     (d : DataAbs) (md : List w8) (γt γtw : GName),
     N.c.dd = cfg.DataDir' → absOf ws.S w d = .image ws →
+    -- (M5 (iv), scratch) the WAL area is the member's (`compDiskI`'s `P.walA L a`: at `compPK`, `compWalAOf`, the WAL
+    -- directory `srvWalDirOf N.c.dd`), for `bootRestartS`'s `a.dir = srvWalDirOf cfg.DataDir'`
+    P.walA L n.a →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
@@ -232,7 +235,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   -- (finding 9 (a)) the not-born raft state's receipt, allocated whole and unlent
   imod ghostVar_alloc (GF := etcdDistGF) false with ⟨%γrl, Hrl⟩
   let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γhw2, γnm, γds, o, g, γwa, γbn, γpn, γrl, ρo, γq, γpf, γph⟩
-  imod (hM L γm w N n0 wa da md γt γtw hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb HKs Hwc Hdg Hdcl Hdst Hwst Hai Hl2 Hhq Hhq2
+  imod (hM L γm w N n0 wa da md γt γtw hdd habs ha) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb HKs Hwc Hdg Hdcl Hdst Hwst Hai Hl2 Hhq Hhq2
     Hrl Hqa Hpfa Hpha
     with ⟨%r, %γtm, %γs, %dsd, %ρ, %E₀, %hpure, Hminv, Htm, Hsk, Hts, Hdir, #Hsrl, Hids, Hkv⟩
   imodintro
