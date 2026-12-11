@@ -32744,3 +32744,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `hNoWal`'s update (`KBrekey0`, then γuk shot); the instance's `Fx` gains `(dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)`. No axiom
   or law weakens.
 - **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
+
+### 2026-12-11 #92 S0 pin (B) (the restart's raft state named by the slot's phase; branch `d4-hsc-slotr/2026-12-11`)
+- **Spec:** `S0Ph` (S0Witness: `image` gains the raft state, `image (S : RaftState)`), `s0ArmAt (.image S)` (new
+  `s0Arm2At … S`, arm (ii) at a fixed state; `s0Arm2 = ∃ S, s0Arm2At … S`), `s0SW` (code's writer at a restart:
+  `∃ S, ghostVar (s0PhN γs) ½ (S0Ph.image S)`).
+- **Defect:** the restart's lend (S1, `rnRestartLendK`) fixes raft's state `S` (`RNBoot.restart … S …` is an input of
+  `newRaftNode`), but the slot's arm (ii) holds `∃ S, raftState S` and code's writer named no state; `wal.crashImageR S σ`
+  does not determine `S`. So the lender could not prove its arm's state is code's, and code could not name it. The
+  catch-up's boot-fix move (`raftBootFix.law`, the new lemma `compBootFixR`) changes `S`, so the name is exclusive halves.
+- **Evidence:** S0Witness.lean:219-223, :245, :273-276; Spec/…/bootstrappedRaft__newRaftNode.lean (bt's `S`); a proof
+  gap, not an etcd bug (Go keeps raft's state in one process: bootstrap.go:670-676).
+- **Change:** as **Spec**; the crash's arms `s0Arms` are unchanged; `s0_allocII`'s statement unchanged (it allocates the
+  phase at its `S`). No pin on the arm `x`: `nodeVacantA_crashTok_agree` (raft InvNodeRule.lean:979) ties code's vacancy
+  to the slot's crash token. Polarity: `s0SW` stronger (hSC's pre stronger, hSC easier); no axiom names the changed defs.
+- **Decision:** posted by the lead; E OK (#92 7615765770).
