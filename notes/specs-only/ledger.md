@@ -37256,3 +37256,44 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   .grant) ≤ 1` per id in `xhistOk`'s pure part, no mode; the per-entry `∃ i σ, lessorAt γl i σ ∗ ⌜(σ.1.lookup
   id).isSome⌝` in `xPayload`'s grant arm; `lessorTimeMuNG` as plumbing. The law's statement, `Grant.spec` and every pre
   and post unchanged.
+
+## 2026-12-11 pg97 (S9): `hgr`'s promote arm needs the grant promise's epoch in `promiseOkK` (stopped before that edit; (a) closed without a text)
+
+- **Spec:** `closeOkK_of_seal`'s `hgr` (`LeaseTimeGhost.lean`, `□ ∀ τ0 t, id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t -∗ |={⊤ \
+  ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝`), asked in both of `Expired`'s sealed arms. pg96 (b): in the promote arm
+  (the sealed segment `0` begins with ε's `.promote`, `segAt_zero_promote`; `id` live at ε's start, `srvWp`) no argument
+  was written; pg82's sketch refutes the arm "by `Wp` against the stamp's grant".
+- **Defect.** `hgr` is used in the same-epoch (S) case of a promise `(c', X)`, `uint.nat c' = ε`, on `promiseOkK`'s grant
+  disjunct (`LeaseTimeInv.lean:111`: `∃ τ0 t, id ↪[γk.lt.gs]□ τ0 ∗ ttlK γk id t ∗ ⌜X = promiseUntilK τ0 t⌝`). Nothing
+  in `promiseOkK` ties that disjunct to the claim `c'`: its witness (W) `promiseWitK` only says `id` is live at a prefix
+  of claim `c'`, its (F) part `stampOkK γk c' τ` allows `c' ∈ S` (a registration after ε's promotion). So a grant promise
+  at claim ε whose grant was in an older epoch is not excluded by the texts, and its bound `promiseUntilK τ0 t` is not
+  below the promote segment's seal: `gsInvK`'s T1 gives only `realTimeLbK γk τ0` (a lower bound of real time), and
+  `promoInvK` relates promotion records to the registered times `rg` only, never to the grant stamps `gs`, so `τ0 ≤ τp`
+  (ε's promotion reading) is not derivable either. In the code the claim is the grant's epoch (`promiseOkK_grant` is
+  called at `kvClaim γk L` of the commit's log `L`, `EtcdServer__LeaseGrant.lean:73`), but no text records it.
+- **Proposed texts (decision pending; none written):**
+  - T-pg97a (`promiseOkK`'s grant disjunct, the grant's epoch): `(∃ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 ∗ ttlK
+    γk id t ∗ ⌜X = promiseUntilK τ0 t⌝ ∗ □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc
+    (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝))` ("not live at the prefix ending with `c`'s claim entry": `srvWg`'s
+    first half, universal so that it is vacuous at `c = 0`). `lastIsClaim` moves down from `LeaseTimeGhost.lean` to
+    `LeaseTimeInv.lean` (or `InvRequest.lean`), name and body unchanged.
+  - T-pg97b (`closeOkK_of_seal`'s `hgr`, the same premise at ε): `□ ∀ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 -∗ ttlK
+    γk id t -∗ □ (∀ Pc, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗ |={⊤ \
+    ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝`. The promote arm is then `srvWp`'s prefix `P` (`lastIsClaim γk P ε`, `id ∈
+    kvLeases γk P`) against the new premise: `False`, no length bound needed. The grant arm is pg90's plan, unchanged.
+  - T-pg97c (`promiseOkK_grant`, the mint): takes the same `□ ∀ Pc …` at `c`; `LeaseGrant`'s proof supplies it from the
+    KV invariant at the commit (`L` ends with `id`'s grant, `kvClaim γk L = c`, grant ids distinct: a prefix ending with
+    `c`'s claim entry is a prefix of `L` before the grant, where `id` is not yet granted; a lemma beside
+    `kvInv_grantIds_nodup`).
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes; `promiseOkK` is a defs-tier
+    predicate (an invariant's vocabulary: `pevOkK`, `closeOkK`, the promises' invariant).
+- **Walk** (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`, `tmp/pg24/walk-promiseOkK.txt`): `promiseOkK` reaches 24 of the
+  axioms (sorried `wp_proof`s at pg24: `leaseTimeToLive`, the dist `authd` results, `etcd_noRefusal`, ...);
+  `closeOkK_of_seal` 0 (not in the graph at pg24).
+- **(a), closed without a text:** `srvWp_srvWg_false`'s length premise comes from the KV invariant: new
+  `kvInv_rlogLb_len` (`KVAuthModel.lean`: a lower bound of `γk.rlog` is a prefix of `kvInv`'s `L`, `srvIdxOkW γ.ai0 L`
+  makes `ai0 + |L|` a word), and `srvWp_srvWg_false` takes the premise under an update at a mask `E` (`□ ∀ P,
+  monoListLbOwn γk.rlog P -∗ |={E}=> ⌜P.length < 2^64⌝ ⊢ |={E}=> False`). `kvInv ρ.raft ρ.kv` is in
+  `revokeExpiredLease`'s pre (`isServerReqM` → `srvReqFieldsAtM`); `kvN` is disjoint from `promiseN`.
+- **Decision:** pending.

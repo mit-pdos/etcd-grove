@@ -743,15 +743,17 @@ theorem lastIsClaim_prefix_eq (γk : KVNames) (ε : Nat) {P Q : List EntryModel}
 
 /-- (#90 pg96, S9's close; `closeOkK_of_seal`'s `hinc`) **`Wp` and `Wg` of one lease at one epoch contradict**: the
 lease live at the prefix ending with the epoch's claim (`Wp`) and not live at one (`Wg`), the two prefixes comparable
-(lower bounds of one log), so equal (`lastIsClaim_prefix_eq`), given the log's lengths below `2^64`. -/
-theorem srvWp_srvWg_false (γk : KVNames) (γl γl' : GName) (id : w64) (ε : Nat) (τ0 : Rat) :
+(lower bounds of one log), so equal (`lastIsClaim_prefix_eq`), given the log's lengths below `2^64` (#90 pg97: under an
+update at a mask `E`, as the KV invariant gives it, `kvInv_rlogLb_len`). -/
+theorem srvWp_srvWg_false (γk : KVNames) (γl γl' : GName) (id : w64) (ε : Nat) (τ0 : Rat) (E : CoPset) :
     srvWp (GF := GF) γk γl id ε ∗ srvWg γk γl' id ε τ0 ∗
-      □ (∀ P : List EntryModel, monoListLbOwn γk.rlog P -∗ ⌜P.length < 2 ^ 64⌝) ⊢ False := by
+      □ (∀ P : List EntryModel, monoListLbOwn γk.rlog P -∗ |={E}=> ⌜P.length < 2 ^ 64⌝) ⊢ |={E}=> False := by
   unfold srvWp srvWg
   iintro ⟨⟨-, %P, #HP, %hP⟩, ⟨-, ⟨%Q, %Pc, #HQ, %hQ⟩, -⟩, #Hlen⟩
   ihave %Hc := mono_list_lb_valid γk.rlog P Q $$ HP HQ
-  ihave %HlP := Hlen $$ %P HP
-  ihave %HlQ := Hlen $$ %Q HQ
+  imod Hlen $$ %P HP with %HlP
+  imod Hlen $$ %Q HQ with %HlQ
+  imodintro
   ipureintro
   obtain ⟨-, hpcQ, hpc, hnin, -, -⟩ := hQ
   have hcmp : P <+: Pc ∨ Pc <+: P := by

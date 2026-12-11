@@ -1395,6 +1395,43 @@ theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List En
   rw [List.filterMap_append] at Hnd
   exact Hnd.sublist (List.sublist_append_left _ _)
 
+/-- (#90 pg97, S9's close, `srvWp_srvWg_false`'s bound) **A lower bound of the requested log is shorter than `2^64`**:
+it is a prefix of the KV invariant's log `L` (`γk.rlog = γ.raft.log`), whose indices are consecutive words after the
+applied index (`srvIdxOkW`), so `L`'s last index, `ai0 + |L|`, is a word. -/
+theorem kvInv_rlogLb_len (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) (E : CoPset)
+    (hE : ↑kvN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog P ={E}=∗ ⌜P.length < 2 ^ 64⌝ := by
+  iintro #Hinv #Hlb
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
+  have e : monoListLbOwn (GF := GF) γk.rlog P ⊢ monoListLbOwn γ.raft.log P := by rw [hr]
+  ihave #Hlb' := e $$ Hlb
+  iunfold srvRLog at HL
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L P $$ HL Hlb'
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  have hidx : srvIdxOkW γ.ai0 L := Hok.2.2.1
+  have hPL : P.length ≤ L.length := Hp.2.length_le
+  have hL : uint.Z γ.ai0 + L.length < 2 ^ 64 := by
+    rcases List.eq_nil_or_concat L with hn | ⟨L', m, hm⟩
+    · subst hn
+      have h1 : uint.Z γ.ai0 < 2 ^ 64 := by word
+      simpa using h1
+    · subst hm
+      have hm' := (hidx L'.length m (by simp)).1
+      have hb : uint.Z m.index < 2 ^ 64 := by word
+      simp only [List.length_concat]
+      push_cast
+      omega
+  have h0 : (0 : Int) ≤ uint.Z γ.ai0 := by word
+  omega
+
 /-- (#90 pg89, ledger pg88 T4) **The KV invariant's clock mirror** (`leaseTimeInvK`'s, in a revocable deployment):
 what `srvLeLend` takes. -/
 theorem kvInv_clockTieX (γ : ServerRaftNames) (γk : KVNames) :
