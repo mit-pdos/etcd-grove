@@ -15,7 +15,7 @@ born arms). What is kept, at the generation's names `g : DataGU` (`DataUBase.lea
   `dataFirstLeft`'s spine arm (a crashed first start's `member/snap`, `dataFirstLeftU`);
 * the handles' registry (`dataHU`): the snapshot directory's invariant at images and removals `False` (no `.snap.db`
   is on disk or received in milestone 1: `clImgU`'s docstring, `DataURest.lean`), the open records' and the commit
-  invariants' registries at the boot-stage payload `KBu`.
+  invariants' registries at the staged payload `KBp` (D3-16).
 
 The representation holds the skeleton's `dataAbsU γd ½ d` (shape S2: frozen at the open), every backend `d` holds a
 boot stage (I-F at `w = none`/unsaved, `DECISIONS.md` item 3), no image and no rename (`d.snaps = ∅`, `d.ren = none`).
@@ -92,38 +92,40 @@ instance snapHandleU_persistent (c : DataNU) (img : w64 → backend.Data → IPr
     Persistent (snapHandleU (GF := GF) c img g γk) := by
   unfold snapHandleU; infer_instance
 
-/-- **The crash-mode open's record at `(i0, D)`, its token `γo`** (`bkRecAt`), at the boot-stage payload `KBu` (I-B). -/
-def recHandleU (x : Ino × backend.Data × GName × DataO) : IProp GF :=
+/-- **The crash-mode open's record at `(i0, D)`, its token `γo`** (`bkRecAt`), at the staged payload `KBp γpf` (I-B,
+I-F; D3-16: `Finalize`'s one-shot `γpf`). -/
+def recHandleU (γpf : GName) (x : Ino × backend.Data × GName × DataO) : IProp GF :=
   iprop(∃ (KB : backend.Data → backend.Data → IProp GF) (IC : backend.Data → backend.Data → IProp GF)
       (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      ⌜KB = KBu⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 P W Pk)
+      ⌜KB = KBp γpf⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 P W Pk)
 
-instance recHandleU_persistent (x : Ino × backend.Data × GName × DataO) :
-    Persistent (recHandleU (GF := GF) x) := by
+instance recHandleU_persistent (γpf : GName) (x : Ino × backend.Data × GName × DataO) :
+    Persistent (recHandleU (GF := GF) γpf x) := by
   unfold recHandleU; infer_instance
 
-/-- **The backend's commit invariant at `(γt, i0)`** (`cmtInvKc`), at the boot-stage payload `KBu` (I-B). -/
-def bkHandleU (x : GName × Ino × DataO) : IProp GF :=
+/-- **The backend's commit invariant at `(γt, i0)`** (`cmtInvKc`), at the staged payload `KBp γpf` (I-B, I-F;
+D3-16). -/
+def bkHandleU (γpf : GName) (x : GName × Ino × DataO) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk x.2.1 KBu IC Out gic gout x.1)
+      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk x.2.1 (KBp γpf) IC Out gic gout x.1)
 
-instance bkHandleU_persistent (x : GName × Ino × DataO) : Persistent (bkHandleU (GF := GF) x) := by
+instance bkHandleU_persistent (γpf : GName) (x : GName × Ino × DataO) : Persistent (bkHandleU (GF := GF) γpf x) := by
   unfold bkHandleU; infer_instance
 
-/-- **The handles' registry** (P4; `Robust.dataHB` at `g`, the payload `KBu`): the snapshot directory's pinned handle,
-and the registries of the open records and of the commit invariants. -/
+/-- **The handles' registry** (P4; `Robust.dataHB` at `g`, the payload `KBp g.γpf`): the snapshot directory's pinned
+handle, and the registries of the open records and of the commit invariants. -/
 def dataHBU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
-  iprop(pinSlot g.γps (snapHandleU c img g) ∗ dataReg g.γpr recHandleU ∗ dataReg g.γpk bkHandleU)
+  iprop(pinSlot g.γps (snapHandleU c img g) ∗ dataReg g.γpr (recHandleU g.γpf) ∗ dataReg g.γpk (bkHandleU g.γpf))
 
 /-- **The store's persistent handle** (`Robust.dataH`): the file system's generation invariants (F-D4-4: `osInv`,
 the dispenser above the roots `osAboveInv`, `TouchDirAll.spec`'s and `bootstrapSnapshot.specAt`'s pre), its shared invariant, the registry, and the open's
 mode's saved certificate and output, and (D4, the data helper's request 2026-12-11) the file system's configuration
-(`theFs GF = some _`: `backend.onFs` and `FsNoErrAll` for `bootstrapSnapshot`'s steps) (`mfU g`'s `γgic`/`γgout` at `ICu`/`Outu`, what the open's commit invariant reads,
+(`theFs GF = some _`: `backend.onFs` and `FsNoErrAll` for `bootstrapSnapshot`'s steps) (`mfU g`'s `γgic`/`γgout` at `ICp`/`Outp`, what the open's commit invariant reads,
 `cmtInvKc`). -/
 def dataHU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(osInv ∗ osAboveInv ∗ osSharedInv g.R ∗ inv dataHN (dataHBU c img g) ∗
-    savedPredOwn g.γgic DFrac.discard (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) ∗
-    savedPredOwn g.γgout DFrac.discard (Outu (GF := GF)) ∗ ⌜∃ cx, theFs GF = some cx⌝)
+    savedPredOwn g.γgic DFrac.discard (fun p : backend.Data × backend.Data => ICp (GF := GF) g.γpf p.1 p.2) ∗
+    savedPredOwn g.γgout DFrac.discard (Outp (GF := GF) g.γpf) ∗ ⌜∃ cx, theFs GF = some cx⌝)
 
 instance dataHU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : Persistent (dataHU (GF := GF) c img g) := by
   unfold dataHU; infer_instance
@@ -383,7 +385,7 @@ instance dataWinU_timeless (g : DataGU) (d : DA) (a : Robust.DataAbs) : Timeless
 overlay; see the file header). In `first` the old ties are at a body-internal state `a`: the abstract state, or
 (D2) `removeBackendDurably`'s window from its unlink to the client's commit, where the abstract `d` is unchanged and the
 removal (`∅`) is pending in `a`. In `opened` and `moved`, `d` is the state at the open (S2): the backend's commits move
-only the payload `KBu`, in the record or the commit invariant (the handles). The born sub-states do not occur in
+only the payload `KBp`, in the record or the commit invariant (the handles). The born sub-states do not occur in
 milestone 1 (`False`). -/
 def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) : DataPh → IProp GF
   | .first => iprop((∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
@@ -763,6 +765,27 @@ does not fix). -/
 def openCertU (cl : Cluster) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ □ ∀ lim : w64, openCertDefU cl lim g)
 
+/-- **`preFinU`** (`DataUI`; D3-16, I-F): `Finalize` has not run in the generation at `γd` (its one-shot `γpf` pending,
+`preFinG`; `bootstrap.go:126`). `alloc` mints it, `Finalize` shoots it. -/
+def preFinU (γd : GName) : IProp GF := iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ preFinG g.γpf)
+
+instance preFinU_timeless (γd : GName) : Timeless (preFinU (GF := GF) γd) := by unfold preFinU; infer_instance
+
+/-- **`finShotU`** (`DataUI`; D3-16, I-F): `Finalize` has started in the generation at `γd` (its one-shot shot,
+`finShotG`; `bootstrap.go:126`). Persistent. -/
+def finShotU (γd : GName) : IProp GF := iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ finShotG g.γpf)
+
+instance finShotU_persistent (γd : GName) : Persistent (finShotU (GF := GF) γd) := by
+  unfold finShotU; infer_instance
+
+/-- The pending one-shot refutes the shot, at `γd`. -/
+theorem preFinU_finShotU (γd : GName) : preFinU (GF := GF) γd ∗ finShotU γd ⊢ False := by
+  unfold preFinU finShotU
+  iintro ⟨⟨%g, %hg, H1⟩, ⟨%g', %hg', H2⟩⟩
+  obtain rfl : g = g' := gnAt_agree hg hg'
+  iapply preFinG_finShotG $$ [H1 H2]
+  iframe H1 H2
+
 /-- **The client mask** (`DataUI.M`): the file extension's update mask without the store's invariant, and (D3-11,
 the data lead's decision 2026-12-11) without the backend files' invariants (`backend.dbNs p`, all below
 `nroot.@"etcdBackendDb"`, `InvBbolt.lean:224`), so that the client's update can be committed inside `bootstrapBackend`'s
@@ -881,7 +904,7 @@ def bootLeftW (N : Nat) (γ : backend.BNames) : IProp GF := iprop(ownToks γ.wb 
 /-- **The open backend's rows at the backend names `γB`, the open token apart** (`bootstrapBackend.spec`'s first-start
 success post, `bootstrapBackend.lean:151`, at the generation's crash mode `mfU g`): the record `bk` (read-only), the
 backend's rows `bootBackendRows` with the open's output `openOutM` in the path row (the commit invariant `cmtInvKc` at
-`KBu`), the data's facts, and the constructor's post at the crash tag at `Finalize`'s stage `fin`:
+`KBp`), the data's facts, and the constructor's post at the crash tag at `Finalize`'s stage `fin`:
 * `false`, before `Finalize`: the constructor's post over the open's data `D` (`newPostKM` at `bootLeftW`) and
   `Finalize`'s write-back token;
 * `true`, after it (`bootstrappedCluster.Finalize.spec`'s post, `bootstrap.go:584-599`): the membership buckets
@@ -994,6 +1017,10 @@ def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     backendHoU := backendHoU c (img L)
     snapU := snapU c (img L)
     openCertU := openCertU p.cl
+    preFinU := preFinU
+    preFinU_timeless := preFinU_timeless
+    finShotU := finShotU
+    finShotU_persistent := finShotU_persistent
     cl := p.cl
     finU := finU p
     M := dataMU }
