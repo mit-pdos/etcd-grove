@@ -153,6 +153,11 @@ structure ImgR (GF : BundledGFunctors) where
   their specs hold only at its `cfg` (Go calls the WAL package and the data store only at `cfg.WALDir()`/`cfg.DataDir`,
   `bootstrap.go:62-96`). The realization says which configurations are the member's; `bootstrap.specFresh` takes it. -/
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
+  /-- The run-level names the data store serves at (K3, data; the store's realization constants; G2 and the data
+  helper's finding, lead 2026-12-11: `dataU.serverRows.law` must not range freely over them): the cluster `cl` its apply
+  protocol's meta rows are at, the open's write-back budget `N` (`bootLeft N`), the snapshot directory's image predicate
+  `img` (the network's) and its saved-indices map `γsd` (the member's `γ.snapLoc id`). -/
+  dataNamesOk : Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
 
 variable (R : ImgR GF)
 
