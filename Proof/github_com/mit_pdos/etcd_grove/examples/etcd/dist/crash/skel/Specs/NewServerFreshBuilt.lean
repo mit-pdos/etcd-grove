@@ -138,7 +138,7 @@ post", option (1)): what `NewServer`'s constructors build at a first start over 
 at the backend's crash tag `some i0` with the removal counter at `½` (`srvBuiltGF`), the build gap, the serve, monitor,
 network and lease rows, and the stop's keep with code's halves of the data directory (`srvStop.keepL … dataHalfK`), at
 some configuration `cfg` with the run's logger `lg`. In place of `memberBuiltLK true …`, whose `isServerBuiltC` is
-plain-mode. -/
+plain-mode. A realization choice (the lead's ruling): the facade sets `R.BuiltC L := builtCF` (at `⟨G, atCtx L⟩`). -/
 def builtCF (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64)
     (lm : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γa : auth.AuthNames) (x : CrashNames)

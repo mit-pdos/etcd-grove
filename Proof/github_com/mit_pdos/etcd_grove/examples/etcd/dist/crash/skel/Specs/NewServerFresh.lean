@@ -85,9 +85,9 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
     bootCfgOk cfg → bootCfgFresh cfg U → (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit →
     R.cl = γ.cl → R.id = id →
     -- (G1's contract) the walk's premises, and `bootstrap`'s computed names are the server's
-    bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+    R.cfgOk cfg → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
-    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → bootGo.membersOk cfg U →
+    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
     letI : MemStorReg GF := ⟨γ.reg⟩
     {{ "Hγa" ∷ srvAuthNamesFresh γa ∗
         "#Hbnet" ∷ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
@@ -157,10 +157,10 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+  R.cfgOk cfg → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
-  -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the initial cluster accepted
-  memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → bootGo.membersOk cfg U →
+  -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
+  memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗

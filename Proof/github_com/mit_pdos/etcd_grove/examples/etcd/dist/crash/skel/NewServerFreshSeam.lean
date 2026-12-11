@@ -132,12 +132,12 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bootFreshK.law R L := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : GooseLocalGS GF := atCtx L
-  intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hF hid hctx hdir hmem hok
+  intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hF hid hctx hdir hmem
   subst hid hctx hdir
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨#Hpkg, Htok, #Hnet, Hws, Hds, #Hmi, Hbp, %Hpure, #Hzlg, Hfg, %Hvoff, #Hro, Hrauth, #Htp, HLB, HIr⟩ HΦ
   iapply wp_fupd
-  iapply (hW cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hF) $$ [Htok Hws Hds Hbp Hfg Hrauth HLB HIr]
+  iapply (hW cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hF) $$ [Htok Hws Hds Hbp Hfg Hrauth HLB HIr]
   · iframe Hpkg Htok Hnet Hws Hds Hmi Hbp Hzlg Hfg Hro Hrauth Htp HLB HIr
     ipureintro; exact ⟨Hpure, Hvoff⟩
   inext
@@ -148,7 +148,7 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     iapply HΦ
     iframe Htok
     ileft; ipureintro; exact Herr
-  obtain ⟨Hbkl, Hwrec, Hssq⟩ := Hrec
+  obtain ⟨Hbkl, Hwrec, Hssq, hok⟩ := Hrec
   imod (hD cfg γ N Lk Ir img γsd γd bkl be ss) $$ Hds Hbk Hfin Hsn with
     ⟨%bk, %γA, %cil, %d, %D, %i0, %Hdd, Hbkpt, Hrows, Hnew, HrDirs, Hsnap, Hds, Hbk⟩
   obtain ⟨Hbe, HbD⟩ := Hdd

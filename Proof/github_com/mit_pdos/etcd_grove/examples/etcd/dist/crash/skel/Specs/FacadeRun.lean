@@ -33,6 +33,7 @@ namespace Skel
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (WalMeta)
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 /-- The server's raft names at a generation's storage registry `γr` (the cluster's raft names `γ`, no pre-log, applied
 index `0`: a first start's). -/
@@ -82,6 +83,14 @@ skeleton's maps (`walOf`, `NewServerFreshMaps.lean`). -/
 abbrev αwMadeNil.law : Prop :=
   ∀ (md : WalMeta) (C : List R.K.P.Ent) (A : List Nat),
     R.K.αw (.made md [] 0) ≠ .none ∧ Skel.Model.WOk C (R.K.αw (.made md [] 0)) A
+
+/-- (K3, facade; the WAL helper's r3 finding: the stores serve one member's directories) **The member's configuration
+meets the realization's `cfgOk`** (`R.cfgOk`, which `bootstrap.specFresh` and the stores' specs assume): the
+configuration `NewServer` is called at (`MainLogger.nsStepB`'s `memberCfg` of member `i`'s `configOf`, any logger,
+cluster map, URL slices and feature gate). -/
+abbrev cfgOk.law (d : Deployment) (i : Nat) : Prop :=
+  ∀ (m : Member) (cl : GoSlice) (lg cluster : Loc) (pu cu : GoSlice) (fg : GoInterface),
+    d.members[i]? = some m → R.cfgOk (memberCfg (configOf d m cl) lg cluster pu cu fg)
 
 end laws
 
