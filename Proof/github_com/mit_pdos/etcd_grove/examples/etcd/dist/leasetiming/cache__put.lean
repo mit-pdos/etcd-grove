@@ -319,7 +319,7 @@ theorem cache.put.wp_proof
         · exact absurd Hown' (hel.2 hol)
         iunfold validUntil at Hvu
         iunfold expiryEvK at Hexp
-        ihave #HX := Hexp $$ %X Hvu
+        ihave #HX := Hexp $$ %(lease.xS3.intro hS3) %X Hvu
         iunfold cacheAnchor at Hanc
         icases Hanc with ⟨#Hlba, #Hrta, #Hsa, #Hba⟩
         ihave ⟨%s0, %mono0, #Hs0, -, %Hs0eq⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Ptime

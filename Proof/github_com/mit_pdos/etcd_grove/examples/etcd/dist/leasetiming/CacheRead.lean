@@ -68,7 +68,7 @@ theorem cachedRead_readAU (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i 
   by_cases hc : sint.Z mono < sint.Z d.ext' + sint.Z a.s
   · have hdr : driftOk (a.mono, a.τ) (mono, τ') := driftOk_of_pair hτ (Hpair hS3)
     have hX := deadlineOk_reach hd hdr hc
-    imod ltNode_cachedRead γ γn Γ i hk0 hin L v X τ' hX Ψ $$ Hinv Htie HL Hel Hv Ho with ⟨Ho, Hel, HΨ⟩
+    imod ltNode_cachedRead γ γn Γ i hk0 hin L v X τ' hX Ψ hS3 $$ Hinv Htie HL Hel Hv Ho with ⟨Ho, Hel, HΨ⟩
     imodintro
     dsimp only
     iframe Ho Hel

@@ -94,7 +94,8 @@ cannot be in its expiry branch (the expiry evidence would put real time at `X`, 
 branch holds: the base's `k` is the cached `v`, and the slot update (a Get's) fires at `v`. -/
 theorem ltNode_cachedRead
     (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Input) (hk0 : i.Kind' = W64 0)
-    (hin : ltInOk i) (L : w64) (v : GoString) (X : Rat) (τ : Nat) (hτ : (τ : Rat) < X) (Φ : Output → IProp GF) :
+    (hin : ltInOk i) (L : w64) (v : GoString) (X : Rat) (τ : Nat) (hτ : (τ : Rat) < X) (Φ : Output → IProp GF)
+    (hS3 : ClockStepSat ReadingCond) :
     inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ clockTieInv Γ.kv -∗ □ ltLin γ ltEop i Φ -∗
       L ↪[γn.o] (some (i.Key', v) : Option (GoString × GoString)) -∗ validUntilK Γ.kv L X -∗
       ownRealTime (G := hG.goose_globalGS) τ ={⊤}=∗
@@ -151,7 +152,7 @@ theorem ltNode_cachedRead
     imodintro
     iframe Ht Hel HΦ
   · iunfold expiryEvK at He
-    ihave #Hrt := He $$ %X Hv
+    ihave #Hrt := He $$ %(lease.xS3.intro hS3) %X Hv
     imod (clockTieInv_lb Γ.kv (⊤ \ ↑ltNodeN) clockTieN_ltNodeN τ X) $$ Htie Ht Hrt with ⟨-, %hX⟩
     exfalso
     exact (Rat.not_le.2 hτ) hX

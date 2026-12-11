@@ -1572,9 +1572,11 @@ theorem rtLbImpl_of_kind (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat)
   exact absurd (rqRevGrantId_of_kind _ _ h) hn
 
 /-- **The expiry evidence of lease `id`** (persistent): real time is past every promise of the lease. What the
-server's expiry revocation tells the lease's deposited revocation when it fires (`depositAU`). -/
+server's expiry revocation tells the lease's deposited revocation when it fires (`depositAU`). (#90 pg82, ruling
+(A), #84 7614652907) Conditional on S3 (`lease.xS3`), as the lessor's mints are: the server has no S3, its expiry
+posts are conditional on it; the cache's consumers discharge the guard from S3 (`lease.xS3.intro`). -/
 def expiryEvK (γk : KVNames) (id : w64) : IProp GF :=
-  iprop(□ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X)
+  iprop(□ (⌜lease.xS3⌝ -∗ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X))
 
 instance expiryEvK_persistent (γk : KVNames) (id : w64) :
     Persistent (expiryEvK (GF := GF) γk id) := by

@@ -4831,3 +4831,43 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:210` stays; the temporary one at `lessor__Promote.lean` off).
+
+## pg83 (2026-12-11, promise ghost session 83: S9, pg82's rulings (1) and (2)'s `τp` arm applied; stopped at `promoStartK`'s write site, ledger pg83)
+
+- **Rulings** (coordinator-E, #84 7614652907), recorded in pg82's ledger decision line: (1) (A), `expiryEvK` guarded by
+  `⌜lease.xS3⌝`, T1's arm likewise; (2) `promoStartK` in a new persistent per-epoch `KVNames.lt` map written at
+  `Promote`'s reading check, `closeOkK_of_seal`'s older arm in the `τp` form; (3) `hgr` needing a `Grant.spec`/`srvWg`
+  text is pg83's to bring.
+- **Applied (green):**
+  - `expiryEvK γk id := □ (⌜lease.xS3⌝ -∗ ∀ X, validUntilK γk id X -∗ realTimeLbK γk X)` (`InvRequest.lean`; `lease.xS3`
+    is already in its cone through `lease.InvLessor`);
+  - its consumers: `ClockTie.ltNode_cachedRead` takes `hS3 : ClockStepSat ReadingCond` (its one caller,
+    `CacheRead.cachedRead_readAU`, passes its own), `cache__put` discharges the guard with `lease.xS3.intro hS3`;
+    `NodeInv` (`ltOwn_expire`), `OwnOps`, `NodeRight` and the `kvCongr` lemmas (`kvInv_congr`, `NewServerAlloc`,
+    `LeaseReqOn`) carry or unfold it unchanged;
+  - `expiryEvK_of_commit` takes `(⌜lease.xS3⌝ -∗ promisesPastUpTo γk id c)` (a case split on `xS3`: vacuous without);
+  - `closeOkK_of_seal`'s older arm: `∃ cε τp τs γl', ⌜uint.nat cε = ε ∧ floorOk τs γk.lt.D xs ∧ τp ≤ τs⌝ ∗ promoRecK γk
+    cε τp γl' ∗ …` (`stampOkK_rec` at `τp`, then `τp ≤ τs` into `late_le_floor`).
+- **Stopped (ledger pg83, decision pending):** the write site of ruling (2). `Promote.spec` runs no caller's update at
+  its reading check; a ghost write in `leasePromote` after `Promote` returns races with `Expired` (the revoke goroutine
+  does not take `leasePrimaryMu`; `Expired` can see the new epoch after `Promote`'s unlock), and nothing from
+  `Expired`'s post leads to the map's entry. Options for E: (P1) `Promote.spec` runs the server's update at the reading
+  check, with a lessor "epoch not started" ghost the map's invariant holds until the start; (P2) the lessor records
+  `X` with the epoch's start (pg82's (a) family, which (2) set aside).
+- **Not started:** the `ps` field and its invariant (wait on the write site), T1 (`revokeEvOwn`'s arm,
+  `promisesPastUpTo` moved down), `promisesPastUpTo_mint` at proposal, `expiryEvK_of_commit` at the commits
+  (`KVLemmas.lean:1405`, `KVPropOff.lean:619`), `hinc`/`hgr`, `Expired`'s `D = γk.lt.D`, the close.
+- **Steps (of S9's five):** step 1 done; step 2 partly (the `τp` arm done, the map stopped at its write site); steps
+  3-5 not started. No errors (green). **Next:** E's decision on ledger pg83; meanwhile step 3 (T1 and the commits'
+  `expiryEvK_of_commit`) does not depend on it.
+- **Walk:** `tmp/s9/walk.sh` (outputs `tmp/s9/walk/`): `ltNode_cachedRead` 0, `expiryEvK_of_commit` 0 (lemmas),
+  `LeaseTimeNames` 25, `promoInvK` 24, `leaseTimeInvK` 24 (not edited); `Promote.spec`/`leasePromote.spec` not found
+  under those names (re-walk by full name before an edit).
+- **Builds:** VM narrow green (`tmp/s9/n1.log`, `n2.log`); cone against `4a72ce45c8` green (104 leaves, `tmp/pg44/pg83-c1.log`), the
+  temporary `sorry` toggled on for the build and off after; `etc/tier-check.py --check` ok (191 known).
+- **¬leasesNoExpiry consumers:** unchanged: S9's close is the first that discharges the guard (`Expired`'s `b = true →
+  ¬ leasesNoExpiry` with its sealed arm's `xS3`, against `promoStartK`'s `⌜xS3 ∧ ¬ leasesNoExpiry⌝`). Pass-throughs
+  unchanged from pg58 (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:210` stays; the temporary one at `lessor__Promote.lean` off).

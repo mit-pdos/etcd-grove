@@ -36902,4 +36902,54 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   stay outside S9's first item; a sorry-free close needs them (s23 plan, S9's row).
 - **Status:** stopped (pg82) before any Lean edit: T1 alone would move the `sorry` into `Expired`'s `¬ xS3` arm
   (Defect 1) and leave the older arm (Defect 2) unprovable.
+- **Decision:** coordinator-E, #84 7614652907. (1) **(A):** `expiryEvK γk id := □ (⌜lease.xS3⌝ -∗ ∀ X, validUntilK γk id X
+  -∗ realTimeLbK γk X)`, and T1's `some` arm `£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim)`;
+  `NodeInv`/`OwnOps` to discharge the guard as the cache does (`lease.xS3.intro`). (2) `promoStartK γk γl ε` lives in a
+  NEW persistent per-epoch `KVNames.lt` map, written at `Promote`'s reading check, on the `gs`/`go` pattern; it does not
+  depend on the current lessor pin; the fact is this entry's T2 text, and `closeOkK_of_seal`'s older-epoch arm is in
+  the `τp` form. (3) The lessor lemmas `hinc`/`hgr`: if `hgr` needs a `Grant.spec`/`srvWg` text, STOP and bring it as
+  pg83. Applied in pg83 (S9): (1)'s `expiryEvK` and its consumers, (2)'s `τp` arm; (2)'s write site stopped, ledger
+  pg83.
+
+## 2026-12-11 pg83 (S9): `promoStartK`'s map cannot be written "at `Promote`'s reading check" without a `Promote.spec` text, and a map written in `leasePromote` after `Promote` races with `Expired` (stopped at the write site)
+
+- **Spec:** ruling (2) of pg82 (#84 7614652907): `promoStartK γk γl ε` in a new persistent per-epoch `KVNames.lt` map,
+  written at `Promote`'s reading check (`leasePromote`), on the `gs`/`go` pattern, not through the current lessor pin.
+  Texts involved: `LeaseTimeNames` (new field), `promoInvK`/`leaseTimeInvK` (the map's invariant),
+  `lease.lessor.Promote.spec` (`Spec/.../lease/lessor__Promote.lean:80`), `EtcdServer.leasePromote.spec`. Fpwalk
+  (`tmp/pg24/tcb.json`, `tmp/s9/walk.sh`, outputs `tmp/s9/walk/`): `LeaseTimeNames` 25, `promoInvK` 24, `leaseTimeInvK`
+  24 (the `kvInv` rows, premise side), `ltNode_cachedRead`/`expiryEvK_of_commit` 0 (lemmas). `Promote.spec`/
+  `leasePromote.spec` are not in the graph under those names (0 found: to re-walk by full name before an edit).
+- **Defect (the write site).** `Promote.spec` (pre `… ∗ (reachedBy X ∨ ⌜X ≤ 0⌝)`, post `… ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝
+  -∗ ∃ τs ms D, epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝)`) runs no caller's update: its reading check (the reading that
+  becomes `epochStart`'s `τs`) is internal to `lessor__Promote.lean`'s proof. The only server code after it is
+  `leasePromote`'s, after `Promote` returns, i.e. after the lessor's mutex is released. The revoke goroutine does not
+  take `leasePrimaryMu` (only `leasePromote`/`leaseDemote` do, `Code/.../etcdserver/chunk0.lean:4496-4527`): its
+  `Expired` (under the lessor's mutex) can observe the new epoch `ε` (`epochStart γl ε τs ms D`, a `.promote`d
+  segment) between `Promote`'s unlock and a ghost write in `leasePromote`. So a map entry written in `leasePromote`
+  is not there for every `Expired` that needs it, and nothing ties `Expired`'s `ε` to the entry: the revoke path
+  cannot look the entry up (no persistent fact from `Expired`'s post names `ε ↪[ps]□ _`).
+- **What is green without it:** (1)'s `expiryEvK` and its consumers (`ClockTie.ltNode_cachedRead` takes `hS3 :
+  ClockStepSat ReadingCond`, its one caller `CacheRead` passes it; `cache__put` discharges the guard with
+  `lease.xS3.intro hS3`; `NodeInv`/`OwnOps`/`NodeRight` carry `expiryEvK` opaquely, unchanged); `expiryEvK_of_commit`
+  takes `(⌜lease.xS3⌝ -∗ promisesPastUpTo γk id c)` (a case split on `xS3`); (2)'s `τp` arm of `closeOkK_of_seal`.
+- **Proposed change (for E; texts exact, decision pending).**
+  - **(P1, ruling (2) as worded) The reading check runs the server's update, and the map is tied to the start.** Two
+    texts, not written here (their exact form is the decision): (i) `Promote.spec`'s pre gains an update the lessor runs
+    at the reading check, in the same atomic step as the start's record (`epochRec γl n τs ms D`, `X ≤ τs`), under
+    `⌜xS3 ∧ ¬ leasesNoExpiry⌝`, which the server uses to write `uint.nat index ↪[γk.lt.ps]□ ()` with `promoStartK`
+    into `promoInvK`; (ii) a way for the revoke path to find the entry from `Expired`'s `ε`: a per-epoch "not
+    started" ghost of the lessor (`lease.epochFresh γl n`, refuted by `epochStart γl n …`) that `promoInvK` holds per
+    record `c ↦ (τp, γl)` as `(ps entry ∗ promoStartK) ∨ epochFresh γl (uint.nat c)`, handed to the lessor by (i)'s
+    update and consumed by the start. Rows: the `Promote.spec` rows (to walk by full name), `promoInvK` 24 (premise
+    side, `inv`), a lessor law (none).
+  - **(P2) The lessor records `X`.** `Promote.spec`'s post (and the lessor's epoch record) keeps the bound it was given:
+    `epochRec γl n τs ms D` gains `X` (`epochRecX γl n X τs ms D`, `X ≤ τs`), and `Expired`'s sealed arm gives it;
+    the server ties `X` to `ε`'s promotion record by `Wp` (`srvWp` gains `promoRecK γk ε X γl`, minted before
+    `Promote` from the spend's record, which exists then). No server map: this is pg82's (a)/(the lessor pin) family,
+    which ruling (2) set aside.
+- **¬leasesNoExpiry consumers:** unchanged from pg82: S9's close is the first that discharges the guard (T2's
+  `promoStartK`); pass-throughs unchanged from pg58.
+- **Status:** stopped (pg83) at the write site; (1) and (2)'s `τp` arm applied (green). T1, the commits'
+  `expiryEvK_of_commit`, `hinc`/`hgr` not started.
 - **Decision:** pending.

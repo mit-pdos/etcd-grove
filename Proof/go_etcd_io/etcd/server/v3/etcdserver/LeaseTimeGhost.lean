@@ -169,11 +169,18 @@ theorem expiryEvK_of_commit (γk : KVNames) (Ok : List EntryModel → Prop) (id 
     (e : EntryModel) (hpc : promiseClaim.law (GF := GF) γk Ok) (_hc : kvClaim γk L₀ = c)
     (hmono : ∀ P, P <+: L₀ → uint.Z (kvClaim γk P) ≤ uint.Z c)
     (hgone : ∀ P, L₀ ++ [e] <+: P → Ok P → id ∉ (kvLeases γk P).ids) :
-    monoListLbOwn (GF := GF) γk.rlog (L₀ ++ [e]) ∗ promisesPastUpTo γk id c ⊢ expiryEvK γk id := by
-  iintro ⟨#Hlb, #Hp⟩
+    monoListLbOwn (GF := GF) γk.rlog (L₀ ++ [e]) ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id c) ⊢ expiryEvK γk id := by
+  iintro ⟨#Hlb, Hp⟩
   iunfold expiryEvK
+  by_cases hS : lease.xS3
+  case neg =>
+    iclear Hp
+    imodintro
+    iintro %hS'
+    exact absurd hS' hS
+  ihave #Hp := Hp $$ %hS
   imodintro
-  iintro %X #Hv
+  iintro %- %X #Hv
   iunfold validUntilK at Hv
   icases Hv with ⟨%c', #Hv⟩
   by_cases hle : uint.Z c' ≤ uint.Z c
@@ -996,7 +1003,8 @@ the epoch `ε ≥ c` is sealed at `xs`, with `xs.E ≤ τn`. A promise `(c', X)`
 - `c' = ε`, a refresh's token on `ε`'s lessor (`eo` names one): at most the seal (`hseg`, the lessor's `(seal)` and
   `(mono)`);
 - `c' = ε`, the grant promise: at most the seal (`hgr`, the segment's `.grant` entry, Grant's post, and `(mono)`);
-- `c' < ε`: (iii), the segment promoted (`ε`'s record at `τs` after the promise's registration, `stampOkK_rec`;
+- `c' < ε`: (iii), the segment promoted (`ε`'s record at `τp ≤ τs` after the promise's registration, `stampOkK_rec`;
+  #90 pg82, ruling 2: the τp form, the record made at the spend, before the start `τs`;
   L1 at the seal, `late_le_floor`, the lease's TTL the promise's, `httl`), or granted in `ε`, where no older promise
   exists (`hno`, `Wg` against the promise's witness (W), `promiseWitK`: #90 s23).
 The lessor facts are hypotheses (r28-srv (3)); step 4 discharges them from `Expired`'s post and `lessorTimeInv`.
@@ -1011,8 +1019,8 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
         |={(⊤ : CoPset) \ ↑promiseN}=> False) -∗
       (□ ∀ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) -∗
-      ((∃ (cε : w64) (τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs γk.lt.D xs⌝ ∗
-          promoRecK γk cε τs γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)) ∨
+      ((∃ (cε : w64) (τp τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs γk.lt.D xs ∧ τp ≤ τs⌝ ∗
+          promoRecK γk cε τp γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)) ∨
         (□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗ False)) -∗
       closeOkK γk id c τn := by
   iintro #Hpr #He #Hseg #Hinc #Hgr #Hold
@@ -1043,17 +1051,17 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
       exact Rat.le_trans hg hE
   · -- an older epoch: (F), (iii)
     have hlt : uint.nat c' < ε := by omega
-    icases Hold with (⟨%cε, %τs, %γl', %hcε', #Hrec, #Httl⟩ | #Hno)
+    icases Hold with (⟨%cε, %τp, %τs, %γl', %hcε', #Hrec, #Httl⟩ | #Hno)
     · have hkc : uint.Z c' < uint.Z cε := by
         have h1 := hcε'.1
         simp only [uint.Z, uint.nat] at h1 hlt ⊢; omega
-      imod (stampOkK_rec γk γs ((⊤ : CoPset) \ ↑promiseN) promoN_sub_promise c' cε τ τs γl' hkc) $$ Hpr Hs Hrec
+      imod (stampOkK_rec γk γs ((⊤ : CoPset) \ ↑promiseN) promoN_sub_promise c' cε τ τp γl' hkc) $$ Hpr Hs Hrec
         with %hτ
       ihave %ht := Httl $$ %t Ht
       imodintro
       ipureintro
       have hx : X ≤ τ + ((γk.lt.D + xs.t * 1000000000 : Int) : Rat) / (1 + Clock.rho) := by rw [ht]; exact hF
-      exact Rat.le_trans (lease.late_le_floor hx hτ hcε'.2) hE
+      exact Rat.le_trans (lease.late_le_floor hx (Rat.le_trans hτ hcε'.2.2) hcε'.2.1) hE
     · ihave %hf := Hno $$ %c' %hlt Hw
       exact hf.elim
 
