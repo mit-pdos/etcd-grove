@@ -63,7 +63,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-  [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
 
@@ -89,10 +89,11 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
   have hgetD : d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
     rw [List.getD_eq_getElem?_getD, hm]; rfl
   have hdd : c.dd = memberDataDir m.name := by rw [hcdd, hgetD]
+  rw [hdd]
   unfold Net.fsStartResG
   iintro Hfs
   icases Hfs with ⟨#Hos, -, Htree⟩
-  imod (compWalAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM
+  imod (Robust.compWalAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM
     (extLocal Fs.fsExt σ.world) Hσ.1 [memberDataDir m.name] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩)
     Hσ.2 (fun dd hdd => by
       rw [List.mem_singleton.1 hdd]
@@ -103,7 +104,7 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
   obtain ⟨hdR, hrne, hca, -, he, hs⟩ := hp
   icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
-  icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
+  icases Robust.compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   icases Hdd with ⟨-, Hsh, -, Hpath, Hcp, Hnm⟩
   ihave Hdr := dataRows_walA a hext _ (memberDataDir m.name) jd hn $$ [Hsh Hpath Hcp Hnm]
@@ -122,8 +123,7 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
     · iframe Hai Hak Htok
       ipureintro
       refine ⟨⟨?_, hrR⟩, hnoerr⟩
-      show a.dir = srvWalDirOf c.dd
-      rw [hdd]; exact hdir
+      exact hdir
     · simp only [walRestRep]
       iexact Hrc
   · iunfold RD0U
