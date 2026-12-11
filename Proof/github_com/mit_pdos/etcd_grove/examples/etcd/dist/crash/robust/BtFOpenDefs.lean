@@ -57,7 +57,7 @@ def btfFxR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs
     (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
   iprop(isDataStore dc cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFoR dc g d x ∗
     ⌜d.pend = none ∧ (d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D)⌝ ∗ R dc x d ∗
-    (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl.C dc g γnm γhw γds) ∗
+    (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl dc g γnm γhw γds) ∗
     ∃ γk : GName, dataPin g.γps γk)
 
 /-- Code's side after the snapshot step, at its row state, is the open's (touch-only and code's claims dropped). -/

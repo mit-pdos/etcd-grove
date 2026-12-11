@@ -70,7 +70,7 @@ theorem btfFxR_close (R : DataN → Ino × DirCl × DataSub × backend.Data → 
         osPathS dc.R dc.dd (DFrac.own 1) jd ∗ osCallPerm (callKey dc.R dc.dd) 1 ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x' ∗
         R dc x' { d with db := none } ∗
-        (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl.C dc g γnm γhw γds) ∗
+        (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl dc g γnm γhw γds) ∗
         (∃ γp : GName, dataPin g.γps γp) ⊢
       ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ btfFxR R dc cl g γt d' := by
   iintro ⟨#Hds, Ha, Hv, Hp, Hc, Hk, Hx, HR, Hmi, Hpin⟩
@@ -107,7 +107,7 @@ theorem hNoWal_noneR [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : Bt
       (w' = .none ∨ ∃ md, w' = .made md [] 0) →
       ic.2 = W64 0 →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
-      S.Pm X cl.C dc g γnm γhw γds ∗
+      S.Pm X cl dc g γnm γhw γds ∗
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
       bootFs.walPartK cfg a ∗ walRWF γw γk γhw γhw2 w' (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
@@ -154,7 +154,7 @@ theorem dataDiscardUpdF_holdsR (S : BtFData GF) (R : DataN → Fs.Ino × DirCl �
   simp only [hPm, hFx, btfDiscUpd]
   unfold btfFxR dataCodeFoR
   iintro #Hm %md Hnc ⟨#Hds, %x, ⟨Hγ, Hrest⟩, %hpd, HR, Hmi, Hpin⟩ HX
-  imod dataDiscardUpd_disc' X cl.C dc cl g γt γnm γhw γds d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
+  imod dataDiscardUpd_disc' X dc cl g γt γnm γhw γds d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -196,7 +196,7 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   iintro %Φ ⟨#Hpkg, #Hz, #Hws, #Hpm, Hwu, Hfx0⟩ HΦ
   ihave Hxe : iprop(⌜∃ γwf, X = compWalLife γwf g.γbn g.γpn g.γwt⌝) $$ []
   · iunfold memberInvX at Hpm
-    icases Hpm with ⟨%Cm, %id, %γwf, %γt', %γrl, %hX, -⟩
+    icases Hpm with ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, %hX, -⟩
     ipureintro; exact ⟨γwf, hX⟩
   icases Hxe with %hXe
   obtain ⟨γwf, hXe⟩ := hXe

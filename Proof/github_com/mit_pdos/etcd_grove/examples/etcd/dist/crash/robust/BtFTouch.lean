@@ -271,8 +271,8 @@ theorem btfFdX_intro (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
 open (`hOpen`). -/
 def dataOpenTok (cl : DataCl GF) (g : DataG) : IProp GF :=
   iprop(token g.γfo ∗
-    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
-    savedPredOwn g.γfout DFrac.discard cl.Out)
+    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
+    savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out))
 
 theorem dataMTouch_sub (x : Fs.Ino × DirCl × DataSub × backend.Data) : dataMTouch x = dataSubTouch x.2.2.1 := by
   obtain ⟨_, _, ms, _⟩ := x

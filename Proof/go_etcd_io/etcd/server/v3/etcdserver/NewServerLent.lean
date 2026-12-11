@@ -136,6 +136,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentSpec
 import Proof.FloatToInt
 
 @[expose] public section
@@ -359,118 +360,7 @@ theorem NewServer.wp_proofLent
     (hBSM : boot_storageM.law (GF := GF))
     (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG)) :
     -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
-    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
-      (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
-      (Φs : w64 → w64 → List w8 → GName → IProp GF)
-      (γn : NetNames GF) (dir : w64 → List GoString)
-      (γd : GName)
-      (m : lease.Mode)
-      -- (F7 step 2) the member's lessor name, the caller's
-      (γl : GName)
-      -- (#50 F7 S2, P-A1) the member's auth names, the caller's
-      (γa : auth.AuthNames)
-      -- (2026-11-27, restartN's first boots) the frame `bootstrap`'s contract borrows (`bootstrapContractF`)
-      (R : IProp GF)
-      -- (d4-hsc core) the lent start's abstract parameters (`NSLentKit`)
-      (K : NSLentKit GF),
-    ρ.rd.raft = ⟨γ, [], W64 0⟩ →
-    γ.rule = srvRule (W64 0) γ.boot →
-    (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
-    ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
-    ρ.rd.kv.log0 = [[], []] →
-    mvcc.batchLimitOk cfg.CompactionBatchLimit' →
-    v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
-    v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-    v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
-    E₀.Nx = srvApi.kvNx ρ.rd →
-    threadBound GF ≤ backend.rdPoolN →
-    receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
-    γ.boot.length ≤ 2 ^ 60 →
-    ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) → Φs ρ.ids.pfx = srvFloorFact E₀ →
-    (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
-      (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
-    netDirOk dir →
-    peerURLsDir dir id U.peer →
-    etcdURLsFit U.peer → etcdURLsFit U.client →
-    raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
-    cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
-    lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
-    bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
-    letI : MemStorReg GF := ⟨γ.reg⟩
-    {{ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
-        "Hγa" ∷ srvAuthNamesFresh γa ∗
-        -- (F7 step 2) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
-        "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
-        "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        "Htok" ∷ threadTok ∗
-        "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
-        "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-        "#Hboot" ∷ bootContractL K R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
-        "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
-        "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-        "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        -- (d4-hsc core) raft's boot token and the vacancy armed at the kit's arm (`compK` `.fresh`'s); raft's durable
-        -- state and the WAL's history are lent (`rnFreshLendK`), made from `bootstrap`'s extra post
-        "Hnboot" ∷ (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ nodeVacantA γ.cl id K.x) ∗
-        "Hlend" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), K.Qb i0 h ={⊤}=∗
-          rnFreshLendK γ id h K.x (fun _ => iprop(True)) (K.Qr h) (K.Qa h) ∗ K.Qk i0 h) ∗
-        "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
-        "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
-        "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
-        "#Hidk" ∷ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ "#HNZ0" ∷ idNoZero ρ.ids ∗
-        "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
-        "Hids" ∷ idShare ρ.ids ∗
-        "Hwtok" ∷ idWaitTok ρ.ids ∗
-        "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
-        "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
-        "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-        "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
-        "Hlw" ∷ srvLateFresh ρ ∗
-        "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
-        "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-        "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
-        -- (d4-hsc core, D5) the snapshot directory's law: from code's halves of the data directory's claims
-        -- (`bootOkK`'s crash-mode `HrDirs`) and what `bootstrap`'s extra post left after the lend (`K.Qk`: the
-        -- snapshot map, which the comp custody hands over at `bootstrap`'s pin step, `compX_takeSnapMap`),
-        -- `snapDir_init`'s inputs, the stop image's directory row `K.RD` and the rest `K.Qs`
-        "Hsdir" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
-          snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-          snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-          ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) ∗
-        "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
-        "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
-        "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
-        "#Hcci" ∷ context.isClosedchanInit }}
-      (App (Val (@! NewServer)) (Val #cfg))
-    {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
-        (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
-        ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-          ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-            (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
-            ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
-              γrn.wal.h = h ∧ γrn.walK.x = K.x⌝ ∗
-            -- (d4-hsc core) in place of the plain start's keep row (`srvKeepRowP`): the lender's take-back `K.Qa`
-            -- at the durability's names, what `bootstrap`'s extra post left after the lend, and the snapshot
-            -- directory's crash token (`snapDir_init`'s)
-            K.Qa h γrn.walK ∗ K.Qs i0 h ∗
-            (∃ γt : GName, snapDirKeep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt)) ∗
-            srvServeStock srv E ∗
-            srvWatchBuilt srv E ∗
-            srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
-              γrn b (W64 0)
-              (W64 0) bootKVOn N ∗
-            srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
-            srvServeBuilt srv E cfg ∗
-            srvSVRes srv E ∗
-            srvMonitorCfg srv cfg ∗
-            srvReadyCloser srv E ∗
-            srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
-            srvServeSlots γn τ ∗
-            lease.srvInv srv E m ∗
-            leaseTTLRowR srv γ.vs ∗
-            srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-            □ srvAuthStoreOn srv E.authMode E.RD ∗
-            srvStop.keepL srv cfg E γrn γk K.RD) }} := by
+    NewServer.specLent (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R Kl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb

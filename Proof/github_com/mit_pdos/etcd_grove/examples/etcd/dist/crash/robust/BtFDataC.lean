@@ -1,16 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
-**The data side's shared fields** (#92, the d4-hSC lead's plan of 2026-12-10; etcd-grove-d4 hSC helper btfs): the
-open's rows, frames and path rest that `btfDataC`'s parameter `BtFDataP` (`BtFInst.lean`) takes, and the laws on them
-that are the instance helper's: `hBEx` (`fileutil.Exist` of the backend path) and `hPath` (the record's path row).
+**The data side's `Exist` law** (#92, the d4-hSC lead's plan of 2026-12-10; etcd-grove-d4 hSC helper btfs): the open's
+rows `Exist` reads, inside `btfDataC`'s parameter `P.R` (`BtFInst.lean`), and `hBEx` (`fileutil.Exist` of the backend
+path) at `btfDataC`. The open's frames and `hPath` are bopen's (`BtFOpenC.lean`, wired in `BtFInst.lean`).
 - `btfRowsX dc x d` (inside `P.R`, at code's row state `x`): code's half of the snapshot directory's claim on `db` in `existHalf.law`'s form
   (`existHalfPre`), and the tie the open's answer needs: `db` naming nothing means the open's data `btfD0 d` is empty.
   The open's other inputs (the claim's other half and the update, the open token, the client's laws) are the open's
   helper's, beside it in `P.R`.
-- `btfQc0`/`btfQo0`/`btfQk`: `dataFirstOpen0`'s update output `dataFQu0` and frame `dataFQc0`, at the inode the open
-  names (`y.2`) and some row state `x` and directory `J`; the path rest is the open's witness `dataFOpenW` and its commit
-  invariant as the registry's handle (`bkHandle`), as `dataPathLaw0`'s `dataKeptK` at the restart. The open's helper
-  may revise them; `btfDataC_hPath` follows.
 
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
@@ -53,24 +49,6 @@ def btfRowsX (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : 
       (h.cur !! go!"db" = none → btfD0 d = ∅)⌝ ∗
     bootstrapBackend.existHalfPre (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h)
 
-/-- **The open's update output** (`btfDataC`'s `Qc0`): `dataFQu0` at the inode the outcome names. -/
-def btfQc0 (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (y : Option (Nat × Nat × Fs.Ino) × Fs.Ino) : IProp GF :=
-  iprop(∃ (x : Fs.Ino × DirCl × DataSub × backend.Data) (J : Fs.Ino), dataFQu0 dc cl g γt d x J y.2 (btfD0 d) y)
-
-/-- **The open's frame** (`btfDataC`'s `Qo0`): `dataFQc0` (the witness and code's half of the claim on the backend's
-name) at the inode the outcome names. -/
-def btfQo0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (y : Option (Nat × Nat × Fs.Ino) × Fs.Ino) : IProp GF :=
-  iprop(∃ (x : Fs.Ino × DirCl × DataSub × backend.Data) (J : Fs.Ino), dataFQc0 cfg dc cl g γt d x J y.2 (btfD0 d))
-
-/-- **The path law's rest** (`btfDataC`'s `Qk`): the open's witness and its commit invariant as the registry's handle
-at the open's token `g.γfo` (`dataKeptK`'s first-start twin). -/
-def btfQk (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (i0 : Fs.Ino) : IProp GF :=
-  iprop(∃ (x : Fs.Ino × DirCl × DataSub × backend.Data) (J : Fs.Ino),
-    dataFOpenW dc cl g γt d x J i0 (btfD0 d) ∗ bkHandle dc cl g (g.γfo, i0))
-
 end defs
 
 section laws
@@ -95,7 +73,7 @@ theorem btfDataC_hBEx (P : BtFDataP GF) (hEx : bootstrapBackend.existHalf.law (G
   dsimp only [btfDataC]
   unfold bootFirstG.backendExist.law
   rw [← hdd]
-  iintro %Φ ⟨#Hpkg, Hfx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hfx, HE⟩ HΦ
   iunfold btfFxR at Hfx
   icases Hfx with ⟨#Hds, %xr, Hc, %hp, HR, Hmi, Hpin⟩
   icases hR dc xr d $$ HR with ⟨Hx, Hback⟩
@@ -104,8 +82,9 @@ theorem btfDataC_hBEx (P : BtFDataP GF) (hEx : bootstrapBackend.existHalf.law (G
   wp_apply (hEx (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h) $$ [Hpre] as %x ⟨Hpre, %hx⟩
   · iframe Hpre
   iapply HΦ
-  isplitl [Hc Hback Hpre Hmi Hpin]
-  · iunfold btfFxR
+  isplitl [Hc Hback Hpre Hmi Hpin HE]
+  · iframe HE
+    iunfold btfFxR
     iframe Hds
     iexists xr
     iframe Hc Hmi Hpin
@@ -119,37 +98,6 @@ theorem btfDataC_hBEx (P : BtFDataP GF) (hEx : bootstrapBackend.existHalf.law (G
   ipureintro
   refine ⟨fun hf => ht.2.2.2 (hx hf (config.snapDirOf dc.dd) go!"db" rfl (by unfold NameOk; decide)),
     fun _ => hxb cfg dc cl g γt d⟩
-
-/-- **`hPath` at `btfDataC`** with `Qo0 := btfQo0`, `Qk := btfQk`: the record's path row `bPathQ … srvRowShare J` from
-the tag and code's half of the claim in the frame (`dataBPathQ`), the witness and the commit invariant (as `bkHandle`)
-beside it (`dataPathLaw0`'s first-start twin). -/
-theorem btfDataC_hPath (P : BtFDataP GF) (hQo : P.Qo0 = btfQo0) (hQk : P.Qk = btfQk) :
-    ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
-      ⊢ ∀ (d : DataAbs) (i0 : Fs.Ino), bootPathLaw cfg ((btfDataC P).Qo0 cfg dc cl g γt d) i0
-        ((btfDataC P).mf cfg dc cl g γt) ((btfDataC P).Qk cfg dc cl g γt d i0) := by
-  intro cfg dc cl g γt hdd
-  dsimp only [btfDataC]
-  rw [hQo, hQk]
-  iintro %d %i0
-  iunfold bootPathLaw
-  iintro !> %γB %P' %W %Pk Ho #Ht
-  simp only [btfMf, dataMd, BModeF.at, BMode.tagOf, openOutM, bootPathRow]
-  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
-  iunfold btfQo0 at Hq
-  icases Hq with ⟨%x, %J, Hq⟩
-  iunfold dataFQc0 at Hq
-  icases Hq with ⟨Hw, Hn⟩
-  imodintro
-  isplitl [Hn]
-  · iexists J
-    iapply dataBPathQ
-    iframe Ht Hn
-  iunfold btfQk
-  iexists x, J
-  iframe Hw
-  iunfold bkHandle
-  iexists γB, P', W γB, Pk γB, cl.IC, cl.Out, g.γfic, g.γfout
-  iexact Hci
 
 end laws
 

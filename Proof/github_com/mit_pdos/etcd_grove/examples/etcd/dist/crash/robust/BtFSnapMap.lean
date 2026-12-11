@@ -79,10 +79,10 @@ theorem compStore_notBornWG (a : WalA GF) (γw γk γhw γhw2 γnm γds γwf γb
 header): at the step that sets the snapshot directory's pin `g.γps` (both unset halves), `compX.unborn`'s
 `ghostMapAuth dc.γd 1 ∅` out, the pin set at `γk'` and its receipt in its place. -/
 theorem compX_takeSnapMapG (Cm : MemberCl) (id : w64) (dc : DataN) (g : DataG) (γrl : GName) (C : CoupleCtx)
-    (γwf γt γnm γhw γds : GName) (a : WalA GF) (γw γk γhw2 : GName) (tok : IProp GF) [Timeless tok] (w : WalAbs) (k : WalFresh)
+    (KBn KBs : IProp GF) (γwf γt γnm γhw γds : GName) (a : WalA GF) (γw γk γhw2 : GName) (tok : IProp GF) [Timeless tok] (w : WalAbs) (k : WalFresh)
     (hk : w.fresh? = some k) (γk' : GName) (E : CoPset) (hM : (↑memberN : CoPset) ⊆ E)
     (hW : (↑walStoreN : CoPset) ⊆ E \ ↑memberN) (hd : Cm.γ.snapLoc id = some dc.γd) :
-    ⊢ memberInvR (compX (GF := GF) Cm id dc g γrl) C γwf dc.γf γt γnm γhw γds -∗
+    ⊢ memberInvR (compX (GF := GF) Cm id dc g γrl) C KBn KBs γwf dc.γf γt γnm γhw γds -∗
       walStore (L := hG.goose_localGS) walStoreN γw (fun w0 => iprop(walRepR a γk γhw γhw2 γnm γds w0 ∗
           compWalLife γwf g.γbn g.γpn g.γwt w0)) tok -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ ghostVar γw (1 : Qp).half w -∗

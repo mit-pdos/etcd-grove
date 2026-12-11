@@ -49,6 +49,7 @@ public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 public import Proof.go_etcd_io.raft.v3.Base
 public import Perennial.Proof.sync
+public import Proof.github_com.prometheus.client_golang.prometheus.Metric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.CapPool
 public import Perennial.Proof.context.Base
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.wait
@@ -1086,8 +1087,22 @@ end go_etcd_io.etcd.server.v3.etcdserver.api.snap
 -- `OpenSnapshotBackend`, and, wal-link L2, the WAL storage of `storage.go`)
 namespace go_etcd_io.etcd.server.v3.storage
 
+/-- The storage package's facts (#89 step 9, 2026-12-10; `True` until then): what `NewBackendQuota`
+(`quota.go:75-124`) reads of the package variables of `quota.go`, which only the initializer writes:
+the gauge `quotaBackendBytes`, read-only, a fixed interface value whose `Set` returns
+(`prometheus.NewGauge`, `metric.gaugeSetSpec`); the strings `DefaultQuotaSize` and `maxQuotaSize`,
+read-only (`humanize.Bytes` of the constant quotas; their logs only print them); and
+`quotaLogOnce`, the zero `sync.Once` the initializer allocates, a `Once` whose action needs and
+gives nothing (`NewBackendQuota`'s log lines). -/
+abbrev quotaInit : IProp GF :=
+  iprop((∃ g : GoInterfaceOk, globalAddr quotaBackendBytes ↦□ GoInterface.ok g ∗
+      EtcdGrove.prometheus.metric.gaugeSetSpec g) ∗
+    (∃ s : GoString, globalAddr DefaultQuotaSize ↦□ s) ∗
+    (∃ s : GoString, globalAddr maxQuotaSize ↦□ s) ∗
+    sync.isOnce (globalAddr quotaLogOnce) iprop(True) iprop(True))
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init quotaInit
 instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage :=
   build_get_is_pkg_init_wf
 

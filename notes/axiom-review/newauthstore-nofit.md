@@ -1,5 +1,8 @@
 # `auth.NewAuthStore.wp_proof` without `authRecordsFit` (#89)
 
+**Retired (2026-12-10):** the axiom `auth.NewAuthStore.wp_proof` was deleted (dead: nothing used it; branch
+`nas-delete/2026-12-10`, coordinator-E #92 7591800611; ledger 2026-12-10).
+
 **Target.** The trust-boundary axiom `auth.NewAuthStore.wp_proof`
 (`Proof/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), its triple
 `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) as restated on
