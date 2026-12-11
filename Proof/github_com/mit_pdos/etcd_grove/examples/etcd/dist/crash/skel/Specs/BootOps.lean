@@ -108,6 +108,8 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   `schema/membership.go:171-178`) and the cluster's tie to `be` (`SetBackend`, `:588`), with the backend's exclusive
   rows the server needs, which G2's `dataU.serverRows.law` consumes (`backendU` keeps only the store's crash and
   `Close` pieces, for `dataHandover` and the error arms);
+* `cl`: the apply protocol's cluster the store's open is at (its certificate's `bootIcLaw cl`, the rows' `metaTMR cl`;
+  data D3-5', lead 2026-12-11): `bootstrapBackend`'s callee needs `srvTermPos` at exactly it;
 * `openCertU γd`: the opener's certificate law at the backend's fresh names (Task 2's Finding 1: `kbIcLaw … KB
   (fun _ S => ⌜bootStage S⌝)`, `InvBackend.lean:2217`), which `bootstrapBackend`'s open takes (`bootCert.law`);
 * `M`: the client mask, holding `memberUN`. -/
@@ -121,6 +123,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → IProp GF
   openCertU : GName → IProp GF
+  cl : Cluster
   M : CoPset
 
 end ifaces
@@ -231,7 +234,11 @@ in crash mode at the payload `bootStage`. Its premise `openCertU γd` is the ope
 given by `bootCert.law`, not by the store.
 The link `Lk` and row `Ir` the consistent index's invariant and the commit invariant are allocated at
 (`consInv … Lk`, `batchLockInv`'s `metaTMR … (Ir γB)`) are the caller's, chosen before the open (lead, 2026-12-11).
-The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. Error arm (lead, 2026-12-11,
+The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. The callee's own premises
+(data D3-5, lead 2026-12-11, option (a)): `bootCfgOk cfg`, the feature gate, `EtcdVerifyOff` and `srvTermPos` at the
+apply protocol's cluster, all persistent and held by the walk; and three later credits (data D3-7: the opened body's
+`dataDbOpened` holds `£ 1 ∗ £ 1` for its crash, and one opens the registry), which the walk takes from its pure steps
+before the call. Error arm (lead, 2026-12-11,
 data D3 finding, option (b)): at an existing backend the layer-1 spec has `err ≠ nil` from `schema.Validate`, whose spec
 says nothing of its error (Go returns nil at a boot-stage meta, `schema.go:35-43`, `:95-109`: an over-approximation,
 not strengthened since `storageVersion`'s writer is behind `monitorStorageVersion`'s axiom); `bootstrap` returns it
@@ -241,7 +248,8 @@ handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γd : GName) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreU γd ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
