@@ -61,15 +61,16 @@ backend's inode `i0` in the directory `J` and the applied index `ai`, `c0` raft'
 the store (`isDataStore`, born, the WAL store born), its roots; the client's halves of the abstract state and the view
 at `run true` at `(J, i0)` (what `dataLive_ren` opens); the take's ticket `dataTakeFree g x0` at a ceiling `x0` at most
 `max c0 ai` (proving-2 #92 7608450761: at an install `x0 < j`, from `ai < j`, server.go:1057, and `c0 < j`,
-`rnRestartOk_winAbove`); the store's snapshot directory, its images and removal facts the store's (`dataImgG`,
-`dataRmG`: what `dataLiveTake` takes and `storage.Release` removes under); the client's step and sync laws (what
+`rnRestartOk_winAbove`); the store's snapshot directory, its images at the client's certificate `cl.imgC` (the
+transport's `srvImageM`, P21, E #92 7608881033) and its removal facts the store's (`dataRmG`: what `dataLiveTake` takes
+and `storage.Release` removes under); the client's step and sync laws (what
 `dataLive_open` takes for the new open). -/
 def srvLiveTk (dd : GoString) (S : SrvData GF) (c0 : Nat) (i0 J : Fs.Ino) (ai : w64) : IProp GF :=
   iprop(⌜S.c.dd = dd ∧ Fs.RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
     Fs.osRoots (L := hG.goose_localGS) S.c.R ∗
     (∃ d : DataAbs, ghostVar S.g.γa (1 : Qp).half d) ∗ dataView S.g (.run true, J, i0) ∗
     (∃ x0 : Nat, dataTakeFree S.g x0 ∗ ⌜x0 ≤ max c0 (uint.nat ai)⌝) ∗
-    snapDirInvH (config.snapDirOf dd) S.c.γd (dataImgG S.c S.cl S.g) (dataRmG S.c S.g) ∗
+    snapDirInvH (config.snapDirOf dd) S.c.γd S.cl.imgC (dataRmG S.c S.g) ∗
     backend.kbStepI S.cl.KBc S.cl.IC ∗ backend.kbSyncI S.cl.KBc S.cl.Out)
 
 /-- **The ticket after the live take of the image `j`** (`dataLiveTake`'s output, `srvLiveTk`'s rows but the free
@@ -84,7 +85,7 @@ def srvLiveTaken (dd : GoString) (S : SrvData GF) (i0 J : Fs.Ino) (j : w64) (D :
     (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf dd) j) (1 : Qp).half js
       (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
     □ dataImgG S.c S.cl S.g j D ∗
-    snapDirInvH (config.snapDirOf dd) S.c.γd (dataImgG S.c S.cl S.g) (dataRmG S.c S.g) ∗
+    snapDirInvH (config.snapDirOf dd) S.c.γd S.cl.imgC (dataRmG S.c S.g) ∗
     backend.kbStepI S.cl.KBc S.cl.IC ∗ backend.kbSyncI S.cl.KBc S.cl.Out)
 
 /-- **`applySnapshot.specSnapM`'s crash post** (`srvSnapAppliedG` at the crash mode; see the file header): the swapped

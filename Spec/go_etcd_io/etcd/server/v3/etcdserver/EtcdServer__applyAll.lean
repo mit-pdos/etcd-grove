@@ -208,7 +208,7 @@ first part, recorded at the `Ready`'s receive in `rnBusyS`, carried by `rnApSnap
 store's snapshot directory by `dataLiveTake` (at the ticket's ceiling `x0 ≤ max commit0 g < i`), derives the image's
 facts from its certificate as the plain path does from `snapDir_take`'s, builds the client's payload at the image (the
 ticket's law), and calls `applySnapshot.specSnapM (some L)`. -/
-abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF)) : Prop :=
+abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop :=
   match lent with
   | none =>
       ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)

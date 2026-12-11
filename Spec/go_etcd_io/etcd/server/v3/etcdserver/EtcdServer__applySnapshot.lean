@@ -103,7 +103,7 @@ place of `snapHeld … D (monoNatAuthOwn γt 1 nt)` and `snapDirInvH … img (sn
 place of `bPath`; the client's payload at the image `S.cl.KBc D D`; the old backend's stop channels at the crash mode
 `srvStopChansM (some i0)`; post: `srvSnapAppliedCrash` (the new backend at the crash mode at its inode, the path's
 share, the ticket `srvLiveTk` back at the image's index) in place of `srvSnapAppliedM`. -/
-abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF)) : Prop :=
+abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) : Prop :=
   match lent with
   | none =>
       ∀
