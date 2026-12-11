@@ -316,9 +316,6 @@ structure DataG where
   /-- (H7-dataB, 2026-12-09, ledger "the first start's torn open lend") a first start's crash-mode open: its token (one open
   per first start, create or torn) -/
   γfo : GName
-  /-- (H7-dataB) the create open's saved certificate and output predicates (`dataMdG`, at `cl.IC`/`cl.Out`) -/
-  γfic : GName
-  γfout : GName
   /-- (D10, H7-D10e 2026-12-09, ledger "D10") **the open's tie constants** `(x, D0)`: the body's floor and the data at the
   open, in halves: one in the body's open arms, one in the payload (`dataKBTie`). A commit never steps it (the payload's
   step keeps its half); the body resets it where it holds both halves (an open's glue, `ren`'s take). (Replaces the torn
@@ -649,6 +646,46 @@ def dataICw (o : DataO) (IC : backend.Data → backend.Data → IProp GF) (Dn S 
 /-- (liveinst T3) **The mode's sync output**: retired, or the client's. -/
 def dataOutw (o : DataO) (Out : backend.Data → IProp GF) (D : backend.Data) : IProp GF :=
   iprop(dataRetired o ∨ Out D)
+
+/-- (#92 D28 (2), E #92 7610301042) **A first start's open's inputs**: the client's certificate and sync output at the
+open, and the names of their saved predicates. The caller allocates them at the open, once the run's names exist, as
+the restart's opens take theirs (`dataOpenIn`). Until D28 (2) they were the generation's `DataG.γfic`/`γfout`,
+allocated at the member's first boot (`dataBootF`), before any run: a certificate fixed there could not name the run
+its open serves. -/
+structure DataFO (GF : BundledGFunctors) where
+  IC : backend.Data → backend.Data → IProp GF
+  Out : backend.Data → IProp GF
+  gic : GName
+  gout : GName
+
+/-- (#92 D28 (2)) **The open's saved predicates** at the generation's open names `g.o`: the mode's certificate and
+sync output (`dataICw`, `dataOutw`) saved at `fo.gic`/`fo.gout`, discarded. -/
+def dataFOIn (g : DataG) (fo : DataFO GF) : IProp GF :=
+  iprop(savedPredOwn fo.gic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o fo.IC p.1 p.2) ∗
+    savedPredOwn fo.gout DFrac.discard (dataOutw g.o fo.Out))
+
+instance dataFOIn_persistent (g : DataG) (fo : DataFO GF) : Persistent (dataFOIn (GF := GF) g fo) := by
+  unfold dataFOIn; infer_instance
+
+/-- (#92 D28 (2)) **The open's saved predicates allocated** at a certificate and output. -/
+theorem dataFOIn_alloc (g : DataG) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) :
+    ⊢ |==> ∃ gic gout : GName, dataFOIn (GF := GF) g ⟨IC, Out, gic, gout⟩ := by
+  imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => dataICw g.o IC p.1 p.2) DFrac.discard
+    DFrac.valid_discard with ⟨%gic, #Hic⟩
+  imod saved_pred_alloc (GF := GF) (dataOutw g.o Out) DFrac.discard DFrac.valid_discard with ⟨%gout, #Hout⟩
+  imodintro
+  iexists gic, gout
+  iunfold dataFOIn
+  iframe Hic Hout
+
+/-- (#92 D28 (2)) `dataFOIn_alloc` with the inputs a variable (its certificate and output named by equations). -/
+theorem dataFOIn_allocV (g : DataG) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) :
+    ⊢ |==> ∃ fo : DataFO GF, ⌜fo.IC = IC ∧ fo.Out = Out⌝ ∗ dataFOIn (GF := GF) g fo := by
+  imod (dataFOIn_alloc (GF := GF) g IC Out) with ⟨%gic, %gout, #H⟩
+  imodintro
+  iexists ⟨IC, Out, gic, gout⟩
+  iframe H
+  ipureintro; exact ⟨rfl, rfl⟩
 
 /-- (D10) **The tie read against the body's half** `(x, D0)`: the payload's pair is above the body's floor `x`, and live
 if `D0` is. -/
@@ -2371,8 +2408,6 @@ names `.touch` of the data directory and of `member` (at the row state `x`; noth
 take (`hTD`, `hTM`). -/
 def dataCodeFxE (cl : DataCl GF) (g : DataG) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(osInv ∗ osAboveInv ∗ token g.γfo ∗
-    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
-    savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out) ∗
     WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗
     WalFs.tmpEnt (dataSubTouch x.2.2.1))
 

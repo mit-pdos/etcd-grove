@@ -314,6 +314,24 @@ theorem bootIcLaw_fresh (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF
   iunfold bootIcLaw at Hl0
   iapply Hl0
 
+/-- (#92 P27) `bootIcLaw_fresh` at the first start: from the law at the caller's row only (`bootIcLawAt … Ir'`). -/
+theorem bootIcLaw_freshAt (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data) (γA : ApplyNames)
+    (π : ApplyPhys) (gx : GName) (Ir' : BNames → IProp GF) (K : BNames → IProp GF) :
+    ⊢ □ (∀ i : Fs.Ino, bootIcLawAt cl P (md.at i) Ir') -∗
+      (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ mvcc.api.mvccW gx ∗
+        batchLockInv (γA.withPh (futPhys π γ)) (metaTMR cl (futPhys π γ) γ P (Ir' γ)) ∗ K γ) -∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ mvcc.api.mvccW gx ∗
+        batchLockInv (γA.withPh (futPhys π γ)) (metaTMR cl (futPhys π γ) γ P (Ir' γ)) ∗ K γ ∗
+        kbIcM P (fun _ => mvcc.api.mvccW gx)
+          (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB))) (md.at i0) γ) := by
+  iintro #Hl Hmk %i0 %γ Hin
+  imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
+  imodintro
+  iframe HW HPk HK
+  ihave Hl0 := Hl $$ %i0
+  iunfold bootIcLawAt at Hl0
+  iapply Hl0
+
 set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 100000 in
 /-- (B4-R R4, 2026-12-06, ledger "`bootstrapBackend.specRestartAtM`") **`bootstrapBackend`'s restart arm with the
@@ -1847,7 +1865,7 @@ theorem bootstrapBackend.wp_proof
       iframe Hfg Hhooks Hvoff Hzlg
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-      iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) mf D0 γ0 π0 gx Ir
+      iapply (bootIcLaw_freshAt cl (bootP (storage.openLimit cfg)) mf D0 γ0 π0 gx Ir
         (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir)) $$ HicL0 Hcreate
     (try wp_auto)
     ihave Hnew := backend.newPostKMIn_KM _ _ _ _ _ _ _ _ $$ Hnew

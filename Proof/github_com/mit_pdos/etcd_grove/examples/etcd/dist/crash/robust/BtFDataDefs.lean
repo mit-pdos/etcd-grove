@@ -254,16 +254,16 @@ theorem btfFx_pre (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl
   · simp only [btfD0, hD, Option.getD_some]; exact hp
 
 /-- (H7-data2 2026-12-09) **The data side's open mode** (`S.mf`, the no-WAL path's create open): `dataMd` at the store's
-certificate and output (`cl.IC`, `cl.Out`, saved at `g.γfic`/`g.γfout`) and the first start's open token `g.γfo`
+certificate and output at the open's inputs `fo` (#92 D28 (2), saved at `fo.gic`/`fo.gout`) and the first start's open token `g.γfo`
 (`DataFirstOpen.dataMdG`'s value, stated here over `DataRestartOpen.dataMd`, which this file imports). -/
 def btfMf (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (_dc : DataN) (cl : DataCl GF) (g : DataG)
-    (_γt : GName) : backend.BModeF HasLC.hasLC GF :=
-  dataMd g cl cl.IC cl.Out g.γfic g.γfout g.γfo
+    (_γt : GName) (fo : DataFO GF) : backend.BModeF HasLC.hasLC GF :=
+  dataMd g cl fo.IC fo.Out fo.gic fo.gout g.γfo
 
 /-- **`hmd`** at `btfMf`: the mode's tag is the opened inode. -/
 theorem btfMf_tagOf (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (i : Fs.Ino) : ((btfMf cfg dc cl g γt).at i).tagOf = some i :=
-  dataMd_tagOf g cl cl.IC cl.Out g.γfic g.γfout g.γfo i
+    (γt : GName) (fo : DataFO GF) (i : Fs.Ino) : ((btfMf cfg dc cl g γt fo).at i).tagOf = some i :=
+  dataMd_tagOf g cl fo.IC fo.Out fo.gic fo.gout g.γfo i
 
 local instance : Inhabited WalFresh := ⟨.none⟩
 local instance : Inhabited DbFresh := ⟨.absent⟩
