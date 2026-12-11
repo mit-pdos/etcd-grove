@@ -68,8 +68,8 @@ theorem srvStop.image_inputsL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.
 vacancy, its durable raft state `S` and the closed WAL's files holding `σ` (nothing purged, maybe torn: `walFilesRT`, at
 a WAL area in `dd`'s WAL directory, with the area's share), the storage registry's authority, the closed backend's inode
 with `Close`'s commit witness at its data `D` (`bClosedM … (some i0)`: the file is in the commit invariant's stopped
-side), code's share of the backend path's claim, the directory row `L.RD` and the install's ticket `L.Tk` (unopened, as
-the stop got it). Every row is one the stop holds; none is invented. -/
+side), code's share of the backend path's claim in the directory `J`, the install's ticket `L.Tk i0 J g` at the stop's ghost
+applied index `g` (unopened, as the stop got it), and the directory row `L.RD`. Every row is one the stop holds; none is invented. -/
 def srvStopLeft (L : SrvLent GF) (γr : ReadNames) (γrn : RNNames GF) (dd : GoString) : IProp GF :=
   iprop((∃ x, nodeVacantA γr.raft.raft.cl γrn.id x) ∗
     (∃ (S : RaftState) (σ : StorContents), raftState γr.raft.raft.cl γrn.id S ∗ ⌜StorageHoldsHF S σ⌝ ∗
@@ -77,9 +77,10 @@ def srvStopLeft (L : SrvLent GF) (γr : ReadNames) (γrn : RNNames GF) (dd : GoS
         (∃ qp, walAreaHeld a qp)) ∗
     (letI : MemStorReg GF := ⟨γr.raft.raft.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
-    (∃ (γB : backend.BNames) (i0 : Fs.Ino) (D : backend.Data) (J : Fs.Ino),
-      backend.bClosedM γB (some i0) D ∗ backend.bPathQ γB.db (config.backendPathOf dd) srvRowShare J) ∗
-    L.RD ∗ L.Tk)
+    (∃ (γB : backend.BNames) (i0 : Fs.Ino) (D : backend.Data) (J : Fs.Ino) (g : w64),
+      backend.bClosedM γB (some i0) D ∗ backend.bPathQ γB.db (config.backendPathOf dd) srvRowShare J ∗
+      L.Tk i0 J g) ∗
+    L.RD)
 
 end rows
 
@@ -175,9 +176,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvSnapOwnL at Hso
   icases Hso with ⟨%γm, %cm, -, -, -, Hsr⟩
   simp only [srvSnapResL]
-  icases Hsr with ⟨⟨%i0, Hsr⟩, HTk⟩
-  iunfold srvSnapResM at Hsr
-  icases Hsr with ⟨%d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -⟩
+  icases Hsr with ⟨%i0, %J, %d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -, HTk⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
   subst d2
   ihave HKV := (srvApplyKVM_C (AuthC.on γa) C.s B.E C.γw x sa).2 $$ HKV
@@ -312,14 +311,12 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hdd with ⟨#Hdd1, -⟩
   icombine Hdd1 Hdd2 gives %hddeq
   subst hddeq
-  iunfold srvBkPathM at Hpath
-  icases Hpath with ⟨%J, Hpath⟩
   imodintro
   iapply HΦ
   simp only [srvStopImgL]
   iunfold srvStopLeft
   rw [hρ, hγ]
-  iframe Hvac HRD HTk
+  iframe Hvac HRD
   isplitl [Hrst Hw Hwarea]
   · iexists S, σ
     iframe Hrst
@@ -330,8 +327,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     ipureintro; exact hwd
   isplitl [HM HMc]
   · iexists M; iframe HM HMc
-  iexists d.γB, i0, D, J
-  iframe Hcd Hpath
+  iexists d.γB, i0, D, J, ai
+  iframe Hcd Hpath HTk
 
 end proof
 
