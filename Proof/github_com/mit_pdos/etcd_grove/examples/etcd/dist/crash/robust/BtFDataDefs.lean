@@ -107,24 +107,17 @@ def btfFx (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g 
 
 /-- (D30, #92 7611183093) **Code's side after the snapshot step, at its row state `x`**: `dataCodeFx` without code's
 halves of the directories' claims (`dataRowC`: after the snapshot step they are `dataHalfKA`'s, `bootFirstG.snap.law`'s
-post) and at some share of the data directory's call permission (`dataHalfKA` holds another). -/
+post) and at some share of the data directory's call permission (`dataHalfKA` holds another). (#92 hSS, agreed with
+hss7, 2026-12-11) In place of `dataJsTouchOnly` (which the snapshot step's made row cannot give: its claim logs the
+mkdir's entries), a committed bound above the snapshot directory's claim (`dataSnapStepS`'s `osCommitLb n ∗ ⌜h.next ≤
+n⌝`), what the removal's no-unlink branch closes at (`dataCloseRm`). -/
 def dataCodeFx0 (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Fs.Ino), dataView g (.first, J, i0) ∗ Fs.osPathS c.R c.dd (DFrac.own 1) jd ∗
       (∃ q : Qp, Fs.osCallPerm (Fs.callKey c.R c.dd) q) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
-      ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
-
-/-- `dataCodeFx` splits into `dataCodeFx0` and code's halves of the claims (`dataRowC`). -/
-theorem dataCodeFx_x0 (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
-    dataCodeFx (GF := GF) c g d x ⊢ dataCodeFx0 (GF := GF) c g d x ∗ dataRowC x := by
-  unfold dataCodeFx dataCodeFx0
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr, Hrc⟩
-  iframe Hrc Ha
-  iexists jd, J, i0
-  iframe Hv Hp Hk Hr
-  isplitl [Hc]
-  · iexists 1; iexact Hc
-  ipureintro; exact ⟨hx.1, hx.2.1⟩
+      ⌜x.1 = jd⌝ ∗
+      (∃ n : Nat, Fs.osCommitLb n ∗ ⌜∀ (jm : Fs.Ino) (cm : DirCl) (J : Fs.Ino) (h : Fs.NamesH),
+        x.2.2.1 = some (jm, cm, some (J, h)) → h.next ≤ n⌝) ∗ ghostVar g.γdr (1 : Qp).half x)
 
 /-- ((P), H7-d11 2026-12-09) **The backend file's side after the snapshot step** (`S.Fx0`): the store, code's side at
 `first` at its row state `x` (`dataCodeFx`), nothing pending, the row past `member/snap`'s creation, and code's rows
@@ -1639,7 +1632,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   icases hRm dc x d jm cm J h hx $$ HR0 with ⟨%dq, %qc, %hf, #Hos, #Hsi, HpJ, Hperm, Hn, Hback⟩
   obtain ⟨hfit, hdbf⟩ := hf
   iunfold dataCodeFx0 at Hcx
-  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx⟩
+  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, ⟨%nb, Hnb, %hnb⟩, Hx⟩
   icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γhw2 γnm γds γtw hadir hwd $$ Hwu
     with ⟨%w, Hw, %hwk, HwBack⟩
   obtain ⟨k, hk, hnp⟩ : ∃ k : WalFresh, w.fresh? = some k ∧ ∀ md, k ≠ .pending md := by
@@ -1663,15 +1656,13 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · rw [hdb] at hi'; cases hi'
     iintro Hnc
     imod osNames_histCoh dc.R J (.only [go!"db"]) _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh⟩
-    imod osCommitLb_zero with #H0
-    have hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h.ents → y < 0 → K y) →
+    have hbn : h.next ≤ nb := hnb jm cm J h hx
+    have hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h.ents → y < nb → K y) →
         h.valAfter J K go!"db" = none := by
-      intro K _
-      rw [valAfter_congr_writesO h J K (fun _ => True) go!"db"
-        (fun xe hxe hw => (hxj.1 jm cm J h hx xe hxe go!"db" (by decide) hw).elim),
-        hcoh.2 _ (fun _ _ => trivial) _ hmem, hdb]
-    imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt d x jm cm J J0 i0 h 0 a γw γk γhw γhw2 γnm γds γtw w k
-      γp hx hk hnp hnone $$ Hpm Hpin Hds Hws Hnc Ha Hv Hx H0 Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
+      intro K hK
+      rw [hcoh.2 K (fun xe hxe => hK xe.1 xe.2.1 xe.2.2 hxe (Nat.lt_of_lt_of_le (hcoh.1 xe hxe) hbn)) _ hmem, hdb]
+    imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt d x jm cm J J0 i0 h nb a γw γk γhw γhw2 γnm γds γtw w k
+      γp hx hk hnp hnone $$ Hpm Hpin Hds Hws Hnc Ha Hv Hx Hnb Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
     rw [noRm_eq hpn]
     ihave HR := Hback $$ %h %hdb HpJ Hperm Hn
     imodintro
@@ -1685,7 +1676,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · iapply HwBack; iexact Hw
     isplitr
     · iexact Hshot
-    iapply btfFx_close R dc cl g γt d jd J0 i0 (x.1, x.2.1, x.2.2.1, (∅ : backend.Data)) hpn hxj.2
+    iapply btfFx_close R dc cl g γt d jd J0 i0 (x.1, x.2.1, x.2.2.1, (∅ : backend.Data)) hpn hxj
     isplitr
     · iexact Hds
     isplitl [Ha]
@@ -1742,7 +1733,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     isplitr
     · iexact Hshot
     iapply btfFx_close R dc cl g γt d jd J0 i0
-      (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), (∅ : backend.Data)) hpn hxj.2
+      (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), (∅ : backend.Data)) hpn hxj
     isplitr
     · iexact Hds
     isplitl [Ha]

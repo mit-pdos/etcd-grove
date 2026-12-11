@@ -425,7 +425,7 @@ theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (Fa : IProp GF) (hdd : c.dd = cfg.DataDir') :
     bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdT c cl g γt d) Fa
-      iprop(dataFsnM c cl g γt d ∗ dataOpenTok cl g) := by
+      iprop(dataFsnM c cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) := by
   intro lg
   iintro %Φ ⟨#Hpkg, #Hlg, HFa, HF⟩ HΦ
   iunfold btfFdT at HF
@@ -450,7 +450,7 @@ theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; exact Heq
     iunfold dataOpenTok
-    iframe Hfo
+    iframe Hfo Hos Hab
 
 /-- `touchD.law` along an equivalence of its resource. -/
 theorem bootFirstG.touchD.iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F1 F0' F1' : IProp GF)
@@ -517,8 +517,8 @@ theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P :
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hFd' : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
       iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
-      P.Fsn cfg dc cl g γt d) :
+    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗
+      E cfg dc cl g γt d ⊢ P.Fsn cfg dc cl g γt d) :
     ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd' cfg dc cl g γt d) (compLeftAK a dc.dd)
         ((btfDataC P).Fsn cfg dc cl g γt d) := by
@@ -527,7 +527,7 @@ theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P :
   refine bootFirstG.touchM.conseq cfg _
     iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) _
     iprop(compLeftAK a dc.dd ∗ E cfg dc cl g γt d) _
-    iprop(dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ?_ ?_
+    iprop(dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ?_ ?_
     (btfTouchM_holds hT cfg dc cl g γt d _ hdd)
   · iintro ⟨Ha, HF, HE⟩
     iframe Ha HF HE

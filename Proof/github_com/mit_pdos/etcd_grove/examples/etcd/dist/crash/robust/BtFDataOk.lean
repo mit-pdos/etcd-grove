@@ -22,6 +22,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFTouch
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFDataC
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataSnapLend
 
 @[expose] public section
 
@@ -57,8 +58,8 @@ theorem btfDataC_ok (P : BtFDataP GF)
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
     (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
     (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d = iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
-      P.Fsn cfg dc cl g γt d)
+    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗
+      E cfg dc cl g γt d ⊢ P.Fsn cfg dc cl g γt d)
     (hRX : ∀ dc x d, P.R dc x d ⊢ btfRowsX dc x d ∗ (btfRowsX dc x d -∗ P.R dc x d))
     (hRR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d)
     (hK : btfKeepR.law P.R0 P.R)
@@ -127,6 +128,157 @@ theorem btfRowsC_X (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data)
   iframe Hp' Hf
   ipureintro; exact hx'
 
+private theorem ss_subDiff {A E M : CoPset} (h1 : A ⊆ E) (h2 : ∀ p, p ∈ A → p ∈ M → False) : A ⊆ E \ M := by
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨h1 p hp, fun hm => h2 p hp hm⟩
+
+private theorem ss_nrootDisj (a b : String) (h : a ≠ b) :
+    ∀ p, p ∈ (↑(nroot.@a) : CoPset) → p ∈ (↑(nroot.@b) : CoPset) → False :=
+  fun p h1 h2 => ndot_ne_disjoint nroot h p ⟨h1, h2⟩
+
+private theorem ss_memberN : (↑memberN : CoPset) ⊆ ((⊤ : CoPset) \ ↑dataN) \ ↑dataHN :=
+  ss_subDiff (ss_subDiff CoPset.subseteq_top (ss_nrootDisj "etcdMemberPhase" "robustData" (by decide)))
+    (ss_nrootDisj "etcdMemberPhase" "robustDataH" (by decide))
+
+private theorem ss_walStoreN : (↑walStoreN : CoPset) ⊆ (((⊤ : CoPset) \ ↑dataN) \ ↑dataHN) \ ↑memberN :=
+  ss_subDiff (ss_subDiff (ss_subDiff CoPset.subseteq_top (ss_nrootDisj "robustWalStore" "robustData" (by decide)))
+    (ss_nrootDisj "robustWalStore" "robustDataH" (by decide)))
+    (ss_nrootDisj "robustWalStore" "etcdMemberPhase" (by decide))
+
+open Fs in
+/-- (#92 hSS, etcd-grove-d4 hSC helper btfs3, 2026-12-11) **`hSS` at the real data store** (`BtFData.ok.hSS` at
+`btfDataC P`), over hss7's `dataSnapStepS_fsnM` (`DataSnapLend.lean`): at `Fsn` the touches' output (`dataFsnM`, the
+first open's token, the file system's invariants) beside a rest `E`, which gives, with the token, `d.pend = none`, the
+data directory's fit and the open's inputs `btfOpenE` (the open's resources: P15, held for E; until then `E` is a
+parameter). The snapshot map comes out of the member invariant at the pin's step (`compX_takeSnapMapG`, with the
+member's fact `memberInvXs`, the WAL store and code's half of its state at a fresh phase, which `walRWF` gives and
+takes back), and code's side after the return is `btfFx0`'s at the made row `x'`: `dataCodeFx0` with the committed
+bound over the snapshot directory's claim, and the concrete rows `btfRowsC` (`Exist`'s claim on `db`, which names
+nothing; the open's data `∅` by the body's tie `d.db.getD ∅ = ∅ ∨ d.pend = some ∅`; the claim's coherence, read off the
+store's shared invariant, and its `db` writes below the bound). The rest `Fr` is the snapshot directory's invariant. -/
+theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+    (P : BtFDataP GF)
+    (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
+    (hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
+      iprop((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗ E cfg dc cl g γt d))
+    (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
+      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ btfOpenE cfg cl g)
+    (hR0 : P.R0 = btfRowsC)
+    (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
+      P.Fr cfg dc cl g γt) :
+    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (w : WalAbs)
+      (d : DataAbs), dc.dd = cfg.DataDir' →
+      bootFirstG.snap.law cfg
+        iprop((btfDataC P).Fsn cfg dc cl g γt d ∗ (btfDataC P).Pm X cl dc g γnm γhw γds ∗
+          walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
+            (token γtw) ∗
+          walRWF γw γk γhw γhw2 w none)
+        iprop((btfDataC P).Fx0 cfg dc cl g γt d ∗ walRWF γw γk γhw γhw2 w none)
+        iprop((btfDataC P).Fr cfg dc cl g γt) := by
+  haveI := hnf
+  intro cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw w d hdd
+  simp only [btfDataC, hFsnE, hR0]
+  iintro %Φ ⟨#Hpkg, #Hzl, ⟨⟨HF, Htok, #Hos, #Hab⟩, HE⟩, #Hpm, #Hws, Hrw⟩ HΦ
+  ihave HE := hE cfg dc cl g γt d $$ [Htok HE]
+  · iframe Htok HE
+  icases HE with ⟨%hpe, HoE⟩
+  obtain ⟨hpn, hfit⟩ := hpe
+  iunfold memberInvXs at Hpm
+  icases Hpm with ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, %hXs, #Hmi⟩
+  obtain ⟨hX, hsl⟩ := hXs
+  subst hX
+  iunfold walRWF at Hrw
+  icases Hrw with ⟨Hγw, Hh1, Hh2, %hkf, Hk⟩
+  obtain ⟨kf, hkf⟩ := hkf
+  iunfold dataFsnM at HF
+  icases HF with ⟨#Hds, %x, Hc, %hx⟩
+  ihave #Hsi : iprop(osSharedInv dc.R) $$ []
+  · iunfold isDataStore at Hds
+    icases Hds with ⟨-, Hdh⟩
+    iunfold dataH at Hdh
+    icases Hdh with ⟨Hsi, -⟩
+    iexact Hsi
+  iapply wp_fupd
+  wp_apply (dataSnapStepS_fsnM hBS cfg dc cl g γt d (ghostVar γw (1 : Qp).half w) hdd hfit) $$ [Hc Hγw]
+  · iframe Hpkg Hzl Hos Hab
+    isplitl [Hc]
+    · iunfold dataFsnM
+      iframe Hds
+      iexists x
+      iframe Hc
+      ipureintro; exact hx
+    iintro %γk' Hnc Hn1 Hn2
+    imod (compX_takeSnapMapG Cm id dc g γrl cl.C cl.KBnone KBs γwf γt' γnm γhw γds a γw γk γhw2 (token γtw) w kf hkf
+        γk' _ ss_memberN ss_walStoreN hsl) $$ Hmi Hws Hnc Hγw Hn1 Hn2 with ⟨Hnc, Hγw, Hpin, Hmap⟩
+    imodintro
+    iframe Hnc Hγw Hpin Hmap
+  iintro %ss ⟨Hss, Hhalf, Hγw, %γk', Hpin, Hsdi, Ha, Hγk, %jd, %Jv, %iv, Hv, HpD, HcD, %x', Hdr, %jm, %cm, %J, %h,
+    %hx', ⟨%n, #Hlb, %hn⟩, HpJ, HcJ, Hn⟩
+  obtain ⟨hxj, hxs, hdb, hgone⟩ := hx'
+  imod osNames_histCoh dc.R J (.only [go!"db"]) _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh⟩
+  have hmem : (NameSet.only [go!"db"]).Mem go!"db" := by simp [NameSet.Mem]
+  imodintro
+  iapply HΦ
+  iframe Hss Hhalf
+  isplitr [Hsdi]
+  rotate_left
+  · iapply hFr; iexact Hsdi
+  isplitr [Hγw Hh1 Hh2 Hk]
+  rotate_left
+  · iunfold walRWF
+    iframe Hγw Hh1 Hh2 Hk
+    ipureintro; exact ⟨kf, hkf⟩
+  iframe HoE
+  iunfold btfFx0
+  iframe Hds
+  iexists x'
+  isplitl [Ha Hγk Hv HpD HcD Hdr]
+  · iunfold dataCodeFx0
+    iframe Ha
+    iexists jd, Jv, iv
+    iframe Hv HpD HcD Hγk Hdr
+    isplitr
+    · ipureintro; exact hxj
+    iexists n
+    iframe Hlb
+    ipureintro
+    intro jm' cm' J' h' hx''
+    have he : (some (jm, cm, some (J, h)) : DataSub) = some (jm', cm', some (J', h')) := hxs.symm.trans hx''
+    simp only [Option.some.injEq, Prod.mk.injEq] at he
+    obtain ⟨-, -, -, rfl⟩ := he
+    exact hn
+  isplitr
+  · ipureintro; exact ⟨hpn, jm, cm, J, h, hxs⟩
+  isplitl [HpJ HcJ Hn]
+  · iunfold btfRowsC
+    iexists jm, cm, J, h
+    isplitr
+    · ipureintro
+      refine ⟨hxs, hfit, .inl hdb, fun _ => ?_⟩
+      unfold btfD0
+      rcases hgone with h0 | h0
+      · exact h0
+      · rw [hpn] at h0; cases h0
+    isplitl [HpJ HcJ Hn]
+    · simp only [bootstrapBackend.existHalfPre, backend.onFs_eq]
+      icases HcJ with ⟨%qc, HcJ⟩
+      iexists dc.R, config.snapDirOf dc.dd, go!"db", DFrac.discard, qc
+      iframe Hos Hsi HpJ HcJ Hn
+      ipureintro
+      exact ⟨bootSnap.backendPathOf_child _, bootSnap.nameOk_db, hmem, config.pathFits_backendPathOf hfit,
+        fun J' h' => by rw [hdb] at h'; cases h'⟩
+    · imodintro
+      iunfold dataFPn
+      isplitr
+      · ipureintro; exact hcoh
+      iexists n
+      iframe Hlb
+      ipureintro
+      exact fun xe hxe _ => Nat.lt_of_lt_of_le (hcoh.1 xe hxe) hn
+  iexists γk'
+  iexact Hpin
+
 /-- **`BtFData.ok` at the concrete rows** (`P.R0 = P.R = btfRowsC`, `P.xb` trivial): `btfDataC_ok` with the rows'
 hypotheses discharged. -/
 theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRowsC)
@@ -136,24 +288,20 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
     (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
     (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d = iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
-      P.Fsn cfg dc cl g γt d)
+(hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
+      iprop((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗ E cfg dc cl g γt d))
     (hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
       ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
           iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
         isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ (btfDataC P).Fd cfg dc cl g γt d)
-    (hSS : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (w : WalAbs)
-      (d : DataAbs), dc.dd = cfg.DataDir' →
-      bootFirstG.snap.law cfg
-        iprop((btfDataC P).Fsn cfg dc cl g γt d ∗ (btfDataC P).Pm X cl dc g γnm γhw γds ∗
-          walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
-            (token γtw) ∗
-          walRWF γw γk γhw γhw2 w none)
-        iprop((btfDataC P).Fx0 cfg dc cl g γt d ∗ walRWF γw γk γhw γhw2 w none)
-        iprop((btfDataC P).Fr cfg dc cl g γt)) :
+    (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+    (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
+      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ btfOpenE cfg cl g)
+    (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
+      P.Fr cfg dc cl g γt) :
     BtFData.ok (btfDataC P) :=
-  btfDataC_ok P E hT hEx hFdE hFdT hFsn (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
-    (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb hFd hSS
+  btfDataC_ok P E hT hEx hFdE hFdT (fun cfg dc cl g γt d => (hFsnE cfg dc cl g γt d).symm ▸ .rfl) (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
+    (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb hFd (btfDataC_hSS hnf hBS P E hFsnE hE hR0 hFr)
 
 end ok
 
