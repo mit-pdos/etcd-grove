@@ -47,6 +47,7 @@ def srvLentOf (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) : SrvLent GF
   Tk := srvLiveTkS s S c0
   Mem := fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ SrvLentAt (srvLiveTkS s S c0) (dataRmG S.c S.g) s γr nid c0 S
   Rm := dataRmG S.c S.g
+  Sv := dbIdxLb S.c.γix
 
 theorem srvLentOf_tie (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) :
     SrvLent.Tie (srvLentOf RD S c0 s) := by

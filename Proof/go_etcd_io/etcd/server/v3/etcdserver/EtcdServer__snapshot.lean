@@ -121,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt rt Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Sv Rt rt Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
@@ -340,12 +340,17 @@ theorem EtcdServer.snapshot.wp_proof
     obtain ⟨tc, Hmeta⟩ := Hmeta
     ihave #Hrms' := Hrms
     iunfold srvRmSup at Hrms'
-    imod Hrms' $$ [] HRt with ⟨HRt, #Hrmf⟩
+    -- (P15 (b) (A)) the supply is a crash-token update: run it before the next step
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod Hrms' $$ [] HRt Hnc with ⟨Hnc, HRt, -, #Hrmf⟩
     · iunfold srvKVSyncedAt
       iexists B, Dc, ciEff γ st.k, tc
       isplitr
       · ipureintro; exact ⟨HtieB0, Hmeta, Hci⟩
       rw [← mvcc.api.etcdStorage_synced]; iexact Hsync
+    imodintro
+    isplitl [Hnc]; · iexact Hnc
     (try wp_auto)
     -- `CreateSnapshot(ep.appliedi, ep.confState, nil)`
     iunfold epConfState at Hcs

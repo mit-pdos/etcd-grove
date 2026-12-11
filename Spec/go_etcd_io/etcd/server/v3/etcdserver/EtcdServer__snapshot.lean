@@ -62,7 +62,7 @@ abbrev EtcdServer.snapshot.spec : Prop :=
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (sl : w64) (γp : WTNames) (ua : GoInterface) (q : Qp)
-    (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
+    (γn : RNNames GF) (Rm Sv : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
   -- (wal-link L3, 2026-11-19: until then `storage.releaseOk`) the snapshot directory's reads not failing
   -- (`snapOpensOk`, whose `dirReadOk` covers `Release`)
   loopOk γ st ai → uint.Z ai ≤ uint.Z (ciEff γ st.k) → storage.snapOpensOk →
@@ -82,7 +82,7 @@ abbrev EtcdServer.snapshot.spec : Prop :=
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
       -- supplied after the commit, the supply's resource `Rt`
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Sv Rt ∗
       -- (2026-10-31) `ep.confState` the voters', the entry at `ai` frozen at `at'`
       epCsCfg γr cs ∗ srvFrozenTerm γs ai at' ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗

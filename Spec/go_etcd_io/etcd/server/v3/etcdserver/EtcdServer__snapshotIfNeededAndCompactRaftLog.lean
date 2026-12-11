@@ -43,7 +43,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
     (TM : MetaCI → IProp GF) (ρ : ReqNames)
-    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
+    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm Sv : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
   loopOk γ st ai →
   -- (2026-10-30, the repair: snapshots allowed) what `snapshot` takes (its spec, lean's
   -- `specFull`): the consistent index past `ai`, `Release` not failing
@@ -64,7 +64,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       isServerM s γ ci TM E ρ γr ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`'s directory at the removal facts `Rm`, supplied
       -- after the commit (`srvRmSup`), the supply's resource `Rt` given back
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Sv Rt ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvSnapStor ms γs γr nk ai at' ∗
       isServerApplyAll s γr ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvSnapState s ep ms γs ai (W64 0) ∗
       srvSnapFrozen γs (uint.nat ai) ∗

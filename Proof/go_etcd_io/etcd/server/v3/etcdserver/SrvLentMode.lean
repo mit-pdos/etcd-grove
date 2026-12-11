@@ -34,6 +34,9 @@ structure SrvLent (GF : BundledGFunctors) where
   Mem : Loc → ReadNames → w64 → Nat → Prop
   /-- The snapshot directory's removal facts (`srvSnapROL`'s `Rm`; at the member the data store's `dataRmG`, P17). -/
   Rm : w64 → IProp GF
+  /-- (P15 (b) (D), E #92 7616738695) What the floor raise at the durable commit gives beyond the removal facts, at the applied index (at
+  the member the store's `dbIdxLb S.c.γix`, the lent `SaveSnap`'s). -/
+  Sv : w64 → IProp GF
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} (L : SrvLent GF) : Prop :=

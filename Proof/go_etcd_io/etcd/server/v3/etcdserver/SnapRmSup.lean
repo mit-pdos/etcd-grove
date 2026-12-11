@@ -10,8 +10,8 @@ store's, raised at the durable commit.
 * `srvSnapDirR s Rm`: `srvSnapDir`'s rows with the snapshot directory's removal facts `Rm` exposed (no counter);
 * `srvKVSyncedAt E ai`: what the snapshot's commit gives: the synced data `D` of the server's current backend `B`
   (`bSynced B.γB D`, `E.BkTie = srvBkTie B`) storing a consistent index `k` at least `ai` (`metaIs D (k, t)`);
-* `srvRmSup E ai Rm Rt`: the supply, persistent: from the witness and the caller's resource `Rt` (given back), the
-  removal facts below `ai` (persistent). A plain start's at `Rt := True` from its own counter (`srvSnapDir_sup`); a lent
+* `srvRmSup E ai Rm Sv Rt`: the supply, persistent: from the witness and the caller's resource `Rt` (given back), by a
+  crash-token update (`|NC={⊤}=>`), the removal facts below `ai` (persistent) and `Sv ai` (P15 (b) (A), (D)). A plain start's at `Rt := True` from its own counter (`srvSnapDir_sup`); a lent
   start's at its ticket, from the store's floor raise.
 
 Defs tier.
@@ -63,19 +63,23 @@ instance srvKVSyncedAt_persistent (E : apply.AEnv GF) (ai : w64) :
     Persistent (srvKVSyncedAt (GF := GF) E ai) := by
   unfold srvKVSyncedAt; infer_instance
 
-/-- **The removal facts' supply** (persistent; see the file header). -/
-def srvRmSup (E : apply.AEnv GF) (ai : w64) (Rm : w64 → IProp GF) (Rt : IProp GF) : IProp GF :=
-  iprop(□ (srvKVSyncedAt E ai -∗ Rt ={⊤}=∗ Rt ∗ □ ∀ j : w64, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm j))
+/-- **The removal facts' supply** (persistent; see the file header). A crash-token update (P15 (b) (A), E #92
+7616738695: the store's floor raise opens invariants whose crashed arms only `notCrashed` refutes), also giving `Sv ai`
+(P15 (b) (D): at a lent start the store's `dbIdxLb`, the lent `SaveSnap`'s). -/
+def srvRmSup (E : apply.AEnv GF) (ai : w64) (Rm : w64 → IProp GF) (Sv : w64 → IProp GF) (Rt : IProp GF) :
+    IProp GF :=
+  iprop(□ (srvKVSyncedAt E ai -∗ Rt -∗
+    |NC={⊤}=> Rt ∗ Sv ai ∗ □ ∀ j : w64, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm j))
 
-instance srvRmSup_persistent (E : apply.AEnv GF) (ai : w64) (Rm : w64 → IProp GF) (Rt : IProp GF) :
-    Persistent (srvRmSup (GF := GF) E ai Rm Rt) := by
+instance srvRmSup_persistent (E : apply.AEnv GF) (ai : w64) (Rm Sv : w64 → IProp GF) (Rt : IProp GF) :
+    Persistent (srvRmSup (GF := GF) E ai Rm Sv Rt) := by
   unfold srvRmSup; infer_instance
 
 /-- **A plain start's supply**: the server's removal counter past `ai` gives the facts below `ai` at once (`Rt :=
-True`, the witness unused). -/
+True`, `Sv := True`, the witness unused). -/
 theorem srvSnapDir_sup (s : Loc) (γm : GName) (E : apply.AEnv GF) (ai : w64) :
     srvSnapDir (GF := GF) s γm ∗ monoNatLbOwn γm (uint.nat ai) ⊢
-      ∃ Rm : w64 → IProp GF, srvSnapDirR s Rm ∗ srvRmSup E ai Rm iprop(True) := by
+      ∃ Rm : w64 → IProp GF, srvSnapDirR s Rm ∗ srvRmSup E ai Rm (fun _ => iprop(True)) iprop(True) := by
   iintro ⟨#Hsd, #Hlb⟩
   iunfold srvSnapDir at Hsd
   icases Hsd with ⟨%stp, %ss, %sd, %γd, %img, %Rm, #Hws, #Hstf, #Hss, #Hinv, #Hrm⟩
@@ -85,7 +89,9 @@ theorem srvSnapDir_sup (s : Loc) (γm : GName) (E : apply.AEnv GF) (ai : w64) :
     iexists stp, ss, sd, γd, img
     iframe Hws Hstf Hss Hinv
   iunfold srvRmSup
-  iintro !> - - !>
+  iintro !> - -
+  iapply ncfupd_ret
+  isplitr; · itrivial
   isplitr; · itrivial
   iintro !> %j %hj
   iapply Hrm

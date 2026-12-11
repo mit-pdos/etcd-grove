@@ -3,7 +3,7 @@
 **The snapshot trigger's resources past a batch, at the start mode** (d4-hSC lentstart, 2026-12-11; ledger "d4-hSC
 lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry"): what
 `applyAll.specBatch lent`'s proof hands `snapshotIfNeededAndCompactRaftLog.specBatch` (`Release`'s directory at removal
-facts `Rm`, the supply `srvRmSup` of the facts below the applied index `ai'` and its resource `Rt`), and the rows at the
+facts `Rm`, the supply `srvRmSup` of the facts below the applied index `ai'`, with what it gives beside them `Sv`, and its resource `Rt`), and the rows at the
 new ghost index `g'` once `Rt` is back (`srvSnapOwnL_snap`):
 
 * at `none`, the server's removal counter raised to `ai'` (`snapRm_raise`), the facts from it at once (`srvSnapDir_sup`,
@@ -44,7 +44,7 @@ consistent index at least `ai`, the backend's rows with the ticket at an index `
 def SrvLent.rmOpt : Option (SrvLent GF) → Prop
   | none => True
   | some L => ∀ (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (a ai : w64), uint.Z ai ≤ uint.Z a →
-      ⊢ srvRmSup E ai L.Rm (srvSnapResL (some L) s E γA cl a)
+      ⊢ srvRmSup E ai L.Rm L.Sv (srvSnapResL (some L) s E γA cl a)
 
 /-- `Release`'s directory from the snapshot path's bundle at removal facts `Rm` (`srvSnapDir_of_RO` at `srvSnapROL`). -/
 theorem srvSnapDirR_of_ROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -64,8 +64,8 @@ resource `Rt` and the supply of the facts below `ai'` over it, and the rows at `
 theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (hrm : SrvLent.rmOpt lent)
     (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (g g' ai' : w64) (h : uint.Z g ≤ uint.Z g')
     (hag : uint.Z ai' ≤ uint.Z g') :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA g ⊢ |==> ∃ (Rm : w64 → IProp GF) (Rt : IProp GF),
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt ∗ (Rt -∗ srvSnapOwnL lent s ci E γr γA g') := by
+    srvSnapOwnL (GF := GF) lent s ci E γr γA g ⊢ |==> ∃ (Rm Sv : w64 → IProp GF) (Rt : IProp GF),
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Sv Rt ∗ (Rt -∗ srvSnapOwnL lent s ci E γr γA g') := by
   iintro H
   ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h $$ H
   cases lent with
@@ -77,7 +77,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     ihave ⟨%Rm, #HsdR, #HrmS⟩ := srvSnapDir_sup s γm E ai' $$ [Hsdir Hrmlb]
     · iframe Hsdir Hrmlb
     imodintro
-    iexists Rm, iprop(True)
+    iexists Rm, (fun _ => iprop(True)), iprop(True)
     isplitr; · iexact HsdR
     isplitr; · itrivial
     isplitr; · iexact HrmS
@@ -91,7 +91,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
     ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag
     imodintro
-    iexists L.Rm, srvSnapResL (some L) s E γA γr.raft.raft.cl g'
+    iexists L.Rm, L.Sv, srvSnapResL (some L) s E γA γr.raft.raft.cl g'
     iframe HsdR HrmS Hres
     iintro Hres
     isplitr
