@@ -4458,3 +4458,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg71 (2026-12-11, promise ghost session 71: pg67 with pg69's guard applied; the sites green, the producers red; WIP)
+
+- **Read:** pg67, pg69, pg70 (pending, not implemented); ledger pg67 (approved), pg69 (approved by coordinator-E #84
+  7610467926, recorded in its decision line).
+- **Done (WIP `lease-promise-ghost-s8-wip/2026-12-11`, red):** `stampOkK`/`ttlK` moved down to `InvRequest.lean`
+  (unchanged; in the `kvDepHF` section, as `promiseWitK`); `grantOutK` beside `reqPropOkL` with pg69's guard (the text
+  writes `apply.maxLeaseTTL`; the constant is `EtcdGrove.maxLeaseTTL`, outside `apply`, the same `946080000`:
+  naming only); both arms' `Qr` with `γg τ0` and the guarded `realTimeLbK`. Proof side: `kvClaim_eqv` (and
+  `claimAfter_ops`) moved down to `KVLemmas.lean`; `reqPropOk_shape` (shape `fun L => Q (kvModelSt γk L) (kvClaim γk
+  L)`, through `grantOutKAt`/`grantOutK_at`), `kv_qinvC`, `kvOn_qinvC`, `reqPropOk_qinv`/`_qinvOn`/`reqPropOkOn_qinv`;
+  `reqPropOk_wire` (`rqRevGrantId_withHeader`, `grantOutK_withHeader`); the unused `kv_prop_au` (over `kvInvOff`, no
+  caller) removed. `eoGsInvK_snocK_grant` in `LeaseTimeGhost.lean` (with `regs_le_claim`, `kvClaim_snoc_grant`,
+  `promoN_sub_kv`/`_main`; `register_mint` and these `omit package_sem`), its pure premises from `grant_lease_in`
+  and `kvLeases_grant_fresh` (`GrantFresh.lean`). Sites: `kv_prop_au_leaseC_off` (keeps `leaseTimeInvK`, takes the
+  bound) and `kv_prop_au_on`'s granted branch call it at `(⊤ \ srvRaftN) \ kvMainN`; the refused branch has
+  `grantOutK = True` (`grantedAt_grant`).
+- **Builds:** VM narrow green: `InvRequest`, `KVLemmas`, `LeaseTimeInv`, `LeaseTimeGhost`, `GrantFresh`, `ProposeOn`,
+  `KVPropOff`. Cone (104 leaves, base `d40b9b5bcc`): red at `ReqOn.lean:854,884` (the generic write producers of
+  `reqPropOkOn`'s second arm: `Qr` is now `fun L => grantedRes … L ∗ grantOutK … τ0 γg L`), which blocks its importers.
+- **Next (no new text: pg67's "every other proposer of this arm picks `γg` free and `τ0 := 0`"):** the producers'
+  result predicates carry the conjunct: `ReqOn`'s `putQhOn`/`delQhOn`/`txnQhOn` and the generic lemmas at `:843,873`
+  (`τ0 := 0`, any `γg`, the bound vacuous by `rqRevGrantId … = none`), `LeaseReqOn`'s `grantQhOn`/revoke (pg67's proof
+  side: `γg τ0`, `leaseGrantPermit_reqPropOk` the `realTimeLbK`), `reqPropOkL`'s client producers
+  (`EtcdServer__LeaseGrant.lean:274`, `EtcdServer__LeaseRevoke.lean:212`), `MonitorsOn`, `AuthnOn`, `AdminOn`,
+  `KVReadOn`; the consumers that `iunfold grantedRes at HQq` (`EtcdServer__Put`/`Txn`/`DeleteRange`/`LeaseGrant`/
+  `LeaseRevoke`) split the conjunct off first. Then the cone, `etc/tier-check.py --check`, fast-forward. Then step 4
+  (`LeaseGrant.spec`'s success arm, the guard from `apply/Contracts.lean:470`).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).
