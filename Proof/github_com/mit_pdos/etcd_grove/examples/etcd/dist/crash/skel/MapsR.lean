@@ -217,11 +217,11 @@ theorem getLast_rev_eq {l l' : List mvcc.KvEnt}
       obtain ⟨g, hg, hgf⟩ := h2 f hf
       have c1 : mvcc.revCode f.rev ≤ mvcc.revCode e.rev := by
         rcases mvcc.pairwise_getLast hs hg hl with h | h
-        · subst h; rw [hgf]
+        · subst h; simp [hgf]
         · rw [← hgf]; exact Nat.le_of_lt h
       have c2 : mvcc.revCode e.rev ≤ mvcc.revCode f.rev := by
         rcases mvcc.pairwise_getLast hs' he' hl' with h | h
-        · subst h; rw [hee']
+        · subst h; simp [hee']
         · rw [← hee']; exact Nat.le_of_lt h
       simp only [Option.map_some, Option.some.injEq]
       exact revCode_inj (Nat.le_antisymm c2 c1)
@@ -260,8 +260,9 @@ theorem imageOk_crev_len {D : backend.Data} {L L' : mvcc.Log} {c c' : Int} {u u'
   have hr : mvcc.restoreLastRev ents = mvcc.restoreLastRev ents' := by
     unfold mvcc.restoreLastRev
     cases h1 : ents.getLast? <;> cases h2 : ents'.getLast? <;> rw [h1, h2] at hlast <;> simp at hlast
-    · rfl
-    · rw [hlast]
+    all_goals first
+      | rfl
+      | (simp only [hlast])
   rw [hr] at hmax
   omega
 
