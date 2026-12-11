@@ -242,7 +242,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   -- `haveWAL = false`; both paths join at `haveWAL` false, the data at some state, or at `Discard`'s error (`bootstrap`
   -- returns it wrapped)
   wp_join (Q := fun v => iprop(
-      (⌜v = executeVal⌝ ∗ ∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreU γd ∗
+      (⌜v = executeVal⌝ ∗ ∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreUS γd ∗
         D.snapU γd ss ∗ bootPreU γd γc d1 ∗ (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0) ∨
       (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e)))
     with [haveWAL Hds Hb Hex Hsnap b err]
