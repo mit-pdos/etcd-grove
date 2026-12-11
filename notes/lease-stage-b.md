@@ -3687,3 +3687,39 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays
   S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg49 (2026-12-11, promise ghost session 49: S8b's lessor half done, `Renew.spec`'s approved text proved; the server half not started)
+
+- **Done (S8b, steps 1-2; WIP branch `lease-promise-ghost-s8-wip/2026-12-11`, `08fdc815f3`):**
+  - `LessorTimeTie.lean`: `xPayload_first` (a `.grant`/`.promote` entry's payload is `∃ k, lessorWv γl k [id] ε`) and
+    `xhist_firstW` (pg48's draft `xhist_firstOk`, extended: opens `lessorTimeN`, reads `epochFirstOk` and the segment's
+    first entry's payload through `bigSepL_mem_acc` under the invariant's later; returns `▷ ∃ k, lessorWv γl k [id] ε`).
+    **Deviation from pg48's plan:** the payload is not timeless (`lessorWv` holds `□ Φ` of a saved predicate), so it
+    cannot leave the invariant (or `xhist_append_core`'s wand) as a pure fact; the lemmas return it under `▷` and
+    the Renew proof strips it with the re-check's credit (`Hlc1`, which the frozen branches did not use: `Hmode`'s
+    right arm now carries `£ 1`). The lemma section stays generic in `hlc`.
+  - `lessorTimeMuT_renew`, `lessorTimeMuT_renewMint`, `lessorTimeMuT_renewKeepMint`: posts gain
+    `▷ (∃ k, lessorWv γl k [id] ε)`.
+  - `lease.lessor.Renew.spec`: pg46 (A)'s approved text exactly (binders `oτ0 c`, pre `realTimeLbX oτ0 ∗ epochLb γl c`,
+    the nil arm's `⌜xS3⌝ -∗ ∃ ε n k x ids, renewTok ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+    ∀ τ0, … promiseUntilK (τ0 : Rat) ttl ≤ x.E`), docstring extended.
+  - Its proof: `refreshKeepLater`'s `Q` from `realTimeLbX_readAU`; `hnw` from the refresh's second fact (`n.ext' + s =
+    mono + ttlDurationZ t`, `ttlDurationZ t = t·10⁹`), with `e.ext' ≥ ne.ext'` when not `After`; the three frozen
+    branches mint (`renewMint` ×2 with the caller's `c`/`epochLb`, `renewKeepMint` in place of the unfreeze); the
+    local `renew_mintPost` (credit, `[id]`, `promiseUntilK`) turns each into the post; `¬xS3`: vacuous.
+  - `leaseRenewAsPrimary`'s proof (spec unchanged) calls `Renew` with `none` and `0` (`lease.epochLb_zero`, importing
+    `LessorTimeTie`) and drops the mint into `leaseRenewErr`.
+- **Builds (VM):** narrow green first time (`tmp/pg44/pg49-b1.log` `LessorTimeTie`, `pg49-b2.log` `lessor__Renew`,
+  `pg49-b3.log` `leaseRenewAsPrimary`); the cone since `ae02dfd83c` (`tmp/pg45/cone.sh`, 100 leaves,
+  `tmp/pg44/pg49-cone1.log`): green (100 leaves; the `sorry` warnings are the pre-existing ones and the temporary toggle). `etc/tier-check.py --check`: ok.
+- **Left (S8b step 3, not started):** `waitLeaseAckWindow.spec`/proof (binder `oτ0`, pre `lease.realTimeLbX oτ0`, the
+  `γr.kv` post: on the success return, `confPtrOk`'s `∃ τc, stampOkK γk claim τc ∗ xAnchorAt at τc`, `time.Since`'s
+  reading `≥ τ0` (`realTimeLbX_readAU`'s pattern), the drift law and `bootCfgOk`'s `δ` for `τ0 ≤ τc + D/(1+ρ)`);
+  `leaseRenewAsPrimary.spec`/proof (binder `oτ0`, pass it to `waitLeaseAckWindow` and `Renew` with `c` the claim's
+  epoch; `srvW` from `lessorWv` through the lessor's saved-predicate pin, `promiseWitK`, `ttlK`, `promiseOkK_renew`,
+  `promiseK_mint` with a credit; `uint.nat ε` against `Renew`'s `ε : Nat`); callers `LeaseRenew` (`oτ0`) and
+  `LeaseHandler` (`none`).
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg49 adds none (`Renew`'s mint needs only
+  `xS3`). The pass-throughs of the guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`,
+  `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
