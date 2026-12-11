@@ -16,7 +16,7 @@ module
 public import Spec.go_etcd_io.raft.v3.IsEmptySnap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__SetRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnapLemmas
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnapCrashDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentTie
 
 @[expose] public section
 
@@ -51,8 +51,7 @@ the server's, the client's index reader the meta index) and the client's certifi
 (`srvLentIC.law`, `applySnapshot.specSnapM (some _)`'s row (a); its discharge: E's P15 2+3 redesign of the certificate,
 #92 7615595371, or d6's `kbIcLaw_srvICF`). The database's fsync (`hnf`) is the bundle's (`srvSnapROL`, #92 (H)). -/
 theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
-    (hLA : ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), L.Mem s γr nid c0 →
-      ∃ S : SrvData GF, SrvLentAt L.Tk L.Rm s γr nid c0 S ∧ srvLentIC.law S γr.raft.raft.cl)
+    (hLA : L.Tie)
     (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L))
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
