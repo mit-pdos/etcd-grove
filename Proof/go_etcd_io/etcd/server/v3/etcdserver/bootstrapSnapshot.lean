@@ -757,7 +757,7 @@ theorem bootSnap.lentArm
     ihave Hm := (Fs.osNames_frac (GF := GF) jm (.only [go!"snap"]) c q2 _).2 $$ [Hmc Hm2]
     · iframe
     rw [hq2, hqm2]
-    iexists _, js0, h', max nl hm.next
+    iexists _, js0, h', max nl h''.next
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
     refine ⟨hJ'', (fun p hp => by cases hp; rfl), Nat.le_max_right _ _, Nat.le_max_left _ _, (fun _ _ => rfl),

@@ -837,7 +837,11 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
       (fun J hJ => osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) hlen (Qp.half_add_half 1)
       ⟨hd, hname, rfl, hnone, qp, rfl⟩
     $$ [Hp Hperm Hq Hr] as %err ⟨-, Hp, Hperm, %h', Hq, ⟨Hr, -⟩, Hres⟩
-  · iframe; iframe #; ipureintro; exact hc
+  · iframe; iframe #; isplitr
+    · ipureintro; exact hc
+    · dsimp only; isplitl []
+      · iexact HLm
+      · iexact Hlb0
   simp only [TouchAt.ino, TouchAt.base]
   ihave Hn := (osNames_join jp _ _ _ h' (Qp.half_add_half 1)).1 $$ [Hq Hr]
   · iframe
