@@ -32764,3 +32764,8 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `rnRestartAllocKE` (InvWalCrashSteps.lean, as `rnDurK_alloc_freshE`, keeps `token νk.tk`); no law, no wp_proof
   hypothesis, no axiom.
 - **Decision:** posted (#92 7615400544); E OK (#92 7615424385).
+- **Deferred (2026-12-11, the hSC lead's option (b)):** `NodeStartSpecR`'s `ln` is not in this change. As approved it is
+  unprovable at `some l`: its post keeps `rnLoopTok … ∗ token γw.wal.stop`, whose loop view and stop token go to the lender
+  (`rnRestartLendK`'s closer), and its proof (NodeStartLinked.lean, `raftState_cmtBefore`/`replaySeed_facts`) reads
+  `raftState` before the call, which a lent caller does not own. An amendment (a post mode `rnRestartOwn`, pre premises
+  `□ cmtBefore … S.term (A₀.map toLE)` and the seed facts at `some l`) goes to E separately.
