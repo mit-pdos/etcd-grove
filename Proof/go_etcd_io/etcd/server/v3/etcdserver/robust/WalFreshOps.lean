@@ -11,7 +11,7 @@ phase (ledger "the fresh arm's probed phase", 2026-12-09):
   unpinned), the store moves to the probed phase at the incarnation its WAL at rest holds (`walRestAt`), so that code
   can name it to `Exist`, `Unsaved` and `Discard` (the generation running, `notCrashed`; area D's view raised to named).
 - `wal.ValidSnapshotEntries.tornLawF.law`: the fresh store's analogue of `tornLawL.law`: at area D's files, nothing
-  cut and a pre-crash history with no snapshot record (`walNoSnapH`, #92 D22), `ValidSnapshotEntries` returns only
+  cut and a pre-crash history with at most a lone snapshot record (`snapLone`, #92 D22), `ValidSnapshotEntries` returns only
   index-0 snapshot pairs; proved (`tornLawF_holds`, `WalFreshTornF.lean`).
 
 Defs tier: definitions and lemmas only.
@@ -1324,8 +1324,8 @@ proved by `tornLawF_holds`, `WalFreshTornF.lean`, from `ValidSnapshotEntries`' s
 "`wal.ValidSnapshotEntries.tornLawF.law`", 2026-12-09, and its D22 amendment). The fresh store's analogue of
 `tornLawL.law` (`WalRestartVse.lean`), its rows reading a WAL at the incarnation `iw` with the durable history empty
 (`walFilesFactsC id cid σ []`: area D, a pending birth's first `Save` written and not synced) and nothing cut
-(`d.cut = 0`), and the generation's pre-crash history `H0` of the WAL directory (`walPreH`) holding no snapshot record
-(`walNoSnapH`): `ValidSnapshotEntries` errs, or returns snapshot pairs all at index 0 (the base pair
+(`d.cut = 0`), and the generation's pre-crash history `H0` of the WAL directory (`walPreH`) holding at most a lone
+snapshot record (`snapLone`: last, above 0, after entry-less `Save`s committing below it; #92 D22 local form, 2026-12-11): `ValidSnapshotEntries` errs, or returns snapshot pairs all at index 0 (the base pair
 `walpb.Snapshot{}`); the files are given back.
 
 (D22) The two premises are new. The torn arm of `ValidSnapshotEntries`' spec returns snapshots of the history

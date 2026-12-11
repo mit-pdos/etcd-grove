@@ -4,8 +4,9 @@
 `ValidSnapshotEntries`' spec through lent rows (`wal.ValidSnapshotEntries.wp_filesLent`): at area D's files the durable
 history is empty (`walSrvHist d.H = []`) and nothing is cut, so the untorn result is the base pair alone; the torn
 result adds torn operations `os`, each standing for an operation of the pre-crash history `H0` (`walPreH`, agreed with
-the premise's), which holds no snapshot record (`walNoSnapH`), so no `os` is a snapshot and the result is again the base
-pair alone.
+the premise's), which holds at most a lone snapshot record (`snapLone`): with none, no `os` is a snapshot
+(`tornOp_noSnap`); with one, every `os` is it or a `Save` committing below its index (`tornOp_lone`), so it is dropped
+(`walValidSnaps_lone`). Either way the result is the base pair alone.
 
 Defs tier: the callee spec is a hypothesis.
 -/
