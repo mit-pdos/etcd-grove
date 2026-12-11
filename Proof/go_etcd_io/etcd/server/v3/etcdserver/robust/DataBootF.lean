@@ -231,7 +231,9 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     with ⟨%γfout, #Hfout⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
+  -- (P15 (b) (C), E 7617400540) the generation's current open, at the first open (its place in the body: next commit)
+  imod ghostVar_alloc (GF := GF) (⟨γdb, γdt, γrt⟩ : DataO) with ⟨%γco, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt, γco⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
@@ -468,7 +470,9 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     with ⟨%γfout, #Hfout⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
+  -- (P15 (b) (C), E 7617400540) the generation's current open, at the first open (its place in the body: next commit)
+  imod ghostVar_alloc (GF := GF) (⟨γdb, γdt, γrt⟩ : DataO) with ⟨%γco, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt, γco⟩
   -- (arm 3, D6 d26b 2026-12-11) the snapshot directory's invariant, allocated from the idle's raw directory (its
   -- certified leftovers and the map's authority inside), and the pin set at its token
   ihave Hraw := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd cl.imgC (dataImgG c cl g)
