@@ -321,7 +321,7 @@ abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       raftState C.γ.cl id S -∗ (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
       compArmII C id n S ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur),
-        compDisk C cfg id P γm' L' ds' ∗ slotProto (hG := ⟨G, atCtx L'⟩) C id γm' ds')
+        compDisk C cfg id P γm' L' ds' ∗ compProto (hG := ⟨G, atCtx L'⟩) C id γm' ds')
 
 /-- (finding 9 (a), coordinator-E #84 7583100036, 7584437000; the second half's (b) is `raftState_init_of_fresh`,
 `RaftInitFresh.lean`) **A not-born member's crash after `newRaftNode`** (slot arm (i) at its not-born form, any
@@ -370,7 +370,7 @@ abbrev compCrashLent.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
       Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.at N.γkb) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.at N.γkb) n.g -∗
       Perennial.EtcdGrove.Robust.walHdlS n.γhw h -∗ srvDurKeep γn id νk h -∗ srvWalKeep h ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur),
-        compDisk C cfg id P γm' L' ds' ∗ slotProto (hG := ⟨G, atCtx L'⟩) C id γm' ds')
+        compDisk C cfg id P γm' L' ds' ∗ compProto (hG := ⟨G, atCtx L'⟩) C id γm' ds')
 
 /-- **The first start's boot log marshals** (`slot_boot`'s `hm`, the H7 lead's ruling 2026-12-09): at every
 generation's heap, `proto.Marshal`'s contract gives the boot log's marshalling. `I_slot_laws`' caller supplies it. -/

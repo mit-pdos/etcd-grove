@@ -145,7 +145,7 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
       nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      compRestI C id γm ws.σ ws.D ws.S -∗ slotProto C id γm (.image ws) -∗
+      compRestI C id γm ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc n.a n.γk n.γhw n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗ £ 2 -∗
       -- (S0 reshape R3) the slot's quarter of the unchosen handle (`walBootR.law`'s)
       Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗
