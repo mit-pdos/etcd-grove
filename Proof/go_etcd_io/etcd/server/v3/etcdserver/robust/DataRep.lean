@@ -616,6 +616,12 @@ def dataRekey (cl : DataCl GF) (E : CoPset) : IProp GF :=
 instance dataRekey_persistent (cl : DataCl GF) (E : CoPset) : Persistent (dataRekey (GF := GF) cl E) := by
   unfold dataRekey; infer_instance
 
+/-- (#92 D28 (1) C5, E #92 7613082197) **The restart's one-shot re-key at the backend's data `D`** (the restart contract's
+input to its first open): from the image's payload at the run's names (`DataClF.KBrekeyI` at `RK`, whose authorities
+make it one-shot). -/
+def dataRekeyAt (cl : DataCl GF) (E : CoPset) (D : backend.Data) : IProp GF :=
+  iprop(cl.KBc0 D D ={E}=∗ cl.KBc D D)
+
 /-- (liveinst T3, 2026-12-10, ledger "D12′ per open") **The open is retired** (persistent; exported): a live install
 has unnamed its file (the rename onto `db` and its `syncDir`, `storage/backend.go:71-75`), so its commits need not be
 images (`dataICw`): `applySnapshot`'s old backend after `consistIndex.SetBackend(newbe)` (`server.go:1092`). -/

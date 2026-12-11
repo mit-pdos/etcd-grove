@@ -802,6 +802,20 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     dataIdle L N.c (P.cl.at N.γkb) false d ∗ dataCarry L N.c (P.cl.at N.γkb) false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
     compRestF C id ∗ (compFirstRows a N.c.dd ∨ compLeftRows a N.c.dd))
 
+/-- (#92 D28 (1) (α)) **What a crash carries reads no generation key**: the carry, the idle rows and the window's carry
+read the client's carried payload `KBc0`, its index, lifecycle context and owner side, the same at `atK γ κ` as at
+`.at γ` (definitionally). -/
+theorem dataCarry_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLocalGS GF) (c : DataN) (b : Bool)
+    (d : DataAbs) : dataCarry L c (F.atK γ κ) b d ⊣⊢ dataCarry L c (F.at γ) b d := .rfl
+
+theorem dataIdle_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLocalGS GF) (c : DataN) (b : Bool)
+    (d : DataAbs) : dataIdle L c (F.atK γ κ) b d ⊣⊢ dataIdle L c (F.at γ) b d := .rfl
+
+theorem dataCarryAt_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLocalGS GF) (c : DataN) (g : DataG)
+    (ph : Perennial.EtcdGrove.Robust.DataPh) (b : Bool) (d : DataAbs) :
+    Perennial.EtcdGrove.Robust.dataCarryAt L c (F.atK γ κ) g ph b d ⊣⊢
+      Perennial.EtcdGrove.Robust.dataCarryAt L c (F.at γ) g ph b d := .rfl
+
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
 data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. The data
 component's roots are the WAL area's (`N.c.R = a.R`, as `compDiskF`). (Ruling (A), applied by H7-walarm 2026-12-09)

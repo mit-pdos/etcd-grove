@@ -124,12 +124,12 @@ abbrev walBootR.law (RP : RestartP) : Prop :=
 and `notCrashed` give `isDataStore` with its token and the client's side; the generation's birth mark `walBornG γbn`
 (`walBootR.law`'s export) names the store's guard `g.γbn` ((a′), H7-d11 2026-12-09). -/
 abbrev dataBootR.law (RP : RestartP) (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (c : DataN) (γkb : GName) (d : DataAbs) (γbn γpn γwt : GName),
+  ∀ (L : GooseLocalGS etcdDistGF) (c : DataN) (γkb : GName) (κ : P.cl.Key) (d : DataAbs) (γbn γpn γwt : GName),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ dataIdle L c (P.cl.at γkb) true d -∗ dataCarry L c (P.cl.at γkb) true d -∗ £ 1 -∗ notCrashed (hC := L.goose_crashGS) -∗
       Perennial.EtcdGrove.Robust.walBornG γbn ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ ∃ (g : DataG) (γt : GName), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
-        isDataStore c (P.cl.at γkb) g γt ∗ token (GF := etcdDistGF) γt ∗ RP.Dc c g γt d)
+        isDataStore c (P.cl.atK γkb κ) g γt ∗ token (GF := etcdDistGF) γt ∗ RP.Dc c g γt d)
 
 /-- **(member level) The member's boot at an image** (`slot_boot`'s `.image` arm without the keep slot, plus the
 member invariant at its born arm): (2)'s premises, the image rows, the protocol state, the birth's exports, the stores'
@@ -162,7 +162,10 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 -∗
       -- (finding 9 (a), coordinator-E #84 7584437000) the not-born raft state's receipt, whole and unlent, for the
       -- slot's arm (ii) (the boot allocates it)
-      ghostVar n.γrl (1 : Qp) false
+      ghostVar n.γrl (1 : Qp) false -∗
+      -- (#92 D28 (1) C3, E #92 7612904163) the run's floors' authorities (the boot allocates them with `n`): the
+      -- stored index's at the image's index, the persisted index's at `0`
+      monoNatAuthOwn n.γq 1 (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf ws.D)) -∗ monoNatAuthOwn n.γpf 1 0
       ={⊤ \ ↑memberRobustN}=∗
       ∃ (r γtm γs : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
         ⌜slotDirOf C.ctxs (.image ws) dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
@@ -196,7 +199,15 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, -⟩
   imod (hW L a wa N.γwf md γwt) $$ Hwr Hct Hai Hws Hl1 Hnc
     with ⟨Hnc, -, %γk, %γhw, %γhw2, %γnm, %γds, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, #Hbn, Hhq, Hhq2⟩
-  imod (hD L N.c N.γkb da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
+  -- (#92 D28 (1) C1/C3) the generation's key: the image's writer (`compRestI`'s `ρo`) and the run's floors, fresh
+  iunfold compRestI at Hrest
+  icases Hrest with ⟨%ρo, Hrest⟩
+  ihave Hrest : iprop(compRestI C id γm w.σ w.D w.S) $$ [Hrest]
+  · iunfold compRestI; iexists ρo; iexact Hrest
+  imod mono_nat_own_alloc (GF := etcdDistGF) (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf w.D)) with ⟨%γq, Hqa, -⟩
+  imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
+  imod (hD L N.c N.γkb (P.cl.keyOf C.γ ρo γq γpf) da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn
+    with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgbn
   rcases g with ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g16, g17, g18⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
   simp only at hgb hgp hgw
@@ -205,9 +216,9 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   -- the stores' names (P-C2); the slot's name `γs` is the member boot's (`memBootR.law` allocates it)
   -- (finding 9 (a)) the not-born raft state's receipt, allocated whole and unlent
   imod ghostVar_alloc (GF := etcdDistGF) false with ⟨%γrl, Hrl⟩
-  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γhw2, γnm, γds, o, g, γwa, γbn, γpn, γrl⟩
+  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γhw2, γnm, γds, o, g, γwa, γbn, γpn, γrl, ρo, γq, γpf⟩
   imod (hM L γm w N n0 wa da md γt γtw hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb Hwc Hdcl Hdst Hwst Hai Hl2 Hhq Hhq2
-    Hrl
+    Hrl Hqa Hpfa
     with ⟨%r, %γtm, %γs, %dsd, %ρ, %E₀, %hpure, Hminv, Htm, Hsk, Hts, Hdir, #Hsrl, Hids, Hkv⟩
   imodintro
   iframe Hnc
