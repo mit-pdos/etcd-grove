@@ -1106,7 +1106,8 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗
-        (∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x') ∗ ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () }} := by
+        (∃ x' : Ino × DirCl × DataSub × backend.Data, ⌜Robust.DataSub.snapMade x'.2.2.1 = true⌝ ∗ dataCodeFxU c img g x') ∗
+        ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () }} := by
   iintro %Φ ⟨#Hpkg, #Hz, #Hs, #Hpin, Hfx, Hwc, Hau⟩ HΦ
   icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, #Hos, #Hsi, %hfs⟩
   obtain ⟨hne, hfit⟩ := hfs
@@ -1167,6 +1168,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     isplitr; · ipureintro; exact he
     iframe HQ Hwc
     iexists ((x.1, cd', some (jm, cm', some (J, h)), ∅) : Ino × DirCl × DataSub × backend.Data)
+    isplitr; · ipureintro; rfl
     iapply Hback $$ %h %∅ HpJ Hperm Hdbc Hdr Hk
     iexists nc; iframe Hnc0; ipureintro; exact hbelow
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
@@ -1209,6 +1211,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     iframe HQ Hwc
     iexists ((x.1, cd', some (jm, cm', some (J, rmOutHoU J i h (some (y, s)))), ∅) :
       Ino × DirCl × DataSub × backend.Data)
+    isplitr; · ipureintro; rfl
     iapply Hback $$ %(rmOutHoU J i h (some (y, s))) %∅ HpJ Hperm Hdbc Hdr Hk
     iexists (max nc n); iframe HN; ipureintro; exact hbelow'
 
@@ -1427,17 +1430,18 @@ the unlink durable, the client commits (`dataFS_finalU`) and code's side is at t
 committed bound. -/
 theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDurably.spec (GF := GF) (hG := hG))
     (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (Q : DA → Unit → IProp GF) :
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (Q : DA → Unit → IProp GF)
+    (T : NamesH → NamesH → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        dataStoreInvU c img g γd ∗ Robust.dataPin g.γps γk0 ∗ dataCodeFSU c img g ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
+        dataStoreInvU c img g γd ∗ Robust.dataPin g.γps γk0 ∗ dataCodeFSUT c img g T ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
         osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
-    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ dataCodeFSU c img g ∗ ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () }} := by
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ dataCodeFSUT c img g T ∗ ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () }} := by
   iintro %Φ ⟨#Hpkg, #Hz, #Hs, #Hpin, Hfs, Hwc, Hau⟩ HΦ
   icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, #Hos, #Hsi, %hfs⟩
   obtain ⟨hne, hfit⟩ := hfs
-  iunfold dataCodeFSU at Hfs; iunfold dataCodeFSUT at Hfs
+  iunfold dataCodeFSUT at Hfs
   icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #Hsdm, Hcd, Hcm, Hcl, Hx, ⟨%nc, #Hnc0,
     %hset⟩, Htd⟩, ⟨%q, Hq⟩, Hk, #Hph⟩
   iunfold osPathS at Hpd
@@ -1505,7 +1509,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     iapply HΦ
     isplitr; · ipureintro; exact he
     isplitr [HQ Hwc]
-    · iunfold dataCodeFSU; iunfold dataCodeFSUT
+    · iunfold dataCodeFSUT
       iexists jd, J0, i0
       isplitl [Hv]; · iexact Hv
       isplitl [Hpd]; · iexact Hpd
@@ -1558,7 +1562,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     iapply HΦ
     isplitr; · ipureintro; exact he
     isplitr [HQ Hwc]
-    · iunfold dataCodeFSU; iunfold dataCodeFSUT
+    · iunfold dataCodeFSUT
       iexists jd, J0, i0
       isplitl [Hv]; · iexact Hv
       isplitl [Hpd]; · iexact Hpd
@@ -1592,7 +1596,8 @@ theorem dataRemoveFxPin_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackend
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗
-        (∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x') ∗ ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () }} := by
+        (∃ x' : Ino × DirCl × DataSub × backend.Data, ⌜Robust.DataSub.snapMade x'.2.2.1 = true⌝ ∗ dataCodeFxU c img g x') ∗
+        ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () }} := by
   iintro %Φ ⟨#Hpkg, #Hz, #Hs, #Hpin, Hfx, Hwc, Hau⟩ HΦ
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc

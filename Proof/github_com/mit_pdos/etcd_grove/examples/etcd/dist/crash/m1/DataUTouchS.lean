@@ -551,15 +551,16 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 /-- **`dataU.touchData.spec` at the realization `FDU`** (row D4; `bootstrap.go:63`): code's side in the first arm
 (`dataU.touchData_first`) or the spine arm (`dataU.touchData_spine`); the store's handle back on both arms of the
 result. -/
-theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data → IProp GF)
+theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hdd : c.dd = cfg.DataDir')
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataU.touchData.spec (FDU c img p lim L) cfg := by
+    dataU.touchData.spec (FDU c imgF p lim L) cfg := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro γd
   simp only [FDU]
+  generalize imgF L = img
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreU at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
@@ -595,15 +596,16 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → b
 /-- **`dataU.touchMember.spec` at the realization `FDU`** (row D4; `bootstrap.go:67-68`): code's side in the first arm
 (`dataU.touchMember_first`: on success the row names `member`, `isDataStoreUM`) or the spine arm
 (`dataU.touchMember_spine`, which `isDataStoreUM` admits). -/
-theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data → IProp GF)
+theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hdd : c.dd = cfg.DataDir')
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataU.touchMember.spec (FDU c img p lim L) cfg := by
+    dataU.touchMember.spec (FDU c imgF p lim L) cfg := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro γd
   simp only [FDU]
+  generalize imgF L = img
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUD at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩

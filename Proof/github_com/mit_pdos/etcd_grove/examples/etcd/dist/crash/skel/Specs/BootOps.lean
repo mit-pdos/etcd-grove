@@ -91,6 +91,9 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   chain in Go's order, `TouchDirAll(DataDir)` → `TouchDirAll(MemberDir)` → `bootstrapSnapshot` → `bootstrapBackend`,
   `bootstrap.go:63` → `:67` → `:69` → `:101`, so the data directory's probe is known gone): `touchData`'s success gives
   it, `touchMember` takes it;
+* `isDataStoreUS γd`: the store's handle once `bootstrapSnapshot` has run (data D3-14, lead 2026-12-11; Go's order
+  `bootstrap.go:69` → `:75` → `:101`): `bootstrapSnapshot` gives it, `removeBackendDurably` takes and returns it,
+  `bootstrapBackend` takes it (its snapshot directory is made and both probes are gone);
 * `isDataStoreUM γd`: the store's handle once the member directory is made (data F-D4-6, lead 2026-12-11):
   `touchMember`'s success gives it, `bootstrapSnapshot` takes it (whose layer-1 modes need `member` made; Go's walk
   calls `TouchDirAll(cfg.MemberDir())` first, `bootstrap.go:67` before `:69`) and gives `isDataStoreU` back;
@@ -121,6 +124,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   isDataStoreU : GName → IProp GF
   isDataStoreUD : GName → IProp GF
   isDataStoreUM : GName → IProp GF
+  isDataStoreUS : GName → IProp GF
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
   backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → Bool → IProp GF
@@ -226,11 +230,11 @@ gives it back. -/
 abbrev dataU.removeBackendDurably.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗ D.snapU γd ss ∗
+      D.isDataStoreUS γd ∗ D.snapU γd ss ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q D.M }}
     (App (Val (@! removeBackendDurably)) (Val #cfg))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.snapU γd ss ∗ ∃ d, Q d () }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ ∃ d, Q d () }}
 
 /-- **`bootstrapBackend(cfg, false)`** (I-B, I-F, S2; `bootstrap.go:322-345`: `fileutil.Exist`, `OpenBackend`,
 `syncBackendDir` when the file was missing, `CreateMetaBucket` batched): the client's update `d ↦ openStep d`, committed
@@ -256,7 +260,7 @@ abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server
   ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreU γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
@@ -272,7 +276,7 @@ abbrev dataU.bootstrapSnapshot.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.serve
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       D.isDataStoreUM γd }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
-  {{ (ss : Loc), RET #ss; D.isDataStoreU γd ∗ D.snapU γd ss }}
+  {{ (ss : Loc), RET #ss; D.isDataStoreUS γd ∗ D.snapU γd ss }}
 
 /-! ### The walk's other data-store calls (F2 of the walk helper, 2026-12-11): no abstract change -/
 
