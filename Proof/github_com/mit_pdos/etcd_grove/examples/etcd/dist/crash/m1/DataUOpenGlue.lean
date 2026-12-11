@@ -285,7 +285,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     iframe Hpin Hsn
   isimp only [dataSnapsWU, dataSnapAuthWU, Bool.false_eq_true, ↓reduceIte] at Hsn Hau'
   ihave Hdirs := (dataDirsFU_false (c.toN g.R) g.toG blank jd cd ms n Dd).1 $$ Hdirs
-  rw [dataDbFirstFU_false] at Hdbf
+  isimp only [dataDbFirstFU_false] at Hdbf
   -- `removeBackendDurably`'s window: refuted by code's half of `γwin` at `false` (D3-9)
   iunfold dataWinU at Hwin
   icases Hwin with ⟨%wf, Hwb, %hwf⟩
@@ -329,7 +329,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     icases Hcl with ⟨Hab, -⟩
     imod Hab $$ Hα with Hau
     imod Hmc with -
-    imod Hclose $$ [Hw Hrm Hcd Hcm Hn2 Hdr2 Hkf Hγk Hvb Hsn Hau'] with -
+    imod Hclose $$ [Hw Hrm Hcd Hcm Hn2 Hdr2 Hkf Hγk Hvb Hsn Hau' Hwb] with -
     · inext; ileft
       iunfold dataRepU; iexists d0; iframe Hw
       iunfold dataRestU
@@ -338,7 +338,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       iexists DataPh.first
       simp only [dataBodyU]
       ileft
-      iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, x.2.2.2, d0.toAbs, false
+      iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, d0.toAbs, false
       isplitr; · ipureintro; exact ⟨ha, hft, hgone, hmk⟩
       isplitl [Hcd Hcm Hn2 Hdr2]
       · iapply (dataDirsFU_false (c.toN g.R) g.toG blank jd cd _ n _).2
@@ -406,13 +406,13 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       simp only [Option.some.injEq, Prod.mk.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl⟩ := he
       refine hmk rfl rfl K (fun c hc y e E hm hy => ?_) jm cm J h0 rfl
-      simp only [Robust.dataHs, List.mem_append, List.mem_singleton] at hc
+      simp only [dataHs, List.mem_append, List.mem_singleton] at hc
       have hy' := Nat.lt_of_lt_of_le hy (Nat.le_max_left n n')
       rcases hc with (hc | hc) | hc
-      · exact hK c (by simp [Robust.dataHs, hc]) y e E hm hy'
-      · exact hK c (by simp [Robust.dataHs, hc]) y e E hm hy'
+      · exact hK c (by simp [dataHs, hc]) y e E hm hy'
+      · exact hK c (by simp [dataHs, hc]) y e E hm hy'
       · rw [hc] at hm
-        exact hK _ (by simp [Robust.dataHs]) y e E (crOutHA_ents J h0 oc _ hm) hy'
+        exact hK _ (by simp [dataHs]) y e E (crOutHA_ents J h0 oc _ hm) hy'
     have hgone' : dataGoneTie jd cd (some (jm, cm, some (J, crOutHA J h0 oc))) (max n n') (openStep d0).toAbs := by
       intro K hK hg
       simp only [DA.toAbs]
@@ -436,7 +436,8 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     obtain ⟨Dl, Dc, hdt⟩ := dataDbTie_openStep d0
     imod Hclose $$ [Hw Hrm Hcd Hcm Hn Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hsn] with -
     · inext; ileft
-      iunfold dataRepU; iexists openStep d0; iframe Hw
+      iunfold dataRepU; iexists openStep d0
+      isplitl [Hw]; · iunfold dataAbsU; iexact Hw
       iunfold dataRestU
       isplitr; · ipureintro; exact dataAbsOkU_openStep hok
       iframe Hrm
