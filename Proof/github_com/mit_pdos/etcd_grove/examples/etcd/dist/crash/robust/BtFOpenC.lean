@@ -238,7 +238,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   unfold memberInvX memberInvR compX
   dsimp only
   simp only [dataOpenUpdC, dataFOpenIn, onFs_eq]
-  iintro ⟨⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc⟩, Hke, ⟨%Cm, %id, %γwf, %γt', %γrl, -, #Hmi⟩⟩ %P %W %Pk HPn
+  iintro ⟨⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, %γp, #Hsp⟩, Hke, ⟨%Cm, %id, %γwf, %γt', %γrl, -, #Hmi⟩⟩ %P %W %Pk HPn
   iunfold dataFPn at HPn
   icases HPn with ⟨%hcoh, %n', #Hcl, %hwb⟩
   iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗
@@ -265,13 +265,18 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   simp only at hph
   subst hph
   isimp only [dataBodyAt] at Hbody
-  icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
+  icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
     Hsnaps, %p, Hdb, %w, Hdt⟩ | HL)
   rotate_left
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
     iexact Hdr
   obtain ⟨hft, hgone, hsn⟩ := htie
+  -- code's pin: past the window (`w = false`)
+  icases dataSnapsB_pinned c g d γp _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
+  · iframe Hsp Hsnaps
+  obtain rfl := dataWin_false hwm
+  ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
   -- the row state: code's `x`, so the snapshot directory `J` and the claim's history `h0`
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr2, %hmt⟩
@@ -351,7 +356,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.first
       isimp only [dataBodyAt]
       ileft
-      iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, b
+      iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, b, false
       isplitr; · ipureintro; exact ⟨hft, hgone, hsn⟩
       iframe Hfr
       isplitl [HKL Hwt]
@@ -362,7 +367,8 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isplitl [Hfl]
       · iexists xf; iframe Hfl; ipureintro; exact hxf
       isplitl [Hcd Hcm Hn2 Hcn Hdr2]
-      · iunfold dataDirs
+      · iapply (dataDirsF_false c g blank jd cd _ _ _).2
+        iunfold dataDirs
         isplitr; · ipureintro; exact hdirs
         iframe Hcd Hcn Hdr2
         isplitl [Hcm Hn2]
@@ -433,7 +439,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     · rcases Nat.le_total n n' with hle | hle
       · rw [Nat.max_eq_right hle]; iexact Hcl
       · rw [Nat.max_eq_left hle]; iexact Hcn
-    isimp only [DataSub.snapMade] at Hsnaps
+    isimp only [DataSub.snapMade, Bool.not_false, Bool.and_true] at Hsnaps
     have hsnapsE : dataSnapsB (GF := GF) c g true (dStep d) = dataSnapsB c g true d := rfl
     -- the member's arm at the restaged lifecycle
     imod Hmcl $$ [Hwm Hdm Hrest] with -
@@ -578,13 +584,13 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
           (btfQc0R cfg dc cl g γt d) (btfQo0R cfg dc cl g γt d) P W Pk (btfMf cfg dc cl g γt) := by
   unfold btfFxR
   rcases hfs : theFs GF with _ | cf
-  · iintro ⟨⟨-, %x, -, -, HR, -⟩, -⟩
+  · iintro ⟨⟨-, %x, -, -, HR, -, -⟩, -⟩
     ihave HR := hR dc x d $$ HR
     iunfold btfRowsR at HR
     icases HR with ⟨%jm, %cm, %J, %h, -, Hpre, -⟩
     simp only [bootstrapBackend.existHalfPre, onFs_none hfs]
     iexfalso; iexact Hpre
-  iintro ⟨⟨#Hds, %x, Hc, %hp, HR, %X, %γnm, %γhw, %γds, #Hmi⟩, Hres⟩
+  iintro ⟨⟨#Hds, %x, Hc, %hp, HR, ⟨%X, %γnm, %γhw, %γds, #Hmi⟩, Hpin⟩, Hres⟩
   ihave HR := hR dc x d $$ HR
   iunfold btfRowsR at HR
   icases HR with ⟨%jm, %cm, %J, %h, %ht, Hpre, #HPn⟩
@@ -595,10 +601,10 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
   icases Hres with ⟨Ht, Hlc, #Hsv, #Hso, #Hst, #Hsy, Hke⟩
   ihave Hupd := btfOpenGlue cfg dc cl g γt d x J J0 i1 (btfD0 d) jm cm h X γnm γhw γds hx rfl hp.1 hfile hnone
     ⟨cf, hfs⟩ (hpc ∅ (.inl rfl)) (btfQc0R cfg dc cl g γt d)
-    (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hke Hmi]
+    (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hke Hmi Hpin]
   · unfold dataFOpenIn
     iframe Hke Hmi
-    iframe Hds Ha Hvw Hk Hdr Ht Hlc
+    iframe Hds Ha Hvw Hk Hdr Ht Hlc Hpin
   ihave Hn0 := existHalfPre_open cfg (config.backendPathOf dc.dd) (by rw [hdd]) J h (dataFPn J) hfile $$ [Hpre]
   · iframe Hpre HPn
   ihave Hkb := dataKBStep_holds g cl cl.IC cl.Out $$ []
