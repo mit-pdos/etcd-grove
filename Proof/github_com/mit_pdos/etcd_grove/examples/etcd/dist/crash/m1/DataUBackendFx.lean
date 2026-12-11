@@ -11,7 +11,7 @@ the record, its `Close` pieces, the rows with the path row `bPathQ` from the ope
 the open's inode), and `Finalize`'s stage `(false, some (bOpenNames γB))` split ½ (code) / ¼ (`backendU`) / ¼ (the rows).
 
 The pieces of code's side are taken explicitly (`dataBkFx_wp`), so that the handle's realization (`isDataStoreUS`, D3-14)
-only has to produce them.
+only has to produce them. The spine arm, the store-level triple and the facade are in `DataUBackendFS.lean`.
 
 Defs tier: lemmas; the callee specs are hypotheses. -/
 module
@@ -227,10 +227,15 @@ theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   rcases ph with _ | _ | _ | _ | _ | _ | _
   rotate_left
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩
-    rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
-    · simp only [Robust.dataDbOpened]; iexfalso; iexact Hop
-    · simp only [Robust.dataDbOpened]; iexfalso; iexact Hop
+    icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩ |
+      ⟨%jdS, %jmS, %jsS, %hdS, %hmS, %hsS, %n, %i0, %D, %Dl, %Dc, -, -, -, -, -, -, -, -, -, Hop, -⟩)
+    · rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
+      · simp only [Robust.dataDbOpened]; iexfalso; iexact Hop
+      · simp only [Robust.dataDbOpened]; iexfalso; iexact Hop
+      · simp only [Robust.dataDbOpened]
+        icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
+        icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
+        cases he
     · simp only [Robust.dataDbOpened]
       icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
@@ -245,7 +250,7 @@ theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   rotate_left
   · iexfalso
     iunfold dataFirstLeftU at HL
-    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩
+    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %DdL, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩
     icases Robust.dataView_agree g.toG _ _ $$ Hvw Hv with %hv
     simp at hv
   rcases w with _ | _
@@ -729,125 +734,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   iframe HO HU HQ
   ipureintro; exact he
 
-/-- **`bootstrapBackend(cfg, false)` in the spine arm** (`dataCodeFSUT` at `dataFSTouchUS`: a crashed first start's
-`member/snap`, `bootstrap.go:69` then `:101`), stated as the law the store-level triple takes until the spine arm's
-open is proved (finding D3-17: `.opened` has no spine form). -/
-abbrev dataBkFS.law [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (c : DataNU)
-    (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (Pα : DA → Prop) : Prop :=
-  ∀ (g : DataGU) (γd γk0 : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : DA → Unit → IProp GF),
-  gnAt g γd →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
-      dataStoreInvU c img g γd ∗ dataCodeFSUT c img g (dataFSTouchUS c img g) ∗
-      ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
-      monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
-      Robust.dataPin g.γps γk0 ∗ (□ ∀ lim : w64, openCertDefU p.cl lim g) ∗
-      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-      osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
-        (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU }}
-    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
-  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
-      (⌜err = GoInterface.nil⌝ ∗ isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
-      ⌜err ≠ GoInterface.nil⌝ }}
-
-/-- **`bootstrapBackend(cfg, false)` at the store after `bootstrapSnapshot`** (`isDataStoreUS`; D3-14): the
-`dataDirs` arm at a made row by `dataBkFx_wp`, the spine arm by `dataBkFS.law`. The shape of
-`dataU.bootstrapBackend.spec` at `FDU` with the client's fact `Pα` in its update. -/
-theorem dataBkUS_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hspec : bootstrapBackend.spec (GF := GF) (hG := hG))
-    (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
-    (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk) (Pα : DA → Prop)
-    (hPα : ∀ d, Pα d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkImage.bkPreImage D0)
-    (hFS : dataBkFS.law c img p cfg Pα)
-    (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗ isDataStoreUS c img γd ∗ snapU c img γd ss ∗
-        openCertU p.cl γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-        osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
-          (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU }}
-      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
-    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
-        (⌜err = GoInterface.nil⌝ ∗ isDataStoreO c img γd ∗ snapU c img γd ss ∗
-          backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
-        ⌜err ≠ GoInterface.nil⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, Hvoff, #Htp, Hlc, HS, #Hsn, Hcert, HLB, HIr, Hau⟩ HΦ
-  iunfold isDataStoreUS at HS
-  icases HS with ⟨%g, %hg, #Hs, Hpre⟩
-  ihave #Hsn' := Hsn
-  iunfold snapU at Hsn'
-  icases Hsn' with ⟨%g1, %hg1, -, -, %γk0, #Hpin, -⟩
-  have h1 := gnAt_agree hg hg1
-  subst h1
-  iunfold openCertU at Hcert
-  icases Hcert with ⟨%g2, %hg2, #Hc⟩
-  have h2 := gnAt_agree hg hg2
-  subst h2
-  iunfold dataCodePreUS at Hpre
-  icases Hpre with ⟨(⟨%x, %hmade, Hfx⟩ | Hfs), Hfin, Hct, Hrm, Hwin⟩
-  · obtain ⟨jd, cd, ms, Dd⟩ := x
-    rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
-    · simp [Robust.DataSub.snapMade] at hmade
-    · simp [Robust.DataSub.snapMade] at hmade
-    wp_apply (dataBkFx_wp hspec hEx c img p g γd γk0 cfg hdd hg hcfg hwb hdbo (jd, cd, some (jm, cm, some (js, hs)), Dd)
-        jm cm js hs rfl Pα hPα Lk Ir Q) $$ [Hfg Hvoff Hlc Hfx Hfin Hct Hrm Hwin HLB HIr Hau] as %bkl %err Hr
-    · iframe Hfg Hvoff Hlc Hfx Hfin Hct Hrm Hwin HLB HIr Hau
-      iframe #
-    iapply HΦ
-    icases Hr with (⟨%he, HO, HU, HQ⟩ | %he)
-    · ileft; iframe HO HU HQ Hsn; ipureintro; exact he
-    · iright; ipureintro; exact he
-  · wp_apply (hFS g γd γk0 Lk Ir Q hg) $$ [Hfg Hvoff Hlc Hfs Hfin Hct Hrm Hwin HLB HIr Hau] as %bkl %err Hr
-    · iframe Hfg Hvoff Hlc Hfs Hfin Hct Hrm Hwin HLB HIr Hau
-      iframe #
-    iapply HΦ
-    icases Hr with (⟨%he, HO, HU, HQ⟩ | %he)
-    · ileft; iframe HO HU HQ Hsn; ipureintro; exact he
-    · iright; ipureintro; exact he
-
 end call
-
-/-! ## The facade (row D3) -/
-
-section fam
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-
-/-- **`dataU.bootstrapBackend.spec` at the realization `FDU`** (row D3; `bootstrap.go:101`, `bootstrapBackend(cfg,
-false)`, `:322-345`): `dataBkUS_wp` at the generation's context, the client's fact the skeleton's
-(`bkPreImageU` of every backend of the state, D3-13/D3-15). Premises: the data directory is the configuration's, the
-write-back budget and `dbOpensOk` (`bootstrapBackend.spec`'s), the low-level `bootstrapBackend.spec` and
-`existHalf` law, the thread and receipt bounds (`OpenBackend`'s), and, until the spine arm's open is proved (D3-17),
-`dataBkFS.law`. -/
-theorem dataU.bootstrapBackend_holds [go.BasicIntoValInj]
-    (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
-    (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
-    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
-    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.spec (GF := GF))
-    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.existHalf.law (GF := GF))
-    (hFS : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; haveI := hT; haveI := hR;
-      dataBkFS.law c (imgF L) p cfg (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0)) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataU.bootstrapBackend.spec (FDU c imgF p lim L) cfg := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  haveI := hT
-  haveI := hR
-  intro γd ss Q Lk Ir
-  simp only [FDU]
-  exact dataBkUS_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo _ (fun d h D0 hD => h D0 hD) hFS γd ss Q Lk Ir
-
-end fam
 
 end Skel
 end etcd_dist

@@ -255,10 +255,15 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   rcases ph with _ | _ | _ | _ | _ | _ | _
   rotate_left
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩
-    rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
-    · simp only [dataDbOpened]; iexfalso; iexact Hop
-    · simp only [dataDbOpened]; iexfalso; iexact Hop
+    icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩ |
+      ⟨%jdS, %jmS, %jsS, %hdS, %hmS, %hsS, %n, %i0, %D, %Dl, %Dc, -, -, -, -, -, -, -, -, -, Hop, -⟩)
+    · rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
+      · simp only [dataDbOpened]; iexfalso; iexact Hop
+      · simp only [dataDbOpened]; iexfalso; iexact Hop
+      · simp only [dataDbOpened]
+        icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
+        icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
+        cases he
     · simp only [dataDbOpened]
       icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
@@ -273,7 +278,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   rotate_left
   · -- the spine arm holds the row state at a whole data-directory claim
     iunfold dataFirstLeftU at HL
-    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, -, -,
+    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %DdL, -, -, -, -, -, -, -, -, -,
       ⟨%jmL, %hdL, %hmL, -, -, -, -, -, Hx2⟩⟩
     icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx2 with %he
     exfalso; apply hcd hs; rw [he]; rfl
@@ -450,6 +455,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       iframe Hrm
       iexists DataPh.opened
       simp only [dataBodyU]
+      ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, crOutHA J h0 oc)) : DataSub), max n n', D0, i', Dl, Dc
       isplitr; · ipureintro; exact ⟨hdt, hgone', hmk'⟩
       isplitl [Hcd Hcm Hn Hcn' Hdr2]
@@ -510,10 +516,15 @@ theorem dataOpenEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   rcases ph with _ | _ | _ | _ | _ | _ | _
   rotate_left
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩
-    rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
-    · simp only [dataDbOpened]; iexfalso; iexact Hop
-    · simp only [dataDbOpened]; iexfalso; iexact Hop
+    icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩ |
+      ⟨%jdS, %jmS, %jsS, %hdS, %hmS, %hsS, %n, %i0, %D, %Dl, %Dc, -, -, -, -, -, -, -, -, -, Hop, -⟩)
+    · rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
+      · simp only [dataDbOpened]; iexfalso; iexact Hop
+      · simp only [dataDbOpened]; iexfalso; iexact Hop
+      · simp only [dataDbOpened]
+        icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
+        icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
+        cases he
     · simp only [dataDbOpened]
       icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
@@ -528,7 +539,7 @@ theorem dataOpenEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   rotate_left
   · iexfalso
     iunfold dataFirstLeftU at HL
-    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩
+    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %DdL, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩
     icases dataView_agree g.toG _ _ $$ Hvw Hv with %hv
     simp at hv
   rcases w with _ | _
