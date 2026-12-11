@@ -715,7 +715,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   -- the built part and the stop's slot at the custody's first-start mode: (#92 7607355847, P5/P6) plain at `Ln = none`
   -- (`srvKeepK none` is `srvStop.keep`, `srvBuiltSK none` is `srvBuiltS`); (#92 F12) at a lent first start, the lent
   -- built part `srvBuiltSL` with `K.run`'s parked loop view into `isServerBuiltCL (some ⟨RD, Tk, Rm⟩)`
-  -- (`isServerBuiltC_of_gapL`), at the ticket `Tk := True` (the glue's choice: `memberBuiltLK`'s mode is the post's `∃`)
+  -- (`isServerBuiltC_of_gapL`), at `Tk`/`Mem`/`Sv := True` (the glue's choice: `memberBuiltLK`'s mode is the post's
+  -- `∃`; SCRATCH: `srvBuiltSK`'s lent first-start arm carries none of them, see the swap report)
   ihave Hsb : ∃ lent : Option (SrvLent etcdDistGF), isServerBuiltCL lent (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv []) (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -743,16 +744,16 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       icases Hrun with ⟨-, -, Hview, -⟩
       iunfold MemberDir.srvBuiltSL at Hbuilt
       icases Hbuilt with ⟨Hbuilt, Hgap⟩
-      ihave Hslot := srvStop.slot_introL ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩ srv _ E γrn γk'
-        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')) rfl $$ Hkeep
+      ihave Hslot := srvStop.slot_introL ⟨Lk.RD, fun _ _ _ => iprop(True), fun _ _ _ _ => True, Rm, fun _ => iprop(True)⟩ srv _ E γrn γk'
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')) rfl trivial $$ Hkeep
       ihave Htk : (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ iprop(True)) $$ []
       · iintro %db %p %J Hp
         iframe Hp
-      ihave Hc := isServerBuiltC_of_gapL ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩ i0 true γa srv γA ci TM E ρ ρ.rd
+      ihave Hc := isServerBuiltC_of_gapL ⟨Lk.RD, fun _ _ _ => iprop(True), fun _ _ _ _ => True, Rm, fun _ => iprop(True)⟩ i0 true γa srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')) γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) HEam $$ [Hbuilt Hgap Hview Htk Hslot]
       · iframe Hbuilt Hgap Hview Htk Hslot
-      iexists some ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩
+      iexists some ⟨Lk.RD, fun _ _ _ => iprop(True), fun _ _ _ _ => True, Rm, fun _ => iprop(True)⟩
       iExactEq Hc; rfl
   icases Hsb with ⟨%lent, Hsb⟩
   iunfold srvMonitorCfg at Hmon
