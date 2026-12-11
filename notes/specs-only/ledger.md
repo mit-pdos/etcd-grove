@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: d4-hSC rmopt: a lent start's supply of the snapshot's removal facts (`SrvLent.rmOpt (some L)`) is unprovable over today's texts: `srvRmSup`'s update has no crash token, `srvSnapResL (some L)` does not tie the backend mode's output to the store's `cl.Out`, and the supply cannot return the store's `dbIdxLb` (P15 (b) batch (A), (C), (D); etcd-grove-d4 helper rmopt, branch `d4-hsc-rmopt/2026-12-11`)
+
+- **Spec.** `srvRmSup` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRmSup.lean`, named by `EtcdServer.snapshot.spec`
+  and `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`), `SrvLent` and `srvSnapResL`
+  (`.../SrvLentMode.lean`), `srvLentOf` (`.../SrvLentTie.lean`). SpecPlan: names none of them (no divergence).
+- **Defect.** Discharging `SrvLent.rmOpt (some (srvLentOf RD S c0 s))` from the store's `dataFloorDur.law` fails at three
+  points. (A) The law opens `inv dataN` and, at `run true`, `inv cmtN`, whose crashed arms only `notCrashed` refutes;
+  `notCrashed` belongs to the state interpretation (Perennial `GooseLang/NotCrashed.lean`), so it is no resource row and
+  `srvRmSup`'s plain `={⊤}=∗` cannot use it. (C) The law needs `□ S.cl.Out D`; `srvKVSyncedAt` gives only `bSynced B.γB
+  D`, whose crash arm has an existential `Out` not tied to the store's (its plain arm is refuted by `srvStopChansM (some
+  i)`'s `bModeTag d.γB (some i)`). (D) The law returns `dbIdxLb c.γix ai`, which the lent `SaveSnap` needs, and the
+  supply's conclusion has no place for it. A spec/proof gap, not an etcd bug: Go commits first (`server.go:2144`
+  `s.KV().Commit()`), then `SaveSnap` and `Release` (`:2165`), at the fork `ffcd2bf6`.
+- **Evidence.** `/shared/tmp/etcd-grove-d4/hsc/p15-b-rmopt-texts.md`, `p15-b-draft.md` ("The batch for E");
+  `InvBackend.lean` `bSynced`, `bModeGout_savedPred_agree`.
+- **Change (before → after).** (A) `srvRmSup E ai Rm Rt := □ (srvKVSyncedAt E ai -∗ Rt ={⊤}=∗ Rt ∗ □ ∀ j, …)` becomes
+  `srvRmSup E ai Rm Sv Rt := □ (srvKVSyncedAt E ai -∗ Rt -∗ |NC={⊤}=> Rt ∗ Sv ai ∗ □ ∀ j, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm
+  j)` (with (D)'s `Sv`); the snapshot specs quantify `Sv` beside `Rm` and name `srvRmSup E ai Rm Sv Rt`. (C) `SrvLent`
+  gains a field `Out : backend.Data → IProp GF` (at the member `S.cl.Out`), and `srvSnapResL (some L)` the row `∃ gout,
+  backend.bModeGout d.γB gout ∗ savedPredOwn gout DFrac.discard L.Out`, produced from the commit invariant's persistent
+  parts at the lent start's open and at `applySnapshot`'s crash post. (D) `SrvLent` gains a field `Sv : w64 → IProp GF`
+  (at the member `dbIdxLb S.c.γix`), returned by the supply. The store's law is stated in
+  `robust/DataFloorDurLaw.lean` (`|NC={⊤}=>` form; the take ticket code's free half only, Option U having retired the
+  revival mark). A plain start supplies `Sv := fun _ => True`. No axiom names any of them.
+- **Decision:** approved, coordinator-E #92 7616738695 (the P15 (b) batch: (A)-(D), the law in its `|NC` form).
+
 ## 2026-12-11: d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
 
 - **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
