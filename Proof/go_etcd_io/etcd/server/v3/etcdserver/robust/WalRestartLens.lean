@@ -222,9 +222,9 @@ def walRestartPostRA (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2
     Qa h Hh ∗ walHSyncedLb h Hh.length)
 
 theorem walRestartPostR_RA (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF)
-    (o : WalRPh) (md : WalMeta) (h : WalH GF) :
-    walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md h ⊣⊢
-      walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o (walRestartHist o.Hs) md h := by
+    (Qa : WalH GF → WalHist → IProp GF) (o : WalRPh) (md : WalMeta) (h : WalH GF) :
+    walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md h ⊣⊢
+      walRestartPostRA a X γw γk γhw γhw2 γnm γds tok Qa o (walRestartHist o.Hs) md h := by
   unfold walRestartPostR walRestartPostRA; exact .rfl
 
 /-- (4(b) steps 5-6, A3; #92 (C) route (ii)) **Case (A)'s result settled** (and the not-ahead one): the second one-shot
@@ -335,8 +335,12 @@ theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
   iintro ⟨#HL, HQ, #Hrc, HR⟩
   iunfold walHistLaws at HL
   icases HL with ⟨-, -, #Hrec, -⟩
-  ihave HAU := Hrec $$ %h %Hc %(WalOpG.save (catchUpHS σ.hs i t rt) []) %σ0 %rt %cs %false %R
-    %⟨hpre.1, hpre.2.1, hpre.2.2.1, .inr rfl, hpre.2.2.2⟩ Hrc HQ HR
+  have hp : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      (WalOpG.save (catchUpHS σ.hs i t rt) [] = WalOpG.snap (catchUpMeta cs i t) false ∨
+        WalOpG.save (catchUpHS σ.hs i t rt) [] = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
+      walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0 :=
+    ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inr rfl, hpre.2.2.2⟩
+  ihave HAU := Hrec $$ %h %Hc %(WalOpG.save (catchUpHS σ.hs i t rt) []) %σ0 %rt %cs %false %R %hp Hrc HQ HR
   have e := walHistH_saveAU h true (catchUpHS σ.hs i t rt) ([] : List EntryC)
     (fun H => iprop(⌜H = Hc ∧ walHistFacts h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []])⌝ ∗
       Qa h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) (fun _ hc => absurd hc List.not_mem_nil)
@@ -363,8 +367,12 @@ theorem catchUp_snapKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
   iintro ⟨#HL, HQ, #Hrc, HR⟩
   iunfold walHistLaws at HL
   icases HL with ⟨-, -, #Hrec, -⟩
-  ihave HAU := Hrec $$ %h %Hc %(WalOpG.snap (catchUpMeta cs i t) al) %σ0 %rt %cs %al %R
-    %⟨hpre.1, hpre.2.1, hpre.2.2.1, .inl rfl, hpre.2.2.2⟩ Hrc HQ HR
+  have hp : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      (WalOpG.snap (catchUpMeta cs i t) al = WalOpG.snap (catchUpMeta cs i t) al ∨
+        WalOpG.snap (catchUpMeta cs i t) al = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
+      walRead (Hc ++ [WalOpG.snap (catchUpMeta cs i t) al]) = some σ0 :=
+    ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inl rfl, hpre.2.2.2⟩
+  ihave HAU := Hrec $$ %h %Hc %(WalOpG.snap (catchUpMeta cs i t) al) %σ0 %rt %cs %al %R %hp Hrc HQ HR
   iapply (walHistH_saveSnapAU h true (catchUpMeta cs i t) al
     (fun H => iprop(⌜H = Hc ∧ walHistFacts h (H ++ [WalOpG.snap (catchUpMeta cs i t) al])⌝ ∗
       Qa h (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) ∗ R)))
@@ -622,7 +630,9 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     subst he
     ihave #Hsy2 : walHSyncedLb h (walRestartHist o.Hs).length $$ []
     · subst ha; unfold walHSyncedLb; rw [hinc]; iexact Hsy
-    imod Hk $$ %h %(walRestartHist o.Hs) %⟨ha, walRead_restartHist, hok⟩ HS Hkeep HH Hsy2 with HQ
+    have hp : h.toWalA = a ∧ walRead (walRestartHist o.Hs) = walRead o.Hs ∧
+        walOkFrom (walRestartHist o.Hs).length (walRestartHist o.Hs) := ⟨ha, walRead_restartHist, hok⟩
+    imod Hk $$ %h %(walRestartHist o.Hs) %hp HS Hkeep HH Hsy2 with HQ
     imodintro
     iframe Hnc Hcp Hpath Hres
     unfold bootWalPostG walRestartPostR
