@@ -344,7 +344,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iexists jd, jd; iunfold dataView; iexact Hv1
     isplitl [Hps1 HS]
     · rw [hsm]
-      simp only [dataSnapsB, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      simp only [dataSnapsW, dataSnapsB, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; exact hsn
       isplitl [Hps1]
       · iunfold dataPinNone; iexact Hps1

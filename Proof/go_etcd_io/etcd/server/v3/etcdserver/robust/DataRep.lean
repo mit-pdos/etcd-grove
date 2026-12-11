@@ -1521,6 +1521,11 @@ theorem dataSnapsW_pinned (c : DataN) (g : DataG) (d : DataAbs) (γk : GName) (w
     iintro ⟨Hp, %h, Hq, -⟩
     iexfalso; iapply dataPinQ_pinned g γk; iframe Hp Hq
 
+/-- (window) Back to the arm's form out of the window (the closings after `dataSnapsW_pinned`). -/
+theorem dataSnapsW_of_B (c : DataN) (g : DataG) (m : Bool) (d : DataAbs) :
+    dataSnapsB (GF := GF) c g (m && !false) d ⊢ dataSnapsW c g false m d := by
+  cases m <;> exact (dataSnapsW_false c g _ d).2
+
 /-- (window) Out of the window at a made row: `snapMade ms && !w = true`. -/
 theorem dataWin_false {ms : DataSub} {w : Bool} (h : (DataSub.snapMade ms && !w) = true) : w = false := by
   cases w <;> simp_all

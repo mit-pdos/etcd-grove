@@ -513,6 +513,8 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
     cases d; simp_all
   have hsnB : ∀ m, dataSnapsB (GF := GF) c g m { d with db := none, pend := some D } = dataSnapsB c g m d := by
     intro m; cases d; rfl
+  have hsnW : ∀ w m, dataSnapsW (GF := GF) c g w m { d with db := none, pend := some D } = dataSnapsW c g w m d := by
+    intro w m; cases d; rfl
   simp only [dataBodyAt]
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hr, Hk⟩
   rotate_left
@@ -559,7 +561,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       isplitl [Hdbf]
       · iexact Hdbf
       isplitl [Hsn]
-      · rw [hsnB]; iexact Hsn
+      · rw [hsnW]; iexact Hsn
       · iexact Hdb
     · iexact Hk
   · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
@@ -839,7 +841,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     isplitl [Hdbf]
     · iexact Hdbf
     isplitl [Hsn]
-    · iexact Hsn
+    · iapply dataSnapsW_of_B; iexact Hsn
     · iexact Hdb
   · -- commit: the outcome in the rows, the abstract state at `rmWin d`
     iintro %o Hsr Hx Hk

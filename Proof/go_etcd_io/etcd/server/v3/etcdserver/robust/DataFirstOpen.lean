@@ -503,7 +503,8 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         iframe Hkf Hγk
         isplitr; · ipureintro; exact hok
         iexists Jv, iv; iexact Hvb
-      iframe Hsnaps
+      isplitl [Hsnaps]
+      · iapply dataSnapsW_of_B; iexact Hsnaps
       iexists ((D0, D0) : backend.Data × backend.Data); iframe Hdb
       iexists ((xf, D0) : Nat × backend.Data); iframe Hdt Hlv
     imodintro
