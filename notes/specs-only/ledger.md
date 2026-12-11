@@ -90,6 +90,45 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   #92 7629824180) and `os.RemoveAll.specSubSNE` (`model.removeAllFrom`'s `Choose()` may end a non-empty directory's
   passes early, `models/os/model.go:782-855`; names over 255 bytes are not excluded by `TreeWf`; #92 7630202916). Both
   are trusted-model questions for E and Upamanyu; no model change here.
+## 2026-12-11: `bootClusterRows.spec`, `bootClusterRowsR.spec`, `srvMembersDir` -- the persistent "every later `Members()` returns `ps`" is false once a `clusterMem` holder can change the members
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRows.lean` (`bootClusterRows.spec`),
+  `bootClusterRowsR.lean` (`bootClusterRowsR.spec`), and the persistent contract they give,
+  `srvMembersDir` (`Proof/.../etcdserver/InvApRes.lean`), with its inlined copies in `bootOk`'s and `bootOkR`'s
+  `Hmembers` (`InvBoot.lean`, `InvRestart.lean`) and in `ccMembRes`, `applySnapshot.spec`.
+- **Defect.** `srvMembersDir c ps dir` is persistent: every later `c.Members()` answers the members `ps` with the
+  directory's URLs. The cluster's lock invariant (`membership.rcLockInv`, `api/membership/Defs.lean`) bounds the
+  members from above only, so a holder of `clusterMem c mem` who takes the lock may delete a member (Go's
+  `RemoveMember`, or any write of `c.members` under the lock) and keep the invariant; afterwards `Members()`
+  returns fewer members than `ps`. The laws are false in the model.
+- **Evidence.** `InvApRes.lean:380` (`srvMembersDir`: `□ ∀ Φ, … WP c.Members() {{ Φ }}`), `Defs.lean`
+  `membership.rcLockInv` (no lower bound on `ms`); Go `server/etcdserver/api/membership/cluster.go`
+  `Members()` reads `c.members` under the lock each call.
+- **Proposed change.** The rows laws' RHS: `membership.clusterMem c mem ∗ ⌜membersDirOk mem ps dir⌝` (pure, of the
+  members the holder keeps; `⌜c ≠ null⌝` moves to `clusterBuilt(R)`, the parent helper's change). A new spec
+  `membership.RaftCluster.Members.specMem` (`isRaftCluster c ∗ clusterMem c mem`: clones of `mem`'s members,
+  sorted by id, and `clusterMem` back), proved. Consumers carry `⌜membersDirOk⌝` of the current `clusterMem`
+  (`ccMembRes` indexed by the members, kept by the apply thread's writers) and call `Members.specMem`.
+  `srvMembersDir` deleted.
+- **Decision.** Accepted: hSC lead, etcd-grove-d4, 2026-12-11 (approved).
+## 2026-12-11: `membership.RaftCluster.Recover.specFolded` (owned case) and `bootClusterRows` (rows): `⌜c ≠ null⌝` in their posts unprovable (d4 M1 pending callees, recF; branch `d4-m1-callees-recf/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`,
+  `Recover.specFolded` (owned case); the rows law `bootClusterRows` (its `⌜c ≠ null⌝`); the defs `clusterBuilt`
+  (`Proof/.../etcdserver/BootParts.lean`) and `clusterBuiltR` (`Proof/.../etcdserver/BootRestartParts.lean`).
+- **Defect.** Unprovable: the owned post's `⌜c ≠ null⌝` follows from nothing in the precondition, which holds only
+  points-tos at `structFieldRef RaftCluster f c`. Not etcd's: in Go, `cluster.go:263` `c.Lock()` (`&c.Mutex`)
+  panics on a nil `c`.
+- **Evidence.** The model's nil-field-address gap (`notes/perennial-changes.md`, "Soundness: a field address
+  through a nil pointer does not panic"): `structFieldRef_step` computes `&c.Mutex` at `c = null` without
+  panicking, and `structFieldRef` has no law at `null` (`structFieldRef_plain` needs `0 < l.addr`). Counter-model:
+  `c = null`, every `structFieldRef _ f null` a distinct valid location; `Recover` runs to its end.
+- **Proposed change.** `⌜c ≠ null⌝` added to the defs `clusterBuilt` and `clusterBuiltR`, from
+  `NewCluster`/`NewClusterFromURLsMap`'s `⌜c ≠ null⌝` posts; `bootstrappedCluster.Finalize`'s proof takes its
+  `Hclnn` from there (both arms); `Recover.specFolded`'s owned case takes `⌜c ≠ null⌝` as a precondition, its post
+  unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
+  (`d4-m1-callees-rows/2026-12-11`).
+- **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 

@@ -266,7 +266,9 @@ theorem NewServer.wp_proofRG
     -- (M6b-1 step 4, 2026-12-10) the compactor's run precondition's `Compact` (`compactableOk_server_mode`)
     (hCmpS : EtcdServer.Compact.spec (GF := GF) (hG := hG))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
@@ -1805,7 +1807,13 @@ theorem NewServer.wp_proofRG
       | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif <;> exact Bool.false_ne_true (go.intoVal_inj Hif)); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
-  wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso
+  -- (2026-12-11) of the apply thread's members (`Hmem`), the recovered ones, the directory's (`Hmembers`)
+  ihave %HmdB := Hmembers
+  ihave #Hmbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+  · iPkgInit
+  wp_apply (members_wp_dir hMem bc.cl' _ _ dir HmdB) $$ [Hmem]
+    as %msl ⟨%mps, %Hmps, Hmsl, Hmso, Hmem⟩
+  · iframe #; iframe Hmem
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by
@@ -2353,8 +2361,6 @@ theorem NewServer.wp_proofRG
         rw [Hγn.1, HρRaft]; rfl
       isplitr
       · iexists _; iexact Hvcn
-      isplitr
-      · iunfold srvMembersDir; iexact Hmembers
       isplitr
       · iexact HlinvM
       isplitr
@@ -3268,7 +3274,9 @@ theorem NewServer.wp_proofRG
         isplitr
         · ipureintro; rw [Hcl, Hid]
         isplitr
-        · iunfold srvMembersDir; iexact Hmembers
+        · -- (2026-12-11) the apply thread's members at the start: the recovered ones
+          ipureintro
+          rw [Hc0, hpre, List.nil_append]; exact HmdB
         ipureintro
         refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
         try rw [hργ] at hf
@@ -3511,14 +3519,16 @@ theorem NewServer.wp_proofRAt
     -- (M6b-1 step 4, 2026-12-10) the compactor's run precondition's `Compact` (`compactableOk_server_mode`)
     (hCmpS : EtcdServer.Compact.spec (GF := GF) (hG := hG))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) :=
   NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
     h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR
     hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
     h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90
-    h91 h92 h93 h94 h95 hAG hBSC hCmpS hClR
+    h91 h92 h93 h94 h95 hAG hBSC hCmpS hClR hMem
 
 
 /-- **`NewServer.specR`'s proof as the linker takes it** (restart S6 B2, 2026-11-14, a form): the
@@ -3664,14 +3674,16 @@ theorem NewServer.wp_proofR
     -- (M6b-1 step 4, 2026-12-10) the compactor's run precondition's `Compact` (`compactableOk_server_mode`)
     (hCmpS : EtcdServer.Compact.spec (GF := GF) (hG := hG))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) :=
   NewServer.specR_of_RAt <| NewServer.wp_proofRG h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19
     h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR
     hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48
     h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72
     h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90
-    h91 h92 h93 h94 h95 hAG hBSC hCmpS hClR
+    h91 h92 h93 h94 h95 hAG hBSC hCmpS hClR hMem
 
 end proof
 

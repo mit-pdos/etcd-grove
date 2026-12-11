@@ -158,13 +158,11 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
   csStr : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     raftpb.ConfState.String.spec (GF := etcdDistGF)
   /-- pending in the etcdserver Link (`bootClusterRows`, the cluster rows law; `Finalize`'s callee,
-  `etc/link-lean-first-server.txt:1148`) -/
+  `etc/link-lean-first-server.txt:1148`). Its false persistent `srvMembersDir` was replaced by the pure
+  `membersDirOk` (2026-12-11, ledger); still unprovable: `membership.peerURLsOk` is opaque (the URLs parse,
+  `types.NewURLs`). -/
   rows : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     bootClusterRows.spec (GF := etcdDistGF)
-  /-- pending in the etcdserver Link (`RaftCluster.Recover`'s folded spec; `Finalize`'s callee,
-  `etc/link-lean-first-server.txt:1181`) -/
-  recF : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    membership.RaftCluster.Recover.specFolded (GF := etcdDistGF)
   /-- row D5 (`bootCert.law`, the applyOn interim, pending the §5 ruling) -/
   cert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → bootCert.law ((m1R c d bl i).FD L)
   /-- #92 model gap 7629824180 (`os.File.Write` of no bytes) -/
@@ -233,7 +231,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (bootstrappedCluster.Finalize.wp_proof (hG := ⟨G, atCtx L⟩) membership.RaftCluster.wp_IDO
       membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
       membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved
-      (h.rows L) (h.recF L) membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing)
+      (h.rows L) membership.RaftCluster.wp_RecoverFolded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing)
   close := by
    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
    exact dataU.backendClose_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L
@@ -321,9 +319,9 @@ theorem m1Open_of_left (h : M1LeftOpen) : M1Open := by
 end top
 
 /-- **Milestone 1's boot-only robustness theorem** (`etcd_bootonly_robust.spec`) from `M1Left` at every member: what
-is left is the Go callees still pending in the etcdserver Link (`advertiseMatchesCluster`, `bootstrapSnapshot`), the data
-store's backend rows (D3: `bootstrapBackend`, `Finalize`, `Close`), the boot certificate (D5) and the two #92 model gaps
-of `os` (`File.Write` of no bytes, `RemoveAll` below a directory). -/
+is left is the laws still pending in the etcdserver Link (`advertiseMatchesCluster`, `bootClusterRows`,
+`bootstrapBackendMetaSnap`, raft's `ConfState.String`), the boot certificate (D5) and the two #92 model gaps of `os`
+(`File.Write` of no bytes, `RemoveAll` below a directory). -/
 theorem etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec :=
   etcd_bootonly_robust_m1Open (m1Open_of_left h)
 

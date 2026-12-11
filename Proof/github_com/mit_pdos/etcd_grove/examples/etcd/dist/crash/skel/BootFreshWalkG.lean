@@ -381,7 +381,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   wp_apply hC.hInfo
   · iexact Hzlg
   iunfold clusterBuilt at Hcb
-  icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+  icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
     Hrmm, Hdg, Hdgv, Hml, Hvc⟩
   wp_apply (bootstrapStorage.wp_freshU hC.hMeta hC.hID hC.hWALDir K RH RU (D.preFinU γd) cl id γw γd γc γt γa W cfg hCr hmk hMW
       bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') (openStep d1) (openStep_db d1)
@@ -398,6 +398,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   · iframe Hc Hs Hbw Hds Hbk Hfu; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
+    isplitr
+    · ipureintro; exact Hclnn0
     iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
   icases Hfin with (⟨%Hne, Hbk⟩ | ⟨%Heq, Hbk, %be, Hdone, HFP⟩)
   · obtain ⟨fi, rfl⟩ : ∃ fi, ferr = GoInterface.ok fi := by
