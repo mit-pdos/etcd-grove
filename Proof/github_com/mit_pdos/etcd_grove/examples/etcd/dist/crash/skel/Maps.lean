@@ -52,14 +52,17 @@ committed-log entries (`LogEntry`, raft's client view: `isCommittedLogLb`), the 
 `metadata` bytes (`wal.go:131`, `WalMeta`); the key-value image and the ConfState are `Unit`. The boot-only program
 applies no entry (the apply is the server's run, `raft.go:240`, `server.go:1930`, which it does not start), and every
 backend it holds is at index 0 (`bootStage`: `bootstrap.go:322-345`, `schema/cindex.go:71-74` never stores index 0),
-so the image's content beyond the consistent index is not read. Milestone 2 replaces the image fields (rows B2-B6). -/
+so the image's content beyond the consistent index is not read. The key-value "image" is the one proposition I-F
+reads of it (D3-13, 2026-12-11): whether the backend is a pre-`Create` image (`bkPreImageU`: `∅` or the meta
+bucket alone, `bootstrap.go:322-345`), so `KV := Prop`, `preKV` the proposition itself, ≈ still `True`. Milestone 2
+replaces the image fields (rows B2-B6). -/
 def skelP : Skel.Model.Params where
   Ent := LogEntry
-  KV := Unit
+  KV := Prop
   Conf := Unit
   Md := WalMeta
-  kv0 := ()
-  applyE := fun _ _ => ()
+  kv0 := True
+  applyE := fun _ _ => False
   kvEq := fun _ _ => True
   kvEq_refl := fun _ => trivial
   kvEq_symm := fun _ _ _ => trivial
@@ -72,6 +75,8 @@ def skelP : Skel.Model.Params where
   compactStep_eq := fun _ _ _ => trivial
   createMeta := id
   createMeta_eq := fun _ => trivial
+  preKV := fun p => p
+  preKV_eq := fun _ _ => trivial
 
 /-! ## B7: `αw` -/
 
@@ -153,8 +158,9 @@ def metaIdx (D : backend.Data) : w64 :=
   | .some v => beToU64 (v.take 8)
 
 /-- **A backend's data in K1's terms** (B8; I-B: `hooks.go:45-61`, `cindex.go:92-99`): its stored consistent index;
-milestone 1's image and ConfState are `Unit` (B1). -/
-def dataOf (D : backend.Data) : Skel.Model.Data skelP := ⟨uint.nat (metaIdx D), (), ()⟩
+milestone 1's image is whether it is a pre-`Create` image (I-F, D3-13: `bkPreImageU`, `bootstrap.go:322-345`),
+its ConfState `Unit` (B1). -/
+def dataOf (D : backend.Data) : Skel.Model.Data skelP := ⟨uint.nat (metaIdx D), bkPreImageU D, ()⟩
 
 /-- **`αd`: the data directory's abstract state in K1's terms** (B8; I-B, I-S; `bootstrap.go:302-345`,
 `tx.go:615-624`, `snap/db.go:39-80`, `backend.go:66-79`): every backend held, pending or received through `dataOf`, the
@@ -180,6 +186,15 @@ theorem bootStage_dataOf {D : backend.Data} :
 /-- The empty backend is a boot stage (B8; `bootstrap.go:333-337`, `openStep`). -/
 theorem bootStage_dataOf_empty : Skel.Model.bootStage skelP (dataOf (∅ : backend.Data)) := by
   rw [bootStage_dataOf, metaIdx_empty]; rfl
+
+/-- **I-F's pre-`Create` class through `dataOf` is `bkPreImage`** (B8, D3-13; `bootstrap.go:322-345`): what the
+low-level `bootstrapBackend.spec`'s first-start arm needs (`bkPreImageU`, `BootLeft.lean`'s `bkPreImage` by `rfl`). -/
+theorem preCreate_dataOf {D : backend.Data} (h : Skel.Model.preCreate skelP (dataOf D)) : bkPreImageU D :=
+  h.2
+
+/-- The empty backend is pre-`Create` (B8, I-F; `bootstrap.go:333-337`, `openStep`). -/
+theorem preCreate_dataOf_empty : Skel.Model.preCreate skelP (dataOf (∅ : backend.Data)) :=
+  ⟨by simp [dataOf, metaIdx_empty], Or.inl rfl⟩
 
 /-- The backends `αd` holds are `dataOf` of the real ones (B8). -/
 theorem durOut_dataAOf {d : DA} {D : Skel.Model.Data skelP} :

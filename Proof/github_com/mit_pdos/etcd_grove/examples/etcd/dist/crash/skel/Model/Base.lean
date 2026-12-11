@@ -64,6 +64,14 @@ structure Params where
   /-- E2 (design §2 I-L): `CreateMetaBucket` writes only the meta bucket, which ≈ ignores
   (`schema/bucket.go`, `CreateMetaBucket`: `UnsafeCreateBucket(Meta)`). -/
   createMeta_eq : ∀ a, kvEq (createMeta a) a
+  /-- **I-F's pre-`Create` class of key-value data** (design §2 I-F, D3-13, 2026-12-11): the data a backend may hold
+  while no WAL exists, `bootstrapBackend`'s open and `CreateMetaBucket` only (`bootstrap.go:322-345`); every other boot
+  writer (`Finalize`'s `MustCreateBackendBuckets`, `bootstrap.go:126` → `schema/membership.go:171-178`; `NewServer`'s
+  constructors, `server/auth/store.go:998-1020`) runs after `wal.Create` (`bootstrap.go:118`), and a restart that
+  finds the WAL unsaved removes the backend first (`bootstrap.go:75-96`). -/
+  preKV : KV → Prop
+  /-- The pre-`Create` data is ≈ the empty image (only the meta bucket, which ≈ ignores: E2). -/
+  preKV_eq : ∀ a, preKV a → kvEq a kv0
 
 variable (P : Params)
 
@@ -91,6 +99,11 @@ def Img (C : List P.Ent) (D : Data P) : Prop :=
 stages and the index-0 boot data that `Finalize` and the constructors write, `bootstrap.go:130, 588`,
 `mvcc.New`'s `ForceCommit`). -/
 def bootStage (D : Data P) : Prop := D.ci = 0 ∧ P.kvEq D.kv P.kv0
+
+/-- **A pre-`Create` backend** (I-F, D3-13: "while no WAL exists, the durable backend is a pre-`Create` image";
+`bootstrap.go:322-345` writes it, `:118` `wal.Create` precedes every other boot writer, `:75-96` resets it on restart):
+index 0 and pre-`Create` data (`Params.preKV`). -/
+def preCreate (D : Data P) : Prop := D.ci = 0 ∧ P.preKV D.kv
 
 /-! ## The WAL: `RS` and `WalAbsG` -/
 
@@ -162,11 +175,11 @@ backend the directory holds is at least `j`, or the received image `<j>.snap.db`
 def dbOK (d : DataAbs P) (j : Nat) : Prop :=
   (∀ D, durOut P d D → j ≤ D.ci) ∨ ∃ D, d.snaps j = some D
 
-/-- **I-F, revised** (design §2's table, with the hSC lead's revision (1) of 2026-12-11 and K1's finding F1): no
-WAL: every backend held is a boot stage; an unsaved WAL: every backend held is an `Img` (any index: K1 finding F1,
+/-- **I-F, revised** (design §2's table, with the hSC lead's revision (1) of 2026-12-11, K1's finding F1 and D3-13): no
+WAL: every backend held is pre-`Create` (`preCreate`; `bootstrap.go:118` before `:126`, reset at `:75-96`); an unsaved WAL: every backend held is an `Img` (any index: K1 finding F1,
 the design's `ci ≤ |bootLog|` is false, see `Node.lean`); a WAL with a `Save`: nothing beyond I-B. -/
 def IF (C : List P.Ent) : WalAbsG P.Md (RS P) → DataAbs P → Prop
-  | .none, d => ∀ D, durOut P d D → bootStage P D
+  | .none, d => ∀ D, durOut P d D → preCreate P D
   | .made _ [] _, d => ∀ D, durOut P d D → Img P C D
   | .made _ (_ :: _) _, _ => True
 
@@ -181,6 +194,10 @@ theorem img_append (A : List P.Ent) (e : P.Ent) : img P (A ++ [e]) = P.applyE (i
 theorem take_succ_of_get {C : List P.Ent} {i : Nat} {e : P.Ent} (h : C[i]? = some e) :
     C.take (i + 1) = C.take i ++ [e] := by
   rw [List.take_add_one, h]; rfl
+
+/-- A pre-`Create` backend is a boot stage (I-F ⊆ design §2 (c)). -/
+theorem preCreate_bootStage {D : Data P} (h : preCreate P D) : bootStage P D :=
+  ⟨h.1, P.preKV_eq _ h.2⟩
 
 /-- `bootStage` is an image: the boot data is ≈ the empty image (design §2 (c)). -/
 theorem bootStage_img (C : List P.Ent) {D : Data P} (h : bootStage P D) : Img P C D := by
@@ -276,7 +293,7 @@ theorem snaps_crash {d d' : DataAbs P} (h : dataAbsCrash P d d') {j : Nat} {D : 
 theorem IF_create {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (md : P.Md)
     (hw : w = .none ∨ ∃ md0 m0, w = .made md0 [] m0) (h : IF P C w d) : IF P C (.made md [] 0) d := by
   rcases hw with rfl | ⟨md0, m0, rfl⟩
-  · intro D hD; exact bootStage_img C (h D hD)
+  · intro D hD; exact bootStage_img C (preCreate_bootStage (h D hD))
   · exact h
 
 /-- (3) The empty data directory meets I-F at every WAL state. -/
