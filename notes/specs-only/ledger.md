@@ -31725,6 +31725,29 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   name, about 15 carrying rows and a text change (`btfSnapDirF.law`'s post at the guarded handle). The fallback if (b′)
   proves infeasible.
 - **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); E approved D29's route (#92 7610843631): (D+T) withdrawn, D6/S1 stand. Go lines at the pinned fork (`git -C .lake/go-src/etcd show ffcd2bf6:<path>`).
+### 2026-12-11 #92 D6 + S1 + (b′), implemented (d26b, hSC; branch `d4-hsc-d26b/2026-12-11`)
+- **Spec:** D26 (2a)'s D6 and S1 (E #92 7610259402), D29's (b′) (E 7610843631), arm 3 (the hSC lead). One line per law
+  text, as E asked:
+  - `compCrashPreRaft.law` (`CompLaws.lean`): post `∃ γm', compDiskF … ∗ slotProtoF C id γm'` → `… ∗ compProtoF C id γm'`.
+  - `compCrashLent.law` (`CompLaws.lean`): post `compDisk … ∗ slotProto C id γm' ds'` → `… ∗ compProto C id γm' ds'`.
+  - `compCrashCreated.law` (`CompCrashCreated.lean`): post `∃ γm', compDiskF … ∗ slotProtoF C id γm'` → `… ∗ compProtoF C id γm'`.
+  - `memBootR.law` (`RestartComp.lean`): premise `slotProto C id γm (.image ws)` → `compProto C id γm (.image ws)`
+    (the same resource: `compProto`'s `.image` arm is `slotProtoI … w.S`).
+  `compProto`/`compProtoF` (`SlotDefs.lean`, robust-only; `slotProtoF` unchanged for `I_slot`): `compProtoF` is
+  `slotProtoF` less the empty snapshot map (`raftState init ∗ nodeVacant ∗ ghostMapAuth γm 1 ∅`). `I_comp.proto :=
+  compProto`. No other law, `compX`/`CompCustody`/`bootFirstS` text or `BtFData.ok` field changes (`compX.unborn`'s
+  text stays: `auth ∨ pin` at `snapLoc id`).
+- **Definitions changed (not law texts):** `dataImgG` bare `cl.imgC`; `dataUnbornIn c g` gains the map's part (`auth ∨
+  ∃γk, dataPin`), `dataUnbornOut` only `walUnbornG`; the not-born idle rows hold the authority (no-member and no-snap
+  arms `ghostMapAuth c.γd 1 ∅`; the snap arm `snapDirRaw … cl.imgC (fun _ => False)`); `dataFirstLeft` holds
+  `dataSnapsB … true` (arm 3: `dataBootF_snapLeft` allocates the directory's invariant and sets the pin), without
+  `snapDirRawNA`; `dataBootFOut`'s map `auth ∨ pin`; `dataMkDur` ((b′): the made directories' names durable), in
+  `.first`'s main tie (when made) and `.opened`'s. `memberBootNM`/`memberBootNM_ofK` (`crash/robust/MemberBootNM.lean`):
+  robust-local copies of etcdstart's `memberBoot`/`memberBoot_ofK` without the map (the hSC lead's (i); no etcdstart
+  statement changes), for `compCodeRows_first`.
+- **`s0_gate`:** rebuilt after the four texts (see the branch's STATUS entry).
+- **Decision:** E #92 7610259402 (D6/S1), 7610843631 (D29's route); memberBootNM: the hSC lead (proof-internal).
+
 ### 2026-12-11 #92 D22, local form: raft's durability invariant's `SnapLoneK` (branch `d4-hsc-tornL/2026-12-11`)
 
 - Specs: `rnDurK_crash.law`, `rnDurK_save.law`, `rnDurK_enter.law`, `rnDurK_ownSnap.law` and `HistOkK`
