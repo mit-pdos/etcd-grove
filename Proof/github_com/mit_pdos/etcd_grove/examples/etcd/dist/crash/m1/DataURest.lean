@@ -98,11 +98,20 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
+/-- **The data directory's root rights at rest** (the old split's `compLeftRows` data part, `C/CompRealize.lean:518-549`,
+moved to the data side): the file system's shared invariant at the roots, the whole path claim on the root `dd`, and the
+root's whole call permission (before `member/snap` is durable: `TouchDirAll`'s and the `Mkdir`s' calls run through it) or
+the durable spine `member/snap` (after; `dataIdleFresh`'s third arm keeps a share of the snapshot directory's key). -/
+def dataRootU (c : DataNU) (L : GooseLocalGS GF) (R : Roots) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(osSharedInv (L := Robust.atCtxD L) R ∗ ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
+    (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1 ∨ ∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js))
+
 /-- **The data directory at rest in generation `L`** (row D1's `RestD`; see the header), at the machine's roots `R`
 (existential: the start state's, `ServerStart`, not known when the realization is chosen). -/
 def RestDU (c : DataNU) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
   iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
-    (∃ R : Roots, Robust.dataIdleFresh L (c.toN R) (clImgU (GF := GF)) d.db) ∗
+    (∃ R : Roots, Robust.dataIdleFresh L (c.toN R) (clImgU (GF := GF)) d.db ∗ dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- **The pre-handover token** (row D1's `PreD`, C13; `FreshSpecs.preT`). -/
