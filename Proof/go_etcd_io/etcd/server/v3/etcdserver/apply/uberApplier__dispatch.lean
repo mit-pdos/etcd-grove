@@ -140,7 +140,10 @@ local macro "grant_same" : tactic => `(tactic| (
   isplitl [HRO]
   · iexists (apply.grantTTLW rq)
     isplitr
-    · ipureintro; exact apply.grantTTLOk_w rq
+    · ipureintro
+      first
+        | exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_v2 _ _ _ _⟩
+        | exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_kind _ _ _ _ _ (by simp [hk])⟩
     first
       | rw [apply.grantRest_noV3, apply.revokeRest_noV3]
       | rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]),
@@ -581,7 +584,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           apply.kvOwn E (o.logAfter log) ∗
           apply.ltHalf E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
           apply.everOwn E (apply.grantIds rq true o U) ∗ apply.revokeOwn E rq ∗
-          (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRest T rq true o
+          (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRest T rq true o
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
           ⌜apply.grantOutOk c rq true T o⌝ ∗
           apply.cPost true Pre Post (apply.dispatchNoEff c rq true log crev T rs o) ∗
@@ -893,7 +896,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         isplitl [HRO]
         · iexists (apply.grantTTLW rq)
           isplitr
-          · ipureintro; exact apply.grantTTLOk_w rq
+          · ipureintro; exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_rejected _ _ _ _ _⟩
           rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
             apply.revokeRest_rejected]
           iexact HRO
@@ -990,7 +993,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       isplitl [HRO]
       · iexists (apply.grantTTLW rq)
         isplitr
-        · ipureintro; exact apply.grantTTLOk_w rq
+        · ipureintro; exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_kind _ _ _ _ _ (by simp [hk])⟩
         rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk])]; iexact HRO
       isplitr
       · ipureintro; exact apply.grantOutOk_nonGrant _ _ _ _ _ (by simp [hk])

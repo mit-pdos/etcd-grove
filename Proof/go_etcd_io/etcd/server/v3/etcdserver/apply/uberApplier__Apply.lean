@@ -59,7 +59,7 @@ theorem apply.uberApplier.Apply.wp_proof
         apply.kvOwn E (o.logAfter x.log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
-        (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
+        (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk x.chain rq v3 T o⌝ ∗
         apply.cPost v3 Pre Post (apply.dispatchNoEff x.chain rq v3 x.log x.crev T rs o) ∗
@@ -96,6 +96,12 @@ theorem apply.uberApplier.Apply.wp_proof
     simp only [apply.applyResultIs, apply.restOut, apply.applyAuthRes, apply.grantIdsA,
       apply.grantRestA, apply.grantResA, apply.grantOutOkA, apply.revokeIdsA, apply.revokeRestA,
       apply.revokeAnsRA]
+    -- (#90 pg59) the record's TTL at the dispatched outcome (`dispatch.spec`'s `grantTTLMt`)
+    ihave HRO := apply.exPure_imp
+      (P := fun t => apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t)
+      (Q := fun t => apply.grantTTLOk rq t ∧
+        ∀ o' sk', apply.ApplyOut.dispatched o skip = apply.ApplyOut.dispatched o' sk' → apply.grantTTLMt E.mt rq v3 o' t)
+      (fun t h => ⟨h.1, fun o' sk' he => by cases he; exact h.2⟩) $$ HRO
     iframe Hkv HLt HEv Hrv HPP Hres Htr HRO Hcls Hadm Hco Hgr Hvr %Hgo
     isplitl [Ha']
     · iunfold apply.uberOwn; iexists _; iframe Ha' HsW Hsh
@@ -122,7 +128,11 @@ theorem apply.uberApplier.Apply.wp_proof
     isplitl [HRO]
     · iexists (apply.grantTTLW rq)
       isplitr
-      · ipureintro; exact apply.grantTTLOk_w rq
+      · ipureintro
+        first
+          | exact ⟨apply.grantTTLOk_w rq, fun _ _ h => by cases h⟩
+          | exact ⟨apply.grantTTLOk_w rq, by simp⟩
+          | exact apply.grantTTLOk_w rq
       iexact HRO
     isplitr
     · ipureintro; simp [apply.grantOutOkA]

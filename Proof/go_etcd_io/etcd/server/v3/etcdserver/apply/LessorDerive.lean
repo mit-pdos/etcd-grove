@@ -341,11 +341,11 @@ theorem isApplyLessor_of_lessorInv
         iapply (hTTL l _ DFrac.discard) $$ [$Hpkg $Ht]
         iintro !> -
         iapply HΦ'; itrivial
-      iexists (lease.grantTTL mt0 ttl)
+      iexists (lease.grantTTL mt ttl)
       iframe Ht
       isplitr
       · ipureintro
-        refine ⟨lease.grantTTL_ge mt0 ttl, ?_, rfl⟩
+        refine ⟨lease.grantTTL_ge mt ttl, ?_, rfl⟩
         unfold lease.grantTTL maxLeaseTTL
         split <;> omega
       rw [show restGrantT id (lease.grantTTL mt0 ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0))) } from rfl]

@@ -491,6 +491,8 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- clause at the server's `E.RD` (`authSnapKitM`)
     authSnapKitM E.authMode ast E.RD ∗
     lessorApplyOk lp ∗ lease.lessorCfg lp ∗
+    -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the environment's (`isApplyLessor`'s `mt`)
+    lease.lF go!"minLeaseTTL" lp ↦□ E.mt ∗
     membership.isRaftCluster cl ∗ clusterApplyOk cl ∗
     (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗ srvMembersDir cl ps dir ∗
     -- the Key bucket's size bound of every backend at the boot parameters
@@ -548,7 +550,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   iunfold srvSnapRO at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al0, %ast0, %lp0, %cl0, %ps, %dir, %d0,
     %Hp, #H1, #Hzl, #H2, #H3, #H4, #Hvo, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17,
-    #H18, #H19, #H20, #H21, #H22, #H23, #H24, #H26, #H27, #H28, #H29, #H30, #H31, #H32, #H33, #H34⟩
+    #H18, #H19, #H20, #H21, #H22, #H23, #H24, #Hmtc, #H26, #H27, #H28, #H29, #H30, #H31, #H32, #H33, #H34⟩
   icombine Hal H14 gives %e1
   icombine Hau H15 gives %e2
   icombine Hle H16 gives %e3
@@ -575,7 +577,8 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   have e7 : (E.onBe b P f c RO RW γl γk γo).γ = E.γ := rfl
   have e8 : (E.onBe b P f c RO RW γl γk γo).kv = E.kv := rfl
   have e9 : (E.onBe b P f c RO RW γl γk γo).lm = E.lm := rfl
-  rw [e5, e6, e7, e8, e9, hP]
+  have e10 : (E.onBe b P f c RO RW γl γk γo).mt = E.mt := rfl
+  rw [e5, e6, e7, e8, e9, e10, hP]
   iframe #
 
 -- MERGE-TODO(close): `lean`'s `srvKVCloser`/`srvKVCloserW` (the KV's closer: `mvcc.wsCloser`, or the

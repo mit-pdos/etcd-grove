@@ -95,7 +95,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨%Hρrd, -, -, ⟨%fv, #Hfl⟩, #Hatm, -, #HrnS, -⟩
   iunfold srvFieldsAtM at Hfl
-  icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
+  icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, %Henv0, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, ⟨%g, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -⟩
@@ -119,7 +119,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold srvSnapRO at Hro'
   icases Hro' with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
-    #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #Hrc,
+    #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
     #HclOk, #Hvc, #Hmd, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
   obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd⟩ := Hp
@@ -267,6 +267,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- (recover-proof, 2026-12-04) the cluster id, read-only (`srvApRes`'s): `Recover`'s
   ihave #Hcidc : ∃ cid : w64, membership.clusterCid (GF := GF) cl cid $$ []
   · iexists cid; iunfold membership.clusterCid; iexact Hcidf
+  -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`, `srvLpFix`)
+  have hmtE : E.mt = ρ.kv.lt.mt := by
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv0; exact srvLpFix.mt h
+  ihave #HlpMt' : lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt $$ []
+  · rw [← hmtE]; iexact HlpMt
   wp_apply hS
     $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
       Hbo HthT HwalT]

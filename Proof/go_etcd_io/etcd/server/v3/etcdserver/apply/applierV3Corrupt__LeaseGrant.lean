@@ -70,7 +70,8 @@ theorem apply.applierV3Corrupt.LeaseGrant.wp_proof :
   isplitl [HRO]
   · iexists g.ttl
     isplitr
-    · ipureintro; exact apply.grantTTLOk_of rq g _ Hg (Int.le_refl _) (Int.le_max_left _ _)
+    · ipureintro
+      exact ⟨apply.grantTTLOk_of rq g _ Hg (Int.le_refl _) (Int.le_max_left _ _), apply.grantTTLMt_rejected _ _ _ _ _⟩
     rw [apply.grantRest_rejected]; iexact HRO
   iunfold apply.grantAnswer
   rw [Hg]

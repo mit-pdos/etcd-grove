@@ -36180,5 +36180,8 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   of `Apply` from `dispatch.spec`'s post: the dispatched arm is `dispatch`'s conjunct, the other arms vacuous.
 - **Polarity:** the post of a spec claims more, as pg56's (no axiom reaches `Apply.spec`: pg57's walk).
 - **Status:** stopped (pg59) before editing `Apply.spec`; `grantPost` and `dispatch.spec` edited on the WIP branch
-  `lease-promise-ghost-s8-wip/2026-12-11` (unbuilt).
-- **Decision:** pending.
+  `lease-promise-ghost-s8-wip/2026-12-11` (unbuilt). Applied (pg60) as approved: `Apply.spec`'s post, its proof from
+  `dispatch.spec`'s (`apply.exPure_imp`), `ApplyRec`'s restated contract and `apply.exPure_and_left` (the package's
+  `Apply.spec` unchanged).
+- **Decision:** coordinator-E, #84 7608376907: approved (`∀ o skip, out = .dispatched o skip → grantTTLMt E.mt rq v3 o
+  t`, as proposed).

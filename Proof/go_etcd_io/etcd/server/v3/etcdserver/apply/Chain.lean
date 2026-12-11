@@ -2894,6 +2894,22 @@ def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : L
     lease.leaseEver (mvccLeases E.γ) (grantIds rq true o U) ∗
     grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err ∗ E.LE cl)
 
+/-- (#90 pg59) **A record-TTL clause weakened to its first fact** (what `Apply.spec`'s consumers keep). -/
+theorem exPure_and_left {P Q : w64 → Prop} {Φ : w64 → IProp GF} :
+    iprop(∃ t : w64, ⌜P t ∧ Q t⌝ ∗ Φ t) ⊢ iprop(∃ t : w64, ⌜P t⌝ ∗ Φ t) := by
+  iintro ⟨%t, %h, H⟩
+  iexists t
+  iframe H
+  ipureintro; exact h.1
+
+/-- (#90 pg59) **A record-TTL clause's fact weakened** (`Apply.spec`'s from `dispatch.spec`'s). -/
+theorem exPure_imp {P Q : w64 → Prop} {Φ : w64 → IProp GF} (h : ∀ t, P t → Q t) :
+    iprop(∃ t : w64, ⌜P t⌝ ∗ Φ t) ⊢ iprop(∃ t : w64, ⌜Q t⌝ ∗ Φ t) := by
+  iintro ⟨%t, %ht, H⟩
+  iexists t
+  iframe H
+  ipureintro; exact h t ht
+
 /-- **The method triples of the `applierV3` value `ai` of the chain `c`** in the environment
 `E` (each persistent: `dispatch` calls one per request). Each takes the principal `info` the
 chain's resources hold (A3, 2026-10-23); `Apply` hands its `applyFunc` the resources at the

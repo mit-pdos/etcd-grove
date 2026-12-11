@@ -4075,3 +4075,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+# pg60
+
+## pg60 (2026-12-11, promise ghost session 60: S8c's cell source and `Apply.spec` written; WIP, red at three fixed lines, unbuilt since)
+
+- **Read:** pg59, ledger pg56-pg59. coordinator-E #84 7608376907: pg59 approved (`Apply.spec`'s post gains `∀ o skip,
+  out = .dispatched o skip → grantTTLMt E.mt rq v3 o t`), recorded in ledger pg59's decision line.
+- **Done (WIP `lease-promise-ghost-s8-wip/2026-12-11`, on pg59's WIP):**
+  - the cell's source: `srvSnapRO` gains `lease.lF go!"minLeaseTTL" lp ↦□ E.mt` (after `lessorCfg`); `srvSnapRO_succ`
+    keeps it (`onBe`'s `mt`, `e10`); the destructurings (`SnapRO`, `ApplyAllSnapLemmas`' dash count, `ApplyAllSnap`'s
+    `#HlpMt`; `InvRun`/`StopShutdown` end in `-` before it, unchanged);
+  - `applySnapshot.specSnapM`'s pre gains `lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt` (pg57 (3)); its proof's
+    destructuring; `srvSnapApplied_of_walk`'s premise (`SnapApplyPost.lean`), passed to `snap_backendOptsOk` by `iframe #`;
+    `ApplyAllSnap` gives it from `srvSnapRO`'s cell by `srvLpFix.mt` (`srvFieldsAtM`'s env, `%Henv0`);
+  - `NewServer`/`NewServerR`: `Hmteq : minTTLsecs = ρ.rd.kv.lt.mt` by `lease.minTTLsecs_eq`; `NewLessor`'s cell kept
+    (`#Hlmt0`), `#Hlmt` at `ρ.rd.kv.lt.mt`, framed into `snap_isApplyLessor` and the `srvSnapRO` construction;
+  - `dispatch`'s proofs of `grantTTLMt` (the join's clause, `grant_same`'s `_v2`/`_kind`, the rejections, the
+    non-grant arms; the grant arm keeps `grantPost`'s);
+  - `Apply.spec` (approved text) and its proof (`apply.exPure_imp`); `ApplyRec`'s restated contract at the new post,
+    weakened by `apply.exPure_and_left` (`Chain.lean`, both new pure-BI lemmas) for the package's `Apply.spec` (unchanged).
+- **Builds:** VM narrow `tmp/pg44/pg60-n1.log`: red, four errors, all fixed in the tree after the build (unbuilt):
+  `apply/LessorDerive.lean:344:30` (`mt0` gone after `subst Hmteq'`: now `mt`), `:345:6` (`iframe Ht`, a follow-on of
+  `:344`; if it stays, `Ht`'s TTL is at the `Grant` post's `mtg`: frame by the agreed cell), `apply/applierV3Capped__LeaseGrant.lean:73:18`
+  and `apply/applierV3Corrupt__LeaseGrant.lean:73:18` (`grantTTLMt_rejected` conjoined). Their importers (the server
+  files above) were not reached. No cone run.
+- **Left:** narrow build to green (then the server files' errors, if any: `ApplyAllSnap`'s `%Henv0` position,
+  `NewServer*`'s `iExactEq Hlmt0`, `SnapApplyOpts`' `rw [srvLpFix.mt hfix]`, `uberApplier__Apply`'s `ihave` after `simp
+  only`); the cone (`tmp/pg45/cone.sh` with base `05f48553fe`); `etc/tier-check.py --check`; fast-forward
+  `lease-promise-ghost/2026-12-10`, delete the WIP branch. Then pg54's five places, `AEnv.mt` in `srvRestAt`, the
+  restart consumers.
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the build, off).
