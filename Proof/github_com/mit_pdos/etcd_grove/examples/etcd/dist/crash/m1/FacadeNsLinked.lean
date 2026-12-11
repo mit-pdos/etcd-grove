@@ -4,8 +4,8 @@
 G2). `newServer_law_bootOnly_linked` (G2's wrapper, `skel/NewServerFreshLaw4Linked.lean`) at member `i`'s boot-only
 realization over `m1Parts c d bl i img` at the network's image predicate `img = (memberNet …).N.img`, with:
 * the walk's contract (G1, `bootstrap.specFresh_holds`) over `walkF.hyps`: the Go callees that move no store (the
-  etcdserver Link's linked results; `bootstrapCluster` linked here over its one pending callee,
-  `config.ServerConfig.advertiseMatchesCluster`), the WAL store's operations (`walU_*_spec` over the walfs Link,
+  etcdserver Link's linked results; `bootstrapCluster` linked here, `config.ServerConfig.advertiseMatchesCluster` proved
+  since m1-adv, 2026-12-11), the WAL store's operations (`walU_*_spec` over the walfs Link,
   `walU_create_specL` over the two #92 model gaps), the data store's (`dataU.*_holds` over the walfs `TouchDirAll`, the
   etcdserver `removeBackendDurably`), the maps' laws (`skelK_IF_*`), the masks and the WAL's mark;
 * the stores' server rows (`walU_serverRows`), raft's lend (`facadeI_codeRLend`) and the facade's laws (`facadeL_*`,
@@ -53,26 +53,25 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`bootstrapCluster`, linked over its one pending callee** (`config.ServerConfig.advertiseMatchesCluster`, pending in
-the etcdserver Link: `etc/link-lean-first-server.txt:1113`); the Link's `wp_bootstrapCluster` takes all ten pending
-hypotheses of its section. -/
-theorem m1_wp_bootstrapCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG)) :
+/-- **`bootstrapCluster`, linked** (its callee `config.ServerConfig.advertiseMatchesCluster` pending in the etcdserver
+Link until m1-adv, 2026-12-11, then this theorem's hypothesis; now `config.ServerConfig.wp_advertiseMatchesCluster`);
+the Link's `wp_bootstrapCluster` takes all the pending hypotheses of its section. -/
+theorem m1_wp_bootstrapCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapCluster.spec (GF := GF) (hG := hG) :=
   bootstrapCluster.wp_proof
     (bootstrapNewClusterNoWAL.wp_proof
-      (config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember hAdv config.wp_CheckDuplicateURL
+      (config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember
+        config.ServerConfig.wp_advertiseMatchesCluster config.wp_CheckDuplicateURL
         types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf)
       membership.wp_WithMaxLearners membership.wp_NewClusterFromURLsMap membership.RaftCluster.wp_MemberByName
       config.ServerConfig.wp_BootstrapTimeoutEffective wp_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover
       types.ID.wp_String fmt.wp_Errorf)
     wp_bootstrapClusterWithWAL
 
-/-- **The fresh walk's Go callees** (`walkF.callees`), linked; `bootstrapCluster` over `advertiseMatchesCluster`. -/
-theorem m1_walkCallees [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF]
-    (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG)) :
+/-- **The fresh walk's Go callees** (`walkF.callees`), linked. -/
+theorem m1_walkCallees [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     etcd_dist.Skel.walkF.callees (GF := GF) (hG := hG) :=
-  ⟨m1_wp_bootstrapCluster hAdv, wp_bootstrapRaft, config.ServerConfig.wp_MemberDir, config.ServerConfig.wp_WALDir,
+  ⟨m1_wp_bootstrapCluster, wp_bootstrapRaft, config.ServerConfig.wp_MemberDir, config.ServerConfig.wp_WALDir,
     config.ServerConfig.wp_PeerDialTimeout, rafthttp.wp_NewRoundTripper, go_humanize.wp_Bytes, zap.Logger.wp_Warn,
     zap.wp_Error, zap.Logger.wp_Info, zap.wp_Uint, zap.wp_String, zap.wp_Int', fmt.wp_ErrorfWrap, wp_marshalWALMetadata,
     membership.RaftCluster.wp_IDFrac⟩
@@ -147,9 +146,6 @@ abbrev m1R (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : 
 
 /-- **What law (4) still owes at member `i`** (milestone 1's explicit leftovers; each field: its row, its owner). -/
 structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
-  /-- pending in the etcdserver Link (`config.go`'s `advertiseMatchesCluster`; `bootstrapCluster`'s one pending callee) -/
-  adv : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF)
   /-- pending in the etcdserver Link (`bootstrapBackend`'s metadata-snapshot law, `bootstrapBackendMetaSnap.spec`,
   `etc/link-lean-first-server.txt:1242`; `bootstrapBackend`'s callee) -/
   metaSnap : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -181,7 +177,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (h3 : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads) : walkF.hyps (m1R c d bl i) L where
   callees := fun reg => by
     letI : MemStorReg etcdDistGF := ⟨reg⟩
-    exact m1_walkCallees (hG := ⟨G, atCtx L⟩) (h.adv L)
+    exact m1_walkCallees (hG := ⟨G, atCtx L⟩)
   ex := fun cfg hcfg => WalU.walU_exist_spec
     (fun L0 => by letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩; intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_ExistFree walCodec walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
@@ -319,7 +315,7 @@ theorem m1Open_of_left (h : M1LeftOpen) : M1Open := by
 end top
 
 /-- **Milestone 1's boot-only robustness theorem** (`etcd_bootonly_robust.spec`) from `M1Left` at every member: what
-is left is the laws still pending in the etcdserver Link (`advertiseMatchesCluster`, `bootClusterRows`,
+is left is the laws still pending in the etcdserver Link (`bootClusterRows`,
 `bootstrapBackendMetaSnap`, raft's `ConfState.String`), the boot certificate (D5) and the two #92 model gaps of `os`
 (`File.Write` of no bytes, `RemoveAll` below a directory). -/
 theorem etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec :=

@@ -131,7 +131,7 @@ theorem startServer.wp_proof
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hpm; rfl
       isplitr; · iexact Hsls
-      ipureintro; exact fun k _ => config.urlsSorted_of_length_le_one _ (by simp)
+      ipureintro; exact fun _ => etcdstart.advOk_httpURL _ (etcdstart.urlHostOk_of_addrFits _ (by first | assumption | decide))
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle

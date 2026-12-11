@@ -101,12 +101,12 @@ theorem iuOf_mem (ms : List GMember) (hnd : (ms.map (·.Name')).Nodup) (m : GMem
       simp only [hne, decide_false]
       exact ih hnd.2 hm'
 
-/-- **Every entry of `iuOf` sorted** (I-B: the boot configuration's shape, `bootCfgRO`'s last conjunct;
-`server/config/config.go:263`): each name has at most one URL. -/
-theorem iuOf_sorted (ms : List GMember) (n : GoString) : config.urlsSorted (iuOf ms n) := by
-  apply config.urlsSorted_of_length_le_one
-  unfold iuOf
-  split <;> simp
+/-- **Member `m` of `ms` advertises exactly its entry `iuOf ms`** (`config.advOk`, `bootCfgRO`'s): its one peer URL
+`http://Peer` (the names distinct), of an address that fits. -/
+theorem advOk_iuOf_mem (ms : List GMember) (hnd : (ms.map (·.Name')).Nodup) (m : GMember) (hm : m ∈ ms)
+    (ha : addrFits m.Peer') : config.advOk [httpURL m.Peer'] (iuOf ms m.Name') := by
+  rw [iuOf_mem ms hnd m hm]
+  exact advOk_httpURL _ (urlHostOk_of_addrFits _ ha)
 
 /-- A member's name is not among those of the members before it (the names distinct). -/
 theorem name_not_mem_take (ms : List GMember) (hnd : (ms.map (·.Name')).Nodup) (j : Nat)

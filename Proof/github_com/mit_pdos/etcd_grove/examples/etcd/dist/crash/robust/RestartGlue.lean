@@ -270,7 +270,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       · iExactEq Hclm; rfl
       isplitr
       · iExactEq Hsls'; rfl
-      ipureintro; exact fun k _ => iuOf_sorted _ k
+      ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
     isplitr
     · -- `bootstrap`'s restart branch (`compK`'s `boot` at `.crashed w'`), from `bootRestartK.law`
       simp only [compK]
@@ -602,7 +602,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       · iExactEq Hclm; rfl
       isplitr
       · iExactEq Hsls'; rfl
-      ipureintro; exact fun k _ => iuOf_sorted _ k
+      ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
     isplitr
     · -- `bootstrap`'s first-start branch (`compK`'s `boot` at `.fresh cs`), from `bootFirstK.law`
       simp only [compK]

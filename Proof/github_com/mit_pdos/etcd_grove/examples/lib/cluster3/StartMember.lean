@@ -91,7 +91,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     StartMember.spec (GF := GF) (hG := hG) := by
   intro cfg N name peerAddr client peer cluster lg sl₁ sl₂ sl₃ ps bootLog ctxs dir id γ ρ E₀
     Φs γn lm Hcfg
-    Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hpf Hcf Hbuq Hrf Hdbo Hmux Hms
+    Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hiu Hpf Hcf Hbuq Hrf Hdbo Hmux Hms
     HlP
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
@@ -136,7 +136,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       (GMap.insert cfg.Name3' sl₃ (GMap.insert cfg.Name2' sl₂ (GMap.insert cfg.Name1' sl₁ ∅)))
       (initURLs3 cfg) (urlsOk cfg peerAddr client) ps bootLog ctxs dir id γ ρ E₀ Φs γn lm
       (by omega) Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-      ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun k _ => config.urlsSorted_of_length_le_one _ (by unfold initURLs3; (repeat' split) <;> simp)) Hpf Hcf
+      ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by rw [Hiu]; exact etcdstart.advOk_httpURL _ (etcdstart.urlHostOk_of_addrFits _ Hpf)) Hpf Hcf
       (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf3 (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf2
         (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf1 etcdstart.utf8Keys_empty))) HnL Hbuq Hdbo Hmux) $$ [Htok Hmb Hfresh] as %srv %err Hres
   · iframe; iframe #

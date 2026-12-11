@@ -53,7 +53,7 @@ theorem startMember.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     startMember.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client peer cluster lg M iu ps bootLog ctxs dir id γ ρ E₀ Φs γn Htb Hrb48
-    HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL Hbuq Hdbo Hmux
+    HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hiu Hpf Hcf HU8 HnL Hbuq Hdbo Hmux
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
   -- `http.Serve`); the rest to `NewServer`
@@ -119,11 +119,11 @@ theorem startMember.wp_proof
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
       isplitr; · iexact Hsls
-      ipureintro; exact fun k _ => by
+      ipureintro; exact fun _ => by
         rw [show iu = initURLs3 from HU.2.2.2]
-        exact config.urlsSorted_of_length_le_one _ (by
-          unfold initURLs3
-          by_cases h1 : k = name₁ <;> by_cases h2 : k = name₂ <;> by_cases h3 : k = name₃ <;> simp [h1, h2, h3])
+        show config.advOk [etcdstart.httpURL peerAddr] (initURLs3 name)
+        rw [Hiu]
+        exact etcdstart.advOk_httpURL _ (etcdstart.urlHostOk_of_addrFits _ Hpf)
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle

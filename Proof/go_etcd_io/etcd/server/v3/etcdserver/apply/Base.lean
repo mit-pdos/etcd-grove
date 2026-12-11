@@ -64,6 +64,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.net.url.PkgInit
 -- (bkarea, 2026-11-22) `config` imports `storage/datadir` (`ServerConfig.BackendPath`)
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.PkgInit
+-- (m1-adv, 2026-12-11) `config` imports `netutil` (`advertiseMatchesCluster`)
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.PkgInit
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.PkgInit
 -- (KC-14, 2026-12-02) `server/v3/storage` imports `features` (`newBackend`'s `NonBlockingDefrag`)
 public import Proof.go_etcd_io.etcd.server.v3.features.PkgInit

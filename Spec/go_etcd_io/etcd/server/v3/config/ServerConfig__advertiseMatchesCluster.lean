@@ -1,7 +1,7 @@
 /-
-`(*config.ServerConfig).advertiseMatchesCluster()` (`config.go:249-298`; names only: it calls
-`netutil.URLStringsEqual`, an untranslated package, `notes/bootstrap-proof-plan.md` §7.5 S3; not
-proved, a hypothesis of the results that reach it (claim #34, stage 2, 2026-11-25: specified). Lean-first. The
+`(*config.ServerConfig).advertiseMatchesCluster()` (`config.go:249-298`; claim #34, stage 2, 2026-11-25: specified,
+names only, `netutil` untranslated; m1-adv, 2026-12-11: translated with its body and proved, over
+`netutil.URLStringsEqual`'s equal-lists path). Lean-first. The
 configuration's fields are read through `p`, read-only (`↦□`), as the other `ServerConfig` specs.
 -/
 module
@@ -29,20 +29,20 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`c.advertiseMatchesCluster()`** (the configuration's URLs read-only, a zap logger): some
-error. Go: it sorts the advertised and the configured URLs of this member, compares them with
-`netutil.URLStringsEqual` (resolving host names under a 30-second context) and formats the
-difference into an error; it writes nothing the caller owns and does not panic on these values.
-(pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the in-place sort"; hSC lead's decision (B)) Its first
-statement, `urls.Sort()` (`config.go:263`), sorts the configuration's own entry of the map **in place**, which is
-read-only here: so the entry, when present, is plain and already in `URL.String()` order (`config.urlsSorted`), and
-then the sort stores nothing (`UrlsSorted.lean`). Until 2026-12-11 without the premise, false: an unsorted entry's
-swap stores into a slice that a concurrent reader may share through its `↦*□`. -/
+/-- **`c.advertiseMatchesCluster()`** (the configuration's URLs read-only, a zap logger), when the configuration's name
+is an entry of the initial cluster and the member advertises exactly that entry (`config.advOk`: one plain
+`http://host:port` URL): some error (nil, in fact: the lists are equal). Go: it sorts the configured and the advertised
+URLs of this member (`urls.Sort()`, in place on the configuration's own slice: stores nothing on one element;
+`sort.Strings`), compares them with `netutil.URLStringsEqual` under a 30-second `context.WithTimeout(context.TODO())`
+(equal lists of plain URLs: parsed and compared, no DNS) and returns. (m1-adv, 2026-12-11, ledger
+"advertiseMatchesCluster: unprovable over the real code") Until 2026-12-11 the premise was the entry plain and sorted
+only, which does not exclude `URLStringsEqual`'s resolving path (`resolveTCPAddrs`, DNS lookups, untranslated), and the
+function had no proof; before that day without the premise, false (an unsorted entry's swap stores into a read-only
+slice). -/
 abbrev config.ServerConfig.advertiseMatchesCluster.spec : Prop :=
   ∀ (p : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : GMap GoString GoSlice)
     (urls : GoString → List _root_.Perennial.net.url.URL) (peer : List _root_.Perennial.net.url.URL),
-  ((m.lookup cfg.Name').isSome →
-    (∀ u ∈ urls cfg.Name', http.urlRootPlain u) ∧ config.urlsSorted (urls cfg.Name')) →
+  (m.lookup cfg.Name').isSome → config.advOk peer (urls cfg.Name') →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Name" p ↦□ cfg.Name' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"InitialPeerURLsMap" p ↦□ cfg.InitialPeerURLsMap' ∗
       structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"PeerURLs" p ↦□ cfg.PeerURLs' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Logger" p ↦□ cfg.Logger' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"DiscoveryCfg" p ↦□ cfg.DiscoveryCfg' ∗
       cfg.InitialPeerURLsMap' ↦$□ m ∗ ([∗map] k ↦ sl ∈ m, sl ↦*□ urls k) ∗ cfg.PeerURLs' ↦*□ peer ∗

@@ -1110,7 +1110,21 @@ config_CheckDuplicateURL: =http.URLStringAny_ok
 config_ServerConfig__BootstrapTimeoutEffective:
 config_ServerConfig__ShouldDiscover:
 config_ServerConfig__hasLocalMember: fmt_Errorf
-config_ServerConfig__advertiseMatchesCluster: ?
+# (m1-adv, 2026-12-11) `advertiseMatchesCluster` translated with its body and proved over `netutil.URLStringsEqual`'s
+# equal-lists path (pkg/netutil translated: `URLStringsEqual`, `stringsToURLs`, `urlsEqual`,
+# `urlsHostNormalizedEqual`); the trust boundary: `netutil.normalizeHost` on a host of `http.urlHostOk`'s grammar
+# (it calls `net.SplitHostPort`, `net.ParseIP` and `IP.String`, untranslated). `sort.Sort` of a list of at most one
+# element (`specShort`: `Len` only), `context.WithTimeout(context.TODO())` (`Proof/context/WithTimeoutTodo.lean`).
+sort_Sort+Short:
+types_URLs__Len:
+types_URLs__Sort: sort_Sort+Short types_URLs__Len
+netutil_normalizeHost:
+netutil_urlsHostNormalizedEqual: netutil_normalizeHost
+netutil_urlsEqual: sort_Sort+Short types_URLs__Len netutil_urlsHostNormalizedEqual
+netutil_stringsToURLs: =_root_.Perennial.net.url.Parse.wp
+netutil_URLStringsEqual: netutil_stringsToURLs netutil_urlsEqual
+context_WithTimeoutTodo:
+config_ServerConfig__advertiseMatchesCluster: types_URLs__StringSlice+P types_URLs__Sort =_root_.Perennial.sort.wp_Strings context_TODO context_WithTimeoutTodo netutil_URLStringsEqual
 config_ServerConfig__VerifyBootstrap: config_ServerConfig__hasLocalMember config_ServerConfig__advertiseMatchesCluster config_CheckDuplicateURL types_URLsMap__String config_ServerConfig__ShouldDiscover fmt_Errorf
 membership_WithMaxLearners:
 membership_ClusterOptions__applyOpts:

@@ -32,5 +32,27 @@ theorem config.urlsSorted_of_length_le_one [GooseExts] (us : List _root_.Perenni
   | [], _ => exact List.Pairwise.nil
   | [_], _ => exact List.pairwise_singleton _ _
 
+/-- **This member advertises exactly its entry of the initial cluster, as one plain `http://host:port` URL**
+(I-B: the boot configuration's shape; m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real
+code"). `advertiseMatchesCluster` (`config.go:249-298`) compares the advertised peer URLs `peer` with the configuration's
+own entry `entry` through `netutil.URLStringsEqual`, which on lists that differ (or that do not parse) resolves their
+hosts by DNS (`resolveTCPAddrs`, untranslated); on equal lists of plain `http://host:port` URLs it parses and compares
+them only (`netutil.URLStringsEqual.spec`; `normalizeHost` of a host of `http.urlHostOk`'s grammar is the host). At
+most one URL: `urls.Sort()` then stores nothing into the read-only slice, and `sort.Strings` of the strings changes
+nothing. The deployments meet it: each member's peer URL is `[http://Peer]` and its entry in the cluster the same
+(`examples/etcd/dist/server`: `inCluster`, checked by `MainLogger`, with the names distinct, `WellFormed`). -/
+def config.advOk [GooseExts] (peer entry : List _root_.Perennial.net.url.URL) : Prop :=
+  peer = entry ∧ peer.length ≤ 1 ∧ ∀ u ∈ peer, http.urlRootPlain u ∧ http.urlHostOk u.Host'
+
+/-- One plain URL, advertised and configured. -/
+theorem config.advOk_single [GooseExts] (u : _root_.Perennial.net.url.URL) (hp : http.urlRootPlain u)
+    (hh : http.urlHostOk u.Host') : config.advOk [u] [u] :=
+  ⟨rfl, by simp, fun v hv => by simp only [List.mem_singleton] at hv; subst hv; exact ⟨hp, hh⟩⟩
+
+theorem config.urlsSorted_of_advOk [GooseExts] (peer entry : List _root_.Perennial.net.url.URL)
+    (h : config.advOk peer entry) : config.urlsSorted entry := by
+  obtain ⟨rfl, hl, -⟩ := h
+  exact config.urlsSorted_of_length_le_one _ hl
+
 end EtcdGrove
 end Perennial

@@ -169,6 +169,16 @@ theorem dirD_ok {d : Deployment} (h : d.WellFormed) : netDirOk (dirD d) := by
 theorem dirD_ne_nil {d : Deployment} (h : d.WellFormed) (f : w64) : dirD d f ≠ [] ↔ f ∈ d.ids :=
   etcd_putgetN.dirN_ne_nil _ _ (by rw [gmsD_length, ids_length]) h.idsNodup.1 f
 
+/-- **Member `mm` advertises exactly its entry of the initial cluster** (`config.advOk`, `bootCfgRO`'s): its one peer
+URL `http://Peer` (`server.go`'s `PeerURLs`), and its entry `iuOf` of the deployment's members the same (the names
+distinct, `WellFormed`; `MainLogger` checks `inCluster(c)`), a valid address (`addrOk`: `http.urlHostOk`'s grammar). -/
+theorem advOk_iuOf {d : Deployment} (Hd : d.WellFormed) (mm : Member) (hmm : mm ∈ d.members) :
+    config.advOk [httpURL mm.peer] (iuOf (gmsD d) mm.name) := by
+  have hnd : ((gmsD d).map (·.Name')).Nodup := by rw [gms_names]; exact Hd.members.2.1
+  have h : iuOf (gmsD d) mm.name = [httpURL mm.peer] := iuOf_mem (gmsD d) hnd (gmOf mm) (List.mem_map_of_mem hmm)
+  rw [h]
+  exact etcdstart.advOk_httpURL _ (addrOk_plainHostPort (Hd.peerAddrs.2 mm hmm).1)
+
 end pure
 
 /-! ## The start's peer address facts at a member's record -/

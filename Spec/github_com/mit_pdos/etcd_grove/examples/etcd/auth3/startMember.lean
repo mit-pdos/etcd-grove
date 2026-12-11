@@ -54,6 +54,9 @@ abbrev startMember.spec : Prop :=
   γn.N = srvNet γ → γn.dir = dir → netDirOk dir → go!"http://" ++ peerAddr ∈ dir id →
   rafthttp.bootCfg dir ps →
   urlsOk peerAddr client ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩ →
+  -- (m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real code") the member is the
+  -- cluster's entry of its name: it advertises `http://peerAddr`, its entry's one URL (`config.advOk`)
+  initURLs3 name = [etcdstart.httpURL peerAddr] →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
   (∀ k, (M.lookup k).isSome → utf8Valid k) →

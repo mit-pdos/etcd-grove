@@ -354,7 +354,7 @@ theorem MainLogger.wp_proof
           · iExactEq Hclm; rfl
           isplitr
           · iExactEq Hsls'; rfl
-          ipureintro; exact fun k _ => iuOf_sorted _ k
+          ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
         isplitl [Hreg]
         · iunfold memStorRegAuth; iExactEq Hreg; rfl
         isplitl [Hwa]
@@ -607,7 +607,7 @@ theorem MainLogger.wp_proof
         · iExactEq Hclm; rfl
         isplitr
         · iExactEq Hsls'; rfl
-        ipureintro; exact fun k _ => iuOf_sorted _ k
+        ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
       isplitl [Hreg]
       · iunfold memStorRegAuth; iExactEq Hreg; rfl
       isplitl [Hwa]
