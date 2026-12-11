@@ -20,6 +20,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -38,7 +39,7 @@ theorem lease.lessor.findExpiredLeases.wp_proof
       "Hls" ∷ leases_ptr ↦ s ∗ "Hs" ∷ s ↦* ps ∗ "Hc" ∷ ownSliceCap Loc s (DFrac.own 1) ∗
       "Hlm" ∷ lF go!"leaseMap" lp ↦{dm} lm ∗ "HM" ∷ lm ↦${dm} M ∗
       "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗ "Hn" ∷ notifierAt np 1 ∗
-      "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta id l q) ∗ "Htt" ∷ levelTok leaseLvl ∗
+      "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ "Htt" ∷ levelTok leaseLvl ∗
       "%Hps" ∷ ⌜(ps ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
     $$ [leases Hs0 Hc0 Hlm HM Hnp Hn Hmeta Htt]
   · iexists s0, (List.replicate (sint.nat (W64 0)) (zero_val Loc))
@@ -81,11 +82,15 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (try iframe)
     ipureintro; exact Hps
   (try wp_auto)
-  icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x q) hid).1 $$ Hmeta
+  icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x q) hid).1 $$ Hmeta
     with ⟨Hml, Hmeta⟩
   ihave #Hlo := BigSepM.bigSepM_lookup (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hid $$ Hlos
-  wp_apply (hExp γl l id q) $$ [$Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb⟩
+  icases (leaseMeta_at γl id l q).1 $$ Hml with ⟨%e, %oa, Hml, Hxe⟩
+  imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+  wp_apply (hExp γl l id q e oa clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb, -⟩
   · ipureintro; exact Htb
+  ihave Hml : leaseMeta (GF := GF) γl id l q $$ [Hml Hxe]
+  · iapply (leaseMeta_at γl id l q).2; iexists e, oa; iframe Hml Hxe
   ihave Hmeta := Hmeta $$ Hml
   cases b
   · (try wp_auto)

@@ -409,12 +409,12 @@ theorem acSnapOk_intro (C : AuthC) (s ast : Loc) (E : apply.AEnv GF) (γr : Read
 
 theorem acRead_backend (C : AuthC) (s : Loc) {γ γ' : ApplyNames} {E E' : apply.AEnv GF}
     (h : beSucc γ E γ' E') : acRead C s E ⊢ acRead C s E' := by
-  obtain ⟨-, p, P, f, c, RO, RW, γl, rfl⟩ := h
+  obtain ⟨-, p, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h
   exact .rfl
 
 theorem acInv_backend (C : AuthC) (s : Loc) (γr : ReadNames) {γ γ' : ApplyNames}
     {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') : acInv C s E γr ⊢ acInv C s E' γr := by
-  obtain ⟨-, p, P, f, c, RO, RW, γl, rfl⟩ := h
+  obtain ⟨-, p, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h
   exact .rfl
 
 /-! ### The reader side -/

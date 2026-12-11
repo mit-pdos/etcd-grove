@@ -52,7 +52,7 @@ theorem schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bc, #HCl, -⟩, -, -, -, -,
-    -, ⟨%skey, #Hkey, #Hkeyb⟩⟩
+    -, ⟨%skey, #Hkey, #Hkeyb⟩, -⟩
   ihave #Hkeyb' : (skey ↦*□ apply.clusterDowngradeKey : IProp GF) $$ []
   · unfold apply.clusterDowngradeKey; iexact Hkeyb
   ihave #Hbc := schema.cluster_isBucket hID hName hSafe bc $$ [$Hpkg $HCl]

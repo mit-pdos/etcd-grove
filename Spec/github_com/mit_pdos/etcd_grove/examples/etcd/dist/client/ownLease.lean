@@ -43,7 +43,7 @@ abbrev ownLease.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
-      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 9000000000)) L₀ (Qg id)) }}
+      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 946080000)) L₀ (Qg id)) }}
     (App (Val (@! client.ownLease)) (Val #cl))
   {{ (ok : Bool), RET #ok; levelTok 0 ∗ (⌜ok = false⌝ ∨
       (⌜ok = true⌝ ∗ ∃ m : Nat, lease.lessorLb (Γ.ls mid) m)) }}

@@ -48,7 +48,7 @@ abbrev noAuth.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ lease.lessorLb (Γ.ls mid) m₀ ∗
-      □ (∀ id' : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id' (W64 9000000000)) L₀ (Qg id')) ∗
+      □ (∀ id' : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id' (W64 946080000)) L₀ (Qg id')) ∗
       writeAuD Γ.kv (principalOf cfg) (.leaseRevoke id) L₀ Qr ∗
       □ (∀ (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF), ⌜n₀ ≤ n⌝ -∗
           leaseCheckD (Γ.au mid) (principalOf cfg) n K ={⊤}=∗ False) }}

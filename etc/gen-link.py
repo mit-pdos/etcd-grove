@@ -807,6 +807,21 @@ EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.ne
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (S5 stage A, 2026-12-06; S2 swap, §12) the atomic clock reads (S2's, with the interim drift law) and the
+# trust boundary of `leasesNoExpiry`, which the lease's `refresh` and `Remaining` take (`=` callees;
+# `notes/lease-timing-s5.md` §11-§12)
+for _m in ["--server"]:
+    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
+                                              "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
+# (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
+# until then an interim axiom), which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Linked"]
+# (S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP`'s `=` callees: Perennial's `errors.AsType`,
+# `LeaseKeepAliveRequest`'s and `LeaseKeepAliveResponse`'s proved `PbCodecOk`, net/http's `Request.Context`
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.errors.Link",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked",
+                              "Proof.net.http.ReqContextInterim"]
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]
@@ -1033,7 +1048,10 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                # (F1 Prove, 2026-11-10) `Compact`'s channel made (`compactChan.law`)
                                "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults",
                                # (P3, 2026-11-24) `absent`'s `errors.Is` (an `=` callee)
-                               "Proof.errors.IsPathErrnoNotExist"]
+                               "Proof.errors.IsPathErrnoNotExist",
+                               # (S5 stage A, 2026-12-06) as `--server`'s
+                               "Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
+                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")
 # (prom-registry, route (b), 2026-11-22) prometheus's `Register` is proved over the real registry's

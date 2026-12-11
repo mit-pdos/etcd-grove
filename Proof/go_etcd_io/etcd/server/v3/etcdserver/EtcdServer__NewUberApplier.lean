@@ -8,6 +8,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__NewUberAppli
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Get
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.NewUberApplier
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyLeasePrimary
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseClaimCurrent
 
 @[expose] public section
 
@@ -27,9 +29,98 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The server is the uber applier's
+`LeasePrimaryApplier`** (`apply.lpOk`): `LeaseClaimCurrent` and `ApplyLeasePrimary`, borrowing the environment's
+lease-primary resource, the server's (`srvLpCtx`'s `srvLpFix`: `srvLR`). -/
+theorem srv_lpOk
+    (hALP : EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG))
+    (hLCC : EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG))
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
+    srvLpCtx s γ ci cl E ⊢ apply.lpOk E (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) := by
+  iintro #Hctx
+  iunfold srvLpCtx at Hctx
+  icases Hctx with ⟨#Hpkg, #Hbh, %Hf⟩
+  obtain ⟨hfnn, hfix⟩ := Hf
+  ihave #Hbh' := Hbh
+  iunfold srvBeHooked at Hbh'
+  icases Hbh' with ⟨%B0, %bh, %lgh, %gx, %HBp, -⟩
+  have hTie : E.BkTie = srvBkTie B0 := HBp.1
+  iunfold apply.lpOk
+  iexists ⟨go.GoType.PointerType EtcdServer.ty, #s⟩
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iintro !> %claim %cl' %Φ' !> ⟨Hch, Hlr⟩ HΦ'
+    iunfold apply.lrOwn at Hlr
+    icases Hlr with ⟨%B, Htie, HLR⟩
+    rw [hfix.lr]
+    iunfold srvLR at HLR
+    icases HLR with ⟨#Hlf, Hbr, Htt, Hkey⟩
+    ihave #Hlf' := Hlf
+    iunfold srvLeaseFacts at Hlf'
+    icases Hlf' with ⟨%l, %id, %lon, #Hci, -⟩
+    ihave Hch := (apply.claimHalf_split _ _).1 $$ Hch
+    icases Hch with ⟨Hch, Hck, Hok, Hle⟩
+    iapply (hLCC s E.γcl claim (some cl')) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok Hle]
+    · iframe Hpkg Hci; iunfold claimHalfOpt; iexact Hch
+    inext
+    iintro %b ⟨%Hb, Hch⟩
+    iapply HΦ'
+    isplitr
+    · ipureintro; exact Hb
+    isplitl [Hch Hck Hok Hle]
+    · iapply (apply.claimHalf_split _ _).2; iunfold claimHalfOpt at Hch; iframe Hch Hck Hok Hle
+    iunfold apply.lrOwn
+    iexists B
+    iframe Htie
+    rw [hfix.lr]
+    iunfold srvLR
+    iframe Hlf Hbr Htt Hkey
+  · iintro !> %member %cl' %B %Pre %Q %Post %Φ' !> ⟨%Hnw, Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩ HΦ'
+    iunfold apply.lrOwn at Hlr
+    icases Hlr with ⟨%B', Htie', HLR⟩
+    rw [hfix.lr]
+    iunfold srvLR at HLR
+    icases HLR with ⟨#Hlf, Hbr, Htt, Hkey⟩
+    rw [hTie]
+    iunfold srvBkTie at Htie Htie'
+    icases Htie with %HB
+    icases Htie' with %HB'
+    subst B B'
+    ihave #Hhk' : backend.plHookRO (GF := GF) B0.γB E.f $$ [Hhk]
+    · rw [← mvcc.api.etcdStorage_hookIs]; iexact Hhk
+    iunfold apply.claimHalf at Hch
+    icases Hch with ⟨Hch, Hck, Hpk, Hok, Hle⟩
+    -- (ruling 1) the apply thread's epoch half, the server's (`srvLpFix`)
+    ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) cl' $$ [Hle]
+    · rw [← hfix.le]; iexact Hle
+    iapply (hALP s γ ci cl E member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post)
+      $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs] [HΦ']
+    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs %Hnw
+      isplitr
+      · ipureintro; exact hfnn
+      first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)
+    inext
+    iintro ⟨HPost, Hch, Hck, Hpk, Hok, Hbr, Htt, Hle, Hkey, Hrt⟩
+    iapply HΦ'
+    iframe HPost Hrt
+    isplitl [Hch Hck Hpk Hok Hle]
+    · iunfold apply.claimHalf; iframe Hch Hck Hpk Hok; rw [hfix.le]; iexact Hle
+    isplitl [Hbr Htt Hkey]
+    · iunfold apply.lrOwn
+      iexists B0
+      rw [hfix.lr, hTie]
+      iunfold srvLR
+      iunfold srvBkTie
+      iframe Hlf Hbr Htt Hkey
+      ipureintro; rfl
+    first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)
+
 theorem EtcdServer.NewUberApplier.wp_proof
     (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
-    (hNU : apply.NewUberApplier.spec (GF := GF) (hG := hG)) :
+    (hNU : apply.NewUberApplier.spec (GF := GF) (hG := hG))
+    (hALP : EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG))
+    (hLCC : EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG)) :
     EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG) := by
   intro s lg a cl kv au le ci be fg quota wad dq T z Hbuq
   wp_start as ⟨#Hlg, #Hlgz, #Hkv, #Ha, #Hau, #Hle, #Hcl, #Hci, Hbe, #HB, #Hfg, #Hgate, #Hquota, #Hwad,
@@ -56,9 +147,15 @@ theorem EtcdServer.NewUberApplier.wp_proof
   iapply HΦ
   iframe Hbe HT
   iexists p, _
-  iframe Hown
-  ipureintro
-  exact ⟨Hua, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  isplitr
+  · ipureintro; exact Hua
+  isplitr [Hown]
+  rotate_left
+  · iintro %E %Ch %γ %cix %clu Hbo #Hctx
+    ihave #Hlp := srv_lpOk hALP hLCC s γ cix clu E $$ Hctx
+    iapply Hown $$ %E %Ch Hbo
+    iexact Hlp
+  all_goals (try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩))
 
 end proof
 

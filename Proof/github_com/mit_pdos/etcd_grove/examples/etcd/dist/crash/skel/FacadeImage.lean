@@ -315,7 +315,12 @@ def ImgR.IB [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The K3 obligations** (each a component's spec over its representation; the Go each reflects):
 - `restTransfer` (I-W, I-B; `Fs` crash: the closed files of generation `L0` are those of `L'`, through the file
-  system's crash rest; `R/WalStoreCrash`'s and `R/DataCrash`'s at-rest crash);
+  system's crash rest; `R/WalStoreCrash`'s and `R/DataCrash`'s at-rest crash).
+  The rest predicates hold the names of generation `L0`, which is `L` in the deployment's Go context (`atCtx L`), and
+  the next generation `L'` is in that context; the WAL area's invariant gives its contents up only against the
+  crashing generation's `crashed` and its crash token (`WalFs.walInv`, `wal/Inv.lean:3589`; `walInv_crash`,
+  `wal/Crash.lean:301`), which also needs the crash premise W1 (`etcdCQ`'s second half): the three premises of the WAL
+  r5 finding (hSC, 2026-12-11; our spec gaps, not etcd's; `m1/RestTransfer.lean`'s `facadeI_restTransfer`);
 - `protoCrash` (I-R; raft's `rnDurK_crash.law` and its `readyCrashEnter`; arm `R`'s raft part, `memberRaftU` if
   `StartNode` had not run, one later credit): raft's crashed state `ProtoX L w` (only a keep booted at an image holds
   it, `walOpen`'s crash law) is the next generation's protocol state at the state `m` K1 recovers from the crashed WAL
@@ -334,8 +339,9 @@ The fields used only at an image (`dataOpen`, `walOpen`, `raftOpen`, `protoCrash
 `FacadeBootOnly.lean`) meets them vacuously. -/
 structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] : Prop where
   restTransfer : ∀ (L0 L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
+    L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
       R.RestW L' w ∗ R.RestD L' d
   protoCrash : ∀ (L L' : GooseLocalGS GF) (w : WalAbs) (d : DA) (m : Skel.Model.MemberDur R.K.P) (γw γr : GName),
@@ -428,7 +434,9 @@ and the data store with their tokens and crash laws, one credit and the crash re
 disk and protocol state. K1's `NodeInv_of_slices_crash` (through `member_crash`) and `recover_ok` at the crash,
 `restTransfer` and `protoCrash` into the next generation: `fresh` if no `Save` ran, else an image. -/
 theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop)
-    (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName) (RH' RU' : IProp GF) (γw γr : GName) (hRH : ⊢ RH' -∗ R.RH L γw γr)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (L L' : GooseLocalGS GF) (V' : Fs.Hist) (hL : L.goose_go_local_context = lctx)
+    (hL' : L'.goose_go_local_context = lctx) (γm : GName) (RH' RU' : IProp GF) (γw γr : GName) (hRH : ⊢ RH' -∗ R.RH L γw γr)
     (γd γc γt γa : GName) (k : Nat) (WK tokW DS tokD : IProp GF) [Persistent WK] [Persistent DS]
     (hW : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩; walKeep_crash.spec R.K γa WK tokW (R.RestW L) (R.ProtoX L))
     (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩; dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)) :
@@ -461,7 +469,12 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
     · ileft; iexact Hr
     · iright; iapply hRH $$ Hr
   imod hS.protoCrash L L' w' d' m γw γr hm $$ HP Hr' Hlc1 with ⟨%ds, %hds, HP'⟩
-  imod hS.restTransfer L L L' Q V' w' d' $$ HRw HRd Hfs Hid Hos with ⟨HRw', HRd'⟩
+  have hL0 : L = atCtx L := by
+    rcases L with ⟨a1, a2, a3, a4, a5, a6⟩
+    simp only at hL
+    subst hL
+    rfl
+  imod hS.restTransfer L L L' Q V' w' d' hL0 hL' hQ $$ HRw HRd Hcr Hfs Hid Hos with ⟨HRw', HRd'⟩
   imodintro
   iexists γm, ds
   iframe HP'
@@ -475,7 +488,8 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
 arm needs (`imgR_freshCrash`). At the restart's realization it is `imgR_runCrash` (`imgR_runCrash_law`, from
 `ImgR.Specs` and the committed-log law); at the boot-only realization it holds vacuously (`ProtoX := False`). -/
 abbrev ImgR.runCrash.law (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
-  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName) (RH' RU' : IProp GF) (γw γr : GName), (⊢ RH' -∗ R.RH L γw γr) →
+  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName) (RH' RU' : IProp GF) (γw γr : GName),
+    L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx → (⊢ RH' -∗ R.RH L γw γr) →
     ∀ (γd γc γt γa : GName) (k : Nat) (WK tokW DS tokD : IProp GF), Persistent WK → Persistent DS →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩; walKeep_crash.spec R.K γa WK tokW (R.RestW L) (R.ProtoX L)) →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩; dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)) →
@@ -487,15 +501,16 @@ abbrev ImgR.runCrash.law (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
       Fs.osInv (L := L') ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur), diskI R L' ds' ∗ R.ProtoP L' ds'
 
-theorem imgR_runCrash_law (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop) :
+theorem imgR_runCrash_law (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') :
     ImgR.runCrash.law R Q :=
-  fun L L' V' γm RH' RU' γw γr hRH γd γc γt γa k WK tokW DS tokD _ _ hW hD =>
-    imgR_runCrash R hS hcmp Q L L' V' γm RH' RU' γw γr hRH γd γc γt γa k WK tokW DS tokD hW hD
+  fun L L' V' γm RH' RU' γw γr hL hL' hRH γd γc γt γa k WK tokW DS tokD _ _ hW hD =>
+    imgR_runCrash R hS hcmp Q hQ L L' V' hL hL' γm RH' RU' γw γr hRH γd γc γt γa k WK tokW DS tokD hW hD
 
 /-- **(3) crash** (the facade's `MemberDiskI.crash.law`; I-R … I-F): a restart's keep by `imgR_runCrash`, a fresh
 boot's by `ImgR.freshCrash.law` (`imgR_freshCrash`, which goes through `imgR_runCrash` once the cell is live). -/
 theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hFr : ImgR.freshCrash.law R Q) :
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (hFr : ImgR.freshCrash.law R Q) :
     Robust.MemberDiskI.crash.law (ImgR.I R) Q := by
   intro L L' V' γm hL hL'
   iintro Hk Hlc #Hcr Hfs Hid Hos
@@ -510,12 +525,13 @@ theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsS
   haveI := hWKp
   haveI := hDSp
   ihave Hlc1 := lc_weaken 1 (by unfold Robust.crashCredits; omega) $$ Hlc
-  iapply imgR_runCrash R hS hcmp Q L L' V' γm (R.RH L γw γr) iprop(emp) γw γr (by iintro H; iexact H) γd γc γt γa k WK tokW DS tokD
+  iapply imgR_runCrash R hS hcmp Q hQ L L' V' hL hL' γm (R.RH L γw γr) iprop(emp) γw γr (by iintro H; iexact H) γd γc γt γa k WK tokW DS tokD
     hW hD $$ Hm Hk HWK HDS Ht HtW HtD Hlc1 Hcr Hfs Hid Hos
 
 /-- **(5) restCrash** (the facade's `MemberDiskI.restCrash.law`): a disk at rest crosses a crash unchanged (K1: the
 stopped node is at rest, its crash the identity; the files move by `restTransfer`, raft's state by `protoRest`). -/
-theorem imgR_restCrash (hS : R.Specs) (C0 : MemberCl) (Q : Fs.OsState → Fs.OsState → Prop) :
+theorem imgR_restCrash (hS : R.Specs) (C0 : MemberCl) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') :
     Robust.MemberDiskI.restCrash.law (ImgR.I R) C0 Q := by
   intro L L' V' hL hL'
   iintro - Hb Hlc #Hcr Hfs Hid Hos
@@ -525,7 +541,7 @@ theorem imgR_restCrash (hS : R.Specs) (C0 : MemberCl) (Q : Fs.OsState → Fs.OsS
   iunfold diskI at Hd
   icases Hd with ⟨%w, %d, %C, %hn, #HC, HRw, HRd⟩
   imod hS.protoRest (atCtx L) L L' ds $$ HP Hcr with HP'
-  imod hS.restTransfer (atCtx L) L L' Q V' w d $$ HRw HRd Hfs Hid Hos with ⟨HRw', HRd'⟩
+  imod hS.restTransfer (atCtx L) L L' Q V' w d rfl hL' hQ $$ HRw HRd Hcr Hfs Hid Hos with ⟨HRw', HRd'⟩
   imodintro
   iexists γm, ds
   iframe HP'

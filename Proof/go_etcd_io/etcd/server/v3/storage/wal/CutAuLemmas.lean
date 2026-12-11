@@ -113,7 +113,7 @@ theorem walTailsRes_cut (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls 
         ∀ (lay' : WalLay) (g : SegG) (F' : GMap Ino SegFl),
           ⌜lay'.segs.getLast? = some g ∧ TailZeros lay' ∧ TailBound C Mr d lay' ∧
             (∀ k la, k ≠ dir → Ls !! k = some la → ∀ g' ∈ la.segs, F' !! g'.ino = F !! g'.ino) ∧
-            (∀ i, F' !! i ≠ none → i = g.ino ∨ (F !! i ≠ none ∧ i ≠ g0.ino))⌝ -∗
+            (∀ i, F' !! i ≠ none → i = g.ino ∨ (F !! i ≠ none ∧ i ≠ g0.ino)) ∧ lay'.pre = lay.pre⌝ -∗
           tailVar (W := W) γ (tailG d lay' g.ino (F' !! g.ino)) -∗
           walTailsRes (W := W) C Mr s (<[dir := lay']> Ls) F' := by
   letI := walAllG (W := W)
@@ -121,7 +121,7 @@ theorem walTailsRes_cut (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls 
   iintro ⟨%T, HTa, %HTo, %HTi, HTm, HL⟩ Hk Hv
   icases walTailKey_lookup T dir γ $$ HTa Hk with %HT
   icases walLentRes_tt_key (W := W) dir γ (by rw [HT]; simp) (tcOff dir (tornClean C Mr s Ls))
-    (fun d e h => ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
+    (fun k hk d e h => (tcIf_bad hk).2 ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
   icases walLentRes_free (W := W) T Ls dir γ $$ Hk HL with ⟨Hk, HL⟩
   ihave ⟨Hent, HTm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
     iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
@@ -137,11 +137,11 @@ theorem walTailsRes_cut (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls 
   rw [Htg]
   iframe Hk Hv Hv'
   iintro %lay' %g %F' %hp Hvn
-  obtain ⟨hg', hZ, hB, hF, hFo⟩ := hp
+  obtain ⟨hg', hZ, hB, hF, hFo, hpe⟩ := hp
   iexists T
-  ispecialize HL $$ %lay' %hZ
+  ispecialize HL $$ %lay' %hZ %(preKeep_same hl hpe)
   ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := lay']> Ls))
-    (tornIn_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
+    (tornClean_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
     (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) (cleanZ_insert_zeros hZ) $$ HL
   iframe HTa HL
   isplitr

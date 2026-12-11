@@ -21,13 +21,13 @@ end pkg_id
 
 namespace github_com.tangledbytes.go_vsr.pkg.queue
 
-noncomputable def Queue.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"github.com/tangledbytes/go-vsr/pkg/queue.Queue" [T])
+noncomputable def Queue.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"github.com/tangledbytes/go-vsr/pkg/queue.Queue" [«T#tp»])
 
 attribute [irreducible] Queue.ty
 
-noncomputable def node.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"github.com/tangledbytes/go-vsr/pkg/queue.node" [T])
+noncomputable def node.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"github.com/tangledbytes/go-vsr/pkg/queue.node" [«T#tp»])
 
 attribute [irreducible] node.ty
 
@@ -35,87 +35,87 @@ noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/tangledbytes/go-vsr/pkg/queue.New"
 
 /-- go: queue.go:18:6 -/
-noncomputable def New.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def New.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty T))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (Queue.ty T))))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (Queue.ty «T#tp»))))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc (Queue.ty T)))) (Let "$v0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.Mutex.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.sync.Mutex.ty))) (Val #())))
-  (App (Val (GoInstruction (CompositeLiteral (Queue.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"mu")) (ElementExpression (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) (Var "$v0")))]))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc (Queue.ty «T#tp»)))) (Let "$v0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.Mutex.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.sync.Mutex.ty))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (Queue.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"mu")) (ElementExpression (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) (Var "$v0")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (Queue.ty T))))) (Pair (Var "$res0") (Var "$r0")))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (Queue.ty «T#tp»))))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "$res0")))))
 
 /-- go: queue.go:24:20 -/
-noncomputable def Queue.Push.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Queue.Push.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "q"
   (Lam "value"
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
-  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty T))))) (Var "q"))
-  (Let "value" (App (Val (GoInstruction (GoAlloc T))) (Var "value"))
+  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))
+  (Let "value" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "value"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc (node.ty T)))) (App (Val (GoInstruction (CompositeLiteral (node.ty T)))) (LiteralValue [])))
-  (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (node.ty T))))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc (node.ty «T#tp»)))) (App (Val (GoInstruction (CompositeLiteral (node.ty «T#tp»)))) (LiteralValue [])))
+  (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (node.ty «T#tp»))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (Var "value"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "value"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))) (Val #(W64 1)))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty T))))) (Val UntypedNil)))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))) (Val #(W64 1)))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty «T#tp»))))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (Var "$r0"))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (Var "$r0"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (StructFieldRef (node.ty T) go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))) (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (node.ty «T#tp») go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))) (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (App (Val (GoInstruction (StructFieldRef (node.ty T) go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (App (Val (GoInstruction (StructFieldRef (node.ty «T#tp») go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (Var "n") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))) (Val #()))))))))
   (Val #()))))
 
 /-- go: queue.go:42:20 -/
-noncomputable def Queue.Pop.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Queue.Pop.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "q"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
-  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty T))))) (Var "q"))
+  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "t" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "t" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))
-  (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (node.ty T))))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))
+  (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (node.ty «T#tp»))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (StructFieldRef (node.ty T) go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (node.ty «T#tp») go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (node.ty T) go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (Var "n"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (node.ty «T#tp») go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (Var "n"))))
   (Let "$r1" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -124,21 +124,21 @@ noncomputable def Queue.Pop.impl [GooseExts] [GoGlobalContext] (T : go.GoType) :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))) (Val #(W64 1))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty T))))) (Val UntypedNil)))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty T))))) (Val UntypedNil))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))) (Val #(W64 1))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty «T#tp»))))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty «T#tp»))))) (Val UntypedNil))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (Var "$r0")))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (Var "$r0")))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty T))))) (Pair (Var "n") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (node.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty T))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty T))))) (Val UntypedNil)))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (Var "t"))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (Var "n") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (node.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (node.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (node.ty «T#tp»))))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "t"))
   (Let "$r1" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -147,69 +147,69 @@ noncomputable def Queue.Pop.impl [GooseExts] [GoGlobalContext] (T : go.GoType) :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))) (Val #())))))))
-  (Pair (App (Val (GoInstruction (GoLoad T))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))) (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
 /-- go: queue.go:62:20 -/
-noncomputable def Queue.Len.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Queue.Len.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "q"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
-  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty T))))) (Var "q"))
+  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: queue.go:69:20 -/
-noncomputable def Queue.Empty.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Queue.Empty.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "q"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
-  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty T))))) (Var "q"))
+  (Let "q" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))) (Val #(W64 0))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))) (Val #(W64 0))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q")))))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q")))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty T) go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty T))))) (Var "q"))))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef (Queue.ty «T#tp») go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Queue.ty «T#tp»))))) (Var "q"))))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.tangledbytes.go_vsr.pkg.queue where
@@ -222,49 +222,49 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #())))))))
 
-structure Queue [GooseExts] (T : Type) where
+structure Queue [GooseExts] («T#tp» : Type) where
   mk ::
   head' : Loc
   tail' : Loc
   len' : w64
   mu' : Loc
 
-noncomputable instance Queue.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (Queue T) :=
+noncomputable instance Queue.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (Queue «T#tp») :=
   ⟨Queue.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def Queue.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"head" (go.GoType.PointerType (node.ty T))),
-(go.field_decl.FieldDecl go!"tail" (go.GoType.PointerType (node.ty T))),
+@[reducible] noncomputable def Queue.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"head" (go.GoType.PointerType (node.ty «T#tp»))),
+(go.field_decl.FieldDecl go!"tail" (go.GoType.PointerType (node.ty «T#tp»))),
 (go.field_decl.FieldDecl go!"len" go.int),
 (go.field_decl.FieldDecl go!"mu" (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty))]
 
-@[irreducible] noncomputable def Queue.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (Queue.fieldsUnsealed T)
+@[irreducible] noncomputable def Queue.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (Queue.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_Queue [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (Queue.fields T) (Queue.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_Queue [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (Queue.fields «T#tp») (Queue.fieldsUnsealed «T#tp») :=
   ⟨by unfold Queue.fields; rfl⟩
 
-@[reducible] noncomputable def Queue.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (Queue.fields T))
+@[reducible] noncomputable def Queue.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (Queue.fields «T#tp»))
 
 class Queue.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (Queue.underlying T) (Queue T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (Queue.ty T) (Queue.underlying T)
-  get_head : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying T) go!"head") #x (Val #(x.head'))
-  set_head : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying T) go!"head") (PairV #x #y) (Val #(({ x with head' := y } : (Queue T'))))
-  get_tail : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying T) go!"tail") #x (Val #(x.tail'))
-  set_tail : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying T) go!"tail") (PairV #x #y) (Val #(({ x with tail' := y } : (Queue T'))))
-  get_len : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying T) go!"len") #x (Val #(x.len'))
-  set_len : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying T) go!"len") (PairV #x #y) (Val #(({ x with len' := y } : (Queue T'))))
-  get_mu : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying T) go!"mu") #x (Val #(x.mu'))
-  set_mu : ∀ (T : go.GoType) (T' : Type) (x : (Queue T')) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying T) go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : (Queue T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (Queue.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (Queue.ty T)) [(go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Pop", (some (go.signature.Signature [] false [T, go.bool]))), (go!"Push", (some (go.signature.Signature [T] false [])))]
-  ptr_Empty_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty T)) go!"Empty" (Queue.Empty.impl T)
-  ptr_Len_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty T)) go!"Len" (Queue.Len.impl T)
-  ptr_Pop_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty T)) go!"Pop" (Queue.Pop.impl T)
-  ptr_Push_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty T)) go!"Push" (Queue.Push.impl T)
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (Queue.underlying «T#tp») (Queue «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (Queue.ty «T#tp») (Queue.underlying «T#tp»)
+  get_head : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying «T#tp») go!"head") #x (Val #(x.head'))
+  set_head : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying «T#tp») go!"head") (PairV #x #y) (Val #(({ x with head' := y } : (Queue «T#tp'»))))
+  get_tail : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying «T#tp») go!"tail") #x (Val #(x.tail'))
+  set_tail : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying «T#tp») go!"tail") (PairV #x #y) (Val #(({ x with tail' := y } : (Queue «T#tp'»))))
+  get_len : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying «T#tp») go!"len") #x (Val #(x.len'))
+  set_len : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying «T#tp») go!"len") (PairV #x #y) (Val #(({ x with len' := y } : (Queue «T#tp'»))))
+  get_mu : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (Queue.underlying «T#tp») go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Queue «T#tp'»)) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (Queue.underlying «T#tp») go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : (Queue «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (Queue.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (Queue.ty «T#tp»)) [(go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Pop", (some (go.signature.Signature [] false [«T#tp», go.bool]))), (go!"Push", (some (go.signature.Signature [«T#tp»] false [])))]
+  ptr_Empty_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty «T#tp»)) go!"Empty" (Queue.Empty.impl «T#tp»)
+  ptr_Len_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty «T#tp»)) go!"Len" (Queue.Len.impl «T#tp»)
+  ptr_Pop_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty «T#tp»)) go!"Pop" (Queue.Pop.impl «T#tp»)
+  ptr_Push_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Queue.ty «T#tp»)) go!"Push" (Queue.Push.impl «T#tp»)
 
 attribute [instance] Queue.TypeAssumptions.type_repr
   Queue.TypeAssumptions.underlying
@@ -283,37 +283,37 @@ attribute [instance] Queue.TypeAssumptions.type_repr
   Queue.TypeAssumptions.ptr_Pop_unfold
   Queue.TypeAssumptions.ptr_Push_unfold
 
-structure node [GooseExts] (T : Type) where
+structure node [GooseExts] («T#tp» : Type) where
   mk ::
-  value' : T
+  value' : «T#tp»
   next' : Loc
 
-noncomputable instance node.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (node T) :=
+noncomputable instance node.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (node «T#tp») :=
   ⟨node.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def node.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"value" T),
-(go.field_decl.FieldDecl go!"next" (go.GoType.PointerType (node.ty T)))]
+@[reducible] noncomputable def node.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"value" «T#tp»),
+(go.field_decl.FieldDecl go!"next" (go.GoType.PointerType (node.ty «T#tp»)))]
 
-@[irreducible] noncomputable def node.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (node.fieldsUnsealed T)
+@[irreducible] noncomputable def node.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (node.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_node [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (node.fields T) (node.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_node [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (node.fields «T#tp») (node.fieldsUnsealed «T#tp») :=
   ⟨by unfold node.fields; rfl⟩
 
-@[reducible] noncomputable def node.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (node.fields T))
+@[reducible] noncomputable def node.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (node.fields «T#tp»))
 
 class node.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (node.underlying T) (node T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (node.ty T) (node.underlying T)
-  get_value : ∀ (T : go.GoType) (T' : Type) (x : (node T')), go.IsGoStepPureDetTagged under (StructFieldGet (node.underlying T) go!"value") #x (Val #(x.value'))
-  set_value : ∀ (T : go.GoType) (T' : Type) (x : (node T')) (y : T'), go.IsGoStepPureDetTagged under (StructFieldSet (node.underlying T) go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (node T'))))
-  get_next : ∀ (T : go.GoType) (T' : Type) (x : (node T')), go.IsGoStepPureDetTagged under (StructFieldGet (node.underlying T) go!"next") #x (Val #(x.next'))
-  set_next : ∀ (T : go.GoType) (T' : Type) (x : (node T')) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (node.underlying T) go!"next") (PairV #x #y) (Val #(({ x with next' := y } : (node T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (node.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (node.ty T)) []
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (node.underlying «T#tp») (node «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (node.ty «T#tp») (node.underlying «T#tp»)
+  get_value : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (node «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (node.underlying «T#tp») go!"value") #x (Val #(x.value'))
+  set_value : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (node «T#tp'»)) (y : «T#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (node.underlying «T#tp») go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (node «T#tp'»))))
+  get_next : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (node «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (node.underlying «T#tp») go!"next") #x (Val #(x.next'))
+  set_next : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (node «T#tp'»)) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (node.underlying «T#tp») go!"next") (PairV #x #y) (Val #(({ x with next' := y } : (node «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (node.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (node.ty «T#tp»)) []
 
 attribute [instance] node.TypeAssumptions.type_repr
   node.TypeAssumptions.underlying
@@ -327,7 +327,7 @@ attribute [instance] node.TypeAssumptions.type_repr
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Queue_instance : Queue.TypeAssumptions
   node_instance : node.TypeAssumptions
-  New_unfold : ∀ (T : go.GoType), FuncUnfold New [T] (New.impl T)
+  New_unfold : ∀ («T#tp» : go.GoType), FuncUnfold New [«T#tp»] (New.impl «T#tp»)
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
 
 attribute [instance] Assumptions.Queue_instance

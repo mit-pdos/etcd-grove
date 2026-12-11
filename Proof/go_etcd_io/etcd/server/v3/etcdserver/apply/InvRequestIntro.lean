@@ -73,6 +73,12 @@ theorem leaseRevokeIs_intro (l : Loc) (id : w64) :
   unfold leaseRevokeIs; iintro H; iexact H
 
 open Iris.ProofMode in
+/-- **`leasePrimaryIs`'s introduction** (generated: its definition's body gives it). -/
+theorem leasePrimaryIs_intro (l : Loc) (member : w64) :
+    iprop(⌜l ≠ null⌝ ∗ structFieldRef etcdserverpb.LeasePrimaryRequest go!"MemberId" l ↦□ member) ⊢ leasePrimaryIs (GF := GF) l member := by
+  unfold leasePrimaryIs; iintro H; iexact H
+
+open Iris.ProofMode in
 /-- **`alarmRequestIs`'s introduction** (generated: its definition's body gives it). -/
 theorem alarmRequestIs_intro (a : Loc) (am : AlarmModel) :
     iprop(⌜a ≠ null⌝ ∗ structFieldRef etcdserverpb.AlarmRequest go!"Action" a ↦□ am.action ∗
@@ -218,6 +224,8 @@ theorem internalRaftRequestIs_intro (p : Loc) (rq : IRRModel) :
       irrField p go!"LeaseRevoke" (fun l => optReqIs l rq.leaseRevoke leaseRevokeIs) ∗
       irrField p go!"Alarm" (fun l => optReqIs l rq.alarm alarmRequestIs) ∗
       irrField p go!"LeaseCheckpoint" (fun l => optReqIs l rq.leaseCheckpoint leaseCheckpointIs) ∗
+      structFieldRef etcdserverpb.InternalRaftRequest go!"LeaseRevokeClaim" p ↦□ rq.leaseRevokeClaim ∗
+      irrField p go!"LeasePrimary" (fun l => optReqIs l rq.leasePrimary leasePrimaryIs) ∗
       irrField p go!"AuthEnable" (fun l => presentIs l rq.authEnable) ∗
       irrField p go!"AuthDisable" (fun l => presentIs l rq.authDisable) ∗
       irrField p go!"AuthStatus" (fun l => presentIs l rq.authStatus) ∗

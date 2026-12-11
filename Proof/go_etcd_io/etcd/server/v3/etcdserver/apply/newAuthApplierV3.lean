@@ -141,7 +141,7 @@ theorem apply.newAuthApplierV3.wp_proof
   isplitr
   · -- `LeaseGrant` (the lease-grant stage, 2.11): the inner applier's (promoted)
     imodintro
-    iintro %r %rq %g %log %T %rs %U %Pre %Q %Post %info
+    iintro %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info
     imodintro
     -- `lean`'s promoted grant over `mPreW`/`mPostW` and `threadTok`
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
@@ -149,15 +149,15 @@ theorem apply.newAuthApplierV3.wp_proof
     wp_call
     wp_auto
     iunfold apply.grantPre at Hpre
-    icases Hpre with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hm, #Hsp, HU, HUf⟩
+    icases Hpre with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hm, #Hsp, HU, HUf, HLE⟩
     icases apply.mPreW_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
     ihave ⟨Hi, Hres⟩ := apply.chainRes_auth_out c p (.ok bi) info $$ applierV3 Hres
     iunfold apply.chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
-    iapply HGrant $$ %r %rq %g %log %T %rs %U %Pre %Q %Post %info' [Htt HltT HRO Hkv Hres HU HUf]
+    iapply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info' [Htt HltT HRO Hkv Hres HU HUf HLE]
     · iframe Htt
       iunfold apply.grantPre
-      iframe HltT HRO Hr Hgr Hsp HU HUf
+      iframe HltT HRO Hr Hgr Hsp HU HUf HLE
       isplitr
       · ipureintro; exact Hrq
       iapply apply.mPreW_of_rest
@@ -168,13 +168,13 @@ theorem apply.newAuthApplierV3.wp_proof
     iframe Htt
     iexists o
     iunfold apply.grantPost at Hpost
-    icases Hpost with ⟨Hpm, #HeI, HlE, %Hst, Hlt, HRO, HU, Hans⟩
+    icases Hpost with ⟨Hpm, #HeI, HlE, %Hst, Hlt, HRO, HU, Hans, HLE⟩
     iunfold apply.mPostW at Hpm
     icases Hpm with ⟨Hpm, Hrt⟩
     iunfold apply.mPost at Hpm
     icases Hpm with ⟨Hkv, Hres, HPP⟩
     iunfold apply.grantPost
-    iframe HeI HlE Hlt HRO HU Hans
+    iframe HeI HlE Hlt HRO HU Hans HLE
     isplitl [Hkv Hres HPP Hi Hrt]
     · iunfold apply.mPostW
       iframe Hrt

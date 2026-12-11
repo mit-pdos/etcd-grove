@@ -380,7 +380,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
   simp only [srvKVAnsNR, srvKVAnsM] at Hin ⊢
-  simp only [kvDepPreML, kvDepPreL] at Hro
+  simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at Hro
   obtain ⟨Hro, Hrw⟩ := Hro
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin⟩
   iunfold srvCall at Hcall
@@ -394,7 +394,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ ((ρ.kv.au = true ∧ ρ.kv.lm = .revocable) ∧ txnPlainL t)) ∧
+        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps := by
       rcases Hro t hm with ⟨h, -⟩ | h
@@ -412,7 +412,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
     ihave Hdep := txnPermitM_of_dep ρ.kv.au s E ρ γr tok d t
       (hdrBoundM ρ.kv.au s E tok)
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
-      ⟨hq, hpl.imp id (fun h => h.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩))⟩ ⟨hsh, hkn⟩ $$ Hdep
+      ⟨hq, hpl⟩ ⟨hsh, hkn⟩ $$ Hdep
     simp only [hro, Bool.false_eq_true, ↓reduceIte] at hT
     wp_apply hT $$ [Hlt Hcred Hrc Hdep] as %resp %err ⟨Hlt, Hrc, Hres⟩
     · iframe #; iframe Hlt Hcred Hrc Hdep
@@ -429,7 +429,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
         Hcok, Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩⟩
       -- (auth-lease S3b D7) the transaction's lease liveness, carried to the handler's answer
       -- (2026-12-09, `txn.Commit.spec`'s `PathsLeaseOk`)
-      ihave HQv : iprop(∃ lt : LeaseTable, ⌜(E.authOn = false ∨ ρ.kv.lm = .none → lt = []) ∧
+      ihave HQv : iprop(∃ lt : LeaseTable, ⌜(ρ.kv.lm = .none → lt = []) ∧
           (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
             (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
       · iexists ltq; iframe HQv; ipureintro; exact Hltq

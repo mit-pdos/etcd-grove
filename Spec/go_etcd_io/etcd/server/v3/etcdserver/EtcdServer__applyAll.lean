@@ -102,7 +102,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none) : Prop
       notifyRcv γnc ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗ epCsAt ρ.raft (ghostOf rp A) cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-      srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvApplyKVC C s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗
+      srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv s ∗ srvApplyKVC C s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗
       appliedLogAt γr g x.log ∗ batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗
       kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr rp A ∗
       kvBatchR γr (ciEff γ st.k) ai rp A (unapplied ai ms) ∗
@@ -144,7 +144,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none) : Prop
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
         srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVC C s E' ρ.wait γ' ρ.lw x' sa' ∗
-          ⌜entriesStep (ciEff γ st.k) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
+          ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
           srvRestRM E' γr rp (A ++ unapplied ai ms)) ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
@@ -294,8 +294,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop
             ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
             backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
             backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-            ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-              backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir')) b -∗
+            ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+              backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
               metaSlot γB P b -∗
               applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
                 go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
@@ -416,8 +416,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop
             ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
             backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
             backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-            ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-              backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir')) b -∗
+            ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+              backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
               metaSlot γB P b -∗
               applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
                 go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}

@@ -575,9 +575,10 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
       bucketViewL (γ.withPhys p') (1 : Qp).half.half.half L' -∗ compactRes (γ.withPhys p') L' -∗
       kbRegRight p'.kb -∗ slotFl γ (1 : Qp).half false -∗
       ownToks γ.revs (2 ^ 63 - 3 - L'.length) -∗ writerLoan (γ.withPhys p') -∗
-      bucketViewL (γ.withPhys p') (1 : Qp).half.half L' -∗ slotY (γ.withPhys p') L' ={⊤}=∗
+      bucketViewL (γ.withPhys p') (1 : Qp).half.half L' -∗ slotY (γ.withPhys p') L' -∗
+      pendCost L' [] ={⊤}=∗
       ghostVar γ.wr 1 () ∗ idxCert γ.idx L' ∗ writerReg s (γ.withPhys p') ∗ slotFr γ := by
-  iintro Hlc #Hwi Hc Hw Hcur #Hrc #Hnv Hwk Hwv Hbv Hcres Hrr HfzK HtoksN Hloan HbvP HY
+  iintro Hlc #Hwi Hc Hw Hcur #Hrc #Hnv Hwk Hwv Hbv Hcres Hrr HfzK HtoksN Hloan HbvP HY #Hpc
   iunfold restoreWriter at Hw
   icases Hw with ⟨%ntok, Hw⟩
   iNamed Hw

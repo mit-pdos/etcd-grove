@@ -47,8 +47,8 @@ noncomputable def Int64.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Int64.ty
 
-noncomputable def Set'.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/apimachinery/pkg/util/sets.Set" [T])
+noncomputable def Set'.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/apimachinery/pkg/util/sets.Set" [«T#tp»])
 
 attribute [irreducible] Set'.ty
 
@@ -123,13 +123,13 @@ noncomputable def NewByte.impl [GooseExts] [GoGlobalContext] : val :=
     If the value passed in is not actually a map, this will panic.
 
     go: byte.go:34:6 -/
-noncomputable def ByteKeySet.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ByteKeySet.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "theMap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Byte.ty))) (App (Val (GoInstruction (GoZeroVal Byte.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.byte T)))) (Var "theMap"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.byte T)))) (Var "theMap"))
-  (App (App (Val (GoInstruction (FuncResolve KeySet [go.byte, T]))) (Val #())) (Var "$a0")))
+  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.byte «T#tp»)))) (Var "theMap"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.byte «T#tp»)))) (Var "theMap"))
+  (App (App (Val (GoInstruction (FuncResolve KeySet [go.byte, «T#tp»]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -504,13 +504,13 @@ noncomputable def NewInt.impl [GooseExts] [GoGlobalContext] : val :=
     If the value passed in is not actually a map, this will panic.
 
     go: int.go:34:6 -/
-noncomputable def IntKeySet.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def IntKeySet.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "theMap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Int'.ty))) (App (Val (GoInstruction (GoZeroVal Int'.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.int T)))) (Var "theMap"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int T)))) (Var "theMap"))
-  (App (App (Val (GoInstruction (FuncResolve KeySet [go.int, T]))) (Val #())) (Var "$a0")))
+  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.int «T#tp»)))) (Var "theMap"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int «T#tp»)))) (Var "theMap"))
+  (App (App (Val (GoInstruction (FuncResolve KeySet [go.int, «T#tp»]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -885,13 +885,13 @@ noncomputable def NewInt32.impl [GooseExts] [GoGlobalContext] : val :=
     If the value passed in is not actually a map, this will panic.
 
     go: int32.go:34:6 -/
-noncomputable def Int32KeySet.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Int32KeySet.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "theMap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Int32.ty))) (App (Val (GoInstruction (GoZeroVal Int32.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.int32 T)))) (Var "theMap"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int32 T)))) (Var "theMap"))
-  (App (App (Val (GoInstruction (FuncResolve KeySet [go.int32, T]))) (Val #())) (Var "$a0")))
+  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.int32 «T#tp»)))) (Var "theMap"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int32 «T#tp»)))) (Var "theMap"))
+  (App (App (Val (GoInstruction (FuncResolve KeySet [go.int32, «T#tp»]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1266,13 +1266,13 @@ noncomputable def NewInt64.impl [GooseExts] [GoGlobalContext] : val :=
     If the value passed in is not actually a map, this will panic.
 
     go: int64.go:34:6 -/
-noncomputable def Int64KeySet.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Int64KeySet.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "theMap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Int64.ty))) (App (Val (GoInstruction (GoZeroVal Int64.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.int64 T)))) (Var "theMap"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int64 T)))) (Var "theMap"))
-  (App (App (Val (GoInstruction (FuncResolve KeySet [go.int64, T]))) (Val #())) (Var "$a0")))
+  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.int64 «T#tp»)))) (Var "theMap"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int64 «T#tp»)))) (Var "theMap"))
+  (App (App (Val (GoInstruction (FuncResolve KeySet [go.int64, «T#tp»]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1629,200 +1629,200 @@ noncomputable def Int64.Len.impl [GooseExts] [GoGlobalContext] : val :=
 /-- cast transforms specified set to generic Set[T].
 
     go: set.go:28:6 -/
-noncomputable def cast.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def cast.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType T Empty.ty)))) (Var "s"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType T Empty.ty)))) (Var "s"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType «T#tp» Empty.ty)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType «T#tp» Empty.ty)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0")))))
 
 /-- New creates a Set from a list of values.
     NOTE: type param must be explicitly instantiated if given items are empty.
 
     go: set.go:32:6 -/
-noncomputable def New.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def New.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "items"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "items"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(Set'.ty T)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType T)]))) (Val #())) (Var "$a0"))))
-  (Let "ss" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(Set'.ty «T#tp»)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Var "$a0"))))
+  (Let "ss" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "ss"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "ss"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "ss")) (Var "$a0")))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "ss")) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "ss") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "ss") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0")))))
 
 /-- KeySet creates a Set from a keys of a map[comparable](? extends interface{}).
     If the value passed in is not actually a map, this will panic.
 
     go: set.go:40:6 -/
-noncomputable def KeySet.impl [GooseExts] [GoGlobalContext] (T V : go.GoType) : val :=
+noncomputable def KeySet.impl [GooseExts] [GoGlobalContext] («T#tp» «V#tp» : go.GoType) : val :=
   (LamV "theMap"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType T V)))) (Var "theMap"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(Set'.ty T)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType T V)))) (Var "theMap"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType T V)]))) (Val #())) (Var "$a0"))))
-  (Let "ret" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType «T#tp» «V#tp»)))) (Var "theMap"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(Set'.ty «T#tp»)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType «T#tp» «V#tp»)))) (Var "theMap"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType «T#tp» «V#tp»)]))) (Val #())) (Var "$a0"))))
+  (Let "ret" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "ret"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "ret"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType T V)))) (Var "theMap"))
-  (Let "keyValue" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T V)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType «T#tp» «V#tp»)))) (Var "theMap"))
+  (Let "keyValue" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» «V#tp»)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "keyValue"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "ret")) (Var "$a0"))))))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "keyValue"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "ret")) (Var "$a0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "keyValue") (Var "$key")))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "keyValue") (Var "$key")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "ret") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "ret") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0")))))
 
 /-- Insert adds items to the set.
 
     go: set.go:49:17 -/
-noncomputable def Set.Insert.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Insert.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "items"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "items"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "items"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (slice.forRange T)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (slice.forRange «T#tp»)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral Empty.ty))) (LiteralValue []))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert T)) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))) (App (Val (GoInstruction (GoLoad T))) (Var "item"))) (Var "$r0"))))))
+  (App (App (App (Val (map.insert «T#tp»)) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))) (Var "$r0"))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "item") (Var "$value"))))))))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "item") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- go: set.go:56:6 -/
-noncomputable def Insert.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Insert.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "set"
   (Lam "items"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "items"))
-  (Let "set" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "set"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "set")) (Var "$a0")))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (Let "set" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "set"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "set")) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- Delete removes all items from the set.
 
     go: set.go:61:17 -/
-noncomputable def Set.Delete.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Delete.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "items"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "items"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "items"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (slice.forRange T)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (slice.forRange «T#tp»)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (Var "item"))
-  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(Set'.ty T)]))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "item") (Var "$value"))))))))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "item") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- Clear empties the set.
     It is preferable to replace the set with a newly constructed set,
     but not all callers can do that (when there are other references to the map).
 
     go: set.go:71:17 -/
-noncomputable def Set.Clear.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Clear.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.clear [(Set'.ty T)]))) (Val #())) (Var "$a0")))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.clear [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0")))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- Has returns true if and only if item is contained in the set.
 
     go: set.go:77:17 -/
-noncomputable def Set.Has.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Has.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "item"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (Var "item"))
-  (Let "__p" (App (App (Val (map.lookup2 T Empty.ty)) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))) (App (Val (GoInstruction (GoLoad T))) (Var "item")))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "item"))
+  (Let "__p" (App (App (Val (map.lookup2 «T#tp» Empty.ty)) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -1845,13 +1845,13 @@ noncomputable def Set.Has.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : v
 /-- HasAll returns true if and only if all items are contained in the set.
 
     go: set.go:83:17 -/
-noncomputable def Set.HasAll.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.HasAll.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "items"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "items"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "items"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1859,15 +1859,15 @@ noncomputable def Set.HasAll.impl [GooseExts] [GoGlobalContext] (T : go.GoType) 
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (slice.forRange T)) (Var "$range"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (slice.forRange «T#tp»)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Has"))) (Var "s")) (Var "$a0"))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Has"))) (Var "s")) (Var "$a0"))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1879,19 +1879,19 @@ noncomputable def Set.HasAll.impl [GooseExts] [GoGlobalContext] (T : go.GoType) 
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "item") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "item") (Var "$value"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- HasAny returns true if any items are contained in the set.
 
     go: set.go:93:17 -/
-noncomputable def Set.HasAny.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.HasAny.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "items"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "items"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "items" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "items"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1899,15 +1899,15 @@ noncomputable def Set.HasAny.impl [GooseExts] [GoGlobalContext] (T : go.GoType) 
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "items"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (slice.forRange T)) (Var "$range"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "items"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (slice.forRange «T#tp»)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Has"))) (Var "s")) (Var "$a0")))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Has"))) (Var "s")) (Var "$a0")))
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1919,44 +1919,44 @@ noncomputable def Set.HasAny.impl [GooseExts] [GoGlobalContext] (T : go.GoType) 
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "item") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "item") (Var "$value"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- Clone returns a new set which is a copy of the current set.
 
     go: set.go:103:17 -/
-noncomputable def Set.Clone.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Clone.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(Set'.ty T)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty T)]))) (Val #())) (Var "$a0"))))
-  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(Set'.ty «T#tp»)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0"))))
+  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "result"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "result"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "result")) (Var "$a0"))))))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "result")) (Var "$a0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "key") (Var "$key")))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "key") (Var "$key")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "result") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "result") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- Difference returns a set of objects that are not in s2.
     For example:
@@ -1966,43 +1966,43 @@ noncomputable def Set.Clone.impl [GooseExts] [GoGlobalContext] (T : go.GoType) :
     s2.Difference(s1) = {a4, a5}
 
     go: set.go:117:18 -/
-noncomputable def Set.Difference.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Difference.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s1"
   (Lam "s2"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s1"))
-  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s2"))
+  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s2"))
   (Let "$r0" (Let "$a0" (Val #slice.nil)
-  (App (App (Val (GoInstruction (FuncResolve New [T]))) (Val #())) (Var "$a0")))
-  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve New [«T#tp»]))) (Val #())) (Var "$a0")))
+  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "result"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "result"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s1"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Has"))) (Var "s2")) (Var "$a0"))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Has"))) (Var "s2")) (Var "$a0"))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "result")) (Var "$a0"))))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "result")) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "key") (Var "$key")))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "key") (Var "$key")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "result") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "result") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- SymmetricDifference returns a set of elements which are in either of the sets, but not in their intersection.
     For example:
@@ -2012,23 +2012,23 @@ noncomputable def Set.Difference.impl [GooseExts] [GoGlobalContext] (T : go.GoTy
     s2.SymmetricDifference(s1) = {a3, a4, a5}
 
     go: set.go:133:18 -/
-noncomputable def Set.SymmetricDifference.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.SymmetricDifference.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s1"
   (Lam "s2"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s1"))
-  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s2"))
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s1"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Difference"))) (Var "s2")) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Union"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Difference"))) (Var "s1")) (Var "$a0")))) (Var "$a0")))
+  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s2"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s1"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Difference"))) (Var "s2")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Union"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Difference"))) (Var "s1")) (Var "$a0")))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- Union returns a new set which includes items in either s1 or s2.
     For example:
@@ -2038,38 +2038,38 @@ noncomputable def Set.SymmetricDifference.impl [GooseExts] [GoGlobalContext] (T 
     s2.Union(s1) = {a1, a2, a3, a4}
 
     go: set.go:143:18 -/
-noncomputable def Set.Union.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Union.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s1"
   (Lam "s2"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s1"))
-  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s2"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Clone"))) (Var "s1")) (Val #()))
-  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s2"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Clone"))) (Var "s1")) (Val #()))
+  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "result"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "result"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "result")) (Var "$a0"))))))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "result")) (Var "$a0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "key") (Var "$key")))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "key") (Var "$key")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "result") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "result") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- Intersection returns a new set which includes the item in BOTH s1 and s2
     For example:
@@ -2078,72 +2078,72 @@ noncomputable def Set.Union.impl [GooseExts] [GoGlobalContext] (T : go.GoType) :
     s1.Intersection(s2) = {a2}
 
     go: set.go:156:18 -/
-noncomputable def Set.Intersection.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Intersection.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s1"
   (Lam "s2"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s1"))
-  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s2"))
-  (Let "other" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
-  (Let "walk" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s2"))
+  (Let "other" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
+  (Let "walk" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (Let "$r0" (Let "$a0" (Val #slice.nil)
-  (App (App (Val (GoInstruction (FuncResolve New [T]))) (Val #())) (Var "$a0")))
-  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve New [«T#tp»]))) (Val #())) (Var "$a0")))
+  (Let "result" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Set'.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "result"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "result"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "walk"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "walk"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Has"))) (Var "other")) (Var "$a0")))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Has"))) (Var "other")) (Var "$a0")))
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Insert"))) (Var "result")) (Var "$a0"))))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert"))) (Var "result")) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "key") (Var "$key")))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Len"))) (Var "s1")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Len"))) (Var "s2")) (Val #())))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s1"))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "key") (Var "$key")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Len"))) (Var "s1")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Len"))) (Var "s2")) (Val #())))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s1"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "other") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "other") (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "walk") (Var "$r0"))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "walk") (Var "$r0"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s1"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s1"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "other") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "other") (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "walk") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "walk") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (Set'.ty T)))) (Pair (Var "result") (Var "$r0"))))))))))))
-  (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (Set'.ty «T#tp»)))) (Pair (Var "result") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- IsSuperset returns true if and only if s1 is a superset of s2.
 
     go: set.go:175:18 -/
-noncomputable def Set.IsSuperset.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.IsSuperset.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s1"
   (Lam "s2"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s1"))
-  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s2"))
+  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s2"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2151,14 +2151,14 @@ noncomputable def Set.IsSuperset.impl [GooseExts] [GoGlobalContext] (T : go.GoTy
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Has"))) (Var "s1")) (Var "$a0"))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Has"))) (Var "s1")) (Var "$a0"))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -2168,7 +2168,7 @@ noncomputable def Set.IsSuperset.impl [GooseExts] [GoGlobalContext] (T : go.GoTy
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "item") (Var "$key"))))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "item") (Var "$key"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- Equal returns true if and only if s1 is equal (as a set) to s2.
@@ -2176,17 +2176,17 @@ noncomputable def Set.IsSuperset.impl [GooseExts] [GoGlobalContext] (T : go.GoTy
     (In practice, this means same elements, order doesn't matter)
 
     go: set.go:187:18 -/
-noncomputable def Set.Equal.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Equal.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s1"
   (Lam "s2"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s1"))
-  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s2"))
-  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s1"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty T)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty T)]))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s2"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"IsSuperset"))) (Var "s1")) (Var "$a0"))) (Val #false))
+  (Let "s1" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s1"))
+  (Let "s2" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s2"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s1"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s2"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"IsSuperset"))) (Var "s1")) (Var "$a0"))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2200,79 +2200,79 @@ noncomputable def Set.Equal.impl [GooseExts] [GoGlobalContext] (T : go.GoType) :
     by Generic are ordered and only those can be sorted.
 
     go: set.go:195:6 -/
-noncomputable def List.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def List.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"UnsortedList"))) (Var "s")) (Val #()))
-  (Let "res" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"UnsortedList"))) (Var "s")) (Val #()))
+  (Let "res" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "res"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "res"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "res"))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.slices.«Sort» [(go.GoType.SliceType T), T]))) (Val #())) (Var "$a0")))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "res"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.slices.«Sort» [(go.GoType.SliceType «T#tp»), «T#tp»]))) (Val #())) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "res") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "res") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "$res0")))))
 
 /-- UnsortedList returns the slice with contents in random order.
 
     go: set.go:202:17 -/
-noncomputable def Set.UnsortedList.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.UnsortedList.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType T)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty T)]))) (Val #())) (Var "$a0"))))
-  (Let "res" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0"))))
+  (Let "res" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "res"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "res"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "res"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType T)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "res"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "res") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "res") (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "key") (Var "$key")))))))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "key") (Var "$key")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "res") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "res") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "$res0"))))))
 
 /-- PopAny returns a single element from the set.
 
     go: set.go:211:17 -/
-noncomputable def Set.PopAny.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.PopAny.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "zeroValue" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (Var "zeroValue"))
+  (Let "zeroValue" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "zeroValue"))
   (Let "$r1" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2281,15 +2281,15 @@ noncomputable def Set.PopAny.impl [GooseExts] [GoGlobalContext] (T : go.GoType) 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "$res0") (Var "$r0"))))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (Let "key" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
-  (App (App (Val (map.forRange T Empty.ty)) (Var "$range"))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
+  (App (App (Val (map.forRange «T#tp» Empty.ty)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
   (Let "$r1" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2298,26 +2298,26 @@ noncomputable def Set.PopAny.impl [GooseExts] [GoGlobalContext] (T : go.GoType) 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad T))) (Var "key"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType T)))) (LiteralValue [(KeyedElement none (ElementExpression T (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty T)) go!"Delete"))) (Var "s")) (Var "$a0")))))))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "key"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Delete"))) (Var "s")) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "key") (Var "$key")))))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad T))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "key") (Var "$key")))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
 /-- Len returns the size of the set.
 
     go: set.go:221:17 -/
-noncomputable def Set.Len.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Set.Len.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty T)))) (Var "s"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty T)]))) (Val #())) (Var "$a0")))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (Set'.ty «T#tp»)))) (Var "s"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(Set'.ty «T#tp»)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2346,13 +2346,13 @@ noncomputable def NewString.impl [GooseExts] [GoGlobalContext] : val :=
     If the value passed in is not actually a map, this will panic.
 
     go: string.go:34:6 -/
-noncomputable def StringKeySet.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def StringKeySet.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "theMap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc String.ty))) (App (Val (GoInstruction (GoZeroVal String.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string T)))) (Var "theMap"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string T)))) (Var "theMap"))
-  (App (App (Val (GoInstruction (FuncResolve KeySet [go.string, T]))) (Val #())) (Var "$a0")))
+  (Let "theMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string «T#tp»)))) (Var "theMap"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string «T#tp»)))) (Var "theMap"))
+  (App (App (Val (GoInstruction (FuncResolve KeySet [go.string, «T#tp»]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3125,63 +3125,63 @@ attribute [instance] Int64.TypeAssumptions.underlying
   Int64.TypeAssumptions.ptr_Union_unfold
   Int64.TypeAssumptions.ptr_UnsortedList_unfold
 
-abbrev Set' [GooseExts] (T : Type) : Type := GoMap
+abbrev Set' [GooseExts] («T#tp» : Type) : Type := GoMap
 
-@[reducible] noncomputable def Set'.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.MapType T Empty.ty)
+@[reducible] noncomputable def Set'.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.MapType «T#tp» Empty.ty)
 
 class Set.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (Set'.ty T) (Set'.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (Set'.ty T) [(go!"Clear", (some (go.signature.Signature [] false [(Set'.ty T)]))), (go!"Clone", (some (go.signature.Signature [] false [(Set'.ty T)]))), (go!"Delete", (some (go.signature.Signature [(go.GoType.SliceType T)] true [(Set'.ty T)]))), (go!"Difference", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"Equal", (some (go.signature.Signature [(Set'.ty T)] false [go.bool]))), (go!"Has", (some (go.signature.Signature [T] false [go.bool]))), (go!"HasAll", (some (go.signature.Signature [(go.GoType.SliceType T)] true [go.bool]))), (go!"HasAny", (some (go.signature.Signature [(go.GoType.SliceType T)] true [go.bool]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.SliceType T)] true [(Set'.ty T)]))), (go!"Intersection", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"IsSuperset", (some (go.signature.Signature [(Set'.ty T)] false [go.bool]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"PopAny", (some (go.signature.Signature [] false [T, go.bool]))), (go!"SymmetricDifference", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"Union", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"UnsortedList", (some (go.signature.Signature [] false [(go.GoType.SliceType T)])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (Set'.ty T)) [(go!"Clear", (some (go.signature.Signature [] false [(Set'.ty T)]))), (go!"Clone", (some (go.signature.Signature [] false [(Set'.ty T)]))), (go!"Delete", (some (go.signature.Signature [(go.GoType.SliceType T)] true [(Set'.ty T)]))), (go!"Difference", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"Equal", (some (go.signature.Signature [(Set'.ty T)] false [go.bool]))), (go!"Has", (some (go.signature.Signature [T] false [go.bool]))), (go!"HasAll", (some (go.signature.Signature [(go.GoType.SliceType T)] true [go.bool]))), (go!"HasAny", (some (go.signature.Signature [(go.GoType.SliceType T)] true [go.bool]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.SliceType T)] true [(Set'.ty T)]))), (go!"Intersection", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"IsSuperset", (some (go.signature.Signature [(Set'.ty T)] false [go.bool]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"PopAny", (some (go.signature.Signature [] false [T, go.bool]))), (go!"SymmetricDifference", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"Union", (some (go.signature.Signature [(Set'.ty T)] false [(Set'.ty T)]))), (go!"UnsortedList", (some (go.signature.Signature [] false [(go.GoType.SliceType T)])))]
-  Clear_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Clear" (Set.Clear.impl T)
-  Clone_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Clone" (Set.Clone.impl T)
-  Delete_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Delete" (Set.Delete.impl T)
-  Difference_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Difference" (Set.Difference.impl T)
-  Equal_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Equal" (Set.Equal.impl T)
-  Has_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Has" (Set.Has.impl T)
-  HasAll_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"HasAll" (Set.HasAll.impl T)
-  HasAny_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"HasAny" (Set.HasAny.impl T)
-  Insert_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Insert" (Set.Insert.impl T)
-  Intersection_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Intersection" (Set.Intersection.impl T)
-  IsSuperset_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"IsSuperset" (Set.IsSuperset.impl T)
-  Len_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Len" (Set.Len.impl T)
-  PopAny_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"PopAny" (Set.PopAny.impl T)
-  SymmetricDifference_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"SymmetricDifference" (Set.SymmetricDifference.impl T)
-  Union_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"Union" (Set.Union.impl T)
-  UnsortedList_unfold : ∀ (T : go.GoType), MethodUnfold (Set'.ty T) go!"UnsortedList" (Set.UnsortedList.impl T)
-  ptr_Clear_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Clear" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Clear"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Clone_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Clone" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Clone"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Delete_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Delete" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Delete"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Difference_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Difference" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Difference"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Equal_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Equal" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Equal"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Has_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Has" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Has"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_HasAll_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"HasAll" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"HasAll"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_HasAny_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"HasAny" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"HasAny"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Insert_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Insert" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Insert"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Intersection_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Intersection" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Intersection"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_IsSuperset_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"IsSuperset" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"IsSuperset"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Len_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Len" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Len"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_PopAny_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"PopAny" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"PopAny"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_SymmetricDifference_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"SymmetricDifference" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"SymmetricDifference"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_Union_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"Union" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"Union"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
-  ptr_UnsortedList_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty T)) go!"UnsortedList" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (Set'.ty T) go!"UnsortedList"))) (App (Val (GoInstruction (GoLoad (Set'.ty T)))) (Var "$r"))))
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (Set'.ty «T#tp») (Set'.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (Set'.ty «T#tp») [(go!"Clear", (some (go.signature.Signature [] false [(Set'.ty «T#tp»)]))), (go!"Clone", (some (go.signature.Signature [] false [(Set'.ty «T#tp»)]))), (go!"Delete", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [(Set'.ty «T#tp»)]))), (go!"Difference", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"Equal", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [go.bool]))), (go!"Has", (some (go.signature.Signature [«T#tp»] false [go.bool]))), (go!"HasAll", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [go.bool]))), (go!"HasAny", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [go.bool]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [(Set'.ty «T#tp»)]))), (go!"Intersection", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"IsSuperset", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [go.bool]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"PopAny", (some (go.signature.Signature [] false [«T#tp», go.bool]))), (go!"SymmetricDifference", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"Union", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"UnsortedList", (some (go.signature.Signature [] false [(go.GoType.SliceType «T#tp»)])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (Set'.ty «T#tp»)) [(go!"Clear", (some (go.signature.Signature [] false [(Set'.ty «T#tp»)]))), (go!"Clone", (some (go.signature.Signature [] false [(Set'.ty «T#tp»)]))), (go!"Delete", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [(Set'.ty «T#tp»)]))), (go!"Difference", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"Equal", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [go.bool]))), (go!"Has", (some (go.signature.Signature [«T#tp»] false [go.bool]))), (go!"HasAll", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [go.bool]))), (go!"HasAny", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [go.bool]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.SliceType «T#tp»)] true [(Set'.ty «T#tp»)]))), (go!"Intersection", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"IsSuperset", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [go.bool]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"PopAny", (some (go.signature.Signature [] false [«T#tp», go.bool]))), (go!"SymmetricDifference", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"Union", (some (go.signature.Signature [(Set'.ty «T#tp»)] false [(Set'.ty «T#tp»)]))), (go!"UnsortedList", (some (go.signature.Signature [] false [(go.GoType.SliceType «T#tp»)])))]
+  Clear_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Clear" (Set.Clear.impl «T#tp»)
+  Clone_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Clone" (Set.Clone.impl «T#tp»)
+  Delete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Delete" (Set.Delete.impl «T#tp»)
+  Difference_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Difference" (Set.Difference.impl «T#tp»)
+  Equal_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Equal" (Set.Equal.impl «T#tp»)
+  Has_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Has" (Set.Has.impl «T#tp»)
+  HasAll_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"HasAll" (Set.HasAll.impl «T#tp»)
+  HasAny_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"HasAny" (Set.HasAny.impl «T#tp»)
+  Insert_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Insert" (Set.Insert.impl «T#tp»)
+  Intersection_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Intersection" (Set.Intersection.impl «T#tp»)
+  IsSuperset_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"IsSuperset" (Set.IsSuperset.impl «T#tp»)
+  Len_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Len" (Set.Len.impl «T#tp»)
+  PopAny_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"PopAny" (Set.PopAny.impl «T#tp»)
+  SymmetricDifference_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"SymmetricDifference" (Set.SymmetricDifference.impl «T#tp»)
+  Union_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"Union" (Set.Union.impl «T#tp»)
+  UnsortedList_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (Set'.ty «T#tp») go!"UnsortedList" (Set.UnsortedList.impl «T#tp»)
+  ptr_Clear_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Clear" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Clear"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Clone_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Clone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Clone"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Delete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Delete" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Delete"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Difference_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Difference" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Difference"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Equal_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Equal" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Equal"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Has_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Has" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Has"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_HasAll_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"HasAll" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"HasAll"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_HasAny_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"HasAny" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"HasAny"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Insert_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Insert" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Insert"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Intersection_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Intersection" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Intersection"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_IsSuperset_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"IsSuperset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"IsSuperset"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Len_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Len" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Len"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_PopAny_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"PopAny" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"PopAny"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_SymmetricDifference_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"SymmetricDifference" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"SymmetricDifference"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_Union_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"Union" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"Union"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
+  ptr_UnsortedList_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Set'.ty «T#tp»)) go!"UnsortedList" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (Set'.ty «T#tp») go!"UnsortedList"))) (App (Val (GoInstruction (GoLoad (Set'.ty «T#tp»)))) (Var "$r"))))
 
 attribute [instance] Set.TypeAssumptions.underlying
   Set.TypeAssumptions.method_set
@@ -3322,20 +3322,20 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Set_instance : Set.TypeAssumptions
   String_instance : String.TypeAssumptions
   NewByte_unfold : FuncUnfold NewByte [] NewByte.impl
-  ByteKeySet_unfold : ∀ (T : go.GoType), FuncUnfold ByteKeySet [T] (ByteKeySet.impl T)
+  ByteKeySet_unfold : ∀ («T#tp» : go.GoType), FuncUnfold ByteKeySet [«T#tp»] (ByteKeySet.impl «T#tp»)
   NewInt_unfold : FuncUnfold NewInt [] NewInt.impl
-  IntKeySet_unfold : ∀ (T : go.GoType), FuncUnfold IntKeySet [T] (IntKeySet.impl T)
+  IntKeySet_unfold : ∀ («T#tp» : go.GoType), FuncUnfold IntKeySet [«T#tp»] (IntKeySet.impl «T#tp»)
   NewInt32_unfold : FuncUnfold NewInt32 [] NewInt32.impl
-  Int32KeySet_unfold : ∀ (T : go.GoType), FuncUnfold Int32KeySet [T] (Int32KeySet.impl T)
+  Int32KeySet_unfold : ∀ («T#tp» : go.GoType), FuncUnfold Int32KeySet [«T#tp»] (Int32KeySet.impl «T#tp»)
   NewInt64_unfold : FuncUnfold NewInt64 [] NewInt64.impl
-  Int64KeySet_unfold : ∀ (T : go.GoType), FuncUnfold Int64KeySet [T] (Int64KeySet.impl T)
-  cast_unfold : ∀ (T : go.GoType), FuncUnfold cast [T] (cast.impl T)
-  New_unfold : ∀ (T : go.GoType), FuncUnfold New [T] (New.impl T)
-  KeySet_unfold : ∀ (T V : go.GoType), FuncUnfold KeySet [T, V] (KeySet.impl T V)
-  Insert_unfold : ∀ (T : go.GoType), FuncUnfold Insert [T] (Insert.impl T)
-  List_unfold : ∀ (T : go.GoType), FuncUnfold List' [T] (List.impl T)
+  Int64KeySet_unfold : ∀ («T#tp» : go.GoType), FuncUnfold Int64KeySet [«T#tp»] (Int64KeySet.impl «T#tp»)
+  cast_unfold : ∀ («T#tp» : go.GoType), FuncUnfold cast [«T#tp»] (cast.impl «T#tp»)
+  New_unfold : ∀ («T#tp» : go.GoType), FuncUnfold New [«T#tp»] (New.impl «T#tp»)
+  KeySet_unfold : ∀ («T#tp» «V#tp» : go.GoType), FuncUnfold KeySet [«T#tp», «V#tp»] (KeySet.impl «T#tp» «V#tp»)
+  Insert_unfold : ∀ («T#tp» : go.GoType), FuncUnfold Insert [«T#tp»] (Insert.impl «T#tp»)
+  List_unfold : ∀ («T#tp» : go.GoType), FuncUnfold List' [«T#tp»] (List.impl «T#tp»)
   NewString_unfold : FuncUnfold NewString [] NewString.impl
-  StringKeySet_unfold : ∀ (T : go.GoType), FuncUnfold StringKeySet [T] (StringKeySet.impl T)
+  StringKeySet_unfold : ∀ («T#tp» : go.GoType), FuncUnfold StringKeySet [«T#tp»] (StringKeySet.impl «T#tp»)
   import_cmp_Assumption : _root_.Perennial.cmp.Assumptions
   import_slices_Assumption : _root_.Perennial.slices.Assumptions
 

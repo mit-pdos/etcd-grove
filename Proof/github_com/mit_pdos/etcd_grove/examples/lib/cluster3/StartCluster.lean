@@ -16,7 +16,7 @@ address (the bridge owned, its address serving what the member serves at its tab
 until then not the revocable one, a scope premise) One proof for every lease mode: `alloc3` and
 `StartMember` at the mode (in the revocable mode with the members' ids apart, `leaseIdsApart`),
 each member's registrations kept whole (`servedRegs`, from `memberServed` to `memberAt`), and the
-client's `etcdKV` (`alloc3`'s `if`) in the mode `none` only, as `clusterAt`'s `match`.
+client's `etcdKV` in every mode (#90, ledger 2026-12-08, step 3; until then in the mode `none` only).
 -/
 module
 
@@ -61,7 +61,7 @@ theorem StartCluster.wp_proof
     StartCluster.spec (GF := GF) (hG := hG) := by
   intro cfg N id₁ id₂ id₃ ps ctxs boot lg lm Hcfg Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf
     Hdbo Hmux Hms Hrun Hap HlP
-  -- (lease-mono3) the mode: `alloc3` at it, `StartMember` at it, `etcdKV` in the mode `none` only
+  -- (lease-mono3) the mode: `alloc3` at it, `StartMember` at it
   wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   -- the members' start bundles (to `alloc3`) and the bridges' listen rights (to `StartBridge`)
@@ -319,17 +319,9 @@ theorem StartCluster.wp_proof
     isplitr
     · ipureintro; exact HR₃
     ipureintro; exact ⟨⟨reg₃, hr₃⟩, hc₃, hch₃, hl₃⟩
-  -- (lease-mono3) the client's `etcdKV` in the mode `none` only
-  cases lm with
-  | none =>
-    dsimp only
-    isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-    iframe Hetcd
-    ipureintro; exact ⟨hst₂, hst₃, hcret₁⟩
-  | mono | revocable =>
-    dsimp only
-    isplitl []; · itrivial
-    ipureintro; exact ⟨hst₂, hst₃, hcret₁⟩
+  -- (#90, step 3) the client's `etcdKV`, in every lease mode
+  iframe Hetcd
+  ipureintro; exact ⟨hst₂, hst₃, hcret₁⟩
 
 end proof
 

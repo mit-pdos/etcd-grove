@@ -125,7 +125,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
-  have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
+  have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   wp_auto
   ipersist cfg
   ihave #Hcf := cfg
@@ -166,7 +166,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   -- `TouchDirAll(cfg.DataDir)`
   wp_apply (hTD γd) $$ [Hds] as %terr Ht
   · iframe Hds; try iframe #
-  icases Ht with (⟨%Heq, Hds⟩ | ⟨%Hne, #Hte, -⟩)
+  icases Ht with (⟨%Heq, Hds⟩ | ⟨%Hne, #Hte⟩)
   rotate_right
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
@@ -193,7 +193,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   · iframe DataDirF
   wp_apply (hTM γd) $$ [Hds] as %terr Ht
   · iframe Hds; try iframe #
-  icases Ht with (⟨%Heq, Hds⟩ | ⟨%Hne, #Hte, -⟩)
+  icases Ht with (⟨%Heq, Hds⟩ | ⟨%Hne, #Hte⟩)
   rotate_right
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with

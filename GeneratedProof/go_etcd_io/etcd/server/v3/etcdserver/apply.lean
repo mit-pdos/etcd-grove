@@ -175,6 +175,7 @@ noncomputable instance ApplierOptions_typed_pointsto :
     "Backend" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"Backend" l) v.Backend' dq ∗
     "QuotaBackendBytesCfg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"QuotaBackendBytesCfg" l) v.QuotaBackendBytesCfg' dq ∗
     "WarningApplyDuration" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"WarningApplyDuration" l) v.WarningApplyDuration' dq ∗
+    "LeasePrimary" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"LeasePrimary" l) v.LeasePrimary' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -389,6 +390,22 @@ noncomputable instance ApplierOptions_access_store_WarningApplyDuration (l : Loc
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"WarningApplyDuration" l) v.WarningApplyDuration' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"WarningApplyDuration" l) WarningApplyDuration' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with WarningApplyDuration' := WarningApplyDuration' } : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ApplierOptions_access_load_LeasePrimary (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"LeasePrimary" l) v.LeasePrimary' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"LeasePrimary" l) v.LeasePrimary' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ApplierOptions_access_store_LeasePrimary (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (LeasePrimary' : go_etcd_io.etcd.server.v3.etcdserver.apply.LeasePrimaryApplier) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"LeasePrimary" l) v.LeasePrimary' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions go!"LeasePrimary" l) LeasePrimary' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with LeasePrimary' := LeasePrimary' } : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -753,6 +770,7 @@ noncomputable instance uberApplier_typed_pointsto :
     "warningApplyDuration" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"warningApplyDuration" l) v.warningApplyDuration' dq ∗
     "applyV3" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"applyV3" l) v.applyV3' dq ∗
     "applyV3base" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"applyV3base" l) v.applyV3base' dq ∗
+    "leasePrimary" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"leasePrimary" l) v.leasePrimary' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -839,6 +857,22 @@ noncomputable instance uberApplier_access_store_applyV3base (l : Loc) (v : go_et
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"applyV3base" l) v.applyV3base' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"applyV3base" l) applyV3base' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with applyV3base' := applyV3base' } : go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance uberApplier_access_load_leasePrimary (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"leasePrimary" l) v.leasePrimary' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"leasePrimary" l) v.leasePrimary' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance uberApplier_access_store_leasePrimary (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier) (leasePrimary' : go_etcd_io.etcd.server.v3.etcdserver.apply.LeasePrimaryApplier) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"leasePrimary" l) v.leasePrimary' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier go!"leasePrimary" l) leasePrimary' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leasePrimary' := leasePrimary' } : go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

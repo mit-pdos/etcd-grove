@@ -159,7 +159,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩) $$ Hreg [Hcf] [Hetcd] [Hcs] [Hsl] Hn
     with ⟨%ρ, HO, HN⟩
   · iexact Hcf
-  · rw [hlm]; simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte]; iexact Hetcd
+  · iexact Hetcd
   · iexact Hcs
   · iexact Hsl
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]

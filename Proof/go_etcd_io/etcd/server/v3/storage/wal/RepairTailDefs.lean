@@ -40,22 +40,25 @@ def TailMetaRW (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
 /-- **The tail before `Repair`'s truncate to `tg`** (see the file header): the reader, from `o0` at the
 chain value `c`, accepts a run of entry records in the bytes below `tg`, then nothing or a type-0 record
 (`PendStopW`); and a tail torn from `o0` is still torn below `tg` (`RepairEnd`: past a torn head `Repair`
-truncates on the reader's path past it; design §34.2 item 6). -/
+truncates on the reader's path past it; design §34.2 item 6); and neither the bytes nor those below `tg` read from `o0`
+as a hard stop (`HardRd`: `Repair` truncates only where `errors.Is(err, io.ErrUnexpectedEOF)`, F12 (D1)). -/
 def TailMetaRP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 tg : Nat) (T : List WalRec) (m : Fs.OsMeta)
     (bs : List Fs.ByteG) : Prop :=
   TailMetaR m bs ∧ (tg = o0 ∨ ∃ b x, o0 ≤ b ∧ b < tg ∧ bs[b]? = some x ∧ x.1 ≠ 0) ∧
     PendStopW walCodec Mr ((bs.take tg).map (·.1)) o0 c (walTgt T) ∧
-    (TornAt walCodec (bs.map (·.1)) o0 c → TornAt walCodec ((bs.take tg).map (·.1)) o0 c)
+    (TornAt walCodec (bs.map (·.1)) o0 c → TornAt walCodec ((bs.take tg).map (·.1)) o0 c) ∧
+    ¬ HardRd walCodec (bs.map (·.1)) o0 c ∧ ¬ HardRd walCodec ((bs.take tg).map (·.1)) o0 c
 
 /-- **The tail after `Repair`'s truncate to `tg` landed**: `TailMetaRW`, and the reader's stop of
 `TailMetaRP` on its bytes. -/
 def TailMetaRWP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (T : List WalRec) (m : Fs.OsMeta)
     (bs : List Fs.ByteG) : Prop :=
-  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c (walTgt T)
+  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c (walTgt T) ∧
+    ¬ HardRd walCodec (bs.map (·.1)) o0 c
 
 theorem TailMetaRWP.tailMetaE [GooseExts] {Mr : WalMarshal} {c : w32} {o0 : Nat} {T : List WalRec}
     {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaRWP Mr c o0 T m bs) : TailMetaE Mr c o0 T m bs :=
-  ⟨h.1.1, h.1.2.1, h.2.1, h.2.2⟩
+  ⟨h.1.1, h.1.2.1, h.2.1, h.2.2.1⟩
 
 section handle
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]

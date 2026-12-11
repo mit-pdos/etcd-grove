@@ -108,6 +108,15 @@ theorem adminKindOk_nonRevoke (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
   rw [hk] at h
   exact h
 
+/-- An admin request is not a lease-primary claim (the claim tie's ghost: an admin entry keeps the
+claim, `apply.claimNext_other`). -/
+theorem adminKindOk_nonPrimary (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
+    apply.dispatchKind rq ≠ .leasePrimary := by
+  intro hk
+  unfold apply.adminKindOk at h
+  rw [hk] at h
+  exact h
+
 /-- An admitted admin request sets neither cluster field (`dispatchKind` tries them first). -/
 theorem adminKindOk_noCluster (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
     rq.clusterVersionSet = none ∧ rq.clusterMemberAttrSet = none := by
@@ -197,7 +206,7 @@ theorem authTie_of_kvOutL (γa : auth.AuthNames) (hs : List auth.AuthState) (st 
       apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq log o)
     (hex : ∀ o b, out = .dispatched o b → plainCover rq ∨ apply.leaseExactL lt.ids rq log o) :
     authTie st log lt rq out := by
-  intro _ o skip hout
+  intro _ _ o skip hout
   refine ⟨?_, hex o skip hout⟩
   rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
   · exact ⟨fun _ => hr, fun _ => rfl⟩
@@ -208,6 +217,13 @@ transactions). -/
 theorem leaseExact_revoke (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .leaseRevoke)
     (ids : List w64) (log : mvcc.Log) (o : apply.Outcome) : plainCover rq ∨ apply.leaseExactL ids rq log o := by
   right; unfold apply.leaseExactL; rw [hk]; trivial
+
+/-- (Lease timing S5 stage B, ledger 2026-12-08) A claimed revocation a claim skips has its verdict tied
+vacuously (`authTie` is of claim-0 requests). -/
+theorem authTie_skip (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
+    (out : apply.ApplyOut) {cl : w64} {v3 : Bool} (hsk : apply.claimSkips cl rq v3) :
+    authTie st lb lt rq out :=
+  fun _ h0 => absurd h0 hsk.2.2.1
 
 /-- A request of a kind the auth layer does not check has its verdict tied vacuously. -/
 theorem authTie_nonAuthKV (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTable) (rq : apply.IRRModel)
@@ -395,15 +411,15 @@ open Iris.ProofMode in
 theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq) :
-    srvRest E γr A ⊢ srvRest E γr (A ++ [m]) := by
+    srvRestB E γr A ⊢ srvRestB E γr (A ++ [m]) := by
   obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hk
   have hg : apply.dispatchKind rq ≠ .leaseGrant := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk
   have hr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk
   iintro H
-  ihave ⟨H, HU⟩ := (srvRest_eq_at E γr A).1 $$ H
-  iapply srvRest_snoc E γr A m (appliedTable_nonLease γr A m rq ht hd hdec hg hr)
+  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
+  iapply srvRestB_snoc E γr A m (appliedTable_nonLease γr A m rq ht hd hdec hg hr)
   rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2]
   iframe H HU
 
@@ -419,9 +435,9 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM γr i x'.log := by
   iintro H
   ihave ⟨#HB, %Hl⟩ : iprop(srvRLogLb γr.raft (A ++ [m]) ∗
-      ⌜(st', x'.log, lt') = kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (A ++ [m])⌝) $$ [H]
+      ⌜(st', x'.log, lt') = kvFold γr.kv (A ++ [m])⌝) $$ [H]
   · iunfold kvAppliedLOn at H; icases H with ⟨#HB, -, -, %Hl⟩; iframe HB; ipureintro; exact Hl
-  have hlt : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases kvFold; rw [← Hl]
+  have hlt : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases; rw [← Hl]
   rw [hlt]
   isplitl [H]
   · iunfold kvAppliedOn
@@ -435,7 +451,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
   · simp only [List.length_append, List.length_singleton]
     push_cast
     omega
-  · unfold kvModel kvFold
+  · unfold kvModel
     rw [← Hl]
 
 /-- **The certificates `apply.Apply` asks of a request that writes nothing** (a cluster request,
@@ -464,7 +480,7 @@ theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
 theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (s : OnState) :
     kvAppliedLOn (GF := GF) γ γk A s ⊢ kvAppliedLOn γ γk A s ∗ kvCert γk s.2.1 ∗
-      ⌜s = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A⌝ := by
+      ⌜s = kvFold γk A⌝ := by
   iintro H
   iunfold kvAppliedLOn at H
   icases H with ⟨#HB, Hhi, #Hc, %Hl⟩
@@ -651,7 +667,7 @@ theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x :
   iframe HA
   isplitr
   · ipureintro; exact hi
-  rw [← Hst]
+  rw [← kvAuth_unmasked, show kvAuth γr.kv A = sa by unfold kvAuth; rw [← Hst]]
   iexact Hpa
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]

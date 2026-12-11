@@ -22,6 +22,11 @@ noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
+
+/-- `lessor.Grant`'s maximum TTL (`MaxLeaseTTL`, `lessor.go`: `946080000` s, 30 years, since lease-fix12).
+(2026-12-09: moved here from `KVModelDefs` for `apply.grantTTLOk` and `isApplyLessor`.) -/
+def maxLeaseTTL : Int := 946080000
+
 namespace apply
 
 /-- **A lease's key in the `lease` bucket**: its id as 8 big-endian bytes. -/
@@ -73,7 +78,7 @@ theorem restGrantT_mem (id t : w64) (r : RestM) : (restGrantT id t r).mem = r.me
 /-- **`lessor.Grant`'s success condition** at the live set `L`: the id not `NoLease`, the TTL at
 most `MaxLeaseTTL`, the id not live. -/
 def grantIdsOk (L : List w64) (id ttl : w64) : Prop :=
-  id ≠ W64 0 ∧ sint.Z ttl ≤ 9000000000 ∧ id ∉ L
+  id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L
 
 instance (L : List w64) (id ttl : w64) : Decidable (grantIdsOk L id ttl) := by
   unfold grantIdsOk; infer_instance

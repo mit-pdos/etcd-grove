@@ -26,7 +26,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 /-- `l.Keys()` by the lease owner, over its resource opened at `l` (`Lease.Keys.spec`): exactly
-the keys `I` attaches to `id`, bounded since `I`'s are (`itemKeysShort`). -/
+the keys `I` attaches to `id`, bounded since `I`'s are (`itemKeysShort`, from its cost fact: `itemKeysShort_of_cost`). -/
 private theorem keys_open (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) (γl : GName)
     (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (id : w64) (l : Loc)
     (w : Option lease.LWin) :
@@ -57,7 +57,7 @@ private theorem keys_open (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) (γ
   isplitl [Hio Hslot Hback]
   · iunfold lease.leaseOwnOpenW; iframe Hl Hio Hslot Hback; ipureintro; exact HIS
   ipureintro
-  exact ⟨fun k hk => HIS _ id ((Hks k).1 hk), fun k hk => (Hks k).2 hk⟩
+  exact ⟨fun k hk => lease.itemKeysShort_of_cost HIS _ id ((Hks k).1 hk), fun k hk => (Hks k).2 hk⟩
 
 /-- The passed checks of a prefix of the keys: their writes. -/
 private def keysPerms (ks : List GoString) : List apply.Perm3 := ks.map (fun k => (k, [], .write))

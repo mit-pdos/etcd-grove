@@ -63,9 +63,8 @@ theorem kvInvOn_shortA (γr : ReadNames) (A : List EntryModel) :
   · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
   imodintro
   ipureintro
-  obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
-    (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
-  have e : kvModel γr.kv A = kvModel γr.kv L' := by unfold kvModel kvFold; rw [hAL]
+  obtain ⟨L', hL', hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
+  have e : kvModel γr.kv A = kvModel γr.kv L' := (kvModel_eqv γr.raft γr.kv A L' hA' Hok'.2.2.2.1).1
   have hl := kvModel_length_le γr.kv L'
   have hs : kvLogSmall γr.kv Lf := Hok'.2.2.2.2.2.2.2.1
   have hle := hL'.length_le

@@ -126,6 +126,10 @@ structure IRRModel where
   leaseRevoke : Option w64
   alarm : Option AlarmModel
   leaseCheckpoint : Option (List CheckpointModel)
+  /-- the lease-primary claim a revocation carries (`LeaseRevokeClaim`; `0`: none), lease timing S5 -/
+  leaseRevokeClaim : w64
+  /-- a lease-primary claim: the member it names (`LeasePrimary.MemberId`) -/
+  leasePrimary : Option w64
   authEnable : Bool
   authDisable : Bool
   authStatus : Bool
@@ -180,8 +184,8 @@ theorem irrPutsLe.mono {n m : Nat} (h : n ≤ m) {rq : IRRModel} (hk : irrPutsLe
     rq.txnW.map txn.TxnModelW.toModel = rq.txn := rfl
 
 /-- `IRRModel.txn` of a record built field by field (`{ rq with ... }`): its `txnW`'s model. -/
-@[simp] theorem IRRModel.txn_mk {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32} :
-    (IRRModel.mk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32).txn = a6.map txn.TxnModelW.toModel := rfl
+@[simp] theorem IRRModel.txn_mk {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 a34} :
+    (IRRModel.mk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 a34).txn = a6.map txn.TxnModelW.toModel := rfl
 
 /-! ## The decoded content, read as the model -/
 
@@ -307,6 +311,8 @@ def irrOfC (c : IrrC) : IRRModel where
   alarm := c.alarm.map fun a => { action := a.action, alarm := a.alarm, memberID := a.memberID }
   leaseCheckpoint := c.leaseCheckpoint.map fun l =>
     l.checkpoints.map fun k => { id := k.id, remainingTTL := k.remainingTTL }
+  leaseRevokeClaim := c.leaseRevokeClaim
+  leasePrimary := c.leasePrimary.map LeasePrimaryReqC.id
   authEnable := c.authEnable.isSome
   authDisable := c.authDisable.isSome
   authStatus := c.authStatus.isSome

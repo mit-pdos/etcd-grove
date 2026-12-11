@@ -164,7 +164,11 @@ lease_LeaseExpiredNotifier__Init: lease_LeaseQueue__Len lease_LeaseQueue__Less l
 lease_NewLease:
 lease_Lease__getRemainingTTL:
 lease_Lease__TTL:
-lease_Lease__refresh: lease_Lease__getRemainingTTL
+lease_Lease__Demoted:
+lease_ttlDuration:
+lease_addDurationSat:
+lease_Lease__refresh: lease_Lease__getRemainingTTL lease_ttlDuration lease_addDurationSat =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+lease_Lease__refreshKeepLater: lease_Lease__getRemainingTTL lease_ttlDuration =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof =_root_.Perennial.time.Time.wp_After
 lease_Lease__forever:
 lease_Lease__persistTo: schema_MustUnsafePutLease
 lease_lessor__isPrimary:
@@ -193,7 +197,7 @@ lease_lessor__Revoke: lease_Lease__Keys sort_StringSlice__Sort schema_UnsafeDele
 # The lessor's listing for the lease read entry points (the lease-read plan, 2026-10-31):
 # `Leases` (read-locked `unsafeLeases`, then sorted by `Remaining()`) and its sorter, with `sort.Sort`
 # for a `Less` that answers anything (`Proof/sort/SortAnyLessLinked.lean`; an axiom until 2026-11-21).
-lease_Lease__Remaining: time_Time__IsZero
+lease_Lease__Remaining: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic =_root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
 lease_lessor__unsafeLeases:
 lease_leasesByExpiry__Len:
 lease_leasesByExpiry__Less: lease_Lease__Remaining
@@ -201,7 +205,8 @@ lease_leasesByExpiry__Swap:
 lease_lessor__Leases: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap
 # (prove-ps2-promote, 2026-11-21) Promote: a fresh demotec swapped into `demoteOuter`, every lease refreshed and
 # registered, and with `leaseRevokeRate` or more leases the sort of `leasesByExpiry` and `Remaining()` of each
-lease_lessor__Promote: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap lease_Lease__Remaining lease_Lease__refresh lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
+lease_promoteDelay:
+lease_lessor__Promote: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_gapLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap lease_Lease__Remaining lease_Lease__refresh lease_promoteDelay lease_addDurationSat lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
 schema_bucket__ID:
 schema_bucket__Name:
 schema_bucket__IsSafeRangeBucket:
@@ -388,6 +393,30 @@ proto_Size:
 etcdserver_isConnectedSince: time_Time__IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
+# (lease timing S5 stage B, #90, 2026-12-06) the lease-primary fix (lease_primary.go): the configuration's
+# D and δ (math/bits.Div64, proved here: Proof/math/bits/Div64Linked.lean), the claim record's read (2026-12-07: translated
+# with its body and proved over `metaReadTxAny`'s `claimRangeSpec`; until then a trust-boundary contract), and
+# the fix's functions (InvLeasePrimary.lean).
+config_ServerConfig__LeasePromoteExtensionOrDefault:
+config_ServerConfig__LeaseLocalAckWindow: config_ServerConfig__LeasePromoteExtensionOrDefault =_root_.Perennial.math.bits.wp_Mul64 =_root_.Perennial.EtcdGrove.math.bits.wp_Div64
+schema_UnsafeReadLeasePrimaryClaim: binary_bigEndian__Uint64
+schema_ReadLeasePrimaryClaim: schema_UnsafeReadLeasePrimaryClaim
+EtcdServer__LeaseClaimCurrent:
+EtcdServer__kickLeasePrimary:
+EtcdServer__leaseDemote:
+EtcdServer__leasePromote: config_ServerConfig__LeasePromoteExtensionOrDefault EtcdServer__kickLeasePrimary
+EtcdServer__leaseRenewAsPrimary: EtcdServer__leaseFreshRead EtcdServer__waitLeaseAckWindow lease_lessor__Renew errors_Is
+EtcdServer__leaseTimeToLiveAsPrimary: EtcdServer__waitAppliedIndex EtcdServer__leaseFreshRead EtcdServer__waitLeaseAckWindow lease_lessor__Lookup lease_Lease__Remaining time_Duration__Seconds lease_Lease__TTL lease_Lease__Keys lease_Lease__Demoted leaseTTLKeyFits
+EtcdServer__revokeExpiredLease: lease_lessor__Expired EtcdServer__raftRequest
+EtcdServer__leaseFreshRead: config_ServerConfig__ReqTimeout
+leaseTTLKeyFits:
+EtcdServer__confirmLeaseClaim: EtcdServer__leaseFreshRead EtcdServer__LeaseClaimCurrent
+EtcdServer__waitLeaseAckWindow: config_ServerConfig__ReqTimeout config_ServerConfig__LeaseLocalAckWindow
+EtcdServer__claimLeasePrimary: config_ServerConfig__ReqTimeout EtcdServer__MemberID EtcdServer__raftRequest EtcdServer__Logger zap_Error zap_Logger__Warn
+EtcdServer__leasePrimaryLoop: config_ServerConfig__LeaseLocalAckWindow EtcdServer__confirmLeaseClaim EtcdServer__claimLeasePrimary EtcdServer__isLeader
+EtcdServer__loadLeaseClaim: binary_bigEndian__Uint64 EtcdServer__leaseDemote
+schema_UnsafeUpdateLeasePrimaryClaim: binary_bigEndian__PutUint64
+EtcdServer__ApplyLeasePrimary: EtcdServer__Backend backend__BatchTx batchTxBuffered__LockInsideApply schema_UnsafeReadLeasePrimaryClaim batchTxBuffered__UnsafeRange schema_UnsafeUpdateLeasePrimaryClaim batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__MemberID EtcdServer__leasePromote EtcdServer__leaseDemote binary_bigEndian__Uint64 backend__ForceCommit
 membership_RaftCluster__ID:
 proto_MarshalIRR:
 # A trust-boundary axiom of the request path (unit 2, 2026-10-12): a context's `Value` at
@@ -473,7 +502,9 @@ EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeas
 # `waitLeader` (names-only; `waitAppliedIndex` proved by prove-etcdserver, `waitLeader` by prove-srvloops)
 # and the forwarding, `leasehttp.RenewHTTP`. (prove-ps2-renew, 2026-11-21) `Renew` proved over the
 # real code: its `select`'s receives on close-once channels, the refresh under the write lock.
-lease_lessor__Renew: lease_lessor__isPrimary lease_Lease__Remaining lease_Lease__refresh lease_LeaseExpiredNotifier__RegisterOrUpdate
+lease_lessor__Renew: lease_lessor__isPrimary lease_Lease__Remaining lease_Lease__refreshKeepLater lease_LeaseExpiredNotifier__RegisterOrUpdate
+# (lease-fix5, 2026-12-08) the expiry check under the lessor's read lock, revokeExpiredLease's
+lease_lessor__Expired: lease_Lease__expired
 EtcdServer__raftStatus:
 EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn
@@ -487,10 +518,18 @@ bytes_NewReader:
 leasehttp_ClientDo:
 leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClose_ok httputil_GracefulClose =_root_.Perennial.io.wp_ReadAll fmt_ErrorfPlain
 leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
-# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{l, waitch}`. Its `ServeHTTP`
-# (proved but for two `sorry`s, #85 7399641735, 7400268474) is not linked yet.
+# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{waitch, renew, timeToLive}`.
 leasehttp_NewHandler:
-EtcdServer__LeaseRenew: EtcdServer__ensureLeadership EtcdServer__waitAppliedIndex EtcdServer__waitLeader EtcdServer__checkLeaseRenew lease_lessor__Renew lease_lessor__Lookup leasehttp_RenewHTTP EtcdServer__isLeader EtcdServer__FeatureEnabled config_ServerConfig__ReqTimeout traceutil_Tracer__Start trace_WithAttributes attribute_Int64 errors_Is errors_IsCtxErr errors_IsStatusErr EtcdServer__Logger zap_Error zap_Logger__Warn
+# (lease timing S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP` (one `sorry`: a nil
+# `LeaseTimeToLiveRequest`, `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`) over the net/http
+# boundary, and `s.LeaseHandler()` over it, `ApplyWaitCommit` and the lease-primary functions (its own
+# `sorry`: the time-to-live answer's size bound); `r.Context()` by the interim step axiom
+# `http.ReqContext_isContext_interim`
+io_ReadAllScratch:
+leasehttp_leaseHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok =http.bodyRead_ok =http.MaxBytesReader_ok =http.ReqBodyClose_ok io_ReadAllScratch =_root_.Perennial.errors.wp_AsType errors_Is proto_UnmarshalPb proto_MarshalPb =pbLeaseKeepAliveReqC_codecOk_linked =pbLeaseKeepAliveRespC_codecOk_linked =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked =http.ReqContext_isContext_interim
+EtcdServer__ApplyWaitCommit: EtcdServer__getCommittedIndex
+EtcdServer__LeaseHandler: leasehttp_NewHandler EtcdServer__ApplyWaitCommit EtcdServer__leaseRenewAsPrimary EtcdServer__leaseTimeToLiveAsPrimary leasehttp_leaseHandler__ServeHTTP
+EtcdServer__LeaseRenew: EtcdServer__ensureLeadership EtcdServer__waitAppliedIndex EtcdServer__waitLeader EtcdServer__checkLeaseRenew EtcdServer__leaseRenewAsPrimary lease_lessor__Lookup leasehttp_RenewHTTP EtcdServer__isLeader EtcdServer__FeatureEnabled config_ServerConfig__ReqTimeout traceutil_Tracer__Start trace_WithAttributes attribute_Int64 errors_Is errors_IsCtxErr errors_IsStatusErr EtcdServer__Logger zap_Error zap_Logger__Warn
 # auth-mediation M2 (2026-11-20): the promotion's entry point (local, or forwarded to the leader as
 # `LeaseRenew` forwards; `promoteMemberHTTP`, names only, is the spec's contract `promoteHTTPOk`)
 EtcdServer__PromoteMember: EtcdServer__promoteMember EtcdServer__waitLeader config_ServerConfig__ReqTimeout prometheus_CounterVec__WithLabelValues errors_Is errors_IsCtxErr errors_IsStatusErr
@@ -621,7 +660,7 @@ MemoryStorage__Compact: @
 EtcdServer__compactRaftLog: EtcdServer__Logger MemoryStorage__Compact errors_Is zap_Logger__Info zap_Uint64 zap_Logger__Debug
 # (J8b, 2026-11-01) `applySnapshot`'s spec is both cases (`specEmpty ∧ specSnapM`, since 2026-11-03), proved from
 # `wp_proof_snapM`'s callees (the snapshot walk's and the auth store's `Recover`), which the empty case's `IsEmptySnap` leads
-EtcdServer__applySnapshot: IsEmptySnap EtcdServer__Logger zap_Logger__Info zap_Uint64 SnapshotMetadata__GetIndex SnapshotMetadata__GetTerm storage_OpenSnapshotBackend storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket consistentIndex__SetBackend lease_lessor__Recover EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook consistentIndex__ConsistentIndex schema_NewAlarmBackend AlarmStore__Recover schema_NewAuthBackend schema_NewMembershipBackend membership_RaftCluster__SetBackend backend__Close membership_RaftCluster__Recover rafthttp_Transport__RemoveAllPeers rafthttp_Transport__AddPeer EtcdServer__MemberID EtcdServer__NewUberApplier lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Revoke EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot AlarmStore__Get auth_authStore__Recover traceutil_TODO =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccW_alloc_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccBackend_join_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
+EtcdServer__applySnapshot: IsEmptySnap EtcdServer__Logger zap_Logger__Info EtcdServer__loadLeaseClaim EtcdServer__leaseDemote backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange zap_Uint64 SnapshotMetadata__GetIndex SnapshotMetadata__GetTerm storage_OpenSnapshotBackend storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket consistentIndex__SetBackend lease_lessor__Recover EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook consistentIndex__ConsistentIndex schema_NewAlarmBackend AlarmStore__Recover schema_NewAuthBackend schema_NewMembershipBackend membership_RaftCluster__SetBackend backend__Close membership_RaftCluster__Recover rafthttp_Transport__RemoveAllPeers rafthttp_Transport__AddPeer EtcdServer__MemberID EtcdServer__NewUberApplier lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Revoke EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot AlarmStore__Get auth_authStore__Recover traceutil_TODO =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccW_alloc_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccBackend_join_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
 EtcdServer__Backend:
 EtcdServer__shouldSnapshotToDisk:
 EtcdServer__shouldSnapshotToMemory:
@@ -647,7 +686,7 @@ schedule_job__Do:
 schedule_NewJob: schedule_job__Do
 schedule_Scheduler__Schedule:
 schedule_Scheduler__Stop:
-EtcdServer__run: schedule_Scheduler__Stop raftNode__stop EtcdServer__Cleanup storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__applyAll EtcdServer__Logger SnapshotMetadata__GetIndex SnapshotMetadata__GetTerm schedule_NewFIFOScheduler EtcdServer__getLead EtcdServer__setLead EtcdServer__isLeader Notifier__Notify v2stats_ServerStats__BecomeLeader EtcdServer__getCommittedIndex EtcdServer__setCommittedIndex raftNode__start raftNode__apply schedule_NewJob schedule_Scheduler__Schedule =mvcc.api.mvccApi_mvccReaders_split_law_holds =mvcc.api.mvccApi_mvccClosed_rest_law_holds =mvcc.api.mvccApi_mvccImage_stop_law_holds =mvcc.api.mvccApi_mvccBackend_join_law_holds =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =srvTermPos_of_cluster_holds auth_authStore__Close
+EtcdServer__run: schedule_Scheduler__Stop raftNode__stop EtcdServer__Cleanup storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__applyAll EtcdServer__Logger SnapshotMetadata__GetIndex SnapshotMetadata__GetTerm schedule_NewFIFOScheduler EtcdServer__getLead EtcdServer__setLead EtcdServer__isLeader Notifier__Notify v2stats_ServerStats__BecomeLeader EtcdServer__leaseDemote EtcdServer__kickLeasePrimary EtcdServer__getCommittedIndex EtcdServer__setCommittedIndex raftNode__start raftNode__apply schedule_NewJob schedule_Scheduler__Schedule =mvcc.api.mvccApi_mvccReaders_split_law_holds =mvcc.api.mvccApi_mvccClosed_rest_law_holds =mvcc.api.mvccApi_mvccImage_stop_law_holds =mvcc.api.mvccApi_mvccBackend_join_law_holds =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =srvTermPos_of_cluster_holds auth_authStore__Close
 # The server's `start` and `Start` (server.go; the request path's unit 4c, see InvStart.lean):
 # `start` with its body (the registries, the channels, the context, the read loop's `*Read`, the
 # leader-change notifier, `GoAttach`'s protocol, `go s.run()`); `Start` with its body (`start`,
@@ -715,7 +754,7 @@ json_UnmarshalHashKVRequestPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Has
 read_NewRead: @
 read_Read__LinearizableReadLoop: @
 EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex =srvApi_wp_Status
-EtcdServer__Start: EtcdServer__start EtcdServer__GoAttach EtcdServer__Logger EtcdServer__adjustTicks EtcdServer__publishV3 config_ServerConfig__ReqTimeout EtcdServer__purgeFile monitorFileDescriptor EtcdServer__monitorClusterVersions EtcdServer__monitorStorageVersion read_Read__LinearizableReadLoop EtcdServer__monitorKVHash EtcdServer__monitorCompactHash EtcdServer__monitorDowngrade
+EtcdServer__Start: EtcdServer__start EtcdServer__GoAttach EtcdServer__Logger EtcdServer__adjustTicks EtcdServer__publishV3 config_ServerConfig__ReqTimeout EtcdServer__purgeFile monitorFileDescriptor EtcdServer__monitorClusterVersions EtcdServer__monitorStorageVersion read_Read__LinearizableReadLoop EtcdServer__monitorKVHash EtcdServer__monitorCompactHash EtcdServer__monitorDowngrade EtcdServer__leasePrimaryLoop
 #
 # Unit P1b (2026-10-14): the request path's leaf functions proved (traceutil, the cluster's
 # members, the transport queries; `time.Time.IsZero` is an axiom; `LogWithStepThreshold` was one until
@@ -873,7 +912,8 @@ mvcc_store__HashStorage:
 math_Ceil:
 # (prove-ps2-newlessor5, 2026-11-21) `NewLessor` proved over the real code: `newLessor` (the lessor's
 # ghost state, `le.mu`, the backend's contract `lessorApplyOk_real`) and its expiry loop; the loop's
-# expiry payload is `Lease.expired`'s trust boundary (an axiom, `Lease__expired.lean`).
+# expiry payload is `Lease.expired`'s (S5 stage A, 2026-12-06: proved over `Remaining`, whose trust
+# boundaries are the interim drift law and `leasesNoExpiryUntil`, `notes/lease-timing-s5.md` §11-§12).
 lease_NewLessor: lease_newLessor
 lease_NewLessor+At: lease_newLessor+At
 lease_newLessor: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
@@ -881,7 +921,7 @@ lease_newLessor+At: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover l
 lease_lessor__runLoop: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop lease_lessor__revokeExpiredLeases lease_lessor__checkpointScheduledLeases
 lease_lessor__revokeExpiredLeases: lease_lessor__isPrimary lease_lessor__findExpiredLeases
 lease_lessor__findExpiredLeases: lease_lessor__expireExists lease_Lease__expired
-lease_Lease__expired:
+lease_Lease__expired: lease_Lease__Remaining
 lease_lessor__expireExists: lease_LeaseExpiredNotifier__Len lease_LeaseExpiredNotifier__Peek lease_LeaseExpiredNotifier__Unregister lease_LeaseExpiredNotifier__RegisterOrUpdate
 lease_LeaseExpiredNotifier__Len:
 lease_LeaseExpiredNotifier__Peek: lease_LeaseExpiredNotifier__Len
@@ -1050,7 +1090,7 @@ mvcc_New: @
 watchableStore__Close: @
 backend__SetTxPostLockInsideApplyHook: @
 EtcdServer__restoreAlarms: schema_NewAlarmBackend v3alarm_NewAlarmStore
-EtcdServer__NewUberApplier: EtcdServer__KV apply_NewUberApplier
+EtcdServer__NewUberApplier: EtcdServer__KV apply_NewUberApplier EtcdServer__ApplyLeasePrimary EtcdServer__LeaseClaimCurrent
 # (R-D1, 2026-11-04) the bootstrapped record's close on `NewServer`'s error paths, with its body
 # (until then `bootOk`'s trusted `#Hclose`), over the backend's proved `Close`
 bootstrappedBackend__Close: backend__Close
@@ -1156,7 +1196,8 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # (bootstrap restart S4-A, 2026-12-02) nor is `recoverSnapshot` (proved, over `ValidSnapshotEntries.specFilesR`,
 # walpb's `GetTerm`/`GetIndex`, which are proved in the WAL Link, and `RecoverSnapshotBackend`, `SetBackend`,
 # `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
-zap_Logger__Named: ?
+# (i85-zapnamed, 2026-12-10) zap's `Named` proved over its code (`clone`, `strings.Join`; until then a hypothesis)
+zap_Logger__Named: =_root_.Perennial.strings.wp_Join
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 # (#85, 2026-12-05) under the shared cluster's lock, over `memIdsOk` (ledger 2026-12-04)
 membership_RaftCluster__MemberIDs+Mem: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
@@ -1578,7 +1619,7 @@ path_lazybuf__string:
 # (revoke-open pass 2, 2026-11-06) the revocation of expired leases (`run`'s expiry arm), and the
 # auth store's `WithRoot` its inner goroutines call
 auth_authStore__WithRoot:
-EtcdServer__revokeExpiredLeases: EtcdServer__GoAttach EtcdServer__Logger EtcdServer__ensureLeadership EtcdServer__MemberID EtcdServer__LeaseRevoke auth_authStore__WithRoot zap_Uint64 zap_String zap_Error zap_Logger__Warn
+EtcdServer__revokeExpiredLeases: EtcdServer__GoAttach EtcdServer__Logger EtcdServer__ensureLeadership EtcdServer__MemberID EtcdServer__revokeExpiredLease auth_authStore__WithRoot zap_Uint64 zap_String zap_Error zap_Logger__Warn
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

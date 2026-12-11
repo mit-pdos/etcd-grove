@@ -403,7 +403,8 @@ def restoreDone (s : Loc) (b : GoInterface) (ti : Loc) (q1 : Qp) (dqb dqi dqc : 
     s.[store, go!"compactMainRev"] ↦{dqc} (r.fin.getD (W64 (-1))) ∗
     s.[store, go!"b"] ↦{dqb} b ∗
     s.[store, go!"kvindex"] ↦{dqi}
-      (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface))
+      (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
+    pendCost L' [])
 
 /-- **The resume, as `restore()`'s caller provides it**: if the records resume a compaction,
 `s.compactLockfree(sched)` from `Done` ends in `Fin`, whatever it returns (`restore()` only logs the

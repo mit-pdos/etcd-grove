@@ -7,7 +7,9 @@ be proved:
 
 * `Serve_dist.kvNR.law`, **the KV entries' no-refusal interface** (part (ii), zeldovich's `i84ii/2026-12-05`):
   `client.v3`'s `etcd_kvRunOksV` (`Results.lean`) with each `grpcRunOkMd` strengthened to `grpcRunNRMd`, at the
-  same premises: the five KV handlers of a member of a deployment with auth off (`ρ.kv.au = false`; until
+  same premises but the tie `kvCongr` for `kvSame`, and `Txn` at the wider `etcdTxnSpecVLW` (a leased transaction at
+  the revocable lease mode, which `kvCongr` lets the member's spec see: `etcdTxnSpecVL_M`; #90 step 2 (c),
+  2026-12-08): the five KV handlers of a member of a deployment with auth off (`ρ.kv.au = false`; until
   no-mode N3 m5a, 2026-12-06, `E.authOn = false`), through etcd's unary chain, meet the view specs and never
   return a refusal (`refusalDescs`). What `grpcServesEnt` asks of the five entries `etcdSvc` flags `nr`.
 * `Serve_dist.servesOff.law`, **the rest of the `grpcServes` step** (this lane's next item): from `kvNR.law`, the
@@ -52,7 +54,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `grpcRunOkMd` a `grpcRunNRMd`. -/
 abbrev Serve_dist.kvNR.law : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
-    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvSame γr.kv γk →
+    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvCongr γr.kv γk →
     receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -87,7 +89,7 @@ abbrev Serve_dist.kvNR.law : Prop :=
         grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdTxnSpecVW (GF := GF) γk wl) ∗
+          (client.etcdTxnSpecVLW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType

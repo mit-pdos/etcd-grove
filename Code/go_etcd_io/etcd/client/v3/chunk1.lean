@@ -468,8 +468,14 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Delete"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Get_unfold : MethodUnfold Client.ty go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
+  Grant_unfold : MethodUnfold Client.ty go!"Grant" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Lease.ty go!"Grant"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
+  KeepAliveOnce_unfold : MethodUnfold Client.ty go!"KeepAliveOnce" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Lease.ty go!"KeepAliveOnce"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
   Put_unfold : MethodUnfold Client.ty go!"Put" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
+  Revoke_unfold : MethodUnfold Client.ty go!"Revoke" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Lease.ty go!"Revoke"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
   Txn_unfold : MethodUnfold Client.ty go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Watch_unfold : MethodUnfold Client.ty go!"Watch" (LamV "$r"
@@ -483,8 +489,14 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_GetLogger_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"GetLogger" Client.GetLogger.impl
+  ptr_Grant_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Grant" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Lease.ty go!"Grant"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
+  ptr_KeepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"KeepAliveOnce" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Lease.ty go!"KeepAliveOnce"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Put" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
+  ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Revoke" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Lease.ty go!"Revoke"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
   ptr_SetEndpoints_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"SetEndpoints" Client.SetEndpoints.impl
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
@@ -549,7 +561,10 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.Compact_unfold
   Client.TypeAssumptions.Delete_unfold
   Client.TypeAssumptions.Get_unfold
+  Client.TypeAssumptions.Grant_unfold
+  Client.TypeAssumptions.KeepAliveOnce_unfold
   Client.TypeAssumptions.Put_unfold
+  Client.TypeAssumptions.Revoke_unfold
   Client.TypeAssumptions.Txn_unfold
   Client.TypeAssumptions.Watch_unfold
   Client.TypeAssumptions.ptr_Compact_unfold
@@ -558,7 +573,10 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Endpoints_unfold
   Client.TypeAssumptions.ptr_Get_unfold
   Client.TypeAssumptions.ptr_GetLogger_unfold
+  Client.TypeAssumptions.ptr_Grant_unfold
+  Client.TypeAssumptions.ptr_KeepAliveOnce_unfold
   Client.TypeAssumptions.ptr_Put_unfold
+  Client.TypeAssumptions.ptr_Revoke_unfold
   Client.TypeAssumptions.ptr_SetEndpoints_unfold
   Client.TypeAssumptions.ptr_Txn_unfold
   Client.TypeAssumptions.ptr_Watch_unfold
@@ -1172,12 +1190,14 @@ class lessor.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType lessor.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Grant", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.int64] false [(go.GoType.PointerType LeaseGrantResponse.ty), go.error]))), (go!"KeepAlive", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.PointerType LeaseKeepAliveResponse.ty)), go.error]))), (go!"KeepAliveOnce", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseKeepAliveResponse.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType LeaseLeasesResponse.ty), go.error]))), (go!"Revoke", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseRevokeResponse.ty), go.error]))), (go!"TimeToLive", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty, (go.GoType.SliceType LeaseOption.ty)] true [(go.GoType.PointerType LeaseTimeToLiveResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.closeRequireLeader", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.deadlineLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.keepAliveCtxCloser", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty, (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/client/v3.keepAliveOnce", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseKeepAliveResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.recvKeepAlive", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.recvKeepAliveLoop", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/v3.resetRecv", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Lease_LeaseKeepAliveClient.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.sendKeepAliveLoop", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Lease_LeaseKeepAliveClient.ty] false [])))]
   ptr_Grant_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Grant" lessor.Grant.impl
   ptr_KeepAlive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"KeepAlive" lessor.KeepAlive.impl
+  ptr_KeepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"KeepAliveOnce" lessor.KeepAliveOnce.impl
   ptr_Leases_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Leases" lessor.Leases.impl
   ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Revoke" lessor.Revoke.impl
   ptr_TimeToLive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"TimeToLive" lessor.TimeToLive.impl
   ptr_closeRequireLeader_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"closeRequireLeader" lessor.closeRequireLeader.impl
   ptr_deadlineLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"deadlineLoop" lessor.deadlineLoop.impl
   ptr_keepAliveCtxCloser_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"keepAliveCtxCloser" lessor.keepAliveCtxCloser.impl
+  ptr_keepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"keepAliveOnce" lessor.keepAliveOnce.impl
   ptr_recvKeepAlive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"recvKeepAlive" lessor.recvKeepAlive.impl
   ptr_recvKeepAliveLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"recvKeepAliveLoop" lessor.recvKeepAliveLoop.impl
   ptr_resetRecv_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"resetRecv" lessor.resetRecv.impl
@@ -1215,12 +1235,14 @@ attribute [instance] lessor.TypeAssumptions.type_repr
   lessor.TypeAssumptions.ptr_method_set
   lessor.TypeAssumptions.ptr_Grant_unfold
   lessor.TypeAssumptions.ptr_KeepAlive_unfold
+  lessor.TypeAssumptions.ptr_KeepAliveOnce_unfold
   lessor.TypeAssumptions.ptr_Leases_unfold
   lessor.TypeAssumptions.ptr_Revoke_unfold
   lessor.TypeAssumptions.ptr_TimeToLive_unfold
   lessor.TypeAssumptions.ptr_closeRequireLeader_unfold
   lessor.TypeAssumptions.ptr_deadlineLoop_unfold
   lessor.TypeAssumptions.ptr_keepAliveCtxCloser_unfold
+  lessor.TypeAssumptions.ptr_keepAliveOnce_unfold
   lessor.TypeAssumptions.ptr_recvKeepAlive_unfold
   lessor.TypeAssumptions.ptr_recvKeepAliveLoop_unfold
   lessor.TypeAssumptions.ptr_resetRecv_unfold

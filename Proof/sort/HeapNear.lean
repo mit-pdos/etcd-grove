@@ -156,11 +156,11 @@ theorem sift_stop {key : E → Int} {Dh g1 g2 : Int} {first lo hi r c : Nat} {L 
   · have := h p d X Y h1 h2 h3 hp hX hY; omega
 
 /-- `siftDown` swaps the root `x` with the chosen child `z` (`Less(r, c)` answered `true`:
-`key x < key z`); the root moves to `c`. -/
+`key x ≤ key z`); the root moves to `c`. -/
 theorem sift_swap {key : E → Int} {Dh g1 : Int} {first lo hi r c : Nat} {L : List E} {x z : E}
     (h : heapOn key Dh first lo hi (· = r) L) (hlo : lo ≤ r)
     (hch : siftChoice key g1 first hi r c L) (hx : L[first + r]? = some x)
-    (hz : L[first + c]? = some z) (hxz : key x < key z) (hDh : 0 ≤ Dh) (hg1 : 0 ≤ g1) :
+    (hz : L[first + c]? = some z) (hxz : key x ≤ key z) (hDh : 0 ≤ Dh) (hg1 : 0 ≤ g1) :
     heapOn key (Dh + g1) first lo hi (· = c)
       ((L.set (first + r) z).set (first + c) x) := by
   have hc := hch.1

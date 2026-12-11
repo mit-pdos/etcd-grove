@@ -85,6 +85,9 @@ theorem leaseGrantIs_nn (l : Loc) (a : LeaseGrantModel) : leaseGrantIs (GF := GF
 theorem leaseRevokeIs_nn (l : Loc) (a : w64) : leaseRevokeIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold leaseRevokeIs; iintro ⟨%h, -⟩; ipureintro; exact h
 
+theorem leasePrimaryIs_nn (l : Loc) (a : w64) : leasePrimaryIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
+  unfold leasePrimaryIs; iintro ⟨%h, -⟩; ipureintro; exact h
+
 theorem alarmRequestIs_nn (l : Loc) (a : AlarmModel) : alarmRequestIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold alarmRequestIs; iintro ⟨%h, -⟩; ipureintro; exact h
 
@@ -220,6 +223,15 @@ theorem errVarIs_errIs (g : GoString) (err : GoInterface) :
   iunfold txn.errVarIs at H
   iapply errVar_applyErrIs g err $$ Hv H
 
+/-- (lease timing S5 stage B, the claim tie's ghost) `lease.ErrNotPrimary`'s error, `dispatch`'s claim check's
+answer, by `applyErrVars`. -/
+theorem applyErrVars_notPrimary :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
+      ∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□
+        GoInterface.ok e ∗ applyErrIs (GoInterface.ok e) := by
+  iintro ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, H, -⟩
+  iapply errVarLeaf_get $$ H
+
 /-- A rejection's error. -/
 theorem rejErrIs_errIs (bk : GoInterface → IProp GF) (k : RejectKind) (err : GoInterface)
     (hbk : go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
@@ -234,6 +246,9 @@ theorem rejErrIs_errIs (bk : GoInterface → IProp GF) (k : RejectKind) (err : G
   · iapply errVarIs_errIs _ _ $$ HN H
   · icases H with ⟨-, #H⟩; iapply authApplyErrIs_apply $$ H
   · iapply hbk $$ Hv H
+  · ihave #Hv2 := Hv
+    icases Hv2 with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, #HNP, -⟩
+    iapply errVarIs_errIs _ _ $$ HNP H
 
 /-- An applied write's error: `nil` or the quota's `ErrNoSpace`. -/
 theorem noSpaceErrIs_errIs (ns : Bool) (err : GoInterface) :
@@ -327,6 +342,8 @@ theorem txnOutcomeIs_errIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp :
   · icases H with ⟨-, H⟩
     iapply rejErrIs_errIs _ k err ?_ $$ Hv H
     iintro #Hv H
+    iunfold txn.checkErrIsAt at H
+    icases H with ⟨H, -⟩
     iunfold txn.checkErrIs at H
     icases Hv with ⟨-, -, #HK, #HL, #HF, #HCp, -⟩
     icases H with (H | H | H | H)

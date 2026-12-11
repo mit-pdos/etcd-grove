@@ -86,12 +86,15 @@ with its premises from the server's raft log invariant, as `restart_imageConf` t
 log `A` of a fresh cluster's start (`γ.pre = []`) at least as long as the boot log is the boot log and the rest
 (`srvRLogLb_prefix`), whose conf changes are the committed ones (`srv_committed_ccBoot`), the boot policy's
 (`srvClusterOk`), above index `0` (`srvRLogLb_idx`); the cluster requests `Recover` accepts (`clusterVerLogOk`, the KV
-invariant's: a premise). -/
+invariant's: a premise). (F12 (A4'), 2026-12-10, coordinator-E #84 7579347796) At any committed log: until then only
+at one at least as long as the boot log (`hboot`); a shorter one is the boot log's prefix, whose buckets are an image
+of the prefix's members, the in-memory members of a restart from it (`restModelAt` at `min |A| bootLen`; at
+`bootLen ≤ |A|` the rest model's, `restModelAt_full`). -/
 theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpre : γ.pre = [])
-    (hboot : γ.raft.boot.length ≤ A.length) (hver : clusterVerLogOk A) :
+    (hver : clusterVerLogOk A) :
     srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ A ⊢
       |={⊤}=> ⌜membership.clusterImageOk (restModel (W64 0) γ.raft.boot A).bk
-        (restModel (W64 0) γ.raft.boot A).mem⌝ := by
+        (restModelAt (W64 0) γ.raft.boot (min A.length γ.raft.boot.length) A).mem⌝ := by
   iintro ⟨#Hinv, #HA⟩
   ihave #Hinv' := Hinv
   iunfold srvRaftLogInv at Hinv'
@@ -110,6 +113,47 @@ theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpr
   ipureintro
   have hps := Hvs0.2.2.1
   have hnd := Hvs0.2.1
+  have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γ.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
+  rcases Nat.lt_or_ge A.length γ.raft.boot.length with hboot | hboot
+  · -- (F12 (A4')) inside the bootstrap batch: `A` is the boot log's first `|A|` entries
+    have hk : min A.length γ.raft.boot.length = A.length := Nat.min_eq_left (by omega)
+    rw [hk]
+    have hA : A <+: γ.raft.boot.map EntryModel.ofM := by
+      rcases Hpfx with h | h
+      · have hl := h.length_le
+        simp only [List.length_map] at hl
+        omega
+      · exact h
+    have hAe : A = (γ.raft.boot.take A.length).map EntryModel.ofM := by
+      have h1 := List.prefix_iff_eq_take.1 hA
+      rw [List.map_take]; exact h1
+    have hall := srvBootLog_all γ.raft.vs γ.raft.boot hps hbcc
+    have hconf : ∀ m ∈ A, m.typ ≠ W32 0 := by
+      rw [hAe]
+      intro m hm
+      obtain ⟨e, he, rfl⟩ := List.mem_map.1 hm
+      have hty := (hall e (List.mem_of_mem_take he)).1
+      simp only [EntryModel.ofM, hty]; decide
+    rw [← restModelAt_bk_conf (W64 0) γ.raft.boot A.length A hconf, restModelAt_eq_take]
+    generalize A.length = k at hAe
+    subst hAe
+    have hbcc' : ∀ e ∈ γ.raft.boot.take k, ∀ cc, ccDecodeV1 e.Data' = some cc →
+        ccAddOk (GMap.listToSet (γ.raft.vs.take k)) cc := by
+      intro e he cc hd
+      have h0 := hbcc e (List.mem_of_mem_take he) cc hd
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem he
+      obtain ⟨-, -, -, m, hm, -, hp⟩ := (srvBootLogOk_take γ.raft.vs γ.raft.boot k hps).2.2 j _
+        (List.getElem?_eq_getElem hj)
+      rw [hm] at hd
+      cases hd
+      exact ⟨h0.1, (GMap.elem_of_list_to_set _ _).2 (List.mem_of_getElem? hp), h0.2.2⟩
+    have h := restModel_clusterImageOk (γ.raft.vs.take k) (γ.raft.boot.take k) []
+      (srvBootLogOk_take γ.raft.vs γ.raft.boot k hps) (hnd.sublist (List.take_sublist _ _))
+      (bootURLsOk_take γ.raft.boot k Hurl) hbcc' (by simp) (by simp) (by simp)
+    rw [List.append_nil] at h
+    exact h
+  rw [Nat.min_eq_right hboot, restModelAt_full _ _ _ _ (Nat.le_refl _)]
   obtain ⟨R, hR⟩ : (γ.raft.boot.map EntryModel.ofM) <+: A := by
     rcases Hpfx with h | h
     · exact h
@@ -120,8 +164,6 @@ theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpr
       rw [this]; exact List.prefix_refl _
   have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
     Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
-  have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
-      ccAddOk (GMap.listToSet γ.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
   have hcc : ∀ e ∈ R, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
       ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
     intro e he hne cc hd

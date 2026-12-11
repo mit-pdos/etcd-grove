@@ -39,7 +39,7 @@ local macro "tw_step_return" : tactic => `(tactic| (
     wp_apply (hStep trace te _ slice.nil) $$ [Htrc] as Htrc
     · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
     (try wp_auto)
-    iapply HΦ; iframe Hown Htrc; iapply Hpack; iexact Htw
+    iapply HΦ; iframe Hown Htrc; iapply Hpack $$ Htw HpcN
   ))
 
 set_option hygiene false in
@@ -52,13 +52,20 @@ local macro "tw_attach" J:term:max : tactic => `(tactic| (
     · exfalso; subst h0; first | exact Hif rfl | simp at Hif
     have hl0 : leaseID ≠ W64 0 := fun h => by subst h; first | exact Hif rfl | simp at Hif
     -- `tw.s.le == nil` is false (resolved by `wp_auto`)
-    wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$(frameH `Hkey)] as -
+    -- (C′ step 3) `string(key)` raises the writer's receipt for its item map by the key's cost
+    iunfold mvcc.pendCost at Hpc
+    icases Hpc with ⟨%A, #HA⟩
+    iunfold lease.itemCostRcpt at HA
+    icases HA with ⟨#HA, %HAc⟩
+    wp_apply (wp_bytes_to_string_preceipt key k DFrac.discard A) $$ [$(frameH `HA) $(frameH `Hkey)] as ⟨#HA', -⟩
     (try wp_auto)
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl
     iintro %items ⟨Hitems, -⟩
     (try wp_auto)
+    have hJc : lease.itemCost $J ≤ A := Nat.le_trans
+      (by first | exact Nat.le_refl _ | exact lease.itemCost_deleteAll_le _ _) HAc
     have hfin := mvcc.pendItems_put ilog pend k v leaseID
         (lease.insertAll $J [{ Key' := k }] leaseID)
         (fun it hit => by
@@ -66,10 +73,23 @@ local macro "tw_attach" J:term:max : tactic => `(tactic| (
             intro hm; rw [List.mem_singleton] at hm; exact hit (by rw [hm]))]
           try exact hJoff it hit)
         (by rw [lease.insertAll_lookup, if_pos (List.mem_singleton_self _), if_neg hl0])
+    -- (C′) `Attach`'s cost premise, from the writer's receipt and `string(key)`'s
+    ihave #HcostP : iprop(⌜lease.itemCost (lease.insertAll $J
+        [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)] leaseID) < receiptBound GF⌝) $$ []
+    · iapply (lease.itemCostRcpt_attach_lt A (A + 5 * k.length + 2) $J
+        [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)] leaseID
+        (by simp [lease.keysCost, lease.keyCost]; omega))
+      isplitl []
+      · iunfold lease.itemCostRcpt
+        isplitl []
+        · iexact HA
+        ipureintro; exact hJc
+      iexact HA'
+    icases HcostP with %Hcost
     wp_apply HAttach $$ %leaseID %_ %_ %(DFrac.own 1) %L %$J %w [$(frameH `Hown)
         $(frameH `Hitems)] as ⟨Hown, -⟩
     · ipureintro
-      refine ⟨?_, Hin, ?_, ?_⟩
+      refine ⟨?_, Hin, ?_, Hcost, by have := HrbS; omega⟩
       · rw [← hfin]
         refine lease.winStep_post Hwm (fun it hit => ?_)
         by_cases hk : it.Key' = k
@@ -84,12 +104,22 @@ local macro "tw_attach" J:term:max : tactic => `(tactic| (
       · intro it hit
         rw [List.mem_singleton] at hit; subst hit
         left; exact hJnone
-      · intro it hit
-        rw [List.mem_singleton] at hit; subst hit
-        exact Hklen
     (try wp_auto)
     -- `if err != nil { panic }`: not taken (resolved by `wp_auto`)
     ihave Hown := lease.leaseOwnW_eq hfin.symm $$ Hown
+    ihave #HpcN : mvcc.pendCost (GF := GF) ilog (pend ++ [.put k v leaseID]) $$ []
+    · iunfold mvcc.pendCost
+      iexists (A + 5 * k.length + 2)
+      rw [hfin]
+      iapply (lease.itemCostRcpt_attach A (A + 5 * k.length + 2) $J
+        [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)] leaseID
+        (by simp [lease.keysCost, lease.keyCost]; omega))
+      isplitl []
+      · iunfold lease.itemCostRcpt
+        isplitl []
+        · iexact HA
+        ipureintro; exact hJc
+      iexact HA'
     tw_step_return
   ))
 
@@ -97,8 +127,10 @@ set_option hygiene false in
 /-- `if leaseID != lease.NoLease { Attach }`, not taken: the owner's item map `J` (as for
 `tw_attach`) is the put's, then `tw_step_return`. -/
 local macro "tw_noattach" J:term:max : tactic => `(tactic| (
-    ihave Hown := lease.leaseOwnW_eq (mvcc.pendItems_put ilog pend k v (W64 0) $J hJoff
-      (by rw [hJnone]; simp)).symm $$ Hown
+    have hfin0 := mvcc.pendItems_put ilog pend k v (W64 0) $J hJoff (by rw [hJnone]; simp)
+    ihave Hown := lease.leaseOwnW_eq hfin0.symm $$ Hown
+    ihave #HpcN := mvcc.pendCost_le (GF := GF) (ilog' := ilog) (pend' := pend ++ [.put k v (W64 0)])
+      (by rw [hfin0]; first | exact Nat.le_refl _ | exact lease.itemCost_deleteAll_le _ _) $$ Hpc
     tw_step_return
   ))
 
@@ -181,9 +213,10 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
             s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
           tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
           changes' := chs' } : storeTxnWrite) -∗
+        mvcc.pendCost ilog (pend ++ [.put k v leaseID]) -∗
         mvcc.storeTxnWriteIs tw s γ trace ilog (pend ++ [.put k v leaseID]) crev Z : IProp GF)
         $$ [Htoks Htok Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd Hkv]
-    · iintro Htw
+    · iintro Htw #HpcN
       iunfold mvcc.storeTxnWriteIs
       iexists ti, bt, Locked, chs', (ps ++ [«$r0_ptr»]), ntok, Pw, fw, Dep
       simp only [named]
@@ -209,8 +242,9 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
     -- `if oldLease == leaseID { trace.Step; return }`: the item map unchanged (`hsame`)
     wp_if_destruct
     · (try wp_auto)
-      ihave Hown := lease.leaseOwnW_eq
-        (hsame (by first | rfl | exact Hif | (simp at Hif; exact Hif) | simpa using Hif)).symm $$ Hown
+      have hs := hsame (by first | rfl | exact Hif | (simp at Hif; exact Hif) | simpa using Hif)
+      ihave Hown := lease.leaseOwnW_eq hs.symm $$ Hown
+      ihave #HpcN := mvcc.pendCost_eq (GF := GF) hs $$ Hpc
       tw_step_return
     (try wp_auto)
   ))

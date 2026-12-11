@@ -4,6 +4,7 @@ module
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk1
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk2
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk3
 
 @[expose] public section
 
@@ -34,6 +35,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   peerInfo_instance : peerInfo.TypeAssumptions
   peerHashKVResp_instance : peerHashKVResp.TypeAssumptions
   hashKVHandler_instance : hashKVHandler.TypeAssumptions
+  leaseClaim_instance : leaseClaim.TypeAssumptions
+  leaseConfirmation_instance : leaseConfirmation.TypeAssumptions
   toApply_instance : toApply.TypeAssumptions
   raftNode_instance : raftNode.TypeAssumptions
   raftNodeConfig_instance : raftNodeConfig.TypeAssumptions
@@ -81,6 +84,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   getClusterFromRemotePeers_unfold : FuncUnfold getClusterFromRemotePeers [] getClusterFromRemotePeers.impl
   getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
+  leaseTTLKeyFits_unfold : FuncUnfold leaseTTLKeyFits [] leaseTTLKeyFits.impl
   monitorFileDescriptor_unfold : FuncUnfold monitorFileDescriptor [] monitorFileDescriptor.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   newRaftNode_unfold : FuncUnfold newRaftNode [] newRaftNode.impl
@@ -144,6 +148,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_mvcc_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions
+  import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
   import_runtime_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.runtime.Assumptions
   import_log_Assumption : _root_.Perennial.log.Assumptions
@@ -166,7 +171,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_apply_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions
   import_read_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions
   import_features_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.features.Assumptions
-  import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_leasehttp_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions
   import_snapshotmeta_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.Assumptions
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
@@ -190,6 +194,8 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.peerInfo_instance
   Assumptions.peerHashKVResp_instance
   Assumptions.hashKVHandler_instance
+  Assumptions.leaseClaim_instance
+  Assumptions.leaseConfirmation_instance
   Assumptions.toApply_instance
   Assumptions.raftNode_instance
   Assumptions.raftNodeConfig_instance
@@ -237,6 +243,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.getClusterFromRemotePeers_unfold
   Assumptions.getRemotePeerURLs_unfold
   Assumptions.newCorruptionChecker_unfold
+  Assumptions.leaseTTLKeyFits_unfold
   Assumptions.monitorFileDescriptor_unfold
   Assumptions.«init.1_unfold»
   Assumptions.newRaftNode_unfold
@@ -300,6 +307,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_mvcc_Assumption
+  Assumptions.import_lease_Assumption
   Assumptions.import_prometheus_Assumption
   Assumptions.import_runtime_Assumption
   Assumptions.import_log_Assumption
@@ -322,7 +330,6 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_apply_Assumption
   Assumptions.import_read_Assumption
   Assumptions.import_features_Assumption
-  Assumptions.import_lease_Assumption
   Assumptions.import_leasehttp_Assumption
   Assumptions.import_snapshotmeta_Assumption
   Assumptions.import_base64_Assumption
