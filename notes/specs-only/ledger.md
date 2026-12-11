@@ -36420,4 +36420,60 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg67) before any Lean edit of step 1. Steps 2-3 (text 4's `srvGrantEv`, text 3's carrier,
   `srvWlg`; (B)'s `GrantTtlEv`) do not depend on it (their stamp is `gsInvK`'s `∃ τ0`); not started (the session's
   order).
+- **Decision:** coordinator-E, #84 7610259163: approved (`grantOutK` on both arms' `Qr`, binders `γg τ0`, the guarded
+  `realTimeLbK`, `stampOkK`/`ttlK` moved down unchanged, `eoGsInvK_snocK_grant` at the four grant sites); fpwalk at
+  landing. Not implemented in pg68 (next).
+
+## 2026-12-11 pg68 (S8c steps 2-3): text 3's `leLend` is unprovable at the server outside `.revocable`; (B)'s `GrantTtlEv` cannot sit in its primary arm (stopped before any Lean edit)
+
+- **Spec:** 5e text 3 (design `notes/lease-promise-ghost-s78.md` §3, approved exact #84 7597332174): `apply.AEnv.GrantEv`,
+  `apply.leLend`, `apply.grantPre`, `apply.grantEv`; text 4's `srvGrantEv` and `srvWlg`; ledger pg53's (B) carrier
+  `GrantTtlEv`/`srvGrantTtlEv` ("`leLend`'s right arm `+ □ (∀ id ttl, E.GrantTtlEv id ttl -∗ ∀ mt, … -∗ lease.ttlRec
+  …)`") and apply's `isApplyLessor` `Grant` triple's TTL wand. Not a `TopLevelRobustness` statement, `Link` hypothesis
+  or axiom text. SpecPlan: no counterpart.
+- **Defect 1 (text 3, `srvLeLend`).** Text 3's `leLend` gives, for every `c`, from `E.LE c`, `∃ ε, epochHalf ε ∗
+  (epochEnded ε ∨ ⌜ε = uint.nat c⌝ ∗ □ (∀ id, E.GrantEv id ε -∗ lessorWg id ε)) ∗ …`. The server's `E.LE` is
+  `srvLessorEpoch s γk (mvccLeases E.γ)` in every lease mode (`srvLpFix`, `InvApplier.lean:972`), and
+  `srvLessorEpoch` (`InvApplier.lean:952`) holds `epochEnded ε ∨ ⌜ε = uint.nat c⌝ ∗ …` only under `⌜γk.lm =
+  .revocable⌝ -∗` (text 2′'s arm); unguarded it has only `⌜ε ≤ uint.nat c⌝`. So at `.none`/`.mono` `srvLeLend`
+  (`InvApplier.lean:1004`) can give neither arm: no `epochEnded ε`, no `ε = c`. (Whether Go keeps the equality
+  outside `.revocable` was not checked: the server keeps no ghost for it there; the `eo` record and the claim prefix
+  are the revocable ghost's.)
+- **Defect 2 ((B)'s placement).** `lease.lessor.Grant.spec`'s approved TTL wand (pg53 (B)) is unconditional (not under
+  `epochEnded ∨`), as it must be: `ttlTie` keeps a `ttlRec` of every live lease (pg66 finding 1), granted at an ended
+  epoch too. Carried in `leLend`'s right (primary) arm, the record is unavailable to a grant at an ended epoch: the
+  applier (`applierV3backend__LeaseGrant.lean:58`) could not supply `Grant`'s wand there. And the wand's `∀ mt, (the
+  lessor's minLeaseTTL cell) ↦□ mt -∗` predates pg57's `isApplyLessor … mt` parameter and `AEnv.mt` (`srvLpFix.mt`):
+  in the apply package no cell location is in scope of `leLend`.
+- **Proposed change (for E):**
+  ```lean
+  -- text 3′: leLend (apply/Chain.lean:3025); the evidence at the claim `c`, the equality left to the server:
+  def leLend (E : AEnv GF) : IProp GF :=
+    iprop(□ (∀ c : w64, E.LE c -∗ ∃ ε : Nat, lease.epochHalf (mvccLeases E.γ) ε ∗
+      (lease.epochEnded (mvccLeases E.γ) ε ∨
+        □ (∀ id : w64, E.GrantEv id (uint.nat c) -∗ lease.lessorWg (mvccLeases E.γ) id ε)) ∗
+      (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c))) ∗
+    -- (B′) the TTL carrier, outside the epoch: every applied grant's record, at the lessor's minimum `E.mt`
+    □ (∀ id ttl : w64, E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
+  -- apply's isApplyLessor Grant triple (apply/Contracts.lean:444), (B′): pre `+ □ (⌜grantIdsOk L id ttl⌝ -∗
+  --   lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl)))` at the triple's `mt` (no cell quantifier;
+  --   its producer converts to Grant.spec's `∀ mt', lF "minLeaseTTL" lp ↦□ mt' -∗ …` with the cell it already
+  --   reads for its post's `t = grantTTL mt ttl`)
+  ```
+  `grantPre`, `grantEv`, `AEnv.GrantEv`/`GrantTtlEv`, `srvGrantEv`, `srvGrantTtlEv`, `srvWlg` as approved (text 3/4,
+  (B)). `srvLeLend`: `.revocable`, the ended arm, or the primary arm's `ε = c` rewrites `srvGrantEv id (uint.nat c)`
+  to `srvGrantEv id ε`, which with the arm's `eo` record is `srvWg` (= `srvWlg`), hence `lessorWg` through
+  `srvWPins`; otherwise the right arm with `srvWlg = True`. The TTL conjunct from `srvWPins`' `lessorTtlPin γl (srvWlt
+  γk)` (`ttlRec_of_pin`; `srvGrantTtlEv`'s prefix gives `srvWlt`, `E.mt = γk.lt.mt` by `srvLpFix.mt`; `True` outside
+  `.revocable`). The applier: `grantIdsOk` decided, then the wands, so that text 1b's `□ (⌜grantIdsOk⌝ -∗ …)` comes
+  from the persistent `lessorWg`/`ttlRec` (`E.GrantEv` itself is not persistent).
+  Alternative to 3′: keep text 3 and give `srvLessorEpoch` the arm unguarded (needs the `eo` record and the claim prefix
+  at `.mono`, new ghost: not recommended).
+- **Polarity (fpwalk, `tmp/pg24/tcb.json`):** `apply.leLend`, `apply.grantPre`, `apply.isApplyLessor`: the 4 axioms of
+  text 1b's rows (`EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`,
+  `etcd_dist.Serve_dist`), premise side (`isServerReadM`), none of whose paths calls `Grant`: 3′ asks less of `E.LE`
+  (no `ε = c`), (B′) asks the TTL wand at `mt` (the cell's value there, `srvLpFix.mt`); both true of Go as (B)/text 3.
+  `srvLessorEpoch`, `srvLeLend`: not reached.
+- **Status:** stopped (pg68) before any Lean edit of steps 2-3 (both go through `leLend`). Step 3 (pg66's step 2,
+  `ttlTie γl` with the record) needs `Grant.spec`'s TTL wand, hence the carrier: not started.
 - **Decision:** pending (coordinator-E).

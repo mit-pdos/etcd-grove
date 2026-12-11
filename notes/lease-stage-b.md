@@ -4361,3 +4361,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg68 (2026-12-11, promise ghost session 68: S8c steps 2-3 stopped at text 3's `leLend`; ledger pg68)
+
+- **Read:** pg66, pg67; ledger pg22/pg23 (5e texts 1-4), pg53 ((B)), pg67; `notes/lease-promise-ghost-s78.md` §2.4,
+  §3. Lean read: `AEnv`, `lpEv`, `grantPre`, `leLend` (`apply/Chain.lean`), `isApplyLessor` (`apply/Contracts.lean:444`),
+  `applierV3backend__LeaseGrant.lean` (the lend's consumer), `srvLessorEpoch`, `srvLpFix`, `srvLeLend`, `srvWPins`
+  (`InvApplier.lean`), `srvWp`/`srvWg`/`srvWlt` (`LeaseTimeGhost.lean`), `Grant.spec`.
+- **Stopped (ledger pg68, decision pending), before any Lean edit:**
+  1. Text 3's `leLend` right arm `⌜ε = uint.nat c⌝ ∗ □ (∀ id, E.GrantEv id ε -∗ lessorWg id ε)` cannot be given by
+     `srvLeLend` outside `.revocable`: `srvLessorEpoch` (`E.LE` in every mode, `srvLpFix`) has `epochEnded ∨ ε = c`
+     only under `⌜γk.lm = .revocable⌝ -∗`, else only `ε ≤ c`. Proposed 3′: the right arm `□ (∀ id, E.GrantEv id
+     (uint.nat c) -∗ lessorWg id ε)` (the server rewrites `ε = c` in its revocable primary arm; `srvWlg = True` else).
+  2. (B)'s `GrantTtlEv` "in `leLend`'s right arm" would leave a grant at an ended epoch without `Grant.spec`'s
+     (unconditional) TTL wand, and its `∀ mt, cell ↦□ mt` has no cell in scope in the apply package (pg57's
+     `isApplyLessor … mt`/`AEnv.mt` now there). Proposed (B′): a separate conjunct of `leLend`, `□ (∀ id ttl,
+     E.GrantTtlEv id ttl -∗ ttlRec (mvccLeases E.γ) id (sint.Z (grantTTL E.mt ttl)))`, and apply's triple's wand at
+     its `mt`.
+  fpwalk (`tmp/pg24/tcb.json`): `apply.leLend`, `grantPre`, `isApplyLessor`: text 1b's 4 rows, premise side.
+- **Not started:** steps 2-3 (both go through `leLend`); step 3 (pg66's step 2, `ttlTie γl` with the record) needs
+  `Grant.spec`'s TTL wand, hence the carrier. Order once E rules: `AEnv.GrantEv`/`GrantTtlEv`, `grantEv`, `grantPre`,
+  `leLend` (3′/B′), `dispatch.spec`/`Apply.spec`/`Apply.specRec` (`grantEv` beside `lpEv`), the four `LeaseGrant`
+  appliers, `srvGrantEv`/`srvGrantTtlEv`, `srvLpFix` (6-tuple: `LR, LE, LPEv, GrantEv, GrantTtlEv, mt`, its projection
+  lemmas) and the literal environments, `srvLeLend`, `srvWlg` in `srvWPins` (`srvWPins_wg` replaced), the producer at
+  `applyEntryNormal`'s grant arm; then `Grant.spec`'s TTL wand, `LessorDerive`, mvccfull's `Grant`.
+- **pg67 approved** (coordinator-E #84 7610259163, recorded in ledger pg67's decision line): `grantOutK` on both arms'
+  `Qr`, `γg τ0`, the guarded `realTimeLbK`, `stampOkK`/`ttlK` moved down unchanged, `eoGsInvK_snocK_grant` at the four
+  grant sites; fpwalk at landing. Not implemented this session (steps 2-3 not green). **Next:** pg67's step 1 (the
+  grant commit step, independent of pg68), then steps 2-3 once E rules on pg68, then step 4 (`LeaseGrant.spec`'s
+  success arm).
+- **Builds:** none (no Lean edit). The tree is `ba0b78e7d6`'s (green per pg66).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).
