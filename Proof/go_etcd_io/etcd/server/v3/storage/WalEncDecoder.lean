@@ -393,7 +393,7 @@ theorem goFail_goDecode {C : WalCodec} {fs : List (List w8)} {off : Nat} {c : w3
     goDecode C fs off c = .stop s fs' off' c' := by
   induction h with
   | here h => unfold goDecode; rw [recFail_decRecStep h]
-  | next he _ ih => unfold goDecode; rw [he]; exact ih
+  | next he _ ih => unfold goDecode; simp only [List.isEmpty_cons, he]; exact ih
 
 /-! ## The reader's loop, run to its end -/
 
