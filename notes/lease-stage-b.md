@@ -4978,3 +4978,48 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg87 (2026-12-11, promise ghost session 87: W4 green; `lease-promise-ghost/2026-12-10` fast-forwarded to `2a4259a433`, WIP deleted; G1 not started, planned below)
+
+- **Read:** pg85, pg86; ledger pg85 (G1, approved by E #84 7616416261), pg86 (W4).
+- **pg86's two errors fixed** (`LessorTimeTie.lean`): `epochRec_ws`'s `ihave Hwss := Hwacc $$ []` leaves the accessor's
+  premise as the first goal (the next tactic ran there, hence `invalid hypothesis Hwss`): `· iexact Hw1` after it, as
+  `:1322`'s pattern; at the seal mint (`Sl.insert`), `isplitr [Hwss]` before the `iapply (BigSepM.bigSepM_insert …)`
+  for the seals (now a bullet), `iexact Hwss` for the `Ws` map after.
+- **Builds:** VM narrow green (`tmp/pg44/pg87-n1.log`, pg86-n1's 14 targets, `tmp/pg87/n.sh`); cone against `04803af753`
+  green (230 leaves, `tmp/pg44/pg87-c1.log`), the temporary `sorry` toggled on for the builds and off after;
+  `etc/tier-check.py --check` ok (191 known).
+- **Branches:** `lease-promise-ghost/2026-12-10` fast-forwarded to `2a4259a433` and pushed; the WIP branch
+  `lease-promise-ghost-s9-wip/2026-12-11` deleted (local and remote).
+- **G1 (pg85, approved) not started** (budget). The plan, as read this session (no text beyond the approved one found
+  yet; a text the list below does not cover goes to a ledger entry first):
+  1. *Vocabulary* (`InvLessor.lean:1020-1060`): `Wg` takes the bound, `lessorWg γl id ε τ0` (`WArg` gains a `Rat`, used
+     by `Wg` only; `wvPred`'s `Wg : GName → w64 → Nat → Rat → IProp GF`; `wvLaw`, `lessorWv`, `lessorTimePins` follow).
+     Users of `WArg`/`wvPred`/`lessorWv`: `InvLessor` (17), `LessorTimeTie` (6), `NewLessorAlloc` (1), `lessor__Renew`
+     (3, and its spec 2), `InvApplier` (6), `LeaseTimeGhost` (5), `leaseRenewAsPrimary` (3).
+  2. *The entry carries it*: `xPayload`'s `.grant` arm `∃ τ0, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0` (`x.a.2` the
+     reading's real time); `lessorTimeMuT_grant` (`LessorTimeTie.lean:1150`) takes `⌜τ0 ≤ a.τ⌝`; `:1128`'s
+     `xPayload … = lessorWg …` and `:3474` adjust.
+  3. *`Grant.spec`* (`Spec/.../lessor__Grant.lean:57`): binder `τ0 : Rat`, pre `reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝` (as `Promote.spec`;
+     `realTimeLb` takes a `Nat`, the stamp is a `Rat`), payload `… -∗ lessorWg γl id ε τ0`. Its proof
+     (`lessor__Grant.lean:209`): `hRefresh`'s reading AU `fun τ' _ => ⌜τ0 ≤ τ'⌝` from `lease.reachedBy_readAU`
+     (`lessor__Promote.lean:198`) in place of `Clock.readAU_true`, the fact carried in `wp_join`'s `oa = some a` arm to
+     `lessorTimeMuT_grant` (`:313`).
+  4. *`Expired.spec`'s grant arm* (`Spec/.../lessor__Expired.lean:74`, proof `LessorTimeTie.lean:3442`): `∃ τ0, ⌜x0.kind =
+     .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0` (ledger pg85's G1: "`Expired`'s grant arm gives it").
+  5. *Server*: `srvWg γk γl id ε τ0` names the stamp (`id ↪[γk.lt.gs]□ τ0`, no `∃`), `srvWlg`, `srv_wvLaw`,
+     `srvWPins_wg` (`InvApplier.lean:699`); the applier's `Wg` supply (`srvLeLend`, `InvApplier.lean:1030`;
+     `apply/Contracts.lean:460`, `apply/Chain.lean:3061`, `applierV3backend__LeaseGrant.lean:64`) passes `τ0` and the
+     bound: the stamp's `realTimeLbK` (`gsInvK`/`grantOutK`, `LeaseTimeInv.lean:58-60`) turned into `reachedBy τ0`; in a
+     non-revocable deployment `τ0 = 0` (`⌜τ0 ≤ 0⌝`).
+  6. *`hgr`* (`closeOkK_of_seal`, `LeaseTimeGhost.lean`): from the arm, `promiseUntilK τ0 t ≤ x0.E` (`x0.E` from the reading
+     `x0.a.2` and the TTL, `ttlRec` at `x0.t`), then `x0.E ≤ xs.E` (not checked yet: `epochMonoS` is per started epoch).
+  Rows to walk by full name before the edit: `lease.lessor.Grant.spec`, `lease.lessor.Expired.spec`, `lease.lessorWg`,
+  `lease.wvPred`, `lease.NewLessor.spec`, `srvWg`.
+- **Not started:** `hinc`, `D = γk.lt.D`, the mint at the proposal (`revokeExpiredLease.lean:213`), the revoke path's
+  `Ws` use (`Expired`'s `epochStart` → `epochStart_ws` → `lessorWs_pin` → `promoStartK` → `closeOkK_of_seal`'s older arm).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
