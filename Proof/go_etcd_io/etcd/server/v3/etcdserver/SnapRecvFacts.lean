@@ -314,9 +314,11 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   len : uint.Z i = A'.length
   /-- the image's state reachable, its history short (the sender's writer's facts) -/
   hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A')
-  /-- the image's history attaches no lease to a key (strict M1's, kept by R4, 2026-11-07: the
-  server's KV model's, `kvRaftOf_restorable`; the lessor's records are `hlease`'s) -/
-  nolease : mvcc.LogNoLease (kvModel γr.kv A')
+  /-- a key the image's history attaches to a lease attaches it to a live lease of the auth-off table (#90,
+  ledger 2026-12-08, "real auth-off leased transactions": `keysLeasesLive_kvRaftOfOn`; until then no key had a
+  lease, strict M1's, kept by R4, 2026-11-07; the lessor's records are `hlease`'s) -/
+  nolease : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+    id ∈ (appliedTable γr A').ids
   /-- the image's stored index is `i`, its stored term some term (`specSnapM`'s `hmeta` at
   `tI := t`, D22 J7b) -/
   hmetaI : ∃ t : w64, metaIs D (i, t)
@@ -334,6 +336,10 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   hA' : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk =
       <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D)) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
+  /-- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log
+  (`dbImage`'s; the receiver has no raft prefix) -/
+  hclaim : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A'
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]

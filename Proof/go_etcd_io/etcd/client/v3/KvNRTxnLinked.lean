@@ -290,10 +290,11 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   icases Hspec with ⟨#HΨe, %Hpl, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
   have hin := Hpl
   ihave ⟨%d, Hdep, %Hdp, %HdQ, %Hplain⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
-      ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.au = true ∧ ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
+      ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
         (txn.txnReadonly t = false ∧ d = .op1 (.txn t) Q)⌝ ∗
-      ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlainK t⌝) $$ [Hnp]
+      ⌜txn.txnReadonly t = false → ρ.kv.au = false →
+        txn.txnPlainK t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)⌝) $$ [Hnp]
   · icases Hnp with (%Hro | ⟨%Hrs, #Hau⟩ | ⟨%Hw, Hau⟩)
     · iexists .none
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) .none = iprop(True) from rfl]
@@ -319,15 +320,15 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
-      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim (txn.txnPlainK_of_plain t)
-        (fun h => h.elim And.right (fun h => absurd h.1 (by simp [hoff])))⟩
+      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ _ => Hw.2.1.elim (fun h => Or.inl (txn.txnPlainK_of_plain t h))
+        (fun h => h.elim (fun h => Or.inl h.2) Or.inr)⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
       right
       have hfl := v3rpc.txnModelOf_ops Hmod
       obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => h.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩)),
+      exact ⟨⟨Q, rfl⟩, hpl,
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
@@ -449,7 +450,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         simp only [hro, ↓reduceIte]
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
-        ihave #HQl2 := leaseClause_of_on ρ.kv.au (txn.txnSerializable t) E (γr.kv.lm = .none) Q log hEon $$ HQl'
+        ihave #HQl2 := HQl'
         iexists log
         iframe #
         isplitr
@@ -591,7 +592,12 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           · iapply HΨe; ipureintro; exact Or.inr Hm
           · by_cases hon : ρ.kv.au = true
             · iapply HΨe; ipureintro; exact Or.inl hon
-            · ihave Hr := Hr $$ %(Hplain hro (by simpa using hon))
+            · -- (#90, as `etcd_txnHandlerM`) plain or leased: both refused at key-not-found (`txnErrDesc`)
+              have hkl : txn.txnPlainK t ∨ txnPlainL t := by
+                rcases Hplain hro (by simpa using hon) with h | h
+                · exact Or.inl h
+                · exact Or.inr (by first | exact h | exact h.2)
+              ihave Hr := Hr $$ %hkl
               icases Hspec with ⟨-, Hspec⟩
               rw [Hm]
               iapply Hspec $$ Hr

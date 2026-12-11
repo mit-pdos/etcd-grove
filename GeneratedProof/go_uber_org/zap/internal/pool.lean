@@ -25,32 +25,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : go_uber_org.zap.internal.pool.Assumptions]
 
-noncomputable instance Pool_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (go_uber_org.zap.internal.pool.Pool T') where
+noncomputable instance Pool_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (go_uber_org.zap.internal.pool.Pool «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "pool" ∷ typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool T') go!"pool" l) v.pool' dq ∗
+    "pool" ∷ typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool «T#tp'») go!"pool" l) v.pool' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance Pool_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (go_uber_org.zap.internal.pool.Pool T') (go_uber_org.zap.internal.pool.Pool.underlying T) := by
+noncomputable instance Pool_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (go_uber_org.zap.internal.pool.Pool «T#tp'») (go_uber_org.zap.internal.pool.Pool.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance Pool_access_load_pool {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_uber_org.zap.internal.pool.Pool T')) (dq : DFrac) :
+noncomputable instance Pool_access_load_pool {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_uber_org.zap.internal.pool.Pool «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool T') go!"pool" l) v.pool' dq)
-      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool T') go!"pool" l) v.pool' dq)
+      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool «T#tp'») go!"pool" l) v.pool' dq)
+      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool «T#tp'») go!"pool" l) v.pool' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Pool_access_store_pool {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_uber_org.zap.internal.pool.Pool T')) (pool' : _root_.Perennial.sync.Pool) :
+noncomputable instance Pool_access_store_pool {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_uber_org.zap.internal.pool.Pool «T#tp'»)) (pool' : _root_.Perennial.sync.Pool) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool T') go!"pool" l) v.pool' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool T') go!"pool" l) pool' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pool' := pool' } : (go_uber_org.zap.internal.pool.Pool T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool «T#tp'») go!"pool" l) v.pool' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_uber_org.zap.internal.pool.Pool «T#tp'») go!"pool" l) pool' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pool' := pool' } : (go_uber_org.zap.internal.pool.Pool «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

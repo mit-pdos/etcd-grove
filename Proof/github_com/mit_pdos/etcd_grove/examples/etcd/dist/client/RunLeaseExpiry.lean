@@ -95,7 +95,7 @@ theorem RunLeaseExpiry.wp_proof
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG)) :
     RunLeaseExpiry.spec (GF := GF) (hG := hG) := by
   intro π Γ eps addrs hV Htb hAs hauth hlm hinj
-  wp_start as ⟨Hlt, #Heps, #Hms⟩
+  wp_start as ⟨Hlt, #Heps, #Hms, #HKR⟩
   ihave %Hlen := ownSlice_len $$ Heps
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer

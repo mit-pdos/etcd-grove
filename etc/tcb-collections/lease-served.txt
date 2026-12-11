@@ -18,32 +18,32 @@ axiom context.WithValue.wp_proof 13744561784143388721
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
-axiom pbCompactionRequestT_reg 10964811670578653416
-axiom pbCompactionResponseT_reg 6942151408610080060
-axiom pbDeleteRangeRequestT_reg 1971757799260546108
-axiom pbDeleteRangeResponseT_reg 14508058920520748332
-axiom pbLeaseGrantRequestT_reg 13407789521899515481
-axiom pbLeaseGrantResponseT_reg 18024605287235790606
-axiom pbLeaseKeepAliveRequestT_reg 13097527432433316043
-axiom pbLeaseKeepAliveResponseT_reg 6315213551959168096
-axiom pbLeaseRevokeRequestT_reg 15033727362200112786
-axiom pbLeaseRevokeResponseT_reg 4966154855522495777
-axiom pbPutRequestT_reg 11690079831687230938
-axiom pbPutResponseT_reg 13553412588752404343
+axiom pbCompactionRequestT_reg 15088682823916518653
+axiom pbCompactionResponseT_reg 4831859109151333355
+axiom pbDeleteRangeRequestT_reg 16976528564264494080
+axiom pbDeleteRangeResponseT_reg 7409490869152864787
+axiom pbLeaseGrantRequestT_reg 15030233785281608849
+axiom pbLeaseGrantResponseT_reg 542167341946238475
+axiom pbLeaseKeepAliveRequestT_reg 10725650881423363490
+axiom pbLeaseKeepAliveResponseT_reg 6761661731836783442
+axiom pbLeaseRevokeRequestT_reg 13399882343743720180
+axiom pbLeaseRevokeResponseT_reg 2519472764874470208
+axiom pbPutRequestT_reg 15458087354548748996
+axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
-axiom pbRangeResponseT_reg 14239445879226828924
-axiom pbTxnRequestT_reg 10751193911411234473
-axiom pbTxnResponseT_reg 1459838471625885256
+axiom pbRangeResponseT_reg 17903387546231624408
+axiom pbTxnRequestT_reg 12247192514994455738
+axiom pbTxnResponseT_reg 16181741790156947692
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 14370961001810150382
-axiom proto.MarshalIRR.wp_proof 13761345568901135313
+axiom proto.MarshalIRR.wp_proof 2514320530952112749
 axiom proto.Size.wp_proof 13697686443456930546
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 16538304393597004588
+axiom storage.NewBackendQuota.wp_proof 11694375832064636643
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom zap.Stack.wp_proof 17341584060487746617
@@ -52,6 +52,7 @@ opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt

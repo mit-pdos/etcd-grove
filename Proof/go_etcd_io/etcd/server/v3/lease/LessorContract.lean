@@ -57,10 +57,10 @@ theorem isLessor_of_lessorInv
     iapply (hGL lp γl item L I w) $$ [Hrd Hown] HΦ
     iframe Hpkg Hinv Hrd Hown
   isplitr
-  · iintro !> %id %items %l %dq %L %I %w %Φ !> ⟨Hown, %Hws, %Hin, %Hl, %Hsh, Hitems⟩ HΦ
+  · iintro !> %id %items %l %dq %L %I %w %Φ !> ⟨Hown, %Hws, %Hin, %Hl, %Hc, %Hrb, Hitems⟩ HΦ
     iapply (hAt lp γl id items l dq L I w) $$ [Hown Hitems] HΦ
     iframe Hpkg Hinv Hown Hitems
-    ipureintro; exact ⟨Hws, Hin, Hl, Hsh⟩
+    ipureintro; exact ⟨Hws, Hin, Hl, Hc, Hrb⟩
   isplitr
   · iintro !> %id %items %l %dq %L %I %w %Φ !> ⟨Hown, %Hws, %Hne, %Hl, Hitems⟩ HΦ
     iapply (hDt lp γl id items l dq L I w) $$ [Hown Hitems] HΦ

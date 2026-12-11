@@ -13,6 +13,7 @@ roots ^mvcc\.keyIndex\.wp_(compact|keep|doCompact)$
 roots ^mvcc\.wp_(Unsafe)?(Set|Read)(Scheduled|Finished)Compact$
 roots ^schedule\.(job\.)?wp_(NewJob|Do|Name)$
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
+opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

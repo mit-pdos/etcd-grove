@@ -152,7 +152,8 @@ whose `Create` removes a `wal.tmp` (a `wal.broken.*` stays, as after a fresh sta
 coordinator-E #84 7594476060; ledger "F12 (D1) dfix (a)"): (D)'s data side is `bootLeft.dataAreaLeftAD a d γ.cl`, its
 `db` absent or a durable database with well-formed meta keys at a pair `0` or committed (`bootLeft.dbWF`), in place of
 any database: Go's `haveWAL` path reads the meta keys and panics on a `consistent_index` shorter than 8 bytes
-(`TestDfixMalformedCIPanics`). -/
+(`TestDfixMalformedCIPanics`).
+**The claim key's row (obligation for whoever proves `bootstrap`, #84; lease timing S5 stage B step 4, #90, ledger 2026-12-08 "Step 4, A2b", A2b/A2c as coded).** The post carries the claim-key row `Hck` (and the batch lock's `metaTMR` its half): a fresh `γA.ph.ck` allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the backend), its halves at the claim the hook keys see in `D`'s `Meta` (`claimOfP d.P D`, `claimNum (dget D Meta leasePrimaryClaimKeyBytes)` for `KBReal.P`); at a first start (`bootOk`) `Meta` is empty, so `W64 0`. **The open-value keys' flag** (claim tie step 4, G1(a) part 2): the post's backend row (`newPostK`/`newPostKM`, `bootBackend`'s) carries `okCl` from the open of the returned backend, at `0`, with that open's `D` recorded (`okCl γ P D`), an obligation of the same proof. These axioms' text does not change with it: their meaning does, through `newPostKM` and `KBReal.P`. -/
 axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] : bootstrap.specDist (GF := GF) (hG := hG)
 
 end proof

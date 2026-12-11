@@ -122,7 +122,7 @@ def putApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     txn.putRespRt resp (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+    (∃ lt, ⌜γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
 
 /-- **A successful `Put` of `o`** (`EtcdServer.Put`'s success, at the handler's level): the
 request with the server's header (`hm`) was dispatched by the apply thread at the KV state `x`
@@ -154,7 +154,7 @@ def deleteApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFu
     txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []) ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+    (∃ lt, ⌜γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
 
 /-- **A successful `DeleteRange` of `o`**: as `putAppliedOk`, for the request the proposed data
 decode to (`rq'`, the stamped request, whose delete `op'` is `o`); the
@@ -226,7 +226,7 @@ def rangeAnsOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
-        ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
+        ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
     (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
     txn.rangeRespRt resp)
 
@@ -241,7 +241,7 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
     (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnSerializable t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
-        ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
+        ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
@@ -279,7 +279,7 @@ def txnAppliedAns (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnM
     apply.txnOutcomeIs x.log t' skip resp GoInterface.nil (.applied l false) ∗ txn.txnRespRt resp ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    (∃ lt : LeaseTable, ⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧
+    (∃ lt : LeaseTable, ⌜(γw.kv.lm = .none → lt = []) ∧
         (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
           (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝ ∗ Q (kvStateOf x.log lt)))
 

@@ -2493,14 +2493,15 @@ SPECIAL['go_etcd_io.etcd.server.v3.storage.schema'] = dict(
 the auth bucket's two key names and the auth backend's `authEnabled`/`authDisabled` values
 (`auth.go`; the auth plan's S1, 2026-10-23), the lessor's `Lease` bucket (leases T3,
 2026-10-25), the membership's `Members`, `MembersRemoved` and `Cluster` buckets (prove-ps2-members,
-2026-11-22) and the alarm store's `Alarm` bucket (prove-ps2-v3alarm, 2026-11-24). Its initializer allocates and sets those translated variables (with the buckets'
+2026-11-22), the alarm store's `Alarm` bucket (prove-ps2-v3alarm, 2026-11-24) and the lease-primary claim's key
+name (lease timing S5 stage B, 2026-12-07). Its initializer allocates and sets those translated variables (with the buckets'
 names), initializes its imports and runs its other variables' initializers, all translated
 (prove-initleft, 2026-11-21: `schemaChanges`, a map literal keyed by `version`'s versions, and the
 interface assertions; until then the trust-boundary axiom `opaqueInitsOk`), and its `init` function
 (`bucket.go`), whose trusted model does nothing (`TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean`,
 etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it returns).''',
     imports=['Proof.github_com.Masterminds.semver.v3.MapKey'],
-    alloc_types={'schemaChanges': 'Loc', 'MetaTermKeyName': 'GoSlice', 'MetaConsistentIndexKeyName': 'GoSlice',
+    alloc_types={'schemaChanges': 'Loc', 'MetaTermKeyName': 'GoSlice', 'MetaLeasePrimaryClaimName': 'GoSlice', 'MetaConsistentIndexKeyName': 'GoSlice',
                  'Meta': 'GoInterface', 'Key': 'GoInterface', 'metaBucketName': 'GoSlice',
                  'keyBucketName': 'GoSlice', 'authEnabled': 'GoSlice', 'authDisabled': 'GoSlice',
                  'authBucketName': 'GoSlice', 'authUsersBucketName': 'GoSlice',
@@ -2558,6 +2559,9 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                              # (keepfix (c), 2026-11-28) the raft-term key's name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩',
                                 'try wp_auto']
+                             # (lease timing S5 stage B, 2026-12-07) the lease-primary claim's key name, in the fact
+                             + ['wp_apply wp_string_to_bytes go!"leasePrimaryClaim" as %slpc ⟨Hslpc, -⟩',
+                                'try wp_auto']
                              + [l for n in ['']
                                 for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')],
         # (prove-initleft, 2026-11-21) `schemaChanges`, a map literal keyed by `version.V3_6`, `V3_7`,
@@ -2609,9 +2613,11 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
             'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
-            'ipersist HClusterDowngradeKeyName']
+            'ipersist HClusterDowngradeKeyName',
+            # (lease timing S5 stage B, 2026-12-07) the lease-primary claim's key name
+            'ipersist Hslpc', 'ipersist HMetaLeasePrimaryClaimName']
            + FIN_PRE[:6] + ['imodintro',
-            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
+            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes leasePrimaryClaimKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],
 )
 
@@ -2635,7 +2641,8 @@ other untranslated initializers run.''',
                  'ErrLeaseTTLTooLarge': 'GoInterface', 'ErrLeaseExists': 'GoInterface',
                  'ErrLeaseNotFound': 'GoInterface', 'forever': '_root_.Perennial.time.Time'},
     before={'leaseGranted': [
-        'wp_apply _root_.Perennial.context.wp_New_errorString as %xNP ⟨-, #MNP⟩',
+        # (lease timing S5 stage B, 2026-12-07) `ErrNotPrimary`'s cell, for `ErrNoSpace`'s apartness
+        'wp_apply EtcdGrove.wp_New_errorString_cell as %xNP ⟨#MNP, #CNP⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xNF ⟨#MNF, #CNF⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xEx ⟨#MEx, #CEx⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xTL ⟨#MTL, #CTL⟩'] +
@@ -2661,6 +2668,8 @@ other untranslated initializers run.''',
             '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseExists CEx',
             'ihave #VTL : (EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" : IProp GF) $$ []',
             '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseTTLTooLarge CTL',
+            'ihave #VNP : (EtcdGrove.errVarCell ErrNotPrimary go!"not a primary lessor" : IProp GF) $$ []',
+            '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrNotPrimary CNP',
             # (prove-ps2-newlessor3, 2026-11-21) the rates and intervals
             'ihave #HlC : (leaseConsts : IProp GF) $$ []',
             '· unfold leaseConsts; iframe HdefaultLeaseRevokeRate HleaseCheckpointRate HmaxLeaseCheckpointBatchSize',
@@ -3613,17 +3622,25 @@ errors by `EtcdGrove.ErrorStringLeaf`.""",
             errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrKeyNotFound', 'etcdserver: key not found', 'Hd19', 'KNF') +
             ['ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd10',
-             'icases Hli with ⟨#HLNF0, -, -, -, -, -, -, #CLNF, #CLEx, #CLTL, -⟩',
+             'icases Hli with ⟨#HLNF0, -, -, -, -, -, -, #CLNF, #CLEx, #CLTL, #HLNP0, #CLNP⟩',
              'ihave #LLNF : (EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound : IProp GF) $$ []',
              '· unfold EtcdGrove.errVarLeaf EtcdGrove.errLeaf EtcdGrove.errMsgOk',
              '  iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HLNF0',
              '  iexact HLNF0',
+             # (lease timing S5 stage B, 2026-12-07) `ErrNotPrimary`, the claim check's answer
+             'ihave #LLNP : (EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.lease.ErrNotPrimary : IProp GF) $$ []',
+             '· unfold EtcdGrove.errVarLeaf EtcdGrove.errLeaf EtcdGrove.errMsgOk',
+             '  iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HLNP0',
+             '  iexact HLNP0',
              'ihave Hmi : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd18',
              'icases Hmi with ⟨' + '-, ' * 30 + '#NMC, #NMF, -, -, #CMC, #CMF, -⟩',
              'ihave #LMC := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NMC',
              'ihave #LMF := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NMF'] +
             _noSpaceApart() +
+            ['ihave #ALNP := EtcdGrove.errVarApart_of go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace'
+             ' go_etcd_io.etcd.server.v3.lease.ErrNotPrimary go!"etcdserver: no space" go!"not a primary lessor"'
+             ' (by decide) $$ CNSP CLNP'] +
             # (the auth plan's E3i, 2026-10-27) `ErrNoSpace` apart from the auth package's error
             # variables, from their message cells (`authInit`'s last conjunct)
             ['ihave Hau : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
@@ -3924,7 +3941,7 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
              _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
-             _LE: (f'{_LE}.leaseInit', 11, None)}
+             _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'
     for _ in range(i):

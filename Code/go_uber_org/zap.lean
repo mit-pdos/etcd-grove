@@ -35,23 +35,23 @@ end pkg_id
 
 namespace go_uber_org.zap
 
-noncomputable def objects.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.uber.org/zap.objects" [T])
+noncomputable def objects.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.uber.org/zap.objects" [«T#tp»])
 
 attribute [irreducible] objects.ty
 
-noncomputable def ObjectMarshalerPtr.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.uber.org/zap.ObjectMarshalerPtr" [T])
+noncomputable def ObjectMarshalerPtr.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.uber.org/zap.ObjectMarshalerPtr" [«T#tp»])
 
 attribute [irreducible] ObjectMarshalerPtr.ty
 
-noncomputable def objectValues.ty [GooseExts] [GoGlobalContext] (T : go.GoType) (P : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.uber.org/zap.objectValues" [T, P])
+noncomputable def objectValues.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) («P#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.uber.org/zap.objectValues" [«T#tp», «P#tp»])
 
 attribute [irreducible] objectValues.ty
 
-noncomputable def stringers.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.uber.org/zap.stringers" [T])
+noncomputable def stringers.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.uber.org/zap.stringers" [«T#tp»])
 
 attribute [irreducible] stringers.ty
 
@@ -180,8 +180,8 @@ noncomputable def dictObject.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] dictObject.ty
 
-noncomputable def anyFieldC.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.uber.org/zap.anyFieldC" [T])
+noncomputable def anyFieldC.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.uber.org/zap.anyFieldC" [«T#tp»])
 
 attribute [irreducible] anyFieldC.ty
 
@@ -2135,57 +2135,57 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _sinkRegistry (go.GoType.PointerType sinkRegistry.ty))) (Val #()))))))))
 
-abbrev objects [GooseExts] (T : Type) : Type := GoSlice
+abbrev objects [GooseExts] («T#tp» : Type) : Type := GoSlice
 
-@[reducible] noncomputable def objects.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.SliceType T)
+@[reducible] noncomputable def objects.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.SliceType «T#tp»)
 
 class objects.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (objects.ty T) (objects.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (objects.ty T) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (objects.ty T)) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (objects.ty «T#tp») (objects.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (objects.ty «T#tp») [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (objects.ty «T#tp»)) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
 
 attribute [instance] objects.TypeAssumptions.underlying
   objects.TypeAssumptions.method_set
   objects.TypeAssumptions.ptr_method_set
 
-abbrev ObjectMarshalerPtr [GooseExts] (T : Type) : Type := GoInterface
+abbrev ObjectMarshalerPtr [GooseExts] («T#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def ObjectMarshalerPtr.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"MarshalLogObject" (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ObjectEncoder.ty] false [go.error])), (go.InterfaceElem.TypeElem [(go.type_term.TypeTerm (go.GoType.PointerType T))])])
+@[reducible] noncomputable def ObjectMarshalerPtr.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"MarshalLogObject" (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ObjectEncoder.ty] false [go.error])), (go.InterfaceElem.TypeElem [(go.type_term.TypeTerm (go.GoType.PointerType «T#tp»))])])
 
 class ObjectMarshalerPtr.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (ObjectMarshalerPtr.ty T) (ObjectMarshalerPtr.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (ObjectMarshalerPtr.ty T) [(go!"MarshalLogObject", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ObjectEncoder.ty] false [go.error])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (ObjectMarshalerPtr.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (ObjectMarshalerPtr.ty «T#tp») (ObjectMarshalerPtr.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (ObjectMarshalerPtr.ty «T#tp») [(go!"MarshalLogObject", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ObjectEncoder.ty] false [go.error])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (ObjectMarshalerPtr.ty «T#tp»)) []
 
 attribute [instance] ObjectMarshalerPtr.TypeAssumptions.underlying
   ObjectMarshalerPtr.TypeAssumptions.method_set
   ObjectMarshalerPtr.TypeAssumptions.ptr_method_set
 
-abbrev objectValues [GooseExts] (T P : Type) : Type := GoSlice
+abbrev objectValues [GooseExts] («T#tp» «P#tp» : Type) : Type := GoSlice
 
-@[reducible] noncomputable def objectValues.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) (P : go.GoType) : go.GoType :=
-  (go.GoType.SliceType T)
+@[reducible] noncomputable def objectValues.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) («P#tp» : go.GoType) : go.GoType :=
+  (go.GoType.SliceType «T#tp»)
 
 class objectValues.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T P : go.GoType), go.UnderlyingDirectedEq (objectValues.ty T P) (objectValues.underlying T P)
-  method_set : ∀ (T P : go.GoType), go.MethodSetIs (objectValues.ty T P) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
-  ptr_method_set : ∀ (T P : go.GoType), go.MethodSetIs (go.GoType.PointerType (objectValues.ty T P)) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
+  underlying : ∀ («T#tp» «P#tp» : go.GoType), go.UnderlyingDirectedEq (objectValues.ty «T#tp» «P#tp») (objectValues.underlying «T#tp» «P#tp»)
+  method_set : ∀ («T#tp» «P#tp» : go.GoType), go.MethodSetIs (objectValues.ty «T#tp» «P#tp») [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
+  ptr_method_set : ∀ («T#tp» «P#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (objectValues.ty «T#tp» «P#tp»)) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
 
 attribute [instance] objectValues.TypeAssumptions.underlying
   objectValues.TypeAssumptions.method_set
   objectValues.TypeAssumptions.ptr_method_set
 
-abbrev stringers [GooseExts] (T : Type) : Type := GoSlice
+abbrev stringers [GooseExts] («T#tp» : Type) : Type := GoSlice
 
-@[reducible] noncomputable def stringers.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.SliceType T)
+@[reducible] noncomputable def stringers.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.SliceType «T#tp»)
 
 class stringers.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (stringers.ty T) (stringers.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (stringers.ty T) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (stringers.ty T)) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (stringers.ty «T#tp») (stringers.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (stringers.ty «T#tp») [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (stringers.ty «T#tp»)) [(go!"MarshalLogArray", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.ArrayEncoder.ty] false [go.error])))]
 
 attribute [instance] stringers.TypeAssumptions.underlying
   stringers.TypeAssumptions.method_set
@@ -2710,15 +2710,15 @@ attribute [instance] dictObject.TypeAssumptions.underlying
   dictObject.TypeAssumptions.method_set
   dictObject.TypeAssumptions.ptr_method_set
 
-abbrev anyFieldC [GooseExts] (T : Type) : Type := GoFunc
+abbrev anyFieldC [GooseExts] («T#tp» : Type) : Type := GoFunc
 
-@[reducible] noncomputable def anyFieldC.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.FunctionType (go.signature.Signature [go.string, T] false [Field.ty]))
+@[reducible] noncomputable def anyFieldC.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [go.string, «T#tp»] false [Field.ty]))
 
 class anyFieldC.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (anyFieldC.ty T) (anyFieldC.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (anyFieldC.ty T) [(go!"Any", (some (go.signature.Signature [go.string, go.any] false [Field.ty])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (anyFieldC.ty T)) [(go!"Any", (some (go.signature.Signature [go.string, go.any] false [Field.ty])))]
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (anyFieldC.ty «T#tp») (anyFieldC.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (anyFieldC.ty «T#tp») [(go!"Any", (some (go.signature.Signature [go.string, go.any] false [Field.ty])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (anyFieldC.ty «T#tp»)) [(go!"Any", (some (go.signature.Signature [go.string, go.any] false [Field.ty])))]
 
 attribute [instance] anyFieldC.TypeAssumptions.underlying
   anyFieldC.TypeAssumptions.method_set

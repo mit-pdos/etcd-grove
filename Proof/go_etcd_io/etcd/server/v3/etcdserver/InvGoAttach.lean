@@ -164,6 +164,13 @@ def srvGoRes (s : Loc) : IProp GF := iprop(srvWgReader s ∗ threadTok)
 its goroutine gets is at `γ`). -/
 def srvGoResAt (s : Loc) (γ : GoNames) : IProp GF := iprop(srvWgReaderAt s γ ∗ threadTok)
 
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply loop's goroutine resources with
+what the lease-primary applier borrows**: `srvGoRes` (its thread token), the apply thread's reader slot of `s.bemu`
+and the confirmation fields' invariant: with the claim invariant and the backend's quarter, `apply.lrOwn` (the
+server's `srvLR`), which `applyEntryNormal` lends `Apply` (`srvLrOwn_lend`). -/
+def srvGoResLp (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(srvGoRes s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv s)
+
 /-- A started goroutine's receipt (its `Done` takes a deposited thread token back). -/
 def goRunning (γ : GoNames) : IProp GF := ownToks γ.run 1
 

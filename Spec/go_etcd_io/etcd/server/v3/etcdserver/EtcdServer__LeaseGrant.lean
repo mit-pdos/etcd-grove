@@ -38,7 +38,8 @@ until then auth off), at a context, with the request path's resources (`Put`'s: 
 request-side facts, the auth store's contract (`srvAuthAt`, for `requireAuthInfo`; the plan's
 amendment (G), 2026-11-03), the leader-timeout reader, the backend reader `E.RD`, the id generator's
 credits, freely minted), the decoded request (its `ID` owned) and the grant's permit
-(`leaseGrantPermitM`: off nothing; on, the client's update at whichever id the member fixes, told its
+(`leaseGrantPermitM`: off, the client's update at whichever id the member fixes and, at the revocable
+mode, the lease's deposited revocation; on, the client's update at whichever id the member fixes, told its
 grant under the binding of the header to the context): on `nil`, the server's response
 (`leaseGrantedResp`: a lease id not `0`, its header with a revision the store has reached, and the
 lease granted at an index of the lessor's history, its TTL at least the request's `ttl`: 2026-11-05,

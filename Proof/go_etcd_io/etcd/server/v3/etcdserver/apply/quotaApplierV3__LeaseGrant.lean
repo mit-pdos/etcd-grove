@@ -30,11 +30,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     apply.quotaApplierV3.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r rq g log T rs U Pre Q Post info
+  intro E Ch c inner p r rq g log T rs U cl Pre Q Post info
   -- `lean`'s proof (the grant triple) with `mPreW`/`mPostW` and `threadTok`
   wp_start as ⟨#Hq, #Hin, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, #Hsp, HU, HUf⟩
+  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, #Hsp, HU, HUf, HLE⟩
   iunfold apply.quotaIs at Hq
   icases Hq with ⟨#Hf, %q, #Hqf, #Hqc⟩
   iunfold apply.isQuota at Hqc
@@ -52,17 +52,17 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     iright; iright; ipureintro; rfl
   subst Hok
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
-  wp_apply HGrant $$ %r %rq %g %log %T %rs %U %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf]
+  wp_apply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE]
     as %resp %err ⟨Htt, %o, Hpost⟩
   · iframe Htt
     iunfold apply.grantPre
-    iframe HltT HRO Hr Hgr Hsp HU HUf
+    iframe HltT HRO Hr Hgr Hsp HU HUf HLE
     isplitr
     · ipureintro; exact Hrq
     iapply apply.mPreW_of_rest
     iframe
   iunfold apply.grantPost at Hpost
-  icases Hpost with ⟨Hpm, #HeI, HlE, %Hst, Hlt, HRO, HU, Hans⟩
+  icases Hpost with ⟨Hpm, #HeI, HlE, %Hst, Hlt, HRO, HU, Hans, HLE⟩
   iunfold apply.mPostW at Hpm
   icases Hpm with ⟨Hpm, Hrt⟩
   iunfold apply.mPost at Hpm
@@ -73,7 +73,7 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     iframe Htt
     iexists o
     iunfold apply.grantPost
-    iframe HeI HlE Hlt HRO HU Hans
+    iframe HeI HlE Hlt HRO HU Hans HLE
     isplitl [Hkv Hres HPP Hrt]
     · iunfold apply.mPostW
       iframe Hrt

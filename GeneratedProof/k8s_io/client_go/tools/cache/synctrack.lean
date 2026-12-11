@@ -28,66 +28,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.synctrack.Assumptions]
 
-noncomputable instance cacheEntry_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') where
+noncomputable instance cacheEntry_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "eval" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"eval" l) v.eval' dq ∗
-    "lock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"lock" l) v.lock' dq ∗
-    "result" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"result" l) v.result' dq ∗
+    "eval" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"eval" l) v.eval' dq ∗
+    "lock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"lock" l) v.lock' dq ∗
+    "result" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"result" l) v.result' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance cacheEntry_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') (k8s_io.client_go.tools.cache.synctrack.cacheEntry.underlying T) := by
+noncomputable instance cacheEntry_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») (k8s_io.client_go.tools.cache.synctrack.cacheEntry.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance cacheEntry_access_load_eval {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (dq : DFrac) :
+noncomputable instance cacheEntry_access_load_eval {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"eval" l) v.eval' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"eval" l) v.eval' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"eval" l) v.eval' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"eval" l) v.eval' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance cacheEntry_access_store_eval {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (eval' : GoFunc) :
+noncomputable instance cacheEntry_access_store_eval {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (eval' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"eval" l) v.eval' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"eval" l) eval' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with eval' := eval' } : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"eval" l) v.eval' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"eval" l) eval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with eval' := eval' } : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance cacheEntry_access_load_lock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (dq : DFrac) :
+noncomputable instance cacheEntry_access_load_lock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"lock" l) v.lock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"lock" l) v.lock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"lock" l) v.lock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"lock" l) v.lock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance cacheEntry_access_store_lock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (lock' : _root_.Perennial.sync.RWMutex) :
+noncomputable instance cacheEntry_access_store_lock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (lock' : _root_.Perennial.sync.RWMutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"lock" l) v.lock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"lock" l) lock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lock' := lock' } : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"lock" l) v.lock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"lock" l) lock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lock' := lock' } : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance cacheEntry_access_load_result {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (dq : DFrac) :
+noncomputable instance cacheEntry_access_load_result {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"result" l) v.result' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"result" l) v.result' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"result" l) v.result' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"result" l) v.result' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance cacheEntry_access_store_result {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (result' : Loc) :
+noncomputable instance cacheEntry_access_store_result {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (result' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"result" l) v.result' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry T') go!"result" l) result' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with result' := result' } : (k8s_io.client_go.tools.cache.synctrack.cacheEntry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"result" l) v.result' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'») go!"result" l) result' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with result' := result' } : (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -102,49 +102,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.synctrack.Assumptions]
 
-noncomputable instance Lazy_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.synctrack.Lazy T') where
+noncomputable instance Lazy_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "Evaluate" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"Evaluate" l) v.Evaluate' dq ∗
-    "cache" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"cache" l) v.cache' dq ∗
+    "Evaluate" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"Evaluate" l) v.Evaluate' dq ∗
+    "cache" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"cache" l) v.cache' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance Lazy_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.synctrack.Lazy T') (k8s_io.client_go.tools.cache.synctrack.Lazy.underlying T) := by
+noncomputable instance Lazy_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») (k8s_io.client_go.tools.cache.synctrack.Lazy.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance Lazy_access_load_Evaluate {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy T')) (dq : DFrac) :
+noncomputable instance Lazy_access_load_Evaluate {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"Evaluate" l) v.Evaluate' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"Evaluate" l) v.Evaluate' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"Evaluate" l) v.Evaluate' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"Evaluate" l) v.Evaluate' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Lazy_access_store_Evaluate {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy T')) (Evaluate' : GoFunc) :
+noncomputable instance Lazy_access_store_Evaluate {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'»)) (Evaluate' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"Evaluate" l) v.Evaluate' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"Evaluate" l) Evaluate' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Evaluate' := Evaluate' } : (k8s_io.client_go.tools.cache.synctrack.Lazy T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"Evaluate" l) v.Evaluate' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"Evaluate" l) Evaluate' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Evaluate' := Evaluate' } : (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Lazy_access_load_cache {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy T')) (dq : DFrac) :
+noncomputable instance Lazy_access_load_cache {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"cache" l) v.cache' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"cache" l) v.cache' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"cache" l) v.cache' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"cache" l) v.cache' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Lazy_access_store_cache {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy T')) (cache' : (_root_.Perennial.sync.atomic.Pointer (k8s_io.client_go.tools.cache.synctrack.cacheEntry T'))) :
+noncomputable instance Lazy_access_store_cache {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'»)) (cache' : (_root_.Perennial.sync.atomic.Pointer (k8s_io.client_go.tools.cache.synctrack.cacheEntry «T#tp'»))) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"cache" l) v.cache' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy T') go!"cache" l) cache' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cache' := cache' } : (k8s_io.client_go.tools.cache.synctrack.Lazy T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"cache" l) v.cache' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'») go!"cache" l) cache' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cache' := cache' } : (k8s_io.client_go.tools.cache.synctrack.Lazy «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -159,117 +159,117 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.synctrack.Assumptions]
 
-noncomputable instance AsyncTracker_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') where
+noncomputable instance AsyncTracker_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"name" l) v.name' dq ∗
-    "upstreamHasSynced" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"upstreamHasSynced" l) v.upstreamHasSynced' dq ∗
-    "lock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"lock" l) v.lock' dq ∗
-    "waiting" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"waiting" l) v.waiting' dq ∗
-    "synced" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"synced" l) v.synced' dq ∗
-    "cancel" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"cancel" l) v.cancel' dq ∗
+    "name" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"name" l) v.name' dq ∗
+    "upstreamHasSynced" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"upstreamHasSynced" l) v.upstreamHasSynced' dq ∗
+    "lock" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"lock" l) v.lock' dq ∗
+    "waiting" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"waiting" l) v.waiting' dq ∗
+    "synced" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"synced" l) v.synced' dq ∗
+    "cancel" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"cancel" l) v.cancel' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance AsyncTracker_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') (k8s_io.client_go.tools.cache.synctrack.AsyncTracker.underlying T) := by
+noncomputable instance AsyncTracker_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») (k8s_io.client_go.tools.cache.synctrack.AsyncTracker.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance AsyncTracker_access_load_name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (dq : DFrac) :
+noncomputable instance AsyncTracker_access_load_name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"name" l) v.name' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"name" l) v.name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"name" l) v.name' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"name" l) v.name' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_store_name {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (name' : GoString) :
+noncomputable instance AsyncTracker_access_store_name {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (name' : GoString) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"name" l) v.name' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"name" l) name' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with name' := name' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"name" l) v.name' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"name" l) name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with name' := name' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_load_upstreamHasSynced {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (dq : DFrac) :
+noncomputable instance AsyncTracker_access_load_upstreamHasSynced {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"upstreamHasSynced" l) v.upstreamHasSynced' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"upstreamHasSynced" l) v.upstreamHasSynced' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"upstreamHasSynced" l) v.upstreamHasSynced' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"upstreamHasSynced" l) v.upstreamHasSynced' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_store_upstreamHasSynced {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (upstreamHasSynced' : _root_.Perennial.sync.atomic.Bool') :
+noncomputable instance AsyncTracker_access_store_upstreamHasSynced {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (upstreamHasSynced' : _root_.Perennial.sync.atomic.Bool') :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"upstreamHasSynced" l) v.upstreamHasSynced' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"upstreamHasSynced" l) upstreamHasSynced' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with upstreamHasSynced' := upstreamHasSynced' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"upstreamHasSynced" l) v.upstreamHasSynced' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"upstreamHasSynced" l) upstreamHasSynced' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with upstreamHasSynced' := upstreamHasSynced' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_load_lock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (dq : DFrac) :
+noncomputable instance AsyncTracker_access_load_lock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"lock" l) v.lock' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"lock" l) v.lock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"lock" l) v.lock' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"lock" l) v.lock' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_store_lock {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (lock' : _root_.Perennial.sync.Mutex) :
+noncomputable instance AsyncTracker_access_store_lock {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (lock' : _root_.Perennial.sync.Mutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"lock" l) v.lock' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"lock" l) lock' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lock' := lock' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"lock" l) v.lock' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"lock" l) lock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lock' := lock' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_load_waiting {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (dq : DFrac) :
+noncomputable instance AsyncTracker_access_load_waiting {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"waiting" l) v.waiting' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"waiting" l) v.waiting' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"waiting" l) v.waiting' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"waiting" l) v.waiting' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_store_waiting {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (waiting' : (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set' T')) :
+noncomputable instance AsyncTracker_access_store_waiting {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (waiting' : (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set' «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"waiting" l) v.waiting' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"waiting" l) waiting' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with waiting' := waiting' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"waiting" l) v.waiting' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"waiting" l) waiting' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with waiting' := waiting' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_load_synced {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (dq : DFrac) :
+noncomputable instance AsyncTracker_access_load_synced {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"synced" l) v.synced' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"synced" l) v.synced' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"synced" l) v.synced' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"synced" l) v.synced' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_store_synced {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (synced' : _root_.Perennial.context.Context) :
+noncomputable instance AsyncTracker_access_store_synced {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (synced' : _root_.Perennial.context.Context) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"synced" l) v.synced' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"synced" l) synced' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with synced' := synced' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"synced" l) v.synced' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"synced" l) synced' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with synced' := synced' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_load_cancel {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (dq : DFrac) :
+noncomputable instance AsyncTracker_access_load_cancel {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"cancel" l) v.cancel' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"cancel" l) v.cancel' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"cancel" l) v.cancel' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"cancel" l) v.cancel' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AsyncTracker_access_store_cancel {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (cancel' : GoFunc) :
+noncomputable instance AsyncTracker_access_store_cancel {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (cancel' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"cancel" l) v.cancel' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T') go!"cancel" l) cancel' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cancel' := cancel' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"cancel" l) v.cancel' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'») go!"cancel" l) cancel' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cancel' := cancel' } : (k8s_io.client_go.tools.cache.synctrack.AsyncTracker «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

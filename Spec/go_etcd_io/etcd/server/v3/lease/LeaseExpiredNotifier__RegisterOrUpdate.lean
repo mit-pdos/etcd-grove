@@ -26,14 +26,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 (prove-ps2-newlessor3, 2026-11-21: the expiry loop's `expireExists` re-registers the queue's first
 item after setting its time) the item the notifier already has under `id`: the notifier stays a
 notifier (an item already registered under `id` takes `item`'s time and moves in the heap;
-otherwise `item` is pushed and registered). -/
+otherwise `item` is pushed and registered). (#90 r24, ledger) The persistent time receipt `⧖ m` is passed on raised by
+25, the counted Go instructions the proof claims (`Promote`'s count of its first loop; other callers pass `m = 0`). -/
 abbrev lease.LeaseExpiredNotifier.RegisterOrUpdate.spec : Prop :=
-  ∀ (np item : Loc) (id k : w64) (M : GMap w64 Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ notifierAtM np 1 M ∗
+  ∀ (np item : Loc) (id k : w64) (M : GMap w64 Loc) (m : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ ⧖ m ∗ notifierAtM np 1 M ∗
       (lwtAt item id k 1 ∨ ⌜M.lookup id = some item⌝) }}
     (App (Val (np @!! go.GoType.PointerType LeaseExpiredNotifier.ty @!! go!"RegisterOrUpdate"))
       (Val #item))
-  {{ RET #(); notifierAt np 1 }}
+  {{ RET #(); ⧖ (m + 25) ∗ notifierAt np 1 }}
 
 end spec
 

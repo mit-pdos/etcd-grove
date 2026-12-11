@@ -33,8 +33,8 @@ theorem time.Duration.Seconds_ptr.wp_proof :
   haveI : go.NotInterface go.int64 := ⟨by simp [go.int64]⟩
   wp_start as Hl
   wp_auto
-  wp_apply _root_.Perennial.time.Duration.Seconds.wp_proof as %f -
-  iapply HΦ $$ Hl
+  wp_apply _root_.Perennial.time.Duration.Seconds.wp_proof as %f %Hf
+  iapply HΦ; iframe Hl; ipureintro; exact Hf
 
 end proof
 

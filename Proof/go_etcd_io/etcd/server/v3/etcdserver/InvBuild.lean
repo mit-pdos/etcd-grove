@@ -119,14 +119,16 @@ omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 theorem kvFold_boot (γk : KVNames) (ps : List w64) (bootLog : List EntryM)
     (hb : srvBootLogOk ps bootLog) : (kvFold γk (bootEntries bootLog)).2 = (γk.log0, []) := by
   obtain ⟨-, -, he⟩ := hb
-  unfold kvFold
-  refine kvRaftOfOn_conf _ _ _ _ (fun m hm => ?_)
-  unfold bootEntries at hm
-  obtain ⟨e, he', rfl⟩ := List.mem_map.1 hm
-  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he'
-  have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
-  show (bootLog[k]).Type' ≠ W32 0
-  rw [ht]; exact w32_one_ne_zero_boot
+  have hP : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := by
+    intro m hm
+    unfold bootEntries at hm
+    obtain ⟨e, he', rfl⟩ := List.mem_map.1 hm
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he'
+    have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
+    show (bootLog[k]).Type' ≠ W32 0
+    rw [ht]; exact w32_one_ne_zero_boot
+  unfold kvFold claimMask
+  exact kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall hP (fun m hm => hP m hm))
 
 omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 /-- **A bootstrap log's KV model is the start log.** -/
@@ -294,7 +296,9 @@ def srvFieldsBuiltNA (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM :
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
+      srvLeaseClaimInv s E.γcl)
 
 instance srvFieldsBuiltNA_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (au : Bool) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) :
@@ -394,7 +398,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
-    "Hlc" ∷ (∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗
+    "Hlc" ∷ ((∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗ srvLeaseStartOwn s) ∗
     "Hsc" ∷ (∃ n : w64, srvSnapCountAddr s ↦ n) ∗
     -- (2026-10-30, the repair, P10: no run-length premise; until then the receipts' bound at most
     -- the value `start` sets, `5000` for `0`, plus one)

@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantRequestCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseCheckpointRequestCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeasePrimaryRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRequestHeaderCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthEnableRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableRequestCodecOkLinked
@@ -83,6 +84,7 @@ theorem InternalRaftRequest.wp_PbModelSize : InternalRaftRequest.PbModelSize.spe
       LeaseRevokeRequest.wp_PbModelSize
       AlarmRequest.wp_PbModelSize
       LeaseCheckpointRequest.wp_PbModelSize
+      LeasePrimaryRequest.wp_PbModelSize
       RequestHeader.wp_PbModelSize
       AuthEnableRequest.wp_PbModelSize
       AuthDisableRequest.wp_PbModelSize
@@ -119,6 +121,7 @@ theorem InternalRaftRequest.wp_PbModelSizeOwned : InternalRaftRequest.PbModelSiz
       LeaseRevokeRequest.wp_PbModelSize
       AlarmRequest.wp_PbModelSize
       LeaseCheckpointRequest.wp_PbModelSize
+      LeasePrimaryRequest.wp_PbModelSize
       RequestHeader.wp_PbModelSize
       AuthEnableRequest.wp_PbModelSize
       AuthDisableRequest.wp_PbModelSize
@@ -154,6 +157,7 @@ theorem InternalRaftRequest.wp_PbModelAppend : InternalRaftRequest.PbModelAppend
       LeaseRevokeRequest.wp_PbModelSize
       AlarmRequest.wp_PbModelSize
       LeaseCheckpointRequest.wp_PbModelSize
+      LeasePrimaryRequest.wp_PbModelSize
       RequestHeader.wp_PbModelSize
       AuthEnableRequest.wp_PbModelSize
       AuthDisableRequest.wp_PbModelSize
@@ -185,6 +189,7 @@ theorem InternalRaftRequest.wp_PbModelAppend : InternalRaftRequest.PbModelAppend
       LeaseRevokeRequest.wp_PbModelAppend
       AlarmRequest.wp_PbModelAppend
       LeaseCheckpointRequest.wp_PbModelAppend
+      LeasePrimaryRequest.wp_PbModelAppend
       RequestHeader.wp_PbModelAppend
       AuthEnableRequest.wp_PbModelAppend
       AuthDisableRequest.wp_PbModelAppend
@@ -220,6 +225,7 @@ theorem InternalRaftRequest.wp_PbModelAppendRo : InternalRaftRequest.PbModelAppe
       LeaseRevokeRequest.wp_PbModelSize
       AlarmRequest.wp_PbModelSize
       LeaseCheckpointRequest.wp_PbModelSize
+      LeasePrimaryRequest.wp_PbModelSize
       RequestHeader.wp_PbModelSize
       AuthEnableRequest.wp_PbModelSize
       AuthDisableRequest.wp_PbModelSize
@@ -251,6 +257,7 @@ theorem InternalRaftRequest.wp_PbModelAppendRo : InternalRaftRequest.PbModelAppe
       LeaseRevokeRequest.wp_PbModelAppend
       AlarmRequest.wp_PbModelAppend
       LeaseCheckpointRequest.wp_PbModelAppend
+      LeasePrimaryRequest.wp_PbModelAppend
       RequestHeader.wp_PbModelAppend
       AuthEnableRequest.wp_PbModelAppend
       AuthDisableRequest.wp_PbModelAppend
@@ -288,6 +295,7 @@ theorem InternalRaftRequest.wp_PbModelUnmarshal : InternalRaftRequest.PbModelUnm
       LeaseRevokeRequest.wp_PbModelDecode
       AlarmRequest.wp_PbModelDecode
       (LeaseCheckpointRequest.PbModelDecode.wp_proof ConsumeFieldTag.wp (LeaseCheckpointRequest.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp LeaseCheckpoint.wp_PbModelDecode))
+      LeasePrimaryRequest.wp_PbModelDecode
       RequestHeader.wp_PbModelDecode
       AuthEnableRequest.wp_PbModelDecode
       AuthDisableRequest.wp_PbModelDecode
@@ -324,6 +332,7 @@ theorem InternalRaftRequest.wp_PbModelClone : InternalRaftRequest.PbModelClone.s
       LeaseRevokeRequest.PbModelMergeFrom.wp_proof
       AlarmRequest.PbModelMergeFrom.wp_proof
       (LeaseCheckpointRequest.PbModelMergeFrom.wp_proof LeaseCheckpoint.PbModelMergeFrom.wp_proof)
+      LeasePrimaryRequest.PbModelMergeFrom.wp_proof
       RequestHeader.PbModelMergeFrom.wp_proof
       AuthEnableRequest.PbModelMergeFrom.wp_proof
       AuthDisableRequest.PbModelMergeFrom.wp_proof

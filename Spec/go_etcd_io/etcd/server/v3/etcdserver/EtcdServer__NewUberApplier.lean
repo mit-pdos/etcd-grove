@@ -6,6 +6,7 @@ Lean-first (no Rocq counterpart); the server-construction unit, stage N0 (2026-1
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 
 @[expose] public section
 
@@ -33,7 +34,9 @@ contract (`uberIs`, `uberOwn`) in every environment `E` for which `apply.NewUber
 hook is installed after the call, `server.go:412`; until then `backendOptsOk` was a premise, at
 any `TxnModeWriteWithSharedBuffer` and with `RaftStatus`/`SnapshotServer` unconstrained, which no
 caller could discharge). The alarm store is the real one (`isAlarmStore a`: its `Get`). The logger
-is a zap logger (`apply.NewUberApplier.spec`'s; premise-fixes-6). -/
+is a zap logger (`apply.NewUberApplier.spec`'s; premise-fixes-6). (Lease timing S5 stage B, the claim tie's ghost,
+ledger 2026-12-07) The options' `LeasePrimaryApplier` is the server, whose contract (`apply.lpOk`) the wand makes from
+the server's current backend and its lease-primary resource (`srvLpCtx`). -/
 abbrev EtcdServer.NewUberApplier.spec : Prop :=
   ∀ (s lg a cl : Loc) (kv au le ci be fg : GoInterface) (quota : w64)
     (wad : time.Duration) (dq : DFrac) (T : IProp GF) (z : Bool),
@@ -58,7 +61,8 @@ abbrev EtcdServer.NewUberApplier.spec : Prop :=
         opts.WarningApplyDuration' = wad ∧
         opts.RaftStatus' = interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s ∧
         opts.SnapshotServer' = interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s⌝ ∗
-      ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗
+      ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (γ : ApplyNames) (cix : Loc) (clu : Cluster),
+        apply.backendOptsOk E Ch opts -∗ srvLpCtx s γ cix clu E -∗
         apply.uberIs E Ch p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
           apply.uberOwn E Ch p (apply.alarmChain E.authOn ns cr) }}
 

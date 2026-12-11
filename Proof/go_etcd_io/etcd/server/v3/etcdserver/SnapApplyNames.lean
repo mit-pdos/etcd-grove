@@ -74,6 +74,7 @@ def snapE (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci
     apply.AEnv GF :=
   E.onBe (srvBkTie d') (fun _ => batchLockInv γ' TM') g (srvCiC γ' ci)
     (srvRestOwnH E.authMode γB cl (srvObjsOn al ast lp cl be)) (srvRestRWH γB (srvObjsOn al ast lp cl be)) γL
+    γ'.ph.ck d'.γB.okf
 
 section snapE
 variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
@@ -115,7 +116,7 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
 /-- **The step `applySnapshot` makes** is a `beSucc` (`srvSnapApplied`'s). -/
 theorem snapE_beSucc (γ : ApplyNames) (π0 : ApplyPhys) :
     beSucc γ E (snapγ γ π0 γB) (snapE E (snapγ γ π0 γB) TM' ci d' g γB al ast lp cl be γL) :=
-  ⟨rfl, _, _, _, _, _, _, _, rfl⟩
+  ⟨rfl, _, _, _, _, _, _, _, _, _, rfl⟩
 
 /-! What the server's view reads of the environment is its logical names', kept (`isServer`'s
 parts; step 2). -/
