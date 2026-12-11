@@ -122,11 +122,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
+theorem walRestRep_cons_false (a : WalA GF) (md : Robust.WalMeta) (x : StorContents) (H : List StorContents)
+    (m : Nat) : WalU.walRestRep a (.made md (x :: H) m) ⊢ (False : IProp GF) := .rfl
+
 /-- The WAL at rest is `none` or `made md [] 0` (`walRestRep`: no `Save` in milestone 1, I-F), so K1's WAL has no
 history (`ImgR.bootOnly`'s `RestW`). -/
 theorem walRestW_hist (ℓ : WalU.WalLoc) (cl : Cluster) (w : Robust.WalAbs) :
-    WalU.walRestW ℓ w ⊢ ⌜Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = []⌝ ∗
-      WalU.walRestW ℓ w := by
+    WalU.walRestW (GF := GF) ℓ w ⊢ ⌜Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = []⌝ ∗
+      WalU.walRestW (GF := GF) ℓ w := by
   iintro H
   rcases w with _ | ⟨md, _ | ⟨x, H'⟩, m⟩
   · isplitr
@@ -138,7 +141,7 @@ theorem walRestW_hist (ℓ : WalU.WalLoc) (cl : Cluster) (w : Robust.WalAbs) :
   · iunfold WalU.walRestW at H
     icases H with ⟨%a, -, Hr⟩
     iexfalso
-    iexact Hr
+    iapply walRestRep_cons_false $$ Hr
 
 end hist
 
@@ -182,9 +185,10 @@ theorem facadeI_crashU :
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
-  subst hL hL'
+  subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  iintro #Hwi #Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
+  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
+  iintro Hwi Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashU dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
       $$ Hwi Hdi Hpw Hpd Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
@@ -225,9 +229,10 @@ theorem facadeI_crashR :
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
-  subst hL hL'
+  subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  iintro #Hwi #Hdi Hpw Hpd Hwh - Hda Hlc #Hcr Hrest Hic #Hos
+  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
+  iintro Hwi Hdi Hpw Hpd Hwh - Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashR dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
       $$ Hwi Hdi Hpw Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
