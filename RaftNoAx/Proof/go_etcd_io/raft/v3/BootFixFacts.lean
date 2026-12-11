@@ -98,6 +98,19 @@ private theorem bootCommit_facts (γ : Cluster) (N : Namespace) (Em : CoPset) (h
   refine ⟨Hwf, HtAt, ?_, HFlen⟩
   exact Hterm _ _ (by rw [Hci64]; word) HtAt
 
+/-- (4(b) run 16, P15-1, coordinator-E #84 7604227597/7604276452) **A committed entry's term is at most a
+certificate's raft term**: the entry `e` of the committed log `l` at `ci ≤ c`, with raft having committed
+through `c` at a non-zero term `rt` (`committedAtTerm`), has `e.term ≤ rt` (`bootCommit_facts`'s pure part). -/
+theorem committedAtTerm_entry_termLe (γ : Cluster) (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em)
+    (l : List LogEntry) (ci : Nat) (e : LogEntry) (rt c : w64) :
+    0 < ci → l[ci - 1]? = some e → ci ≤ uint.nat c → rt ≠ W64 0 →
+    isCluster (GF := GF) γ N ∗ isCommittedLogLb γ l ∗ committedAtTerm γ N rt c ⊢ |={Em}=>
+      ⌜uint.Z e.term ≤ uint.Z rt⌝ := by
+  intro Hci0 Hle Hcic Hrt
+  iintro H
+  imod bootCommit_facts γ N Em hEm l ci e rt c Hci0 Hle Hcic Hrt $$ H with ⟨%F, %HF, -, -, -, -⟩
+  imodintro; ipureintro; exact HF.2.2.1
+
 section law
 
 /-- The durable invariants' facts the boot law reads (L7's opening). -/
