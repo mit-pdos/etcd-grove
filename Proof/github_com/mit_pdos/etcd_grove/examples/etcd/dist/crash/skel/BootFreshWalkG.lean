@@ -102,7 +102,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-        W.isWalStoreU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) cl id γw γd γc γt γa ∗
+        W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
