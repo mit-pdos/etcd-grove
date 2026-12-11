@@ -294,6 +294,7 @@ theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH : IPr
     · iunfold bootPreU; iframe Hq Htk
     iexact Hp
   · iintro %_ ⟨Hw, Hwh⟩
+    imod Ha
     imod ghost_map_insert_persist (GF := GF) (γ := γa) (m := (∅ : GMap Nat Unit)) (0 : Nat) () rfl $$ Ha
       with ⟨Ha, #H0⟩
     imod Hmc with -
@@ -318,8 +319,9 @@ theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH : IPr
         by_cases h : (0 : Nat) = j <;> simp_all
       ileft; iexact Hr
     imodintro
-    iframe Hw
-    iunfold snapAvailR; iexact H0
+    isplitl [Hw]
+    · iexact Hw
+    · iunfold snapAvailR; iexact H0
 
 /-- **A data store update served from the member invariant** (I-F; S2: the data directory's abstract state moves only
 at the boot thread's calls). At `removeBackendDurably`'s commit (the directory fsync, `bootstrap.go:314`;
