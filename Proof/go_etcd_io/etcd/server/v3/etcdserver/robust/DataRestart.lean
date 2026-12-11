@@ -148,7 +148,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     (hdb : d.db = some D) (E : CoPset) (γbn γpn γwt : GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗
-      walBornG γbn -∗ dataRekey cl E ={E}=∗
+      walBornG γbn ={E}=∗
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
@@ -156,8 +156,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcarry #Hsi #Hbn #Hrk
-  iunfold dataRekey at Hrk
+  iintro Hidle Hcarry #Hsi #Hbn
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [↓reduceIte] at Hidle
@@ -170,9 +169,6 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   isimp only [↓reduceIte] at Hcarry
   icases Hcarry with ⟨⟨#Hborn, %D0, %hD0, HKB⟩, %x, Hx, %hx⟩
   obtain ⟨hD0, hlive⟩ := hD0
-  -- (#92 D28 (1) (α), E #92 7612653221) the carried payload re-keyed at the generation's names (the caller's update:
-  -- at the member, the image's payload at the run's names, `DataClF.KBrekeyI`)
-  imod Hrk $$ %D0 HKB with HKB
   rw [hdb] at hD0
   cases hD0
   have hD : D ≠ ∅ := dbLive_ne hlive
@@ -236,6 +232,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod ghostVar_alloc (GF := GF) ((x, D) : Nat × backend.Data) with ⟨%γdt, Hdt⟩
   icases ghostVar_split_half γdt (1 : Qp) ((x, D) : Nat × backend.Data) $$ Hdt with ⟨Hdt1, Hdt2⟩
   imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
+  -- (#92 D28 (1) C5) the unkeyed mark, unshot, in the closed payload (the restart's first open shoots it)
+  imod dghostVar_alloc (GF := GF) false with ⟨%γuk, Huk⟩
   imod dghostVar_alloc (GF := GF) (some i0 : Option Ino) with ⟨%γk', Hk⟩
   imod dghostVar_persist γk' 1 (some i0 : Option Ino) $$ Hk with #Hk
   imod dghostVar_alloc (GF := GF) (some γk : Option GName) with ⟨%γps, Hps⟩
@@ -254,7 +252,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     with ⟨%γdr, -⟩
   -- (H7-dataB) a first start's open names: fresh, unused at a restart
   imod token_alloc (GF := GF) with ⟨%γfo, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt, γuk⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
   icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb Hlt] with Hx
   · iframe Hx
@@ -283,7 +281,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb Hdt1 Hdt2 Htk Ha1 Hrt] with #Hst
+    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb Hdt1 Hdt2 Htk Ha1 Hrt Huk] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -301,13 +299,20 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iframe Hdn
       iunfold dataView
       iexact Hv1
-    isplitl [Hf HKB Hdb Hdt2]
+    isplitl [Hf HKB Hdb Hdt2 Huk]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; simp
       iunfold dataBkClosed
       iframe Hf
-      iapply dataKB_intro g.o cl x D hxD
-      iframe Hdb HKB Hdt2
+      -- (#92 D28 (1) C5) the carried payload unkeyed, with the unshot mark
+      iright
+      iunfold dataKBun
+      iframe Hdb HKB Huk
+      iunfold dataKBTie
+      iexists (x, D)
+      iframe Hdt2
+      ipureintro
+      exact ⟨hxD, hxD, fun h => ⟨h, h⟩⟩
     isplitl [Hdt1]
     · iexact Hdt1
     isplitl [Htk]
@@ -380,7 +385,7 @@ keep (`dataBkOpen`: the commit invariant's pin, its token and a credit), is the 
 state (the open changes no durable state). -/
 theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d (.run false) ⊢
-      ∃ (J i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g.o cl i0 Dl ∗
+      ∃ (J i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g g.o cl i0 Dl ∗
         dataView g (.run false, J, i0) ∗
         (dataBkOpen g g.o i0 -∗ dataView g (.run true, J, i0) -∗ dataBodyAt c cl g d (.run true)) := by
   simp only [dataBodyAt]

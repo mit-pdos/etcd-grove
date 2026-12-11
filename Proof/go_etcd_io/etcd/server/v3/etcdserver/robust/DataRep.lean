@@ -327,6 +327,11 @@ structure DataG where
   elements are persistent (`dataLMark g j`), its authority in the body's floor (`dataLiveReg`, in `dataFloorT`, and at
   `∅` in the pre-birth arms' floor) -/
   γlt : GName
+  /-- (#92 D28 (1) C5, E #92 7613082197) **the generation's unkeyed mark**, a one-shot: unshot (whole) in `run false`'s
+  unkeyed payload (`dataKBun`: the payload a restart's boot carried, `KBc0`, not yet at the run's key), shot
+  (`dataUkShot`, persistent) beside the keyed one. The restart's first open spends its one-shot re-key
+  (`dataRekeyAt`) on the unkeyed payload and shoots it (`dataBkClosed_key`); the shot refutes the unkeyed payload after. -/
+  γuk : GName
 
 /-- (liveinst T2) **The generation's first open's names** (a first start's open, a restart's opens: the recovery's
 rename takes the stopped open's payload back, so its second open reuses them). A live install's new open has names of
@@ -1237,11 +1242,57 @@ handle, registered by the open at its commit point), its token, two later credit
 def dataBkROpen (g : DataG) (o : DataO) (i0 : Ino) (γo : GName) : IProp GF :=
   iprop(∃ D : backend.Data, dataPinK g.γpr (i0, D, γo, o) ∗ token γo ∗ £ 1 ∗ £ 1)
 
+/-- (#92 D28 (1) C5) **The generation's payload is keyed** (`DataG.γuk` shot): persistent; the restart's first open's
+witness, carried to the recovery's second open (`dataROpenW`, `dataQrJ`). -/
+def dataUkShot (g : DataG) : IProp GF := dghostVar g.γuk DFrac.discard true
+
+instance dataUkShot_persistent (g : DataG) : Persistent (dataUkShot (GF := GF) g) := by
+  unfold dataUkShot; infer_instance
+
+instance dataUkShot_timeless (g : DataG) : Timeless (dataUkShot (GF := GF) g) := by
+  unfold dataUkShot; infer_instance
+
+/-- (#92 D28 (1) C5) **The unkeyed payload** (a restart's boot's, `dataBoot_born`): `γdb` whole at `(D, D)`, the
+carried payload `KBc0` and its tie, and the unshot mark. -/
+def dataKBun (o : DataO) (g : DataG) (cl : DataCl GF) (D : backend.Data) : IProp GF :=
+  iprop(ghostVar o.γdb 1 (D, D) ∗ cl.KBc0 D D ∗ dataKBTie o cl D D ∗ dghostVar g.γuk (DFrac.own 1) false)
+
+instance dataKBun_timeless (o : DataO) (g : DataG) (cl : DataCl GF) (D : backend.Data) :
+    Timeless (dataKBun (GF := GF) o g cl D) := by
+  haveI := cl.hKBc0t D D
+  unfold dataKBun; infer_instance
+
 /-- **The backend's keep, closed** (`KeepBc`'s content): the durable file `Close` left, settled (`fileHoldsMDurS`:
 what a crash leaves, `fileHoldsMDurS_crash`, and what the crash-mode `Open` takes; D3, 2026-12-09, was
 `fileHoldsMDur`), at the payload's pair `(Dn, Dn)`. -/
-def dataBkClosed (o : DataO) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) : IProp GF :=
-  iprop(fileHoldsMDurS i0 Dn ∗ dataKB o cl Dn Dn)
+def dataBkClosed (g : DataG) (o : DataO) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) : IProp GF :=
+  iprop(fileHoldsMDurS i0 Dn ∗ ((dataKB o cl Dn Dn ∗ dataUkShot g) ∨ dataKBun o g cl Dn))
+
+/-- (#92 D28 (1) C5) **The closed payload keyed** (the restart's first open's re-key): the keyed payload with the
+shot, or the unkeyed one re-keyed by code's one-shot `dataRekeyAt` (the shot refutes it once spent), give the keyed
+payload and the shot. -/
+theorem dataBkClosed_key (g : DataG) (o : DataO) (cl : DataCl GF) (E : CoPset) (Dn : backend.Data) :
+    ((dataKB o cl Dn Dn ∗ dataUkShot g) ∨ dataKBun o g cl Dn) ∗ (dataRekeyAt cl E Dn ∨ dataUkShot g) ⊢
+      |={E}=> dataKB (GF := GF) o cl Dn Dn ∗ dataUkShot g := by
+  iintro ⟨(⟨HK, #Hs⟩ | Hun), Hr⟩
+  · imodintro; iframe HK Hs
+  unfold dataKBun
+  icases Hun with ⟨Hdb, H0, HT, Hu⟩
+  icases Hr with (Hr | #Hs)
+  rotate_left
+  · iexfalso
+    unfold dataUkShot
+    ihave %Hv := dghostVar_valid_2 g.γuk false (DFrac.own 1) true DFrac.discard $$ Hu Hs
+    exfalso; exact absurd Hv.2 (by decide)
+  unfold dataRekeyAt
+  imod Hr $$ H0 with HK
+  imod dghostVar_update true g.γuk false $$ Hu with Hu
+  imod dghostVar_persist g.γuk 1 true $$ Hu with #Hs
+  imodintro
+  unfold dataKB dataUkShot
+  iframe Hdb Hs
+  iright
+  iframe HK HT
 
 /-- **The snapshot directory's pin in the body**: before the snapshot directory exists, the pin unset, and no authority on
 the directory's saved indices `c.γd` (item (5), H7-d11 2026-12-09: raft's snapshot map `C.γ.snapLoc id`, whose one
@@ -1260,7 +1311,7 @@ def DataSub.snapMade : DataSub → Bool
 
 /-- **The backend in a run**: open (`dataBkOpen`) or closed at rest (`dataBkClosed`). -/
 def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (n : DataO) (i0 : Ino) (Dl Dc : backend.Data) : IProp GF :=
-  if o then dataBkOpen g n i0 else iprop(⌜Dc = Dl ∧ n = g.o⌝ ∗ dataBkClosed n cl i0 Dl)
+  if o then dataBkOpen g n i0 else iprop(⌜Dc = Dl ∧ n = g.o⌝ ∗ dataBkClosed g n cl i0 Dl)
 
 /-! ### The handles (P4) -/
 
@@ -2303,8 +2354,8 @@ instance dataFloorT_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) 
   unfold dataFloorT dataTakeMark dataTakeFree; infer_instance
 
 /-- The closed backend's durable file (`fileHoldsMDur`: the file extension's points-to facts). -/
-instance dataBkClosed_timeless (o : DataO) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) :
-    Timeless (dataBkClosed (GF := GF) o cl i0 Dn) := by
+instance dataBkClosed_timeless (g : DataG) (o : DataO) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) :
+    Timeless (dataBkClosed (GF := GF) g o cl i0 Dn) := by
   haveI := cl.hKBt Dn Dn
   unfold dataBkClosed bbolt.fileHoldsMDurS; infer_instance
 

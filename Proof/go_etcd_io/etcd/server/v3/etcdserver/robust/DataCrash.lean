@@ -2674,15 +2674,22 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
     $$ Hsi Hr Hn Hnc with ⟨%hdb, Hr, -⟩
   unfold durNamed at hdb
   have hi0 : i0 ∉ D := fun hm => hD jd hrd i0 hm J _ tDJ hdb
-  ihave Hfile : iprop(|={⊤}=> ∃ D' : backend.Data, ⌜x ≤ cl.idx D' ∧ dbLive D'⌝ ∗ dataBkLeft L' i0 D' ∗ cl.KBc D' D' ∗
+  ihave Hfile : iprop(|={⊤}=> ∃ D' : backend.Data, ⌜x ≤ cl.idx D' ∧ dbLive D'⌝ ∗ dataBkLeft L' i0 D' ∗ cl.KBc0 D' D' ∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hbk Hγ Hlive Hr Hc1]
   · cases o
     · isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte] at Hbk
       icases Hbk with ⟨-, Hcl⟩
       iunfold dataBkClosed at Hcl
-      icases Hcl with ⟨Hf, HK⟩
-      ihave ⟨-, -, HK, -⟩ := dataKB_live (hG := ⟨G, atCtxD L⟩) no cl Dl Dl $$ [Hlive HK]
-      · iframe Hlive HK
+      icases Hcl with ⟨Hf, HKs⟩
+      -- (#92 D28 (1) C5) the keyed payload or the unkeyed one: the carry takes it unkeyed
+      ihave HK : iprop(cl.KBc0 Dl Dl) $$ [Hlive HKs]
+      · icases HKs with (⟨HK, -⟩ | HK)
+        · ihave ⟨-, -, HK, -⟩ := dataKB_live (hG := ⟨G, atCtxD L⟩) no cl Dl Dl $$ [Hlive HK]
+          · iframe Hlive HK
+          iapply cl.KBc_0 Dl Dl $$ HK
+        · iunfold dataKBun at HK
+          icases HK with ⟨-, HK, -, -⟩
+          iexact HK
       ihave Hf := bbolt.fileHoldsMDurS_dur (hG := ⟨G, atCtxD L⟩) i0 Dl $$ Hf
       icases fileHoldsMDurS_crash Q (atCtxD L) (atCtxD L') D tt V' i0 hi0 ⟨J, go!"db", hdb⟩ Dl $$ Hr Hf
         with ⟨Hf, Hr⟩
@@ -2694,6 +2701,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
     · isimp only [dataBkRun, ↓reduceIte] at Hbk
       imod dataBk_crash Q L L' D tt V' c cl g no i0 J x Dl hQ nec hdb hi0 $$ Hc1 Hcr HH Hbk Hγ Hlive Hr
         with ⟨%D', %hD', Hf, HK, Hr⟩
+      ihave HK := cl.KBc_0 D' D' $$ HK
       imodintro
       iexists D'
       isplitr; · ipureintro; exact ⟨hD'.1, hD'.2 hlvl⟩
@@ -2750,7 +2758,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
     isplitr; · ipureintro; exact ⟨hrd, hdd⟩
     iframe Hsp' Hdn' Hcall Hfile Hkeep'
   isplitl [Hborn HKc Hix]
-  · iapply dataCarry_born L L' c cl hdd hD'.2 x (fun D h => by rw [hdd] at h; cases h; exact hD'.1)
+  · iapply dataCarry_born0 L L' c cl hdd hD'.2 x (fun D h => by rw [hdd] at h; cases h; exact hD'.1)
     iframe Hborn HKc Hix
   isplitr
   · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl

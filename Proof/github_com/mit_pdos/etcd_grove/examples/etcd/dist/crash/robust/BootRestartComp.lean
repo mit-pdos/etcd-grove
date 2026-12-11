@@ -709,7 +709,7 @@ theorem bootRestartS.kept_holds
     iintro %Φ
     ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
     icases Hc2 with #Hc2
-    iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, HQa, #Hhook, Hfh, Harea, #Htp, Hcl, Hin, -, HKp, #Hl0,
+    iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, HQa, #Hhook, Hfh, Harea, #Htp, Hcl, Hin, Hrk, HKp, #Hl0,
       #Hl1, Hdirs, ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
     ihave Hw : walRWQ γw γk γhw γhw2 o $$ [Hw Hq]
     · iunfold walRWQ; iframe Hw Hq
@@ -724,7 +724,7 @@ theorem bootRestartS.kept_holds
     ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
       σ.base.index' hnf hdb hcl hD hsd.2 hdd (Option.some.inj (hsd.1.symm.trans hsl)) $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
     iapply wp_ncfupd_post _ _ rfl
-    iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw HQa Hq2 Hfh Harea Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
+    iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw HQa Hq2 Hfh Harea Hcl Hin Hrk HKp Hdirs Hpre Hγm Htake Htok]
     · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp HKp Hdirs Htok Hγm
       isplitl [HQa Hq2]
       · iframe HQa Hhook Hq2 HisC HpairR
@@ -734,10 +734,13 @@ theorem bootRestartS.kept_holds
         · iexact Hai
       isplitl [Hcl Hin]
       · iunfold dataFx; iframe Hcl Hin
-      isplitr
+      isplitl [Hrk]
       · iintro Hfx
         iapply dataOpen0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo (config.snapDirOf cfg.DataDir') hnf
-          (backendPath_child cfg) hdb $$ Hfx
+          (backendPath_child cfg) hdb $$ [Hfx Hrk]
+        iframe Hfx
+        ileft
+        iexact Hrk
       isplitr
       · iexact HI0
       isplitr
@@ -849,7 +852,7 @@ theorem bootRestartS.kept_holds
   iintro %Φ
   ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, HQa, #-, Hfh, Harea, #Htp, Hcl, Hin, -, HKp, #Hl0, #Hl1, Hdirs,
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, HQa, #-, Hfh, Harea, #Htp, Hcl, Hin, Hrk, HKp, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
   ihave Hw : walRWQ γw γk γhw γhw2 o $$ [Hw Hq]
   · iunfold walRWQ; iframe Hw Hq
@@ -864,7 +867,7 @@ theorem bootRestartS.kept_holds
   ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
     σ.base.index' hnf hdb hcl hD hsd.2 hdd (Option.some.inj (hsd.1.symm.trans hsl)) $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
   iapply wp_ncfupd_post _ _ rfl
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin Hrk HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp HKp Hdirs Htok Hγm
     isplitr
     · isplitr
@@ -872,10 +875,13 @@ theorem bootRestartS.kept_holds
       · iexact Hai
     isplitl [Hcl Hin]
     · iunfold dataFx; iframe Hcl Hin
-    isplitr
+    isplitl [Hrk]
     · iintro Hfx
       iapply dataOpen0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo (config.snapDirOf cfg.DataDir') hnf
-        (backendPath_child cfg) hdb $$ Hfx
+        (backendPath_child cfg) hdb $$ [Hfx Hrk]
+      iframe Hfx
+      ileft
+      iexact Hrk
     isplitr
     · iexact HI0
     isplitr
@@ -993,7 +999,7 @@ theorem bootRestartS.recover_holds
   iintro %Φ
   ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, -, HKp, HKB, #Hl0, #Hl1, Hdirs,
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, Hrk, HKp, HKB, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
   ihave Hw : walRWQ γw γk γhw γhw2 o $$ [Hw Hq]
   · iunfold walRWQ; iframe Hw Hq
@@ -1010,7 +1016,7 @@ theorem bootRestartS.recover_holds
     (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx
     (fun D' m hm => by rw [hcl.2 D', bkImage.metaIdxOf_encMeta hm.1]) $$ HKB
   iapply wp_ncfupd_post _ _ rfl
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin Hrk HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
     · isplitr
@@ -1018,10 +1024,13 @@ theorem bootRestartS.recover_holds
       · iexact Hai
     isplitl [Hcl Hin]
     · iunfold dataFx; iframe Hcl Hin
-    isplitr
+    isplitl [Hrk]
     · iintro Hfx
       iapply dataOpen0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo (config.snapDirOf cfg.DataDir') hnf
-        (backendPath_child cfg) hdb $$ Hfx
+        (backendPath_child cfg) hdb $$ [Hfx Hrk]
+      iframe Hfx
+      ileft
+      iexact Hrk
     isplitr
     · iexact HI0
     isplitr

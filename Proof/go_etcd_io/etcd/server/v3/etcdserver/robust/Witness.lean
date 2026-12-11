@@ -132,7 +132,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
     (hE : ↑osShN ⊆ E) (γbn γpn γwt : GName) :
     ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
       dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) -∗
-      walBornG (GF := GF) γbn -∗ dataRekey (hG := ⟨G, atCtxD L'⟩) cl E ={E}=∗
+      walBornG (GF := GF) γbn ={E}=∗
       ∃ D : backend.Data, ⌜d'.db = some D ∧ dbLive D⌝ ∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
       iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
@@ -142,7 +142,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-  iintro #Hsh Hidle Hcar Hfm Ha #Hbn #Hrk
+  iintro #Hsh Hidle Hcar Hfm Ha #Hbn
   -- the pure facts, read off the carry and the rows, which are then put back
   iunfold dataCarry at Hcar
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
@@ -172,7 +172,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   · iunfold dataFresh; iexact Hfm
   -- the birth, then the boot
   imod (dataBirthCrash L' c cl d' md b0 hk hfs E hE) $$ Hsh Hidle Hcar Hfm Ha with ⟨Hidle, Hcar, -⟩
-  imod (dataBoot_born L' c cl d' D hdb E γbn γpn γwt) $$ Hidle Hcar Hsh Hbn Hrk with Hst
+  imod (dataBoot_born L' c cl d' D hdb E γbn γpn γwt) $$ Hidle Hcar Hsh Hbn with Hst
   imodintro
   iexists D
   isplitr; · ipureintro; exact ⟨hdb, hD⟩
