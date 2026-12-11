@@ -656,7 +656,7 @@ theorem s0SW_fresh (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hws Hnc Hw Hsw
   unfold s0SW
-  icases Hsw with (Hph | Hf)
+  icases Hsw with (⟨%S, Hph⟩ | Hf)
   rotate_left
   · imodintro; iframe Hnc Hw Hf
   unfold s0SrvK

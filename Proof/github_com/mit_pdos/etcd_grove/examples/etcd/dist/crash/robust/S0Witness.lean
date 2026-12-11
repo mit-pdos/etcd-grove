@@ -99,18 +99,18 @@ def s0Arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA et
 after it (arm (i)). Why: arms (i) and (iii′) hold the same exclusive resources, so only a phase code holds tells them
 apart (D7, #92 7606781355); `newRaftNode` runs once, after `Create` (`bootstrap.go:233`, `:647`). The fresh phase
 carries the arm `x`, which `newRaftNode`'s lend names before it runs (`compRNLend`). -/
-inductive S0Ph | raft | image | fresh (x : CrashNames)
+inductive S0Ph | raft | image (S : RaftState) | fresh (x : CrashNames)
 
 instance S0Ph.countable : Pos.Countable S0Ph :=
   .ofInjective (fun
-      | .raft => Pos.Countable.encode (none : Option (Option (List GName)))
-      | .image => Pos.Countable.encode (some (none : Option (List GName)))
-      | .fresh x => Pos.Countable.encode (some (some x.toList)))
+      | .raft => Pos.Countable.encode (none : Option (RaftState ⊕ List GName))
+      | .image S => Pos.Countable.encode (some (Sum.inl S : RaftState ⊕ List GName))
+      | .fresh x => Pos.Countable.encode (some (Sum.inr x.toList : RaftState ⊕ List GName)))
     (by
-      rintro (_ | _ | x) (_ | _ | y) h <;> have h := Pos.encode_inj h <;> simp only [Option.some.injEq,
-        reduceCtorEq] at h
+      rintro (_ | S | x) (_ | S' | y) h <;> have h := Pos.encode_inj h <;> simp only [Option.some.injEq,
+        reduceCtorEq, Sum.inl.injEq, Sum.inr.injEq] at h
       · rfl
-      · rfl
+      · rw [h]
       · rw [CrashNames.toList_inj h])
 
 /-- A pairing of names (`(a + b)² + a`), which `s0Dec₁`/`s0Dec₂` invert. -/
@@ -215,6 +215,13 @@ def s0Arm1 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA et
         (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨
           Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ghostVar n.γrl (1 : Qp).half true))
 
+/-- (#92 S0 pin (B), E OK 7615765770) **Arm (ii) at raft's state `S`** (the image phase names it, `S0Ph.image S`). -/
+def s0Arm2At (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (S : RaftState) :
+    IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(∃ x : CrashNames, raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
+        compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false)
+
 /-- **Arm (ii)** (`s0Arms`'s second disjunct). -/
 def s0Arm2 (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -242,8 +249,8 @@ refutes (`s0SW_fresh`); `.fresh x`, arm (iii′) at `x`. -/
 def s0ArmAt (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) : S0Ph → IProp etcdDistGF
   | .raft => s0Arm1 C id walA L n
-  | .image => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      iprop(s0Arm2 C id L n ∗ ∃ md, Perennial.EtcdGrove.Robust.walSaved N.γwf md)
+  | .image S => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      iprop(s0Arm2At C id L n S ∗ ∃ md, Perennial.EtcdGrove.Robust.walSaved N.γwf md)
   | .fresh x => iprop(∃ h, s0Arm3 C id L n x h)
 
 /-- (#92 7607355847, P7) **The slot's content**: the slot's half of the phase (at `s0PhN n.γs`) and the arm it names.
@@ -273,7 +280,7 @@ It was the slot itself at some stores' names (`∃ N n, ⌜n.γs = γs⌝ ∗ s0
 def s0SW (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (γs : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(ghostVar (s0PhN γs) (1 : Qp).half S0Ph.image ∨
+  iprop((∃ S : RaftState, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.image S)) ∨
     ∃ x : CrashNames, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN γs) ∗
       -- (#92 D12/P12) the slot's arm mark at the phase's arm
       s0ArmMark γs x)
@@ -315,10 +322,10 @@ theorem s0Body_arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     | raft =>
       unfold s0ArmAt s0Arm1
       ileft; iexact Ha
-    | image =>
-      unfold s0ArmAt s0Arm2
-      icases Ha with ⟨Ha, -⟩
-      iright; ileft; iexact Ha
+    | image S =>
+      unfold s0ArmAt s0Arm2At
+      icases Ha with ⟨⟨%x, Ha⟩, -⟩
+      iright; ileft; iexists S, x; iexact Ha
     | fresh x =>
       unfold s0ArmAt s0Arm3
       icases Ha with ⟨%h, Ha⟩
@@ -501,17 +508,17 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
         s0SW C id walA L γs := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hlc HrS Htk Hw Hrl Hsv
-  imod s0_names_alloc L S0Ph.image x with ⟨%γs, Hph, Hc, Hs, -⟩
-  icases (ghostVar_split_half (GF := etcdDistGF) (s0PhN γs) (1 : Qp) S0Ph.image).1 $$ Hph with ⟨Hp1, Hp2⟩
+  imod s0_names_alloc L (S0Ph.image S) x with ⟨%γs, Hph, Hc, Hs, -⟩
+  icases (ghostVar_split_half (GF := etcdDistGF) (s0PhN γs) (1 : Qp) (S0Ph.image S)).1 $$ Hph with ⟨Hp1, Hp2⟩
   imod s0_inv_alloc C id walA L N { n with γs := γs } E $$ Hlc [HrS Htk Hw Hrl Hsv Hp1 Hc] with #Hinv
   · unfold s0Body
     iright
     iframe Hc
-    iexists S0Ph.image
+    iexists S0Ph.image S
     iframe Hp1
-    unfold s0ArmAt s0Arm2
+    unfold s0ArmAt s0Arm2At
     isplitl [HrS Htk Hw Hrl]
-    · iexists S, x
+    · iexists x
       iframe HrS Htk Hrl
       iExactEq Hw
       rfl
@@ -522,6 +529,7 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
   iframe Hinv Hs
   unfold s0SW
   ileft
+  iexists S
   iexact Hp2
 
 /-- **The shape check** (E's S0a item): arm (ii) as the slot laws return it is exactly `compCrashPreRaft.law`'s
