@@ -918,6 +918,73 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
 
 end glue
 
+section isNone
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+include sem wal_sem in
+/-- **`walU.isNone.law` at the store** (I-F, D3-13; `wal/util.go` `Exist`, `bootstrap.go:75`, `unsaved.go:114-117`):
+an examined, uncreated store (`isWalStoreU`: the pin's made bit clear) is at no WAL. The store's invariant (opened at
+any mask holding `walStoreUN`; its crashed arm refuted by `notCrashed`, the lent arm by the handed bit at `none`) holds
+the pin's other half, at `walIsMade w0` for its half `w0` of the abstract state, so `w0 = none`, and the client's half
+agrees with it. -/
+theorem walU_isNone (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (E : CoPset)
+    (hE : (↑walStoreUN : CoPset) ⊆ E) :
+    walU.isNone.law (hG := ⟨G, atCtx L⟩) (FW ℓ L) E := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  intro γw w
+  simp only [FW]
+  iintro Hnc Hs Hw
+  iunfold isWalStoreU at Hs
+  icases Hs with ⟨%i, %p, %x, Hat, Hh⟩
+  iunfold walStoreAtF at Hat
+  icases Hat with ⟨%a, %ha, #Hsi, #Hai, Hak, Hpin⟩
+  iunfold storeInv at Hsi
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  imod Hi with (Hb | ⟨Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeBody at Hb
+  icases Hb with (⟨Hc, Hla⟩ | ⟨Hl, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none a γw $$ Hl Hh
+  iunfold storeCore at Hc
+  icases Hc with ⟨%w0, %i0, %p0, %cc, %x0, Hw0, Hrep, Hct, Hpin0, Hhs, %hcc⟩
+  icombine Hpin Hpin0 gives %hpe
+  iunfold walAbsU at Hw Hw0
+  icombine Hw Hw0 gives %hwe
+  have hm : walIsMade w0 = false := by
+    obtain ⟨-, h⟩ := hpe
+    simp only [Prod.mk.injEq] at h
+    exact h.2.2.1.symm
+  have hw0 : w0 = .none := by cases w0 <;> simp_all [walIsMade]
+  obtain ⟨-, hww⟩ := hwe
+  imod Hclose $$ [Hw0 Hrep Hct Hpin0 Hhs Hla] with -
+  · inext; ileft; ileft
+    iframe Hla
+    iunfold storeCore
+    iexists w0, i0, p0, cc, x0
+    iframe
+    ipureintro; exact hcc
+  imodintro
+  isplitr
+  · ipureintro; rw [hww, hw0]
+  iframe Hnc Hw
+  iunfold isWalStoreU
+  iexists i, p, x
+  iframe Hh
+  iunfold walStoreAtF
+  iexists a
+  iframe Hsi Hai Hak Hpin
+  ipureintro; exact ha
+
+end isNone
+
 end WalU
 end Skel
 end etcd_dist
