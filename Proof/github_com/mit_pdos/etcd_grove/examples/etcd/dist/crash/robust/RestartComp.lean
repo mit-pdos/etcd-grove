@@ -658,7 +658,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 /-- (#92 F12, staged swap) **The custody's lent rows at a directory state**: a first start's (`.fresh`) are `o`, every
 other state's none. `compPK` passes it to `compK`, so that the member's first start is lent while its restart stays
 plain (hSC, `specCaseComp_lentRestart`, is at `none`). -/
-def compLnAt {α : Type} : DirState → Option α → Option α
+def compLnAt {α : Type _} : DirState → Option α → Option α
   | .fresh _, o => o
   | _, _ => none
 
