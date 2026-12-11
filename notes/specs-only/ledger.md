@@ -33314,3 +33314,17 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   γr.raft.raft.cl sv.Metadata'.Index' rt ∗ □ rkCert γr.raft.raft.cl (metaRaftTermOf D)`. Proof: ApplyAllSnapCrash ports
   ApplyAllSnap's derivation (`srvRtMirror_step`/`_swap`, `srvRtCert_of_cov`, the image's third certificate row).
 - **Decision:** lead OK; E notified (#92 7618156959), awaiting ack.
+
+## 2026-12-11 — integ: D28 (1) C5's shot moved off the open-in-flight witness `dataROpenW` onto the restart's `dataROpenWS`; the live install's open takes none (branch `d4-hsc-integ/2026-12-11`; coordinator-E #92 7618379473, pending)
+
+- **Spec:** `dataROpenW` (DataRestartOpen), `dataLiveOpenGlue`/`dataLive_open`'s pre (DataLive), new `dataROpenWS`.
+- **Defect:** C5 (#92 7613082197) put `dataUkShot g` in `dataROpenW` and in the live open's pre. The live install
+  (rmopt's M6b-6 `dataLiveRecOpen`) has no shot: a generation can be born unshot (first payload ∅ or unkeyed,
+  `dataKBLeftU`'s second arm, BtFOpenC:155), so the live open's witness was unbuildable. A proof gap of the merge of the
+  two lines, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** server/etcdserver/server.go:1080, server/storage/backend.go:71 (rename), :78
+  (`OpenBackend`): the live install's open; bootstrap's restart open unchanged.
+- **Change:** `dataROpenW` loses `dataUkShot g`; `dataROpenWS := dataROpenW ∗ dataUkShot g` at every restart-path use
+  (`dataQu0`, `dataQc0`, the recovery's `Qu`/`Qc`, `dataKeptK`, …: unchanged up to unfolding); the live open's pre
+  loses the shot (weaker pre, weaker witness; `dataPostRunL` dropped it).
+- **Decision:** lead OK in direction; posted to E (#92 7618379473), pending.
