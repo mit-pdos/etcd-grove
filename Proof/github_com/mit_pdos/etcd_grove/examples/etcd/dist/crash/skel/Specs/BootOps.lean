@@ -70,6 +70,10 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `backendU γd bk`: the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
   `bootstrapBackend`;
 * `snapU γd ss`: the snapshotter `ss` over the member's `snap` directory, after `bootstrapSnapshot`;
+* `finU γd bk be`: what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend `bk` at its real backend `be`:
+  the membership buckets it created (`members`, `members_removed`, `cluster`; `MustCreateBackendBuckets`,
+  `schema/membership.go:171-178`) and the cluster's tie to `be` (`SetBackend`, `:588`); the walk and G2's
+  `dataU.serverRows.law` take it;
 * `openCertU γd`: the opener's certificate law at the backend's fresh names (Task 2's Finding 1: `kbIcLaw … KB
   (fun _ S => ⌜bootStage S⌝)`, `InvBackend.lean:2217`), which `bootstrapBackend`'s open takes (`bootCert.law`);
 * `M`: the client mask, holding `memberUN`. -/
@@ -78,6 +82,7 @@ structure DataUI (GF : BundledGFunctors) where
   dataInvU : GName → IProp GF
   backendU : GName → Loc → IProp GF
   snapU : GName → Loc → IProp GF
+  finU : GName → Loc → Loc → IProp GF
   openCertU : GName → IProp GF
   M : CoPset
 
@@ -221,15 +226,18 @@ abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.c
 `SetBackend(NewMembershipBackend(…, s.backend.be))`, `:588`, whose `MustCreateBackendBuckets` commits the membership
 buckets in one batch, at consistent index 0, so the payload stays a boot stage (`bootCert.law`); then
 `ValidateMaxLearnerConfig`, `:598`, which may fail). The open backend `bk` (`s.backend`) and the store's handle are
-given back on both arms (the error arm closes the backend, `bootstrap.go:126-128`). No abstract change (S2: the abstract
-state is frozen at the open; the commit moves only the payload). The cluster's rows are code-level (G1:
-`bootstrappedCluster.Finalize.spec`'s first-start arm). -/
+given back on both arms (the error arm closes the backend, `bootstrap.go:126-128`); on success, also the cluster's
+rows at the real backend `be` (`bootClusterDone`, `BootParts.lean:463`, from `bootstrapCluster`'s `clusterBuilt`) and
+the buckets' part `finU`. No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
+payload). -/
 abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (c s bk : Loc),
+  ∀ (γd : GName) (c s bk : Loc) (U : BootURLs) (bc : bootstrappedCluster) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗ D.backendU γd bk }}
+      c ↦{dq} bc ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreU γd ∗ D.backendU γd bk }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
-  {{ (err : GoInterface), RET #err; D.isDataStoreU γd ∗ D.backendU γd bk }}
+  {{ (err : GoInterface), RET #err; c ↦{dq} bc ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨
+       ⌜err = GoInterface.nil⌝ ∗ ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bk be) }}
 
 /-- **`backend.Close()` on `bootstrap`'s error arms** (I-B, I-F; `bootstrap.go:113`, `:120`, `:127`;
 `bootstrappedBackend.Close`, `:180-182`, `s.be.Close()`, its error dropped): the backend's open token goes back to the
