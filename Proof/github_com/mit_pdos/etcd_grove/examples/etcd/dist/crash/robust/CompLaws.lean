@@ -414,7 +414,7 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w none -∗
-      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d -∗
+      Perennial.EtcdGrove.Robust.dataCodeF N.c P.cl n.g d -∗
       -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compWalStore_first`'s); (R3) its quarter of
       -- the unchosen handle
       Perennial.EtcdGrove.Robust.walUnbornH n.γbn -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗
@@ -589,7 +589,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   · rw [hR]; iexact Hsi
   · rw [hR]; iexact Hdr
   iunfold Perennial.EtcdGrove.Robust.dataBootFOut at HO
-  icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, -, -, -, %hpend⟩
+  icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, %hpend⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgn
   subst hgw
   -- (5) the member invariant; (finding 9 (a)) the not-born raft state's receipt, whole and unlent, for the slot

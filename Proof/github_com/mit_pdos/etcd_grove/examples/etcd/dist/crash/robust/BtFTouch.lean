@@ -3,10 +3,10 @@
 **The data side's two `TouchDirAll`s at the first start** (#92, the d4-hSC lead's plan of 2026-12-10; etcd-grove-d4 hSC
 helper btfs): `hTD` (`TouchDirAll(cfg.DataDir)`, `bootFirstG.touchD.law`) and `hTM` (`TouchDirAll(cfg.MemberDir())`,
 `bootFirstG.touchM.law`) on code's side at `first` (`dataCodeFx`, the non-spine arm of `dataCodeF`).
-- `btfFdX`: the store, code's side at some row state `x`, and the leftover probe files of the data directory
-  (`dataDTouch x`) and of `member` (`dataMTouch x`), whole (`WalFs.tmpEnt`). A crash between `IsDirWriteable`'s
-  `WriteFile` and `Remove` (client/pkg/fileutil/fileutil.go:36-45) leaves either. Nothing in `hFd`'s inputs carries
-  them yet (`dataBootF` drops `touchLeft`; D19, #92 7608707362, P19).
+- `btfFdX`: the store and `dataCodeF`'s first arm, code's side at some row state `x` (`dataCodeFx`) with what it
+  carries besides (`dataCodeFxE`, P15 (ii) and P19: the first open's token and saved predicates, and the leftover probe
+  files `.touch` of the data directory and of `member`, whole: a crash between `IsDirWriteable`'s `WriteFile` and
+  `Remove`, client/pkg/fileutil/fileutil.go:36-45, leaves either).
 - `dataProbeLendD`: the store lends its half of the data directory's claim on `.touch` to `TouchDirAll`'s probe,
   as `dataProbeLend` (`DataTouchM.lean`) lends `member`'s; a probe step keeps the `.first` body's crash facts
   (`dataTouchD_step`).
@@ -40,19 +40,6 @@ open Perennial.EtcdGrove.Robust
 
 section pure
 variable [GooseExts]
-
-theorem dirCl_touchH_setTouch (cm : DirCl) (h : Fs.NamesH) : (cm.setTouch h).touchH = h := by
-  cases cm with
-  | whole _ => rfl
-  | split y h1 h2 =>
-    by_cases hy : y = go!".touch"
-    · subst hy
-      simp only [DirCl.setTouch, DirCl.touchH, ↓reduceIte]
-    · simp only [DirCl.setTouch, DirCl.touchH, hy, ↓reduceIte]
-
-/-- **The data directory's `.touch`, as code's claim on it has it now** (the claim's current entries). -/
-def dataDTouch (x : Fs.Ino × DirCl × DataSub × backend.Data) : Option Fs.Node :=
-  x.2.1.touchH.cur !! go!".touch"
 
 /-- `dataLeftHA` across a step of the data directory's claims writing only `.touch`, with no directory there. -/
 theorem dataLeftHA_touchD {jd : Fs.Ino} {cd cd' : DirCl} {ms : DataSub} {n : Nat} {blank : Bool}
@@ -251,16 +238,34 @@ theorem dataFirstFacts (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (J
   subst hxe
   exact ⟨hR, hcl, hlen⟩
 
-/-- **Code's side at `first` with both leftover probe files** (`Fd`'s core): the store, code's side at some row state
-`x` (`dataCodeFx`), and whatever a crashed first start left at the data directory's `.touch` (`dataDTouch`) and at
-`member/.touch` (`dataMTouch`), whole. -/
+/-- **Code's side at `first`** (`Fd`'s core, `dataCodeF`'s first arm): the store and code's side at some row state `x`
+(`dataCodeFx`) with what it carries besides (`dataCodeFxE`: the first open's token and saved predicates, the leftover
+probe files of the data directory and of `member`). -/
 def btfFdX (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x ∗
-    WalFs.tmpEnt (dataDTouch x) ∗ WalFs.tmpEnt (dataMTouch x))
+    dataCodeFxE cl g x)
+
+/-- `btfFdX` is the store beside `dataCodeF`'s first arm. -/
+theorem btfFdX_intro (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
+    isDataStore c cl g γt ∗ (∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x ∗ dataCodeFxE cl g x) ⊢
+      btfFdX c cl g γt d := by
+  unfold btfFdX; exact .rfl
+
+/-- **The first open's token and saved predicates** (`dataCodeFxE`'s first three), which the touches pass on to the
+open (`hOpen`). -/
+def dataOpenTok (cl : DataCl GF) (g : DataG) : IProp GF :=
+  iprop(token g.γfo ∗
+    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
+    savedPredOwn g.γfout DFrac.discard cl.Out)
+
+theorem dataMTouch_sub (x : Fs.Ino × DirCl × DataSub × backend.Data) : dataMTouch x = dataSubTouch x.2.2.1 := by
+  obtain ⟨_, _, ms, _⟩ := x
+  rcases ms with _ | ⟨jm, cm, ss⟩ <;> rfl
 
 /-- **hTD** (`bootFirstG.touchD.law`) from `fileutil.TouchDirAll.spec` at `.dir jd`: the data directory exists (code's
-path to it), its probe runs under the store's lend of its claim on `.touch` (`dataProbeLendD`), and after it code's side
-is at the row state with that claim's new history, the probe's leftover (`.touch` absent on success) given back. -/
+path to it), its probe runs under the store's lend of its claim on `.touch` (`dataProbeLendD`), the leftover read at
+the claim's current entries (its coherence), and after it code's side is at the row state with that claim's new
+history, the probe's leftover (`.touch` absent on success) given back. -/
 theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (Fa : IProp GF) (hFa : Fa ⊢ Fa ∗ Fs.osInv ∗ Fs.osAboveInv) (hdd : c.dd = cfg.DataDir') :
@@ -270,7 +275,7 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   ihave HFa := hFa $$ HFa
   icases HFa with ⟨HFa, #Hos, #Hab⟩
   iunfold btfFdX at HF
-  icases HF with ⟨#Hs, %x, Hc, HtD, HtM⟩
+  icases HF with ⟨#Hs, %x, Hc, HE⟩
   ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
   obtain ⟨jx, cd, ms, Dd⟩ := x
   iunfold dataCodeFx at Hc
@@ -278,9 +283,10 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   obtain ⟨hjs, hjd⟩ := hx
   dsimp only at hjd
   subst jx
+  iunfold dataCodeFxE at HE
+  icases HE with ⟨Hfo, #Hfic, #Hfout, HtD, HtM⟩
   iunfold dataRowC at Hrc
   icases Hrc with ⟨Hcd, Hms⟩
-  simp only [dataDTouch]
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   imod dataFirstFacts c cl g γt Jv iv _ $$ Hs Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %hfacts⟩
@@ -291,11 +297,19 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   rw [← hdd]
   have hlen' : c.dd.length < 2 ^ 60 := by omega
   icases (DirCl.own_touch jd _ cd).1 $$ Hcd with ⟨Hn, Hrest⟩
+  -- the leftover at the claim's current entries
+  imod Fs.osNames_histCoh c.R jd cd.touchN _ cd.touchH CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh⟩
+  have hv : cd.val jd (fun _ => True) go!".touch" = cd.touchH.cur !! go!".touch" := by
+    rw [DirCl.val_touch]
+    exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
+  dsimp only
+  rw [hv]
   ihave #HL := dataProbeLendD c cl g γt jd cd ms Dd Jv iv $$ Hs
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
   have hT1 := hT lg c.R c.dd (.dir jd 0) (DFrac.own 1) 1 cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
     (dataLdD g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)
   simp only [TouchAt.ino, TouchAt.base] at hT1
+  iapply wp_ncfupd_post _ _ rfl
   wp_apply hT1 $$ [Hp Hcp Hn Hdr Hvw HtD] as %terr ⟨#Hfe, Hp, Hcp, %h', Hn, HLd, Htd', -, -⟩
   · iframe Hp Hcp Hn HtD
     iframe #
@@ -304,16 +318,26 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     iframe Hdr Hvw
   cases terr with
   | ok e =>
+    iintro Hnc
+    imodintro
+    iframe Hnc
     iapply HΦ
     ileft
     isplitr
     · ipureintro; intro hc; cases hc
     iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
   | nil =>
+    iintro Hnc
+    imod Fs.osNames_histCoh c.R jd cd.touchN _ h' CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh'⟩
+    have hv' : (cd.setTouch h').val jd (fun _ => True) go!".touch" = h'.cur !! go!".touch" := by
+      rw [DirCl.setTouch_val_touch]
+      exact hcoh'.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
     iunfold dataLdD at HLd
     icases HLd with ⟨Hdr, Hvw⟩
     ihave Hcd := (DirCl.own_setTouch jd _ cd h').2 $$ [Hn Hrest]
     · iframe Hn Hrest
+    imodintro
+    iframe Hnc
     iapply HΦ
     iright
     isplitr
@@ -333,24 +357,38 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
       iunfold dataRowC
       dsimp only
       iframe Hcd Hms
-    simp only [dataDTouch, dirCl_touchH_setTouch, dataMTouch]
-    iframe Htd' HtM
+    iunfold dataCodeFxE
+    dsimp only
+    rw [hv']
+    iframe Hfo Hfic Hfout Htd' HtM
 
-/-- **hTM** (`bootFirstG.touchM.law`) on `btfFdX`: `dataTouchM_holds`, the data directory's leftover dropped. -/
+/-- **hTM** (`bootFirstG.touchM.law`) on `btfFdX`: `dataTouchM_holds`, the data directory's leftover dropped, the first
+open's token and saved predicates passed on beside the snapshot's input. -/
 theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (Fa : IProp GF) (hFa : Fa ⊢ Fa ∗ Fs.osInv ∗ Fs.osAboveInv) (hdd : c.dd = cfg.DataDir') :
-    bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdX c cl g γt d) Fa (dataFsnM c cl g γt d) := by
+    bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdX c cl g γt d) Fa
+      iprop(dataFsnM c cl g γt d ∗ dataOpenTok cl g) := by
   intro lg
   iintro %Φ ⟨#Hpkg, #Hlg, HFa, HF⟩ HΦ
   iunfold btfFdX at HF
-  icases HF with ⟨#Hs, %x, Hc, -, HtM⟩
+  icases HF with ⟨#Hs, %x, Hc, HE⟩
+  iunfold dataCodeFxE at HE
+  icases HE with ⟨Hfo, #Hfic, #Hfout, -, HtM⟩
   wp_apply (dataTouchM_holds hT cfg c cl g γt d Fa hFa hdd lg) $$ [HFa Hc HtM] as %err Hq
   · iframe HFa Hs Hlg
     iexists x
+    rw [dataMTouch_sub]
     iframe Hc HtM
   iapply HΦ
-  iexact Hq
+  icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hw, Hsn⟩)
+  · ileft; iframe Hf; ipureintro; exact Hne
+  · iright
+    iframe Hw Hsn
+    isplitr
+    · ipureintro; exact Heq
+    iunfold dataOpenTok
+    iframe Hfo Hfic Hfout
 
 /-- `touchD.law` along an equivalence of its resource. -/
 theorem bootFirstG.touchD.iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F1 : IProp GF)
@@ -411,8 +449,8 @@ theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P :
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hFd : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
       iprop(Fs.osInv ∗ Fs.osAboveInv ∗ btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFsn : ∀ cfg dc cl g γt d, dataFsnM dc cl g γt d ∗ Fs.osInv ∗ Fs.osAboveInv ∗ E cfg dc cl g γt d ⊢
-      P.Fsn cfg dc cl g γt d) :
+    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ Fs.osInv ∗ Fs.osAboveInv ∗
+      E cfg dc cl g γt d ⊢ P.Fsn cfg dc cl g γt d) :
     ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd cfg dc cl g γt d) (compLeftAK a dc.dd)
         ((btfDataC P).Fsn cfg dc cl g γt d) := by
@@ -420,7 +458,8 @@ theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P :
   simp only [btfDataC, hFd]
   refine bootFirstG.touchM.conseq cfg _
     iprop((compLeftAK a dc.dd ∗ Fs.osInv ∗ Fs.osAboveInv ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) _
-    iprop(compLeftAK a dc.dd ∗ Fs.osInv ∗ Fs.osAboveInv ∗ E cfg dc cl g γt d) _ (dataFsnM dc cl g γt d) ?_ ?_
+    iprop(compLeftAK a dc.dd ∗ Fs.osInv ∗ Fs.osAboveInv ∗ E cfg dc cl g γt d) _
+    iprop(dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ?_ ?_
     (btfTouchM_holds hT cfg dc cl g γt d _ ?_ hdd)
   · iintro ⟨Ha, Ho, Hb, HF, HE⟩
     iframe Ha Ho Hb HF HE

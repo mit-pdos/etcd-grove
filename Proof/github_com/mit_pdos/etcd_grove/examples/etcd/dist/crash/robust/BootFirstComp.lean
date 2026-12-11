@@ -97,7 +97,7 @@ structure BtFData.ok (S : BtFData GF) : Prop where
   hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
     ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
-      isDataStore dc cl g γt -∗ dataCodeF dc g d ==∗ S.Fd cfg dc cl g γt d
+      isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ S.Fd cfg dc cl g γt d
   hTD : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
     bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd cfg dc cl g γt d)
   hTM : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
@@ -391,7 +391,7 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
           (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
             iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
-          dataCodeF dc g d) ∗ isDataStore dc cl g γt ∗
+          dataCodeF dc cl g d) ∗ isDataStore dc cl g γt ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         -- (#92 7607355847) the caller's link and row
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
