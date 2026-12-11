@@ -91,6 +91,11 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `backendU γd bk Lk Ir`: the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
   `bootstrapBackend`, at the link `Lk` and row `Ir` its open allocated the consistent index's and the commit
   invariants at (batch 3 item 8, G2's F-Lk: G2's `serverRows` must say at which link/row the backend's rows are);
+* `backendHoU γd bk Lk Ir`: the open backend's handover part (data helper's D3 finding, lead 2026-12-11; the WAL's
+  `walHandleHoU` precedent): G2's `dataU.serverRows.law` consumes `backendU` and returns this, handing the backend's
+  open token `bOpen γB 1` to `NewServer`'s core (its reader pool, its error paths' `Close`, the built rows); it keeps
+  the store's view and crash pieces, not `bOpen`, and `ImgR.dataHandover.spec` takes it at `Start`. `backendClose` and
+  `Finalize` stay on `backendU` (which holds `bOpen`): they run before `NewServer`'s core, as in Go;
 * `snapU γd ss`: the snapshotter `ss` over the member's `snap` directory, after `bootstrapSnapshot`;
 * `finU γd bk be Lk Ir`: what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend `bk` at its real backend `be`:
   the membership buckets it created (`members`, `members_removed`, `cluster`; `MustCreateBackendBuckets`,
@@ -105,6 +110,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
   backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
+  backendHoU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
   openCertU : GName → IProp GF
