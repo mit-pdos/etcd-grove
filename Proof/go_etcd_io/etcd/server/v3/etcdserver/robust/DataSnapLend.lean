@@ -773,6 +773,43 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
     ihave H := dataProbeLendS c cl g γt jd cd jm h2 Dd Jv iv J $$ Hs
     iexact H
 
+/-! ### The return (`bootstrapSnapshot`'s, hSS): the pin set and registered -/
+
+/-- (window, the return) **The snapshot directory's pin set at `γk` and registered** (the handles' registry `dataHB`'s
+`pinSlot`): the registry's unset half (its set arm refuted by the body's unset half) and the body's go to the take
+(`compX_takeSnapMapG`, the caller's: it sets the pin and gives the snapshot map), the map to the invariant's
+allocation at `γk` (`snapDir_initK`, the caller's), whose handle the registry keeps. -/
+theorem dataPinReg (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) (E : CoPset) (hE : ↑dataHN ⊆ E)
+    (Q : IProp GF) :
+    ⊢ inv dataHN (dataHB c cl g) -∗ dataPinNone GName g.γps -∗
+      (dataPinNone GName g.γps -∗ dataPinNone GName g.γps ={E \ ↑dataHN}=∗
+        dataPin g.γps γk ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) -∗
+      (ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ={E \ ↑dataHN}=∗ snapHandle c cl g γk ∗ Q) ={E}=∗
+      dataPin g.γps γk ∗ Q := by
+  iintro #Hinv Hn Htake Hinit
+  imod inv_acc hE $$ Hinv with ⟨Hb, Hcl⟩
+  iunfold dataHB at Hb
+  icases Hb with ⟨Hps, Hr1, Hr2⟩
+  iunfold pinSlot at Hps
+  icases Hps with (>Hn2 | Hx)
+  · imod Htake $$ Hn Hn2 with ⟨#Hp, Ha⟩
+    imod Hinit $$ Ha with ⟨#Hh, HQ⟩
+    imod Hcl $$ [Hr1 Hr2] with -
+    · inext
+      iunfold dataHB
+      iframe Hr1 Hr2
+      iunfold pinSlot
+      iright
+      iexists γk
+      iframe Hp Hh
+    imodintro
+    iframe Hp HQ
+  · imod later_exists_except0 $$ Hx with ⟨%x, Hx⟩
+    icases Hx with ⟨>Hp, -⟩
+    unfold dataPin dataPinNone
+    icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hn with %hh
+    cases hh
+
 end iris
 
 end Robust

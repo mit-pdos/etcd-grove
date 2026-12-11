@@ -804,6 +804,48 @@ theorem snapDir_init (sd : GoString)
   iunfold snapDirOpen
   iexact Hop
 
+
+/-- (route (A), hSS's return, #92) **`snapDir_init` at a given crash token's name `γk`**: the token allocated (and
+the snapshot directory's pin set at it, `compX_takeSnapMapG`) before the invariant, so that the data store's registry
+names the invariant by its pin (`snapHandle … γk`). The open handle's parts at `γk`. -/
+theorem snapDir_initK (sd : GoString)
+    (γd γk : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (E : CoPset) :
+    ⊢ snap.snapDirOwn (snap.snapDBPath sd) -∗ snapFreeAll (snap.snapDBPath sd) -∗
+      ghostMapAuth γd 1 (∅ : GMap w64 Unit) ={E}=∗
+      ∃ γl γh : GName, inv snapDirN (snapDirInvK sd γd γk γl γh img Rm) ∗ snapDirOpen γl := by
+  iintro Ho Hfree Ha
+  iunfold snap.snapDirOwn at Ho
+  icases Ho with ⟨%J, %h, Ho⟩
+  imod dghostVar_alloc (GF := GF) () with ⟨%γl, Hl⟩
+  imod dghostVar_persist γl 1 () $$ Hl with #Hop
+  imod ghostVar_alloc (GF := GF) ((J, h) : Fs.Ino × Fs.NamesH) with ⟨%γh, -⟩
+  imod (inv_alloc snapDirN E (snapDirInvK sd γd γk γl γh img Rm)) $$ [Ho Ha Hfree] with #Hi
+  · iunfold snapDirInvK
+    isplitl [Ho]
+    · iexists J, h
+      iframe Ho
+      iright
+      iunfold snapDirOpen
+      iexact Hop
+    ileft
+    iunfold snapDirBody
+    iunfold snapFreeAll at Hfree
+    icases Hfree with ⟨%F, %hF, HF⟩
+    iexists (∅ : GMap w64 backend.Data), (∅ : GMap w64 Unit), F
+    iframe Ha HF
+    isplitr
+    · ipureintro; intro i; simp only [GMap.lookup_empty]; exact ⟨fun _ => by simp, fun _ => hF i⟩
+    isplitr
+    · iapply BigSepM.bigSepM_empty.2; itrivial
+    isplitr
+    · imodintro; iintro %i %h; exact absurd (GMap.lookup_empty i) h
+    · imodintro; iintro %i %h; exact absurd (GMap.lookup_empty i) h.1
+  imodintro
+  iexists γl, γh
+  iframe Hi
+  iunfold snapDirOpen
+  iexact Hop
+
 /-- **The snapshot's file taken from the directory, sealed** (wal-link L2, T1, decided by
 etcd-grove-03, 2026-11-17; until then `SnapRO.snapDir_take`, which handed out `fileHolds` and the
 raised counter: `notes/axiom-review/releasesnapdbs.md`; since the merge of lean's S5, 2026-11-19, the
