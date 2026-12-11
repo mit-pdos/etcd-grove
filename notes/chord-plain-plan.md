@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State: phase 0 done (Go: the fork's fixes, the workload, the findings); stopped for Q1-Q4
+## State: phase 0 done (Go: the fork's fixes, the workload, the findings); Q1-Q4 decided (§5); phase 1 in progress
 
 No Lean yet. Done on the branch:
 
@@ -43,7 +43,7 @@ answer names real vnodes of the deployment, at most as many as asked for.
 - That the list is in ring order without repeats. That is false of go-chord under churn: in
   `TestStress` with churn, 254 of 875 answers were out of order or repeated a vnode
   (`nonissues/go-chord-lookup-repeats-vnodes.md`). The user's choice of 2026-12-11 named order as part
-  of the check; this is the evidence for dropping it (Q4).
+  of the check; on this evidence it was dropped (Q4, §5).
 
 Measured (`TestStress`, 5 nodes in one process over loopback, `-race`), after the fixes:
 - 20 s without churn: 9474 lookups, all answered, all in order, no race;
@@ -55,8 +55,8 @@ Before the fixes, every run crashed in under a second.
 
 `chord_robust.spec`: for every deployment `d`, local states `σ` and `threads`,
 `Robustness.Robust crashing stable (…) g threads remoteStepBound`. The machines are the nodes, `σ i`
-running `chordnet.initialize'` and then `Node(deploymentLit d, i)`. There are no premises. Which
-machines may crash is Q3.
+running `chordnet.initialize'` and then `Node(deploymentLit d, i)`. There are no premises. Every
+node machine may crash and restart (Q3, §5): `crashing` is all of them, `stable` none.
 
 ## 3. Findings and the fork's fixes
 
@@ -92,25 +92,18 @@ go-chord imports `bytes`, `crypto/sha1`, `encoding/binary`, `encoding/gob`, `err
 - **`fmt.Sprintf("%x", id)`** (the vnode map keys) and `fmt.Errorf`: check `fmt`'s specs; `log.Printf`.
 - **`sort.Sort`** over the ring's vnodes (`Ring` implements `sort.Interface`).
 
-## 5. Questions for the user (the hard stop)
+## 5. Decisions (the user, 2026-12-11: "go with your recommendations on all four")
 
-- **Q1, the wire format.** (a) Recommended: the fork replaces gob in `TCPTransport` with an explicit
-  binary codec for the eight message types: the same requests, replies and connection pooling. Error
-  replies travel as strings, which also fixes the dropped-error non-issue. The proof then needs no gob
-  axiom. Its cost is one more behaviour change in the fork, tested against the real transport.
-  (b) Keep gob and axiomatize the stream encoder and decoder at these types (`SwiftPaxos/`'s route,
-  harder here).
-- **Q2, `math/big`.** (a) Recommended: the fork computes `powerOffset` and `distance` on 20-byte arrays
-  (add with carry, subtract with borrow, compare), with a differential Go test against `math/big`.
-  (b) Prove or axiomatize the `math/big` functions used.
-- **Q3, crashes.** (a) Recommended: the node machines may crash and restart (`Robust`'s `crashing`
-  list). A restarted node rejoins with the same ids while the others still hold its old vnodes, which
-  is exactly churn. Crash robustness over the net extension alone exists: `echo_crash_robust` and the
-  other `examples/net` crash theorems (`Net/Proof/.../examples/net/*/TopLevelRobustness.lean`).
-  (b) No crashes: churn only by `Leave` and rejoin, as now.
-- **Q4, the check.** Confirm dropping order and distinctness from `LookupOk` (§1), or fix
-  `notifySuccessor` in the fork and keep them; the latter changes go-chord's protocol behaviour, and
-  the stress test would have to show it holds.
+- **Q1, the wire format: an explicit binary codec.** The fork replaces gob in `TCPTransport` with a
+  hand-written codec for the eight message types (same requests, replies and connection pooling);
+  error replies travel as strings, which also fixes the dropped-error non-issue. No gob axiom.
+- **Q2, `math/big`: 20-byte arithmetic.** The fork computes `powerOffset` and `distance` on byte
+  arrays (add with carry, subtract with borrow, compare), with a differential Go test against
+  `math/big`.
+- **Q3, crashes: node machines crash and restart** (`Robust`'s `crashing` list); a restarted node
+  rejoins with the same ids.
+- **Q4, the check: order and distinctness dropped.** `LookupOk` checks only length, no nil, and that
+  each vnode is a deployment vnode (§1); go-chord's protocol is left as it is.
 
 ## 6. Phases
 
