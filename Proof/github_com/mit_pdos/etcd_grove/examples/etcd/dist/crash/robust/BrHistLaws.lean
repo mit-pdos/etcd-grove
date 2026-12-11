@@ -172,6 +172,28 @@ theorem walNoDangling_catchUpRes {σ : StorContents} {Hs : WalHist} {ci t rt : w
       rw [hl.1]; exact Nat.le_refl _
     · simp at hl
 
+open Iris.Std Fs WalFs in
+/-- (bootfix r6) **The restart slot's namespace rows read as masks** (`bootRestartS`'s pure pre: the slot inside the
+WAL ops' mask beside the store's, disjoint from `brHN` and raft's cluster namespace): the store's lens's
+`walStoreN ⊆ ⊤ \ Ns`, and `brSlotAcc_walHistLaws`' `hClu`, `hBN`, `hsub`. -/
+theorem brNs_masks {Ns : Namespace} (h1 : (↑Ns : CoPset) ⊆ walAuMask \ ↑walStoreN)
+    (h2 : (↑Ns : CoPset) ## ↑brHN) (h3 : (↑Ns : CoPset) ## ↑srvClusterN) :
+    (↑walStoreN : CoPset) ⊆ ⊤ \ ↑Ns ∧ (↑srvClusterN : CoPset) ⊆ ⊤ \ ↑Ns ∧ (↑brHN : CoPset) ⊆ ⊤ \ ↑Ns ∧
+      (↑brHN : CoPset) ⊆ walAuMask := by
+  have e1 : (↑brHN : CoPset) ## ↑osN := ndot_ne_disjoint nroot (by decide)
+  have e2 : (↑brHN : CoPset) ## ↑osShN := ndot_ne_disjoint nroot (by decide)
+  have e3 : (↑brHN : CoPset) ## ↑walN := ndot_ne_disjoint nroot (by decide)
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro p hp
+    exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => (LawfulSet.mem_diff.1 (h1 p hn)).2 hp⟩
+  · intro p hp
+    exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h3 p ⟨hn, hp⟩⟩
+  · intro p hp
+    exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h2 p ⟨hn, hp⟩⟩
+  · intro p hp
+    exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
+      ⟨CoPset.mem_full, fun hn => e1 p ⟨hp, hn⟩⟩, fun hn => e2 p ⟨hp, hn⟩⟩, fun hn => e3 p ⟨hp, hn⟩⟩
+
 end pure
 
 section iprop
@@ -453,6 +475,14 @@ include walpb_sem raftpb_sem
 def brQa (cl : Cluster) (σ : StorContents) (Br : BrSt → IProp GF) (h : WalH GF) (Hs : WalHist) : IProp GF :=
   iprop(∃ (γH : GName) (m0 : Nat) (S : RaftState) (γtk : GName), Br (.opened γH) ∗ brHView γH Hs m0 ∗
     brHInv cl S h γH γtk ∗ brSView cl S ∗ (wal.crashImageR cl S σ ∨ ⌜walRead Hs ≠ some σ⌝))
+
+/-- (bootfix r6) **Code's witness extra at the restart's first open, at the dist instance** (`walRWB`'s `Pl` in
+`bootRestartS.kept_holds`/`recover_holds`): the stage `.closed` with its credit, and the history holder's laws at
+`brQa` (`brSlotAcc_walHistLaws`). -/
+abbrev brPl (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γhw γhw2 : GName) (Ho : WalHist) (σ : StorContents)
+    (i t : w64) (D : backend.Data) (Br : BrSt → IProp GF) : IProp GF :=
+  iprop(iprop(Br .closed ∗ £ 1) ∗
+    walHistLaws Ns a γhw γhw2 Ho cl σ i t D iprop(Br .closed ∗ £ 1) (fun Hs => Br (.shut Hs)) (brQa cl σ Br))
 
 /-- (#92 (C) route (ii), bootfix r5) **The run's keep slot and the record tie are the history holder** (the file
 header): `walHistLaws` at `Pc := Br .closed ∗ £ 1`, `Pshut := Br ∘ .shut`, `Qa := brQa`. The boot read `σ` of the

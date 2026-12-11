@@ -32877,7 +32877,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Change:** the law gains a binder `(Pl : IProp GF)` and is stated at `walRWB γw γk γhw γhw2 Pl` in place of
   `walRWQ γw γk γhw γhw2`; `backend_of` passes `Pl` to `backend_ofS`. Polarity: stronger law (any `Pl`), proved by
   `backend_of` from the same callee laws; no axiom names it.
-- **Decision:** posted by the lead (#92 7618419997), awaiting ack.
+- **Decision:** posted by the lead (#92 7618419997); acked (#92 7618560060).
 ### 2026-12-11 #92 n4b (route (c)): the comp-level source of `walDanglingValid … o.Hs` (branch `robust-n4b-dangle/2026-12-11`)
 - **Spec:** `compDiskI` (CompRealize), `walBootR.law`, `memBootR.law`, `compK`'s `.crashed` dir (RestartComp),
   arm (i)'s tie in `compSrvCrash.law`/`compSrvBorn.law`/S0's `s0Arms`, `compCrashLent.law` (CompLaws).
