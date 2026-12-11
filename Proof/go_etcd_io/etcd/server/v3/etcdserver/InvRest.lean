@@ -419,6 +419,17 @@ theorem restModelAt_full [GooseExts] (c0 : w64) (b : List EntryM) (k : Nat) (L :
     (h : b.length ≤ k) : restModelAt c0 b k L = restModel c0 b L := by
   rw [restModelAt_eq_take, List.take_of_length_le h]
 
+/-- (F12 (A3)) **At an index at or past the boot log, the applied prefix is the whole boot log** (`k = min i bootLen`):
+`restModelAt` at it is `restModel`. -/
+theorem restModelAt_min_full [GooseExts] (c0 : w64) (b : List EntryM) (n : Nat) (L : List EntryModel)
+    (h : b.length ≤ n) : restModelAt c0 b (min n b.length) L = restModel c0 b L :=
+  restModelAt_full c0 b _ L (by rw [Nat.min_eq_right h]; exact Nat.le_refl _)
+
+/-- (F12 (A3)) A list as long as the boot log, taken at `min n bootLen` past the boot log, is whole. -/
+theorem take_min_full {α : Type _} (l : List α) (n m : Nat) (hl : l.length = m) (h : m ≤ n) :
+    l.take (min n m) = l := by
+  rw [Nat.min_eq_right h]; exact List.take_of_length_le (by omega)
+
 /-- A conf change's effect on the buckets is a function of the buckets (`ccValidOn` reads only them). -/
 theorem ccRest_bk_congr [GooseExts] (v3 : Bool) (cc : ConfChangeM) (r1 r2 : apply.RestM)
     (h : r1.bk = r2.bk) : (ccRest v3 cc r1).bk = (ccRest v3 cc r2).bk := by

@@ -36411,6 +36411,34 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
 - **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
   early").
+
+### 2026-12-10 #84 F12 (A1)(A3)(A4')(A7) (zeldovich-proving-2): the restart contracts claim a static cluster at an image inside the bootstrap batch (branch `robust-f12-a14/2026-12-10`)
+- **Spec:** the crash contract's kept case `bootstrapCrashContract.kept` (`Proof/.../etcdserver/InvCrashImage.lean`) and
+  its copies (`bootstrapCrashContractK.kept`, `CrashContractK.lean`; `bootRestartS.kept`, `robust/BootRestartComp.lean`;
+  `BootRestartG`'s `Hpure`; `bootstrap.specRestartBranchAt`, `Spec/.../bootstrapRestartBranch.lean`); the restart's
+  post `bootOkRK` (`InvRestart.lean`: `Hmembers`, `Hmem`), hence `bootOkR`, the post of the graceful contract and of the
+  axiom `bootstrap.wp_proofRestart`; `restart_clusterImageOk` (`ClusterImageRest.lean`). SpecPlan: none.
+- **Defect:** AR-11's premise `γ.cl.bootLen ≤ uint.nat i` leaves every image inside the bootstrap batch (`i < bootLen`,
+  CS-26) uncovered, though Go restarts from it: `Finalize`'s `cl.Recover` loads the `members` bucket, the first `i`
+  boot entries' members, and raft re-delivers the rest of the batch. `bootOkRK` states the members and `Members()` as
+  the whole boot set, false of Go there. `restart_clusterImageOk` asks `bootLen ≤ |A|` though a shorter committed log
+  is the boot log's prefix, whose bucket is an image of the prefix's members.
+- **Evidence:** design `/shared/tmp/ps2/f12/item4/A-texts.md` §§2-5; Go: `nonissues/etcd-restart-from-interior-boot-data.md`,
+  the index-0 nonissue and the local-member-last one (F-1's test).
+- **Change (before → after):** with `k := min (uint.nat i) γ.boot.length`: (A1) the kept case (and its copies) drops
+  `γ.cl.bootLen ≤ uint.nat i`, and its peer-URL, voter and image rows are over `(restModelAt (W64 0) γ.boot k L).mem`
+  (against `memBoot (γ.boot.take k)`), the image's buckets staying `restModel`'s (`.bk`); the graceful copies
+  (`bootstrapRestartContract`, `bootstrapAtR`, `srvDiskImageAt`, `NewServerR`'s, `kept_of_core`) and the `.snap.db` case
+  (G12b) keep `bootLen ≤ i`. (A3) `bootOkRK`'s `Hmembers` returns the ids `ps.take k` and `Hmem` is
+  `clusterMem bc.cl' (restModelAt (W64 0) γ.boot k L).mem`: equal to today's at `bootLen ≤ i` (`restModelAt_full`,
+  `ps.length = boot.length`), so the axiom `bootstrap.wp_proofRestart`'s row moves with its claim unchanged. (A4')
+  `restart_clusterImageOk` drops `hboot` and concludes at `restModelAt (W64 0) boot (min |A| bootLen) A`'s members
+  (fewer premises). (A7) the restart branch is proved at the window; `NewServer.specCase` changes only through
+  `MemberDir.bootContract`'s crash contract (stronger: fewer premises), discharged in the same batch by
+  `wp_bootstrapCrashContract`. F-1 (ii) (`rcLocalIn` present-or-boot-pending, B9 dropped) is a separate entry;
+  F-2: `k0` a predicate parameter of (A5), `k0 = min (post index) bootLen` after a `.snap.db` recovery (`bootLen`).
+- **Decision:** approved, coordinator-E #84 7579347796 (design), 7584761922 (F-1 (ii), F-2 (a)); Upamanyu #84
+  7593617885 item 4 (F-1).
 ### 2026-12-10 #84 F12 F-1 (zeldovich-proving-2): the cluster's lock invariant assumes the local member present at a restart inside the bootstrap batch (branch `robust-f12-f1/2026-12-10`)
 - **Spec:** `membership.rcLocalIn`/`rcLockInv` and `membership.rcStatic` (`Proof/.../etcdserver/api/membership/Defs.lean`);
   `bootstrappedCluster.Finalize.spec`'s restart premise B9 (`Spec/.../etcdserver/bootstrappedCluster__Finalize.lean`) and

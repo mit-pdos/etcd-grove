@@ -487,19 +487,20 @@ theorem syncLay_any {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {jr
       L.cuts = lay.cuts ∧ L.wr = lay.wr ∧ L.pg = lay.pg ∧ TailZeros L ∧
       TailBound C Mr { d with m := d.H.length } L ∧
       WalsOk C Mr R jr (walSyncS s dir d) (<[dir := L]> Ls) cl n ∧
-      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧ L.tgt = lay.tgt := by
+      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧ L.tgt = lay.tgt ∧
+      L.pre = lay.pre := by
   have hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n :=
     (crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))
   by_cases hex : SegExact g0
   · exact ⟨syncLay lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl, hZ, tailBound_sync habs hs htail,
       walsOk_sync hC hW hd hl hs htail hZ hzf hex hok,
-      dirKeysOk_sync hC hW hd hl hs htail hZ hzf hex hK, rfl⟩
+      dirKeysOk_sync hC hW hd hl hs htail hZ hzf hex hK, rfl, rfl⟩
   · have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
     have hwz := habs.winZero g0 hg0 hex hZ
     exact ⟨syncLayW lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl, tailZeros_syncW hZ,
       tailBound_syncW habs hs htail,
       walsOk_syncW hC hW hd hl hs htail (Or.inl hZ) hzf hex hwz hok,
-      dirKeysOk_syncW hC hW hd hl hs htail (Or.inl hZ) hzf hex hwz hK, rfl⟩
+      dirKeysOk_syncW hC hW hd hl hs htail (Or.inl hZ) hzf hex hwz hK, rfl, rfl⟩
 
 end syncw
 

@@ -81,12 +81,16 @@ def walCrashCl (W W' : WalGS GF) (s s' : AbsDiskState) : IProp GF :=
 /-- (TORN step 6) **The crash's pre-crash histories**: the old generation's pre-crash histories' authority `P`,
 frozen at the crash, tied to its layouts `Lo` (`PreTie`), and the new generation's element for every WAL that survived
 the crash: the old layout's `pre` (a crash while nothing was appended to its last segment, or to the alternative of a
-pending cut, which has the same `pre`: `AltOk`) or the old history (`crashPre`, `walCrash_pure`). -/
+pending cut, which has the same `pre`: `AltOk`) or the old history (`crashPre`, `walCrash_pure`).
+(#92 D22, (A'), 2026-12-10) The element is stated in what the old generation's clients can know: the old history,
+`[]`, or the old generation's own element (`PreTie`'s second part: a layout's `pre` is `[]` or recorded in `P`), so
+that a client carries a fact of the pre-crash history across crashes (`walPreH_crash`). Was `H0 = lay.pre ∨ H0 = dd.H`,
+which an old generation's client cannot relate to anything it holds. -/
 def walCrashPre (W W' : WalGS GF) (s s' : AbsDiskState) : IProp GF :=
   iprop(∃ (P : GMap GoString (List (WalOpG WalEnt))) (Lo : GMap GoString WalLay), walPreAuth (W := W) P ∗
     ⌜PreTie P Lo ∧ ∀ d, (s.wal !! d).isSome = (Lo !! d).isSome⌝ ∗
-    □ (∀ d dd lay, ⌜s.wal !! d = some dd ∧ Lo !! d = some lay ∧ (s'.wal !! d).isSome⌝ -∗
-      ∃ H0, walPreH (W := W') d H0 ∗ ⌜H0 = lay.pre ∨ H0 = dd.H⌝))
+    □ (∀ d dd, ⌜s.wal !! d = some dd ∧ (s'.wal !! d).isSome⌝ -∗
+      ∃ H0, walPreH (W := W') d H0 ∗ (⌜H0 = dd.H ∨ H0 = []⌝ ∨ walPreH (W := W) d H0)))
 
 /-- Every element of the pre-crash histories' authority, persistently. -/
 theorem walPreAuth_elems (P : GMap GoString (List (WalOpG WalEnt))) :
@@ -341,6 +345,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   icases Htl with ⟨%-, -, %-, %-, -, %-, -, %-, %-, Htr, Hpr, -⟩
   iunfold walPreRes at Hpr
   icases Hpr with ⟨%Po, Hpa, %hPo⟩
+  icases walPreAuth_elems (W := W) _ $$ Hpa with ⟨Hpa, #HoE⟩
   iunfold walTornRes at Htr
   icases Htr with ⟨%Tc, %Hc, %Cc, %-, Htc, %htc⟩
   have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2.2.1 d hd
@@ -512,14 +517,19 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
       | some dd =>
         obtain ⟨lay, -, -, hl, -⟩ := Hok.1 d dd hd
         rw [hl]; rfl
-    iintro !> %d %dd %lay %hdl
-    obtain ⟨hd, hl, hs'⟩ := hdl
+    iintro !> %d %dd %hdl
+    obtain ⟨hd, hs'⟩ := hdl
+    obtain ⟨lay, -, -, hl, -⟩ := Hok.1 d dd hd
     obtain ⟨d2, hd2⟩ : ∃ d2, s'.wal !! d = some d2 := Option.isSome_iff_exists.1 hs'
     obtain ⟨lay', -, hl', -⟩ := hstart.1 d d2 hd2
     iexists lay'.pre
-    isplitl
+    isplitr
     · iapply HpE; ipureintro; rw [GMap.lookup_fmap, hl']; rfl
-    · ipureintro; exact hPreL d dd lay lay' hd hl hl'
+    rcases hPreL d dd lay lay' hd hl hl' with hp | hp
+    · rcases (hPo d lay hl).2 with h0 | h0
+      · ileft; ipureintro; right; rw [hp, h0]
+      · iright; rw [hp]; iapply HoE; ipureintro; exact h0
+    · ileft; ipureintro; left; exact hp
   isplitr
   · ipureintro
     refine ⟨hWR', by rw [raiseM_area, harea', Har], fun dd hdd => Han.2 dd ?_,
@@ -537,7 +547,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   · iexists _; iframe Hta'; ipureintro; exact hCb
   isplitl [Hpre']
   · unfold walPreRes; iexists _; iframe Hpre'; ipureintro
-    intro d lay hl _; rw [GMap.lookup_fmap, hl]; rfl
+    intro d lay hl; rw [GMap.lookup_fmap, hl]; exact ⟨fun _ => rfl, Or.inr rfl⟩
   ipureintro
   refine ⟨by rw [raiseM_area, harea', Har], hsegN.filter _, fun i hi hn => hsome i (List.mem_filter.1 hi).1 hn,
     hnd', walsStart_raise hstart, fun dir lay hl g hg => ?_⟩
@@ -1448,6 +1458,46 @@ theorem walNamed_crash_keep (dir : GoString) (i : Nat) (d : WalDur) :
   isplitl [HM HI]
   · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
   iexists raiseM s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, by exact hnamed⟩
+
+/-- (#92 D22, (A') part 2, 2026-12-10) **The new generation's pre-crash history of a named WAL**: the WAL in `dir`
+at incarnation `i`, named, survives the crash (`walNamed_crash_keep`), and the new generation's element `walPreH` for
+`dir` (which `ValidSnapshotEntries`' torn disjunct names) is the WAL's history at the crash, `[]`, or the old
+generation's element (`walCrashPre`). The crash view and the old WAL are given back. -/
+theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
+      walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗
+      ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0) := by
+  unfold walCrashWal walCrashPre walDiskAtI walDirIsI walNamed
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl, ⟨%P, %Lo, Hpa, %hP, #Hbox⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
+    ⟨%q, %Iq, #Hq, %Hdq⟩
+  icases walOwn_agree (W := W) s M $$ HG HM with %HMs
+  icases walGhost_inc (W := W) s Iv $$ HG HI with ⟨HG, HI⟩
+  icases walPastI_ghost_le (W := W) s Iv (q, Iq) $$ HG Hq with %Hlq
+  subst hi
+  obtain ⟨he2, dq, hdq, hnq⟩ := Hdq.cur (p := (q, Iq)) Hlq
+  obtain ⟨d2, h2, -, -, hn2⟩ := Hlq.2.2.2 dir dq hdq he2.symm
+  have hnamed : d2.named = true := hn2 hnq
+  obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
+  rw [hdr] at h2; injection h2 with e; subst e
+  have hs' : (s'.wal !! dir).isSome := by
+    rcases hc.1.2.2.1 dir dr hdr with ⟨hnf, -⟩ | ⟨I, k, -, -, hs'⟩
+    · rw [hnamed] at hnf; cases hnf
+    · rw [hs']; rfl
+  have hds : s.wal !! dir = some dr ∧ (s'.wal !! dir).isSome := ⟨hdr, hs'⟩
+  ihave ⟨%H0, #Hh, Hor⟩ := Hbox $$ %dir %dr %hds
+  ihave HG := walGhostI_ghost (W := W) s Iv $$ HG
+  isplitl [HG HM' HI' HCl Hpa]
+  · iexists s, s'; iframe HG HM' HI' Hp' HCl; isplitr
+    · ipureintro; exact hc
+    iexists P, Lo; iframe Hpa; isplitr
+    · ipureintro; exact hP
+    iexact Hbox
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
+  iexists H0
+  iframe Hh
+  rw [hle.1]
+  iexact Hor
 
 /-- (B4 S20, 2026-12-04) **A named WAL survives a crash**: `walDiskAt_crash_keep` at the synced bound `0`, which
 `walNamed` gives (`0 ≤ d.m`), so the WAL in `dir` is present at the new generation, with an image of its history. -/
