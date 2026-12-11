@@ -577,6 +577,24 @@ def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : Backend
     ((ghostVar g.γfin (1 : Qp).half false ∗ backendRowsU p Lk Ir g bkl i0 γB be false) ∨
       ghostVar g.γfin (1 : Qp).half true))
 
+/-- **The `Close` pieces without the open token** (`bkCloseU` but `bOpen`): what the handover keeps of the record and
+the backend's persistent handles once the server holds the open token (G2's `serverRows` lends it into `Hnew`). -/
+def bkHandleHoU (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t)
+
+/-- **`backendHoU`** (`DataUI`; the data helper's D3 finding, lead 2026-12-11): the open backend's handover part, what
+`dataU.serverRows.law` returns for `ImgR.dataHandover` at `Start`: the store's persistent part, code's half of the view
+at `moved`, the backend file's one-shot shot, `Finalize`'s stage set, and the record and the backend's handles
+(`bkHandleHoU`, the open token gone to the server). -/
+def backendHoU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (bkl : Loc)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
+  iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half true ∗
+    bkHandleHoU bkl γB)
+
 /-- **`finU`** (`DataUI`): what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend at the real backend `be`:
 its rows after `Finalize` (`backendRowsU … true`: the membership buckets created, the cluster tied to `be`), which
 `dataU.serverRows.law` consumes. -/
@@ -604,6 +622,7 @@ def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img
     backendU := backendU c img p
+    backendHoU := backendHoU c img
     snapU := snapU c img
     openCertU := openCertU p.cl lim
     finU := finU p
