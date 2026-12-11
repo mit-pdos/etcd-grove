@@ -507,6 +507,36 @@ theorem snapDirOf_child2 {dd : GoString} (hcl : cleanAbsPath dd) :
     config.snapDirOf dd = child (child dd go!"member") go!"snap" :=
   config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)
 
+/-- An entry of a restricted history is an entry of the history writing one of the names. -/
+theorem restrictS_mem {h : NamesH} {j : Ino} {M : NameSet} {x : Nat} {e : Fs.LogEntry} {E' : Ents}
+    (hx : (x, e, E') ∈ (h.restrict j M).ents) : ∃ E, (x, e, E) ∈ h.ents ∧ ∃ b, M.Mem b ∧ e.op.Writes j b := by
+  classical
+  unfold NamesH.restrict at hx
+  simp only at hx
+  obtain ⟨⟨x', e', E⟩, hm, heq⟩ := List.mem_map.1 hx
+  obtain ⟨hm, hd⟩ := List.mem_filter.1 hm
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, rfl, -⟩ := heq
+  simp only [decide_eq_true_eq] at hd
+  exact ⟨E, hm, hd⟩
+
+/-- (the return) **The returned `db` claim's history ends below the commit bound**, from C1 (a): its entries are the
+directory's writers of `db`, each below `n`. -/
+theorem restrictDb_next {hs : NamesH} {js : Ino} {n : Nat}
+    (hw : ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b → xe.1 < n) :
+    (hs.restrict js (.only [go!"db"])).next ≤ n := by
+  unfold NamesH.next
+  cases hl : (hs.restrict js (.only [go!"db"])).ents.getLast? with
+  | none => simp
+  | some xe =>
+    obtain ⟨x, e, E'⟩ := xe
+    obtain ⟨E, hm, b, hb, hwr⟩ := restrictS_mem (List.mem_of_getLast? hl)
+    have hbd : b = go!"db" := by simpa [NameSet.Mem] using hb
+    subst hbd
+    have := hw (x, e, E) hm go!"db" (by decide) hwr
+    simp only [Option.map_some, Option.getD_some]
+    omega
+
 end pure
 
 section iris
@@ -1569,7 +1599,8 @@ snapshot directory carved, its invariant allocated, the pin set, the map taken b
 `dataHalfKA` (its halves of the two directories' other names, the spine), the snapshotter, the take's output, the pin,
 the snapshot directory's open handle, and its side at the made row: `γa`, the view, the data directory's path and some
 share of its call permission, `γk`'s half, `γdr`'s half, and the backend's rows (`R0`): a durable path to the snapshot
-directory, a share of its call permission and half of the claim on `db`, which names nothing. -/
+directory, a share of its call permission and half of the claim on `db`, which names nothing, its history ending below a
+committed bound (C1 (a), `restrictDb_next`). -/
 theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (x : Ino × DirCl × DataSub × backend.Data) (Qt : IProp GF)
@@ -1590,6 +1621,7 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
         ∃ x' : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x' ∗
           ∃ (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH),
           ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h)) ∧ h.cur !! go!"db" = none⌝ ∗
+          (∃ n : Nat, osCommitLb n ∗ ⌜h.next ≤ n⌝) ∗
           osPathS c.R (config.snapDirOf c.dd) DFrac.discard J ∗
           (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc) ∗
           osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h }} := by
@@ -1755,6 +1787,8 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
     refine ⟨rfl, rfl, ?_⟩
     show restrictN (.only [go!"db"]) hs.cur !! go!"db" = none
     rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), hJdb']
+  isplitr
+  · iexists n; iframe Hlb; ipureintro; exact restrictDb_next hw
   iexists (1 : Qp).half.half; iexact HcS2
 
 end iris
