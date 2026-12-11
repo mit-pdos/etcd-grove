@@ -412,17 +412,9 @@ theorem dataU.touchData_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   icases Hph' with ⟨%γk0, #Hpin, -⟩
   have hlen' : c.dd.length < 2 ^ 60 := by have := hfs.2.1; omega
   rw [← hdd]
-  -- the probe state: the snapshot directory's handle (either stage) and the two leftovers
-  ihave Hsd : dataSnapDirHU c img g ∗ touchLeft hd ∗ touchLeft hm $$ [HT]
-  · iunfold dataFSTouchU at HT
-    iunfold dataSnapDirHU
-    icases HT with (⟨Hpre, Htd, Htm⟩ | ⟨Hinv, %ht⟩)
-    · iframe Htd Htm; ileft; iexact Hpre
-    · isplitl [Hinv]; · iright; iexact Hinv
-      iunfold touchLeft
-      isplitl; · ileft; ipureintro; exact ht.1
-      ileft; ipureintro; exact ht.2
-  icases Hsd with ⟨Hsd, Htd, Htm⟩
+  -- the probe state: the snapshot directory's prefix and the two leftovers
+  iunfold dataFSTouchU at HT
+  icases HT with ⟨Hsd, Htd, Htm⟩
   icases touchLeft_tmpS hd $$ Htd with ⟨-, Htd⟩
   ihave #HL := dataSpineLendDU c img g γd γk0 js hs jm hm jd J0 i0 $$ [Hs Hpin]
   · iframe Hs Hpin
@@ -565,7 +557,7 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLoc
   iunfold isDataStoreU at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
   iunfold dataCodePreU at Hpre
-  icases Hpre with ⟨(⟨%x, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  icases Hpre with ⟨(⟨%x, %hsm, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
   · wp_apply (dataU.touchData_first hT c img cfg hdd g γd x) $$ [Hfx] as %err Her
     · iframe Hz Hs Hfx
     iapply HΦ
@@ -575,7 +567,7 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLoc
       iunfold isDataStoreUD; iexists g
       isplitr; · ipureintro; exact hg
       iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hrm
-      ileft; iexists x'; iframe Hfx'; ipureintro; exact hD
+      ileft; iexists x'; iframe Hfx'; ipureintro; exact ⟨hD.1, hD.2.trans hsm⟩
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
@@ -611,7 +603,7 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseL
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
   iunfold dataCodePreUD at Hpre
   icases Hpre with ⟨(⟨%x, %hD, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
-  · wp_apply (dataU.touchMember_first hT c img cfg hdd g γd x hD) $$ [Hfx] as %err Her
+  · wp_apply (dataU.touchMember_first hT c img cfg hdd g γd x hD.1) $$ [Hfx] as %err Her
     · iframe Hz Hs Hfx
     iapply HΦ
     icases Her with (⟨%he, %x', %hx', Hfx'⟩ | ⟨%he, Hfe⟩)
@@ -620,7 +612,8 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseL
       iunfold isDataStoreUM; iexists g
       isplitr; · ipureintro; exact hg
       iframe Hs; iunfold dataCodePreUM; iframe Hfin Hct Hrm
-      ileft; iexists x'; iframe Hfx'; ipureintro; exact hx'
+      ileft; iexists x'; iframe Hfx'; ipureintro
+      exact ⟨hx'.1, hx'.2.1, hx'.2.2.1, hx'.2.2.2.trans hD.2⟩
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe

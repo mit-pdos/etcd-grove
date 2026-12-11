@@ -522,7 +522,8 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
     {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗
-          ∃ x' : Ino × DirCl × DataSub × backend.Data, ⌜dataTouchD x'⌝ ∗ dataCodeFxU c img g x') ∨
+          ∃ x' : Ino × DirCl × DataSub × backend.Data,
+            ⌜dataTouchD x' ∧ DataSub.snapMade x'.2.2.1 = DataSub.snapMade x.2.2.1⌝ ∗ dataCodeFxU c img g x') ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
@@ -591,6 +592,7 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   iexists ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data)
   isplitr
   · ipureintro
+    refine ⟨?_, rfl⟩
     show (cd.setTouch h').val jd (fun _ => True) go!".touch" = none
     rw [hv']; exact ht'
   iunfold dataCodeFxU

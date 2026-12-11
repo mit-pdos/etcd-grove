@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnapLend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapPre
 
 @[expose] public section
 
@@ -137,7 +138,7 @@ theorem dataCodeFxU_snapE (c : DataNU) (img : w64 → backend.Data → IProp GF)
 
 /-- (D4, the first start's `.lent` step) **`bootstrapSnapshot` at a row naming `member` but not `member/snap`**: code's
 side at that row (`dataCodeFxU`) gives the snapshotter and code's side at a row naming `member/snap` (made). -/
-theorem dataBootSnapLentU [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+theorem dataBootSnapLentU [FsNoErrAll] (hBS : bootstrapSnapshot.specLent (GF := GF) (hG := hG))
     (c : DataNU) (img : w64 → backend.Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
     (g : DataGU) (γd : GName) (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (Dd : backend.Data)
@@ -202,9 +203,9 @@ theorem dataBootSnapLentU [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) 
   · iexact Hnc
   icases osPathS_cleanAbsT g.R c.dd _ jd $$ Hp with ⟨Hp, %hclA⟩
   have hlen' : c.dd.length < 2 ^ 60 := by omega
-  have hS1 := hBS cfg (.lent g.R jm (1 : Qp).half.half hm none (max (max h1.next h2d.next) h2.next)
+  have hS1 := hBS cfg g.R jm (1 : Qp).half.half hm none (max (max h1.next h2d.next) h2.next)
       (1 : Qp).half (1 : Qp).half (dataLdSU g jd (DirCl.split go!"member" h1 h2d) jm h2 Dd Jv iv)
-      (dataLdJSU g jd (DirCl.split go!"member" h1 h2d) jm h2 Dd Jv iv)) (hdd ▸ hlen')
+      (dataLdJSU g jd (DirCl.split go!"member" h1 h2d) jm h2 Dd Jv iv) (hdd ▸ hlen')
     (show DirFits cfg.DataDir' from hdd ▸ hfit)
   simp only [backend.onFs_eq] at hS1
   rw [← hdd, WalFs.join_child hclA nameOk_memberT] at hS1
@@ -361,15 +362,17 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`dataU.bootstrapSnapshot.spec` at the realization `FDU`** (row D4; `bootstrap.go:69`, `bootstrapSnapshot`,
 `:210-257`). Code's side after `TouchDirAll(member)` (`isDataStoreUM`): at a row naming `member` without `member/snap`,
-the `.lent` step (`dataBootSnapLentU`: the directory made, its invariant allocated, the pin set); at a row naming
-`member/snap`, or at the spine arm (a crashed first start's `member/snap`), `bootstrapSnapshot`'s `.restart` mode over
-code's copy of the snapshot directory's handle (`snapDirInvH`, or the spine's prefix `snapDirPre`). The snapshotter's
-`snapU` from code's copy of the pin with its handle. -/
-theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+the `.lent` step (`dataBootSnapLentU`: the directory made, its invariant allocated, the pin set); a row naming
+`member/snap` is excluded (bsnap, 2026-12-11: `isDataStoreUM` is before `bootstrapSnapshot`); at the spine arm (a
+crashed first start's `member/snap`), `bootstrapSnapshot`'s `.restart` mode over the snapshot directory's prefix
+`snapDirPre` only (the `.restart` arm's `bootstrapSnapDirClean.spec` route, not the open handle's). The snapshotter's
+`snapU` from code's copy of the pin with its handle. Over `bootstrapSnapshot.specPre` (bsnap: the `.lent` triples and
+the prefix's `.restart`, proved without `bootstrapSnapDirCleanOpen.spec` by `bootstrapSnapshot.wp_proofPre`). -/
+theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hdd : c.dd = cfg.DataDir')
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-      EtcdGrove.bootstrapSnapshot.spec (GF := GF)) :
+      EtcdGrove.bootstrapSnapshot.specPre (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataU.bootstrapSnapshot.spec (FDU c imgF p lim L) cfg := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -388,18 +391,18 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (imgF : 
   obtain ⟨cx, hcx⟩ := hcx
   haveI := fsNoErrAll_of_theFsU hcx
   have hlen' : cfg.DataDir'.length < 2 ^ 60 := by rw [← hdd]; have := hfit.1; omega
-  have hS1 := hspec cfg (.restart c.γsd img (snapRmM g.γrm)) hlen' trivial
+  have hS1 := hspec.2 cfg c.γsd img (snapRmM g.γrm) hlen'
   simp only [backend.onFs_eq] at hS1
   rw [← hdd] at hS1
   iunfold dataCodePreUM at Hpre
   icases Hpre with ⟨(⟨%x, %hxm, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
   · obtain ⟨jd, cd, ms, Dd⟩ := x
-    obtain ⟨⟨jm, cm, ss, hms⟩, hD, hM⟩ := hxm
-    dsimp only at hms
+    obtain ⟨⟨jm, cm, ss, hms⟩, hD, hM, hsm⟩ := hxm
+    dsimp only at hms hsm
     subst hms
     rcases ss with _ | ⟨js, hs⟩
     · -- `member` without `member/snap`: the `.lent` step
-      have hL := dataBootSnapLentU hspec c img cfg hdd g γd jd cd jm cm Dd hD (hM jm cm none rfl)
+      have hL := dataBootSnapLentU hspec.1 c img cfg hdd g γd jd cd jm cm Dd hD (hM jm cm none rfl)
       rw [← hdd] at hL
       wp_apply hL $$ [Hfx] as %ss ⟨#Hss, %x', %hmade, Hfx'⟩
       · iframe Hz Hs Hfx
@@ -418,33 +421,14 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (imgF : 
         isplitr; · ipureintro; exact hg
         iframe Hs Hss
         iexists γk; iframe Hpin Hh
-    · -- `member/snap` made: the `.restart` mode over code's handle
-      icases dataCodeFxU_snapE c img g ((jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) :
-          Ino × DirCl × DataSub × backend.Data) rfl $$ Hfx with ⟨Hfx, #HinvH, %γk, #Hpin, #Hh⟩
-      wp_apply hS1 $$ [] as %ss ⟨#Hss, -⟩
-      · iframe Hz Hab
-        iright; iexact HinvH
-      iapply HΦ
-      isplitl [Hfx Hfin Hct Hrm]
-      · iunfold isDataStoreUS
-        iexists g
-        isplitr; · ipureintro; exact hg
-        iframe Hs
-        iunfold dataCodePreUS
-        iframe Hfin Hct Hrm
-        ileft; iexists _; iframe Hfx; ipureintro; rfl
-      · iunfold snapU
-        iexists g
-        isplitr; · ipureintro; exact hg
-        iframe Hs Hss
-        iexists γk; iframe Hpin Hh
-  · -- the spine arm: the `.restart` mode over the prefix or the handle
+    · -- `member/snap` made: excluded before `bootstrapSnapshot` (bsnap: `isDataStoreUM`'s row has `snapMade = false`)
+      simp [DataSub.snapMade] at hsm
+  · -- the spine arm: the `.restart` mode over the prefix (`snapDirPre`: the proved `bootstrapSnapDirClean.spec`)
     iunfold dataCodeFSUT at Hfs
     icases Hfs with ⟨%jd, %J, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp1, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
       Hcp, Hk, #Hph⟩
     iunfold dataFSTouchUM at HT
     icases HT with ⟨Hsd, %ht⟩
-    iunfold dataSnapDirHU at Hsd
     icases Hph with ⟨%γk, #Hpin, #Hh⟩
     wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH⟩
     · iframe Hz Hab Hsd
@@ -471,6 +455,18 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (imgF : 
       isplitr; · ipureintro; exact hg
       iframe Hs Hss
       iexists γk; iframe Hpin Hh
+
+/-- **`dataU.bootstrapSnapshot.spec` at the realization `FDU`** over the full `bootstrapSnapshot.spec`
+(`dataU.bootstrapSnapshot_holdsPre` through `bootstrapSnapshot.specPre_of`). -/
+theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir')
+    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      EtcdGrove.bootstrapSnapshot.spec (GF := GF)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    dataU.bootstrapSnapshot.spec (FDU c imgF p lim L) cfg :=
+  dataU.bootstrapSnapshot_holdsPre c imgF p lim L cfg hdd
+    (bootstrapSnapshot.specPre_of (hG := ⟨G, Robust.atCtxD L⟩) hspec)
 
 end top
 

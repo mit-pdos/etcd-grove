@@ -302,6 +302,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iframe Hfin Hct Hrm2 Hwin2
       ileft
       iexists ((jd0, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data)
+      isplitr; · ipureintro; exact hsm
       iunfold dataCodeFxU
       iexists jd0, jd0, jd0
       isplitl [Hv2]; · iunfold dataView; iexact Hv2
@@ -464,7 +465,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
           iframe Hlb
           ipureintro; exact settledBelowU_of js hs 0 hss
         iunfold dataFSTouchU
-        ileft; iframe Hspre Htd Htm
+        iframe Hspre Htd Htm
       isplitl [Hq]; · iexists qc; rw [← hk]; iexact Hq
       iframe Hk2
       iexists γk0
