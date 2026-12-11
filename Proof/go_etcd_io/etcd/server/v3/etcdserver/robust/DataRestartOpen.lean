@@ -187,7 +187,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, H1, H2, H3, H4, Hdb, H6, H7⟩ | HL)
+    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, H1, H2, H3, H4, Hdb, H6, H7⟩ | HL)
     rotate_left
     · icases dataFirstLeft_view c cl g d $$ HL with ⟨%v, %hv, Hv, Hk⟩
       iexists v; iframe Hv
@@ -200,7 +200,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iframe Hv
       isplitr; · ipureintro; rfl
       iintro Hv; ileft
-      iexists blank, jd, cd, none, n, Dd, b
+      iexists blank, jd, cd, none, n, Dd, b, w
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H4 H6 H7
       simp only [dataDbFirst]
@@ -213,7 +213,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iframe Hv
       isplitr; · ipureintro; rfl
       iintro Hv; ileft
-      iexists blank, jd, cd, (some (jm, cm, none)), n, Dd, b
+      iexists blank, jd, cd, (some (jm, cm, none)), n, Dd, b, w
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H4 H6 H7
       simp only [dataDbFirst]
@@ -226,7 +226,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iframe Hv
       isplitr; · ipureintro; rfl
       iintro Hv; ileft
-      iexists blank, jd, cd, (some (jm, cm, some (js, hs))), n, Dd, b
+      iexists blank, jd, cd, (some (jm, cm, some (js, hs))), n, Dd, b, w
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H4 H6 H7
       simp only [dataDbFirst]

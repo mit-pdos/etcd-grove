@@ -1050,6 +1050,70 @@ def DataSub.snapMade : DataSub → Bool
   | some (_, _, some _) => true
   | _ => false
 
+/-! ### The window (route (A), #92 7608694065; the spine state, #92 7608633444)
+
+`member/snap` made (the lent `mkdir`'s commit in `bootstrapSnapshot`, or a crash that left it), its invariant not yet
+allocated: the body holds half of the snapshot directory's whole claim `(js, .except [])` (code the other half, the
+lender's `mkHalf`), the images' map unset (`dataSnapsB … false`) and the pin unset, so a crash in the window gives the
+snapshot map back through `dataUnbornOut` (the body's unset half refutes every receipt). `bootstrapSnapshot`'s return
+(`hSS`) joins the halves, carves the invariant's names out, takes the map (`compX_takeSnapMapG`), allocates the
+invariant and leaves the window (`w := false`, `dataSnapsB … true`). -/
+
+/-- (window) **The snapshot directory's names as every crash keeping the committed entries finds them**: once a crash
+keeps `member/snap` at `js`, it names only `.touch` (nothing or a file) and `db` (`dataLeftP`'s `js` shape, which route
+(A)'s `dataLeftPA` leaves to the invariant): what the window's crash needs to rebuild the snapshot directory raw
+(`snapCrash.snapDirRawNA`). -/
+def dataWinH (cd : DirCl) (ms : DataSub) (n : Nat) : Prop :=
+  ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
+    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cm.val jm K go!"snap" = some (.dir js) →
+      (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K)
+
+/-- (window) **The body's half of the claims below `jd`**: outside the window, route (A)'s (`dataSubRowA`, `js`'s
+claim on `db` only); in it (`w`), the snapshot directory made and half of its whole claim (`dataSubClaims`). -/
+def dataSubRowF (w : Bool) (ms : DataSub) : IProp GF :=
+  if w then iprop(⌜DataSub.snapMade ms = true⌝ ∗ dataSubClaims (1 : Qp).half ms)
+  else dataSubRowA false (1 : Qp).half (1 : Qp).half ms
+
+/-- (window) **`dataDirs` at `first`, with the window** (`dataDirs c g false` when `w = false`, `dataDirsF_false`):
+in the window, the body's half of `js`'s whole claim and its crash shape (`dataWinH`). -/
+def dataDirsF (c : DataN) (g : DataG) (w blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) : IProp GF :=
+  iprop(⌜(c.dd, jd) ∈ c.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ dataLeftHA jd cd ms n blank ∧
+      (w = true → dataWinH cd ms n)⌝ ∗
+    cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
+    ⌜dataMsTie jd cd ms⌝)
+
+theorem dataDirsF_false (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) :
+    dataDirsF (GF := GF) c g false blank jd cd ms n Dd ⊣⊢ dataDirs c g false blank jd cd ms n Dd := by
+  unfold dataDirsF dataDirs dataSubRowF
+  simp only [Bool.false_eq_true, ↓reduceIte, false_implies, and_true]
+  exact .rfl
+
+/-- (window) A claim set `dataSubRowF w` at a member directory, its `jm` claims lent and taken back changed. -/
+theorem dataSubRowF_take (w : Bool) (jm : Ino) (cm : DirCl) (ss : Option (Ino × NamesH)) :
+    dataSubRowF (GF := GF) w (some (jm, cm, ss)) ⊢
+      cm.own jm (1 : Qp).half ∗ ∀ cm' : DirCl, cm'.own jm (1 : Qp).half -∗ dataSubRowF w (some (jm, cm', ss)) := by
+  cases w
+  · rcases ss with _ | ⟨js, hs⟩
+    · simp only [dataSubRowF, dataSubRowA, Bool.false_eq_true, ↓reduceIte]
+      iintro H; iframe H; iintro %cm' H'; iexact H'
+    · simp only [dataSubRowF, dataSubRowA, Bool.false_eq_true, ↓reduceIte]
+      iintro ⟨H, Hr⟩; iframe H; iintro %cm' H'; iframe H' Hr
+  · rcases ss with _ | ⟨js, hs⟩
+    · simp only [dataSubRowF, dataSubClaims, ↓reduceIte, DataSub.snapMade]
+      iintro ⟨%h, -⟩; exact absurd h (by simp)
+    · simp only [dataSubRowF, dataSubClaims, ↓reduceIte, DataSub.snapMade]
+      iintro ⟨%h, H, Hr⟩; iframe H; iintro %cm' H'; iframe H' Hr; ipureintro; rfl
+
+/-- (window) No window before `member/snap` is made. -/
+theorem dataSubRowF_notMade (w : Bool) (ms : DataSub) (h : DataSub.snapMade ms = false) :
+    dataSubRowF (GF := GF) w ms ⊢ ⌜w = false⌝ ∗ dataSubRowF w ms := by
+  cases w
+  · iintro H; iframe H; ipureintro; rfl
+  · simp only [dataSubRowF, ↓reduceIte]
+    iintro ⟨%h', -⟩; rw [h] at h'; cases h'
+
 /-- **The backend in a run**: open (`dataBkOpen`) or closed at rest (`dataBkClosed`). -/
 def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (i0 : Ino) (Dl Dc : backend.Data) : IProp GF :=
   if o then dataBkOpen g i0 else iprop(⌜Dc = Dl⌝ ∗ dataBkClosed g cl i0 Dl)
@@ -1560,12 +1624,14 @@ whole at `(none, 0)` inside their floor conjunct (`dataTakeFree g 0`, both halve
 it (`dataTakeFirst_alloc`), a crash drops it, and the birth `moved → run true` (`DataBirth.lean`) puts one half in
 the born floor `dataFloorT c cl g 0 noRec` and hands the other (unused) to code. -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
-  | .first => iprop((∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
+  | .first => iprop((∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh)
+        (w : Bool),
       ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       dataFirstLife cl g d b ∗
       (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
-      dataDirs c g false blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
+      dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗
+      dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w) ∨
       dataFirstLeft c cl g d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
@@ -1619,7 +1685,7 @@ theorem dataBody_noPayload (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     grind
   rcases hph with rfl | ⟨j, rfl⟩
   · simp only [dataBodyAt]
-    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, -, -, -, %p1, H1, -⟩ | HL), H2⟩
+    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, -, -, -, -, -, -, -, %p1, H1, -⟩ | HL), H2⟩
     · iapply hq p1 p $$ [$H1 $H2]
     · unfold dataFirstLeft
       icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
