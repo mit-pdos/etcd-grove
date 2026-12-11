@@ -87,6 +87,10 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   opened/moved arms, without the database file's claim, which the open backend holds; what `Finalize`, the backend's
   `Close` and `dataHandover` take and give back (one `isDataStoreU` cannot serve both sides: after the open,
   `removeBackendDurably`'s commit `d ↦ d.removed` could not close the opened arms);
+* `isDataStoreUD γd`: the store's handle once the data directory is touched (data D3-12, lead 2026-12-11: the handles
+  chain in Go's order, `TouchDirAll(DataDir)` → `TouchDirAll(MemberDir)` → `bootstrapSnapshot` → `bootstrapBackend`,
+  `bootstrap.go:63` → `:67` → `:69` → `:101`, so the data directory's probe is known gone): `touchData`'s success gives
+  it, `touchMember` takes it;
 * `isDataStoreUM γd`: the store's handle once the member directory is made (data F-D4-6, lead 2026-12-11):
   `touchMember`'s success gives it, `bootstrapSnapshot` takes it (whose layer-1 modes need `member` made; Go's walk
   calls `TouchDirAll(cfg.MemberDir())` first, `bootstrap.go:67` before `:69`) and gives `isDataStoreU` back;
@@ -115,6 +119,7 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `M`: the client mask, holding `memberUN`. -/
 structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   isDataStoreU : GName → IProp GF
+  isDataStoreUD : GName → IProp GF
   isDataStoreUM : GName → IProp GF
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
@@ -284,7 +289,7 @@ abbrev dataU.touchData.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.con
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
       (Val #cfg.DataDir'))
   {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUD γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
 
 /-- **`fileutil.TouchDirAll(cfg.Logger, cfg.MemberDir())`** (I-F; `bootstrap.go:67`, `fileutil.go:36-84`): the member
 directory exists after it (made if absent, `MkdirAll` and the parent's fsync); no abstract change (`DA`'s backend,
@@ -295,7 +300,7 @@ hand back a handle that promises no `.touch`; the walk exits on the error and ne
 abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γd : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd }}
+      D.isDataStoreUD γd }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
