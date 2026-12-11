@@ -12,6 +12,7 @@ Defs tier: definitions only. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeImage
 
 @[expose] public section
 
@@ -76,6 +77,64 @@ def bootClusterRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     "%Hbc" ∷ ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil⌝)
 
 end cluster
+
+/-- **`bootstrap.spec`'s pure premises at a first start** (`bootstrap.wp_firstG`'s, which law (4)'s wrapper discharges
+from the member's configuration and the cluster's start): raft's id among the URLs, the URLs non-empty and plain,
+FIPS off, the initial map well-formed, raft's voters the peers `bootstrap` computes and the bootstrap log theirs, the
+WAL directory the data directory's (`server/config/config.go:300-352`). -/
+def bootFreshOk [GooseExts] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) : Prop :=
+  bootGo.idRaftOk cfg U ∧ bootGo.urlsNe U ∧ bootGo.bootURLsPlain U ∧ crypto.fips140.GodebugFips140Off ∧
+    bootGo.initMapOk U cfg.InitialClusterToken' ∧ γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧
+    (∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0) ∧
+    cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`bootstrap(cfg)` at a first start, over the realization's unborn stores** (G1's contract, a callee spec of G2's
+`NewServer.wp_proofFresh`; `bootstrap.go:52-158`): from `codeFresh`'s stores' handles, the member invariant (raft's
+mark `RHf`) and the boot thread's share, `bootstrap` returns the record with the rows of `bootRaftRows` and
+`bootClusterRows` at the names it computes, `Finalize`'s tie of the cluster to the backend (`FinP`, the data store's,
+until `DataUI.finU` lands), the stores' handles, the code's WAL half at `made`, receipt 0, and the link untouched; the
+thread token on both arms. The walk ends before the handover (at `EtcdServer.Start`). Proved by
+`bootstrap.specFresh_holds` (`skel/BootFreshWalkG.lean`). -/
+abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc → Loc → IProp GF) : Prop :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  -- the generation's local state for the triple is `atCtx L` (`L` itself is a local instance: shadowed here)
+  letI : GooseLocalGS GF := atCtx L
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp : GName) (d0 : DA),
+  bootFreshOk cfg U γ →
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
+      ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+      srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
+      memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
+          (bv : bootstrappedRaft) (bkl h ss be : Loc),
+        b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
+        ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
+        bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ FinP γd bkl be ∗
+        (R.FD L).isDataStoreU γd ∗ (R.FD L).backendU γd bkl ∗ (R.FD L).snapU γd ss ∗
+        snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
+        (R.FW L).walHandleU γw h ∗
+        walAbsU γw (1 : Qp).half
+          (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
+        snapAvailR γa 0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB)) }}
+
+end spec
 
 end Skel
 end etcd_dist

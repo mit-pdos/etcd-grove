@@ -105,7 +105,6 @@ structure walkF.callees : Prop where
 
 /-- **`bootstrap`'s first start over the unborn stores** (row G1; see the file header). -/
 theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
-    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
@@ -354,6 +353,57 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   iexact Hss
 
 end walk
+
+section real
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **What the fresh walk takes of the realization `R` in generation `L`** (rows C2-C5, D2-D5, A4-A7, F4; each a
+hypothesis another helper proves): the unborn stores' specs (`BootOps`) at `R.FW L`, `R.FD L`, the member laws, the
+masks, the store's mark (`FreshSpecs.whEq`), `Finalize` on the data store with its tie `FinP`, and the Go callees that
+move no store, at every configuration and registry name. -/
+structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc → Loc → IProp GF) : Prop where
+  callees : ∀ reg : GName,
+    letI : MemStorReg GF := ⟨reg⟩; walkF.callees (GF := GF) (hG := ⟨G, atCtx L⟩)
+  ex : ∀ cfg, walU.Exist.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  un : ∀ cfg, walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  dis : ∀ cfg, walU.Discard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  cr : walU.Create.spec (hG := ⟨G, atCtx L⟩) (R.FW L)
+  rm : ∀ cfg, dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  td : ∀ cfg, dataU.touchData.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  tm : ∀ cfg, dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  fin : ∀ cfg, walkP.Finalize.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg FinP
+  close : dataU.backendClose.spec (hG := ⟨G, atCtx L⟩) (R.FD L)
+  snapIs : ∀ cfg, dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  em : IF_removed.law R.K
+  di : IF_discard.law R.K
+  op : IF_open.law R.K
+  cert : bootCert.law (R.FD L)
+  cmk : IF_createMOk.law R.K
+  mW : (↑memberUN : CoPset) ⊆ (R.FW L).M
+  mD : (↑memberUN : CoPset) ⊆ (R.FD L).M
+  wh : ∀ γw, (R.FW L).walHandedU γw = R.WH L γw
+
+/-- **G2's `bootstrap.specFresh` from the walk** (row G1 at the realization): `bootstrap.wp_freshWalk` at `R`'s
+families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
+theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc → Loc → IProp GF)
+    (h : walkF.hyps R L FinP) : bootstrap.specFresh R L FinP := by
+  intro cfg U γ N Lk Ir γw γd γc γt γa γp d0 hok
+  obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
+  have hw := h.wh γw
+  rw [← hw]
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp) R.cl R.id
+    γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg) (h.un cfg) (h.dis cfg) h.cr (h.rm cfg) (h.bb cfg) (h.sn cfg)
+    (h.td cfg) (h.tm cfg) FinP (h.fin cfg) h.close (h.snapIs cfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
+    Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
+
+end real
 
 end Skel
 end etcd_dist
