@@ -419,17 +419,17 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
       dsimp only
       iframe Hcd Hms
 
-/-- **hTM** (`bootFirstG.touchM.law`) on `btfFdX`: `dataTouchM_holds`, the data directory's leftover dropped, the first
+/-- **hTM** (`bootFirstG.touchM.law`) on `btfFdT` (X3: the data directory's `.touch` absent, for `dataFsnM`): `dataTouchM_holds`, the data directory's leftover dropped, the first
 open's token and saved predicates passed on beside the snapshot's input. -/
 theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (Fa : IProp GF) (hdd : c.dd = cfg.DataDir') :
-    bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdX c cl g γt d) Fa
+    bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdT c cl g γt d) Fa
       iprop(dataFsnM c cl g γt d ∗ dataOpenTok cl g) := by
   intro lg
   iintro %Φ ⟨#Hpkg, #Hlg, HFa, HF⟩ HΦ
-  iunfold btfFdX at HF
-  icases HF with ⟨#Hs, %x, Hc, HE⟩
+  iunfold btfFdT at HF
+  icases HF with ⟨#Hs, %x, Hc, HE, %htd⟩
   iunfold dataCodeFxE at HE
   icases HE with ⟨#Hos, #Hab, Hfo, -, HtM⟩
   have hFa : iprop(Fa ∗ Fs.osInv ∗ Fs.osAboveInv) ⊢ iprop(Fa ∗ Fs.osInv ∗ Fs.osAboveInv) ∗ Fs.osInv ∗ Fs.osAboveInv := by
@@ -441,6 +441,7 @@ theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     iexists x
     rw [dataMTouch_sub]
     iframe Hc HtM
+    ipureintro; exact htd
   iapply HΦ
   icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, ⟨Hw, -, -⟩, Hsn⟩)
   · ileft; iframe Hf; ipureintro; exact Hne
@@ -524,12 +525,11 @@ theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P :
   intro cfg dc cl g γt a d hdd
   simp only [btfDataC, hFd']
   refine bootFirstG.touchM.conseq cfg _
-    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) _
+    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) _
     iprop(compLeftAK a dc.dd ∗ E cfg dc cl g γt d) _
     iprop(dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ?_ ?_
     (btfTouchM_holds hT cfg dc cl g γt d _ hdd)
   · iintro ⟨Ha, HF, HE⟩
-    ihave HF := btfFdT_X dc cl g γt d $$ HF
     iframe Ha HF HE
   · iintro ⟨⟨Ha, HE⟩, Hsn⟩
     iframe Ha
