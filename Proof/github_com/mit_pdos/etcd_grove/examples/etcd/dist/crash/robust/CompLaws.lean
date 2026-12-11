@@ -564,7 +564,9 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   · icases Hpo0 with (%hb | #Hpo)
     · exfalso
       obtain ⟨md, c, H, m, rfl⟩ := hb
-      simp [Perennial.EtcdGrove.Robust.WalAbs.fresh?] at hk
+      cases m with
+      | zero => simp only [Perennial.EtcdGrove.Robust.WalAbs.fresh?, Option.some.injEq] at hk; exact hnp _ hk.symm
+      | succ m => simp [Perennial.EtcdGrove.Robust.WalAbs.fresh?] at hk
     · iexact Hpo
   imod compWalStore_first P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a N.γwf γwt (⊤ \ ↑memberRobustN) w k hk hnp $$ [Hrep Htk Hf1]
     with ⟨%γbn, %γpn, %γtw, %γw, %γk, %γhw, %γhw2, %γnm, %γds, #Hws, Htw, Hrw, Htie, Hrn, Hub, Hhq, Hhq2⟩
