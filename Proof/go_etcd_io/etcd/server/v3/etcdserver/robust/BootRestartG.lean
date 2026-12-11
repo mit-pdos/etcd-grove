@@ -1019,7 +1019,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-          (∃ (σ' : StorContents) (Hs' : WalHist) (h : WalH GF), ⌜Rel σ' Hs'⌝ ∗
+          (∃ (σ' : StorContents) (Hs' : WalHist) (h : WalH GF), ⌜Rel σ' Hs' ∧ walReadFacts σ'⌝ ∗
               bootOkRK cfg γ id N dir σ' Hs' i L D M b (some i0) (Lk := Lk) (Ir := Ir)
               (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH σ' Hs' h) ∗
           Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }} := by
@@ -1570,7 +1570,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   iexists σ', Hs', h
   iframe Hok HPH
   isplitr
-  · ipureintro; exact HRel
+  · ipureintro; exact ⟨HRel, Hrf'⟩
   ipureintro; exact hha
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
@@ -1704,7 +1704,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   iframe Htok
   icases Hpost with (%Hne | ⟨%Heq, ⟨%σ', %Hs', %h, %Hrel, Hok, %hha, HPH⟩, Hrest⟩)
   · ileft; ipureintro; exact Hne
-  obtain ⟨rfl, rfl⟩ := Hrel
+  obtain ⟨⟨rfl, rfl⟩, -⟩ := Hrel
   iright
   isplitr
   · ipureintro; exact Heq
