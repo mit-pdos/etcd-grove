@@ -219,7 +219,7 @@ private theorem dataHN_sub_M (p : GoString) :
   have h4 : (↑dataHN : CoPset) ## ↑dataN := fun q hq => dataN_dataHN q ⟨hq.2, hq.1⟩
   exact sub_diffN (sub_diffN (sub_diffN (sub_diffN (sub_diffN (fun _ _ => CoPset.mem_full) h0) h1) h2) h4) h3
 
-/-- **The rep glue of the first start's open, every case** (`dataFirstOpenGlue` at any claim whose `db` is absent or a
+/-- **The rep glue of the first start's open, every case** (at any claim whose `db` is absent or a
 file; the update `dataOpenUpdC` at code's claim `h0`): code's side `dataFOpenIn`, the client's payload at `(∅, ∅)` and
 the member's fact give the store's update at the data `D0` (`d.db` read as `∅`). Opened at `notCrashed` (the data
 store's invariant, then the member's: its born arm refuted by the body's lifecycle half, its crashed arm by
