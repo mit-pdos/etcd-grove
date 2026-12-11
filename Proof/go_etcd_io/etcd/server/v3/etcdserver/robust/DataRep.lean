@@ -2312,7 +2312,8 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
 /-- (window) **`first`'s row at the window flag `w`** (`dataBodyAt`'s first disjunct, its `w` fixed). -/
 def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : Bool) : IProp GF :=
   iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
-      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧
+        (w = false → DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       dataFirstLife cl g d b ∗
       (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
