@@ -293,7 +293,7 @@ buckets in one batch, at consistent index 0, so the payload stays a boot stage (
 `ValidateMaxLearnerConfig`, `:598`, which may fail). The open backend `bk` (`s.backend`) and the store's handle are
 given back on both arms (the error arm closes the backend, `bootstrap.go:126-128`); on success, also the cluster's
 rows at the real backend `be` (`bootClusterDone`, `BootParts.lean:463`, from `bootstrapCluster`'s `clusterBuilt`) and
-the buckets' part `finU`. No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
+the buckets' part `finU`. Both arms give the stage `true` (data D3-4: the only first-start error, `ValidateMaxLearnerConfig`, comes after the buckets' commit; Go then only closes the backend). No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
 payload). -/
 abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
@@ -304,7 +304,7 @@ abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.conf
       c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir false }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir false) ∨
+      ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir true) ∨
        ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir true ∗
          ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir) }}
 
