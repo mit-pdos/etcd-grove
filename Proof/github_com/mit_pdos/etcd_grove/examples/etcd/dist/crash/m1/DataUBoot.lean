@@ -425,7 +425,7 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
       simp [DataSub.snapMade] at hsm
   · -- the spine arm: the `.restart` mode over the prefix (`snapDirPre`: the proved `bootstrapSnapDirClean.spec`)
     iunfold dataCodeFSUT at Hfs
-    icases Hfs with ⟨%jd, %J, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp1, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
+    icases Hfs with ⟨%jd, %J, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, %Dd, #Hsp1, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
       Hcp, Hk, #Hph⟩
     iunfold dataFSTouchUM at HT
     icases HT with ⟨Hsd, %ht⟩
@@ -445,7 +445,7 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
       iexists jd, J, i0
       iframe Hv Hp Hcp Hk
       isplitl [Hed Hem Hdb Hdr Hnc0]
-      · iexists jm, js, hd, hm, hs
+      · iexists jm, js, hd, hm, hs, Dd
         iframe Hsp1 HsM Hed Hem Hdb Hdr Hnc0
         iunfold dataFSTouchUS
         iframe HinvH; ipureintro; exact ht
