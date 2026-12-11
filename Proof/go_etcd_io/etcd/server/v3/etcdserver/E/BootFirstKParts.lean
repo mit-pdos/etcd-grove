@@ -129,7 +129,8 @@ theorem bootFirstK_step13 (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (
         c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
         backend.newPostKM d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) (some i0) ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }} := by
-  have h' := hFin cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw (bootGo.id cfg U) (W64 0) ∅ (some i0)
+  have h' := hFin false cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw (bootGo.id cfg U) (W64 0) ∅ (some i0)
+    (fun h => nomatch h)
     (fun _ => ⟨hmem, hmap, hid⟩) (fun h => by rw [hhw] at h; cases h) hbe hm hmr hcl
   simp only [hhw, Bool.false_eq_true, ↓reduceIte] at h'
   iintro %Φ Hpre HΦ

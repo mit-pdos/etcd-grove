@@ -307,7 +307,9 @@ structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Names
         WalFs.walAreaRes a.jr)) ∗
       mp ↦ snapshotMetadata.mk id cid ∗
       ∃ (σr : StorContents) (esL' : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL' ∗
-        WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents⌝
+        WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents ∧
+          -- (P18-1, coordinator-E #84 7605097202) the entries well-formed and sized (`walEntsIn_entRZ`'s)
+          ∀ e ∈ σr.ents, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c⌝
   -- R10-1 (P10-1, coordinator-E #84 7601674536): catch-up's error (spec branch 2): Go closes the WAL
   -- (`bwal.w.Close()`, bootstrap.go:706-708)
   hclose : ∀ (inj : go.BasicIntoValInj) (w : Loc) (γs : WalFs.WalShN),
@@ -488,6 +490,29 @@ theorem bootBackendNewM_tagIno (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : 
     iframe Hn HB HSC
   · iapply bootRestartG.isStopChansM_tagIno $$ HSC
 
+/-- (4(b) G1 (ii), coordinator-E #84 7605433117) **The constructor's post, pooled for a restart**: its reader slots
+split for the boot (`bootRdToks_split`: the pool, a spare slot, the auth share, the stock) and the members buckets'
+claim tokens given up for good (`rbClaimToks_noClaim`), as `bootRestartG.confState_wp` does after `Finalize`; what
+`bootRestartG.walMid` returns (`bootBackendPoolM`) and `Finalize.spec` takes at `pooled = true`. -/
+theorem bootBackendNewM_pool (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset) (cl : Cluster) (N : Nat)
+    (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF) :
+    bootBackendNewM (GF := GF) cl N γA d D tg Ir ⊢ |={E}=> bootBackendPoolM cl N γA d D tg Ir := by
+  iintro Hn
+  iunfold bootBackendNewM at Hn
+  iunfold backend.newPostKM at Hn
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
+  imod bootRdToks_split hT E d.γB d.P d.be $$ HRd with ⟨#HPool, HrT, HrA, HrS⟩
+  ihave HCl := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+    (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HCl
+  icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ HCl with ⟨HClM, HCl⟩
+  imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts E $$ HClM with #HnNC
+  imodintro
+  iunfold bootBackendPoolM
+  iunfold bootNewPoolM
+  iframe HB HSC HK HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC
+
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
 /-- **The restart's WAL from the backend's snapshot, over the lens** (`bootRestart.walFromSnap_wp` with
 `bootstrapWALFromSnapshot.wp_filesLentG` for `bootstrapWALFromSnapshot.spec`, the backend's rows at a path row `Hp`
@@ -648,6 +673,59 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   iunfold bootLeft
   iframe Hwb HO
 
+/-- (4(b) G1 (ii)) **`bootRestartG.confState_wp` on the pooled backend** (what `Finalize` leaves at `pooled = true`,
+`bootNewPoolInM`): the pool is already made and the members buckets' `rbNoClaim` already in it, so no pooling. -/
+theorem bootRestartG.confState_wpP [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
+    (lg : Loc) (d : mvcc.KBReal) (W Pk : backend.BNames → IProp GF)
+    (N : Nat) (D : backend.Data) (tg : Option Fs.Ino) (hdec : membership.membersDecode (backend.rbData d.P D))
+    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗ threadTok ∗
+        bootNewPoolInM d.γB d.P W Pk (bootLeft N) d.be D tg }}
+      (App (App (Val (@! buildConfStateFromV3store)) (Val #lg))
+        (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          #d.be : GoInterface)))
+    {{ (cs : raftpb.ConfState), RET #cs; threadTok ∗ bootNewPoolM d.γB d.P W Pk (bootLeft N) d.be D tg ∗
+        ∃ keys : List w64,
+          ⌜(∀ k, k ∈ keys ↔ ((membership.membersOfBk (backend.rbData d.P D)).1 !! k).isSome) ∧ keys.Nodup ∧
+            cs = { (zero_val raftpb.ConfState) with Voters' := cs.Voters', Learners' := cs.Learners' }⌝ ∗
+          cs.Voters' ↦* (keys.filter (fun k => !(membership.learnerOfBk (backend.rbData d.P D) k))) ∗
+          cs.Learners' ↦* (keys.filter (membership.learnerOfBk (backend.rbData d.P D))) }} := by
+  iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn⟩ HΦ
+  iunfold bootNewPoolInM at Hn
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, #HPool, HrT, HrA, HrS, HDl, HFk, HSr, HCl, #HnNC⟩
+  icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
+    with ⟨HRm, HRo⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨Hwb, HO⟩
+  icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
+  icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
+  · iframe HOp; iexact HPool
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
+    as %cs ⟨HkP, Htok, HRm, Hcs⟩
+  · iframe HkP Htok HRm HB HnNC
+    ipureintro; exact Hlg
+  icases backend.bkRPool_shares d.γB d.P d.be $$ [HkP HO1 HO2] with ⟨-, HOp⟩
+  · iframe HkP HO1 HO2
+  ihave HO : backend.bOpen d.γB 1 $$ [HOh HOp HOs]
+  · iapply (backend.bOpen_one_pool d.γB).2
+    iframe HOh HOp HOs
+  ihave HRB : backend.rbOwn d.γB (backend.rbData d.P D) $$ [HRm HRo]
+  · iapply (backend.rbOwn_split d.γB membership.memberBkts (backend.rbData d.P D)).2
+    isplitl [HRm]
+    · iapply backend.rbOwnIn_part $$ HRm
+    · iapply backend.rbOwnIn_part $$ HRo
+  iapply HΦ
+  iframe Htok
+  isplitr [Hcs]
+  rotate_left
+  · iExactEq Hcs
+    rfl
+  iunfold bootNewPoolM
+  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC
+  iunfold bootLeft
+  iframe Hwb HO
+
 /-- **The end of the restart branch at a crash open's tag** (`bootRestart.okR`/`bootOkR_of_parts` with the WAL's
 lent form at the open WAL `h`, `wal.restartOkL` and the area's share, in place of `walReopened` and the reopen law; the
 path row code's share, `bootPathRow … (some i0)`; the constructor's post at the tag `some i0`). -/
@@ -764,14 +842,14 @@ def bootRestartG.walMid (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
       bootBackendNewM cl N γA d D (some i0) Ir ∗ threadTok }}
     (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
   {{ (bwl : Loc) (err : GoInterface), RET (PairV #bwl #err); threadTok ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ bkl ↦ bk ∗ bootBackendNewM cl N γA d D (some i0) Ir) ∨
+      ((⌜err ≠ GoInterface.nil⌝ ∗ bkl ↦ bk ∗ bootBackendPoolM cl N γA d D (some i0) Ir) ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ (σ' : StorContents) (Hs' : WalHist) (w hp : Loc) (esl : GoSlice) (mp sp : Loc)
           (co' : Option CSC),
         ⌜Rel σ' Hs' ∧ walReadFacts σ' ∧ (σ'.b = 0 → σ'.base.term' = W64 0)⌝ ∗
         bwl ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp ∗ bkl ↦ bk ∗
         snapCCcs sp ⟨co', some σ'.base.index', some σ'.base.term', []⟩ ∗
         bootBackendRowsRAtX cfg bk γA cil d cl σ'.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk ∗
-        bootBackendNewM cl N γA d D (some i0) Ir ∗
+        bootBackendPoolM cl N γA d D (some i0) Ir ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
            WalFs.walAreaRes a.jr)) ∗
@@ -807,7 +885,7 @@ theorem bootRestartG.walMid_le (hC : bootRestartG.callees (GF := GF) (hG := hG))
     (Ir : backend.BNames → IProp GF)
     (hf : cfg.ForceNewCluster' = false) (hns : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir')
     (hdne : a.dir ≠ []) (hic : uint.nat i ≤ σ.commit) (hrf : walReadFacts σ)
-    (hb0 : σ.b = 0 → σ.base.term' = W64 0) :
+    (hb0 : σ.b = 0 → σ.base.term' = W64 0) (hT : threadBound GF ≤ backend.rdPoolN) :
     bootRestartG.walMid (GF := GF) (hG := hG) cfg cl N i D σ Hs (Wt o0) Sl a id cid i0 Lk Ir
       (fun σ' Hs' => σ' = σ ∧ Hs' = Hs) (fun _ _ => PostH) := by
   intro bkl bk co qp γA cil d hm0 hbD
@@ -825,6 +903,8 @@ theorem bootRestartG.walMid_le (hC : bootRestartG.callees (GF := GF) (hG := hG))
   · iframe Hents; iexact Hesl
   ihave HPW := hPostW w $$ HPW
   imod ownSnapCC_snapCCcs bk.snapshot' _ $$ Hsnap with Hsnap
+  -- (4(b) G1 (ii)) the backend pooled for the restart (`Finalize` at `pooled = true`)
+  imod bootBackendNewM_pool hT ⊤ cl N γA d D (some i0) Ir $$ Hnew with Hnew
   iapply HΦ
   iframe Htok
   iright
@@ -1284,8 +1364,8 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
       | nil => exact absurd rfl Hne
       | ok wi => exact ⟨wi, rfl⟩
     wp_auto
-    iunfold bootBackendNewM at Hnew
-    iunfold backend.newPostKM at Hnew
+    iunfold bootBackendPoolM at Hnew
+    iunfold bootNewPoolM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -1316,8 +1396,8 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
       | nil => exact absurd rfl Hne
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
-    iunfold bootBackendNewM at Hnew
-    iunfold backend.newPostKM at Hnew
+    iunfold bootBackendPoolM at Hnew
+    iunfold bootNewPoolM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -1343,11 +1423,12 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
     have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
-  iunfold bootBackendNewM at Hnew
-  have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
+  -- (4(b) G1 (ii)) at `pooled = true`: `walMid` returned the backend pooled
+  iunfold bootBackendPoolM at Hnew
+  have hFinT := hC.hFin true cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (some i0) (fun h => nomatch h)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (some i0) (fun _ => rfl) (fun h => nomatch h)
       (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
@@ -1361,7 +1442,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    iunfold bootNewPostIn at Hnew
+    iunfold bootNewPoolInM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -1377,7 +1458,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   rw [show decide (sp = null) = false from decide_eq_false Hsnn]
   try wp_auto
   rw [Hbe1]
-  wp_apply (bootRestartG.confState_wp hC.hBCS Hbnd cfg.Logger' d (fun _ => mvcc.api.mvccW d.gx)
+  wp_apply (bootRestartG.confState_wpP hC.hBCS cfg.Logger' d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (some i0)
       (membersDecode_rbData_of_image d HI) HbeM HbeR)
     $$ [Htok Hnew] as %csv ⟨Htok, Hnew, %keys, ⟨%Hkeys, %Hknd, %Hcsv⟩, Hvs, Hls⟩
@@ -1597,7 +1678,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   have hWFS := bootRestartG.walMid_W0 cfg γ.cl N i D σ Hs (Wt o0) iprop(Wt o0 ∗ True) Sl a id cid i0 Lk Ir _ _
     (by iintro ⟨Hw, -⟩; iexact Hw)
     (bootRestartG.walMid_le hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg PostH hPostW
-      γ.cl N i D i0 Lk Ir Hfnc Hcok.2.2.2.2.2.2 (by rw [Hadir, Hwd]) Hdne Hic Hrf Hb0)
+      γ.cl N i D i0 Lk Ir Hfnc Hcok.2.2.2.2.2.2 (by rw [Hadir, Hwd]) Hdne Hic Hrf Hb0 Hbnd)
   iintro #Hpkg Himg #Hpair #HrtC #HrkC
   ihave Hcore := bootstrap.wp_restartKeptCore hC nt Ph Tk Nk Wt RowsT RowsP Sl o0 o1 iw FwT cfg U γ id N dir ps σ Hs i L D
     M a cid Rk γd img Rm Lk Ir PostW (fun _ _ => PostH) (fun σ' Hs' => σ' = σ ∧ Hs' = Hs) iprop(True) hL hBack hTT Fx
@@ -2122,14 +2203,14 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
   iunfold bootBackendNewM at Hnew
-  have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
+  have hFinT := hC.hFin false cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (some i1) (fun h => nomatch h)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (some i1) (fun h => nomatch h) (fun h => nomatch h)
       (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
-  simp only [↓reduceIte] at hFinT
+  simp only [↓reduceIte, Bool.false_eq_true] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *

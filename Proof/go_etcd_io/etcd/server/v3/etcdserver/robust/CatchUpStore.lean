@@ -216,7 +216,9 @@ def catchUpKB (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF
         WalFs.walAreaRes a.jr)) ∗
       mp ↦ snapshotMetadata.mk o.ic.1 o.ic.2 ∗
       ∃ (σr : StorContents) (esL' : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL' ∗
-        WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents⌝)
+        WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents ∧
+          -- (P18-1, coordinator-E #84 7605097202) the entries well-formed and sized (`walEntsIn_entRZ`'s)
+          ∀ e ∈ σr.ents, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c⌝)
 
 /-- (`lensA.hA` in the store's instance) **Case (A)'s result**: the read's fact `CIf` pins the read to `(i, t)`, so
 `inLog` holds of the read and refutes `Qsv`'s case (B) arm; the history past `Save(st, nil)` is `catchUpRes`'s, and
@@ -516,7 +518,7 @@ theorem catchUpStore_reopen (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG
   iframe Hesl Hents
   isplitl [Hhs]
   · rw [show (walSrvP (GF := GF)).hsIn = walHsIn from rfl]; iexact Hhs
-  ipureintro; exact hrr
+  ipureintro; exact ⟨hrr.1, hrr.2, walReadAllOk_entsSized hdd.1.2.2.2.2.2.2.2 hrdall⟩
 
 /-- **Catch-up's `Save(st, nil)` update with its commit packaged** (`catchUp_saveKitAU` and `aupdD_comm_wand`): the
 commit's resources given to the caller's wand `Q'`. -/

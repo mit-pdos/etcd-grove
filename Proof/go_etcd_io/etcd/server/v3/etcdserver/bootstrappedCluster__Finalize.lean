@@ -65,9 +65,13 @@ theorem bootstrappedCluster.Finalize.wp_proof
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) := by
-  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' tg Hf Hr Hbe Hm Hmr Hcl
+  intro pooled cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' tg Hpl Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
+    -- (4(b) G1 (ii)) never pooled
+    cases pooled
+    rotate_left
+    · exact absurd (Hhw.symm.trans (Hpl rfl)) Bool.false_ne_true
     obtain ⟨Hok, HiOk, Hid⟩ := Hf Hhw
     simp only [Bool.false_eq_true, ↓reduceIte]
     wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
@@ -320,256 +324,509 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · ileft
       ipureintro; exact herr
   · -- a restart
-    obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
-    have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
-    have hRecO := hRec false
-    simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
-    simp only [↓reduceIte]
-    wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
-    ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
-    iunfold clusterBuiltR at Hcb
-    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
-      Hrmm, Hdg, -, -, Hvc⟩
-    ihave #Hmpkg : isPkgInit (PROP := IProp GF)
-      pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
-    · iPkgInit
-    ihave #Hapkg : isPkgInit (PROP := IProp GF)
-      pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api $$ []
-    · iPkgInit
-    ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
-    · iPkgInit
-    ipersist Hlid
-    ipersist Hcid
-    ipersist Hclg
-    ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' cid $$ []
-    · iunfold membership.clusterCid; iexact Hcid
-    -- the records' fields (read below), and the configuration's
-    icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, %Hcnn⟩
-    iStructNamedPrefix Hc "C"
-    icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hsnn⟩
-    iStructNamedPrefix Hs "S"
-    icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
-    iStructNamedPrefix Hbw "W"
-    icases typedPointsto_not_null_dup _ _ _ $$ Hbk with ⟨Hbk, %Hbknn⟩
-    iStructNamedPrefix Hbk "K"
-    wp_auto
-    ipersist cfg
-    ihave #Hcf := cfg
-    iStructNamedSuffix Hcf "F"
-    -- `if !s.wal.haveWAL { ... }`: skipped
-    try rw [Hhw]
-    try wp_auto
-    -- `c.cl.SetBackend(schema.NewMembershipBackend(cfg.Logger, s.backend.be))`
-    wp_apply (hNMB cfg.Logger' bk.be') $$ [$Hspkg] as %mbl ⟨#Hmblg, #Hmblb⟩
-    ihave #Hmblb' : (structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be"
-        mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
-          #d.be : GoInterface) : IProp GF) $$ []
-    · rw [← Hbe]; iexact Hmblb
-    iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
-    iunfold bootLeft at HK
-    icases HK with ⟨Htoks, Ho⟩
-    iunfold backend.rbOwn at HRB
-    (try wp_auto)
-    wp_apply (hSB bc.cl' GoInterface.nil mbl cfg.Logger' d (W d.γB) (Pk d.γB) 1 (fun _ => True)
-        (backend.rbData d.P D) (fun _ _ => trivial) Hm Hmr Hcl)
-      $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB] as ⟨HclBe, Ho, HRB⟩
-    · ipureintro; exact Hlgnn
-    (try wp_auto)
-    -- `if s.wal.haveWAL { c.cl.Recover(api.UpdateCapability); ... }`
-    try rw [Hhw]
-    try wp_auto
-    icases (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).1 $$ HRB with ⟨HRBc, HRBo⟩
-    icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
-    -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after;
-    -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`),
-    -- for `Recover`'s read and the restart's `buildConfStateFromV3store`, the `cluster` bucket's lent
-    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
-      (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
-      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
-    icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
-      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
-    imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts _ $$ HTokM with #HnNC
-    have hcl : ∀ n, n = go!"cluster" → ¬ membership.memberBkts n := by
-      intro n h; subst h; unfold membership.memberBkts; decide
-    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
-      (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
-      (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
-        fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).1 $$ HTok
-    icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
-      (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
-      with ⟨HTokC, HTokO⟩
-    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
-      $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
-        $HRBc $HTokC $HnNC]
-      as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
-        Hdg⟩
-    ihave HTok := (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
-      (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).2 $$ [HTokC HTokO]
-    · iframe HTokC HTokO
-    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
-      (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
-      (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
-        fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).2 $$ HTok
-    ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hslot]
-    · iframe HRd Hslot
-    ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).2 $$ [HRBc HRBo]
-    · iframe HRBc HRBo
-    -- the cluster's lock, from its loaded fields (it is not shared before)
-    icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
-    imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
-    · iframe Hver Hvx
-    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
-        (membership.rcMutexAddr bc.cl')
-      $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
-    · inext
-      iunfold membership.rcLockInv
-      iexists ms', mem'
-      isplitl [HmemL]
-      · iexact HmemL
-      isplitr
-      · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
-      isplitr
-      · ipureintro; exact Hvot
-      isplitr
-      · iunfold membership.rcLocalIn
-        iexists id
+    cases pooled
+    · -- (4(b) G1 (ii)) the constructor's post, unpooled
+      obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
+      have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
+      have hRecO := hRec false
+      simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
+      simp only [↓reduceIte, Bool.false_eq_true]
+      wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
+      ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
+      iunfold clusterBuiltR at Hcb
+      icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+        Hrmm, Hdg, -, -, Hvc⟩
+      ihave #Hmpkg : isPkgInit (PROP := IProp GF)
+        pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+      · iPkgInit
+      ihave #Hapkg : isPkgInit (PROP := IProp GF)
+        pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api $$ []
+      · iPkgInit
+      ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+      · iPkgInit
+      ipersist Hlid
+      ipersist Hcid
+      ipersist Hclg
+      ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' cid $$ []
+      · iunfold membership.clusterCid; iexact Hcid
+      -- the records' fields (read below), and the configuration's
+      icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, %Hcnn⟩
+      iStructNamedPrefix Hc "C"
+      icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hsnn⟩
+      iStructNamedPrefix Hs "S"
+      icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
+      iStructNamedPrefix Hbw "W"
+      icases typedPointsto_not_null_dup _ _ _ $$ Hbk with ⟨Hbk, %Hbknn⟩
+      iStructNamedPrefix Hbk "K"
+      wp_auto
+      ipersist cfg
+      ihave #Hcf := cfg
+      iStructNamedSuffix Hcf "F"
+      -- `if !s.wal.haveWAL { ... }`: skipped
+      try rw [Hhw]
+      try wp_auto
+      -- `c.cl.SetBackend(schema.NewMembershipBackend(cfg.Logger, s.backend.be))`
+      wp_apply (hNMB cfg.Logger' bk.be') $$ [$Hspkg] as %mbl ⟨#Hmblg, #Hmblb⟩
+      ihave #Hmblb' : (structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be"
+          mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+            #d.be : GoInterface) : IProp GF) $$ []
+      · rw [← Hbe]; iexact Hmblb
+      iunfold backend.newPostKM at Hnew
+      icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
+      iunfold bootLeft at HK
+      icases HK with ⟨Htoks, Ho⟩
+      iunfold backend.rbOwn at HRB
+      (try wp_auto)
+      wp_apply (hSB bc.cl' GoInterface.nil mbl cfg.Logger' d (W d.γB) (Pk d.γB) 1 (fun _ => True)
+          (backend.rbData d.P D) (fun _ _ => trivial) Hm Hmr Hcl)
+        $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB] as ⟨HclBe, Ho, HRB⟩
+      · ipureintro; exact Hlgnn
+      (try wp_auto)
+      -- `if s.wal.haveWAL { c.cl.Recover(api.UpdateCapability); ... }`
+      try rw [Hhw]
+      try wp_auto
+      icases (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).1 $$ HRB with ⟨HRBc, HRBo⟩
+      icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
+      -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after;
+      -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`),
+      -- for `Recover`'s read and the restart's `buildConfStateFromV3store`, the `cluster` bucket's lent
+      ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+        (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+        (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
+      icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+        (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
+      imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts _ $$ HTokM with #HnNC
+      have hcl : ∀ n, n = go!"cluster" → ¬ membership.memberBkts n := by
+        intro n h; subst h; unfold membership.memberBkts; decide
+      ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+        (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+        (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+          fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).1 $$ HTok
+      icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+        (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
+        with ⟨HTokC, HTokO⟩
+      wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
+        $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
+          $HRBc $HTokC $HnNC]
+        as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
+          Hdg⟩
+      ihave HTok := (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+        (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).2 $$ [HTokC HTokO]
+      · iframe HTokC HTokO
+      ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+        (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+        (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+          fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).2 $$ HTok
+      ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hslot]
+      · iframe HRd Hslot
+      ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).2 $$ [HRBc HRBo]
+      · iframe HRBc HRBo
+      -- the cluster's lock, from its loaded fields (it is not shared before)
+      icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
+      imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
+      · iframe Hver Hvx
+      imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+          (membership.rcMutexAddr bc.cl')
+        $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
+      · inext
+        iunfold membership.rcLockInv
+        iexists ms', mem'
+        isplitl [HmemL]
+        · iexact HmemL
         isplitr
-        · iexact Hlid
-        ipureintro; exact Hms'.1
-      iexists rp'
-      iframe Hrm Hrmm Hslot
-      iapply membership.rcDgSlot_null
-      iexact Hdg
-    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
-    · iunfold membership.isRaftClusterV
-      iexact Hmtx
-    -- (AR-8) the apply thread's half of the version slot
-    ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Hhalf]
-    · iunfold membership.rcVerApp
-      iexists γcv, nv
-      iunfold membership.rcVerAppAt
-      iframe Hhalf
-      iexists _
-      iexact HrcV
-    ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
-    · iunfold membership.isRaftCluster
-      iunfold membership.isRaftClusterU
-      iexists _, γcv
-      iexact HrcV
-    ihave #Hcvm := clusterVersionMono_of hV bc.cl' Hclnn $$ [$Hmpkg $Hrc]
-    -- `if c.databaseFileMissing(s) { ... }`: false, the backend's file existed
-    ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
-    · iapply typedPointsto_combine _ _ _ Hcnn
-      simp only [TypedPointsto.typedPointstoDef]
-      iframe
-    ihave Hs : (s ↦{dqs} sto : IProp GF) $$ [Sbackend Swal]
-    · iapply typedPointsto_combine _ _ _ Hsnn
-      simp only [TypedPointsto.typedPointstoDef]
-      iframe
-    ihave Hbk : (sto.backend' ↦{dqb} bk : IProp GF) $$ [KbeHooks Kbe Kci KbeExist Ksnapshot]
-    · iapply typedPointsto_combine _ _ _ Hbknn
-      simp only [TypedPointsto.typedPointstoDef]
-      iframe
-    wp_apply (hDFM c s bc sto bk dq dqs dqb) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
-    · iframe Hc Hs Hbk Hva; iframe #
-    -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
-    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hva]
-    · iunfold clusterBeOn
-      iframe HclBe Hva
-    rw [Hb Hbx]
-    (try wp_auto)
-    -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
-    icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, -⟩
-    iStructNamedPrefix Hc "C"
-    (try wp_auto)
-    wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
-      as %sl ⟨%mls, Hmls⟩
-    (try wp_auto)
-    wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
-    (try wp_auto)
-    ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
-    · iapply typedPointsto_combine _ _ _ Hcnn
-      simp only [TypedPointsto.typedPointstoDef]
-      iframe
-    ihave Hbw : (sto.wal' ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
-    · iapply typedPointsto_combine _ _ _ Hbwnn
-      simp only [TypedPointsto.typedPointstoDef, Hhw]
-      iframe
-    iapply HΦ
-    isplitl [Hc]
-    · iexact Hc
-    isplitl [Hs]
-    · iexact Hs
-    isplitl [Hbk]
-    · iexact Hbk
-    isplitl [Hbw]
-    · iexact Hbw
-    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
-    · iunfold bootNewPostIn
-      isplitr
-      · iexact HB
-      isplitr
-      · iexact HSC
-      isplitl [Htoks Ho]
-      · iunfold bootLeft
-        isplitl [Htoks]
-        · iexact Htoks
-        iexact Ho
-      isplitl [HV]
-      · rw [bootGo.vData_withMemBkts]; iexact HV
-      isplitl [HH]
-      · iexact HH
-      isplitl [HRB]
-      · iapply (backend.rbOwnIn_congr d.γB (fun _ => True)
-          (backend.rbData d.P (bootGo.withMemBkts D)) (schema.withMemBkts (backend.rbData d.P D))
-          (fun n _ => bootGo.rbData_withMemBkts d D n)).2
-        iexact HRB
-      isplitl [HRd]
-      · iexact HRd
-      isplitl [HDl]
-      · iexact HDl
-      isplitl [HFk]
-      · rw [bootGo.fkCl_withMemBkts]; iexact HFk
-      isplitl [HSr]
-      · iexact HSr
-      iexact HTok
-    isplitr
-    · iexact HnNC
-    by_cases herr : err = GoInterface.nil
-    · iright
-      isplitr
-      · ipureintro; exact herr
-      iunfold bootClusterDoneR
-      isplitr
-      · iunfold rnClusterOk
-        try imodintro
-        iintro %id' %Φ'
-        try imodintro
-        iintro - HΦ'
-        wp_apply (membership.RaftCluster.IsIDRemoved.spec_static hIIR bc.cl' id') $$ [$Hmpkg $Hrc]
-        iapply HΦ'
-        itrivial
-      isplitr
-      · iexact Hrc
-      isplitr
-      · iunfold membership.isRaftClusterU
-        iexists γcv
+        · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
+        isplitr
+        · ipureintro; exact Hvot
+        isplitr
+        · iunfold membership.rcLocalIn
+          iexists id
+          isplitr
+          · iexact Hlid
+          ipureintro; exact Hms'.1
+        iexists rp'
+        iframe Hrm Hrmm Hslot
+        iapply membership.rcDgSlot_null
+        iexact Hdg
+      ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
+      · iunfold membership.isRaftClusterV
+        iexact Hmtx
+      -- (AR-8) the apply thread's half of the version slot
+      ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Hhalf]
+      · iunfold membership.rcVerApp
+        iexists γcv, nv
+        iunfold membership.rcVerAppAt
+        iframe Hhalf
+        iexists _
         iexact HrcV
-      isplitr
-      · iexact Hcc
-      isplitr
-      · iexists lgc
+      ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
+      · iunfold membership.isRaftCluster
+        iunfold membership.isRaftClusterU
+        iexists _, γcv
+        iexact HrcV
+      ihave #Hcvm := clusterVersionMono_of hV bc.cl' Hclnn $$ [$Hmpkg $Hrc]
+      -- `if c.databaseFileMissing(s) { ... }`: false, the backend's file existed
+      ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
+      · iapply typedPointsto_combine _ _ _ Hcnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave Hs : (s ↦{dqs} sto : IProp GF) $$ [Sbackend Swal]
+      · iapply typedPointsto_combine _ _ _ Hsnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave Hbk : (sto.backend' ↦{dqb} bk : IProp GF) $$ [KbeHooks Kbe Kci KbeExist Ksnapshot]
+      · iapply typedPointsto_combine _ _ _ Hbknn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      wp_apply (hDFM c s bc sto bk dq dqs dqb) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
+      · iframe Hc Hs Hbk Hva; iframe #
+      -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
+      ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hva]
+      · iunfold clusterBeOn
+        iframe HclBe Hva
+      rw [Hb Hbx]
+      (try wp_auto)
+      -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
+      icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, -⟩
+      iStructNamedPrefix Hc "C"
+      (try wp_auto)
+      wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
+        as %sl ⟨%mls, Hmls⟩
+      (try wp_auto)
+      wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
+      (try wp_auto)
+      ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
+      · iapply typedPointsto_combine _ _ _ Hcnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave Hbw : (sto.wal' ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+      · iapply typedPointsto_combine _ _ _ Hbwnn
+        simp only [TypedPointsto.typedPointstoDef, Hhw]
+        iframe
+      iapply HΦ
+      isplitl [Hc]
+      · iexact Hc
+      isplitl [Hs]
+      · iexact Hs
+      isplitl [Hbk]
+      · iexact Hbk
+      isplitl [Hbw]
+      · iexact Hbw
+      isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
+      · iunfold bootNewPostIn
         isplitr
-        · iexact Hclg
-        iexact Hlgok
-      isplitl [Hvc]
-      · iexists null; iexact Hvc
-      isplitl [HclBe]
-      · iexact HclBe
-      iunfold membership.clusterMem; iexists ms'; iexact HmemA
-    · ileft
-      ipureintro; exact herr
+        · iexact HB
+        isplitr
+        · iexact HSC
+        isplitl [Htoks Ho]
+        · iunfold bootLeft
+          isplitl [Htoks]
+          · iexact Htoks
+          iexact Ho
+        isplitl [HV]
+        · rw [bootGo.vData_withMemBkts]; iexact HV
+        isplitl [HH]
+        · iexact HH
+        isplitl [HRB]
+        · iapply (backend.rbOwnIn_congr d.γB (fun _ => True)
+            (backend.rbData d.P (bootGo.withMemBkts D)) (schema.withMemBkts (backend.rbData d.P D))
+            (fun n _ => bootGo.rbData_withMemBkts d D n)).2
+          iexact HRB
+        isplitl [HRd]
+        · iexact HRd
+        isplitl [HDl]
+        · iexact HDl
+        isplitl [HFk]
+        · rw [bootGo.fkCl_withMemBkts]; iexact HFk
+        isplitl [HSr]
+        · iexact HSr
+        iexact HTok
+      isplitr
+      · iexact HnNC
+      by_cases herr : err = GoInterface.nil
+      · iright
+        isplitr
+        · ipureintro; exact herr
+        iunfold bootClusterDoneR
+        isplitr
+        · iunfold rnClusterOk
+          try imodintro
+          iintro %id' %Φ'
+          try imodintro
+          iintro - HΦ'
+          wp_apply (membership.RaftCluster.IsIDRemoved.spec_static hIIR bc.cl' id') $$ [$Hmpkg $Hrc]
+          iapply HΦ'
+          itrivial
+        isplitr
+        · iexact Hrc
+        isplitr
+        · iunfold membership.isRaftClusterU
+          iexists γcv
+          iexact HrcV
+        isplitr
+        · iexact Hcc
+        isplitr
+        · iexists lgc
+          isplitr
+          · iexact Hclg
+          iexact Hlgok
+        isplitl [Hvc]
+        · iexists null; iexact Hvc
+        isplitl [HclBe]
+        · iexact HclBe
+        iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      · ileft
+        ipureintro; exact herr
+    · -- (4(b) G1 (ii)) the pooled backend (a restart's catch-up read before `Finalize`)
+      obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
+      have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
+      have hRecO := hRec false
+      simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
+      simp only [↓reduceIte]
+      wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
+      ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
+      iunfold clusterBuiltR at Hcb
+      icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+        Hrmm, Hdg, -, -, Hvc⟩
+      ihave #Hmpkg : isPkgInit (PROP := IProp GF)
+        pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+      · iPkgInit
+      ihave #Hapkg : isPkgInit (PROP := IProp GF)
+        pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api $$ []
+      · iPkgInit
+      ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+      · iPkgInit
+      ipersist Hlid
+      ipersist Hcid
+      ipersist Hclg
+      ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' cid $$ []
+      · iunfold membership.clusterCid; iexact Hcid
+      -- the records' fields (read below), and the configuration's
+      icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, %Hcnn⟩
+      iStructNamedPrefix Hc "C"
+      icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hsnn⟩
+      iStructNamedPrefix Hs "S"
+      icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
+      iStructNamedPrefix Hbw "W"
+      icases typedPointsto_not_null_dup _ _ _ $$ Hbk with ⟨Hbk, %Hbknn⟩
+      iStructNamedPrefix Hbk "K"
+      wp_auto
+      ipersist cfg
+      ihave #Hcf := cfg
+      iStructNamedSuffix Hcf "F"
+      -- `if !s.wal.haveWAL { ... }`: skipped
+      try rw [Hhw]
+      try wp_auto
+      -- `c.cl.SetBackend(schema.NewMembershipBackend(cfg.Logger, s.backend.be))`
+      wp_apply (hNMB cfg.Logger' bk.be') $$ [$Hspkg] as %mbl ⟨#Hmblg, #Hmblb⟩
+      ihave #Hmblb' : (structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be"
+          mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+            #d.be : GoInterface) : IProp GF) $$ []
+      · rw [← Hbe]; iexact Hmblb
+      iunfold bootNewPoolM at Hnew
+      icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, #HPool, Hslot, HrA, HrS, HDl, HFk, HSr, HTok, #HnNC⟩
+      iunfold bootLeft at HK
+      icases HK with ⟨Htoks, Ho⟩
+      iunfold backend.rbOwn at HRB
+      (try wp_auto)
+      wp_apply (hSB bc.cl' GoInterface.nil mbl cfg.Logger' d (W d.γB) (Pk d.γB) 1 (fun _ => True)
+          (backend.rbData d.P D) (fun _ _ => trivial) Hm Hmr Hcl)
+        $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB] as ⟨HclBe, Ho, HRB⟩
+      · ipureintro; exact Hlgnn
+      (try wp_auto)
+      -- `if s.wal.haveWAL { c.cl.Recover(api.UpdateCapability); ... }`
+      try rw [Hhw]
+      try wp_auto
+      icases (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).1 $$ HRB with ⟨HRBc, HRBo⟩
+      -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after;
+      -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`),
+      -- for `Recover`'s read and the restart's `buildConfStateFromV3store`, the `cluster` bucket's lent
+      -- (4(b) G1 (ii)) the spare reader slot is `Recover`'s; the members buckets' `rbNoClaim` is given
+      have hcl : ∀ n, n = go!"cluster" → ¬ membership.memberBkts n := by
+        intro n h; subst h; unfold membership.memberBkts; decide
+      ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+        (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+        (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+          fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).1 $$ HTok
+      icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+        (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
+        with ⟨HTokC, HTokO⟩
+      wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
+        $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
+          $HRBc $HTokC $HnNC]
+        as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
+          Hdg⟩
+      ihave HTok := (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+        (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).2 $$ [HTokC HTokO]
+      · iframe HTokC HTokO
+      ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+        (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+        (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+          fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).2 $$ HTok
+      ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).2 $$ [HRBc HRBo]
+      · iframe HRBc HRBo
+      -- the cluster's lock, from its loaded fields (it is not shared before)
+      icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
+      imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
+      · iframe Hver Hvx
+      imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+          (membership.rcMutexAddr bc.cl')
+        $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
+      · inext
+        iunfold membership.rcLockInv
+        iexists ms', mem'
+        isplitl [HmemL]
+        · iexact HmemL
+        isplitr
+        · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
+        isplitr
+        · ipureintro; exact Hvot
+        isplitr
+        · iunfold membership.rcLocalIn
+          iexists id
+          isplitr
+          · iexact Hlid
+          ipureintro; exact Hms'.1
+        iexists rp'
+        iframe Hrm Hrmm Hslot
+        iapply membership.rcDgSlot_null
+        iexact Hdg
+      ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
+      · iunfold membership.isRaftClusterV
+        iexact Hmtx
+      -- (AR-8) the apply thread's half of the version slot
+      ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Hhalf]
+      · iunfold membership.rcVerApp
+        iexists γcv, nv
+        iunfold membership.rcVerAppAt
+        iframe Hhalf
+        iexists _
+        iexact HrcV
+      ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
+      · iunfold membership.isRaftCluster
+        iunfold membership.isRaftClusterU
+        iexists _, γcv
+        iexact HrcV
+      ihave #Hcvm := clusterVersionMono_of hV bc.cl' Hclnn $$ [$Hmpkg $Hrc]
+      -- `if c.databaseFileMissing(s) { ... }`: false, the backend's file existed
+      ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
+      · iapply typedPointsto_combine _ _ _ Hcnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave Hs : (s ↦{dqs} sto : IProp GF) $$ [Sbackend Swal]
+      · iapply typedPointsto_combine _ _ _ Hsnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave Hbk : (sto.backend' ↦{dqb} bk : IProp GF) $$ [KbeHooks Kbe Kci KbeExist Ksnapshot]
+      · iapply typedPointsto_combine _ _ _ Hbknn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      wp_apply (hDFM c s bc sto bk dq dqs dqb) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
+      · iframe Hc Hs Hbk Hva; iframe #
+      -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
+      ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hva]
+      · iunfold clusterBeOn
+        iframe HclBe Hva
+      rw [Hb Hbx]
+      (try wp_auto)
+      -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
+      icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, -⟩
+      iStructNamedPrefix Hc "C"
+      (try wp_auto)
+      wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
+        as %sl ⟨%mls, Hmls⟩
+      (try wp_auto)
+      wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
+      (try wp_auto)
+      ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
+      · iapply typedPointsto_combine _ _ _ Hcnn
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      ihave Hbw : (sto.wal' ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+      · iapply typedPointsto_combine _ _ _ Hbwnn
+        simp only [TypedPointsto.typedPointstoDef, Hhw]
+        iframe
+      iapply HΦ
+      isplitl [Hc]
+      · iexact Hc
+      isplitl [Hs]
+      · iexact Hs
+      isplitl [Hbk]
+      · iexact Hbk
+      isplitl [Hbw]
+      · iexact Hbw
+      isplitl [Htoks Ho HV HH HRB Hslot HrA HrS HDl HFk HSr HTok]
+      · iunfold bootNewPoolInM
+        isplitr
+        · iexact HB
+        isplitr
+        · iexact HSC
+        isplitl [Htoks Ho]
+        · iunfold bootLeft
+          isplitl [Htoks]
+          · iexact Htoks
+          iexact Ho
+        isplitl [HV]
+        · rw [bootGo.vData_withMemBkts]; iexact HV
+        isplitl [HH]
+        · iexact HH
+        isplitl [HRB]
+        · iapply (backend.rbOwnIn_congr d.γB (fun _ => True)
+            (backend.rbData d.P (bootGo.withMemBkts D)) (schema.withMemBkts (backend.rbData d.P D))
+            (fun n _ => bootGo.rbData_withMemBkts d D n)).2
+          iexact HRB
+        isplitr
+        · iexact HPool
+        isplitl [Hslot]
+        · iexact Hslot
+        isplitl [HrA]
+        · iexact HrA
+        isplitl [HrS]
+        · iexact HrS
+        isplitl [HDl]
+        · iexact HDl
+        isplitl [HFk]
+        · rw [bootGo.fkCl_withMemBkts]; iexact HFk
+        isplitl [HSr]
+        · iexact HSr
+        isplitl [HTok]
+        · iexact HTok
+        iexact HnNC
+      isplitr
+      · iexact HnNC
+      by_cases herr : err = GoInterface.nil
+      · iright
+        isplitr
+        · ipureintro; exact herr
+        iunfold bootClusterDoneR
+        isplitr
+        · iunfold rnClusterOk
+          try imodintro
+          iintro %id' %Φ'
+          try imodintro
+          iintro - HΦ'
+          wp_apply (membership.RaftCluster.IsIDRemoved.spec_static hIIR bc.cl' id') $$ [$Hmpkg $Hrc]
+          iapply HΦ'
+          itrivial
+        isplitr
+        · iexact Hrc
+        isplitr
+        · iunfold membership.isRaftClusterU
+          iexists γcv
+          iexact HrcV
+        isplitr
+        · iexact Hcc
+        isplitr
+        · iexists lgc
+          isplitr
+          · iexact Hclg
+          iexact Hlgok
+        isplitl [Hvc]
+        · iexists null; iexact Hvc
+        isplitl [HclBe]
+        · iexact HclBe
+        iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      · ileft
+        ipureintro; exact herr
 
 end proof
 

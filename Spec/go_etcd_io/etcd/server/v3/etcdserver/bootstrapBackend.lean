@@ -85,6 +85,14 @@ theorem bootBackendNew_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.K
     (Ir : backend.BNames → IProp GF) :
     bootBackendNew (GF := GF) cl N γA d D Ir = bootBackendNewM cl N γA d D none Ir := rfl
 
+/-- (4(b) G1 (ii), coordinator-E #84 7605433117) **The constructor's post with its reader slots pooled and the
+members buckets' claim tokens given up** (what catch-up's case (B) read takes, before `Finalize`): `bootNewPoolM` at
+`bootBackendNewM`'s resources. What `bootRestartG.walMid` returns and `Finalize.spec` takes at `pooled = true`. -/
+def bootBackendPoolM (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D tg
+
 /-- **The certificate law a backend open in the mode `md` needs, at the server's resources** (`openPre`'s
 fresh-names update gives `kbIcM … md`): at every apply protocol `γA`, future physical names `π`, backend names `γB`,
 store registration `gx` and caller's row `Ir'` (the names the arm allocates), the client law at the server's batch

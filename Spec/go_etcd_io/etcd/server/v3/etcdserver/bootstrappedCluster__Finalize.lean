@@ -72,13 +72,21 @@ error or the cluster's rows. The records are read and given back.
 
 (hNS H7, N7; ledger "hNS H7 composition: F3, `[backend.FsNoErrAll]` …, N7") At the backend's mode tag `tg`
 (`backend.newPostKM`, its stop channels `isStopChansM … tg`), kept to the post (`bootNewPostIn … tg`): `Finalize`
-never touches the stop channels. The plain constructor's callers take `tg := none` (`newPostK`). -/
+never touches the stop channels. The plain constructor's callers take `tg := none` (`newPostK`).
+
+(4(b) G1 (ii), coordinator-E #84 7605433117) **`pooled`**: at `false` the above. At `true` (a restart's only:
+`pooled = true → haveWAL`) the backend arrives with its reader slots pooled and its members buckets' claim tokens
+given up for good (`bootNewPoolM`, as catch-up's read of the members buckets before `Finalize` leaves it), and leaves
+idle at the same shape (`bootNewPoolInM`): `Recover` reads through the spare slot, its members buckets never claimed
+(`rbNoClaim`, already permanent). -/
 abbrev bootstrappedCluster.Finalize.spec : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c s : Loc)
+  ∀ (pooled : Bool) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c s : Loc)
     (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
     (bw : bootstrappedWAL) (d : mvcc.KBReal) (W Pk : backend.BNames → IProp GF) (N : Nat)
     (D : backend.Data) (dq dqs dqb dqw : DFrac) (id cid : w64) (mem' : GMap w64 apply.MemberM)
     (tg : Option Fs.Ino),
+  -- (4(b) G1 (ii)) the pooled backend is a restart's
+  (pooled = true → bw.haveWAL' = true) →
   -- (claim #34 stage 2, 2026-11-25, the ledger's entry of that date) the lock invariant's bound on the
   -- members (`rcLockInv`: at most `2^62`), from the initial cluster's size
   (bw.haveWAL' = false → bootGo.membersOk cfg U ∧ bootGo.initMapOk U cfg.InitialClusterToken' ∧
@@ -97,14 +105,16 @@ abbrev bootstrappedCluster.Finalize.spec : Prop :=
       zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗
       sto.wal' ↦{dqw} bw ∗
       (if bw.haveWAL' then clusterBuiltR bc.cl' cfg id cid else clusterBuilt bc.cl' U cfg) ∗
-      backend.newPostKM d.γB d.P W Pk (bootLeft N) d.be D tg ∗ backend.wbTok d.γB }}
+      (if pooled then bootNewPoolM d.γB d.P W Pk (bootLeft N) d.be D tg
+       else backend.newPostKM d.γB d.P W Pk (bootLeft N) d.be D tg) ∗ backend.wbTok d.γB }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize"))
       (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err;
       c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
       -- (bootstrap restart S5, 2026-12-03) the tracked buckets idle (`bootNewPostIn`), for the restart's read
-      -- of the membership buckets after it (`buildConfStateFromV3store`)
-      bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) tg ∗
+      -- of the membership buckets after it (`buildConfStateFromV3store`); (4(b) G1 (ii)) pooled, `bootNewPoolInM`
+      (if pooled then bootNewPoolInM d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) tg
+       else bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) tg) ∗
       -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' claim tokens: a restart's made
       -- permanent (`rbNoClaim`: `Recover`'s and `buildConfStateFromV3store`'s reads take it), a first start's kept
       (if bw.haveWAL' then backend.rbNoClaim d.γB d.P membership.memberBkts
@@ -138,8 +148,8 @@ theorem bootstrappedCluster.Finalize.spec_fresh
         backend.newPostK d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }} := by
   intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw Hok HiOk Hid Hhw Hbe Hm Hmr Hcl
-  have h' := h cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw (W64 0) (W64 0) ∅ none
-    (fun _ => ⟨Hok, HiOk, Hid⟩) (fun ht => absurd (Hhw.symm.trans ht) Bool.false_ne_true) Hbe Hm Hmr Hcl
+  have h' := h false cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw (W64 0) (W64 0) ∅ none
+    (fun h => nomatch h) (fun _ => ⟨Hok, HiOk, Hid⟩) (fun ht => absurd (Hhw.symm.trans ht) Bool.false_ne_true) Hbe Hm Hmr Hcl
   simp only [Hhw, Bool.false_eq_true, ↓reduceIte] at h'
   simp only [backend.newPostK_eq]
   iintro %Φ Hpre HΦ

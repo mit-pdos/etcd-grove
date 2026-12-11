@@ -89,6 +89,8 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
         (⌜err = GoInterface.nil⌝ ∗ ∃ (σ' : StorContents) (Hs' : WalHist) (w hp : Loc) (esl : GoSlice) (sp' mp : Loc)
             (esL : List Loc) (ents : List EntryM),
           ⌜ents.map walEntUnwrap = σ'.ents ∧
+            -- (P18-1, coordinator-E #84 7605097202) the entries well-formed and sized
+            (∀ e ∈ ents, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c) ∧
             ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
           ((∃ m : MetaCI, □ CIf m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit' ∧ σ' = σ ∧ Hs' = Hs⌝) ∨
            (∃ ci' ciTerm rt' : w64, □ CIf (ci', ciTerm) ∗ ⌜uint.nat σ.hs.Commit' < uint.nat ci' ∧ ciTerm ≠ W64 0 ∧
@@ -133,6 +135,9 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
   have hrd : σr.hs = σ.hs ∧ σr.ents.map walEntUnwrap = σ.ents := by
     obtain ⟨d, hd, hra⟩ := hrd0
     exact walReopenRead_eq hd.1 hra
+  have hsz0 : ∀ e ∈ σr.ents, ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c := by
+    obtain ⟨d, hd, hra⟩ := hrd0
+    exact walReadAllOk_entsSized hd.1.2.2.2.2.2.2.2 hra
   ihave #Hst : hsOpt hp σ.hs $$ []
   · rw [← hrd.1]
     iapply walHsIn_hsOptG
@@ -166,6 +171,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
       (⌜err = GoInterface.nil⌝ ∗ ∃ (σ' : StorContents) (Hs' : WalHist) (w' hp' : Loc) (esl' : GoSlice) (sp' mp' : Loc)
           (esL' : List Loc) (ents' : List EntryM),
         ⌜ents'.map walEntUnwrap = σ'.ents ∧
+          (∀ e ∈ ents', ∃ c : EntryC, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c) ∧
           ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
         ((∃ m : MetaCI, □ CIf m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit' ∧ σ' = σ ∧ Hs' = Hs⌝) ∨
          (∃ ci' ciTerm rt' : w64, □ CIf (ci', ciTerm) ∗ ⌜uint.nat σ.hs.Commit' < uint.nat ci' ∧ ciTerm ≠ W64 0 ∧
@@ -192,7 +198,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
       isplitr
       · ipureintro
         obtain ⟨d, hd, -⟩ := hrd0
-        exact ⟨hrd.2, d, hd⟩
+        exact ⟨hrd.2, hsz0, d, hd⟩
       isplitr
       · ileft; iexists m; iframe Hm; ipureintro; exact ⟨hm, rfl, rfl⟩
       iframe Hbw Hsnap Hcp Hpath Hres Hst Hesl Hents HPA HKrB
@@ -225,7 +231,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
         iexists σ', Hs', w, hp', esl, bb.snapshot', mp, esL, σr.ents
         isplitr
         · ipureintro
-          refine ⟨?_, hfc⟩
+          refine ⟨?_, hsz0, hfc⟩
           rw [hσ']; exact hrd.2
         isplitr
         · iright; iexists ci', ciTerm, rt'; iframe HCI; ipureintro; exact ⟨hcc.1, hcc.2, cs, al, hres⟩
@@ -247,7 +253,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
         · ipureintro; exact herr
         iexists σ', Hs', w', hp', esl', sp', mp', esL', σr'.ents
         isplitr
-        · ipureintro; exact ⟨hσr'.2, hpure.2.2.2⟩
+        · ipureintro; exact ⟨hσr'.2.1, hσr'.2.2, hpure.2.2.2⟩
         isplitr
         · iright; iexists ci2, ciTerm2, rt2; iframe HCI2; ipureintro; exact ⟨hpure.1, hpure.2.1, hpure.2.2.1⟩
         isplitl [Hbw]

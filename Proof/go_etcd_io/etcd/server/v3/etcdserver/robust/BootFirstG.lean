@@ -650,9 +650,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
     ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
     · rw [hstob]; iexact Hbk
-    have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+    have hF := hC.hFin false cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0)
+      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0) (fun h => nomatch h)
       (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
       Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
     simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
@@ -822,9 +822,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
   ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
   · rw [hstob]; iexact Hbk
-  have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+  have hF := hC.hFin false cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
     (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
-    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0)
+    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0) (fun h => nomatch h)
     (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
     Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
   simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
