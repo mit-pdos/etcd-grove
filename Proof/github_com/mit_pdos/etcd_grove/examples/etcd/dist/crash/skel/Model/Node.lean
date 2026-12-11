@@ -355,6 +355,10 @@ def DataOk (C : List P.Ent) (d : DataAbs P) : Prop :=
 theorem IF_unsaved_dataOk {C : List P.Ent} {md : P.Md} {m : Nat} {d : DataAbs P} (h : IF P C (.made md [] m) d)
     (hs : ∀ j D, d.snaps j = some D → Img P C D) : DataOk C d := ⟨h, hs⟩
 
+/-- **`IF_unborn`** (K2-restart's law, same as K1 finding F1): at an unsaved WAL, I-F is `DataOk`'s first half. -/
+theorem IF_unborn {C : List P.Ent} (md : P.Md) (m : Nat) {d : DataAbs P} (h : DataOk C d) :
+    IF P C (.made md [] m) d := h.1
+
 /-- **(4) I-F through a crash** (the hSC lead's request for K2-boot): with no rename in flight at a WAL with no
 `Save`, and I-B, I-F holds after any crash of the two components. -/
 theorem IF_crash {C : List P.Ent} {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P} (hw : walAbsCrashG w w')
