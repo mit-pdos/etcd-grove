@@ -508,8 +508,8 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`backendU`'s realization parameters** (the server's, fixed for the member's life): the configuration `cfg`
 (`c.dd = cfg.DataDir'`), the server's cluster `cl` (the batch lock's `metaTMR cl`, `bootIcLaw`'s), the write-back
-budget `N`. (The consistent-index link `Lk` and row `Ir` are the caller's at `dataU.bootstrapBackend.spec`, B1: held
-existentially by `backendU`/`finU`.) -/
+budget `N`. (The consistent-index link `Lk` and row `Ir` are the caller's at `dataU.bootstrapBackend.spec`, B1, skeleton batch 3:
+the indices of `backendU`/`finU`.) -/
 structure BackendPU (GF : BundledGFunctors) where
   cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   cl : Cluster
@@ -534,19 +534,19 @@ def backendRowsU (p : BackendPU GF) (Lk : TLink GF) (Ir : backend.BNames → IPr
 at the backend file `i0` its name `db` names), the backend file's one-shot shot at `i0`, and the half of `Finalize`'s
 stage: unset with the open backend's rows (`bootstrapBackend`'s post), or set (`Finalize` moved the rows into `finU`,
 which `dataU.serverRows.law` consumes; `backendU` itself is what the server keeps). -/
-def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc) : IProp GF :=
+def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataView g.toG (.moved, J, i0) ∗
     dghostVar g.γk DFrac.discard (some i0) ∗
-    ((ghostVar g.γfin (1 : Qp).half false ∗ ∃ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
-      backendRowsU p Lk Ir g bkl i0) ∨ ghostVar g.γfin (1 : Qp).half true))
+    ((ghostVar g.γfin (1 : Qp).half false ∗ backendRowsU p Lk Ir g bkl i0) ∨ ghostVar g.γfin (1 : Qp).half true))
 
 /-- **`finU`** (the FIX helper's new `DataUI` field, "Finalize's tie to the backend"; to be checked against
 `dataU.Finalize.spec`'s text): the open backend's rows at the backend `be` the record names, which `Finalize`
 moves out of `backendU` and `dataU.serverRows.law` consumes. `Finalize`'s own change (its membership buckets, `HDr`)
 is to be added here once its spec's post is fixed. -/
-def finU (p : BackendPU GF) (γd : GName) (bkl : Loc) (be : Loc) : IProp GF :=
-  iprop(∃ (g : DataGU) (i0 : Ino) (Lk : TLink GF) (Ir : backend.BNames → IProp GF), ⌜gnAt g γd⌝ ∗
-    backendRowsU p Lk Ir g bkl i0)
+def finU (p : BackendPU GF) (γd : GName) (bkl : Loc) (be : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
+    IProp GF :=
+  iprop(∃ (g : DataGU) (i0 : Ino), ⌜gnAt g γd⌝ ∗ backendRowsU p Lk Ir g bkl i0)
 
 end backend
 
@@ -565,6 +565,7 @@ and the open's batch limit `lim` (`storage.openLimit p.cfg`), in generation `L`,
 def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   { isDataStoreU := isDataStoreU c img
+    isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img
     backendU := backendU c img p
     snapU := snapU c img
