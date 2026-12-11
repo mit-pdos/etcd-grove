@@ -372,9 +372,10 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   the next generation's disk is at `.fresh` (K1's `armU_nodeInv`, `diskFresh_of_armU`), its protocol state from
   `protoIn`;
 * live (from `Create`'s return on: the WAL's and the data's live keeps, one credit to take them out): the restart's
-  crash, `imgR_runCrash` (`member_crash`, `recover_ok`, `protoCrash`, `restTransfer`; one credit), whose disk is at
+  crash, `ImgR.runCrash.law` (`imgR_runCrash`: `member_crash`, `recover_ok`, `protoCrash`, `restTransfer`; one credit),
+  whose disk is at
   `.fresh` if no `Save` ran and at an image otherwise. -/
-theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) :
+theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R etcdCQ) :
     ImgR.freshCrash.law R etcdCQ := by
   intro L L' V' γm hL hL'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
@@ -435,8 +436,8 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hS : R.Specs) (hcmp : Clb_c
     haveI := hDSp
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
-    iapply imgR_runCrash R hS hcmp etcdCQ L L' V' γm (RHf R L γp)
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γw γd γc γt γa 0 WK tokW DS tokD hW hD
+    iapply hRun L L' V' γm (RHf R L γp)
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γw γd γc γt γa 0 WK tokW DS tokD hWKp hDSp hW hD
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2

@@ -4,15 +4,17 @@
 `notes/crash-dev/design.md` §7, "Statement" and "Realization"). `etcd_bootonly_robust.spec`
 (`Spec/.../dist/bootonly/TopLevelRobustness.lean`) proved by `etcdBootOnly_R` (`bootonly/BootOnlyRobust.lean`: the
 boot-only program over any realization of the member-disk interface whose laws hold) at `ImgR.I` (`skel/FacadeImage.lean`,
-the one realization theorem A's first class also uses, `ThmAImageLinked.lean`) and `laws_imgR`, in place of
-`etcdBootOnly_viaSlot`/`I_slot_laws`. Its only hypothesis is `ImgOpenLaws`: for every member, some realization `R`
-meeting `ImgR.Hyps` (the K3 obligations: `ImgR.Specs`, `FreshSpecs`, the committed-log law, `RecRel` at an image and
-(4) `newServer`). `bootstrap.wp_proof_dist` is not used.
+the one realization theorem A's first class also uses, `ThmAImageLinked.lean`), taken at the boot-only realization
+`ImgR.bootOnly R` (`skel/FacadeBootOnly.lean`, row F6: its disks never reach an image) with `laws_bootOnly`, in place
+of `etcdBootOnly_viaSlot`/`I_slot_laws`. Its only hypothesis is `ImgOpenLaws`: for every member, some `R` meeting
+`ImgR.BootHyps` (the K3 obligations of the fresh path: `FreshSpecs`, `BootRest` (the fresh disk's at-rest crash) and
+(4) `newServer`); the image-side specs, the committed-log law and `RecRel` at an image are discharged by the
+realization. `bootstrap.wp_proof_dist` is not used.
 
 Linking tier (a `*Linked` module): it applies `BootOnlyRobust`'s linking theorems. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ThmAImageLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeBootOnly
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyRobust
 
 @[expose] public section
@@ -36,9 +38,9 @@ section bridge
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
-/-- **The K3 obligations of the boot-only statement** (`ImgR.Hyps`, `ThmAImageLinked.lean`), at every Go context,
-deployment, bootstrap log, global ghost state, network names, cluster names and member: some realization `R` meets
-them at the start's names (`StartOk`). -/
+/-- **The K3 obligations of the boot-only statement** (`ImgR.BootHyps`, `FacadeBootOnly.lean`; I-F, I-R, I-W, I-B,
+`bootstrap.go:52-158`), at every Go context, deployment, bootstrap log, global ghost state, network names, cluster
+names and member: some `R` meets them at the start's names (`StartOk`); the realization is `ImgR.bootOnly R`. -/
 def ImgOpenLaws : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
@@ -48,11 +50,11 @@ def ImgOpenLaws : Prop :=
     (d : Deployment) (boot : List LogEntry),
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (c : ClusterNames) (i : Nat),
-      ∃ R : ImgR etcdDistGF, Robust.MemberDiskI.StartOk c d boot → ImgR.Hyps R c d boot i
+      ∃ R : ImgR etcdDistGF, Robust.MemberDiskI.StartOk c d boot → ImgR.BootHyps R c d boot i
 
 set_option maxHeartbeats 1600000 in
-/-- **The boot-only start at `ImgR.I`**: `etcdBootOnly_R` at `ImgR.I` with each member's realization chosen from
-`ImgOpenLaws`, its laws by `laws_imgR`. -/
+/-- **The boot-only start at `ImgR.I`**: `etcdBootOnly_R` at `ImgR.I (ImgR.bootOnly R)` with each member's `R`
+chosen from `ImgOpenLaws`, its laws by `laws_bootOnly`. -/
 theorem etcdBootOnly_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -82,8 +84,8 @@ theorem etcdBootOnly_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           [∗list] j ↦ _m ∈ ([] : List (Expr × state)), Ps j := by
   intro G hb
   exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb
-    (fun π c i => ImgR.I (Classical.choose (hL d boot (π := π) c i)))
-    (fun c i hok => laws_imgR _ c d boot i (Classical.choose_spec (hL d boot c i) hok))
+    (fun π c i => ImgR.I (ImgR.bootOnly (Classical.choose (hL d boot (π := π) c i))))
+    (fun c i hok => laws_bootOnly _ c d boot i (Classical.choose_spec (hL d boot c i) hok))
 
 end bridge
 
