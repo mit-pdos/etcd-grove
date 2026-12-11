@@ -405,7 +405,7 @@ theorem stopUe_of_ne (ueof : GoInterface) (s : WalStop) (err : GoInterface) (h1 
   split
   · exact absurd rfl h1
   · exact absurd rfl h2
-  · iempintro
+  · itrivial
 
 /-- A record accepted in the first file. -/
 theorem decPost_accept (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop)

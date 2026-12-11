@@ -311,7 +311,8 @@ theorem repairAt_fail {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRe
       rw [hd'] at hd
       injection hd with hd; injection hd with e1 e2
       subst e1 e2
-      exact absurd htk (hu y)
+      rw [htk, hC.dec_enc y (hf.fit y (by rw [hrs]; simp))] at hu
+      cases hu
 
 /-- **`Repair`'s truncate target is on the reader's path from the frames' end.** -/
 theorem RepairEnd.path {C : WalCodec} {bs : List w8} {rs : List WalRec} {off : Nat} {c : w32}
