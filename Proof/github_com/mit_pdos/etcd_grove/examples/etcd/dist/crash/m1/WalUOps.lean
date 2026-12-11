@@ -92,6 +92,131 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (w : Perennial.EtcdGro
 
 end view
 
+/-! ## The store's view update (`Exist`'s and `Unsaved`'s) -/
+
+section viewau
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- What a read's update gives back: the pin and the handed bit's halves, and the view's facts. -/
+def viewQ (γw : GName) (i : Nat) (p m : Bool) (o : Option WalDur) : IProp GF :=
+  iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m) ∗
+    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜o.isSome = p ∧ ∀ d, o = some d → walNoSaveD d⌝)
+
+/-- **A read's update served by the store** (I-F; the crash-aware shape of `wal.Exist.spec`/`wal.Unsaved.spec`): at
+the pinned incarnation `i`, the view is the representation's (`walRunRep_view`, the store not handed), unchanged. -/
+theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) :
+    storeInv a γw -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m) -∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false -∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ viewQ γw i p m o }>)) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hsi Hpin Hhd Hnc
+  iauintro
+  unfold atomic_acc
+  iunfold storeInv at Hsi
+  imod inv_acc walStoreUN_sub_walAuMask $$ Hsi with ⟨Hi, Hclose⟩
+  imod Hi with (Hb | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeBody at Hb
+  icases Hb with ⟨Hb, Hl⟩
+  iunfold storeCore at Hb
+  icases Hb with ⟨%w, %i', %p', %c, Hw, Hrep, Hct, Hs, Hc, %hc⟩
+  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, hm⟩ := he
+  subst hm
+  icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hc with %he
+  subst he
+  icases walRunRep_view a i p w $$ Hrep with ⟨%o, Hd, %ho, #Hcl, Hback⟩
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hmc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists o
+  iframe Hd
+  isplit
+  · iintro Hd
+    imod Hmc with -
+    ihave Hrep := Hback $$ Hd
+    imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
+    · inext; ileft
+      iunfold storeBody
+      isplitr [Hl]
+      · iunfold storeCore
+        iexists w, i, p, false
+        iframe Hw Hrep Hct Hs Hc
+        ipureintro; exact hc
+      · iexact Hl
+    imodintro
+    iframe Hnc Hpin Hhd
+  · iintro Hd
+    imod Hmc with -
+    ihave Hrep := Hback $$ Hd
+    imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
+    · inext; ileft
+      iunfold storeBody
+      isplitr [Hl]
+      · iunfold storeCore
+        iexists w, i, p, false
+        iframe Hw Hrep Hct Hs Hc
+        ipureintro; exact hc
+      · iexact Hl
+    imodintro
+    iframe Hnc
+    iunfold viewQ
+    iframe Hpin Hhd
+    ipureintro; exact ho
+
+/-- **The clean record of a pinned present WAL** (`Unsaved`'s premise at `cl = true`): read from the store's
+representation, the store unchanged (`walNoSaveD`'s WAL is clean, F1). -/
+theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (E : CoPset) (hE : ↑walStoreUN ⊆ E) :
+    storeInv a γw -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m) -∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m) ∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCleanI a.dir i) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hsi Hnc Hpin Hhd
+  iunfold storeInv at Hsi
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  imod Hi with (Hb | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeBody at Hb
+  icases Hb with ⟨Hb, Hl⟩
+  iunfold storeCore at Hb
+  icases Hb with ⟨%w, %i', %p', %c, Hw, Hrep, Hct, Hs, Hc, %hc⟩
+  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, hm⟩ := he
+  subst hm
+  icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hc with %he
+  subst he
+  icases walRunRep_view a i true w $$ Hrep with ⟨%o, Hd, %ho, #Hcl, Hback⟩
+  ihave Hrep := Hback $$ Hd
+  imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
+  · inext; ileft
+    iunfold storeBody
+    isplitr [Hl]
+    · iunfold storeCore
+      iexists w, i, true, false
+      iframe Hw Hrep Hct Hs Hc
+      ipureintro; exact hc
+    · iexact Hl
+  imodintro
+  iframe Hnc Hpin Hhd
+  icases Hcl with (%hn | #Hcl)
+  · subst hn; simp at ho
+  · iexact Hcl
+
+end viewau
+
 /-! ## `Exist` (C2) -/
 
 section exist
@@ -114,79 +239,20 @@ theorem walU_exist
   iintro %Φ ⟨#Hpkg, Hst⟩ HΦ
   iunfold isWalStoreU at Hst
   icases Hst with ⟨%v, Hat, Hhd, Hk⟩
-  obtain ⟨i, p⟩ := v
+  obtain ⟨i, p, m⟩ := v
   iunfold walStoreAt at Hat
   icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Hak
   icases Hak with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
   obtain ⟨hdir, hia, hca, hsp⟩ := hpa
-  ihave Hau : iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI ℓ.dir i o }> @ WalFs.walAuMask, ∅
-        <{ WalFs.walDirIsI ℓ.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-          iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p) ∗
-            ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜o.isSome = p⌝) }>)
-      $$ [Hpin Hhd]
-  · iintro Hnc
-    iauintro
-    unfold atomic_acc
-    iunfold storeInv at Hsi
-    imod inv_acc walStoreUN_sub_walAuMask $$ Hsi with ⟨Hi, Hclose⟩
-    imod Hi with (Hb | ⟨#Hcr, -⟩)
-    rotate_left
-    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-    iunfold storeBody at Hb
-    icases Hb with ⟨Hb, Hl⟩
-    iunfold storeCore at Hb
-    icases Hb with ⟨%w, %i', %p', %c, Hw, Hrep, Hct, Hs, Hc, %hc⟩
-    icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hc with %he
-    subst he
-    rw [← hdir]
-    icases walRunRep_view a i p w $$ Hrep with ⟨%o, Hd, %ho, #Hcl, Hback⟩
-    iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
-    iintro Hmc
-    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    iexists o
-    iframe Hd
-    isplit
-    · iintro Hd
-      imod Hmc with -
-      ihave Hrep := Hback $$ Hd
-      imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
-      · inext; ileft
-        iunfold storeBody
-        isplitr [Hl]
-        · iunfold storeCore
-          iexists w, i, p, false
-          iframe Hw Hrep Hct Hs Hc
-          ipureintro; exact hc
-        · iexact Hl
-      imodintro
-      iframe Hnc Hpin Hhd
-    · iintro Hd
-      imod Hmc with -
-      ihave Hrep := Hback $$ Hd
-      imod Hclose $$ [Hw Hrep Hct Hs Hc Hl] with -
-      · inext; ileft
-        iunfold storeBody
-        isplitr [Hl]
-        · iunfold storeCore
-          iexists w, i, p, false
-          iframe Hw Hrep Hct Hs Hc
-          ipureintro; exact hc
-        · iexact Hl
-      imodintro
-      iframe Hnc Hpin Hhd
-      ipureintro; exact ho.1
-  have hia' : WalFs.InArea a.r ℓ.dir go!"wal" := hdir ▸ hia
-  wp_apply (hEx a.R a.jr a.r ℓ.dir go!"wal" (1 : Qp)
-      (fun o => iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p) ∗
-        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜o.isSome = p⌝)) i hia' nameOk_wal)
-    $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, ⟨Hpin, Hhd, %ho⟩, %hb, %hnb⟩
+  ihave Hau := walStore_viewAU a γw i p m $$ Hsi Hpin Hhd
+  rw [← hdir]
+  wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ γw i p m) i hia nameOk_wal)
+    $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hb, %hnb⟩
   · iframe; iframe #
+  iunfold viewQ at HQ
+  icases HQ with ⟨Hpin, Hhd, %ho⟩
   iapply HΦ
   cases b with
   | false =>
@@ -194,7 +260,7 @@ theorem walU_exist
     isplitr
     · ipureintro; rfl
     iunfold isWalStoreU
-    iexists (i, p)
+    iexists (i, p, m)
     iframe Hhd Hk
     iunfold walStoreAt
     iexists a
@@ -205,12 +271,11 @@ theorem walU_exist
     iframe Hpath Hres Hcp Htok Hao Hdd
     ipureintro; exact ⟨hdir, hia, hca, hsp⟩
   | true =>
-    have hfe : Fs.FsNoErrAt ℓ.dir := by
+    have hfe : Fs.FsNoErrAt a.dir := by
       have hf := a.fits
-      rw [hdir] at hf
       exact ⟨Fs.FsNoErr.on hp.2, ⟨by have := hf.1; omega, hf.2⟩⟩
     have hpt : p = true := by
-      rw [← ho]
+      rw [← ho.1]
       cases o with
       | none => exact absurd (hnb rfl hfe) (by decide)
       | some _ => rfl
@@ -219,7 +284,7 @@ theorem walU_exist
     isplitr
     · ipureintro; rfl
     iunfold walSeenU
-    iexists i
+    iexists i, m
     iframe Hhd Hk
     iunfold walStoreAt
     iexists a
@@ -229,6 +294,69 @@ theorem walU_exist
     iunfold walAreaFreshAK
     iframe Hpath Hres Hcp Htok Hao Hdd
     ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+
+/-! ## `Unsaved` (C3) -/
+
+/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` at the store after `Exist`'s `true`** (C3; I-F; `bootstrap.go:89`,
+`unsaved.go`): the pinned WAL is there, blank (milestone 1 has no `Save`) and clean, so with no file-system error (F3)
+`Unsaved` answers `(true, nil)`; a read, the store unchanged. -/
+theorem walU_unsaved
+    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Unsaved.spec (GF := GF) walSrvMr)
+    (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (lg : Loc) (γw : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗ walSeenU ℓ γw }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #dir))
+    {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
+        ⌜b = true ∧ err = GoInterface.nil⌝ ∗ walSeenU ℓ γw }} := by
+  subst hdir
+  iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
+  iunfold walSeenU at Hst
+  icases Hst with ⟨%i, %m, Hat, Hhd, Hk⟩
+  iunfold walStoreAt at Hat
+  icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iunfold walAreaFreshAK at Hak
+  icases Hak with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
+  obtain ⟨hdir, hia, hca, hsp⟩ := hpa
+  rw [← hdir]
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod walStore_clean a γw i m ⊤ CoPset.subseteq_top $$ Hsi Hnc Hpin Hhd with ⟨Hnc, Hpin, Hhd, #Hcl⟩
+  imodintro
+  iframe Hnc
+  ihave Hau := walStore_viewAU a γw i true m $$ Hsi Hpin Hhd
+  wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ γw i true m) i true hia nameOk_wal hca a.fits)
+    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hbt, %hcl, -⟩
+  · iframe; iframe #
+    simp only [↓reduceIte]
+    iexact Hcl
+  iunfold viewQ at HQ
+  icases HQ with ⟨Hpin, Hhd, %ho⟩
+  have hd : ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0 := by
+    obtain ⟨hs, hns⟩ := ho
+    cases o with
+    | none => simp at hs
+    | some d =>
+      obtain ⟨hH, hc, -, -, hpu⟩ := hns d rfl
+      exact ⟨d, rfl, hH, hc, hpu⟩
+  have hok : b = true ∧ err = GoInterface.nil := by
+    rcases hcl rfl hd with h | h
+    · exact h
+    · exact absurd (Fs.FsNoErr.on hp.2) h
+  iapply HΦ
+  isplitr
+  · ipureintro; exact hok
+  iunfold walSeenU
+  iexists i, m
+  iframe Hhd Hk
+  iunfold walStoreAt
+  iexists a
+  iframe Hsi Hai Hpin
+  isplitr
+  · ipureintro; exact hp
+  iunfold walAreaFreshAK
+  iframe Hpath Hres Hcp Htok Hao Hdd
+  ipureintro; exact ⟨hdir, hia, hca, hsp⟩
 
 end exist
 
