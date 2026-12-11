@@ -20,7 +20,7 @@ used by `run`'s deferred shutdown (`run.spec`):
   environment's `ST` (`srvTrStopK γk`), what `raftNode.stop.spec` takes;
 * `srvStop.cleanup_pieces`: the lessor's stop right and the auth store's invariant at the server's field,
   what `Cleanup.spec` takes besides the apply thread's;
-* `srvStop.census_readers`: at a retention of 0 (the stop's scope), no compactor and the kept reader tokens;
+* `srvStop.census_readers`: the kept reader tokens, the compactor's included, at any retention;
 * `srvStop.image_inputs`: at the data directory `dd`, the registry's authority and the WAL's
   directory, `<dd>/member/wal`.
 -/
@@ -57,18 +57,19 @@ off, the store's `Close` at no resource, `srvCleanupOwn`). -/
     srvCleanupOn s E)
 
 /-- The census's part (sealed): the store's reader tokens `NewServer` hands to nobody
-(`srvKeepRdN`), the configuration's retention field, and the compactor's reader token when there is
-no compactor; a compactor only at a nonzero retention (`server.go`, `num != 0`; R2c-2: what makes the
-stop's "no compactor" follow from its scope, `srvStop.scope`). (The `lean` merge, 2026-11-06: reader
-tokens of mvcc's API, `mvccReaders`, in place of mvcc's `storeReader`s. The `cmp` removal's Stage A,
-2026-12-06: until then a compactor only in compaction mode, `E.cmp = true`, without the field.) -/
+(`srvKeepRdN`) and the compactor's, at any retention (M6b-1, 2026-12-10: a compactor holds the
+store's `Rev` right, `mvccRevTok`, not a reader token, so the census has it even with a compactor
+running; until then the compactor's token only when there was no compactor, a compactor only at a
+nonzero retention, `server.go`'s `num != 0`, which the stop's scope excluded, R2c-2), the
+configuration's retention field and the server's `compactor` field. (The `lean` merge, 2026-11-06:
+reader tokens of mvcc's API, `mvccReaders`, in place of mvcc's `storeReader`s. The `cmp` removal's
+Stage A, 2026-12-06: until then a compactor only in compaction mode, `E.cmp = true`, without the
+field.) -/
 @[no_expose] def srvStop.censusPart (s : Loc) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
-  iprop(mvcc.api.mvccReaders E.γ srvKeepRdN ∗
+  iprop(mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
     srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
-    (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
-      ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
-        ⌜cp ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝)))
+    (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp))
 
 /-- The image's part (sealed): the storage registry's authority with its storages' cells (AR-10
 graceful, 2026-12-03: `memStorCells`, the witness of a restart's fresh storage), the configuration's data and WAL
@@ -101,11 +102,9 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
     rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
-      mvcc.api.mvccReaders E.γ srvKeepRdN ∗
+      mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
-      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
-        ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
-          ⌜cp ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝)) ∗
+      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp) ∗
       (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
@@ -128,8 +127,8 @@ theorem srvStop.keep_split (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
   unfold srvStop.keep; exact .rfl
 
 /-- **The server's configured retention** (persistent; the `cmp` removal's Stage A, 2026-12-06): the
-slot's record of the configuration's `AutoCompactionRetention` field, which a stop request's scope
-takes at 0 (`srvStop.scope`, `srvStopReq_intro`). -/
+slot's record of the configuration's `AutoCompactionRetention` field (etcdstart's `newServerMode` reads
+it; until M6b-1, 2026-12-10, a stop request's scope took it at 0, `srvStop.scope`). -/
 theorem srvStop.retention (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
     srvStop.keep (GF := GF) s cfg E γrn γk ⊢
@@ -162,26 +161,17 @@ theorem srvStop.cleanup_pieces (s : Loc) (E : apply.AEnv GF) :
   iintro ⟨Hl, #Ha⟩
   iframe Hl Ha
 
-/-- **The census's readers**: at a retention of 0 (the stop's scope's field), no compactor (the
-server's `compactor` field `cp` is nil), and the store readers kept for the stop and the compactor's.
-(R2c-2: until then the field's nil a premise. The `cmp` removal's Stage A, 2026-12-06: until then out
-of compaction mode, `E.cmp = false`.) -/
-theorem srvStop.census_readers (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc)
-    (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cp : GoInterface) :
-    srvStop.censusPart (GF := GF) s E cfg ∗ srvCompactorAddr s ↦□ cp ∗
-        srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ⊢
-      ⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) := by
+/-- **The census's readers**: the store readers kept for the stop and the compactor's, at any
+retention (M6b-1, 2026-12-10: the compactor holds the store's `Rev` right, not a reader token; until
+then at a retention of 0, the stop's scope's field, with no compactor, the server's `compactor` field
+nil; R2c-2: until then the field's nil a premise. The `cmp` removal's Stage A, 2026-12-06: until then
+out of compaction mode, `E.cmp = false`.) -/
+theorem srvStop.census_readers (s : Loc) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    srvStop.censusPart (GF := GF) s E cfg ⊢ mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) := by
   unfold srvStop.censusPart
-  iintro ⟨⟨Hrs, #Hret, %cp', #Hcp, Hc⟩, #Hcp2, #Hret0⟩
-  icombine Hcp Hcp2 gives %Heq
-  subst Heq
-  icases Hc with (⟨%Hnil, Hr⟩ | %Hne)
-  · isplitr
-    · ipureintro; exact Hnil
-    iapply (hRS E.γ srvKeepRdN 1).2
-    iframe Hrs Hr
-  · icombine Hret Hret0 gives %Hr0
-    exact absurd Hr0 Hne.2
+  iintro ⟨Hrs, -, -⟩
+  iexact Hrs
 
 /-- **The image's inputs** at the data directory `dd` with its dedicated WAL directory
 (`srvDataDir`): the storage registry's authority, and the raft wrapper's storage writing the WAL in

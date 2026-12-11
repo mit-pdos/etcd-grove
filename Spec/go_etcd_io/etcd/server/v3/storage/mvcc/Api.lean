@@ -113,6 +113,7 @@ import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StreamGhost
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnHandle
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RdSupply
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevPool
 import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__hashByRev
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
 public import Perennial.ProgramLogic.Bounds
@@ -377,6 +378,27 @@ reader's lock slots and ticket of the store's readers' pool for each). -/
 @[no_expose] def mvccReaders (γ : MvccName) (n : Nat) : IProp GF :=
   ownToks (γ : StoreNames).api.rdk n
 
+/-- **The `Rev` pool's size** (named; SpecPlan's `mvccRevN`): lock-only slots for `Rev()`/`FirstRev()` by a
+`Rev` right's holders, one per thread at most (`mvccRevTok_of` takes the thread bound at most it). -/
+def mvccRevN : Nat := 2 ^ 28
+
+/-- **The right to call `Rev()` and `FirstRev()` with a thread token, for good** (persistent; sealed): they read no
+storage (`s.mu`, `s.revMu` and the shared read transaction's lock alone), so it serves after `Close` and after the
+storage's close (the compactor's loop outlives the store: `server.go:949-969`,
+`nonissues/etcd-compactor-stopped-after-backend-close.md`). Each call takes the caller's `threadTok`, given back. -/
+@[no_expose] def mvccRevTok (γ : MvccName) : IProp GF := mvcc.revTokI (γ : StoreNames)
+
+/-- **Whether the `Rev` pool was lent** (exclusive; sealed; `New`/`NewStore` give `false`, `mvccRevTok_of` makes it
+`true`). -/
+@[no_expose] def mvccRevLent (γ : MvccName) (l : Bool) : IProp GF := mvcc.revLentI (γ : StoreNames) l
+
+/-- The resource a `Rev()`/`FirstRev()` takes and gives back: a reader token, or the `Rev` right with the caller's
+thread token. -/
+def revRd (γ : MvccName) (rt : Bool) : IProp GF :=
+  if rt then iprop(mvccRevTok γ ∗ threadTok) else mvccReaders γ 1
+
+theorem revRd_false (γ : MvccName) : revRd (GF := GF) γ false = mvccReaders γ 1 := rfl
+
 /-- **The store is closed** (exclusive; sealed; `Close`'s post, the reader tokens, 2026-11-06): what
 `Close` regains, which with every reader token and a share of the store's backend gives the
 storage's rest back (`mvccClosed_rest.law`). Defined: at the store's current physical names `p`, a
@@ -432,7 +454,8 @@ compaction mode, `keySized`), and the payment rights. -/
     ⌜(bk : MvccStorage) = B ∧ bridgeParams bk.P ∧ bk.cm = true ∧ snap.imageOk D L c u ∧
       leaseParams bk.P⌝ ∗
     ⧖ (logCh L) ∗
-    □ backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be ∗ □ (∀ γ b', keySized γ bk.P b') ∗
+    □ backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be ∗ □ backend.rdPool bk.γB bk.P bk.be ∗
+    □ (∀ γ b', keySized γ bk.P b') ∗
     backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
     backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗ backend.srSlot bk.be ∗
     ([∗list] _x ∈ List.replicate nReaders (), backend.rdTok bk.γB bk.P bk.be) ∗ lateReg bk.gx ∗
@@ -561,20 +584,20 @@ abbrev KV.Write.contract (ty : go.GoType) (v : val) : Prop :=
 
 /-- **`Rev()`**: the state's revision, by the caller's update. -/
 abbrev KV.Rev.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (Q : MvccState → IProp GF),
-  {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗
+  ∀ (γ : MvccName) (rt : Bool) (Q : MvccState → IProp GF),
+  {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ revRd γ rt ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Q σ }> }}
     (App (Val #(methods ty go!"Rev" v)) (Val #()))
-  {{ (r : w64), RET #r; mvccReaders γ 1 ∗ ∃ σ : MvccState, Q σ ∗
+  {{ (r : w64), RET #r; revRd γ rt ∗ ∃ σ : MvccState, Q σ ∗
       ⌜r = W64 (σ.rev : Int)⌝ }}
 
 /-- **`FirstRev()`**: the state's compaction revision, by the caller's update. -/
 abbrev KV.FirstRev.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (Q : MvccState → IProp GF),
-  {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗
+  ∀ (γ : MvccName) (rt : Bool) (Q : MvccState → IProp GF),
+  {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ revRd γ rt ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Q σ }> }}
     (App (Val #(methods ty go!"FirstRev" v)) (Val #()))
-  {{ (r : w64), RET #r; mvccReaders γ 1 ∗ ∃ σ : MvccState, Q σ ∗ ⌜r = W64 σ.crev⌝ }}
+  {{ (r : w64), RET #r; revRd γ rt ∗ ∃ σ : MvccState, Q σ ∗ ⌜r = W64 σ.crev⌝ }}
 
 /-- **`Range(ctx, key, end, ro)`** (a read transaction of one range): the outcome at the state, and
 every state it could read safe to sort (`stateOk`, round 15: what the caller's sort of the results
@@ -1072,7 +1095,7 @@ abbrev New.spec : Prop :=
   {{ (ws : Loc), RET #(interface.mkOk PW #ws);
       ∃ γ : MvccName, ⌜mvccLeases γ = γl⌝ ∗
         isMvcc (interface.mkOk PW #ws) γ ∗ mvccState γ σ ∗ mvccOpen γ ∗
-        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗
+        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗ mvccRevLent γ false ∗
         (∃ rd : GoFunc, lease.rdOwn γl rd ∗ mvccDeleter rd γ) ∗
         lease.leaseOwn γl Ls (pendItems σ.log []) ∗ ⧖ (logCh σ.log) ∗
         (if u then iprop(storageHook B dq f ∗ Post ∗ Y) else iprop(True)) }}
@@ -1102,7 +1125,7 @@ abbrev NewStore.spec : Prop :=
   {{ (s : Loc), RET #s;
       ∃ γ : MvccName, ⌜mvccLeases γ = γl⌝ ∗
         isMvcc (interface.mkOk PS #s) γ ∗ mvccState γ σ ∗ mvccOpen γ ∗
-        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗
+        mvccBackend γ 1 B Pk ∗ mvccReaders γ mvccReaderN ∗ mvccRevLent γ false ∗
         (∃ rd : GoFunc, lease.rdOwn γl rd ∗ mvccDeleter rd γ) ∗
         lease.leaseOwn γl Ls (pendItems σ.log []) ∗ ⧖ (logCh σ.log) ∗
         (if u then iprop(storageHook B dq f ∗ Post ∗ Y) else iprop(True)) }}
@@ -1173,6 +1196,17 @@ abbrev errVars.law : Prop :=
 /-- **The reader tokens split and join** (the reader tokens, 2026-11-06). -/
 abbrev mvccReaders_split.law : Prop :=
   ∀ γ n m, mvccReaders (GF := GF) γ (n + m) ⊣⊢ mvccReaders γ n ∗ mvccReaders γ m
+
+/-- The `Rev` right is persistent (M6b-1). -/
+abbrev mvccRevTok_persistent.law : Prop := ∀ γ, Persistent (mvccRevTok (GF := GF) γ)
+
+/-- Whether the `Rev` pool was lent is exclusive (M6b-1). -/
+abbrev mvccRevLent_excl.law : Prop := ∀ γ m m', mvccRevLent (GF := GF) γ m ∗ mvccRevLent γ m' ⊢ False
+
+/-- **The `Rev` pool lent, for good** (the server's compactor's `RevGetter`): with the thread bound at most the
+pool's size (the adequacy theorem's choice), the persistent `Rev` right. -/
+abbrev mvccRevTok_of.law : Prop :=
+  ∀ [ThreadBoundLe GF mvccRevN] γ, mvccRevLent (GF := GF) γ false ={⊤}=∗ mvccRevTok γ ∗ mvccRevLent γ true
 
 /-- **Shutdown: the storage's rest back** (the reader tokens, 2026-11-06; the user's decision,
 `notes/decisions.md`, "mvcc's API: the store's readers as client-held tokens"): the closed store

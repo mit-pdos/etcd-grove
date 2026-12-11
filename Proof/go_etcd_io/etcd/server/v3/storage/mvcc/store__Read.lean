@@ -205,6 +205,147 @@ theorem mvcc.store.Read.wp_proof (hNew : mvcc.newMetricsTxnRead.spec (GF := GF) 
     · iapply mvcc.keyReadLocked_weaken $$ Hsnap0
     ipureintro; exact fun _ _ h => h
 
+/-- **`store.Read` lock-only** (M6b-1; see the spec): `store.Read.wp_proof` without the readers' pool's
+slot (the writer's deposit ghost's part stays whole with the transaction) and with the backend's
+lock-only read (`bareRdC`) in place of its snapshot. -/
+theorem mvcc.store.Read.wp_proofBare (hNew : mvcc.newMetricsTxnRead.spec (GF := GF) (hG := hG)) :
+    mvcc.store.Read.specBare (GF := GF) (hG := hG) := by
+  intro s γ mode trace F
+  wp_start as ⟨#Hs, Hsl, Hl0, %Hmode, %Htrnn, Hcb⟩
+  ihave #Hs0 : mvcc.isStore s γ $$ []
+  · iexact Hs
+  iunfold mvcc.isStore at Hs
+  iNamed Hs
+  wp_auto_lc 1
+  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.revSlot s γ)) $$ Hlc1 Hsl with Hsl
+  iunfold mvcc.revSlot at Hsl
+  icases Hsl with ⟨HmuR, HrevMuR⟩
+  -- `s.mu.RLock()`: its part of `s.mu`'s resource, at the compaction revision `cm`
+  wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HmuR] as ⟨Hmul, HmuP⟩
+  wp_auto_lc 2
+  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.muInv s γ sync.rfrac)) $$ Hlc1 HmuP with HmuP
+  iunfold mvcc.muInv at HmuP
+  icases HmuP with ⟨%cm, HmuP, Hwr, Hfs⟩
+  iunfold mvcc.fieldShare at Hfs
+  icases Hfs with ⟨%p, %o, Hfs⟩
+  iunfold mvcc.fieldShareAt at Hfs
+  iNamed Hfs
+  iunfold mvcc.physOk at Hph
+  iNamed Hph
+  withPhys_simp
+  iunfold mvcc.storeFields at Hflds
+  iNamed Hflds
+  iunfold mvcc.muInvAt at HmuP
+  iNamed HmuP
+  -- `s.revMu.RLock()`
+  wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HrevMuR] as ⟨Hrevl, HP⟩
+  wp_auto_lc 1
+  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.revMuInv s γ sync.rfrac)) $$ Hlc1 HP with HP
+  icases mvcc.revMuInv_open_pin s γ p _ _ _ o $$ [HP Hfrst Hcur] with ⟨HP, HrstR, Hfrst, Hcur⟩
+  · iframe HP Hfrst Hcur
+  icases mvcc.revMuBodyL_mu s γ _ _ _ _ cm HcM $$ [$HP $HcmpM $HcrevM] with ⟨HP, HcmpM, HcrevM⟩
+  iunfold mvcc.revMuBody at HP
+  icases HP with ⟨%log, %ntok, %c, HP⟩
+  iNamed HP
+  -- the caller's read callback, with `s.revMu`'s slot at the log read
+  iunfold mvcc.readCbC at Hcb
+  imod Hcb $$ %_ %log %c HX with ⟨HX, HF⟩
+  ihave %Hcc := mvcc.crevUB_agree γ.idx _ _ cm c HcM Hc.1 $$ HcrevM Hcrev
+  subst Hcc
+  ihave #Hbk0 := Hbk
+  iunfold mvcc.isKeyBackendG at Hbk
+  icases Hbk with ⟨%bi, %Hbi, -, -, -, -, -, -, -, -, #HB⟩
+  iunfold mvcc.bareRdC at HB
+  (try wp_auto)
+  -- the lock-only read: `b.ReadTx()` (not `ConcurrentReadTxMode`)
+  rw [Hbi]
+  wp_if_destruct
+  all_goals (try (exfalso; first
+    | exact Hmode Hif
+    | exact Hmode (by simpa using Hif)
+    | exact Hmode (Eq.symm Hif)))
+  (try wp_auto)
+  wp_apply HB $$ [$Hl0] as %rt ⟨%K, %H, HK, #HRL, #HRU⟩
+  (try wp_auto)
+  -- `tx.RLock()`
+  wp_apply HRL $$ [$HK $Hlc2] as HH
+  (try wp_auto)
+  -- `s.revMu.RUnlock()`
+  wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hrevl Hrev Hbucket Hclog Hcert Htoks Hlog Hcmp Hcrev HX HrstR]
+    as HrevMuR
+  · inext
+    iapply mvcc.revMuInv_close; iframe HrstR; iunfold mvcc.revMuBody
+    iexists log, ntok, cm
+    simp only [named]
+    iframe Hrev Hbucket Hclog Htoks Hlog Hcmp Hcrev HX
+    iframe #
+    ipureintro; exact ⟨Hne, Hbudget, Hc⟩
+  (try wp_auto)
+  wp_alloc tr as Htr
+  iStructNamedPrefix Htr "T"
+  iStructNamedPrefix TstoreTxnCommon "C"
+  ipersist Cs
+  ipersist Ctx
+  ipersist CfirstRev
+  ipersist Crev
+  ipersist Ctrace
+  ipersist Ttx
+  (try wp_auto)
+  ihave Hfs : mvcc.fieldShareAt s (γ.withPhys p) sync.rfrac.half o $$ [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
+  · iunfold mvcc.fieldShareAt
+    simp only [named]
+    withPhys_simp
+    iframe Hcur Hfrst
+    isplitl
+    · iunfold mvcc.storeFields; simp only [named]; rw [Hbi]; iframe Hfb Hfidx Hfsch Hfstop
+    iunfold mvcc.physOk
+    iexists Ph, Dep
+    simp only [named]
+    withPhys_simp
+    rw [Hbi]
+    iframe #
+    ipureintro; simpa using Hcmt
+  ihave Hmul : sync.ownRWMutexRLocked (mvcc.muAddr s) (mvcc.muInv s (γ.withPhys p)) $$ [Hmul]
+  · rw [mvcc.muInv_withPhys]; iexact Hmul
+  ihave Hmuh : mvcc.muHeld s (γ.withPhys p) cm o.ti $$ [Hmul HcmpM HcrevM HwcM Hfs]
+  · iunfold mvcc.muHeld
+    iframe Hmul
+    isplitr [Hfs]
+    · rw [mvcc.muInvAt_withPhys]
+      iunfold mvcc.muInvAt
+      iframe HcmpM HcrevM HwcM
+      iframe #
+      ipureintro; exact HcM
+    iexists o
+    iframe Hfs
+    ipureintro; rfl
+  wp_apply (hNew _) as %mw ⟨%trw, Hmw, Htrw⟩
+  (try wp_auto)
+  iStructNamedPrefix Htrw "W"
+  iapply HΦ
+  iexists log, (W64 ((log.length : Int) - 1)), cm
+  iframe HF
+  iunfold mvcc.isTxnBare
+  iexists p, trw, tr, o.ti, rt, (W64 0), H
+  simp only [named]
+  iframe Hmw HrevMuR WTxnRead Hmuh HH
+  isplitl []
+  · iunfold mvcc.storeTxnReadIs
+    simp only [named]
+    withPhys_simp
+    iframe #
+    ipureintro
+    first
+      | exact ⟨Hne, trivial, Htrnn, ⟨HcM, Hc.2⟩, trivial⟩
+      | exact ⟨Hne, trivial, Htrnn, ⟨HcM, Hc.2⟩⟩
+      | exact ⟨Hne, rfl, Htrnn, ⟨HcM, Hc.2⟩, trivial⟩
+      | exact ⟨Hne, rfl, Htrnn, ⟨HcM, Hc.2⟩⟩
+  isplitr [Hwr]
+  · iunfold mvcc.bareUnlock; iexact HRU
+  first
+    | iexact Hwr
+    | (withPhys_simp; iexact Hwr)
+
 end proof
 
 end EtcdGrove

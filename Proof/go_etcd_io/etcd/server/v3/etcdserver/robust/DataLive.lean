@@ -692,8 +692,9 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
 `renamedDur`; `dataRen_done`'s analogue): once the rename is durable (code's promise `durNamed is` on `db`'s history),
 the store moves to `live j true m` at the recovered state `dataRecD d Ds`: the body's half of the claim takes code's
 promise (the same history), the old open retires (`dataLive_retire n`: its `dataBkOpen` and `dataRetired n` go to code,
-its half of `γdt` is dropped), the floor rises to `j` with the counter at `j + 1` and code's ticket comes back free at
-the ceiling `j` (`dataFloorLR_dur`), the new payload's tie moves to the floor `j` (`dataKB_live m`, then
+its half of `γdt` is dropped), the floor rises to `j` with the counter at `j + 1` (code gets its lower bound, M6b-6 item 3: `storage.Release`'s
+removals below `j`, `dataRmG`'s first disjunct) and code's ticket comes back free at the ceiling `j`
+(`dataFloorLR_dur`), the new payload's tie moves to the floor `j` (`dataKB_live m`, then
 `dataKB_intro`), and the renamed file settles. -/
 theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J is : Fs.Ino) (j : w64)
     (m : DataO) (Ds : backend.Data) (x0 : Nat) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
@@ -703,7 +704,8 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗
         dataView g (.live j true m, J, is) ∗ Fs.osNames J (.only [go!"db"]) (DFrac.own q) h ∗
-        dataTakeFree g (uint.nat j) ∗ ∃ (i0 : Fs.Ino) (n : DataO), dataBkOpen g n i0 ∗ dataRetired n := by
+        dataTakeFree g (uint.nat j) ∗ monoNatLbOwn c.γrm (uint.nat j + 1) ∗
+        ∃ (i0 : Fs.Ino) (n : DataO), dataBkOpen g n i0 ∗ dataRetired n := by
   iintro #Hs Ha Hv Htk Hq #Hcr Hnc
   iunfold isDataStore at Hs
   icases Hs with ⟨#Hinv, #HH⟩
@@ -741,7 +743,7 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   imod ghostVar_update_halves (dataRecD d Ds') g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
   imod dataView_update g _ _ (DataPh.live j true m, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
   -- the floor to `j`, the counter to `j + 1`, code's ticket back free at `j`
-  imod dataFloorLR_dur c cl g x j is Ds' xr er x0 $$ [Hx Htk] with ⟨%hjD, Hx, Htf⟩
+  imod dataFloorLR_dur c cl g x j is Ds' xr er x0 $$ [Hx Htk] with ⟨%hjD, Hx, Htf, #Hrm⟩
   · iframe Hx Htk
   -- the new payload's tie at the floor `j`
   icases dataKB_live m cl Ds' Ds' $$ [$Hlvm $HK] with ⟨Hlvm, Hdb, HKc, HT⟩
@@ -774,7 +776,7 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
     rw [dataSnapsB_snapsL c g (dataRecD d Ds') (dataRenPend d Ds') (by simp [dataRecD_eq, dataRenPend])]
     iexact Hsn
   imodintro
-  iframe Hnc Ha Hv Hq Htf
+  iframe Hnc Ha Hv Hq Htf Hrm
   iexists i0, n
   iframe Hbo Hret
 

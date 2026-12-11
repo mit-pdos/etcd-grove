@@ -521,7 +521,7 @@ set_option maxHeartbeats 1000000 in
 on, over `applyAll.specSnap`): over `applyResRL lent` and `applyAll.specSnapM`, inside the window or past it; Go's handed log committed
 (`srvRLogLb … A`, the loop's) places it against the backend's log, and the snapshot is above the
 ghost log (`hwin`). After, Go is past the window (`applyResRL lent … A'`). -/
-theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG) lent)
+theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent)
     (C : ApplyCtx GF) (rp : RestartPt) (A A' : List EntryModel) (apL : Loc) (es : GoSlice) (sn : Loc)
     (sv : SnapshotM) (rac nc : GoChan) (γs : schedule.SchedNames) (γnc : NotifyNames)
     (γn : RNNames GF) (rt : w64) (K : AuthC) (hM : C.E.authMode = K.mode)
@@ -534,7 +534,9 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG)
     (h61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
     (hboot : (γn.node.boot.length : Int) ≤ uint.Z sv.Metadata'.Index') (hrn : C.rn = γn)
     -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`readySnap_mode`)
-    (hns : ¬ clusterNoSnap γn.node.cl) (hbase : γn.snap0 ≤ rp.b) :
+    (hns : ¬ clusterNoSnap γn.node.cl) (hbase : γn.snap0 ≤ rp.b)
+    -- (P10) the member's guarantee at the mode, and the snapshot above raft's restart commit (`rnApSnap`'s)
+    (hmem : SrvLent.memAt lent C.s C.γr γn.id γn.commit0) (hcm : γn.commit0 < (γn.pre ++ A').length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerApplyAll C.s C.γr ∗ srvMemberIDAddr C.s ↦□ γn.id ∗ srvMetaSnap C.γr.raft.raft.cl C.γ ∗
         taEntriesAddr apL ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
@@ -655,9 +657,10 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG)
         omega
       · exact Hrtm (by rw [hrn]; exact ht)
     · exact Or.inr hr0
-  have hS := hAA C.s B.γ C.ci B.TM B.E C.ρ C.γr B.b C.ep apL es sn sv rac nc st ai at' a t cs x
+  have hS := EtcdServer.applyAll.specSnapU_of_M lent hAA C.s B.γ C.ci B.TM B.E C.ρ C.γr B.b C.ep apL es sn sv rac nc
+    st ai at' a t cs x
     (ghostOf rp A) C.ms C.γs C.wt γnc w γn.id γn.key (1 : Qp).half γn rt (rnLogOf γn A').length sa
-    g r0 rtm hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia (by have := Hloop.2; omega) hids hraft (by rw [Hkc.1, hc00])
+    g r0 rtm hmem (by rw [← hlen]; exact hcm) hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia (by have := Hloop.2; omega) hids hraft (by rw [Hkc.1, hc00])
     (by rw [hon]; exact hch) Hlog0 hγn hn (by rw [← hn]; have := ghostOf_length rp A; omega) (by rw [← hγn]; exact hns)
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
@@ -934,7 +937,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (hRStop : raftNode.stop.spec (GF := GF) (hG := hG))
     (hCl : stopCleanupImage.spec (GF := GF) (hG := hG) lent IL)
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent)
-    (hAS : EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG) lent)
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent)
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.SnapshotMetadata.GetTerm.spec (GF := GF) (hG := hG))
@@ -961,6 +964,9 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iunfold srvRunRestartRL at HRr
   icases HRr with ⟨%A₀, %P, %HEr, Hsnap, Hstart, Hloop, Happly⟩
   obtain ⟨HEC, HEγr, Hc0a, Ha0, HPA, HPt, Hty0, Hbnd0, Hmode0⟩ := HEr
+  -- (P10) the member's guarantee at the mode, off the stop's slot (`srvStop.slotL_mem`)
+  icases srvStop.slotL_mem lent s E γn Er $$ Hskeep with ⟨%hmemE, Hskeep⟩
+  have hmem : SrvLent.memAt lent s γr γn.id γn.commit0 := by rw [← HEγr]; exact hmemE
   -- the member id, the raft node's (for the stop's cleanup; `Hmid` is shadowed below)
   ihave #HmidN0 : srvMemberIDAddr s ↦□ γn.id $$ []
   · iexact Hmid
@@ -1340,7 +1346,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       -- the window or past it
       icases Hsnp with ⟨%A', %sv, Happly, %Hlen, #Hes, #Hsn, #Hcert, #Hloc, #HC, Hnc, #Hrac, #Hcl,
         #Hrtok⟩
-      obtain ⟨hlt, hlenA, h61, hboot, hwa, hnsS⟩ := Hlen
+      obtain ⟨hlt, hlenA, h61, hboot, hwa, hcmS, hnsS⟩ := Hlen
       icases Hnc with ⟨%γnc, #Hncb, Hnrc⟩
       have hρ : ρ.raft = Er.γr.raft := by rw [HEγr, ← Hrd]
       have hρC : ρ.raft = γr.raft := by rw [hρ, HEγr]
@@ -1387,7 +1393,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
           (Val #ep_ptr)) (Val #ap_ptr))
         iapply (run_job_snapC hAS ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A A' ap_ptr apv.entries' apv.snapshot' sv
           apv.raftAdvancedC' apv.notifyc' γs γnc γn apv.raftTerm' C hM ha0 Hc0a.1 hp0 hgn hρC
-          (by rw [← hρC, hρ]; exact Hnm.2.1) rfl rfl hwin hlenA h61 hboot rfl hnsS HbootAtStart) $$ [Hrun Hres Hnrc]
+          (by rw [← hρC, hρ]; exact Hnm.2.1) rfl rfl hwin hlenA h61 hboot rfl hnsS HbootAtStart hmem hcmS) $$ [Hrun Hres Hnrc]
         · iframe #
           iframe Hrun Hres Hnrc
         inext
@@ -1625,7 +1631,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     iunfold srvStopReq at HSP
     icases HSP with ⟨#HSP, #Hsc, #Hdd, Hrds⟩
     iunfold srvStop.scope at Hsc
-    icases Hsc with ⟨%hoff, #Hret0⟩
+    icases Hsc with %hoff
     (try wp_auto)
     wp_for_post
     -- the deferred shutdown: `wgMu.Lock(); close(s.stopping); wgMu.Unlock()`
@@ -1679,7 +1685,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     -- ghost log, inside the replay window and past it)
     -- `s.r.stop()`: the WAL's apply half, the transport's stop right (`Er.ST`), the stop claim
     icases stop_split C _ ⟨P.length, A₀⟩ A $$ Hres with ⟨Hwta, Htrs, Hres⟩
-    icases (srvStop.keepML_split lent s cfg E γn γk) $$ Hkeep with ⟨Hrp, Hrest⟩
+    icases (srvStop.keepML_split lent s cfg E γn γk _) $$ Hkeep with ⟨Hrp, Hrest⟩
     icases Hrp $$ Htrs with ⟨Hsc, HST⟩
     rw [← hST]
     (try wp_auto)
@@ -1709,7 +1715,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     wp_apply hCl C
         (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF)
         ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
-      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hrest $Hdd $Hret0 $Hrds $HSP $Hvac $Hrst $HWB $Hsa
+      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hrest $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
         Hlc2 Hlc3 $HWreg $Hgw] as Himg
     · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc2 Hlc3
     -- `close(s.done)`, the image escrowed (`srvDoneInv`)
@@ -1770,7 +1776,7 @@ theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
   EtcdServer.run.wp_proofG none srvImgNone hSStop hRStop
     (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP hAC) hAA.1
-    (EtcdServer.applyAll.specSnapL_none hAA.2)
+    hAA.2
     hLg hGI hGT hFifo
     hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
 

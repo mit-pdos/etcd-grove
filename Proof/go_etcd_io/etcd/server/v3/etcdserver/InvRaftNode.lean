@@ -956,7 +956,9 @@ def rnBusyS (γ : RNNames GF) (d A' es : List EntryModel) (p : HardStateM) (l : 
       l.dlv.length = uint.nat l.snap.Metadata'.Index' ∧
       0 < uint.Z l.snap.Metadata'.Index' ∧ uint.Z l.snap.Metadata'.Index' < 2 ^ 61 ∧
       -- (R2d'a task 4) the snapshot above the restart point (A8; S1: derived, `rnRestartOk_winAbove`)
-      (γ.a0 = [] ∨ γ.a0.length < uint.nat l.snap.Metadata'.Index')⌝)
+      (γ.a0 = [] ∨ γ.a0.length < uint.nat l.snap.Metadata'.Index') ∧
+      -- (M6b-6, #92 7608759900) above the restart point's WAL commit (`rnRestartOk_winAbove`'s first part)
+      γ.commit0 < uint.nat l.snap.Metadata'.Index'⌝)
 
 /-- (2026-11-03, R2b-3) The busy state after a snapshot `Ready`. -/
 abbrev rnBusyStS (γ : RNNames GF) (A' es : List EntryModel) (p : HardStateM) (l : SnapLoan) (S : RaftState)
@@ -973,7 +975,9 @@ def rnBusySP (γ : RNNames GF) (d A' es : List EntryModel) (p p' : HardStateM) (
       l.dlv.length = uint.nat l.snap.Metadata'.Index' ∧
       0 < uint.Z l.snap.Metadata'.Index' ∧ uint.Z l.snap.Metadata'.Index' < 2 ^ 61 ∧
       -- (R2d'a task 4) the snapshot above the restart point (A8; S1: derived, `rnRestartOk_winAbove`)
-      (γ.a0 = [] ∨ γ.a0.length < uint.nat l.snap.Metadata'.Index')⌝)
+      (γ.a0 = [] ∨ γ.a0.length < uint.nat l.snap.Metadata'.Index') ∧
+      -- (M6b-6, #92 7608759900) above the restart point's WAL commit (`rnRestartOk_winAbove`'s first part)
+      γ.commit0 < uint.nat l.snap.Metadata'.Index'⌝)
 
 /-- **The `raft.Node` `n`** (see the file header; 2026-10-30, the repair: raft's unified node API):
 its `ApplyConfChange` (the apply thread's, `raftApplyCC`); `Ready` returns the node API's `Ready`
@@ -1542,7 +1546,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
         iExactEq Henter
         simp only [rnBusyStS, rnDrvSt, EntryModel.map_toM_ofM, hA']
       ipureintro
-      exact ⟨hA', Hpfx, Hdl, Hpos, H61, Hwa.imp_right (fun h => h l rfl)⟩
+      exact ⟨hA', Hpfx, Hdl, Hpos, H61, Hwa.imp_right (fun h => h l rfl), Hwa2.1 l rfl⟩
     isplitr
     · iunfold rnHsC
       isplitr
@@ -2307,6 +2311,8 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
       (γ.node.boot.length : Int) ≤ uint.Z sv.Metadata'.Index' ∧
       -- (R2d'a task 4) above the restart point (A8's bound, from the receive: `rnBusySP`)
       (γ.a0 = [] ∨ γ.a0.length < (γ.pre ++ A').length) ∧
+      -- (M6b-6, #92 7608759900) above the restart point's WAL commit (from the receive: `rnBusySP`)
+      γ.commit0 < (γ.pre ++ A').length ∧
       -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`readySnap_mode`)
       ¬ clusterNoSnap γ.node.cl⌝ ∗
     -- (2026-11-01, J8a-5) no committed entries with a snapshot (raft's `readySnap`: `ce = []`)

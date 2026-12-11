@@ -25,7 +25,7 @@ Contents:
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
 
 @[expose] public section
 
@@ -38,47 +38,12 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
-/-- **What code keeps at a lent first start beyond the plain rows** (see the file header): the stop image's directory
-row `RD` (`srvStop.keepL`'s, the plain start's `srvRestartDirs`) and the snapshot install's ticket `Tk i J ai`, at the
-current backend's inode `i`, the directory `J` of code's share of its path, and the applied index `ai` (piece 2's
-`srvLiveTk` is the member instance, `SnapLiveDefs.lean`). -/
-structure SrvLent (GF : BundledGFunctors) where
-  RD : IProp GF
-  Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
-
-/-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
-def SrvLent.TkMono {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] (L : SrvLent GF) : Prop :=
-  ∀ (i J : Fs.Ino) (a a' : w64), uint.Z a ≤ uint.Z a' → L.Tk i J a ⊢ L.Tk i J a'
-
-/-- `SrvLent.TkMono` at the mode (trivial at `none`). -/
-def SrvLent.monoOpt {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] :
-    Option (SrvLent GF) → Prop
-  | none => True
-  | some L => L.TkMono
-
 section snap
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
-at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
-the path exposed, and the ticket `L.Tk i J ai`. -/
-def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
-    (ai : w64) : IProp GF :=
-  match lent with
-  | none => srvSnapRes s E γA cl
-  | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
-      ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
-      srvAlarmStoreAddr s ↦□ al ∗
-      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J ai)
-
-theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
-    srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl
 
 /-- **`srvSnapBoot` at the start mode** (`srvSnapBootL_none`), the ticket at the applied index `0`. -/
 def srvSnapBootL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
@@ -106,15 +71,6 @@ theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
   iexists i0, J, d, al, dd
   iframe Hsc Hbo Hal Hdd Hp Hbf Htk
   ipureintro; exact Htie
-
-/-- **`srvSnapOwn` at the start mode** (`srvSnapOwnL_none`): the same rows, the backend's own resources at the mode. -/
-def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
-    (ai : w64) : IProp GF :=
-  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapResL lent s E γA γr.raft.raft.cl ai)
-
-theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
-    srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl
 
 /-- `srvSnapOwn_mono` at the mode, the ticket monotone (`SrvLent.monoOpt`). -/
 theorem srvSnapOwnL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (s ci : Loc)
@@ -182,41 +138,69 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **The member's guarantee at the mode** (`SrvLent.Mem`, trivial at `none`): at the server `s`, its read names
+`γr`, its member id `nid` and raft's restart commit `c0`. -/
+def SrvLent.memAt : Option (SrvLent GF) → Loc → ReadNames → w64 → Nat → Prop
+  | none, _, _, _, _ => True
+  | some L, s, γr, nid, c0 => L.Mem s γr nid c0
+
 /-- **The stop's keep at the start mode**: `srvStop.keep` at `none` (`srvStop.keepML_none`), `srvStop.keepL` at the
-lent start's directory row `L.RD`. -/
+lent start's directory row `L.RD`, with the member's guarantee `L.Mem` at the read names `γr` (what `applyAll`'s
+crash-mode snapshot install takes, `applyAll.specSnapM (some L)`; carried by the slot, which `run` keeps). -/
 def srvStop.keepML (lent : Option (SrvLent GF)) (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) : IProp GF :=
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (γr : ReadNames) : IProp GF :=
   match lent with
   | none => srvStop.keep s cfg E γrn γk
-  | some L => srvStop.keepL s cfg E γrn γk L.RD
+  | some L => iprop(srvStop.keepL s cfg E γrn γk L.RD ∗ ⌜L.Mem s γr γrn.id γrn.commit0⌝)
 
 theorem srvStop.keepML_none (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF)
-    (γrn : RNNames GF) (γk : GName) :
-    srvStop.keepML (GF := GF) none s cfg E γrn γk = srvStop.keep s cfg E γrn γk := rfl
+    (γrn : RNNames GF) (γk : GName) (γr : ReadNames) :
+    srvStop.keepML (GF := GF) none s cfg E γrn γk γr = srvStop.keep s cfg E γrn γk := rfl
 
 theorem srvStop.keepML_some (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
-    srvStop.keepML (GF := GF) (some L) s cfg E γrn γk = srvStop.keepL s cfg E γrn γk L.RD := rfl
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (γr : ReadNames) :
+    srvStop.keepML (GF := GF) (some L) s cfg E γrn γk γr =
+      iprop(srvStop.keepL s cfg E γrn γk L.RD ∗ ⌜L.Mem s γr γrn.id γrn.commit0⌝) := rfl
 
 /-- **The stop's slot at the start mode** (`srvStop.slot`'s shape over `srvStop.keepML`; `srvStop.slotL_none`). -/
 def srvStop.slotL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
     IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γk : GName),
-    srvStop.keepML lent s cfg E γrn γk ∗ ⌜Er.ST = srvTrStopK γk⌝)
+    srvStop.keepML lent s cfg E γrn γk Er.γr ∗ ⌜Er.ST = srvTrStopK γk⌝)
 
 theorem srvStop.slotL_none (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
     srvStop.slotL (GF := GF) none s E γrn Er = srvStop.slot s E γrn Er := rfl
 
 /-- **The slot from what a lent start kept** (`srvStop.slot_intro`'s, from `srvStop.keepL` at `L.RD`). -/
 theorem srvStop.slot_introL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (Er : RNEnv GF) (h : Er.ST = srvTrStopK γk) :
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (Er : RNEnv GF) (h : Er.ST = srvTrStopK γk)
+    (hMem : L.Mem s Er.γr γrn.id γrn.commit0) :
     srvStop.keepL s cfg E γrn γk L.RD ⊢ srvStop.slotL (GF := GF) (some L) s E γrn Er := by
   unfold srvStop.slotL
   iintro H
   iexists cfg, γk
   rw [srvStop.keepML_some]
   iframe H
-  ipureintro; exact h
+  ipureintro; exact ⟨hMem, h⟩
+
+/-- **The member's guarantee, read off the slot** (`SrvLent.memAt`; trivial at `none`). -/
+theorem srvStop.slotL_mem (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF)
+    (Er : RNEnv GF) :
+    srvStop.slotL (GF := GF) lent s E γrn Er ⊢
+      ⌜SrvLent.memAt lent s Er.γr γrn.id γrn.commit0⌝ ∗ srvStop.slotL lent s E γrn Er := by
+  cases lent with
+  | none => iintro H; iframe H; ipureintro; trivial
+  | some L =>
+    unfold srvStop.slotL
+    iintro ⟨%cfg, %γk, Hk, %h⟩
+    rw [srvStop.keepML_some]
+    icases Hk with ⟨Hk, %hm⟩
+    isplitr
+    · ipureintro; exact hm
+    iexists cfg, γk
+    rw [srvStop.keepML_some]
+    iframe Hk
+    ipureintro; exact ⟨hm, h⟩
 
 /-- **What the stop's cleanup takes of the keep, at the start mode**: at `none` the three sealed consumers' parts
 (`srvStop.keep_split`'s, what `stopCleanupImage.spec` takes); at a lent start `srvStop.keepL`'s rows but the raft part's
@@ -228,11 +212,9 @@ def srvStop.restL (lent : Option (SrvLent GF)) (s : Loc) (cfg : go_etcd_io.etcd.
   | some L => iprop(
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
-      mvcc.api.mvccReaders E.γ srvKeepRdN ∗
+      mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
-      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
-        ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
-          ⌜cp ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝)) ∗
+      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp) ∗
       (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
@@ -250,8 +232,9 @@ theorem srvStop.restL_none (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
 /-- **The keep, split for `run`'s shutdown, at the start mode**: `raftNode.stop`'s pieces from the live transport
 (`srvStop.raft_stop` at `none`; `srvTrStopK_of` at a lent start), and the cleanup's rows (`srvStop.restL`). -/
 theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
-    srvStop.keepML (GF := GF) lent s cfg E γrn γk ⊢
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName)
+    (γr : ReadNames) :
+    srvStop.keepML (GF := GF) lent s cfg E γrn γk γr ⊢
       (srvTrStop s -∗ rnStopClaim γrn ∗ srvTrStopK γk) ∗ srvStop.restL lent s cfg E γrn := by
   cases lent with
   | none =>
@@ -266,7 +249,7 @@ theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
   | some L =>
     rw [srvStop.keepML_some]
     unfold srvStop.keepL srvStop.restL
-    iintro H
+    iintro ⟨H, -⟩
     icases H with ⟨Hc, #Hk, Hrest⟩
     isplitl [Hc]
     · iintro Ht
@@ -277,17 +260,20 @@ theorem srvStop.keepML_split (lent : Option (SrvLent GF)) (s : Loc)
 
 /-- **The configuration's data directory field** (persistent; `srvStop.dataDirField` at the mode). -/
 theorem srvStop.dataDirFieldL (lent : Option (SrvLent GF)) (s : Loc)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
-    srvStop.keepML (GF := GF) lent s cfg E γrn γk ⊢
-      srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗ srvStop.keepML lent s cfg E γrn γk := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName)
+    (γr : ReadNames) :
+    srvStop.keepML (GF := GF) lent s cfg E γrn γk γr ⊢
+      srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗ srvStop.keepML lent s cfg E γrn γk γr := by
   cases lent with
   | none => exact srvStop.dataDirField s cfg E γrn γk
   | some L =>
     rw [srvStop.keepML_some]
     unfold srvStop.keepL
-    iintro ⟨Hc, #Hk, Hl, #Ha, Hr, #Hret, Hcp, Hreg, #Hdd, Hrest⟩
+    iintro ⟨⟨Hc, #Hk, Hl, #Ha, Hr, #Hret, Hcp, Hreg, #Hdd, Hrest⟩, %hm⟩
     iframe Hdd
-    iframe Hc Hk Hl Ha Hr Hret Hcp Hreg Hrest
+    isplitl
+    · iframe Hc Hk Hl Ha Hr Hret Hcp Hreg Hrest
+    ipureintro; exact hm
 
 /-- **The done-escrow's image at the start mode**: the stopped member's image at `none` (`srvDoneInv`'s,
 `srvStopImgL_none`); at a lent start the crash stop's `IL L ρ.rd γrn dd` (what the stop leaves at the crash mode,

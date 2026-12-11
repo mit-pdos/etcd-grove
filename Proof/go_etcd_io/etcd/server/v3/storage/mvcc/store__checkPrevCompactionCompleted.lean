@@ -45,7 +45,7 @@ theorem mvcc.store.checkPrevCompactionCompleted.wp_proof
   try simp only
   ihave #Hbk' := mvcc.isKeyBackendG_cmpOn b s γ Dep Ph (mvcc.hookFn γ) hcmp $$ Hbk
   iunfold mvcc.isKeyBackendG at Hbk'
-  icases Hbk' with ⟨%bi, %Hbi, -, -, -, -, -, -, -, #HCmp⟩
+  icases Hbk' with ⟨%bi, %Hbi, -, -, -, -, -, -, -, #HCmp, -⟩
   subst Hbi
   ihave #HCmp' := HCmp $$ []
   · ipureintro; trivial

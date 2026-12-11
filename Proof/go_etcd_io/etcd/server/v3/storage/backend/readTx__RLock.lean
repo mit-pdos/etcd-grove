@@ -47,6 +47,21 @@ theorem backend.readTx.RLock.wp_proof : backend.readTx.RLock.spec (GF := GF) (hG
   iframe; iframe #
   ipureintro; exact ⟨rfl, Hnn⟩
 
+theorem backend.readTx.RLock.wp_proofBare : backend.readTx.RLock.specBare (GF := GF) (hG := hG) := by
+  intro γ P W Pk b rt
+  wp_start as ⟨#Hb, #Hrt, Htok⟩
+  unfold rdTok
+  icases Htok with ⟨%rt', #Hrt', Hmu, Hcr, Hbm⟩
+  icombine Hrt Hrt' gives %Heq
+  subst Heq
+  wp_auto
+  wp_apply +noauto sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hrl, HP⟩
+  wp_auto
+  iapply HΦ
+  unfold rtBare
+  iexists rt
+  iframe; iframe #
+
 end proof
 
 end EtcdGrove
