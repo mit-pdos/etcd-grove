@@ -174,12 +174,14 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   · iunfold memberInvXs
     iexists C, id, N.γwf, γtm, n.γrl, cl.KBshot N.γkb
     isplitr
-    · ipureintro; exact ⟨cl.hKSt N.γkb, cl.KBreset N.γkb⟩
+    · ipureintro; exact ⟨cl.hKSt N.γkb, cl.KBreset N.γkb, cl.KBshoot N.γkb⟩
     isplitr
     · ipureintro; rw [hbn, hpn]; exact ⟨rfl, hslC⟩
     iexact Hmi
   ihave #Hpmx0 := memberInvXs_x _ _ _ _ _ _ _ $$ Hpmx
   ihave #Hcu := dataCreateUpdX _ _ _ _ _ _ _ $$ Hpmx0
+  -- (#92 KBshoot) the member's shot at `Create`'s end, from the same fact
+  ihave #Hsh := dataCreateShootX _ _ _ _ _ _ _ $$ Hpmx0
   -- the generation runs: code's writer at the fresh phase, its creation token and arm mark
   iapply (wp_notCrashed_acc (G := HeapGS.goose_globalGS) (L := HeapGS.goose_localGS) _ _ rfl)
   iintro Hnc
@@ -231,7 +233,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     ihave #Hic := hIc'
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
-      iframe; iframe Hzlg Hro Hai Hcu Hpmx Hds Htp Hws Hic
+      iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic
       isplitr
       · iexact Hfg'
       isplitr

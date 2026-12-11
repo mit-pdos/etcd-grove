@@ -32123,7 +32123,12 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   turns `KBnone γ` into `KBshot γ` (`kbRun_shoot` is the witness's, unused), so nothing produces `phaseTie`'s
   `walCreated ∗ KBs` disjunct at `Create`'s end; proposed `KBshoot : ∀ γ, KBnone γ ==∗ KBshot γ` (held for E).
   (b) needs no change (the `sd = srvSnapSd γd γf` tie is per run `k`, inside `srvKB`'s image arm).
-  *Evidence:* #92 re-scope report (lead's post after 7609184092). *Decision:* pending E.
+  *Evidence:* #92 re-scope report (lead's post after 7609184092). *Decision:* E, #92 7609354561 (KBshoot, D28).
+  *Applied (KBshoot):* `DataClF.KBshoot` (CompRealize.lean; witness `kbRun_shoot γ default`, KBnoneWitness.lean);
+  `memberInvX`'s fact gains `cl.KBnone ⊢ |==> KBs` (BtFDataDefs.lean); the accessor `btfCreShoot γhw`
+  (BtFCreateC.lean), run by `walStoreF_createEndA`'s commit after the handle's shot, in `btfKit` and `bootFirstS`'s pre;
+  its provider `dataCreateShootX` from `memberInvX` (`phaseTie_compX_shoot`, BtFCreateUpd.lean); `specCaseComp_lentFresh`
+  supplies it (HSCFLent.lean).
 - **D28.** *Defect:* `DataClF.IC : Data → Data → IProp` is not indexed by the lineage, while the payload
   `kbRunC γ Dl Dc = ∃ k, ghostVar γ ½ k.γc ∗ srvKBF k Dl Dc` pins only the run's `γc`: the run `k` is existential. The
   first open needs `kbStepI cl.KBc cl.IC` (DataFirstOpen.lean:620), and the member's certificate `srvICKF k` names the
@@ -32131,7 +32136,8 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `k`. *Proposed change:* `IC` (and `Out`) indexed by the lineage, and the pin over the run's names (not only `γc`), so
   `IC γ Dn S` can name them; or the names `γ`, `ρo`, `γq` member-wide. Spec/proof gap, not an etcd bug (Go's commit
   certificates are per open of one file). *Evidence:* KBnoneWitness.lean (`kbRunC`, `kbRunClF`'s `IC := IC`, the
-  caller's); BackendKeep.lean (`srvICK`, `srvICKF`). *Decision:* pending E.
+  caller's); BackendKeep.lean (`srvICK`, `srvICKF`). *Decision:* E, #92 7609354561 (`IC : GName → Data → Data →
+  IProp`, the pin over the run's names).
 ## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
 
 - **Specs.**

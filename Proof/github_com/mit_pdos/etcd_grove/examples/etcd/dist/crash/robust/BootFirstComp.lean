@@ -335,7 +335,7 @@ which gives the quarter of the handle's one-shot `Create`'s end shoots), the sto
 member's fact `Pm`. -/
 def btfKit (S : BtFData GF) (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (dc : DataN)
     (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
-  iprop(btfCreUpd X ∗ btfSlotAcc a γhw ∗
+  iprop(btfCreUpd X ∗ btfCreShoot γhw ∗ btfSlotAcc a γhw ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
     walAreaInv a ∗ S.Pm X cl dc g γnm γhw γds ∗
     -- (#92 7565228978 item 1) compK `.fresh`'s tie at the area `a`, for `hNoWal` (persistent; #92 H7-gnm, applied by
@@ -392,6 +392,9 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         compLeftAK a dc.dd ∗ walRWF γw γk γhw γhw2 w none ∗ btfSlotAcc a γhw ∗
         walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
         btfCreUpd X ∗
+        -- (#92 KBshoot, E #92 7609354561) the member's shot at `Create`'s end (`btfCreShoot`: the unsaved tie to
+        -- its shot side, `DataClF.KBshoot`)
+        btfCreShoot γhw ∗
         -- (#92 7563300177) the member's persistent fact (`memberInvX X cl dc g` once compK `.fresh` carries it)
         □ S.Pm X cl dc g γnm γhw γds ∗
         -- the data: code's side at `first` and the store's invariant
@@ -563,7 +566,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
   subst hid hcs hdir
   have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
-  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hpm, Hdc, Hds, #Hic, #Htp, Hnet, HLB, HIr, Htok⟩
+  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hsh, #Hpm, Hdc, Hds, #Hic, #Htp, Hnet, HLB, HIr, Htok⟩
     HΦ
   icases Hdc with ⟨%d, %hpend, #Htie, Hdc⟩
   -- (#92 7607355847) code's WAL witness, with the member's fact and the store, lent to the snapshot step (`hSS`)
@@ -593,7 +596,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       iprop((T.Wu cfg a X γw γk γhw γhw2 γnm γds γtw ∗ btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d ∗ walRmShot γds) ∗
         ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ S.Fx cfg dc cl g γt d') := by
     unfold btfKit
-    iintro %Φ ⟨Hp, Hz, Hwu, ⟨#Hu, Hhq, #Hs, #Hai, #Hpm, #Htie⟩, Hx0⟩ HΦ
+    iintro %Φ ⟨Hp, Hz, Hwu, ⟨#Hu, #Hsh, Hhq, #Hs, #Hai, #Hpm, #Htie⟩, Hx0⟩ HΦ
     iapply wp_fupd
     wp_apply (hRm cfg a X γw γk γhw γhw2 γnm γds γtw dc cl g γt d Hadir Hwd hdd) $$ [Hp Hz Hwu Hx0] as %err Hq
     · iframe Hp Hz Hs Hpm Hwu Hx0
@@ -603,7 +606,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       isplitr
       · ipureintro; exact Heq
       isplitl [Hwu Hhq]
-      · iframe Hwu Hu Hhq Hs Hai Hpm Htie Hshot
+      · iframe Hwu Hu Hsh Hhq Hs Hai Hpm Htie Hshot
       · iexists d'; iframe Hx; ipureintro; exact hd'
   -- `wal.Exist` at the store: `false` pins the checked phase (`createUs`), `true` keeps the kit; code's witness comes
   -- back from the snapshot step beside `Fx0`
@@ -616,7 +619,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
         (some (i', false, (bootGo.id cfg U, bootGo.cid U cfg.InitialClusterToken'))))
       (fun h => walCreatedS γw γhw h (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken'))) := by
     unfold btfKit
-    iintro %Φ ⟨#Hwp, ⟨Hl, #Hu, Hhq, #Hs, #Hai, #Hpm, #Htie⟩, Hx0, Hw⟩ HΦ
+    iintro %Φ ⟨#Hwp, ⟨Hl, #Hu, #Hsh, Hhq, #Hs, #Hai, #Hpm, #Htie⟩, Hx0, Hw⟩ HΦ
     iapply wp_ncfupd_post _ _ rfl
     wp_apply (hEx cfg a X γw γk γhw γhw2 γnm γds γtw w Hadir Hwd hRr hfe) $$ [Hl Hw] as %b Hq
     · rw [hdd]; iframe Hl Hw Hs Hai
@@ -635,12 +638,12 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       isplitl [Hc Hhq]
       · iapply walCreateUsFA a X γw γk γhw γhw2 γnm γds γtw w' hw' i ic (bootGo.id cfg U)
           (bootGo.cid U cfg.InitialClusterToken')
-        iframe Hs Hai Hc Hu Hhq
+        iframe Hs Hai Hc Hu Hhq Hsh
       · iexists d; iexact Hx
     · iapply ncfupd_ret
       iapply HΦ
       iright
-      iframe Ht Hu Hhq Hs Hai Hpm Htie Hx0
+      iframe Ht Hu Hsh Hhq Hs Hai Hpm Htie Hx0
       ipureintro; exact Hb
   have hDis' : bootFirstG.discard.law (κ := DataAbs) cfg
       iprop((T.Wu cfg a X γw γk γhw γhw2 γnm γds γtw ∗ btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d ∗ walRmShot γds) ∗
@@ -650,7 +653,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
         (some (i', false, (bootGo.id cfg U, bootGo.cid U cfg.InitialClusterToken'))))
       (fun h => walCreatedS γw γhw h (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken'))) := by
     unfold btfKit
-    iintro %Φ ⟨#Hwp, Hz, ⟨Hwu, ⟨#Hu, Hhq, #Hs, #Hai, #Hpm, #Htie⟩, #Hshot⟩, %d', %hd', Hx⟩ HΦ
+    iintro %Φ ⟨#Hwp, Hz, ⟨Hwu, ⟨#Hu, #Hsh, Hhq, #Hs, #Hai, #Hpm, #Htie⟩, #Hshot⟩, %d', %hd', Hx⟩ HΦ
     ihave Hup := hDU cfg X dc cl g γt γnm γhw γds d' hdd hd' $$ Hpm
     wp_apply (hDis cfg a X γw γk γhw γhw2 γnm γds γtw (S.Fx cfg dc cl g γt d') Hadir Hwd hRr) $$ [Hz Hwu Hx Hup] as %err Hq
     · iframe Hz Hwu Hx Hup Hshot
@@ -664,7 +667,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       isplitl [Hc Hhq]
       · iapply walCreateUsFA a X γw γk γhw γhw2 γnm γds γtw .none (Or.inl rfl) i ic (bootGo.id cfg U)
           (bootGo.cid U cfg.InitialClusterToken')
-        iframe Hs Hai Hc Hu Hhq
+        iframe Hs Hai Hc Hu Hhq Hsh
       · iexists d'; iexact Hx
   have hcore := bootstrap.wp_firstG (κ := DataAbs) hC cfg U γ N Lk Ir
     _ _ _ _ _ _ _ _ _ _ _ _ hTD hTM hSS a _ _ hEx' _ hUn' hHB hDW hHT hRm' hDis'
@@ -690,7 +693,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   ihave Hop := hS.hOpen cfg dc cl g γt hdd hnf
   ihave HK : btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d $$ [Hhq]
   · unfold btfKit
-    iframe Hu Hhq Hs Hai Hpm Htie
+    iframe Hu Hsh Hhq Hs Hai Hpm Htie
   wp_apply hcore $$ [Hzap Hfg Hvoff Hro Hreg Hl Hw HK Hd Hop Hsl Hnet HLB HIr] as %b %err Hb
   · iframe Hzap Hfg Hvoff Hro Hreg Hop Hic Hsl Hpl Htp Hnet HLB HIr; try iframe Hpkg
     isplitr
