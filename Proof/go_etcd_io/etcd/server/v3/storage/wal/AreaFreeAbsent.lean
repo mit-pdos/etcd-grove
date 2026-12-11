@@ -72,11 +72,12 @@ theorem walInvBody_absentW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
 
 
 /-- **`walAreaRes jr` is `walAreaResFree jr nm` while the client holds `dir`'s absence** (see the file header), at a
-program step (`notCrashed`). -/
+program step (`notCrashed`), at any mask holding the WAL's and the shared tree's invariants. -/
 theorem walAreaRes_free_of_absentI (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
-    (dir nm : GoString) (i : Nat) (hin : InArea r dir nm) :
+    (dir nm : GoString) (i : Nat) (hin : InArea r dir nm) (E : CoPset) (hE : ↑walN ⊆ E)
+    (hE2 : ↑osShN ⊆ E \ ↑walN) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
-      notCrashed (hC := L.goose_crashGS) -∗ walAbsentI (W := W) dir i -∗ walAreaRes (L := L) (W := W) jr ={⊤}=∗
+      notCrashed (hC := L.goose_crashGS) -∗ walAbsentI (W := W) dir i -∗ walAreaRes (L := L) (W := W) jr ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ walAbsentI (W := W) dir i ∗ walAreaResFree (L := L) (W := W) jr nm := by
   iintro #Hinv #Hsi Hnc Hab Hres
   iunfold walAreaRes at Hres
@@ -86,7 +87,7 @@ theorem walAreaRes_free_of_absentI (C : WalCodec) (Mr : WalMarshal) (R : Roots) 
       walSplitFrag (W := W) Wn)
     iprop(walAbsentI (W := W) dir i ∗ osNames (L := L) jr N (DFrac.own (1 : Qp).half) h ∗ walSplitFrag (W := W) Wn ∗
       ⌜N.Mem nm ∧ h.cur !! nm = none ∧ nm ∉ Wn⌝)
-    ⊤ CoPset.subseteq_top (fun s => by
+    E hE (fun s => by
       iintro Hb ⟨#Hsi, Hab, H, Hsf⟩
       unfold walAbsentI walDirIsI
       icases Hab with ⟨%M, %I, HM, HI, %HMd, %hinc⟩
@@ -97,7 +98,7 @@ theorem walAreaRes_free_of_absentI (C : WalCodec) (Mr : WalMarshal) (R : Roots) 
         have := HMs dir; rw [(walOptLe_none_iff _).1 HMd] at this; exact (walOptLe_none_iff _).1 this
       ihave Hb : walInvBody (L := L) (W := W) C Mr R jr r s $$ [Hg Hrest]
       · unfold walInvBody; iexists Ls, cl, n, F; iframe
-      imod walInvBody_absentW C Mr R jr r s N _ h Wn dir nm hin (a1 nm hin.1) hsd walN_osShN_top $$ Hb Hsi H Hsf
+      imod walInvBody_absentW C Mr R jr r s N _ h Wn dir nm hin (a1 nm hin.1) hsd hE2 $$ Hb Hsi H Hsf
         with ⟨Hb, H, Hsf, %hn⟩
       imodintro
       iframe Hb H Hsf
