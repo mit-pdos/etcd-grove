@@ -570,6 +570,9 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
           -- (#92 P15 F-d, E #92 7615595371) the first open's three credits (the boot's `£ 4` less the slot's), for
           -- `bootFirstS`'s pre
           £ 3 ∗
+          -- (#92 F14, E OK 7618348864) the run's fresh authorities at `0` (`DataClF.Pk` at the run's key: code's first
+          -- payload's input `DataCl.Rk0` at `atK`, `bootFirstS`'s pre), as `.crashed`'s
+          monoNatAuthOwn n.γpf 1 0 ∗ monoNatAuthOwn n.γph 1 0 ∗
           SW n.γs ∗ compKCtx C id N cl n srvK ∗
           -- (#92 D8/P8) at a lent first start, the call's raft names are the member's: `newRaftNode`'s lent start
           -- (`compLend`'s `γr.cl = C.γ.cl`) and `NewServer`'s snapshot directory (`wp_proofLent`'s

@@ -18,10 +18,9 @@ data side's laws at `btfDataC P` (`BtFInst.lean`), assembled from the instance's
   parameter, `hE`).
 
 At the concrete rows (`btfDataC_okC`) no field stays a hypothesis; what is left are named hypotheses of the theorem:
-- `hFd` is the identity on `dataCodeF`'s two arms (`Fd = (btfFdX ∨ btfFdS) ∗ E`), given `hE0` (the rest `E` from
-  nothing. The open's credits, sync law and pre-image class now reach `hOpen` from `bootFirstS` (P15 KBsync/preCreate/F-d,
-  E #92 7615595371); `E` is still a parameter for the rest, and `hE` reads `btfOpenE` (the open token, the step law
-  `kbStepI` and `KBfresh`: P15 option 2 + 3), `d.pend = none` and the data directory's fit off it);
+- `hFd` is the identity on `dataCodeF`'s two arms (`Fd = (btfFdX ∨ btfFdS) ∗ btfE`), the rest `btfE` from `hFd`'s
+  inputs (#92 F14, E OK 7618348864: code's first payload's input `cl.Rk0`, the client's step and fresh laws and the data
+  directory's fit, all from `bootFirstS`), which gives the open's inputs `btfOpenE` (`btfE_hE`);
 - the spine arm (item 4, a crashed first start's `member/snap`, `dataCodeFS`): the two touches `hTDs`/`hTMs` (their lend
   from the leftover body `dataFirstLeft` needs code's spine side to tell `dataBodyAt .first`'s arms apart, hss7's design
   batch, a `DataRep` change for E) and the snapshot step `hSSs` (`dataSnapStepSS` to `Fx0`, whose spine arm is hss7's
@@ -82,9 +81,10 @@ theorem btfDataC_ok (P : BtFDataP GF)
     (hK : btfKeepR.law P.R0 P.R)
     (hxb : ∀ cfg dc cl g γt d, P.xb cfg dc cl g γt d)
     (hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+      Fs.DirFits dc.dd → (⊢ kbStepI cl.KBc cl.IC) → (⊢ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅)) →
       ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
           iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
-        isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ (btfDataC P).Fd cfg dc cl g γt d)
+        isDataStore dc cl g γt -∗ dataCodeF dc cl g d -∗ cl.Rk0 ==∗ (btfDataC P).Fd cfg dc cl g γt d)
     (hSS : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (w : WalAbs)
       (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.snap.law cfg
@@ -312,33 +312,45 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
   iexists γk'
   iexact Hpin
 
+/-- (#92 F14, E OK 7618348864) **The rest `E` at the real store** (`btfDataC_okC`'s): the start's pure facts, code's
+first payload's input `cl.Rk0` and the client's step and fresh laws, which `BtFData.ok.hFd` takes (from `bootFirstS`'s
+pre and premises); the snapshot step reads the open's inputs `btfOpenE` off it (`btfE_hE`). Was a parameter `E` with
+`hE0 : ⊢ |==> E` and `hE`, inconsistent at the lineage client `DataClF.at` (`Rk0 := False`). -/
+def btfE (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (_g : DataG)
+    (_γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ cl.Rk0 ∗ kbStepI cl.KBc cl.IC ∗ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅))
+
+/-- `btfE` with the open token gives the open's inputs (`btfDataC_hSS`'s `hE`). -/
+theorem btfE_hE (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) :
+    dataOpenTok cl g ∗ btfE cfg dc cl g γt d ⊢ ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ cl.Rk0 ∗ btfOpenE cfg cl g := by
+  unfold dataOpenTok btfE btfOpenE btfOpenRes
+  iintro ⟨Ht, %hp, HR, #Hst, #Hfr⟩
+  iframe Ht HR Hst Hfr
+  ipureintro; exact hp
+
 /-- **`BtFData.ok` at the concrete rows** (`P.R0 = P.R = btfRowsC`, `P.xb` trivial): `btfDataC_ok` with the rows'
 hypotheses discharged. -/
 theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRowsC)
     (hxb : ∀ cfg dc cl g γt d, P.xb cfg dc cl g γt d)
-    (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
     (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
-      iprop((btfFdX dc cl g γt d ∨ btfFdS dc cl g γt d) ∗ E cfg dc cl g γt d))
+      iprop((btfFdX dc cl g γt d ∨ btfFdS dc cl g γt d) ∗ btfE cfg dc cl g γt d))
     (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
-      iprop((btfFdT dc cl g γt d ∨ btfFdST dc cl g γt d) ∗ E cfg dc cl g γt d))
+      iprop((btfFdT dc cl g γt d ∨ btfFdST dc cl g γt d) ∗ btfE cfg dc cl g γt d))
     (hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
       iprop(((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ∗
-        E cfg dc cl g γt d))
+        btfE cfg dc cl g γt d))
     (hTDs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
       bootFirstG.touchD.law cfg iprop(Fa ∗ btfFdS c cl g γt d) iprop(Fa ∗ btfFdST c cl g γt d))
     (hTMs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
       bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdST c cl g γt d) Fa (btfFsnS c cl g γt d))
-    (hE0 : ∀ cfg (dc : DataN) cl g γt (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
-      ⊢ |==> E cfg dc cl g γt d)
     (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
-    (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
-      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ cl.Rk0 ∗ btfOpenE cfg cl g)
     (hSSs : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName)
       (w : WalAbs) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.snap.law cfg
-        iprop((btfFsnS dc cl g γt d ∗ E cfg dc cl g γt d) ∗ memberInvXs X cl dc g γnm γhw γds ∗
+        iprop((btfFsnS dc cl g γt d ∗ btfE cfg dc cl g γt d) ∗ memberInvXs X cl dc g γnm γhw γds ∗
           walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
             (token γtw) ∗
           walRWF γw γk γhw γhw2 w none)
@@ -347,19 +359,23 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
     (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
       P.Fr cfg dc cl g γt) :
     BtFData.ok (btfDataC P) :=
-  btfDataC_ok P E hT hEx hFdE hFdT hFsnE hTDs hTMs (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
+  btfDataC_ok P btfE hT hEx hFdE hFdT hFsnE hTDs hTMs (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
     (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb
-    (fun cfg dc cl g γt a γnm γds d hdd hpn => by
+    (fun cfg dc cl g γt a γnm γds d hdd hpn hfit hst hfr => by
       simp only [btfDataC, hFdE]
-      iintro _ #Hs Hc
-      imod (hE0 cfg dc cl g γt d hdd hpn) with HE
+      iintro _ #Hs Hc HR
+      ihave #Hst := hst
+      ihave #Hfr := hfr
       imodintro
-      iframe HE
-      iunfold dataCodeF at Hc
-      icases Hc with (⟨%x, Hx, HxE⟩ | HS)
-      · ileft; iunfold btfFdX; iframe Hs; iexists x; iframe Hx HxE
-      · iright; iunfold btfFdS; iframe Hs HS)
-    (btfDataC_hSS hnf hBS P E hFsnE hE hSSs hR0 hFr)
+      isplitl [Hc]
+      · iunfold dataCodeF at Hc
+        icases Hc with (⟨%x, Hx, HxE⟩ | HS)
+        · ileft; iunfold btfFdX; iframe Hs; iexists x; iframe Hx HxE
+        · iright; iunfold btfFdS; iframe Hs HS
+      · unfold btfE
+        iframe HR Hst Hfr
+        ipureintro; exact ⟨hpn, hfit⟩)
+    (btfDataC_hSS hnf hBS P btfE hFsnE btfE_hE hSSs hR0 hFr)
 
 end ok
 

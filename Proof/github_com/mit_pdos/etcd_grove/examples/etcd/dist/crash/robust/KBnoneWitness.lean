@@ -597,6 +597,17 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   KBstep := fun γ c => kbRunK_step γ c
   KBout := fun γ c Dl Dc D => kbRunK_out γ c Dl Dc D
 
+/-- (#92 F14, E OK 7618348864) **`DataClF.PkOf.law` at M5's client**: `kbPk` at the run's key is its phase and persisted
+floor authorities. -/
+theorem kbRunClF_PkOf (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC i D))
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) :
+    etcd_dist.Robust.DataClF.PkOf.law (kbRunClF imgC hImgT IC Out) := by
+  intro γr ρ q p ph
+  show _ ⊢ kbPk ((γr.cl, γr.boot), ρ, q, p, ph)
+  unfold kbPk
+  iintro ⟨Hp, Hph⟩
+  iframe Hp Hph
+
 end kbrun
 
 end bkImage

@@ -100,9 +100,12 @@ structure BtFData.ok (S : BtFData GF) : Prop where
   /-- (applied by H7, 2026-12-09: `dataCodeF` at the crash's `d` with compK `.fresh`'s tie, 4345ac7522; #92 H7-gnm,
   applied by H7 2026-12-09: the tie's WAL disjunct is the WAL store's named mark at `γnm`) -/
   hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+    -- (#92 F14, E OK 7618348864) the data directory's fit and the client's step and fresh laws (`bootFirstS`'s
+    -- premises), and code's first payload's input `cl.Rk0` (`bootFirstS`'s pre): the open's inputs `Fx0` holds
+    Fs.DirFits dc.dd → (⊢ kbStepI cl.KBc cl.IC) → (⊢ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅)) →
     ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
-      isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ S.Fd cfg dc cl g γt d
+      isDataStore dc cl g γt -∗ dataCodeF dc cl g d -∗ cl.Rk0 ==∗ S.Fd cfg dc cl g γt d
   hTD : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
     bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd cfg dc cl g γt d)
       iprop(compLeftAK a dc.dd ∗ S.Fd' cfg dc cl g γt d)
@@ -398,7 +401,10 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
       (∀ D, bkImage.bkPreImage D → cl.C.preCreate D) ∧
       -- (#92 P15 KBsync, E #92 7615595371) the client's resync law (at the lent first start, `DataClF.KBsync` at the
       -- generation's names, `atK`)
-      (⊢ backend.kbSyncI cl.KBc cl.Out)⌝ -∗
+      (⊢ backend.kbSyncI cl.KBc cl.Out) ∧
+      -- (#92 F14, E OK 7618348864) the client's step and fresh laws (at `atK`: `DataClF.KBstep`, `KBfresh`), for the
+      -- open's inputs (`BtFData.ok.hFd`)
+      (⊢ backend.kbStepI cl.KBc cl.IC) ∧ (⊢ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅))⌝ -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -433,6 +439,9 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
         -- (#92 P15 F-d, E #92 7615595371) the first open's three credits (compK `.fresh`'s)
         £ 3 ∗
+        -- (#92 F14, E OK 7618348864) code's first payload's input (at the lent first start, the run's fresh
+        -- authorities `γpf`/`γph` from compK `.fresh`, `DataClF.Pk` at the run's key)
+        cl.Rk0 ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -578,7 +587,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   iintro #Hpkg
   iintro !> %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %w %dc %cl %g %γt %fo %Lk %Ir %Hp
   obtain ⟨Hcok, Hfresh, Hwb, Hdb, Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hmem, Htb, Hrb, hid, hcs, hdir, Hadir, Hwd,
-    hdd, hXt, hext, hRr, hsl, hpc, hsync⟩ := Hp
+    hdd, hXt, hext, hRr, hsl, hpc, hsync, hstep, hfr⟩ := Hp
   have hfe : (letI := a.ext; Fs.FsNoErr) := by
     show @Fs.FsNoErr a.ext
     rw [hext]
@@ -589,7 +598,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
   subst hid hcs hdir
   have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
-  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hsh, #Hpm, Hdc, Hds, #Hic, %hfo, #Hfo, #Htp, Hnet, HLB, HIr, Hlc3, Htok⟩
+  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hsh, #Hpm, Hdc, Hds, #Hic, %hfo, #Hfo, #Htp, Hnet, HLB, HIr, Hlc3, Hrk, Htok⟩
     HΦ
   icases Hdc with ⟨%d, %hpend, #Htie, Hdc⟩
   -- (#92 7607355847) code's WAL witness, with the member's fact and the store, lent to the snapshot step (`hSS`)
@@ -700,7 +709,8 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     (hS.hmd cfg dc cl g γt fo)
     hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem Hwd
   iapply wp_fupd
-  imod (hS.hFd cfg dc cl g γt a γnm γds d hdd hpend) $$ Htie Hds Hdc with Hd
+  have hfit : Fs.DirFits dc.dd := by rw [hdd]; exact Hfresh.2.2.2
+  imod (hS.hFd cfg dc cl g γt a γnm γds d hdd hpend hfit hstep hfr) $$ Htie Hds Hdc Hrk with Hd
   ihave #Hpl0 := hS.hPath cfg dc cl g γt fo hdd
   -- (#92 item 8) no synced frame here yet: the trivial sync law, the path law at `bootQoS _ Qo Qo = Qo`
   ihave #Hpl : iprop(∀ (d' : DataAbs) (be : Bool) (i0 : Fs.Ino),

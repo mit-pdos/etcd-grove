@@ -270,6 +270,14 @@ abbrev DataClF.atK {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GNam
   KBrekey0 := fun D => F.KBrekeyN γ κ D
   KBexcl := fun D => F.KBkexcl γ κ D
 
+/-- (#92 F14, E OK 7618348864) **A run's fresh authorities give its key's `Pk`** (a law on the client family, the
+lent first start's glue `specCaseComp_lentFresh` takes it): the persisted floor's and the phase's authorities at `0`
+(what the boot allocates, `memBootFK.law`, and compK `.fresh` carries) are `Pk` at the run's key. At M5's client
+(`kbRunClF`): `kbRunClF_PkOf` (`Pk := kbPk`, by definition). -/
+abbrev DataClF.PkOf.law {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) : Prop :=
+  ∀ (γr : SrvRaft) (ρ : ReqNames) (q p ph : GName),
+    monoNatAuthOwn (GF := GF) p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢ F.Pk (F.keyOf γr ρ q p ph)
+
 /-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
 (`walA`), the data directory's custody over the stores at their names `n` that `NewServer` takes (`dirC`, P-C2), and
 (I_comp_crash, lead-approved 2026-12-09) **the run's keep slot** `srvK`: what the custody leaves for a crash of the

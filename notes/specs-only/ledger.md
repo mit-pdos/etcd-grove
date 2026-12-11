@@ -33185,4 +33185,4 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   at `E := f14E` (`f14_hE`). Chain at M5's client: `κ.pf = n.γpf`, `κ.ph = n.γph` (`f14_auth_Rk0`). No axiom names
   `BtFData`, `bootFirstS`, `compK`, `compPK`, `CompP`, `memBootFK`, `specCaseComp`, `DataCl(F)` or `dataCodeF` (grep of
   every `axiom` in the tree, 2026-12-11).
-- **Decision:** lead posted (#92 7618316121), awaiting E's ack.
+- **Decision:** lead posted (#92 7618316121); E OK (#92 7618348864); applied by the hSCF-glue helper, 2026-12-11.
