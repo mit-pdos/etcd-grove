@@ -270,10 +270,12 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
         rw [hsm]
         simp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte]
         iunfold dataPinNone; iexact Hps1
-      unfold dataSnapAuthWU dataSnapAuthU
-      rw [hsm]
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      iexact Hauth
+      isplitl [Hauth]
+      · unfold dataSnapAuthWU dataSnapAuthU
+        rw [hsm]
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        iexact Hauth
+      iunfold dataWinU; ileft; ipureintro; rfl
     ihave #HInv : dataStoreInvU c img g γd $$ []
     · iunfold dataStoreInvU
       isplitr; · iexact Hst
