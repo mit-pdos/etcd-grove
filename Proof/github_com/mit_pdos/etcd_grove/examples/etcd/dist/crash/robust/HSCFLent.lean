@@ -103,6 +103,14 @@ theorem btfPreCreate_of_eq (cl : DataCl etcdDistGF)
     ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D := by
   rw [h]; exact fun _ hD => hD
 
+/-- (#92 P25) **compK's image tie is dischargeable**: at M5's client (`cl.imgC = srvImageM C.γ`) it holds at every call
+`γ = { C.γ with reg := r }` (the producer's `ρ.rd.raft` tie, as `compCodeX`'s): the image certificate does not name the
+storage registry. -/
+theorem compImgTie_reg (L : GooseLocalGS etcdDistGF) (C : MemberCl) (cl : DataCl etcdDistGF) (r : GName)
+    (hI : ∀ j D, cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) C.γ j D) :
+    ∀ j D, cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) { C.γ with reg := r } j D :=
+  fun j D => (hI j D).trans rfl
+
 /-- The lent rows at S0's slot: the data side's `RD`, `Qs` and the member's id and directory; the vacancy's arm is
 the slot's arm mark (P12). -/
 def s0LentK (RD : IProp etcdDistGF) (Qs : Fs.Ino → WalH etcdDistGF → IProp etcdDistGF) (id : w64) (dd : GoString) :
@@ -145,7 +153,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   isimp only [compK, s0LentK] at Hboot Hdir
   icases Hboot with ⟨%hties, ⟨%H, #Hbn⟩, #Hbf⟩
   icases Hdir with ⟨Hleft, Hns, ⟨%x', Hvac, #Hmk'⟩, Hrauth, ⟨%w, Hw⟩, Hdat, Hsw, Hctx, %htie⟩
-  obtain ⟨hid, hdd, hcl, hsl, hNdd, hadir, harR, hjd, hext, hbn, hpn⟩ := htie _ rfl
+  obtain ⟨hid, hdd, hcl, hsl, hNdd, hadir, harR, hjd, hext, hbn, hpn, himg⟩ := htie _ rfl
   simp only at hid hdd
   subst hid hdd
   iunfold compKCtx at Hctx

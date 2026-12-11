@@ -540,9 +540,14 @@ def compK (C : MemberCl) (N : CompN) (cl : DataCl GF) (n : CompRN GF) (srvK : Co
           -- `γ.snapLoc id = some γd`, at the member's `N.c.γd`)
           -- (#92 D11/P11a) and the stores at the member's id and directories (`bootFirstS`'s area premises,
           -- `compLend`'s `walA`)
+          -- (#92 P25, 7609071519, pending coordinator-E) and the data store's image certificate is the call's network
+          -- one (`srvNet γ`'s, which `Transport.Start` saves under): the store's snapshot directory, which the lent
+          -- `NewServer` takes (P17/P21), is at `cl.imgC`. At M5's client `cl.imgC := srvImageM C.γ`, and the call's
+          -- `γ` is `C.γ` up to its storage registry, which the certificate does not name (`compImgTie_reg`)
           ⌜∀ L ∈ Ln, id = L.id ∧ dd = L.dd ∧ γ.cl = C.γ.cl ∧ γ.snapLoc id = some N.c.γd ∧ N.c.dd = dd ∧
             n.a.dir = srvWalDirOf dd ∧ (n.a.r, n.a.jr) ∈ n.a.R ∧ (∃ jd, (dd, jd) ∈ n.a.R ∧ dd ≠ n.a.r) ∧
-            n.a.ext = (inferInstance : ExtSemantics Fs.fsExt) ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝)
+            n.a.ext = (inferInstance : ExtSemantics Fs.fsExt) ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn ∧
+            (∀ j D, cl.imgC j D = srvImageM γ j D)⌝)
     | .stopped _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with
     | .crashed w => Bt R cfg U γ id N dir w
