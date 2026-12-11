@@ -442,7 +442,7 @@ theorem walStoreF_reprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
     Nat × WalHist × Bool × (w64 × w64)) γk _ $$ Hk1 with Hk1
   icases (ghostVar_split_half γk 1 _).1 $$ Hk1 with ⟨Hk2, Hk⟩
   icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk with ⟨Hk4, Hkc⟩
-  imod Hclose $$ [Hw' Hp' Hq2f Ht Hk2 Hk4 Hd Hnn HQ] with -
+  imod Hclose $$ [Hw' Hp' Hq2f Ht Hk2 Hk4 Hd Hcl Hnn HQ] with -
   · inext; ileft; iexists _
     isplitl [Hw']
     · iexact Hw'
@@ -460,7 +460,7 @@ theorem walStoreF_reprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
     iright; iright
     iexists i, (W64 2, W64 0), true, (.drop ⟨id, cid, W64 0⟩)
     iframe Hk2 Hk4
-    isplitl [Hd]
+    isplitl [Hd Hcl]
     · rw [walProbeC_true20]
       unfold walUnnPT walUnnP walUnnAt
       iexists id, cid
@@ -781,10 +781,11 @@ theorem walUnnP_view (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) :
   isplitr
   · ipureintro; exact hw
   iexists d
-  iframe Hpl
   isplitl [Hd]
   · iunfold WalFs.walDiskAtI; iexact Hd
-  ipureintro; exact hd
+  isplitr
+  · ipureintro; exact hd
+  iexact Hpl
 
 /-- (#92 tornwin stage 2) **`Exist`'s pin on the `(2, 0)` probe's view**: the checked pin at `(2, 0)` (`walWinTag`). -/
 theorem walUnnP_pin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hw : w = .none)

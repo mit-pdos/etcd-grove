@@ -2436,7 +2436,8 @@ theorem walTailsRes_preGet (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
       walTailsRes (W := W) C Mr s Ls F ∗ ∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝ := by
   unfold walTailsRes walLentRes walPreRes
   iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, ⟨%P, Hpa, %hP⟩, Hbig⟩
-  imod walPreAuth_get P dir lay.pre $$ Hpa with ⟨%P', %H1, Hpa, #Hh, %hP'⟩
+  imod walPreAuth_get P dir lay.pre
+    (fun hn => ((hP dir lay hl).2.resolve_right (by rw [hn]; simp))) $$ Hpa with ⟨%P', %H1, Hpa, #Hh, %hP'⟩
   imodintro
   isplitl [Ha Hm HLa Htr Hpa Hbig]
   · iexists T

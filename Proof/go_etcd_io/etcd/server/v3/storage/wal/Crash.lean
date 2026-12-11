@@ -85,20 +85,26 @@ pending cut, which has the same `pre`: `AltOk`) or the old history (`crashPre`, 
 (#92 D22, (A'), 2026-12-10) The element is stated in what the old generation's clients can know: the old history,
 `[]`, or the old generation's own element (`PreTie`'s second part: a layout's `pre` is `[]` or recorded in `P`), so
 that a client carries a fact of the pre-crash history across crashes (`walPreH_crash`). Was `H0 = lay.pre ∨ H0 = dd.H`,
-which an old generation's client cannot relate to anything it holds. -/
+which an old generation's client cannot relate to anything it holds.
+(#92 D22 part 3, item 6, A1, 2026-12-11) The old element is also the old generation's start entry
+(`walPreStartIn`: `walPreAuth`'s tie, the element not `[]`), and the new generation's start map has an entry exactly
+for the WALs that survived (`walPreNew` for the others). -/
 def walCrashPre (W W' : WalGS GF) (s s' : AbsDiskState) : IProp GF :=
   iprop(∃ (P : GMap GoString (List (WalOpG WalEnt))) (Lo : GMap GoString WalLay), walPreAuth (W := W) P ∗
     ⌜PreTie P Lo ∧ ∀ d, (s.wal !! d).isSome = (Lo !! d).isSome⌝ ∗
     □ (∀ d dd, ⌜s.wal !! d = some dd ∧ (s'.wal !! d).isSome⌝ -∗
-      ∃ H0, walPreH (W := W') d H0 ∗ (⌜H0 = dd.H ∨ H0 = []⌝ ∨ walPreH (W := W) d H0)))
+      ∃ H0, walPreH (W := W') d H0 ∗
+        (⌜H0 = dd.H ∨ H0 = []⌝ ∨ (walPreH (W := W) d H0 ∗ walPreStartIn (W := W) d H0))) ∗
+    ∃ Pst' : GMap GoString (List (WalOpG WalEnt)), walPreStart (W := W') Pst' ∗
+      ⌜∀ d, (Pst' !! d).isSome = (s'.wal !! d).isSome⌝)
 
 /-- Every element of the pre-crash histories' authority, persistently. -/
 theorem walPreAuth_elems (P : GMap GoString (List (WalOpG WalEnt))) :
     walPreAuth (W := W) P ⊢ walPreAuth (W := W) P ∗ □ (∀ k h, ⌜P !! k = some h⌝ -∗ walPreH (W := W) k h) := by
   unfold walPreAuth walPreH
   letI := walAllG (W := W)
-  iintro ⟨Ha, #Hm⟩
-  iframe Ha Hm
+  iintro ⟨Ha, #Hm, Hst⟩
+  iframe Ha Hm Hst
   iintro !> %k %h %hk
   iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString) (v : List (WalOpG WalEnt)) =>
     iprop(k ↪[W.γpre]□ v)) hk) $$ Hm
@@ -346,6 +352,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   iunfold walPreRes at Hpr
   icases Hpr with ⟨%Po, Hpa, %hPo⟩
   icases walPreAuth_elems (W := W) _ $$ Hpa with ⟨Hpa, #HoE⟩
+  icases walPreAuth_start (W := W) _ $$ Hpa with ⟨Hpa, %Pso, #HPso, %hPso⟩
   iunfold walTornRes at Htr
   icases Htr with ⟨%Tc, %Cc, Htc, %htc⟩
   have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2 d hd
@@ -487,7 +494,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   imod walGhost_init hPre R (raiseM s') (walKeysInArea_raise hk')
     (GMap.filter (fun k _ => @decide (PB k) (Classical.propDecidable _)) Cc) (GMap.fmap (·.pre) Ls') $$ Hst' with
     ⟨%W', %hWR', Hg', HM', HI', #Hp', Hu', Hc', Hcr', Ht', Hpk', Hdk', Hcp', Hpo', Hnm', Hnw', Hnwf', Hla', Hta',
-      #Hcb', Hpre'⟩
+      #Hcb', Hpre', #Hpst'⟩
   icases walPreAuth_elems (W := W') _ $$ Hpre' with ⟨Hpre', #HpE⟩
   imodintro
   iexists W', raiseM s', (((bootFiles V'.now jr).filter (fun i => decide (i ∉ segT))) ++ segT)
@@ -517,6 +524,18 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
       | some dd =>
         obtain ⟨lay, -, -, hl, -⟩ := Hok.1 d dd hd
         rw [hl]; rfl
+    isplitr
+    rotate_left
+    · iexists GMap.fmap (·.pre) Ls'
+      iframe Hpst'
+      ipureintro
+      intro d
+      rw [GMap.lookup_fmap]
+      cases h : s'.wal !! d with
+      | none => rw [hstart.2.1 d h]; rfl
+      | some d2 =>
+        obtain ⟨lay', -, hl', -⟩ := hstart.1 d d2 h
+        rw [hl']; rfl
     iintro !> %d %dd %hdl
     obtain ⟨hd, hs'⟩ := hdl
     obtain ⟨lay, -, -, hl, -⟩ := Hok.1 d dd hd
@@ -528,7 +547,12 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
     rcases hPreL d dd lay lay' hd hl hl' with hp | hp
     · rcases (hPo d lay hl).2 with h0 | h0
       · ileft; ipureintro; right; rw [hp, h0]
-      · iright; rw [hp]; iapply HoE; ipureintro; exact h0
+      · rcases hPso d lay.pre h0 with e | e
+        · ileft; ipureintro; right; rw [hp, e]
+        iright; rw [hp]
+        isplitr
+        · iapply HoE; ipureintro; exact h0
+        unfold walPreStartIn; iexists Pso; iframe HPso; ipureintro; exact e
     · ileft; ipureintro; left; exact hp
   isplitr
   · ipureintro
@@ -1468,7 +1492,7 @@ theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
       walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗
       ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0) := by
   unfold walCrashWal walCrashPre walDiskAtI walDirIsI walNamed
-  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl, ⟨%P, %Lo, Hpa, %hP, #Hbox⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl, ⟨%P, %Lo, Hpa, %hP, #Hbox, #Hnew⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
     ⟨%q, %Iq, #Hq, %Hdq⟩
   icases walOwn_agree (W := W) s M $$ HG HM with %HMs
   icases walGhost_inc (W := W) s Iv $$ HG HI with ⟨HG, HI⟩
@@ -1491,7 +1515,7 @@ theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
     · ipureintro; exact hc
     iexists P, Lo; iframe Hpa; isplitr
     · ipureintro; exact hP
-    iexact Hbox
+    iframe Hbox Hnew
   isplitl [HM HI]
   · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
   iexists H0
@@ -1507,12 +1531,13 @@ crash instead of `walNamed`). -/
 theorem walDiskAt_crash_any_keep0_pre (dir : GoString) (i : Nat) (d : WalDur) :
     ⊢@{IProp GF} walCrashWal W W' -∗
       walDiskAtI (W := W) dir i d -∗
-      walDiskAtI (W := W) dir i d ∗ ((walAbsentI (W := W') dir 0 ∗ ⌜d.named = false⌝) ∨
+      walDiskAtI (W := W) dir i d ∗ ((walAbsentI (W := W') dir 0 ∗ ⌜d.named = false⌝ ∗ walPreNew (W := W') dir) ∨
         ∃ (I : List (WalOpG WalEnt)) (k : Nat), ⌜walImg d.H 0 I ∧ k ≤ min d.pur I.length⌝ ∗
           walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
-          ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0)) := by
+          ∃ H0, walPreH (W := W') dir H0 ∗
+            (⌜H0 = d.H ∨ H0 = []⌝ ∨ (walPreH (W := W) dir H0 ∗ walPreStartIn (W := W) dir H0))) := by
   unfold walCrashWal walCrashPre walDiskAtI walAbsentI walDirIsI
-  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', -, ⟨%P, %Lo, -, %hP, #Hbox⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', -, ⟨%P, %Lo, -, %hP, #Hbox, ⟨%Pst', #Hst', %hst'⟩⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
   icases walOwn_agree (W := W) s M $$ HG HM with %HMs
   obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
   have hcw := hc.1.2.2.1
@@ -1523,10 +1548,15 @@ theorem walDiskAt_crash_any_keep0_pre (dir : GoString) (i : Nat) (d : WalDur) :
     isplitl [HM' HI']
     · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro; rw [raiseM_lookup, hnone]
       exact ⟨trivial, incOf_empty dir⟩
+    isplitr
     · ipureintro
       cases hdn : d.named
       · rfl
       · rw [hle.2.2.2.2.2.2.2 hdn] at hnf; cases hnf
+    unfold walPreNew
+    iexists Pst'; iframe Hst'; ipureintro
+    have := hst' dir; rw [hnone] at this
+    revert this; cases Pst' !! dir <;> simp
   have hds : s.wal !! dir = some dr ∧ (s'.wal !! dir).isSome := ⟨hdr, by rw [hs']; rfl⟩
   ihave ⟨%H0, #Hh, Hor⟩ := Hbox $$ %dir %dr %hds
   obtain ⟨j, -, hj2, hj3⟩ := hI

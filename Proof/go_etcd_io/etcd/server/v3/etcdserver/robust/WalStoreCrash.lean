@@ -543,7 +543,7 @@ theorem walUnn_crash_none (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : Wal
   ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
   · iunfold WalFs.walDiskAtI; iexact Hd
   icases WalFs.walDiskAt_crash_any_keep0_pre a.W W' a.dir i d $$ Hcs Hd with
-    ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, %hIk, Hd', %H1, #Hp1, Ho⟩)⟩
+    ⟨-, (⟨Ha, -, -⟩ | ⟨%I, %k, %hIk, Hd', %H1, #Hp1, Ho⟩)⟩
   · unfold walNoneT
     dsimp only
     iexists 0, none

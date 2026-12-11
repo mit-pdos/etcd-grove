@@ -174,6 +174,11 @@ class WalGS (GF : BundledGFunctors) where
   persistent elements, the authority in `Inv.lean`'s `walLentRes` (`walPreRes`: an entry is the layout's `pre`
   while its old tail has a target, `PreTie`). Allocated per generation with the boot layouts' `pre`. -/
   γpre : GName
+  /-- (#92 D22 part 3, item 6, A1, 2026-12-11) **The generation's start map of pre-crash histories**
+  (`walPreStart`): one persistent element, the boot layouts' `pre` of the WALs present at the generation's start
+  (`walGhost_init`'s `P0`); every element of `γpre` is `[]` or its entry (`walPreAuth`'s tie), so that a crash's
+  client knows of an old generation's element what it knew at that generation's start (`walCrashPre`). -/
+  γpst : GName
   /-- The generation's roots (the shared invariant's, `osSharedInv R`; `walAreaOk` says they are its `R`):
   the call permission a WAL handle holds is of its directory's key, `osCallPerm (callKey W.roots dir) q`
   (the key of the area's root, which holds the WAL directories), so that a sealed handle predicate,
@@ -973,10 +978,64 @@ theorem walPreH_agree (dir : GoString) (H0 H1 : List (WalOpG WalEnt)) :
   icases ghostMapElem_agree dir W.γpre _ _ H0 H1 $$ Ha Hb with %h
   ipureintro; exact h
 
-/-- **The pre-crash histories' authority** (TORN step 3): the ghost map and a copy of every element. -/
+/-- (#92 D22 part 3, item 6, A1) **The generation started with the pre-crash histories `Pst`** (persistent): the
+boot layouts' `pre` of the WALs present at its start. -/
+def walPreStart (Pst : GMap GoString (List (WalOpG WalEnt))) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop(() ↪[W.γpst]□ Pst)
+
+instance walPreStart_persistent (Pst : GMap GoString (List (WalOpG WalEnt))) :
+    Persistent (walPreStart (W := W) Pst) := by
+  unfold walPreStart; infer_instance
+
+instance walPreStart_timeless (Pst : GMap GoString (List (WalOpG WalEnt))) :
+    Timeless (walPreStart (W := W) Pst) := by
+  unfold walPreStart; infer_instance
+
+theorem walPreStart_agree (P1 P2 : GMap GoString (List (WalOpG WalEnt))) :
+    walPreStart (W := W) P1 ⊢ walPreStart (W := W) P2 -∗ ⌜P1 = P2⌝ := by
+  unfold walPreStart
+  letI := walAllG (W := W)
+  iintro #Ha #Hb
+  icases ghostMapElem_agree () W.γpst _ _ P1 P2 $$ Ha Hb with %h
+  ipureintro; exact h
+
+/-- (#92 D22 part 3, item 6, A1) **No WAL in `dir` at the generation's start** (persistent): every element for
+`dir` this generation is `[]` (`walPreH_new`). -/
+def walPreNew (dir : GoString) : IProp GF :=
+  iprop(∃ Pst, walPreStart (W := W) Pst ∗ ⌜Pst !! dir = none⌝)
+
+instance walPreNew_persistent (dir : GoString) : Persistent (walPreNew (W := W) dir) := by
+  unfold walPreNew; infer_instance
+
+instance walPreNew_timeless (dir : GoString) : Timeless (walPreNew (W := W) dir) := by
+  unfold walPreNew; infer_instance
+
+/-- (#92 D22 part 3, item 6, A1) **`H0` is `dir`'s entry of the generation's start map** (persistent). -/
+def walPreStartIn (dir : GoString) (H0 : List (WalOpG WalEnt)) : IProp GF :=
+  iprop(∃ Pst, walPreStart (W := W) Pst ∗ ⌜Pst !! dir = some H0⌝)
+
+instance walPreStartIn_persistent (dir : GoString) (H0 : List (WalOpG WalEnt)) :
+    Persistent (walPreStartIn (W := W) dir H0) := by
+  unfold walPreStartIn; infer_instance
+
+instance walPreStartIn_timeless (dir : GoString) (H0 : List (WalOpG WalEnt)) :
+    Timeless (walPreStartIn (W := W) dir H0) := by
+  unfold walPreStartIn; infer_instance
+
+theorem walPreNew_startIn (dir : GoString) (H0 : List (WalOpG WalEnt)) :
+    walPreNew (W := W) dir ⊢ walPreStartIn (W := W) dir H0 -∗ False := by
+  unfold walPreNew walPreStartIn
+  iintro ⟨%P1, #H1, %h1⟩ ⟨%P2, #H2, %h2⟩
+  icases walPreStart_agree P1 P2 $$ H1 H2 with %e
+  subst e; rw [h1] at h2; cases h2
+
+/-- **The pre-crash histories' authority** (TORN step 3): the ghost map and a copy of every element; (#92 D22 part 3,
+item 6, A1) each element `[]` or the generation's start entry (`walPreStart`). -/
 def walPreAuth (P : GMap GoString (List (WalOpG WalEnt))) : IProp GF :=
   letI := walAllG (W := W)
-  iprop(ghostMapAuth W.γpre 1 P ∗ [∗map] k ↦ h ∈ P, k ↪[W.γpre]□ h)
+  iprop(ghostMapAuth W.γpre 1 P ∗ ([∗map] k ↦ h ∈ P, k ↪[W.γpre]□ h) ∗
+    ∃ Pst, walPreStart (W := W) Pst ∗ ⌜∀ d x, P !! d = some x → x = [] ∨ Pst !! d = some x⌝)
 
 instance walPreAuth_timeless (P : GMap GoString (List (WalOpG WalEnt))) : Timeless (walPreAuth (W := W) P) := by
   unfold walPreAuth; infer_instance
@@ -986,13 +1045,40 @@ theorem walPreAuth_lookup (P : GMap GoString (List (WalOpG WalEnt))) (dir : GoSt
     walPreAuth (W := W) P ⊢ walPreAuth (W := W) P ∗ walPreH (W := W) dir H0 := by
   unfold walPreAuth walPreH
   letI := walAllG (W := W)
-  iintro ⟨Ha, #Hm⟩
-  iframe Ha Hm
+  iintro ⟨Ha, #Hm, Hst⟩
+  iframe Ha Hm Hst
   iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString) (v : List (WalOpG WalEnt)) =>
     iprop(k ↪[W.γpre]□ v)) h) $$ Hm
 
+/-- (#92 D22 part 3, item 6, A1) **The authority's start map and tie**, persistently. -/
+theorem walPreAuth_start (P : GMap GoString (List (WalOpG WalEnt))) :
+    walPreAuth (W := W) P ⊢ walPreAuth (W := W) P ∗
+      ∃ Pst, walPreStart (W := W) Pst ∗ ⌜∀ d x, P !! d = some x → x = [] ∨ Pst !! d = some x⌝ := by
+  unfold walPreAuth
+  iintro ⟨Ha, #Hm, ⟨%Pst, #Hs, %ht⟩⟩
+  iframe Ha Hm
+  isplitr
+  · iexists Pst; iframe Hs; ipureintro; exact ht
+  iexists Pst; iframe Hs; ipureintro; exact ht
+
+/-- (#92 D22 part 3, item 6, A1) **An element is `[]` or the generation's start entry.** -/
+theorem walPreAuth_elem_start (P : GMap GoString (List (WalOpG WalEnt))) (dir : GoString)
+    (H0 : List (WalOpG WalEnt)) :
+    walPreAuth (W := W) P ⊢ walPreH (W := W) dir H0 -∗
+      walPreAuth (W := W) P ∗ (⌜H0 = []⌝ ∨ walPreStartIn (W := W) dir H0) := by
+  unfold walPreAuth walPreH walPreStartIn
+  letI := walAllG (W := W)
+  iintro ⟨Ha, #Hm, ⟨%Pst, #Hs, %ht⟩⟩ #He
+  icases ghost_map_lookup (GF := GF) $$ Ha He with %hl
+  isplitl [Ha]
+  · iframe Ha Hm; iexists Pst; iframe Hs; ipureintro; exact ht
+  rcases ht dir H0 hl with h | h
+  · ileft; ipureintro; exact h
+  · iright; iexists Pst; iframe Hs; ipureintro; exact h
+
 /-- **An element for `dir`**: the existing one, or `H0` added (so the map only grows). -/
-theorem walPreAuth_get (P : GMap GoString (List (WalOpG WalEnt))) (dir : GoString) (H0 : List (WalOpG WalEnt)) :
+theorem walPreAuth_get (P : GMap GoString (List (WalOpG WalEnt))) (dir : GoString) (H0 : List (WalOpG WalEnt))
+    (hH0 : P !! dir = none → H0 = []) :
     ⊢@{IProp GF} walPreAuth (W := W) P ==∗ ∃ (P' : GMap GoString (List (WalOpG WalEnt))) (H1 : List (WalOpG WalEnt)),
       walPreAuth (W := W) P' ∗ walPreH (W := W) dir H1 ∗
       ⌜(∀ k x, P !! k = some x → P' !! k = some x) ∧ (P !! dir = some H1 ∨ (P !! dir = none ∧ H1 = H0))⌝ := by
@@ -1007,15 +1093,21 @@ theorem walPreAuth_get (P : GMap GoString (List (WalOpG WalEnt))) (dir : GoStrin
   | none =>
     unfold walPreAuth walPreH
     letI := walAllG (W := W)
-    iintro ⟨Ha, #Hm⟩
+    iintro ⟨Ha, #Hm, ⟨%Pst, #Hst, %ht⟩⟩
     imod ghost_map_insert_persist dir H0 hk $$ Ha with ⟨Ha, #Hs⟩
     imodintro
     iexists <[dir := H0]> P, H0
     iframe Ha Hs
     isplitl
-    · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString) (v : List (WalOpG WalEnt)) =>
-        iprop(k ↪[W.γpre]□ v)) hk).2
-      iframe Hs Hm
+    · isplitr
+      · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString) (v : List (WalOpG WalEnt)) =>
+          iprop(k ↪[W.γpre]□ v)) hk).2
+        iframe Hs Hm
+      iexists Pst; iframe Hst; ipureintro
+      intro d x hx
+      by_cases e : d = dir
+      · subst e; rw [GMap.lookup_insert] at hx; cases hx; exact Or.inl (hH0 hk)
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hx; exact ht d x hx
     ipureintro
     refine ⟨fun k x h => ?_, Or.inr ⟨rfl, rfl⟩⟩
     have hne : dir ≠ k := by rintro rfl; rw [hk] at h; cases h
@@ -3151,7 +3243,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
       walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗ walOutAuth (W := W) WalOut.empty ∗
       walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗ walSplitFrag (W := W) [] ∗
       walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ Cb ∗ □ (∀ d, ⌜d ∈ Cb⌝ -∗ walCleanI (W := W) d 0) ∗
-      walPreAuth (W := W) P0 := by
+      walPreAuth (W := W) P0 ∗ walPreStart (W := W) P0 := by
   iintro #Hstp
   imod absDisk_local_init hPre s hk with ⟨%hA, Hctx, Hst⟩
   letI := hA.absDiskAllG
@@ -3180,6 +3272,8 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod ghost_map_insert_persist_big (GF := GF) P0 (fun _ _ h => by simp at h) $$ Hpre
     with ⟨Hpre, #Hpree⟩
   rw [GMap.map_union_empty]
+  imod (ghost_map_alloc_empty (GF := GF) (K := Unit) (V := GMap GoString (List (WalOpG WalEnt)))) with ⟨%γpst, Hpst⟩
+  imod ghost_map_insert_persist (GF := GF) () P0 rfl $$ Hpst with ⟨-, #Hpst⟩
   icases (ghostVar_split_half (GF := GF) γI 1 (∅ : GMap GoString Nat)).1 $$ HI with ⟨HI1, HI2⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HI2, HI3⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half.half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HIk, HIr⟩
@@ -3191,7 +3285,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   icases (BigSepM.bigSepM_insert (PROP := IProp GF) (m := (∅ : GMap (AbsDiskState × GMap GoString Nat) Unit))
     (Φ := fun p v => iprop(p ↪[γpi] v)) rfl).1 $$ HFe with ⟨Hse, -⟩
   imod ghostMapElem_persist $$ Hse with #Hse
-  iexists ⟨hA, γh, γhd, γhp, γc, γcr, γt, γpk, γdk, γcp, γpo, γnm, γnw, γl, γlk, γI, γpi, γtz, γpre, R⟩
+  iexists ⟨hA, γh, γhd, γhp, γc, γcr, γt, γpk, γdk, γcp, γpo, γnm, γnw, γl, γlk, γI, γpi, γtz, γpre, γpst, R⟩
   icases (ghostVar_split_half (GF := GF) γlk 1 (∅ : GMap GoString Nat)).1 $$ Hlk with ⟨Hlk1, Hlk2⟩
   icases (ghostVar_split_half (GF := GF) γnm 1 (⟨none, none, []⟩ : NmSt)).1 $$ Hnm with ⟨Hnm1, Hnm2⟩
   icases (ghostVar_split_half (GF := GF) γnw 1 ([] : List GoString)).1 $$ Hnw with ⟨Hnw1, Hnw2⟩
@@ -3279,8 +3373,9 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
             rw [cleanMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp
           iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
             iprop(k ↪[γtz]□ u)) hl) $$ Htze
-        · unfold walPreAuth
-          iframe Hpre Hpree
+        · unfold walPreAuth walPreStart
+          iframe Hpre Hpree Hpst
+          iexists P0; iframe Hpst; ipureintro; intro d x hx; exact Or.inr hx
 
 end init
 
