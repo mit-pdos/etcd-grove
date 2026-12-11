@@ -42,20 +42,19 @@ open Perennial.EtcdGrove.Robust (DataPh dataDirs dataDbFirst dataDbOpened dataSn
 /-! ## Pure facts -/
 
 section pure
-variable [GooseExts]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 
 /-- `openStep` keeps the facts of the store's abstract state (I-B, I-F): the new backend is `∅`, a boot stage. -/
 theorem dataAbsOkU_openStep {d : DA} (h : dataAbsOkU d) : dataAbsOkU (openStep d) := by
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨fun D hD => ?_, ?_, ?_⟩
-  · unfold openStep at hD
-    rcases hdb : d.db with _ | D'
-    · rw [hdb] at hD
+  · rcases hdb : d.db with _ | D'
+    · simp only [openStep, hdb, DA.dbOut] at hD
       rcases hD with hD | hD
       · simp only [Option.some.injEq] at hD; subst hD; exact bootStageB_empty
       · exact h1 D (.inr hD)
-    · rw [hdb] at hD
-      exact h1 D (by rw [← hdb] at hD; exact hD)
+    · simp only [openStep, hdb] at hD
+      exact h1 D hD
   · unfold openStep; split <;> simpa
   · unfold openStep; split <;> simpa
 
@@ -131,7 +130,7 @@ theorem dataMU_sub_openU (p : GoString) :
   obtain ⟨hq3, hsh⟩ := Iris.Std.LawfulSet.mem_diff.1 hq2
   obtain ⟨-, hos⟩ := Iris.Std.LawfulSet.mem_diff.1 hq3
   have hsub : (↑(dbNs p) : CoPset) ⊆ ↑(ndot nroot "etcdBackendDb") := by
-    unfold dbNs; exact Iris.nclose_subseteq _ _
+    unfold dbNs; exact nclose_subseteq _ _
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => hdb (hsub q hn)⟩, hos⟩, hsh⟩, hdn⟩
 
@@ -213,11 +212,19 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hx : x.2.2.1 = some (jm, cm, some (J, h0))) (hcd : ∀ h, x.2.1 ≠ DirCl.whole h)
     (hfile : h0.cur !! go!"db" = none ∨ ∃ i, h0.cur !! go!"db" = some (.file i))
     (hD0n : h0.cur !! go!"db" = none → D0 = ∅) (hD0f : (∃ i, h0.cur !! go!"db" = some (.file i)) → D0 = x.2.2.2)
-    (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
+    (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
     (hQu : ∀ (y : Option (Nat × Nat × Ino) × Ino) (x' : Ino × DirCl × DataSub × backend.Data),
       dataOpenWU c img g γd x' J y.2 Q ⊢ Qu y) :
     dataOpenInU c img g γd x J0 i1 γk0 Q ⊢
       dataOpenUpdC (dataBkPath cfg) J h0 D0 KBu ICu Outu g.γgic g.γgout g.γct Qu (dataFPn J) := by
+  obtain ⟨cf, hcf0⟩ := hfs
+  -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
+  haveI hneF : FsNoErrAll := by
+    have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
+      cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+    have h1 := cf.ne
+    rw [hS] at h1
+    exact h1
   simp only [dataOpenUpdC, onFs_eq]
   iintro Hin %P %W %Pk HPn
   iunfold dataFPn at HPn
@@ -466,7 +473,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     iexists d0; iexact HQ
 
 /-- **The entry facts of the open, read off the body** (`bootstrapBackend`'s entry, `bootstrap.go:322`, after
-`bootstrapSnapshot`, `:69`): with code's unshot `γk` half, row state `x` (its data-directory claim split: `hcd`),  the snapshot directory's pin (`snapU`'s), the body is at `first` in the `dataDirs` arm and its row is
+`bootstrapSnapshot`, `:69`): with code's unshot `γk` half, row state `x` and the snapshot directory's pin (`snapU`'s), the body is at `first` in the `dataDirs` arm and its row is
 `x`: the row names `member/snap` (an unset pin is refuted by `snapU`'s), the data directory is a root of `R` at a clean
 path, and the row's `db` entry, at the crash keeping everything, is nothing or a file (`dataLeftHA`, `dataMsTie`).
 Read only. -/
@@ -560,6 +567,7 @@ theorem dataOpenEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
     ileft
     iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, a, false
     isplitr; · ipureintro; exact htie
+    simp only [Robust.DataSub.snapMade]
     iframe Hdbf Hsn Hau' Hwin
     iunfold dataDirsFU
     iframe Hcd Hsr Hcn Hdr2
