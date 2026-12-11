@@ -4491,3 +4491,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg72 (2026-12-11, promise ghost session 72: `grantOutK`'s consumers; S8c step 1 green, fast-forwarded)
+
+- **Read:** pg71, ledger pg67, pg69, pg70; pg70 approved by coordinator-E (#84 7610566420: text 4′, the guard
+  `γk.lm = .revocable ∧ ε ≠ 0`; readings 1 (the TTL evidence rides in `grantEv`) and 2 (the TTL pin a premise of
+  `srvLeLend`/`srvLpFix.leLend`/`snap_backendOptsOk`) confirmed), recorded in ledger pg70's decision line.
+- **Done (no new text: pg67's "every other proposer of this arm picks `γg` free and `τ0 := 0`"):**
+  - `InvRequest.lean`: `rqRevGrantId_of_kind` (another kind than a grant: `none`), `realTimeLbK_zero` (`⊢ |==>
+    realTimeLbK γk 0`, from `monoNatLbOwn_0`), `rtLbImpl_of_kind` (the guarded bound vacuous for another kind).
+  - `ReqOn.lean`: `reqPropOkM_true_write`/`_writeL` take `γg τ0` and `(⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK
+    γk τ0)`, their result `fun hm L => grantedRes … L ∗ grantOutK γk (withHeader rq hm) τ0 γg L`; `putQhOn`,
+    `deleteQhOn`, `txnQhOn` carry `grantOutK … 0 γc L` (`True`: not a grant); `putQhOn_res`/`txnQhOn_res` through
+    `sep_elim_left`, `_disp` drop the conjunct.
+  - `LeaseReqOn.lean`: `grantQhOn γk id ttl γc γg τ0 Q` with the conjunct; `leaseGrantPermit_reqPropOk` takes `γg τ0`
+    and the bound; `revokeQhOn` as the plain writes.
+  - `EtcdServer__LeaseGrant.lean` (both modes) and `EtcdServer__LeaseRevoke.lean` (`reqPropOkL`'s client arm off,
+    `revokeQhOn` on): `γg := γc`, `τ0 := 0` (the grant's bound by `realTimeLbK_zero`); the consumers split the
+    conjunct off before `kvRes_take`. `EtcdServer__DeleteRange.lean` likewise. `MonitorsOn`, `AuthnOn`, `AdminOn`,
+    `KVReadOn`, `claimLeasePrimary`, `Compact`: unaffected (other arms).
+  - **For step 4 (`LeaseGrant.spec`'s success arm):** `LeaseGrant`'s proof still passes `γg := γc` and `τ0 := 0`;
+    step 4 allocates a fresh `γg` (`kvResTok_alloc`), passes `τ0 := oτ0.getD 0` with its `realTimeLbKO` (at `none`,
+    `realTimeLbK_zero`), and takes the token (pg67's proof plan).
+- **Builds:** VM narrow green (8 targets); cone green (104 leaves, base `d40b9b5bcc`, the temporary `sorry` toggled
+  on for the build and off after); `etc/tier-check.py --check` ok. Fast-forwarded `lease-promise-ghost/2026-12-10`;
+  the WIP `lease-promise-ghost-s8-wip/2026-12-11` deleted (local and remote).
+- **Next:** pg70's order: 3′ (`leLend`), `srvGrantEv` (4′) with `kv_grantPfx_on`, the real `srvWlg`, (B′) with the
+  TTL evidence riding in `grantEv`, the TTL pin as a premise of `srvLeLend`/`srvLpFix.leLend`/`snap_backendOptsOk`,
+  `Grant.spec`'s TTL wand; then step 4.
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

@@ -36582,4 +36582,6 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `Grant`; but every step goes through `srvLpFix`'s 6-tuple and the grant arm's producer of `grantEv`, which carries
   both, so none builds green alone (pg70 made no Lean edit).
 - **Status:** stopped (pg70) before any Lean edit; steps 2-4 not started.
-- **Decision:** pending (coordinator-E).
+- **Decision:** approved by coordinator-E (#84 7610566420): text 4′ as proposed (the revocable arm guarded by
+  `γk.lm = .revocable ∧ ε ≠ 0`); readings 1 (the TTL evidence rides in `grantEv`, one carrier) and 2 (the TTL pin a
+  premise of `srvLeLend`/`srvLpFix.leLend`/`snap_backendOptsOk`) confirmed.

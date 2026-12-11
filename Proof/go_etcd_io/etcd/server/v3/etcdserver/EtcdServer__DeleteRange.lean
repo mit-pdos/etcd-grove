@@ -292,6 +292,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       -- the delete's result, with its token
       rw [Hrq] at Hmo
       iunfold deleteQhOn at HQq
+      icases HQq with ⟨#HQq, -⟩
       icases grantedRes_applied ρ.kv _ γc Q Lq x.log log' skip
         (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) (by rfl) Hmo $$ HQq with ⟨%Hlt, #HQr⟩
       have Hga := grantedAt_of_applied ρ.kv _ Lq x.log log' skip

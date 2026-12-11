@@ -257,7 +257,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
     have hop : reqKVOp rq = some (.leaseGrant i ttl) := by
       unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ L => kvRes γc (Q i) (kvModelSt ρ.kv L)) [] rfl
+    imod realTimeLbK_zero (GF := GF) ρ.kv with #Hrt0
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq
+        (fun _ L => iprop(kvRes γc (Q i) (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Header Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
@@ -267,14 +269,17 @@ theorem EtcdServer.LeaseGrant.wp_proof
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hgk.1]; intro hk; cases hk)
-        iexists (fun L => kvRes γc (Q i) (kvModelSt ρ.kv L))
+        iexists (fun L => iprop(kvRes γc (Q i) (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L))
         isplitl
         · iunfold reqPropOk
           iright; iright; ileft
           iunfold reqPropOkL
           ileft
-          iexists .leaseGrant i ttl, Q i, γc
+          iexists .leaseGrant i ttl, Q i, γc, γc, 0
           iframe Hgo Hdo Hau
+          isplitr
+          rotate_left
+          · iintro %_; iexact Hrt0
           ipureintro; exact ⟨Or.inl Hgp, Hshape, hop, rfl⟩
         ipureintro; rfl
       iexists _; iexact Header
@@ -303,6 +308,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 1
       -- (#90) the client's result, with its token
+      icases HQq with ⟨#HQq, -⟩
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd
@@ -358,14 +364,16 @@ theorem EtcdServer.LeaseGrant.wp_proof
     iunfold leaseGrantPermitM at Hperm
     ispecialize Hperm $$ %i
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (grantQhOn ρ.kv i ttl γc Q) [] rfl
+    imod realTimeLbK_zero (GF := GF) ρ.kv with #Hrt0
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (grantQhOn ρ.kv i ttl γc γc 0 Q) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hperm]
-      · iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv _ _ i ttl Q γc
+      · iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv _ _ i ttl Q γc γc 0
           (fun _ => BIBase.Entails.rfl) Hgp
         iframe Hperm Hgo
+        iintro %_; iexact Hrt0
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, -⟩)
@@ -394,7 +402,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       -- the client's result: a grant is always granted
       iunfold grantQhOn at HQq
       iunfold grantedRes at HQq
-      icases HQq with (⟨-, #HQr⟩ | %Hng)
+      icases HQq with ⟨(⟨-, #HQr⟩ | %Hng), -⟩
       rotate_left
       · exact absurd (grantedAt_grant _ _ _ Hk') Hng
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ

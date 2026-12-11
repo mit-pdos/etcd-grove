@@ -994,6 +994,11 @@ kind of request). -/
 def rqRevGrantId (lm : lease.Mode) (rq : apply.IRRModel) : Option w64 :=
   if lm = .revocable ∧ apply.dispatchKind rq = .leaseGrant then rq.leaseGrant.map (·.id) else none
 
+/-- A request of another kind than a grant has no revocable grant id. -/
+theorem rqRevGrantId_of_kind (lm : lease.Mode) (rq : apply.IRRModel)
+    (h : apply.dispatchKind rq ≠ .leaseGrant) : rqRevGrantId lm rq = none := by
+  unfold rqRevGrantId; simp [h]
+
 /-- The revocable mode's grant id of a log entry (a normal entry's request's). -/
 def entryRevGrantId (lm : lease.Mode) (m : EntryModel) : Option w64 :=
   if m.typ = W32 0 then (apply.irrDecode m.data).bind (rqRevGrantId lm) else none
@@ -1546,6 +1551,25 @@ def realTimeLbK (γk : KVNames) (X : Rat) : IProp GF :=
 instance realTimeLbK_persistent (γk : KVNames) (X : Rat) :
     Persistent (realTimeLbK (GF := GF) γk X) := by
   unfold realTimeLbK realTimeLbG; infer_instance
+
+/-- (#90 pg71) **Real time has reached `0`**: a ghost update (the clock's unit lower bound), the bound a proposer
+that fixes no time passes (`τ0 := 0`, ledger pg67). -/
+theorem realTimeLbK_zero (γk : KVNames) : ⊢ |==> realTimeLbK (GF := GF) γk 0 := by
+  unfold realTimeLbK realTimeLbG
+  iintro
+  imod (monoNatLbOwn_0 (GF := GF) γk.clk) with H
+  imodintro
+  iexists 0
+  iframe H
+  ipureintro
+  simp
+
+/-- (#90 pg67) A request of another kind than a grant needs no time bound (`reqPropOkOn`'s guard is vacuous). -/
+theorem rtLbImpl_of_kind (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat)
+    (h : apply.dispatchKind rq ≠ .leaseGrant) :
+    ⊢ (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK (GF := GF) γk τ0) := by
+  iintro %hn
+  exact absurd (rqRevGrantId_of_kind _ _ h) hn
 
 /-- **The expiry evidence of lease `id`** (persistent): real time is past every promise of the lease. What the
 server's expiry revocation tells the lease's deposited revocation when it fires (`depositAU`). -/
