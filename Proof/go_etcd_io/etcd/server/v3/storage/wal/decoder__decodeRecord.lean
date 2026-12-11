@@ -889,10 +889,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.decodeRecord.wp_proof
       iapply decPost_stop C d rp IoE eof ueof F fs off c _ _ _ hstep
         (by simp only [stopErr]; exact ⟨by simp [interface.mkOk], hn5⟩)
       isplitl []
-      · first
-          | (iapply stopUe_of_ne ueof _ _ (by intro h; cases h) (by intro h; cases h))
-          | (iapply stopUe_of_ueTrue ueof _ _ (.inr rfl)
-             iapply ueTrue_wrap l5 x2 ueof (by rw [interface.mkOk]; exact hu2)
+      · simp only [stopUe]
+        first
+          | itrivial
+          | (iapply ueTrue_wrap l5 x2 ueof (by rw [interface.mkOk]; exact hu2)
              iframe Herrs Hc5)
       isplitl [Hr]
       · iunfold ownRecAny; iexists _; iexact Hr
