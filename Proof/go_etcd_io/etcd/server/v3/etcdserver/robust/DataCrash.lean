@@ -2201,7 +2201,7 @@ theorem dataDbOpened_made (L : GooseLocalGS GF) (c : DataN) (g : DataG) (ms : Da
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> simp only [dataDbOpened, DataSub.snapMade]
   · iintro H; iexfalso; iexact H
   · iintro H; iexfalso; iexact H
-  · iintro H; iframe H; ipureintro
+  · iintro H; iframe H
 
 /-- `opened` (ps2-f0e, 2026-12-09): the crash-mode open's record from its commit point to the backend's move. Not hF0e's
 content (`memberFirstCrashF0e.law` is `moved`'s); the main tree's counterpart is `dbOpenF_crash` (`DataLeftCrash.lean`,
@@ -3319,11 +3319,11 @@ theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hidle
   iunfold dataIdleFresh at Hidle
   icases Hidle with ⟨%jd, %h, %blank, %hjd, -, -, Hm⟩
-  icases Hm with (⟨-, %hm0⟩ | ⟨%jm, %hm, %hjm, Hmi⟩)
+  icases Hm with (⟨-, %hm0, -⟩ | ⟨%jm, %hm, %hjm, Hmi⟩)
   · iexfalso; ipureintro; have h0 := hm0.2.2; rw [hdb] at h0; exact hD h0
   iunfold dataMemberIdle at Hmi
   icases Hmi with ⟨-, -, Hs1⟩
-  icases Hs1 with (⟨-, -, %hs0⟩ | ⟨%js, %hs, %hjs, -, Hs2, Hcall, Hjs, Hsdb, Hkeep⟩)
+  icases Hs1 with (⟨-, -, %hs0, -⟩ | ⟨%js, %hs, %hjs, -, Hs2, Hcall, Hjs, Hsdb, Hkeep⟩)
   · iexfalso; ipureintro; have h0 := hs0.2.2; rw [hdb] at h0; exact hD h0
   iunfold dataSnapDbIdle at Hsdb
   icases Hsdb with (%hn | ⟨%i, %hi, Hf⟩)
