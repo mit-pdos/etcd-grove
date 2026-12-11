@@ -389,7 +389,7 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
   · iunfold MemberDir.srvLeaseRun
     iframe Hlr
   isplitl [Hkeep]
-  · iexact Hkeep
+  · iExactEq Hkeep; rfl
   icases HQa with ⟨Hsw', Hhp⟩
   icases HQs with ⟨-, %hh⟩
   iframe Hsw'
