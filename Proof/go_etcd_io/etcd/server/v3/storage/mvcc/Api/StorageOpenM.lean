@@ -56,7 +56,7 @@ theorem etcdStorage_openM.law_holds : etcdStorage_openM.law (GF := GF) := by
     · ipureintro; exact ⟨rfl, hP, hcm, Himg, hlp⟩
     iunfold mvccW at HnB
     iunfold mvccWReg at Hreg
-    iframe Hrc HnB Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+    iframe Hrc HnB HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
   · iunfold backendRestM
     iframe HnK HnH HnRB HnPool HnRA
     iexists _, _

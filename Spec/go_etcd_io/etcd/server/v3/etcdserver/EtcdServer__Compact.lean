@@ -64,7 +64,9 @@ none`: `traceutil.EnsureTrace` reads `ctx.Value(TraceKey{})` and writes to a tra
 freeze repair, `notes/decisions.md`, "The compactor's contract after the freeze"),
 giving back the caller's reader slots (the lead-time and logger mutexes', `E.RD`; the logger's and
 the server's read facts, `isServerRead`, for `s.Logger()` and `s.kv.Rev()`: M2's S3 glue, which the
-pilot's statement lacked) and a reader token of the store (R8's second round, 2026-11-07: until then
+pilot's statement lacked) and the store's `Rev` resource at the caller's choice `rt` (`revRd E.γ rt`: a reader token, or the
+`Rev` right with the caller's thread token, the compactor's; M6b-1, 2026-12-10, until then a reader
+token, `mvccReaders E.γ 1`; R8's second round, 2026-11-07: until then
 also `threadTok`, which mvcc's `KV.Rev` no longer takes; `mvccReaders E.γ 1`: the call's last line reads `s.kv.Rev()`, `KV.Rev.contract`'s; strict M1,
 2026-11-06, and the reader tokens, R6, 2026-11-07: until then the store's compaction-aware reader
 `storeReaderC`; the header's log a floor `kvLogLb`, mvcc's `idxCert` until then).
@@ -83,21 +85,21 @@ negative revisions, which Go handles harmlessly (`updateCompactRev` answers `Err
 `rev ≤ compactMainRev`, which is at least `-1`, and writes no record); no caller issues one. -/
 abbrev EtcdServer.Compact.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (p : Loc) (r : Int),
+    (cd : context.ContextDesc (IProp GF)) (p : Loc) (r : Int) (rt : Bool),
   -- (M2, the storage side, 2026-10-30: M2's scope restriction, the user's Q7 (a), the approval's
   -- item 35) a revision past `0`
   1 ≤ r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvLeadTimeReader s ∗
       srvLgReader s ∗ E.RD ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ idCred ρ.ids 1 ∗
+      mvcc.api.revRd E.γ rt ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx none ∗
       kvRevLbZ ρ.rd.kv (r + ρ.rd.kv.cret) ∗
       compactReqIs p r }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Compact"))
       (Val #(GoInterface.ok ctx))) (Val #p))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗
-      srvLgReader s ∗ E.RD ∗ mvcc.api.mvccReaders E.γ 1 ∗ compactOutIs E resp err }}
+      srvLgReader s ∗ E.RD ∗ mvcc.api.revRd E.γ rt ∗ compactOutIs E resp err }}
 
 end spec
 
