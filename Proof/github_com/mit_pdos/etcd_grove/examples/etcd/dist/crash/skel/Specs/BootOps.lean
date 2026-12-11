@@ -87,6 +87,9 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   opened/moved arms, without the database file's claim, which the open backend holds; what `Finalize`, the backend's
   `Close` and `dataHandover` take and give back (one `isDataStoreU` cannot serve both sides: after the open,
   `removeBackendDurably`'s commit `d ↦ d.removed` could not close the opened arms);
+* `isDataStoreUM γd`: the store's handle once the member directory is made (data F-D4-6, lead 2026-12-11):
+  `touchMember`'s success gives it, `bootstrapSnapshot` takes it (whose layer-1 modes need `member` made; Go's walk
+  calls `TouchDirAll(cfg.MemberDir())` first, `bootstrap.go:67` before `:69`) and gives `isDataStoreU` back;
 * `dataInvU γd`: its persistent part, what the run keeps for a crash;
 * `backendU γd bk Lk Ir fin`: (staged by `Finalize`, `fin`; data D3-3, lead 2026-12-11: an unstaged `Finalize` returning
   its own pre is unprovable, its callee spending a write-back token from a finite budget) the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
@@ -108,6 +111,7 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `M`: the client mask, holding `memberUN`. -/
 structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   isDataStoreU : GName → IProp GF
+  isDataStoreUM : GName → IProp GF
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
   backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → Bool → IProp GF
@@ -249,7 +253,7 @@ received, `snaps = ∅`). -/
 abbrev dataU.bootstrapSnapshot.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γd : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd }}
+      D.isDataStoreUM γd }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss; D.isDataStoreU γd ∗ D.snapU γd ss }}
 
@@ -281,7 +285,7 @@ abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.c
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ D.isDataStoreU γd) }}
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUM γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ D.isDataStoreU γd) }}
 
 /-- **`c.Finalize(cfg, s)` at a first start, its data-store part** (I-B, I-F; `bootstrap.go:584-599`: `SetID`, then
 `SetBackend(NewMembershipBackend(…, s.backend.be))`, `:588`, whose `MustCreateBackendBuckets` commits the membership
