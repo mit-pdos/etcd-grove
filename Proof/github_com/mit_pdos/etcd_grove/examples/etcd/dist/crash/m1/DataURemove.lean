@@ -686,6 +686,17 @@ theorem dataFx_finalU (c : DataNU) (g : DataGU) (γd : GName) (jd0 : Ino) (cd0 :
   iexists x0; iexact HQ
 
 
+
+theorem dataRowC_ss (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (ss ss' : Option (Ino × NamesH))
+    (D D' : backend.Data) :
+    Robust.dataRowC (GF := GF) ((jd, cd, some (jm, cm, ss), D) : Ino × DirCl × DataSub × backend.Data) ⊢
+      Robust.dataRowC ((jd, cd, some (jm, cm, ss'), D') : Ino × DirCl × DataSub × backend.Data) := by
+  simp only [Robust.dataRowC]; exact .rfl
+
+theorem dataMTouchU_ss (jm : Ino) (cm : DirCl) (ss ss' : Option (Ino × NamesH)) :
+    dataMTouchU (GF := GF) (some (jm, cm, ss)) ⊢ dataMTouchU (some (jm, cm, ss')) := by
+  simp only [dataMTouchU]; exact .rfl
+
 /-- **`removeBackendDurably` in the `dataDirs` arm**: code's side at the row naming `member/snap` at `J` with `h`
 (the snapshot directory's path and a call permission lent by the caller), the store, the client's update. The entry
 reads the row's `db` entry (nothing or a file) off the body; the callee's unlink (if any) is served from the store
@@ -750,7 +761,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   · -- `db` names nothing: no unlink; the client commits at the bound code holds
     wp_apply (hS (fun _ => iprop(True)) hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hdbc]
       as %err ⟨-, HpJ, Hperm, %herr, Hpost⟩
-    · iframe Hpkg Hz Hos Hsi HpJ Hperm Hdbc
+    · iframe Hz Hos Hsi HpJ Hperm Hdbc
       ileft; ipureintro; exact hdb
     have he : err = interface.nil := herr.resolve_right (fun hh => hh hne')
     icases Hpost with (⟨-, Hdbc⟩ | ⟨%i', %o, %hi', -, -, -⟩)
@@ -771,14 +782,16 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     isplitr; · ipureintro; exact hxj
     isplitr
     · iexists nc; iframe Hnc0; ipureintro; exact hbelow
-    iframe Hdr Hrc Ht1 Ht2
-    simp only [dataDbClaimCU]
-    iexact Hdbc
+    isplitl [Hdr]; · iexact Hdr
+    isplitl [Hrc]; · iapply dataRowC_ss $$ Hrc
+    isplitl [Hdbc]; · simp only [dataDbClaimCU]; iexact Hdbc
+    isplitl [Ht1]; · iexact Ht1
+    · iapply dataMTouchU_ss $$ Ht2
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
     ihave Hau1 := dataRmAUFx c g γd jd0 cd0 jm cm J h Dd0 i $$ Hs Hdr Hk
     wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hdbc Hau1]
       as %err ⟨-, HpJ, Hperm, %herr, Hpost⟩
-    · iframe Hpkg Hz Hos Hsi HpJ Hperm Hdbc
+    · iframe Hz Hos Hsi HpJ Hperm Hdbc
       iright; iexists i; iframe Hau1; ipureintro; exact hi
     have he : err = interface.nil := herr.resolve_right (fun hh => hh hne')
     icases Hpost with (⟨%h0, -⟩ | ⟨%i', %o, %hi', ⟨Hdr, Hk⟩, Hout, Hb⟩)
@@ -819,9 +832,11 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     isplitr; · ipureintro; exact ⟨hxj.1, Robust.dataMsTie_hs hxj.2⟩
     isplitr
     · iexists (max nc n); iframe HN; ipureintro; exact hbelow'
-    iframe Hdr Hrc Ht1 Ht2
-    simp only [dataDbClaimCU]
-    iexact Hdbc
+    isplitl [Hdr]; · iexact Hdr
+    isplitl [Hrc]; · iapply dataRowC_ss $$ Hrc
+    isplitl [Hdbc]; · simp only [dataDbClaimCU]; iexact Hdbc
+    isplitl [Ht1]; · iexact Ht1
+    · iapply dataMTouchU_ss $$ Ht2
 
 end mainFx
 
