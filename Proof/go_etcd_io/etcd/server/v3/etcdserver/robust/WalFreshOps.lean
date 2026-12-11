@@ -1299,14 +1299,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **A pre-crash history with no snapshot record** (#92 D22, P22): what area D's files carry of the pre-crash
-history `walPreH` names. Go: `SaveSnapshot` is never called before the first `Save` is synced (fork `94728676f`:
-raft's `SaveSnap`, `server/etcdserver/raft.go:269`, needs a `MsgSnap`, which comes only after the member answered after
-`Save`, `:276`; the apply thread's snapshot waits on `notifyc`, `server.go:1004`, sent after `Save`, `raft.go:296`,
-`:319`), so an unborn WAL's history, synced or not, holds none. -/
-def walNoSnapH (H0 : List (WalOpG WalEnt)) : Prop :=
-  ∀ o ∈ H0, ∀ m al, o ≠ WalOpG.snap m al
-
 /-- **`ValidSnapshotEntries` at area D's files, over lent rows** (#92 D22, P22: was an OPEN law, a hypothesis;
 proved by `tornLawF_holds`, `WalFreshTornF.lean`, from `ValidSnapshotEntries`' spec; ledger
 "`wal.ValidSnapshotEntries.tornLawF.law`", 2026-12-09, and its D22 amendment). The fresh store's analogue of

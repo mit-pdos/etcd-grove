@@ -32,6 +32,16 @@ namespace Robust
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Fs
 
+/-- **A pre-crash history with no snapshot record** (#92 D22, P22): what area D's files carry of the pre-crash
+history `walPreH` names. Go: `SaveSnapshot` is never called before the first `Save` is synced (fork `94728676f`:
+raft's `SaveSnap`, `server/etcdserver/raft.go:269`, needs a `MsgSnap`, which comes only after the member answered after
+`Save`, `:276`; the apply thread's snapshot waits on `notifyc`, `server.go:1004`, sent after `Save`, `raft.go:296`,
+`:319`), so an unborn WAL's history, synced or not, holds none. -/
+def walNoSnapH (H0 : List (WalOpG WalEnt)) : Prop :=
+  ∀ o ∈ H0, ∀ m al, o ≠ WalOpG.snap m al
+
+theorem walNoSnapH_nil : walNoSnapH [] := by simp [walNoSnapH]
+
 section crash
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -329,6 +339,89 @@ theorem walFilesK_nil_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
   iexists 0, σ, id, cid
   iframe Hk
   ipureintro; exact hmd
+
+/-- (Area D, #92 D22 part 3 (2)) **A torn blank WAL's files cross a crash with a snapshot-free pre-crash history**:
+`walFilesK_nil_crash` and the new generation's `walPreH` of the WAL directory (`WalFs.walPreH_crash`, before the
+files' crash consumes the crash view), at a history with no snapshot record: the old durable history, which is
+empty here (`walSrvHist d.H = []`), the empty history, or the old generation's element, which the premise says has none.
+For area D's representation to carry `walNoSnapH` across crashes. -/
+theorem walFilesK_nil_crash_pre (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝)) ⊢
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK { a with W := W' } id cid i σ [] false ∗
+        ⌜md = walMetaEnc id cid⌝) ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := W'
+       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝)) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hk, %hmd⟩, ⟨%H0, #Hp0, %hH0⟩⟩
+  iunfold walFilesK at Hk
+  icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  have hdH : d.H = [] := by
+    have h1 := hf.1.1
+    simp only [Bool.false_eq_true, ite_false] at h1
+    unfold walSrvHist at h1
+    simpa using h1
+  icases WalFs.walPreH_crash a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H1, #Hp1, Ho⟩
+  isplitr [Ho]
+  · iapply walFilesK_nil_crash a W' md
+    iframe Hcs
+    iexists i, σ, id, cid
+    isplitl
+    · iunfold walFilesK
+      iexists d
+      iframe Hd Hn Hsy
+      ipureintro; exact hf
+    ipureintro; exact hmd
+  iexists H1
+  iframe Hp1
+  icases Ho with (%he | #Hold)
+  · ipureintro
+    rcases he with rfl | rfl
+    · rw [hdH]; exact walNoSnapH_nil
+    · exact walNoSnapH_nil
+  · icases WalFs.walPreH_agree (W := a.W) a.dir H1 H0 $$ Hold Hp0 with %e
+    ipureintro; rw [e]; exact hH0
+
+/-- A durable history whose server view holds no snapshot record holds none. -/
+theorem walNoSnapH_of_srv [GooseExts] {H : List (WalOpG WalEnt)}
+    (h : ∀ o ∈ walSrvHist H, ∀ m al, o ≠ WalOpG.snap m al) : walNoSnapH H := by
+  intro o ho m al he
+  subst he
+  exact h (WalOpG.snap m al) (by
+    unfold walSrvHist
+    exact List.mem_map_of_mem (f := walOpMapE walEntUnwrap) (List.mem_map_of_mem (f := WalOpG.toM) ho)) m al rfl
+
+/-- (Area D, #92 D22 part 3 (2)) **The new generation's pre-crash history of a lent WAL**: across the crash view, the
+history `walHistH` holds keeps, and the new generation's `walPreH` of its directory is snapshot-free when raft's history
+`Hs` is, or is the old generation's element (`WalFs.walPreH_crash`). With raft's crash fact (part 3 (1), pending E: no
+snapshot in `Hs` while nothing is synced) and the old element's, this is what `walRepR_born_crash` would give area D at
+the kept prefix `[]`. -/
+theorem walHistH_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ⊢
+      WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗
+        ∃ H1, WalFs.walPreH (W := W') h.dir H1 ∗
+          (⌜(∀ o ∈ Hs, ∀ m al, o ≠ WalOpG.snap m al) → walNoSnapH H1⌝ ∨ WalFs.walPreH (W := h.W) h.dir H1) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩⟩
+  icases WalFs.walPreH_crash h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H1, #Hp1, Ho⟩
+  iframe Hcs
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  iexists H1
+  iframe Hp1
+  icases Ho with (%he | #Hold)
+  · ileft; ipureintro
+    intro hs
+    rcases he with rfl | rfl
+    · exact walNoSnapH_of_srv (by rw [hf.2.2.2.1]; exact hs)
+    · exact walNoSnapH_nil
+  · iright; iexact Hold
 
 /-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/
 theorem walRepC_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
