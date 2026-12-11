@@ -116,7 +116,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   PreW := WalU.PreW
   PreD := PreDU
   PreR := fun _ _ => iprop(True)
-  U := fun L γw => letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩; WalU.walUnlentU γw
+  U := fun L γw => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; WalU.walUnlentU γw
   BuiltC := fun L srv ρ E₀ lg γn idm lm γl =>
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; builtCF srv ρ E₀ lg γn idm lm γl
   cfgOk := memberCfgOk (memberDataDir (memberNameD d i))
