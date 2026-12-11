@@ -208,13 +208,14 @@ theorem skelK_IF_open (cl : Cluster) : IF_open.law (skelK (GF := GF) cl) := by
     · right; exact .inr h
 
 /-- **A8, `IF_preImage.law`** (I-F, D3-13; `bootstrap.go:118` before `:126`, reset at `:75-96`): at arm `U` with no
-WAL every backend held is pre-`Create` (K1's `IF` at `none`), and through `dataOf` that is `bkPreImageU`
+WAL every backend held, durable or pending (`member/snap/db` after a crashed first start, data D3-15), is
+pre-`Create` (K1's `IF` at `none`, over `durOut`), and through `dataOf` that is `bkPreImageU`
 (`preCreate_dataOf`). -/
 theorem skelK_IF_preImage (cl : Cluster) : IF_preImage.law (skelK (GF := GF) cl) := by
   intro C d hU D0 hdb
   replace hU := (skelK_armU_iff cl C .none d).1 hU
   obtain ⟨-, hF, -, -⟩ := hU
-  exact preCreate_dataOf (hF (dataOf D0) (.inl (by simp [hdb])))
+  exact preCreate_dataOf (hF (dataOf D0) (durOut_dataAOf.2 ⟨D0, hdb, rfl⟩))
 
 end laws
 
