@@ -72,8 +72,9 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `snapU γd ss`: the snapshotter `ss` over the member's `snap` directory, after `bootstrapSnapshot`;
 * `finU γd bk be`: what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend `bk` at its real backend `be`:
   the membership buckets it created (`members`, `members_removed`, `cluster`; `MustCreateBackendBuckets`,
-  `schema/membership.go:171-178`) and the cluster's tie to `be` (`SetBackend`, `:588`); the walk and G2's
-  `dataU.serverRows.law` take it;
+  `schema/membership.go:171-178`) and the cluster's tie to `be` (`SetBackend`, `:588`), with the backend's exclusive
+  rows the server needs, which G2's `dataU.serverRows.law` consumes (`backendU` keeps only the store's crash and
+  `Close` pieces, for `dataHandover` and the error arms);
 * `openCertU γd`: the opener's certificate law at the backend's fresh names (Task 2's Finding 1: `kbIcLaw … KB
   (fun _ S => ⌜bootStage S⌝)`, `InvBackend.lean:2217`), which `bootstrapBackend`'s open takes (`bootCert.law`);
 * `M`: the client mask, holding `memberUN`. -/
