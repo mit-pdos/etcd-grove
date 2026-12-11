@@ -831,17 +831,23 @@ at a fraction `qx` of its own. At a found-directory first start (`dataBootF_snap
 path's `.only` claims to the idle and the other quarter to the snapshot directory's path (`dataSnapOpen`), so a made row
 holds that claim at less than the row's half; nothing writes through it (the spine runs through the name, the touches
 take only the `.except` claim). -/
-def DirCl.ownX (j : Ino) (q qx : Qp) : DirCl → IProp GF
+def _root_.Perennial.EtcdGrove.DirCl.ownX (j : Ino) (q qx : Qp) : DirCl → IProp GF
   | .whole h => osNames j (.except []) (DFrac.own q) h
   | .split x h1 h2 => iprop(osNames j (.only [x]) (DFrac.own qx) h1 ∗ osNames j (.except [x]) (DFrac.own q) h2)
 
 /-- (#92 R1′) A directory's claims at `q` are its made-row claims at `q`, `q`. -/
-theorem DirCl.own_ownX (j : Ino) (q : Qp) (c : DirCl) : c.own (GF := GF) j q ⊢ c.ownX j q q := by
+theorem _root_.Perennial.EtcdGrove.DirCl.own_ownX (j : Ino) (q : Qp) (c : DirCl) : c.own (GF := GF) j q ⊢ c.ownX j q q := by
   rcases c with h | ⟨x, h1, h2⟩
-  · unfold DirCl.ownX; exact (DirCl.own_whole j q h).1
+  · unfold DirCl.own DirCl.ownX DirCl.claims
+    simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
+    iintro ⟨H1, -⟩; iexact H1
   · unfold DirCl.own DirCl.ownX DirCl.claims
     simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
     iintro ⟨H1, H2, -⟩; iframe H1 H2
+
+instance _root_.Perennial.EtcdGrove.DirCl.ownX_timeless (j : Ino) (q qx : Qp) (c : DirCl) :
+    Timeless (c.ownX (GF := GF) j q qx) := by
+  rcases c with h | ⟨x, h1, h2⟩ <;> unfold DirCl.ownX <;> infer_instance
 
 /-- (route (A)) **The data directory's claims below `jd`, with the snapshot directory's invariant**: as
 `dataSubClaims`, but on `js` only the name `db` (before the backend's move, `e = false`) or nothing (after it, when
@@ -1694,15 +1700,15 @@ theorem dataDirsF_false (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : 
   exact .rfl
 
 /-- (window) A claim set `dataSubRowF w` at a member directory, its `jm` claims lent and taken back changed. -/
-theorem dataSubRowF_take (w : Bool) (jm : Ino) (cm : DirCl) (ss : Option (Ino × NamesH)) :
+theorem dataSubRowF_take (w : Bool) (jm : Ino) (cm : DirCl) (ss : Option (Ino × NamesH))
+    (hnm : w = false → ss = none) :
     dataSubRowF (GF := GF) w (some (jm, cm, ss)) ⊢
       cm.own jm (1 : Qp).half ∗ ∀ cm' : DirCl, cm'.own jm (1 : Qp).half -∗ dataSubRowF w (some (jm, cm', ss)) := by
   cases w
   · rcases ss with _ | ⟨js, hs⟩
     · simp only [dataSubRowF, dataSubRowA, Bool.false_eq_true, ↓reduceIte]
       iintro H; iframe H; iintro %cm' H'; iexact H'
-    · simp only [dataSubRowF, dataSubRowA, Bool.false_eq_true, ↓reduceIte]
-      iintro ⟨H, Hr⟩; iframe H; iintro %cm' H'; iframe H' Hr
+    · exact absurd (hnm rfl) (by simp)
   · rcases ss with _ | ⟨js, hs⟩
     · simp only [dataSubRowF, dataSubClaims, ↓reduceIte, DataSub.snapMade]
       iintro ⟨%h, -⟩; exact absurd h (by simp)
@@ -2716,18 +2722,21 @@ instance dataSnapsW_timeless (c : DataN) (g : DataG) (w made : Bool) :
 instance dataSubRowA_timeless (e : Bool) (q qs : Qp) (ms : DataSub) : Timeless (dataSubRowA (GF := GF) e q qs ms) := by
   unfold dataSubRowA DirCl.own
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> try cases e
+  all_goals try (haveI := fun qx => DirCl.ownX_timeless (GF := GF) jm q qx cm)
   all_goals (simp only [Bool.false_eq_true, ite_false, ite_true]; infer_instance)
 
 instance dataDirs_timeless (c : DataN) (g : DataG) (e blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
     (Dd : backend.Data) : Timeless (dataDirs (GF := GF) c g e blank jd cd ms n Dd) := by
-  unfold dataDirs DirCl.own; infer_instance
+  unfold dataDirs dataRowOwn DirCl.own; split <;> infer_instance
 
 instance dataDirsF_timeless (c : DataN) (g : DataG) (w blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
     (Dd : backend.Data) : Timeless (dataDirsF (GF := GF) c g w blank jd cd ms n Dd) := by
   unfold dataDirsF dataSubRowF
+  unfold dataRowOwn
   cases w <;> simp only [Bool.false_eq_true, ↓reduceIte]
-  · unfold DirCl.own; infer_instance
-  · rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> unfold dataSubClaims DirCl.own <;> infer_instance
+  · unfold DirCl.own; split <;> infer_instance
+  · rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> unfold dataSubClaims DirCl.own <;>
+      simp only [DataSub.snapMade, Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
 theorem osSpineDur_timeless (j : Ino) (cs : List GoString) (j' : Ino) : Timeless (osSpineDur (GF := GF) j cs j') := by
   induction cs generalizing j with

@@ -195,17 +195,12 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, H1, H2, H3, H4, Hdb, H6, H7⟩ | HL)
-    rotate_left
-    · icases dataFirstLeft_view c cl g d $$ HL with ⟨%v, %hv, Hv, Hk⟩
-      iexists v; iframe Hv
-      isplitr; · ipureintro; exact hv
-      iintro Hv; iright; iapply Hk; iexact Hv
+    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, H1, H2, H3, H4, Hdb, H6, H7⟩
     icases dataDbFirstF_view w c g blank jd cd ms n Dd $$ Hdb with ⟨%J, %i0, Hv, Hdb⟩
     iexists (DataPh.first, J, i0)
     iframe Hv
     isplitr; · ipureintro; rfl
-    iintro Hv; ileft
+    iintro Hv
     iexists blank, jd, cd, ms, n, Dd, b, w
     isplitr; · ipureintro; exact h
     iframe H1 H2 H3 H4 H6 H7
@@ -2107,13 +2102,7 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, Hf, -⟩ | HL), -⟩
-    rotate_left
-    · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
-      iunfold dataFresh at Hf
-      iunfold dataBorn at Hbo
-      icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
-      simp at hc
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, Hf, -⟩, -⟩
     iunfold dataFresh at Hf
     iunfold dataBorn at Hbo
     icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
@@ -2199,13 +2188,7 @@ theorem dataBody_spine (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, Hf, -⟩ | HL)⟩
-    rotate_left
-    · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
-      iunfold dataFresh at Hf
-      iunfold dataBorn at Hbo
-      icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc
-      simp at hc
+    iintro ⟨Hbo, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, Hf, -⟩⟩
     iunfold dataFresh at Hf
     iunfold dataBorn at Hbo
     icases dghostVar_agree c.γf _ _ _ _ $$ Hf Hbo with %hc

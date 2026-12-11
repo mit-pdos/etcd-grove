@@ -528,11 +528,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
   have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
     cases d; simp_all
   simp only [dataBodyAt]
-  iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hr, Hk⟩
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d xr
-    isplitl [HL]; · iexact HL
-    iexact Hr
+  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩, Hr, Hk⟩
   iframe Hr
   obtain ⟨hft, hgone, hmk⟩ := htie
   have hDd : D = Dd := by
@@ -807,11 +803,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
           dataBodyAt c cl g (rmWin d) .first ∗ compPendK g.γpn g.γwt k ∗
           ghostVar g.γdr (1 : Qp).half (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), x.2.2.2))) := by
   simp only [dataBodyAt]
-  iintro ⟨#Hpin, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx⟩
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
-    isplitl [HL]; · iexact HL
-    iexact Hx
+  iintro ⟨#Hpin, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx⟩
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
@@ -1240,12 +1232,8 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
         ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ compPendK g.γpn g.γwt k ∗
         dataFresh c.γf (1 : Qp).half .absent := by
   simp only [dataBodyAt]
-  iintro ⟨#Hpin, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx, #HN,
+  iintro ⟨#Hpin, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx, #HN,
     Hm, Hk⟩
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d1 x1
-    isplitl [HL]; · iexact HL
-    iexact Hx
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
