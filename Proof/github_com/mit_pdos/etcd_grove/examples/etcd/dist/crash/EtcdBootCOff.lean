@@ -10,6 +10,15 @@ hypotheses. The start: the registry (`netProto_alloc`),
 stable machines' shares, as `etcd_start`'s), the stable machines by `orchBoot`/`nodeBoot`. Listed in
 `etc/tier-linking.txt` (it applies the linking modules' `clusterStartDCC`, `memberGen_boot_law_holds`,
 `memberFirst_of_share_law_holds`).
+
+**What the deployment's clients do** (scope limits of theorem A, to lift later; E's ruling on #92, 2026-12-11;
+`notes/crash-dev/kveq.md`, S-R0/S-CH/S-C0; S-DG): no `Range` at an explicit revision inside a write `Txn` (S-R0: every get
+of a committed txn at revision 0, which the verified proposers' plain log keeps, `plainLogOn`); no alarm ever active
+(S-CH: one apply chain, `alarmChain true false false`, pinned by `kvInv`); no committed cluster-version downgrade
+(S-DG: no `DowngradeInfoSet`, every `ClusterVersionSet` at a valid version not above the server's, `clusterVerLogOk`,
+`notes/crash-dev/scope-S-DG.md`, discharged from `logShape`); and, until the fork takes
+`issues/etcd-restore-scheduled-compact-zero/fix.patch`, no `Compaction` at revision 0 (S-C0: `compactPropOk`'s
+`1 ≤ r`).
 -/
 module
 

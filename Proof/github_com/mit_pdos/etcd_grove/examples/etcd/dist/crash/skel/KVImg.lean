@@ -12,8 +12,8 @@ of the next entry reads and changes, which is also what a backend's buckets dete
   compaction revision);
 - the **live lease ids** (the lease bucket's keys), not the table's order nor its TTLs: the step reads only membership
   (`leaseMissingIn`, `PathsLeaseOk`, `backendTable`); the TTLs a backend stores are `max (ttl, minLeaseTTL)`
-  (`lessor.go:301-302`), a member's configuration, so they are not part of `KV` (E's ruling on `minLeaseTTL`, #92,
-  pending: see `PendingE.minLeaseTTL`);
+  (`lessor.go:301-302`), a member's configuration, so they are not part of `KV` (and the deployment fixes it for
+  every member: E's ruling, #92; `notes/crash-dev/kveq.md`, "E's rulings");
 - the **compaction revision** (`crevOf`; the meta bucket's scheduled/finished revisions), which apply reads
   (`notes/crash-dev/kveq.md`, counterexample 1);
 - the lease-primary claim (`kvClaim`; the meta bucket's claim key).
@@ -45,19 +45,6 @@ namespace etcd_dist
 namespace Skel
 
 open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
-
-/-! ## E's pending rulings, tracked (not laws; nothing here assumes them) -/
-
-/-- **E's pending rulings (#92) that bear on B1's realization**, named so that the K2 lemma that needs one takes it
-as a hypothesis and the trust report shows it. Neither is assumed by the definitions or lemmas of this module. -/
-structure PendingE where
-  /-- **Compact(0)** (`issues/etcd-restore-scheduled-compact-zero.md`): either the fork takes `fix.patch` or the
-  cluster's committed log has no `Compaction` at revision 0. Needed by the restart's realization (a restarted backend
-  abstracts to the `crev` the fold has); not by `KVImg`'s definitions. -/
-  compactZero : Prop
-  /-- **`minLeaseTTL`** (`lessor.go:301-302`): uniform across members and generations, or the lease rows of the
-  realization read lease ids only (as `KVImg` does). Needed only if a realization reads the stored TTLs. -/
-  minLeaseTTL : Prop
 
 /-! ## The state and its projection -/
 
