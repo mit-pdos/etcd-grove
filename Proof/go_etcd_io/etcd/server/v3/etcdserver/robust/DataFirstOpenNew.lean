@@ -259,6 +259,49 @@ theorem dbKeepFS_lendCI (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_
   · iapply dbKeepFS_ofFileC L js hs n blank ∅ γk _ i htie' (.inl rfl) $$ Hv1 Hv2 Hf
   · iapply dbKeepFS_ofInitC L js hs n blank γk _ i htie' $$ Hv1 Hv2 Hf
 
+/-- **The settled row's file as the crash-mode `Open` takes it, by the claim's entry** (`openFileC`): at an absent name
+nothing (the row's data `∅`, the row kept in the wand); at a file `i`, the row's file `i` (the row's state names the
+claim's file: `dbTie` at the claim's coherence) as a crash leaves it, with a wand putting it back. -/
+theorem dbKeepFS_lendO (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_local_context _] (js : Ino)
+    (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) (hcoh : HistCoh hs js (.only [go!"db"]))
+    (hfile : hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))
+    (hnone : hs.cur !! go!"db" = none → D = ∅) :
+    dbKeepFS (L := L) js hs n blank D ⊢ bbolt.openFileC (hG := ⟨G, L⟩) hs go!"db" D ∗
+      (bbolt.openFileC (hG := ⟨G, L⟩) hs go!"db" D ==∗ dbKeepFS (L := L) js hs n blank D) := by
+  rcases hfile with hn | ⟨i, hi⟩
+  · have hD := hnone hn
+    subst hD
+    simp only [bbolt.openFileC, hn]
+    iintro H
+    isplitr
+    · ipureintro; trivial
+    iintro -
+    imodintro; iexact H
+  simp only [bbolt.openFileC, hi]
+  have hv : hs.valAfter js (fun _ => True) go!"db" = some (.file i) := by
+    rw [hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"db" (by simp [NameSet.Mem])]; exact hi
+  have hti : ∀ s : CState, dbTie js hs n s → sIno s = some i :=
+    fun s hts => hts (fun _ => True) (fun _ _ _ _ _ => trivial) i hv
+  by_cases hD : D = ∅
+  · subst hD
+    iintro H
+    icases dbKeepFS_lendCI L js hs n blank $$ H with ⟨%s, %hts, (⟨%hs0, -⟩ | ⟨%i', %hi', Hf, Hb⟩)⟩
+    · exfalso; have := hti s hts; rw [hs0] at this; cases this
+    · have : i' = i := by rw [hti s hts] at hi'; exact (Option.some.inj hi').symm
+      subst this
+      iframe Hf Hb
+  · iintro H
+    icases dbKeepFS_lendC L js hs n blank D hD $$ H with ⟨%s, %i', %hts, Hf, Hb⟩
+    have : i' = i := by rw [hti s hts.1] at hts; exact (Option.some.inj hts.2).symm
+    subst this
+    isplitl [Hf]
+    · unfold bbolt.fileHoldsMDurCI; ileft; iexact Hf
+    iintro Hf
+    unfold bbolt.fileHoldsMDurCI
+    icases Hf with (Hf | ⟨%he, -⟩)
+    · iapply Hb $$ Hf
+    · exfalso; exact hD he
+
 end lend
 
 /-! ## The open's update at any claim -/
@@ -272,14 +315,13 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 
 /-- **The first open's update over the store, at any claim** (`dataOpenUpdG` where `db` may be absent: the open creates
 it, `crOut`'s `some` outcome; the claim split in halves, code's half the caller's part `qo = some ½` whole, so that the
-update's output need not carry a share of the claim): for every claim `h` on `db` of `J` whose `db` is absent or a
-file, an `osAUnc` over the body's half of the claim, the file as a crash leaves it (`openFileC`: nothing at an absent
+update's output need not carry a share of the claim): at code's claim `h` on `db` of `J` (the row's: code's rows name
+it), an `osAUnc` over the body's half of the claim, the file as a crash leaves it (`openFileC`: nothing at an absent
 name) and the payload at `(D, D)`, whose commit hands back the record's handoff and the body's half after the outcome. -/
-def dataOpenUpdC (path : GoString) (J : Fs.Ino) (D : backend.Data) (KB : backend.Data → backend.Data → IProp GF)
+def dataOpenUpdC (path : GoString) (J : Fs.Ino) (h : Fs.NamesH) (D : backend.Data) (KB : backend.Data → backend.Data → IProp GF)
     (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
     (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Pn : Fs.NamesH → IProp GF) : IProp GF :=
-  onFs iprop(∀ (h : Fs.NamesH) (P : BParams) (W Pk : BNames → IProp GF),
-    ⌜h.cur !! go!"db" = none ∨ ∃ i, h.cur !! go!"db" = some (.file i)⌝ -∗ Pn h -∗
+  onFs iprop(∀ (P : BParams) (W Pk : BNames → IProp GF), Pn h -∗
     Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ bbolt.openFileC h go!"db" D ∗
         KB D D)
       (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno go!"db" h x.1 x.2⌝ ∗
@@ -291,7 +333,8 @@ def dataOpenUpdC (path : GoString) (J : Fs.Ino) (D : backend.Data) (KB : backend
 of the claim is the caller's part (`qo = some ½`), the update the body's half; the directory's side split, half kept
 for the closing wand, which joins it with the caller's half after the outcome (`crOut`) into `nameAtFQJ` at the
 outcome's inode. The update's output `Qu` gives `A` at that inode. -/
-theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : Fs.Ino) (D : backend.Data)
+theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : Fs.Ino) (h : Fs.NamesH)
+    (D : backend.Data)
     (KB : backend.Data → backend.Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
     (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
@@ -299,14 +342,14 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
     (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino, Qu x ⊢ A x.2)
     (hQo : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino,
       A x.2 ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare x.2 J) ⊢ Qo x) (Pn : Fs.NamesH → IProp GF) :
-    onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (dq : DFrac) (qc : Qp) (h : Fs.NamesH),
+    onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (dq : DFrac) (qc : Qp),
         ⌜dataBkPath cfg = child d b ∧ NameOk b ∧
           (h.cur !! b = none ∨ ∃ i, h.cur !! b = some (.file i)) ∧ PathFits (dataBkPath cfg)⌝ ∗
         osInv ∗ osSharedInv R ∗ osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗
         osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
       kbStepI KB IC ∗ kbSyncI KB Out ∗
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
-      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdC (dataBkPath cfg) J D KB IC Out gic gout γo Qu Pn ⊢
+      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdC (dataBkPath cfg) J h D KB IC Out gic gout γo Qu Pn ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo rfl hKBt) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
@@ -317,7 +360,7 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
   have hdb : NameOk go!"db" := by unfold NameOk; decide
   iintro ⟨Hn0, Hstep, Hsync, Hsv, Hso, Hupd⟩ %P %W %Pk
   simp only [newFileM, dataOpenUpdC, onFs_some hfs]
-  icases Hn0 with ⟨%R, %dr, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #HPn⟩
+  icases Hn0 with ⟨%R, %dr, %b, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #HPn⟩
   obtain ⟨hpath, hb, hi, hfit⟩ := hp
   have hbdb : b = go!"db" := by
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
@@ -344,7 +387,7 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
   isplitl [Hn]
   · iexact Hn
   isplitl [Hupd]
-  · iapply Hupd $$ %h %P %W %Pk %hi HPn
+  · iapply Hupd $$ %P %W %Pk HPn
   iintro %x %oc %hcr HQ Hout
   ihave HW := hQu x $$ HQ
   rcases oc with _ | ⟨y, s, i⟩
