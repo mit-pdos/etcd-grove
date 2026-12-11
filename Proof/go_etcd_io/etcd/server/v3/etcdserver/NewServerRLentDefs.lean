@@ -56,7 +56,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 - `RD`: the stop image's directory row (`srvStop.keepL`'s; `compK`'s `RDr`);
 - `Tk i J ai`: the snapshot install's ticket (`SrvLent.Tk`), at the backend's inode, the directory of code's share of
   its path and the applied index;
-- `Qs i0 h`: what `nsrLendLaw` leaves, in the post. -/
+- `Qs i0 h`: what `nsrLendLaw` leaves, in the post;
+- `Rm`: the snapshot directory's removal facts (`SrvLent.Rm`; #92 P-HSC P1, E notice 7618030231: at `compK`, the data
+  store's `dataRmG`). -/
 structure NSRLentKit (GF : BundledGFunctors) where
   Pb : IProp GF
   Qb : Fs.Ino → WalH GF → StorContents → WalHist → w64 → List EntryModel → backend.Data → IProp GF
@@ -66,9 +68,10 @@ structure NSRLentKit (GF : BundledGFunctors) where
   RD : IProp GF
   Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
+  Rm : w64 → IProp GF
 
 /-- The start mode of a lent restart's post (`srvBuiltRCL`, `srvStop.keepL`): the kit's row and ticket. -/
-def NSRLentKit.lent (K : NSRLentKit GF) : SrvLent GF := ⟨K.RD, K.Tk⟩
+def NSRLentKit.lent (K : NSRLentKit GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Rm⟩
 
 /-- **The WAL view raft's lent restart is at** (`NodeStartSpecR`'s): the durable state `S`, the records' hard state,
 no snapshot in progress, the committed log up to the records' base. -/
@@ -135,7 +138,10 @@ def nsrLendLaw (K : NSRLentKit GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
   iprop(∀ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
       (D : backend.Data) (db : backend.DBNames) (J : Fs.Ino),
     K.Qb i0 h σ Hs i A D -∗ srvRestartDirs cfg.DataDir' -∗
-    backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J -∗ £ 4 ={⊤}=∗
+    backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J -∗ £ 4 -∗
+    -- (#92 P-HSC P2, E notice 7618030231) the generation's `notCrashed`, lent and returned: the producer opens the
+    -- keep slot, whose crashed arm only it refutes
+    notCrashed ={⊤}=∗ notCrashed ∗
     ∃ (S : RaftState) (Qr : IProp GF),
       wal.stopImage γ.cl S σ i ∗
       ⌜ViewOkB (nsrView γ S σ A) σ ∧
@@ -147,8 +153,9 @@ def nsrLendLaw (K : NSRLentKit GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
       rnRestartLendK γ id h σ S (nsrView γ S σ A) K.x (fun _ => iprop(True)) Qr
         (fun νk => iprop(rnWalViewKF νk (nsrView γ S σ A, none) false ∗ K.Qa h νk)) ∗
       backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ K.Tk i0 J i ∗
-      (∃ (γd γt : GName) (ct : Nat), ⌜γ.snapLoc id = some γd ∧ ct ≤ uint.nat i + 1⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) (snapRmM γt) ∗ monoNatAuthOwn γt 1 ct) ∗
+      -- (#92 P-HSC P1, E notice 7618030231) at the kit's removal facts `K.Rm` (`srvSnapROL`'s), as `NSLentKit`'s
+      (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm) ∗
       K.RD ∗ K.Qs i0 h)
 
 end defs
