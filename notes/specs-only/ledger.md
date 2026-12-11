@@ -32,7 +32,7 @@ One entry per defect, newest first, in this format:
   bModeTag γB (some i0) ∗ bModeGout γB gout ∗ savedPredOwn gout DFrac.discard (dataOutw o cl.Out)` in place of
   `□ cl.Out D` and the phase condition, `dataCurO` returned (the `▷` handled in the store, no `DataCl` timeless field).
   `rmOpt_of_floor` takes `SrvLentAt`'s index reader as a pure hypothesis (proof-internal).
-- **Decision:** pending, E #92 7617211485.
+- **Decision:** approved, coordinator-E #92 7617223469 (the joint text posted as 7617211485).
 
 ## 2026-12-11: d4-hSC rmopt: a lent start's supply of the snapshot's removal facts (`SrvLent.rmOpt (some L)`) is unprovable over today's texts: `srvRmSup`'s update has no crash token, `srvSnapResL (some L)` does not tie the backend mode's output to the store's `cl.Out`, and the supply cannot return the store's `dbIdxLb` (P15 (b) batch (A), (C), (D); etcd-grove-d4 helper rmopt, branch `d4-hsc-rmopt/2026-12-11`)
 
