@@ -174,10 +174,10 @@ crashed arm, the client's receipt `k` the empty authority of arm `U`: `snapAvail
 the client's committed bounds carries `MOk` of the new state with `j` added (`hlaw`; K1's `MOk_prefix`, `MOk_sub`),
 and `j` is inserted in the authority unless it is there (then its receipt is re-issued from the invariant's □; a step
 that mints nothing takes `j := k`, `StepLaw.of_keep`). -/
-theorem armR_serve (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Cluster) (id : w64)
+theorem armR_serve (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU : IProp GF) (cl : Cluster) (id : w64)
     (γw γd γc γt γa : GName) (f : DA → DA) (pre : DA → Prop) (j k : Nat) (C1 : List K.P.Ent)
     (hlaw : StepLaw K C1 f pre j k) (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
-    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ snapAvailR γa k -∗ K.Clb C1 -∗
+    ⊢ memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗ K.Clb C1 -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d : DA => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => iprop(⌜pre d⌝ ∗ dataAbsU (GF := GF) γd (1 : Qp).half (f d)))
         (fun _ _ => snapAvailR (GF := GF) γa j) M := by

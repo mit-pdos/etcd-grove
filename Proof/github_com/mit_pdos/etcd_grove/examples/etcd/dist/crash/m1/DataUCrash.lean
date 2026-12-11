@@ -67,7 +67,7 @@ theorem lookupH_snap_of {R : Roots} {V : Hist} {dd : GoString} {jd jm J : Ino} (
   simp only [walk, h1, h2]
 
 /-- A crash keeping `K` of a claim logged with `e` at `x`: the name `b` as before, unless `e` is kept and writes it. -/
-theorem valAfter_log_skipU (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+theorem valAfter_log_skipUC (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
     (e : Fs.LogEntry) (c : Fs.Ents) (hn : ¬ (K x ∧ e.op.Writes j b)) :
     (h.log x e c).valAfter j K b = h.valAfter j K b := by
   classical
@@ -75,7 +75,7 @@ theorem valAfter_log_skipU (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoStri
   simp only [List.filter_append, List.filter_cons, List.filter_nil]
   rw [ite_eq_right (by simpa using hn), List.append_nil]
 
-theorem valAfter_log_lastU (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+theorem valAfter_log_lastUC (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
     (e : Fs.LogEntry) (c : Fs.Ents) (hK : K x) (hw : e.op.Writes j b) :
     (h.log x e c).valAfter j K b = c !! b := by
   classical
@@ -958,14 +958,14 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
       isplitr
       · ipureintro
         refine ⟨?_, .inl rfl⟩
-        rw [eDb, valAfter_log_lastU _ _ _ _ _ _ _ hkx.1 hkx.2]
+        rw [eDb, valAfter_log_lastUC _ _ _ _ _ _ _ hkx.1 hkx.2]
         rfl
       unfold dataSnapDbIdle; ileft; ipureintro; exact ⟨hnone, rfl⟩
     · iexists hs0, a.db
       isplitr
       · ipureintro
         refine ⟨?_, .inr had⟩
-        rw [eDb, valAfter_log_skipU _ _ _ _ _ _ _ hkx]
+        rw [eDb, valAfter_log_skipUC _ _ _ _ _ _ _ hkx]
         exact hset0 K hK0 go!"db"
       iapply dataSnapDbIdleH_idle L hs0 blank a.db $$ Hdbi
   icases Hdb with ⟨%hsX, %o, ⟨%eDbX, %ho⟩, Hdbi'⟩

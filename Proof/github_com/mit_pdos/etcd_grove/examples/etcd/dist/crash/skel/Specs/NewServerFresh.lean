@@ -101,7 +101,7 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         -- `codeFresh`'s pieces (FIX's shape)
         "Hws" ∷ (R.FW L).walProbeU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γd ∗
-        "#Hmi" ∷ memberInvU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γma ∗
+        "#Hmi" ∷ memberInvU R.K (RHf R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γma ∗
         "Hbpre" ∷ bootPreU γd γc d ∗
                 "#Hcell" ∷ freshCell R L γw γd γma γh γp γcl γs ∗ "Hth" ∷ token (GF := GF) γh ∗
         "Hts" ∷ token (GF := GF) γs ∗
@@ -164,7 +164,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
-      memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
+      memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -173,7 +173,11 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
       ((⌜err ≠ GoInterface.nil⌝) ∨
-       ⌜err = GoInterface.nil⌝ ∗ ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64),
+       ⌜err = GoInterface.nil⌝ ∗
+       -- (WAL r3) the WAL's rows need the generation's `notCrashed` (the store opens its invariant): the caller's next
+       -- program step supplies it (`wp_notCrashed_acc`)
+       (notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+       ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64),
         bootOkKP cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
@@ -183,7 +187,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
         -- predicate `img` (the network's) and its own removal counter `γrm`, with half the counter's authority (F-B2 (ii):
         -- the store keeps the other half until the handover at `Start`)
         ∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
-          monoNatAuthOwn γrm (1 : Qp).half 0) }}
+          monoNatAuthOwn γrm (1 : Qp).half 0)) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend, and the code's handover token back (`fresh_startNode`'s)
@@ -194,7 +198,7 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (γ : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (γw γd γc γt γa γh γp γcl γs : GName),
     R.cl = γ.cl → R.id = id →
-    ⊢ memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa -∗
+    ⊢ memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa -∗
       freshCell (G := hG.goose_globalGS) R L γw γd γa γh γp γcl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
       snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h ={⊤}=∗
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
@@ -229,14 +233,16 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
 
 /-- (C, the WAL helper's; G2 item 4, L6) **The server's rows of the created WAL** (`bootstrapNewWAL`, `wal.go:102-283`):
 from the WAL store's handle at the created WAL `w` (and the code's half of the store's abstract state, which pins its
-metadata), the open WAL's server rows (`wal.bootOkL` at the WAL's names `h`, the area's share), the empty history's lend
+metadata) and the generation's `notCrashed` (given back: the store opens its invariant to tie the handle's metadata to
+`walAbsU`, WAL r3), the open WAL's server rows (`wal.bootOkL` at the WAL's names `h`, the area's share), the empty history's lend
 to raft's durability (`walHistLendU`, one-shot) and the handle's handover part (`walHandleHoU`, for `Start`). -/
 abbrev walU.serverRows.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) (γw : GName) (w : Loc),
     R.cfgOk cfg →
-    ⊢ (R.FW L).walHandleU γw w -∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ={⊤}=∗
-      ∃ h : WalH GF, wal.bootOkL cfg id cid w h ∗ walAreaHeld h.toWalA 1 ∗ (R.FW L).walHistLendU γw h ∗
+    ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ (R.FW L).walHandleU γw w -∗
+      walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ h : WalH GF, wal.bootOkL cfg id cid w h ∗ walAreaHeld h.toWalA 1 ∗ (R.FW L).walHistLendU γw h ∗
         (R.FW L).walHandleHoU γw w ∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0)
 
 end laws
