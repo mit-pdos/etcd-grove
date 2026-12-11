@@ -24,14 +24,14 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 1354754122888882160
-axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
-axiom EtcdServer.monitorStorageVersion.wp_proof 15210982010905472305
-axiom EtcdServer.rangeStream.wp_proof 17524490188899057807
+axiom EtcdServer.leaseTimeToLive.wp_proof 11629341627348895070
+axiom EtcdServer.monitorClusterVersions.wp_proof 2054768024078170670
+axiom EtcdServer.monitorStorageVersion.wp_proof 10992102227693150996
+axiom EtcdServer.rangeStream.wp_proof 8468048781143568999
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
-axiom NewRaftLoggerZap.wp_proof 7308638612163059999
+axiom NewRaftLoggerZap.wp_proof 9701124783287118379
 axiom RangeRequest.String.wp_proof 1657697191162851352
-axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
+axiom auth.authStore.AuthInfoFromTLS.wp_proof 2797266922851381853
 axiom auth.newTokenProviderJWT.wp_proof 16202854919708015676
 axiom auth.redactToken.wp_proof 17203438285176876250
 axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
@@ -77,7 +77,7 @@ axiom lease.Lease.expired.wp_proof 17234712924840690881
 axiom leasehttp.ClientDo.wp_proof 1819846760028366760
 axiom leasehttp.RenewHTTP.wp_proof 14362444465612371529
 axiom leasehttp.transportErr_notLeaseNotFound 14147404758620025619
-axiom membership.RaftCluster.String.wp_proof 7734393114491404861
+axiom membership.RaftCluster.String.wp_proof 1824794190680364372
 axiom probing.NewHandler.wp_proof 4580372456325579737
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
@@ -101,7 +101,7 @@ axiom snap.Snapshotter.DBFilePath.wp_proof 2998384523719003123
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 14776374607625754281
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 15091022663423377188
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 5756648702955237909
+axiom storage.NewBackendQuota.wp_proof 15391543928087053272
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom transport.NewTimeoutTransport.wp_proof 16250602380324283018

@@ -321,7 +321,8 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       wal.restartOk cfg id cid bw.w' σ Hs ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
+      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem
+        (membership.memUrls (restModel (W64 0) γ.boot L).mem) ∗
       srvMembersDir bc.cl' ps dir ∗ ⌜bc.cl' ≠ null⌝ ∗
       -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
       srvClusterDir bc.cl' dir ∗

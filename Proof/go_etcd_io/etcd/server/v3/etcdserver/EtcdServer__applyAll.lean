@@ -58,7 +58,7 @@ slot `C` (the auth component's stage 2c), its rows at the mode's (`AuthCompRows`
 `applyEntries.specBatch`, the merged snapshot's window lent the component's buckets (`acRes_lend`;
 none off) and its image certified by `merged_imageC`. The same-term branch opens the
 frozen backend at its durable index, including during replay. -/
-theorem EtcdServer.applyAll.wp_proofBatch
+theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
     (hAE : EtcdServer.applyEntries.spec (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
@@ -91,7 +91,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     -- and `s.consistIndex.SetRaftTerm(apply.raftTerm)`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) := by
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent := by
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
   have hAE := hAE.1
   intro s γ ci TM C E ρ γr b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
@@ -193,6 +193,9 @@ theorem EtcdServer.applyAll.wp_proofBatch
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok
+      -- (authnPos P2) the applied index at most the consistent index: `ai = |A| ≤ |ghostOf rp A| ≤ g ≤ ciEff`
+      (by have h1 := hGl A; have : 0 ≤ uint.Z γr.raft.ai0 := by word
+          omega)
       (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE
     (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1
@@ -227,15 +230,15 @@ theorem EtcdServer.applyAll.wp_proofBatch
       have hm : (ghostOf rp A).length ≤ (ghostOf rp (A ++ unapplied ai ms)).length := by
         have h1 := hGl A; have h2 := hGl (A ++ unapplied ai ms); omega
       omega
-    ihave Hso := srvSnapOwn_mono s ci E γr _ g g' Hgg' $$ Hso
+    ihave Hso := srvSnapOwnL_mono lent hmono s ci E γr _ g g' Hgg' $$ Hso
     -- (restart S6a) the removal counter raised to the new applied index (`snapshot`'s `Release`),
     -- staying at most the ghost index plus one (`ai' ≤ g'`)
-    iunfold srvSnapOwn at Hso
+    iunfold srvSnapOwnL at Hso
     icases Hso with ⟨%γm, %c, #Hsro, %Hc, Hγm, Hsres⟩
     imod snapRm_raise γm ai' g' c Hc (by word) $$ Hγm with ⟨%c', %Hc', Hγm, #Hrmlb⟩
     ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
-    ihave Hso : srvSnapOwn s ci E γr γ g' $$ [Hγm Hsres]
-    · iunfold srvSnapOwn; iexists γm, c'; iframe Hsro Hγm Hsres; ipureintro; exact Hc'
+    ihave Hso : srvSnapOwnL lent s ci E γr γ g' $$ [Hγm Hsres]
+    · iunfold srvSnapOwnL; iexists γm, c'; iframe Hsro Hγm Hsres; ipureintro; exact Hc'
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
       ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩
@@ -837,7 +840,7 @@ theorem EtcdServer.applyAll.wp_proof
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
-  ⟨EtcdServer.applyAll.wp_proofBatch hASnap hAE hBk hLg hV hSINC hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
+  ⟨EtcdServer.applyAll.wp_proofBatch none trivial hASnap hAE hBk hLg hV hSINC hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
       hPut hUR hID hName hSafe hIES hSRT,
     EtcdServer.applyAll.wp_proofSnapM hASnap.2 hAE.2 hBk hLg hV hSINC.2 hGT (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM) hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName
       hSafe hIES hSRT⟩

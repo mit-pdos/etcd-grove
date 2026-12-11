@@ -199,6 +199,68 @@ of the hard state read when the read left one pending (bootstrap.go:856-858). [t
 def walRestartHist (I : WalHist) : WalHist :=
   if walNeedsDrop I then I ++ [.drop (walLastHS I)] else I
 
+/-- (#92 D22, local form, E 7609771475) **A lone snapshot record**: a snapshot record of `H` is its last op, at an index above
+0, and every op before it is a `Save` of no entries committing below that index. What a history at synced mark 0 can
+hold (`SaveSnapshot` syncs before returning, wal.go:1588; a `Save` of entries syncs, wal.go:1513/1540), and what keeps
+`ValidSnapshotEntries`' torn result at the base pair (`walValidSnaps_lone`). -/
+def snapLone {E : Type} (H : List (WalOpG E)) : Prop :=
+  ∀ k m al, H[k]? = some (WalOpG.snap m al) → k + 1 = H.length ∧ 0 < uint.nat m.Index' ∧
+    ∀ o ∈ H.take k, ∃ h, o = WalOpG.save h [] ∧ uint.nat h.Commit' < uint.nat m.Index'
+
+theorem snapLone_nil {E : Type} : snapLone ([] : List (WalOpG E)) := by
+  intro k m al hk; simp at hk
+
+/-- (#92 D22, local form) **The last saved hard state is the zero one or a `Save`'s.** -/
+theorem walLastHS_mem (I : WalHist) :
+    walLastHS I = hsZero ∨ ∃ h es, WalOpG.save h es ∈ I ∧ walLastHS I = h := by
+  unfold walLastHS
+  suffices H : ∀ (I : WalHist) (p : HardStateM),
+      I.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) p = p ∨
+      ∃ h es, WalOpG.save h es ∈ I ∧
+        I.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) p = h from
+    H I hsZero
+  intro I
+  induction I with
+  | nil => intro p; left; rfl
+  | cons o I ih =>
+    intro p
+    simp only [List.foldl_cons]
+    cases o with
+    | save h es =>
+      rcases ih (phsNext p h) with e | ⟨h', es', hm, e⟩
+      · by_cases hc : h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0
+        · have e1 : phsNext p h = p := phsNext_empty p h hc
+          left; exact e.trans e1
+        · have e1 : phsNext p h = h := by unfold phsNext; rw [if_neg hc]
+          right; exact ⟨h, es, List.mem_cons_self, e.trans e1⟩
+      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
+    | snap m al =>
+      rcases ih p with e | ⟨h', es', hm, e⟩
+      · left; exact e
+      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
+    | drop h =>
+      rcases ih p with e | ⟨h', es', hm, e⟩
+      · left; exact e
+      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
+
+theorem walLive_sub : ∀ (I : WalHist), ∀ o ∈ walLive I, o ∈ I
+  | [], o, ho => by simp [walLive] at ho
+  | .drop h :: I, o, ho => by
+    simp only [walLive] at ho
+    exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+  | .snap m al :: I, o, ho => by
+    simp only [walLive] at ho
+    split at ho
+    · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+    · rcases List.mem_cons.1 ho with rfl | ho
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+  | .save h es :: I, o, ho => by
+    simp only [walLive] at ho
+    rcases List.mem_cons.1 ho with rfl | ho
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+
 end reader
 
 end EtcdGrove

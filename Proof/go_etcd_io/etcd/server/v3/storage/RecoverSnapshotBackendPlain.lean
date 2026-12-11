@@ -68,15 +68,25 @@ theorem storage.RecoverSnapshotBackend.spec_plain
   intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh hdd hmo
   have h' := hRSB cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
     1 none (fun i => onFs (bbolt.fileHoldsMDurS i D))
-    1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl rfl
+    1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun i => onFs (bbolt.fileHoldsMDurS i D))
+    (fun _ => True) hdd hmo rfl rfl
   simp only [openOutM, BModeF.at, BMode.tagOf] at h'
   iintro %Φ ⟨Hpkg, Hlg, Hmdp, Hsm, Hbe, HRh, Hw⟩ HΦ
   iapply h' $$ [$Hpkg $Hlg $Hmdp $Hsm $Hbe $HRh Hw]
-  · iintro %hlt HRT HRh
-    icases Hw $$ %hlt HRT HRh with ⟨Hp, HKr⟩
-    iframe HKr
-    iapply rsbRecPreM_Q
-    iapply rsbRecPre_M $$ Hp
+  · isplitl [Hw]
+    · iintro %hlt HRT HRh
+      icases Hw $$ %hlt HRT HRh with ⟨Hp, HKr⟩
+      iframe HKr
+      iapply rsbRecPreM_Q
+      iapply rsbRecPre_M $$ Hp
+    -- (T+B1) the plain caller's tie is `True`
+    iintro !> %D0 %_ ⟨Hsv, HKr⟩
+    imodintro
+    isplitl [Hsv]
+    · iexact Hsv
+    isplitl [HKr]
+    · iexact HKr
+    ipureintro; trivial
   inext
   iintro %be %err ⟨Hmdp, Hsm, Hr⟩
   iapply HΦ

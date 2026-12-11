@@ -71,7 +71,7 @@ theorem principalBindV_of_T (T : IProp GF) (γa : auth.AuthNames) (γl : GName) 
     isplitl []
     · ipureintro; exact ht
     ihave %Hsh := auth.tokIssued_shape γa tk u $$ Hk
-    by_cases hpos : tokIdxPos tk
+    by_cases hpos : auth.tokIdxPos tk
     · iright
       iapply HR $$ Hk
       ipureintro; exact hpos

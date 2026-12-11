@@ -91,6 +91,8 @@ theorem MainLogger.wp_proof
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG))
     (wp_bootstrap_dist : ∀ [π : NetProtoGS] [MemStorReg GF],
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
+    -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
+    (hFsCtx : bootFs.fsCtx.law (GF := GF))
     (hne : mvcc.api.names_nonempty.law) :
     MainLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
@@ -158,7 +160,7 @@ theorem MainLogger.wp_proof
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Nat.le_trans TB.threadBound_le (by decide)⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans RB.receiptBound_le (by decide)⟩
   obtain ⟨Hidr, HU⟩ := Hbgo.go (gmOf m) idm (by rw [hidm']; exact gms_zip_mem d i m Hm)
-  ihave #Hbp := bootPremiseDist_of_specDist wp_bootstrap_dist (2 ^ 48 - 1) ps
+  ihave #Hbp := bootPremiseDist_of_specDist wp_bootstrap_dist hFsCtx (2 ^ 48 - 1) ps
       (LogEntry.toEntries boot 0) ctxs (dirD d) d.token (gmOf m).Name' (urlsN (gmsD d) (gmOf m)) idm Hfips
       Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
   -- (#84 S4) the member's network names: the cluster's stream registry `c.net`, the directory and its raft names

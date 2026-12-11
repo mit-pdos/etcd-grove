@@ -108,6 +108,8 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   obtain ⟨-, -, -, -, hnames⟩ := Hd.members
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
+  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
+  have hCd : bootFs.fsCtx.law (GF := etcdDistGF) := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
   iintro Hshare Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, Hls⟩
   -- the machine's registration rights (as `serverBadWp`)
@@ -146,7 +148,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)
+          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds))
       v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.underQuota Henv.repliesFit Henv.disk inferInstance)

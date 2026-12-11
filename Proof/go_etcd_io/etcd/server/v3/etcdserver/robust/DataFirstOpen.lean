@@ -390,7 +390,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
     iexact Hdr
-  obtain ⟨hft, hgone, hsn⟩ := htie
+  obtain ⟨hft, hgone, hmk⟩ := htie
   -- the row state: code's `x`, so the snapshot directory `J` and the claim's history `h0`
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr2, %hmt⟩
@@ -413,7 +413,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   rotate_left
   · iexfalso; ipureintro; rw [hwin.1] at hdb; cases hdb
   iunfold dataKBLeft at HKL
-  icases HKL with (%he | ⟨%Dk, %hk, HKc⟩)
+  icases HKL with (⟨%he, -⟩ | ⟨%Dk, %hk, HKc⟩)
   · iexfalso; ipureintro; simp only [hdb, Option.getD_some] at he; exact hne he
   have hDk : Dk = D0 := by rw [hdb] at hk; exact (Option.some.inj hk).symm
   subst Dk
@@ -472,7 +472,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       isimp only [dataBodyAt]
       ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, D0, b
-      isplitr; · ipureintro; exact ⟨hft, hgone, hsn⟩
+      isplitr; · ipureintro; exact ⟨hft, hgone, hmk⟩
       iframe Hfr
       isplitl [HKc Hwt]
       · iunfold dataFirstLife
@@ -559,7 +559,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), max n n', D0, i0, D0, D0, b, xf
         isplitr
         · ipureintro
-          refine ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, ?_, hfr, ?_, ?_, hxf.1, hsn⟩
+          refine ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, ?_, dataMkDur_mono (Nat.le_max_left n n') (hmk rfl), hfr, ?_, ?_, hxf.1⟩
           · intro K hK hg
             exact hgone K (fun c hc y e E hm hy => hK c hc y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_left n n'))) hg
           · rw [hxf.1]; exact Nat.zero_le _
