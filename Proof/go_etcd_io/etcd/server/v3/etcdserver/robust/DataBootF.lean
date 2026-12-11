@@ -763,6 +763,9 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iexists JA, DirCl.split go!"snap" h2 hm, JB, hs
       isplitr; · ipureintro; exact ⟨rfl, rfl⟩
       iframe Hdb2
+      isplitr
+      · iexists 0; iframe Hlb; ipureintro
+        simp [NamesH.next, hents]
       isplitr; · rw [hsc]; iexact HpS
       iexists qc.half; iexact HqS
     iexists JA, hd, hm

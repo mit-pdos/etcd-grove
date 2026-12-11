@@ -2579,7 +2579,8 @@ with what a crashed start left at their probe names `.touch` (`tmpEnt`) and thei
 `dataHalfKA` keeps), the file system's invariants and the first open's token, as `dataCodeFxE` for the first arm; the
 body holds the other halves (`dataDirs`' made row, `dataRowOwn`). (#92 R1′, E 7615873257) The leftover boots into the
 first arm at a made row: code holds half of the row state `γdr` there, half of the claim on `member/snap/db` and the
-snapshot directory's path and a share of its call permission (`existHalf`'s rows, `btfRowsC`). -/
+snapshot directory's path and a share of its call permission (`existHalf`'s rows, `btfRowsC`), and a committed bound
+past the `db` claim's history (#92 R1′, E notice 7617157783: the boot's empty history at `0`; hSS's R0 bound). -/
 def dataCodeFS (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
@@ -2589,7 +2590,7 @@ def dataCodeFS (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF
       osInv ∗ osAboveInv ∗ token g.γfo ∗
       (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x ∗
         ∃ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), ⌜x.1 = jd ∧ x.2.2.1 = some (jm, cm, some (js, hs))⌝ ∗
-        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
+        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ (∃ n : Nat, osCommitLb n ∗ ⌜hs.next ≤ n⌝) ∗
         osPathS c.R (config.snapDirOf c.dd) DFrac.discard js ∗
         (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc)) ∗
       ∃ (jm : Ino) (hd hm : NamesH), ⌜namesIn hd [go!".touch", go!"member"] ∧ namesIn hm [go!".touch", go!"snap"]⌝ ∗

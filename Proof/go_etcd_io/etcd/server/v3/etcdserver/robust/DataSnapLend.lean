@@ -1824,6 +1824,11 @@ def dataCodeFSt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp G
       dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
       snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
       osInv ∗ osAboveInv ∗ token g.γfo ∗
+      (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x ∗
+        ∃ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), ⌜x.1 = jd ∧ x.2.2.1 = some (jm, cm, some (js, hs))⌝ ∗
+        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ (∃ n : Nat, osCommitLb n ∗ ⌜hs.next ≤ n⌝) ∗
+        osPathS c.R (config.snapDirOf c.dd) DFrac.discard js ∗
+        (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc)) ∗
       ∃ (jm : Ino) (hd hm : NamesH), ⌜namesIn hd [go!".touch", go!"member"] ∧ namesIn hm [go!".touch", go!"snap"] ∧
           hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝ ∗
         osSpineDur jd [go!"member"] jm ∗ osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
@@ -1835,8 +1840,10 @@ store's images and removal facts), giving the snapshotter and the open handle `s
 `dataHalfKA` from code's halves of the two directories' other names (the touches left `.touch` naming nothing), the
 durable spine `member/snap`, half the data directory's path and some share of its call permission. Code keeps the
 rest of its spine side (the store's view, the abstract state's and `γk`'s halves, the first open's token, the other
-halves of the path and of the call permission). The backend's rows at the leftover body (the open's `Fx0`) are the
-instance's: the body is `dataFirstLeft`, with `γdr` whole. -/
+halves of the path and of the call permission). (#92 R1′) The leftover booted into the made row: code's half of the row
+state `γdr` and the backend's rows (`R0`: the snapshot directory's durable path, a share of its call permission, half of
+the claim on `db` with a committed bound past its history) pass through, as `dataSnapStepS` gives them, but for its
+`db = none` fact (a leftover may hold the file). -/
 theorem dataSnapStepSS (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (hdd : c.dd = cfg.DataDir') (hfit : DirFits c.dd) [FsNoErrAll] :
@@ -1849,14 +1856,20 @@ theorem dataSnapStepSS (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
         ghostVar g.γa (1 : Qp).half d ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
         token g.γfo ∗ osInv ∗ osAboveInv ∗
         ∃ (jd Jv iv : Ino), dataView g (.first, Jv, iv) ∗ osPathS c.R c.dd (DFrac.own (1 : Qp).half) jd ∗
-        (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗ (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) }} := by
+        (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗ (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) ∗
+        ∃ x' : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x' ∗
+          ∃ (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH), ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h))⌝ ∗
+          (∃ n : Nat, osCommitLb n ∗ ⌜h.next ≤ n⌝) ∗
+          osPathS c.R (config.snapDirOf c.dd) DFrac.discard J ∗
+          (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc) ∗
+          osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h }} := by
   rw [← hdd]
   simp only [dataHalfKA, backend.onFs_eq]
   iintro %Φ ⟨#Hpkg, #Hzlg, #Hs, Hc⟩ HΦ
   ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
   iunfold dataCodeFSt at Hc
-  icases Hc with ⟨Ha, %jd, %Jv, %iv, Hvw, Hp, ⟨%js, #Hsp⟩, ⟨%q, Hcp⟩, Hk, Hpre, #Hos, #Hab, Hfo, %jm, %hd, %hm,
-    %hpure, -, Hed, Hem⟩
+  icases Hc with ⟨Ha, %jd, %Jv, %iv, Hvw, Hp, ⟨%js, #Hsp⟩, ⟨%q, Hcp⟩, Hk, Hpre, #Hos, #Hab, Hfo,
+    ⟨%x', Hdr, %jm', %cm', %J', %h', %hx', Hdb, Hlb, HpS, HcS⟩, %jm, %hd, %hm, %hpure, -, Hed, Hem⟩
   obtain ⟨hnd, hnm, htd, htm⟩ := hpure
   have hlen' : c.dd.length < 2 ^ 60 := by have := hfit.1; omega
   have hS1 := hBS cfg (.restart c.γd (dataImgG c cl g) (dataRmG c g)) (hdd ▸ hlen') trivial
@@ -1877,7 +1890,12 @@ theorem dataSnapStepSS (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
   iframe Hvw Hp2
   isplitl [Hc2]
   · iexists q.half; iexact Hc2
-  iexists js; iexact Hsp
+  isplitr; · iexists js; iexact Hsp
+  iexists x'
+  iframe Hdr
+  iexists jm', cm', J', h'
+  iframe Hdb Hlb HpS HcS
+  ipureintro; exact hx'
 
 end iris
 
