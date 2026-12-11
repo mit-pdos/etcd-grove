@@ -47,7 +47,8 @@ theorem newServer_law_bootOnly_linked (R : ImgR etcdDistGF) (c : ClusterNames) (
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hSO : Robust.MemberDiskI.StartOk c d bl)
-    (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → bootstrap.specFresh (ImgR.bootOnly R) L)
+    (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → bootstrap.specFresh (ImgR.bootOnly R) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
     (hWs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
     (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →

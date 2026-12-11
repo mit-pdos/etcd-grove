@@ -27,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURemoveWp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBackendFS
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUFinalize
@@ -149,9 +150,13 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
   /-- pending in the etcdserver Link (`config.go`'s `advertiseMatchesCluster`; `bootstrapCluster`'s one pending callee) -/
   adv : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF)
-  /-- row D3 (`bootstrapBackend`, data D3b) -/
-  bb : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
-    dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
+  /-- pending in the etcdserver Link (`bootstrapBackend`'s metadata-snapshot law, `bootstrapBackendMetaSnap.spec`,
+  `etc/link-lean-first-server.txt:1242`; `bootstrapBackend`'s callee) -/
+  metaSnap : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    bootstrapBackendMetaSnap.spec (GF := etcdDistGF)
+  /-- pending in the etcdserver Link (raft's `ConfState.String`; `recoverSnapshot`'s callee, under `bootstrapBackend`) -/
+  csStr : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    raftpb.ConfState.String.spec (GF := etcdDistGF)
   /-- pending in the etcdserver Link (`bootClusterRows`, the cluster rows law; `Finalize`'s callee,
   `etc/link-lean-first-server.txt:1148`) -/
   rows : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -173,7 +178,9 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
 
 /-- **The walk's hypotheses** (`walkF.hyps`, row G1) at member `i`'s realization, from `M1Left`. -/
 theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (h : M1Left c d bl i)
-    (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) : walkF.hyps (m1R c d bl i) L where
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
+    (h3 : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads) : walkF.hyps (m1R c d bl i) L where
   callees := fun reg => by
     letI : MemStorReg etcdDistGF := ⟨reg⟩
     exact m1_walkCallees (hG := ⟨G, atCtx L⟩) (h.adv L)
@@ -189,7 +196,29 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
-  bb := h.bb L hL
+  bb := fun cfg hcfg => by
+   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   have hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by
+     show @ThreadGS.threadBound etcdDistGF L.goose_threadGS ≤ 2 ^ 29
+     rw [h3]; unfold etcdThreads; omega⟩
+   have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
+   exact dataU.bootstrapBackend_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+    (by unfold bootWB backend.wbInit; omega) trivial hT hR
+    (bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex
+      storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx
+      schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64
+      storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut
+      backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+      mvcc.api.mvccApi_mvccW_alloc_law_holds (h.metaSnap L) wp_bootstrapBackendExistHolds
+      (recoverSnapshot.wp_proof config.ServerConfig.wp_WALDir srvWalVSEFilesR_linked wp_newestSnapshotEntry
+        go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof
+        go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked
+        raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked (h.csStr L) zap.wp_Uint64 zap.wp_Int'
+        zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend
+        consistentIndex.wp_ConsistentIndex)
+      backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String
+      schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir)
+    wp_bootstrapBackendExistHalf
   sn := fun cfg hcfg => by
    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
    exact dataU.bootstrapSnapshot_holdsPre (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
@@ -246,7 +275,7 @@ theorem m1_ns (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     Robust.MemberDiskI.newServer.law (ImgR.IB (m1R c d bl i)) c d bl i :=
   newServer_law_bootOnly_linked (ImgR.ofParts (m1Parts c d bl i (m1Img c d)) c d bl i) c d bl i
     (memberDataNU c d bl i).γsd Hd Hcls hb Henv Hfips hSO
-    (fun L hL => bootstrap.specFresh_holds _ L (m1_walkHyps c d bl i h L hL))
+    (fun L hL h3 => bootstrap.specFresh_holds _ L (m1_walkHyps c d bl i h hb L hL h3))
     (fun L hL => dataU.serverRows_holds _ (memberDataNU c d bl i) (m1Img c d) _ 0 L rfl
       (fun _ hcfg => hcfg.1) (fun _ _ _ _ hn => hn))
     (fun L hL => m1_walRows c d bl i L hL)
