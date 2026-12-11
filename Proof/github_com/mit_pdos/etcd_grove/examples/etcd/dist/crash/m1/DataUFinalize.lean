@@ -140,15 +140,14 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
   imod ghostVar_update_halves (true, some (bOpenNames d.γB)) g.γfin _ _ $$ Hfin Hfc with ⟨Hfin, Hfc⟩
   icases ghostVar_half_quarters g.γfin _ $$ Hfin with ⟨Hfin, Hfin2⟩
   subst hsb
-  wp_apply (hFin cfg U c' s bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+  have h' := hFin cfg U c' s bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.N D (DFrac.own 1) (DFrac.own 1)
       DFrac.discard (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) ((mfU (GF := GF) g).at i0).tagOf
-      (fun _ => ⟨hmok, hinit, hid⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true) hbe hm hmr hcl)
-    $$ [Hc Hs Hw Hcb Hnk Hwb] as %err ⟨Hc, Hs, Hbk2, Hw, Hnew, Htoks, Herr⟩
-  · simp only [hhw, Bool.false_eq_true, ↓reduceIte]
-    iframe Hc Hs Hw Hcb Hnk Hwb
+      (fun _ => ⟨hmok, hinit, hid⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true) hbe hm hmr hcl
+  simp only [hhw, Bool.false_eq_true, ↓reduceIte] at h'
+  wp_apply h' $$ [Hc Hs Hw Hcb Hnk Hwb] as %err ⟨Hc, Hs, Hbk2, Hw, Hnew, Htoks, Herr⟩
+  · iframe Hc Hs Hw Hcb Hnk Hwb
     iframe #
-  simp only [hhw, Bool.false_eq_true, ↓reduceIte]
   icases bootNewPostIn_bootLeft_split _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, Hopen⟩
   iapply HΦ
   iframe Hc Hs Hw
