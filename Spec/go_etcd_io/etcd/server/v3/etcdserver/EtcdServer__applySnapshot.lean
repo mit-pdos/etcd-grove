@@ -458,6 +458,14 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D ∗
            backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
            S.cl.KBc D D ∗
+           -- (M6b-6 (a), #92: proposed by the d4-hSC lead, pending E) the client's commit-certificate law at the apply
+           -- protocol's batch lock of any backend at any phys names (`kbIcM`'s content at the new open's mode
+           -- `dataMdO`, `OpenSnapshotBackend`'s `openPre`; lifted to the store's payload by `kbIcLaw_dataKBw`): to be
+           -- discharged from d6's certificate law (R1-c1, `kbIcLaw_srvICF`). The lock's shape is the walk's today
+           -- (`metaTMR … P`, its `Q` the default `True`)
+           □ (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
+             backend.kbIcLaw γB d.P (mvcc.api.mvccW gx)
+               (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc S.cl.IC) ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
            ⌜EtcdVerifyOff (GF := GF)⌝ ∗
