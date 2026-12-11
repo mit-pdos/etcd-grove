@@ -133,7 +133,7 @@ end member
 * `rows L`: the member's kept rows (the facade rows review: its directories are fixed functions of `cfg.DataDir`,
   `server/config/config.go:300-352`; its snapshot directory, `:309`; its raft bootstrap log, I-R, raft `bootstrap.go:77`);
 * `RH L`: raft's state handed to raft's durable invariant at `StartNode` (I-R; `raft.go`/`node.go` `StartNode`). -/
-structure DevP [GooseExts] (GF : BundledGFunctors) where
+structure DevP [GooseExts] [GooseSemantics] [GooseInterp] (GF : BundledGFunctors) where
   K : SkelK GF
   W : GooseLocalGS GF → WalUI GF
   D : GooseLocalGS GF → DataUI GF
