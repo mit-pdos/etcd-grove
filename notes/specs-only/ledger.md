@@ -36684,3 +36684,39 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
+
+Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
+
+- **Spec.** `srvPeersOk` (`InvProposer.lean`, inside `isServerReq`/`isServerReqM`'s fields and `srvReqBuilt`/
+  `srvReqBuiltM`); `EtcdServer.waitLeader.spec`'s `nil` arm; every `NewServer` arm's precondition (`specG`, `specGAt`,
+  `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) and the example specs that pass `netHttpOk γn id` on to them.
+- **Defect.** Too weak for a user: `EtcdServer.LeaseRenew` forwards to the leader's peer URL with `RenewHTTP`, and to prove
+  `RenewHTTP` over `ClientDo` (lease-timing's R2, retiring its axiom) the request path needs the URL's host to answer the
+  raft protocol (`http.httpProtoAt h (raftProto (netRh γn))`) at the server's network `γn` (payload `srvNet γ`). Today
+  `srvPeersOk` holds only `srvPeerUrlsPlain cl` (Phase A: the URLs plain), and `peerAddrsOk γn` stops at
+  `rafthttp.memberNet` (`NewServer.specCase`); the arms take `netHttpOk γn id` only.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/phaseB-in.md` (lease-timing's items 1-3); `waitLeader`'s post gives only
+  `∀ u ∈ urls, types.plainPeerURL u`; `AllocN.netHttp_reserveLP` and `MemberCrashBoot.lean:690, :1119`
+  (`peerAddrsOk_of_facts`) already make the fact at every allocation and restart.
+- **Change.**
+  - New (defs, `PeerUrls.lean`): `srvPeerUrlsOk γ cl := ∃ γn : NetNames GF, srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗
+    ⌜netDirOk γn.dir ∧ γn.N = srvNet γ⌝` (developer invariant: the members' peer URLs etcd's cluster stores are the
+    ones the peers serve the raft protocol on, `--initial-advertise-peer-urls` = the listeners); `srvLeaderUrls γ urls :=
+    ∃ γn k, peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ γn.N = srvNet γ ∧ urls = γn.dir k⌝` (the leader's `PeerURLs` are one
+    member's directory URLs). Laws `srvPeerUrlsOk_plain` (to `srvPeerUrlsPlain`), `srvPeerUrlsOk_intro`.
+  - `srvNet` moves down from `InvApplyAll.lean` to a new defs module `SrvNet.lean`, name and statement unchanged (so
+    `InvProposer` can name it: `InvApplyAll` imports `InvProposer`).
+  - `srvPeersOk cl cid tr`, before: `clusterCid cl cid ∗ isRaftCluster cl ∗ (∃ Rd, isTransporter tr Rd) ∗ srvPeerUrlsPlain cl`;
+    after: `srvPeersOk γ cl cid tr`, the last conjunct `srvPeerUrlsOk γ cl`; its four users pass `ρ.raft.raft`.
+  - `waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls ρ.raft.raft urls` (the plain-URL conjunct stays).
+  - Each `NewServer` arm gains the premise `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`; `specCase` discharges it from
+    `memberNet_elim`; the example specs that pass `netHttpOk γn id` to an arm gain it, their allocators make it
+    (`netHttp_reserveLP`'s form).
+  - `EtcdServer.LeaseRenew.spec`'s text is unchanged: items 1-3 reach its pre through `isServerReqM`.
+  - Lease-timing's "srvNet's KV names = `ρ.kv`": `srvNet γ` names no KV names (its fields are over `SrvRaft` only), so
+    there is nothing to tie; no `SrvRaft` field (answered on #84).
+- **Trust base.** Every axiom whose statement reaches `isServerReq`/`isServerReqM`/`srvReqBuilt*` or a `NewServer` arm
+  changes fingerprint; the walk (rows and polarity) goes to coordinator-E before landing.
+- **Decision.** Plan approved by coordinator-E (relayed by zeldovich-proving-3, 2026-12-11); the tcb walk pending.

@@ -7,12 +7,18 @@
 * `srvPeerUrlsPlain cl` (persistent): the cluster at members' URLs that are all `types.plainPeerURL`
   (`http://` and a host:port, no path): `srvPeersOk`'s, for the forwarding loops of `EtcdServer.LeaseRenew` and
   `EtcdServer.PromoteMember` (through `waitLeader`). From `srvClusterDir` and the directory's `netDirOk`.
-  (Phase B, after the one-triple: the `γn` form, with `peerAddrsOk`.)
+* (Phase B, 2026-12-11; ledger "2026-12-11 — lease 7(b) Phase B") `srvPeerUrlsOk γ cl` (persistent): the cluster's
+  members' URLs are the directory of a network `γn` whose listed peer URLs answer the raft protocol (`peerAddrsOk`) and
+  whose payload is the server's (`srvNet γ`): `srvPeersOk`'s, in place of `srvPeerUrlsPlain`. `srvLeaderUrls γ urls`:
+  `waitLeader`'s, the leader's URLs one member's entry of that directory; what `LeaseRenew` needs to send `RenewHTTP`
+  to the leader over the raft protocol.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvNet
 
 @[expose] public section
 
@@ -76,6 +82,59 @@ theorem srvClusterDir_isRaftCluster (cl : Loc) (dir : w64 → List GoString) :
   iexact Hc
 
 end defs
+
+section net
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **The cluster's members' peer URLs are served by the server's raft network** (persistent; lease 7(b) Phase B,
+2026-12-11). Developer invariant: the peer URLs etcd's cluster stores for its members (`--initial-cluster`, each member's
+`--initial-advertise-peer-urls`) are the addresses its peers' raft-over-HTTP handlers listen on, so a request to any of
+them reaches a member of this cluster. Formally: some network `γn` whose directory holds the cluster's members' URLs
+(`srvClusterDir`), whose every listed host answers the raft protocol (`peerAddrsOk`), well formed (`netDirOk`), and whose
+payload is the server's (`srvNet γ`). -/
+def srvPeerUrlsOk (γ : SrvRaft) (cl : Loc) : IProp GF :=
+  iprop(∃ γn : NetNames GF, srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ γn.N = srvNet γ⌝)
+
+instance srvPeerUrlsOk_persistent (γ : SrvRaft) (cl : Loc) :
+    Persistent (srvPeerUrlsOk (GF := GF) γ cl) := by
+  unfold srvPeerUrlsOk; infer_instance
+
+/-- **The leader's peer URLs, a member's entry of the server's raft network** (persistent; lease 7(b) Phase B): what
+`waitLeader` gives. Developer invariant: the `PeerURLs` of the member `waitLeader` returns are one member's advertised
+peer URLs, served by the raft protocol of the server's network. -/
+def srvLeaderUrls (γ : SrvRaft) (urls : List GoString) : IProp GF :=
+  iprop(∃ (γn : NetNames GF) (k : w64), peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ γn.N = srvNet γ ∧ urls = γn.dir k⌝)
+
+instance srvLeaderUrls_persistent (γ : SrvRaft) (urls : List GoString) :
+    Persistent (srvLeaderUrls (GF := GF) γ urls) := by
+  unfold srvLeaderUrls; infer_instance
+
+/-- **`srvPeerUrlsOk`'s introduction** (`NewServer`'s arms: `bootOk`'s `#Hrcd`, the arms' `#Hpao`, `%Hγn`, `netDirOk`). -/
+theorem srvPeerUrlsOk_intro (γ : SrvRaft) (cl : Loc) (γn : NetNames GF) (dir : w64 → List GoString)
+    (hd : γn.dir = dir) (hok : netDirOk dir) (hN : γn.N = srvNet γ) :
+    srvClusterDir (GF := GF) cl dir ∗ peerAddrsOk γn ⊢ srvPeerUrlsOk γ cl := by
+  subst hd
+  iintro ⟨#Hc, #Hp⟩
+  iunfold srvPeerUrlsOk
+  iexists γn
+  iframe Hc Hp
+  ipureintro
+  exact ⟨hok, hN⟩
+
+/-- **Plain, from the network's** (`srvPeerUrlsPlain_of_dir` at the network's directory). -/
+theorem srvPeerUrlsOk_plain (γ : SrvRaft) (cl : Loc) :
+    srvPeerUrlsOk (GF := GF) γ cl ⊢ srvPeerUrlsPlain cl := by
+  iunfold srvPeerUrlsOk
+  iintro ⟨%γn, #Hc, -, %Hok⟩
+  iapply (srvPeerUrlsPlain_of_dir cl γn.dir Hok.1.2.2)
+  iexact Hc
+
+end net
 
 end EtcdGrove
 end Perennial
