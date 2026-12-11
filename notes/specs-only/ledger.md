@@ -32839,3 +32839,85 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Implemented (2026-12-11, branch `d4-hsc-swap/2026-12-11`):** as written; `kbRun_rekeyF` and `compRestIAt_img`
   proved. One shape detail: `KBrekeyF` names `monoNatLbOwn`/`monoNatAuthOwn`, so `DataClF`, `CompP` and `CompPKArgs` take
   `[AllG GF]` (the ghost-state instance, at the member the global context's); no statement's content changes by it.
+### 2026-12-11 #92 S0 pin (B) (the restart's raft state named by the slot's phase; branch `d4-hsc-slotr/2026-12-11`)
+- **Spec:** `S0Ph` (S0Witness: `image` gains the raft state, `image (S : RaftState)`), `s0ArmAt (.image S)` (new
+  `s0Arm2At … S`, arm (ii) at a fixed state; `s0Arm2 = ∃ S, s0Arm2At … S`), `s0SW` (code's writer at a restart:
+  `∃ S, ghostVar (s0PhN γs) ½ (S0Ph.image S)`).
+- **Defect:** the restart's lend (S1, `rnRestartLendK`) fixes raft's state `S` (`RNBoot.restart … S …` is an input of
+  `newRaftNode`), but the slot's arm (ii) holds `∃ S, raftState S` and code's writer named no state; `wal.crashImageR S σ`
+  does not determine `S`. So the lender could not prove its arm's state is code's, and code could not name it. The
+  catch-up's boot-fix move (`raftBootFix.law`, the new lemma `compBootFixR`) changes `S`, so the name is exclusive halves.
+- **Evidence:** S0Witness.lean:219-223, :245, :273-276; Spec/…/bootstrappedRaft__newRaftNode.lean (bt's `S`); a proof
+  gap, not an etcd bug (Go keeps raft's state in one process: bootstrap.go:670-676).
+- **Change:** as **Spec**; the crash's arms `s0Arms` are unchanged; `s0_allocII`'s statement unchanged (it allocates the
+  phase at its `S`). No pin on the arm `x`: `nodeVacantA_crashTok_agree` (raft InvNodeRule.lean:979) ties code's vacancy
+  to the slot's crash token. Polarity: `s0SW` stronger (hSC's pre stronger, hSC easier); no axiom names the changed defs.
+- **Decision:** posted by the lead; E OK (#92 7615765770).
+
+### 2026-12-11 #92 (C) brSlotAcc (the restart's WAL history crash-stable; branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `compArmII`'s opened arm (CompLaws), `bootRestartS.kept`/`.recover`'s pre and post (BootRestartComp), the
+  store instance's lens lemmas (`walStoreR_handle`, `walStoreR_reopenStep`, the settles, `catchUp_recordAU`, CatchUpStore's
+  kit); new: `brHN`/`brHBody`/`brHInv`/`brHView` (BrHist.lean), `BrSt` and its S0 name `s0BrN`, `brSlotAcc`
+  (BtRSlotAcc.lean), `s0_brSlotAcc`.
+- **Defect:** (B1) between the first open and `newRaftNode`, nothing that survives a crash holds the WAL history: the
+  restart's lens hands `walHistH` to code (`walStoreR_handle`, WalRestartOps.lean:170; the store's arm is lent,
+  `walLentAt`), while the crash needs it (`walRepR_born_crash`, WalBornCrash.lean:111, through `walHistH_crashK`) and
+  `compArmII`'s opened arm claims it too: the slot and code both claim it, no slot arm is consistent across `bootstrap`
+  (the slot's quarter `walHdlQ γhw` is needed by the shot and held only by `compArmII`'s not-opened arm). (B2) the
+  history cannot sit in the S0 slot either: catch-up's records commit inside the WAL ops' atomic updates
+  (`WAL.Save.spec`/`SaveSnapshot.spec`/`Close.spec`), which give no `notCrashed`, and the slot's closed side
+  (`crashed ∗ token n.γs`) cannot then be refuted.
+- **Evidence:** the lemmas cited; Go keeps the history in one process and syncs catch-up's records before `newRaftNode`
+  (bootstrap.go:792-818 at `ffcd2bf6`, wal.go:983, :1586-1588). A proof gap, not an etcd bug.
+- **Change:** route (ii), the `rnDurInvK` pattern: the history, its synced mark and the per-prefix tie live in
+  `brHInv cl S h γH γtk := inv brHN (brHBody cl S h γH ∨ token γtk)` (no crashed side), code holding the history ghost's
+  other half `brHView γH Hs m0`; `compArmII`'s opened arm holds `brHInv … ∗ token γtk` in place of `walHistH`, the mark
+  and the tie (weaker as the crash laws' input: `compCrashPreRaft.law`'s discharge opens `brHN`, the arm's token refuting
+  its token side, and puts `walHistH` back after `walHistH_crashK`). The restart contract takes the slot's accessor
+  `brSlotAcc` (its four steps: the first open's shot, the second one-shot's settle, case (B)'s close, its reopen's shot)
+  and a stage `Br` (S0: `ghostVar (s0BrN γs) ½ st`, its own name, E's Q2) in place of the bare quarters `walHdlQ γhw`,
+  `walHdlQ γhw2` and the per-record state `Qa`/`catchUpHook`; its post returns the stage at `.opened γH`, code's view and
+  the synced mark at the caught-up history (`walSyncedLb … (walRestartHist Hs').length`, available on all three paths:
+  case (A)'s `Sync` spec post, case (B)'s reopen, `RecordSnapshotDrop`), no longer `walHistH`/`srvWalKeep`. The record
+  steps open `brHN` and extend the tie by `catchupTieA`/`catchupTieB`, from the pre row `brRecTie` (the pair, and for case
+  (B)'s second record the record's `snapshotValid`: open, the (1′) block, E's Q3).
+- **Decision:** posted by the lead (#92 7615968853); E OK route (ii), Q2 own name, Q3 pre row (#92 7615988469).
+### 2026-12-11 #92 P-SlotR (a)-(c) (the restart arm's mark; branch `d4-hsc-slotr/2026-12-11`)
+- **Spec:** `s0Arm2At` (S0Witness, arm (ii) at `S`), `s0_allocII`'s post; S2's compK `.crashed` lent row (text shape).
+- **Defect:** `compLendR`'s give (the restart's `rnRestartLendK`, second part) must close the slot at arm (i), whose
+  `srvDurKeep γn id νk h` needs `nodeCrashTok C.γ.cl id νk.x` (`νk.x = l.x`, the lend's arm); the only token is arm
+  (ii)'s `∃ x', nodeCrashTok … x'`, and nothing ties `x'` to `l.x`: `nodeVacantA_crashTok_agree` needs code's
+  `nodeVacantA l.x`, which `RestartNode` has consumed when the give runs (inside `newRaftNode`), and an agreement before
+  `newRaftNode` is not kept by the slot's existential.
+- **Evidence:** S0Witness.lean (`s0Arm2At`), InvNodeStart.lean (S1's `rnRestartLendK`, its `∀ νk, ⌜νk.x = x …⌝`),
+  SrvKeep.lean:58 (`srvDurKeep`). A proof gap, not an etcd bug (one raft arm per process in Go).
+- **Change:** (a) `s0Arm2At C id L n S := ∃ x, s0ArmMark n.γs x ∗ raftState … S ∗ nodeCrashTok … x ∗ compArmII … S ∗
+  ghostVar n.γrl 1 false` (the fresh path's device, D12/P12); (b) `s0_allocII`'s post gains `s0ArmMark γs x` (minted by
+  `s0_names_alloc`, today dropped); (c) S2's compK `.crashed` lent row carries the vacancy's tie `L.Vx n x` as `.fresh`
+  does (RestartComp:540). The give agrees code's mark with the slot's (`s0ArmMark_agree`). Polarity: the slot holds more
+  (producers `s0_allocII`, `compBootFixR`, which keeps `x`); its consumers drop it; no axiom names these defs.
+- **Decision:** posted by the lead (#92 7616046560 item 2); E OK (#92 7616101108).
+### 2026-12-11 #92 S1: `newRaftNode`'s restart lend (`rnRestartLendK`)
+- **Spec:** `bootstrappedRaft.newRaftNode.spec` through `rnBootPre`/`rnBootWal` (InvNodeStart.lean) at `(some l, .restart …)`;
+  `NodeStartSpecR` (NodeStart.lean) gains `ln`.
+- **Defect:** a restart could not be lent: `rnBootPre (some _) (.restart ..)` was `False` (and `rnBootWal` `emp`), so a
+  caller whose raft durable state and WAL handover sit in a lender's invariant (the hSC restart's keep slot) could not
+  call `newRaftNode` at a restart; only the first start had a lend (`rnFreshLendK`).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:673-676: with no peers, `replayTermsFromStorage(b.storage)`
+  then `raft.RestartNode(b.config)`; `RestartNode.spec` (Spec/go_etcd_io/raft/v3/RestartNode.lean:135-137) is already
+  crash-aware (`notCrashed -∗ AU <{∃∃ S, ▷ raftState …}> … <{…, COMM notCrashed ∗ Q S}>`). A spec gap, not an etcd bug.
+- **Change:** a new def `rnRestartLendK γr id h σ S v x sd Qr Qa` beside `rnFreshLendK`: `RestartNode`'s update at `S`
+  closing with `Qr`, and `Qr -∗ |NC={⊤,∅}=> ▷ raftState … S ∗ ▷ rnRestartWal … ∗ ∀ νk, … -∗ rnDurInvK -∗
+  rnWalViewKF νk (v, none) false -∗ token νk.tk -∗ token νk.ν.stop ={∅,⊤}=∗ Qa νk`. `rnBootPre (some l) (.restart …)`:
+  the `none` arm without `raftState`, its vacancy at `nodeVacantA … l.x`; `rnBootWal (some l) (.restart …)`:
+  `⌜ViewOkB v σ⌝ ∗ walSnapCert ∗ isCommittedLogLb v.l ∗ walSnapDur sd σ ∗ rnRestartLendK … l.x sd l.Qr l.Qa` with `v`
+  the boot's view. `NodeStartSpecR` gains `ln` (`Hvac`/`HrS`/`Hwrec` at the mode). The pre at `(some, .restart)` goes
+  from `False` to satisfiable (stronger spec); the existing arms are textually unchanged. A new theorem
+  `rnRestartAllocKE` (InvWalCrashSteps.lean, as `rnDurK_alloc_freshE`, keeps `token νk.tk`); no law, no wp_proof
+  hypothesis, no axiom.
+- **Decision:** posted (#92 7615400544); E OK (#92 7615424385).
+- **Deferred (2026-12-11, the hSC lead's option (b)):** `NodeStartSpecR`'s `ln` is not in this change. As approved it is
+  unprovable at `some l`: its post keeps `rnLoopTok … ∗ token γw.wal.stop`, whose loop view and stop token go to the lender
+  (`rnRestartLendK`'s closer), and its proof (NodeStartLinked.lean, `raftState_cmtBefore`/`replaySeed_facts`) reads
+  `raftState` before the call, which a lent caller does not own. An amendment (a post mode `rnRestartOwn`, pre premises
+  `□ cmtBefore … S.term (A₀.map toLE)` and the seed facts at `some l`) goes to E separately.

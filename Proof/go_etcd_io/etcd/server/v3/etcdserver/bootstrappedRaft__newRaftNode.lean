@@ -31,7 +31,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-set_option maxHeartbeats 0 in
 theorem bootstrappedRaft.newRaftNode.wp_proof
     (wp_StartNode : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
       StartNode.spec (GF := GF) (hG := hG))
@@ -222,10 +221,120 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         iframe Harm Htk Hct
     | restart σ cs S a m A₀ =>
       cases ln with
-      | some _ =>
-        -- (hNS H4) a restart is not lent
+      | some l =>
+        -- (#92 S1, 2026-12-11; until then `False`) a lent restart: the vacancy armed at `l.x` by the caller; raft's
+        -- durable state read by `RestartNode` through the lend's update, the durability allocated after it under the
+        -- lend's second part (`rnRestartAllocKE`), as the lent first start
         iunfold rnBootPre at Hboot
-        iexfalso; iexact Hboot
+        icases Hboot with ⟨%Hpure, Hbs, #Hclu, #Hfits, Hvac, #Hconf⟩
+        obtain ⟨Hcfg, Hba, Hac, Hboot, Hcs, Hhold, Hnsm⟩ := Hpure
+        iunfold rnBootWal at Hwal
+        icases Hwal with ⟨%Hvw, #Hwc, #Hwl0, #Hwd, Hlend⟩
+        simp only [RNBoot.view] at Hvw
+        ihave #Hwl0' : isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) $$ []
+        · iExactEq Hwl0; rfl
+        iunfold rnRestartLendK at Hlend
+        icases Hlend with ⟨Hau0, Hlend⟩
+        have Hlen0 : decide (bv.peers'.len = W64 0) = true := by
+          apply decide_eq_true
+          have h1 := Hlen.1
+          rw [Hcfg.peersNil] at h1
+          simp at h1
+          word
+        rw [Hlen0]
+        (try wp_auto)
+        wp_bind (App (Val (@! replayTermsFromStorage)) (Val #bv.storage'))
+        iapply Hbs
+        inext
+        iintro %out ⟨#Hseed, Hbs⟩
+        (try wp_auto)
+        -- `raft.RestartNode(b.config)`: the lend's update, its pre's `S' = S` giving that the storage holds `S'`
+        ihave Hau : notCrashed -∗
+            AU <{ ∃∃ (S' : RaftState), ▷ raftState γr.cl cv.ID' S' ∗ ⌜StorageHolds S' σ⌝ }>
+              @ ⊤ \ ↑srvClusterN, ∅
+              <{ raftState γr.cl cv.ID' S',
+                COMM notCrashed ∗ (fun S'' => iprop(l.Qr ∗ ⌜S'' = S⌝)) S' }> $$ [Hau0]
+        · iintro Hnc
+          ihave Hau1 := Hau0 $$ Hnc
+          iauintro
+          ihave Hacc := aupd_aacc $$ Hau1
+          unfold atomic_acc
+          imod Hacc with Hacc
+          isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+          icases Hacc with ⟨%S', ⟨Hrst, %HS'⟩, Hcl⟩
+          imodintro
+          isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+          iexists S'
+          isplitl [Hrst]
+          · iframe Hrst
+            ipureintro; rw [HS']; exact Hhold.holds
+          isplit
+          · iintro ⟨Hrst, -⟩
+            icases Hcl with ⟨Hab, -⟩
+            imod Hab $$ [Hrst] with Hau1
+            · iframe Hrst; ipureintro; exact HS'
+            imodintro
+            iexact Hau1
+          · iintro Hrst
+            icases Hcl with ⟨-, Hco⟩
+            isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
+            imod Hco $$ Hrst with ⟨Hnc, Hqr⟩
+            imodintro
+            iframe Hnc Hqr
+            ipureintro; exact HS'
+        iapply wp_ncfupd_post _ _ rfl
+        wp_apply (wp_RestartNode γr γr.cl srvClusterN bv.config' cv lok
+            ⟨go.GoType.PointerType MemoryStorage.ty, #bv.storage'⟩ σ cs a m
+            (fun S'' => iprop(l.Qr ∗ ⌜S'' = S⌝)) Q
+            SV hValid Hcfg.valid Hcfg.logger Hcfg.storage Hcfg.inflight Hcfg.noForwarding
+            Hcfg.readOnly Hcfg.ccValidation Hcfg.sizes Hcfg.noAsync (fun _ => Hcfg.maxMsg)
+            (Or.inl (by rw [Hcfg.applied]; rfl)) (by rw [Hcfg.applied]; simpa using Hba) (Nat.le_trans Hac σ.commit_le_rcommit)
+            (Nat.le_trans Hboot σ.commit_le_rcommit) Hcs Hnsm
+            Hcfg.traceLogger HtrC l.x)
+          $$ [Hc Hbs Hvac Hau]
+          as %nd ⟨%n', %S', %lg, %K, %Hnd, #Hnode, #Hl, %Hll, %-, Hdrv, Hncfg, Hrun, #Hpin, #Harm, #Hst0, Hrst, HQ⟩
+        · iframe #; iframe Hc Hvac Hau
+          isplitr [Hbs]
+          · iunfold confView; ileft; iexact Hconf
+          rw [Hcfg.applied]
+          iExactEq Hbs; rfl
+        subst Hnd
+        (try wp_auto)
+        icases Hrst with ⟨Hqr, %HSS⟩
+        subst HSS
+        -- the allocation, at the step's crash token: the lend's second part
+        iintro Hnc
+        imod Hlend $$ Hqr Hnc with ⟨Hnc, HrS, Hwr, Hclose⟩
+        imod rnRestartAllocKE ∅ γr cv.ID' l.x sdK hw σ S' (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) Hvw
+            $$ Hwr Hwc Hwd Hwl0' HrS
+          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
+        ihave Hwv : rnWalViewKF νk ((RNBoot.restart σ cs S' a m A₀).view γr, none) false $$ [Hwv]
+        · iExactEq Hwv; rfl
+        imod Hclose $$ %νk %Hνk Hdur Hwv Htk Hwst with Hqa
+        imodintro
+        iframe Hnc
+        isplitr
+        · itrivial
+        iexists n', K, out
+        simp only [RNBoot.seedRuns]
+        iframe terms Hseed n b configB storageB peersB Hpeers Hnode Hrun Hpin HQ
+        isplitl [Hdrv Hncfg]
+        · simp only [rnBootPost]
+          iexists lg
+          iframe Hl Hncfg Hst0
+          isplitr
+          · ipureintro; rw [Hll, Hcfg.applied]; simp
+          iExactEq Hdrv
+          rw [StorContents.rhsAt_of_tv Hhold.2.2.2.1 Hhold.2.2.2.2.1, StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]
+          rfl
+        iexists νk
+        simp only [RNBoot.view, rnBootOwn]
+        iframe Hdur Hwap Hwlb Hqa
+        isplitr
+        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        isplitr
+        · rw [Hνk.1]; iexact Harm
+        ipureintro; exact Hνk.1
       | none =>
         iunfold rnBootPre at Hboot
         icases Hboot with ⟨%Hpure, Hbs, #Hclu, #Hfits, ⟨%x, Hvac⟩, Hrst, #Hconf⟩
