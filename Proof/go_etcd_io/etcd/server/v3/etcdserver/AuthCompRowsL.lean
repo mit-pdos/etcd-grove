@@ -127,7 +127,7 @@ def srvRestartAtRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Appl
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ciApplying ci a t ∗
-    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
+    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝ ∗ srvRtMirror γr.raft.raft.cl γ.m0.1 rt₀ rt) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗

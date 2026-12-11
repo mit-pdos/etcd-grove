@@ -781,9 +781,12 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       iunfold consInvAt at Hat
       icases Hat with ⟨Hci', Hst', Hmt', Hwr', %h1, %h2, %h3, Hfl, Htk⟩
       icombine Hs Hst' gives %hs
+      icases Hmt with ⟨%rq, Hmt⟩
+      icases Hmt' with ⟨%rq', Hmt'⟩
       icombine Hmt Hmt' gives %hm
       obtain ⟨-, hs⟩ := hs
       obtain ⟨-, hm⟩ := hm
+      have hm : mm.1 = mi := congrArg Prod.fst hm
       subst hs
       try simp only at h1 h2
       have hle : uint.Z mi ≤ uint.Z γA.m0.1 := by
@@ -800,7 +803,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         iframe Hcur' Hrest Hir HL
         ileft
         iunfold consInvAt
-        iframe Hci' Hst' Hmt' Hwr' Hfl Htk
+        iframe Hci' Hst' Hwr' Hfl Htk
+        isplitl [Hmt']
+        · iexists rq'; iexact Hmt'
         ipureintro
         exact ⟨h1, h2, h3⟩
       imodintro
@@ -810,7 +815,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         isplitr [Hhk]
         · iunfold batchLockInv
           iexists mm
-          iframe Hmt Hbl
+          iframe Hbl
+          isplitl [Hmt]
+          · iexists rq; iexact Hmt
           iunfold metaTMR
           iframe HIrQ
           iexists S
@@ -1436,8 +1443,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             iframe Hst
             icases Hsup2 with ⟨%hk, #Hls⟩
             isplitr
-            · ipureintro; exact hk
-            iexact Hls
+            · ipureintro; first | exact hk | simpa using hk
+            first | iexact Hls | (iExactEq Hls; simp)
           isplitr
           · iintro Hsl
             iapply (applyMeta_of_at γA2 γB2 (bootP (storage.openLimit cfg)) b2 _ rfl rfl)
