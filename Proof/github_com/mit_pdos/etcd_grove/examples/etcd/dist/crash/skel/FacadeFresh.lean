@@ -227,7 +227,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   `fresh_handover`; the data store's commits before it are `NewServer`'s constructors' at the boot stage, ci 0), with
   the WAL's half (before `Create`'s commit; one conjunct per store: `walAbsCrash`, `dataCrashP`) or with the store's
   mark (after it: the WAL survives as `made md [] 0`);
-* `crashRS` (I-W, I-B, I-R; `crashR` after `StartNode`, before `Start`): the same crash, with raft's mark `RH L γs` and
+* `crashRS` (I-W, I-B, I-R; `crashR` after `StartNode`, before `Start`): the same crash, with raft's mark `RH L γw γs` and
   its pre-handover part `PreR L γs`, also gives raft's initial state and the vacancy (nothing of raft is durable before
   the first `Ready`'s `Save`, `raft.go:276`, which runs only after `Start`). One obligation for both of the windows
   `newRaftNode` has (`bootstrap.go:677-692`): before the durability's allocation raft's state is the lender's
@@ -302,7 +302,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗
-      dataAbsU γd q dd -∗ R.RH L γs -∗ R.PreR L γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
+      dataAbsU γd q dd -∗ R.RH L γw γs -∗ R.PreR L γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
@@ -408,7 +408,7 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   · iunfold freshCell; iapply inv_alloc; inext; ileft; iframe HPw HPd; ileft; iexact Htp
   imod Hcellu with #Hcell
   imod nodeVacant_arm R.cl R.id (⊤ \ ↑Robust.memberRobustN) $$ Hvac with ⟨%x, HvA, Htok⟩
-  imod memberInvU_allocU R.K (RHf R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa w dd C hU
+  imod memberInvU_allocU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa w dd C hU
       (⊤ \ ↑Robust.memberRobustN) $$ Hwa Hd1 HC Ha [Hrs Htok HU] with #Hmi
   · iframe HU; iunfold memberRaftU; iframe Hrs; iexists x; iexact Htok
   imodintro
@@ -515,8 +515,8 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     haveI := hDSp
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
-    iapply hRun L L' V' γm (RHf R L γp γs) (R.U L γw) γs
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γw γd γc γt γa 0 WK tokW DS tokD hWKp hDSp hW hD
+    iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) γw γs
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 WK tokW DS tokD hWKp hDSp hW hD
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2
@@ -593,7 +593,7 @@ lender's `Qr`/`Qa` in an invariant reachable from `RH L ∗ PreR L`; this ghost 
 abbrev ImgR.raftStart.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γs : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
+    ⊢ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γw γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
 
 /-- **The fresh keep's handover at `Start`** (design §3; I-W, I-B, I-R, I-S; `server.go:531`, before `go s.run()`,
 `:601`): with the code's token `γh` and `notCrashed` (which refute the cell's live and crashed arms), the cell's
@@ -649,7 +649,7 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     (hE : (↑memberUN : CoPset) ⊆ E) (hE' : (↑freshCellN : CoPset) ⊆ E \ ↑memberUN)
     (γw γd γc γt γa γh γp γl γs : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ memberInvU R.K (RHf R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa -∗
+    ⊢ memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa -∗
       freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
       snapAvailR (GF := GF) γa 0 -∗ notCrashed (hC := L.goose_crashGS) -∗ £ 1 ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh ∗ R.CodeR L .fresh := by
