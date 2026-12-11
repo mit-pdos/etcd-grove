@@ -1459,6 +1459,38 @@ def walGrowStable (X : WalAbs → IProp GF) : Prop :=
 theorem walGrowStable_true : walGrowStable (GF := GF) (fun _ => iprop(True)) := fun _ _ _ _ _ _ _ _ => by
   iintro -; itrivial
 
+/-- (4(b) G5) A history's abstract reads are a prefix of an extension's. -/
+theorem walReadsOf_append_prefix (A T : WalHist) : walReadsOf A <+: walReadsOf (A ++ T) := by
+  have h := walReadsOf_take (A ++ T) A.length
+  rw [List.take_left] at h
+  rw [h]; exact List.take_prefix _ _
+
+/-- (4(b) G5, `lensA_storeR`'s `hX2`) **The extra body grows from the dropped closed state to any extension of the
+restart's history**: the dropped state is the restart history's reads (`walReadsOf_restartHist`), a prefix of the
+extension's, born (its last read, `σ`, is not the fresh contents). -/
+theorem walGrowStable_restart (X : WalAbs → IProp GF) (hXg : walGrowStable X) {Hs : WalHist} {σ : StorContents}
+    (hne : Hs ≠ []) (hσ : walRead Hs = some σ) (hfr : σ ≠ EtcdGrove.walFresh) (md : WalMeta) (T : WalHist) :
+    X (walAbsDrop Hs (.made md (walReadsOf Hs) Hs.length)) ⊢
+      X (.made md (walReadsOf (walRestartHist Hs ++ T)) (walRestartHist Hs ++ T).length) := by
+  have hd : walAbsDrop Hs (.made md (walReadsOf Hs) Hs.length) =
+      .made md (walReadsOf (walRestartHist Hs)) Hs.length := by
+    simp only [walAbsDrop, walReadsOf_restartHist hne hσ]
+  rw [hd]
+  have hpos : 0 < Hs.length := List.length_pos_iff.mpr hne
+  apply hXg
+  · refine ⟨σ, ?_, hfr⟩
+    have hlen : Hs.length ≤ (walRestartHist Hs).length := walRestartHist_length_ge Hs
+    have hget : (walReadsOf (walRestartHist Hs))[Hs.length - 1]? = some σ := by
+      rw [walReadsOf_getElem?, ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.sub_add_cancel hpos,
+        walRestartHist_take, hσ]
+      rfl
+    apply List.mem_iff_getElem?.mpr
+    refine ⟨Hs.length - 1, ?_⟩
+    rw [List.getElem?_take, ite_eq_left_of_eq_true _ _ (eq_true (by omega)), hget]
+  · exact walReadsOf_append_prefix _ _
+  · have := walRestartHist_length_ge Hs
+    simp only [List.length_append]; omega
+
 /-- **The store gives B4-R's lens** (`srvFilesLent`) over the phases `WalRPh`: opened with code's witness at `o`
 (the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` (with the extra body `X o.w`)
 out; put back at any `o'`, the store's and code's halves updated together. -/
@@ -1513,6 +1545,51 @@ theorem walStoreR_lent (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Time
   imodintro
   unfold walRW
   iframe Hw Hk Hp Hp2
+
+/-- (4(b) G3) **The closed rows' facts** at a closed phase with no drop record written: the files' facts at the
+read history and the abstract state's pins. -/
+theorem walClosedRows_facts (a : WalA GF) (o : WalRPh) (md : WalMeta) (c : StorContents) (H : List StorContents)
+    (m : Nat) (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) :
+    walClosedRows a o ⊢ walClosedRows a o ∗
+      ⌜∃ (d : WalDur) (σ0 : StorContents), walFilesFactsC o.ic.1 o.ic.2 σ0 o.Hs d ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧
+        m = o.Hs.length ∧ c :: H = walReadsOf o.Hs⌝ := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walClosedRows
+  rcases o with ⟨w, iw, Hs, dr, ic⟩
+  simp only at ho hdr ⊢
+  subst ho hdr
+  simp only [walClosedK, Bool.false_eq_true, ↓reduceIte]
+  iintro ⟨%d, %σ', Hd, Hn, Hsy, Ht, %hf⟩
+  isplitl
+  · iexists d, σ'
+    iframe Hd Hn Hsy Ht
+    ipureintro; exact hf
+  ipureintro
+  exact ⟨d, σ', hf.1, hf.2.2.2.1, hf.2.2.2.2.1, hf.2.2.2.2.2⟩
+
+/-- (4(b) G3) **The store's closed facts, read with code's witness** (the lens opened and closed at the same phase):
+what `bootRestartG.lensA_storeR` takes as Lean facts (`hHf`, `hX2`'s inputs). -/
+theorem walStoreR_closedFacts (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Timeless (X w)]
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) [Timeless tok] (o : WalRPh) (md : WalMeta)
+    (c : StorContents) (H : List StorContents) (m : Nat) (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false)
+    (E : CoPset) (hE : (↑walStoreN : CoPset) ⊆ E) :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+      walRW γw γk γhw γhw2 o ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
+    |={E}=> walRW γw γk γhw γhw2 o ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      ⌜∃ (d : WalDur) (σ0 : StorContents), walFilesFactsC o.ic.1 o.ic.2 σ0 o.Hs d ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧
+        m = o.Hs.length ∧ c :: H = walReadsOf o.Hs⌝ := by
+  iintro ⟨Hst, Hw, Hnc⟩
+  ihave #Hl := walStoreR_lent a X γw γk γhw γhw2 γnm γds tok $$ Hst
+  iunfold srvFilesLent at Hl
+  imod Hl $$ %E %o %hE Hw Hnc with ⟨Hnc, HR, HP, Hback⟩
+  iunfold walClosedRowsX at HR
+  icases HR with ⟨HK, HX⟩
+  icases walClosedRows_facts a o md c H m ho hdr $$ HK with ⟨HK, %hf⟩
+  imod Hback $$ %o %(show o ≤ o from trivial) [HK HX] HP with Hw
+  · iunfold walClosedRowsX; iframe HK HX
+  imodintro
+  iframe Hw Hnc
+  ipureintro; exact hf
 
 /-- (S0 reshape R3) **A lens with a frame beside the witness**: the witness `Wt o ∗ F` (`F` carried through
 untouched). -/
@@ -1870,6 +1947,23 @@ theorem walPendDrop_none_of_restartHist {Hs : WalHist} (hnd : walRestartHist Hs 
     have := congrArg List.length hnd
     simp at this
   · rfl
+
+/-- (4(b) G4) **A history needing no drop leaves the abstract state's drop unchanged** (case (A)'s settle at catch-up's
+history, `walRestartPostRA_settle`'s `ho'`; case (B)'s `o.closedAt`). -/
+theorem walNeedsDrop_false_of_restartHist {Hs : WalHist} (hnd : walRestartHist Hs = Hs) : walNeedsDrop Hs = false := by
+  unfold walRestartHist at hnd
+  cases hb : walNeedsDrop Hs
+  · rfl
+  · simp only [hb, ↓reduceIte] at hnd
+    have := congrArg List.length hnd
+    simp at this
+
+theorem walAbsDrop_of_restartHist {Hs : WalHist} (hnd : walRestartHist Hs = Hs) (w : WalAbs) :
+    walAbsDrop Hs w = w := by
+  have hb := walNeedsDrop_false_of_restartHist hnd
+  cases w with
+  | none => rfl
+  | made md H m => simp only [walAbsDrop, hb, Bool.false_eq_true, ↓reduceIte]
 
 /-- (4(b) A3, run 14; catch-up's reopen, `lensA_storeR`'s `reopenK`) **The reopen's rows hold the WAL**
 (`walRowUnl`, the twin of `walClosedRows_unlF`): at a closed undropped phase `o`, the open arm's body at `h`

@@ -246,6 +246,32 @@ theorem pureMeta_open_eq (m0 : MetaCI) (E : CoPset) :
   imodintro
   itrivial
 
+/-- (4(b) G2) **`ReadConsistentIndex` over the pure view at a pair with a non-zero index returns that pair**
+(`readCIAU` reads `m0` twice; the zero-index branch is refuted by `h0`): the catch-up kit's `CIf m := ⌜m = m0⌝`. -/
+theorem pureMeta_readCIAU_eq (m0 : MetaCI) (h0 : m0.1 ≠ W64 0) (E : CoPset) :
+    ⊢ readCIAU (GF := GF) E (pureMeta m0) (fun m => iprop(□ ⌜m = m0⌝)) := by
+  unfold readCIAU readAU
+  iapply fupd_mask_intro (show E ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)
+  iintro Hcl
+  iexists m0
+  isplitr
+  · ipureintro; rfl
+  iintro -
+  imod Hcl with -
+  imodintro
+  simp only [h0, ↓reduceIte]
+  iapply fupd_mask_intro (show E ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)
+  iintro Hcl
+  iexists m0
+  isplitr
+  · ipureintro; rfl
+  iintro -
+  imod Hcl with -
+  imodintro
+  imodintro
+  ipureintro
+  rfl
+
 /-- **The pure view's opener, as `schema.Validate.spec` takes it** (`metaViewOpen`). -/
 theorem pureMeta_viewOpen (m0 : MetaCI) (E : CoPset) :
     ⊢ metaViewOpen (GF := GF) E (pureMeta m0) := by
