@@ -40,7 +40,7 @@ axiom WithRequireLeader.wp_proof 2731446324167266627
 axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 11372611372499799535
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 13582928746515970523
 axiom etcd_dist.RequestProgress_dist.wp_proof 12909341953219779221
 axiom etcd_dist.Watch_dist.wp_proof 15640044175741269383
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17095351853888860387

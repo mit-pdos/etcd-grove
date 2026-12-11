@@ -35,7 +35,7 @@ axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom bootstrap.wp_proofOne 4058420383908258286
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.Serve_dist.wp_proof 11192159303760811781
+axiom etcd_dist.Serve_dist.wp_proof 867750766344241689
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
