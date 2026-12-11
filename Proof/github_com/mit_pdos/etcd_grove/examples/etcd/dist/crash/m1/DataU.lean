@@ -27,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Spec.os.Remove
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
 
 @[expose] public section
 
@@ -538,10 +539,13 @@ def dataCodePreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Dat
 
 /-- **Code's side after the backend's open** (C: `bootstrapBackend` returns `isDataStoreO` beside `backendU`, which
 holds the open's pieces and the stage's other half): the backend file's one-shot shot at the open's inode and code's
-half of `Finalize`'s stage `b` (`false` until `Finalize` takes the backend's rows into `finU`). -/
-def dataCodePostU (g : DataGU) : IProp GF :=
+half of `Finalize`'s stage `b` (`false` until `Finalize` takes the backend's rows into `finU`), and (B, the data helper's
+decision 2026-12-11) the snapshot directory's open handle, code's copy of `dataSnapInvCU`'s (`snapDirOpen` included,
+which the registry's `snapHandleU` lacks), for `dataU.serverRows.law`. Code's half of the removal counter moved into
+the open backend's rows (`backendRowsU`, A) at the open. -/
+def dataCodePostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(∃ (i0 : Ino) (b : Bool), dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half b ∗
-    monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
 
 /-- **The store's invariant and handles at `g`** (persistent; `Robust.isDataStore` at the crashed-side token
 `g.γpre`, `PreDU`'s: the handover cell holds it until the crash, which spends it closing the invariant), and the request-id prefix's
@@ -585,7 +589,7 @@ theorem isDataStoreUM_U (c : DataNU) (img : w64 → backend.Data → IProp GF) (
 
 /-- **`isDataStoreO`** (`DataUI`, C): the store at `γd` after the backend's open. -/
 def isDataStoreO (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
-  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePostU g)
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePostU c img g)
 
 
 /-- **`dataInvU`** (`DataUI`): the store's persistent part, what the run keeps for a crash. -/
@@ -738,16 +742,22 @@ backend's rows `bootBackendRows` with the open's output `openOutM` in the path r
 * `true`, after it (`bootstrappedCluster.Finalize.spec`'s post, `bootstrap.go:584-599`): the membership buckets
   created (`bootGo.withMemBkts D`, `MustCreateBackendBuckets`, `schema/membership.go:171-178`), the tracked buckets
   idle (`bootNewPostIn`), the members buckets' claim tokens, and the backend `be` the cluster is tied to
-  (`SetBackend`, `:588`). -/
+  (`SetBackend`, `:588`).
+At both stages (the data helper's decisions (A), (C), D30, 2026-12-11, for `dataU.serverRows.law`): code's share of the
+backend path's claim (`bPathQ` at `srvRowShare`, beside the open's output), code's half of the snapshot removal counter's
+authority at 0 (the body holds the other, `dataRestU`), and code's share of the data and member directories with the
+spine (`dataHalfKA`, route (A)): what `bootstrapBackend` moves out of code's pre-open side, and the server takes. -/
 def backendRowsU (p : BackendPU GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (g : DataGU) (bkl : Loc)
     (i0 : Ino) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
       (Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows p.cfg bk γA cil d p.cl (Lk := Lk)
-      (Hp := storage.openOutM (config.backendPathOf p.cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (Hp := iprop(storage.openOutM (config.backendPathOf p.cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.cfg.UnsafeNoFsync'
-        (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g)) ∗
+        (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
+        ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf p.cfg.DataDir') srvRowShare J)) ∗
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ dataHalfKA p.cfg.DataDir' ∗
     (if fin then
       iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
