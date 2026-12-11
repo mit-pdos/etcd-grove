@@ -120,6 +120,22 @@ birth, `raft.go:251-276` with raft's `bootstrap.go:77`; the node's crash token f
 def memberRaftU (cl : Cluster) (id : w64) : IProp GF :=
   iprop(raftState cl id RaftState.init ∗ ∃ x, nodeCrashTok cl id x)
 
+/-- **A receipt that snapshot `j` is available** (I-S: the WAL's newest valid snapshot, and every snapshot a written
+prefix names, has its `.snap.db` or the backend at or past it; `wal.Create` writes the index-0 snapshot record,
+`server/storage/wal/wal.go:181`). Persistent; minted into the member invariant's receipt authority `γa`. -/
+def snapAvailR (γa : GName) (j : Nat) : IProp GF := ghostMapElem γa j DFrac.discard ()
+
+instance snapAvailR_persistent (γa : GName) (j : Nat) : Persistent (snapAvailR (GF := GF) γa j) := by
+  unfold snapAvailR; infer_instance
+
+/-- A receipt refutes the empty receipt authority (arm `U`'s, before `Create`'s commit mints the index-0 receipt). -/
+theorem snapAvailR_empty (γa : GName) (j : Nat) :
+    ⊢ snapAvailR (GF := GF) γa j -∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) -∗ False := by
+  iintro Hr Ha
+  iunfold snapAvailR at Hr
+  ihave %h := ghost_map_lookup $$ Ha Hr
+  simp at h
+
 /-- **The member invariant before the WAL's birth** (I-F, design §2 "I-F, revised"; bootstrap.go:52-158: the
 fresh path's `Exist`, `Unsaved`, `removeBackendDurably`, `Discard`, `Create`). Two arms and the crashed side:
 * `U` (before `Create`'s commit): `walAbsU ½ w`, `dataAbsU ¼ d`, `⌜IF w d⌝`, the snapshot receipts' authority at `∅`
@@ -127,22 +143,23 @@ fresh path's `Exist`, `Unsaved`, `removeBackendDurably`, `Discard`, `Create`). T
 * `R` (from `Create`'s commit on: the born/run arm's shape, `memberInvB`, K2-restart's (S2-b)): no `walAbsU` (its halves
   go to the code at `Create`'s commit, for the WAL's live representation, design §3), `dataAbsU ½ d` (the code's
   quarter deposited), `⌜IFc d⌝`, the code's token `γc` (deposited with it); the snapshot receipts' authority `A`
-  with every receipt available (I-S, K2-restart's amendment: the crash law needs "the WAL's newest valid snapshot is
+  with its receipts (`snapAvailR γa k` for every `k ∈ A`, so a receipt can be re-issued), every one available (I-S, K2-restart's amendment: the crash law needs "the WAL's newest valid snapshot is
   available" and the arm cannot read `w`; `SnapAvail` is K1's); raft's part, or `RH` once raft's state is handed to
   raft's durable invariant at `StartNode` (I-R, `raft.go`/`node.go` StartNode; a restart enters arm `R` with `RH`);
 * crashed: `crashed ∗ token γt` (the crash handler holds `token γt` and takes the arm out, one later credit).
 `IF` and `IFc` are K1's relations. -/
-def memberInvU (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop) (SnapAvail : DataAbs → w64 → Prop)
+def memberInvU (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop) (SnapAvail : DataAbs → Nat → Prop)
     (RH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) : IProp GF :=
   inv memberUN iprop(
     (∃ (w : WalAbs) (d : DataAbs), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ ⌜IF w d⌝ ∗
-      ghostMapAuth γa 1 (∅ : GMap w64 Unit) ∗ memberRaftU cl id) ∨
-    (∃ (d : DataAbs) (A : GMap w64 Unit), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
+      ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ memberRaftU cl id) ∨
+    (∃ (d : DataAbs) (A : GMap Nat Unit), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
+      □ (∀ k, ⌜A.lookup k = some ()⌝ → snapAvailR γa k) ∗
       ⌜IFc d ∧ ∀ j, A.lookup j = some () → SnapAvail d j⌝ ∗ token (GF := GF) γc ∗ (memberRaftU cl id ∨ RH)) ∨
     (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γt))
 
 instance memberInvU_persistent (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop)
-    (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) :
+    (SnapAvail : DataAbs → Nat → Prop) (RH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) :
     Persistent (memberInvU (GF := GF) IF IFc SnapAvail RH cl id γw γd γc γt γa) := by
   unfold memberInvU; infer_instance
 
@@ -176,6 +193,13 @@ durable"; `Discard` after `removeBackendDurably`, `bootstrap.go:91-96`): `IF .no
 abbrev IF_discard.law (IF : WalAbs → DataAbs → Prop) : Prop :=
   IF .none DataAbs.empty
 
+/-- (K1) **The index-0 snapshot is available once a backend exists** (I-S; `wal.Create` writes
+`SaveSnapshot(walpb.Snapshot{Index: 0, Term: 0})`, `server/storage/wal/wal.go:181`, so the created WAL's newest valid
+snapshot is index 0; the backend `bootstrapBackend` opened before it, `bootstrap.go:103`, is at or past it):
+`IF w d → d.db ≠ none → SnapAvail d 0`. -/
+abbrev IF_snap0.law (IF : WalAbs → DataAbs → Prop) (SnapAvail : DataAbs → Nat → Prop) : Prop :=
+  ∀ w d, IF w d → d.db ≠ none → SnapAvail d 0
+
 end laws
 
 /-! ## The nested updates -/
@@ -190,15 +214,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 refutes the crashed side; the code's token refutes arm `R`) it opens `memberInvU` at arm `U` and hands out the
 invariant's `walAbsU ½ w`, whatever `w` (the store refutes any but `none`, Task 1). At the commit it takes back
 `walAbsU ½ (made md [] 0)`, which goes to the code (for the WAL's live representation, design §3), and closes at arm
-`R` with the code's quarter and token deposited (`IF_create.law`). An abort closes arm `U` as it was. -/
+`R` with the code's quarter and token deposited (`IF_create.law`), minting the receipt of the created WAL's index-0
+snapshot (`wal.go:181`; `IF_snap0.law`, at the code's pin `dq`, whose backend exists: `bootstrapBackend` ran,
+`dq = openStep _`), which it also returns (it refutes arm `U` from then on, `snapAvailR_empty`). An abort closes arm
+`U` as it was. -/
 theorem memberU_createUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop) (hcr : IF_create.law IF IFc)
-    (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF)
-    (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (md : WalMeta) (dq : DataAbs) (M : CoPset)
-    (hN : (↑memberUN : CoPset) ⊆ M) :
+    (SnapAvail : DataAbs → Nat → Prop) (hs0 : IF_snap0.law IF SnapAvail) (RH : IProp GF)
+    (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (md : WalMeta) (dq : DataAbs) (hdb : dq.db ≠ none)
+    (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
     ⊢ memberInvU (GF := GF) IF IFc SnapAvail RH cl id γw γd γc γt γa -∗ bootPreU γd γc dq -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun w : WalAbs => walAbsU (GF := GF) γw (1 : Qp).half w)
         (fun _ (_ : Unit) => walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0))
-        (fun _ _ => walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0)) M := by
+        (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) ∗ snapAvailR γa 0)) M := by
   iintro #Hmi Hp
   iapply Fs.osAUncX_coiter (L := hG.goose_localGS) _ _ _ iprop(bootPreU (GF := GF) γd γc dq) M $$ [] Hp
   iintro !> Hp
@@ -208,7 +235,7 @@ theorem memberU_createUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → 
   icases Hp with ⟨Hq, Htk⟩
   unfold memberInvU
   imod inv_acc hN $$ Hmi with ⟨Hi, Hclose⟩
-  icases Hi with (⟨%w, %d, Hw, Hd, Hf, Ha, Hr⟩ | ⟨%d, %A, -, -, -, Htk', -⟩ | ⟨Hcr, -⟩)
+  icases Hi with (⟨%w, %d, Hw, Hd, Hf, Ha, Hr⟩ | ⟨%d, %A, -, -, -, -, Htk', -⟩ | ⟨Hcr, -⟩)
   rotate_left
   · imod Htk'
     iexfalso; iapply token_exclusive $$ Htk Htk'
@@ -233,20 +260,30 @@ theorem memberU_createUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → 
     · iunfold bootPreU; iframe Hq Htk
     iexact Hp
   · iintro %_ Hw
+    imod ghost_map_insert_persist (GF := GF) (γ := γa) (0 : Nat) () (by simp) $$ Ha with ⟨Ha, #H0⟩
     imod Hmc with -
     imod Hclose $$ [Hd Hq Htk Ha Hr] with -
-    · inext; iright; ileft; iexists d, ∅
+    · inext; iright; ileft; iexists d, ((∅ : GMap Nat Unit).insert 0 ())
       iframe Htk Ha
       isplitl [Hd Hq]
       · iapply (dataAbsU_half_quarters γd d).2; iframe Hd Hq
+      isplitr
+      · imodintro
+        iintro %k %hk
+        have hk0 : k = 0 := by simpa using hk
+        subst hk0
+        iunfold snapAvailR; iexact H0
       isplitr [Hr]
       · ipureintro
         refine ⟨hcr w d hf, ?_⟩
         intro j hj
-        simp at hj
+        have hj0 : j = 0 := by simpa using hj
+        subst hj0
+        exact hs0 w d hf hdb
       ileft; iexact Hr
     imodintro
-    iexact Hw
+    iframe Hw
+    iunfold snapAvailR; iexact H0
 
 /-- **A data store update served from the member invariant** (I-F; S2: the data directory's abstract state moves only
 at the boot thread's calls). At `removeBackendDurably`'s commit (the directory fsync, `bootstrap.go:314`;
@@ -255,7 +292,7 @@ data update `d ↦ f d` before `Create`'s commit that keeps I-F at the pinned `d
 client's update hands out `dataAbsU ½ d0`: the code's quarter, pinned at `d0`, with the invariant's (they agree).
 The commit splits `dataAbsU ½ (f d0)` back, closes arm `U` at `f d0` and returns the code's quarter at `f d0`. -/
 theorem memberU_dataUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop)
-    (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF)
+    (SnapAvail : DataAbs → Nat → Prop) (RH : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DataAbs) (f : DataAbs → DataAbs) (hf : ∀ w, IF w d0 → IF w (f d0))
     (M : CoPset)
     (hN : (↑memberUN : CoPset) ⊆ M) :
@@ -272,7 +309,7 @@ theorem memberU_dataUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Pr
   icases Hp with ⟨Hq, Htk⟩
   unfold memberInvU
   imod inv_acc hN $$ Hmi with ⟨Hi, Hclose⟩
-  icases Hi with (⟨%w, %d, Hw, Hd, Hf, Ha, Hr⟩ | ⟨%d, %A, -, -, -, Htk', -⟩ | ⟨Hcr, -⟩)
+  icases Hi with (⟨%w, %d, Hw, Hd, Hf, Ha, Hr⟩ | ⟨%d, %A, -, -, -, -, Htk', -⟩ | ⟨Hcr, -⟩)
   rotate_left
   · imod Htk'
     iexfalso; iapply token_exclusive $$ Htk Htk'
@@ -312,7 +349,7 @@ theorem memberU_dataUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Pr
 /-- **`removeBackendDurably`'s update** (I-F; `bootstrap.go:302-320`, committed at the directory fsync `:314`):
 `memberU_dataUpd` at `DataAbs.empty` (`IF_empty.law`). -/
 theorem memberU_removeUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop) (hem : IF_empty.law IF)
-    (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF)
+    (SnapAvail : DataAbs → Nat → Prop) (RH : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DataAbs) (M : CoPset)
     (hN : (↑memberUN : CoPset) ⊆ M) :
     ⊢ memberInvU (GF := GF) IF IFc SnapAvail RH cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
@@ -326,7 +363,7 @@ theorem memberU_removeUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → 
 after `removeBackendDurably` succeeded", `bootstrap.go:91-96`), so the commit closes arm `U` at `none`
 (`IF_discard.law`). Without that quarter the obligation `IF .none d` would be on a `d` the client knows nothing of. -/
 theorem memberU_discardUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop) (hdi : IF_discard.law IF)
-    (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF)
+    (SnapAvail : DataAbs → Nat → Prop) (RH : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
     ⊢ memberInvU (GF := GF) IF IFc SnapAvail RH cl id γw γd γc γt γa -∗ bootPreU γd γc DataAbs.empty -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun w : WalAbs => walAbsU (GF := GF) γw (1 : Qp).half w)
@@ -341,7 +378,7 @@ theorem memberU_discardUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs →
   icases Hp with ⟨Hq, Htk⟩
   unfold memberInvU
   imod inv_acc hN $$ Hmi with ⟨Hi, Hclose⟩
-  icases Hi with (⟨%w, %d, Hw, Hd, Hf, Ha, Hr⟩ | ⟨%d, %A, -, -, -, Htk', -⟩ | ⟨Hcr, -⟩)
+  icases Hi with (⟨%w, %d, Hw, Hd, Hf, Ha, Hr⟩ | ⟨%d, %A, -, -, -, -, Htk', -⟩ | ⟨Hcr, -⟩)
   rotate_left
   · imod Htk'
     iexfalso; iapply token_exclusive $$ Htk Htk'

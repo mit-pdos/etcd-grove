@@ -112,19 +112,23 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
 after `:269`): the code's share deposited into arm `R` (`IF_create.law`), the code getting the WAL's handle and
 `walAbsU ½ (made md [] 0)`. -/
 theorem walCreate_member (W : WalUI GF) (hS : walU.Create.spec W) (hcr : IF_create.law IF IFc)
-    (hM : (↑memberUN : CoPset) ⊆ W.M) (lg : Loc) (dir : GoString) (mp : GoSlice) (mid cid : w64) (d0 : DataAbs) :
+    (hs0 : IF_snap0.law IF SnapAvail)
+    (hM : (↑memberUN : CoPset) ⊆ W.M) (lg : Loc) (dir : GoString) (mp : GoSlice) (mid cid : w64) (d0 : DataAbs)
+    (hdb : d0.db ≠ none) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         mp ↦*□ walMetaEnc mid cid ∗ W.isWalStoreU γw ∗ memberInvU IF IFc SnapAvail RH cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
     {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
         ⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗
-          walAbsU γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) }} := by
+          walAbsU γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0 }} := by
   iintro %Φ ⟨#Hpkg, #Hz, #Hmp, Hs, #Hmi, Hb⟩ HΦ
   iapply (hS lg dir mp mid cid γw
-    (fun _ _ => walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0))) $$ [Hs Hb]
+    (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0)))
+    $$ [Hs Hb]
   · iframe Hpkg Hz Hmp Hs
-    iapply memberU_createUpd IF IFc hcr SnapAvail RH cl id γw γd γc γt γa (walMetaEnc mid cid) d0 W.M hM $$ Hmi Hb
+    iapply memberU_createUpd IF IFc hcr SnapAvail hs0 RH cl id γw γd γc γt γa (walMetaEnc mid cid) d0 hdb W.M hM
+      $$ Hmi Hb
   · inext
     iintro %h %err ⟨%he, Hh, %w, Hw⟩
     iapply HΦ
