@@ -32932,3 +32932,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   other); split at `dataPostRun`/the birth/`ropen m → run true`, joined and moved to `m` at `dataLive_dur`; the body
   keeps `dataLive n` whole (the retirement is its own). The law and the server rows as amended.
 - **Decision:** posted (#92 7617365909, addendum 7617378841); E OK (#92 7617400540); applied by btfs3, 2026-12-11.
+
+### 2026-12-11 #92 P15 (b) (C): `dataFloorDur.law` needs a later credit at `run true`
+- **Spec:** `dataFloorDur.law` (`robust/DataFloorDurLaw.lean`) and the server's supply `srvRmSup` (SnapRmSup.lean, (A)/(D)).
+- **Defect:** at `run true` the law raises the payload's half of the open's tie `γdt` (the body's floor is the same
+  variable as its half) and needs the payload's `KBc` for KBout; both are inside the open's commit invariant, which the
+  body reaches only through its pin and the handle registry `inv dataHN`, whose content (the handles' invariants) is
+  not timeless: reading it costs a later credit (`dataHB_bk`'s `£ 1`). The approved law takes none; the body's only
+  credit (`dataBkOpen`'s) stays in the body. A spec/proof gap, not an etcd bug. At `live j true` the payload is local.
+- **Evidence:** `robust/DataFloorDur.lean` proves the law with `£ 1 -∗` (both phases, no sorry; btfs3 e19a1ae825);
+  the consumer's credit: on rmopt's e5a75f9223, `wp_auto_lc 1` before `CreateSnapshot` (EtcdServer__snapshot.lean:366)
+  gives `£ 1` with an `|NC={⊤}=>` at that point (targeted build green); none is left right after Commit's `wp_apply`.
+- **Change:** (a) the law gains `£ 1 -∗` first; (b) `srvRmSup := □ (srvKVSyncedAt E ai -∗ £ 1 -∗ Rt -∗ |NC={⊤}=> …)`;
+  (c) `rmOpt_of_floor` passes it on; (d) `snapshot.wp_proof` runs the supply before `CreateSnapshot` with `wp_auto_lc 1`
+  (spec unchanged).
+- **Decision:** posted (#92 7618352225); awaiting E's ack.
