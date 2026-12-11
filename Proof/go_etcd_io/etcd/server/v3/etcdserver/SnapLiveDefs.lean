@@ -65,8 +65,8 @@ at `run true` at `(J, i0)` (what `dataLive_ren` opens); the take's ticket `dataT
 `dataRmG`: what `dataLiveTake` takes and `storage.Release` removes under); the client's step and sync laws (what
 `dataLive_open` takes for the new open). -/
 def srvLiveTk (dd : GoString) (S : SrvData GF) (c0 : Nat) (i0 J : Fs.Ino) (ai : w64) : IProp GF :=
-  iprop(⌜S.c.dd = dd ∧ RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
-    osRoots (L := hG.goose_localGS) S.c.R ∗
+  iprop(⌜S.c.dd = dd ∧ Fs.RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
+    Fs.osRoots (L := hG.goose_localGS) S.c.R ∗
     (∃ d : DataAbs, ghostVar S.g.γa (1 : Qp).half d) ∗ dataView S.g (.run true, J, i0) ∗
     (∃ x0 : Nat, dataTakeFree S.g x0 ∗ ⌜x0 ≤ max c0 (uint.nat ai)⌝) ∗
     snapDirInvH (config.snapDirOf dd) S.c.γd (dataImgG S.c S.cl S.g) (dataRmG S.c S.g) ∗
@@ -77,8 +77,8 @@ ticket): the ticket in flight at the ceiling `x0` below `j`, the live mark, code
 `<j>.snap.db` in the directory `js` naming the inode `isrc` (the file lent to the store), the image's entry in the
 store's registry at its data `D` (`dataImgG`: `γs`'s fragment and the client's image certificate). -/
 def srvLiveTaken (dd : GoString) (S : SrvData GF) (i0 J : Fs.Ino) (j : w64) (D : backend.Data) : IProp GF :=
-  iprop(⌜S.c.dd = dd ∧ RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
-    osRoots (L := hG.goose_localGS) S.c.R ∗
+  iprop(⌜S.c.dd = dd ∧ Fs.RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
+    Fs.osRoots (L := hG.goose_localGS) S.c.R ∗
     (∃ d : DataAbs, ghostVar S.g.γa (1 : Qp).half d) ∗ dataView S.g (.run true, J, i0) ∗
     (∃ x0 : Nat, dataTakeLive S.g x0 j ∗ ⌜x0 < uint.nat j⌝) ∗ dataLMark S.g j ∗
     (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf dd) j) (1 : Qp).half js
