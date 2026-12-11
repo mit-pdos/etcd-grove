@@ -63,6 +63,13 @@ cluster version), the key-value store with its compaction revisions (`mvcc.New`,
 and alarms. `Data`'s `kv`/`conf` are those, once B1 and the membership row instantiate `KV`/`Conf`; the term needs a
 field (`ci` alone loses it). Not read back by the server's restart: the meta bucket's `ConfState`
 (`UnsafeConfStateFromBackend`, read only by `etcdutl`), which (b) above lets differ by one.
+Coordinator's rulings (2026-12-11): **the term is ignored on purpose**: no decision reads it (apply compares the index
+only; its other readers, `verify` under `ETCD_VERIFY` and the storage-version detection without a `storageVersion`
+key, `schema/schema.go:92-107`, are outside the deployment), so `Data` has no field for it (its docstring says so).
+**The membership is kept**: `Conf` is the three buckets `cl.Recover` reads (`skel/MemConf.lean`, `memConfOf`), and
+the membership after a prefix is those buckets of the server's log-derived `restModel` (`memConfAt`); they are exact
+at `ci` (every membership write is a `LockInsideApply` session, which moves `ci`), so (b) concerns only the meta
+`ConfState`. K1's `confAt` is still documented as raft's ConfState: ledger, "K1's `Data` drops ...", finding (2).
 
 ### I-L, restated per session
 

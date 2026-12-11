@@ -42,7 +42,26 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `dataOf` fills it from the meta bucket's term key), or a note that K1 deliberately ignores it because no restart
   decision reads it. Not applied: `Data` and the `Params` fields are outside raftcrash's edit (coordinator, 2026-12-11:
   "`RS` structure and `walOk` only"), and `KV` is kveq's.
-- **Decision.** Pending (coordinator).
+- **Decision.** Coordinator, 2026-12-11: (1) **ci's term: ignored on purpose**, the reason in `Data`'s docstring
+  (`Model/Base.lean`) and design §2 (no decision reads it; its other readers, `verify` under `ETCD_VERIFY` and the
+  storage-version detection without a `storageVersion` key, are outside the deployment); closed. (2) **Membership
+  kept**: `Conf` is what `cl.Recover` reads back, the `members`, `members_removed` and `cluster` buckets
+  (`skel/MemConf.lean`: `MemConf`, the reader `memConfOf`, kveq's `dataOfR`'s `confOf`; `memConfAt boot A` the
+  buckets of the server's log-derived `restModel` at `A`), not `Unit` and not the meta `ConfState`. (3) KV: kveq's B1,
+  done on `kveq/2026-12-11`.
+- **Finding (2), K1's `confAt` against `cl.Recover`.** `Params.confAt`'s docstring says raft's ConfState
+  (`SetConfState`, `server.go:2068`) and `Img` allows it at `ci` or `ci+1`. That is not what `cl.Recover` rebuilds:
+  (i) the buckets hold member records (peer and client URLs, names, learner flags), the removed set, the cluster
+  version and the downgrade record, of which a ConfState has only the ids; (ii) inside the bootstrap batch the
+  `members` bucket holds the first `i` boot members while raft's ConfState is the whole boot configuration at every
+  index (`confRowW`'s third arm, F12); (iii) every membership write takes `LockInsideApply`
+  (`schema/membership.go:57-60` and its siblings), whose post-lock hook moves `ci` in the same session, so the buckets
+  are exact at `ci`: the `ci+1` arm is the meta `ConfState`'s (`hooks.go:45-61`), not theirs; (iv) `restModel` stores no
+  `DowngradeInfoSet` (Go does, in `cluster`), so `memConfAt` agrees with Go only under the workload premise
+  `clusterVerLogOk` (`InvRest.lean`). **Proposed**: `Params.confAt`'s docstring says "the membership `cl.Recover`
+  reads back after the prefix" and the realization instantiates it by `memConfAt boot`; `Img`'s conf row may then drop
+  its `ci+1` arm (optional: it only weakens `Img`). Both are in `Params`/`Img` (`Model/Base.lean`), not raftcrash's to
+  edit: pending the coordinator.
 
 ## 2026-12-11: the skeleton's `diskI`/`RecRel` (K2, B11) -- an image's raft records are not pinned to the WAL's read-back
 
