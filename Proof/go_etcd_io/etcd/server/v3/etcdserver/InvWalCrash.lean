@@ -552,6 +552,107 @@ def walSlotK (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) : IPro
     (∃ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md ∗
       ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ∗ walReadsCommitted cl 0 Hs))
 
+/-- (C11) **A read `σ` is committed in `l`** (`walReadsCommitted`'s pure part): its commit within `l` and at or above
+its base, and its entries from the base to the commit `l`'s. -/
+def ReadCmt (σ : StorContents) (l : List LogEntry) : Prop :=
+  σ.b ≤ σ.commit ∧ σ.commit ≤ l.length ∧
+    ∀ i, σ.b < i → i ≤ σ.commit → (σ.ents[i - σ.b - 1]?).map LogEntry.ofEntryM = l[i - 1]?
+
+/-- (C11) **A `SaveSnap` at or below the commit keeps a read committed** in the same log. -/
+theorem ReadCmt.saveSnap {τ : StorContents} {l : List LogEntry} (m : SnapshotMetadataM)
+    (hm : uint.nat m.Index' ≤ τ.commit) (h : ReadCmt τ l) : ReadCmt (walSaveSnap τ m) l := by
+  obtain ⟨h1, h2, h3⟩ := h
+  unfold walSaveSnap
+  split
+  · exact ⟨h1, h2, h3⟩
+  · next hlt =>
+    simp only [StorContents.b, StorContents.commit] at hlt hm h1 h2 h3 ⊢
+    refine ⟨by omega, h2, fun i hi hic => ?_⟩
+    rw [if_pos hm, List.getElem?_drop, ← h3 i (by omega) hic]
+    congr 2; omega
+
+/-- (C11) **The durable state's records are committed** where raft's durable state is (`durCommitted`'s pure part,
+the records within it by `StorageHoldsHF`). -/
+theorem ReadCmt.of_holds {S : RaftState} {σ : StorContents} {fp : List EntryM} (h : StorageHoldsHF S σ)
+    (hf : FullOk S.base fp) (hc : uint.nat S.commit ≤ (fp ++ S.ents).length) :
+    ReadCmt σ (strip ((fp ++ S.ents).take (uint.nat S.commit))) := by
+  obtain ⟨h1, -, h3, -, -, h6, h7, -, -⟩ := h
+  have hfl := hf.1
+  refine ⟨h6, by simp [strip]; omega, fun i hi hic => ?_⟩
+  have hb : uint.nat S.base.index' ≤ σ.b := by simp only [StorContents.b]; word
+  rw [h3]
+  simp only [strip, List.getElem?_map, List.getElem?_take, RaftState.entsFrom, List.getElem?_drop]
+  rw [if_pos (by omega), List.getElem?_append_right (by simp only [StorContents.b] at hb hi; omega)]
+  congr 2
+  simp only [StorContents.b] at hb hi ⊢
+  omega
+
+instance walReadsCommitted_timeless (cl : Cluster) (k : Nat) (Hs : WalHist) :
+    Timeless (walReadsCommitted (GF := GF) cl k Hs) := by
+  unfold walReadsCommitted; infer_instance
+
+instance walSlotK_timeless (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
+    Timeless (walSlotK (GF := GF) cl νk Hs n) := by
+  unfold walSlotK walHandedK; infer_instance
+
+open Iris.ProofMode in
+/-- (C11) **The last read of `Hs` is committed** (`walReadsCommitted` at `j = |Hs|`). -/
+theorem walReadsCommitted_last (cl : Cluster) (k : Nat) (Hs : WalHist) (hk : k ≤ Hs.length) (σ : StorContents)
+    (hr : walRead Hs = some σ) :
+    walReadsCommitted (GF := GF) cl k Hs ⊢ ∃ l, isCommittedLogLb cl l ∗ ⌜ReadCmt σ l⌝ := by
+  iintro #H
+  iunfold walReadsCommitted at H
+  iapply H
+  ipureintro
+  exact ⟨hk, Nat.le_refl _, by rw [List.take_length]; exact hr⟩
+
+open Iris.ProofMode in
+/-- (C11) **A record appended: the reads stay committed**, given the new read's. -/
+theorem walReadsCommitted_snoc (cl : Cluster) (k : Nat) (Hs : WalHist) (o : WalOp) :
+    ⊢ walReadsCommitted (GF := GF) cl k Hs -∗
+      (□ ∀ σ, ⌜walRead (Hs ++ [o]) = some σ⌝ -∗ ∃ l, isCommittedLogLb cl l ∗ ⌜ReadCmt σ l⌝) -∗
+      walReadsCommitted cl k (Hs ++ [o]) := by
+  iintro #H #Hn
+  iunfold walReadsCommitted at H
+  iunfold walReadsCommitted
+  imodintro
+  iintro %j %σ %hj
+  obtain ⟨hkj, hjl, hr⟩ := hj
+  by_cases hle : j ≤ Hs.length
+  · rw [List.take_append_of_le_length hle] at hr
+    iapply H; ipureintro; exact ⟨hkj, hle, hr⟩
+  · rw [List.take_of_length_le (by simp at hjl ⊢; omega)] at hr
+    iapply Hn; ipureintro; exact hr
+
+open Iris.ProofMode in
+/-- (C11) **A record appended that reads as `f` of the last read** (`f` keeping committed reads committed). -/
+theorem walReadsCommitted_snoc_map (cl : Cluster) (k : Nat) (Hs : WalHist) (o : WalOp) (hk : k ≤ Hs.length)
+    (f : StorContents → StorContents) (hf : ∀ σ, walRead (Hs ++ [o]) = some σ → ∃ τ, walRead Hs = some τ ∧ σ = f τ)
+    (hc : ∀ τ l, walRead Hs = some τ → ReadCmt τ l → ReadCmt (f τ) l) :
+    walReadsCommitted (GF := GF) cl k Hs ⊢ walReadsCommitted cl k (Hs ++ [o]) := by
+  iintro #H
+  iapply walReadsCommitted_snoc $$ H
+  imodintro
+  iintro %σ %hr
+  obtain ⟨τ, hτ, rfl⟩ := hf σ hr
+  ihave Hl := walReadsCommitted_last cl k Hs hk τ hτ $$ H
+  icases Hl with ⟨%l, Hl, %hl⟩
+  iexists l; iframe Hl; ipureintro; exact hc τ l hτ hl
+
+open Iris.ProofMode in
+/-- (C11) **The slot moved to a new history and synced bound**, the reads' committedness carried by `Hw`. -/
+theorem walSlotK_update (cl : Cluster) (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat) :
+    ⊢ walSlotK cl νk Hs n -∗ (walReadsCommitted cl 0 Hs -∗ walReadsCommitted cl 0 Hs') ==∗
+      walSlotK cl νk Hs' n' := by
+  iintro Hs Hw
+  iunfold walSlotK at Hs
+  iunfold walSlotK
+  icases Hs with (Hu | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
+  · imodintro; ileft; iexact Hu
+  · imod (ghostVar_update (Robust.walAbsOfHist md Hs' n') γw _) $$ Hg with Hg
+    ihave #Hr' := Hw $$ Hr
+    imodintro; iright; iexists γw, md; iframe Hh Hg Hr'
+
 /-- **The live body** (see the file header) at the WAL `h`: the crash-aware view `vk` (half; the
 other the loop's), the handed log's authority, the history `Hs` (`walHistH`) and the records `σ` it reads
 as (`HistReadsK`, the view's `ViewOk` and the certificate of `recsOf`), a synced lower bound `n`, the
