@@ -274,8 +274,9 @@ abbrev dataU.bootstrapSnapshot.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.serve
 /-- **`fileutil.TouchDirAll(cfg.Logger, cfg.DataDir)`** (I-F; `bootstrap.go:63`, `fileutil.go:36-84`): the data
 directory exists after it (it is probed, `IsDirWriteable`, and left empty); no abstract change of the data directory's
 state (`DA` names no file of the data directory itself). The store's handle is given back. Error arm (batch 3, F-D4-1): `TouchDirAll`'s errors come from `MkdirAll`,
-`syncDir` and `IsDirWriteable` (`fileutil.go:49-84`), and `bootstrap` returns them (`bootstrap.go:63-68`); the store's
-handle is given back on it too. -/
+`syncDir` and `IsDirWriteable` (`fileutil.go:49-84`), and `bootstrap` returns them (`bootstrap.go:63-68`); nothing
+comes back (data D3-10, lead 2026-12-11: a failed `IsDirWriteable` may leave `.touch` behind, so the store cannot
+hand back a handle that promises no `.touch`; the walk exits on the error and needs none). -/
 abbrev dataU.touchData.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γd : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
@@ -283,13 +284,14 @@ abbrev dataU.touchData.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.con
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
       (Val #cfg.DataDir'))
   {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ D.isDataStoreU γd) }}
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
 
 /-- **`fileutil.TouchDirAll(cfg.Logger, cfg.MemberDir())`** (I-F; `bootstrap.go:67`, `fileutil.go:36-84`): the member
 directory exists after it (made if absent, `MkdirAll` and the parent's fsync); no abstract change (`DA`'s backend,
 pending file and received images are below it and untouched). The store's handle is given back. Error arm (batch 3, F-D4-1): `TouchDirAll`'s errors come from `MkdirAll`,
-`syncDir` and `IsDirWriteable` (`fileutil.go:49-84`), and `bootstrap` returns them (`bootstrap.go:63-68`); the store's
-handle is given back on it too. -/
+`syncDir` and `IsDirWriteable` (`fileutil.go:49-84`), and `bootstrap` returns them (`bootstrap.go:63-68`); nothing
+comes back (data D3-10, lead 2026-12-11: a failed `IsDirWriteable` may leave `.touch` behind, so the store cannot
+hand back a handle that promises no `.touch`; the walk exits on the error and needs none). -/
 abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γd : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
@@ -297,7 +299,7 @@ abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.c
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUM γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ D.isDataStoreU γd) }}
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUM γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
 
 /-- **`c.Finalize(cfg, s)` at a first start, its data-store part** (I-B, I-F; `bootstrap.go:584-599`: `SetID`, then
 `SetBackend(NewMembershipBackend(…, s.backend.be))`, `:588`, whose `MustCreateBackendBuckets` commits the membership
