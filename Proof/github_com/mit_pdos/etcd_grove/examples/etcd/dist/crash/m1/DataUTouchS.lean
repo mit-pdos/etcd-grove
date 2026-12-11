@@ -561,10 +561,6 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → b
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
-      iunfold isDataStoreU; iexists g
-      isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreU; iframe Hfin Hct Hrm
-      ileft; iexists x'; iexact Hfx'
   · wp_apply (dataU.touchData_spine hT c img cfg hdd g γd) $$ [Hfs] as %err ⟨Her, Hfs'⟩
     · iframe Hz Hs Hfs
     iapply HΦ
@@ -578,10 +574,6 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → b
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
-      iunfold isDataStoreU; iexists g
-      isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreU; iframe Hfin Hct Hrm
-      iright; iexact Hfs'
 
 /-- **`dataU.touchMember.spec` at the realization `FDU`** (row D4; `bootstrap.go:67-68`): code's side in the first arm
 (`dataU.touchMember_first`: on success the row names `member`, `isDataStoreUM`) or the spine arm
@@ -613,10 +605,6 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 →
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
-      iunfold isDataStoreU; iexists g
-      isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreU; iframe Hfin Hct Hrm
-      ileft; iexists x'; iexact Hfx'
   · wp_apply (dataU.touchMember_spine hT c img cfg hdd g γd) $$ [Hfs] as %err ⟨Her, Hfs'⟩
     · iframe Hz Hs Hfs
     iapply HΦ
@@ -630,10 +618,6 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 →
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
-      iunfold isDataStoreU; iexists g
-      isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreU; iframe Hfin Hct Hrm
-      iright; iexact Hfs'
 
 end top
 
