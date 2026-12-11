@@ -3,7 +3,7 @@ upstream: none
 checked: 2026-11-04
 links:
   - etcd-io/etcd#17780 issue closed: related, not this bug (the same restore path: a crash during a compaction made the revision go back; fixed by reading the scheduled record for the current revision)
-blocks-proof: no
+blocks-proof: yes
 ---
 
 # mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1; its data can then diverge, and the corruption check alarms
