@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 17262419144879280991
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 4041375030438417184
-axiom EtcdServer.monitorClusterVersions.wp_proof 96884574259105213
-axiom EtcdServer.monitorStorageVersion.wp_proof 10787613355850790054
-axiom EtcdServer.rangeStream.wp_proof 5686974175590701000
+axiom EtcdServer.leaseTimeToLive.wp_proof 3226608591752482411
+axiom EtcdServer.monitorClusterVersions.wp_proof 17187383000670004382
+axiom EtcdServer.monitorStorageVersion.wp_proof 10905141995058194237
+axiom EtcdServer.rangeStream.wp_proof 4818891684949811824
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 5935360363120597731
 axiom Perennial.context.WithCancel.wp_proofValBg 15788235323919990298
@@ -97,16 +97,16 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 9541983036079144933
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 16068463909138843643
 axiom etcd_dist.RequestProgress_dist.wp_proof 13779056979056939446
-axiom etcd_dist.Serve_dist.wp_proof 11231396614089159018
+axiom etcd_dist.Serve_dist.wp_proof 18371187971379645471
 axiom etcd_dist.Watch_dist.wp_proof 206919671163744560
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17271006205296498576
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 7327212278094538430
 axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 612949059141012173
 axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 3759088314286901484
 axiom etcd_dist.authd.WatchOn_dist.wp_proof 816585057813369442
-axiom etcd_noRefusal 13560069340246825372
+axiom etcd_noRefusal 10400006282462655744
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.Sscanf.wp_proof 11889587505916394951
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
