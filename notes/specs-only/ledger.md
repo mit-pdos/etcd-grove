@@ -41969,6 +41969,27 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   walHandedU γw`; `walAreaRest`/`walAreaKeepU`; `walRestRep`; `walRestW`, the crash's single at-rest output; and
   `walLentAt`. Items 2-5 above are unchanged. M1's statement, axioms and `M1Left` fields are unchanged by
   construction; this is checked at the first build against `ax_m9`.
+- **Amendment 2 (2026-12-12, raftcrash lead 4; realization-side, no `ImgR`/K1/facade/skeleton statement moves):
+  the restart store's handed bit, its handle pin, and its keep facts.**
+  - **Defect (in `b00ee0c4cf9`'s `WalKeepR`, which has no users):** the closed arm required the handed bit `c =
+    none`, and the open arm tied it to the open WAL `h`. But `ImgR.Specs.walOpen` gives `R.WH L γw` (`WH =
+    walHandedU γw = ∃ v, (auxOf γw).2.2.1 ↦{¼} some v`) at the ghost open, before the code opens the WAL. The bit cannot
+    be `none` then, and it cannot be updated at the open: its quarter is inside `memberInvU`. So `walOpen` could not
+    be realized over `b00ee0c4cf9`'s store.
+  - **Change:**
+    1. The handed bit is fixed at allocation (`some (0, 0, [])`). Its quarter is `WH`, and the rest is dropped. In the
+       restart realization `WH` is inert: no crash law of arm `R` reads it (`walKeep_crash.spec` does not take it).
+    2. The open WAL's tie moves to the pin slot `(auxOf γw).2.1`, at type `HandV`, halves store/code. It is `none`
+       when closed and `some (h.γ.inc, h.γh, h.md)` when open or lent. (m1 uses that slot for its own pin. A restart
+       `γw` is freshly allocated, so the slot is the restart store's.)
+    3. **sdAt** (`RestartWI.sdAt`): the record slot `(auxOf γw).2.2.2.1 ↦□ (γd, γf)` (`dghostVar`, discarded), as
+       `sdAtR γw γd γf`.
+    4. **Keep facts (I-W, I-S; `walKeep_crash.spec`'s post):** the store's core holds `storeCertR cl sd w := ∃ C A,
+       skelClb cl C ∗ ⌜WOk C (walOf w) A⌝ ∗ □ ∀ j ∈ A, SDK sd j` at its current `w`. `walOpen` gives these at the
+       at-rest `w`, and C12's write steps re-establish them. `storeInvR a γw cl sd` takes the cluster and the
+       certificates (the realization's `sd = srvSnapSd γd γf`, with `γd γf` the ones `sdAtR` records).
+  - **Theorem A:** unchanged. `WalKeepR` is realization-side (to confirm with `ClosureChk` at the build, as for
+    `b00ee0c4cf9`).
 ## 2026-12-11 — the restart contract at a backend below the boot log, at a boot-pending raft view, without the stopped image (restartwalk G3; branch `restartwalk/2026-12-11`)
 
 - **Spec:** `bootContractRC`, `NodeStartSpecRK` (`dist/crash/restart/NewServerRestartCoreDefs.lean`), `NewServer.specRCore`'s
