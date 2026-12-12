@@ -139,6 +139,8 @@ abbrev walCatchUpCU.spec (R : ImgR GF)
       bw ↦ v ∗ WOc γw v w S ∗
       -- (G7, ledger 589c47cedd) the record's metadata, read-only (`walR.toC.law`'s post; arm B's reopen)
       (∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid) ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
+      -- (G9, ledger dd6c43d594) the deployment's configuration fsyncs (arm B's reopen, `cu.reopen.law`)
+      ⌜cfg.UnsafeNoFsync' = false⌝ ∗
       □ walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead w) ∗
       □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
       □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
@@ -251,6 +253,8 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
   · iframe «$r0» HWc HcI HrO Hsrl HBR HMR Hlg Hdb HSD
     isplitr
     · iexists id, cid0; iexact Hmp
+    isplitr
+    · ipureintro; exact hns
     ipureintro; exact Nat.le_trans Hbase hso
   subst Herr
   obtain ⟨Hcu, Hvlg, Hvhw⟩ := Hcu
@@ -802,7 +806,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
   ihave Hok := bootRestartG.okRK hC.hRows cfg γ id N dir σ Hs (metaIdx Dn) A Dn ∅ _ _
     (bootstrappedStorage.mk bkl bwl) bk v bc bv γA cil d cid cc.model ps h i0
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMemAt_dir γ.boot A ps _ dir Hst Hlog Hpsnd Hdir)
-    (memBootUrls_dir ps γ.boot dir Hlog Hdir) Hbcid Hbcrm
+    (memBootUrls_dir ps γ.boot dir Hlog Hdir) rfl Hbcid Hbcrm
     hcs HbD Hm0eq Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     iexact HprtOk

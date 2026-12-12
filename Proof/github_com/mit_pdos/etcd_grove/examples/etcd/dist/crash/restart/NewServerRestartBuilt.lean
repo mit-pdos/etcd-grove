@@ -43,13 +43,13 @@ def builtRF (K : RestartSeam GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv 
   iprop(∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γa : auth.AuthNames)
       (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
-      (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF),
+      (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat),
     ⌜cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
       γrn.wal.h = h⌝ ∗
     K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
     srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
-    srvBuiltRCL (some K.mode) (.on γa) srv γA ci TM E ρ ρ.rd
+    srvBuiltRCL (some K.mode) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv)) ∗
     srvServeBuilt srv E cfg ∗
