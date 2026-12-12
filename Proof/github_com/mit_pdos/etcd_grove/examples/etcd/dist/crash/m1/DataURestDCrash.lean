@@ -63,7 +63,7 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iintro #Himg #HRm HR Hin Hic
   iunfold RestDBR at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E,
-    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, #Hdc, Hraw,
+    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hconv, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, #Hdc, Hraw,
     Hroot⟩, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -174,15 +174,18 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   isplitr
   · ipureintro
     refine ⟨hrd, namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _, namesOf_nil_settled V' hV2 js _,
-      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_, ?_⟩
+      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_⟩
     · rw [memberCrash.namesOf_only_cur]; exact hdbV
     · intro j D'
       intro hj
-      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn.1 j D' hj
+      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn j D' hj
       exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
-    · intro k hE hMk
-      rw [hM' k, keepM_of_E hE] at hMk
-      exact hsn.2 k hE hMk
+  isplitr
+  · iintro !> %k %hEM
+    have hEM0 : E !! k ≠ none ∧ M !! k ≠ none := ⟨hEM.1, by have := hEM.2; rw [hM' k, keepM_of_E hEM.1] at this; exact this⟩
+    icases Hconv $$ %k %hEM0 with (%hs | Hrm)
+    · ileft; ipureintro; exact hs
+    · iright; iapply HRm $$ %k Hrm
   iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hdc' Hraw' Hroot
 
 /-- **A born member's data directory at rest beside the WAL crosses a crash with the WAL** (`restDBR_crash` at the
