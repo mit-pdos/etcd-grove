@@ -36,6 +36,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- (#90 pg89, ledger pg88 T4) **The server's clock mirror** (its KV invariant's, `kvInv_clockTieX`), for `srvLeLend`. -/
+theorem isServerM_ltPin (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd) := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨-, -, -, #Hv, -⟩
+  icases Hv with ⟨%v, #Hf⟩
+  iapply srvFieldsAtM_ltPin
+  iexact Hf
+
 theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) :
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
@@ -168,11 +178,16 @@ theorem snap_backendOptsOk {γL : GName}
   isplitr
   · iapply snap_isConsistentIndexer hCIg s _ ci _ γr.raft.raft ρ.lw $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
-    iapply (srvLpFix.leLend hfix hlt rfl)
-    simp only [snapE_γ]
-    isplitr
-    · iexact HtPin
-    · iapply isServerM_clockTieX $$ HS
+    isplitl []
+    · iapply (srvLpFix.leLend hfix hlt rfl)
+      simp only [snapE_γ]
+      isplitr
+      · iexact HtPin
+      · iapply isServerM_clockTieX $$ HS
+    · -- (#90 LT, Part 14) `ltLaw` from the lessor's certificate handle (`srvFieldsAtM`'s)
+      iapply (srvLtFix.ltLaw hlt)
+      simp only [snapE_γ]
+      iapply isServerM_ltPin $$ HS
 
 end proof
 end EtcdGrove

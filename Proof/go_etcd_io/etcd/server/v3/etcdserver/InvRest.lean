@@ -1061,8 +1061,10 @@ def srvLtAt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : Lis
   apply.ltAnc false { E with ix := uint.nat γr.raft.ai0 + A.length } L
 
 theorem srvLtAt_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64)
-    (h : E.lg = false) : srvLtAt E γr A L = iprop(True) :=
-  apply.ltAnc_false false _ L h
+    (h : E.lg = false) : srvLtAt E γr A L = iprop(True) := by
+  unfold srvLtAt apply.ltAnc
+  dsimp only
+  rw [h]; rfl
 
 open Iris.ProofMode in
 /-- **The anchors at an environment `E'`** of `E`'s lease names whose entry index is `n`, from the applied log's, at
@@ -1135,6 +1137,10 @@ theorem srvLtAt_init (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
 theorem ltHalfK_ix (E : apply.AEnv GF) (i : Nat) (T : List w64) :
     apply.ltHalfK { E with ix := i } T = apply.ltHalfK E T := rfl
 
+theorem ltHalfK_ix_ent (E : apply.AEnv GF) (i : Nat) (T : List w64) :
+    apply.ltHalfK E T ⊢ apply.ltHalfK { E with ix := i } T := by
+  rw [ltHalfK_ix E i T]; try exact Iris.BI.BIBase.Entails.rfl
+
 open Iris.ProofMode in
 /-- **The per-entry pre's half** (`applyEntryNormal`): the ghost half at the base environment and the applied log's
 anchors make `apply.ltHalfPre` at the next entry's index `ai0 + |A| + 1`. -/
@@ -1142,11 +1148,12 @@ theorem srvLtHalfPre (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (hL : ∀ k, k ∈ L ↔ k ∈ T) :
     apply.ltHalfK E T ∗ srvLtAt E γr A L ⊢
       apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T := by
+  unfold apply.ltHalfPre
   iintro ⟨H1, H2⟩
-  iapply apply.ltHalfPre_of_parts
-  rw [ltHalfK_ix]
-  iframe H1
-  iapply (srvLtAt_at E _ γr A L T true (uint.nat γr.raft.ai0 + A.length + 1) rfl rfl rfl
+  isplitl [H1]
+  · iapply (ltHalfK_ix_ent E (uint.nat γr.raft.ai0 + A.length + 1) T)
+    iexact H1
+  iapply (srvLtAt_at E { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } γr A L T true (uint.nat γr.raft.ai0 + A.length + 1) rfl rfl rfl
     (by simp only [↓reduceIte]; omega) hL)
   iexact H2
 
@@ -1161,7 +1168,7 @@ theorem srvLtHalf_post (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
   iintro ⟨H1, H2⟩
   rw [ltHalfK_ix]
   iframe H1
-  iapply (srvLtAt_of E _ γr (A ++ [m]) T L rfl rfl
+  iapply (srvLtAt_of E { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } γr (A ++ [m]) T L rfl rfl
     (by simp only [List.length_append, List.length_singleton]; omega) hL)
   iexact H2
 
@@ -1342,6 +1349,25 @@ def srvIds (E : apply.AEnv GF) (T : List w64) : List w64 := if E.lg then T else 
 /-- In a cluster that grants leases, the image's ids are the table's (auth-lease S3a2 §4). -/
 theorem srvIds_lg (E : apply.AEnv GF) (T : List w64) (h : E.lg = true) : srvIds E T = T := by
   unfold srvIds; rw [if_pos h]
+
+/-- (#90 LT, Part 14) The applied log's anchors at the image's ids (`srvIds`): the same in a cluster that grants
+leases, both `True` otherwise. -/
+theorem srvLtAt_srvIds (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) :
+    srvLtAt E γr A L ⊢ srvLtAt E γr A (srvIds E L) := by
+  cases h : E.lg
+  · rw [srvLtAt_false E γr A L h, srvLtAt_false E γr A (srvIds E L) h]
+    exact Iris.BI.BIBase.Entails.rfl
+  · rw [srvIds_lg E L h]
+    exact Iris.BI.BIBase.Entails.rfl
+
+/-- (#90 LT, Part 14) The converse of `srvLtAt_srvIds`. -/
+theorem srvLtAt_of_srvIds (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) :
+    srvLtAt E γr A (srvIds E L) ⊢ srvLtAt E γr A L := by
+  cases h : E.lg
+  · rw [srvLtAt_false E γr A L h, srvLtAt_false E γr A (srvIds E L) h]
+    exact Iris.BI.BIBase.Entails.rfl
+  · rw [srvIds_lg E L h]
+    exact Iris.BI.BIBase.Entails.rfl
 
 /-- `srvGrantable` in a cluster that grants leases, `True` otherwise (persistent). -/
 def srvGrantIf (E : apply.AEnv GF) : IProp GF := if E.lg then srvGrantable E else iprop(True)

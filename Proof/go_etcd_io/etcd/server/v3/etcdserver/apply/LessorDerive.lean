@@ -306,7 +306,10 @@ theorem isApplyLessor_of_lessorInv
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) rs.bk
       Pre Q Post U w ε τ0 a ans) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg HltO]
     · iframe; iframe #
-      try (ipureintro; exact Hia)
+      isplitr
+      · iintro !> %hok
+        iapply Hcrt $$ %hok
+      · ipureintro; exact Hia
     iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU, HltO⟩ |
       ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq, HltO⟩⟩)⟩
     · iapply HΦ

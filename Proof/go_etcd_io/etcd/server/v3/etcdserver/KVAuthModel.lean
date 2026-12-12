@@ -1861,7 +1861,9 @@ instance ltPsi_persistent (γr : ReadNames) (aD : Nat × List w64) : Persistent 
 /-- (LT) **The evidence certifies**: the committed prefix through `i` is unique, so every one has the domain `D`. -/
 theorem srvLtEv_ltPsi (γr : ReadNames) (i : Nat) (D D' : List w64) (hD : ∀ k, k ∈ D' ↔ k ∈ D) :
     srvLtEv (GF := GF) γr i D ⊢ ltPsi γr (i, D') := by
-  iintro ⟨%P0, #HP0, %h0⟩
+  iintro #HE
+  iunfold srvLtEv at HE
+  icases HE with ⟨%P0, #HP0, %h0⟩
   iunfold ltPsi
   imodintro
   iintro %P #HP %hl
@@ -1889,8 +1891,11 @@ theorem srvLtLaw_grant (γr : ReadNames) (γl : GName) (id ttl : w64) (T D : Lis
   iframe Hev
   ihave #HΨ := srvLtEv_ltPsi γr i (id :: T) (id :: D)
     (fun k => by simp only [List.mem_cons]; rw [hD k]) $$ Hlt
-  iapply lease.ltPsiPin_cert
-  iframe Hpin HΨ
+  iunfold lease.ltPsiPin at Hpin
+  iunfold lease.ltCertAt
+  icases Hpin with ⟨%γt, #Hp, #Hs⟩
+  iexists γt, ltPsi γr
+  iframe Hp Hs HΨ
 
 /-- (LT) **The server's instance of `apply.ltLaw`'s revoke half**. -/
 theorem srvLtLaw_revoke (γr : ReadNames) (γl : GName) (id : w64) (T D : List w64) (i : Nat)
@@ -1901,8 +1906,11 @@ theorem srvLtLaw_revoke (γr : ReadNames) (γl : GName) (id : w64) (T D : List w
   iunfold srvRevokeEv at Hev
   ihave #HΨ := srvLtEv_ltPsi γr i (T.filter (· != id)) (D.filter (· != id))
     (fun k => by simp only [List.mem_filter]; rw [hD k]) $$ Hev
-  iapply lease.ltPsiPin_cert
-  iframe Hpin HΨ
+  iunfold lease.ltPsiPin at Hpin
+  iunfold lease.ltCertAt
+  icases Hpin with ⟨%γt, #Hp, #Hs⟩
+  iexists γt, ltPsi γr
+  iframe Hp Hs HΨ
 
 open Iris.ProofMode in
 /-- (LT, ledger Sessions 20-22) **A server environment's `ltLaw`** (`backendOptsOk`'s), from the lessor's pin of `ltPsi`. -/

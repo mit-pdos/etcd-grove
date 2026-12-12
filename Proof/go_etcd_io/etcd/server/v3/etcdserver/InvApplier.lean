@@ -1053,12 +1053,12 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) (γr : ReadNames) (hk 
           (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg γl id ε τ0)) ∗
         (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) ∗
       □ (∀ id : w64, ∀ ttl : w64, ∀ T : List w64, ∀ i : Nat, srvGrantTtlEvL γr id ttl T i -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
-  subst hk
   iintro ⟨#Hpin, #Hck⟩
   isplitl []
   rotate_left
   · iintro !> %id %ttl %T %i #Hev
     ihave #Hev2 := srvGrantTtlEvL_ttl γr id ttl T i $$ Hev
+    subst hk
     iapply ttlRec_of_grantTtlEv γr.kv γl id ttl T i
     iframe Hpin Hev2
   iintro !> %c Hse
