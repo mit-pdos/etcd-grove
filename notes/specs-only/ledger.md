@@ -44316,3 +44316,10 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   plugs them into X04). The producers W45/D59 must now build exactly these rows (a definite obligation where there
   was none).
 - **Decision.** Lead's call (untrusted); reported on #92 with the sha.
+
+## 2026-12-12 — #92 W06 I-M, I-R restart walk configuration (zeldovich-codex-1)
+The X04 image walk consumes the actual configuration, URLs and initialized
+server package at the NewServer call. memberCfgOk pins only two paths.
+Narrow imgRestart.law to those actual inputs and prove the facts in its
+consumer newServer_law_image. This weakens an internal producer obligation.
+The public newServer law, theorem A and trusted declarations are unchanged.
