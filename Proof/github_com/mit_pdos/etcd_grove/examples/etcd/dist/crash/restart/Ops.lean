@@ -10,8 +10,8 @@ is an `abbrev … .spec : Prop` here (or, until its owner's text is agreed, a **
 
 Owners (taken as hypotheses, never proved here):
 * the WAL's calls (`walR.*`): raftcrash (I-W, I-R), as agreed through the coordinator on 2026-12-11: `Exist` answers
-  `true`; `Unsaved` answers other than `(true, nil)`; `ValidSnapshotEntries` gives persistent per-record facts
-  certified by `SD`; `IsDirWriteable` has no error arm (`Fs.FsNoErr`); the open is `openWALFromSnapshot.spec` at
+  `true`; `Unsaved` answers other than `(true, nil)`; `ValidSnapshotEntries` gives persistent per-record facts,
+  the newest pair certified by `SD` (or, torn, bounded by the opened backend's index); `IsDirWriteable` has no error arm (`Fs.FsNoErr`); the open is `openWALFromSnapshot.spec` at
   `hard = false`, from a snapshot argument that is one of the valid records or zero, its read-back a named predicate
   (`RestartWI.readR`); `Close` on the catch-up's error path; the open handle's hand-off;
 * the data store's `bootstrapBackend(cfg, true)` as one call (D1, `dataR.bootstrapBackend.spec`, kveq; re-cut of
@@ -184,20 +184,30 @@ abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.S
 
 /-- **`wal.ValidSnapshotEntries(cfg.Logger, cfg.WALDir())` at an image** (I-W, I-S; `bootstrap.go:527` in
 `recoverSnapshot`): a read; on success the slice of the WAL's valid snapshot records, each with its persistent fact
-`recR` and the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's, at the
-certificates `sdAt` names); an error is returned by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
+`recR`, and of the **newest** pair `s` (`walNewestPair`, `recoverSnapshot`'s `newestSnapshotEntry`, the only record Go
+uses) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
+certificates `sdAt` names), or, on a torn WAL, the bound `s.1 ≤ m` by the opened backend's index `m` (the data side's
+D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"). `m` is a value: the pre has the backend's
+boot-window meta reads at it (`bootMetaAt`, what the torn law reads), not the data store's ghost. An error is returned
+by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
 abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ γw γd γf : GName,
+  ∀ (γw γd γf : GName) (m : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf }}
+      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗
+      □ (∃ (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface),
+          ⌜γA.m0.1 = m⌝ ∗ bootMetaAt γA γB P bl be) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
       (⌜err ≠ GoInterface.nil⌝ ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
-          [∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2 ∗ R.SD hG.goose_localGS γd γf (uint.nat it.1)) }}
+          ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
+          (⌜walNewestPair l = none⌝ ∨
+            ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+              (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+               □ W.tornR γw ∗ ⌜uint.nat s.1 ≤ uint.nat m⌝))) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/
