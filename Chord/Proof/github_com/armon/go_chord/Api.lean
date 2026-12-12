@@ -23,7 +23,7 @@ start sets the protocols once, and a node that crashes and restarts finds them s
 
 * `chordAddr ok a` (persistent): the address `a` has those protocols.
 * `chordNet ok` (persistent): every `ok` vnode's host is such an address, and the `ok` vnodes are
-  small (`okSmall`: H2, approved by the user 2026-12-12).
+  small (`okSmall`: H2) and few (`okFew`: H4), both approved by the user 2026-12-12.
 * `vnodePtr ok p` (persistent): `p` is a non-nil `*Vnode`, read-only for good, whose id and host
   form an `ok` vnode.
 * `cfgOk cv`: the configuration `cv` is go-chord's default but for its stabilization interval
@@ -125,10 +125,16 @@ below `2^62` bytes). -/
 def okSmall (ok : VnodeV → Prop) : Prop :=
   ∀ v, ok v → v.id.length ≤ 2 ^ 20 ∧ v.host.length ≤ 2 ^ 20
 
+/-- **The `ok` vnodes are few** (H4, `notes/hub-requests.md`; approved by the user 2026-12-12): at
+most `2^32` of them, so that the transport's registered vnodes (a map keyed by vnode) are, and a
+reply listing them fits the encoder's bounds. -/
+def okFew (ok : VnodeV → Prop) : Prop :=
+  ∃ l : List VnodeV, l.length ≤ 2 ^ 32 ∧ ∀ v, ok v → v ∈ l
+
 /-- **Every `ok` vnode's host speaks the wire** (persistent): what a node needs to dial any vnode
 it learns of. -/
 def chordNet (ok : VnodeV → Prop) : IProp GF :=
-  iprop((□ ∀ v : VnodeV, ⌜ok v⌝ -∗ chordAddr (Gg := Gg) ok v.host) ∗ ⌜okSmall ok⌝)
+  iprop((□ ∀ v : VnodeV, ⌜ok v⌝ -∗ chordAddr (Gg := Gg) ok v.host) ∗ ⌜okSmall ok⌝ ∗ ⌜okFew ok⌝)
 
 instance chordNet_persistent (ok : VnodeV → Prop) : Persistent (chordNet (Gg := Gg) ok) := by
   unfold chordNet; infer_instance
@@ -143,13 +149,19 @@ theorem chordNet_addr (ok : VnodeV → Prop) (v : VnodeV) (h : ok v) :
 /-- The `ok` vnodes are small (H2). -/
 theorem chordNet_small (ok : VnodeV → Prop) : chordNet (Gg := Gg) ok ⊢ ⌜okSmall ok⌝ := by
   unfold chordNet
-  iintro ⟨-, %h⟩
+  iintro ⟨-, %h, -⟩
+  ipureintro; exact h
+
+/-- The `ok` vnodes are few (H4). -/
+theorem chordNet_few (ok : VnodeV → Prop) : chordNet (Gg := Gg) ok ⊢ ⌜okFew ok⌝ := by
+  unfold chordNet
+  iintro ⟨-, -, %h⟩
   ipureintro; exact h
 
 /-- **The start's law**: setting every address of `addrs` to go-chord's wire, where every `ok`
 vnode's host is one of them, gives `chordNet ok` (the deployment's start, `chord_dist.chord_start`). -/
 theorem chordNet_start (ok : VnodeV → Prop) (addrs : List GoString)
-    (h : ∀ v, ok v → v.host ∈ addrs) (hs : okSmall ok) :
+    (h : ∀ v, ok v → v.host ∈ addrs) (hs : okSmall ok) (hf : okFew ok) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
       chordNet (Gg := Gg) ok := by
   iintro #Hreg Hs
@@ -164,7 +176,9 @@ theorem chordNet_start (ok : VnodeV → Prop) (addrs : List GoString)
   unfold chordAddr
   iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => addrProto (Gg := Gg) a
     (reqProto (GF := GF) ok) (repProto (Gg := Gg) ok)) hk) $$ Hps
-  ipureintro; exact hs
+  isplitl []
+  · ipureintro; exact hs
+  ipureintro; exact hf
 
 end protos
 
