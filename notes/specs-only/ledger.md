@@ -41062,6 +41062,36 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     (its only reader, (1), handles `∅`). For D11: `restImg`'s `A = []` arm gains `auth = ∅`, which is weaker, so `Pr`
     is easier to produce. Its readers are `srvPr_at_save` and `dbCert` at index 0, which reads it through `bootWin`.
 
+## 2026-12-12 — `dataStoreR_crash.spec` takes the committed bound `K.Clb C` of its slice (branch `kveq-c/2026-12-12`; D1 (c) finding, coordinator 2026-12-12: approved in principle, to E) — APPROVED (E, 2026-12-12)
+
+- **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean:99`, K3's data store crash law, ruling (A)) and its local
+  copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean:103`); through them `ImgR.dataCrash` (`skel/FacadeImage.lean:240`),
+  read in `keepImg`, `freshCell`, `ImgR.Specs.dataOpen` and `ImgR.dataHandover.spec` (`skel/FacadeFresh.lean`).
+- **Defect:** the law quantifies over every `C` with `MOk C (K.αd d) A` and must return `K.Clb C'` with `C <+: C'`,
+  but takes no lower bound of `C`. `MOk`/`Img` (`skel/Model/Base.lean:118`, `Slices.lean:39`) constrain only
+  `C.take D.ci` and `D.ci ≤ C.length`, so `C` may be the committed log followed by entries that are never committed;
+  no store can then give a committed lower bound extending `C`. The store's own bound (the payload `dsKB`'s
+  `skelClb C1`) cannot even be compared with `C` (`Clb_cmp.law` needs both bounds as resources). So no realization
+  meets the law; `dataOpen`/`dataHandover` cannot be proved at any `DS`.
+- **New (exact text):** both copies gain the premise `K.Clb C -∗` after `MOk C (K.αd d) A →`:
+  ```
+  ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
+    ⊢ K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ (unchanged)
+  ```
+- **The one consumer:** `member_crash` (`skel/MemberCrash.lean:126`) opens arm `R` of the member invariant, which holds
+  `K.Clb C0` beside `MOk C0 (K.αd d) A.domList` (`memberInvU`, `skel/MemberU.lean:214`), and already has it as
+  `#Hc0` (`:158`) where it applies the law at `C0` (`:162`): it passes `Hc0`. No other consumer.
+- **Polarity:** the law gains a premise, so it is weaker. `ImgR.dataCrash` occurs positively in what the realization
+  must provide (`ImgR.Specs.dataOpen`'s post, `dataHandover.spec`'s post): those obligations get weaker, so theorem A,
+  whose hypotheses they are, claims more. Inside the proof (`keepImg`, `freshCell`, `member_crash`) the consumer
+  supplies the premise. Whether `etcdBootCOff_img`'s own type reaches it: checked with the code (closure script, before and
+  after), with a fresh `tcb --check` and the `#print axioms etcd_bootonly_robust_m1` diff.
+- **Decision:** pending E (coordinator 2026-12-12: yes in principle, entry committed alone first).
+- **Decision (as built), 2026-12-12:** APPROVED by E (#92, comment 7646206929; no per-field table needed; E asks for
+  `tcb --check`, the M1 `#print axioms` diff and the closure of `etcdBootCOff_img`'s type with the code). Applied as
+  written: `dataStoreR_crash.spec` (`skel/MemberCrash.lean`) and its copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean`)
+  take `K.Clb C -∗` first; `member_crash` passes its `#Hc0` (the member invariant's bound of the slice it opens).
 ## 2026-12-12 — `RestDB`'s removal facts: the released `.snap.db` files are below the stored index; `bornFloor`'s invariant (branch `kveq-data/2026-12-11`; D1 (a) finding, coordinator 2026-12-12) — APPROVED in principle by the coordinator, before any edit
 
 - **Spec:** `RestDB` (m1 `DataURestD.lean`), the born data directory at rest (theorem A's `RestD`'s born arm), its raw
@@ -42244,3 +42274,29 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
   move.
 - **Decision:** pending (asked the coordinator 2026-12-12).
+
+## 2026-12-12 — G5 at the born store: I-DLb, the born law's `Timeless (WLb j)` premise, `dataOpenB`'s provenance bound (branch `kveq-c/2026-12-12`; kveq-c helper 2; realizes the amendment-5 data post, 52f19be10f8; coordinator OK)
+
+- **Spec:** the born store's definitions and laws (`m1/DataBorn.lean`, `m1/DataBornOpen.lean`, `m1/DataBornCrash.lean`):
+  `dataRepB`, `dataStoreB`, `CodeDB`, `dataStoreB_crash`/`_crashR` (the realization of `dataStoreA_crash.spec`/
+  `dataStoreR_crash.spec`), `dataOpenB`. The amendment-5 spec edit itself (`WLb` after `SD`, the post's
+  `□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j`) is 52f19be10f8's and needs no entry.
+- **Defect:** the born store cannot produce `WLb j` at the crash from nothing: neither its body nor its handles hold a
+  commit lower bound for the rename or the provenance.
+- **New:**
+  - (a) **I-DLb** (every rename or provenance index the born store holds is WAL-commit-bounded): `dataRepB`,
+    `dataStoreB` and `CodeDB` take `WLb : Nat → IProp GF` (after `γf`); `dataRepB` gains
+    `optLb WLb d.ren ∗ optLb WLb d.prov`, with `optLb none := True`, `optLb (some j) := □ WLb j`. The crash law reads it off
+    at the open; in every arm `dcur`'s `ren`/`prov` are `d`'s (`daCur` changes only `db`/`pend`).
+  - (b) The born law (`dataStoreB_crashCore`, `dataStoreB_crash`, `dataStoreB_crashR`) takes `[∀ j, Timeless (WLb j)]`:
+    the invariant body must stay timeless (the law has no later credit). The intended instance (`R.WLb L γf j :=
+    (∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j) ∨ (∃ w0, walBootPin γf w0 ∗ ⌜…⌝)`: a one-shot ghost pin, a mono-nat lower
+    bound, and pure facts) is timeless; the realization discharges the premise when it instantiates the law.
+  - (c) `dataOpenB` takes the input `□ ∀ j, ⌜d.prov = some j⌝ -∗ WLb j` (at rest `RestDB` gives `ren = none`). Its source
+    at wiring: the facade `dataOpen`'s `WDOk (K.αw w) (K.αd d)` premise (amendment 5, approved) with its `□ WB` post
+    (the boot pin's disjunct of `WLb`). `dataOpenB` has no users yet.
+- **Polarity:** (a) is an invariant introduced at `dataOpenB` and consumed by the crash law, inside the realization.
+  (b) is a hypothesis of the realization's law, discharged at its instantiation (not a premise of A). (c) strengthens
+  `dataOpenB`'s precondition; its caller (the facade's `dataOpen` at the born realization, not yet wired) supplies it
+  from an approved premise. No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
+- **Decision:** APPROVED by the coordinator (2026-12-12, plan 1-3 OK, ledger first).
