@@ -42507,3 +42507,39 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `hns`. `BootRestartWalk` is outside `skel/ThmAImageLinked.lean`'s cone (imported by `KSwalk`, `CatchUpC12`): no move
   for `etcdBootCOff_img`, no axiom, no `tcb` row.
 - **Decision:** approved (coordinator, 2026-12-12). The edit is restartwalk's.
+
+## 2026-12-12 — raft's `noLead` gains the `lcMiss` arm (keepfix (c) law 3; robust-4b `a3a5af80a1d`, carried on walcu `89d29444050`) — 2 tcb rows, posted to E and Frans (#92)
+
+- **Spec:** `noLead γ id T` (`Proof/go_etcd_io/raft/v3/Protocol/GhostState.lean:762`), the vote-table link's fallback
+  inside raft's cluster invariant (`isCluster` → `clusterInv`). The old text was
+  `(∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T`. New:
+  `((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ lcMiss γ id T) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T`, where
+  `lcMiss γ id T := ∃ t n G F0, ⌜t < T ∧ plogTermAt base0 F0 n ≠ some t⌝ ∗ cq γ t n G ∗ isCamp γ id T F0 ∗ logRecs γ base0 F0`
+  (persistent). It says that `id`'s campaign log of `T` lacks an entry that a commit quorum of an earlier term `t`
+  acknowledged.
+- **Source:** robust-4b `a3a5af80a1d` ("noLead's lcMiss arm, noLead_leader through lc_core; commitJ_leadFull moved to
+  LeaderCompleteness"). This is the text of keepfix (c) law 3: `raftBootFix.law`/`raftBootFixC.law` in
+  `BootFixFacts.lean`, approved coordinator-E #84 7582078361 / 7582099257. It was ported unchanged to walcu in
+  `89d29444050`. No ledger entry recorded the change to `noLead` itself, and no baseline recorded its rows; this entry
+  fills that gap.
+- **Why (C12 needs it):** the catch-up (`catchUpWithBackend`, `bootstrap.go:782-846`) moves raft's durable state by the boot
+  law. In case (B) without a term raise, the member's log is replaced by the committed prefix up to `ci`, at the same
+  term `T`. Its earlier campaign log `F0` of `T` may then disagree with the committed entry, so the vote-table link at
+  `T` can no longer be kept by the old three arms: `id` voted for itself at `T` but no longer has the campaign log it
+  had. `lcMiss` keeps the link: `F0` lacks an entry committed before `T`. The use is `Protocol/BootFix.lean:901`
+  (`noLead_lcMiss`). C12's arm A/B raft move (`raftBootFix` through `cu.saveRaise`/`bootFixOf`) rests on it.
+- **Why it is sound:** an `lcMiss` member never leads `T`. By leader completeness (`lc_core`), the earlier committed
+  entry is in every leader-of-`T`'s campaign log, so `F0` would have it. `noLead_leader`
+  (`Protocol/LeaderCompleteness.lean:1510`) is now proved through `lc_core` under the raft log invariant at namespace
+  `E` (a fancy update). It is used over the cluster as `noLead_leader_cl` (`LeaderCompleteLaw.lean:394`): from
+  `isCluster γ N`, `noLead … id T ∗ isLeader … id T ={E}=∗ False`. Every former use of `noLead_leader`
+  (`iexfalso; iapply`) now goes through `imod noLead_leader_cl`.
+- **Polarity / tcb:** `noLead` has one more disjunct, so it is weaker and easier to establish. The cluster invariant
+  says less per member in text. Two axioms reach it through the cluster:
+  - `EtcdServer.leaseTimeToLive.wp_proof` (1623544992426082882 → 17923533832693741302);
+  - `etcd_dist.Serve_dist.wp_proof` (3112095649804748115 → 4080441079232351444).
+
+  With a weaker invariant in their pre, on paper they **claim more**. In content they claim the same: `noLead`'s only
+  use, refuting `isLeader`, is still derivable (`noLead_leader_cl`), so what the invariant certifies about leaders is
+  unchanged. No axiom is added. Walcu is the carrier. No `--update` until E's and Frans's answers are relayed.
+- **Decision:** posted to E and Frans by the coordinator (#92, 2026-12-12). Rows unrecorded, attributed to walcu.
