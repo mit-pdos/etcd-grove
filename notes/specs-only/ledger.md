@@ -43952,3 +43952,101 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Defect:** `hSnap : bootstrapSnapshot.spec` (the full spec) makes theorem A's restart path inherit the server Link's `?` row 1243: the full spec's `.restart` arm is proved only over `bootstrapSnapDirCleanOpen.spec`, the graceful restart's `?` law over the open handle `snapDirInvH`, unprovable (its header). The walk's pre offered that disjunct (`snapDirPre ∨ snapDirInvH`) though theorem A restarts only after a crash, where the crash law gives the prefix `snapDirPre` (`snapDir_crash.law`, `SnapDirRaw.lean`; the image restarts of `CrashImageKRFHolds.lean`, `SrvRowsFromImage.lean`).
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
+
+## 2026-12-12 — `dbCertAt`'s boot-window disjunct, guarded by one data-owned bit whose closure the WAL's first record carries (step 3's decision point: lead 4's option (b), refined; (a) and (c) rejected) (branch `kveq-data/2026-12-11`; Data/K1 lead 5) — PROPOSED, before any edit
+
+- **Spec.** `dbCertAt` (`skel/DbCert.lean`), `dbRowW`/`RestDBw` (m1 `DataURestW.lean`) and the born store's rest and run
+  arms (m1 `DataBorn*`, step 3); on the WAL side `storeCertR` (`real/WalKeepR.lean:141`) and its record write; raft's
+  loop `raftNode.start` (`Spec/.../etcdserver/raftNode__start.lean`); the data crash core's inputs
+  (`dataStoreB_crashCore`, and `dataStoreR_crash.spec` at step 5).
+- **Defect.** `dbCertAt γ w r D = (srvImageOn γ (metaIdx D) D ∨ ⌜noRecord w ∧ bootWin D⌝) ∗ …` is anti-monotone in the WAL:
+  the second disjunct holds at `w` and fails at a `w₁` with a record. The born store's rest arm holds the row at the
+  open's `w₀`; the WAL moves (Saves) before the crash's `w'`, and the lower-bound wand (`WLb`) cannot carry a fact that
+  a WAL move falsifies. So the crash cannot produce `dbCertAt γ w' …` from the row at `w₀`.
+- **Question 1: is a boot-window db already `srvImageOn` of the empty applied prefix?** No. `srvImageOn γ 0 D` at `A = []`
+  (`ImageOn.lean:47-80`) needs `ci` stored as `encMeta 0` and some `term` key (`imageRestAtOn`'s first two conjuncts),
+  every rest bucket but the auth ones exactly `restModel c0 bootLog []`'s (`bkRestAtNAL`), and `mvccImage D (kvModel
+  []) …` (the `Key` bucket's `imageOk`). `bootWin` (`skel/DbCert.lean:88`) admits a missing `ci` key (`metaIdx` reads
+  0), absent or empty rest buckets (`bootBkOk`, `BootWin.lean:27`) and an absent `Key` bucket: what the Go commits
+  between `CreateMetaBucket` and `restoreAlarms`. Restating `srvImageOn` to admit them would widen the network's image
+  certificate (`srvNet`, `SaveDBFrom`, `bootstrap.wp_proofRestart` read it; c8397ab880 kept it out of scope as trusted
+  text) and certify restarts over a db the Go never restarts from. Rejected.
+- **Question 2: the Go's order at the pin `8b012706e4ed`.**
+  - No WAL (`bootstrap.go:76`, `wal.Exist` false): `bootstrapBackend(cfg, false)` (`:102`, `:322-380`) opens the backend
+    (`OpenBackend` creates the file if absent, then `syncBackendDir`), `CreateMetaBucket` (`:342`); an existing file is
+    reopened as is (`beExist`), **never removed**. Then `bootstrapCluster` (no db write), `bootstrapStorage` →
+    `bootstrapNewWAL` → `wal.Create` (`:231-233`, `:892-894`), `Finalize` (`:584-588`, the membership backend).
+  - `NewServer`: `newRaftNode` (`server.go:334`), `lease.NewLessor` (`:358`), `mvcc.New` (`:380`, `kvstore.go:125`
+    `ForceCommit`), `auth.NewAuthStore` (`:383`, `store.go:1007`), `restoreAlarms` (`:402`, `alarms.go:121`
+    `ForceCommit`, the last boot commit).
+  - `Start` (`:545`) → `s.start()` (`:546`, `:563`) → `go s.run()` (`:618`) → `s.r.start(rh)` (`:823`) → the goroutine
+    (`raft.go:182`) whose `r.storage.Save` (`raft.go:276`) writes the WAL's first record.
+  - The only reset: a WAL that exists and is `Unsaved` (`bootstrap.go:76-100`): `removeBackendDurably` (`:302-320`:
+    remove, fsync the directory), then `wal.Discard`.
+- **(c) rejected (the Go does not do what its ghost step claims).** A crash after `CreateMetaBucket`'s commit and before
+  `wal.Create` leaves a boot-window db beside no WAL; the next start takes `bootstrapBackend(cfg, false)` and reopens it
+  (`:323` `beExist`), with no removal. So the born store's fresh alloc at `noRecord w` must accept a boot-window db; a
+  ghost reset there would claim a removal the code does not perform. The removal is real only on the unsaved-WAL
+  branch, which is step 4's transition.
+- **(a) rejected.** A WAL-owned exclusive held by the data store while the window is open is one exclusive resource in
+  two owners' invariants ("Invariant first": exclusives stay with their owner).
+- **No existing fact suffices.** The WAL's record certificate already carries data-owned persistent witnesses per
+  record (`storeCertR`'s `□ ∀ j ∈ A, SDK sd j`, `SD L γd γf`, ruling (B)), but `SDK sd 0` is `⌜j = 0⌝`, and the first
+  Save writes no other snapshot record. `srvKBF`'s one-shot `γc` is shot at `wal.Create` (before the boot commits). The
+  protocol registration is at `newRaftNode` (`server.go:334`, also before them). The program order (Start before the
+  loop) is the guard; what is missing is a resource that carries it to the WAL.
+- **New (one fact, owned in two fixed places; no cell, no arm on a token's location).** "The boot-window disjunct is
+  available only while the data's bit is 0, and the WAL has a record only once the bit is 1."
+  ```
+  /-- (I-B, I-F) dbCertAt with its boot-window guard a proposition. -/
+  def dbCertP (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) : IProp GF :=
+    iprop((srvImageOn γ (metaIdx D) D ∨ ⌜o ∧ bootWin D⌝) ∗
+      (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗ dsRt γ.cl r D)
+  -- dbCertAt γ w r D = dbCertP γ (noRecord w) r D   (by unfolding; dbCertAt's lemmas unchanged)
+
+  /-- (I-B, I-F) The data's boot window is closed: every durable and pending outcome of the db is `srvImageOn`.
+  A mono-nat at 0 (open) or 1 (closed); data keeps the authority, the lower bound is persistent. -/
+  def bootClosed (γb : GName) : IProp GF := monoNatLbOwn γb 1
+  ```
+  - **Data (I-B, I-F)**: the born store holds `monoNatAuthOwn γb 1 n` and its db row at `dbCertP γ (n = 0) d.prov D`
+    (for every outcome the row covers; `dbRowW` gains `γb`). `n` goes 0 → 1, minting `bootClosed γb`, at the narrowing
+    at `Start` c8397ab880 already put there ("the realization's code proof holds the constructors' completion"). That
+    is no new obligation on the data side. The narrowing becomes an update of the bit instead of a change of predicate.
+    Alloc: a fresh `γb` at 0 when `noRecord w`. When `¬ noRecord w`, a fresh `γb` at 1 with `bootClosed γb`
+    (`dbCertAt_saved` gives `dbCertS`).
+  - **WAL (I-W)**: `storeCertR` (and the at-rest `RestW` row it is projected to) gains `⌜¬ noRecord (w)⌝ → bootClosed
+    γb`. This is monotone in `w`: a record stays, `noRecord_crash` gives the contrapositive, and `bootClosed` is
+    persistent. So it crosses the WAL's crash and its moves as `SD`'s row does, and `walOpen`/`walHandover` take `γb`
+    as they take `γf`. The record write that makes the history nonempty (`Save` at an empty history) takes
+    `□ bootClosed γb`; every later write keeps it.
+  - **Start / raft loop (I-R)**: `raftNode.start`'s precondition (`rh`) carries `□ bootClosed γb` into the loop, as it
+    carries the WAL's hook `νk.sd`. `Start`'s proof has it from the data narrowing, which runs before `s.r.start`
+    (`server.go:545` → `:823`). If the narrowing stays inside `EtcdServer.Start`'s proof, `Start.spec` is unchanged
+    (v6 §2.4). If it sits at a caller, `Start.spec`'s pre gains the persistent `□ bootClosed γb`: E's OK.
+  - **Member, at the joint crash outcome**: data's `monoNatAuthOwn γb 1 n ∗ dbCertP γ (n = 0) r D` and the WAL's
+    `⌜¬ noRecord w'⌝ → bootClosed γb` give `n = 0 → noRecord w'` (`monoNatLbOwn_valid`), hence `dbCertAt γ w' r D`
+    (`dbCertP` is monotone in its guard). The data crash core takes the WAL's half as a cross-owner input beside the `WLb`
+    wand: `□ (⌜¬ noRecord w'⌝ → bootClosed γb)`.
+  - Why the bit is a genuine fact, not a token's location: with `n = 0` the db may be outside `srvImageOn`, and with
+    `n = 1` it may not. The authority stays with the data store and the WAL holds a persistent lower bound, so nothing
+    moves between owners.
+- **Owed by.** Data (kveq-data, step 3): `dbCertP`, `γb` in the born store, the bit at the narrowing, the crash core's
+  input. WAL track: `storeCertR`'s conjunct, the first record's premise, `γb` at open/handover. Start track:
+  `raftNode.start`'s `rh` and the narrowing's place. Member: the composition at crash.
+- **Polarity.**
+
+  | Statement | In A's closure (ClosureL4, 72020b2d3c8)? | Change | Polarity |
+  |---|---|---|---|
+  | `dbCertAt` | no | none (an abbreviation of `dbCertP`) | neutral |
+  | `dbRowW`, `RestDBw`, born rest/run arms (defs) | no (listed, not reached) | row at `dbCertP (n = 0)` + the bit | data's invariant stronger for its readers; its producers (alloc, narrowing) carry the bit |
+  | `dataStoreB_crashCore` (defs) | no | one more input | weaker (easier) crash law; the member owes the input from the WAL |
+  | `dataStoreR_crash.spec` | **yes** | if step 5's restatement surfaces the input | weaker provider (more premises): E's OK, with step 5's |
+  | `storeCertR` / `RestW` (WAL) | `RestW` via `ImgR.RestW` abstract; re-check | gains a conjunct | WAL's certificate claims more (its readers gain); its write law takes a persistent input (easier to prove, callers burdened) |
+  | WAL record write (`storeR_viewAUW` / `WAL__Save` path) | re-check | a premise at an empty history | weaker law; callers (the raft loop) supply it |
+  | `raftNode.start` | re-check | `rh` carries `□ bootClosed γb` | pre stronger: `Start`'s proof supplies it |
+  | `EtcdServer.Start.spec` | yes | none if the narrowing is inside its proof | else pre stronger: E's OK |
+  | axioms | -- | none expected | `tcb --check` with the edit |
+
+- **Decision.** Pending (coordinator; E for any row reached by A). Step 3's data side can be coded once the shape is
+  approved, taking the WAL's half as the crash core's input. Step 4 (removal on the unsaved-WAL branch) is independent
+  of this entry: it resets the bit with the db (a fresh `γb` at 0 once the WAL is discarded, `noRecord`).
