@@ -141,7 +141,7 @@ theorem srvRule_boot_next (ps : List w64) (b : List EntryM) (k : Nat) (e : Entry
     (hbcc : ∀ e ∈ b, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
     (he : b[k]? = some e) :
     ∃ cm, ccDecodeV1 e.Data' = some cm ∧ cm.type = W32 0 ∧ ps[k]? = some cm.nodeId ∧
-      membership.ccRaftEff (restModel (W64 0) b ((b.take k).map EntryModel.ofM)).bk cm = cm := by
+      membership.ccValidOn (restModel (W64 0) b ((b.take k).map EntryModel.ofM)).bk cm = true := by
   obtain ⟨-,hidx,ht,cm,hd,hct,hid⟩ := hps.2.2 k e he
   refine ⟨cm,hd,hct,hid,?_⟩
   have hb : (restModelAt (W64 0) b 0 ((b.take k).map EntryModel.ofM)).bk =
@@ -154,10 +154,9 @@ theorem srvRule_boot_next (ps : List w64) (b : List EntryM) (k : Nat) (e : Entry
   have hs := srvMemIds_snoc_cc (W64 0) b 0 ((b.take k).map EntryModel.ofM) (EntryModel.ofM e)
     cm (by simp [EntryModel.ofM,ht]) hd (by simp [EntryModel.ofM,hidx]; word) hct
   rw [hb] at hs
-  unfold membership.ccRaftEff
-  split
-  · rfl
-  next hv =>
+  by_cases hv : membership.ccValidOn (restModel (W64 0) b ((b.take k).map EntryModel.ofM)).bk cm = true
+  · exact hv
+  ·
     have hh : (b.take k).map EntryModel.ofM ++ [EntryModel.ofM e] =
         (b.take (k+1)).map EntryModel.ofM := by
       rw [List.take_add_one, he, List.map_append]; rfl
@@ -173,6 +172,71 @@ theorem srvRule_boot_next (ps : List w64) (b : List EntryM) (k : Nat) (e : Entry
       exact List.mem_cons_self
     rw [← List.take_append_drop k ps] at hnd
     exact False.elim ((List.nodup_append.1 hnd).2.2 _ hin _ hout rfl)
+
+/-- I-N. The two pure facts of the committed prefix used in dvView_cc's
+Hdyn argument. Index k is measured before the entry m. The membership
+argument k0 may differ from the index recovered by the backend. -/
+theorem srvMemIds_cc_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel)
+    (m : EntryModel) (cm : ConfChangeM) (hd : ccDecodeV1 m.data = some cm) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ (L ++ [m]) ⊢
+      |={⊤}=> ⌜(∀ x ∈ γ.raft.vs.take (γ.pre ++ L).length,
+          x ∈ srvMemIds (W64 0) γ.raft.boot k0 (γ.pre ++ L)) ∧
+        ∀ x, γ.raft.vs[(γ.pre ++ L).length]? = some x →
+          cm.nodeId = x ∧ membership.ccValidOn
+            (restModel (W64 0) γ.raft.boot (γ.pre ++ L)).bk cm = true⌝ := by
+  iintro ⟨#Hinv,#HJ⟩
+  ihave #HL := srvRLogLb_mono γ L (L ++ [m]) (List.prefix_append _ _) $$ HJ
+  ihave #Hi := Hinv
+  iunfold srvRaftLogInv at Hi
+  icases Hi with ⟨-, #Hcl, -, -, %Hpre, #Hb, %Hok⟩
+  obtain ⟨-, hnd, hbo, -⟩ := Hok
+  have hlen := hbo.1
+  by_cases h : γ.raft.boot.length ≤ L.length
+  · imod srvMemIds_cfg_inv γ k0 L ⊤ (by simp) (by rw [Hpre, List.nil_append]; omega)
+      $$ [$Hinv $HL] with %Hcfg
+    imodintro; ipureintro
+    rw [Hcfg,Hpre,List.nil_append]
+    refine ⟨fun x hx => (GMap.elem_of_list_to_set _ _).2 (List.mem_of_mem_take hx), ?_⟩
+    intro x hx
+    rw [List.getElem?_eq_none (by omega : γ.raft.vs.length ≤ L.length)] at hx
+    cases hx
+  · ihave %Hp := srvRLogLb_prefix γ (γ.raft.boot.map EntryModel.ofM) (L ++ [m]) $$ [$Hb $HJ]
+    iunfold srvClusterOk at Hcl
+    icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc⟩
+    imodintro; ipureintro
+    rw [Hpre, List.nil_append]
+    have hp : L ++ [m] <+: γ.raft.boot.map EntryModel.ofM := by
+      rcases Hp with hp | hp
+      · refine ⟨[], ?_⟩
+        rw [List.append_nil]
+        exact (hp.eq_of_length (by simpa using
+          (show γ.raft.boot.length = L.length + 1 by
+            have hh := hp.length_le
+            simp at hh
+            omega))).symm
+      · exact hp
+    obtain ⟨R,hR⟩ := hp
+    have hD : L = (γ.raft.boot.take L.length).map EntryModel.ofM := by
+      rw [List.map_take, ← hR, List.append_assoc, List.take_left]
+    obtain ⟨e,he⟩ : ∃ e, γ.raft.boot[L.length]? = some e :=
+      ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    have hm : m = EntryModel.ofM e := by
+      have hmap : (γ.raft.boot.map EntryModel.ofM)[L.length]? = some (EntryModel.ofM e) := by
+        rw [List.getElem?_map, he]; rfl
+      rw [← hR, List.append_assoc, List.getElem?_append_right (by omega), Nat.sub_self] at hmap
+      exact Option.some.inj hmap
+    constructor
+    · intro x hx
+      rw [hD, srvMemIds_boot_window _ _ _ _ hbo hnd Hurl (fun e he cc hd => Hbcc e he cc hd),
+        GMap.elem_of_list_to_set]
+      exact (List.take_sublist_take_left (Nat.le_max_right k0 L.length)).subset hx
+    · intro x hx
+      obtain ⟨cc,hd',-,hid,hv⟩ := srvRule_boot_next _ _ _ e hbo hnd Hurl
+        (fun e he cc hd => Hbcc e he cc hd) he
+      rw [hm] at hd
+      have heq : cm = cc := Option.some.inj (hd.symm.trans hd')
+      rw [heq,hD]
+      exact ⟨Option.some.inj (hid.symm.trans hx),hv⟩
 
 end EtcdGrove
 end Perennial
