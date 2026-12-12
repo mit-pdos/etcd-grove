@@ -933,8 +933,17 @@ structure AEnv (GF : BundledGFunctors) where
   GrantEv : w64 → Nat → IProp GF := fun _ _ => iprop(True)
   /-- (#90 S8c, ledger pg53 (B), pg68 (B′)) the evidence an applied grant of `id` at the request TTL `ttl` carries
   (`grantEv`), which `leLend`'s TTL conjunct turns into the lessor's TTL record (the server's `srvGrantTtlEv`); `True`
-  by default -/
-  GrantTtlEv : w64 → w64 → IProp GF := fun _ _ => iprop(True)
+  by default. (LT, ledger Session 19, coordinator-E #84 7646756038) At the live set `T` the grant is applied at (the
+  server's: a committed prefix through the grant, the table before it at `T`) -/
+  GrantTtlEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
+  /-- (LT, ledger Session 19, coordinator-E #84 7646756038) the evidence an applied revoke of `id` at the live set `T`
+  carries (`revokeEv`), which the lessor clause's certificate is made of (the server's `srvRevokeEv`); `True` by
+  default -/
+  RevokeEv : w64 → List w64 → IProp GF := fun _ _ => iprop(True)
+  /-- (LT, ledger Session 19, coordinator-E #84 7646882252) the raft index of the entry being applied, set by the
+  server's per-entry environment beside `win`; `ltHalf`'s anchors are at most it, the chain's lessor calls make their
+  anchor at it. `0` by default -/
+  ix : Nat := 0
   /-- (#90 pg54, `leaseTTLsMt`, approved #84 7606839405) the cluster's minimum lease TTL (`LeaseTimeNames.mt`, every
   member's `minLeaseTTL`, `lease.minTTLCfg`), at which an applied grant's record TTL is `lease.grantTTL mt` of its
   request (`grantTTLMt`, `srvRestAt`'s `leaseTTLsMt`); the server's `ρ.rd.kv.lt.mt` -/
@@ -2548,7 +2557,7 @@ to `grantPre`. -/
 def grantEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
   if dispatchKind rq = .leaseGrant ∧ v3 = true then
     iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
-      E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
+      E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl T)
   else iprop(True)
 
 theorem grantEv_nonGrant (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
@@ -2901,7 +2910,7 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     E.RO rs ∗ mPreW E c a info log Pre Q Post ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
     -- (#90 S8c, 5e text 3, ledger pg70 reading 1) the grant's evidence at the claim (`grantEv`'s)
-    (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
+    (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl T))
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step
 (`chainStep backendStep`), applied exactly without error, which is exactly when the chain lets the
@@ -3064,7 +3073,7 @@ def leLend (E : AEnv GF) : IProp GF :=
           (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg (mvccLeases E.γ) id ε τ0)) ∗
       (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c)) ∗
     -- (B′) the TTL carrier, outside the epoch: every applied grant's record, at the lessor's minimum `E.mt`
-    □ (∀ id : w64, ∀ ttl : w64, E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
+    □ (∀ id : w64, ∀ ttl : w64, ∀ T : List w64, E.GrantTtlEv id ttl T -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
 
 instance leLend_persistent (E : AEnv GF) : Persistent (leLend E) := by
   unfold leLend; infer_instance

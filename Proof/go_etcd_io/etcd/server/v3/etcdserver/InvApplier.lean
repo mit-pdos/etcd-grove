@@ -1036,12 +1036,12 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
         (lease.epochEnded γl ε ∨ □ (∀ id : w64, srvGrantEv γk id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat,
           (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg γl id ε τ0)) ∗
         (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) ∗
-      □ (∀ id : w64, ∀ ttl : w64, srvGrantTtlEv γk id ttl -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
+      □ (∀ id : w64, ∀ ttl : w64, ∀ T : List w64, srvGrantTtlEv γk id ttl T -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
   iintro ⟨#Hpin, #Hck⟩
   isplitl []
   rotate_left
-  · iintro !> %id %ttl #Hev
-    iapply ttlRec_of_grantTtlEv γk γl id ttl
+  · iintro !> %id %ttl %T #Hev
+    iapply ttlRec_of_grantTtlEv γk γl id ttl T
     iframe Hpin Hev
   iintro !> %c Hse
   iunfold srvLessorEpoch at Hse

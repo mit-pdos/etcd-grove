@@ -68,7 +68,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
         lease.ttlRec (mvcc.api.mvccLeases E.γ) g.id (sint.Z (lease.grantTTL E.mt g.ttl)))) $$ [Hwg Hgev]
   · by_cases hok : grantIdsOk L g.id g.ttl
     · ihave ⟨Hge, Hgt⟩ := Hgev $$ %hok
-      ihave #Hrec := Hlttl $$ %g.id %g.ttl Hgt
+      ihave #Hrec := Hlttl $$ %g.id %g.ttl %L Hgt
       icases Hwg with (#Hee | #Hwg)
       · imodintro
         iexists 0

@@ -1887,7 +1887,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           have HEo2 := HEo
           obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hfix⟩ := HEo2
           exact ⟨by rw [hfix.gev, ← Hrd], by rw [hfix.gtev, ← Hrd]⟩
-        imod kv_grantEvs_on γr.raft γr.kv A m rq hdec hg.1 Htyp hdata $$ HkI' HrI' HAm with Hgev
+        imod kv_grantEvs_on γr.raft γr.kv A m rq hdec hg.1 Htyp hdata (srvIds E (appliedTableM γr A).ids) $$ HkI' HrI' HAm with Hgev
         ihave Hge : apply.grantEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ [Hgev]
         · unfold apply.grantEv
           rw [if_pos ⟨hg.1, rfl⟩]

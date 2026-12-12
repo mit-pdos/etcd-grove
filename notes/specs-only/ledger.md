@@ -40181,3 +40181,33 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     thread's half of `monoListAuthOwn`), so only one holder can carry them: the first, the one the ruling names. The
     second keeps the bare ghost half under its own name (`ltHalfK E L`, `ltHalf`'s text before this session), with
     the lemmas `ltHalf_agree`/`ltHalf_update` taking one of each.
+  - **Step 1 done (fields).** `AEnv.GrantTtlEv … T`, `AEnv.RevokeEv`, `AEnv.ix` as ruled; `grantEv`/`grantPre` hand
+    `E.GrantTtlEv g.id g.ttl T`; `leLend`'s TTL conjunct quantifies `T`; the server's `srvGrantTtlEv γk id ttl _T`
+    (not yet strengthened), `srvLeLend`, `ttlRec_of_grantTtlEv`, `kv_grantEvs_on` (takes `T`), the producer
+    (`applyEntryNormal`, at `srvIds E (appliedTableM γr A).ids`) and the LeaseGrant applier follow.
+  - **STOPPED before step 2 on a third gap: the certificate's index.** The LT law (step 3, in `backendOptsOk` beside
+    `leLend`) must turn the evidence into `ltCertAt γl (a, id :: D)` at the index `a` the lessor call anchors at,
+    with `x.2.1 < a` for the last anchor `x`. With the ruled fields that index can only be `E.ix`, read by the law.
+    But `backendOptsOk` is per backend: the server builds the appliers once at the base environment and reuses them
+    at the per-entry `{ E with win := wn }` by definitional equality (`srvUberOn_kv_win`, `Apply_specRec_win`:
+    `srvUberBase s ua E` serves `{ E with win := wn }` because nothing in it reads `win`). A law reading `E.ix` is not
+    the same at `{ E with win := wn, ix := i }`; the server would have to prove it there for every `i`, i.e. turn
+    every `E.GrantTtlEv id ttl T` into a certificate at every `i`. That is false: the instance is persistent and
+    index-free (a committed `P` whose last entry is the grant, the table before it at `T`), so a **stale** evidence
+    (grant `id` at `T`, revoke it, back at `T`: a later grant of `id` at `T` again) certifies the old index only, and
+    the old index is at or below the last anchor's (the revoke appended one), so `x.2.1 < a` fails as well. Index-free
+    evidence cannot pin the entry; a law with no index cannot name it. Two ways out:
+    - **(G1, recommended) the evidence fields take the index**: `GrantTtlEv : w64 → w64 → List w64 → Nat → IProp GF`,
+      `RevokeEv : w64 → List w64 → Nat → IProp GF` (defaults `True`), `grantEv`/the revoke pre hand them `E.ix`, and
+      the LT law is index-free, `□ ∀ id ttl T i D, E.GrantTtlEv id ttl T i -∗ ⌜∀ k, k ∈ D ↔ k ∈ T⌝ -∗ ltCertAt γl
+      (i, id :: D)` (Revoke's at `D.filter (· != id)`): true per backend (the server's instance names the committed
+      `P` with `ai0 + |P| = i`, so `ltPsi γr (i, …)` holds). `ix` stays (read by `ltHalf` and the triples' per-entry
+      pre/post, which the server produces per entry, never by a per-backend law), and `backendOptsOk` keeps its
+      definitional reuse. A change of the two ruled field types: the same 14 rows, the same sides (an index argument
+      of a defaulted field; unconstrained in `etcdWatchDnV`).
+    - **(G2, no trusted text beyond the ruling)** the server's per-entry environment also sets `GrantTtlEv`/`RevokeEv`
+      to index-pinned instances (`{ E with win := wn, ix := i, GrantTtlEv := srvGrantTtlEvAt γk i, … }`), `srvLpFix`
+      reads `E.ix`, and the LT law reads `E.ix`; then `srvUberBase`/`backendOptsOk` are no longer reused by
+      definitional equality per entry: every per-entry use (`srvUberOn_kv_win`, `srvUberOn_adm_win`,
+      `Apply_specRec_win`, `Apply_kvSpecL_win`, the applier bundle `applierFor`) has to be rebuilt at the per-entry
+      environment, a large server rework.

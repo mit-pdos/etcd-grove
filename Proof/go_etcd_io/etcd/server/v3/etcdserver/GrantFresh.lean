@@ -576,11 +576,11 @@ grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kv
 (`kv_grantPfx_on`; `True` outside the revocable mode, and the grant evidence `True` at claim `0`). -/
 theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hk : apply.dispatchKind rq = .leaseGrant)
-    (ht : m.typ = W32 0) (hd : m.data ≠ []) :
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (T : List w64) :
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ∀ g : apply.LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗
         ⌜γk.lm = .revocable → (g.id, g.ttl) ∈ kvLeases γk (A ++ [m])⌝ -∗
-        srvGrantEv γk g.id (uint.nat (kvClaim γk A)) ∗ srvGrantTtlEv γk g.id g.ttl := by
+        srvGrantEv γk g.id (uint.nat (kvClaim γk A)) ∗ srvGrantTtlEv γk g.id g.ttl T := by
   iintro #Hinv #Hr #HA
   by_cases hrev : γk.lm = .revocable
   · cases hgl : rq.leaseGrant with
