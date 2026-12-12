@@ -81,16 +81,13 @@ theorem eof_errOk (eof : GoInterface) :
   iframe Hok
   ipureintro; intro h; cases h
 
-/-- **A net failure's error** (`resErr` of a failure) is a non-nil error `fmt` can format, once
-`syscall` is initialized. -/
-theorem resErr_errOk (k : NetErr) (op : GoString) (src addr : GoInterface) (ed : Option GoInterface)
-    (nm : GoString → Prop) (err : GoInterface) (hed : net.edTyped ed) :
-    net.resErr (GF := GF) (some k) op src addr ed nm err ∗ syscall.errnoOk (GF := GF) ⊢
+/-- **An `*OpError` net made** (its `Err` one of net's own, its addresses `nil` or net's) is a
+non-nil error `fmt` can format, once `syscall` is initialized. -/
+theorem opErr_errOk (op : GoString) (src addr e err : GoInterface) :
+    net.opErr (GF := GF) op src addr e err ∗ net.netOwnErr e ∗ net.addrOrNil src ∗
+      net.addrOrNil addr ∗ syscall.errnoOk (GF := GF) ⊢
       ⌜err ≠ interface.nil⌝ ∗ errOk (GF := GF) err := by
-  iintro ⟨#HE, #Hsys⟩
-  unfold net.resErr
-  icases HE with ⟨%e, #Hop, #Hk, -, #Hs, #Ha⟩
-  ihave #Hown := net.kindErr_netOwnErr k ed nm e hed $$ Hk
+  iintro ⟨#Hop, #Hown, #Hs, #Ha, #Hsys⟩
   icases net.opErr_opErrOk op src addr e err $$ [Hop Hown Hs Ha] with ⟨%pe, %v, %Herr, #Hpe, #Hok⟩
   · iframe Hop Hown Hs Ha
   subst Herr
@@ -116,6 +113,68 @@ theorem resErr_errOk (k : NetErr) (op : GoString) (src addr : GoInterface) (ed :
     simp only [go.methodSetLookup] at h1 h2
     exact ⟨by simpa using h1, by simpa [fmt.noArgStringSig] using h2⟩
 
+/-- **A net failure's error** (`resErr` of a failure) is a non-nil error `fmt` can format, once
+`syscall` is initialized. -/
+theorem resErr_errOk (k : NetErr) (op : GoString) (src addr : GoInterface) (ed : Option GoInterface)
+    (nm : GoString → Prop) (err : GoInterface) (hed : net.edTyped ed) :
+    net.resErr (GF := GF) (some k) op src addr ed nm err ∗ syscall.errnoOk (GF := GF) ⊢
+      ⌜err ≠ interface.nil⌝ ∗ errOk (GF := GF) err := by
+  iintro ⟨#HE, #Hsys⟩
+  unfold net.resErr
+  icases HE with ⟨%e, #Hop, #Hk, -, #Hs, #Ha⟩
+  ihave #Hown := net.kindErr_netOwnErr k ed nm e hed $$ Hk
+  iapply opErr_errOk op src addr e err $$ [Hop Hown Hs Ha Hsys]
+  iframe Hop Hown Hs Ha Hsys
+
+/-- **A failed dial's error** (`net.DialTimeout.spec`'s): a non-nil error `fmt` can format. -/
+theorem dialErr_errOk (et ed err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.net ∗ globalAddr net.errTimeout ↦□ et ∗
+      isPkgInit (PROP := IProp GF) pkg_id.internal.poll ∗
+      globalAddr internal.poll.ErrDeadlineExceeded ↦□ ed ∗
+      (∃ x e, net.netAddr x ∗ net.opErr go!"dial" interface.nil x e err ∗
+        (net.sysErr (fun _ => True) e ∨ ⌜e = et ∨ e = ed⌝)) ⊢
+      ⌜err ≠ interface.nil⌝ ∗ errOk (GF := GF) err := by
+  iintro ⟨#Hn, #Het, #Hpoll, #Hed, %x, %e, #Hx, #Hop, #He⟩
+  ihave #Hsys := net.errnoOk_of_poll $$ Hpoll
+  ihave %Hedt := net.edTyped_of_poll ed $$ [Hpoll Hed]
+  · iframe Hpoll Hed
+  ihave #Hni : (net.isInit (GF := GF)) $$ []
+  · iapply isPkgInit_access $$ Hn
+  icases Hni with ⟨-, -, %p, #Hp⟩
+  icombine Het Hp gives %hEt
+  ihave #Hown : net.netOwnErr (GF := GF) e $$ []
+  · unfold net.netOwnErr
+    icases He with (#Hs | %Heq)
+    · iright; iright; iright; iexact Hs
+    · rcases Heq with h | h
+      · iright; iright; ileft; iexists p; ipureintro; rw [h, hEt]
+      · obtain ⟨q, hq⟩ := Hedt ed rfl
+        iright; ileft; iexists q; ipureintro; rw [h, hq]
+  iapply opErr_errOk go!"dial" interface.nil x e err $$ [Hop Hown Hx Hsys]
+  iframe Hop Hown Hsys
+  isplitl
+  · iapply net.addrOrNil_nil
+  · iapply net.addrOrNil_addr $$ Hx
+
+/-- **An `fmt.Errorf` error** is one `fmt` can format. -/
+theorem errorfErr_errOk (format : GoString) (xs : List GoInterface) (s : GoString)
+    (err : GoInterfaceOk) :
+    fmt.errorfErr (GF := GF) format xs s err ⊢ errOk (GF := GF) (interface.ok err) := by
+  unfold fmt.errorfErr
+  iintro ⟨%Hp, #HE, -⟩
+  unfold errOk
+  simp only [fmt.argOk]
+  iright; ileft
+  isplitl
+  · rw [fmt.stringMethodSpec_unfold]
+    imodintro
+    iintro %Φ HΦ
+    iapply HE
+    inext
+    iapply HΦ
+  · ipureintro
+    exact ⟨Hp.2.1, Hp.2.2.1⟩
+
 /-- `Close`'s update (`close_au`), its outcome dropped (as `httpdriver`'s `close_true`). -/
 theorem close_true (cn : Nat) (s : Bool) :
     connIs (Gg := hG.goose_globalGS) cn ⊢
@@ -132,6 +191,53 @@ theorem close_true (cn : Nat) (s : Bool) :
   iframe Hst Hd
   iintro %res %st' %d' %Hco Hst' Hd'
   imod Hk $$ %res %st' %d' %Hco Hst' Hd' with -
+  imodintro
+  itrivial
+
+/-- `DialTimeout`'s update for a chord address: a dialed connection's dialer end, its tokens at the
+start (`dial_au`, the fresh marker dropped). -/
+theorem dial_chord (ok : VnodeV → Prop) (a : GoString) :
+    chordAddr (Gg := hG.goose_globalGS) ok a ⊢
+      |={⊤,∅}=> ∃ S, netPend (extGlobalGS netExt (G := hG.goose_globalGS)) a S ∗
+        ∀ cn, ⌜cn ∉ S⌝ -∗ netPend (extGlobalGS netExt (G := hG.goose_globalGS)) a (S ∪ {[cn]}) -∗
+          netConnAt (extGlobalGS netExt (G := hG.goose_globalGS)) cn a -∗
+          netFresh (extGlobalGS netExt (G := hG.goose_globalGS)) cn true -∗
+          ((netFresh (extGlobalGS netExt (G := hG.goose_globalGS)) cn false ={∅,⊤}=∗
+              connEnd (Gg := hG.goose_globalGS) cn false (reqProto ok) (repProto ok) [] []) ∧
+           (netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn false
+              { NetEnd.fresh with closed := true } -∗
+            netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn false ⟨[], .fin⟩ ={∅,⊤}=∗
+              (True : IProp GF))) := by
+  unfold chordAddr
+  iintro #Ha
+  imod dial_au (Gg := hG.goose_globalGS) a (reqProto ok) (repProto ok) $$ Ha with ⟨%S, Hp, Hk⟩
+  imodintro
+  iexists S
+  iframe Hp
+  iintro %cn %HcS Hp #Hat Hfa
+  ispecialize Hk $$ %cn %HcS Hp Hat Hfa
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hfd
+    imod Hk $$ Hfd with ⟨Hc, -⟩
+    imodintro
+    iexact Hc
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
+
+/-- A socket option's update (`sockopt_au`), its outcome dropped. -/
+theorem sockopt_true (cn : Nat) (s : Bool) (v : Option Bool) :
+    connIs (Gg := hG.goose_globalGS) cn ⊢
+      |={⊤,∅}=> ∃ st, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st ∗
+        ∀ res, ⌜SockOptOutcome st v res⌝ -∗
+          netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st ={∅,⊤}=∗ (True : IProp GF) := by
+  iintro #Hci
+  imod sockopt_au (Gg := hG.goose_globalGS) cn s v $$ Hci with ⟨%st, Hst, Hk⟩
+  imodintro
+  iexists st
+  iframe Hst
+  iintro %res %Hc Hst
+  imod Hk $$ %res %Hc Hst with -
   imodintro
   itrivial
 

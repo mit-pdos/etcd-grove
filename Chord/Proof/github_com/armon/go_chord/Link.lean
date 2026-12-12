@@ -49,6 +49,10 @@ public import Chord.Proof.github_com.armon.go_chord.readFrame
 public import Chord.Proof.github_com.armon.go_chord.writeFrame
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__getConn
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__returnConn
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__setupConn
+public import Net.Proof.net.DialTimeout
+public import Net.Proof.net.TCPConn__SetNoDelay
+public import Net.Proof.net.TCPConn__SetKeepAlive
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__call
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
 public import Chord.Proof.errors.NewOk
@@ -122,8 +126,14 @@ theorem wp_readFrame : readFrame.spec (GF := GF) (hG := hG) :=
   readFrame.wp_proof wp_readFull github_com.tchajed.marshal.wp_ReadInt
 theorem wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG) :=
   writeFrame.wp_proof net.Conn.Write.wp_proof wp_putInt github_com.tchajed.marshal.wp_WriteBytes
-theorem wp_TCPTransport_getConn : TCPTransport.getConn.spec (GF := GF) (hG := hG) :=
-  TCPTransport.getConn.wp_proof
+theorem wp_TCPTransport_setupConn : TCPTransport.setupConn.spec (GF := GF) (hG := hG) :=
+  TCPTransport.setupConn.wp_proof net.TCPConn.SetNoDelay.wp_proof net.TCPConn.SetKeepAlive.wp_proof
+/-- Over the clock extension, as `wp_TCPTransport_returnConn` (H3). -/
+theorem wp_TCPTransport_getConn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    TCPTransport.getConn.spec (GF := GF) (hG := hG) :=
+  TCPTransport.getConn.wp_proof time.wp_Now fmt.wp_Errorf sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+    sync.atomic.wp_LoadInt32 net.Conn.Read.wp_proofLc net.Conn.Close.wp_proof net.DialTimeout.wp_proof
+    wp_TCPTransport_setupConn
 /-- Over the clock extension (`time.Now`): not yet in the chain to the cross-package results, whose
 link (`chordnet/Link.lean`'s section) has no clock instances (H3, `notes/hub-requests.md`). -/
 theorem wp_TCPTransport_returnConn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
