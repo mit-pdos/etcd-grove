@@ -44290,3 +44290,34 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   plugs them into X04). The producers W45/D59 must now build exactly these rows (a definite obligation where there
   was none).
 - **Decision.** Lead's call (untrusted); reported on #92 with the sha.
+
+## 2026-12-12 — D25: `WLb`'s one-shot slot `walPinF γf κ` at the real member (branch `z4-t2-imgr/2026-12-12`; proving-3 #92 7661137202 approved the slot as fixed ownership) — before any edit
+
+- **Spec:** `ImgR.WLb` (`skel/FacadeImage.lean`) at the real member: X04's `lb` input (`notes/x04/RealCheck.lean`,
+  `Pending.W24_lb`). No field of `ImgR` and no statement of theorem A changes.
+- **Defect (ours):** `5a7264a25f`'s instance (and its amendment's) names `walPinF γf κ`, but nothing defines it, and
+  `γf` alone cannot name the WAL's keep. `sdAtR γw γd γf` does not make `γf ↦ γw` unique. The keep's crash receives
+  an arbitrary `WLb j` and must compare `j` with **its own** bound `γc`. That needs a cell at `γf` that only the
+  keep of that generation can set.
+- **Change (new definitions, `skel/WalPinF.lean`, defs tier):**
+  - `walPinF γf κ` (I-W): the shot value of a one-shot ghost variable `γp` holding `κ = (γw, γc)`, the keep's store
+    and its commit bound's names, discarded (persistent). `γf` carries `γp` the way it carries the boot pin's `γb`
+    (`γf = gnEnc (gnPair γb (gnPair γp c)) k`).
+  - `walPinPend γf` (I-W): the same variable whole at `none`, exclusive. Whoever holds it is the one setter
+    (`walPinPend_set : walPinPend γf ==∗ walPinF γf κ`).
+  - Laws: `walPinF_agree`, `walPinPend_walPinF` (a pending cell has not been shot), `walPinPend_alloc`/`_of`.
+  - `walLbF αw γf j`, the instance of `ImgR.WLb`: `(∃ κ, walPinF γf κ ∗ rnCommitLb κ.2 j) ∨ (∃ w0, walBootPin γf
+    w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j → walSyncedPos (αw w0))⌝)`. This is `5a7264a25f` amended (B), with κ
+    made concrete.
+- **Obligations this leaves (named, not done here):**
+  - **Data side** (the producers of `γf`: `dataOpen` in `m1/DataBorn.lean`; fresh `dataHandover`): allocate `γp`
+    pending (`walPinPend_alloc`) and code it into `γf`.
+  - **The channel** from the data side's open/handover to the WAL's: `walPinPend γf` is exclusive, and
+    `dataOpen`'s post gives `WB` only under `□`. The proposal is a family `R.PinT L γf`: in the posts of `dataOpen`
+    and `dataHandover`, and in the premises of `walOpen` and `walHandover`. `imgR_bootImage` and `fresh_handover`
+    pass it. This is a statement change in four fields of theorem A's premise, so it is E's call, and it is not made
+    here.
+  - **WAL side** (W24, WAL lead 19): `walOpen`/`walHandover` set the slot to the keep's `(γw, γc)`. The keep's
+    crash refutes a foreign κ with `walPinF_agree`.
+- **Polarity:** new definitions and proved laws only. Theorem A's type is unchanged.
+- **Decision:** approved (proving-3, #92 7661137202, "fixed ownership"). The channel needs E.
