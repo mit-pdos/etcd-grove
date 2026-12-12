@@ -45038,3 +45038,20 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   - Boot-only (`FacadeBootOnly`): `ImgR.bootOnly` inherits `R.PinT`. Its `walOpen` is vacuous at an image (one more premise intro). *(Corrected after the edit: the entry first said `PinT := True` there.)*
 - **As built (`5079c0a57e4`):** ClosureChk of `etcdBootCOff_img`'s type against robust-int `e8dee99bdec` (integ `clos-r2-step5`) gives 65559 → 65560: `+ImgR.PinT`, with `ImgR.mk` and `ImgR.Specs.mk` changed. Axioms are the same.
 - **Decision:** lead's call (untrusted; zeldovich-4 relaying #92 7661219774).
+
+## 2026-12-12 — W02 first start at X04's member (#92, branch fresh-w02-codex1/2026-12-12) — before the edit
+
+- **Existing target.** `newServerFresh.law (ImgR.IB (X04.member c d bl i a)) c d bl i` (I-F,
+  I-R, I-B, I-W, I-S). The existing `newServer_law_bootOnly_linked` has the constructor proof
+  but its argument is `ImgR.bootOnly R`. In the fresh row `freshCell` remembers the actual
+  crash laws. The boot-only update replaces the network snapshot and crash rows, so applying
+  its result directly to X04 would use a different resource.
+- **Decision.** Factor the constructor's fresh case over the original `ImgR`, with the same
+  bootstrap, facade and store laws. Use that case for both the real member and the existing
+  boot-only result. Generalize the raft lend proof over the unrelated rows of its member.
+  Recover the old statements by specialization. Keep the X04 rows and theorem A unchanged.
+- **Inputs still to be linked.** The walk needs a usable `walU.Create.spec` at the actual
+  directory. `X04.create` still takes the two filesystem laws. Keep the disputed deletion
+  law separate. `bootFreshOk` needs `GodebugFips140Off` too. The outer theorem already takes
+  it, but the diagnostic W02 in `notes/x04/RealCheck.lean` does not pass it down.
+- No new axioms, trusted definitions, changes to public callers, or changes to theorem A.
