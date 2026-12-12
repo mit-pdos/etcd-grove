@@ -14,6 +14,9 @@ verify_Verify: verify_IsVerificationEnabled
 # schema's consistent-index reads and writes (server/storage/schema/cindex.go), see InvCindex.lean.
 schema_UnsafeReadConsistentIndex: binary_bigEndian__Uint64
 schema_ReadConsistentIndex: schema_UnsafeReadConsistentIndex
+# (walcu C12, 2026-12-11) the raft-term key's read (robust-4b's M5 bootfix specs over MetaReadR's `metaReadTxR`)
+schema_UnsafeReadConsistentIndexRaftTerm: binary_bigEndian__Uint64
+schema_ReadConsistentIndexRaftTerm: schema_UnsafeReadConsistentIndexRaftTerm
 schema_unsafeUpdateConsistentIndex: binary_bigEndian__PutUint64 verify_Verify schema_UnsafeReadConsistentIndex
 schema_UnsafeUpdateConsistentIndex: schema_unsafeUpdateConsistentIndex
 schema_UnsafeUpdateConsistentIndexForce: schema_unsafeUpdateConsistentIndex
