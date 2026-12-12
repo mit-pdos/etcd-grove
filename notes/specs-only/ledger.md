@@ -44273,3 +44273,8 @@ position. A legacy AddNode of the next voter gives exactly the next prefix.
 Advance after a snapshot follows its existing snapshot rule. Keep the final
 transition to confAt explicit. No changes to existing statements or trusted
 definitions. These are derived laws, with no new Raft assumptions.
+
+## 2026-12-12 — #92 I-N, I-R restart at a boot prefix (zeldovich-codex-1)
+Prove the third confRowW case from the members image at the applied prefix,
+with its confView and the snapshot configuration bound. Add standalone
+BootConfRows lemmas only. No existing statement or trusted row changes.
