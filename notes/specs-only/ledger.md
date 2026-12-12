@@ -36701,3 +36701,24 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   record; the store's as `0 ≤ sint.Z rev` where the record is written), `compactPropOk` drops its bound, `recsPos`
   is replaced by `recsSign`. Strictly weaker premises. Decision: coordinator-E #92 (E's ruling (5): the fork takes
   `fix.patch`; the coordinator's go for the lift, 2026-12-11).
+
+### 2026-12-11 S-C0 lifted at the client layer: a client's `Compact(0)` in scope (branch `compact0-client/2026-12-11`, on `compact0-lift/2026-12-11`)
+
+- Specs: `kv.Compact.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Compact.lean`: `1 ≤ sint.Z rev`), its law
+  `client_Compact_kv.law` (`ClientCallLaws.lean`), the KV service's `Compact` contracts `etcdCompactSpecW` (hence
+  `etcdCompactSpec`, `etcdCompactSpecMW`/`M`) and `etcdCompactSpecV` (`KVService.lean`: `1 ≤ sint.Z o.revision`), and
+  the dist client `wp_cliCompact` (`CompactCallsDist.lean`: `hrev : 1 ≤ sint.Z rev`). Defect: after the S-C0 lift
+  (the entry above) the server's `EtcdServer.Compact.spec` takes `0 ≤ r`, but the client layer still excluded a
+  client's `Compact(0)`, which etcd accepts end to end. Evidence (the fork's `1e4f4bfe8`): the client passes the
+  revision through unchecked (`client/v3/kv.go:197-198` `kv.remote.Compact(ctx, OpCompact(rev, opts...).toRequest(), ...)`;
+  `client/v3/compact_op.go:37-44`, `OpCompact`/`toRequest` copy it into the request); the gRPC handler checks only
+  the caller's permission (`server/etcdserver/api/v3rpc/key.go:139-150`, `isPermitted`, then `s.kv.Compact`, no
+  bound on `r.Revision`); the store answers `ErrCompacted` at or below `compactMainRev` and `ErrFutureRev` above
+  `currentRev` (`server/storage/mvcc/kvstore.go:199-209`), so `0` on a store at compaction revision `-1` is a
+  compaction recorded at `0`, which the fork's `restore()` now resumes. Change: each `1 ≤ sint.Z rev` (`o.revision`)
+  becomes `0 ≤`, the bound `EtcdServer.Compact.spec` takes (a negative revision stays out: the server's spec
+  excludes it). Strictly weaker premises; callers that compact at a positive revision (the dist compactor
+  `RunCompact`, `compactwatch`, k8s' compactor, which skips `0` itself, `revOk`) pass the weaker bound. Not changed:
+  SpecPlan's `KV.CompactTriple` (`SpecPlan/Spec/go_etcd_io/etcd/client/v3/Api.lean`) still states the scope
+  restriction `rev ≠ 0` with the old reason; stale, for SpecPlan's owner. Decision: approved by E (#92, relayed by
+  the coordinator 2026-12-11).
