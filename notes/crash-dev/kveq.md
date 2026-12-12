@@ -209,6 +209,14 @@ arm's extra `alarm` bucket touches neither auth nor lease); the mvcc row through
 (`Api/ImageReach.lean`, the predicate's pure part). Two gaps to `kvFold γk A`'s image, for step 3: the auth state is
 `srvAuthSt0` (`kvAuth γk A` only under `noAdminAbove`: bkImg's auth row is the start's), and the lease table and claim are
 `pre ++ A`'s while the KV model is `A`'s (equal to `kvFold`'s only when `pre`'s fold is the start's).
+Both are closed at theorem A's names by `bkImg_kvImgIn_fold` (`pre = []` at every crash producer; the auth gap by
+`noAdminAbove`, S-AU; `notes/crash-dev/kveq-auth-row.md`).
+
+B8 step 3 (2026-12-11): `skel/MapsLawsR.lean`, `skelKR cl confOf` (`skelK` at `skelPB`, `αw := walOfR`, `αd := dataAOfR
+confOf`) and K3 rows A1-A8 at it (`skelKR_ifFirst`, `skelKR_IF_crashU/crashR/createMOk/removed/discard/open/preImage`),
+with the `_iff`/`_of` lemmas. One difference from milestone 1: `skelKR_dataCrashP_of` takes a boot stage in K1's
+terms (`bootStage (skelPB …) (dataOfR confOf D0)`: index 0 and the start state up to ≈), not only index 0, since
+the image is no longer `Unit`; D6's caller has to supply it.
 
 B8's ConfState (2026-12-11): `skelPB Conf confAt` and `dataOfR confOf` take the ConfState as parameters, so raftcrash's
 `skel/MemConf.lean` (`raftcrash/2026-12-11` @ d581619c4a) plugs in unchanged once both land: `skelPB MemConf
