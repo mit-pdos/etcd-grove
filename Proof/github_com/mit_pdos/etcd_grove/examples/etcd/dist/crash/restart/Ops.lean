@@ -87,6 +87,10 @@ attribute [instance] RestartDI.walCommitLb_persistent
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
+/-! Temporary copies (`RestartTmp`, delete on merge): kveq's `dsRt`/`dbCert` (ledger 7fa0408134, 55c05255dc), here
+until kveq's definitions reach this branch; then every `RestartTmp.x` becomes kveq's `x` and this namespace goes. -/
+namespace RestartTmp
+
 /-- **The backend's raft-term row** (I-B, I-L, I-S, I-W; the ledger's text, kveq-data `7fa0408134` and its amendment
 `55c05255dc`, route (a); kveq's, copied here until it lands on this branch's base): the backend `D` at index `0`, or its
 raft-term key `(metaIdx D, rt)` certified (`srvRtCert`), or `D`'s index at most the WAL's durable commit
@@ -109,11 +113,13 @@ row (`confAt`/`confRowW`), and the raft-term row `dsRt`. -/
 def dbCert (Di : RestartDI GF) (γ : SrvRaft) (γw : GName) (D : backend.Data) : IProp GF :=
   iprop(srvImageOn γ (metaIdx D) D ∗
     (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
-    dsRt Di γ.cl γw D)
+    RestartTmp.dsRt Di γ.cl γw D)
 
 instance dbCert_persistent (Di : RestartDI GF) (γ : SrvRaft) (γw : GName) (D : backend.Data) :
     Persistent (dbCert Di γ γw D) := by
   unfold dbCert; infer_instance
+
+end RestartTmp
 
 end ifaces
 
@@ -221,7 +227,7 @@ abbrev walCatchUp.spec (R : ImgR GF) (Di : RestartDI GF)
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
     (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v.w' w S ∗ BR γd be D ∗ dbCert Di γ γw D ∗
+      bw ↦ v ∗ WOc γw v.w' w S ∗ BR γd be D ∗ RestartTmp.dbCert Di γ γw D ∗
       R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
