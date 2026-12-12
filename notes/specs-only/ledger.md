@@ -44273,3 +44273,14 @@ position. A legacy AddNode of the next voter gives exactly the next prefix.
 Advance after a snapshot follows its existing snapshot rule. Keep the final
 transition to confAt explicit. No changes to existing statements or trusted
 definitions. These are derived laws, with no new Raft assumptions.
+
+## 2026-12-12 — The server's boot prefix at ApplyConfChange (I-N, I-R, #92 7661849960)
+
+Derive the per-entry membership view from the committed log. After k entries and an
+initial prefix k0 the applied members are precisely the first max(k0,k) bootstrap
+voters. At Advance this gives the delivered bound. On a pending ApplyConfChange
+the current view is at k, the next voter must be the indexed bootstrap AddNode and
+the policy decision uses the full committed configuration. Keep the full
+configuration fact distinct from the view. The server supplies the effective
+change and its rule as at its actual call. New proof module only, with the method
+spec passed in as in NodeBridge. No existing statement or trusted text changes.
