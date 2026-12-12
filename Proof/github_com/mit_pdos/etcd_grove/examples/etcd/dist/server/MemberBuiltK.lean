@@ -192,9 +192,20 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   icases Hsr with ⟨Hrslots, -⟩
   icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
   ihave Hright : ∃ (dd : GoString) (w : GName),
-      srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
+      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
+      else srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
   · iexists dd, γrn.wal.stop
-    iexact Hright
+    cases K
+    · simp only [Bool.cond_false]
+      iexact Hright
+    · simp only [Bool.cond_true]
+      iexists srvDiskImage ρ.rd.raft.raft ρ γrn.id dd
+      have hE : srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK true s E ρ dd γrn.wal.stop) ⊢
+          srvStopRightG s E ρ dd (srvDiskImage ρ.rd.raft.raft ρ γrn.id dd) (srvStopReqK true s E ρ dd γrn.wal.stop) := by
+        rw [srvStopRight_eq_G s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK true s E ρ dd γrn.wal.stop)]
+        all_goals exact .rfl
+      iapply hE
+      iexact Hright
   -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
   -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
   ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]

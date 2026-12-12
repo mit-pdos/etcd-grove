@@ -504,7 +504,8 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   ihave #Hlent := walStoreLentF a X γw γk γhw γnm γds γtw w i t ic hfr $$ Hs Ht
   wp_apply (hT walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm γds w i t ic) walTRowsP .handle lg a i id cid
       EtcdGrove.walFresh 1 cfg.DataDir' had hia hca hP walStoreN_sub_walAuMask
-      (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle (fun d h => h.1)
+      (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle
+        (fun d h => let ⟨Hz, h1, h2, _⟩ := h; ⟨Hz, h1, h2⟩)
         (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)))
     $$ [Hfh Hw Hheld] as %sl %err ⟨Hheld, Hfh, Hw, Hres⟩
   · iframe; iframe #
@@ -561,7 +562,7 @@ theorem walHaveDirW
 open go_etcd_io.etcd.server.v3.etcdserver.cindex in
 /-- **On the WAL side after `(false, nil)` `bootstrapWALFromSnapshot` does not return** (`walTornF.law`'s third
 conjunct, given the backend part `walTornBk`): `wp_tornLentG` at the store's lent rows (`walStoreLentF`), the torn
-record giving `htorn`, the files' lens facts at the empty history (`walTRows_unl`, `walTRows_drop`). -/
+record giving `htorn`, the files' lens fact at a history that wrote nothing (`walTRows_unl`). -/
 theorem walHaveTornW
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
@@ -624,12 +625,10 @@ theorem walHaveTornW
       walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm γds w i t ic) walTRowsP
       iprop(srvFilesLent walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm γds w i t ic) walTRowsP ∗
         WalFs.walTornI (W := a.W) a.dir i)
-      a id cid i EtcdGrove.walFresh [] .handle .handle
+      a id cid i _ .handle
       (by iintro ⟨#H, -⟩; iexact H)
+      (fun _ h => let ⟨_, h1, _⟩ := h; walFilesFactsC_commitMono h1)
       (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)
-      (Std.IsPreorder.le_refl _)
-      (walTRows_drop a γnm γds w i t ic .handle harm)
-      (by iintro H; iexact H)
       (by iintro ⟨-, #H⟩; iexact H)
       cfg bp bdq bb sdq so 1 walStoreN_sub_walAuMask hU hD hN hia hca hP)
     $$ [Hbp Hsnap Hfh Hw Hheld] as %bw %err Hf

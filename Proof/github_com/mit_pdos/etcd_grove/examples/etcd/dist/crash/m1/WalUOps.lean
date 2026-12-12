@@ -473,13 +473,13 @@ theorem walU_unsaved
     iexact Hcl
   iunfold viewQ at HQ
   icases HQ with ⟨Hpin, Hhd, %ho⟩
-  have hd : ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0 := by
+  have hd : ∃ d : WalDur, o = some d ∧ WalFs.walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0 := by
     obtain ⟨hs, hns, -⟩ := ho
     cases o with
     | none => simp at hs
     | some d =>
       obtain ⟨hH, hc, -, -, hpu⟩ := hns d rfl
-      exact ⟨d, rfl, hH, hc, hpu⟩
+      exact ⟨d, rfl, by rw [hH]; rfl, hc, hpu⟩
   have hok : b = true ∧ err = GoInterface.nil := by
     rcases hcl rfl hd with h | h
     · exact h

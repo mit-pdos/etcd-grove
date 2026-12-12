@@ -115,9 +115,9 @@ theorem walFilesFactsC_restartHist {id cid : w64} {σ : StorContents} {Hs : WalH
     (h : walFilesFactsC id cid σ Hs d) (hH : walSrvHist d'.H = walRestartHist Hs)
     (hm : d'.metadata = d.metadata) (hs : d'.sized = true) (he : walEntsSized d'.H) :
     walFilesFactsC id cid σ (walRestartHist Hs) d' := by
-  obtain ⟨-, h2, h3, h4, h5, h6, -, -⟩ := h
+  obtain ⟨-, h2, h3, h4, h5, h6, -, -, h9⟩ := h
   exact ⟨hH, by rw [walRead_restartHist]; exact h2, (walCommitLe_restartHist Hs).2 h3,
-    walCommitMono_restartHist h4, walIdxLe_restartHist.2 h5, hm.trans h6, hs, he⟩
+    walCommitMono_restartHist h4, walIdxLe_restartHist.2 h5, hm.trans h6, hs, he, SnapPos_restartHist h9⟩
 
 /-- (B4R-W12) The converse of `walCommitMono_restartHist`: the drop record only appends, and `walCommitMono` is closed
 under prefixes. -/
@@ -305,7 +305,7 @@ theorem walFilesK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
       WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
         ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
             walCommitLe ((walSrvHist d.H).take j) ∧ walCommitMono ((walSrvHist d.H).take j) ∧
-            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
+            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) ∧ SnapPos ((walSrvHist d.H).take j)⌝ -∗
           walFilesK { a with W := W' } id cid 0 σ ((walSrvHist d.H).take j) false := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hs, #Hn⟩
@@ -318,7 +318,7 @@ theorem walFilesK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   iexists j
   isplitr
   · ipureintro; exact ⟨hj1, hj2⟩
-  iintro %σ ⟨%hr, %hcl, %hmono, %hidx⟩
+  iintro %σ ⟨%hr, %hcl, %hmono, %hidx, %hsp⟩
   unfold walFilesK
   let d' : WalDur := { d with
     H := d.H.take j
@@ -332,7 +332,7 @@ theorem walFilesK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   isplitr
   · rw [e]; iexact Hs'
   ipureintro
-  refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j⟩, rfl, ?_⟩
+  refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j, hsp⟩, rfl, ?_⟩
   show min d.pur (d.H.take j).length = 0
   rw [hpur]; exact Nat.zero_min _
 
@@ -887,7 +887,8 @@ def srvWalRowT (id : w64) (B : SrvRowsB GF) : WalPh → IProp GF
         ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝) ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
        WalFs.walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length) ∗
-      ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗
+      ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs ∧
+        SnapPos B.Hs⌝ ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)))
 
 /-- The WAL row's persistent part (every phase): the area's invariant and the durable spine. -/
@@ -983,7 +984,8 @@ style: the `.files true` row opens to the kept files (`walFilesK … true`) and 
 `srvHdlPending B.γhw` (which the commit shoots, `srvHdl_shoot`); the crash token stays in the row. The wand closes the
 `.handle` row given the shot handle, its history at `walRestartHist B.Hs`, the synced mark at that history's length and
 the handle's three facts; the read facts `.handle` holds at `B.Hs` come from the files' facts at the dropped history
-(`walRead_restartHist`, `walCommitLe_restartHist`, `walCommitMono_of_restartHist`, `walIdxLe_restartHist`). -/
+(`walRead_restartHist`, `walCommitLe_restartHist`, `walCommitMono_of_restartHist`, `walIdxLe_restartHist`, and
+`SnapPos` of its prefix `B.Hs`). -/
 theorem srvWalRow_filesHandle (id : w64) (B : SrvRowsB GF) :
     srvWalRowT id B (.files true) ⊢
       walFilesK B.a id B.cid B.iw B.σ B.Hs true ∗ srvHdlPending B.γhw ∗
@@ -996,8 +998,9 @@ theorem srvWalRow_filesHandle (id : w64) (B : SrvRowsB GF) :
   iintro ⟨Hf, Ht, Hp⟩
   iunfold walFilesK at Hf
   icases Hf with ⟨%d, Hd, Hn, Hs, %hf⟩
-  have ⟨⟨_, h2, h3, h4, h5, _⟩, _⟩ := hf
-  simp only [if_true] at h2 h3 h4 h5
+  have ⟨⟨_, h2, h3, h4, h5, _, _, _, h9⟩, _⟩ := hf
+  simp only [if_true] at h2 h3 h4 h5 h9
+  have h9' : SnapPos B.Hs := SnapPos_of_restartHist h9
   iframe Hp
   isplitl [Hd Hn Hs]
   · iunfold walFilesK
@@ -1012,7 +1015,7 @@ theorem srvWalRow_filesHandle (id : w64) (B : SrvRowsB GF) :
     ipureintro; exact hh
   ipureintro
   exact ⟨by rw [← walRead_restartHist]; exact h2, (walCommitLe_restartHist _).1 h3,
-    walCommitMono_of_restartHist h4, walIdxLe_restartHist.1 h5⟩
+    walCommitMono_of_restartHist h4, walIdxLe_restartHist.1 h5, h9'⟩
 
 /-- **The settled backend row is the image's backend row** (`bkImgRowQ` at the rows' share, (T3a); until then
 `bkImgRow`), with the closed payload's two parts, the

@@ -390,7 +390,7 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
     · ipureintro; exact hj
     iintro %σ' %hr
     iapply Hf
-    ipureintro; exact hr
+    ipureintro; exact ⟨hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.1⟩
   · imodintro
     iexists S, σ, l, Hc
     iframe Hf Hdg

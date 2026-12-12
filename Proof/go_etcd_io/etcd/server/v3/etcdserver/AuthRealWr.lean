@@ -388,7 +388,13 @@ theorem usersAt_del {st : auth.AuthState} {m : BktData} {dU : GoString → auth.
     by_cases hn : name = n
     · simp [hn] at hl
     · simp only [hn, ↓reduceIte] at hl ⊢
-      exact h2 n v hl
+      obtain ⟨a, b, c, d, e, f⟩ := h2 n v hl
+      refine ⟨a, b, c, d, ?_, f⟩
+      rw [e]
+      unfold auth.AuthState.noPw
+      first
+      | (simp only [GMap.lookup_delete_iff, hn, ↓reduceIte])
+      | (simp [GMap.lookup_delete_iff, hn])
 
 theorem rolesAt_put {st : auth.AuthState} {m : BktData} {dR : GoString → auth.RoleRec} (rr : auth.RoleRec)
     (ps : auth.Role) (h : schema.rolesAt st m dR) (hp : rr.toRole = ps ∧ ps.Pairwise auth.permLt) :

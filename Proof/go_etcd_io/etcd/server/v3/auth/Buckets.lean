@@ -115,6 +115,28 @@ opaque userEncode : UserRec → GoString
 /-- The protobuf encoding of a role record (`proto.Marshal`): opaque. -/
 opaque roleEncode : RoleRec → GoString
 
+/-- **Trust boundary: the encoding of a user record is injective on records whose roles are valid UTF-8** (2026-12-11,
+E's ruling on #92, reversing auth-schema-srv A6's "no injectivity of `userEncode`, ever"; ledger of that date;
+`notes/axiom-review/encode-injective.md`). `proto.Unmarshal` of protobuf-go v1.36.12 is a function of its bytes and
+decodes `userEncode x` back to `x` when every role is valid UTF-8 (`proto.UnmarshalUser.spec`'s premise; with an invalid
+role `proto.Marshal` fails, so such a record has no Go encoding and the law says nothing of it). A record is the
+message's name, password, roles, `Options.NoPassword` and `Options`' unknown fields (`optsUF`: `none` for no
+`Options`; a present but empty `Options` encodes as field 4 of length 0, unlike an absent one); `optsOk`/`npOk` are
+proofs. Not derivable from the trusted specs (Iris triples of an opaque function). Refutation attempted (survives):
+`examples/axiomcx/encinj` (`TestUserEncodeInjective`: nil vs empty name, password and roles, absent vs empty
+`Options`, `NoPassword`, unknown fields valid for `ufWire userOptsSchema` including field 1 at a non-varint wire type;
+no collision, round trip exact). -/
+axiom userEncode_inj (a b : UserRec) (ha : ∀ r ∈ a.roles, utf8Valid r) (hb : ∀ r ∈ b.roles, utf8Valid r)
+    (h : userEncode a = userEncode b) : a = b
+
+/-- **Trust boundary: the encoding of a role record is injective** (2026-12-11, E's ruling on #92; ledger of that date;
+`notes/axiom-review/encode-injective.md`). `proto.Unmarshal` decodes `roleEncode x` back to `x`
+(`proto.UnmarshalRole.spec`, no premise): its name and each permission's type (any `int32`, a negative one a 10-byte
+varint), key and range end, in order (a zero permission still a repeated entry of length 0). Not derivable from the
+trusted specs. Refutation attempted (survives): `examples/axiomcx/encinj` (`TestRoleEncodeInjective`: types 0, 1, 2,
+-1, 7, -2^31, nil/empty bytes, zero permissions in lists; no collision, round trip exact). -/
+axiom roleEncode_injective : Function.Injective roleEncode
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

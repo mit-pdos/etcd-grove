@@ -90,9 +90,9 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   iintro HR
   iunfold RestDUi at HR
   icases HR with ⟨%hd, ⟨%R, Hidle, Hroot⟩, #Hpfx⟩
-  obtain ⟨hpend, hsnaps, hren, hdbB⟩ := hd
+  obtain ⟨hpend, hsnaps, hren, hprov, hdbB⟩ := hd
   have hok : dataAbsOkU d := by
-    refine ⟨fun D hD => ?_, hsnaps, hren⟩
+    refine ⟨fun D hD => ?_, hsnaps, hren, hprov⟩
     rcases hD with hD | hD
     · exact hdbB D hD
     · rw [hpend] at hD; cases hD

@@ -107,7 +107,7 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
   iexists w0, w', d'
   iframe Hwr Hdr
   ipureintro
-  exact ⟨hw.1, hw.2.1, hw.2.2, dataCrashP_of_holds cl dd d' hdc⟩
+  exact ⟨hw.1, hw.2.1, hw.2.2.1, dataCrashP_of_holds cl dd d' hdc⟩
 
 /-- **`FreshSpecs.crashU`'s store part** (before `Create`'s commit; I-W, I-B, I-F, D3-13/D3-16): the WAL's state crosses
 by `walAbsCrash`; the data store, given `preFinU` (`Finalize`, `bootstrap.go:126`, has not run), crashes by
@@ -122,7 +122,8 @@ theorem walData_crashU (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
       Fs.osInv (L := atCtx L') ={⊤}=∗
-      ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashPU (skelK (GF := GF) cl) dd d'⌝ ∗
+      ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashPU (skelK (GF := GF) cl) dd d' ∧
+          (w' = .none ∨ ∃ md, w' = .made md [] 0)⌝ ∗
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro #Himg #Hwi #Hdi Hpw Hun Hpd Hpf Hw Hda Hlc #Hcr Hrest Hic #Hos
@@ -147,13 +148,14 @@ theorem walData_crashU (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     iunfold dataInU
     rw [hdd]
     iexact Hin
-  obtain ⟨hc, h0, -⟩ := hw
+  obtain ⟨hc, h0, -, hu⟩ := hw
   obtain rfl := h0 rfl
+  have e := WalU.walAbsCrash_unsaved hu hc
   imodintro
   iexists w', d'
   iframe Hwr Hdr
   ipureintro
-  exact ⟨hc, dataCrashPU_of_holds cl dd d' hdc⟩
+  exact ⟨hc, dataCrashPU_of_holds cl dd d' hdc, e ▸ hu⟩
 
 /-- **`FreshSpecs.crashR`'s store part** (after `Create`'s commit, the store's mark `walHandedU`): the WAL survives as
 `made md [] 0` (a created WAL with no `Save` crashes to itself, `walAbsCrash_unsaved`). -/
