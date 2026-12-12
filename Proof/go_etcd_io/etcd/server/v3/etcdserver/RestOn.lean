@@ -152,7 +152,7 @@ theorem srvRestM_applyP0 (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
       E.RO (apply.restOut rq v3 out
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
-      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (appliedTableM γr (A ++ [m])).ids ⊢
+      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (srvIds E (appliedTableM γr A).ids) ⊢
       srvRestMB E γr (A ++ [m]) := by
   have hk : apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke := by
     rcases hp with hp | hp
@@ -163,9 +163,17 @@ theorem srvRestM_applyP0 (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     rcases hp with hp | hp
     · exact restOut_plainOrCmp rq v3 x x' out _ hp hs
     · exact restOut_plain rq v3 x x' out _ hp hs]
-  apply srvRestM_keep E γr A m (appliedTableM_true_nonLease γr A m rq ht hd hdec hk.1 hk.2)
-    (apply.restAfter rq v3) (fun id t r => apply.restAfter_restGrantT rq v3 id t r) _ f hfb
-  rw [← List.append_assoc, restModel_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3]
+  have hT := appliedTableM_true_nonLease γr A m rq ht hd hdec hk.1 hk.2
+  have hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
+      apply.restAfter rq v3 (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
+    rw [← List.append_assoc, restModel_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3]
+  -- (#90 LT, Session 24) the anchors at the half's list, converted to the table after the entry (the same table)
+  iintro ⟨#HG, #HQ, HL, HR, HU, HLa⟩
+  ihave HLa := srvLtAt_of_srvIds E γr (A ++ [m]) _ $$ HLa
+  ihave HLa := srvLtAt_mono E γr (A ++ [m]) (A ++ [m]) _ (appliedTableM γr (A ++ [m])).ids (Nat.le_refl _)
+    (fun k => by rw [hT]) $$ HLa
+  iapply (srvRestM_keep E γr A m hT (apply.restAfter rq v3) (fun id t r => apply.restAfter_restGrantT rq v3 id t r) hre f hfb)
+  iframe HG HQ HL HR HU HLa
 
 open Iris.ProofMode in
 /-- `srvRest_applyP` at the auth-on table (`Apply.spec`'s post, a covered request or a compaction). -/
@@ -183,7 +191,7 @@ theorem srvRestM_applyP (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
         E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
-      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (appliedTableM γr (A ++ [m])).ids ⊢
+      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (apply.grantIdsA rq v3 out (srvIds E (appliedTableM γr A).ids)) ⊢
       srvRestMB E γr (A ++ [m]) := by
   have hk := (plainOrCmp_nonLease rq hp).1
   rw [apply.grantIdsA_nonGrant _ _ _ _ hk]
@@ -537,7 +545,7 @@ theorem srvRestT_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
       E.RO (apply.revokeRestA (srvIds E T.ids) rq true out
         (apply.restOut rq true out (apply.restLeasesWith f (srvIds E T.ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))) ∗
-      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) T'.ids ⊢
+      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (apply.revokeIdsA rq true out (srvIds E T.ids)) ⊢
       srvRestTB E γr T' (A ++ [m]) := by
   have hk := hr.2.1
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
@@ -583,7 +591,8 @@ theorem srvRestT_applySkip (E : apply.AEnv GF) (γr : ReadNames) (A : List Entry
       E.RO (apply.revokeRestA (srvIds E T.ids) rq true (.dispatched (.rejected .notPrimary) sk)
         (apply.restOut rq true (.dispatched (.rejected .notPrimary) sk) (apply.restLeasesWith f (srvIds E T.ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))) ∗
-      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) T.ids ⊢
+      srvEver E (A ++ [m]) ∗
+        srvLtAt E γr (A ++ [m]) (apply.revokeIdsA rq true (.dispatched (.rejected .notPrimary) sk) (srvIds E T.ids)) ⊢
       srvRestTB E γr T (A ++ [m]) := by
   have hk := hr.2.1
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)

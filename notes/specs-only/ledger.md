@@ -40279,3 +40279,11 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `_applySkip`, `srvRestM_*`, `srvRest_apply*`, `srvRest_admin`), not at the conclusion table's ids: `srvLtHalf_post`
      gives `srvLtAt` at that list, and each lemma converts to the conclusion's ids where it already relates the two lists, so
      the Apply sites need no membership proof each.
+- **Session 25 (2026-12-12): FOUND, not decided — Session 22's `revokeEv` is unprovable at a refused revocation.**
+  `apply.revokeEv E rq T v3` (`Chain.lean:2682`) demands `E.RevokeEv id T E.ix` for every v3 revocation; the server's
+  `srvRevokeEv id T i = srvLtEv γr i (T.filter (· != id))` (the committed log through the entry has domain `T` without
+  `id`) is false when the revocation does not reach the lessor and `id ∈ T`: the claim skips it (`ErrNotPrimary`, table
+  kept) or the auth layer refuses it (`.rejected .auth`, table kept; `authApplierV3.LeaseRevoke` checks `checkLeasePuts`
+  first). Evidence: `applyEntryNormal`'s two revocation `kvSpecL` sites (marked `sorry`, Part 16). Proposed: guard the
+  evidence as the certificate is (the claim guard `certPreVW_guard`/`certPreW_unguard`, the outcome predicate the auth
+  layer narrows), or fold it into the revoke's certificate. Decision: coordinator.
