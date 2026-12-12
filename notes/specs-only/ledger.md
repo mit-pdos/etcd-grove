@@ -40400,3 +40400,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `_contents`, the bridge, `WalKeepImg`, the slot's update in the `rnDurK` save laws) 400-800; K1's rule back to `H = []`
   (the pre-option-4 proofs, `441f16378a^`) 150-300; the index-0 fact 100-250.
 - **Decision:** pending (coordinator, then E with K1).
+
+## 2026-12-11 — `wal.Unsaved.spec`'s `(true, nil)` guarantee at a history of `Save`s that wrote nothing (branch `raftcrash-real/2026-12-11`; for option 4 amended (A); proposed)
+
+- **Spec:** `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`; proved in
+  `Proof/.../storage/wal/Unsaved.lean`, `UnsavedSoft`, `UnsavedFresh*`, `UnsavedUntouched`). With it, the WAL store's
+  representation (`walRep`/`walRepC`'s `made md [] 0` closed arm, `robust/WalStore.lean`, `WalStoreCrash.lean`), which
+  holds `walFilesK … [] false` today.
+- **Defect (ours, too weak for (A); Go is right):** the post's two `(true, nil)` clauses (hNS H7 N1's `cl` clause and F12
+  (D1)'s any-incarnation clause) and U1's `(false, nil)` clause are stated for a WAL `Create` wrote and **no `Save`
+  touched**, `d.H = [] ∧ d.cut = 0 ∧ d.pur = 0`. Under (A) K1 is fresh exactly when no operation wrote a record
+  (`walNz Hs = []`), which includes a history of `Save`s of no entries and the empty hard state (a messages-only `Ready`:
+  `raftNode` saves every `Ready`, `raft.go:276`). Go answers `(true, nil)` there too: such a `Save` returns before it
+  touches anything (`wal.go:1501-1504`, `raft.IsEmptyHardState(st) && len(ents) == 0`: no record, no `w.drop` reset, no
+  sync, no cut), so the files are byte for byte `Create`'s, and `Unsaved`'s loop (`unsaved.go:58-91`) sees only
+  `Create`'s metadata, CRC and index-0 snapshot records and returns `true, nil` at `:96`. The spec gives the realization
+  nothing there, so K1's fresh path (`Unsaved` true, `Discard`) cannot be followed at such a WAL.
+- **Change (old → new):** in the three clauses, `d.H = []` → `walNzH d.H = []` (`storage/wal/Abs.lean:417`; `d.cut = 0 ∧
+  d.pur = 0` kept). A weaker premise of a proved spec: callers are unaffected. The proof's `d.H = []` lemmas
+  (`UnsavedFresh`: `histM_nil`, the layout's one segment and no cut, the stream's three records then zeros;
+  `UnsavedUntouched`; `UnsavedSoft.UnsSoft`) are re-proved at `walNzH d.H = []` (a writing-nothing `Save` has no records,
+  `opDs … = []`, `walZeroB_of_opDs_nil`'s converse; it neither cuts nor purges). The store's `made md [] 0` closed arm
+  becomes `∃ Hs, walFilesK … Hs false ∗ ⌜walNz Hs = []⌝`, and its consumers (`WalRestart`, `CompRealize`, `CompRestCrash`,
+  `CompLaws`, `CompCrashUnborn`, `walFilesK_nil_crash`) take that form.
+- **Trust base:** no axiom names `wal.Unsaved.spec` (its users are the proof's `Link` and proved callers; grep of
+  every module that mentions it: no `axiom`); confirmed with `tcb-report --check` at the build.
+- **Estimate:** 300-600 lines (WAL package 200-400, the store's arm and consumers 100-200), on top of (A)'s.
+- **Decision:** coordinator, option 1 (2026-12-11): do it here, this entry first.
