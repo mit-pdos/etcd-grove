@@ -2,10 +2,10 @@
 
 **The durability owner of a restart** (theorem A, v6 §2.1, the crash before `newRaftNode`; member-start lead,
 2026-12-12; I-R, I-W). Today a restart's code holds raft's durable state (`realCodeR`: `raftState`, `nodeVacantA`) from
-`walOpen` until `newRaftNode`'s `RestartNode` + `rnRestartAllocK.law`, and the allocation drops `token νk.tk`
-(`rnRestartAllocK_law_holds`, `InvWalCrashSteps.lean`). The owner-held form:
+`walOpen` until `newRaftNode`'s `RestartNode` + `rnRestartAllocK.law`. The owner-held form:
 
-* (a) the restart allocation keeping `token νk.tk` (`rnRestartAllocKT_law_holds`, the same proof);
+* (a) the restart allocation keeps `token νk.tk` (`rnRestartAllocK.law` itself since ledger 2026-12-12 (c) was applied:
+  `rnRestartAllocK_law_holds`, `InvWalCrashSteps.lean`; `newRaftNode` hands it on in `rnBootKeep`);
 * (b) the owner `durOwnR`, one fact with no arms: the invariant (with `raftState` inside its body from allocation),
   the invariant's crash token and the arm's node crash token; the code holds the armed vacancy itself (coordinator's
   ruling 2026-12-12: no registration cell);
@@ -30,38 +30,6 @@ section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- (a) `rnRestartAllocK.law` keeping the invariant's crash token `token νk.tk` (I-R, I-W). -/
-abbrev rnRestartAllocKT.law : Prop :=
-  ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
-    (S : RaftState) (l₀ : List LogEntry),
-    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ →
-    ⊢ rnRestartWal γn.cl (γn.snapLoc id) h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
-      raftState γn.cl id S ={⊤}=∗
-      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
-        rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ token νk.tk
-
-theorem rnRestartAllocKT_law_holds : rnRestartAllocKT.law (GF := GF) := by
-  intro γn id x sd h σ S l₀ hv
-  iintro Hw #Hc #Hd #Hl HrS
-  iunfold rnRestartWal at Hw
-  icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
-  obtain ⟨hidx, hrd0, hcl, hcm, hnd⟩ := Hp
-  have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
-  have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
-    histOk_restart hrd0 hcl hidx hcm hv.1.1
-  ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
-  · iframe Hc Hd Hdg
-  imod rnDurK_allocF γn id x sd h σ Hs Hs.length ⟨S, σ.hs, none, l₀⟩ false (fun h => by cases h) hv.1 hv.2 rfl
-    hv.1.2.2.2.2.1 hok hrd $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
-  ihave #Hinv' := Hinv
-  iunfold rnDurInvK at Hinv'
-  icases Hinv' with ⟨%Hh, -⟩
-  imodintro
-  iexists νk
-  iframe Hinv Hv Hst Hap Hlb Htk
-  ipureintro; exact ⟨Hx.1, Hx.2, Hh⟩
 
 /-- (b) **The durability owner** (I-R, I-W; ledger 2026-12-12, (d) as amended: one fact, no arms): the crash-aware
 durability invariant (raft's durable state inside its body since allocation), its crash token, and the arm's node
