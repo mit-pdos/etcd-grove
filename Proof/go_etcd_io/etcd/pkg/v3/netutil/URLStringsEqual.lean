@@ -31,7 +31,7 @@ theorem netutil.URLStringsEqual.wp_proof
     (hStr : netutil.stringsToURLs.spec (GF := GF) (hG := hG))
     (hEq : netutil.urlsEqual.spec (GF := GF) (hG := hG)) :
     netutil.URLStringsEqual.spec (GF := GF) (hG := hG) := by
-  intro ctx lg sa sb dqa dqb ss hlen hss
+  intro ctx lg sa sb dqa dqb ss hlen hss hip
   wp_start as ⟨Ha, Hb⟩
   ihave %Hal := ownSlice_len _ _ _ $$ Ha
   ihave %Hbl := ownSlice_len _ _ _ $$ Hb
@@ -50,7 +50,7 @@ theorem netutil.URLStringsEqual.wp_proof
   wp_apply (hEq ctx lg ua ub (ss.map netutil.peerURLOf) (by simpa using hlen)
       (fun u hu => by
         obtain ⟨s, hs, rfl⟩ := List.mem_map.1 hu
-        exact (hss s hs).2)) $$ [Hua Hub]
+        exact hip s hs)) $$ [Hua Hub]
   · iframe #; iframe
   (try wp_auto)
   iapply HΦ

@@ -10,6 +10,7 @@ this repository's deployments give each member one URL. So the configuration's s
 module
 
 public import Proof.net.http.Boundary
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostDefs
 
 @[expose] public section
 
@@ -37,16 +38,19 @@ theorem config.urlsSorted_of_length_le_one [GooseExts] (us : List _root_.Perenni
 code"). `advertiseMatchesCluster` (`config.go:249-298`) compares the advertised peer URLs `peer` with the configuration's
 own entry `entry` through `netutil.URLStringsEqual`, which on lists that differ (or that do not parse) resolves their
 hosts by DNS (`resolveTCPAddrs`, untranslated); on equal lists of plain `http://host:port` URLs it parses and compares
-them only (`netutil.URLStringsEqual.spec`; `normalizeHost` of a host of `http.urlHostOk`'s grammar is the host). At
+them only (`netutil.URLStringsEqual.spec`; `normalizeHost` of a canonical dotted-IPv4 `host:port`,
+`netutil.ipv4HostPort`, is the host: ledger 2026-12-12 "adv: `netutil.normalizeHost`'s axiom narrowed"). At
 most one URL: `urls.Sort()` then stores nothing into the read-only slice, and `sort.Strings` of the strings changes
 nothing. The deployments meet it: each member's peer URL is `[http://Peer]` and its entry in the cluster the same
-(`examples/etcd/dist/server`: `inCluster`, checked by `MainLogger`, with the names distinct, `WellFormed`). -/
+(`examples/etcd/dist/server`: `inCluster`, checked by `MainLogger`, with the names distinct, `WellFormed`), and each
+address is a canonical dotted-IPv4 `host:port` (dist's members check `scw.AddrOk`, `Net.addrOk`; etcdstart's
+`addrFits`). -/
 def config.advOk [GooseExts] (peer entry : List _root_.Perennial.net.url.URL) : Prop :=
-  peer = entry ∧ peer.length ≤ 1 ∧ ∀ u ∈ peer, http.urlRootPlain u ∧ http.urlHostOk u.Host'
+  peer = entry ∧ peer.length ≤ 1 ∧ ∀ u ∈ peer, http.urlRootPlain u ∧ netutil.ipv4HostPort u.Host'
 
 /-- One plain URL, advertised and configured. -/
 theorem config.advOk_single [GooseExts] (u : _root_.Perennial.net.url.URL) (hp : http.urlRootPlain u)
-    (hh : http.urlHostOk u.Host') : config.advOk [u] [u] :=
+    (hh : netutil.ipv4HostPort u.Host') : config.advOk [u] [u] :=
   ⟨rfl, by simp, fun v hv => by simp only [List.mem_singleton] at hv; subst hv; exact ⟨hp, hh⟩⟩
 
 theorem config.urlsSorted_of_advOk [GooseExts] (peer entry : List _root_.Perennial.net.url.URL)

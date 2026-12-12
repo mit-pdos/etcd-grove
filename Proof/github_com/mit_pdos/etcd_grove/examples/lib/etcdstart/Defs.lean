@@ -95,10 +95,10 @@ theorem urlRootPlain_httpURL_of_hostOk (a : GoString) (h : http.urlHostOk a) : h
   refine ⟨rfl, ?_, rfl, ?_, ?_, ?_, ?_, rfl, rfl, ?_, hne, hostByteNoEscape_of_urlHostOk a h⟩
   all_goals simp [httpURL, stringToGoString]
 
-/-- **The member advertises `[http://a]` and is configured with it** (`config.advOk`, `bootCfgRO`'s): a host of
-`http.urlHostOk`'s grammar. -/
-theorem advOk_httpURL (a : GoString) (h : http.urlHostOk a) : config.advOk [httpURL a] [httpURL a] :=
-  config.advOk_single _ (urlRootPlain_httpURL_of_hostOk a h) h
+/-- **The member advertises `[http://a]` and is configured with it** (`config.advOk`, `bootCfgRO`'s): a canonical
+dotted-IPv4 `host:port` (`netutil.ipv4HostPort`). -/
+theorem advOk_httpURL (a : GoString) (h : netutil.ipv4HostPort a) : config.advOk [httpURL a] [httpURL a] :=
+  config.advOk_single _ (urlRootPlain_httpURL_of_hostOk a (netutil.ipv4HostPort_urlHostOk h)) h
 
 /-- **`[http://host]` is the member's directory URLs** (D22 J-T, W8: `NewServer`'s
 `peerURLsDir` premise, from a well-formed directory holding `http://host` for the member). -/
@@ -116,19 +116,16 @@ theorem peerURLsDir_httpURL (dir : w64 → List GoString) (id : w64) (host : GoS
 /-- **An address within etcd's URL bounds** (fmt stage 1, 2026-11-24, #9's decision 7126397740, 2):
 `http://addr` a plain peer URL (`http://host:port`, `types.plainPeerURL`) of at most
 `etcdURLLenMax` bytes, so that a member's URL list `[http://addr]` is within `NewServer`'s
-`etcdURLsFit` (`etcdURLsFit_httpURL`). Decidable: the examples' literal addresses discharge it by
-`decide`. -/
+`etcdURLsFit` (`etcdURLsFit_httpURL`), and a canonical dotted-IPv4 `host:port` (`netutil.ipv4HostPort`, I-B: what
+`config.advOk` takes of the advertised peer URL's host, `normalizeHost`'s premise; m1-adv, 2026-12-12). Decidable: the
+examples' literal addresses discharge it by `decide`. -/
 def addrFits (a : GoString) : Prop :=
-  types.plainPeerURL (go!"http://" ++ a) ∧ (go!"http://" ++ a).length ≤ etcdURLLenMax
+  types.plainPeerURL (go!"http://" ++ a) ∧ (go!"http://" ++ a).length ≤ etcdURLLenMax ∧ netutil.ipv4HostPort a
 
 instance (a : GoString) : Decidable (addrFits a) := by unfold addrFits; infer_instance
 
-/-- An address that fits is of `http.urlHostOk`'s grammar (`addrFits`' `types.plainPeerURL`). -/
-theorem urlHostOk_of_addrFits (a : GoString) (h : addrFits a) : http.urlHostOk a := by
-  obtain ⟨⟨-, hp⟩, -⟩ := h
-  have e : (go!"http://" ++ a).drop 7 = a := by simp
-  rw [e] at hp
-  exact hp
+/-- An address that fits is a canonical dotted-IPv4 `host:port` (`addrFits`' last clause). -/
+theorem ipv4HostPort_of_addrFits (a : GoString) (h : addrFits a) : netutil.ipv4HostPort a := h.2.2
 
 /-- **`[http://addr]` is within etcd's URL bounds**, of an address that fits (`NewServer`'s
 `etcdURLsFit` premise). -/
@@ -139,7 +136,7 @@ theorem etcdURLsFit_httpURL (a : GoString) (h : addrFits a) : etcdURLsFit [httpU
   rw [List.drop_left' (by rfl)] at hpl
   obtain ⟨hne, hb⟩ := types.plainHostPort_noEscape a hpl
   have he : stringToGoString "" = [] := by simp [stringToGoString]
-  exact ⟨⟨rfl, he.symm, rfl, he.symm, he.symm, he.symm, he.symm, rfl, rfl, he.symm, hne, hb⟩, h.2⟩
+  exact ⟨⟨rfl, he.symm, rfl, he.symm, he.symm, he.symm, he.symm, rfl, rfl, he.symm, hne, hb⟩, h.2.1⟩
 
 /-- **The URLs of a one-member cluster's member `name`** (`StartServer`'s): its peer URLs
 `[http://peerAddr]`, its client URLs `[http://client]`, the initial cluster's map `{name ↦ _}` and

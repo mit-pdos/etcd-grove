@@ -76,7 +76,7 @@ theorem StartCompactingServer.wp_proof
       lg
       (GMap.insert name (slice.mk peer (W64 1) (W64 1)) ∅) (fun _ => [httpURL peerAddr])
       (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn lm Htb Hrb48 HrbN HwbN
-      hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (fun _ => etcdstart.advOk_httpURL _ (etcdstart.urlHostOk_of_addrFits _ Hpf)) Hpf Hcf
+      hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (fun _ => etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ Hpf)) Hpf Hcf
       (utf8Keys_insert _ _ _ Hname8 utf8Keys_empty) HnL
       (if h : retention = W64 0 then v3compactor.bootCfg_off _ _ _ h
        else v3compactor.bootCfg_revision _ _ (by

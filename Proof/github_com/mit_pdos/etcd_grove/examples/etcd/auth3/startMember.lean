@@ -123,7 +123,7 @@ theorem startMember.wp_proof
         rw [show iu = initURLs3 from HU.2.2.2]
         show config.advOk [etcdstart.httpURL peerAddr] (initURLs3 name)
         rw [Hiu]
-        exact etcdstart.advOk_httpURL _ (etcdstart.urlHostOk_of_addrFits _ Hpf)
+        exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ Hpf)
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle

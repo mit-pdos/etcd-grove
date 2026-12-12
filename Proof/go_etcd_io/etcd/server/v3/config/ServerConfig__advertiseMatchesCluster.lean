@@ -103,8 +103,13 @@ theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
     · exact List.isPrefixOf_iff_prefix.2 (List.prefix_append _ _)
     · show http.urlHostOk _
       have : (go!"http://" ++ u.Host').drop 7 = u.Host' := by simp
-      rw [this]; exact (Hpl u hu).2
-  wp_apply (hEq _ _ ap us (DFrac.own 1) (DFrac.own 1) _ (by simpa using Hlen) Hss) $$ [Hap Hus] as ⟨-, -⟩
+      rw [this]; exact netutil.ipv4HostPort_urlHostOk (Hpl u hu).2
+  have Hip : ∀ s ∈ peer.map (fun u => go!"http://" ++ u.Host'), netutil.ipv4HostPort (s.drop 7) := by
+    intro s hs
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hs
+    have : (go!"http://" ++ u.Host').drop 7 = u.Host' := by simp
+    rw [this]; exact (Hpl u hu).2
+  wp_apply (hEq _ _ ap us (DFrac.own 1) (DFrac.own 1) _ (by simpa using Hlen) Hss Hip) $$ [Hap Hus] as ⟨-, -⟩
   · iframe #; iframe
   try wp_auto
   -- `return nil`, then the deferred `cancel()`

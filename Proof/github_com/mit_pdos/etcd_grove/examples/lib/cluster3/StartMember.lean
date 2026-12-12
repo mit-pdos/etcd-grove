@@ -136,7 +136,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       (GMap.insert cfg.Name3' sl₃ (GMap.insert cfg.Name2' sl₂ (GMap.insert cfg.Name1' sl₁ ∅)))
       (initURLs3 cfg) (urlsOk cfg peerAddr client) ps bootLog ctxs dir id γ ρ E₀ Φs γn lm
       (by omega) Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-      ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by rw [Hiu]; exact etcdstart.advOk_httpURL _ (etcdstart.urlHostOk_of_addrFits _ Hpf)) Hpf Hcf
+      ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ (fun _ => by rw [Hiu]; exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ Hpf)) Hpf Hcf
       (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf3 (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf2
         (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf1 etcdstart.utf8Keys_empty))) HnL Hbuq Hdbo Hmux) $$ [Htok Hmb Hfresh] as %srv %err Hres
   · iframe; iframe #

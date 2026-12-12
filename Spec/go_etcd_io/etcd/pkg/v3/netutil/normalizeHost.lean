@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.PkgInit
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostDefs
 
 @[expose] public section
 
@@ -23,13 +24,13 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`normalizeHost(h)` of a plain `host:port`** (`http.urlHostOk`: a non-empty host of letters, digits, `.` and `-`,
-one `:`, a non-empty port of digits): `h` itself. Go: `SplitHostPort` splits it at its one colon; `ParseIP` of the
-host is `nil` (not an IP literal) and `normalizeHost` returns `h`, or the host is a canonical dotted IPv4 address
-(`netip.ParseAddr` rejects leading zeros and fields above 255), whose `IP.String()` is the host again, and it returns
-`host + ":" + port`, `h`. -/
+/-- **`normalizeHost(h)` of a canonical dotted-IPv4 `host:port`** (`netutil.ipv4HostPort`: four decimal octets at
+most 255 without leading zeros, joined by `.`, one `:`, a non-empty port of digits): `h` itself. Go: `SplitHostPort`
+splits it at its one colon; `ParseIP` of the host is `netip.ParseAddr`'s IPv4 parse, which accepts it, `IP.To4()` is
+non-nil and `IP.String()` prints the host again, so it returns `host + ":" + port`, `h`. (Until 2026-12-12 the
+premise was `http.urlHostOk`, names too: ledger 2026-12-12 "adv: `netutil.normalizeHost`'s axiom narrowed".) -/
 abbrev netutil.normalizeHost.spec : Prop :=
-  ∀ (h : GoString), http.urlHostOk h →
+  ∀ (h : GoString), netutil.ipv4HostPort h →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.netutil }}
     (App (Val (@! netutil.normalizeHost)) (Val #h))
   {{ RET #h; True }}
