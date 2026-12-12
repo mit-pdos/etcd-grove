@@ -74,6 +74,7 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
       | .image _ => iprop(False)
     CodeWF := fun _ _ _ => iprop(False)
     CodeDF := fun _ _ _ => iprop(False)
+    BuiltR := fun _ _ _ _ _ _ _ _ _ => iprop(False)
     SD := fun _ _ _ _ => iprop(False)
     CrW := fun _ _ _ _ => iprop(True)
     CrD := fun _ _ _ _ => iprop(False)
@@ -154,12 +155,16 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     intro L E γd w d C A hne hM
     dsimp only [ImgR.bootOnly]
     iintro ⟨%hh, -⟩ - -
-    exact absurd hh hne
+    apply absurd _ hne
+    show Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))
+    rw [hh]; exact Perennial.EtcdGrove.Skel.Model.allBlank_nil
   walOpen := by
     intro L E γd γf w C A hne hW
     dsimp only [ImgR.bootOnly]
     iintro ⟨%hh, -⟩ - -
-    exact absurd hh hne
+    apply absurd _ hne
+    show Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))
+    rw [hh]; exact Perennial.EtcdGrove.Skel.Model.allBlank_nil
   raftOpen := by
     intro L E x γw
     dsimp only [ImgR.bootOnly]

@@ -245,7 +245,7 @@ theorem WOk_crash {C : List P.Ent} {w w' : WalAbsG P.Md (RS P)} {A : List Nat} (
 /-- **The slices make `NodeInv` at a stopped node** (`run := none`), where `recover_ok` applies. The extra premises
 are I-F and the rename's boot condition (`NodeInv.renBoot`). -/
 theorem NodeInv_of_slices {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {A : List Nat}
-    (hM : MOk C d A) (hW : WOk C w A) (hF : IF P C w d) (hrb : ∀ k, d.ren = some k → hist w ≠ []) :
+    (hM : MOk C d A) (hW : WOk C w A) (hF : IF P C w d) (hrb : ∀ k, d.ren = some k → ¬ allBlank P (hist w)) :
     NodeInv P ⟨C, w, d, none⟩ := by
   obtain ⟨⟨hB, hBs⟩, hc, hdb, hS, hR⟩ := hM
   exact {
@@ -270,32 +270,43 @@ theorem NodeInv_of_slices_crash {C : List P.Ent} {w w' : WalAbsG P.Md (RS P)} {d
   exact NodeInv_of_slices (MOk_crash hM hd) (WOk_crash hW hw)
     (IF_crash hw hd hF hM.1.1 hM.1.2 hnone) (fun k hk => by simp [hren'] at hk)
 
-/-- **A stopped unborn member** (no WAL, or a created WAL with no `Save`, synced mark 0: `wal.Create`'s state,
-`wal.go:131-287`, and every crash of it) **satisfies `NodeInv` and recovers fresh** (`bootstrap.go:76-101`). The
-premises are I-F, I-B of the received images (at least their index), and no rename in flight. That last one cannot be
-derived: `NodeInv.renBoot` forbids a rename at a stopped node with an empty WAL, and a crash clears it (`crash_rest`).
-Used to reconcile the fresh facade with the image facade. -/
+/-- **A stopped unborn member** (no WAL, or a created WAL whose every read-back state is blank, its sync mark within
+it: `wal.Create`'s state, blank `Save`s after it, and every crash of them; ledger 2026-12-11, "K1 reads an all-blank WAL
+history as fresh") **satisfies `NodeInv` and recovers fresh** (`bootstrap.go:76-101`). The premises are I-F, I-B of the
+received images (at least their index), and no rename in flight. That last one cannot be derived: `NodeInv.renBoot`
+forbids a rename at a stopped node with an all-blank WAL, and a crash clears it (`crash_rest`). Used to reconcile the
+fresh facade with the image facade. -/
 theorem armU_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
-    (hw : w = .none ∨ ∃ md, w = .made md [] 0) (hF : IF P C w d)
+    (hw : w = .none ∨ ∃ md H m, w = .made md H m ∧ m ≤ H.length ∧ allBlank P H) (hF : IF P C w d)
     (hs : ∀ j D, d.snaps j = some D → Img P C D ∧ j ≤ D.ci) (hren : d.ren = none) :
     NodeInv P ⟨C, w, d, none⟩ ∧ recover P w d = some .fresh := by
-  have hH : hist w = [] := by rcases hw with rfl | ⟨md, rfl⟩ <;> rfl
+  have hH : allBlank P (hist w) := by
+    rcases hw with rfl | ⟨md, H, m, rfl, -, hb⟩
+    · exact allBlank_nil
+    · exact hb
   have hB : ∀ D, durOut P d D → Img P C D := by
-    rcases hw with rfl | ⟨md, rfl⟩
+    rcases hw with rfl | ⟨md, H, m, rfl, -, hb⟩
     · intro D hD; exact bootStage_img C (preCreate_bootStage (hF D hD))
-    · exact hF
+    · exact hF hb
   refine ⟨{
-    wf := fun md H m h => by rcases hw with rfl | ⟨md', rfl⟩ <;> cases h; exact Nat.le_refl _
-    iW := fun σ hσ => by rw [hH] at hσ; cases hσ
+    wf := fun md' H' m' h => by
+      rcases hw with rfl | ⟨md, H, m, rfl, hm, -⟩
+      · cases h
+      · cases h; exact hm
+    iW := fun σ hσ => walOk_blank C (hH σ hσ)
     iB := hB
     iBs := hs
-    iS := fun σ hσ => by rw [hH] at hσ; cases hσ
+    iS := fun σ hσ j hj => by
+      have : j = 0 := (hH σ hσ).2.2.2.1 j hj
+      subst this; exact dbOK_zero d
     iF := hF
     born := fun h => absurd hH h
     renI := fun k hk => by simp [hren] at hk
     renBoot := fun _ k hk => by simp [hren] at hk
     runI := fun r hr => by cases hr }, ?_⟩
-  rcases hw with rfl | ⟨md, rfl⟩ <;> rfl
+  rcases hw with rfl | ⟨md, H, m, rfl, -, hb⟩
+  · rfl
+  · simp [recover, hb]
 
 end slices
 
