@@ -231,8 +231,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- above the snapshot's index (what `Release` takes)
            -- (wal-link L3, 2026-11-19: until then `walBaseLb (storage.walOf st) i`) the snapshot's WAL record
            taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
-             iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γw.wal.h j m ∗
-               ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗
+             (rnSnapSent1 γw.wal.h sv.Metadata'.Index') iprop(True) ∗
            rnWalTokA γw (srvRAddr s) q ∗
            notifyRcvN γnc 0 ∗
            epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
@@ -461,8 +460,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- above the snapshot's index (what `Release` takes)
            -- (wal-link L3, 2026-11-19: until then `walBaseLb (storage.walOf st) i`) the snapshot's WAL record
            taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
-             iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γw.wal.h j m ∗
-               ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗
+             (rnSnapSent1 γw.wal.h sv.Metadata'.Index') iprop(True) ∗
            rnWalTokA γw (srvRAddr s) q ∗
            notifyRcvN γnc 0 ∗
            epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗

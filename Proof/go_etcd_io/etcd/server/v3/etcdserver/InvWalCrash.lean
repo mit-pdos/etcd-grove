@@ -853,6 +853,9 @@ abbrev rnDurK_save.law : Prop :=
           COMM rnWalViewK νk (v', some (v, γb, Hs.length)) ∗ walCommitLb νk.ν v'.l ∗
             -- (#92 D22, E 7609929119) the `Save`'s record at its position, for the *enter*'s unsynced case
             walOpAt h Hs.length (WalOpG.save hs es) ∗
+            -- (D14, ledger 2026-12-12) the history through the `Save`'s record, for the snapshot batch's `Sync`'s
+            -- commit lower bound (`Skel.walCommitLb_of_lb`)
+            walHistLb h (Hs ++ [WalOpG.save hs es]) ∗
             ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs es]) = some σ') ∧ walLastHS Hs = v.hs⌝ }>
 
 /-- **The received snapshot's `SaveSnap`** (`rnDur_saveSnap_au` with the crash side): the view's

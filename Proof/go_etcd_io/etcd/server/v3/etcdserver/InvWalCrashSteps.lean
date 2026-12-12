@@ -262,6 +262,8 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
       histOk_save Hho hnn hn' hpn hrd' hcle' Hh' Hidx (by rw [hlast]; exact Hcmono)
     ihave Hrop := walHistH_opAt h (Hs ++ [WalOpG.save hs es]) true Hs.length (WalOpG.save hs es) (by simp) $$ Hr
     icases Hrop with ⟨Hr, #Hop⟩
+    ihave Hrlb := walHistH_lb h (Hs ++ [WalOpG.save hs es]) true $$ Hr
+    icases Hrlb with ⟨Hr, #HhLb⟩
     imod (walSlotK_update _ γn.cl νk Hs (Hs ++ [WalOpG.save hs es]) n n' (fun _ => by simp)) $$ Hslot [] with Hslot
     · inext
       iintro #Hw
@@ -323,7 +325,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
       iframe Hv Hok
     isplitr
     · iunfold walCommitLb; iexact Hcl'
-    iframe Hop
+    iframe Hop HhLb
     ipureintro
     exact ⟨⟨_, hrd'⟩, hlast⟩
 

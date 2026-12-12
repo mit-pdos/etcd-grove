@@ -93,7 +93,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
       (letI := srvStor (GF := GF) γr.raft.raft; iprop(snapshotCert γr.raft.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
         nodeSnapLocal γr.raft.raft.cl nid sv.Metadata'.Index')) ∗
       taNotifycAddr ap ↦□ nc ∗
-      isNotify2 γnc nc iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γn.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗
+      isNotify2 γnc nc (rnSnapSent1 γn.wal.h sv.Metadata'.Index') iprop(True) ∗
       notifyRcvN γnc 0 ∗
       taRaftAdvancedCAddr ap ↦□ rac ∗
       rnAdvChan rac (letI := srvStor (GF := GF) ρ.raft.raft

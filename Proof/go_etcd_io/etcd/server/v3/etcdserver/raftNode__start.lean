@@ -489,8 +489,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         · ipureintro; decide
         -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
         -- snapshot's index, from its `SaveSnap` (`rnApSnap`'s)
-        imod start_notify2 (iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗
-            ⌜m.Index' = l.snap.Metadata'.Index'⌝)) iprop(True) nc γnc0
+        imod start_notify2 (rnSnapSent1 γ.wal.h l.snap.Metadata'.Index') iprop(True) nc γnc0
           (by rw [Hncap]; rfl) $$ Hncch Hncown with
           ⟨%γnc, %Hγnc, #Hncb, Hnsnd, Hnrcv⟩
         wp_apply chan.wp_make2 (V := Unit) $$ [] as %ac %γac ⟨#Hacch, -, Hacown⟩
@@ -729,7 +728,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-          icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, -⟩, #HlenS, -⟩ | ⟨%Herr, -, -⟩)
+          icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, -, #HhLb, %Hsv⟩, #HlenS, -⟩ | ⟨%Herr, -, -⟩)
           rotate_left
           · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
             rcases err with ei | _
@@ -774,6 +773,29 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           wp_apply HSync $$ [$Hwo $Hrd $HlenS] as %err ⟨Hwo, Hrd, #Hsynced⟩
           ihave Hwt : rnWalTok γ r (1 : Qp).half $$ [Hwo]
           · iunfold rnWalTok; iexists _; iframe Hst Hwo
+          -- (D14, ledger 2026-12-12) the batch's hard state synced: the WAL's commit lower bound at the snapshot's
+          -- index (its `Save`'s prefix read, whose commit covers the snapshot just applied: `WalSaveStep`'s `ViewOk`)
+          obtain ⟨⟨σs, hσs⟩, hlastHs⟩ := Hsv
+          have hge : uint.nat l.snap.Metadata'.Index' ≤ σs.commit := by
+            have hV := (HwSave.2.2 σv HσvOk).2.2
+            have hb : ¬ uint.nat l.snap.Metadata'.Index' < σv.b := by
+              have h1 := HσvOk.1.2.2.2.2.2.1
+              have h2 := HσvOk.2.2.2.2.2 l.snap.Metadata' rfl
+              omega
+            have hsn := hV.1.2.2.2.2.2.2.2.1 (SnapshotM.mk [] l.snap.Metadata')
+              (by simp [walSave, recsOf, walSaveSnap, hb])
+            have h3 := hsn.2
+            have hhs : σs.hs = phsNext σv.hs hs.toM := by
+              rw [walReadCut_hs (k := 0) (by rw [walReadCut_zero]; exact hσs), walLastHS_snoc_saveP, hlastHs,
+                HσvOk.2.1]
+            simp only [StorContents.commit, walSave, recsOf, walSaveSnap, hb, if_false] at h3 ⊢
+            rw [hhs]; exact h3
+          ihave #HcLb0 := Perennial.EtcdGrove.etcd_dist.Skel.walCommitLb_of_lb γ.wal.h
+              (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) σs (by simp) hσs $$ [HhLb Hsynced]
+          · iframe HhLb
+            iExactEq Hsynced
+            simp
+          ihave #HcLb := Perennial.EtcdGrove.etcd_dist.Skel.walCommitLb_le γ.wal.h hge $$ HcLb0
           rcases err with ei | _
           · wp_auto
             wp_apply wp_Error $$ [$Hzap] as %f -
@@ -807,7 +829,9 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           iunfold rnDurInvK at Hdur2
           icases Hdur2 with ⟨%Hwloc, -⟩
           wp_apply wp_notify2_send1 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
-          · iexists Hs0.length, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
+          · iunfold rnSnapSent1
+            iframe HcLb
+            iexists Hs0.length, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
           (try wp_auto)
           -- `r.raftStorage.ApplySnapshot(raftSnap)`: at node `id`'s justifications
           ihave #Hinit := isInitialized_access $$ Hrpkg
@@ -1572,10 +1596,11 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
                 some ((⟨S, p, none, srvLE γ.srv L'⟩ : WalView), γb, Hs.length)) ∗
               walCommitLb γ.walK.ν (srvLE γ.srv (L' ++ ce)) ∗
               walOpAt γ.wal.h Hs.length (WalOpG.save hs.toM (es.map EntryModel.toM)) ∗
+              walHistLb γ.wal.h (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) ∗
               ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) = some σ') ∧
                 walLastHS Hs = p⌝)) $$ Hsti
         wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, #Hop, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
+        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, #Hop, -, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
         rotate_left
         · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
           rcases err with ei | _

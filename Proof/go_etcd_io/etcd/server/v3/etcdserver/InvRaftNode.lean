@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NotifyC2
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCommitLb
 
 @[expose] public section
 
@@ -2291,6 +2292,18 @@ def rnApN (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp GF :
     rnRtOk γ ap.raftTerm' (rnLogOf γ (F ++ ce)).length ∗
     rnReplayJob γ ap.replayTerms' ap.raftTerm' (rnLogOf γ (F ++ ce)).length)
 
+/-- (I-W; D14, ledger 2026-12-12) **The snapshot batch's first `notifyc` payload**, at the snapshot's index `i`:
+the snapshot's record in the WAL `h` (from its `SaveSnap`, raft.go:269; what `applySnapshot`'s `Release` takes), and
+the WAL synced through a prefix whose saved commit is at least `i` (`Skel.walCommitLb`, from raft.go:291's `Sync`
+after the `Save` of the batch's hard state, whose commit covers the snapshot: what the install's rename needs,
+kveq's `installStart`). -/
+def rnSnapSent1 (h : WalH GF) (i : w64) : IProp GF :=
+  iprop((∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec h j m ∗ ⌜m.Index' = i⌝) ∗
+    etcd_dist.Skel.walCommitLb h (uint.nat i))
+
+instance rnSnapSent1_persistent (h : WalH GF) (i : w64) : Persistent (rnSnapSent1 (GF := GF) h i) := by
+  unfold rnSnapSent1; infer_instance
+
 /-- (D22 J6a, 2026-10-26) **The `i`th payload on `applyc` with a snapshot** (raft's snapshot `Ready`,
 `readySnapData`; `raftNode.start` hands the apply thread its own clone of `rd.Snapshot`): the log
 `F` forwarded before it (`cum[i]`) and the committed log up to the snapshot `A'` it jumps to
@@ -2330,7 +2343,7 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
     -- W2) the first send after the snapshot's `SaveSnap` (raft.go:257), with the WAL's records
     -- starting at or above the snapshot's index (what `applySnapshot`'s `Release` takes)
     (∃ γnc : NotifyNames, isNotify2 γnc ap.notifyc'
-      iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝)
+      (rnSnapSent1 γ.wal.h sv.Metadata'.Index')
       iprop(True) ∗ notifyRcvN γnc 0) ∗
     -- closed once `Advance` returned: the node's applied index at the snapshot
     rnAdvChan ap.raftAdvancedC' iprop(nodeAppliedLb γ.node.cl γ.key (γ.pre ++ A').length ∗ nodeCommitLb γ.node.cl γ.key (γ.pre ++ A').length ∗
