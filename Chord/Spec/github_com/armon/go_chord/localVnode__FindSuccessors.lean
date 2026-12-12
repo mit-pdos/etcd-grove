@@ -40,7 +40,7 @@ abbrev localVnode.FindSuccessors.spec : Prop :=
     (App (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"FindSuccessors")) (Val #n)) (Val #key))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗ errOk err ∗
-      (⌜err ≠ interface.nil⌝ ∨
+      (⌜err ≠ interface.nil ∧ sl = slice.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗ ⌜ps.length ≤ sint.nat n ∧ ps.length ≤ 8⌝ ∗
           vnPrefix ok ps)) }}
 
@@ -52,7 +52,7 @@ def localVnode.FindSuccessorsI (ok : VnodeV → Prop) : IProp GF :=
         go!"FindSuccessors")) (Val #n)) (Val #key))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗
         errOk err ∗
-        (⌜err ≠ interface.nil⌝ ∨
+        (⌜err ≠ interface.nil ∧ sl = slice.nil⌝ ∨
           (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗
             ⌜ps.length ≤ sint.nat n ∧ ps.length ≤ 8 ∧ ∀ p, ps.head? = some p → p ≠ null⌝ ∗
             vnPrefix ok ps)) }})

@@ -86,12 +86,12 @@ theorem Ring.Lookup.wp_proof
     ipureintro; exact ⟨⟨Hnv, Hns, Hhf, Hdel⟩, Hhb⟩
   icases Hres with (%Hne | ⟨%Heq, %ps, Hps, %Hpsn, #Hpre⟩)
   · cases err with
-    | nil => exact absurd rfl Hne
+    | nil => exact absurd rfl Hne.1
     | ok e =>
       wp_auto
       iapply HΦ
       iframe
-      ileft; ipureintro; exact Hne
+      ileft; ipureintro; exact Hne.1
   subst Heq
   wp_auto
   ipersist Hps
