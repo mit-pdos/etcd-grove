@@ -41777,3 +41777,15 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   does not move. The m1 store's definitions are realization-side. If one is reached, polarity table to E before
   building on it.
 - **Decision:** approved (coordinator, 2026-12-12; v3, the withdrawal, R4).
+- **Amendment (2026-12-12, coordinator OK): a sibling store, M1 untouched.** `m1/WalU.lean` is not edited. Its
+  fresh-path proofs (WalUOps, WalUCreate, WalURows, WalULend) refute the saved arm by `False`, and `storeCore`'s
+  handed fact stays. The restart store is a sibling definition, `storeInvR a γw` in `dist/crash/real/WalKeepR.lean`
+  (I-W). Its body is one of:
+  - **closed**: `walRestRep`'s saved arm;
+  - **open-at-restart**: `walHistH h Hs true ∗ walSyncedLb … m0`, with `w = walAbsOfHist h.md Hs m0`;
+  - **lent**: `walLentAt` at `RestartNode`;
+  - **crashed**: `crashed ∗ token`.
+  It shares m1's definitions where they mean the same thing, without copying them: the `Aux` layout, so `WH =
+  walHandedU γw`; `walAreaRest`/`walAreaKeepU`; `walRestRep`; `walRestW`, the crash's single at-rest output; and
+  `walLentAt`. Items 2-5 above are unchanged. M1's statement, axioms and `M1Left` fields are unchanged by
+  construction; this is checked at the first build against `ax_m9`.
