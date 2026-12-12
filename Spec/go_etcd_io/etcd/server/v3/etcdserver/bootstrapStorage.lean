@@ -129,6 +129,16 @@ theorem bootstrapStorage.spec_freshK (h : bootstrapStorage.spec (GF := GF) (hG :
   simp only [↓reduceIte] at h'
   exact h'
 
+/-- (link-holes, 2026-12-12; ledger "restart arms: …") **`bootstrapStorage.spec` at a restart** (`wl != nil`): the
+record alone. Proved without `bootstrapNewWAL` (`bootstrapStorage.wp_proofRestart`), so a caller that only restarts
+does not inherit the first start's `wal.Create`. -/
+abbrev bootstrapStorage.specRestart : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bkl wl c : Loc),
+  wl ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ True }}
+    (App (App (App (App (Val (@! bootstrapStorage)) (Val #cfg)) (Val #bkl)) (Val #wl)) (Val #c))
+  {{ (s : Loc), RET #s; s ↦ bootstrappedStorage.mk bkl wl }}
+
 /-- (hNS H7, S1) **A restart's case of `bootstrapStorage.spec`** (`wl ≠ nil`): the record (the first start's area
 `a` is unused: any). -/
 theorem bootstrapStorage.spec_restart (h : bootstrapStorage.spec (GF := GF) (hG := hG)) (a : WalA GF) :

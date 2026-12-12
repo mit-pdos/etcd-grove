@@ -26,6 +26,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- (link-holes, 2026-12-12) The restart arm: the record, `wal == nil` false; no callee. -/
+theorem bootstrapStorage.wp_proofRestart : bootstrapStorage.specRestart (GF := GF) (hG := hG) := by
+  intro cfg bkl wl c hw
+  wp_start
+  wp_auto
+  try rw [decide_eq_false hw]
+  try wp_auto
+  iapply HΦ
+  iframe
+
 theorem bootstrapStorage.wp_proof (hNew : bootstrapNewWAL.spec (GF := GF) (hG := hG)) :
     bootstrapStorage.spec (GF := GF) (hG := hG) := by
   intro cfg bkl wl c bc dq dqc cid Hnf a Q1 Q2
@@ -45,14 +55,9 @@ theorem bootstrapStorage.wp_proof (hNew : bootstrapNewWAL.spec (GF := GF) (hG :=
     iframe
     ipureintro
     exact ⟨rfl, Hbw⟩
-  · -- a restart: the record, `wal == nil` false
+  · -- a restart: the record, `wal == nil` false (`wp_proofRestart`)
     simp only [hw, ↓reduceIte]
-    wp_start
-    wp_auto
-    try rw [decide_eq_false hw]
-    try wp_auto
-    iapply HΦ
-    iframe
+    exact bootstrapStorage.wp_proofRestart cfg bkl wl c hw
 
 end proof
 
