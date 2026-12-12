@@ -168,6 +168,10 @@ structure BNames where
   /-- `dghostVar (Nat × OkVals)`, discarded at allocation (G1(a)): the open-value flag's value and the
   keys' values at the open (`okOpen`) -/
   okv : GName
+  /-- (I-B; D67 step 1b, ledger f03f6432e96) `ghostVar` of the **committed data's hook keys** (`hkData P C`, `C`
+  the readers' committed data): half `readTx.mu`'s (inside `clnPart`, split among the readers, as `rbr`), half the
+  client's (`hkcOwn`), which a commit moves through the client's law (`hkcLaw`) -/
+  hkc : GName
 
 section phys
 variable [GooseExts]
@@ -512,6 +516,16 @@ instance okOpen_timeless (γ : BNames) (n : Nat) (d : OkVals) :
 state of the batch lock. -/
 def hkOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
   ghostVar γ.hkd (1 : Qp).half d
+
+/-- (I-B; D67 step 1b) **The client's half of the committed data's hook keys**: readers holding `readTx`'s read lock
+see committed data whose hook keys are `d` (`rtHeld_hkc`). Its other half is `readTx.mu`'s (`clnPart`); a commit
+moves both through the client's law (`hkcLaw`). -/
+def hkcOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
+  ghostVar γ.hkc (1 : Qp).half d
+
+instance hkcOwn_timeless (γ : BNames) (d : GMap (GoString × GoString) GoString) :
+    Timeless (hkcOwn (GF := GF) γ d) := by
+  unfold hkcOwn; infer_instance
 
 /-- The hook's own keys' part of `hkPut`: the client's half if `k` is a hook's own key. -/
 def hkPutH (γ : BNames) (P : BParams) (n k : GoString) (S : Data) : IProp GF :=
@@ -1357,9 +1371,10 @@ def rtIntv (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (cm : GoMap) (D : Da
 /-- `readTx.mu`'s share `q` of the read buffer's clean flag (`γ.cln`, at the layout's `rd.cln`),
 and what the flag promises: the read buffer clean off the hook's buckets (the restore plan's
 R5a); and (A1 of `auth-schema-srv`, 2026-11-17) its share of the tracked buckets' readers' contents
-(`rbrHalves`). -/
+(`rbrHalves`); and (I-B, D67 step 1b) its share of the committed data's hook keys (`γ.hkc`, `hkcOwn`). -/
 def clnPart (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (rv : RView) : IProp GF :=
-  iprop(ghostVar γ.cln q.half rd.cln ∗ ⌜rd.cln = true → rbClean P rv.2⌝ ∗ rbrHalves γ P q rv)
+  iprop(ghostVar γ.cln q.half rd.cln ∗ ⌜rd.cln = true → rbClean P rv.2⌝ ∗ rbrHalves γ P q rv ∗
+    ghostVar γ.hkc q.half (hkData P rv.1))
 
 instance clnPart_timeless (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (rv : RView) :
     Timeless (clnPart (GF := GF) γ P q rd rv) := by
@@ -2390,6 +2405,75 @@ theorem obsIn_eq (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) :
     iexists X
     iframe
 
+/-- (I-B; D67 step 1b, ledger 3a9d5e67cd4) **The mask the client's law of the committed hook keys runs at**: every
+database namespace (`dbNs p`, under `nroot.@"etcdBackendDb"`) and the commit invariant's out. It names no ghost name,
+so a client proves the law for every `γ` (`hkcLaw_inv`); at a commit point (`γ.db.ns = dbNs path`) it is within
+`(⊤ \ ↑γ.db.ns) \ ↑cmtN` (`hkcMask_sub`). -/
+def hkcMask : CoPset := (⊤ \ ↑(nroot.@"etcdBackendDb")) \ ↑cmtN
+
+/-- (I-B; D67 step 1b) **The client's law of the committed data's hook keys**: given `readTx.mu`'s half at the old
+committed data `C` (`hkcOwn`) and the batch lock's inputs at the new one `S` (`obsInX`), the half back at `S`. A
+commit applies it under `readTx`'s write lock, before the readers' state moves to `S` (`unsafeCommit`), so the
+client's half follows what readers see; a client that reads none of it keeps its half in an invariant of its own
+(`hkcLaw_inv`). From `New`'s fresh-names update; kept by `isBackendX`/`isBackendXH`. -/
+def hkcLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
+  iprop(□ ∀ (C S : Data) (X : VData), hkcOwn γ (hkData P C) -∗ obsInX γ P W Pk S X -∗
+    |={hkcMask}=> hkcOwn γ (hkData P S) ∗ obsInX γ P W Pk S X)
+
+instance hkcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) :
+    Persistent (hkcLaw (GF := GF) γ P W Pk) := by
+  unfold hkcLaw; infer_instance
+
+/-- (I-B; D67 step 1b) The namespace of a client's own invariant of its half (`hkcLaw_inv`). -/
+abbrev hkcN : Namespace := bN.@"hkc"
+
+theorem hkcN_mask : (↑hkcN : CoPset) ⊆ hkcMask := by
+  intro x hx
+  unfold hkcMask
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+  have h1 : x ∈ (↑(nroot.@"backend") : CoPset) := nclose_subseteq (nroot.@"backend") "hkc" x hx
+  refine ⟨⟨CoPset.mem_full, fun h' => ?_⟩, fun h' => ?_⟩
+  · exact ndot_ne_disjoint nroot (show ("backend" : String) ≠ "etcdBackendDb" by decide) x ⟨h1, h'⟩
+  · exact ndot_ne_disjoint bN (show ("hkc" : String) ≠ "cmt" by decide) x ⟨hx, h'⟩
+
+/-- `hkcMask` is within a commit point's mask at a database namespace `dbNs p`. -/
+theorem hkcMask_sub (p : GoString) : hkcMask ⊆ (⊤ \ ↑(dbNs p)) \ (↑cmtN : CoPset) := by
+  intro x hx
+  unfold hkcMask at hx
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff] at hx ⊢
+  refine ⟨⟨CoPset.mem_full, fun h' => hx.1.2 ?_⟩, hx.2⟩
+  unfold dbNs at h'
+  exact nclose_subseteq _ _ x h'
+
+/-- (I-B; D67 step 1b) **A client that reads nothing of the committed hook keys**: its half in an invariant of its
+own (`hkcN`), the law from it. -/
+theorem hkcLaw_inv (γ : BNames) (P : BParams) (W Pk : IProp GF) (d : GMap (GoString × GoString) GoString) :
+    hkcOwn (GF := GF) γ d ⊢ |={⊤}=> hkcLaw γ P W Pk := by
+  iintro H
+  imod inv_alloc hkcN ⊤ iprop(∃ d' : GMap (GoString × GoString) GoString, hkcOwn γ d') $$ [H] with #Hi
+  · inext; iexists d; iexact H
+  imodintro
+  iunfold hkcLaw
+  imodintro
+  iintro %C %S %X Hr Ho
+  iinv Hi with Hb Hclose
+  all_goals try exact hkcN_mask
+  imod Hb with ⟨%d', Hc⟩
+  unfold hkcOwn
+  imod ghostVar_update_halves (hkData P S) γ.hkc _ _ $$ Hr Hc with ⟨Hr, Hc⟩
+  imod Hclose $$ [Hc] with -
+  · inext; iexists hkData P S; iexact Hc
+  imodintro
+  iframe Hr Ho
+
+/-- (D67 step 1b) The batch lock's inputs at the hooks' held resource `Pkh`, given back at `Pk`. -/
+theorem obsInX_gb (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (S : Data) (X : VData) :
+    obsInX (GF := GF) γ P W Pkh S X ∗ Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ⊢ obsInX γ P W Pk S X := by
+  unfold obsInX
+  iintro ⟨⟨HW, HPkh, Ho⟩, HSv, #Hgb⟩
+  ihave HPk := Hgb $$ HSv HPkh
+  iframe HW HPk Ho
+
 /-- (K-15; B1, 2026-12-05, d6 §13.4) **The client law of the certificate**: the batch lock's inputs at `S`, with the
 deleted entries' view `X` named (`obsInX`), give the certificate of `S` by an update at the commit point's mask
 (bbolt's and the commit invariant's names open), which gives the inputs back as they were. The opener's fresh-names
@@ -2819,6 +2903,8 @@ def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IPro
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+    -- (I-B; D67 step 1b) the client's law of the committed hook keys
+    hkcLaw γ P W Pk ∗
     -- (backend-snapshot B1) the commit invariant
     C)
 
@@ -2853,6 +2939,8 @@ def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GM
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+    -- (I-B; D67 step 1b) the client's law of the committed hook keys
+    hkcLaw γ P W Pk ∗
     C Pkh Hk)
 
 instance isBackendXH_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
@@ -2890,6 +2978,7 @@ def isBackendS (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+    hkcLaw γ P W Pk ∗
     (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf))
 
 instance isBackendS_persistent (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
@@ -2905,10 +2994,10 @@ theorem isBackendS_isBackend (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF
   unfold isBackendS at *
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12,
-    #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #H22⟩
+    #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #Hhkc, #H22⟩
   iintro !>
   iexists t, rt, tm, db, lg, h, Pkh, Sv, Hk
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H20 H22
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H20 Hhkc H22
   isplitr
   · ipureintro; exact H19
   ipureintro; exact H21
@@ -2921,12 +3010,12 @@ theorem isBackend_S (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
   iintro #Hb
   unfold isBackend isBackendXH at *
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %Hk, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11,
-    #H12, #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #H22⟩
+    #H12, #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #Hhkc, #H22⟩
   iexists Pkh, Sv, Hk
   unfold isBackendS
   iintro !>
   iexists t, rt, tm, db, lg, h
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H20 H22
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H20 Hhkc H22
   isplitr
   · ipureintro; exact H19
   ipureintro; exact H21
@@ -2942,11 +3031,11 @@ theorem isBackend_H (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
   unfold isBackend0 isBackendX at *
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #Hh, #H9, #H10, #H11,
-    #H12, #H13, #H14, #H15, #H16, %H17, #H18, %H19, ⟨%md, #Hc, #Ht⟩⟩
+    #H12, #H13, #H14, #H15, #H16, %H17, #H18, %H19, #Hhkc, ⟨%md, #Hc, #Ht⟩⟩
   ihave #HhH := hooksSpecH_of_hooksSpec γ P Pk b t h $$ Hh
   iintro !>
   iexists t, rt, tm, db, lg, h, Pk, iprop(True), (fun _ => iprop(True))
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 HhH H9 H10 H11 H12 H13 H14 H15 H16 H18
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 HhH H9 H10 H11 H12 H13 H14 H15 H16 H18 Hhkc
   isplitr
   · iintro !> - HPk; iexact HPk
   isplitr
@@ -2984,7 +3073,7 @@ theorem isBackendX_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc
   iintro #Hb
   unfold isBackendX
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, ⟨%path, -, #Hf⟩, -, #Hc⟩
+    -, -, ⟨%path, -, #Hf⟩, -, -, #Hc⟩
   iframe Hc
   iexists path
   unfold dbFile
@@ -3000,7 +3089,7 @@ theorem isBackend_cmtInvE (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc
       ∃ path : GoString, ⌜γ.db.ns = dbNs path⌝ := by
   iintro #Hb
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %Hk, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, #Hf⟩, -, #Hc⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %Hk, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, #Hf⟩, -, -, #Hc⟩
   isplitr
   · iexists Pkh, Hk
     iexact Hc
@@ -3020,7 +3109,7 @@ theorem isBackendS_cmt (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b t
   iintro ⟨#Hb, #Ht⟩
   unfold isBackendS
   icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', -, -, -, -, #Hh, -, -, #Hhs, #Hgb, -, -, -, -, -, -, -, -, -,
-    ⟨%path, -, #Hf⟩, -, #Hc⟩
+    ⟨%path, -, #Hf⟩, -, -, #Hc⟩
   icombine Ht Ht' gives %Heq
   subst Heq
   iexists h
@@ -3028,6 +3117,17 @@ theorem isBackendS_cmt (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b t
   iexists path
   unfold dbFile
   iexact Hf
+
+/-- (I-B; D67 step 1b) **A backend's client law of the committed hook keys** (`hkcLaw`), with its database's
+namespace (the law's mask is within the commit point's, `hkcMask_sub`). -/
+theorem isBackendS_hkcLaw (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) {Hk : Data → IProp GF} :
+    isBackendS (hlc := hlc) (GF := GF) γ P W Pk Pkh Sv b Pr Hk ⊢ hkcLaw γ P W Pk := by
+  iintro #Hb
+  unfold isBackendS
+  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, #Hl, -⟩
+  iexact Hl
 
 /-! ## Readers -/
 

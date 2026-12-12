@@ -89,6 +89,18 @@ them knows no commit can run the backend's hooks (`hook_fresh_false`): every com
 of them (`payIn`). -/
 def bFresh (γ : BNames) : IProp GF := iprop(ownToks γ.wb wbInit ∗ bOpen γ 1)
 
+/-- (I-B; D67 step 1b, ledger 3a9d5e67cd4) **A fresh-names update that reads nothing of the committed hook keys**
+gives `New`'s: the client's half (`hkcOwn`) kept in an invariant of the opener's, the law from it (`hkcLaw_inv`). -/
+theorem fresh_hkc {ι : Type} (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (M : ι → BNames → IProp GF) :
+    (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗ M i γ) ⊢
+      (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ M i γ ∗ hkcLaw γ P (W γ) (Pk γ)) := by
+  iintro Hmk %i %γ ⟨Hk, Hc, Hf⟩
+  imod hkcLaw_inv γ P (W γ) (Pk γ) (hkData P D) $$ Hc with #Hl
+  imod Hmk $$ %i %γ [$Hk $Hf] with ⟨HW, HPk, HK, HM⟩
+  imodintro
+  iframe HW HPk HK HM Hl
+
 /-- **No hook runs on a fresh backend** (D22 receiver epochs, S8a, 2026-10-24): a commit's payment
 (`payIn`) under the batch lock refutes the fresh backend's payment rights. A write-back token is
 one too many (`bgOk`: the read buffer's version, the tokens out and the paid commits stay below

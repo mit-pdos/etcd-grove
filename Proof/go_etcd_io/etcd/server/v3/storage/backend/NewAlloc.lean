@@ -349,10 +349,10 @@ theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) 
     rtxOf (baseOf rt) ↦ rtx ∗ rwgOf (baseOf rt) ↦ wg ∗
     ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
     intvInv γ P rtx cm D ∗ wgInv γ rtx D wg γw γo γt ∗ ghostVar γw 1 () ∗ ghostVar γt 1 () ∗
-    fkRd γ P (rv0 D) ∗ rbrHalves γ P 1 (rv0 D) ⊢
+    fkRd γ P (rv0 D) ∗ rbrHalves γ P 1 (rv0 D) ∗ ghostVar γ.hkc (1 : Qp).half (hkData P D) ⊢
     rtRes (GF := GF) γ P rt 1 := by
   iintro ⟨Hrb1, Hrb2, Hm, Hcm, Hv, Hrd, Hrvs, Hcln, Hcur, Hh, #Hh0, Hrtx, Hwg, #Hrdt, Hl, #Hi,
-    #Hw, Hgw, Hgt, #Hfk, Hrbr⟩
+    #Hw, Hgw, Hgt, #Hfk, Hrbr, Hhkc⟩
   -- a new backend's view is exact
   ihave Hv := viewQ_exact γ _ _ $$ Hv
   unfold rtRes rtResAt rtRest rtCore rtIntv rbAt bksAt wgOpen clnPart
@@ -641,7 +641,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     (hmk : ∀ (γ : BNames) (g : GName), γ.db = γd →
       Cs ∗ cmtFresh γ P D ∗ kbIcM P W Pk md γ ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ⊢
         |={⊤}=> cmtInvM γ P (W γ) (Pk γ) md) :
-    tagIno γd md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk md γ) ∗
+    tagIno γd md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+      kbIcM P W Pk md γ ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
@@ -715,6 +716,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod rbEls_alloc (GF := GF) (rbDomOf P D) (fun n => ((rbData P D).lookup n, false)) with
     ⟨%grbk, Hrbka, Hrbk⟩
   imod ghostVar_alloc true with ⟨%gcln, Hcln⟩
+  -- (I-B; D67 step 1b) the committed data's hook keys: half `readTx.mu`'s, half the client's
+  imod ghostVar_alloc (hkData P D) with ⟨%ghkc, Hhkc⟩
   -- (A1 of `auth-schema-srv`, 2026-11-17) the tracked buckets' readers' contents, every bucket unclaimed
   imod rbr_alloc (GF := GF) P (rbDomOf P D) (rv0 D) with ⟨%grbr, Hrbra, Hrbrr, Hrbrb, Hrbri⟩
   -- (A6.2) the claim elements: every bucket unclaimed, half the claim invariant's, half the tokens
@@ -745,7 +748,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod saved_prop_alloc (GF := GF) iprop(True) (DFrac.own 1) DFrac.valid_own_one with ⟨%grq, Hrq⟩
   let γ : BNames := ⟨γd, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
@@ -865,6 +868,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     · ipureintro; exact rbDomOf_bt P D
     · iexact Hcinv
   icases gv_halves gcln _ $$ Hcln with ⟨Hclnc, Hclnr⟩
+  icases gv_halves ghkc _ $$ Hhkc with ⟨Hhkcc, Hhkcr⟩
   -- the tokens
   imod ownTokAuth_add wbInit gwb 0 $$ Hwba with ⟨Hwba, Hwbt⟩
   imod ownTokAuth_add rdMax grdt 0 $$ Hrdta with ⟨Hrdta, Hrdtt⟩
@@ -888,7 +892,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   · iframe
     iframe #
   ihave Hrt1 := rtRes_init γ P rt rtx wg m cm D gw go gt $$
-    [Hrb1 Hrb2 Hm Hcm Hviewr Hrd Hrvsr Hclnr Hcurr Hhist Hrtx Hrwg Hlive1 Hgw Hgt Hrbrr]
+    [Hrb1 Hrb2 Hm Hcm Hviewr Hrd Hrvsr Hclnr Hcurr Hhist Hrtx Hrwg Hlive1 Hgw Hgt Hrbrr Hhkcr]
   · unfold histAt rbrHalves
     iframe
     iframe #
@@ -917,8 +921,10 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   · unfold hkOwn; iexact Hhkdc
   ihave Hfr : bFresh γ $$ [Hwbt Hopnc Hcls]
   · unfold bFresh bOpen; iframe Hwbt Hopnc Hcls
-  ispecialize Hmk $$ %γ [$Hko $Hfr]
-  imod Hmk with ⟨HW, HPk, HK, HIc⟩
+  ihave Hkc : hkcOwn γ (hkData P D) $$ [Hhkcc]
+  · unfold hkcOwn; iexact Hhkcc
+  ispecialize Hmk $$ %γ [$Hko $Hkc $Hfr]
+  imod Hmk with ⟨HW, HPk, HK, HIc, #Hhkcl⟩
   imod sync.init_Mutex (batchFree γ P (W γ) (Pk γ) b t) ⊤ (muOf t) $$ [Hmx]
     [Htxf Hpend Hdel Hwb Hphk Hhookb Hown Hwtx Hmus Hviewb Hrvsb Hwba Hwbc Husedb Hopnb Hhkdb Hrbkb
       Hrbra Hrbrb Hfkb HW HPk]

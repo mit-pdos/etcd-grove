@@ -183,7 +183,7 @@ theorem rtCore_clear_cln (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv 
         ghostVar γ.cln (1 : Qp).half false) := by
   iintro ⟨Hc, Hcl⟩
   unfold rtCore clnPart
-  icases Hc with ⟨Hrd, Hrvs, Hcur, ⟨Hcln, -, Hrbr⟩, Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv,
+  icases Hc with ⟨Hrd, Hrvs, Hcur, ⟨Hcln, -, Hrbr, Hhkc⟩, Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv,
     #Hfk⟩
   imod ghostVar_update_halves false γ.cln _ _ $$ Hcln Hcl with ⟨Hcln, Hcl⟩
   imod ghostVar_update { rd with cln := false } γ.rd rd $$ Hrd with Hrd
@@ -215,7 +215,7 @@ theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R 
   ihave #Hth : thinV γ (vData P (C, writebackR W R)) L' $$ [Hview]
   · iunfold viewQ at Hview; icases Hview with ⟨-, #Ht⟩; iexact Ht
   unfold rtCore clnPart
-  icases Hc with ⟨Hrd, Hrvs, Hcur, ⟨Hcln, %Hcl, Hrbr⟩, Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth,
+  icases Hc with ⟨Hrd, Hrvs, Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth,
     Hiv, -⟩
   -- (A1) the tracked buckets' readers' contents, by the caller's update
   imod Hupd $$ Hrbr with ⟨Hrbr, HRr⟩
@@ -445,9 +445,9 @@ theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
       rtxOf (baseOf rt) ↦ rtx ∗ rbktOf (baseOf rt) ↦ cm ∗ rwgOf (baseOf rt) ↦ wg ∗
       ownRB (rbufOf (baseOf rt)) R ∗
       (rollbackRes γ rtx wg ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗
-      rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) := by
+      rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗ hkcOwn γ (hkData P C) := by
   unfold rtRes rtResAt rtRest rtCore clnPart
-  iintro ⟨⟨%rd, %rv, %H, %L, %m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs, Hcur, ⟨Hcln, -, Hrbr⟩,
+  iintro ⟨⟨%rd, %rv, %H, %L, %m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs, Hcur, ⟨Hcln, -, Hrbr, Hhkc⟩,
     Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, Hb⟩
   icombine Hrvs Hb gives %Heq0
   have Heq := Heq0.2
@@ -456,6 +456,10 @@ theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
   ihave Hown := rbAt_ownRB _ m Pb R Hok $$ Hrb
   iexists rd.rtx, cm, rd.wg
   iframe Hrtx Hcm Hwg Hown Hb
+  -- (I-B; D67 step 1b) the readers' half of the committed hook keys, out for the commit's law
+  ihave Hk : hkcOwn γ (hkData P C) $$ [Hhkc]
+  · unfold hkcOwn; iexact Hhkc
+  iframe Hk
   -- the interval ends
   unfold rtCm
   unfold rtIntv
@@ -591,11 +595,12 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
        else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
       (if win then thinV γ (vData P (C', R.reset)) L'
        else thinV γ (vData P (C', R.reset)) (vData P (C, R))) ∗
-      (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ⊢
+      (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ∗ hkcOwn γ (hkData P C') ⊢
     |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) (if win then L' else Lb) ∗
       (if win then bView γ 1 L' else iprop(True))) := by
-  iintro ⟨#Hci, Hcm, Hb, Hvq, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd⟩
+  iintro ⟨#Hci, Hcm, Hb, Hvq, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd, Hhkc⟩
+  iunfold hkcOwn at Hhkc
   unfold rtCm
   icases Hcm with ⟨%rd, %H, %L, Hrd, Hvr, Hrvs, Hcur, Hcln, Hrbr, Hhist, %Hf, #Hha, #Hcv, Hpo, #Hauth⟩
   -- (A1) the tracked buckets' readers' contents, by the caller's update
@@ -824,10 +829,11 @@ theorem rtRes_cm_closeV (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
        else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
       thinV γ (vData P (C', R.reset)) L' ∗
-      (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr)) ⊢
+      (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ∗ hkcOwn γ (hkData P C')) ⊢
     |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) L') := by
-  iintro ⟨Hcm, Hvr, Hb, Hvq, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd⟩
+  iintro ⟨Hcm, Hvr, Hb, Hvq, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd, Hhkc⟩
+  iunfold hkcOwn at Hhkc
   unfold rtCmV
   icases Hcm with ⟨%rd, %H, Hrd, Hrvs, Hcur, Hcln, Hrbr, Hhist, %Hf, #Hha, #Hpo, #Hauth⟩
   imod Hupd $$ Hrbr with ⟨Hrbr, HRr⟩
@@ -948,10 +954,10 @@ theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
        else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
       (if win then thinV γ (vData P (C', R.reset)) L'
        else thinV γ (vData P (C', R.reset)) (vData P (C, R))) ∗
-      (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr)) ⊢
+      (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ∗ hkcOwn γ (hkData P C')) ⊢
     |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) (if win then L' else Lb)) := by
-  iintro ⟨#Hci, HX, Hvr, Hb, Hvq, #Hth, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd⟩
+  iintro ⟨#Hci, HX, Hvr, Hb, Hvq, #Hth, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd, Hhkc⟩
   cases win
   · have h := rtRes_cm_close (GF := GF) γ P rt C C' R false stop tx cm wg Lb L' Rr
     simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
@@ -960,7 +966,7 @@ theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
     ihave Hcm := HX $$ Hvr
     ihave Hvq : viewQ γ (1 : Qp).half.half (vData P (C, R)) Lb $$ [Hvq]
     · iunfold viewQ; iframe Hvq; iexact Hth
-    imod h $$ [$Hci $Hcm $Hb $Hvq $Htx $Hcmf $Hcm0 $Hwgf $Hwg0 $Hrb $Hn $Hfk' $Hpre $Hupd]
+    imod h $$ [$Hci $Hcm $Hb $Hvq $Htx $Hcmf $Hcm0 $Hwgf $Hwg0 $Hrb $Hn $Hfk' $Hpre $Hupd $Hhkc]
       with ⟨Hrr, Hb, HRr, Hvq, -⟩
     imodintro
     iframe Hrr Hb HRr Hvq
@@ -968,7 +974,7 @@ theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
     unfold rtCmX
     simp only [↓reduceIte]
     iapply rtRes_cm_closeV γ P rt C C' R stop tx cm wg L' Rr
-    iframe HX Hvr Hb Hvq Htx Hcmf Hcm0 Hwgf Hwg0 Hrb Hn Hfk' Hpre Hupd
+    iframe HX Hvr Hb Hvq Htx Hcmf Hcm0 Hwgf Hwg0 Hrb Hn Hfk' Hpre Hupd Hhkc
 
 /-- The rollback goroutine's `wg.Wait()`: once every reader of the ended interval is done, the
 whole bbolt read transaction (for `Rollback`), with the rest of its thread token (`rdRest`, B10). -/
