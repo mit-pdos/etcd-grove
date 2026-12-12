@@ -41163,4 +41163,9 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** none of `RestDB`, `dataRunB`, `dataBodyB` is in the closure of `etcdBootCOff_img`'s type (ClosureBW at
   ad9160285b; re-checked with the code). Inside the realization the rows are stronger: their producers above establish
   them, the crash law (their consumer) gains.
+- **(5), added 2026-12-12 (D1 (c), approved by the coordinator):** `dataRepB` carries a later credit at top level,
+  `∃ d, dataAbsU γd ½ d ∗ £ 1 ∗ ∃ ph, ghostVar g.γv ½ ph ∗ dataBodyB …`: the crash law opens `DS` (`iinv`) and must strip
+  the `▷` of arms holding non-timeless invariants (`rest`'s and `ren j`'s), and `dataStoreR_crash.spec` gives no credit
+  (`member_crash` has none to spare). `dataOpen` allocates the first; each code step that opens `DS` puts a fresh one
+  back from its wp's credits. No Go behavior is claimed (ghost bookkeeping of the proof).
 - **Decision:** approved by the coordinator 2026-12-12 (relaying D1 (c)'s request).
