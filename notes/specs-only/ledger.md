@@ -40180,6 +40180,18 @@ Read against `origin/lean` `34d0f302bf` and raft at the pin `f3888e784`.
     `raftNode__start` from S6, the fresh form refuted by `srv_confAt_eq_simple`); `rnDurK_crash.law`'s post gains
     `⌜NzFirstSave Hc⌝` (*stronger post*); `rnRestartWal` gains it (*stronger*), carried at rest to K1's restart rule
     (with raftcrash, the `SnapPos` route; `WalAbs`'s type unchanged).
+- **The Go gate (E's condition 1, 2026-12-12).** The only `MsgSnap` send is `raft.go:708` in `maybeSendSnapshot`
+  (`:685`), after the gate `if !pr.RecentActive { return false }` at `raft.go:686-689`; its only callers are
+  `maybeSendAppend` (`:648`, `:666`). A fresh `Progress` is **recently active**: `Changer.initProgress`
+  (`confchange/confchange.go:247`, from `makeVoter` `:181` and `makeLearner` `:207` when the id has no `Progress`)
+  sets `Match: 0, Next: max(c.LastIndex, 1), …, RecentActive: true` (`:269`). That case, a leader that adds a peer by a
+  committed conf change and then sends it a snapshot before hearing from it, is exactly what `freshW` (the `fr`
+  record) covers, and only it; the server refutes it for a boot member. The other writes: `reset` false
+  (`raft.go:828-837`), `MsgCheckQuorum` false but self (`:1337-1341`), `MsgAppResp` true (`:1429`), `MsgHeartbeatResp`
+  true (`:1626`), `becomeLeader` self (`:988`). The gate is as strong as the law needs.
+- **Docstrings (E's condition 2).** `NGhost.hd` mirrors the "heard from" bookkeeping behind raft's
+  `Progress.RecentActive` (the responses that set it, `raft.go:1429`, `:1626`); `NGhost.fr` mirrors `RecentActive`'s
+  other source, `initProgress` (`confchange.go:269`). Both docstrings say so.
 - **Theorem A** (`etcdBootCOff_img`): its text is unchanged. S1-S7 reach it only under its premise `ImgR.Hyps`
   (`.specs`/`.start` → `EtcdServer.Start.spec` → `rnDurInvK`; the node API's sealed bodies → `RaftNames`,
   `isMessage`, `ownRaftPhys`; K1's restart rule): premises on the realization, which the K3 work proves.
@@ -40188,4 +40200,4 @@ Read against `origin/lean` `34d0f302bf` and raft at the pin `f3888e784`.
   polarity table comes from the named baseline run at `34d0f302bf` (its `tcb.json` kept) against the branch's run,
   before any `--update`.
 - **Estimate:** 2.6k-5.0k lines (DESIGN.md §5); raft side first, WAL side after raftcrash's (A).
-- **Decision:** pending (zeldovich-proving-3, then E).
+- **Decision:** approved as design by E (#92, reply to 7644927751), with conditions: (1) the gate cited, above; (2) the docstrings, above; (3) before landing, the named per-axiom polarity table against `34d0f302bf`, `etcdBootCOff_img`'s own type checked, and the claim-more rows (S1, S3, S6, S7 where they reach axiom posts) to Frans via zeldovich-proving-3.
