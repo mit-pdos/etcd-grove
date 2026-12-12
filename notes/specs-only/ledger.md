@@ -40453,3 +40453,25 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `ImgR.Hyps` (a premise) if it does at all.
 - **Estimate:** 150-400 lines, on top of the `Unsaved` entry's.
 - **Decision:** pending (coordinator).
+
+## 2026-12-12 — `wal.ValidSnapshotEntries.tornLawF.law`'s area-D premise at a history that wrote nothing (branch `raftcrash-real/2026-12-11`; for option 4 amended (A), after the two entries above; proposed)
+
+- **Law:** `wal.ValidSnapshotEntries.tornLawF.law` (`Proof/.../etcdserver/robust/WalFreshOps.lean:1327`), an OPEN law (a
+  hypothesis, never an axiom) of the fresh store's torn path (`BtFWalOps.walWh_vse`), with the lens facts that feed it
+  (`walTRows_view`, `walTRows_unl`, `walFilesFactsC_reid`, `WalFreshTorn.lean`).
+- **Defect (ours; Go is right):** the premise `walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ [] d) o` puts area
+  D's durable history at `[]`. Under (A), area D's files are at a history `Hz` with `walNz Hz = []` (`walFilesZ`, entry
+  2026-12-11), and that is reachable torn. A lent WAL whose unsynced tail held a real `Save`'s frames crashes to a
+  zero-only prefix. Its files then hold torn frames past `Create`'s records, which is the case the law is about. The
+  law as stated says nothing there, so the torn path cannot be followed at such a WAL.
+- **Change (old → new):** the premise's fact `walFilesFactsC id cid σ [] d` → `∃ Hz, walFilesFactsC id cid σ Hz d ∧
+  walNz Hz = []`. The law takes more rows, so it is **stronger**: it claims more, and its eventual proof (M5) owes more.
+  The W-SYNC argument in its docstring covers the new case unchanged. The durable history holds no record but
+  `Create`'s; a `Save` of nothing writes none (`wal.go:1501-1504`); so with no state record durable, a torn snapshot
+  record has none after it to validate it, and VSE filters it (index above commit 0). The lens facts are restated the
+  same way; `walFilesFactsC_reid` stays at `[]` and gains a `walNz` form.
+- **Polarity and reach:** the law is a hypothesis wherever it is used (`walWh_vse`'s `hT`). Whether it reaches
+  `etcdBootCOff_img`'s type is checked with ClosureChk at the build and reported in the polarity table. If it does, it is
+  in negative position: theorem A assumes more there. It is not an axiom; tcb `--check` rows are reported with the build.
+- **Estimate:** 80-200 lines in `WalFreshTorn`/`BtFWalOps`, on top of the entries above.
+- **Decision:** pending (coordinator).
