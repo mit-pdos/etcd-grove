@@ -345,9 +345,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
   -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
-  ihave ⟨Hva, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ $$ HBr
-  iunfold membership.rcVerApp at Hva
-  icases Hva with ⟨%γv, %bv, Htok⟩
+  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ $$ HBr
   ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
   · rw [membership.rcVerTok_some]; iexact Htok
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -454,8 +452,8 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     wp_auto
     wp_join_done
   -- (AR-8) the version share back to the apply thread's resources
-  ihave HBr := HBrBack $$ [Htok]
-  · iunfold membership.rcVerApp; iexists γv, bv; rw [← membership.rcVerTok_some]; iexact Htok
+  ihave HBr := HBrBack $$ %bv [Htok]
+  · rw [← membership.rcVerTok_some]; iexact Htok
   -- `GoAttach`'s protocol
   icases ownStopChan_pending_unknown _ _ _ $$ Hsg with ⟨Hsg, #HsgU⟩
   ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hrvkb

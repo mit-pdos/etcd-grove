@@ -136,7 +136,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
         -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
         (r0 : apply.RestM)
-        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be))
+        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
         -- (strict M1, 2026-11-06) the image's committed log `A'` (bound below, `hAA'`), the KV at the
         -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
         -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`
@@ -172,9 +172,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
           ((backend.rbData d.P D).lookup go!"cluster").isSome)
         (memI : GMap w64 apply.MemberM)
         (himg : membership.clusterImageOk (backend.rbData d.P D) memI)
-        -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
-        -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
-        (hpeer : ∀ k, (memI !! k).map apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs)
+        -- (k0, ledger 2026-12-12, (a′); until then B6′, the image's members `r0`'s by id and peer URLs) the image's
+        -- members' peer URLs the boot members' (the cluster's lock's `U`, `srvObjsOn`'s), and at most `2^62` of them:
+        -- `RaftCluster.Recover.spec`'s premises (its named limit: static membership)
+        (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI)
+        (hmsz : GMap.size memI ≤ 2 ^ 62)
         -- (#84 (ii), 2026-12-05) the image's members voters: `RaftCluster.Recover.spec`'s premise (the image is
         -- the rest model's at a committed log, `committed_voters`)
         (hvoters : membership.allVoters memI)
@@ -362,7 +364,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
         -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
         (r0 : apply.RestM)
-        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be))
+        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
         -- (strict M1, 2026-11-06) the image's committed log `A'` (bound below, `hAA'`), the KV at the
         -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
         -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`
@@ -406,9 +408,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
           ((backend.rbData d.P D).lookup go!"cluster").isSome)
         (memI : GMap w64 apply.MemberM)
         (himg : membership.clusterImageOk (backend.rbData d.P D) memI)
-        -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
-        -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
-        (hpeer : ∀ k, (memI !! k).map apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs)
+        -- (k0, ledger 2026-12-12, (a′); until then B6′, the image's members `r0`'s by id and peer URLs) the image's
+        -- members' peer URLs the boot members' (the cluster's lock's `U`, `srvObjsOn`'s), and at most `2^62` of them:
+        -- `RaftCluster.Recover.spec`'s premises (its named limit: static membership)
+        (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI)
+        (hmsz : GMap.size memI ≤ 2 ^ 62)
         -- (#84 (ii), 2026-12-05) the image's members voters: `RaftCluster.Recover.spec`'s premise (the image is
         -- the rest model's at a committed log, `committed_voters`)
         (hvoters : membership.allVoters memI)

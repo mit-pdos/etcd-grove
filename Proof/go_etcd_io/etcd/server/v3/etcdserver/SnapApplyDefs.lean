@@ -255,7 +255,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     -- (d6 round (B) B2, gap (ii)) the apply thread's lend halves, back from the relink and `srv_be_swap`, for the new `srvBeOwn`
     lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗
     monoNatAuthOwn γt 1 (uint.nat sv.Metadata'.Index' + 1) ∗
-    authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
+    authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗ lease.lessorBeOn lp d'.be ∗
     lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvccLeases E.γ) ∗
     lease.leaseRevokers (mvccLeases E.γ) Lr ∗
@@ -332,7 +332,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64),
     ⌜beSucc γ E γ' E' ∧ E'.BkTie = srvBkTie d' ∧ d'.P = d.P ∧
-      E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be) ∧
+      E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧

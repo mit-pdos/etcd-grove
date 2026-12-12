@@ -106,7 +106,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     -- (d6 round (B) B2) the new applier's builders at the new names' channel (`envAus_tie_link`)
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) :
     ∀ L : SrvLent GF, EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) := by
-  · intro L hrbw bkSem _ _ _ s ep ap sn sv γ ci TM E ρ γr k0 ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp S c0 i0 J hIM hnf halarm halbi hmbP hmemb memI himg hpeer hvoters γn t c rs dir ps idm hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hlmk hany hauthI γnc γw q hns rt hrt
+  · intro L hrbw bkSem _ _ _ s ep ap sn sv γ ci TM E ρ γr k0 ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp S c0 i0 J hIM hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hlmk hany hauthI γnc γw q hns rt hrt
     iintro %Φ Hpre HΦ
     icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, Hpath, HKD, #HIcl, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #HmetaB⟩
     -- (the claim tie's ghost, ledger 2026-12-07) the rows of the replay arm, and the apply thread's half of the
@@ -270,7 +270,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
         (srvIds E (appliedTableM γr A).ids) hbe hrmono hrUL (fun _ => hlgE) hreq hperm hrem0 hrecB
         (fun h => by rw [hlgE] at h; cases h)
         (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hGTP hSTP hCIg γp hrbw stp S c0 i0 J hIM hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst (fun k id h => by rw [hsI]; exact hnlW k id h) hNMB hCSB hmemb hClose hCRec memI himg
-        (fun k => by rw [apply.restLeasesWith_mem]; exact hpeer k) hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+        hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
       · iframe #
         iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
       iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
@@ -371,7 +371,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     iapply wp_fupd
     iapply (applySnapshot_walkCrash hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hOpen hRest hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta hSB st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec) false [] [] (fun _ => 0) [] []
       hbe0 (fun h => by cases h) (by simp) (fun h => by cases h) (by simp) List.Perm.nil (by simp) (by simp)
-      (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hGTP hSTP hCIg γp hrbw stp S c0 i0 J hIM hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hpeer hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+      (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hGTP hSTP hCIg γp hrbw stp S c0 i0 J hIM hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
     · iframe #
       iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
       rw [apply.ltHalf_false E [] hlgE, apply.everOwn_false E [] hlgE]

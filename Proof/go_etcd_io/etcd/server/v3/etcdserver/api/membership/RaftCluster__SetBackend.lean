@@ -29,10 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem membership.RaftCluster.SetBackend.wp_proof
     (hMC : schema.membershipBackend.MustCreateBackendBuckets.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.SetBackend.spec (GF := GF) (hG := hG) := by
-  intro c oldbe mbl lg d W Pk qo S r hS hm hmr hc
+  intro c oldbe mbl lg d W Pk qo S r U hS hm hmr hc
   wp_start as ⟨Hcb, %Hlg, #Hbe, #Hlgf, #HB, Ho, Hwb, Hrb, %Hr⟩
   obtain ⟨hrm, hrmr, hrc⟩ := Hr
-  iunfold clusterBeOn at Hcb
+  iunfold clusterBeOnU at Hcb
   icases Hcb with ⟨Hcb, Hva⟩
   iunfold clusterBeField at Hcb
   icases Hcb with ⟨%mbl0, %lg0, %Hlg0, Hfld, -, -⟩
@@ -42,7 +42,7 @@ theorem membership.RaftCluster.SetBackend.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Ho Hrb
-  iunfold clusterBeOn
+  iunfold clusterBeOnU
   iframe Hva
   iunfold clusterBeField
   iexists mbl, lg

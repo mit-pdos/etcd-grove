@@ -95,13 +95,15 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
     (dv : Option NodeH) (ds : List LogEntry) (v : ConfigView) (k : Nat)
     (m' : Membership) (e : LogEntry)
     (lg bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (prs : trIds) (lgc : Loc)
-    (cid : w64),
+    (cid : w64)
+    -- (k0, ledger 2026-12-12, (a′)) the cluster's lock's URL map (`srvObjsOn`'s), any
+    {U : w64 → Option (List GoString)},
   ccApplyOkM γs m →
   -- (route B, 2026-11-25) with `v3`, a promotion does not validate on the tracked buckets (its
   -- caller's rest model holds voters only, `ccValidOn_restModel_promote`), so the validated branch
   -- never reaches `PromoteMember(id, true)`
   (v3 = true → membership.ccIsPromote m.context = true → membership.ccValidOn rs.bk m = false) →
-  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be) →
+  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be U) →
   (m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs) →
   (m.type = W32 1 → m.nodeId ≠ lid) →
   (m.type = W32 0 →

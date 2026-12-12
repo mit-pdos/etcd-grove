@@ -979,9 +979,10 @@ def membership.clusterImageOk (r : GMap GoString backend.BktData)
 /-- **The server's objects on the backend at `be`** (D22 receiver epochs, S7c, S7e): the alarm
 store `al`'s, the auth store `st`'s and the lessor `lp`'s user halves of their backend fields and
 the cluster `c`'s field, the server's `H` of its environment's rest resource and write right
-(`srvRestOwnH`, `srvRestRWH`). -/
-def srvObjsOn (al st lp c be : Loc) : IProp GF :=
-  iprop(alarmBeOn al be ∗ authBeOn st be ∗ lease.lessorBeOn lp be ∗ clusterBeOn c be)
+(`srvRestOwnH`, `srvRestRWH`). (k0, ledger 2026-12-12, (a′)) The cluster's at its lock's URL map `U`
+(`clusterBeOnU`), the servers' at the boot members' (`memUrls (memBoot γ.boot)`), what `RaftCluster.Recover` re-closes. -/
+def srvObjsOn (al st lp c be : Loc) (U : w64 → Option (List GoString)) : IProp GF :=
+  iprop(alarmBeOn al be ∗ authBeOn st be ∗ lease.lessorBeOn lp be ∗ clusterBeOnU c be U)
 
 /-- **`RO` lends `X`** (persistent; S7e): a rest resource holding, at every value, the resources
 `X` a contract's writes take at that value and give back at another (`srvRestOwnH`'s). -/

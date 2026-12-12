@@ -381,6 +381,68 @@ theorem restModelAt_catch_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
   rw [← hR]
   exact restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)
 
+/-- (k0, ledger 2026-12-12, (a′)) **At a committed log the members of `restModelAt … k0` are boot members, at the boot
+members' peer URLs, and the boot members are raft's configuration**: inside the boot log the members are the first
+`max k0 n` boot members (`restModelAt_window`), past it the model's (`restModelAt_catch`), whose peer URLs are the boot
+members' (`committed_peerURLs`). What `applyAll`'s snapshot case takes to carry the apply thread's members' directory
+(at `k0`) to the image's members. -/
+theorem restModelAt_bootUrls_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
+    ⊢ srvRaftLogInv (GF := GF) γr.raft -∗ srvRLogLb γr.raft L ={⊤}=∗
+      ⌜membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot))
+          (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ L)).mem ∧
+        (∀ k, ((memBoot γr.raft.raft.boot) !! k).isSome → k ∈ γr.raft.raft.cfg) ∧
+        ∀ m : GMap w64 apply.MemberM, (∀ k, (m !! k).isSome → ((memBoot γr.raft.raft.boot) !! k).isSome) →
+          GMap.size m ≤ 2 ^ 62⌝ := by
+  iintro #Hinv #HA
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, %Hai, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) L $$ [Hb HA]
+  · iframe Hb HA
+  imod committed_peerURLs γr.raft L Hpre $$ Hinv HA with %Hpe
+  imodintro
+  ipureintro
+  have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
+  have hc00 : γr.kv.c0 = W64 0 := by word
+  obtain ⟨-, hnd, hbo, hlt⟩ := Hok
+  have hbcc : ∀ e ∈ γr.raft.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γr.raft.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
+  have hndS : ((bootSaved γr.raft.raft.boot).map (·.id)).Nodup := by
+    rw [bootSaved_ids _ _ hbo]; exact hnd
+  have hinvs : ∀ k, ((memBoot γr.raft.raft.boot) !! k).isSome → k ∈ γr.raft.raft.vs := by
+    intro k hk
+    obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.1 hk
+    have hm := memBoot_some_mem γr.raft.raft.vs γr.raft.raft.boot hbcc k mm hmm
+    rwa [bootSaved_ids _ _ hbo] at hm
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Hpre, List.nil_append, hc00]
+    intro k mm hk
+    show ((memBoot γr.raft.raft.boot).lookup k).map apply.MemberM.peerURLs = some mm.peerURLs
+    rcases Hp with ⟨R, hR⟩ | hpb
+    · subst hR
+      rw [restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl hbcc] at hk
+      rw [← Hpe k]
+      change ((restModel (W64 0) γr.raft.raft.boot _).mem !! k).map apply.MemberM.peerURLs = _
+      rw [hk]; rfl
+    · have hL : L = (γr.raft.raft.boot.take L.length).map EntryModel.ofM := by
+        rw [List.map_take]; exact List.prefix_iff_eq_take.1 hpb
+      rw [hL, restModelAt_window γr.raft.raft.vs γr.raft.raft.boot k0 _ hbo hnd Hurl hbcc] at hk
+      rw [memBoot_mono γr.raft.raft.vs γr.raft.raft.boot _ (fun e he => List.mem_of_mem_take he) hndS
+        (fun e he => hbcc e (List.mem_of_mem_take he)) k mm hk]
+      rfl
+  · intro k hk
+    show k ∈ GMap.listToSet γr.raft.raft.vs
+    exact (GMap.elem_of_list_to_set _ _).2 (hinvs k hk)
+  · intro m hm
+    have hle : GMap.size m ≤ γr.raft.raft.vs.length := by
+      rw [GMap.size_eq_dom_list_length]
+      exact List.Nodup.length_le_of_subset (GMap.nodup_dom_list _)
+        (fun f hf => hinvs f (hm f ((GMap.mem_dom_list _ f).1 hf)))
+    omega
+
 /-- **The window closes on the model** (R2d' A2; `restReplay_close` over the server's facts):
 once Go's log reaches the backend's (`G = A₀`), the replayed image is the rest model of `A₀`. The
 facts: the server's log invariant (the bootstrap log, its peers distinct, the start at index `0`),

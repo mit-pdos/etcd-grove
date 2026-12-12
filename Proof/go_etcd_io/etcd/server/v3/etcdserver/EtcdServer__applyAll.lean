@@ -189,7 +189,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     icases Hss with ⟨%sd0, %sm0, %sf0, Hsd0, Hsm0, Hsf0, %Hdm0, #Hmst, #Hslb0⟩
     ihave Hfs : srvFS s $$ [Hsf0]
     · iunfold srvFS; iexists _; iexact Hsf0
-    have hAE1 := hAE s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr rp A γp dv w g sa
+    have hAE1 := hAE s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 rp A γp dv w g sa
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok

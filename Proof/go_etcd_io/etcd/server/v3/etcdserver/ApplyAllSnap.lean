@@ -162,7 +162,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hai0 : uint.Z ag = uint.Z γr.raft.ai0 + A.length := by
     rw [hraft]; have := hAL; word
   imod snapRecv_imageOnR γr.raft.raft γr E sv.Metadata'.Index' ag D d A x cl _ _ hkb hraft hc0 hch
-      hlog0 hai0 hgi hboot hRO r0 hpeers $$ Hkvi Himg Hka HRS Hrc
+      hlog0 hai0 hgi hboot hRO r0 k0 hpeers $$ Hkvi Himg Hka HRS Hrc
     with ⟨Hka, HRS, %A', %u, #HA', %Hif, %Hpeer, %Hvot, #Him0, #HCp0⟩
   -- the applied log's model and compaction revision (`kvAppliedOn`'s, N3 m3a-ii)
   iunfold kvAppliedOn at Hka
@@ -209,10 +209,47 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   subst Hlide
   iunfold ccMembRes at Hmr
   icases Hmr with ⟨#Hrc', %γN, %c, %ps', %Hcl, Htlive, %Hmd', %Hdk⟩
-  -- (2026-12-11) the image's members the directory's: the applied log's (`ccMembRes`), by id and peer URLs (B6′:
-  -- `Hpeer`, `hpeers`), each under its id (`restModel_memIdOk'`)
+  -- (k0, ledger 2026-12-12, (a′)) the apply thread's members (at `k0`) are boot members at the boot members' peer URLs,
+  -- the boot members raft's configuration (`restModelAt_bootUrls_inv`); the image's members' peer URLs are the boot
+  -- members' (`Hpeer`)
+  imod restModelAt_bootUrls_inv γr k0 A (by rw [hc0, hraft]; simp) $$ Hrli HA0 with %HbU
+  obtain ⟨HuA, HbC, HbSz⟩ := HbU
+  -- so the image's members have the applied members' peer URLs, by id: a boot member missing from the applied ones is
+  -- outside the directory (`ccMembRes`'s `membersDirOk`, its ids the directory's), so outside raft's configuration
+  have hpeqR : ∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map apply.MemberM.peerURLs =
+      ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs := by
+    intro k
+    rw [Hpeer k]
+    cases hk : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k with
+    | some m1 =>
+      have e := HuA k m1 hk
+      exact e
+    | none =>
+      have hnps : k ∉ ps' := fun h => by
+        have := (Hmd'.2.1 k).1 h
+        rw [hk] at this; cases this
+      have hdir : γN.dir k = [] :=
+        Classical.byContradiction fun hne => hnps ((Hdk.2.1 k).1 hne)
+      cases hb : (memBoot γr.raft.raft.boot) !! k with
+      | none => rfl
+      | some mb =>
+        exact absurd hdir (Hdk.2.2 k (HbC k (by rw [hb]; rfl)))
+  -- (2026-12-11) the image's members the directory's: the applied log's (`ccMembRes`), by id and peer URLs, each under
+  -- its id (`restModel_memIdOk'`)
   have hmdI : membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ps' γN.dir :=
-    membersDirOk_of_peers _ _ ps' γN.dir Hmd' (fun k => (Hpeer k).trans (hpeers k)) (restModel_memIdOk' _ _ _)
+    membersDirOk_of_peers _ _ ps' γN.dir Hmd' hpeqR (restModel_memIdOk' _ _ _)
+  -- (k0, (a′)) `Recover`'s premises at the lock's `U`: the image's members' peer URLs the boot members', at most `2^62`
+  have hurlI : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot))
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem := by
+    intro k mm hk
+    have e := Hpeer k
+    rw [hk] at e
+    exact e.symm
+  have hmszI : GMap.size (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ≤ 2 ^ 62 :=
+    HbSz _ (fun k h => by
+      have e := congrArg Option.isSome (Hpeer k)
+      simp only [Option.isSome_map] at e
+      rw [← e]; exact h)
   ihave #HmdI : iprop(⌜membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ps'
       γN.dir⌝ : IProp GF) $$ []
   · ipureintro; exact hmdI
@@ -241,7 +278,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]

@@ -593,6 +593,24 @@ theorem ccMembRes_mono (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : tr
   ipureintro
   exact ⟨Hc, h _ _ Hd, Hk⟩
 
+/-- (k0, 2026-12-12) **Raft's configuration's voters are members** (`ccMembRes`: each voter is in the directory,
+whose ids are the members'). -/
+theorem ccMembRes_cfg_mem (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
+    (mem : GMap w64 apply.MemberM) :
+    ccMembRes (GF := GF) γs cl t lid rs mem ⊢
+      ccMembRes γs cl t lid rs mem ∗ ⌜∀ f, f ∈ γs.raft.cfg → (mem !! f).isSome⌝ := by
+  unfold ccMembRes
+  iintro ⟨#Hrc, %γn, %c, %ps, %Hc, Hl, %Hd, %Hk⟩
+  isplitl
+  · iframe Hrc
+    iexists γn, c, ps
+    iframe Hl
+    ipureintro
+    exact ⟨Hc, Hd, Hk⟩
+  · ipureintro
+    intro f hf
+    exact (Hd.2.1 f).1 ((Hk.2.1 f).1 (Hk.2.2 f hf))
+
 /-- **A normal entry keeps the resource** (the peers and the members as they are). -/
 theorem srvApRes_normal (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) :

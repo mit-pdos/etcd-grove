@@ -109,10 +109,11 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     (hai : uint.Z ai = uint.Z γr.raft.ai0 + A.length) (hi : uint.Z ai < uint.Z i)
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H)
-    (r0 : apply.RestM)
-    -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs
+    (r0 : apply.RestM) (k0 : Nat)
+    -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs; (k0, ledger
+    -- 2026-12-12) at the apply thread's start index `k0` (`restModelAt`)
     (hpeers : ∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
-      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
+      ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
     ⊢ srvKVInvs E γr -∗ srvImageOn γ i D -∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestRpM E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
@@ -120,9 +121,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
-        -- (B6′, 2026-12-04) the image's members `r0`'s by id and peer URLs (`Recover.spec`'s premise)
-        ⌜∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
-            apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs⌝ ∗
+        -- (k0, ledger 2026-12-12, (a′); until then B6′, `r0`'s by id and peer URLs) the image's members' peer URLs the
+        -- boot members' (`committed_peerURLs`; `Recover.spec`'s premise at the lock's `U`)
+        ⌜∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map apply.MemberM.peerURLs =
+            ((memBoot γr.raft.raft.boot) !! k).map apply.MemberM.peerURLs⌝ ∗
         -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: `Recover.spec`'s premise)
         ⌜membership.allVoters (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
         mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗
@@ -131,7 +133,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have hai0 : γr.raft.ai0 = W64 0 := by rw [hraft]
   have hrr : γr.raft.raft = γ := by rw [hraft]
   have hids : ∀ k, (r0.mem !! k).isSome =
-      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome := fun k => by
+      ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).isSome := fun k => by
     have := congrArg Option.isSome (hpeers k); simpa only [Option.isSome_map] using this
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
@@ -203,19 +205,18 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   · iframe HrI HA''
   ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
-    (by rw [hpre0, List.nil_append]; exact Hver) γr.raft.raft.boot.length _
-    (fun k => by rw [apply.restLeasesWith_mem, restModelAt_len]; exact hids k)
+    (by rw [hpre0, List.nil_append]; exact Hver) k0 _
+    (fun k => by rw [apply.restLeasesWith_mem]; exact hids k)
     $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
-  -- (B6′) the members' peer URLs at `A'` are those at `A` (`committed_peerURLs_eq`), so `r0`'s
-  imod committed_peerURLs_eq γr.raft _ _ hpre0 $$ HrI HA HA' with %Hpe
+  -- (k0, (a′)) the members' peer URLs at `A'` are the boot members' (`committed_peerURLs`)
+  imod committed_peerURLs γr.raft A' hpre0 $$ HrI HA' with %Hpe
   have hpeerI : ∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
-      apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs := by
+      apply.MemberM.peerURLs = ((memBoot γr.raft.raft.boot) !! k).map apply.MemberM.peerURLs := by
     intro k
     have e1 := Hpe k
-    have e2 := hpeers k
-    simp only [hc0, hpre0, List.nil_append] at e1 e2 ⊢
-    exact e1.trans e2.symm
+    simp only [hc0, hpre0, List.nil_append]
+    exact e1
   imod committed_voters γr.raft (γr.raft.pre ++ A') hpre0 $$ HrI HA'' with %Hvot0
   have hvotI : membership.allVoters
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem := by
