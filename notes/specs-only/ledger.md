@@ -341,7 +341,23 @@ ledger entries first for every statement change. These are the five changes, one
     `rnDurK_allocH_law_holds`.
   - `WalKeepK.lean`'s `walReadsCommitted_of_WOk` gives its slot premise from the image's `WOk`, `Clb`, the records'
     `SDK sd` and `□ sd 0`.
-  - Items 1-2 are on `raftcrash-c10skel/2026-12-11`. Item 3 waits for the lead.
+  - Items 1-2 are on `raftcrash-c10skel/2026-12-11`.
+- **Result, item 3 and the real instance (branch `raftcrash-facade/2026-12-11`, off `d4-m1-facade` @ `f0142522b4`,
+  coordinator 2026-12-11).**
+  - The lead's `f0142522b4` already had the `SD` row and `walOpen`/`walHandover` at `R.SD L γd`, without the
+    receipts. What was left of item 3:
+    - `dataOpen` gains `C A` and `MOk C (R.K.αd d) A`, and its post gives `□ ∀ j ∈ A, R.SD L γd j`;
+    - `walOpen` takes those certificates;
+    - `imgR_bootImage` passes them;
+    - `FacadeBootOnly`'s vacuous proofs gain the binders.
+    `FacadeFresh` needs no change: a first start hands the slot over at the empty history, where
+    `walReadsCommitted_nil` needs no certificate.
+  - The real instance is `robust/WalKeepBorn.lean`'s `walKeep_crashK_born`: `walKeep_crash.spec (skelK cl) (SDK νk.sd)`
+    at `RestW := bornRestW` (`walBornC`), `Proto := raftProtoX` and the WAL store's part `crashed -∗ |={⊤}=> bornResidue`.
+    - For it, `walKeep_crashK` now takes the WAL side's crash as a resource `WS` in `tokW`, opened at the crash,
+      instead of a closed entailment: the store's residue exists only after the crash.
+    - `srvSnapSd_zero` and `walReadsCommitted_of_WOk_srv` give `□ sd 0` and the slot's premise at
+      `sd := srvSnapSd γd γf`.
 
 ## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
 
