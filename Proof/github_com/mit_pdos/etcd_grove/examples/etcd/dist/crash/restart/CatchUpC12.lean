@@ -74,7 +74,7 @@ abbrev walCatchUpCUG.spec (R : ImgR GF)
       (∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid) ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
       □ walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead w) ∗
       □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
-      □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) ∗
+      □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) ∗ ⌜cfg.UnsafeNoFsync' = false⌝ ∗
       ⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝ ∗
       ⌜(walLastRead w).commit < uint.nat (metaIdx D) → γ.cl.bootLen ≤ uint.nat (metaIdx D)⌝ }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
@@ -421,7 +421,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     walCatchUpCUG.spec R WOc BR catchUpRelR MR (fun w i => catchUpCommitGe w (uint.nat i)) := by
   intro cfg bw v γ γw γd γf w S be D r
-  wp_start as ⟨#Hlg, Hbw, HWO, ⟨%mid, %mcid, #Hmeta⟩, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hG3, %hBootLenB⟩
+  wp_start as ⟨#Hlg, Hbw, HWO, ⟨%mid, %mcid, #Hmeta⟩, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hns, %hG3, %hBootLenB⟩
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -721,6 +721,82 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     · iframe HWw Hsp
     subst herr
     (try wp_auto)
+    -- `Save(st, nil)` at the snapshot (`cu.saveSnap`), `Sync()`, `Close()`
+    icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
+    iStructNamedPrefix Hbw "W"
+    (try wp_auto)
+    wp_apply ((hL γ.cl cfg).saveSnap γw v.w' w1 S σ «$r0_ptr» _ ⟨c, metaIdx D, metaTermOf D⟩ hcl hstC)
+      $$ [HWs] as %err2 ⟨%herr2, -, %w2, HWw, %hw2⟩
+    · iframe HWs Hwin Hbf
+    subst herr2
+    (try wp_auto)
+    wp_apply ((hL γ.cl cfg).sync γw v.w' w2 S _) $$ [HWw] as %err3 ⟨%herr3, %w3, HWw, %hw3⟩
+    · iframe HWw
+    subst herr3
+    (try wp_auto)
+    have hw1' := hw1 md0 H m hwm
+    have hw2' := hw2 md0 _ _ hw1'
+    have hw3' := hw3 md0 _ _ hw2'
+    subst hw3'
+    wp_apply ((hL γ.cl cfg).close γw v.w' md0 _ S _) $$ [HWw] as %err4 ⟨%herr4, HWc⟩
+    · iframe HWw
+    subst herr4
+    (try wp_auto)
+    (try dsimp only)
+    (try wp_auto)
+    -- `&cs` back from the snapshot argument (G8), owned at `1` for raft (`csOwnP_csPtsCC`)
+    iunfold walSnapOwnInP at Hsp
+    icases Hsp with ⟨%cw, %scw, %cscw, %stw, %piw, %ptw, %usw, -, -, -, -, -, -, -, HcsO, -, -, -, -, %hcw⟩
+    obtain ⟨hcwm, -, -, hcws⟩ := hcw
+    obtain ⟨wc, hwc⟩ : ∃ wc, cw.confState = some wc := Option.isSome_iff_exists.mp hcws
+    rw [hwc]
+    iunfold walCsOwnOpt at HcsO
+    imod (csOwnP_csPtsCC cs_ptr wc.toCSC cscw ⊤) $$ HcsO with HcsP
+    -- `sn := &raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index: new(ci), Term: new(ciTerm), ConfState: &cs}}`
+    rename_i pI
+    irename : (pI ↦ metaIdx D) => HIc
+    irename «$v0» => Hmd
+    generalize «$v0_ptr» = pmd
+    irename «$v1» => HTc
+    generalize «$v1_ptr» = ptT
+    irename «$r0» => Hsnp
+    generalize «$r0_ptr» = sn
+    ipersist HTc
+    ipersist HIc
+    ihave %Hpmn := typedPointsto_not_null $$ Hmd
+    ihave %Hsnn := typedPointsto_not_null $$ Hsnp
+    icases typedPointsto_split _ _ _ $$ Hmd with Hmd
+    icases typedPointsto_split _ _ _ $$ Hsnp with Hsnp
+    simp only [TypedPointsto.typedPointstoDef]
+    icases Hmd with ⟨mstate, mCS, mIdx, mTerm, muf, msc, -⟩
+    icases Hsnp with ⟨sstate, sData, sMeta, suf, ssc, -⟩
+    ihave Hnil1 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc raftpb.SnapshotMetadata pmd _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [mstate msc muf Hnil1] with #Hpbm
+    · iframe
+    ihave Hsm : smOptCC (GF := GF) pmd (DFrac.own 1)
+        (some (⟨some wc.toCSC, some (metaIdx D), some (metaTermOf D), []⟩ : SnapMetaC)) $$ [mCS HcsP mIdx mTerm]
+    · simp only [smOptCC, smPtsCC, optCell, csOptCC]
+      iexists cs_ptr, pI, ptT
+      isplitr
+      · ipureintro; exact Hpmn
+      iframe mCS mIdx mTerm Hpbm HIc HTc
+      ileft; iexact HcsP
+    ihave Hnil2 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc raftpb.Snapshot sn _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [sstate ssc suf Hnil2] with #Hpbs
+    · iframe
+    ihave Hsa : snapOptCC (GF := GF) sn (DFrac.own 1)
+        (some (⟨none, some (⟨some wc.toCSC, some (metaIdx D), some (metaTermOf D), []⟩ : SnapMetaC), []⟩ : SnapC))
+        $$ [sData sMeta Hsm]
+    · simp only [snapOptCC, ownSnapCC, bytesCC, smOptCC]
+      iexists slice.nil, pmd
+      isplitr
+      · ipureintro; exact Hsnn
+      iframe sData sMeta Hsm Hpbs
+      ipureintro; rfl
     done
   -- arm A: `Save(st, nil)`, `Sync()`, `wal.st = st`
   rw [decide_eq_true hin]
