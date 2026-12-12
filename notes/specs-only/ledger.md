@@ -43133,3 +43133,23 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `WalKeepR`).
 - **Decision:** confirmed by the coordinator, 2026-12-12 (lead 11's change: a missing conjunct of the kind amendment 7
   added, `walNz`).
+
+## 2026-12-12 — piece 4 amendment 9: `openWALFromSnapshot.wp_storeR` exports the opened pair as the history's newest (raftcrash lead 12; I-W, I-R; coordinator's ruling 2026-12-12, lead 11's route 1)
+
+- **Spec:** `openWALFromSnapshot.wp_storeR` (`real/WalKeepROpenBody.lean`, namespace `Skel.WalKeepR`), the restart
+  store's realization lemma of `walR.open.spec`.
+- **Defect:** `walR.toC.law` needs the read-back (`RestartWI.readR γw w hp esl mp`, no pair argument) to be at the pair
+  the open WAL `WO γw w p` was opened at. Nothing in `wp_storeR`'s post records the pair: `wal.restartOkL` has no field
+  for it, and `ReadAll`'s fact `walReadAllOk … p σr` is about the read, not the history's newest pair.
+- **Evidence:** `wal.restartOkL` (`WalApi.lean:943`): `h.w`, `walOpen`, `walRead Hs = some σ`, `walMetaIs`, dir,
+  purge, `syncedLb |RH Hs|`, `walReadFacts`; no pair. The pre's newest-or-torn fact is not a post fact.
+- **Change (I-W, I-R):** `ReadAll` is called through `wal.WAL.ReadAll.wp_filesLentT` (`RestartWalOpenLent.lean:336`)
+  with `Pt := ∀ d, storeFactsR md Hs0 false d → some p = walNewestPair (walValidSnaps (d.H.map toM) d.cut)` and the
+  pre's newest-or-torn fact for both persistent premises (R1: a torn incarnation never reads successfully). The post
+  gains one conjunct, `⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps Hs0 0)⌝` (from `Pt` at the
+  read's `d`: `walSrvHist d.H = Hs0`, `d.cut = 0`, `walValidSnaps_map`). The pre is unchanged.
+  The realization's families then both carry the store's record: `WO γw w p` and `readR γw w hp esl mp` each hold
+  `histAtR γw Hs0` with `some p = walNewestPair (walValidSnaps Hs0 0)` (readR at its own read's pair `p'`), so
+  `walR.toC.law` gets `p' = p` from `histAtR_agree`. No change to `RestartWI` (no pair argument on `readR`) or Skel.
+- **Theorem A:** no statement change (realization-side; nothing of A imports `WalKeepROpenBody`).
+- **Decision:** coordinator, 2026-12-12 (route 1 approved).
