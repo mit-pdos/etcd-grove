@@ -44199,3 +44199,25 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   (`RestDBwP`/`restCB`'s `os = none` row gains `∀ js, W js none`; `bornWin (some _) n js none` is false), so an open
   window (the view at `some`) names a snapshot directory: the unlink's AU, which cannot see code's call permission
   (framed in the callee's spec), finds the claim there.
+
+## 2026-12-12 — Data/K1 P1–P4 (the broad port of the stage payload): the running backend's payload at the actual pair and the live stage; the commit certificate an access law at the owner's share; `dsKBStrict` retired (branch `kveq-data/2026-12-11`, Data/K1 lead 10) — before the edit
+
+- **Specs/definitions:** `m1/DataBornStage.lean` becomes the payload module (`bornFloor`, `dsKBF` move there from
+  `DataBorn.lean`; DataBorn imports it); new `kbStageIC c γb Dn S := ∀ n, monoNatAuthOwn γb ½ n ==∗
+  monoNatAuthOwn γb ½ n ∗ dsICP c.γ (n < 2) Dn S` (P3, coordinator's access-law shape), `kbStageB_stepI`/`_sync`
+  (`kbStepI`/`kbSyncI` at `kbStageB`), `kbStageB_atLaw`. `m1/DataBorn.lean`: (P1) `dataRepB` holds `monoNatAuthOwn
+  g.γb ½ n`, the `rest` arm the other ½; (P2) `recHB`/`runHB` (now indexed by the stage name) at `bkRecAt`/`cmtInvKc`
+  with `KB := kbStageB c γf γs r` and `IC := kbStageIC c γs` (pinned, was `∃ IC` at `dsKBF`); the `ren` arm's payload
+  `kbStageB` (was `dsKBF`); `ropen`/`run` drop `dsKBStrict`; `dsKBStrict` deleted. `m1/DataURunBCrash.lean`:
+  `dataRunB` takes a guard `o`, its law `dbCertP c.γ o r` (was `dbCertS`); `runB_crash` gives `RestDBRP o`.
+  `m1/DataURestD.lean`: new `RestDBRP` (`RestDBR` with `dbCertP c.γ o r D`), `restDBR_RP`. `m1/DataURestWCrash.lean`:
+  `restDBRP_P`, `restDBRP_w`. `m1/DataBornCrash.lean`: `bornROpen_crash`/`bornRun_crash` take the WAL's guard
+  `□ (⌜¬ noRecord w'⌝ → bootClosed g.γb)` and give `RestDBRP (noRecord w') …` (was `RestDB`, strict);
+  `bodyRun_strict` deleted; `dataStoreB_crashCore`'s statement unchanged (its post was already `RestDBw` at `w'`).
+- **Why:** v6.1 step 5's first test passed (lead 9, `168ab7ff556`); `dsKBStrict` (a persistent "every pair is
+  strict") is false during the boot window (stage < 2), and a persistent "closed → strict" is the unsound reusable
+  implication. The commit owner's share decides the guard, so the crash rows are `dbCertAt` at the surviving WAL.
+- **Polarity:** none of these names reaches theorem A's closure (the born store has no importer on A's side; to be
+  checked, ClosureL10). `dataStoreR_crash.spec` is generic in `RestD`; the born store's instance stays `RestDBw … w'`.
+  No axiom, no trusted text, no new ghost name.
+- **Decision:** record (premise-side rule: no approval needed).
