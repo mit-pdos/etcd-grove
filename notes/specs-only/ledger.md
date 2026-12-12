@@ -43063,3 +43063,8 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 
 - **I-R.** Factor the existing becomeLeader proof through a local stronger result. Retain ResetPr for every non-self peer and the original floor and log bounds. This strengthens the helper's positive result only. Keep the existing wp_proof type and its callee contracts unchanged. Check the previous term read at the floor and the pause after sent entries.
 - **I-W, I-N.** Lift the entered acknowledgement argument to raftStateU and the existing receive facts, including F3 for snapshots from an older term. These lemmas do not assert that every snapshot or every response carries the fragment. No existing statement or trust row changes.
+
+## 2026-12-12 — G10 W72–74 after v6 (#92 7656432380)
+
+- **I-R.** Derived local lemmas for physical copies, non-self peers in the existing Visit domain, and the exact AppRespRan guard. Strengthen the local description of an unsaved peer to a paused Probe with Next above one (from the nonempty boot prefix). Check the ignored-zero and status cases independently of the transport choice. No new premise for an existing caller or change to Visit.
+- **I-N, I-W.** Derive what entered campaign state and current leader Ready facts imply about the durable sender, distinguishing local loopback from publication. Reuse current APIs only. No change to theorem A, origin, progress, message or network contracts pending coordinator review. No new axiom or trusted result.
