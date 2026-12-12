@@ -60,7 +60,7 @@ theorem newServerMode.wp_proof
   iunfold bootPremise at Hboot
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
@@ -193,7 +193,7 @@ theorem newServerMode.wp_proofAt
   iunfold bootPremise at Hboot
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
@@ -334,7 +334,7 @@ theorem newServerMode.wp_proofF
   iunfold bootPremiseF at Hboot
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
@@ -487,7 +487,7 @@ theorem newServerMode.wp_proofRestart
   imod (memberRestartFacts_alloc hne γ ρ id) $$ Hrfs with ⟨%ρ', %E₀, %Φs, ⟨%Hρ', -⟩, Hmb⟩
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
-    Hnk, Hlw, #Hkvinv⟩
+    Hnk, Hlw, #Hkvinv, #Hktie⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   -- the stopped member's image, at its witnesses
   -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`

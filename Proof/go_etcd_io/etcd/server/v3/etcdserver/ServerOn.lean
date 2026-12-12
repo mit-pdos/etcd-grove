@@ -108,7 +108,9 @@ def srvReqBuiltM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     structFieldRef raftNodeConfig go!"transport"
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk ρ.raft.raft v.cluster v.cid v.tr ∗
-    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
+    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗
+    -- (#90 R2, approved coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin
+    srvKvTie ρ.raft.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
 instance srvReqBuiltM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)

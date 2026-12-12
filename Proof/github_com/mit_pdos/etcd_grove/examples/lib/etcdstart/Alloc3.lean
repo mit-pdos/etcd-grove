@@ -127,7 +127,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInv ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗ srvKvPin γ γk -∗
       ((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -146,7 +146,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm lt := by
   subst Hx
-  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv #Hkvp ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
   ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
   -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
   ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
@@ -177,6 +177,12 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
   iexists ρ
   isplitr
   · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hcr'⟩, hcg, hgen'⟩
+  -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
+  ihave #Hktie : srvKvTie { γ with reg := reg } ρ.rd.kv $$ []
+  · iapply (srvKvTie_congr (γ := { γ with reg := reg }) hcg)
+    iapply srvKvTie_of_pin
+    have e : srvKvPin (GF := GF) { γ with reg := reg } γk = srvKvPin γ γk := rfl
+    rw [e]; iexact Hkvp
   iunfold memberBoot
   simp only [env₀]
   rw [hiss', hcnt, hraft, Hiss]
@@ -188,7 +194,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
       nodeVacant γ.cl id $$ [Hnb]
   · rw [Hvs]; iexact Hnb
   rw [hcok]
-  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg Hsp
+  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hktie Hwt Hsd Hreg Hsp
   isplitr
   · ipureintro
     refine ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
@@ -223,7 +229,7 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInv ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗ srvKvPin γ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -241,9 +247,9 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm lt := by
-  iintro #H1 #H2 #H3 #H4 #H5 #H6 Hs Hw Hr Hi Hc Hv #Hp Hsp
+  iintro #H1 #H2 #H3 #H4 #H5 #H6 #H7 Hs Hw Hr Hi Hc Hv #Hp Hsp
   imod (memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0 Hch
-    Hlog Hau Hvs lm hrun Hklg hpfx hpo HΦ Hns 0 lt Hlt) $$ H1 H2 H3 H4 H5 H6 Hs Hw Hr Hi Hc Hv Hp Hsp with ⟨%ρ, %Hρ, Hmb⟩
+    Hlog Hau Hvs lm hrun Hklg hpfx hpo HΦ Hns 0 lt Hlt) $$ H1 H2 H3 H4 H5 H6 H7 Hs Hw Hr Hi Hc Hv Hp Hsp with ⟨%ρ, %Hρ, Hmb⟩
   imodintro
   iexists ρ
   iframe Hmb
@@ -339,7 +345,7 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
       (fun h => by rw [h] at hperm; exact absurd hperm.length_eq (by simp))
       (fun h => Hnz _ (hperm.subset h) rfl) cret lm (idPfxOf (W16 (uint.Z id₁)))
       (idPfxsOf [id₁, id₂, id₃]) (gpsOk_of_apart lm _ id₁ (by simp) hap) (clk := clk)) $$ Htie Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, -, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, #Hkvp, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis, Hspr⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hlt⟩ := Hγ
   ihave Hpis' := (BigSepL.bigSepL_perm hperm).1 $$ Hpis
@@ -366,15 +372,15 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
   icases Hwns' with ⟨Hw₁, Hw₂, Hw₃, -⟩
   imod (memberBoot_of γ ps ctxs reg₁ issued cnt wn fs gen γk Φs id₁ γm idx₁ cok₁ rev₁
       (xs (idPfxOf (W16 (uint.Z id₁)))) Hx₁ hiss hwn hfs hgen hc0 hch hlog hau
-      hvs lm hrun hklg (hmem id₁ (by simp)) hpo HΦ₁ HnoSnap _ (kvLtOk_of_eq hlt)) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hu₁ Hw₁ Hreg₁ Hidx₁ Hcok₁ Hrev₁ Hpi₁ Hsr₁
+      hvs lm hrun hklg (hmem id₁ (by simp)) hpo HΦ₁ HnoSnap _ (kvLtOk_of_eq hlt)) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hu₁ Hw₁ Hreg₁ Hidx₁ Hcok₁ Hrev₁ Hpi₁ Hsr₁
     with ⟨%ρ₁, %Hρ₁, Hb₁⟩
   imod (memberBoot_of γ ps ctxs reg₂ issued cnt wn fs gen γk Φs id₂ γm idx₂ cok₂ rev₂
       (xs (idPfxOf (W16 (uint.Z id₂)))) Hx₂ hiss hwn hfs hgen hc0 hch hlog hau
-      hvs lm hrun hklg (hmem id₂ (by simp)) hpo HΦ₂ HnoSnap _ (kvLtOk_of_eq hlt)) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hu₂ Hw₂ Hreg₂ Hidx₂ Hcok₂ Hrev₂ Hpi₂ Hsr₂
+      hvs lm hrun hklg (hmem id₂ (by simp)) hpo HΦ₂ HnoSnap _ (kvLtOk_of_eq hlt)) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hu₂ Hw₂ Hreg₂ Hidx₂ Hcok₂ Hrev₂ Hpi₂ Hsr₂
     with ⟨%ρ₂, %Hρ₂, Hb₂⟩
   imod (memberBoot_of γ ps ctxs reg₃ issued cnt wn fs gen γk Φs id₃ γm idx₃ cok₃ rev₃
       (xs (idPfxOf (W16 (uint.Z id₃)))) Hx₃ hiss hwn hfs hgen hc0 hch hlog hau
-      hvs lm hrun hklg (hmem id₃ (by simp)) hpo HΦ₃ HnoSnap _ (kvLtOk_of_eq hlt)) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hu₃ Hw₃ Hreg₃ Hidx₃ Hcok₃ Hrev₃ Hpi₃ Hsr₃
+      hvs lm hrun hklg (hmem id₃ (by simp)) hpo HΦ₃ HnoSnap _ (kvLtOk_of_eq hlt)) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hu₃ Hw₃ Hreg₃ Hidx₃ Hcok₃ Hrev₃ Hpi₃ Hsr₃
     with ⟨%ρ₃, %Hρ₃, Hb₃⟩
   -- the raft network (rafthttp stage 6d; until then a slot per member): each peer address
   -- reserved for the raft protocol, so every member's transport may post to the others'

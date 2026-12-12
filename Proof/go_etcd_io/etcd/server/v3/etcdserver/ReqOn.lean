@@ -765,10 +765,14 @@ with names its context's principal), the auth store running (`E.authMode.isOn`: 
 `.on γa`), and (no-mode N3 m5a, 2026-12-06) the cluster's auth setting `au` (`ρ.kv.au`, `KVNames.au`): at
 `false` no `AuthEnable` commits (`kvInv`), so the store stays disabled and the off arms of the specs keyed on
 it hold. (#90 pg77 (c), approved #84 7613089422) And the apply environment at the KV names' minimum TTL
-(`E.mt = ρ.kv.lt.mt`, `srvLpFix`'s): the answered TTL of a grant (`apply.grantRespIs`) is the lease clock's. -/
+(`E.mt = ρ.kv.lt.mt`, `srvLpFix`'s): the answered TTL of a grant (`apply.grantRespIs`) is the lease clock's.
+(#90 R2, approved coordinator-E #84 7645143748) And the member's tie to the cluster's KV-names pin
+(`srvKvTie`): its KV names are `kvCongr` to the pinned ones, what moves a forwarded renewal's promise from the
+pinned names to the member's own. -/
 def isServerReqM (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
   iprop((∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
-    (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt⌝)
+    (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt⌝ ∗
+    srvKvTie ρ.raft.raft ρ.kv)
 
 instance isServerReqM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     Persistent (isServerReqM (GF := GF) au s E ρ) := by
@@ -791,26 +795,33 @@ theorem srvAuthBound_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
 theorem isServerReqM_split (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊣⊢
       (∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
-        (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt⌝ := by
+        (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt⌝ ∗
+        srvKvTie ρ.raft.raft ρ.kv := by
   unfold isServerReqM; exact .rfl
 
 /-- The proposer's view records the deployment's auth setting. -/
 theorem isServerReqM_au (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊢ ⌜ρ.kv.au = au⌝ := by
   unfold isServerReqM
-  iintro ⟨-, -, %h⟩; ipureintro; exact h.1
+  iintro ⟨-, -, %h, -⟩; ipureintro; exact h.1
 
 /-- (#90 pg77 (c)) The proposer's view's apply environment is at the KV names' minimum TTL. -/
 theorem isServerReqM_mt (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊢ ⌜E.mt = ρ.kv.lt.mt⌝ := by
   unfold isServerReqM
-  iintro ⟨-, -, %h⟩; ipureintro; exact h.2
+  iintro ⟨-, -, %h, -⟩; ipureintro; exact h.2
 
 /-- The proposer's view has the auth store running (every built server is `.on γa`). -/
 theorem isServerReqM_authOn (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊢ ⌜E.authOn = true⌝ := by
   unfold isServerReqM
   iintro ⟨-, ⟨-, %h⟩, -⟩; ipureintro; exact h
+
+/-- (#90 R2) The proposer's view has the member's tie to the cluster's KV-names pin. -/
+theorem isServerReqM_kvTie (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ srvKvTie ρ.raft.raft ρ.kv := by
+  unfold isServerReqM
+  iintro ⟨-, -, -, #h⟩; iexact h
 
 /-- **What a proposal of `rq` needs, in the auth mode `on`, with its result at the stamped header**
 (see the file header): off, `reqPropOk` with a result `Qr` the header does not change (`Qh` constant);

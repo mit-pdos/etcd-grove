@@ -758,7 +758,7 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   ihave #Hcfc : iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen) $$ []
   · iexact Hcf
   iunfold etcdstart.clusterFacts at Hcfc
-  icases Hcfc with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
+  icases Hcfc with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -, #Hkvp0⟩
   imod (etcdstart.idPfxInv_of_tokOrInv C.gen (idPfxOf (W16 (uint.Z id))) (⊤ \ ↑memberRobustN)) $$ Ht with #Hpi0
   letI := srvAnyStor (GF := etcdDistGF)
   ihave Hnb0 : nodeBoot C.γ.cl srvClusterN C.ps C.ctxs id $$ []
@@ -767,12 +767,12 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   imod (etcdstart.memberBootNM_ofK C.γ C.ps C.ctxs γm C.issued C.cnt C.wn C.fs C.gen C.γk
       (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
       hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt)
-      $$ Hsrl0 Hcl0 H00 Hpm0 Hrc0 Hkv0 [Hkey Hkf Hnb0 Hrs Hv] Hwt Hreg Hst Hcok' Hrev' Hpi0 Hspn with ⟨%ρ, %Hρ, Hmb⟩
+      $$ Hsrl0 Hcl0 H00 Hpm0 Hrc0 Hkv0 Hkvp0 [Hkey Hkf Hnb0 Hrs Hv] Hwt Hreg Hst Hcok' Hrev' Hpi0 Hspn with ⟨%ρ, %Hρ, Hmb⟩
   · iframe Hkey Hkf Hnb0 Hrs Hv
   have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
   iunfold etcdstart.memberBootNM at Hmb
   icases Hmb with ⟨%Hρb, %-, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg⟩
+    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau, -⟩ := Hρb
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
@@ -804,6 +804,8 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     isplitr
     · (try simp only [kvInvM_false])
       iexact Hkvinv
+    isplitr
+    · iexact Hktie
     isplitl [Hidx]
     · iexact Hidx
     isplitl [Hcokm]

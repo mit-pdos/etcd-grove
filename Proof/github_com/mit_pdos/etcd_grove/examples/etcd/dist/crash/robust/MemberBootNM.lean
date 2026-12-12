@@ -75,6 +75,8 @@ def memberBootNM (γ : SrvRaft) (ctxs : List (List w8))
     ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
     srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
+    -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin (`isServerReqM`'s)
+    srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗
     -- (2026-10-27, the server port) the member's storage registry, empty, at the names' (`SrvRaft.reg`;
     -- until then `newServer` allocated it): a member's `bootstrap` joins its own
     ghostMapAuth γ.reg 1 (∅ : GMap Loc MemStorNamesRec))
@@ -113,7 +115,7 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInv ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗ srvKvPin γ γk -∗
       ((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -131,7 +133,7 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
         memberBootNM { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm lt := by
   subst Hx
-  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv #Hkvp ⟨Hp, #Hkf, Hnb⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
   ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
   -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
   ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
@@ -162,6 +164,12 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
   iexists ρ
   isplitr
   · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hcr'⟩, hcg, hgen'⟩
+  -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
+  ihave #Hktie : srvKvTie { γ with reg := reg } ρ.rd.kv $$ []
+  · iapply (srvKvTie_congr (γ := { γ with reg := reg }) hcg)
+    iapply srvKvTie_of_pin
+    have e : srvKvPin (GF := GF) { γ with reg := reg } γk = srvKvPin γ γk := rfl
+    rw [e]; iexact Hkvp
   iunfold memberBootNM
   simp only [env₀]
   rw [hiss', hcnt, hraft, Hiss]
@@ -173,7 +181,7 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       nodeVacant γ.cl id $$ [Hnb]
   · rw [Hvs]; iexact Hnb
   rw [hcok]
-  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hreg Hsp
+  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hktie Hwt Hreg Hsp
   isplitr
   · ipureintro
     refine ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],

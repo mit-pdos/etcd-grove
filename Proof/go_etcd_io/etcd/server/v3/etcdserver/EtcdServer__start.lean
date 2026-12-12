@@ -590,7 +590,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   icases Hreqb with ⟨%vq, #Hvq⟩
   iunfold srvReqBuiltM at Hvq
   icases Hvq with ⟨#Q1, #Q2, #Q3, #Q4, #Q5, #Q6, #Q7, #Q8, #Q9, #Q10, #Q11, #Q12, #Q13, #Q14,
-    #Q15, #Q16, #Q17, #Q18, %Q19⟩
+    #Q15, #Q16, #Q17, #Q18, #Qt, %Q19⟩
   -- (auth-schema-fix S1 option A) the store's request side, the provider ready
   ihave #Q11' := Q11 $$ Hrdy
   ihave #Hreq : isServerReqM γr.kv.au s E { ρ with wait := γw } $$ []
@@ -600,7 +600,9 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
       · isplitl
         · iapply acRead_bound (GF := GF) C γa rfl s E $$ [$HaR $Hrdy]
         · ipureintro; rw [hm]; rfl
-      · ipureintro; subst Hρrd; exact ⟨rfl, srvEnvOk_mt HenvF⟩
+      · isplitl
+        · ipureintro; subst Hρrd; exact ⟨rfl, srvEnvOk_mt HenvF⟩
+        · iexact Qt
     iexists { vq with w := w, done := dch }
     iunfold srvReqFieldsAtM
     iframe Q18 Q16 Q15 Q14 Q13 Q12 Q11' Q10 Q9 Q8 Q7 Q6 Q5 Q4 Q3 Q2 Q1 Hdone Hw

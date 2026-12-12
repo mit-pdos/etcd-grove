@@ -100,6 +100,8 @@ def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTime
     idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
     idPfxInv ρ.ids.gen ρ.ids.pfx ∗ idNoZero ρ.ids ∗
     srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
+    -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin (`isServerReqM`'s)
+    srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗
     ∃ x : GName, idKeyFactAt ρ.ids.fs ρ.ids.key x)
 
 instance memberRestartFacts_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames) :
@@ -127,7 +129,7 @@ theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : Req
   iintro H
   iunfold memberBoot at H
   icases H with ⟨%Hρ, %Hnsn, Hsp, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
-    Hrdf, Hlw, #Hkv, Hreg, Hsd⟩
+    Hrdf, Hlw, #Hkv, #Hktie, Hreg, Hsd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := Hρ
   isplitr
   · iunfold memberRestartFacts
@@ -181,7 +183,9 @@ def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
     srvApi.newServerStoreFreshA E₀.γs ∗
     ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-    srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv)
+    srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
+    -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin (`isServerReqM`'s)
+    srvKvTie ρ.rd.raft.raft ρ.rd.kv)
 
 /-- `memberRestartBoot` reads only the lease timing's constants (`memberBoot_lt_congr`'s). -/
 theorem memberRestartBoot_lt_congr (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
@@ -257,7 +261,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
         ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt := by
   iintro #Hf
   iunfold memberRestartFacts at Hf
-  icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
+  icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, #Hktie, %x, #Hkf⟩
   obtain ⟨h1, h2, h3, h4, h5, h7, hau, hlt⟩ := Hρ
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ E HE) $$ Hidc Hkf with %Hpok
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
@@ -281,6 +285,9 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     (fun _ => srvFloorFacts γs.slog)
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩
+  -- (#90 R2) the tie moves to the restarted names (`restartNames`'s `kvCongr`)
+  ihave #Hktie' : srvKvTie (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd.raft.raft (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd.kv $$ []
+  · iapply (srvKvTie_congr (γ := ρ.rd.raft.raft) hR.2.1.symm); iexact Hktie
   iunfold memberRestartBoot
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩ := hR.2.1.symm
   rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11, c13, c14, c15, c16, c17⟩, hR.1,
@@ -304,8 +311,10 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     iframe Hcursor Ha Hc Hl Hpd Hhi
     iexists _
     iexact Hn
-  iunfold srvLateFresh
-  iexact Hlw
+  isplitl [Hlw]
+  · iunfold srvLateFresh
+    iexact Hlw
+  iexact Hktie'
 
 end restartAlloc
 

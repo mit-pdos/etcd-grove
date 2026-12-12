@@ -364,7 +364,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ γ γc γi a True`
             iunfold etcdstart.memberBoot at Hmb
             icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-              Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+              Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg, %γd, %Hsloc, Hsdir⟩
             icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
             icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩
             -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (`srvKeyF ρ γ γc γi a sd`)
@@ -667,6 +667,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 isplitr
                 · (try simp only [kvInvM_false])
                   iexact Hkvinv
+                isplitr
+                · iexact Hktie
                 isplitl [Hidx]
                 · iexact Hidx
                 isplitl [Hcokm]
@@ -808,7 +810,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`), from the restart's
             iunfold memberRestartBoot at Hrb
             icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
-              Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
+              Hcokm, Hrev, Hrd, Hlw, #Hkvinv, #Hktie⟩
             imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask)
               $$ Hidc Hidk with %Hpok
             ihave #Hsids : memberCrash.memberSlotIds (memberClD c d boot) (memberIdD d i) γd'
@@ -1098,6 +1100,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 isplitr
                 · (try simp only [kvInvM_false])
                   iexact Hkvinv
+                isplitr
+                · iexact Hktie
                 isplitl [Hkvs]
                 · iexact Hkvs
                 isplitl [Hcokm]

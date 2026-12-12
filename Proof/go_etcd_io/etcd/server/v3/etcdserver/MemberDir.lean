@@ -300,7 +300,9 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
 def kvMember (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
   iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []] ∧
       E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
-    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀ ∗
+    kvInv ρ.rd.raft ρ.rd.kv ∗
+    -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin (`srvKvTie`)
+    srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀ ∗
     -- (d6 round (B) B2) the server's late slot, fresh (`srvLateFresh`)
     srvLateFresh ρ)
 

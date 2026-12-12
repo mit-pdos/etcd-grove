@@ -145,6 +145,8 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+        -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin, for `isServerReqM`
+        "#Hktie" ∷ srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗

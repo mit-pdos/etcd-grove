@@ -454,7 +454,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
     iunfold memberBoot at Hmb
     icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-      Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+      Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg, %γd, %Hsloc, Hsdir⟩
     icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc2, -⟩
     imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
     imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
@@ -549,6 +549,8 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · (try simp only [kvInvM_false])
         iexact Hkvinv
+      isplitr
+      · iexact Hktie
       isplitl [Hidx]
       · iexact Hidx
       isplitl [Hcokm]
@@ -593,7 +595,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     · iframe
     iunfold memberRestartBoot at Hrb
     icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
-      Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
+      Hcokm, Hrev, Hrd, Hlw, #Hkvinv, #Hktie⟩
     imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
       $$ Hidc Hidk with %Hpok
     ihave #Hsids : memberCrash.memberSlotIds C id γd' L $$ []
@@ -654,6 +656,8 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · (try simp only [kvInvM_false])
         iexact Hkvinv
+      isplitr
+      · iexact Hktie
       isplitl [Hkvs]
       · iexact Hkvs
       isplitl [Hcokm]

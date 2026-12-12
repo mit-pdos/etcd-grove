@@ -111,7 +111,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
   imod (nodeVacant_arm C.γ.cl id (⊤ \ ↑memberRobustN)) $$ Hv with ⟨%x, Hva, Hct⟩
   iunfold memberRestartBoot at Hrb
   icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
-    Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
+    Hcokm, Hrev, Hrd, Hlw, #Hkvinv, #Hktie⟩
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
   obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
@@ -174,6 +174,8 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     isplitr
     · (try simp only [kvInvM_false])
       iexact Hkvinv
+    isplitr
+    · iexact Hktie
     isplitl [Hkvs]
     · iexact Hkvs
     isplitl [Hcokm]
