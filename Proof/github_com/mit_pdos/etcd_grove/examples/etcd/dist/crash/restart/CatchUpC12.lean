@@ -212,6 +212,73 @@ theorem plogTermAt_nil_above {b : entryID} {i : w64} (h : uint.Z b.index' < uint
   rw [if_neg (by omega), if_neg (by omega)]
   simp
 
+/-- An entry at `i` above the base: `i` is within the log. -/
+theorem plogTermAt_some_le {b : entryID} {es : List EntryM} {i t : w64} (hb : uint.Z b.index' < uint.Z i)
+    (h : plogTermAt b es i = some t) : uint.nat i ≤ uint.nat b.index' + es.length := by
+  unfold plogTermAt at h
+  rw [if_neg (by omega), if_neg (by omega)] at h
+  have hl : (uint.Z i - uint.Z b.index' - 1).toNat < es.length := by
+    apply Classical.byContradiction; intro hc
+    rw [List.getElem?_eq_none (by omega)] at h
+    simp at h
+  word
+
+/-- **The raised hard state's literal freezes** (`bootstrap.go:803`): `&raftpb.HardState{Term, Vote, Commit}` with
+its three fields set, not empty, is a frozen hard state at its canonical content (`walHsIn`, `Save`'s argument). -/
+theorem hsLit_walHsIn (l pt pv pc : Loc) (h : HardStateM) (c : w64) (hc : h.Commit' = c)
+    (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32) (E : CoPset)
+    (hne : ¬ hsEmptyP h) (hn : l ≠ null) :
+    (l.[raftpb.HardState, go!"Term"] ↦ pt ∗ pt ↦ h.Term' ∗ l.[raftpb.HardState, go!"Vote"] ↦ pv ∗ pv ↦ h.Vote' ∗
+      l.[raftpb.HardState, go!"Commit"] ↦ pc ∗ pc ↦ c ∗ l.[raftpb.HardState, go!"state"] ↦ st ∗
+      l.[raftpb.HardState, go!"sizeCache"] ↦ sc ∗ l.[raftpb.HardState, go!"unknownFields"] ↦ slice.nil :
+      IProp GF) ⊢ |={E}=> walHsIn l h := by
+  subst hc
+  iintro ⟨HT, Ht, HV, Hv, HC, Hc, Hst, Hsc, Hus⟩
+  ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HT with #HT
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HV with #HV
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HC with #HC
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Ht with #Ht
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hv with #Hv
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hc with #Hc
+  imod (pbMsg_alloc raftpb.HardState l st sc slice.nil [] E
+      (by rw [show PbGoType.goTy raftpb.HardState = raftpb.HardState.ty from rfl, pbSchemaOf_hardState]
+          exact ufWire_nil _)) $$ [Hst Hsc Hus Hnil] with #Hpb
+  · iframe
+  imodintro
+  have hcan : walHsCanon h = ⟨some h.Term', some h.Vote', some h.Commit', []⟩ := by
+    unfold walHsCanon; rw [if_neg hne]
+  iunfold walHsIn
+  iright
+  iexists walHsCanon h
+  isplitr
+  · rw [hcan]
+    unfold hsRoC hsCells
+    iframe Hpb
+    iexists pt, pv, pc
+    unfold optCell
+    iframe HT Ht HV Hv HC Hc
+    ipureintro; exact hn
+  · ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
+
+/-- A frozen hard state is what the getters read (copy of `bootstrapWALFromSnapshot.lean`'s private lemma). -/
+theorem walHsIn_hsOptC (p : Loc) (h : HardStateM) : walHsIn (GF := GF) p h ⊢ hsOpt p h := by
+  unfold walHsIn hsOpt hsRO hsRoC hsCells
+  iintro (%H | ⟨%c, ⟨⟨%pt, %pv, %pc, %Hnn, #HT, #cT, #HV, #cV, #HC, #cC⟩, #Hpb⟩, %Hm⟩)
+  · ileft; ipureintro; exact H
+  · iright
+    obtain ⟨hm, -⟩ := Hm
+    subst hm
+    ihave #cT' := optCell_cellRO pt c.term $$ cT
+    ihave #cV' := optCell_cellRO pv c.vote $$ cV
+    ihave #cC' := optCell_cellRO pc c.commit $$ cC
+    iexists pt, pv, pc, c.uf
+    simp only [WalHsC.model]
+    rw [show (W64 0) = zero_val w64 from rfl]
+    iframe HT cT' HV cV' HC cC' Hpb
+    ipureintro; exact Hnn
+
 /-- `catchUpHS` when the term is raised. -/
 theorem catchUpHS_raise {hs : HardStateM} {ci : Nat} {t rt : w64}
     (h : uint.Z hs.Term' < uint.Z (if uint.Z t ≤ uint.Z rt then rt else t)) :
@@ -224,11 +291,27 @@ theorem catchUpHS_keep {hs : HardStateM} {ci : Nat} {t rt : w64}
     Robust.catchUpHS hs ci t rt = ⟨hs.Term', hs.Vote', W64 ci⟩ := by
   unfold Robust.catchUpHS; dsimp only; rw [if_neg h]
 
+/-- A pure consequence of a resource, the resource kept. -/
+theorem sep_keep_pure {P : IProp GF} {φ : Prop} (h : P ⊢ ⌜φ⌝) : P ⊢ P ∗ ⌜φ⌝ := by
+  iintro HP
+  ihave H : iprop(P ∧ ⌜φ⌝) $$ [HP]
+  · isplit
+    · iexact HP
+    · iapply h; iexact HP
+  icases H with ⟨HP, %hφ⟩
+  iframe HP; ipureintro; exact hφ
+
+/-- (G4, NAMED, not landed: ledger 2026-12-12 "the open WAL is made"; restartwalk adds it to `CatchUpLaws` as
+`cu.made`) The open WAL's abstract state is `.made`. -/
+abbrev cuMadeG4 (C : CatchUpWI GF) : Prop :=
+  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents),
+    C.WOw γw wl w S σ ⊢ ⌜∃ md H m, w = Robust.WalAbs.made md H m⌝
+
 theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (hL : ∀ (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), CatchUpLaws C WOc cl cfg)
-    (hRT : Robust.mrReadTx.law BR MR)
+    (hRT : Robust.mrReadTx.law BR MR) (hMade : cuMadeG4 C)
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hRCIRT : schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG))
     (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
@@ -429,6 +512,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   wp_apply (wp_max_u64C (metaTermOf D) rtt)
   (try wp_auto)
   -- `st`'s fields, `catchUpHS`'s raised term and vote
+  icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hr0nn⟩
   icases typedPointsto_split _ _ _ $$ «$r0» with Hst
   simp only [TypedPointsto.typedPointstoDef]
   icases Hst with ⟨Hsst, HsT, HsV, HsC, HsU, HsS, -⟩
@@ -437,8 +521,9 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   (try wp_auto)
   wp_join iprop(∃ pt pv : Loc,
       «$r0_ptr».[raftpb.HardState, go!"Term"] ↦ pt ∗ pt ↦ (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt).Term' ∗
-      «$r0_ptr».[raftpb.HardState, go!"Vote"] ↦ pv ∗ pv ↦ (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt).Vote')
-    with [HsT HsV «$v0» «$v1» term st] as ⟨%pt, %pv, HsT, Hpt, HsV, Hpv⟩
+      «$r0_ptr».[raftpb.HardState, go!"Vote"] ↦ pv ∗ pv ↦ (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt).Vote' ∗
+      st_ptr ↦ «$r0_ptr»)
+    with [HsT HsV «$v0» «$v1» term st] as ⟨%pt, %pv, HsT, Hpt, HsV, Hpv, st⟩
   · rw [catchUpHS_raise Hif]
     (try wp_auto)
     simp only
@@ -471,7 +556,116 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   wp_apply hInfo
   try (· iframe #)
   (try wp_auto)
-  done
+  -- the raised hard state, frozen: `Save`'s argument
+  have hW : (W64 (uint.nat (metaIdx D) : Int)) = metaIdx D := by word
+  have hstC : (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt).Commit' = metaIdx D := by
+    rw [Robust.catchUpHS_commit, hW]
+  have hstNe : ¬ hsEmptyP (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt) := by
+    intro he; exact hci0 (hstC ▸ he.2.2)
+  imod (hsLit_walHsIn «$r0_ptr» pt pv «$v2_ptr» _ (metaIdx D) hstC _ _ ⊤ hstNe Hr0nn)
+    $$ [HsT Hpt HsV Hpv HsC «$v2» Hsst HsS HsU] with #Hwin
+  · iframe
+  by_cases hin : plogTermAt σ.base σ.ents (metaIdx D) = some (metaTermOf D)
+  rotate_left
+  · -- arm B
+    done
+  -- arm A: `Save(st, nil)`, `Sync()`, `wal.st = st`
+  rw [decide_eq_true hin]
+  icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
+  iStructNamedPrefix Hbw "W"
+  wp_auto
+  have hA := Robust.bootFixOf_armA (GF := GF) γ.cl S σ (uint.nat (metaIdx D)) (metaTermOf D) rtt (by word) (by word)
+    hcl (by rw [hW]; exact hin)
+  rw [hW] at hA
+  ihave #Hci' : wal.crashImageR γ.cl S σ $$ []
+  · rw [Hσ]; iexact Hci
+  ihave #Hbf := hA $$ [Hci' Hpair HrtC]
+  · iframe Hci' Hpair HrtC; ipureintro; exact hrtt0
+  ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
+  · iPkgInit
+  -- the open WAL is made (G4), and raft's view at `ci` (`cu.raftView`): its log committed through `ci`
+  icases sep_keep_pure (hMade γw v.w' w S σ) $$ HWw with ⟨HWw, %hwm⟩
+  obtain ⟨md, H, m, hwm⟩ := hwm
+  ihave #Hclu : isCluster γ.cl srvClusterN $$ []
+  · iunfold srvRaftLogInv at Hsrl
+    icases Hsrl with ⟨-, Hco, -⟩
+    iunfold srvClusterOk at Hco
+    icases Hco with ⟨#H, -⟩
+    iexact H
+  iunfold srvCIPair at Hpair
+  icases Hpair with ⟨%l, %e, #Hl, %hle⟩
+  obtain ⟨-, hle, het⟩ := hle
+  iunfold srvRtCert at HrtC
+  icases HrtC with ⟨%c, #Hcat, %hc⟩
+  have hSH : StorageHoldsHF S σ := by rw [Hσ]; exact hSH0
+  have hSb : uint.Z S.base.index' < (uint.nat (metaIdx D) : Int) := by
+    have h1 := hSH.1; have h2 := hbci; word
+  imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt c ⊤ CoPset.subseteq_top
+      (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hclu Hl Hcat] with ⟨HWw, -, Hlbw⟩
+  · iframe HWw Hclu Hl Hcat
+  have hp : plogTermAt S.base S.ents (W64 (uint.nat (metaIdx D) : Int)) = some e.term := by
+    rw [hW, ← Robust.plogTermAt_entsFrom S σ.base (metaIdx D) hSH.1 hbci, ← hSH.2.2.1, het]; exact hin
+  ispecialize Hlbw $$ %hp
+  icases Hlbw with ⟨%fp, %hfp, #Hlb⟩
+  have hcomR : σ.commit < uint.nat (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt).Commit' := by
+    rw [hstC]; exact hcl
+  wp_apply ((hL γ.cl cfg).saveRaise γw v.w' w S σ «$r0_ptr» _ hcomR) $$ [HWw] as %err ⟨%herr, -, %w1, HWw, %hw1⟩
+  · iframe HWw Hwin Hbf
+  subst herr
+  (try wp_auto)
+  wp_apply ((hL γ.cl cfg).sync γw v.w' w1 S _) $$ [HWw] as %err2 ⟨%herr2, %w2, HWw, %hw2⟩
+  · iframe HWw
+  subst herr2
+  (try wp_auto)
+  -- the post: the records back, the read `σ'`
+  have hw1' := hw1 md H m hwm
+  have hw2' := hw2 md _ m hw1'
+  have hrel : catchUpRelR σ { σ with hs := Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt } w w2 := ⟨md, H, m, _, Or.inl rfl, hwm, hw2'⟩
+  have hcu : catchUpCommitGe w2 (uint.nat (metaIdx D)) := by
+    apply catchUpRelR_commitGe hrel
+    have h1 := hG1; rw [← Hσ] at h1
+    simp only [StorContents.b, StorContents.commit] at h1 ⊢
+    rw [hstC]
+    exact ⟨h1, Nat.le_refl _⟩
+  have hlast : uint.nat (metaIdx D) ≤ σ.last := by
+    have := plogTermAt_some_le hbci hin
+    unfold StorContents.last StorContents.b; omega
+  ihave Hbw : (bw ↦ ({ v with st' := «$r0_ptr» } : bootstrappedWAL) : IProp GF)
+    $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+  · iapply typedPointsto_combine _ _ _ Hbwnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
+  ihave HWOc : WOc γw { v with st' := «$r0_ptr» } w2 S $$ [HWw Hsnap]
+  · iapply ((hL γ.cl cfg).split γw _ w2 S).mpr
+    iexists { σ with hs := Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt }
+    iframe HWw
+    isplitl [Hsnap]
+    · iunfold walRecRowsC
+      isplitl [Hsnap]
+      · iexists co; iexact Hsnap
+      isplitr
+      · iapply walHsIn_hsOptC; iexact Hwin
+      · iexact Hents
+    · ipureintro; rw [hw2']; exact (walLastRead_made (by simp)).symm
+  iapply HΦ
+  iframe HBR
+  isplitr
+  · ipureintro; rfl
+  iexists { v with st' := «$r0_ptr» }, w2
+  iframe Hbw HWOc
+  isplitr
+  · ipureintro; exact ⟨hcu, rfl, rfl⟩
+  iright
+  iexists σ, { σ with hs := Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt }
+  isplitr
+  · ipureintro; exact hrel
+  iframe Hbf
+  isplitr
+  · rw [Hσ]; iexact Hrok
+  iapply (Robust.walReadOk_armA γ.cl _ S σ (uint.nat (metaIdx D)) (metaTermOf D) rtt fp (by word) hcl hlast hfp.1 hfp.2
+    hSH.1 hSH.2.2.1)
+  iframe Hlb
+  rw [Hσ]; iexact Hrok
 
 end c12
 
