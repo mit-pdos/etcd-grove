@@ -40211,3 +40211,9 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
       definitional equality per entry: every per-entry use (`srvUberOn_kv_win`, `srvUberOn_adm_win`,
       `Apply_specRec_win`, `Apply_kvSpecL_win`, the applier bundle `applierFor`) has to be rebuilt at the per-entry
       environment, a large server rework.
+- **Session 20 (2026-12-12): G1 approved (coordinator-E, #84 7648456718); B8 steps 2-7.**
+  - **Ruling (recorded first, as asked).** G1 of Session 19: the two evidence fields take the entry index,
+    `AEnv.GrantTtlEv : w64 → w64 → List w64 → Nat → IProp GF` and `AEnv.RevokeEv : w64 → List w64 → Nat → IProp GF`
+    (defaults `True`); `grantEv` and the revoke pre hand them `E.ix`. No law of `backendOptsOk` reads `E.ix`, so the
+    per-entry reuse of the backend's appliers at `{ E with win := wn, ix := i }` (definitional equality) stays sound.
+    The same 14 rows as Sessions 18-19 (an index argument of a defaulted field, unconstrained in `etcdWatchDnV`).
