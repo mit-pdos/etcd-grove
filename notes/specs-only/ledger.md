@@ -44219,3 +44219,19 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   lagging mark: it claims less of the slot (a value no consumer reads); `isRaftNode` gains `□ walHistAccK γ.wal.h
   γ.walK.γs γ.walK.ab`. No axiom, `sorry` or trusted text moves.
 - **Decision:** lead 15's record (rules of 2026-12-12: no approval for untrusted changes). Built in step 2.
+
+## 2026-12-12 — W63, the C12 read of the restart state (I-W, I-R, I-CU)
+
+On raftcrash-real de7961be73d, implement the approved crash-aware cu.raftView law
+above. Require the restart store namespace in the mask, take and return notCrashed,
+and take one credit for the later on storeRaftR (amendment 12). The producer's
+claim is weaker. The two C12 call sites supply these resources at a program step.
+Record allocatedR alongside storeLentR's existing facts. This strengthens the
+post-allocation representation. Handoff consumes the pending halves and produces
+that persistent receipt. No new ownership or mode. Before allocation the receipt
+contradicts the open code's pending half. No changes to a trust boundary.
+
+Give WOw and WOc for the restart store. W63 handles read-only access and the split
+independently of the snapshot suffix and closed families. The handle is specialized
+at the member's real cluster and configuration. The enclosing walk will need to
+instantiate CatchUpLaws at these names, not universally for every other cluster.
