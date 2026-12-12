@@ -44263,3 +44263,30 @@ Follows G4. No `SpecPlan/` counterpart.
   (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
 - **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
   claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — W77: the WAL keep's crash credit comes from the crash's budget, not from `tokW` (`ImgR.walCrash`) (branch `z4-t1-x04/2026-12-12`, zeldovich-4 T1)
+
+No `SpecPlan/` counterpart. Untrusted (an intermediate law of theorem A's realization); decided by the T1 lead under
+the no-approval rule (LEAD-RULES, 2026-12-12).
+
+- **Spec.** `ImgR.walCrash` (`skel/FacadeImage.lean`): the realization's WAL keep crash law, `walKeep_crash.spec … WK
+  tokW …`, which `walOpen` (W33, image boot) and `walHandover.spec` (W18/W09, the fresh handover at `Start`) must
+  return with their `tokW`.
+- **Defect.** Overdraw at composition (W77). Every real producer of `walKeep_crash.spec` (`walKeep_crashK`,
+  `walKeep_crashK_born`, `walKeep_crashK_img`) takes `£ 1` inside its `tokW` (it opens `rnDurInvK`'s later). But both
+  places that must return `tokW` are ghost updates `={E}=∗` with no credit among their inputs (`walOpen` at the image
+  boot, whose `£ 4` the boot drops, `imgR_bootImageLaw`; `walHandover.spec`), so neither can put the credit in: the
+  WAL's one credit is demanded where none is supplied. Meanwhile the crash law receives `£ crashCredits` = 5 (the
+  handler's 1 and the slot's 4, `ThmA.lean`) and spends 1 (`protoCrash`) at an image keep, 2 at a fresh keep's live
+  arm (the cell's later and `protoCrash`); it drops the rest.
+- **Change.** `ImgR.walCrash R L SD WLb WK tokW` is `walKeep_crash.spec … WK iprop(£ 1 ∗ tokW) …`: the WAL's credit
+  is supplied by the crash. `imgR_crash` splits the 5 credits 1 (`protoCrash`) + 1 (the WAL) + 3 unused;
+  `imgR_freshCrash`'s live arm 1 (the cell) + 1 (`protoCrash`) + 1 (the WAL) + 2 unused. A real producer meets it at
+  `tokW := token νk.tk ∗ nodeCrashTok … ∗ token νk.ν.stop ∗ WS` (no credit left in the token). The data side
+  (`dataStoreB_crashR`) needs none from the budget: its three credits live in the born store's arms (`DataBorn.lean`),
+  deposited by code steps. The fresh pre-handover crash spends all 5 (1 `memberInvU_crash`, 4 `FreshSpecs`' crash
+  laws) and does not use `walCrash`. So the budget closes on every path: demand 2, 3 and 5 against a supply of 5.
+- **Polarity.** `walOpen`'s and `walHandover.spec`'s posts claim LESS (the law they return asks for one more credit):
+  their producers' obligations get weaker; `imgR_crash`/`imgR_freshCrash` (proved here) supply it. `walKeep_crash.spec`
+  itself and its three producers are unchanged. Theorem A's type moves (`ImgR.Hyps` reaches `ImgR.walCrash`): ClosureChk
+  delta reported with the commit; no axiom reaches it (`tcb --check`).
