@@ -74,8 +74,8 @@ theorem localVnode.notifySuccessor.wp_proof
     ipureintro; exact h
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
-  wp_apply (wp_firstSuccessor ok lv) as %succ #Hsucc
-  · iframe Hcore
+  wp_apply (wp_firstSuccessor ok lv r γ) as %succ ⟨#Hsucc, #Hw⟩
+  · iframe Hcore Hloc
   (try wp_auto)
   wp_if_destruct
   · -- no successor: an error
@@ -152,15 +152,11 @@ theorem localVnode.notifySuccessor.wp_proof
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
   obtain ⟨Hlen8, hfl, hl0, hl1, hsh, hst⟩ := Hinvp
-  cases started
-  · -- BLOCKED (sorry `notifySuccessor_started_false`): `started` is false here, so every successor
-    -- is nil and the writes below (`successors[idx+1] = s`, `s` non-nil) break `vnLockInv`'s clause
-    -- `started = false → every successor nil`. In Go this cannot happen (`succ` was read non-nil
-    -- under `vn.mu` and nothing resets the flag), but `vnLockInv` does not make the flag monotone:
-    -- the creator's half of `ghostVar γ` could, as far as the invariant says, set it back to
-    -- false between the two critical sections. Fix (Api.lean's slot body): a monotone flag, e.g.
-    -- once true the invariant holds a persistent witness (`ghostVar` discarded at `true`).
-    sorry
+  -- `succ` was read non-nil, so the flag was `true` then (`Hw`), and it stays `true`
+  icases Hw with (%Hn | #Hw)
+  · exact absurd Hn Hif
+  ihave %Hst := dghostVar_agree γ _ _ _ _ $$ Hw Hg2
+  subst Hst
   (try wp_auto)
   ihave HJ : (∃ (j : Nat) (L : List Loc) (sv : Loc) (iv : w64), "i" ∷ i_ptr ↦ W64 (j : Int) ∗
       "s" ∷ s_ptr ↦ sv ∗ "idx" ∷ idx_ptr ↦ iv ∗ "Hss" ∷ succS ↦* L ∗ "Hcs" ∷ sl' ↦* cs ∗

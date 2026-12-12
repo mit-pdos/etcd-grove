@@ -50,7 +50,7 @@ abbrev localVnode.init.spec : Prop :=
       lv.[localVnode, go!"timer"] ↦ (_root_.Perennial.zero_val Loc) }}
     (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!! go!"init"))
       (Val #idx))
-  {{ RET #(); ∃ γ : GName, vnLocalG ok r lv γ ∗ ghostVar γ ((1 : Qp).half) false ∗
+  {{ RET #(); ∃ γ : GName, vnLocalG ok r lv γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false ∗
       vnIdAt lv (chordId cv.Hostname' (sint.nat idx)) }}
 
 end spec

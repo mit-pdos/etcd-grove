@@ -66,6 +66,7 @@ module
 public import Chord.Proof.github_com.armon.go_chord.Wire
 public import GooseLang.Ext.Net.Proto
 public import Perennial.Proof.sync.RWMutexThreads
+public import Perennial.Ghost.DGhostVar
 
 @[expose] public section
 
@@ -226,7 +227,8 @@ def succShape (ps : List Loc) : Prop :=
 `succShape`), its fingers (160, each nil or `ok`), `last_finger` (below 160: `fixFingerTable`
 indexes `finger` with it), its predecessor (nil or `ok`), `stabilized` and `timer`; and half of
 the ghost flag `γ` (`started`), the other half the creator's: before the creator's first write of
-the successors, every one is nil. -/
+the successors, every one is nil. The flag is monotone: once `true` the invariant's part is
+persistent (`DFrac.discard`), so a reader of `true` keeps a witness against a later `false`. -/
 def vnLockInv (ok : VnodeV → Prop) (lv : Loc) (γ : GName) : IProp GF :=
   iprop(∃ (succS fingS : GoSlice) (succs fings : List Loc) (lastf : w64) (pred : Loc)
       (stab : time.Time) (tmr : Loc) (started : Bool),
@@ -236,7 +238,7 @@ def vnLockInv (ok : VnodeV → Prop) (lv : Loc) (γ : GName) : IProp GF :=
     lv.[localVnode, go!"predecessor"] ↦ pred ∗
     lv.[localVnode, go!"stabilized"] ↦ stab ∗
     lv.[localVnode, go!"timer"] ↦ tmr ∗
-    ghostVar γ ((1 : Qp).half) started ∗
+    dghostVar γ (if started then DFrac.discard else DFrac.own ((1 : Qp).half)) started ∗
     ⌜succs.length = 8 ∧ fings.length = 160 ∧ 0 ≤ sint.Z lastf ∧ sint.Z lastf < 160 ∧
       succShape succs ∧ (started = false → ∀ p ∈ succs, p = null)⌝ ∗
     ([∗list] p ∈ succs, optVnodePtr ok p) ∗ ([∗list] p ∈ fings, optVnodePtr ok p) ∗

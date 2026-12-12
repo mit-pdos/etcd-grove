@@ -58,13 +58,16 @@ theorem localVnode.init.wp_proof (wp_genId : localVnode.genId.spec (GF := GF) (h
   · simp only [TypedPointsto.typedPointstoDef]
     iframe
   ipersist HVn
-  imod ghostVar_alloc (GF := GF) false with ⟨%γ, Hg⟩
-  icases (ghostVar_split_half (GF := GF) γ 1 false).1 $$ Hg with ⟨Hg1, Hg2⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%γ, Hg⟩
+  ihave Hg : dghostVar γ (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hg]
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hg
+  icases dghostVar_split (GF := GF) γ false _ _ $$ Hg with ⟨Hg1, Hg2⟩
   imod sync.init_Mutex (vnLockInv ok lv γ) ⊤ _ $$ Hmu [Hsucc HsuccS Hfing HfingS Hlf Hpred Hstab Htmr Hg1]
     with #Hmx
   · inext
     iunfold vnLockInv
     iexists succS, fingS, _, _, _, _, _, _, false
+    simp only [Bool.false_eq_true, ↓reduceIte]
     iframe Hsucc HsuccS Hfing HfingS Hlf Hpred Hstab Htmr Hg1
     isplitr
     · ipureintro

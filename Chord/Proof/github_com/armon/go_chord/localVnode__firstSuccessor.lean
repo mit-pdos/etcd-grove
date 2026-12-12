@@ -34,13 +34,10 @@ theorem localVnode.firstSuccessor.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     localVnode.firstSuccessor.spec (GF := GF) (hG := hG) := by
-  intro ok lv
-  wp_start as ⟨#Hcore⟩
+  intro ok lv r γ
+  wp_start as ⟨#Hcore, #Hloc⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  ihave #Hc2 : (∃ r : Loc, (∃ γ : GName, vnLocalG ok r lv γ) ∗ isRingShared ok r : IProp GF) $$ []
-  · unfold isVnodeCore vnLocal; iexact Hcore
-  icases Hc2 with ⟨%r, ⟨%γ, #Hloc⟩, #Hsh⟩
   ihave #Hloc' : (vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗ lv.[localVnode, go!"ring"] ↦□ r ∗
       sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ) : IProp GF) $$ []
   · unfold vnLocalG; iexact Hloc
@@ -66,7 +63,8 @@ theorem localVnode.firstSuccessor.wp_proof
   wp_apply (wp_load_slice_index succS (sint.Z (W64 0)) succs (DFrac.own 1) s0 h0.1) $$ [Hss] as Hss
   · iframe Hss; ipureintro; simpa using Hs0
   (try wp_auto)
-
+  icases flag_witness γ started succs s0 Hinvp.2.2.2.2.2 (List.mem_of_getElem? Hs0) $$ Hg2
+    with ⟨Hg2, #Hw⟩
   wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
   · iframe Hmu Hlk
     inext
@@ -78,7 +76,7 @@ theorem localVnode.firstSuccessor.wp_proof
     iframe #
   (try wp_auto)
   iapply HΦ
-  iexact Hs0p
+  iframe Hs0p Hw
 
 end proof
 

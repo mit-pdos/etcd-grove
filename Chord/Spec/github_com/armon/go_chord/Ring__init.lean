@@ -43,7 +43,7 @@ abbrev Ring.init.spec : Prop :=
   {{ RET #(); ∃ (lt : Loc) (vsl : GoSlice) (lvs : List Loc) (γs : List GName),
       isRingSharedAt ok r lt t ∗ c ↦□ cv ∗ r.[Ring, go!"vnodes"] ↦ vsl ∗ vsl ↦* lvs ∗
       ⌜lvs.length = 8⌝ ∗ ([∗list] lv ∈ lvs, vnLocal ok r lv) ∗
-      [∗list] lv; γ ∈ lvs; γs, vnLocalG ok r lv γ ∗ ghostVar γ ((1 : Qp).half) false }}
+      [∗list] lv; γ ∈ lvs; γs, vnLocalG ok r lv γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false }}
 
 end spec
 

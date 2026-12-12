@@ -33,7 +33,7 @@ abbrev Ring.setLocalSuccessors.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (r lt t : Loc) (vsl : GoSlice) (lvs : List Loc) (γs : List GName),
   {{ isPkgInit (PROP := IProp GF) pkg ∗ isRingSharedAt ok r lt t ∗ r.[Ring, go!"vnodes"] ↦□ vsl ∗
       vsl ↦*□ lvs ∗ ⌜lvs.length = 8⌝ ∗
-      [∗list] lv; γ ∈ lvs; γs, vnLocalG ok r lv γ ∗ ghostVar γ ((1 : Qp).half) false }}
+      [∗list] lv; γ ∈ lvs; γs, vnLocalG ok r lv γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false }}
     (App (Val (r @!! go.GoType.PointerType github_com.armon.go_chord.Ring.ty @!!
       go!"setLocalSuccessors")) (Val #()))
   {{ RET #(); True }}

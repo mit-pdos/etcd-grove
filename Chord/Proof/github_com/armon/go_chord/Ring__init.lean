@@ -90,7 +90,7 @@ theorem Ring.init.wp_proof
       "vnodes" ∷ r.[Ring, go!"vnodes"] ↦ vsl ∗
       "Hvsl" ∷ vsl ↦* (xs.map Prod.fst ++ List.replicate (8 - xs.length) null) ∗
       "Hids" ∷ ([∗list] x ∈ xs, vnIdAt x.1 x.2) ∗
-      "Hgs" ∷ ([∗list] x ∈ xs, ∃ γ, vnLocalG ok r x.1 γ ∗ ghostVar γ ((1 : Qp).half) false) ∗
+      "Hgs" ∷ ([∗list] x ∈ xs, ∃ γ, vnLocalG ok r x.1 γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false) ∗
       "%Hl" ∷ ⌜xs.length ≤ 8⌝ : IProp GF) $$ [i vnodes Hvsl]
   · iexists []
     iframe i vnodes
@@ -190,7 +190,7 @@ theorem Ring.init.wp_proof
   iunfold ringSortOwn at Hown
   icases Hown with ⟨vnodes, Hvsl, -⟩
   ihave Hgs' := (BigSepL.bigSepL_perm (Φ := fun x => iprop(∃ γ, vnLocalG (GF := GF) ok r x.1 γ ∗
-    ghostVar γ ((1 : Qp).half) false)) Hperm).1 $$ Hgs
+    dghostVar γ (DFrac.own (1 : Qp).half) false)) Hperm).1 $$ Hgs
   icases ringInit_post ok r xs' $$ Hgs' with ⟨%γs, Hl1, Hl2⟩
   iapply HΦ
   iexists lt, vsl, xs'.map Prod.fst, γs

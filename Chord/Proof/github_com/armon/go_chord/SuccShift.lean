@@ -151,6 +151,21 @@ theorem optPtrs_of_mem (ok : VnodeV → Prop) (l l' : List Loc) (m : Loc)
   · iunfold optVnodePtr; ileft; ipureintro; rfl
   · iexact Hm
 
+/-- A successor read under `lv.mu`: nil, or the flag is `true` (its persistent witness). -/
+theorem flag_witness (γ : GName) (started : Bool) (succs : List Loc) (s0 : Loc)
+    (hst : started = false → ∀ p ∈ succs, p = null) (hs0 : s0 ∈ succs) :
+    dghostVar (GF := GF) γ (if started then DFrac.discard else DFrac.own ((1 : Qp).half)) started ⊢
+      dghostVar γ (if started then DFrac.discard else DFrac.own ((1 : Qp).half)) started ∗
+        (⌜s0 = null⌝ ∨ dghostVar γ DFrac.discard true) := by
+  cases started
+  · iintro H
+    iframe H
+    ileft; ipureintro; exact hst rfl s0 hs0
+  · simp only [↓reduceIte]
+    iintro #H
+    iframe H
+    try (iright; iexact H)
+
 end iris
 
 end github_com.armon.go_chord

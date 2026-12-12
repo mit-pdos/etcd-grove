@@ -107,7 +107,7 @@ theorem Join.wp_proof
   iStructNamed Hc'
   ihave HI : (∃ (i : w64) (v : Loc), "i" ∷ i_ptr ↦ i ∗ "vn" ∷ vn_ptr ↦ v ∗
       "Hγs" ∷ ([∗list] lv; γ ∈ lvs.drop (sint.nat i); γs.drop (sint.nat i),
-          vnLocalG ok «$r0_ptr» lv γ ∗ ghostVar γ ((1 : Qp).half) false) ∗
+          vnLocalG ok «$r0_ptr» lv γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z vsl.len⌝ : IProp GF) $$ [i vn Hγs]
   · iexists W64 0, _
     iframe
@@ -192,7 +192,7 @@ theorem Join.wp_proof
     iunfold vnLockInv at Hinv
     icases Hinv with ⟨%succS, %fingS, %olds, %fings, %lastf, %pred, %stab, %tmr, %started,
       Hsf, Hss, Hff, Hfs, Hlf, Hpred, Hstab, Htmr, Hγ, %Hp, Hsopt, Hfopt, Hpopt⟩
-    ihave %Hst := ghostVar_agree γ _ _ _ _ $$ Hγ Hg
+    ihave %Hst := dghostVar_agree γ _ _ _ _ $$ Hγ Hg
     subst Hst
     obtain ⟨Hol, Hfl, Hlf0, Hlf1, -, Hold⟩ := Hp
     have Holdn := eq_replicate_null Hol (Hold rfl)
@@ -234,7 +234,8 @@ theorem Join.wp_proof
         ipureintro; word
     · have hjn : sint.nat j = news.length := by word
       rw [hjn]
-      imod ghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
+      imod dghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
+      imod dghostVar_persist γ _ true $$ Hγ with Hγ
       ihave Hsopt2 := succFill_opt ok news news.length $$ Hnewsv
       wp_apply (wp_Unlock _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt Hsopt2]
       · iframe Hmu Hlocked

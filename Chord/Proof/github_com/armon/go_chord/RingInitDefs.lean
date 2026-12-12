@@ -89,9 +89,9 @@ theorem optVnodePtr_replicate_null (ok : VnodeV → Prop) (n : Nat) :
 
 /-- The vnodes `Ring.init` made, each with its ghost flag, as `Ring.init.spec` gives them. -/
 theorem ringInit_post (ok : VnodeV → Prop) (r : Loc) (xs : List (Loc × List w8)) :
-    ([∗list] x ∈ xs, ∃ γ, vnLocalG (GF := GF) ok r x.1 γ ∗ ghostVar γ ((1 : Qp).half) false) ⊢
+    ([∗list] x ∈ xs, ∃ γ, vnLocalG (GF := GF) ok r x.1 γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false) ⊢
     ∃ γs : List GName, ([∗list] lv ∈ xs.map Prod.fst, vnLocal ok r lv) ∗
-      [∗list] lv; γ ∈ xs.map Prod.fst; γs, vnLocalG ok r lv γ ∗ ghostVar γ ((1 : Qp).half) false := by
+      [∗list] lv; γ ∈ xs.map Prod.fst; γs, vnLocalG ok r lv γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false := by
   induction xs with
   | nil =>
     iintro -

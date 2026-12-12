@@ -29,11 +29,11 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 
 /-- See the file header. -/
 abbrev localVnode.firstSuccessor.spec : Prop :=
-  ∀ (ok : VnodeV → Prop) (lv : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv }}
+  ∀ (ok : VnodeV → Prop) (lv r : Loc) (γ : GName),
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ vnLocalG ok r lv γ }}
     (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"firstSuccessor")) (Val #()))
-  {{ (p : Loc), RET #p; optVnodePtr ok p }}
+  {{ (p : Loc), RET #p; optVnodePtr ok p ∗ (⌜p = null⌝ ∨ dghostVar γ DFrac.discard true) }}
 
 end spec
 

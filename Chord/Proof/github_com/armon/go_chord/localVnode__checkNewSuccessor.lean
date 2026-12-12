@@ -79,8 +79,8 @@ theorem localVnode.checkNewSuccessor.wp_proof
   wp_for HI
   ihave Htok : (threadTok : IProp GF) $$ [HI]
   · unfold threadTok threadToks threadToksFrom; iexact HI
-  wp_apply (wp_firstSuccessor ok lv) as %succ #Hsucc
-  · iframe Hcore
+  wp_apply (wp_firstSuccessor ok lv r γ) as %succ ⟨#Hsucc, -⟩
+  · iframe Hcore Hloc
   (try wp_auto)
   wp_if_destruct
   · -- no successor: an error
@@ -137,8 +137,8 @@ theorem localVnode.checkNewSuccessor.wp_proof
     by_cases hc : sint.Z i < sint.Z (W64 (knownOf succs : Int))
     · simp only [decide_eq_true hc, ↓reduceIte]
       (try wp_auto)
-      wp_apply (wp_firstSuccessor ok lv) as %first #Hfirst
-      · iframe Hcore
+      wp_apply (wp_firstSuccessor ok lv r γ) as %first ⟨#Hfirst, -⟩
+      · iframe Hcore Hloc
       (try wp_auto)
       wp_if_destruct
       · wp_apply (wp_Errorf _ slice.nil [] (DFrac.own 1)) as %e2 ⟨-, %es2, -, He2⟩

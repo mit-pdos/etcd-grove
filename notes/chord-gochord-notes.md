@@ -275,15 +275,16 @@ only), so `TCPTransport.listen` stays a `sorry`; `encoding/binary.Write` (`genId
 (`randStabilize`); `log.Printf`'s `argsOk` (a local `log.PrintfOk`); `errors.New`'s method spec
 (`NewOk`). Go bugs found: none.
 
-**A defect of our own invariant (2026-12-12): `vnLockInv`'s `started` flag is not monotone.**
-`notifySuccessor` reads a non-nil `succ` in one critical section and writes non-nil successors in a
-later one; between them the invariant allows the creator's half of `ghostVar γ` to set `started`
-back to `false` (every successor nil), which the writes would break. Go never resets the flag (no
-Go bug). The proof's `sorry` `notifySuccessor_started_false` names it. Fix (not done: it rebuilds
-everything over `Api.lean`): the flag as Perennial's `dghostVar` (`DGhostVar.lean`), made persistent
-(`dghostVar_persist`) when `Join`/`setLocalSuccessors` set it, so a reader of `true` keeps a witness
-that contradicts a later `false`; `Ring.init`'s, `localVnode.init`'s and `setLocalSuccessors`' specs
-and `Join`'s proof follow.
+**A defect of our own invariant, fixed (2026-12-12): `vnLockInv`'s `started` flag was not monotone.**
+`notifySuccessor` reads a non-nil `succ` in one critical section (`firstSuccessor`) and writes
+non-nil successors in a later one; between them the old invariant (`ghostVar γ half started`) let
+the creator's half set `started` back to `false`. Go never resets the flag (no Go bug). Now the
+flag is Perennial's `dghostVar`: the invariant holds `dghostVar γ (if started then .discard else
+.own half) started`, the creator `dghostVar γ (.own half) false`; `Join`/`setLocalSuccessors`
+update both halves to `true` and persist the invariant's (`dghostVar_persist`). `firstSuccessor`
+(spec now over `vnLocalG ok r lv γ`) returns, for a non-nil successor, the witness
+`dghostVar γ .discard true` (`flag_witness`, `SuccShift.lean`), which `notifySuccessor` agrees
+against its second section's flag. `notifySuccessor_started_false` is gone.
 
 **Link's build (2026-12-12, 899a109899e): 10 `sorry` declarations** in
 `Chord.Proof.github_com.armon.go_chord.Link`'s cone: `TCPTransport.handleConn` (its `tcpListReq` case,
