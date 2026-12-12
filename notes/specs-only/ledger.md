@@ -40270,3 +40270,12 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      (`rnRestartOk`, `InvRaftNode.lean:587`, Session 12) and the snapshot path derives it (`ApplyAllSnapLemmas.lean:130`).
      So `appliedTableM γr A = kvLeases γr.kv A` there (`appliedTableM_eq_model`), derived where the grant/revoke evidence
      is built; `pre ++ P` is not needed.
+- **Session 24 (2026-12-12): conjunct 23 and the close lemmas' anchor list (coordinator-E); internal, no text beyond
+  Sessions 18-23.**
+  1. **`srvFieldsAtM`'s conjunct 23 is `⌜srvLtFix ρ.rd E⌝ ∗ lease.ltPsiPin (mvccLeases E.γ) (ltPsi ρ.rd)`** (Part 14's
+     implementation choice, accepted): the pin travels with the fix, so every holder of `srvFieldsAtM` can rebuild `ltLaw`
+     (`srvLtFix.ltLaw` + `srvFieldsAtM_ltPin`); the conjunct count and the `-` patterns stay as they were.
+  2. **The per-entry close lemmas take the anchors at the list of their `ltHalfK` premise** (`srvRestT_applyG`/`_applyR`/
+     `_applySkip`, `srvRestM_*`, `srvRest_apply*`, `srvRest_admin`), not at the conclusion table's ids: `srvLtHalf_post`
+     gives `srvLtAt` at that list, and each lemma converts to the conclusion's ids where it already relates the two lists, so
+     the Apply sites need no membership proof each.
