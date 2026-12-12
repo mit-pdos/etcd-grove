@@ -38696,6 +38696,28 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `isServerReqM`, so its producers are proofs: `Start`/`NewServer`, which get the tie from `clusterFacts_kvTie`). So
     `srvKvTie ρ.raft.raft ρ.kv` in `isServerReqM` adds a persistent premise to 7 rows already CHANGED by text 2, no new
     row. **Stopped for E** (coordinator's rule: a text axioms reach); not applied.
+- **Session 10 (2026-12-12): the tie in `isServerReqM` approved (E #84 7645143748); its producers measured; first step.**
+  - **Approved:** `isServerReqM` gains `srvKvTie ρ.raft.raft ρ.kv`, pre side only, on the same 7 rows; its producers get
+    it from `clusterFacts_kvTie` (the dist) and `memberBoot_of_sliceK`'s `kvCongr`.
+  - **Finding (no text differs; plumbing larger than planned):** `isServerReqM`'s only producer from scratch is `start`
+    (`EtcdServer__start.lean:597`, from `srvReqBuiltM`, the built part's request fields); `srvReqBuiltM` is built by the
+    four `NewServer` proofs (`NewServer.lean:2568`, `NewServerR.lean:2777`, `NewServerLent.lean:2599`,
+    `dist/crash/skel/NewServerFreshCore.lean:2613`) from their pres (`kvInv ρ.rd.raft ρ.rd.kv` sits beside it), so the tie
+    must come in through every `NewServer` spec's pre (`specGAtA` and its corollaries `specG`, `specGAt`, `specCase`
+    through `MemberDir.kvMember`, `specR`, `specC`, the dist's fresh-core specs) from the allocation, and the
+    single-server allocations (`etcdstart.Alloc`, `Alloc3`, through `srvClusterBoot_alloc`) dropped the pin. Walk
+    (session 8's graph): `start.spec`, `Start.spec`, `isServerBuiltCL`, `srvBuiltRCL`, `srvReqBuiltM`, `MemberDir.kvMember`,
+    `NewServer.{specGAtA,specG,specGAt,specCase,specR,specC}`, `srvClusterBoot_alloc`, `etcdstart.newServer.spec`:
+    **0 axioms each**: the whole threading is plumbing below the 7 rows, no new row.
+  - **Done:** `srvClusterBoot_alloc` returns the pin (`srvKvPin γ γk`, after `kvWlIs γk none`; its two callers
+    `etcdstart.Alloc`, `Alloc3` take it, unused yet).
+  - **Plan (one change, a session of its own; handoff "Session 10"):** (1) `srvReqBuiltM` gains `srvKvTie ρ.raft.raft
+    ρ.kv` after `kvInv`; `start` passes it to `isServerReqM` (new last conjunct; `isServerReqM_split` and the lemmas
+    destructuring it in `ReqOn.lean`, `LeasePrimaryOps.lean:458-481`; `processInternalRaftRequestOnce.lean:511,582`);
+    (2) `NewServer.specGAtA`'s pre gains `"#Hktie" ∷ srvKvTie γ ρ.rd.kv`, the four proofs frame it into
+    `srvReqBuiltM`; the corollary specs pass it (`specCase` through `MemberDir.kvMember` and `kvMember_intro`); (3) the
+    callers: single-server from the allocation's pin (`srvKvTie_of_pin`), dist from `clusterFacts_kvTie` with
+    `memberBoot_of_sliceK`'s `kvCongr`, restarts through `srvKvTie_congr`.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
