@@ -41017,7 +41017,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     (its only reader, (1), handles `∅`). For D11: `restImg`'s `A = []` arm gains `auth = ∅`, which is weaker, so `Pr`
     is easier to produce. Its readers are `srvPr_at_save` and `dbCert` at index 0, which reads it through `bootWin`.
 
-## 2026-12-12 — `dataStoreR_crash.spec` takes the committed bound `K.Clb C` of its slice (branch `kveq-c/2026-12-12`; D1 (c) finding, coordinator 2026-12-12: approved in principle, to E) — PROPOSED
+## 2026-12-12 — `dataStoreR_crash.spec` takes the committed bound `K.Clb C` of its slice (branch `kveq-c/2026-12-12`; D1 (c) finding, coordinator 2026-12-12: approved in principle, to E) — APPROVED (E, 2026-12-12)
 
 - **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean:99`, K3's data store crash law, ruling (A)) and its local
   copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean:103`); through them `ImgR.dataCrash` (`skel/FacadeImage.lean:240`),
@@ -41043,6 +41043,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   supplies the premise. Whether `etcdBootCOff_img`'s own type reaches it: checked with the code (closure script, before and
   after), with a fresh `tcb --check` and the `#print axioms etcd_bootonly_robust_m1` diff.
 - **Decision:** pending E (coordinator 2026-12-12: yes in principle, entry committed alone first).
+- **Decision (as built), 2026-12-12:** APPROVED by E (#92, comment 7646206929; no per-field table needed; E asks for
+  `tcb --check`, the M1 `#print axioms` diff and the closure of `etcdBootCOff_img`'s type with the code). Applied as
+  written: `dataStoreR_crash.spec` (`skel/MemberCrash.lean`) and its copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean`)
+  take `K.Clb C -∗` first; `member_crash` passes its `#Hc0` (the member invariant's bound of the slice it opens).
 ## 2026-12-12 — `RestDB`'s removal facts: the released `.snap.db` files are below the stored index; `bornFloor`'s invariant (branch `kveq-data/2026-12-11`; D1 (a) finding, coordinator 2026-12-12) — APPROVED in principle by the coordinator, before any edit
 
 - **Spec:** `RestDB` (m1 `DataURestD.lean`), the born data directory at rest (theorem A's `RestD`'s born arm), its raw
