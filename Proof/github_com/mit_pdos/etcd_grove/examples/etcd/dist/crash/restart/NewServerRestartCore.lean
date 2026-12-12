@@ -547,7 +547,7 @@ theorem NewServer.wp_proofRCore
       imodintro; itrivial
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S (Membership.simple γ.cfg) A (fun _ => iprop(True)) (fun _ => iprop(True)))
+      σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
       Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp, HQo⟩
@@ -1398,7 +1398,7 @@ theorem NewServer.wp_proofRCore
   wp_apply h37 as -
   · iframe Hcid
   (try wp_auto)
-  obtain ⟨Hrn1, Hrn5, Hrn6, Hrn7, Hrn8, Hrnν, Hrnsd, Hrnsdo, Hrnss, Hrna0, Hrnt0, Hrnc0, Hrns0, Hrn10, Hrn11, Hrn12, Hrn13,
+  obtain ⟨Hrn1, Hrn5, Hrn6, Hrn7, Hrn8, Hrnν, Hrnsd, Hrnsdo, Hrnss, Hrna0, Hrnt0, Hrnc0, Hrns0, Hrnk0, Hrn10, Hrn11, Hrn12, Hrn13,
     Hrn14⟩ := Hrnames
   -- (2026-10-27) the cluster's kind, at the wrapper's names
   ihave #Hkind : srvClusterOk γrn.srv $$ []

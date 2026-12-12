@@ -189,6 +189,8 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
     (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
+    -- (I-N; member-start lead 12) the boot members the generation recovered (`RNNames.k0`), a label
+    (k0 : Nat)
     -- (d6 (3b) step 2) the WAL durability's snapshot hook and the server's own-snapshot evidence
     (sdK sdO : w64 → IProp GF),
     letI : MemStorReg GF := ⟨γr.reg⟩
@@ -248,7 +250,7 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
         ∃ (γw : RNNames GF) (rv : raftNode),
           ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.pre = [] ∧ γw.ms = bv.storage' ∧ γw.γs = γs ∧
             γw.wal.h = hw ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = A₀ ∧ γw.t0 = σ.hs.Term' ∧ γw.commit0 = σ.commit ∧
-            γw.snap0 = σ.b ∧
+            γw.snap0 = σ.b ∧ γw.k0 = k0 ∧
             rv.lg' = bv.lg' ∧ rv.raftNodeConfig'.raftStorage' = bv.storage' ∧
             rv.raftNodeConfig'.heartbeat' = bv.heartbeat' ∧
             rv.raftNodeConfig'.transport' = GoInterface.nil ∧

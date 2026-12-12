@@ -128,6 +128,11 @@ structure RNNames [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (
   -- at a first start (`newRaftNode`'s)
   commit0 : Nat
   snap0 : Nat
+  -- (invariant I-N; member-start lead 12, 2026-12-12, ledger "one membership row") the boot members the generation
+  -- recovered: the boot log's length at a first start (`NewClusterFromURLsMap`'s members), `min i bootLen` at a
+  -- restart from the backend's index `i` (`Recover`'s members bucket); the driver's view's membership row
+  -- (`srvCfgOkN`) is the applied members' from these (`srvMemIds`)
+  k0 : Nat
   -- (d6 (3b) step 2, 2026-12-07) the server's evidence for its own snapshots (the apply thread's
   -- `SaveSnap`): `rnWalTokA`'s own-snapshot law turns `sdo j` into the WAL hook's `walK.sd j`
   sdo : w64 → IProp GF
