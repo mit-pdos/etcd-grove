@@ -312,6 +312,8 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     - The storage-version monitor and the compactor touch no tracked bucket, so their update is the identity.
   - **Moves.** The same 16 rows; the step-(ii) claim-more positions and step (i)'s 3 `srvBeRO` positions go to E/Frans from one named run after the instance builds. A 17th row: stop.
   - Waiting for: E's review of this amendment (through the coordinator) before slice 3; `k0/2026-12-12`'s parameter order before slice 2.
+  - **Approved** by E (#92, 7648708537, relayed by the coordinator 2026-12-12) for slices 2-5: the session-start `Pr`, the `rbOut` derivation, the one view-indexed update at `Unlock` with the agreement law, `restImg`'s two arms, the writers' contracts ("complete as listed"). After slice 5: one per-position polarity table, the 16 rows and step (ii)'s new positions, to E and Frans together.
+  - As built (slice 2, `f466ac36821`): `SrvPr.lean` (defs) has `bkRestAtNALk`, `bootWinOk`, `restImg γr k0 A v`, `srvPr γr k0 γls v` (`k0` after `γr`) and the pure lemmas above but `restImg_step`/`srvPr_at_save`, which need the held parts and the link's half: slice 5.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
