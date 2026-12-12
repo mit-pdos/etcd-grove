@@ -192,7 +192,7 @@ def compRowU (h : WalH GF) : IProp GF :=
       (WalFs.walDirIsI (W := h.W) h.dir i o ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
         (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i)))) ∨
     (∃ md : WalMeta, WalFs.dirDurable (W := h.W) h.r ∗
-      ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK h.toWalA id cid i σ [] false ∗
+      ∃ (i : Nat) (σ : StorContents) (id cid : w64), Perennial.EtcdGrove.Robust.walFilesZ h.toWalA id cid i σ ∗
         ⌜md = walMetaEnc id cid⌝))
 
 /-- (hKBnone (C′), 2026-12-10) **A crash-made WAL row with the lineage witness**: at an unsaved phase, the WAL at
@@ -224,7 +224,7 @@ def compRowUN (h : WalH GF) : IProp GF :=
       (WalFs.walDirIsI (W := h.W) h.dir i o ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
         (⌜true = false⌝ ∨ (⌜true = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i)))) ∨
     (∃ md : WalMeta, WalFs.dirDurable (W := h.W) h.r ∗
-      ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK h.toWalA id cid i σ [] false ∗
+      ∃ (i : Nat) (σ : StorContents) (id cid : w64), Perennial.EtcdGrove.Robust.walFilesZ h.toWalA id cid i σ ∗
         ⌜md = walMetaEnc id cid⌝))
 
 /-- (F12 T6, F2) **`compRowOut` with the `.none` outcome under `Pn`** (`compCrash_unbornF`'s data-crash output: `Pn` the
@@ -947,7 +947,7 @@ theorem compCreatedRow_crash (L L' : GooseLocalGS GF) (h : WalH GF) (C : Perenni
       isplitr; · ipureintro; trivial
       iright
       iexists 0, σ, id, cid
-      iframe HK
+      isplitl [HK]; · iapply Perennial.EtcdGrove.Robust.walFilesZ_nil; iexact HK
       isplitr; · ipureintro; rfl
       unfold walKBU; ileft; iexact HKs
     · iright
@@ -958,7 +958,7 @@ theorem compCreatedRow_crash (L L' : GooseLocalGS GF) (h : WalH GF) (C : Perenni
       isplitr; · ipureintro; trivial
       iright
       iexists 0, σ, id, cid
-      iframe HK
+      isplitl [HK]; · iapply Perennial.EtcdGrove.Robust.walFilesZ_nil; iexact HK
       isplitr; · ipureintro; rfl
       unfold walKBU; iright; iframe HKn; ipureintro; exact hp0
   isplitr

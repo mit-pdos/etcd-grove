@@ -80,9 +80,9 @@ def setSnap {P : Params} (s : Nat → Option (Data P)) (j : Nat) (D : Data P) : 
   fun k => if k = j then some D else s k
 
 /-- **The rename of `<j>.snap.db` over `db` made durable** (`backend.go:66-79`, `syncDir`): the directory after it.
-Also a crash's third outcome (`dataAbsCrash`). -/
+Also a crash's third outcome (`dataAbsCrash`). `db` is now the received image `j` (`prov := some j`). -/
 def renamed {P : Params} (d : DataAbs P) (j : Nat) (D : Data P) : DataAbs P :=
-  { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none }
+  { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none, prov := some j }
 
 /-- **The node's steps: the developer's events.** -/
 inductive Step : Node P → Node P → Prop
@@ -149,9 +149,9 @@ inductive Step : Node P → Node P → Prop
   `tx.go:615-624` write before its fdatasync). -/
   | commitWrite (n : Node P) (r : Run P) (hr : n.run = some r) :
       Step n { n with d := { n.d with pend := some r.data } }
-  /-- **A backend commit's sync** (`tx.go:615-624`): bbolt's atomic commit lands. -/
+  /-- **A backend commit's sync** (`tx.go:615-624`): bbolt's atomic commit lands; `db` is the payload's (`prov := none`). -/
   | commitSync (n : Node P) (D : Data P) (hp : n.d.pend = some D) :
-      Step n { n with d := { n.d with db := some D, pend := none } }
+      Step n { n with d := { n.d with db := some D, pend := none, prov := none } }
   /-- **Install, the rename** (`server.go:1068-1078` → `OpenSnapshotBackend`, `backend.go:70`), of the next accepted
   snapshot, after `notifyc` (`server.go:1069`); `server.go:1058` panics unless `j > appliedi`. -/
   | installStart (n : Node P) (r : Run P) (j : Nat) (rest : List Nat) (hr : n.run = some r) (hp : r.pend = j :: rest)
@@ -181,10 +181,12 @@ inductive Step : Node P → Node P → Prop
       (hpre : n.w = .none → preCreate P D) :
       Step n { n with d := { n.d with pend := some D } }
   /-- **Boot: `removeBackendDurably`** of an unsaved WAL's backend (`bootstrap.go:89-90, 302-320`). -/
-  | removeBackend (n : Node P) (md : P.Md) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md [] m) :
-      Step n { n with d := { n.d with db := none, pend := none } }
+  | removeBackend (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md H m)
+      (hb : allBlank P H) :
+      Step n { n with d := { n.d with db := none, pend := none, prov := none } }
   /-- **Boot: `wal.Discard`** after the removal (`bootstrap.go:92-94`, `unsaved.go:105-122`). -/
-  | discard (n : Node P) (md : P.Md) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md [] m)
+  | discard (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md H m)
+      (hb : allBlank P H)
       (hdb : n.d.db = none) (hp : n.d.pend = none) :
       Step n { n with w := .none }
   /-- **Boot: `wal.Create`** (`wal.go:131-287`, durable at `:269`). -/
@@ -263,10 +265,10 @@ structure NodeInv (n : Node P) : Prop where
   iS : ∀ σ ∈ hist n.w, ∀ j ∈ σ.recs, dbOK P n.d j
   /-- I-F, revised. -/
   iF : IF P n.C n.w n.d
-  /-- A WAL with a `Save` has a backend. -/
-  born : hist n.w ≠ [] → n.d.db ≠ none
+  /-- A WAL with a `Save` that wrote something has a backend. -/
+  born : ¬ allBlank P (hist n.w) → n.d.db ≠ none
   renI : ∀ k, n.d.ren = some k → snapsHas n.d k ∧ ∀ σ ∈ hist n.w, ∀ j' ∈ σ.recs, j' ≤ k ∨ snapsHas n.d j'
-  renBoot : n.run = none → ∀ k, n.d.ren = some k → hist n.w ≠ []
+  renBoot : n.run = none → ∀ k, n.d.ren = some k → ¬ allBlank P (hist n.w)
   runI : ∀ r, n.run = some r → RunInv P n.C n.w n.d r
 
 /-! ## Lemmas -/
@@ -357,11 +359,11 @@ def DataOk (C : List P.Ent) (d : DataAbs P) : Prop :=
 
 /-- **(b) for K2-boot: after `Create`, I-F at the unsaved WAL with the received images' I-B gives `DataOk`.** -/
 theorem IF_unsaved_dataOk {C : List P.Ent} {md : P.Md} {m : Nat} {d : DataAbs P} (h : IF P C (.made md [] m) d)
-    (hs : ∀ j D, d.snaps j = some D → Img P C D) : DataOk C d := ⟨h, hs⟩
+    (hs : ∀ j D, d.snaps j = some D → Img P C D) : DataOk C d := ⟨h allBlank_nil, hs⟩
 
 /-- **`IF_unborn`** (K2-restart's law, same as K1 finding F1): at an unsaved WAL, I-F is `DataOk`'s first half. -/
 theorem IF_unborn {C : List P.Ent} (md : P.Md) (m : Nat) {d : DataAbs P} (h : DataOk C d) :
-    IF P C (.made md [] m) d := h.1
+    IF P C (.made md [] m) d := fun _ => h.1
 
 /-- **(4) I-F through a crash** (the hSC lead's request for K2-boot): with no rename in flight at a WAL with no
 `Save`, and I-B, I-F holds after any crash of the two components. -/
@@ -377,28 +379,23 @@ theorem IF_crash {C : List P.Ent} {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P
     · rw [hnone rfl] at hj; cases hj
   | made md H m =>
     obtain ⟨j, -, -, rfl⟩ := hw
-    cases hH : H.take j with
-    | nil =>
-      intro D hD
-      rcases durOut_crash hd hD with h | ⟨k, -, hk⟩
-      · exact hB D h
-      · exact hBs k D hk
-    | cons σ H' => trivial
+    intro _ D hD
+    rcases durOut_crash hd hD with h | ⟨k, -, hk⟩
+    · exact hB D h
+    · exact hBs k D hk
 
 theorem IF_mono {C : List P.Ent} (es : List P.Ent) {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (h : IF P C w d) :
     IF P (C ++ es) w d := by
-  rcases w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
+  rcases w with _ | ⟨md, H, m⟩
   · exact h
-  · intro D hD; exact Img_mono es (h D hD)
-  · trivial
+  · intro hb D hD; exact Img_mono es (h hb D hD)
 
 /-- I-F is about the backends held only. -/
 theorem IF_congr {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d d' : DataAbs P} (hsub : ∀ D, durOut P d' D → durOut P d D)
     (h : IF P C w d) : IF P C w d' := by
-  rcases w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
+  rcases w with _ | ⟨md, H, m⟩
   · intro D hD; exact h D (hsub D hD)
-  · intro D hD; exact h D (hsub D hD)
-  · trivial
+  · intro hb D hD; exact h hb D (hsub D hD)
 
 end lemmas
 
@@ -412,11 +409,14 @@ theorem run_none_of_w_none {n : Node P} (h : NodeInv P n) (hw : n.w = .none) : n
   | none => rfl
   | some r => exact absurd hw (h.runI r hr).wnn
 
-theorem ren_none_of_hist_nil {n : Node P} (h : NodeInv P n) (hrun : n.run = none) (hH : hist n.w = []) :
+theorem ren_none_of_allBlank {n : Node P} (h : NodeInv P n) (hrun : n.run = none) (hH : allBlank P (hist n.w)) :
     n.d.ren = none := by
   cases hr : n.d.ren with
   | none => rfl
   | some k => exact absurd hH (h.renBoot hrun k hr)
+
+theorem ren_none_of_hist_nil {n : Node P} (h : NodeInv P n) (hrun : n.run = none) (hH : hist n.w = []) :
+    n.d.ren = none := ren_none_of_allBlank h hrun (by rw [hH]; exact allBlank_nil)
 
 /-- The common case of a step that changes only the run. -/
 theorem inv_run_only {n : Node P} (r' : Run P) (h : NodeInv P n)
@@ -544,7 +544,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iB := h.iB, iBs := h.iBs
       iS := fun τ hτ k hk => by
         obtain ⟨τ', h1, h2⟩ := hmem τ hτ k hk; exact h.iS τ' (hH ▸ h1) k h2
-      iF := by cases H <;> trivial
+      iF := IF_made _ _ _ h.iB
       born := fun _ => R.dbs
       renI := fun k hk => by
         obtain ⟨a, b⟩ := h.renI k hk
@@ -580,7 +580,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         rcases hmem τ hτ k hk with ⟨τ', h1, h2⟩ | rfl
         · exact h.iS τ' (hH ▸ h1) k h2
         · exact .inl hjd
-      iF := by cases H <;> trivial
+      iF := IF_made _ _ _ h.iB
       born := fun _ => R.dbs
       renI := fun k hk => by
         obtain ⟨a, b⟩ := h.renI k hk
@@ -625,7 +625,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         rcases hmem τ hτ k hk with ⟨τ', h1, h2⟩ | rfl
         · exact h.iS τ' (hH ▸ h1) k h2
         · exact .inr hsj
-      iF := by cases H <;> trivial
+      iF := IF_made _ _ _ h.iB
       born := fun _ => R.dbs
       renI := fun k hk => by
         obtain ⟨a, b⟩ := h.renI k hk
@@ -650,7 +650,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
     have hH : hist n.w = H := by rw [hw]; rfl
     have hH' : hist (WalAbsG.made md H H.length : WalAbsG P.Md (RS P)) = hist n.w := by rw [hH]; rfl
     have hIF : IF P n.C (.made md H H.length) n.d := by
-      have := h.iF; rw [hw] at this; cases H <;> exact this
+      have := h.iF; rw [hw] at this; exact this
     exact {
       wf := fun md' H' m' h' => by cases h'; exact Nat.le_refl _
       iW := hH' ▸ h.iW, iB := h.iB, iBs := h.iBs, iS := hH' ▸ h.iS, iF := hIF
@@ -702,12 +702,8 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
           · exact h' D h''
           · have := h' D0 (.inl hD0); have := R.dle D0 (.inl hD0); simp [Run.data]; omega
         · exact .inr h'
-      iF := by
-        have := h.iF
-        rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-        · exact absurd hw R.wnn
-        · rw [hw] at this; intro D hD; rcases hsub D hD with h' | rfl <;> first | exact this D h' | exact R.iL
-        · trivial
+      iF := IF_of_iB (fun D hD => by rcases hsub D hD with h' | rfl <;> first | exact h.iB D h' | exact R.iL)
+        (fun hw => absurd hw R.wnn)
       born := fun _ => by simpa using hdb
       renI := h.renI, renBoot := fun h' => by rw [hr] at h'; cases h'
       runI := fun r' hr' => by
@@ -717,7 +713,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
           dle := fun D hD => by rcases hsub D hD with h' | rfl <;> first | exact R.dle D h' | exact Nat.le_refl _
           lid := fun D hD => by rcases hsub D hD with h' | rfl <;> first | exact R.lid D h' | exact R.liC } }
   | commitSync D hp =>
-    have hsub : ∀ D', durOut P { n.d with db := some D, pend := none } D' → durOut P n.d D' :=
+    have hsub : ∀ D', durOut P { n.d with db := some D, pend := none, prov := none } D' → durOut P n.d D' :=
       fun D' hD' => durOut_sync hp hD'
     exact {
       wf := h.wf, iW := h.iW
@@ -764,11 +760,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iB := fun D' hD' => by rw [durOut_renamed hD']; exact hDI
       iBs := fun k D' hD' => h.iBs k D' (snaps_renamed hD')
       iS := fun σ hσ k hk => dbOK_renamed hD hjD (hrec σ hσ k hk)
-      iF := by
-        rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-        · exact absurd hw R.wnn
-        · intro D' hD'; rw [durOut_renamed hD']; exact hDI
-        · trivial
+      iF := IF_of_iB (fun D' hD' => by rw [durOut_renamed hD']; exact hDI) (fun hw => absurd hw R.wnn)
       born := fun _ => by simp [renamed]
       renI := fun k hk => by simp [renamed] at hk
       renBoot := fun h' => by cases h'
@@ -862,8 +854,8 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         have := h.iF
         rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
         · rw [hw] at this; intro D' hD'; rcases hsub D' hD' with h' | rfl <;> first | exact this D' h' | exact hpre hw
-        · rw [hw] at this; intro D' hD'; rcases hsub D' hD' with h' | rfl
-            <;> first | exact this D' h' | exact bootStage_img _ hD
+        · rw [hw] at this; intro _ D' hD'; rcases hsub D' hD' with h' | rfl
+            <;> first | exact this allBlank_nil D' h' | exact bootStage_img _ hD
         · rw [hw] at hH; cases hH
       born := fun _ => by simp
       renI := fun k hk => by simp [hren] at hk
@@ -880,31 +872,31 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         have := h.iF
         rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
         · rw [hw] at this; intro D' hD'; rcases durOut_set hD' with h' | rfl <;> first | exact this D' h' | exact hpre hw
-        · rw [hw] at this; intro D' hD'; rcases durOut_set hD' with h' | rfl
-            <;> first | exact this D' h' | exact bootStage_img _ hD
+        · rw [hw] at this; intro _ D' hD'; rcases durOut_set hD' with h' | rfl
+            <;> first | exact this allBlank_nil D' h' | exact bootStage_img _ hD
         · rw [hw] at hH; cases hH
-      born := fun h' => absurd hH h'
+      born := fun h' => absurd (by rw [hH]; exact allBlank_nil) h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
       runI := fun r hr => by rw [hrun] at hr; cases hr }
-  | removeBackend md m hrun hw =>
-    have hH : hist n.w = [] := by rw [hw]; rfl
-    have hren := ren_none_of_hist_nil h hrun hH
-    have hnil : ∀ D, ¬ durOut P { n.d with db := none, pend := none } D := by
+  | removeBackend md H m hrun hw hb =>
+    have hH : hist n.w = H := by rw [hw]; rfl
+    have hren := ren_none_of_allBlank h hrun (hH ▸ hb)
+    have hnil : ∀ D, ¬ durOut P { n.d with db := none, pend := none, prov := none } D := by
       intro D hD; rcases hD with h' | h' <;> cases h'
     exact {
       wf := h.wf, iW := h.iW
       iB := fun D hD => absurd hD (hnil D)
       iBs := h.iBs
-      iS := fun σ hσ => by rw [hH] at hσ; cases hσ
+      iS := fun σ hσ j _ => .inl fun D hD => absurd hD (hnil D)
       iF := IF_congr (fun D hD => absurd hD (hnil D)) h.iF
-      born := fun h' => absurd hH h'
+      born := fun h' => absurd (hH ▸ hb) h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
       runI := fun r hr => by rw [hrun] at hr; cases hr }
-  | discard md m hrun hw hdb hp =>
-    have hH : hist n.w = [] := by rw [hw]; rfl
-    have hren := ren_none_of_hist_nil h hrun hH
+  | discard md H m hrun hw hb hdb hp =>
+    have hH : hist n.w = H := by rw [hw]; rfl
+    have hren := ren_none_of_allBlank h hrun (hH ▸ hb)
     have hnil : ∀ D, ¬ durOut P n.d D := by
       intro D hD; rcases hD with h' | h'
       · rw [hdb] at h'; cases h'
@@ -915,7 +907,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iB := h.iB, iBs := h.iBs
       iS := fun σ hσ => by cases hσ
       iF := fun D hD => absurd hD (hnil D)
-      born := fun h' => absurd rfl h'
+      born := fun h' => absurd allBlank_nil h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
       runI := fun r hr => by rw [hrun] at hr; cases hr }
@@ -932,7 +924,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iB := h.iB, iBs := h.iBs
       iS := fun σ hσ => by cases hσ
       iF := IF_create md hw h.iF
-      born := fun h' => absurd rfl h'
+      born := fun h' => absurd allBlank_nil h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
       runI := fun r hr => by rw [hrun] at hr; cases hr }
@@ -964,7 +956,6 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       renP := fun k hk => by simp [hren] at hk }
   | bootRecoverSnap md H m σ D hrun hw hσ hdb hp hren hlt hs =>
     have hH : hist n.w = H := by rw [hw]; rfl
-    have hne : H ≠ [] := by intro h'; rw [h'] at hσ; cases hσ
     have hdur : ∀ D', durOut P { n.d with ren := some σ.snapIdx } D' ↔ durOut P n.d D' := fun _ => Iff.rfl
     exact {
       wf := h.wf, iW := h.iW, iB := h.iB, iBs := h.iBs, iS := h.iS
@@ -976,7 +967,9 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         rcases h.iS τ hτ j' hj' with h' | h'
         · left; have := h' D (.inl hdb); omega
         · exact .inr h'
-      renBoot := fun _ k _ => by rw [hH]; exact hne
+      renBoot := fun _ k _ hb => by
+        have h0 : hist n.w = [] := hb
+        rw [hH] at h0; rw [h0] at hσ; cases hσ
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | bootRenameDone j D hrun hren hD =>
     obtain ⟨hDI, hjD⟩ := h.iBs j D hD
@@ -987,11 +980,8 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iB := fun D' hD' => by rw [durOut_renamed hD']; exact hDI
       iBs := fun k D' hD' => h.iBs k D' (snaps_renamed hD')
       iS := fun σ hσ k hk => dbOK_renamed hD hjD (hrec σ hσ k hk)
-      iF := by
-        rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-        · rw [hw] at hHne; exact absurd rfl hHne
-        · intro D' hD'; rw [durOut_renamed hD']; exact hDI
-        · trivial
+      iF := IF_of_iB (fun D' hD' => by rw [durOut_renamed hD']; exact hDI)
+        (fun hw => by rw [hw] at hHne; exact absurd allBlank_nil hHne)
       born := fun _ => by simp [renamed]
       renI := fun k hk => by simp [renamed] at hk
       renBoot := fun _ k hk => by simp [renamed] at hk
@@ -1016,7 +1006,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         · rcases hrecs k hk with h' | h'
           · exact h.iS σ (hH ▸ hσH) k h'
           · left; intro D' hD'; rw [hdur D' hD']; exact h'
-      iF := by cases H <;> trivial
+      iF := IF_made _ _ _ h.iB
       born := fun _ => by rw [hdb]; simp
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
@@ -1082,11 +1072,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iF := IF_crash hw hd h.iF h.iB (fun j D hD => (h.iBs j D hD).1)
         (fun hnw => ren_none_of_hist_nil h (run_none_of_w_none h hnw) (by rw [hnw]; rfl))
       born := fun hne => by
-        have hne0 : hist n.w ≠ [] := by
-          intro h0; apply hne
-          rcases hnw : n.w with _ | ⟨md, H, m⟩
-          · rw [hnw] at hw; cases hw; rfl
-          · rw [hnw] at hw h0; obtain ⟨j, -, -, rfl⟩ := hw; simp [hist] at h0 ⊢; simp [h0]
+        have hne0 : ¬ allBlank P (hist n.w) := fun h0 => hne (allBlank_of_sub hsub h0)
         have hdb := h.born hne0
         obtain ⟨D0, hD0⟩ := Option.ne_none_iff_exists'.mp hdb
         rcases hd with rfl | ⟨_, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> simp [hD0]

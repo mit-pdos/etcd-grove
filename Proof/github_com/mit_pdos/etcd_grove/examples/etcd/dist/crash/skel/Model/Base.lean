@@ -91,15 +91,14 @@ variable (P : Params)
 /-- **A backend's durable content as the developer sees it** (I-B): its consistent index (`cindex.go:92-99`: the
 meta bucket's `consistent_index`), its key-value data and its stored ConfState (`hooks.go:45-61`).
 
-**The consistent index's term is left out on purpose** (coordinator's ruling, 2026-12-11; ledger "K1's `Data` drops
-what the restart reads back from the backend"). The restart reads it back with the index
-(`schema/cindex.go:39-51`, `UnsafeReadConsistentIndex`) and the next save writes it back, but no decision reads it:
-apply compares only the index (`server.go:1945-1952`), the term is written only when positive
-(`schema/cindex.go:89-93`) and nothing at a restart branches on it. Its only other readers are outside the deployment:
-`verify.validateConsistentIndex` (`verify/verify.go:111-124`, only under `ETCD_VERIFY`) and the storage-version
-detection of a backend without a `storageVersion` key (`schema/schema.go:92-107`, through `Validate`/`Migrate`, which
-the server reaches only from `UpdateStorageVersion`: design §2 I-L, E3, monitors off). So no step of the model depends
-on it, and keeping it would add a field no invariant constrains. -/
+**The consistent index's term is left out of K1's `Data`** (coordinator's ruling, 2026-12-11; ledger "K1's `Data`
+drops what the restart reads back from the backend", corrected by the ledger's `dbCert` entry, 2026-12-11). The restart
+**does** read it and branch on it: `catchUpWithBackend` (`bootstrap.go:782-839`) refuses `ciTerm == 0` (:788), decides
+whether `ci` is in the WAL's log by comparing terms (:798), raises the hard state's term to the larger of `ciTerm` and
+the stored raft term (:791-802), and writes the WAL snapshot record `(ci, ciTerm)` (:826). K1 abstracts that step by
+`walOk C σ'` (`bootWalWrite`), so the model needs no field for it; the fact travels in Iris instead: the durable
+backend's image certificate `dbCert` (skel `DataStoreKB`: `srvCIPair` of the stored pair and the raft-term row `dsRt`)
+is what discharges that `walOk`. -/
 structure Data where
   ci : Nat
   kv : P.KV
@@ -167,6 +166,14 @@ def walOk (C : List P.Ent) (σ : RS P) : Prop :=
   σ.commit ≤ C.length ∧ σ.snapIdx ≤ σ.commit ∧ (σ.snapIdx = 0 ∨ σ.snapIdx ∈ σ.recs) ∧
     ∀ k, σ.snapIdx < k → k ≤ σ.commit → σ.ent k = C[k - 1]?
 
+/-- **No record written** (ledger 2026-12-11, "option 4 amended (A)"; I-W): the abstract history is over the WAL's
+operations that write a record (the real WAL's abstraction leaves out a `Save` of the empty hard state and no entries,
+`walNzH`, which `wal.go`'s `Save` writes nothing for), so a WAL `Unsaved` calls unsaved (`unsaved.go:36-94`: every
+record `Create`'s or a snapshot record at index 0, which the server never saves, `SnapPos`) is one whose abstract history
+is empty. `bootstrap` then discards it (`bootstrap.go:89-94`). (Option 4 read "every read-back state blank" here, which
+is false of Go: a lone snapshot record above index 0 reads as the blank state, and `Unsaved` keeps it.) -/
+def allBlank (H : List (RS P)) : Prop := H = []
+
 /-- **The WAL directory's abstract state**: `R/Abs.lean`'s `WalAbs` (`:47`) with `StorContents` abstracted. `none`: no
 WAL a restart reads (`Exist` false, `util.go:36-42`). `made md H m`: created with metadata `md`; `H[j-1]` is what a
 restart reads at prefix `j` of the `Save`/`SaveSnapshot` writes; `m ≤ |H|` the sync mark. `H = []`: unsaved
@@ -186,15 +193,18 @@ def walAbsCrashG {Md σ : Type} : WalAbsG Md σ → WalAbsG Md σ → Prop
 /-- **The data directory's abstract state** (design §1 `d`; `R/Abs.lean:78` with `snaps` restored): the durable
 backend `db`; a commit written and not yet synced `pend` (`tx.go:615-624`); the received images `snaps j`
 (`<j>.snap.db`, written durably by `SaveDBFrom`, `snap/db.go:39-80`); `ren = some j`: `OpenSnapshotBackend`'s rename of
-`<j>.snap.db` over `db` done and its directory fsync not (`backend.go:70-76`): a crash keeps either. -/
+`<j>.snap.db` over `db` done and its directory fsync not (`backend.go:70-76`): a crash keeps either. `prov` is the
+provenance of `db` (I-S; ledger 2026-12-11, "route (i)", 7eba5dbb8d): `some j` when `db` is the received image `j`
+renamed into place and not committed over since (D13/D14), `none` otherwise; set by the steps that set `db`. -/
 structure DataAbs where
   db : Option (Data P)
   pend : Option (Data P)
   snaps : Nat → Option (Data P)
   ren : Option Nat
+  prov : Option Nat
 
 /-- The empty data directory. -/
-def DataAbs.empty : DataAbs P := ⟨none, none, fun _ => none, none⟩
+def DataAbs.empty : DataAbs P := ⟨none, none, fun _ => none, none, none⟩
 
 /-- The backends the directory holds by name (`db`, or the pending commit's). -/
 def durOut (d : DataAbs P) (D : Data P) : Prop := d.db = some D ∨ d.pend = some D
@@ -204,12 +214,13 @@ def eraseSnap (s : Nat → Option (Data P)) (j : Nat) : Nat → Option (Data P) 
   fun k => if k = j then none else s k
 
 /-- **What a crash does to the data directory** (`R/Abs.lean`'s `dataAbsCrash`, extended): the pending commit is
-kept or lost (bbolt's atomic commit); an in-flight rename is kept or lost (`backend.go:70-76`, ext4's rename). -/
+kept or lost (bbolt's atomic commit); an in-flight rename is kept or lost (`backend.go:70-76`, ext4's rename). The
+provenance follows `db`: kept with it, `none` for the pending commit's data, `some j` for the renamed image. -/
 def dataAbsCrash (d d' : DataAbs P) : Prop :=
   d' = { d with pend := none, ren := none } ∨
-  (∃ D, d.pend = some D ∧ d' = { d with db := some D, pend := none, ren := none }) ∨
+  (∃ D, d.pend = some D ∧ d' = { d with db := some D, pend := none, ren := none, prov := none }) ∨
   (∃ j D, d.ren = some j ∧ d.snaps j = some D ∧
-    d' = { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none })
+    d' = { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none, prov := some j })
 
 /-! ## The invariants on the durable state -/
 
@@ -220,16 +231,31 @@ def dbOK (d : DataAbs P) (j : Nat) : Prop :=
 
 /-- **I-F, revised** (design §2's table, with the hSC lead's revision (1) of 2026-12-11, K1's finding F1 and D3-13): no
 WAL: every backend held is pre-`Create` (`preCreate`; `bootstrap.go:118` before `:126`, reset at `:75-96`); an unsaved WAL: every backend held is an `Img` (any index: K1 finding F1,
-the design's `ci ≤ |bootLog|` is false, see `Node.lean`); a WAL with a `Save`: nothing beyond I-B. -/
+the design's `ci ≤ |bootLog|` is false, see `Node.lean`); a WAL with a `Save` that wrote something: nothing beyond I-B.
+Unsaved is no record written (`allBlank`, as `Unsaved` decides; ledger 2026-12-11, "option 4 amended (A)"). -/
 def IF (C : List P.Ent) : WalAbsG P.Md (RS P) → DataAbs P → Prop
   | .none, d => ∀ D, durOut P d D → preCreate P D
-  | .made _ [] _, d => ∀ D, durOut P d D → Img P C D
-  | .made _ (_ :: _) _, _ => True
+  | .made _ H _, d => allBlank P H → ∀ D, durOut P d D → Img P C D
 
 /-! ## Pure lemmas -/
 
 section lemmas
 variable {P}
+
+theorem allBlank_nil : allBlank P [] := rfl
+
+theorem allBlank_iff {H : List (RS P)} : allBlank P H ↔ H = [] := Iff.rfl
+
+theorem allBlank_take {H : List (RS P)} (h : allBlank P H) (j : Nat) : allBlank P (H.take j) := by
+  unfold allBlank at h ⊢; rw [h]; exact List.take_nil
+
+theorem allBlank_append {H : List (RS P)} {σ : RS P} (h : allBlank P (H ++ [σ])) : allBlank P H := by
+  unfold allBlank at h; simp at h
+
+/-- A history all of whose states are among an empty history's is empty. -/
+theorem allBlank_of_sub {H H' : List (RS P)} (hsub : ∀ σ ∈ H', σ ∈ H) (h : allBlank P H) : allBlank P H' := by
+  unfold allBlank at h ⊢; subst h
+  exact List.eq_nil_iff_forall_not_mem.2 fun σ hσ => by have := hsub σ hσ; cases this
 
 theorem img_append (A : List P.Ent) (e : P.Ent) : img P (A ++ [e]) = P.applyE (img P A) e := by
   simp [img, List.foldl_append]
@@ -336,13 +362,25 @@ theorem snaps_crash {d d' : DataAbs P} (h : dataAbsCrash P d d') {j : Nat} {D : 
 theorem IF_create {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (md : P.Md)
     (hw : w = .none ∨ ∃ md0 m0, w = .made md0 [] m0) (h : IF P C w d) : IF P C (.made md [] 0) d := by
   rcases hw with rfl | ⟨md0, m0, rfl⟩
-  · intro D hD; exact bootStage_img C (preCreate_bootStage (h D hD))
-  · exact h
+  · intro _ D hD; exact bootStage_img C (preCreate_bootStage (h D hD))
+  · intro _ D hD; exact h allBlank_nil D hD
 
 /-- (3) The empty data directory meets I-F at every WAL state. -/
 theorem IF_empty (C : List P.Ent) (w : WalAbsG P.Md (RS P)) : IF P C w (DataAbs.empty P) := by
-  rcases w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-  all_goals first | trivial | (intro D hD; rcases hD with h | h <;> cases h)
+  rcases w with _ | ⟨md, H, m⟩
+  · intro D hD; rcases hD with h | h <;> cases h
+  · intro _ D hD; rcases hD with h | h <;> cases h
+
+/-- I-F from I-B, at a created WAL. -/
+theorem IF_made {C : List P.Ent} {d : DataAbs P} (md : P.Md) (H : List (RS P)) (m : Nat)
+    (hB : ∀ D, durOut P d D → Img P C D) : IF P C (.made md H m) d := fun _ => hB
+
+/-- I-F from I-B, and I-F's pre-`Create` arm when there is no WAL. -/
+theorem IF_of_iB {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (hB : ∀ D, durOut P d D → Img P C D)
+    (hnone : w = .none → ∀ D, durOut P d D → preCreate P D) : IF P C w d := by
+  rcases w with _ | ⟨md, H, m⟩
+  · exact hnone rfl
+  · exact IF_made md H m hB
 
 /-- (5) `wal.Discard` (`unsaved.go:105-122`) after `removeBackendDurably` (`bootstrap.go:302-320`). -/
 theorem IF_discard (C : List P.Ent) : IF P C .none (DataAbs.empty P) := IF_empty C _

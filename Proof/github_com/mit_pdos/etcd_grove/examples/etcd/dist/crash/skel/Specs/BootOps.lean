@@ -65,6 +65,12 @@ section ifaces
   invariant at `StartNode`'s durability allocation (`newRaftNode`, `bootstrap.go:677-681` at the fork pin `ffcd2bf6`; G2: `walU.histLend.law`,
   `walU.serverRows.law`, stated in G2's own specs file), the store keeping its files and `walAbsU ½` for its crash
   (I-W, I-R);
+* `walHardU γw` (ledger 2026-12-11, "the fresh walk's torn first `Save`"): the store at a WAL whose first `Save` a
+  crash tore, after `Unsaved` answered other than `(true, nil)` (robust case (D), WT-1, the mid-sector cut): Go keeps
+  the WAL and takes `bootstrap`'s `haveWAL` path (`bootstrap.go:89-113`), which ends in an error or `Fatal`; with the
+  data store's handle, `walU.backendHard.spec` takes it;
+* `walHardBU γw bkl`: the same once `bootstrapBackend(cfg, true)` returned the record `bkl`
+  (`walU.dirWHard.spec`, `walU.openHard.spec`);
 * `M`: the mask the store serves its clients' updates at, holding `memberUN`. -/
 structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   walProbeU : GName → IProp GF
@@ -75,6 +81,8 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   walHandleHoU : GName → Loc → IProp GF
   walHandedU : GName → IProp GF
   walHistLendU : GName → WalH GF → IProp GF
+  walHardU : GName → IProp GF
+  walHardBU : GName → Loc → IProp GF
   M : CoPset
 
 /-- **The data component's interface at boot stages** (I-B, I-F; design §7 Task 2, shape S2; `bootstrap.go:302-345`,
@@ -191,8 +199,10 @@ abbrev walU.Exist.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool), RET #b; (⌜b = false⌝ ∗ W.isWalStoreU γw) ∨ (⌜b = true⌝ ∗ W.walSeenU γw) }}
 
-/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())`** (I-F; `bootstrap.go:89`, `unsaved.go`): after `Exist`'s `true`, in M1
-(no `Save` ever runs, so every WAL is blank) and with no file-system error (F3), `(true, nil)`. A read. -/
+/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())`** (I-F; `bootstrap.go:89`, `unsaved.go`): after `Exist`'s `true`,
+`(true, nil)` on a blank WAL (with no file-system error, F3), or another answer, `walHardU`, only on a WAL whose first
+`Save` a crash tore (ledger 2026-12-11, "the fresh walk's torn first `Save`": a `Type`-0 record after an entry, WT-1,
+gives `(false, nil)`; a cut inside a sector, an error). A read. -/
 abbrev walU.Unsaved.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γw : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
@@ -200,7 +210,38 @@ abbrev walU.Unsaved.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
-      ⌜b = true ∧ err = GoInterface.nil⌝ ∗ W.walSeenU γw }}
+      (⌜b = true ∧ err = GoInterface.nil⌝ ∗ W.walSeenU γw) ∨
+      (⌜¬ (b = true ∧ err = GoInterface.nil)⌝ ∗ W.walHardU γw) }}
+
+/-- **`bootstrapBackend(cfg, true)` at a torn first `Save`** (`bootstrap.go:101`; robust `bootFirstG.haveBackend.law`):
+on `walHardU` and the data store's handle, an error, or `walHardBU` at the record `bkl`. -/
+abbrev walU.backendHard.spec (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    Prop :=
+  ∀ γw γd : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      W.walHardU γw ∗ D.isDataStoreUS γd }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ W.walHardBU γw bkl }}
+
+/-- **`fileutil.IsDirWriteable(cfg.WALDir())` at a torn first `Save`** (`bootstrap.go:107`; robust
+`bootFirstG.haveDirW.law`): `walHardBU` back, with an error `fmt` can format, or `nil`. -/
+abbrev walU.dirWHard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γw : GName) (bkl : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ W.walHardBU γw bkl }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #cfg.DedicatedWALDir'))
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ W.walHardBU γw bkl }}
+
+/-- **`bootstrapWALFromSnapshot(cfg, bkl)` at a torn first `Save` does not return** (`bootstrap.go:111`, `:861-869`;
+robust `bootFirstG.haveTorn.law`): `openWALFromSnapshot`'s `ReadAll` fails at the torn tail (a `Type`-0 record or a
+hard stop), and the call `Fatal`s (`AngelicExit`), also after `Repair`. The post is `False` as `haveTorn.law`'s: a
+realization proves it from `openWALFromSnapshot.spec` at `hard`. -/
+abbrev walU.openHard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γw : GName) (bkl : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      W.walHardBU γw bkl }}
+    (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
+  {{ (bw : Loc) (err : GoInterface), RET (PairV #bw #err); False }}
 
 /-- **`wal.Discard(cfg.Logger, cfg.WALDir())`** (I-F; `bootstrap.go:96`, `unsaved.go:107-120`): the client's update
 `w ↦ none` (from `made md [] 0`, or `none → none`, F1), committed at the first rename (`unsaved.go:114`); a crash

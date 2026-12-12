@@ -55,12 +55,14 @@ def m1Extra : MemberExtra etcdDistGF where
   ProtoI := fun _ _ => iprop(False)
   ProtoX := fun _ _ => iprop(False)
   RecRel := fun _ _ => False
-  CodeW := fun _ _ => iprop(False)
-  CodeD := fun _ _ => iprop(False)
+  CodeW := fun _ _ _ => iprop(False)
+  CodeD := fun _ _ _ => iprop(False)
   CodeR := fun _ _ => iprop(False)
-  CodeWF := fun _ _ _ => iprop(False)
-  CodeDF := fun _ _ _ => iprop(False)
+  CodeWF := fun _ _ _ _ => iprop(False)
+  CodeDF := fun _ _ _ _ => iprop(False)
+  BuiltR := fun _ _ _ _ _ _ _ _ _ => iprop(False)
   SD := fun _ _ _ _ => iprop(False)
+  CrI := fun _ _ => iprop(True)
 
 /-- **Member `i`'s parts** (see the module's docstring). -/
 def m1Parts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)

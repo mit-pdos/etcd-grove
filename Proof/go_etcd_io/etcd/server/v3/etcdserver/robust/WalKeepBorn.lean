@@ -65,12 +65,12 @@ theorem raftProtoX_of_crashW (cl : Cluster) (id : w64) (S : RaftState) (σ : Sto
       raftProtoX cl id (walAbsOfHist md Hc Hc.length) := by
   obtain ⟨hh, hb, hda, hrf, hrd⟩ := hf
   iintro HS Hv #Hsc #Hl
-  by_cases hne : Hc = []
-  · subst hne
-    rw [walRead_nil'] at hrd
-    cases hrd
-    have hc : (walAbsOfHist md ([] : WalHist) ([] : WalHist).length).contents? = none := by
-      simp [walAbsOfHist, walReadsOf, WalAbs.contents?]
+  by_cases hne : walNz Hc = []
+  · have hrd' : walRead ([] : WalHist) = some σ := by rw [← hne, walRead_walNz]; exact hrd
+    rw [walRead_nil'] at hrd'
+    cases hrd'
+    have hc : (walAbsOfHist md Hc Hc.length).contents? = none := by
+      rw [walAbsOfHist_nz_nil md _ hne]; rfl
     simp only [raftProtoX, hc]
     ihave HS' := raftState_init_of_fresh cl id S hh $$ HS
     icases HS' with ⟨HS, %hS⟩
@@ -96,15 +96,17 @@ theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h :
     etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
-        (crashed -∗ |={⊤}=> bornResidue h W' md m))
+        (crashed -∗ |={⊤}=> bornResidue h W' md m)) iprop(emp) iprop(emp)
       (bornRestW h W' md m) (raftProtoX γn.cl id) := by
   letI := srvStor (GF := GF) γn
-  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ ?_ ?_
-  · iintro HWS #Hcr
+  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ _ _ ?_ ?_
+  · iintro HWS - #Hcr
     imod HWS $$ Hcr with Hres
     iunfold bornResidue at Hres
     ihave Hcb := walRepR_born_crash h W' md m (⊤ \ ↑rnDurKN) $$ Hres
     imodintro
+    isplitl []
+    · itrivial
     iintro %Hs %n %_ Hr #Hsy
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
     imodintro

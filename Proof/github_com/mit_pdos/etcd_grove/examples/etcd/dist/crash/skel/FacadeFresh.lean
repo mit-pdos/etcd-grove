@@ -44,29 +44,26 @@ section pure
 variable {P : Skel.Model.Params}
 
 /-- **A stopped node recovered fresh is unborn** (I-F, I-B; the converse of K1's `armU_nodeInv`): `recover` is `fresh`
-only without a `Save` (the WAL's history empty; its sync mark 0 by `NodeInv.wf`), and `NodeInv` carries I-F and the
-received images' I-B. -/
+only when every read-back state of the WAL is blank (its sync mark within the history by `NodeInv.wf`; ledger
+2026-12-11, "K1 reads an all-blank WAL history as fresh"), and `NodeInv` carries I-F and the received images' I-B. -/
 theorem nodeInv_fresh_armU {C : List P.Ent} {w : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)}
     {d : Skel.Model.DataAbs P} (h : Skel.Model.NodeInv P ⟨C, w, d, none⟩)
     (hr : Skel.Model.recover P w d = some .fresh) :
-    (w = .none ∨ ∃ md, w = .made md [] 0) ∧ Skel.Model.IF P C w d ∧
+    (w = .none ∨ ∃ md H m, w = .made md H m ∧ m ≤ H.length ∧ Skel.Model.allBlank P H) ∧ Skel.Model.IF P C w d ∧
       ∀ j D, d.snaps j = some D → Skel.Model.Img P C D ∧ j ≤ D.ci := by
   refine ⟨?_, h.iF, h.iBs⟩
   rcases w with _ | ⟨md, H, m⟩
   · exact .inl rfl
-  · cases H with
-    | nil =>
-      have hm : m ≤ 0 := h.wf md [] m rfl
-      have : m = 0 := by omega
-      subst this
-      exact .inr ⟨md, rfl⟩
-    | cons σ rest =>
-      exfalso
-      simp only [Skel.Model.recover] at hr
-      rcases hl : (σ :: rest).getLast? with _ | τ
-      · simp at hl
-      · rw [hl] at hr
-        cases h' : Skel.Model.recoverD P τ d <;> simp [h'] at hr
+  · refine .inr ⟨md, H, m, rfl, h.wf md H m rfl, ?_⟩
+    apply Classical.byContradiction; intro hnb
+    have hne : H ≠ [] := by rintro rfl; exact hnb Skel.Model.allBlank_nil
+    obtain ⟨τ, hl⟩ : ∃ τ, H.getLast? = some τ := by
+      cases hl : H.getLast? with
+      | none => exact absurd (List.getLast?_eq_none_iff.mp hl) hne
+      | some τ => exact ⟨τ, rfl⟩
+    simp only [Skel.Model.recover, hl] at hr
+    rw [if_neg hnb] at hr
+    cases h' : Skel.Model.recoverD P τ d <;> simp [h'] at hr
 
 end pure
 
@@ -164,7 +161,7 @@ end member
 
 /-- **The data directory a first start finds** (I-B; `bootstrap.go:302-345` on an empty data directory): no backend,
 nothing pending, no received image, no rename. -/
-def DA.fresh [GooseExts] : DA := ⟨.none, .none, ∅, .none⟩
+def DA.fresh [GooseExts] : DA := ⟨.none, .none, ∅, .none, .none⟩
 
 /-- **What a crash does to the data directory at a boot stage's payload** (I-B, I-F; shape S2 before any `Save`: the
 store's abstract state `d` is frozen at the open and the backend's payload is the boot stage, by the open's certificate,
@@ -316,7 +313,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗
-      dataAbsU γd q dd -∗ R.RH L γw γs -∗ R.PreR L γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
+      dataAbsU γd q dd -∗ R.RH L γw γs -∗ R.PreR L γs -∗ token (GF := etcdDistGF) γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
@@ -506,9 +503,9 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
         · -- after `StartNode`: the cell holds `PreR` (its `γp` is the mark's)
           iunfold RHf at Hr
           icases Hr with ⟨Hrh, Htp2⟩
-          icases Hrp with (Htp | ⟨HpR, -⟩)
+          icases Hrp with (Htp | ⟨HpR, Hts⟩)
           · iexfalso; iapply token_exclusive $$ Htp Htp2
-          · iapply h.crashRS L L' V' γw γd γs (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh Hd Hrh HpR Hcl Hl4 Hcr
+          · iapply h.crashRS L L' V' γw γd γs (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh Hd Hrh HpR Hts Hcl Hl4 Hcr
               Hrest Hid Hos
       imod Hcases with ⟨%md, %d', %hc, Hw', Hd', Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
@@ -531,7 +528,8 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) WK tokW DS tokD hWKp hDSp hW hD
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) WK tokW DS tokD hWKp hDSp
+      (hW L' etcdCQ V' hL' (fun _ _ h => h.2)) (hD L' etcdCQ V' hL' (fun _ _ h => h.2) (fun _ _ h => h.1))
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2
@@ -580,8 +578,8 @@ abbrev ImgR.walHandover.spec : Prop :=
     R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
-      ∃ WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K (R.SD L γd γf) WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗ WK ∗ tokW ∗
-        R.CodeWF L γw h
+      ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW⌝ ∗ WK ∗ tokW ∗
+        R.CodeWF L γw γf h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only
@@ -593,8 +591,8 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd γf) DS tokD (R.RestD L)⌝ ∗
-        DS ∗ tokD ∗ R.CodeDF L γd bk
+      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
+        DS ∗ tokD ∗ R.CodeDF L γd γf bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
@@ -629,7 +627,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     ⊢ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
       walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw h ∗ R.CodeDF L γd bk := by
+      notCrashed (hC := L.goose_crashGS) ∗ ∃ γf, R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
   iunfold freshCell at Hcell
@@ -652,7 +650,9 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
   imodintro
-  iframe Hnc HcW HcD
+  iframe Hnc
+  iexists γf
+  iframe HcW HcD
 
 /-- **`StartNode`'s handover in a fresh-booted member** (E9; I-R; `bootstrap.go:677` inside `NewServer`, before
 `Start`): with the code's one-shot StartNode token `γs`, its handover token `γh` (which refutes the cell's live arm),

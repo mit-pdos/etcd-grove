@@ -188,6 +188,9 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (fun L0 => by letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩; intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
+  bh := fun cfg _ => WalU.walU_backendHard_spec (memberWalLoc (memberNameD d i)) L _ cfg
+  dwh := fun cfg _ => WalU.walU_dirWHard_spec (memberWalLoc (memberNameD d i)) L cfg
+  oh := fun cfg _ => WalU.walU_openHard_spec (memberWalLoc (memberNameD d i)) L cfg
   rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
   bb := fun cfg hcfg => by
