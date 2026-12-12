@@ -252,7 +252,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     · iExactEq Hclm; rfl
     isplitr
     · iExactEq Hsls'; rfl
-    ipureintro; exact fun k _ => iuOf_sorted _ k
+    ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
   letI : MemStorReg etcdDistGF := ⟨r⟩
   iapply (hCore ⟨fl, lctx, nh, gs, th, cr⟩
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
