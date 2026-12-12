@@ -102,8 +102,8 @@ theorem dbRowP_cert (c : DataNU) (o : Prop) (L : GooseLocalGS GF) (hs : NamesH) 
 
 /-- (42423a0f48c) **`restCB` along its guard and its removal row** (`snapDirRawM_monoRm`, `dbRowP_mono`): the open turns
 `RestDBw`'s guard `noRecord w` into the data's bit and its removal law into its live form (`rmLiveB_of_law`). -/
-theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) {o o' W W' : Prop} (ho : o → o')
-    (hW : W → W') (Rm Rm' : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
+theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) {o o' : Prop} {W W' : Ino → Option NamesH → Prop} (ho : o → o')
+    (hW : ∀ js u, W js u → W' js u) (Rm Rm' : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
     ⊢ □ (∀ k, Rm k -∗ Rm' k) -∗ restCB c eqD o W Rm L γR γM d -∗ restCB c eqD o' W' Rm' L γR γM d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hm H
@@ -126,12 +126,12 @@ theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   ihave Hdbr := dbRowP_mono c ho L s.2 d $$ Hdbr
   iexists u, n
   iframe Hcl Hsp Hsc Hdbn Hdbr Hraw
-  ipureintro; exact ⟨fun h => hW (hu h), hss⟩
+  ipureintro; exact ⟨hW _ _ hu, hss⟩
 
 /-- **What the open reads off `RestDBw`'s core**: the held data's certificate at the guard, and for each received
 image a saved fragment at its index (the raw directory's `□ (E !! k ≠ none → snapSaved k)`; no image without the
 snapshot directory). -/
-theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o W : Prop) (Rm : w64 → IProp GF)
+theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF)
     (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     restCB c eqD o W Rm L γR γM d ⊢ restCB c eqD o W Rm L γR γM d ∗
@@ -241,12 +241,12 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hr #Hcl Hd #HwlbF
   iunfold RestDBw at Hr
-  imod restCB_split c img eqD (noRecord w) False (rmLawW w d) L d $$ Hr with ⟨%γR, %γM, Hc, #Hh⟩
-  icases restCB_facts c eqD (noRecord w) False (rmLawW w d) L γR γM d $$ Hc with ⟨Hc, #Hcert, #Hsav⟩
+  imod restCB_split c img eqD (noRecord w) noWin (rmLawW w d) L d $$ Hr with ⟨%γR, %γM, Hc, #Hh⟩
+  icases restCB_facts c eqD (noRecord w) noWin (rmLawW w d) L γR γM d $$ Hc with ⟨Hc, #Hcert, #Hsav⟩
   iunfold restCB at Hc
   icases Hc with ⟨%hpr, Hc⟩
   have hren : d.ren = none := hpr.2
-  ihave Hc : restCB c eqD (noRecord w) False (rmLawW w d) L γR γM d $$ [Hc]
+  ihave Hc : restCB c eqD (noRecord w) noWin (rmLawW w d) L γR γM d $$ [Hc]
   · iunfold restCB
     isplitr; · ipureintro; exact hpr
     iexact Hc
@@ -268,8 +268,8 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     have h1 : 2 ≤ n0 := by have := mt hn0.1 hw; omega
     iapply monoNatLbOwn_le 2 h1 $$ Hblb
   imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
-  imod ghostVar_alloc (GF := GF) BornPh.rest with ⟨%γv, Hv⟩
-  icases (ghostVar_split_half (GF := GF) γv 1 BornPh.rest).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imod ghostVar_alloc (GF := GF) (BornPh.rest none) with ⟨%γv, Hv⟩
+  icases (ghostVar_split_half (GF := GF) γv 1 (BornPh.rest none)).1 $$ Hv with ⟨Hv1, Hv2⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := w64 × backend.Data) with ⟨%γI, HI⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
@@ -285,8 +285,8 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   · iapply walBootPin_of w (by obtain ⟨k, hk⟩ := hg; exact ⟨_, k, hk⟩) $$ HB
   ihave #Hwlb := HwlbF $$ %γf HBf
   -- (option (A)) the removal law beside `w` into its live form at `WLb γf`; (42423a0f48c) the guard into the bit's
-  ihave Hc := restCB_mono c eqD (o := noRecord w) (o' := n0 < 2) (W := False) (W' := n0 = 0)
-    (fun h => by have := hn0.2 h; omega) False.elim (rmLawW w d) (rmLiveB (WLb γf) d) L γR γM d $$ [] Hc
+  ihave Hc := restCB_mono c eqD (o := noRecord w) (o' := n0 < 2) (W := noWin) (W' := bornWin none n0)
+    (fun h => by have := hn0.2 h; omega) (fun js u hu => by subst hu; exact bornWin_none n0 js) (rmLawW w d) (rmLiveB (WLb γf) d) L γR γM d $$ [] Hc
   · iapply (rmLiveB_of_law (WLb γf) w d d (fun _ h => h))
     iintro !> %j %hj
     iapply Hwlb
@@ -314,10 +314,14 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       · simp only [optLb]; iintro !>; iapply Hwlb; ipureintro; exact .inl rfl
     iexists n0
     iframe Hbit
-    iexists BornPh.rest
+    iexists (BornPh.rest none)
     iframe Hv1
     isimp only [dataBodyB]
     iframe Hc Hpay
+    -- (Data/K1 step 4, lead 8) the fresh path's guard at the pinned WAL: the stage is 0 beside a WAL with no record
+    iexists w
+    iframe HBf
+    ipureintro; exact hn0.2
   ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb⟩ γd γf (WLb γf) $$ []
   · iunfold dataStoreB
     iframe Hinv

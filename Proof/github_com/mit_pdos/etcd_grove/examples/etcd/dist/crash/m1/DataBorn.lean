@@ -44,6 +44,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestW
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataStoreKB
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
 
 @[expose] public section
 
@@ -63,20 +64,21 @@ open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend
 
 /-- **The born store's sub-states** (I-B; see the module docstring). -/
 inductive BornPh where
-  | rest
+  | rest (v : Option (Ino × NamesH))
   | ropen
   | ren (j : Nat)
   | run
 
-/-- The sub-state's code (`ren j` at the odd numbers). -/
+/-- The sub-state's code (`ren j` at the odd numbers, `rest v` at the even numbers from 8). -/
 def BornPh.code : BornPh → Nat
-  | .rest => 0
+  | .rest v => 2 * (3 + (Pos.Countable.encode v).toNat)
   | .ropen => 2
   | .run => 4
   | .ren j => 2 * j + 1
 
 theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
-  cases p <;> cases q <;> simp only [BornPh.code] at h <;> first | rfl | omega | (congr 1; omega)
+  cases p <;> cases q <;> simp only [BornPh.code] at h <;> first | rfl | omega | (congr 1; omega) |
+    (congr 1; exact Pos.encode_inj (Pos.Pos_toNat_inj (by omega)))
 
 noncomputable instance BornPh.countable : Pos.Countable BornPh :=
   .ofInjective (fun p => Pos.Countable.encode p.code) (fun _ _ h => BornPh.code_inj (Pos.encode_inj h))
@@ -466,7 +468,7 @@ def dataRootCBw (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino
 pinned at `γR` and the snapshot files pinned at `γM`: `RestDBwP` less `restHB`'s handles (the snapshot directory at
 the trivial certificate, `snapDirRawM_imgSplit`). One formula at every depth of the spine and every value of `d.db`,
 with the removal window's value (`rmWinRow`) allowed at `W`. -/
-def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o W : Prop) (Rm : w64 → IProp GF)
+def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF)
     (L : GooseLocalGS GF) (γR γM : GName) (d : DA) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -479,13 +481,31 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o W : Pr
       Robust.dataPin γR R ∗ Robust.dataPin γM M ∗
       lvlRow L jd hd go!"member" om ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
-      orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜(u ≠ none → W) ∧ settledLb s.1 s.2 n⌝ ∗
+      orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s.1 u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           snapCallCB L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
       dataRootCBw c L R os))
+
+/-- (I-F, I-B; Data/K1 step 4, lead 8) **The born store's removal window, as the view's value `v` sets it**: the
+window value `u` of the claim on the snapshot directory `js`'s `db` is the view's (`none`, or `some (js, hw)` while
+`removeBackendDurably` runs: code holds the claim's other half at `hw`), and the window is open only at the boot rest
+`n = 0`. The view's value is what code knows of the window (its half of `g.γv`), as `ren j`'s index. -/
+def bornWin (v : Option (Ino × NamesH)) (n : Nat) (js : Ino) (u : Option NamesH) : Prop :=
+  u.map (fun hw => (js, hw)) = v ∧ (v ≠ none → n = 0)
+
+theorem bornWin_none (n : Nat) (js : Ino) : bornWin none n js none := ⟨rfl, fun h => absurd rfl h⟩
+
+theorem bornWin_open {v : Option (Ino × NamesH)} {n : Nat} {js : Ino} {u : Option NamesH} (h : bornWin v n js u)
+    (hu : u ≠ none) : v ≠ none ∧ n = 0 := by
+  obtain ⟨hw, hn⟩ := h
+  have hv : v ≠ none := by
+    cases u with
+    | none => exact absurd rfl hu
+    | some hw' => rw [← hw]; simp
+  exact ⟨hv, hn hv⟩
 
 /-! ### The body (timeless) -/
 
@@ -504,9 +524,10 @@ commit lower bound `WLb`, which the store keeps across the WAL's moves; `RestDB`
 `rmLiveB_of_law`, and back beside the crashed WAL at the crash, `rmLawW_of_live`). -/
 def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
     (WLb : Nat → IProp GF) (n : Nat) (d : DA) : BornPh → IProp GF
-  | .rest => iprop(restCB c eqD (n < 2) (n = 0) (rmLiveB WLb d) L g.γR g.γM d ∗
+  | .rest v => iprop(restCB c eqD (n < 2) (bornWin v n) (rmLiveB WLb d) L g.γR g.γM d ∗
       orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov D D)
-        iprop(∃ f : Nat, monoNatAuthOwn γf 1 f))
+        iprop(∃ f : Nat, monoNatAuthOwn γf 1 f) ∗
+      ∃ w0 : Robust.WalAbs, walBootPin γf w0 ∗ ⌜noRecord w0 → n = 0⌝)
   | .ropen =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -642,7 +663,7 @@ def CodeDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half BornPh.rest)
+  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none))
 
 /-! ### Timelessness of the body -/
 
@@ -690,7 +711,7 @@ instance dataRootCBw_timeless (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
-instance restCB_timeless (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o W : Prop)
+instance restCB_timeless (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop)
     (Rm : w64 → IProp GF) [∀ k, Timeless (Rm k)]
     (L : GooseLocalGS GF) (γR γM : GName) (d : DA) : Timeless (restCB c eqD o W Rm L γR γM d) := by
   haveI := fun j cs j' => Robust.osSpineDur_timeless (hG := ⟨G, Robust.atCtxD L⟩) j cs j'
@@ -727,7 +748,7 @@ instance dataRepB_timeless (c : DataNU) (eqD : backend.Data → backend.Data →
 /-- (β; ledger 42423a0f48c) **The `rest` arm's full form**: `RestDBwP` at the guard `o`, the window's `W`, and the removal law's live
 form, and the payload at `(D, D)` when `d` holds a backend `D` (the floor's authority alone when not). -/
 def bornRestF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (WLb : Nat → IProp GF) (o W : Prop)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (WLb : Nat → IProp GF) (o : Prop) (W : Ino → Option NamesH → Prop)
     (d : DA) : IProp GF :=
   iprop(RestDBwP c img eqD o W (rmLiveB WLb d) L d ∗
     orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov D D)
@@ -824,7 +845,7 @@ theorem dataRootCBw_split (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : O
 
 /-- (β) **`RestDBwP` from its core and the open's handles** (the pins agree: the roots and the snapshot files). -/
 theorem restCB_join (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o W : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF)
     (γR γM : GName) (d : DA) :
     restCB c eqD o W Rm L γR γM d ∗ restHB c img L γR γM ⊢ RestDBwP c img eqD o W Rm L d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -863,7 +884,7 @@ theorem restCB_join (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data
 /-- (β) **`RestDBwP` split into its core and the open's handles**, the pins made (`ImgR.Specs.dataOpen`'s step:
 `RestD` into the store's `rest`). -/
 theorem restCB_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o W : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
     RestDBwP c img eqD o W Rm L d ⊢ |==> ∃ γR γM : GName, restCB c eqD o W Rm L γR γM d ∗ restHB c img L γR γM := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
@@ -872,7 +893,7 @@ theorem restCB_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Dat
   imod dataPin_allocB R with ⟨%γR, #HpR⟩
   imod dataPin_allocB M with ⟨%γM, #HpM⟩
   icases dataRootCBw_split c L R os $$ Hroot with ⟨Hroot, #Hos0, #Hab, #Hsh⟩
-  ihave ⟨Hos, #Himgs⟩ : orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜(u ≠ none → W) ∧ settledLb s.1 s.2 n⌝ ∗
+  ihave ⟨Hos, #Himgs⟩ : orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s.1 u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           snapCallCB L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
@@ -959,14 +980,15 @@ theorem imgPinsB_read (img : GooseLocalGS GF → w64 → backend.Data → IProp 
 /-- (β) **The `rest` arm with the open's handles is its full form** (no later credit: the pins and `restHB`). -/
 theorem bornRest_join (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (n : Nat) (d : DA) :
-    dataHandB c img L γf g ∗ dataBodyB c eqD L γf g WLb n d .rest ⊢ bornRestF c img eqD L γf WLb (n < 2) (n = 0) d := by
+    (n : Nat) (v : Option (Ino × NamesH)) (d : DA) :
+    dataHandB c img L γf g ∗ dataBodyB c eqD L γf g WLb n d (.rest v) ⊢
+      bornRestF c img eqD L γf WLb (n < 2) (bornWin v n) d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
-  iintro ⟨#Hh, Hr, HK⟩
+  iintro ⟨#Hh, Hr, HK, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
-  ihave Hr := restCB_join c img eqD (n < 2) (n = 0) (rmLiveB WLb d) L g.γR g.γM d $$ [Hr]
+  ihave Hr := restCB_join c img eqD (n < 2) (bornWin v n) (rmLiveB WLb d) L g.γR g.γM d $$ [Hr]
   · iframe Hr Hrest
   iunfold bornRestF
   iframe Hr HK
