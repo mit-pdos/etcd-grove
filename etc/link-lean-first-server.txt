@@ -1135,6 +1135,8 @@ etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap member
 # file-extension instance, an `=` term; the server Link imports the WAL Link through `RnNewStorageLinked`)
 etcdserver_bootstrapClusterWithWAL: config_ServerConfig__MemberDir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable fmt_Errorf config_ServerConfig__ShouldDiscover config_ServerConfig__WALDir zap_String zap_Logger__Warn membership_WithMaxLearners membership_NewCluster membership_RaftCluster__Members+Owned membership_ValidateMaxLearnerConfig membership_RaftCluster__SetID
 etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL etcdserver_bootstrapClusterWithWAL
+# (link-holes, 2026-12-12; ledger "restart arms: …") the restart arm alone, over `bootstrapClusterWithWAL` (no `advertiseMatchesCluster`)
+etcdserver_bootstrapCluster+Restart: etcdserver_bootstrapClusterWithWAL
 membership_RaftCluster__ID+O:
 membership_RaftCluster__buildMembershipMetric: types_ID__String_ptr prometheus_GaugeVec__WithLabelValues prometheus_gauge__Set
 membership_RaftCluster__SetID: membership_RaftCluster__buildMembershipMetric
@@ -1173,6 +1175,8 @@ unmarshalWALMetadata: walMetaReadVarint
 zap_Logger__Panic: pool_Pool__Get
 bootstrapNewWAL: marshalWALMetadata membership_RaftCluster__ID+Frac config_ServerConfig__WALDir wal_Create+Srv zap_Logger__Panic zap_Error
 bootstrapStorage: bootstrapNewWAL
+# (link-holes, 2026-12-12) the restart arm alone (no `wal.Create`)
+bootstrapStorage+Restart:
 # (bootstrap restart S1, 2026-11-29) the haveWAL branch's leaves
 buildConfStateFromV3store: schema_NewMembershipBackend schema_membershipBackend__MustReadMembersFromBackend
 newestSnapshotEntry: =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
