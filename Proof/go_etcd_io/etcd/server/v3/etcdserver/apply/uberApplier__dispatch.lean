@@ -125,7 +125,10 @@ set_option hygiene false in
 `v3` (the lease-grant stage): as they were. -/
 local macro "grant_same" : tactic => `(tactic| (
   isplitl [HLt HAn]
-  · ihave HLt := apply.ltHalf_of_parts E T $$ [$HLt $HAn]
+  · ihave HLt := apply.ltHalf_of_parts E T $$ [HLt HAn]
+    · isplitl [HLt]
+      · iexact HLt
+      · iexact HAn
     first
       | rw [apply.grantIds_noV3, apply.revokeIds_noV3]
       | rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk]),

@@ -268,7 +268,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
         (E.lg = false → E.win = none)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.ltHalfK E T ∗ apply.revokeOwn E rq ∗
+      apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗
       apply.applierKVL E Ch c ci a L ∗ L hs ∗
       ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
@@ -277,7 +277,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗
-        apply.ltHalfK E (apply.revokeIds rq v3 o T) ∗
+        apply.ltHalf E (apply.revokeIds rq v3 o T) ∗
         E.RO (apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs)) ∗
         apply.cPost v3 Pre Post (o.logAfter log = log ∧ apply.revokeIds rq v3 o T = T ∧
           apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs) = rs) ∗
@@ -513,8 +513,12 @@ local macro "fin_kvL" : tactic => `(tactic| (
   · iapply apply.revokeAnsR_not_revoke; simp [hk]
   iexists (GoInterface.ok ai), c, oc
   iframe Ha Hs Hkv
-  isplitl [HLt]
-  · rw [apply.revokeIds_nonRevoke _ _ _ _ (by simp [hk])]; iexact HLt
+  isplitl [HLt HAn]
+  · ihave HLt := apply.ltHalf_of_parts E T $$ [HLt HAn]
+    · isplitl [HLt]
+      · iexact HLt
+      · iexact HAn
+    rw [apply.revokeIds_nonRevoke _ _ _ _ (by simp [hk])]; iexact HLt
   isplitl [HRO]
   · rw [apply.revokeRest_nonRevoke _ _ _ _ _ (by simp [hk])]; iexact HRO
   isplitl [HPP]
@@ -586,7 +590,10 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) := by
   intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info ci L hh T cl
-  wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx, Hcl, Hlr⟩
+  wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, HRvE, #HKV, HL, %Hx, Hcl, Hlr⟩
+  -- (#90 keepAliveOnce LT, ledger Session 21) the ghost half for the KV arms, the anchors beside it
+  iunfold apply.ltHalfPre at HLt
+  icases HLt with ⟨HLt, HAn⟩
   imod machineClockLb_min with #Hmclk
   have hwL : ∀ L' : List w64, ¬ apply.claimSkips cl rq v3 → (E.lg = true → L' = T) →
       (∃ oc, apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc ∧ oc ≠ .rejected .auth) →
@@ -731,8 +738,9 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     iexists (GoInterface.ok ai), c, (Outcome.applied log false)
     simp only [apply.Outcome.logAfter]
     iframe Ha Hs Hkv
-    isplitl [HLt]
-    · rw [apply.revokeIds_noV3]; iexact HLt
+    isplitl [HLt HAn]
+    · ihave HLt := apply.ltHalf_of_parts E T $$ [$HLt $HAn]
+      rw [apply.revokeIds_noV3]; iexact HLt
     isplitl [HRO]
     · rw [apply.revokeRest_noV3]; iexact HRO
     isplitl [Hc]
@@ -766,7 +774,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
-          apply.ltHalfK E (apply.revokeIds rq true o T) ∗
+          apply.ltHalf E (apply.revokeIds rq true o T) ∗
           E.RO (apply.revokeRest T rq true o (apply.restAfter rq true rs)) ∗
           apply.cPost true Pre Post (o.logAfter log = log ∧ apply.revokeIds rq true o T = T ∧
             apply.revokeRest T rq true o (apply.restAfter rq true rs) = rs) ∗
@@ -777,7 +785,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
           ⌜true = true → apply.kvOutLCl E.authMode cl hh (auth.authInfoM info) ci rq log o⌝ ∗
           ⌜true = true → E.lg = true → apply.leaseExactL T rq log o⌝ ∗
           apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt Hrv Hcl Hlr]
+    with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt HAn Hrv HRvE Hcl Hlr]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -1017,8 +1025,9 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         iexists (GoInterface.ok ai), c, (Outcome.rejected .notPrimary)
         simp only [apply.Outcome.logAfter]
         iframe Ha Hs Hkv
-        isplitl [HLt]
-        · rw [apply.revokeIds_rejected]; iexact HLt
+        isplitl [HLt HAn]
+        · ihave HLt := apply.ltHalf_of_parts E T $$ [$HLt $HAn]
+          rw [apply.revokeIds_rejected]; iexact HLt
         isplitl [HRO]
         · rw [apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all), apply.revokeRest_rejected]
           iexact HRO
@@ -1075,8 +1084,13 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
           apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
       wp_auto
+      -- (#90 keepAliveOnce LT, ledger Session 22) the pre's anchors and the revocation's evidence (`revokeEv`)
+      ihave HLt := apply.ltHalfPre_of_parts E T $$ [$HLt $HAn]
+      iunfold apply.revokeEv at HRvE
+      rw [if_pos (show dispatchKind rq = .leaseRevoke ∧ true = true from ⟨hk, rfl⟩)]
+      ihave HRvE := HRvE $$ %x %hs
       wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
-        [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
+        [Hmp HL Htt Hrdat HLt HRO HRvE] as %resp %err ⟨Htt, HL, Hpost⟩
       · iframe HL Htt
         iunfold apply.revokePreW
         isplitr
@@ -1084,7 +1098,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         ihave #HcpK := apply.certPreW_mono E c rq log _ _
           (fun oc h => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
             apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
-        iframe HR HcpK Hmp
+        iframe HR HcpK Hmp HRvE
         iunfold apply.revokeRes
         iframe
         iframe #

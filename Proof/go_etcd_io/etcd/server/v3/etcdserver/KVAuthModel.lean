@@ -1905,13 +1905,19 @@ instance srvRevokeEv_persistent (γr : ReadNames) (id : w64) (T : List w64) (i :
     Persistent (srvRevokeEv (GF := GF) γr id T i) := by
   unfold srvRevokeEv; infer_instance
 
-/-- (LT) **The server's instance of `apply.ltLaw`'s grant half**, at the certificate handle of `ltPsi`. -/
+/-- (LT) **The server's instance of `apply.ltLaw`'s grant half**, at the certificate handle of `ltPsi`; the evidence
+given back (persistent; ledger Session 22). -/
 theorem srvLtLaw_grant (γr : ReadNames) (γl : GName) (id ttl : w64) (T D : List w64) (i : Nat)
     (hD : ∀ k, k ∈ D ↔ k ∈ T) :
-    lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ srvGrantTtlEvL γr id ttl T i ⊢ lease.ltCertAt γl (i, id :: D) := by
-  iintro ⟨#Hpin, -, #Hev⟩
+    lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ srvGrantTtlEvL γr id ttl T i ⊢
+      lease.ltCertAt γl (i, id :: D) ∗ srvGrantTtlEvL γr id ttl T i := by
+  iintro ⟨#Hpin, #Hev⟩
+  ihave #Hev' := Hev
+  iunfold srvGrantTtlEvL at Hev'
+  icases Hev' with ⟨-, #Hlt⟩
+  iframe Hev
   ihave #HΨ := srvLtEv_ltPsi γr i (id :: T) (id :: D)
-    (fun k => by simp only [List.mem_cons]; rw [hD k]) $$ Hev
+    (fun k => by simp only [List.mem_cons]; rw [hD k]) $$ Hlt
   iapply lease.ltPsiPin_cert
   iframe Hpin HΨ
 
@@ -1926,6 +1932,30 @@ theorem srvLtLaw_revoke (γr : ReadNames) (γl : GName) (id : w64) (T D : List w
     (fun k => by simp only [List.mem_filter]; rw [hD k]) $$ Hev
   iapply lease.ltPsiPin_cert
   iframe Hpin HΨ
+
+/-- (LT, ledger Session 22) **The environment's lease-map evidence is the server's** (`E.GrantTtlEv`, `E.RevokeEv`): a
+second fix predicate beside `srvLpFix` (which keeps the other fields), proved by `rfl` at the server's literal
+environments. -/
+def srvLtFix (γr : ReadNames) (E : apply.AEnv GF) : Prop :=
+  (E.GrantTtlEv, E.RevokeEv) = (srvGrantTtlEvL γr, srvRevokeEv γr)
+
+open Iris.ProofMode in
+/-- (LT, ledger Sessions 20-22) **A server environment's `ltLaw`** (`backendOptsOk`'s), from the lessor's pin of `ltPsi`. -/
+theorem srvLtFix.ltLaw {γr : ReadNames} {E : apply.AEnv GF} (h : srvLtFix γr E) :
+    lease.ltPsiPin (GF := GF) (mvcc.api.mvccLeases E.γ) (ltPsi γr) ⊢ apply.ltLaw E := by
+  obtain ⟨hg, hr⟩ := Prod.mk.inj h
+  unfold apply.ltLaw
+  rw [hg, hr]
+  iintro #Hpin
+  isplitl []
+  · imodintro
+    iintro %id %ttl %T %D %i #Hev %hD
+    iapply srvLtLaw_grant γr _ id ttl T D i hD
+    iframe Hpin Hev
+  · imodintro
+    iintro %id %T %D %i #Hev %hD
+    iapply srvLtLaw_revoke γr _ id T D i hD
+    iframe Hpin Hev
 
 /-- (LT, ledger Session 12) **A first start's anchor**: at the start index, no lease (`kvFold`'s empty table). -/
 theorem ltPsi_start (γr : ReadNames) : ⊢ ltPsi (GF := GF) γr (uint.nat γr.raft.ai0, []) := by

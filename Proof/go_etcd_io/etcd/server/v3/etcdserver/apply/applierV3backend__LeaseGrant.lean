@@ -279,10 +279,13 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     rw [apply.grantIds_applied rq g log false L Hk Hg, apply.grantIds_applied rq g log false U Hk Hg]
     rw [Hx.1] at Hx1
     obtain rfl := Option.some.inj Hx1
-    ihave HltT := apply.ltHalf_of_own E (L ++ [g.id]) _ _ Hlg
-      ⟨by simp, fun k => by
-        simp only [List.mem_cons, List.mem_append, List.mem_singleton, Hx.2.1 k]; exact or_comm,
-       Nat.le_refl _⟩ $$ [$HltT $Hlto]
+    have hanc : (ans ++ [(j, E.ix, g.id :: x0.2.2)]).getLast? = some (j, E.ix, g.id :: x0.2.2) ∧
+        (∀ k, k ∈ (j, E.ix, g.id :: x0.2.2).2.2 ↔ k ∈ L ++ [g.id]) ∧ (j, E.ix, g.id :: x0.2.2).2.1 ≤ E.ix := by
+      refine ⟨by simp, fun k => ?_, Nat.le_refl _⟩
+      show k ∈ g.id :: x0.2.2 ↔ k ∈ L ++ [g.id]
+      simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false, Hx.2.1 k]; exact or_comm
+    ihave HltT := apply.ltHalf_of_own E (L ++ [g.id]) (ans ++ [(j, E.ix, g.id :: x0.2.2)])
+      (j, E.ix, g.id :: x0.2.2) Hlg hanc $$ [$HltT $Hlto]
     iframe HltT HU HLE
     isplitl [HRO]
     · iexists t

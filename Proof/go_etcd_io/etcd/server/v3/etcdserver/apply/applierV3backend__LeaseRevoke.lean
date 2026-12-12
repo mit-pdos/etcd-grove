@@ -309,8 +309,14 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     imod apply.ltHalfK_update E L L (L.filter (· != id)) $$ HltL HltT with ⟨HltL, HltT⟩
     rw [Hx0.1] at Hx1
     obtain rfl := Option.some.inj Hx1
-    ihave HltT := apply.ltHalf_of_own E (L.filter (· != id)) _ _ Hlgt
-      ⟨by simp, fun k => by simp only [List.mem_filter, Hx0.2.1 k], Nat.le_refl _⟩ $$ [$HltT $Hlto]
+    have hanc : (ans ++ [(j, E.ix, x0.2.2.filter (· != id))]).getLast? = some (j, E.ix, x0.2.2.filter (· != id)) ∧
+        (∀ k, k ∈ (j, E.ix, x0.2.2.filter (· != id)).2.2 ↔ k ∈ L.filter (· != id)) ∧
+        (j, E.ix, x0.2.2.filter (· != id)).2.1 ≤ E.ix := by
+      refine ⟨by simp, fun k => ?_, Nat.le_refl _⟩
+      show k ∈ x0.2.2.filter (· != id) ↔ k ∈ L.filter (· != id)
+      simp only [List.mem_filter, Hx0.2.1 k]
+    ihave HltT := apply.ltHalf_of_own E (L.filter (· != id)) (ans ++ [(j, E.ix, x0.2.2.filter (· != id))])
+      (j, E.ix, x0.2.2.filter (· != id)) Hlgt hanc $$ [$HltT $Hlto]
     icases Hw with ⟨Hw, HWt⟩
     (try wp_auto)
     iapply wp_fupd

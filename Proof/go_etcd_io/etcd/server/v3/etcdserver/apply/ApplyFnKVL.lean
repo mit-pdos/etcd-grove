@@ -80,7 +80,7 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (
           (E.lg = false → E.win = none)⌝ ∗
         ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
         E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-        apply.ltHalfK E T ∗ apply.revokeOwn E rq ∗ L hs ∗
+        apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗ L hs ∗
         ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
         apply.claimHalf E cl ∗ apply.lrOwn E }}
       (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
@@ -88,7 +88,7 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-        apply.ltHalfK E (apply.revokeIdsA rq v3 out T) ∗
+        apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
         E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
           apply.applyFloorOk rq v3 F x.log out⌝ ∗
@@ -128,7 +128,7 @@ abbrev apply.Apply.kvSpecL : Prop :=
           (E.lg = false → E.win = none)⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.ltHalfK E T ∗ apply.revokeOwn E rq ∗ L hs ∗
+      apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗ L hs ∗
       ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
       apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
@@ -140,7 +140,7 @@ abbrev apply.Apply.kvSpecL : Prop :=
       ⌜id' = id⌝ ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-        apply.ltHalfK E (apply.revokeIdsA rq v3 out T) ∗
+        apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
         E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
@@ -172,10 +172,10 @@ theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG :
   isplitr
   · ipureintro; exact Hua
   iintro !> %x %r %rq %skip %v3 %F %Pre %Q %Post %rs %hs %T %cl
-  wp_start_folded as ⟨#Hwr, Hown, Hkv, Hcp, %Hp1, %Hpw, %Hp2, HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx, Hcl, Hlr⟩
+  wp_start_folded as ⟨#Hwr, Hown, Hkv, Hcp, %Hp1, %Hpw, %Hp2, HF, Htt, HFS, HSp, HRO, HLt, Hrv, HRvE, HL, %Hx, Hcl, Hlr⟩
   wp_apply (hUA E Ch p opts x r rq skip v3 F Pre Q Post rs ci L hs T cl)
-      $$ [Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar HQ
-  · iframe # Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
+      $$ [Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HRvE HL Hcl Hlr] as %ar HQ
+  · iframe # Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HRvE HL Hcl Hlr
     isplitr
     · ipureintro; exact Hp1
     isplitr
@@ -189,7 +189,7 @@ theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG :
 theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     apply.Apply.kvSpecL (GF := GF) (hG := hG) := by
   intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot F rs ci L hh T cl
-  wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, #Hcp, %Hprem, %Hwin, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx, Hcl, Hlr⟩
+  wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, #Hcp, %Hprem, %Hwin, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, HRvE, HL, %Hx, Hcl, Hlr⟩
   obtain ⟨Hdec, Hid, Hrq, Hdk⟩ := Hprem
   iunfold apply.uberKVC at Hfor
   icases Hfor with ⟨%p, %Hua, #Htr⟩
@@ -199,13 +199,13 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
   subst this
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
       iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
-        (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalfK E T ∗
-        apply.revokeOwn E rq ∗ L hh ∗ apply.claimHalf E cl ∗ apply.lrOwn E)
+        (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalfPre E T ∗
+        apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗ L hh ∗ apply.claimHalf E cl ∗ apply.lrOwn E)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
         ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-        apply.ltHalfK E (apply.revokeIdsA rq v3 out T) ∗
+        apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
         E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o sk) ∧
           apply.applyFloorOk rq v3 F x.log out⌝ ∗
@@ -214,23 +214,23 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
         ⌜∀ o, out = .dispatched o sk → v3 = true →
           apply.kvOutLCl E.authMode cl hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝)))
-      $$ [HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar %id' ⟨HRD, %Hid', Hout⟩
-  · iframe # HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
+      $$ [HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HRvE HL Hcl Hlr] as %ar %id' ⟨HRD, %Hid', Hout⟩
+  · iframe # HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HRvE HL Hcl Hlr
     isplitr
     · ipureintro; exact ⟨Hdec, Hid⟩
     iexists ⟨go.GoType.PointerType uberApplier.ty, #p⟩
     isplitr
     · ipureintro; rfl
     iintro !> %r %sk
-    wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL, Hcl, Hlr⟩
+    wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HRvE, HL, Hcl, Hlr⟩
     wp_apply Htr $$ %x %r %rq %sk %v3 %F %Pre %Q %Post %rs %hh %T %cl
-        [Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar HQ
-    · iframe # Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
+        [Hown Hkv Htt HFS HSp HRO HLt Hrv HRvE HL Hcl Hlr] as %ar HQ
+    · iframe # Hown Hkv Htt HFS HSp HRO HLt Hrv HRvE HL Hcl Hlr
       ipureintro; exact ⟨⟨Hrq, Hdk⟩, Hwin, Hskt, Hx⟩
     iapply HΦ; iexact HQ
   subst Hid'
   icases Hout with (⟨%sk, ⟨Hcl, Hlr, Htt, Hrt, HFS, Hrv, %x', %out, Hown, Hkv, HPP, HLt, HRO, Hra, %Hst, Htr, Hres, #Hauth, HL, %HXo, %HXe⟩, Hwv⟩ |
-    ⟨%Hnil, HG, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL, Hcl, Hlr⟩)
+    ⟨%Hnil, HG, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HRvE, HL, Hcl, Hlr⟩)
   · ihave ⟨#Hok, Hres⟩ := apply.applyResultIs_resultErrOk rq v3 x.log ar out $$ Hres
     iapply HΦ
     iframe Hcl Hlr Htt Hrt HRD HFS Hrv
@@ -258,6 +258,7 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     · iright; iexact HG
   · obtain ⟨Har, hns⟩ := Hnil
     subst Har
+    ihave HLt := apply.ltHalfPre_ltHalf E T $$ HLt
     ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ x.log _ Pre Q Post $$ Hkv
     iapply HΦ
     rw [apply.claimNext_other (fun h => by simp [apply.authKVKind, apply.isKVKind, h] at Hx)]
