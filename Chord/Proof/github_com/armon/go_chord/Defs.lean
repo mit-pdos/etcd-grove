@@ -23,7 +23,7 @@ noncomputable section
 
 namespace Perennial
 
-open Iris Iris.BI Net
+open Iris Iris.BI Iris.ProofMode Net
 
 namespace github_com.armon.go_chord
 
@@ -42,6 +42,26 @@ instance errOk_persistent (e : GoInterface) : Persistent (errOk (GF := GF) e) :=
 
 theorem errOk_nil : ⊢ errOk (GF := GF) interface.nil := by
   unfold errOk fmt.argOk; itrivial
+
+/-- An error it can format is the argument of a format whose one directive is `%s`
+(`fmt.Errorf("... %s", err)`). -/
+theorem errOk_argsOk_s (F : GoString) (hF : fmt.fmtDirectives F = some [⟨W8 115, false⟩])
+    (e : GoInterface) : errOk (GF := GF) e ⊢ fmt.argsOk fmt.errorfVerbs F [e] := by
+  iintro #He
+  iapply fmt.argsOk_intro hF
+  unfold fmt.argsOkAt fmt.argsOkAt
+  isplitl
+  · cases e with
+    | nil => unfold fmt.argOkAt; itrivial
+    | ok ii =>
+      unfold fmt.argOkAt
+      iright; iright; ileft
+      isplitr
+      · ipureintro
+        refine ⟨by decide, rfl, ?_⟩
+        intro h; exact absurd h (by decide)
+      · iunfold errOk at He; iexact He
+  · itrivial
 
 /-- **Vnode pointers, non-nils (each `ok`) then nils** (persistent). -/
 def vnPrefix (ok : VnodeV → Prop) (ps : List Loc) : IProp GF :=
@@ -87,6 +107,94 @@ theorem nilsuffix_last_nonnull {qs a b : List Loc} {q : Loc} (h : qs = a ++ b)
   rw [hlen, List.getElem?_append_right (by omega)] at hq
   simp only [Nat.add_sub_cancel_left] at hq
   exact List.mem_of_getElem? hq
+
+/-! ### A vnode's successors as `Join` fills them in
+
+`Join` copies the answer `news` of `FindSuccessors` into a vnode's successors, all nil before (it
+has not started), one index at a time: after `j` of them, `succFill news j`. -/
+
+/-- The successors after `j` of `news` are copied in. -/
+def succFill (news : List Loc) (j : Nat) : List Loc :=
+  news.take (Min.min j 8) ++ List.replicate (8 - Min.min j 8) null
+
+theorem succFill_length {news : List Loc} {j : Nat} (h : j ≤ news.length) :
+    (succFill news j).length = 8 := by
+  simp only [succFill, List.length_append, List.length_take, List.length_replicate]; omega
+
+theorem succFill_zero (news : List Loc) : succFill news 0 = List.replicate 8 null := by
+  simp [succFill]
+
+theorem succFill_set {news : List Loc} {j : Nat} {x : Loc} (hj : j < news.length) (h8 : j < 8)
+    (hx : news[j]? = some x) : (succFill news j).set j x = succFill news (j + 1) := by
+  have h1 : Min.min j 8 = j := by omega
+  have h2 : Min.min (j + 1) 8 = j + 1 := by omega
+  have hl : (news.take j).length = j := by simp only [List.length_take]; omega
+  have hr : 8 - j = (8 - (j + 1)) + 1 := by omega
+  simp only [succFill, h1, h2]
+  rw [List.set_append_right _ _ (by omega), hl, Nat.sub_self, hr, List.replicate_succ,
+    List.set_cons_zero, List.take_add_one, hx]
+  simp
+
+theorem succFill_ge {news : List Loc} {j : Nat} (h8 : 8 ≤ j) :
+    succFill news (j + 1) = succFill news j := by
+  have h1 : Min.min (j + 1) 8 = 8 := by omega
+  have h2 : Min.min j 8 = 8 := by omega
+  simp only [succFill, h1, h2]
+
+theorem succFill_mem {news : List Loc} {j : Nat} {x : Loc} (h : x ∈ succFill news j) :
+    x = null ∨ x ∈ news := by
+  simp only [succFill, List.mem_append] at h
+  rcases h with h | h
+  · exact Or.inr (List.mem_of_mem_take h)
+  · exact Or.inl (List.eq_of_mem_replicate h)
+
+theorem succFill_shape {news : List Loc} {j : Nat} (hne : ∀ p ∈ news, p ≠ null) :
+    succShape (succFill news j) := by
+  right
+  refine ⟨news.take (Min.min j 8), List.replicate (8 - Min.min j 8) null, rfl, ?_, ?_⟩
+  · intro p hp; exact hne p (List.mem_of_mem_take hp)
+  · intro p hp; exact List.eq_of_mem_replicate hp
+
+theorem eq_replicate_null {l : List Loc} (hl : l.length = 8) (hn : ∀ p ∈ l, p = null) :
+    l = List.replicate 8 null := by
+  rw [List.eq_replicate_iff]; exact ⟨hl, hn⟩
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [π : NetProtoGS]
+
+/-- `ok` vnode pointers are not nil. -/
+theorem vnodePtrs_nonnull (ok : VnodeV → Prop) (ps : List Loc) :
+    ([∗list] p ∈ ps, vnodePtr (GF := GF) ok p) ⊢ ⌜∀ p ∈ ps, p ≠ null⌝ := by
+  induction ps with
+  | nil => iintro _; ipureintro; simp
+  | cons p ps ih =>
+    iintro ⟨Hp, Hps⟩
+    ihave %H1 := ih $$ Hps
+    unfold vnodePtr
+    icases Hp with ⟨%v, %id, %Hn, -⟩
+    ipureintro
+    intro q hq
+    rcases List.mem_cons.mp hq with rfl | hq
+    · exact Hn
+    · exact H1 q hq
+
+/-- The filled-in successors are nil or `ok`. -/
+theorem succFill_opt (ok : VnodeV → Prop) (news : List Loc) (j : Nat) :
+    □ ([∗list] p ∈ news, vnodePtr (GF := GF) ok p) ⊢
+      [∗list] p ∈ succFill news j, optVnodePtr ok p := by
+  apply BigSepL.bigSepL_intro
+  intro k x hx
+  have hmem := List.mem_of_getElem? hx
+  rcases succFill_mem hmem with h | h
+  · iintro _; unfold optVnodePtr; ileft; ipureintro; exact h
+  · iintro #H
+    unfold optVnodePtr; iright
+    iapply (BigSepL.bigSepL_mem h) $$ H
+
+end laws
 
 end github_com.armon.go_chord
 

@@ -49,7 +49,7 @@ theorem Create.wp_proof
   wp_apply wp_Size
   wp_apply (wp_init ok _ c { cv with hashBits' := W64 20 * W64 8 } t Hoff
       ⟨Hnv, Hns, Hhf, Hdel⟩ (by word) Hown) $$ [Hc «$r0»] as
-    ⟨%lt, %vsl, %lvs, %γs, #Hsh, Hvn, Hvs, %Hlen, #Hlvs, Hγs⟩
+    ⟨%lt, %vsl, %lvs, %γs, #Hsh, #Hc', Hvn, Hvs, %Hlen, #Hlvs, Hγs⟩
   · iframe; iexact Htcp
   ipersist Hvn
   ipersist Hvs
