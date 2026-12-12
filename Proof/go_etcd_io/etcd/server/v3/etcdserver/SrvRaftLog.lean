@@ -1402,13 +1402,12 @@ theorem srv_confAt_simple (γ : ServerRaftNames) (l : List LogEntry) (k : Nat) (
   iapply srv_confAt_simple_ind γ l E hC Hall Hkeep k hk
   iframe Hc Hp Hl H0
 
-/-- (2026-12-04, raft-bootpend session bp9) **The server's views are never boot-pending**: the voters'
-simple membership is the whole bootstrap log's (`bootVoters_ids`, the boot log `srvBootLogOk`
-committed, `srvRLogLb`, of the bootstrap log's length), which `bootPend` is not (`bootPend_not_full`,
-the voters distinct). -/
-theorem srv_notBootPend (γ : ServerRaftNames) (E : CoPset) (hE : ↑srvClusterN ⊆ E) :
+/-- (invariant **I-N**; 2026-12-04, raft-bootpend session bp9; member-start lead 14: split out of `srv_notBootPend`)
+**Raft's bootstrap voters are the server's**, distinct: the boot log `srvBootLogOk` committed (`srvRLogLb`, of the
+bootstrap log's length) adds them in order (`bootVoters_ids`). -/
+theorem srv_bootVoters (γ : ServerRaftNames) (E : CoPset) (hE : ↑srvClusterN ⊆ E) :
     srvRaftLogInv (GF := GF) γ ⊢
-      |={E}=> ⌜∀ a, ¬ bootPend γ.raft.cl a (Membership.simple γ.raft.cfg)⌝ := by
+      |={E}=> ⌜γ.raft.cl.bootVoters = γ.raft.vs ∧ γ.raft.vs.Nodup⌝ := by
   letI := srvStor (GF := GF) γ.raft
   iintro #Hinv
   iunfold srvRaftLogInv at Hinv
@@ -1433,8 +1432,18 @@ theorem srv_notBootPend (γ : ServerRaftNames) (E : CoPset) (hE : ↑srvClusterN
   imod bootVoters_ids γ.raft.cl srvClusterN E γ.raft.vs _ hE Hids (by simp [srvLE, Hpre, Hbl])
     $$ Hc Hlb with %Hv
   imodintro; ipureintro
+  exact ⟨Hv, Hnd⟩
+
+/-- (2026-12-04, raft-bootpend session bp9) **The server's voters' membership is never boot-pending**: it is the whole
+bootstrap log's (`srv_bootVoters`), which `bootPend` is not (`bootPend_not_full`, the voters distinct). -/
+theorem srv_notBootPend (γ : ServerRaftNames) (E : CoPset) (hE : ↑srvClusterN ⊆ E) :
+    srvRaftLogInv (GF := GF) γ ⊢
+      |={E}=> ⌜∀ a, ¬ bootPend γ.raft.cl a (Membership.simple γ.raft.cfg)⌝ := by
+  iintro #Hinv
+  imod srv_bootVoters γ E hE $$ Hinv with %Hv
+  imodintro; ipureintro
   intro a
-  exact bootPend_not_full γ.raft.cl a γ.raft.vs Hv Hnd
+  exact bootPend_not_full γ.raft.cl a γ.raft.vs Hv.1 Hv.2
 
 /-- (2026-10-30, the repair; D3) **No empty `ConfChangeV2` is committed**: raft commits one only at
 a joint configuration (`committed_emptyV2_joint`), which the voters' simple one is not

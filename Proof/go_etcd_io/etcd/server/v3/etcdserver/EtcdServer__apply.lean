@@ -29,6 +29,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClust
 public import Proof.go_etcd_io.raft.v3.FrameH
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvUber
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootApplyCC
 public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
@@ -845,6 +846,9 @@ theorem EtcdServer.apply.wp_proofOn
         -- (2026-10-30, the repair) no `RemoveNode` committed before the entry (static membership)
         ihave #HlbL : iprop(srvRLogLb γr.raft (A ++ ms.take (sint.nat j))) $$ []
         · iapply srvRLogLb_mono γr.raft _ _ (List.prefix_append _ _) $$ HlbJ
+        -- (I-N; member-start lead 14, codex-1's `srvMemIds_cc_inv`) the applied members hold the first voters, and at a
+        -- bootstrap position the entry's change is that voter's, validated: what raft's boot-pending law takes
+        imod srvMemIds_cc_inv γr.raft kv (A ++ ms.take (sint.nat j)) m cm Hdec $$ [$Hrli $HlbJ] with %HccBoot
         -- (T4 of `notes/ttlhttp-plan.md`) with a view, a fresh start (`dvOk`: `pre = []`, `c0 = 0`), and the
         -- members' peer URLs the same before and after the entry (`committed_peerURLs_eq`)
         have hfr : ∀ γn, dv = some γn → γr.raft.pre = [] ∧ γr.kv.c0 = W64 0 := fun γn h => by
@@ -898,7 +902,9 @@ theorem EtcdServer.apply.wp_proofOn
         icases dvView_ccR s ρ.raft kv dv γr.kv.c0 lid (A ++ ms.take (sint.nat j)) (ms.drop (sint.nat j + 1))
           m cm h1 Hdec (fun γn h => by
             obtain ⟨-, -, hpre, hai, -⟩ := hdv.2 γn h
-            refine ⟨Hcb cm Hdec, by rw [hρr]; exact Hlid, ?_, by rw [hρr]; exact Hnr⟩
+            obtain ⟨-, hkc⟩ := hfr γn h
+            refine ⟨Hcb cm Hdec, by rw [hρr]; exact Hlid, ?_, by rw [hρr]; exact Hnr,
+              by rw [hρr]; exact HccBoot.1, by rw [hρr, hkc]; exact HccBoot.2⟩
             · apply withIdx_toLE
               rw [hpre, List.nil_append]
               have := srvIdxOkW_prefix _ _ _ HidxJ (List.prefix_append _ _)
@@ -967,10 +973,10 @@ theorem EtcdServer.apply.wp_proofOn
           (fun _ => ⟨hkbB, hgbB, fun h => hdv.1 h m hmem h1,
             fun γn h => (by
               obtain ⟨-, hrule, -, -, -⟩ := hdv.2 γn h
-              have := Hdvf γn h
+              obtain ⟨hp1, hp2, hp3⟩ := Hdvf γn h
               rw [ccRaftEff_restLeasesWith, hrule, hbkJ]
-              simp only [hρr] at this ⊢
-              exact this),
+              simp only [hρr] at hp1 hp2 hp3 ⊢
+              exact ⟨hp1, hp2, _, hp3, by first | exact hsz20 | (rw [hρr]; exact hsz20) | (rw [← hρr]; exact hsz20)⟩),
             (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide), hbkJ]; exact hmm.1),
             (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide), hbkJ]; exact hmm.2), hmbB⟩))
           $$ [Hcc Hcs Hst Happ Hrtm Hbe HRS Hua Hdvp Hlr Hmr Hrt HplP HthT Hwt HlhB HubB]
@@ -1056,7 +1062,14 @@ theorem EtcdServer.apply.wp_proofOn
         ihave #Hcv1 : epCsAt ρ.raft (A ++ ms.take (sint.nat j) ++ [m]) cs' $$ [Hcsv]
         · iapply epCsAt_voters
           icases Hcsv with (#Hv | %Hf)
-          · iexact Hv
+          · -- (I-N; member-start lead 14) raft's answer reports `m'`, the voters' here (`dvView_ccR`'s; step C moves it
+            -- to the applied members')
+            obtain ⟨γn, hγ⟩ : ∃ γn, dv = some γn := by
+              cases hd : dv with
+              | none => exact absurd h1 (hdv.1 hd m hmem)
+              | some γn => exact ⟨γn, rfl⟩
+            rw [epCsVoters_eq, ← (Hdvf γn hγ).2.2]
+            iexact Hv
           · obtain ⟨hf, rfl⟩ := Hf
             have hA : A ++ ms.take (sint.nat j) ≠ [] := by
               intro hA0

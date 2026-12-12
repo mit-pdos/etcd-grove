@@ -45,9 +45,10 @@ there is none and it stores the applying index `(i, t)` into the consistent inde
 `ciApplying`, which the caller's `Pre` lends; T10 session 10: the caller's wand for it is told the
 validation failed, `ccValidOn rs.bk m = false`, the entry's no-lock model fact). It may change `cc` (`NodeId` on a failed
 validation), but not its `Id`, and hands it to raft read-only. (2026-10-31, the snapshot track's
-S5) `ep.confState` after it is raft's answer, which reports the voters (`epCsVoters`: the cluster's
-membership is the voters' at every committed index, `srv_confAt_simple`), or, if the validation
-fails, as before.
+S5) `ep.confState` after it is raft's answer, which reports the membership after the change (`epCsIs` of `m'`;
+I-N, member-start lead 14, 2026-12-12: until then the voters, `epCsVoters`, false inside the bootstrap batch at a
+restart), or, if the validation fails, as before. With the view, the server's facts raft's boot-pending law takes
+(`srvCCBoot`), and `m'` a simple membership within the backend hooks' bound.
 
 **Scope** (`ccApplyOkM`): an `AddNode` of a member of raft's configuration whose context
 unmarshals to it, not a promotion (the boot entries', `ccAddOk`) or (route B, 2026-11-25) a
@@ -128,7 +129,9 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   -- entry's batch hands the view over; until then, without a view, a static cluster) and the
   -- members' buckets
   (v3 = true → E.BkTie = srvBkTie d ∧ d.γB = γB ∧ dv ≠ none ∧
-    (∀ n, dv = some n → srvCCPre γs.raft.rule ds v (.v1 (membership.ccRaftEff rs.bk m)) k e m') ∧
+    (∀ n, dv = some n → srvCCPre γs.raft.rule ds v (.v1 (membership.ccRaftEff rs.bk m)) k e m' ∧
+      srvCCBoot γs.raft.rule γs.raft.vs ds v k e (membership.ccRaftEff rs.bk m) ∧
+      ∃ W : GSet w64, m' = Membership.simple W ∧ GMap.size W ≤ 2 ^ 20) ∧
     (rs.bk.lookup go!"members").isSome ∧ (rs.bk.lookup go!"members_removed").isSome ∧
     d.P.has mvcc.membersBI) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -167,9 +170,9 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
       ⌜removed = false⌝ ∗ srvLgReader s ∗
       (if v3 then iprop(
         srvUberApplyAddr s ↦ ua ∗
-        (∃ (m' : ConfChangeM) (csl : Loc), ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝ ∗
+        (∃ (mc : ConfChangeM) (csl : Loc), ownConfChange cc DFrac.discard mc ∗ ⌜mc.id = m.id⌝ ∗
           epConfState ep csl ∗
-          (epCsVoters γs csl ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
+          (epCsIs csl m' ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
         E.RO (ccRest true m rs) ∗ (Post ∨ Adv) ∗
         dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true lid m rs.bk prs) k0 A (ccRest true m rs).mem ∗
         apply.bkRT d ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok)
