@@ -39883,5 +39883,5 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   The apply thread's own snapshot records `j` only after the backend committed at `j` (`server.go:2140`; SD floor), which
   is the case with no rename. So the store records `j` in `d.snaps` at `SaveDBFrom`'s return, before the WAL record. A
   durable file that `d` never recorded (a save whose message the crash lost) is never the one renamed.
-- **Evidence:** the etcd fork at the pin (`goose-lean`, 9472867), the lines above.
+- **Evidence:** the etcd fork at the pin `ffcd2bf6` (`etc/goose.py`; the five files are identical to 9472867), the lines above.
 - **Decision:** approved by the coordinator (#92, 2026-12-11, option (2)).
