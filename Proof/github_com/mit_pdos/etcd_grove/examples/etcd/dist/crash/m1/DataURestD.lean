@@ -10,7 +10,8 @@
   backend, closed or open, `tx.go:615-624`, `backend.dbCrash`; what the crash-mode `Open` takes), the snapshot directory raw (`snapCrash.snapDirRawM`) whose **durably
   named** files include the received images `d.snaps`, each up to `eqD` (I-S; the store's `eqD` is K1's
   `dataOfR` equality, ledger 2026-12-11 "D10 Q2"; a file linked but not yet synced, `snap/db.go:60-80`,
-  may be left beside them, an image too: `fileOldG`'s certificate `img`), and the request-id prefix's invariant
+  may be left beside them, an image too: `fileOldG`'s certificate `img`; an index saved whose file is gone at most the
+  stored index, `bornRmD`), and the request-id prefix's invariant
   (`idPfxInv`, decision R1).
 * `RestDR c img L d := RestDU c img L d ∨ RestDB c img L d`: theorem A's `RestD`. The first arm is milestone 1's
   (`DataURest.lean`, a member not born: no received image, every backend a boot stage), unchanged.
@@ -47,6 +48,18 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- **The removal facts of a born data directory's snapshot files** (I-S; ledger 2026-12-12, "`RestDB`'s removal
+facts"): an index saved whose `.snap.db` is gone is at most the stored index of `db`: `ReleaseSnapDBs` removes
+`<k>.snap.db` only at `k <` a snapshot index the durable `db` reached (`snap/snapshotter.go:62`; `server.go:2166`
+before `:2188`, and `:1150` after `OpenSnapshotBackend`'s synced rename, `storage/backend.go:70-76`). Pure: a crash
+keeps it with `d.db`. -/
+def bornRmD [GooseExts] {GF : BundledGFunctors} (d : DA) (k : w64) : IProp GF :=
+  iprop(⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)
+
+instance bornRmD_persistent [GooseExts] {GF : BundledGFunctors} (d : DA) (k : w64) :
+    Persistent (bornRmD (GF := GF) d k) := by
+  unfold bornRmD; infer_instance
+
 /-- **A born member's data directory at rest in generation `L`** (I-B, I-S, I-F; see the module docstring). The WAL is
 outside the data region (the root `c.rw`), so `member` holds only `.touch` and `snap` (`dataLeftNamesU`): the deployment
 sets `DataDir = DataBase/<name>.etcd` and `DedicatedWALDir = WALBase/<name>.etcd/wal`
@@ -60,14 +73,15 @@ def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
         (E : GMap w64 Unit),
       ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i) ∧
-        ∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
-          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ ∗
+        (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+        ∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none⌝ ∗
       osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ bbolt.fileHoldsMDurCI i D ∗ dbCertS c.γ r D ∗
-      snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (fun _ => iprop(True)) M E ∗
+      snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d) M E ∗
       dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 

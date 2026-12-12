@@ -41043,3 +41043,171 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   supplies the premise. Whether `etcdBootCOff_img`'s own type reaches it: checked with the code (closure script, before and
   after), with a fresh `tcb --check` and the `#print axioms etcd_bootonly_robust_m1` diff.
 - **Decision:** pending E (coordinator 2026-12-12: yes in principle, entry committed alone first).
+## 2026-12-12 — `RestDB`'s removal facts: the released `.snap.db` files are below the stored index; `bornFloor`'s invariant (branch `kveq-data/2026-12-11`; D1 (a) finding, coordinator 2026-12-12) — APPROVED in principle by the coordinator, before any edit
+
+- **Spec:** `RestDB` (m1 `DataURestD.lean`), the born data directory at rest (theorem A's `RestD`'s born arm), its raw
+  snapshot directory `snapCrash.snapDirRawM R sd c.γsd (img L) Rm M E` at `Rm := fun _ => True`; and the born store's
+  floor `bornFloor` (m1 `DataBorn.lean`, 1578e8d065), whose invariant this entry names.
+- **Defect:** `snapDirRawM`'s last row is `□ (∀ i, ⌜E !! i ≠ none ∧ M !! i = none⌝ → Rm i)`: an index saved (`E`,
+  `snapSaved c.γsd i`) whose `.snap.db` is gone. At `Rm := True` it says nothing, so the data store's crash law
+  (`dataStoreR_crash.spec`) cannot turn such a record's certificate `SD j` (`srvSnapSd`'s first disjunct,
+  `snapSaved`) into `dbOK j` (`MOk`'s: every durable backend's stored index `≥ j`, or the image kept) at the born
+  arms that hold the directory raw (`dataBodyB`'s `rest`, `ropen`, `ren j`), although Go keeps it true:
+  - a `.snap.db` is removed only by `Snapshotter.ReleaseSnapDBs` (`server/etcdserver/api/snap/snapshotter.go:45-74`,
+    fork pin `8b012706e4ed`), which deletes `<k>.snap.db` only at `k < snap.Metadata.Index` (`:62`); it is called only
+    by `storage.Release` (`server/storage/storage.go:75-82`), at two places:
+    - `EtcdServer.snapshot` (`server/etcdserver/server.go:2145-2190`): `s.KV().Commit()` (`:2166`, the backend's
+      commit, which writes the consistent index, durable: bbolt syncs, `noFsync = false`) before `SaveSnap` (`:2184`)
+      and `Release(snap)` (`:2188`), at `snap`'s index `ep.appliedi`, which `verifyConsistentIndexIsLatest`
+      (`:2180`) checks is at most the consistent index: the durable stored index is `≥` the snapshot index `> k`;
+    - `applySnapshot` (`server.go:1150`), after `OpenSnapshotBackend` renamed `<j>.snap.db` onto `db` and synced the
+      directory (`server/storage/backend.go:70-76`, "Make the rename durable before the backend is opened"): the durable
+      `db` is the image at `j = snapshot index > k`.
+  So at every crash each saved index whose file is gone is at most the stored index of the durable `db`.
+- **New (exact text):** `RestDB`'s raw directory at
+  ```
+  snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L)
+    (fun k => iprop(⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)) M E
+  ```
+  and the same `Rm` in `dataBodyB`'s `ropen` arm; in its `ren j` arm at the old data `Dn` (`d.db`), which the image
+  only raises (`metaIdx Dn ≤ metaIdx Ds`, the arm's conjunct). Pure, so a crash keeps it whenever it keeps `d.db`.
+- **`bornFloor`'s invariant (I-S):** `bornFloor γf Dl Dn` is the backend's durable-index floor `γf` at `f ≤` the stored
+  index of both data of the payload; its lower bounds `monoNatLbOwn γf j` are the records' certificates' second
+  disjunct (`srvSnapSd γd γf`, `realSD`). Invariant **I-S (floor)**: every lower bound of `γf` is at most the stored
+  index of every data a crash can leave. It is raised only at a durable commit (the payload's sync; `server.go:2166`
+  before `:2184`'s record), which `dsKBF`'s step and sync laws carry; at rest (no `γf`, which is per open) the bound is
+  the removal facts above.
+- **Readers, and what each needs (obligations, proved with the code):**
+  1. `restDB_crash` / `restDB_crashR`: `d.db` unchanged, so `Rm` crosses as is (`snapDirRawM_crash` at `Rm`).
+  2. `runB_crash`: produces `RestDB` at `{ d with db := some D' }`; `dataRunB` refutes every removal (`U ∗ □ (∀ k, U -∗ Rm
+     k -∗ False)`), so no index is saved with its file gone and the new `Rm` holds vacuously.
+  3. The born crash law at `rest`/`ropen`/`ren j` (D1 (c)): `SD j`'s `snapSaved` disjunct with `M j = none` gives
+     `j ≤` the stored index, so `dbOK j`.
+  4. `dataOpen` (D1 (b)): reads `RestDB`, unchanged otherwise.
+- **Polarity:** `RestDB` is not in the closure of `etcdBootCOff_img`'s type (ClosureBW at ad9160285b: unreached), and no
+  axiom states it: neutral for theorem A (re-checked with the code: closure, fresh `tcb --check`, M1 axioms). Inside the
+  realization `RestDB` is stronger: its producers (1, 2) establish it; its consumers (3) gain.
+- **Decision:** coordinator 2026-12-12: yes, with this entry committed alone first.
+
+## 2026-12-12 — K1 `DataAbs.born`: the data directory born at `Start`, tied to a saved WAL by `NodeInv` (branch `kveq-data/2026-12-11`; D1 (b) finding, coordinator's route (i) 2026-12-12) — PROPOSED, before any edit
+
+- **Spec:** K1 (`skel/Model/Base.lean` `DataAbs`, `dataAbsCrash`; `skel/Model/Node.lean` `Step`, `NodeInv`, `renamed`;
+  `skel/Model/Recover.lean`), the facade's `DA` and `αd` (`dataAOf`/`dataAOfR`), theorem A's `RestD` arms (`RestDU`
+  m1 `DataURest.lean`, `RestDB` m1 `DataURestD.lean`) and `ImgR.Specs.dataOpen`'s pure premises
+  (`skel/FacadeImage.lean`).
+- **Defect:** `RestD L d = RestDU … d ∨ RestDB … d` (unborn, the first start's directory before `Start`; born, after).
+  `dataOpen` runs at an image (`¬ allBlank (mhist (αw w))`, a `Save` that wrote something) and must open a born store
+  (D1 reads the strict certificate `dbCertS`, `RestDB`'s). Nothing it receives excludes `RestDU`: `RestW` shares no
+  state with `RestDU`, and `MOk`/`IF` allow index-0 data at a saved WAL (IF's `.made` arm says nothing beyond I-B;
+  `RestDU` says only `snaps = ∅`, `metaIdx = 0`). K1 cannot tell the two apart: a boot-window backend and a finished
+  index-0 backend both abstract to `ci = 0`, `kv ≈ kv0` (`kvOfData_bootWin`), and a finished index-0 backend is both a
+  crashed pre-`Start` directory (unborn) and a crashed post-`Start` one before any apply (born). What separates them is
+  whether `Start` ran, which a saved WAL implies.
+- **Go evidence (fork pin `8b012706e4ed`):** `NewServer` builds the backend's last boot data before `Start`:
+  `lease.NewLessor` (`server/etcdserver/server.go:358`), `mvcc.New` (`:380`, `kvstore.go:122-125`'s `ForceCommit`),
+  `auth.NewAuthStore` (`:383`), `restoreAlarms` (`:402`, `alarms.go:112-121`'s `ForceCommit`); `EtcdServer.Start`
+  (`:545`) → `s.start()` (`:546`, `:563`) → `go s.run()` (`:618`) → `s.r.start(rh)` (`:823`) → raft's loop, whose only
+  WAL writes are `r.storage.Save` (`raft.go:276`) and `SaveSnap` (`raft.go:269`), after `raftNode.start` (`raft.go:179`).
+  So the first record-writing `Save` follows `Start`, and every boot writer precedes it. At a restart the directory was
+  born by the run that wrote the WAL; `removeBackendDurably` (`bootstrap.go:89-90`) runs only at an unsaved WAL
+  (`removeBackend`'s `allBlank`).
+- **New (exact text):**
+  - K1 `DataAbs` gains `born : Bool` (after `prov`): the directory passed `Start` (I-F). `DataAbs.empty` at `false`.
+  - `dataAbsCrash`: every case keeps `born` (its third case's literal gets `born := d.born`); `renamed` keeps it.
+  - `Step` gains
+    ```
+    /-- **`Start`** (`server.go:545-546`, after `NewServer`'s boot writers `:358-402`): the directory is born. -/
+    | start (n : Node P) (r : Run P) (hr : n.run = some r) : Step n { n with d := { n.d with born := true } }
+    ```
+    and `saveReady`, `saveSnapOwn`, `saveSnapRecv` gain `(hb : n.d.born = true)` (raft's loop runs only after `Start`,
+    `server.go:823`, `raft.go:179-276`); `bootWalWrite` gains `(hb : n.d.born = true)` (a restart's catch-up writes only
+    over a born directory: its premise `NodeInv.bornW` at the restart's saved WAL, and at an unsaved one the store was
+    removed and re-made); `removeBackend` sets `born := false` (`{ n.d with db := none, pend := none, prov := none,
+    born := false }`: a fresh first start follows).
+  - `NodeInv` gains
+    ```
+    /-- **I-F (born)**: a WAL with a `Save` that wrote something is over a born directory. -/
+    bornW : ¬ allBlank P (hist n.w) → n.d.born = true
+    ```
+  - Facade: `DA.born : Bool` (default `false`), `αd` keeps it; `RestDU`'s pure conjunct gains `d.born = false`,
+    `RestDB`'s and `dataBodyB`'s arms' `d.born = true`; the Start handover (D1 (e)) sets it.
+  - `ImgR.Specs.dataOpen` gains the pure premise `(R.K.αd d).born = true` beside `MOk` (as `WDOk` is threaded: the
+    image's `NodeInv` gives it through `bornW` at `¬ allBlank`, in `imgR_bootImage`'s `hinv`).
+- **Invariant:** **I-F (born)**, `NodeInv.bornW`. Established by the save steps' premise `hb`; preserved by:
+  `start` (sets `true`); `create` (blank WAL); `crash` (`walAbsCrashG` only truncates, so blank stays blank; `born`
+  kept by `dataAbsCrash`); `removeBackend` (premise `allBlank`); `discard` (`w := .none`); `bootWalWrite` (premise
+  `hb`); every other step changes neither `w`'s blankness nor `born`.
+- **How `dataOpen` refutes `RestDU`:** `RestDU`'s `d.born = false` against the premise `(αd d).born = true` (`αd` keeps
+  `born`): `RestD L d ∗ ⌜born⌝ ⊢ RestDB …`.
+- **Readers' obligations (with the code):** K1's `step_inv` for every constructor (the clause above; the existing
+  clauses unchanged, `born` being unread by them); `recover_ok` unchanged (it reads no `born`); the facade's
+  discharge of `hb` at the save steps (the run's member is past `Start`'s handover, (e)) and of `start` at the
+  handover; `dataAbsCrash_keep`/`_ren` (DataCrashR) with `born` kept; m1's unborn store at `born = false` (its steps
+  never set it); the boot-only realization (no `Save`, so `bornW` vacuous).
+- **Polarity on `etcdBootCOff_img`'s type:** `DataAbs`, `Step`, `NodeInv` and `ImgR.Specs.dataOpen` are in its closure
+  (as `DataAbs.prov` was: ClosureProv at d41e37b649). `NodeInv` gains a conjunct: it is a conclusion of the
+  realization's laws (crash, boot) and a premise of `recover_ok`/`dataOpen`'s threading; `dataOpen` gains a premise
+  (weaker field, easier for the realization). Expected: neutral or weakening for theorem A's statement (the field is
+  existentially hidden in the realization `Rf`), to be PROVED per field as for prov (polarity table, ClosureA before
+  and after, fresh `tcb --check`, M1 axioms). Lands after raftcrash's (A) (NodeInv's slices), with WDOk's.
+- **Decision:** proposed; nothing edited until the coordinator and E rule.
+
+## 2026-12-12 — born store rows for the crash law: the saved images' converse row, the floor's lower bound at the open's data, the rename's image certificate (branch `kveq-data/2026-12-11`; requested by D1 (c), kveq-c/2026-12-12; APPROVED by the coordinator 2026-12-12) — before any edit
+
+- **Spec:** `RestDB` (m1 `DataURestD.lean`), `dataRunB` (m1 `DataURunBCrash.lean`), `dataBodyB`'s `ropen`, `ren j`, `run`
+  arms (m1 `DataBorn.lean`, 1578e8d065).
+- **Defect (D1 (c), the born crash law):** the crash law must give `MOk C' (αd dcur) (A ++ A2)` from the WAL's
+  certificates `SD j` (`realSD L c.γsd γf`: `snapSaved c.γsd j ∨ monoNatLbOwn γf j`). (3) `RestDB` ties `d.snaps` into
+  the directory's files (`d.snaps ⊆ M` on `E`) but not back, so a saved index whose file is present cannot be shown in
+  `d.snaps` (`dbOK`'s second disjunct); (4a) at `ropen`/`run` the floor's authority is in the payload (`dsKBF`), so the
+  crash finds it, but nothing ties the floor to the open's own data `D0`, from which `dataOpen` starts it; (4b) at
+  `ren j` the image `Ds`'s certificate is needed for `Img`/`j ≤ ci` of the renamed outcome (`MOk`'s `iBs` row), which
+  `Robust.dataRenRec` had (`□ dataImgG … j Ds`) and `bornRenSrc` dropped.
+- **Go evidence (fork pin `8b012706e4ed`):** (3) a `.snap.db` is named durably only by `SaveDBFrom`
+  (`server/etcdserver/api/snap/db.go:39-98`: written to a temporary, renamed to `<j>.snap.db`, the directory synced),
+  whose return precedes the WAL's record and raft's processing (`api/rafthttp/http.go:279` before `:307`), where the
+  store records the received image (K1's `receiveSnap`); a saved index present on disk is therefore one the directory
+  holds. (4a) `dataOpen` reads the durable `db` before any open: the floor starts at its stored index (no commit has
+  run); every later raise is at a durable commit (`dsKBF`'s sync). (4b) `OpenSnapshotBackend` renames
+  `ss.DBFilePath(j)` (`server/storage/backend.go:66-73`), the file `SaveDBFrom` certified.
+- **New (exact text):**
+  - (3) `RestDB`'s and `dataBodyB`'s `ropen`/`ren j` pure rows gain
+    `∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none`
+    (at `ren j`, the image's entry is out of `M`, so the row reads the other indices); `dataRunB` gains
+    `□ (∀ k : w64, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝)` (removals refuted by `U` in the run, so every
+    saved file is kept).
+  - (4a) `dataBodyB`'s `ropen` and `run` arms gain
+    `□ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0)))`; `dataOpen` mints it,
+    allocating the floor at `metaIdx D` (`d.db = some D`).
+  - (4b) `dataBodyB`'s `ren j` arm gains `∃ k : w64, ⌜uint.nat k = j⌝ ∗ □ img L k Ds`.
+- **Invariants:** (3) I-S (received images: a saved and present `.snap.db` is a received image of the directory);
+  (4a) I-S (floor): `bornFloor`'s (ledger entry above), its lower bound at the open's data; (4b) I-B for received images
+  (`NodeInv.iBs`).
+- **Readers' obligations:** `restDB_crash` (`E` unchanged and `M'` agrees with `M` on `E`, `keepM_of_E`: (3) crosses);
+  `runB_crash` (`snapDirRawM`'s `□ (E k → snapSaved k)` with the new run row gives (3) at `L'`); `dataOpen` (D1 (b))
+  establishes (3) from `RestDB`'s and mints (4a); the code steps into `run` and `ren j` (D1 (d)) carry them.
+- **Polarity:** none of `RestDB`, `dataRunB`, `dataBodyB` is in the closure of `etcdBootCOff_img`'s type (ClosureBW at
+  ad9160285b; re-checked with the code). Inside the realization the rows are stronger: their producers above establish
+  them, the crash law (their consumer) gains.
+- **(5), added 2026-12-12 (D1 (c), approved by the coordinator):** `dataRepB` carries a later credit at top level,
+  `∃ d, dataAbsU γd ½ d ∗ £ 1 ∗ ∃ ph, ghostVar g.γv ½ ph ∗ dataBodyB …`: the crash law opens `DS` (`iinv`) and must strip
+  the `▷` of arms holding non-timeless invariants (`rest`'s and `ren j`'s), and `dataStoreR_crash.spec` gives no credit
+  (`member_crash` has none to spare). `dataOpen` allocates the first; each code step that opens `DS` puts a fresh one
+  back from its wp's credits. No Go behavior is claimed (ghost bookkeeping of the proof).
+- **(5) SUPERSEDED, 2026-12-12 (coordinator's ruling (β)):** dropped. A later credit cannot be minted by a fancy update:
+  `ImgR.Specs.dataOpen` takes none and its caller `imgR_bootImage` (`skel/FacadeImage.lean:662`, `diskI ∗ ProtoP ={E}=∗
+  …`) has none to give, so `dataRepB`'s first `£ 1` has no source without a statement change in `etcdBootCOff_img`'s
+  closure (the facade's boot or crash law). Instead (β), as m1's `dataStoreInvU` (`dataHU`, `dataReg`, `inv dataHN`):
+  the born store's invariant body is timeless and each arm's persistent non-timeless parts (invariants, lower bounds)
+  are handles registered in a persistent registry outside it, so the crash law opens the body without a credit.
+- **Decision:** approved by the coordinator 2026-12-12 (relaying D1 (c)'s request).
+- **(β) as implemented, 2026-12-12 (kveq lead 4):** `DataGB` gains the pins' and registries' names (`γR` roots, `γM`
+  the open's snapshot files, registries `γI` images, `γO` open records, `γK` running backends); `DS` (`dataStoreB`) adds
+  `dataHandB` = `restHB` (osInv, osAboveInv, idPfxInv, and at the pinned roots/files the shared invariant and the files'
+  `□ img`) ∗ `inv dataHNB dataHBB`. The body (`dataBodyB`, no longer taking `img`) is timeless (`dataBodyB_timeless`);
+  each arm's full form before (β) is recovered by `bornRest_join` (no credit) and `bornROpen_revive`/`bornRen_revive`/
+  `bornRun_revive` (one `£ 1` of the arm, at `⊤`). Two narrowings of the arms, no Go claim: the `run` arm fixes
+  `dataRunB`'s removal facts to `snapRmM γrm` (`γrm` in the run handle's key) and its refuter to the counter's half
+  authority at 0 (m1's `dataRestU` precedent; boot-only: no `ReleaseSnapDBs` before `Start`), while its full form
+  `bornRunF` keeps `∃ Rm U`; the `ren j` arm gains a share of the snapshot directory's path (`osPathS … js`, for the lost
+  rename's revival `reviveG`, kveq-c's request). `RestDB`, `dataRunB`, `restDB_crash`, `runB_crash` unchanged.

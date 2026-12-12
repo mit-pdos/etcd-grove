@@ -127,7 +127,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       (bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D)
       iprop(∃ M' : GMap w64 backend.Data, ⌜∀ k, M' !! k = snapCrash.keepM V' js E M k⌝ ∗
         snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-          (fun _ => iprop(True)) M' E)
+          (bornRmD d) M' E)
       hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd] at h3
   imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp Hf [] [Hraw]
@@ -148,7 +148,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     · exact ⟨fun k => hDx x h _, hDx x h _⟩
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
     imod snapCrash.snapDirRawM_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
-        (config.snapDirOf c.dd) c.γsd (img L) (img L') (fun _ => iprop(True)) (fun _ => iprop(True)) M E hJ
+        (config.snapDirOf c.dd) c.γsd (img L) (img L') (bornRmD d) (bornRmD d) M E hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
         $$ Hraw Hsi [] Himg Hk Hr Hdo Hslots with ⟨%D4, %M', %hM', Hraw', Hr⟩
     · iintro !> %j H; iexact H
@@ -172,12 +172,15 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   isplitr
   · ipureintro
     refine ⟨hrd, namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _, namesOf_nil_settled V' hV2 js _,
-      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_⟩
+      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_, ?_⟩
     · rw [memberCrash.namesOf_only_cur]; exact hdbV
     · intro j D'
       intro hj
-      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn j D' hj
+      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn.1 j D' hj
       exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
+    · intro k hE hMk
+      rw [hM' k, keepM_of_E hE] at hMk
+      exact hsn.2 k hE hMk
   iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hdc' Hraw' Hroot
 
 /-- **The born arm of `restTransferD`** (`restTransferD_split`'s `hB`): `restDB_crash` into theorem A's `RestD`. -/
