@@ -189,19 +189,20 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
         RO := by
   iintro ⟨#Hpkg, #Hmpkg, #Hinv, #Hlens⟩
   iunfold revokeClause
-  iintro !> %id %σ₀ %L %rs %q %B %Pre %Q %Y %w %Φ !>
-    ⟨Hmr, ⟨%rd, Hro, #Hdel⟩, #Hrev, Hbk, #Hhook, HBT, HPre, Htr, %Hpure, Hau, Hown, %Hwd, Hrvk, #HK, HRO⟩ HΦ
+  iintro !> %id %σ₀ %L %rs %q %B %Pre %Q %Y %w %a %ans %Φ !>
+    ⟨Hmr, ⟨%rd, Hro, #Hdel⟩, #Hrev, Hbk, #Hhook, HBT, HPre, Htr, %Hpure, Hau, Hown, %Hwd, Hrvk, #HK, HRO, HltO,
+      #Hcrt, %Hia⟩ HΦ
   iunfold revokeLens at Hlens
   icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
   -- ((R-a), 2026-12-08) the clause is the lessor spec's (S) shape: passed through
-  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Y w) $$
-    [Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe]
-  · iframe Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook
-    ipureintro; exact ⟨Hpure, hlp, Hwd⟩
+  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Y w a ans) $$
+    [Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe HltO]
+  · iframe Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook HltO Hcrt
+    ipureintro; exact ⟨Hpure, hlp, Hwd, Hia⟩
   iintro !> %err ⟨Hmr, Hro, Hbk, Hbe, Hcase⟩
   icases Hcase with
-    (⟨%Hnin, ⟨%e, #He, %Herr⟩, HPre, Hown, Hrvk, Hrb⟩ |
-     ⟨%Hok, HY, Hown, Hrvk, Hrb⟩)
+    (⟨%Hnin, ⟨%e, #He, %Herr⟩, HPre, Hown, Hrvk, Hrb, HltO⟩ |
+     ⟨%Hok, HY, Hown, Hrvk, Hrb, HltO⟩)
   · -- not live: nothing changed
     ihave %hD := leaseDels_notLive L σ₀.log id Hnin $$ HK
     iapply HΦ
@@ -219,7 +220,7 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
     · ipureintro; exact ⟨Hnin, hD⟩
     isplitr
     · iexists e; iframe He; ipureintro; exact Herr
-    iframe HPre Hown Hrvk HK
+    iframe HPre Hown Hrvk HK HltO
     iapply Hcl $$ %rs.bk %(fun _ _ => rfl) %(fun h => h) [$Hrb $Hbe]
   · -- live: the keys deleted, the record deleted
     obtain ⟨hid, rfl⟩ := Hok
@@ -232,7 +233,7 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
     iright
     isplitr
     · ipureintro; exact ⟨hid, rfl⟩
-    iframe HY Hown Hrvk
+    iframe HY Hown Hrvk HltO
     isplitr
     · iapply leasesKnown_revoke L σ₀.log id $$ HK
     rw [show restRevoke id rs = { rs with bk := mvcc.rbDel rs.bk mvcc.leaseName (u64Le id).reverse }
@@ -288,8 +289,8 @@ theorem isApplyLessor_of_lessorInv
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
-      HRO, HU, HUf, Heh, #Hrb, Hwg, #HttlA⟩ HΦ
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %a %ans %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
+      HRO, HU, HUf, Heh, #Hrb, Hwg, #HttlA, HltO, #Hcrt, %Hia⟩ HΦ
     -- (#90 S8c, (B′)) the TTL wand at the lessor's cell (`Grant.spec`'s), from the triple's at `mt`
     ihave #HttlW : iprop(□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt' : w64,
         lease.lF go!"minLeaseTTL" lp ↦□ mt' -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt' ttl)))) $$ []
@@ -303,16 +304,17 @@ theorem isApplyLessor_of_lessorInv
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) rs.bk
-      Pre Q Post U w ε τ0) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
+      Pre Q Post U w ε τ0 a ans) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg HltO]
     · iframe; iframe #
-    iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
-      ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
+      try (ipureintro; exact Hia)
+    iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU, HltO⟩ |
+      ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq, HltO⟩⟩)⟩
     · iapply HΦ
       iframe Hrt HBT Heh
       isplitr
       · iapply lessorErrIs_applyErrIs err $$ [$Hpkg $Herr]
       ileft
-      iframe HPre Hown Hrvk Herr HU
+      iframe HPre Hown Hrvk Herr HU HltO
       isplitr
       · ipureintro
         refine ⟨Hne.1, ?_⟩
@@ -350,7 +352,7 @@ theorem isApplyLessor_of_lessorInv
         iintro !> Ht'
         iapply HΦ'; iexact Ht'
       iexists (lease.grantTTL mt ttl)
-      iframe Ht
+      iframe Ht HltO
       isplitr
       · ipureintro
         refine ⟨lease.grantTTL_ge mt ttl, ?_, rfl⟩

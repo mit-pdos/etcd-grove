@@ -40030,3 +40030,15 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `∃ j x, ⌜ans.getLast? = some x⌝ ∗ ltOwn γl (ans ++ [(j, a, id :: x.2.2)])`, `Revoke`'s found arm the same with
     `x.2.2.filter (· != id)`, `Recover`'s `∃ j, ltOwn γl (ans ++ [(j, a, recs.map (·.1))])`. A refused `Grant` and a
     not-found `Revoke` keep `ltOwn γl ans`.
+  - **B8, first step: the apply package's lessor contract** (`apply/Contracts.lean`; proved definitions). `isApplyLessor`'s
+    Grant clause and `revokeClause` take and give the anchors as the lessor's specs do: binders `(a : Nat) (ans : List
+    lease.LtAnc)`, pre `+ ltOwn ∗ □ (cert wand at (a, id :: D) / (a, D.filter (· != id))) ∗ ⌜∀ x, ans.getLast? = some x
+    → x.2.1 < a⌝`, refused/not-found arm `+ ltOwn γl ans`, success arm `+ ∃ j x, ⌜ans.getLast? = some x⌝ ∗ ltOwn γl
+    (ans ++ [(j, a, D')])`. `LessorDerive` passes them through. **Axiom walk** (`tmp/lt2-ax.py`, `tmp/r213-fppath.py`
+    over the ka14 run's `tcb.json`): `isApplyLessor`, `revokeClause` and `leLend` are reached by four axioms,
+    `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`
+    and `etcd_dist.Serve_dist.wp_proof`, each only through `isServerReadM` (`srvReadFieldsAtM`; Serve_dist's via
+    `etcdstart.memberUpL`, NewPeerHandler's via `srvPeerServeOk`), which those specs take in their PRE; `leLend` through
+    `srvKVInvsU` (`srvUberOn` … `backendOptsOk`), also inside `isServerReadM`. No post side, no `srvN`: their rows will
+    read CHANGED (fingerprints), to be reported with the collection diff. The lessor specs, `ltOwn`, `ltCertAt` and
+    `srvLessorEpoch` are reached by no axiom.

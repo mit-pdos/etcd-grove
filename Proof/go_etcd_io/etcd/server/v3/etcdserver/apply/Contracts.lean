@@ -385,7 +385,7 @@ the owner's resource at `w`, the window dropping the lease's items, the end unde
 def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) : IProp GF :=
   iprop(□ (∀ (id : w64) (σ₀ : MvccState) (L : List w64) (rs : RestM) (q : Qp) (B : mvcc.KBReal)
-      (Pre Q Y : IProp GF) (w : Option lease.LWin),
+      (Pre Q Y : IProp GF) (w : Option lease.LWin) (a : Nat) (ans : List lease.LtAnc),
     {{ mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
         lease.lessorRevocable (mvccLeases γ) ∗
@@ -400,7 +400,9 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
         lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
         ⌜lease.winDrops w (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log))
           (fun it => (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)).lookup it = some id)⌝ ∗
-        lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗ RO rs }}
+        lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗ RO rs ∗
+        lease.ltOwn (mvccLeases γ) ans ∗ □ (∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+          lease.ltCertAt (mvccLeases γ) (a, D.filter (· != id))) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝ }}
       (App (Val #(methods le.ty go!"Revoke" le.v)) (Val #id))
     {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
@@ -410,13 +412,14 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
               GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝) ∗ Pre ∗
             lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
             lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗
-            RO rs) ∨
+            RO rs ∗ lease.ltOwn (mvccLeases γ) ans) ∨
          (⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗
             lease.leaseOwnW (mvccLeases γ) (L.filter (· != id)) (mvcc.leaseItemsOf (mvcc.stateAfter
               (revokeLog σ₀.log id))) w ∗
             lease.leaseRevokers (mvccLeases γ) (L.filter (· != id)) ∗
             txn.leasesKnown (L.filter (· != id)) (mvcc.stateAfter (revokeLog σ₀.log id)) ∗
-            RO (restRevoke id rs))) }}))
+            RO (restRevoke id rs) ∗ ∃ (j : Nat) (x : lease.LtAnc), ⌜ans.getLast? = some x⌝ ∗
+              lease.ltOwn (mvccLeases γ) (ans ++ [(j, a, x.2.2.filter (· != id))]))) }}))
 
 /-- **The `lease.Lessor` `le`** as the apply package uses it (trust boundary: `lease` is
 names-only; strict M1, 2026-11-05: over mvcc's API, the store `γ`, the batch lock `Pk B` of the
@@ -445,13 +448,15 @@ server, `srvLpFix`): the new lease's TTL `t` is `lease.grantTTL mt ttl` (`lessor
 pg68 (B′)) And, for a grant that succeeds, the new lease's TTL record at that TTL (`lease.ttlRec`), which the lessor
 keeps with the lease (`lease.lessor.Grant.spec`'s TTL wand, from the cell). (#90 pg89, ledger pg88 T5, coordinator-E
 #84 7617283391) At a real-time bound `τ0` (`lease.reachedBy τ0`, or not positive) the payload names, as
-`lease.lessor.Grant.spec`. -/
+`lease.lessor.Grant.spec`. (#90 keepAliveOnce LT B8, ledger 2026-12-12 Session 15) And the lease-map tie's anchors as
+`lease.lessor.Grant.spec`/`Revoke.spec` (`revokeClause`): `ltOwn` with a certificate at the raft index `a`, given back
+with the new anchor on success. -/
 def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) : IProp GF :=
   iprop(txn.isTxnLessor le (mvccLeases γ) ∗ ∃ li : GoInterfaceOk, ⌜le = GoInterface.ok li⌝ ∗
     □ (∀ (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
         (B : mvcc.KBReal) (rs : RestM) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin)
-        (ε : Nat) (τ0 : Rat),
+        (ε : Nat) (τ0 : Rat) (a : Nat) (ans : List lease.LtAnc),
       -- the grant writes `le.b` through `RO rs` (lean's `lessorBackend` lent part `Ln`, from the
       -- rest resource's lens: `LessorDerive.revokeLens`) beside the backend's tokens
       {{ csContractA (Pk B) f Pre Q Post ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
@@ -461,13 +466,15 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
           lease.epochHalf (mvccLeases γ) ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
           (lease.epochEnded (mvccLeases γ) ε ∨
             □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε τ0)) ∗
-          □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl))) }}
+          □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl))) ∗
+          lease.ltOwn (mvccLeases γ) ans ∗ □ (∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+            lease.ltCertAt (mvccLeases γ) (a, id :: D)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝ }}
         (App (App (Val #(methods li.ty go!"Grant" li.v)) (Val #id)) (Val #ttl))
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗
           lease.epochHalf (mvccLeases γ) ε ∗
           ((⌜err ≠ GoInterface.nil ∧ ¬ grantIdsOk L id ttl⌝ ∗ lease.lessorErrIs err ∗ Pre ∗
               lease.leaseOwnW (mvccLeases γ) L I w ∗ lease.leaseRevokers (mvccLeases γ) L ∗ RO rs ∗
-              lease.leaseEver (mvccLeases γ) U) ∨
+              lease.leaseEver (mvccLeases γ) U ∗ lease.ltOwn (mvccLeases γ) ans) ∨
             (⌜err = GoInterface.nil ∧ grantIdsOk L id ttl⌝ ∗ Post ∗
               lease.leaseOwnW (mvccLeases γ) (L ++ [id]) I w ∗
               lease.leaseRevokers (mvccLeases γ) (L ++ [id]) ∗
@@ -475,7 +482,8 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
               lease.leaseEver (mvccLeases γ) (U ++ [id]) ∗ lease.leaseReqIs (mvccLeases γ) id ttl ∗
               ∃ t : w64, lease.lsF go!"ttl" l ↦□ t ∗
               ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL mt ttl⌝ ∗
-              RO (restGrantT id t rs))) }}) ∗
+              RO (restGrantT id t rs) ∗ ∃ (j : Nat) (x : lease.LtAnc), ⌜ans.getLast? = some x⌝ ∗
+              lease.ltOwn (mvccLeases γ) (ans ++ [(j, a, id :: x.2.2)]))) }}) ∗
     -- `Revoke` (the lease-revoke plan, 2026-10-31; until then vacuous, D14h)
     revokeClause li γ Pk f BT RO ∗
     □ (∀ (id rem : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
