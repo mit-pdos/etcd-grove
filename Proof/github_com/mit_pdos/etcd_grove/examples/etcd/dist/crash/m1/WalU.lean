@@ -10,7 +10,9 @@ design `notes/crash-dev/design.md` §3 "the unborn representation", Task 1's fin
   (`walAreaFreshAK`), its persistent invariants (`walAreaInv`), its crash token, and the WAL's closed representation
   `walRestRep a w`: at `none` no WAL, or a blank one, named or not, **clean** (F1: `Discard`'s rename and `Create`'s
   rename may be lost or kept by a crash, `unsaved.go:114-117`, `wal.go:227-269`); at `made md [] 0` a blank WAL, clean,
-  of metadata `md`. No other state: milestone 1 has no `Save` (I-F), so no torn WAL (area D) either.
+  of metadata `md`; at `made md (c :: H) m` (raftcrash piece 2) a WAL with `Save`s, closed and at rest (`walFilesK`:
+  named, synced to its history's end), which a crash past `StartNode` leaves and `ImgR.Specs.walOpen` opens. No torn
+  WAL (area D): the fresh store never runs on a saved WAL (`walRunRep`'s saved arm is `False`).
 * **Running** (`storeInv`): the invariant `walStoreUN` holds the store's half of `walAbsU γw`, the WAL's representation
   `walRunRep` (the rest one, or after `Create`'s commit the WAL open as `h`, `walHistH h [] true`), the area's crash token,
   and two phase bits: `seen` (half `γs`: `Exist` answered `true`, so a WAL is there, `bootstrap.go:75-89`) and `handed`
@@ -48,7 +50,7 @@ namespace Skel
 namespace WalU
 
 open Iris Iris.BI Iris.ProofMode Fs
-open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash)
+open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsOf walReadsOf_length)
 
 /-! ## Auxiliary names -/
 
@@ -126,20 +128,27 @@ incarnation, history authority and metadata (`walHistLendU` reads them, `bootstr
 abbrev HandV : Type := Option (Nat × GName × List w8)
 
 /-- **The WAL at rest over the area `a`** (I-W, I-F; see the file header): at `none` no WAL or a blank clean one
-(`walRepC`'s first arm); at `made md [] 0` a blank clean WAL of metadata `md`, named durably (`walNamed`: a crash keeps it, `walNamed_crash_keep`; its view named once the pin's `x` is set, `Exist`'s probe); nothing else (no `Save` in
-milestone 1). -/
+(`walRepC`'s first arm); at `made md [] 0` a blank clean WAL of metadata `md`, named durably (`walNamed`: a crash keeps it, `walNamed_crash_keep`; its view named once the pin's `x` is set, `Exist`'s probe); at
+`made md (c :: H) m` (raftcrash piece 2, 2026-12-11: a WAL with `Save`s, what a crash of a member past `StartNode`
+leaves, `wal.go:1521-1533`) `walRepC`'s saved arm without its code-held part `walFilesH` (the lock token and the WAL
+directory's half call permission, which `walAreaFreshAK`'s unlocked token and root call permission hold: the WAL
+directory's call key is the root's, `memberCrash.walDir_callKey`): its closed files `walFilesK` at a history `Hs` the
+abstract one describes (`walReadsOf`), synced to `|Hs|`, so at rest (`walRestRep_rest`). -/
 def walRestRep (a : WalA GF) : WalAbs → IProp GF
   | .none => walRepC a .none
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
         WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)
-  | .made _ (_ :: _) _ => iprop(False)
+  | .made md (c :: H) m =>
+      iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
+        ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
 
 /-- **The running store's representation** (I-W, I-F): the rest one, or, at `made md [] 0`, the WAL open as `h` at
 `Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of
 `dir` (`Exist`'s and `Unsaved`'s updates name it before the call, `wal/Exist.lean`) and whether a WAL is there (`p`:
 `Exist`'s `true` under F3 says so, `bootstrap.go:75-89`); the open arm only once `Create` committed (the handed bit
-`c`). -/
+`c`). A WAL with `Save`s is never the fresh store's (`False`): the fresh path runs only on a WAL with none (`SkelK.armU`,
+`ImgR.bootOnly`'s `RestW`); a saved WAL is opened by `ImgR.Specs.walOpen`. -/
 def walRunRep (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w8)) : WalAbs → IProp GF
   | .none => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗ ⌜(∀ d, o = some d → walNoSaveD d) ∧ o.isSome = p ∧
@@ -162,8 +171,10 @@ instance walRunRep_timeless (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : 
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRunRep] <;> infer_instance
 
 omit sem wal_sem in
-/-- The rest representation is a running one, at some pin, not handed. -/
-theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i p, walRunRep a i p (none : HandV) none w := by
+/-- The rest representation with no `Save` (`hu`: K1's `hist (αw w) = []`, `walOf_hist_nil`) is a running one, at some
+pin, not handed. -/
+theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) (hu : w = .none ∨ ∃ md m, w = .made md [] m) :
+    walRestRep a w ⊢ ∃ i p, walRunRep a i p (none : HandV) none w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRestRep, walRunRep, walRepC]
@@ -178,7 +189,27 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i 
     · ipureintro; exact ⟨hm, rfl⟩
     ileft; isplitr; ipureintro; trivial; iexists d; iframe Hd Hcl Hn
     ipureintro; exact ⟨hd.1, hd.2, fun h => by cases h⟩
-  · simp only [walRestRep, walRunRep]
+  · exfalso
+    rcases hu with h | ⟨md', m', h⟩ <;> cases h
+
+omit sem wal_sem in
+/-- The running representation holds only a state with no `Save`. -/
+theorem walRunRep_unsaved (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w8)) (w : WalAbs) :
+    walRunRep a i p c x w ⊢ ⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ ∗ walRunRep a i p c x w := by
+  rcases w with _ | ⟨md, _ | ⟨c', H⟩, m⟩
+  · iintro H; isplitr
+    · ipureintro; exact .inl rfl
+    · iexact H
+  · simp only [walRunRep]
+    iintro ⟨%hm, Hr⟩
+    obtain ⟨hm0, hp⟩ := hm
+    subst hm0
+    isplitr
+    · ipureintro; exact .inr ⟨md, rfl⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, hp⟩
+    iexact Hr
+  · simp only [walRunRep]
     iintro H; iexfalso; iexact H
 
 /-- The WAL area's pure facts (`walAreaFreshAK`'s): the WAL directory in the area, the root clean, the path covered. -/
@@ -487,7 +518,7 @@ omit sem wal_sem in
 /-- **The store's allocation from the WAL at rest** (C7; I-W, I-F; design §3): the auxiliary names, then `γw` among
 the names encoding them (`ghostVar_alloc_strong`), the store's invariant over the rest representation (seen and handed
 bits clear), and the client's half, the store, its persistent part and its pre-handover token. -/
-theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
+theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) (hu : w = .none ∨ ∃ md m, w = .made md [] m) :
     ⊢ walRestW (GF := GF) ℓ w ={E}=∗
       ∃ γw : GName, walAbsU (GF := GF) γw (1 : Qp).half w ∗ walProbeU ℓ γw ∗ walInvU ℓ γw ∗ preW γw ∗
         walUnlentU γw := by
@@ -500,7 +531,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   icases walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
   icases walAreaFreshAK_rb a ℓ.dir $$ Hak with ⟨%hrb, Hak⟩
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
-  ihave Hrun := walRunRep_of_rest a w $$ Hrep
+  ihave Hrun := walRunRep_of_rest a w hu $$ Hrep
   icases Hrun with ⟨%i, %pr, Hrun⟩
   imod (ghostVar_alloc (GF := GF) (i, pr, walIsMade w, (none : Option (List w8)))) with ⟨%γs, Hs⟩
   imod (ghostVar_alloc (GF := GF) (none : HandV)) with ⟨%γc, Hc⟩
@@ -667,32 +698,83 @@ theorem walAbsCrash_unsaved {w w' : WalAbs} (hw : w = .none ∨ ∃ md, w = .mad
     subst hj'
     rfl
 
-/-- The rest representation holds only a state with no `Save`. -/
-theorem walRestRep_unsaved (a : WalA GF) (w : WalAbs) :
-    walRestRep a w ⊢ ⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ := by
+/-- At rest, a crash changes nothing: `walAbsCrash w w` (and `walAbsCrash_of_rest`: it is the only successor). -/
+theorem walAbsCrash_refl_rest {w : WalAbs} (hr : w.rest) : walAbsCrash w w := by
+  cases w with
+  | none => rfl
+  | made md H m =>
+    simp only [Perennial.EtcdGrove.Robust.WalAbs.rest] at hr
+    exact ⟨m, Nat.le_refl _, by omega, by rw [hr, List.take_length]⟩
+
+/-- The rest representation holds a state at rest (`m = |H|`). -/
+theorem walRestRep_rest (a : WalA GF) (w : WalAbs) :
+    walRestRep a w ⊢ ⌜w.rest⌝ := by
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · iintro -; ipureintro; exact .inl rfl
+  · iintro -; ipureintro; trivial
   · simp only [walRestRep]
     iintro ⟨%hm, -⟩
     subst hm
-    ipureintro; exact .inr ⟨md, rfl⟩
+    ipureintro; rfl
   · simp only [walRestRep]
-    iintro H; iexfalso; iexact H
+    iintro ⟨%i, %σ, %id, %cid, %Hs, -, %hp⟩
+    ipureintro
+    obtain ⟨-, hm, hH⟩ := hp
+    show m = (c :: H).length
+    rw [hH, walReadsOf_length]; exact hm
 
-/-- **The WAL at rest crosses a crash unchanged** (C8's WAL core; I-W: a closed blank WAL, or none, is at rest, so its
-crash image is itself, `walAbsCrash_unsaved`). -/
+/-- **Closed files at rest cross a crash unchanged** (`walFilesK_crash` at the synced mark `|Hs|`, which is the
+history's end: the kept prefix is the whole history, at the new generation's first incarnation `0`). -/
+theorem walFilesK_rest_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (i : Nat)
+    (σ : StorContents) (Hs : WalHist) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walFilesK a id cid i σ Hs false ⊢
+      walFilesK { a with W := W' } id cid 0 σ Hs false := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, HK⟩
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  obtain ⟨hfc, -, hpur⟩ := hf
+  have hfc' : walFilesFactsC id cid σ Hs d := by simpa using hfc
+  obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes⟩ := hfc'
+  subst e
+  icases walFilesK_crash a W' i d (walSrvHist d.H).length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn]
+    with ⟨-, %j, %hj, Hf⟩
+  · iframe Hcs Hd Hsy Hn
+  have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
+  have hjj : j = (walSrvHist d.H).length := by omega
+  subst hjj
+  rw [List.take_length]
+  iapply Hf
+  ipureintro
+  exact ⟨hr, hcl, hmono, hidx⟩
+
+/-- **The WAL at rest crosses a crash unchanged** (C8's WAL core; I-W: the representation is at rest,
+`walRestRep_rest`, so its crash image is itself, `walAbsCrash_of_rest`): with no `Save`, by `walRunRep_crash`; with
+`Save`s, by `walFilesK_rest_crash`. -/
 theorem walRestRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRestRep a w ⊢
       walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w := by
   iintro ⟨Hcs, Hr⟩
-  ihave %hu := walRestRep_unsaved a w $$ Hr
-  ihave Hr := walRunRep_of_rest a w $$ Hr
-  icases Hr with ⟨%i, %p, Hr⟩
-  icases walRunRep_crash L2 a W' i p (none : HandV) none w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
-  · iframe Hcs Hr
-  have e := walAbsCrash_unsaved hu hc
-  subst e
-  iexact Hr'
+  ihave %hr := walRestRep_rest a w $$ Hr
+  have hu : (w = .none ∨ ∃ md m, w = .made md [] m) ∨ ∃ md c H m, w = .made md (c :: H) m := by
+    rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+    · exact .inl (.inl rfl)
+    · exact .inl (.inr ⟨md, m, rfl⟩)
+    · exact .inr ⟨md, c, H, m, rfl⟩
+  rcases hu with hu | ⟨md, c, H, m, rfl⟩
+  · ihave Hr := walRunRep_of_rest a w hu $$ Hr
+    icases Hr with ⟨%i, %p, Hr⟩
+    icases walRunRep_crash L2 a W' i p (none : HandV) none w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
+    · iframe Hcs Hr
+    have e := Perennial.EtcdGrove.Robust.walAbsCrash_of_rest hr hc
+    subst e
+    iexact Hr'
+  · simp only [walRestRep]
+    icases Hr with ⟨%i, %σ, %id, %cid, %Hs, HK, %hp⟩
+    iexists 0, σ, id, cid, Hs
+    isplitl [Hcs HK]
+    · iapply walFilesK_rest_crash L2 a W' id cid i σ Hs
+      iframe Hcs HK
+    · ipureintro; exact hp
 
 end crash
 
@@ -873,7 +955,8 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
       crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
       Fs.osSharedInv (L := atCtx L) Rd -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
-      ∃ w0 w', ⌜walAbsCrash w0 w' ∧ (k = false → w0 = w) ∧ (k = true → ∃ md, w0 = .made md [] 0)⌝ ∗
+      ∃ w0 w', ⌜walAbsCrash w0 w' ∧ (k = false → w0 = w) ∧ (k = true → ∃ md, w0 = .made md [] 0) ∧
+          (w0 = .none ∨ ∃ md, w0 = .made md [] 0)⌝ ∗
         walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ dataIn L L' Q Rd ℓ.dd V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro #Hwi Hpre Hun Hw #Hcr #Hos #Hshd Hrest
@@ -891,6 +974,7 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   · iexfalso; iunfold walUnlentU at Hun; iapply token_exclusive $$ Hun Hk2
   iunfold storeCore at Hb
   icases Hb with ⟨%w0, %i0, %p0, %cc, %x0, Hw0, Hrep, Hct, -, Hhs, %hcc⟩
+  icases walRunRep_unsaved a i0 p0 cc x0 w0 $$ Hrep with ⟨%hu0, Hrep⟩
   ihave %hk : ⌜(k = false → w0 = w) ∧ (k = true → ∃ md, w0 = .made md [] 0)⌝ $$ [Hw Hw0 Hhs]
   · cases k
     · iunfold walKeyU at Hw
@@ -914,7 +998,7 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   imodintro
   iexists w0, w'
   iframe Hr Hin
-  ipureintro; exact ⟨hwc, hk⟩
+  ipureintro; exact ⟨hwc, hk.1, hk.2, hu0⟩
 
 end glue
 

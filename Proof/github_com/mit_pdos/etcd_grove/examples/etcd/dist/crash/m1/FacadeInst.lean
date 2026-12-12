@@ -149,26 +149,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-theorem walRestRep_cons_false (a : WalA GF) (md : Robust.WalMeta) (x : StorContents) (H : List StorContents)
-    (m : Nat) : WalU.walRestRep a (.made md (x :: H) m) ⊢ (False : IProp GF) := .rfl
-
-/-- The WAL at rest is `none` or `made md [] 0` (`walRestRep`: no `Save` in milestone 1, I-F), so K1's WAL has no
-history (`ImgR.bootOnly`'s `RestW`). -/
-theorem walRestW_hist (ℓ : WalU.WalLoc) (cl : Cluster) (w : Robust.WalAbs) :
-    WalU.walRestW (GF := GF) ℓ w ⊢ ⌜Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = []⌝ ∗
-      WalU.walRestW (GF := GF) ℓ w := by
-  iintro H
-  rcases w with _ | ⟨md, _ | ⟨x, H'⟩, m⟩
-  · isplitr
-    · ipureintro; rfl
-    · iexact H
-  · isplitr
-    · ipureintro; rfl
-    · iexact H
-  · iunfold WalU.walRestW at H
-    icases H with ⟨%a, -, Hr⟩
-    iexfalso
-    iapply walRestRep_cons_false $$ Hr
+/-- The WAL at rest with no `Save` (what the fresh store's crash leaves, `walData_crashU`) has no history in K1's
+terms (`ImgR.bootOnly`'s `RestW`). -/
+theorem walRestW_hist (cl : Cluster) {w : Robust.WalAbs} (hu : w = .none ∨ ∃ md, w = .made md [] 0) :
+    Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = [] := by
+  rcases hu with rfl | ⟨md, rfl⟩ <;> rfl
 
 end hist
 
@@ -223,12 +208,11 @@ theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀
   imod walData_crashU (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
       $$ Himg Hwi Hdi Hpw HU Hpd Hpf Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
-  icases walRestW_hist (hG := ⟨G, ⟨fl', lctx, nh', gs', th', cr'⟩⟩) (memberWalLoc (memberNameD d i))
-      (memberClD c d bl).γ.cl w' $$ Hwr with ⟨%hh, Hwr⟩
+  have hh := walRestW_hist (GF := etcdDistGF) (memberClD c d bl).γ.cl h.2.2
   imodintro
   iexists w', d'
   isplitr
-  · ipureintro; exact h
+  · ipureintro; exact ⟨h.1, h.2.1⟩
   isplitl [Hwr]
   · isplitr
     · ipureintro; exact hh
