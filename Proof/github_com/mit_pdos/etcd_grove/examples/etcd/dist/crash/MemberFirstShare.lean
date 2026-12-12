@@ -36,8 +36,9 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 section crash
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 /-- **The machine's fresh areas from its file start resources** (`wp_walAreas`'s body as an update): the
 data directories `Ds` of the machine's start state `st` (`etcdWalAreasInit`), distinct and fitting, give each

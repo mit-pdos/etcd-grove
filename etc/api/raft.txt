@@ -150,6 +150,9 @@ importable Proof.go_etcd_io.raft.v3.PbContent
 # (raft-entsize §2 step 1) owned objects at their wire content: `msgPtsCC`, `entPtsCC`, and the
 # equivalences with today's `msgPtsC` (`msgPtsC_iff_CC`, with `csUfNil`) and `entPts`
 importable Proof.go_etcd_io.raft.v3.PbContentOwn
+# (pbfrac, 2026-12-12, route O) a conf state owned with its hidden fields and size cache (`csOwnP`), what
+# `ConfState.PbModelSize/PbModelAppend.specOwned` take: walpb.Snapshot's owned instance (`pbSnapO`) is over it
+importable Proof.go_etcd_io.raft.v3.PbCsOwn
 # (out_size, 2026-11-12) entry objects at a content of bounded size: `entBytes`/`entSizeOk` (moved
 # from `MsgOut`), `entRZ`, `entsPtsZ`/`entsROz` (the storage contract and `MsgOut` speak of them)
 importable Proof.go_etcd_io.raft.v3.PbSized

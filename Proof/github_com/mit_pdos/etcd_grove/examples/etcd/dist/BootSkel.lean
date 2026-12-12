@@ -42,8 +42,10 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+section clockGen
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
 
 /-- Every machine of a deployment starts with its files as on disk. -/
 theorem machines_fsInit [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment} {σs σc σn : List state} {m : Expr × state}
@@ -99,6 +101,12 @@ def EtcdBootNCBad : Prop :=
       ∀ (i : Nat) (m : Expr × state), (machines d σs σc σn)[i]? = some m →
         Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (iprop(True) : IProp etcdDistGF)
 
+end clockGen
+
+section today
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+
 /-- **`etcd_safe_nocrash` from the machines' boot WPs** (see the file header), by the all-stable bridge
 over `etcdNetExts` (`Net.robust_of_distBootILT`, at no receipt floor): on a well-formed deployment at its addresses (valid and
 distinct by `WellFormed`), on a malformed one at none; each machine's `FsInit` from the statement's
@@ -129,6 +137,14 @@ theorem etcd_safe_nocrash_of_boot (HS : EtcdBootNC) (HB : EtcdBootNCBad) :
       exact HB d Hd σs σc σn Hfips Hbinlog hb
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
+
+end today
+
+section clockGen
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
+
 
 section crash
 
@@ -198,6 +214,15 @@ def EtcdBootCBad : Prop :=
       ∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
         Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (iprop(True) : IProp etcdDistGF)
 
+end crash
+
+end clockGen
+
+section today
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+attribute [local instance] etcdFsSemOk
+
 /-- **`etcd_safe` from the machines' boot WPs** (the crash form of `etcd_safe_nocrash_of_boot`), by
 Perennial's distributed crash adequacy with the thread bound on the execution
 (`goose_dist_mixed_crash_adequacy_below`), restated as `Robust` over `etcdNetExts` with D4b's issue record
@@ -239,7 +264,7 @@ theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.spe
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
-end crash
+end today
 
 end etcd_dist
 end EtcdGrove

@@ -77,8 +77,9 @@ end bridge
 
 section files
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -126,7 +127,7 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
   icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
   icases Robust.compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
-  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExtsC_hasFs.sem_eq
   icases Hdd with ⟨Hoi, Hsh, Hab, Hpath, Hcp, Hnm⟩
   ihave Hdr := dataRows_walA a hext _ (memberDataDir m.name) jd hn $$ [Hoi Hab Hsh Hpath Hcp Hnm]
   · iframe Hoi Hab Hsh Hpath Hcp Hnm
