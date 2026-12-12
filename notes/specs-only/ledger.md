@@ -41185,6 +41185,38 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   authority at 0 (m1's `dataRestU` precedent; boot-only: no `ReleaseSnapDBs` before `Start`), while its full form
   `bornRunF` keeps `∃ Rm U`; the `ren j` arm gains a share of the snapshot directory's path (`osPathS … js`, for the lost
   rename's revival `reviveG`, kveq-c's request). `RestDB`, `dataRunB`, `restDB_crash`, `runB_crash` unchanged.
+## 2026-12-12 — D10's payload keeps the pending data's commit-point certificate without provenance; the `ren j` arm's backend is below `j` (branch `kveq-data/2026-12-11`; kveq-c's issues 6 and 7, D1 (c); APPROVED by the coordinator 2026-12-12) — before any edit
+
+- **Spec:** `dsKB` (`skel/DataStoreKB.lean`, D10's payload, the born store's `KB`) and `dsKBStrict`
+  (`m1/DataBorn.lean`). Neither is in the closure of `etcdBootCOff_img`'s type (both are inside the realization).
+- **Defect:** a crash of the `ropen`/`run` arms with a pending commit lands in `dataAbsCrash`'s second case (`daRest`,
+  `prov = none`). The next generation's `RestDB` then needs `dbCertS c.γ none Dn` for the pending data `Dn`. The
+  payload holds `Dn`'s certificate only at `r = d.prov`, because `dsKB_step` weakens the commit's `dbCert γ none S`
+  (from `dsIC`) by `dbCert_none`. The `none` form is true in Go: every commit writes the raft-term row
+  (`metaRaftTermOf`). Only the payload forgets it.
+- **Change:**
+  - `dsKB γ r confOf Dl Dn` gains the persistent conjunct `⌜Dn ≠ Dl⌝ → dbCert γ none Dn`.
+  - `dsKBStrict c KB r` gains, for each `KB Dl Dn`, `⌜Dn ≠ Dl⌝ → dbCertS c.γ none Dn`.
+  - Producers:
+    - `dsKB_step`: a new pending `S ≠ Dn` takes `dsIC`'s `dbCert none S`; `S = Dn` is vacuous.
+    - `dsKB_sync`: `(Dn, Dn)` is vacuous.
+    - The open's `(D, D)` is vacuous.
+  - Consumers: kveq-c's `ropen`/`run` crash lemmas, which take `□ ∀ Dl Dn, KB Dl Dn -∗ ⌜Dn ≠ Dl⌝ -∗ dbCertS c.γ none Dn`
+    until this lands.
+- **Polarity:** this strengthens the payload inside the realization only. It claims no Go behavior beyond what the
+  commit's `dsIC` already certifies.
+- **Decision:** approved by the coordinator 2026-12-12.
+- **Issue 7 (the `ren j` arm):**
+  - **Spec:** `dataBodyB`'s `.ren j` arm and its full form `bornRenF` (`m1/DataBorn.lean`).
+  - **Defect:** the arms' pure facts do not say that the old backend's stored index is below the snapshot's index `j`.
+    The crash lemma needs this.
+  - **Change:** the pure facts gain `uint.nat (metaIdx Dn) ≤ j`.
+  - **Evidence:** the ren arm is entered past `RecoverSnapshotBackend`'s check (`backend.go:113`;
+    `snapshot.Metadata.Index <= consistentIndex` returns the old backend). Its spec's recovery branch has
+    `uint.Z c < uint.Z md.Index'`, with `c` the old backend's stored index (`KBStep.lean`'s `srvRecIdx`, the caller's
+    `View`). Nothing enters the arm yet (D1 (d)). Its producer takes the fact from that branch.
+  - **Polarity:** this strengthens the arm, inside the realization only.
+
 ## 2026-12-11 — K1: the WAL keep takes raft's restart state at boot (`raftOpen` merged into `walOpen`; branch `raftcrash-real/2026-12-11`; coordinator ruling K1, approved in principle)
 
 - **Spec:** `ImgR.Specs.walOpen` and `ImgR.Specs.raftOpen` (`skel/FacadeImage.lean`), `imgR_bootImage`; the real
