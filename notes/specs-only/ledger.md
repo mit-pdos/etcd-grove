@@ -44463,3 +44463,41 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   take one more resource (allocated where `π'` is); the link's boot part holds more. No statement of theorem A's
   conclusion moves; no axiom or trust-base row moves (all proved).
 - **Decision:** recorded, not a request.
+
+## 2026-12-12 — I-L step 5, the server's lock at `srvLockQ`: the floor per lock generation; the image row cannot live in `Q` (branch `backend-il/2026-12-12`, lead 8) — RECORD (no approvals needed for untrusted changes, the user, 2026-12-12); amends kveq-data `3ea472fa927`'s `srvLockQ`/`lockImg`
+
+- **Spec.** `metaTMR`'s `Q` at the server's batch lock (`CindexBackend.lean`), kveq-data `3ea472fa927`'s proposed
+  `srvLockQ γq ρ γk gx γB P a := monoNatAuthOwn γq 1 a ∗ lockImg … a`, and what `srvLentIC.law` reads of it.
+- **Finding 1 (the image row cannot be kept in `Q`).** `Q a` is moved only by the hook's save (`metaTMR_after_save`'s
+  `hQ`); between two saves the apply thread writes entry `i`'s buckets under the batch lock with `ci = i` in memory only
+  (`LockInsideApply`'s hook sets the in-memory index; the `consistent_index` key is written by `OnPreCommitUnsafe` at the
+  next commit), so the lock's buffered rest and `Key` buckets move while the stored index stays `a`. Any row of `lockImg
+  a` about the lock's buckets (`restRow`, `confRowRow`, mvcc's state) is false after the next writer, and as a fact about
+  the committed prefix alone it duplicates `metaTMR`'s existing row `□ srvCIPair cl a tm` (a committed entry at `a`;
+  `srvRLogLb` of the prefix follows from it and `srvRaftLogInv`, `srvRLogLb_intro`). So `lockImg` is not added.
+- **Finding 2 (the image half needs a commit-point marker; decision for the coordinator).** `kbIcLaw` quantifies over
+  every lock-held state `S` with its inputs (`obsInX`), but a lock-held state after a writer and before the next save
+  (the stored index `a`, the buckets of entries above `a`) is not an image at `metaIdx S`. Go never commits it (the hook
+  saves `ci ≥` every written entry first), but no resource in `obsInX`, `Pk` or an invariant distinguishes it from a
+  post-hook state, so an `IC` with the image half (`dsIC`, `dsICP` strict, `srvICF`'s image arm) is unprovable for the
+  server's backend at any `Q`. Proposed fix (backend API, untrusted, reaches A through `hooksSpecH`/`kbIcLaw`): the hook's
+  post carries a persistent certificate of the state it leaves (`□ Hk st'.S`, from I-L's link at the save,
+  `commit_save_auL`/`il_commitW`: the counter's prefix and `ilRows` give `restImg` of the saved prefix at the view), and
+  the commit point applies the law with it (`kbIcLaw`'s left side gains `Hk S`). The order half (`kbIcLaw_floor`) is
+  unaffected: it reads only `Q`'s authority.
+- **Finding 3 (the floor is per lock generation).** `applySnapshot` never holds the old backend's batch lock (the old
+  backend is closed in a goroutine, a detached timer may hold its lock), so the old lock's `Q` cannot hand `γq`'s
+  authority to the new lock: each open allocates its own `γq` at the stored index it opens at (as `srvKBWF`/`srvICF`
+  already take `B.γq` per generation), and the floor keeps moving at the old lock's saves (`monoNatAuth_hQ`), so the old
+  lock needs no retired arm in `Q` (`srvICF` keeps its `srvRetired` arm for the image half).
+- **New (defs, `SrvLockQ.lean`, I-L).** `srvLockQ γq a := monoNatAuthOwn γq 1 (uint.nat a)` (`kbIcLaw_floor`'s `Q`);
+  `srvLockQ_mono : bootQMono (fun _ => srvLockQ γq)`; `srvLockQ_alloc` (a fresh `γq` at the opened index, with its lower
+  bound for the payload). `srvLentIC.law` should quantify `γq` with `π γB gx` (fresh per open), not fix it.
+- **Owed (this track):** the instantiation at the opens (`bootstrap`'s callers pass `Q := fun _ => srvLockQ γq`, γq
+  allocated at the stored index; `applySnapshot`'s new open at a fresh `γq`) and at the rows reached by A (`InvApplier`'s
+  `E.Pk`, `applySnapshot.specSnapM` row (a), the server's `isBackend`/`srvBeOwn` rows): `Q` from the default to
+  `srvLockQ γq`. The commit-point marker (finding 2) once the coordinator decides.
+- **Polarity.** No statement edited by this entry (defs only). The instantiation will strengthen the server's lock
+  (producers: every open allocates `γq`; every save moves it, already proved generically by `monoNatAuth_hQ`); readers
+  gain the floor. No axiom, no trusted text.
+- **Decision.** Recorded; finding 2 to the coordinator.
