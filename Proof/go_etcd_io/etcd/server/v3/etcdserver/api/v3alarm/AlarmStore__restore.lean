@@ -65,8 +65,9 @@ theorem v3alarm.AlarmStore.restore.wp_proof
   icases Hpl with ⟨#Hrp, Hpo⟩
   wp_auto
   -- `a.be.CreateAlarmBucket()`: the bucket present, the part idle
-  wp_apply (hCAB abl γB P W Pk be qo S r hS hRB hhas) $$ [$Hspkg $Hbb $HB $Ho $Hwb1 $Hrb]
+  wp_apply (hCAB abl γB P W Pk be qo S r (fun _ => iprop(True)) hS hRB hhas) $$ [$Hspkg $Hbb $HB $Ho $Hwb1 $Hrb]
     as ⟨Ho, Hrb⟩
+  · iapply backend.rbUpdS_true
   rw [Hr]
   -- the alarm bucket's idle part apart from the rest
   have hsplit : ∀ n, S n ↔ (n = go!"alarm" ∨ (S n ∧ n ≠ go!"alarm")) := by

@@ -290,9 +290,12 @@ local macro "succ_tail" : tactic => `(tactic| (
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem Hmbt)
-      $$ [Hp Hu Hw Ht Hb Hmm] as ⟨Hpo, Ht, Hb, Hmm⟩
-    · iframe #; iframe
+    ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rs.bk
+      (apply.bkPut rs.bk go!"members" (apply.memberKey (membership.ccMemberAt m).id)
+        (apply.memberEnc (membership.ccMemberAt m)))
+    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (fun _ => iprop(True)) (Or.inl (Or.inl rfl)) Hmem Hmbt)
+      $$ [Hp Hu Hw Ht Hb Hmm HU0] as ⟨Hpo, Ht, Hb, Hmm⟩
+    · iframe HU0; iframe #; iframe
       isplitr
       · ipureintro; exact Hlgmnn
       isplitr
