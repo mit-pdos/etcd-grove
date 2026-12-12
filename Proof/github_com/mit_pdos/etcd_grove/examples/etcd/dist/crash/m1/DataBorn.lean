@@ -152,6 +152,10 @@ def dsKBStrict (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r
   iprop(□ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn ∗
     (⌜Dn ≠ Dl⌝ → dbCertS c.γ none Dn)))
 
+instance dsKBStrict_persistent (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
+    Persistent (dsKBStrict (GF := GF) c KB r) := by
+  unfold dsKBStrict; infer_instance
+
 /-- The strict payload's law at the provenance `r` (`dataRunB`'s row). -/
 theorem dsKBStrict_r (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
     dsKBStrict c KB r ⊢ □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn) := by
@@ -200,10 +204,6 @@ instance dsKB_timeless (c : DataNU) (r : Option Nat) (Dl Dn : backend.Data) :
 instance dsKBF_timeless (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : backend.Data) :
     Timeless (dsKBF (GF := GF) c γf r Dl Dn) := by
   unfold dsKBF; infer_instance
-
-instance dsKBStrict_persistent (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
-    Persistent (dsKBStrict (GF := GF) c KB r) := by
-  unfold dsKBStrict; infer_instance
 
 instance dsKBStrict_timeless (c : DataNU) (γf : GName) (r : Option Nat) :
     Timeless (dsKBStrict (GF := GF) c (dsKBF c γf r) r) := by
