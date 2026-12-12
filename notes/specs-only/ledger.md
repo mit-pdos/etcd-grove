@@ -43001,9 +43001,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     (`walPendDrop Hs = none`) the update appends nothing and the store stays closed.
   - dropped → open: at the handle step (a ghost update after `RecordSnapshotDrop` returns, its sync in hand): the store
     opened, `walFilesK … true` and the code's files part given to `walHandleStepK.law_holds`, the open arm put back at
-    `walHistH h (walRestartHist Hs) true`, `m0 = |walRestartHist Hs|` (the returned sync), `w` unchanged (the
-    synced mark only raises what a crash may keep; `w`'s mark is `walAbsOfHist`'s at `m0`, which the step recomputes:
-    `|walNz (walRestartHist Hs)|`, both halves moved), the pin set to `(i, some (i, h.γh, h.md))` with both halves.
+    `walHistH h (walRestartHist Hs) true` with `m0 = |Hs|` (`walSyncedLb` at `|Hs|`, which the dropped files hold;
+    `walOkFrom |Hs| (walRestartHist Hs)` from the prefix facts below), so `w = walAbsOfHist md (walRestartHist Hs) |Hs|`
+    is the dropped arm's `w`, **unchanged** (no `walAbsU` update at this step); the pin set to
+    `(i, some (i, h.γh, h.md))` with both halves. (Fix of the first wording, same day, before any use.)
 - **Crash from `dropped`:** the crash takes `storeCoreR` only (no code half): `walFilesK_crash` (generic in the disk
   state) keeps a prefix `j` of the history `Hs' = walRestartHist Hs = Hs ++ [.drop _]` with `|Hs| ≤ j ≤ |Hs| + 1`
   and gives `walFilesK … 0 σ' (Hs'.take j) false`, i.e. `walRestRep` recomputed at the prefix, fully synced.
