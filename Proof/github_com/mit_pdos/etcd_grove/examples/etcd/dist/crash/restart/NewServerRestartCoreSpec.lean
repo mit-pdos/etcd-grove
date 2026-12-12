@@ -235,16 +235,18 @@ abbrev NewServer.specRCore : Prop :=
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
-          (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF),
+          (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             mvcc.api.mvccLeases E.γ = γl ∧
-            γrn.wal.h = h⌝ ∗
+            γrn.wal.h = h ∧
+            -- (k0, ledger `c365634be0`, I-R) the recovered members: the boot prefix applied at the image's index
+            k0 = min (uint.nat γA.m0.1) γ.boot.length⌝ ∗
           -- raft's restart's extra output, the stop's WAL token, and what the facts law left
           K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part at the crash-aware start mode, the loop's WAL share in keep mode
-          srvBuiltRCL (some K.mode) (.on γa) srv γA ci TM E ρ ρ.rd
+          srvBuiltRCL (some K.mode) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv)) ∗

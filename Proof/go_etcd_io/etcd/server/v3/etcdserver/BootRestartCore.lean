@@ -306,6 +306,8 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
       ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map apply.MemberM.peerURLs =
         some (dir f))
     {U : w64 → Option (List GoString)} (hU : ∀ k us, U k = some us → us = dir k)
+    -- (k0, ledger 2026-12-12, (a′)) the restart's URL map the boot members' (`bootOkR`'s `HclBe` at it)
+    (hUb : U = membership.memUrls (memBoot γ.boot))
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
@@ -343,7 +345,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     iframe Hrcu
     ipureintro
     exact hU
-  ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hM hps hid
+  ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hUb hM hps hid
     hrm hcs hD hi Lk Ir $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hck Hdirs]
   · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hck Hdirs; iframe #
     iunfold bootClusterDoneR

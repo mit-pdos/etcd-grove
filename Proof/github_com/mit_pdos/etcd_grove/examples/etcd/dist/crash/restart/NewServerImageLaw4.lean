@@ -285,7 +285,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   -- the post: the error arm as is; on success, `builtI`'s `.image` row (`R.BuiltR` by `builtR.law`)
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %HE, HQo, Hwst, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %k0, %HE, HQo, Hwst, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -301,9 +301,9 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   simp only [Robust.MemberDiskI.built, builtI]
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
   iunfold builtRF
-  iexists (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)), γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h
+  iexists (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)), γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
   isplitr
-  · ipureintro; exact ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2⟩
+  · ipureintro; exact ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1⟩
   iframe Hauth
   iframe
 
