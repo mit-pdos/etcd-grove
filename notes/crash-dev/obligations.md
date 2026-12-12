@@ -170,11 +170,12 @@ D10-D11 (I-L) and G3.
 4. C2-C5, D2-D5, then G1 and G2.
 
 **Milestone 2 (theorem A, received snapshots included):** B2-B6 for real; C9-C12, D9-D14 (D14: SaveDBFrom, Release, the
-live install; D10's crash law with received images, a rename in flight and the live install); E3, E5, E7, E8; G3; check
+live install, with `renStartPre`'s I-N side; D10's crash law with received images, a rename in flight and the live install); E3, E5, E7, E8; G3; check
 G4's composition with the new keep; first fix risk 1. (E, #92, 2026-12-11, option (a): received snapshots are reachable in
 theorem A's runs, risk 7; until then milestone 2 was "without install" and D14 milestone 3.)
 
-**Milestone 3:** the I-N side of `renStartPre` (if not needed by D13/D14 at milestone 2).
+**Milestone 3:** nothing of D9-D14 (2026-12-11: the I-N side of `renStartPre`, the received `j` above every backend held
+by raft's `restore`, moved to milestone 2: the live install needs it, coordinator).
 
 ## Risky rows
 
