@@ -83,7 +83,8 @@ noncomputable instance BornPh.countable : Pos.Countable BornPh :=
 view `γv` (a `BornPh`, halves: the body's and code's, so a code step knows the body's sub-state), and (β, ledger
 dcfe8e551e) the handles' names: the pins of the machine's roots `γR` and of the snapshot files at the open `γM` (their
 handles in `restHB`), and the registries of the image certificates `γI`, the crash-mode opens' records `γO` and the
-running backends' handles `γK` (`dataHBB`). -/
+running backends' handles `γK` (`dataHBB`), and (G5 shape (B), ledger 3c2c6399c1c, step 2) the boot pin's ghost
+variable `γB` (`walBootPin`, `skel/WalBootPin.lean`: the at-rest WAL `dataOpen` found). -/
 structure DataGB where
   γt : GName
   γv : GName
@@ -92,12 +93,16 @@ structure DataGB where
   γI : GName
   γO : GName
   γK : GName
+  γB : GName
 
-/-- The names' code (a natural number, injective). -/
-def DataGB.code (g : DataGB) : Nat := (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK]).toNat
+/-- The names' code (a natural number, injective), `γB` first (`gnPair`), so that a `γf` carrying the names carries the
+boot pin's name in `walBootPin`'s form. -/
+def DataGB.code (g : DataGB) : Nat :=
+  gnPair g.γB (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK]).toNat
 
 theorem DataGB.code_inj {g g' : DataGB} (h : g.code = g'.code) : g = g' := by
-  have h' := Pos.encode_inj (Pos.Pos_toNat_inj h)
+  obtain ⟨hB, hl⟩ := gnPair_inj h
+  have h' := Pos.encode_inj (Pos.Pos_toNat_inj hl)
   cases g; cases g'; simp_all
 
 /-- **`γf` carries the born generation's names `g`** (as `gnAt` for `DataGU` at `γd`). -/
