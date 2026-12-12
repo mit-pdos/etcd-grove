@@ -44501,3 +44501,29 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   (producers: every open allocates `γq`; every save moves it, already proved generically by `monoNatAuth_hQ`); readers
   gain the floor. No axiom, no trusted text.
 - **Decision.** Recorded; finding 2 to the coordinator.
+
+## 2026-12-12 — I-L step 5, the hook's certificate: `hooksSpec`/`hooksSpecH`/`kbIcLaw` take `Hk`, the commit point applies the law with the hook's `□ Hk S` (branch `backend-il/2026-12-12`, lead 9) — RECORD (no approvals needed for untrusted changes, the user, 2026-12-12; the coordinator's decisions 1-3 on lead 8's findings, 2026-12-12)
+
+- **Spec.** The backend's hooks' contract and the client's certificate law (`InvBackend.lean`): `hooksSpec`,
+  `hooksSpecH`, `hooksReq`, `hooksReqD`, `commitReq`, `commitReqD`, `hooksOk`, `saveSpec`/`saveReq` (`InvHooks.lean`),
+  `kbIcLaw`, `kbIcLawR`, `kbIcM`, `certK`/`certKR`, `cmtCert`/`cmtCertR`, `cmtInvKc(H)`, `cmtInvM(H)`, `isBackendXH`,
+  `isBackendS`, and the specs that name them (`batchTx.commit`, `batchTxBuffered.unsafeCommit`/`commit`/`Commit`/
+  `CommitAndStop`, `backend.ForceCommit`/`Close`, `newBackend`/`New`'s `openPre`).
+- **Defect (lead 8's finding 2).** `kbIcLaw` is a law over every lock-held `S` with its inputs (`obsInX`); a state after
+  a writer and before the next save is not an image at `metaIdx S`, and nothing in the inputs tells it from a post-hook
+  state, so the server cannot prove an image certificate.
+- **Change (decision 2, "commit at the lock", v6.1).** A hook certificate `Hk : Data → IProp` (default `fun _ => True`,
+  the trailing argument): the hook's post gains `□ Hk st'.S` (a nil hook: `□ ∀ S, Hk S`); the law's left side gains
+  `□ Hk S`: `kbIcLaw γ P W Pk KB IC Hk := □ ∀ Dl Dn S X, KB Dl Dn -∗ obsInX γ P W Pk S X -∗ □ Hk S -∗ |={…}=> KB Dl Dn
+  ∗ obsInX … ∗ □ IC Dn S`. `unsafeCommit` keeps the hook's `□ Hk st'.S` to its commit point (`certKR`'s left arm
+  carries it). `isBackend` binds `Hk` beside `Pkh Sv` (the hooks' contract and the commit invariant at one `Hk`);
+  `isBackendS` names it (the trailing argument), as it names `Pkh Sv` for a request. The opener's `openPre` takes
+  `Hk : BNames → Data → IProp` (default `True`): `hooksOk … Hk` and `kbIcM … Hk` at the same family.
+- **Polarity.** At the default `Hk := True` every statement is the old one up to `□ True` (a law with one more
+  trivial premise; a hook post with one more trivial conjunct): no strengthening. At a server `Hk` (item 2), the
+  hook's contract claims more (its producer, `saveSpec`'s proof in `CindexBackend`, owes the certificate, from
+  `commit_save_auL`/`il_commitW`), and the law claims less (it may assume the certificate): the server's image `IC`
+  becomes provable. The closure of `etcdBootCOff_img` moves (these definitions are reached); no axiom, no trusted text.
+- **Decisions 1 and 3.** `Q = srvLockQ γq` (the floor only, no `lockImg`); one `γq` per lock generation, allocated at
+  each open, no retired arm (lead 8's `SrvLockQ.lean`).
+- **Decision.** Recorded; implementing.
