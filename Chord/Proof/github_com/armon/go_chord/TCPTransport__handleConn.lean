@@ -125,7 +125,9 @@ theorem TCPTransport.handleConn.wp_proof
   ihave #Hout' : isTCPOut ok t $$ [Hout]
   · iexact Hout
   iunfold isTCPOut at Hout'
-  icases Hout' with ⟨%sock, %tmo, %mi, -, -, -, #Hshut, -, -, %Hsmall⟩
+  icases Hout' with ⟨%sock, %tmo, %mi, -, -, -, #Hshut, -, #Hnet, %Hsmall⟩
+  ihave %Hfew := chordNet_few ok $$ Hnet
+  obtain ⟨Lok, hLlen, hLok⟩ := Hfew
   ihave #Hin' : isTCPIn ok t $$ [Hin]
   · iexact Hin
   iunfold isTCPIn at Hin'
@@ -306,9 +308,120 @@ theorem TCPTransport.handleConn.wp_proof
       iframe
       isplit <;> ipureintro <;> simp [repFor]
     | list h =>
-      -- `tcpListReq`: blocked on hub request H4 (`tcpLockP` bounds no count of registered vnodes,
-      -- which `putVnodes`' `2^62` premise needs)
-      sorry
+      ihave Hd : decAt d (lp h ++ []) $$ [Hd]
+      · simp only [Req.args, List.append_nil]; iexact Hd
+      simp only [Req.tag]
+      (try wp_auto)
+      wp_apply wp_getString d h [] (by have := frameMax_lt; simp [encReq, lp] at hql ⊢; omega)
+        $$ [Hd] as Hd
+      · iframe Hd
+      (try wp_auto)
+      wp_apply +noauto wp_done d [] $$ [Hd] as Hd
+      · iframe Hd
+      wp_auto_lc 2
+      imod threadPool.borrow_lc tcpPoolN γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hlc1 $Hpool $Htok]
+        with ⟨Hown, Hloan⟩
+      wp_apply (sync.RWMutex.wp_RLock_of wp_RLock _ _) $$ [$Hown] as ⟨Hrl, HP⟩
+      imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HP with HP
+      iunfold tcpLockP at HP
+      icases HP with ⟨%mv, %iv, Hm, Hh, #He, %Hkeys⟩
+      (try wp_auto)
+      wp_apply (wp_map_len_lt (K := GoString) (V := Loc) lm mv _) $$ [Hm] as ⟨Hm, %Hsz⟩
+      · iexact Hm
+      wp_apply (wp_slice_make3 (V := Loc) (W64 0) (W64 (GMap.size mv)) (by word)) as %sl0 ⟨Hsl0, Hcap0, -⟩
+      ihave Hcap0 := ownSliceCapZero_ownSliceCap $$ Hcap0
+      (try wp_auto)
+      wp_func_lits
+      wp_bind (App (App (Val (map.forRange _ _)) _) _)
+      iapply (wp_map_for_range (K := GoString) (V := Loc) (fun _ (i : Int) => iprop(
+          ∃ (rs : GoSlice) (ps : List Loc), res_ptr ↦ rs ∗ rs ↦* ps ∗ ownSliceCap Loc rs (DFrac.own 1) ∗
+            (∃ x : Loc, v_ptr ↦ x) ∗ ⌜(ps.length : Int) = i⌝ ∗ [∗list] p ∈ ps, vnodePtr ok p))
+          _ _ _ lm mv _) $$ Hm
+      iintro %keys %Hkeys
+      obtain ⟨hkm, hklen, hknd⟩ := Hkeys
+      have hfew : GMap.size mv ≤ Lok.length := by
+        rw [← hklen]
+        exact keys_few ok keys Lok hknd (fun k hk => Hkeys k ((hkm k).1 hk)) hLok
+      isplitl [res Hsl0 Hcap0 v]
+      · iexists sl0, []
+        iframe res Hcap0
+        isplitl [Hsl0]
+        · simp only [List.replicate_zero]; iexact Hsl0
+        isplitl [v]
+        · iexists _; iexact v
+        isplitl
+        · ipureintro; rfl
+        iapply BigSepL.bigSepL_nil.2; iempintro
+      isplitr
+      · iintro !> %i %key %rpc %hk ⟨%rs, %ps, res, Hrs, Hrc, ⟨%x, v⟩, %hpl, #Hps⟩
+        ihave #Hrpc := (BigSepM.bigSepM_lookup (Φ := fun _ rpc => rpcEntry (GF := GF) (isVnodeCore ok) rpc)
+          hk.2) $$ He
+        iunfold rpcEntry at Hrpc
+        icases Hrpc with ⟨%lv, #Hrpc, #Hlv⟩
+        ihave #Hlv' : (∃ r : Loc, (∃ γ : GName, vnLocalG ok r lv γ) ∗ isRingShared ok r : IProp GF) $$ []
+        · unfold isVnodeCore vnLocal; iexact Hlv
+        icases Hlv' with ⟨%r, ⟨%γ, #Hloc⟩, -⟩
+        iunfold vnLocalG at Hloc
+        icases Hloc with ⟨#Hvp, -, -⟩
+        iStructNamed Hrpc
+        (try wp_auto)
+        wp_apply wp_slice_literal (V := Loc) [lv.[localVnode, go!"Vnode"]]
+        isplitr
+        · ipureintro; rfl
+        iintro %lsl ⟨Hlsl, -⟩
+        wp_apply (wp_slice_append (V := Loc) rs ps _ [lv.[localVnode, go!"Vnode"]] (DFrac.own 1))
+          $$ [Hrs Hrc Hlsl] as %rs' ⟨Hrs, Hrc, -⟩
+        · iframe Hrs Hrc Hlsl
+        (try wp_auto)
+        iunfold forMapPostcondition
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iexists rs', ps ++ [lv.[localVnode, go!"Vnode"]]
+        iframe
+        isplitl
+        · ipureintro; simp [hpl]
+        iapply BigSepL.bigSepL_snoc.2
+        iframe Hps Hvp
+      iintro ⟨%rs, %ps, res, Hrs, Hrc, -, %hpl, #Hps⟩ Hm
+      (try wp_auto)
+      wp_apply +noauto (sync.RWMutex.wp_RUnlock_of wp_RUnlock _ _) $$ [Hrl Hh Hm] as Hown
+      · iframe Hrl
+        inext
+        iunfold tcpLockP
+        iexists mv, iv
+        iframe Hh Hm He; ipureintro; exact Hkeys
+      iapply fupd_wp
+      imod threadPool.giveBack tcpPoolN γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan Hown]
+        with Htok
+      · iframe Hpool Hloan Hown
+      imodintro
+      (try wp_auto)
+      wp_apply wp_trimSlice rs ps (DFrac.own 1) $$ [Hrs] as %tsl ⟨%k', Htsl, -⟩
+      · iframe Hrs
+      ihave #Htk := bigSepL_take_of _ ps k' $$ Hps
+      icases ptrs_is ok (ps.take k') $$ Htk with ⟨%vs, #Hvs, %hvs⟩
+      have hv := encVnodes_small ok Hsmall vs (fun o h => someOk_optOk (hvs.1 o h))
+      have hl : vs.length ≤ 2 ^ 32 := by
+        rw [hvs.2]; simp only [List.length_take]; omega
+      have hm : vs.length * vnMax ≤ 2 ^ 32 * vnMax := Nat.mul_le_mul_right _ hl
+      wp_apply wp_putVnodes slice.nil [] tsl (ps.take k') vs (DFrac.own 1)
+        (by simp only [List.nil_append]; unfold vnMax at hv hm; omega)
+        $$ [Hn0 Hc0 Htsl] as %b1 ⟨Hb1, Hc1, -⟩
+      · iframe Hn0 Hc0 Htsl Hvs
+      wp_apply wp_putError b1 ([] ++ encVnodes vs) interface.nil
+        (by simp only [List.nil_append]; unfold vnMax at hv hm; omega) $$ [Hb1 Hc1]
+        as %b2 ⟨%e, Hb2, Hc2, -⟩
+      · iframe Hb1 Hc1; iapply errOk_nil
+      (try wp_auto)
+      ileft
+      iframe
+      isplitr
+      · ipureintro; rfl
+      iexists .vnodes vs e
+      simp only [encRep, List.nil_append]
+      iframe
+      ipureintro; exact hvs.1
     | getPred vn =>
       have hvn : optOk ok vn := hqok vn (by simp [Req.vnodes])
       ihave Hd : decAt d (encVnode vn ++ []) $$ [Hd]
@@ -404,6 +517,7 @@ theorem TCPTransport.handleConn.wp_proof
         (try wp_auto)
         iright
         iframe
+        try (ipureintro; rfl)
       ihave #Hpo := vnodeIs_opt ok tg p htg $$ Hp
       ihave #Hpso := vnodeIs_opt ok sf ps hsf $$ Hps
       wp_apply wp_lookup ok t p $$ [Htok] as %obj %bb ⟨Htok, Hlk⟩

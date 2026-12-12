@@ -35,7 +35,7 @@ abbrev Vnode.String.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg ∗ p ↦□ v ∗ v.Id' ↦*□ id }}
     (App (Val (p @!! go.GoType.PointerType github_com.armon.go_chord.Vnode.ty @!! go!"String"))
       (Val #()))
-  {{ (s : GoString), RET #s; True }}
+  {{ (s : GoString), RET #s; ⌜s = vnKey id⌝ }}
 
 end spec
 

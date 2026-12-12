@@ -226,6 +226,17 @@ theorem take_prefix (a b : List Loc) (k : Nat) (hb : ∀ p ∈ b, p = null)
     rw [List.getElem?_eq_getElem hi]
     simp [hb _ (List.getElem_mem hi)]
 
+/-- The registered keys are few (H4): distinct, each the key of an `ok` vnode, all of which are in
+`L`. -/
+theorem keys_few (ok : VnodeV → Prop) (keys : List GoString) (L : List VnodeV) (hnd : keys.Nodup)
+    (hk : ∀ k ∈ keys, ∃ v, ok v ∧ k = vnKey v.id) (hL : ∀ v, ok v → v ∈ L) :
+    keys.length ≤ L.length := by
+  have h := hnd.length_le_of_subset (l₂ := L.map (fun v => vnKey v.id)) (by
+    intro k hk'
+    obtain ⟨v, hv, rfl⟩ := hk k hk'
+    exact List.mem_map.2 ⟨v, hL v hv, rfl⟩)
+  simpa using h
+
 theorem sint_nat_le (n : w64) : sint.nat n ≤ uint.nat n := by
   simp only [sint.nat, uint.nat, BitVec.toInt_eq_toNat_cond]
   split <;> omega

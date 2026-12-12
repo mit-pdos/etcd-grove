@@ -60,7 +60,7 @@ theorem TCPTransport.get.wp_proof
   wp_apply (sync.RWMutex.wp_RLock_of wp_RLock _ _) $$ [$Hown] as ⟨Hrl, HP⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HP with HP
   iunfold tcpLockP at HP
-  icases HP with ⟨%mv, %iv, Hm, Hh, #He⟩
+  icases HP with ⟨%mv, %iv, Hm, Hh, #He, %Hkeys⟩
   wp_apply (wp_map_lookup2 (K := GoString) (V := Loc) go.string
     (go.GoType.PointerType localRPC.ty) lm mv key) $$ [Hm] as Hm
   · iexact Hm
@@ -72,7 +72,7 @@ theorem TCPTransport.get.wp_proof
       inext
       iunfold tcpLockP
       iexists mv, iv
-      iframe Hh Hm He
+      iframe Hh Hm He; ipureintro; exact Hkeys
     iapply fupd_wp
     imod threadPool.giveBack tcpPoolN γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan Hown]
       with Htok
@@ -95,7 +95,7 @@ theorem TCPTransport.get.wp_proof
       inext
       iunfold tcpLockP
       iexists mv, iv
-      iframe Hh Hm He
+      iframe Hh Hm He; ipureintro; exact Hkeys
     iapply fupd_wp
     imod threadPool.giveBack tcpPoolN γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan Hown]
       with Htok

@@ -67,6 +67,7 @@ public import Chord.Proof.github_com.armon.go_chord.Wire
 public import GooseLang.Ext.Net.Proto
 public import Perennial.Proof.sync.RWMutexThreads
 public import Perennial.Ghost.DGhostVar
+public import Perennial.Proof.fmt.OutLemmas
 
 @[expose] public section
 
@@ -411,11 +412,15 @@ instance isVnodeCore_persistent (ok : VnodeV → Prop) (lv : Loc) :
     Persistent (isVnodeCore (GF := GF) ok lv) := by
   unfold isVnodeCore; infer_instance
 
+/-- The key under which a vnode is registered (`Vnode.String`: `fmt.Sprintf("%x", vn.Id)`). -/
+def vnKey (id : List w8) : GoString := fmt.render [.dir none fmt.verb_x] [.bytes id DFrac.discard]
+
 /-- **The TCP transport's dispatch lock resource** (fractional): the maps `local` (`lm`: every entry
 a registered vnode core) and `inbound` (`im`: the inbound connections, no content). -/
 def tcpLockP (ok : VnodeV → Prop) (lm im : Loc) (q : Qp) : IProp GF :=
   iprop(∃ (mv : GMap GoString Loc) (iv : GMap Loc Unit),
-    lm ↦${DFrac.own q} mv ∗ im ↦${DFrac.own q} iv ∗ [∗map] _k ↦ rpc ∈ mv, rpcEntry (isVnodeCore ok) rpc)
+    lm ↦${DFrac.own q} mv ∗ im ↦${DFrac.own q} iv ∗ ([∗map] _k ↦ rpc ∈ mv, rpcEntry (isVnodeCore ok) rpc) ∗
+    ⌜∀ k, (mv !! k).isSome → ∃ v, ok v ∧ k = vnKey v.id⌝)
 
 /-- **`t`'s dispatch part** (persistent): `local` and `inbound` read-only, `lock` guarding them. -/
 def isTCPIn (ok : VnodeV → Prop) (t : Loc) : IProp GF :=

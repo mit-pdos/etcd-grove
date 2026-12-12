@@ -42,7 +42,7 @@ theorem Vnode.String.wp_proof (wp_Sprintf : fmt.Sprintf.spec (GF := GF) (hG := h
   wp_apply (wp_Sprintf go!"%x" [.dir none fmt.verb_x] _
     [interface.mkOk (go.GoType.SliceType go.byte) #v.Id'] [.bytes id DFrac.discard] (DFrac.own 1)
     (by decide) (.dir none _ _ [] [] (Or.inr (Or.inr (Or.inr ⟨rfl, hlen⟩))) .nil)) $$ [Hasl]
-    as %s -
+    as %s ⟨-, -, %Hout⟩
   · iframe Hasl
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
@@ -52,7 +52,9 @@ theorem Vnode.String.wp_proof (wp_Sprintf : fmt.Sprintf.spec (GF := GF) (hG := h
       ipureintro; rfl
     iapply BigSepL2.bigSepL2_nil.2; iempintro
   iapply HΦ
-  itrivial
+  ipureintro
+  exact fmt.Out.eq_render Hout (by intro a ha; simp at ha; subst ha; trivial)
+    (by intro zw h; simp [fmt.verb_x, fmt.verb_q] at h)
 
 end proof
 

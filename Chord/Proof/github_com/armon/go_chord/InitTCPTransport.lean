@@ -80,7 +80,9 @@ theorem InitTCPTransport.wp_proof
       iunfold tcpLockP
       iexists ∅, ∅
       iframe Hlm Him
-      iapply BigSepM.bigSepM_empty.2; itrivial
+      isplitl []
+      · iapply BigSepM.bigSepM_empty.2; itrivial
+      ipureintro; intro k hk; simp at hk
     imod inv_alloc tcpShutN ⊤ iprop(∃ x : w32, «$r0_ptr».[TCPTransport, go!"shutdown"] ↦ x) $$ [shutdown]
       with #Hsh
     · inext; iexists _; iexact shutdown
