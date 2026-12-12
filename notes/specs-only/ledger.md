@@ -40359,3 +40359,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `confRowW_arm2_refute` does this; kveq's narrowing of `dbCert`'s row is no longer needed for the core. Arm 3
   (`bootPend` at the boot prefix) needs `γ.cl.bootConf` (sealed): raft's API gains `bootConf_of_types`, beside
   `bootVoters_ids`, from the committed boot log's `EntryConfChange` types (`srvBootLogOk`), approved the same day.
+## 2026-12-12 — C12: the catch-up's pre carries the fresh tie at the WAL's last read (branch `walcu/2026-12-11`; coordinator, 2026-12-12)
+
+- **Spec:** `walR.toC.law` (`crash/restart/Ops.lean`, restartwalk) and `walCatchUpCU.spec`
+  (`crash/restart/BootRestartWalk.lean`, restartwalk), both drafts; new: `CatchUpWI` (C12's handle laws, beside
+  `RestartWI`, text by walcu, committed by restartwalk), `walLastRead` (walcu's defs).
+- **Defect:**
+  - The same `WOc γw v w S` is C12's pre and its post. To keep the keep's tie (I-CU, `keepTie`) through its writes,
+    C12 must give `bootFixOf S σ'` for each raised state `σ'`, which needs `wal.crashImageR S σ` at the WAL's last read
+    `σ` before the writes (arm A keeps σ's log and snapshot; `raftBootFix` keeps `S`'s log in case (A)).
+  - That fact holds at the open (walOpen's tie by `crashImageR`, `S = x.S`), but not after C12's writes (the last
+    prefix is then tied by `bootFixOf`). So `WOc` cannot carry it, and C12 cannot get it from its pre.
+  - Arm B's `bootFixOf` premise `plogTermAt S.base S.ents ci ≠ some e.term → S.commit < ci` is about raft's `S`; the
+    records give only `σ.commit ≤ S.commit` (`StorageHoldsHF`), and only the keep holds `raftState S`.
+- **Evidence:** `bootFixOf` (`robust/BootFixTie.lean`), `wal.crashImageR`/`StorageHoldsHF`; KEEP-ARM.md (raftcrash,
+  the keep's open pre-raft arm: the tie at walOpen is `crashImageR`); `/shared/tmp/zeldovich-proving-3/walcu/C12-OPS.md`.
+- **Change (old → new):**
+  - `walLastRead (w : Robust.WalAbs) : StorContents := (hist w).getLast?.getD walFresh` (after option (A), w's last
+    entry is the read at the last record-writing prefix, `walRead Hs`, raftcrash's `lastRead`).
+  - `walR.toC.law`'s post `WOc γw v wa S ∗ mp ↦□ …` gains `□ wal.crashImageR γ.cl S (walLastRead wa)`.
+  - `walCatchUpCU.spec`'s pre gains `□ wal.crashImageR γ.cl S (walLastRead w)`; its post is unchanged.
+  - `CatchUpWI` (new): the handle `WOw γw wl w S σ` indexed by the last read, the closed side `WCc`, and seven laws:
+    the split of `WOc` into `WOw ∗ walRecRowsC σ v`, `cu.saveRaise`, `cu.snap`, `cu.saveSnap`, `cu.sync`, `cu.close`
+    (mark at the full raw history), `cu.reopen` (from `WCc`, the new Open pair in the pin, the metadata pointer at the
+    same `(id, cid)`), and `cu.commitLt` (raft's fact from the keep's `raftState`, by raft's new API lemma
+    `raftState_bootFixCommit`, beside `raftState_bootFixLog`).
+- **Decision:** shape approved by the coordinator (2026-12-12), with restartwalk (split, meta row via `cu.reopen`) and
+  raftcrash ((a)-(d): walNz marks, `lastRead`, the reopen's pair, close at `|Hs|`).
