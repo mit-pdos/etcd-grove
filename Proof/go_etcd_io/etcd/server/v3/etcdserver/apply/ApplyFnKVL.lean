@@ -80,7 +80,8 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (
           (E.lg = false → E.win = none)⌝ ∗
         ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
         E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-        apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗ L hs ∗
+        apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEvW E rq T v3 (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗ L hs ∗
         ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
         apply.claimHalf E cl ∗ apply.lrOwn E }}
       (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
@@ -128,7 +129,8 @@ abbrev apply.Apply.kvSpecL : Prop :=
           (E.lg = false → E.win = none)⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗ L hs ∗
+      apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEvW E rq T v3 (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗ L hs ∗
       ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
       apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
@@ -200,7 +202,8 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
       iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalfPre E T ∗
-        apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗ L hh ∗ apply.claimHalf E cl ∗ apply.lrOwn E)
+        apply.revokeOwn E rq ∗ apply.revokeEvW E rq T v3 (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗ L hh ∗ apply.claimHalf E cl ∗ apply.lrOwn E)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
         ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗

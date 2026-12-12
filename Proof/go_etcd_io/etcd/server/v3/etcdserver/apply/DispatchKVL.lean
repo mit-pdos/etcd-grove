@@ -268,7 +268,9 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
         (E.lg = false → E.win = none)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗ apply.revokeEv E rq T v3 ∗
+      apply.ltHalfPre E T ∗ apply.revokeOwn E rq ∗
+      apply.revokeEvW E rq T v3 (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T oc)) ∗
       apply.applierKVL E Ch c ci a L ∗ L hs ∗
       ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
@@ -1086,9 +1088,18 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       wp_auto
       -- (#90 keepAliveOnce LT, ledger Session 22) the pre's anchors and the revocation's evidence (`revokeEv`)
       ihave HLt := apply.ltHalfPre_of_parts E T $$ [$HLt $HAn]
-      iunfold apply.revokeEv at HRvE
+      iunfold apply.revokeEvW at HRvE
       rw [if_pos (show dispatchKind rq = .leaseRevoke ∧ true = true from ⟨hk, rfl⟩)]
       ihave HRvE := HRvE $$ %x %hs
+      -- (ledger Session 26) asked past the auth layer at the auth applier's verdict, unclaimed here (`hns`)
+      ihave HRvE : iprop(⌜∃ oc, apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
+          (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x] oc ∧ oc ≠ .rejected .auth⌝ -∗ E.RevokeEv x T E.ix) $$ [HRvE]
+      · iintro %hX
+        iapply HRvE
+        ipureintro
+        obtain ⟨oc, h, hne⟩ := hX
+        exact ⟨oc, ⟨hns, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
+          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩, hne⟩
       wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
         [Hmp HL Htt Hrdat HLt HRO HRvE] as %resp %err ⟨Htt, HL, Hpost⟩
       · iframe HL Htt

@@ -40287,3 +40287,33 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   first). Evidence: `applyEntryNormal`'s two revocation `kvSpecL` sites (marked `sorry`, Part 16). Proposed: guard the
   evidence as the certificate is (the claim guard `certPreVW_guard`/`certPreW_unguard`, the outcome predicate the auth
   layer narrows), or fold it into the revoke's certificate. Decision: coordinator.
+- **Session 26 (2026-12-12): Session 25 decided (coordinator): the revocation's evidence guarded as its certificate.**
+  1. **Decision.** The server's revoke evidence is asked only when the revocation reaches the lessor: the claim does not
+     skip it and the auth layer lets it through. No `AEnv` field's type changes, only where the chain asks for it.
+  2. **Implementation.** The latest-state chain (`kvSpecL` of `dispatch`/`uberApplier.Apply`/`Apply`, `uberKVC`, the
+     `_win` wrapper) carries `revokeEvW E rq T v3 X` (`Chain.lean`, beside `revokeEv`): `∀ id, ⌜rq.leaseRevoke = some
+     id⌝ -∗ ⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ E.RevokeEv id T E.ix`, at the certificate's own outcome predicate
+     (`certPreVW`'s `X`: the claim guard and the verdict `kvOutLT`). `revokePreW` (`AuthApplyLatestRevoke.lean`) asks it
+     under the same pure guard at its `X` (as its `winTgt` premise); its proof discharges the guard on the pass path
+     (`pass_exists`), the only path that calls the inner `LeaseRevoke`. `dispatch` (`DispatchKVL`) converts at the
+     unclaimed branches (`hns`, `authOutLL` into `kvOutLT`, as the certificate). The non-latest chain (`revokeEv`,
+     `revokePre`, `dispatch.spec`, `Apply.spec`, `specRec`) is unchanged: it carries the unguarded certificate too, and
+     the server calls it on no revocation.
+  3. **Walk** (`tmp/lt2-ax.py`/`tmp/r213-fppath.py` on the ka14 `tcb.json`): `revokePreW`, `dispatch.kvSpecL`,
+     `Apply.kvSpecL`, `Apply.specRec` 0 axioms; `uberKVC` (which carries `revokeEv`, so `revokeEvW`) the 4 known
+     (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`), pre side (`srvUberOn` ← `srvKVInvsU` ←
+     `srvReadFieldsAtM` ← `isServerReadM`), as `certPreVW`; the guard names only `claimSkips`/`kvOutLT`, already there.
+  4. **The server** (`applyEntryNormal`): the skip site discharges it by the claim (`hsk`); the revoke site, given an
+     outcome the verdict admits past the auth layer, gets the model's table after the entry as the backend's
+     (`outcomeOn_of_kvOutL_revoke`, `outcomeOn_eq`, `kvTable_revoke_on`): the committed log through the entry has domain
+     `T` without `id` (`srvLtEv` at `A ++ [m]`).
+  5. **FOUND, not decided: the `_win` wrappers are false, not slow.** `uberOwn` reads `E.ix`: `applierSpecW E` is `□ ∀ w,
+     applierSpec { E with win := w }`, and `applierTriples` reads `E.ix` since Part 12 (`revokePre`'s `E.RevokeEv id T
+     E.ix`, `revokeResAfter`'s `ltHalf`, the grant's `E.GrantTtlEv … E.ix`). So `applyKV`/`uberOwn` at `{ E with win := wn
+     }` and at `{ E with win := wn, ix := ix }` differ; the elaborator's defeq search unfolds `applierTriples` and times
+     out. Neither suggested fix applies (rewrite lemmas would be false; stating the wrappers at `ix` needs the server's
+     `srvApplyKVW`, at the server's one `E`, at every index). Proposed: `applierSpecW` quantifies over the index as over
+     the window, `□ ∀ w i, applierSpec { E with win := w, ix := i }` (the appliers are reused per entry, Session 19);
+     then `uberOwn`/`applyKV` agree at any `ix` by projection (cheap defeq) and the wrappers check as written. Walk:
+     `applierSpecW`, `applierTriples`, `uberOwn` reach the 4 known axioms (pre side); `applyKV`, `srvApplyKVW` 0. A change
+     of a definition the 4 known axioms read, beyond the rulings: decision: coordinator.

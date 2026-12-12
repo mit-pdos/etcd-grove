@@ -2692,6 +2692,19 @@ theorem revokeEv_v2 (E : AEnv GF) (rq : IRRModel) (T : List w64) :
     revokeEv (GF := GF) E rq T false = iprop(True) := by
   unfold revokeEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
+/-- (#90 keepAliveOnce LT, ledger Session 26) **A revocation's evidence, guarded as its certificate is**: `revokeEv`
+asked only when the revocation reaches the lessor, at an outcome the certificate's predicate `X` admits past the auth
+layer (`X` carries the claim guard and the verdict at the latest state, `certPreVW`'s). The latest-state triples'
+(`kvSpecL`) form; consumed: `dispatch` hands it to `revokePreW`. -/
+def revokeEvW (E : AEnv GF) (rq : IRRModel) (T : List w64) (v3 : Bool) (X : Outcome → Prop) : IProp GF :=
+  if dispatchKind rq = .leaseRevoke ∧ v3 = true then
+    iprop(∀ id : w64, ⌜rq.leaseRevoke = some id⌝ -∗ ⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ E.RevokeEv id T E.ix)
+  else iprop(True)
+
+theorem revokeEvW_nonRevoke (E : AEnv GF) (rq : IRRModel) (T : List w64) (v3 : Bool) (X : Outcome → Prop)
+    (h : dispatchKind rq ≠ .leaseRevoke) : revokeEvW (GF := GF) E rq T v3 X = iprop(True) := by
+  unfold revokeEvW; rw [if_neg (fun h' => h h'.1)]
+
 omit package_sem in
 open Iris.ProofMode in
 /-- An entry's admin tokens give a lease-primary request's second token (one of them; nothing otherwise), at a claim

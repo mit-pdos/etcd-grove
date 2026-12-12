@@ -40,8 +40,9 @@ def apply.revokePreW (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain)
     apply.certPreW E c rq log X ∗
     apply.leaseRevokeIs r id ∗ apply.mPreK E Ch c a info rq log X Pre Q Post ∗ apply.revokeRes E T rs ∗
     ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝ ∗
-    -- (#90 keepAliveOnce LT, ledger Sessions 18-22) the revoke's evidence at the entry's index (`revokePre`'s)
-    E.RevokeEv id T E.ix)
+    -- (#90 keepAliveOnce LT, ledger Sessions 18-22, 26) the revoke's evidence at the entry's index (`revokePre`'s),
+    -- asked only past the auth layer (as the window's target)
+    (⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ E.RevokeEv id T E.ix))
 
 end defs
 
@@ -188,6 +189,8 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   icases Hres with ⟨%info', Hres⟩
   wp_auto
   ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ Hpass $$ Hkv
+  -- (#90 LT, ledger Session 26) past the auth layer: the revocation's evidence
+  ihave HRvE := HRvE $$ %(apply.pass_exists c rq log _ (apply.backendStep_exists_revoke rq log id Hk.1 Hk.2.1) Hpass)
   wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr HRvE]
     as %resp %err ⟨Hpost, Htt⟩
   · iframe Htt
