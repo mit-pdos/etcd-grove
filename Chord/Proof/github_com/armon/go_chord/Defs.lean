@@ -72,6 +72,35 @@ instance vnPrefix_persistent (ok : VnodeV → Prop) (ps : List Loc) :
     Persistent (vnPrefix (GF := GF) ok ps) := by
   unfold vnPrefix; infer_instance
 
+/-- **`p` is the decoded vnode `o`** (persistent): nil for `none`; for `some v` a non-nil `*Vnode`,
+read-only, whose id's bytes (read-only) and host are `v`'s. What `putVnode` encodes and
+`decoder.getVnode` builds. -/
+def vnodeIs (o : Option VnodeV) (p : Loc) : IProp GF :=
+  match o with
+  | none => iprop(⌜p = null⌝)
+  | some v => iprop(∃ vv : github_com.armon.go_chord.Vnode,
+      ⌜p ≠ null ∧ vv.Host' = v.host⌝ ∗ p ↦□ vv ∗ vv.Id' ↦*□ v.id)
+
+instance vnodeIs_persistent (o : Option VnodeV) (p : Loc) :
+    Persistent (vnodeIs (GF := GF) o p) := by
+  cases o <;> unfold vnodeIs <;> infer_instance
+
+/-- **The decoder `d` is reading `bs`** (every read so far succeeded): its `b` a read-only slice of
+`bs`, its `ok` true. -/
+def decAt (d : Loc) (bs : List w8) : IProp GF :=
+  iprop(∃ sl : GoSlice, d.[decoder, go!"b"] ↦ sl ∗ sl ↦*□ bs ∗ d.[decoder, go!"ok"] ↦ true)
+
+/-- **`err` is the decoded error `e`**: `nil` for `none`; for `some m` a non-nil error `fmt` can
+format. -/
+def errIs (e : Option GoString) (err : GoInterface) : IProp GF :=
+  match e with
+  | none => iprop(⌜err = interface.nil⌝)
+  | some _ => iprop(⌜err ≠ interface.nil⌝ ∗ errOk err)
+
+instance errIs_persistent (e : Option GoString) (err : GoInterface) :
+    Persistent (errIs (GF := GF) e err) := by
+  cases e <;> unfold errIs <;> infer_instance
+
 end defs
 
 /-! ### The shape of a `vnPrefix` list, trimmed from its end -/
