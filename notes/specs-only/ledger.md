@@ -42320,7 +42320,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   establish it at the boot window, where `c0 = 0` is the opened stored index and `pre = []` is `srvRaftLogInv`'s).
   `SrvPr.lean` is imported by `ILAgree`/`MetaSnapProto` only; theorem A (`Skel.etcdBootCOff_img`) does not reach it.
   No trust-base row moves.
-- **Decision:** pending (coordinator).
+- **Decision:** approved by the coordinator, 2026-12-12 (the single-fact `ilBound`, and the boot-window arm gaining `γr.kv.c0 = 0 ∧ γr.raft.pre = []`; the arm is kept for its stated reason, buckets still being created, a genuinely different fact; theorem A does not reach it, so no E ruling is needed).
 
 ## 2026-12-12 — I-L finding 3: a commit that reads the apply protocol's link (`commit_save_auL`, option A) (branch `backend-il/2026-12-12`, lead 3) — PROPOSED, before any edit of `InvApply.lean`
 
@@ -42347,4 +42347,4 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Open (for the coordinator):** the caller hands its `srvPr` into the wand; in the retired case it gets the wand
   back, not `srvPr`. A commit on a retired backend (its `Close` after a swap) holds that backend's lock; which `Pr`
   that lock carries after the swap (the new backend's `srvPr` is a different session's) is for the snapshot-swap design.
-- **Decision:** pending (coordinator).
+- **Decision:** approved by the coordinator, 2026-12-12 (option A, `commit_save_auL`, in a side module: v6's option B needs A's link read anyway). Open point, named, not a premise: **retired-backend lock** (which `Pr` an old backend's lock carries after a swap), for the snapshot-swap design.
