@@ -39837,3 +39837,14 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   a crash at rest, `d.pend = none ∧ d.ren = none`, and raftcrash's boot-only transfer). At the real parts
   `CD := CrD L L' Q V'` (`∃ Rd, WalU.dataIn (atCtx L) (atCtx L') Q Rd dd V'`).
 - **Decision:** approved by the coordinator (#92, 2026-12-11, option (A)); the statement edit is raftcrash's.
+- **Amendment (2026-12-11, the open backend's crash premise):** the open-backend case of the law runs
+  `backend.dbCrash`, whose premise is `∀ st st', Q st st' → bbolt.BoltCrashDb st st'` (bbolt's crash of the file the
+  crashed tree names `db`). `ImgR.dataCrash` (`skel/FacadeImage.lean:218-222` on `raftcrash-real` c2339d7c8c) gives the
+  law only `Q → WalFs.W1`. **Old:** `∀ L' Q V', L'.ctx = lctx → (Q ⇒ W1) → dataStoreR_crash.spec …`. **New:** the same
+  with `(∀ st st', Q st st' → bbolt.BoltCrashDb st st')` beside `(Q ⇒ W1)`. The premise is the first conjunct of the
+  top-level crash premise `etcdCQ` (`BootSkel.lean:147`; `MemberBoot.lean:428`'s `hA1`), so the facade discharges it
+  there; m1's own data crashes already take it (`dataRestU_crash`, `dataOpenedU_crash`). It stays at the facade
+  (`FacadeImage`), not in `skel/MemberCrash` nor theorem A's statement. Also recorded: `RestDB`'s `db` row is
+  `bbolt.fileHoldsMDurC` (what `dbCrash` leaves, reduced as `memberBackend_law_KeepB` does), not `fileHoldsMDurS`
+  (kveq-data 93e7c4abe3). **Decision:** approved by the coordinator (#92, 2026-12-11); the `FacadeImage` edit is
+  raftcrash's.
