@@ -41022,4 +41022,4 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Polarity / reach:** a stronger pre for the hypothesis `hCU` of `walFromSnapR_wp`, discharged at its one call from
   `hns`. `BootRestartWalk` is outside `skel/ThmAImageLinked.lean`'s cone (imported by `KSwalk`, `CatchUpC12`): no move
   for `etcdBootCOff_img`, no axiom, no `tcb` row.
-- **Decision:** pending (coordinator). The edit is restartwalk's.
+- **Decision:** approved (coordinator, 2026-12-12). The edit is restartwalk's.
