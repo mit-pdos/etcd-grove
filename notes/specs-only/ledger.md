@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- false: the in-place sort writes the read-only configuration (pending-callees, etcd-grove-d4 M1; branch `d4-m1-callees/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean` (a hypothesis, names-only),
+  and its caller `config.ServerConfig.VerifyBootstrap.spec`; the configuration's read-only URLs `bootCfgRO`
+  (`Proof/.../etcdserver/InvBoot.lean`). No `SpecPlan/` counterpart.
+- **Defect.** False in the model. The pre gives the map's slices only read-only (`[∗map] k ↦ sl ∈ m, sl ↦*□ urls k`), but
+  the first statement, `urls.Sort()`, sorts the configuration's own entry in place.
+- **Evidence.** `server/config/config.go:262-263` at the fork pin `8b012706e`: `urls := c.InitialPeerURLsMap[c.Name];
+  urls.Sort()`. `client/pkg/types/urls.go:72-77`: `Sort` is `sort.Sort(us)`, and `Swap` stores into the elements.
+  Counterexample: an entry `[http://b:2380, http://a:2380]`. Insertion sort swaps the two elements, and a forked
+  thread reading `sl[0]` under its copy of the persistent `↦*□` races with that store, so GooseLang gets stuck. Not an
+  etcd bug: etcd builds each entry with `types.NewURLs`, which sorts it (`urls.go:56`), and the sort runs on one
+  thread at startup.
+- **Proposed change (as made).** Option (B): a pure premise. The new `config.urlsSorted us`
+  (`Proof/.../config/UrlsSorted.lean`) says `us` is in `URL.String()` order (Pairwise `GoStringLe` of the plain
+  rendering `http://host`), and `sort.Sort` stores nothing on such a list (insertion sort swaps only on
+  `Less(data[j], data[j-1])`; pdqsort's first round on sorted data returns from `partialInsertionSort`). Changes:
+  `advertiseMatchesCluster.spec` takes the own entry plain and sorted; `VerifyBootstrap.spec` takes every entry sorted;
+  `bootCfgRO` gains `⌜∀ k, (U.initMap.lookup k).isSome → config.urlsSorted (U.initURLs k)⌝`, which each deployment's
+  producer discharges (one URL per member, `config.urlsSorted_of_length_le_one`). `BootGo1`, `BootGoN` and
+  `initMapOk` are unchanged, and no top-level statement changes. Option (A), owning the slice, was rejected because it
+  cascades through every boot spec. The proof of `advertiseMatchesCluster` stays a hypothesis: it needs the method
+  translated and `netutil.URLStringsEqual`'s DNS resolution, a new trust-boundary spec, which is coordinator-E's call.
+- **Decision.** Accepted (hSC lead, etcd-grove-d4, 2026-12-11, option (B)).
+- **Propagation (adv-producers sub-helper, 2026-12-11, branch `d4-m1-callees-adv/2026-12-11`).** The dist producers
+  (`MainLogger`, `SlotNewServerC/F`, `RestartGlue`, `MemberCrashBoot`) discharge the conjunct from `iuOf`
+  (`etcdstart.iuOf_sorted`); auth's and auth3's from their literal URLs. The etcdstart specs over an abstract `iu`
+  take `(∀ k, (M.lookup k).isSome → config.urlsSorted (iu k))` after their `Uok` premise: `newServerMode.{spec,specF,
+  specAt,specRestart}`, `newServer.{spec,specF,specAt,specRestart}`, `BuildServer.{spec,specF,specRestart}`,
+  `NewMember.spec`, `StartMember.spec`, `StartMemberAuth.spec`, restart's and restartN's `build.{spec,specRestart}` and
+  `restartMember.spec`; their concrete callers (`iuOf`, `initURLs3`, one URL) discharge it. No top-level statement
+  changes.
+
 ## <date>: <spec> -- <one-line defect>
 
 - **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
@@ -24,6 +57,139 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
+
+- **Spec.** The opaque `membership.peerURLsOk` (`Proof/.../etcdserver/api/membership/Defs.lean`), a conjunct of
+  `membersDirOk` and `memberDirIs` (`Proof/.../etcdserver/MembersDir.lean`) and `memberRO` (`InvBoot.lean`); through them
+  the open laws `bootClusterRows.spec`, `bootClusterRowsR.spec` (`Spec/.../etcdserver/bootClusterRows{,R}.lean`, `?` in
+  the server's link) and the posts of the four trust-boundary axioms `bootstrap.wp_proof_dist`, `wp_proofOne`,
+  `wp_proofRestart`, `wp_proofUnserved` (`bootOk`'s `Hmembers`, `memberRO`). Not rafthttp's `peerURLsOk Rh` (a
+  definition, unchanged). No `SpecPlan/` counterpart.
+- **Defect.** False as documented, and unused. Documented as "`types.NewURLs(us)` returns no error"; `NewURLs` needs
+  `net.SplitHostPort(u.Host)` to succeed, which a host without a port fails, while `bootGo.bootURLsPlain`
+  (`http.urlRootPlain`) admits one: at `U.initURLs k = [http://a]` the laws and the four axioms' posts assert a false
+  fact. Only the opacity kept it consistent. Nothing eliminates it: no proof unfolds or uses it, and no axiom takes it
+  as a premise (`NewServer`'s `AddPeer` loop takes the separate `netDirOk dir`, `types.plainPeerURL`).
+- **Evidence.** `client/pkg/types/urls.go:41-44` (`SplitHostPort` in `NewURLs`, whose error `NewURLs` replaces);
+  measured under go1.27.3 at the etcd fork `8b012706e4ed` (`/shared/tmp/zeldovich-proving-3/m1/goev/t/urls/main.go`,
+  output `urls.out`): `NewURLs(["http://a"])` fails with `URL address does not have the form "host:port": http://a`. Bootstrap never calls `NewURLs` on these strings (`server.go:149,160`: a `types.URLs`
+  literal). `/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, section (C).
+- **Proposed change (as made).** Delete the opaque and its conjunct in `membersDirOk`, `memberDirIs`, `memberRO` and
+  the lemmas passing it along. `membersDirOk` then formalizes the developer invariant I-M without a parse claim (the
+  members are the boot members, under their own ids, ascending, with the directory's URLs). Every change weakens: the
+  four axioms' posts claim one conjunct less; the TCB loses the row `opaque membership.peerURLsOk`. `bootClusterRows.spec`
+  is then proved (`bootClusterRows.wp_proof`, from `bootGo.membersOk`: `ps_lt`, `memMap_isSome`, `memMap_some`,
+  `find?_id_of_nodup`). `bootClusterRowsR.spec` stays open: it does not say each recovered member is under its own id
+  (`membership.memIdsOk`), outside this change.
+- **Decision.** Accepted: the coordinator (packet section (C), recommendation "delete"), 2026-12-11.
+
+## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
+  `wal.Create.specNE` beside it. Supporting variants: `Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`,
+  `wal.Exist.specFree` (`wal.Exist.spec` with the `false` arm's area resource kept as `walAreaResFree jr nm`);
+  `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateCallees.lean`, `wal.Exist.specCreateFree` (from `walAreaResFree jr nm`
+  and `FsNoErrAt dir`, `Exist` answers `false`); the lemma `WalFs.walAreaRes_free_of_absentI`
+  (`Proof/.../wal/AreaFreeAbsent.lean`: `walAreaRes jr` with the client's `walAbsentI dir i` gives `walAreaResFree jr nm`,
+  for a store after `Discard`'s commit). No SpecPlan counterpart changes.
+- **Defect.** Too weak for its user: `wal.Create.spec` keeps two error arms (before and after the rename) with no
+  witness, although it takes `FsNoErrOn` of `dir`, `dir.tmp` and the area. A robust boot needs `Create` not to fail.
+- **Evidence.** etcd's `bootstrapNewWAL` (`server/etcdserver/bootstrap.go:722-724`) calls `cfg.Logger.Panic` on
+  `wal.Create`'s error. Every error return of `Create` (`server/storage/wal/wal.go:103-259` at the walfs fork) but the
+  first is an I/O error of a callee (scope table, `/shared/tmp/etcd-grove-d4/hsc/walcreate-noerr-handoff.md`). The
+  first, `Exist(dir)` true (`:104`), is not: with the client's view `wal.ExistFalseOk` a fresh unnamed WAL left by a
+  crash after the rename may be at `dir`, and `Create` then returns `ErrExist` in Go; etcd excludes it by its own
+  preceding `wal.Exist(cfg.WALDir())` (`bootstrap.go:77`, `haveWAL`) on an unchanged disk. `FsNoErrOn` of the three
+  paths does not cover `dir.tmp/.touch` (`CreateDirAll`'s probe) or the first segment's path (its `open`).
+- **Proposed change.** `wal.Create.specNE`: `wal.Create.spec`'s binders, with full `FsNoErr` and `PathFits` of `dir`,
+  `dir.tmp`, the area, `dir.tmp/.touch` and the segment's path, the pre's `walAreaRes jr` replaced by
+  `walAreaResFree jr nm` (what the client's `Exist`'s `false`, `wal.Exist.specFree`, or `Discard`'s commit,
+  `walAreaRes_free_of_absentI`, leaves), and the success arm only. `wal.Create.spec` and its callers unchanged. No
+  trust change (proved over its callees' specs; the new callee variants proved).
+- **Decision.** d4 hSC lead, 2026-12-11, option (a) of DECISIONS.md "Create: error-free (a)" (E1 for the `Exist` arm,
+  the premise as full `FsNoErr`, a new variant spec).
+- **Status (2026-12-11).** `wal.Create.wp_proofNE` (`Proof/.../wal/CreateNE.lean`) proves it over no-error callee specs,
+  all proved but two, which stay hypotheses of the linked `walfs.wal.wp_CreateNE` (lead's interim decision) because the
+  trusted `os` model is more permissive than Linux: `fileutil.CreateDirAll.specNE` (proved, `fileutil.CreateDirAll.wp_proofNE`, but for its one hypothesis `os.File.Write.specEmptyNE`: the model's empty `Write` may fail
+  with any errno, `models/os/model.go:340-346`, though measured `(0, nil)`, `examples/osfs/semantics/model_os_writefile.go`;
+  #92 7629824180) and `os.RemoveAll.specSubSNE` (`model.removeAllFrom`'s `Choose()` may end a non-empty directory's
+  passes early, `models/os/model.go:782-855`; names over 255 bytes are not excluded by `TreeWf`; #92 7630202916). Both
+  are trusted-model questions for E and Upamanyu; no model change here.
+## 2026-12-11: `bootClusterRows.spec`, `bootClusterRowsR.spec`, `srvMembersDir` -- the persistent "every later `Members()` returns `ps`" is false once a `clusterMem` holder can change the members
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRows.lean` (`bootClusterRows.spec`),
+  `bootClusterRowsR.lean` (`bootClusterRowsR.spec`), and the persistent contract they give,
+  `srvMembersDir` (`Proof/.../etcdserver/InvApRes.lean`), with its inlined copies in `bootOk`'s and `bootOkR`'s
+  `Hmembers` (`InvBoot.lean`, `InvRestart.lean`) and in `ccMembRes`, `applySnapshot.spec`.
+- **Defect.** `srvMembersDir c ps dir` is persistent: every later `c.Members()` answers the members `ps` with the
+  directory's URLs. The cluster's lock invariant (`membership.rcLockInv`, `api/membership/Defs.lean`) bounds the
+  members from above only, so a holder of `clusterMem c mem` who takes the lock may delete a member (Go's
+  `RemoveMember`, or any write of `c.members` under the lock) and keep the invariant; afterwards `Members()`
+  returns fewer members than `ps`. The laws are false in the model.
+- **Evidence.** `InvApRes.lean:380` (`srvMembersDir`: `□ ∀ Φ, … WP c.Members() {{ Φ }}`), `Defs.lean`
+  `membership.rcLockInv` (no lower bound on `ms`); Go `server/etcdserver/api/membership/cluster.go`
+  `Members()` reads `c.members` under the lock each call.
+- **Proposed change.** The rows laws' RHS: `membership.clusterMem c mem ∗ ⌜membersDirOk mem ps dir⌝` (pure, of the
+  members the holder keeps; `⌜c ≠ null⌝` moves to `clusterBuilt(R)`, the parent helper's change). A new spec
+  `membership.RaftCluster.Members.specMem` (`isRaftCluster c ∗ clusterMem c mem`: clones of `mem`'s members,
+  sorted by id, and `clusterMem` back), proved. Consumers carry `⌜membersDirOk⌝` of the current `clusterMem`
+  (`ccMembRes` indexed by the members, kept by the apply thread's writers) and call `Members.specMem`.
+  `srvMembersDir` deleted.
+- **Decision.** Accepted: hSC lead, etcd-grove-d4, 2026-12-11 (approved).
+## 2026-12-11: `membership.RaftCluster.Recover.specFolded` (owned case) and `bootClusterRows` (rows): `⌜c ≠ null⌝` in their posts unprovable (d4 M1 pending callees, recF; branch `d4-m1-callees-recf/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`,
+  `Recover.specFolded` (owned case); the rows law `bootClusterRows` (its `⌜c ≠ null⌝`); the defs `clusterBuilt`
+  (`Proof/.../etcdserver/BootParts.lean`) and `clusterBuiltR` (`Proof/.../etcdserver/BootRestartParts.lean`).
+- **Defect.** Unprovable: the owned post's `⌜c ≠ null⌝` follows from nothing in the precondition, which holds only
+  points-tos at `structFieldRef RaftCluster f c`. Not etcd's: in Go, `cluster.go:263` `c.Lock()` (`&c.Mutex`)
+  panics on a nil `c`.
+- **Evidence.** The model's nil-field-address gap (`notes/perennial-changes.md`, "Soundness: a field address
+  through a nil pointer does not panic"): `structFieldRef_step` computes `&c.Mutex` at `c = null` without
+  panicking, and `structFieldRef` has no law at `null` (`structFieldRef_plain` needs `0 < l.addr`). Counter-model:
+  `c = null`, every `structFieldRef _ f null` a distinct valid location; `Recover` runs to its end.
+- **Proposed change.** `⌜c ≠ null⌝` added to the defs `clusterBuilt` and `clusterBuiltR`, from
+  `NewCluster`/`NewClusterFromURLsMap`'s `⌜c ≠ null⌝` posts; `bootstrappedCluster.Finalize`'s proof takes its
+  `Hclnn` from there (both arms); `Recover.specFolded`'s owned case takes `⌜c ≠ null⌝` as a precondition, its post
+  unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
+  (`d4-m1-callees-rows/2026-12-11`).
+- **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
+## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
+
+- **Spec.** `skel/MemberCrash.lean`: `walKeep_crash.spec` (the WAL keep's crash law), `dataStoreR_crash.spec` (the
+  data store's), `member_crash` (their composition); `walKeep_of_live` (the bridge from `Specs/WalLive.lean`'s
+  `walLive_crash.spec`, retired with `walLiveInv`, design §3).
+- **Defect.** `walKeep_crash.spec` asks the WAL's live representation for the member's receipts
+  `rcpts (snapAvailR γa) A` of every read's snapshot record (I-S). The real representation (`rnDurInvK`, C11)
+  certifies a record `j` only through its snapshot hook `νk.sd`, which the dist instantiates as `srvSnapSd γd γf j`
+  (`BackendKeep.lean:77`: the record's `.snap.db` saved, or the backend's durable floor at least `j`), i.e. K1's
+  `dbOK d j` in the data directory's terms. Nothing on the WAL side can mint `snapAvailR γa j` (a ghost name of the
+  member invariant). The statement put I-S on the wrong component.
+- **Evidence.** I-S holds because etcd writes the data before the record that names it:
+  - a received snapshot: rafthttp's snapshot handler saves the `.snap.db` (`SaveDBFrom`, synced and its directory
+    synced, `server/etcdserver/api/rafthttp/http.go:279`, `api/snap/db.go:49-78`) before handing the message to raft
+    (`http.go:307`, `Process`), whose `Ready` writes the record (`server/etcdserver/raft.go:257`,
+    `storage.SaveSnap`, `server/storage/storage.go:69`, `w.SaveSnapshot`);
+  - the apply thread's own snapshot: `s.KV().Commit()` (`server/etcdserver/server.go:2140`) makes the backend durable
+    through the index before `s.r.storage.SaveSnap(snap)` (`server.go:2158`);
+  - a restart checks the record against the backend (`bootstrap.go`'s `newestSnapshotEntry` and the backend's
+    consistent index).
+  (etcd at the fork's pin, the go-src checkout `d3feef9bc`.)
+- **Proposed change.** A record certificate `SD : Nat → IProp GF` (persistent) replaces the receipts:
+  1. `walKeep_crash.spec SD WK tokW RestW Proto`: the post's `rcpts (snapAvailR γa) A` becomes
+     `□ ∀ j, ⌜j ∈ A⌝ → SD j` (`γa` dropped).
+  2. `dataStoreR_crash.spec γd SD DS tokD RestD`: also takes `□ ∀ j, ⌜j ∈ A2⌝ → SD j` for extra records `A2`, and its
+     post's slice is `MOk C' (αd dcur) (A ++ A2)` (the store turns a certificate into `dbOK`, and keeps the
+     rename row for it).
+  3. `member_crash`: takes `SD`; applies the WAL's law first, then the store's with the WAL's records; the member's
+     receipts still refute arm `U` (`snapAvailR_empty`); `rcpts_sub` is no longer used here.
+  4. `walKeep_of_live` is deleted (it bridged the retired `walLive_crash.spec`; no user).
+  The dist instance: `SD j := srvSnapSd γd γf (W64 j)` (the WAL's `νk.sd`).
+  Moves: `skel/FacadeImage.lean` and `skel/FacadeFresh.lean` (on `d4-m1-facade`, not edited here; the lines are in
+  the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
+  No axiom and no top-level statement.
+- **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
@@ -2212,6 +2378,28 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     the only claim-more row, approved by E (7597331824), for Frans. Justification: the body is `WithOptions` and
     `Sugar` (`zap_raft.go:39-42`), and a nop core never encodes the name.
 - **Decision.** Approved, coordinator-E #85 7597331824 (option (g)).
+## 2026-12-11: the low-level `bootstrapBackend.spec`'s first-start error arm `err ≠ nil ∧ xb` over-approximates Go; no change, the skeleton's `dataU.bootstrapBackend.spec` gets an error arm instead (etcd-grove-d4 M1 data D3 sub-helper, branch `d4-m1-data-d3/2026-12-11`)
+
+- **Spec.** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean:151`, proved), its
+  `haveWAL = false` arm (`:198`), over `schema.Validate.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean:55-61`,
+  proved, post `RET #err; RT`). Consumer: the skeleton's `dataU.bootstrapBackend.spec`
+  (`Proof/.../dist/crash/skel/Specs/BootOps.lean:225-233`), which had no error arm. SpecPlan: none.
+- **Defect.** When the backend file exists (`Exist` true, so `xb`), the low-level spec admits an error from
+  `schema.Validate`. Go returns nil there in milestone 1: `unsafeValidate` returns nil when
+  `UnsafeDetectSchemaVersion` fails (`server/storage/schema/schema.go:35-43` at the fork `ffcd2bf6e`), which it does with no
+  `storageVersion` key and stored term 0 (`:95-109`); before `Start` nothing writes `storageVersion` (its writer
+  `UnsafeMigrate` runs from the server, `server/etcdserver/adapters.go:84`). The case is reachable: a crash after
+  `bootstrapBackend` (`bootstrap.go:102`) and before `bootstrapNewWAL` (`:128`, `:231-233`) leaves the backend with no
+  WAL, and the next start runs `Validate` (`:359-368`). So the skeleton's no-error statement was unprovable from its
+  callee (our spec gap, not an etcd bug).
+- **Evidence.** The D3 sub-helper's finding (`/shared/tmp/etcd-grove-d4/hsc/m1-data-d3-handoff.md`, Finding D3-1).
+- **Change (before → after).** None to the low-level specs. The skeleton's `dataU.bootstrapBackend.spec` gains an
+  error arm `⌜err ≠ nil⌝` that gives nothing back (`d4-skel` a9809a2481); the store's invariant stays valid through the
+  deferred `be.Close()` (`bootstrap.go:327-331`), the body in `opened`/`moved` with the commit invariant on its closed
+  side, which the crash (D6) accepts. Strengthening `schema.Validate.spec` (option (a)) was dropped: it would tie
+  milestone 1 to the `monitorStorageVersion` axiom, still under review.
+- **Decision:** lead, 2026-12-11, option (b).
+
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
@@ -39635,3 +39823,19 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   and `noProxyEnv` (`etcd_dist.proxyEnvKeys`) needs the four above.
 - **Trust base.** No axiom's statement names these; the rows are those of Phase B and (A).
 - **Decision.** (ii) chosen by Upamanyu (E, #84 7640040450); the statement diff goes to E before landing.
+- **Spec:** `bootFirstG.snap.law` (`robust/BootFirstG.lean`), `btfSnapDirF.law` (`robust/HSCFLent.lean`), `bootOkK`'s crash-mode `HrDirs` (`InvBoot.lean`), `NewServer.specLent`'s `Hsdir`.
+- **Defect:** the post's `dataHalfK` holds code's ½ of the snapshot directory `js`'s claims `.except [db]` and code's ½ of the data and member directories' claims whole. From the return (D29: the pin and the invariant at `TouchDirAll(SnapDir)`'s return, bootstrap.go:243 at ffcd2bf6) `snapDirInvK` holds `js`'s names but the snapshot names and each snapshot name, which overlap `.except [db]` (`NamesCoh.disj`). The invariant's and `R0`'s paths to `js` need shares of `member`/`snap` beyond the store's ½ and code's ½. `btfFx0`'s `osCallPerm (callKey R dd) 1` and `dataHalfK`'s `qc` exceed 1. A spec/proof gap, not an etcd bug.
+- **Evidence:** hss5's analysis to the lead (2026-12-11), `NamesCoh.disj` (`GooseLang/Ext/Fs/NamesGhost.lean:176`).
+- **Change:** (1) at the return code's ½ of `member` and `snap` is discarded into `osSpineDur jd [member, snap] js` (moved to `etcdserver/OsSpineDur.lean`); (2) the post gives `dataHalfKA dd` (new, `InvBoot.lean`; `dataHalfK` and the main tree unchanged); (3) `btfSnapDirF.law` takes `dataHalfKA`; (4) `bootOkK` gets `(ka : Bool := false)`, `HrDirs` at `dataHalfKSel ka`; `NSLentKit` gets `ka := false`, `Hsdir` at `dataHalfKSel K.ka`; `bootFirstS`'s post at `ka := true`. Instance (no law text): `btfFx0` without `dataRowC`, call permission `∃ q`, `R0` at any `dq`.
+- **Decision:** approved by coordinator-E on #92: 7611156297, 7611183093 ((1)-(4)), 7611231150, 7611317888, 7611340515 ((4)'s exact texts and `bootFirstS`'s post at `ka := true`).
+
+## 2026-12-11 — D31: `bootstrapSnapshot`'s and `TouchDirAll`'s commit bound misses what was logged before the call (branch `d4-hsc-bss/2026-12-11`; coordinator-E #92 7611936098, 7611953181)
+
+- **Spec:** `fileutil.TouchDirAll.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`), its `.absent` arm; `bootstrapSnapshot.specAt` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`), its `.lent` mode.
+- **Defect:** the `.absent` post's commit bound `n` is only past the parent claim's entries (`h'.next ≤ n`), and `.lent`'s only past the member claim's `.only [snap]` entries (`hm'.next ≤ n`). At `bootstrapSnapshot`'s return (hSS, `dataReturnS`) the store's row leaves the window. Its ties at the row's restricted `js` history (`db`'s claim, the rest going to the snapshot directory's invariant) need every entry of the data directory's and member directory's claims committed. Those entries are the probe `.touch` entries of bootstrap.go:63/:67 and `member`'s `mkdir`. The window's ties quantify over crashes keeping `js`'s `.touch` entries, which the restricted history drops, so they cannot be carried otherwise. A spec gap, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** `TouchDirAll` syncs the parent in both branches, client/pkg/fileutil/fileutil.go:61 (existing directory) and :83 (after `MkdirAll`, each created directory's parent). In the model a directory sync commits the whole log prefix; `.dir`'s `osLogLb nl` → `osCommitLb nl` already states this. Everything bootstrap.go:63/:67 logs precedes bootstrap.go:243 (`TouchDirAll(SnapDir)`).
+- **Change:**
+  - (1) `TouchAt.absent jp parent name nl`. The `.absent` pre adds `osLogLb nl`; its success post adds `nl ≤ n`. Callers that need nothing pass `nl := 0` (`osLogLb_0`).
+  - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
+  - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
+- **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).

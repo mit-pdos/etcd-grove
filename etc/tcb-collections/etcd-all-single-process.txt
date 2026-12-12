@@ -33,9 +33,9 @@ axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 16799626458636837173
-axiom bootstrap.wp_proofRestart 2218555466478356619
-axiom bootstrap.wp_proofUnserved 577912237294223702
+axiom bootstrap.wp_proofOne 3727621176973606274
+axiom bootstrap.wp_proofRestart 13209347858117822000
+axiom bootstrap.wp_proofUnserved 8890827623944281961
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
@@ -139,7 +139,6 @@ opaque http.srvHandedRaw
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque prometheus.vecLabels
 opaque snap.dirReadOk

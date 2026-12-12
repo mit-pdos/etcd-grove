@@ -884,6 +884,11 @@ theorem EtcdServer.apply.wp_proofOn
         icases HRS with ⟨HRS, Hclh⟩
         ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr (A ++ ms.take (sint.nat j)) $$ HRS
         have hmm := restModel_members γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ ms.take (sint.nat j)))
+        -- (2026-12-11) `ccMembRes` at the leased rest state's members (the same)
+        ihave Hmr := ccMembRes_mono _ _ _ _ _ _ (apply.restLeasesWith f (srvIds E (appliedTableM γr
+            (A ++ ms.take (sint.nat j))).ids) (restModel γr.kv.c0 γr.raft.raft.boot
+            (γr.raft.pre ++ (A ++ ms.take (sint.nat j))))).mem
+          (fun ps dir hd => by rw [apply.restLeasesWith_mem]; exact hd) $$ Hmr
         wp_apply (hACC s cc_ptr ep cm csl ci ua E (srvApi.srvChan γ ρ.lw) ρ.raft
           iprop(applyThread γ (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
@@ -1002,6 +1007,13 @@ theorem EtcdServer.apply.wp_proofOn
             ccPeersAfter true cm (apply.restLeasesWith g T r).bk prs = ccPeersAfter true cm r.bk prs :=
           fun g T r => by unfold ccPeersAfter; rw [ccValidOn_restLeasesWith]
         rw [hpa]
+        -- (2026-12-11) the members after the change: the rest model's after the entry
+        ihave Hmr := ccMembRes_mono _ _ _ _ _ _ (restModel γr.kv.c0 γr.raft.raft.boot
+            (γr.raft.pre ++ (A ++ ms.take (sint.nat j) ++ [m]))).mem (fun ps dir hd => by
+          rw [ccRest_restLeasesWith_mem] at hd
+          rw [← List.append_assoc, restModel_append, restEntry_cc _ _ cm _ (by rw [h1]; decide) Hdec,
+            decide_eq_true (hkbm.1 (by omega))]
+          exact hd) $$ Hmr
         ihave HAR := HARk $$ %true Hmr
         -- (S5) `ep.confState` after the change: raft's answer, or, on a failed validation, as
         -- before, which reports the voters (the first entry validates on a fresh backend)
@@ -1266,6 +1278,9 @@ theorem EtcdServer.apply.wp_proofOn
           icases HRS with ⟨HRS, Hclh⟩
           icases srvRestRpMB_ro E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ HRS with
             ⟨%rsR, HRO, %HrsR, HRSk⟩
+          -- (2026-12-11) the members `applyConfChange` holds: the replayed ones (same ids and peer URLs)
+          ihave Hmr := ccMembRes_mono _ _ _ _ _ _ rsR.mem (fun ps dir hd => by
+            rw [HrsR]; exact (membersDirOk_restReplay γr rp _ ps dir).2 hd) $$ Hmr
           wp_apply (hACCR s cc_ptr ep cm csl E γr.raft γB sv.cluster rsR dB alB stB lpB
               sv.lg bh ix lgh tl lid prs lgc cid m.toLE hokc HROeq Hpeer
               (Hszk rsR.mem (fun k => by rw [HrsR]; exact restReplay_memKeys γr rp _ k)) hsz20)
@@ -1278,6 +1293,9 @@ theorem EtcdServer.apply.wp_proofOn
           ihave HRS := HRSk $$ HRO
           ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ [HRS Hclh]
           · iunfold srvRestRpM; iframe HRS Hclh
+          ihave Hmr := ccMembRes_mono _ _ _ _ _ _
+            (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem (fun ps dir hd => by
+              rw [HrsR] at hd; exact (membersDirOk_restReplay γr rp _ ps dir).1 hd) $$ Hmr
           ihave HAR := HARk $$ Hmr
           (try wp_auto)
           wp_apply hGI $$ [He] as -
