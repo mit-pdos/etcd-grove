@@ -43047,3 +43047,31 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `walHistH h (walRestartHist Hs0) true`. Nothing after it reads the record.
 - **Theorem A:** no statement change (realization-side; `walR.*` statements and `RestartWI` unchanged).
 - **Decision:** approved (coordinator, 2026-12-12).
+
+## 2026-12-12 — piece 4 amendment 6: the restart store's record of its torn status at rest, `tornAtR` (raftcrash lead 10; I-W; coordinator's ruling 2026-12-12)
+
+- **Amends:** amendment 5 (`histAtR`), `storeR_alloc`, `walCodeRC` (`real/WalKeepR.lean`, `real/WalKeepROps.lean`).
+- **Defect:** `walR.open.spec`'s realization (`openWALFromSnapshot.wp_storeR`) needs `□ (⌜newest⌝ ∨ walTornI a.dir i)`
+  at the code's area `a` (`walCodeRC`'s `∃ a`) and incarnation `i`, but `RestartWI.tornR : GName → IProp` sees only
+  `γw`, and nothing persistent ties `γw` to `a`. The pin, `walAbsU`, `histAtR` and `sdAtR` record no part of `a`.
+  `walTornI` reads `a.dir` (which `ℓ` fixes) and also `a.W`'s torn map with `a.W`'s `AllG` instance, which nothing
+  fixes. Two `storeInvR a γw …` invariants at `walStoreRN` cannot be opened together to compare them. A pure record
+  does not do (the coordinator's condition 1): the torn map's value for `(a.dir, i)` is minted lazily (`Unsaved`,
+  `ValidSnapshotEntries`), so the store does not know it at allocation, and the map's name alone cannot transport
+  `walTornI` across two `AllG` instances.
+- **Change (I-W):**
+  - The record in the fifth slot becomes `(Hs, γt)`: `histAtR γw Hs := ∃ γt, dghostVar … .discard (Hs, γt)`. Its
+    signature and agreement on `Hs` are unchanged.
+  - `γt` names a discarded saved proposition, allocated by `storeR_alloc` at the store's own area and incarnation:
+    `savedPropOwn γt .discard (walTornI a.dir i)`.
+  - `tornAtR γw a i` is the slot's record together with that saved proposition. It is persistent, and `walCodeRC`
+    carries it at its `a` and `i` (`storeR_alloc` returns it).
+  - It is the store's own record of which torn fact its area means. It is fixed at allocation, as `histAtR` and
+    `sdAtR` are. It is not an overlay ghost and not a lent mode: it records no state that changes.
+  - `RestartWI.tornR γw := ∃ Hs γt P, dghostVar … (Hs, γt) ∗ savedPropOwn γt .discard P ∗ □ P`. VSE's realization
+    builds it from `walTornI a.dir i` at the code's `a`. The open gets `▷ (P ≡ walTornI a.dir i)` from saved-prop
+    agreement, then `◇ walTornI a.dir i` because `walTornI` is timeless. It strips the `◇` inside the WP before the
+    first call, with no later credit, so the S3 budget is untouched.
+- **Theorem A:** no statement change (realization-side: `walR.*` statements and `RestartWI` unchanged, Skel interface
+  unchanged).
+- **Decision:** approved (coordinator, 2026-12-12, T5 with conditions 1-3; condition 1 checked: no pure record fits).
