@@ -4177,10 +4177,6 @@ theorem wp_bootstrapRaft [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     bootstrapRaft.spec (GF := GF) (hG := hG) :=
   bootstrapRaft.wp_proof membership.RaftCluster.wp_MemberIDsMem wp_bootstrapRaftFromCluster wp_bootstrapRaftFromWAL
 
-theorem wp_bootstrapStorageRestart :
-    bootstrapStorage.specRestart (GF := GF) (hG := hG) :=
-  bootstrapStorage.wp_proofRestart
-
 theorem bootstrappedBackend.wp_Close :
     bootstrappedBackend.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedBackend.Close.wp_proof backend.backend.wp_Close
@@ -4440,10 +4436,6 @@ theorem wp_bootstrapBackendExistHalf [ExtSemantics clockExt] [ClockSemOk] [HasEx
 theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistNamed.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
-
-theorem wp_bootstrapClusterRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    bootstrapCluster.specRestart (GF := GF) (hG := hG) :=
-  bootstrapCluster.wp_proofRestart wp_bootstrapClusterWithWAL
 
 theorem wp_bootstrapSnapDirClean [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapSnapDirClean.spec (GF := GF) (hG := hG) :=
