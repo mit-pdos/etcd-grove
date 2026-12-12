@@ -41175,3 +41175,13 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   the born store's invariant body is timeless and each arm's persistent non-timeless parts (invariants, lower bounds)
   are handles registered in a persistent registry outside it, so the crash law opens the body without a credit.
 - **Decision:** approved by the coordinator 2026-12-12 (relaying D1 (c)'s request).
+- **(β) as implemented, 2026-12-12 (kveq lead 4):** `DataGB` gains the pins' and registries' names (`γR` roots, `γM`
+  the open's snapshot files, registries `γI` images, `γO` open records, `γK` running backends); `DS` (`dataStoreB`) adds
+  `dataHandB` = `restHB` (osInv, osAboveInv, idPfxInv, and at the pinned roots/files the shared invariant and the files'
+  `□ img`) ∗ `inv dataHNB dataHBB`. The body (`dataBodyB`, no longer taking `img`) is timeless (`dataBodyB_timeless`);
+  each arm's full form before (β) is recovered by `bornRest_join` (no credit) and `bornROpen_revive`/`bornRen_revive`/
+  `bornRun_revive` (one `£ 1` of the arm, at `⊤`). Two narrowings of the arms, no Go claim: the `run` arm fixes
+  `dataRunB`'s removal facts to `snapRmM γrm` (`γrm` in the run handle's key) and its refuter to the counter's half
+  authority at 0 (m1's `dataRestU` precedent; boot-only: no `ReleaseSnapDBs` before `Start`), while its full form
+  `bornRunF` keeps `∃ Rm U`; the `ren j` arm gains a share of the snapshot directory's path (`osPathS … js`, for the lost
+  rename's revival `reviveG`, kveq-c's request). `RestDB`, `dataRunB`, `restDB_crash`, `runB_crash` unchanged.
