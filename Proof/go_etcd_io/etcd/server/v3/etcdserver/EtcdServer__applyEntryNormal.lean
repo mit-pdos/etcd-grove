@@ -1195,7 +1195,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
         ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
         · iframe Huon Hb Hasf Hwbc
-          iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ (G := True) (fun _ => trivial)); iexact Hsteps
+          iexact Hsteps
         iapply wp_fupd
         (try wp_auto)
         wp_apply adminEntryOn_win hAd E.adminGate fv.lg e m ua fv.w false E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
@@ -2814,7 +2814,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           · iframe HSpA Hfr
           ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
           · iframe Huon Hb Hasf Hwbc
-            iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ (G := True) (fun _ => trivial)); iexact Hsteps
+            iexact Hsteps
           (try wp_auto)
           wp_apply adminEntryOn_win hAd E.adminGate fv.lg e m ua fv.w true E wn
               iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
@@ -2890,7 +2890,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
         ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
         · iframe Huon Hb Hasf Hwbc
-          iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ (G := True) (fun _ => trivial)); iexact Hsteps
+          iexact Hsteps
         -- (H5) the cap raised to the log with `m`, and the step's cap permission
         have hsaA : kvAuth γr.kv A = sa := by
           unfold kvAuth; rw [← Hxl]

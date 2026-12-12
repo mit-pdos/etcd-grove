@@ -504,10 +504,10 @@ goroutine; decision 3c; its reader slots stay the realization's, R4's F1). -/
 abbrev authRecoverOn.spec : Prop :=
   ∀ (ast abl lg : Loc) (dO dn : mvcc.KBReal) (W Pk PkO : IProp GF) (f : GoFunc) (fO : GoFunc)
     (r : GMap GoString backend.BktData) (γa : auth.AuthNames) (R RD : IProp GF) (E : apply.AEnv GF)
-    (γr : ReadNames) (A A' : List EntryModel) (sa : auth.AuthState),
+    (γr : ReadNames) (A A' : List EntryModel) (sa : auth.AuthState) (G : Prop),
   E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
-      authBeOn ast dO.be ∗ authApplyResB (.on γa) ast sa dO PkO fO RD ∗
+      authBeOn ast dO.be ∗ authApplyResB (.on γa) ast sa dO PkO fO RD G ∗
       auth.authInv ast R (.on γa) ∗ authSchemaSnap γa R ∗ ⌜RD = auth.authRd ast R (.on γa)⌝ ∗
       authHistTie E γr ∗ srvRLogLb γr.raft A' ∗
       -- (review R1's F2) the image's committed log a mode-on log (`kvInv`'s), whose admin entries
@@ -521,7 +521,7 @@ abbrev authRecoverOn.spec : Prop :=
     (App (Val (ast @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!!
       go!"Recover")) (Val #(authBkIface abl)))
   {{ RET #(); |={⊤}=> (authBeOn ast dn.be ∗
-      authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f RD ∗
+      authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f RD G ∗
       backend.bOpen dO.γB authOpenQ) }}
 
 end premise
@@ -542,7 +542,7 @@ backend released (its whole currency from `Recover`, the retired token: its open
 publication quarter back); the fuel moved to the image's base. -/
 theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG := hG)) :
     authRecoverOn.spec (GF := GF) (hG := hG) := by
-  intro ast abl lg dO dn W Pk PkO f fO r γa R RD E γr A A' sa hM
+  intro ast abl lg dO dn W Pk PkO f fO r γa R RD E γr A A' sa G hM
   simp only [authApplyResB]
   iintro %Φ ⟨#Hpkg, Hbeon, Hres, #Hinv, #Hsnap, %HRD, #Htie, #HA', %Hp, %Hlg, #Habl, %Hhas,
     #HisB, #Hhk, %Hf, Hrb, Hslots, HbO, %Hbk⟩ HΦ

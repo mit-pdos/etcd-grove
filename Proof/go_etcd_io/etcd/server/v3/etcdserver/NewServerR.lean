@@ -2510,7 +2510,9 @@ theorem NewServer.wp_proofRG
     rw [← Hastl]
     iframe authStore
     isplitl [HAresB]
-    · rw [authApplyResB_kb_congr _ _ _ d ({ d with cm := true } : mvcc.KBReal)
+    · -- (D11 (b) amendment 2) the store's steps at `True`, the server's row at its gate
+      iapply (authApplyResB_gate (G := True) _ _ _ _ _ _ _ (fun _ => trivial))
+      rw [authApplyResB_kb_congr _ _ _ d ({ d with cm := true } : mvcc.KBReal)
         _ _ _ rfl rfl rfl]
       iexact HAresB
     -- (E3l) the equation of the backend names: the write right lends the store's half on `d.be`

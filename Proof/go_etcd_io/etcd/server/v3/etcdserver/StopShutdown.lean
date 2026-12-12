@@ -641,13 +641,13 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HAR with ⟨%stl', %d4, %Pk4, %hd4, #Hsf, Har, -, -⟩
   have hd4' : d4 = d := srvBkTie_inj d4 d (hd4.1.symm.trans hBT)
   subst d4
-  ihave Har : authApplyResB (GF := GF) (.on γa) stl' sa d Pk4 B.E.f B.E.RD $$ [Har]
+  ihave Har : authApplyResB (GF := GF) (.on γa) stl' sa d Pk4 B.E.f B.E.RD B.E.adminGate $$ [Har]
   · rw [← hBam]; iexact Har
   simp only [authApplyResB]
   icases Har with ⟨%hs, %P0, %f0, %T, %be0, Hfu, -, -, Hwh, -, Hpub, Htpa, %Hl, -, -, #Hins, -⟩
   iunfold auth.authOwnFu at Hfu
   icases Hfu with ⟨Hown, -⟩
-  imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev $$ [Hown Hwh Hpub]
+  imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev B.E.adminGate $$ [Hown Hwh Hpub]
     with ⟨HoAuth, %RL, HRL, #Hlaw⟩
   · iframe Hrl Hkvi Htie Hown Hwh Hpub Hins
   ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]

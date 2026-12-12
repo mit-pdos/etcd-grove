@@ -338,6 +338,7 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
     iapply HΦ
     iframe
 
+omit package_sem in
 open Iris.ProofMode in
 /-- **The admin steps at a stronger gate** (D11 (β′), ledger amendment 2, 2026-12-12): the gate is only a premise of
 the writing steps, so steps at `G` are steps at any `G'` that implies it (the server's: steps the store gives at
