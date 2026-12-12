@@ -39735,3 +39735,76 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     (reachable only with `NewServer`'s `ceil(3*ElectionTicks/2 * TickMs)` seconds `= 0`, i.e. a zero tick). The nil
     arm's `0 < ttl` is needed by E2's entry (`⌜0 < sint.Z r.2⌝`); its leader proof is the marked `sorry` (ttl-pos) in
     `LeaseRenew.wp_proof`, until the lessor states `1 ≤ minLeaseTTL` (from `NewServer`'s configuration) or E rules.
+- **Session 3 (2026-12-12): (ttl-pos), verdict and route (needs E).** `Renew`'s success TTL is `≥ 1` on every
+  running member, from the configuration, not from `NewServer`'s code alone (etcd pin `8b012706e`): `Renew` returns
+  `l.ttl` (`lessor.go:503`), which `Grant`/`Recover` raise to `minLeaseTTL` (`:320-321`, `:925-926`);
+  `minLeaseTTL = ceil((3*ElectionTicks/2) * TickMs ms)` s (`server.go:326,354,359`) is `0` only at `TickMs = 0` (raft
+  never ticks, `raft.go:155-156`: no leader, no grant) or `ElectionTicks < 2` (raft refuses, raft `raft.go:306` with
+  etcd's `HeartbeatTick: 1`, `bootstrap.go:659-660`); every deployment runs `TickMs = 100`, `ElectionTicks = 10`
+  (`examples/etcd/dist/server/server.go:165-166`): `mt = 2` (`lease.minTTLCfg_of`). Recorded as
+  `nonissues/etcd-lease-renew-zero-ttl-at-zero-min-ttl.md`. **Not implemented: the route changes axiom-reached
+  text.** The fact must reach `lessor.Renew`, which holds only `lessorInv` (and `leaseRenewAsPrimary` only
+  `srvLessorRd`); the walk (`ka-walk.py` on `cs3/tcb.json`): `lease.minTTLCfg`, `lease.lessorCfg`, `NewLessor.spec`,
+  `lessor.Renew.spec`, `leaseRenewAsPrimary.spec`: no axiom; `lease.ttlInv`, `lease.lessorTtls`, `lease.lessorInv`,
+  `srvLessorRd`: reached by `Serve_dist`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Watch_dist`, the five
+  `authd.*On_dist`, `EtcdServer.leaseTimeToLive`/`rangeStream`. Proposed (T1), for E:
+  - `lease.minTTLCfg` `+ ∧ 0 < sint.Z (lease.minTTLOf cfg)` (met at every deployment's clock: `minTTLCfg_of` still
+    `decide`s), with the law `lease.minTTLCfg_mt_pos : minTTLCfg D mt cfg → 1 ≤ sint.Z mt`; `NewServer`'s three
+    proofs pass `1 ≤ minTTLsecs` (`minTTLsecs_eq` then `minTTLCfg_mt_pos`).
+  - `NewLessor.spec`'s premise `0 ≤ sint.Z cfg.MinLeaseTTL'` → `1 ≤`; `lessorCfg`'s `⌜0 ≤ sint.Z mt ∧ …⌝` → `⌜1 ≤
+    sint.Z mt ∧ …⌝` (`Promote`'s and `LessorDerive`'s uses of the lower side weaken by `omega`).
+  - **(axiom-reached)** `ttlInv mt tw := 1 ≤ sint.Z mt ∧ sint.Z mt ≤ sint.Z tw ∧ (sint.Z tw ≤ 946080000 ∨ tw = mt)`
+    (`ttlInv_raise` takes `1 ≤ sint.Z mt`, from `lessorCfg` in `Grant`/`Recover`): the lessor invariant's content grows
+    by a fact its makers already have; each axiom above holds the lessor's state, none states a TTL.
+  - `lessor.Renew.spec`'s and `leaseRenewAsPrimary.spec`'s nil arms `+ ⌜0 < sint.Z ttl⌝` (`Renew` reads it of
+    `lessorTtls` at the found lease); closes the (ttl-pos) `sorry`.
+  (T2, the alternative: `srvLessorRd s γl` `+ lessorCfg lp`, and `Renew.spec`'s pre `+ lessorCfg lp`: also
+  axiom-reached, and wider.)
+- **Session 3: (not-found), the texts of design (A), with their walk (for E; not edited).** Re-checked at the pin
+  (`8b012706e`): the lessor's map loses an id only in `lessor.Revoke` (`lessor.go:374`, with the bucket row,
+  `schema.UnsafeDeleteLease`, `:378`, its only caller) and in `Recover`'s rebuild from a snapshot's backend
+  (`:714`, the replicated state at a later index of the same log); `lessor.Revoke`'s callers: the applier of a
+  `LeaseRevoke` entry (`apply/backend.go:95` ← `uber_applier.go:160`, skipped with `ErrNotPrimary` when the entry's
+  `LeaseRevokeClaim` is not current, `:155`) and the grpc proxy (not deployed). `LeaseRevoke` entries: a client's
+  (`v3_server.go:471`) and the leader's expiry revocation (`server.go:878-`, after `ensureLeadership`, `:887`).
+  - **New KV names** (`InvRequest.lean`, beside `revokeTokK`; heap-free):
+    ```lean
+    /-- Lease `id`'s revoke right, spent (persistent): the right's element persisted, by the revocation that removed
+    `id` for its holder. Excludes `revokeTokK γk id` (`revokeSpentK_tok_false`). -/
+    def revokeSpentK (γk : KVNames) (id : w64) : IProp GF := id ↪[γk.rt]□ ()
+    /-- **Lease `id` was revoked with its evidence** (persistent): its right spent, or its expiry evidence. -/
+    def revokedK (γk : KVNames) (id : w64) : IProp GF := iprop(revokeSpentK γk id ∨ expiryEvK γk id)
+    /-- **The right handed to the server with a revocation** (persistent: grpc may resend): the right, until the
+    revocation that removes `id` spends it. -/
+    def revokeGiveK (γk : KVNames) (id : w64) : IProp GF :=
+      inv (nroot.@"revokeGive".@id) (revokeTokK γk id ∨ revokeSpentK γk id)
+    ```
+    The KV law (proof-only): `kvRevoked_expiryEv : revokedK γk id ∗ revokeTokK γk id ⊢ expiryEvK γk id` (the spent
+    element and the whole one disagree), so `revokedK γk id ⊢ v3rpc.leaseEndedK γk id`.
+  - **(2b)** `Lease_RevokeLive_dist.spec`: pre `+ revokeTokK Γ.kv id` (the caller gives up the right; doc: "and its
+    revoke right of the lease, which the revocation spends"). The client allocates `revokeGiveK` from it (proof-only,
+    `lessor.Revoke`'s client proof); `revoke.law` already consumes `revokeTok`, so the law's text is unchanged.
+  - **(2a)** `etcdLeaseRevokeSpecV γk id Φ := ∃ Q, revokeGiveK γk id ∗ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+    ∀ m, (∃ σ, Q σ) -∗ Φ m`; the member's permit `leaseRevokePermitM false … id Q` the same `+ revokeGiveK γk id ∗`
+    (`leaseRevokePermitM true`, auth on, unchanged).
+  - **The KV invariant's admission** (`gsInvK γk L`, revocable mode): `+ [∗list] id ∈ logRevokedIds γk.lm L,
+    ⌜γk.au = true⌝ ∨ revokedK γk id`, `logRevokedIds lm L` the log's revocable grant ids not live in `kvFold L`. At the
+    apply of a `LeaseRevoke id` entry: it removes `id` only if `id` is live; an expiry revocation's entry (claim `≠ 0`,
+    current) fires the lease's `depositAU`, told `expiryEvK` → `revokedK`'s right side; a client's (claim `0`) opens
+    its permit's `revokeGiveK`, takes `revokeTokK` (or finds it spent), persists it, closes with the spent side →
+    left side; a duplicate (`id` not live: `ErrLeaseNotFound`, no KV change, `kvLeases_revoked_gone` keeps it unlive)
+    and an auth-refused entry (no KV step) add nothing; auth on: `⌜γk.au = true⌝` (the auth-on permit carries no right).
+  - **Walk** (`cs3/tcb.json`, which predates D3's table entries): `gsInvK`, `revokeTokK`, `expiryEvK`: reached by
+    `Serve_dist`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Watch_dist`, the five `authd.*On_dist`,
+    `EtcdServer.{leaseTimeToLive,rangeStream,monitorClusterVersions,monitorStorageVersion}`, `etcd_noRefusal` (the
+    invariant's content grows by a fact the apply establishes; none of them states a revocation); `etcdLeaseRevokeSpecV`
+    is the D3 service-table entry (`etcdLeaseSvc`, which `Serve_dist` claims: the member must now be handed the right,
+    a weaker claim; the address-fact premises of the others are unaffected but for the table's identity);
+    `Lease_RevokeLive_dist.spec`: no axiom (a dist spec, its pre stronger); `leaseRevokePermitM`: no axiom.
+  - **Open for the server's side (next stage, not in these texts):** `LeaseRenew`'s `ErrLeaseNotFound` gives
+    `revokedK` only if the lessor's read is at an applied index past the grant's commit (the lessor-to-KV tie:
+    `id` not live at a prefix that contains its grant). The leader waits `waitAppliedIndex` (`ApplyWaitCommit`,
+    `v3_server.go:459-469`: applied up to its own commit index); a new leader's commit index may lag the grant's
+    commit, so the evidence wants either the leader's first commit in its term or a grant witness in the request
+    (`id ↪[γk.lt.go]□ γt`, `grantedOnceK`'s persistent half, as a ghost of `KaReqM` like `oτ`). To settle with E with
+    the server proof.
