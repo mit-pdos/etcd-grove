@@ -178,23 +178,25 @@ theorem touchLeft_kind (L : GooseLocalGS GF) (h : NamesH) :
   · ipureintro; exact .inl ht
   · ipureintro; exact .inr ⟨i, ht⟩
 
-/-- (I-F, I-B, I-S; coordinator 2026-12-12, Data/K1 step 1) **The data directory at rest crosses a crash, keeping its
-durable part** (see the module docstring). As `restDB_crash`: the file system's configuration (`hfs`) and the data
-directory's length bound (`hdf`) are the deployment's; the WAL's crash `hc` is the one the data's rows are beside. -/
-theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+/-- (I-F, I-B, I-S; coordinator 2026-12-12, Data/K1 step 1; 42423a0f48c) **The data directory crosses a crash, keeping
+its durable part, at any guard and removal row** (see the module docstring): the image row's guard weakens along `ho`
+and the removal row along the persistent wand. As `restDB_crash`: the file system's configuration (`hfs`) and the data
+directory's length bound (`hdf`) are the deployment's. `restDBw_crash` is it beside the WAL's crash. -/
+theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (d : DA) (R : Roots)
+    {o o' : Prop} (ho : o → o') (Rm Rm' : w64 → IProp GF) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBw c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ RestDBwP c img eqD o Rm L d -∗
+      dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDBw c img eqD w' L' d := by
+      RestDBwP c img eqD o' Rm' L' d := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  iintro #Himg HR Hin Hic
-  iunfold RestDBw at HR
+  iintro #Himg #HRm HR Hin Hic
+  iunfold RestDBwP at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %hd, %om, %os, %M, %E, ⟨%hrd, %hmo, %hne, %hsn1, %hsn2⟩, Hl0, Hl1, Hos, Hroot⟩,
     #Hid⟩
   iunfold dataRootW at Hroot
@@ -233,7 +235,7 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       (Robust.namesOf_except_cur' V' jd _) (by rw [eD]; exact htp) (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr
       with ⟨%D1, -, Ht1, -⟩
     imodintro
-    iunfold RestDBw
+    iunfold RestDBwP
     isplitr; · ipureintro; exact hpr
     iframe Hid'
     iexists R0, jd, namesOf V' jd (.except []), none, none, M, E
@@ -300,7 +302,7 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
         · exact file_ne_of_ne hw (hD1 i h) (.inl hjmd.symm)
         · exact hD jd hrd i h jm _ tDm) $$ Hr with ⟨%D2, -, Ht2, -⟩
     imodintro
-    iunfold RestDBw
+    iunfold RestDBwP
     isplitr; · ipureintro; exact hpr
     iframe Hid'
     iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [])), none, M, E
@@ -378,18 +380,18 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)))
   -- the rows at `L'`, the `db` row and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
-      (dbRowW c w L hs d)
-      (dbRowW c w' L' (namesOf V' js (.only [go!"db"])) d)
+      (dbRowP c o L hs d)
+      (dbRowP c o' L' (namesOf V' js (.only [go!"db"])) d)
       iprop(∃ M' : GMap w64 backend.Data, ⌜∀ k, M' !! k = snapCrash.keepM V' js E M k⌝ ∗
         snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-          (rmLawW w' d) M' E)
+          Rm' M' E)
       hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd] at h3
   imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp Hdbr [] [Hraw]
     with ⟨%D', HP, Hdbr', #Hsp', #Hsm', #Hsdm', Hjd', Ht1, Hjm', Ht2, Hcall', HdbN, Hr⟩
   · iintro %Dx %hDx Hr Hdb
-    iunfold dbRowW at Hdb
-    iunfold dbRowW
+    iunfold dbRowP at Hdb
+    iunfold dbRowP
     rcases hX : d.db with _ | D
     · isimp only [orow_none] at Hdb
       isimp only [orow_none]
@@ -408,8 +410,8 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
     icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx true V' i hiD ⟨js, go!"db", hdbV⟩ D $$ Hr Hf
       with ⟨Hf, Hr⟩
-    ihave #Hdc' := dbCertAt_crash (hG := ⟨G, atCtxD L⟩) c.γ hc d.prov D $$ Hdc
-    ihave #Hdc'' := (dbCertAt_gen G L L' c.γ w' d.prov D) $$ Hdc'
+    ihave #Hdc' := dbCertP_mono (hG := ⟨G, atCtxD L⟩) c.γ ho d.prov D $$ Hdc
+    ihave #Hdc'' := (dbCertP_gen G L L' c.γ o' d.prov D) $$ Hdc'
     imodintro
     iexists [i]
     simp only [List.singleton_append]
@@ -426,10 +428,10 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     ipureintro; rw [memberCrash.namesOf_only_cur]; exact hdbV
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
     imod snapCrash.snapDirRawM_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
-        (config.snapDirOf c.dd) c.γsd (img L) (img L') (rmLawW w d) (rmLawW w' d) M E hJ
+        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm' M E hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
         $$ Hraw Hsi [] Himg Hk Hr Hdo Hslots with ⟨%D4, %M', %hM', Hraw', Hr⟩
-    · iintro !> %j H; iapply rmLawW_crash hc; iexact H
+    · iintro !> %j H; iapply HRm $$ H
     imodintro
     iexists D4
     iframe Hr
@@ -438,7 +440,7 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     ipureintro; exact hM'
   icases HP with ⟨%M', %hM', Hraw'⟩
   imodintro
-  iunfold RestDBw
+  iunfold RestDBwP
   isplitr; · ipureintro; exact hpr
   iframe Hid'
   iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [go!"snap"])),
@@ -467,6 +469,98 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     ipureintro; exact namesOf_nil_settled V' hV2 js _
   iapply dataRootW_of L' c R0 hRok jd hrd (some (js, namesOf V' js (.only [go!"db"]))) $$ Hos' Hab Hsi' Hpath
   rw [orow_some]; iexact Hsp'
+
+
+/-- (I-F, I-B, I-S; coordinator 2026-12-12, Data/K1 step 1) **The data directory at rest crosses a crash, keeping its
+durable part**: `restDBwP_crash` beside the WAL's crash `hc` (`noRecord_crash`, `rmLawW_crash`). -/
+theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (d : DA) (R : Roots)
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBw c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      RestDBw c img eqD w' L' d := by
+  iintro #Himg HR Hin Hic
+  iunfold RestDBw at HR
+  iunfold RestDBw
+  iapply restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) (rmLawW w d) (rmLawW w' d) d R hfs hdf $$ Himg [] HR Hin Hic
+  iintro !> %k H
+  iapply rmLawW_crash hc; iexact H
+
+/-- A path that is a root names the root's directory (a copy of `E/SrvKeepFlipE.lean`'s `osPathS_rootIno`, to keep that
+module out of this cone). -/
+theorem osPathS_rootInoW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) (dq : DFrac) (j jd0 : Ino)
+    (hjd : (dd, jd0) ∈ R) :
+    ⊢ osPathS (L := atCtxD L) R dd dq j -∗ ⌜j = jd0 ∧ RootsOk R⌝ ∗ osPathS (L := atCtxD L) R dd dq j := by
+  unfold osPathS
+  iintro ⟨%r, %j0, %cs, %hp, Hs⟩
+  obtain ⟨hR, hr, hcs, hpe⟩ := hp
+  have hrd : r = dd := Classical.byContradiction fun hne =>
+    (hR.2.2 (r, j0) hr).2 (dd, jd0) hjd hne (by rw [hpe]; exact isUnder_joinPath r cs)
+  subst hrd
+  have hcs0 : cs = [] := joinPath_inj hcs (by simp) (hpe.symm.trans (by simp [joinPath]))
+  subst hcs0
+  have hj0 := roots_root_unique R hR r j0 jd0 hr hjd
+  subst hj0
+  simp only [osSpine]
+  icases Hs with %hj
+  isplitr
+  · ipureintro; exact ⟨hj.symm, hR⟩
+  iexists r, j0, []
+  isplitr
+  · ipureintro; exact ⟨hR, hr, hcs, hpe⟩
+  simp only [osSpine]
+  ipureintro; exact hj
+
+/-- (I-F, I-B; 42423a0f48c) **The full-depth form is an instance of the one formula**: `RestDBR` at the data's
+provenance (the strict certificate `dbCertS`) is `RestDBwP` at any guard `o` and the same removal row, at depth 2. -/
+theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    RestDBR c img eqD d.prov Rm L d ⊢ RestDBwP c img eqD o Rm L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro H
+  iunfold RestDBR at H
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #H1, #H2, #H3, Hcd, Htd,
+    Hcm, Htm, Hsc, Hdbn, Hfile, #Hcert, Hraw, Hroot⟩, #Hid⟩
+  obtain ⟨hR, s1, s2, s3, hln, hdb, hi, hsn1, hsn2⟩ := hf
+  iunfold dataRootU at Hroot
+  icases Hroot with ⟨#Hos, #Hab, #Hsi, %jd', Hp, -⟩
+  ihave ⟨%hj, Hp⟩ := osPathS_rootInoW L R c.dd (DFrac.own 1) jd' jd hR $$ Hp
+  obtain ⟨rfl, hRok⟩ := hj
+  iunfold RestDBwP
+  isplitr; · ipureintro; exact hpr
+  iframe Hid
+  iexists R, jd', hd, some (jm, hm), some (js, hs), M, E
+  isplitr
+  · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1, hsn2⟩
+  rw [lvlRow_some]
+  isplitl [Hcd Htd]
+  · iframe Hcd Htd H1; ipureintro; exact ⟨s1, fun K b => (hln K).1 b⟩
+  isplitl [Hcm Htm]
+  · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; ipureintro; exact ⟨s2, fun K b => (hln K).2 b⟩
+  isplitl [Hsc Hdbn Hfile Hraw]
+  · rw [orow_some]
+    iframe H3 Hsc Hdbn Hraw
+    isplitr; · ipureintro; exact s3
+    iunfold dbRowP
+    rw [hdb, orow_some]
+    iexists i
+    iframe Hfile
+    isplitr; · ipureintro; exact hi
+    iapply dbCertP_mono c.γ (o := False) (fun h => h.elim) d.prov D
+    iapply (dbCertP_false c.γ (o := False) id d.prov D).2
+    iexact Hcert
+  iapply dataRootW_of L c R hRok jd' hR (some (js, hs)) $$ Hos Hab Hsi [Hp]
+  · iexists jd'; iframe Hp; ipureintro; exact hR
+  rw [orow_some]; iexact H3
+
+/-- (I-F, I-B, I-S) **A born member's directory at rest is an instance of the one formula** (`restDBR_P` at the
+WAL's guard and removal law). -/
+theorem restDB_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDB c img eqD d.prov w L d ⊢ RestDBw c img eqD w L d := by
+  unfold RestDB RestDBw
+  exact restDBR_P c img eqD (noRecord w) (rmLawW w d) L d
 
 end crash
 

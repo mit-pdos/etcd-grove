@@ -248,6 +248,10 @@ instance orow_persistent {GF : BundledGFunctors} {α : Type} (o : Option α) (p 
     [∀ x, Persistent (p x)] [Persistent q] : Persistent (orow o p q) := by
   cases o <;> simp only [orow] <;> infer_instance
 
+instance orow_timeless {GF : BundledGFunctors} {α : Type} (o : Option α) (p : α → IProp GF) (q : IProp GF)
+    [∀ x, Timeless (p x)] [Timeless q] : Timeless (orow o p q) := by
+  cases o <;> simp only [orow] <;> infer_instance
+
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -267,15 +271,21 @@ def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : 
     osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (DFrac.own 1) h ∗ touchLeft h ∗
     orow o (fun x => osSpineDur j [child] x.1) iprop(emp))
 
-/-- (I-B, I-F; ledger a2f99606a30 item 3) **The snapshot directory's `db` at rest, at the data's `db`**: no file at
-`d.db = none`, else a settled bolt file (what a crash leaves of a backend, `fileHoldsMDurCI`) with the image row
-beside the WAL `w` (`dbCertAt`) at the provenance `d.prov`. -/
-def dbRowW (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (hs : NamesH) (d : DA) :
-    IProp GF :=
+/-- (I-B, I-F; ledger a2f99606a30 item 3, 42423a0f48c) **The snapshot directory's `db` at the data's `db`, its image row
+at the boot-window guard `o`**: no file at `d.db = none`, else a settled bolt file (what a crash leaves of a backend,
+`fileHoldsMDurCI`) with the image row `dbCertP c.γ o d.prov` (`o` is `noRecord w` at rest beside the WAL `w`,
+`dbRowW`; the data's bit open in the born store). -/
+def dbRowP (c : DataNU) (o : Prop) (L : GooseLocalGS GF) (hs : NamesH) (d : DA) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   orow d.db (fun D => iprop(∃ i : Ino, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ bbolt.fileHoldsMDurCI i D ∗
-      dbCertAt c.γ w d.prov D))
+      dbCertP c.γ o d.prov D))
     iprop(⌜hs.cur !! go!"db" = none⌝)
+
+/-- (I-B, I-F; ledger a2f99606a30 item 3) **The snapshot directory's `db` at rest beside the WAL `w`**: `dbRowP` at
+`noRecord w` (the image row `dbCertAt c.γ w d.prov`). -/
+def dbRowW (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (hs : NamesH) (d : DA) :
+    IProp GF :=
+  dbRowP c (noRecord w) L hs d
 
 /-- (I-F) **The data root's rights at rest at the snapshot directory `os`**: `dataRootU`'s, the root's whole call
 permission before the snapshot directory exists, its durable spine after. -/
@@ -286,12 +296,14 @@ def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino �
       orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1)
         (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1))
 
-/-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at
-rest in generation `L`, beside the WAL `w`**. The spine's depth is the pair of values `om` (the member directory) and
+/-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
+directory in generation `L`, at the image row's boot-window guard `o` and the removal row `Rm`** (`RestDBw`: at rest
+beside the WAL `w`, `o = noRecord w`, `Rm = rmLawW w d`; the born store's `rest` arm: the data's bit open, the removal
+law's live form). The spine's depth is the pair of values `om` (the member directory) and
 `os` (the snapshot directory), with `os` only below an existing `om` and existing whenever `d` holds a backend or a
 received image (I-F: every backend and image lives in `member/snap`). -/
-def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -305,11 +317,18 @@ def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
       orow os (fun s => iprop(⌜namesSettled s.1 s.2⌝ ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
-          osNames (L := Robust.atCtxD L) s.1 (.only [go!"db"]) (DFrac.own 1) s.2 ∗ dbRowW c w L s.2 d ∗
-          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLawW w d) M E))
+          osNames (L := Robust.atCtxD L) s.1 (.only [go!"db"]) (DFrac.own 1) s.2 ∗ dbRowP c o L s.2 d ∗
+          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
       dataRootW c L R os) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
+
+/-- (I-F, I-B, I-S; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at rest in generation `L`,
+beside the WAL `w`**: `RestDBwP` at the guard `noRecord w` and the removal law `rmLawW w d`. -/
+def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    IProp GF :=
+  RestDBwP c img eqD (noRecord w) (rmLawW w d) L d
 
 /-- (I-F) **Without a snapshot directory, the data holds no backend and no image.** -/
 theorem RestDBw_noSnap (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
