@@ -65,12 +65,12 @@ theorem raftProtoX_of_crashW (cl : Cluster) (id : w64) (S : RaftState) (σ : Sto
       raftProtoX cl id (walAbsOfHist md Hc Hc.length) := by
   obtain ⟨hh, hb, hda, hrf, hrd⟩ := hf
   iintro HS Hv #Hsc #Hl
-  by_cases hne : Hc = []
-  · subst hne
-    rw [walRead_nil'] at hrd
-    cases hrd
-    have hc : (walAbsOfHist md ([] : WalHist) ([] : WalHist).length).contents? = none := by
-      simp [walAbsOfHist, walReadsOf, WalAbs.contents?]
+  by_cases hne : walNz Hc = []
+  · have hrd' : walRead ([] : WalHist) = some σ := by rw [← hne, walRead_walNz]; exact hrd
+    rw [walRead_nil'] at hrd'
+    cases hrd'
+    have hc : (walAbsOfHist md Hc Hc.length).contents? = none := by
+      rw [walAbsOfHist_nz_nil md _ hne]; rfl
     simp only [raftProtoX, hc]
     ihave HS' := raftState_init_of_fresh cl id S hh $$ HS
     icases HS' with ⟨HS, %hS⟩

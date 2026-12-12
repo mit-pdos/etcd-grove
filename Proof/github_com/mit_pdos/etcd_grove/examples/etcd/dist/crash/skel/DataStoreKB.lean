@@ -295,11 +295,14 @@ durable to the pending one (`RunInv.dle`). The received images and the rename ar
 record comes from the seam's floor (`SDK (srvSnapSd γd γf)`, D9), `snapsHas`/`ren` from I-S's snapshot directory, and
 `MOk` is reassembled at the crash only (`MOk_of_backendHalf`). (M2, ledger 2026-12-11 "D10/D11 image row widened:
 `dbCert`") Both data carry their image certificate `dbCert` (`skel/DbCert.lean`), at the provenance `r` of the
-session's renamed image (`WDOk`'s; a commit point's new data holds it at any `r`, `dbCert_none`). -/
+session's renamed image (`WDOk`'s; a commit point's new data holds it at any `r`, `dbCert_none`). (ledger 2026-12-12,
+kveq-c's issue 6) A pending data distinct from the durable one is a commit point's: it keeps its certificate without
+provenance (`dsIC`'s), which a crash leaving it (`daRest`, `prov = none`) needs. -/
 def dsKB (γ : SrvRaft) (r : Option Nat) (confOf : backend.Data → Conf) (Dl Dn : backend.Data) : IProp GF :=
   iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
     ⌜Img (skelPB Conf confAt) C (dataOfR confOf Dl) ∧ Img (skelPB Conf confAt) C (dataOfR confOf Dn) ∧
-      uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn)⌝ ∗ dbCert γ r Dl ∗ dbCert γ r Dn)
+      uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn)⌝ ∗ dbCert γ r Dl ∗ dbCert γ r Dn ∗
+    (⌜Dn ≠ Dl⌝ → dbCert γ none Dn))
 
 /-- **D10's certificate** (I-L's consequence I-B at a commit point; see the module docstring): with (M2) the new
 data's image certificate, without provenance (`dbCert γ none S`: a commit point's data was not renamed). -/
@@ -320,13 +323,14 @@ theorem dsKB_sync :
   iunfold backend.kbSyncI
   iintro !> %Dl %Dn HK
   iunfold dsKB at HK
-  icases HK with ⟨%C, Hc, %hM, -, #Hn⟩
+  icases HK with ⟨%C, Hc, %hM, -, #Hn, -⟩
   imodintro
   iunfold dsKB
   isplitl [Hc]
   · iexists C; iframe Hc; isplitr
     · ipureintro; exact ⟨hM.2.1, hM.2.1, Nat.le_refl _⟩
-    · isplitl; iexact Hn; iexact Hn
+    · isplitl; iexact Hn; isplitl; iexact Hn
+      iintro %h; exact absurd rfl h
   · iintro !>; ipureintro; trivial
 
 /-- **A commit** (`kbStepI`; `tx.go:615-624`, `batch_tx.go:111-129`): the pending data becomes durable, the new data
@@ -337,7 +341,7 @@ theorem dsKB_step :
   iunfold backend.kbStepI
   iintro !> %Dl %Dn %S HK #Hic
   iunfold dsKB at HK
-  icases HK with ⟨%C, Hc, %hM, #Hl, #Hn⟩
+  icases HK with ⟨%C, Hc, %hM, #Hl, #Hn, #Hnn⟩
   iunfold dsIC at Hic
   icases Hic with ⟨%C', #Hc', ⟨%hI, %hle⟩, #HS0⟩
   ihave #HS := (dbCert_none γ r S) $$ HS0
@@ -353,15 +357,17 @@ theorem dsKB_step :
     rw [ite_eq_left rfl]
     iexists C; iframe Hc; isplitr
     · ipureintro; exact ⟨hl, hn, ho⟩
-    · isplitl; iexact Hl; iexact Hn
+    · isplitl; iexact Hl; isplitl; iexact Hn; iexact Hnn
   · rw [ite_eq_right hS]
     rcases hcmp with hp | hp
     · iexists C'; iframe Hc'; isplitr
       · ipureintro; exact ⟨Skel.Model.Img_prefix hp hn, hI, hle⟩
-      · isplitl; iexact Hn; iexact HS
+      · isplitl; iexact Hn; isplitl; iexact HS
+        iintro -; iexact HS0
     · iexists C; iframe Hc; isplitr
       · ipureintro; exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
-      · isplitl; iexact Hn; iexact HS
+      · isplitl; iexact Hn; isplitl; iexact HS
+        iintro -; iexact HS0
 
 end defs
 

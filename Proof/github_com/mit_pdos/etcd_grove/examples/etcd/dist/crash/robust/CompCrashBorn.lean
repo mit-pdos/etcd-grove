@@ -101,10 +101,14 @@ theorem walClosedK_unborn (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (i
       simp only [Perennial.EtcdGrove.Robust.walClosedK]
       iintro ⟨%d, %σ, -, -, -, -, %hf⟩
       obtain ⟨-, -, -, -, hm, hc⟩ := hf
-      have e : Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
-      subst e
+      have h0 : Perennial.EtcdGrove.Robust.walNz Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
       exfalso
-      cases dr <;> simp [walRestartHist_nil, Perennial.EtcdGrove.Robust.walReadsOf] at hc
+      have hl := congrArg List.length hc
+      cases dr
+      · simp [Perennial.EtcdGrove.Robust.walReadsOf_length, h0] at hl
+      · by_cases hd : walNeedsDrop Hs = true
+        · exact Perennial.EtcdGrove.Robust.walNz_ne_nil_of_needsDrop hd h0
+        · simp [walRestartHist, hd, Perennial.EtcdGrove.Robust.walReadsOf_length, h0] at hl
 
 /-- **A lent WAL's crash with the history from the code** (slot arm (ii)'s open WAL, before `newRaftNode`): the lent
 residue `walRep_crash` leaves, the history `walHistH h Hs true` the code holds and its synced mark `m0`, with the crash
@@ -257,6 +261,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
         raftState (GF := GF) γn.cl id S ∗ nodeVacant (GF := GF) γn.cl id ∗
         walSnapCert (hG := ⟨G, atCtx L⟩) γn.cl σ ∗ isCommittedLogLb (GF := GF) γn.cl l) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  rw [Perennial.EtcdGrove.Robust.walLentAt_genEq (G := G) (atCtx L) (atCtx L') h md m]
   iintro Hk #Hcl Hlc #Hcr Hw
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
@@ -424,7 +429,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   obtain ⟨hrd, hS⟩ := hpure
   iunfold Perennial.EtcdGrove.Robust.walBornC at Hbc
   icases Hbc with ⟨Hrc, %hm, -⟩
-  have hne' : Hc ≠ [] := by intro e; subst e; simp at hm
+  have hne' : Perennial.EtcdGrove.Robust.walNz Hc ≠ [] := by intro e; rw [e] at hm; simp at hm
   -- the data rows of the carried payload
   icases dataCarry_bornRows C id L L' N.c (P.cl.at N.γkb) d' (hKB N.γkb) $$ Hcar with ⟨Hcar, %D, %hD, #HrD⟩
   icases HrD with ⟨%γm, HrD⟩

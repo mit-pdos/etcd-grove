@@ -37,7 +37,7 @@ namespace etcd_dist
 namespace Skel
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist walAbsOfHist_cons walReadsOf walHistH_crashK walKeep_crashK
+open Perennial.EtcdGrove.Robust (walNz walNz_prefix WalAbs walAbsOfHist walAbsOfHist_cons walReadsOf walHistH_crashK walKeep_crashK
   raftProtoX_of_crashW SDK walLentAt)
 
 section img
@@ -82,14 +82,16 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
   · iexists h.R; iexact Hin
   iintro %Hs %n %_ HH #Hn
   iunfold walLentAt at Hl
-  icases Hl with ⟨#Hm, %hl⟩
+  icases Hl with ⟨⟨%p, %Hp, #Hm, #Hlb, %hpm⟩, %hl⟩
   obtain ⟨-, id, cid, hid⟩ := hl
+  icases walHistH_lb_agree h Hs Hp true $$ [HH Hlb] with ⟨HH, %hpre⟩
+  · iframe HH Hlb
   ihave #Hk2 : (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W;
-      WalFs.walSyncedLb h.dir h.γ.inc (max n m)) $$ []
-  · rcases Nat.le_total n m with hnm | hmn
+      WalFs.walSyncedLb h.dir h.γ.inc (max n p)) $$ []
+  · rcases Nat.le_total n p with hnm | hmn
     · rw [Nat.max_eq_right hnm]; iexact Hm
     · rw [Nat.max_eq_left hmn]; iexact Hn
-  icases walHistH_crashK h W' Hs (max n m) id cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
+  icases walHistH_crashK h W' Hs (max n p) id cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
   · iframe Hcw HH Hk2
   imodintro
   iframe HH
@@ -98,9 +100,17 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
   · ipureintro; exact ⟨by omega, hj.2⟩
   iintro %σ %hσ
   ihave HF := Hf $$ %σ %hσ
-  have hlen : (Hs.take j).length = j := by simp; omega
-  have hne : Hs.take j ≠ [] := by
-    intro e; rw [e] at hlen; simp at hlen; omega
+  have hsub : Hp.take p <+: Hs.take j := by
+    have h1 : Hp.take p = Hs.take p := by
+      obtain ⟨t, rfl⟩ := hpre
+      rw [List.take_append_of_le_length hpm.1]
+    have e2 : Hs.take p = (Hs.take j).take p := by rw [List.take_take]; congr 1; omega
+    rw [h1, e2]
+    exact List.take_prefix _ _
+  have hne : walNz (Hs.take j) ≠ [] := by
+    intro e
+    have := Nat.le_trans hpm.2 (walNz_prefix hsub).length_le
+    rw [e] at this; simp at this; omega
   obtain ⟨c, H, he⟩ := walAbsOfHist_cons h.md j hne
   have hr : c :: H = walReadsOf (Hs.take j) := by
     simp only [Perennial.EtcdGrove.Robust.walAbsOfHist] at he
@@ -112,7 +122,7 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
   iexists 0, σ, id, cid, Hs.take j
   iframe HF
   ipureintro
-  exact ⟨hid, hlen.symm, hr⟩
+  exact ⟨hid, by rw [List.take_take, Nat.min_self], hr⟩
 
 /-- **The WAL keep's crash law for a WAL opened at an image** (see the module's docstring). -/
 theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)

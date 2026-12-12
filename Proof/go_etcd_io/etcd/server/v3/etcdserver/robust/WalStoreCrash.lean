@@ -45,15 +45,34 @@ metadata `md`, at the incarnation `i`: `wal.Discard`'s window on area D's torn W
 or keeps it unnamed (`walDiskAt_crash_blank_keep`): `walNoneT`, not `walRepC .none` (`walUnnTornAt_crash`). -/
 def walUnnTornAt (a : WalA GF) (i : Nat) (md : WalMeta) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ d.named = false⌝)
+  iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ ⌜walNoWriteD d ∧ d.metadata = md ∧ d.named = false⌝)
 
 instance walUnnTornAt_timeless (a : WalA GF) (i : Nat) (md : WalMeta) : Timeless (walUnnTornAt a i md) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walUnnTornAt; infer_instance
 
+/-- (Ledger 2026-12-11, "option 4 amended (A)") **The closed files of a WAL that holds no record but `Create`'s**: `walFilesK`
+at a history `Hs` whose every operation wrote nothing (`walNz Hs = []`: empty, or `Save`s of no entries and an empty state,
+which `wal.go:1501-1504` returns from before writing). `walRepC`'s `[]` arm 2 (area D). -/
+def walFilesZ (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) : IProp GF :=
+  iprop(∃ Hs : WalHist, walFilesK a id cid i σ Hs false ∗ ⌜walNz Hs = []⌝)
+
+instance walFilesZ_timeless (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) :
+    Timeless (walFilesZ a id cid i σ) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesZ walFilesK; infer_instance
+
+theorem walFilesZ_nil (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) :
+    walFilesK a id cid i σ [] false ⊢ walFilesZ a id cid i σ := by
+  unfold walFilesZ
+  iintro Hk
+  iexists []
+  iframe Hk
+  ipureintro; rfl
+
 /-- **The WAL's closed representation over the area `a`** (a generation's start, after a crash): `none`: no WAL, or
 one with nothing saved, clean; `made md [] 0`: a WAL with nothing saved, clean, the metadata `md`, or its closed files
-at the empty history in `walFilesK`'s form (named, synced to `0`, nothing purged, `H = []`), **without** `walFilesH`
+at a history that wrote no record (`walFilesZ`: `walFilesK`'s form, named, synced, nothing purged), **without** `walFilesH`
 (area D's amendment, 2026-12-09: code holds it, in `walAreaTornAK`, as the restart's `walClosedC_split` gives it to
 code: `Exist`/`Unsaved`/`Discard` need the lock token and the directory's call permission), and **not
 clean**: a pending birth whose first `Save` wrote its frames (`wal.go:1489` at etcd `94728676f`) and crashed before the
@@ -71,11 +90,10 @@ def walRepC (a : WalA GF) : WalAbs → IProp GF
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
-        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗
-          ⌜md = walMetaEnc id cid⌝)))
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesZ a id cid i σ ∗ ⌜md = walMetaEnc id cid⌝)))
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
-        walFilesH a ∗ ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
+        walFilesH a ∗ ⌜md = walMetaEnc id cid ∧ m = (walNz Hs).length ∧ c :: H = walReadsOf Hs⌝)
 
 /-- (Area D, #92 H7, 2026-12-09; ledger "Area D") **The WAL area `a`, whose WAL directory is `dir`, holding a named
 blank WAL that may be torn**, without its crash token: the area's exclusive rows (`walAreaBlankAK`'s body without
@@ -306,34 +324,46 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       exact ⟨hid, hm, hab⟩
 
 /-- (Area D) **A torn blank WAL's closed files cross a crash**: the files of `walRepC`'s `[]` arm 2 at the area `a`
-(`walFilesK … [] false`) and the crash view give that arm's content at
-the new generation's names `{a with W := W'}`, at its first incarnation (`walFilesK_crash` at the synced mark `0`: the
-empty history's prefixes are empty). -/
+(`walFilesK … Hs false`, a history whose every operation wrote nothing: ledger 2026-12-11, "option 4 amended (A)") and
+the crash view give that arm's content at the new generation's names `{a with W := W'}`, at its first incarnation
+(`walFilesK_crash` at the files' synced mark `|Hs|`: the whole history kept). -/
 theorem walFilesK_nil_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ⊢
-      ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK { a with W := W' } id cid i σ [] false ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesZ a id cid i σ ∗ ⌜md = walMetaEnc id cid⌝) ⊢
+      ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesZ { a with W := W' } id cid i σ ∗
         ⌜md = walMetaEnc id cid⌝ := by
   letI := a.ext; letI := a.semOk; letI := a.has
-  iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hk, %hmd⟩⟩
+  iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hz, %hmd⟩⟩
+  iunfold walFilesZ at Hz
+  icases Hz with ⟨%Hs, Hk, %hz⟩
   iunfold walFilesK at Hk
   icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
-  obtain ⟨⟨hH, hr, hcl, hmono, hidx, hmd', hsz, hes⟩, -, hpur⟩ := hf
-  icases walFilesK_crash a W' i d 0 id cid hmd' hsz hes hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
+  obtain ⟨hfc, -, hpur⟩ := hf
+  replace hfc : walFilesFactsC id cid σ Hs d := by simpa using hfc
+  have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
+  icases walFilesK_crash a W' i d Hs.length id cid hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
+    hfc.2.2.2.2.2.2.2 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
   · iframe Hcs Hd Hsy Hn
-  simp only [Bool.false_eq_true, ite_false] at hH hr hcl hmono hidx
-  have ht : (walSrvHist d.H).take j = [] := by rw [hH]; exact List.take_nil
-  rw [ht]
-  have hp := And.intro hr (And.intro hcl (And.intro hmono hidx))
+  have e : (walSrvHist d.H).take j = Hs := by
+    rw [← hfc.1] at hj ⊢
+    rw [hdl] at hj
+    rw [List.take_of_length_le (by rw [hdl]; omega)]
+  have hp : walRead ((walSrvHist d.H).take j) = some σ ∧ walCommitLe ((walSrvHist d.H).take j) ∧
+      walCommitMono ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) := by
+    rw [e]; exact ⟨hfc.2.1, hfc.2.2.1, hfc.2.2.2.1, hfc.2.2.2.2.1⟩
   ihave Hk := Hw $$ %σ %hp
   iexists 0, σ, id, cid
-  iframe Hk
+  isplitl [Hk]
+  · unfold walFilesZ
+    iexists (walSrvHist d.H).take j
+    iframe Hk
+    ipureintro; rw [e]; exact hz
   ipureintro; exact hmd
 
 /-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/
 theorem walRepC_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ⊢
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesZ a id cid i σ ∗ ⌜md = walMetaEnc id cid⌝) ⊢
       walRepC { a with W := W' } (.made md [] 0) := by
   iintro H
   ihave H := walFilesK_nil_crash a W' md $$ H
@@ -369,14 +399,15 @@ dirty one at `w = .none`); (#92 tornwin, 2026-12-10, ledger "#92 tornwin") it is
 `walRepCF … .none`, whose boot over the third disjunct (`walNoneU`) is `I_comp_boot_fresh`'s (stage 2). -/
 def walNoneT (a : WalA GF) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
-    (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ ⌜∀ d, o = some d → d.named = false⌝))
+  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜∀ d, o = some d → walNoWriteD d⌝ ∗
+    (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
+      ⌜∀ d, o = some d → d.named = false⌝))
 
 /-- (Ledger "#92 H7-tornstore", crash lemma (a)) **An unnamed WAL with nothing saved crosses a crash to `walNoneT`**:
 the crash drops it (it is unnamed) or keeps it at the new generation's incarnation `0`, still unnamed (a crash keeps
 `named`) with nothing saved (the empty history's images are empty); clean or not, nothing asked
 (`walDiskAt_crash_any_keep0`). -/
-theorem walUnn_crash_none (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (hd : walNoSaveD d)
+theorem walUnn_crash_none (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (hd : walNoWriteD d)
     (hn : d.named = false) :
     (letI := a.ext; letI := a.semOk; letI := a.has
      iprop(WalFs.walCrashWal a.W W' ∗ WalFs.walDirIsI (W := a.W) a.dir i (some d))) ⊢
@@ -396,20 +427,19 @@ theorem walUnn_crash_none (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : Wal
     · ipureintro; intro d hd; cases hd
     ileft; ipureintro; rfl
   · obtain ⟨hI, hk⟩ := hIk
-    have hI0 := walImg_nil (hd.1 ▸ hI)
-    subst hI0
+    have hIz := WalFs.walImg_nzH hI hd.1
     unfold walNoneT
     dsimp only
-    iexists 0, some { d with H := [], cut := k, unl := min d.unl 0, pur := min d.pur 0 }
+    iexists 0, some { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length }
     isplitl [Hd']
     · iunfold WalFs.walDiskAtI at Hd'; iexact Hd'
     isplitr
     · ipureintro
       intro d' hd'
       cases hd'
-      obtain ⟨-, -, hm, hs, -⟩ := hd
-      have hk0 : k = 0 := Nat.le_zero.mp (Nat.le_trans hk (Nat.min_le_right _ _))
-      exact ⟨rfl, hk0, hm, hs, Nat.min_zero _⟩
+      obtain ⟨-, hc0, hm, hs, hp0⟩ := hd
+      have hk0 : k = 0 := Nat.le_zero.mp (Nat.le_trans hk (by rw [hp0]; exact Nat.min_le_left _ _))
+      exact ⟨hIz, hk0, hm, hs, by rw [hp0]; exact Nat.zero_min _⟩
     iright; iright; ipureintro
     intro d' hd'; cases hd'; exact hn
 
@@ -434,7 +464,7 @@ theorem walUnnTornAt_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (md : W
 def walNoneU (a : WalA GF) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗
-    ⌜∀ d, o = some d → walNoSaveD d ∧ d.named = false⌝)
+    ⌜∀ d, o = some d → walNoWriteD d ∧ d.named = false⌝)
 
 instance walNoneU_timeless (a : WalA GF) : Timeless (walNoneU a) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -446,19 +476,20 @@ theorem walRepC_noneT (a : WalA GF) : walRepC a .none ⊢ walNoneT a := by
   simp only [walRepC]
   unfold walNoneT
   iintro ⟨%i, %o, Hd, %ho, (%hn | #Hcl)⟩
-  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact fun d hd => (ho d hd).toW
     ileft; ipureintro; exact hn
-  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
-    iright; ileft; iexact Hcl
+  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact fun d hd => (ho d hd).toW
+    iright; ileft; iframe Hcl; ipureintro; exact ho
 
 /-- **`walNoneT` is `walRepC .none` or `walNoneU`.** -/
 theorem walNoneT_split (a : WalA GF) : walNoneT a ⊢ walRepC a .none ∨ walNoneU a := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walNoneT
-  iintro ⟨%i, %o, Hd, %ho, (%hn | #Hcl | %hu)⟩
-  · ileft; simp only [walRepC]; iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+  iintro ⟨%i, %o, Hd, %ho, (%hn | ⟨#Hcl, %hs⟩ | %hu)⟩
+  · ileft; simp only [walRepC]; iexists i, o; iframe Hd; isplitr
+    · ipureintro; intro d hd; rw [hn] at hd; cases hd
     ileft; ipureintro; exact hn
-  · ileft; simp only [walRepC]; iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+  · ileft; simp only [walRepC]; iexists i, o; iframe Hd; isplitr; · ipureintro; exact hs
     iright; iexact Hcl
   · iright; unfold walNoneU; iexists i, o; iframe Hd; ipureintro
     intro d hd; exact ⟨ho d hd, hu d hd⟩

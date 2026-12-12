@@ -297,12 +297,10 @@ theorem armU_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
       rcases hw with rfl | ⟨md, H, m, rfl, hm, -⟩
       · cases h
       · cases h; exact hm
-    iW := fun σ hσ => walOk_blank C (hH σ hσ)
+    iW := fun σ hσ => by rw [show hist w = [] from hH] at hσ; cases hσ
     iB := hB
     iBs := hs
-    iS := fun σ hσ j hj => by
-      have : j = 0 := (hH σ hσ).2.2.2.1 j hj
-      subst this; exact dbOK_zero d
+    iS := fun σ hσ j hj => by rw [show hist w = [] from hH] at hσ; cases hσ
     iF := hF
     born := fun h => absurd hH h
     renI := fun k hk => by simp [hren] at hk

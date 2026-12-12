@@ -146,9 +146,29 @@ def dsKBF (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : backend.Data) : I
   iprop(dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ r c.confOf Dl Dn ∗ bornFloor γf Dl Dn)
 
 /-- **The payload's data are past the first start's boot window** (I-L; `dataRunB`'s law, ledger 2026-12-12
-c8397ab880): both data's certificates strict (`dbCertS`). -/
+c8397ab880): both data's certificates strict (`dbCertS`), and (ledger 2026-12-12, kveq-c's issue 6) a pending data
+distinct from the durable one's without provenance (a crash leaving it, `daRest`, needs it). -/
 def dsKBStrict (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) : IProp GF :=
-  iprop(□ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn))
+  iprop(□ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn ∗
+    (⌜Dn ≠ Dl⌝ → dbCertS c.γ none Dn)))
+
+/-- The strict payload's law at the provenance `r` (`dataRunB`'s row). -/
+theorem dsKBStrict_r (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
+    dsKBStrict c KB r ⊢ □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn) := by
+  iintro #H
+  iunfold dsKBStrict at H
+  iintro !> %Dl %Dn HK
+  icases H $$ HK with ⟨HK, #Hl, #Hn, -⟩
+  iframe HK Hl Hn
+
+/-- The strict payload's law without provenance (kveq-c's `ropen`/`run` crash lemmas' premise). -/
+theorem dsKBStrict_none (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
+    dsKBStrict c KB r ⊢ □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ ⌜Dn ≠ Dl⌝ -∗ dbCertS c.γ none Dn) := by
+  iintro #H
+  iunfold dsKBStrict at H
+  iintro !> %Dl %Dn HK %hne
+  icases H $$ HK with ⟨-, -, -, #Hnn⟩
+  iapply Hnn; ipureintro; exact hne
 
 /-! ### Timelessness (β, ledger dcfe8e551e: the store's body is timeless, so a crash law with no later credit strips
 the invariant's later) -/
@@ -480,7 +500,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
   | .ren j =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(∃ (Dn Ds : backend.Data), ⌜d.pend = .none ∧ d.ren = some j ∧ d.db = some Dn ∧ d.snaps !! j = some Ds ∧
-          uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds)⌝ ∗
+          uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds) ∧ uint.nat (metaIdx Dn) ≤ j⌝ ∗
         (∃ (R : Roots) (jd jm js i0 is : Ino) (hd hm : NamesH) (xr : Nat) (er : Fs.LogEntry)
             (M : GMap w64 backend.Data) (E : GMap w64 Unit) (Dl : backend.Data) (k : w64) (dq : DFrac),
           ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
@@ -660,7 +680,7 @@ def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (d : DA) (j : Nat) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (Dn Ds : backend.Data), ⌜d.pend = .none ∧ d.ren = some j ∧ d.db = some Dn ∧ d.snaps !! j = some Ds ∧
-      uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds)⌝ ∗
+      uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds) ∧ uint.nat (metaIdx Dn) ≤ j⌝ ∗
     (∃ (R : Roots) (jd jm js i0 is : Ino) (hd hm : NamesH) (xr : Nat) (er : Fs.LogEntry)
         (M : GMap w64 backend.Data) (E : GMap w64 Unit) (Dl : backend.Data),
       ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
@@ -981,7 +1001,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   isplitr; · ipureintro; exact hpr
   isplitl [Hcd Htd Hcm Htm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hroot]
   · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, IC, Out, gic, gout, γt
-    iunfold dsKBStrict at Hstr
+    ihave #Hstr := dsKBStrict_r c _ d.prov $$ Hstr
     iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hc1 Hci Htok Hstr Hc2 Hkeep Hroot
     ipureintro; exact hf
   iframe Hcv
