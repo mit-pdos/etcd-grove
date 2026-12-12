@@ -44,29 +44,26 @@ section pure
 variable {P : Skel.Model.Params}
 
 /-- **A stopped node recovered fresh is unborn** (I-F, I-B; the converse of K1's `armU_nodeInv`): `recover` is `fresh`
-only without a `Save` (the WAL's history empty; its sync mark 0 by `NodeInv.wf`), and `NodeInv` carries I-F and the
-received images' I-B. -/
+only when every read-back state of the WAL is blank (its sync mark within the history by `NodeInv.wf`; ledger
+2026-12-11, "K1 reads an all-blank WAL history as fresh"), and `NodeInv` carries I-F and the received images' I-B. -/
 theorem nodeInv_fresh_armU {C : List P.Ent} {w : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)}
     {d : Skel.Model.DataAbs P} (h : Skel.Model.NodeInv P ⟨C, w, d, none⟩)
     (hr : Skel.Model.recover P w d = some .fresh) :
-    (w = .none ∨ ∃ md, w = .made md [] 0) ∧ Skel.Model.IF P C w d ∧
+    (w = .none ∨ ∃ md H m, w = .made md H m ∧ m ≤ H.length ∧ Skel.Model.allBlank P H) ∧ Skel.Model.IF P C w d ∧
       ∀ j D, d.snaps j = some D → Skel.Model.Img P C D ∧ j ≤ D.ci := by
   refine ⟨?_, h.iF, h.iBs⟩
   rcases w with _ | ⟨md, H, m⟩
   · exact .inl rfl
-  · cases H with
-    | nil =>
-      have hm : m ≤ 0 := h.wf md [] m rfl
-      have : m = 0 := by omega
-      subst this
-      exact .inr ⟨md, rfl⟩
-    | cons σ rest =>
-      exfalso
-      simp only [Skel.Model.recover] at hr
-      rcases hl : (σ :: rest).getLast? with _ | τ
-      · simp at hl
-      · rw [hl] at hr
-        cases h' : Skel.Model.recoverD P τ d <;> simp [h'] at hr
+  · refine .inr ⟨md, H, m, rfl, h.wf md H m rfl, ?_⟩
+    apply Classical.byContradiction; intro hnb
+    have hne : H ≠ [] := by rintro rfl; exact hnb Skel.Model.allBlank_nil
+    obtain ⟨τ, hl⟩ : ∃ τ, H.getLast? = some τ := by
+      cases hl : H.getLast? with
+      | none => exact absurd (List.getLast?_eq_none_iff.mp hl) hne
+      | some τ => exact ⟨τ, rfl⟩
+    simp only [Skel.Model.recover, hl] at hr
+    rw [if_neg hnb] at hr
+    cases h' : Skel.Model.recoverD P τ d <;> simp [h'] at hr
 
 end pure
 

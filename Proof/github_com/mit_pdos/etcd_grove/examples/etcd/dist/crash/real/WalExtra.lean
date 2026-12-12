@@ -124,6 +124,12 @@ theorem realE_protoCrash (cl : Cluster) (id : w64) (rows : IProp GF) [Persistent
   · next σ hc =>
     rw [hc] at hrel
     iintro ⟨⟨%S, HD⟩, Hrows⟩
+    rcases hrel with ⟨rfl, hf⟩ | hrel
+    · iexists MemberDur.fresh
+      simp only [raftProtoP]
+      icases raftDurAt_fresh (GF := GF) cl id S $$ HD with ⟨HS, HV⟩
+      iframe HS HV Hrows
+      ipureintro; exact hf
     obtain ⟨D, hD⟩ := hrel S
     iexists MemberDur.image ⟨σ, D, S⟩
     simp only [raftProtoP]

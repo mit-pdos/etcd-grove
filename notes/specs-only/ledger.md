@@ -40174,3 +40174,117 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - this entry is committed alone;
   - check that theorem A's statement does not read these texts (its closure), and `tcb --check` has no moved rows;
   - `#print axioms etcd_bootonly_robust_m1` unchanged.
+
+## 2026-12-11 — K1 reads an all-blank WAL history as fresh, as Go does (option 4; branch `raftcrash-real/2026-12-11`)
+
+- **Spec:** K1 (`skel/Model/Base.lean`, `Node.lean`, `Recover.lean`, `Slices.lean`): `IF`, `recover`, `recover_ok`, the steps
+  `removeBackend` and `discard`, `NodeInv.born`, `NodeInv.renBoot`. Also the facade arm `SkelK.armU`
+  (`skel/MemberU.lean`).
+- **Defect:**
+  - `recover (.made _ H _)` is an image as soon as `H ≠ []`, and K1's `removeBackend`/`discard` run only at `H = []`.
+  - Go's rule is different. `Unsaved` answers `true` on a WAL whose every operation is blank (a `Save` of the empty
+    hard state and no entries, which writes nothing, `wal.go` `Save`'s early return). `bootstrap` then removes the
+    backend, discards the WAL and starts fresh (`bootstrap.go:89-94, 302-320`).
+  - Such histories are reachable. Raft's first `Save` can be blank, the model appends `save hsZero []` for it, and a
+    crash keeps any prefix `j ≥ m`, so `made md [blank] 1` is a crash image.
+  - K1 calls that state an image, but Go treats it as fresh. The gap could be closed only by a raft fact ("raft's
+    first `Save` is non-blank") that is proved nowhere: not for `StartNode`, and not for a joining `RestartNode` on an
+    empty log. The robust side rests on the same belief (`robust/Abs.lean:298`, `notes/etcd-robust-plan.md` R9).
+- **Evidence:**
+  - `unsaved.go:36-94` (the fork, `8b012706e`) and `UnsavedDefs.walOpBlank`/`walBlank`;
+  - `WalEncRecs.opDs` (a blank `Save` encodes to no record);
+  - `bootstrap.go:75-101, 302-320`;
+  - `Maps.rsOf` (`rsOf walFresh` is blank in the sense below);
+  - the born-fix (iii) size report (raftcrash, 2026-12-11).
+  - `Create`'s index-0 snapshot record is a header record (`WalEncRecs.hdrDs`), not an operation of `H`.
+- **Change (old → new):**
+  - New in `Base.lean`:
+    ```
+    def RS.blank (σ : RS P) : Prop :=
+      σ.snapIdx = 0 ∧ σ.snapTerm = 0 ∧ σ.snapConf = none ∧ (∀ j ∈ σ.recs, j = 0) ∧ σ.term = 0 ∧ σ.vote = 0 ∧
+        σ.commit = 0 ∧ ∀ k, σ.ent k = none
+    def allBlank (H : List (RS P)) : Prop := ∀ σ ∈ H, σ.blank
+    ```
+    A blank state holds no vote, no term and no entry: discarding it loses nothing raft relied on. Its snapshot
+    records are at index 0 only (`rsOf`'s `recs` is `[σ.b]`, `[0]` at `walFresh`); I-S needs that, at `dbOK_zero`.
+  - `IF` (I-F, `Base.lean`): the unsaved arm `| .made _ [] _, d => ∀ D, durOut P d D → Img P C D` and the saved arm
+    `| .made _ (_ :: _) _, _ => True` become one arm, `| .made _ H _, d => allBlank P H → ∀ D, durOut P d D → Img P C D`.
+    Unsaved now means all blank. `NodeInv.iB` implies it at every node, as before (K1 finding F1).
+  - `recover`:
+    - old: `| .made _ H _, d => match H.getLast? with | none => some .fresh | some σ => (recoverD P σ d).map (.image σ)`;
+    - new: `| .made _ H _, d => if allBlank H then some .fresh else match H.getLast? with` (the same two arms), with
+      a classical decision.
+  - `recover_ok`:
+    - first conjunct, old `hist n.w = [] → … = some .fresh`; new `allBlank (hist n.w) → … = some .fresh`;
+    - second conjunct gains the premise `¬ allBlank (hist n.w)`.
+  - Steps `removeBackend` and `discard`: `(hw : n.w = .made md [] m)` becomes
+    `(hw : n.w = .made md H m) (hb : allBlank H)`. The step's effect is unchanged.
+  - `NodeInv.born`: `hist n.w ≠ [] → n.d.db ≠ none` becomes `¬ allBlank (hist n.w) → n.d.db ≠ none`. This is weaker,
+    and it must be: `removeBackend` at an all-blank history leaves `db = none`.
+  - `NodeInv.renBoot`: `… → hist n.w ≠ []` becomes `… → ¬ allBlank (hist n.w)`. This is stronger. `bootRecoverSnap`
+    renames only above `D.ci ≥ 0`, so the last state's `snapIdx > 0` and it is not blank.
+  - `SkelK.armU`: `∃ md, K.αw w = .made md [] 0` becomes
+    `∃ md H m, K.αw w = .made md H m ∧ m ≤ H.length ∧ allBlank H`. The sync mark is free: blank `Save`s never sync,
+    but a later sync can move the mark past them. The `≤` is `NodeInv.wf`'s.
+  - `ProtoRel` (`skel/RaftProto.lean`, B11): the kept-`Save` arm
+    `| some σ => ∀ S, ∃ D, RecRel (.image ⟨σ, D, S⟩) m` becomes
+    `| some σ => (σ = walFresh ∧ RecRel .fresh m) ∨ ∀ S, ∃ D, RecRel (.image ⟨σ, D, S⟩) m`.
+    A kept prefix of blank `Save`s reads as `walFresh` (`contents?` is `some walFresh`), and K1 now recovers it as
+    fresh. Raft's side needs no new law: I-R at `walFresh` is raft's initial state and the vacancy
+    (`raftDurAt_fresh`, from `raftState_init_of_fresh`, proved).
+  - `ImgR.Specs.walOpen`/`dataOpen` (`skel/FacadeImage.lean`, R6): the premise `mhist (R.K.αw w) ≠ []` ("an image")
+    becomes `¬ allBlank R.K.P (mhist (R.K.αw w))`. This is what an image now means (`notBlank_of_image`, beside
+    `hist_ne_of_image`). The premise is stronger, so its users must show more (they have it from `recover`'s image),
+    and the realizations owe less: no open at an all-blank history. `MOk_of_NodeInv`'s premise follows.
+  - Proofs that follow: K1's step preservation, `armU_nodeInv`, `FacadeFresh`, `RaftProto`'s fresh case,
+    `FacadeImage`'s uses of `recover_ok`.
+  - The real WAL store proves its side from facts it keeps, with no new premise:
+    - a crash whose kept prefix reads all blank goes to the fresh arm, and the disk is rebuilt with the history
+      without its zero-write operations (`walNzH`, `[]`);
+    - otherwise it goes to the saved arm, which is then born.
+    - Three history facts are proved from the store's operations: no drop before the first non-blank operation, no
+      `SaveSnapshot` at index 0, and every prefix read defined.
+  - The born fix's (iii), the raft law, is dropped.
+- **Decision:** option 4 approved by the coordinator 2026-12-11. Conditions:
+  - this entry is committed alone;
+  - recheck the statement closures of theorem A and `etcd_bootonly_robust_m1`;
+  - `#print axioms etcd_bootonly_robust_m1` identical;
+  - (c)'s three facts proved, not premised;
+  - the K1/facade edits land as one early commit, whose sha goes to the coordinator for walcu, kveq and the
+    restart walk;
+  - robust's R9 stays with its owner.
+
+## 2026-12-11 — M9: the code's families carry the data store's floor `γf` (branch `raftcrash-real/2026-12-11`; coordinator ruling R2/M9)
+
+- **Spec:** `ImgR`'s `CodeW`, `CodeD`, `CodeWF`, `CodeDF` (`skel/FacadeImage.lean`); `codeImg`; `ImgR.Specs.walOpen`,
+  `dataOpen`; `ImgR.walHandover.spec`, `ImgR.dataHandover.spec`, `fresh_handover` (`skel/FacadeFresh.lean`).
+- **Defect:**
+  - The data store allocates its durable-index floor `γf` at each open (`dataOpen`, `dataHandover`). The WAL's
+    certificates `SD L γd γf` and both crash laws are stated at it.
+  - The code's families drop it: `codeImg (.image x)` is `∃ γw γd, CodeW L γw ∗ CodeD L γd ∗ CodeR …`, and
+    `fresh_handover` gives `CodeWF L γw h ∗ CodeDF L γd bk`, so nothing the code holds names `γf`.
+  - The restart walk's data operations cannot state their tie to the certificates without it. These are
+    `RecoverSnapshotBackend`'s rename at a record's `SD` (D13, the only op that moves the floor) and `dbCert`, the
+    image the open store serves (kveq's draft `CodeD-ops-draft.md`, D9-D13). Nor can `walR.ValidSnapshotEntries`
+    hand its records' `SD L γd γf` to them (`crash/restart/Ops.lean`, restartwalk `a89c40d7f6`).
+- **Evidence:**
+  - `FacadeImage.lean`: `codeImg`, `walOpen`/`dataOpen`, and `keepImg`, which keeps `γf` only on the keep's side;
+  - `FacadeFresh.lean`: `walHandover`/`dataHandover`/`fresh_handover`;
+  - the restart walk's piece 1 (`RestartText.dRecover`, `dCi`, "over `CodeD L γd γf` once raftcrash adds the floor").
+- **Change (old → new):**
+  - `CodeW : GooseLocalGS GF → GName → IProp GF` becomes `… → GName → GName → IProp GF` (`CodeW L γw γf`), and the
+    same for `CodeD L γd γf`, `CodeWF L γw γf h` and `CodeDF L γd γf bk`. The new argument is the floor at which the
+    handle's certificates are.
+  - `codeImg (.image x)`: `∃ γw γd γf, CodeW L γw γf ∗ CodeD L γd γf ∗ CodeR L (.image x)`.
+  - `walOpen`'s post `R.CodeW L γw` becomes `R.CodeW L γw γf`, at its argument `γf`. `dataOpen`'s post `R.CodeD L γd`
+    becomes `R.CodeD L γd γf`, at the `γf` it returns.
+  - `walHandover`'s post `R.CodeWF L γw h` becomes `R.CodeWF L γw γf h`, at its argument. `dataHandover`'s post
+    `R.CodeDF L γd bk` becomes `R.CodeDF L γd γf bk`, at the `γf` it returns.
+  - `fresh_handover`'s post `R.CodeWF L γw h ∗ R.CodeDF L γd bk` becomes
+    `∃ γf, R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk`.
+  - The boot-only realization (`FacadeBootOnly`: `False`) and m1's realizations ignore the new argument.
+  - A variant, left to the ruling: `CodeW`/`CodeWF` could also take `γd`. The WAL's certificates are `SD L γd γf`, and
+    with `γd` in `CodeW`, the restart walk's persistent `sdAt γw γd γf` would be implied by the handle. Under the
+    agreed shape (`γf` only), `sdAt` stays separate and is realized from the WAL keep's own tie.
+- **Decision:** ruled by the coordinator (R2/M9, 2026-12-11) as "`γf` in `CodeW`/`CodeD`/`CodeWF`/`CodeDF`". The
+  `CodeD` side is agreed with kveq through the coordinator. The `γd` variant is open.
