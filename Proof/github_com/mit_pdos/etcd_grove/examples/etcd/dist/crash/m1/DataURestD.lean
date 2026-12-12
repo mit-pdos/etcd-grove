@@ -8,7 +8,8 @@
   start's probes (`dataLeftNamesU`: only `.touch` besides the spine is ever written there, `fileutil.go:36-45`,
   `bootstrap.go:63-69`), the name `db` at a settled bolt file holding `d.db` (`bbolt.fileHoldsMDurCI`: what a crash leaves of a
   backend, closed or open, `tx.go:615-624`, `backend.dbCrash`; what the crash-mode `Open` takes), the snapshot directory raw (`snapCrash.snapDirRawM`) whose **durably
-  named** files are exactly the received images `d.snaps` (I-S; a file linked but not yet synced, `snap/db.go:60-80`,
+  named** files include the received images `d.snaps`, each up to `eqD` (I-S; the store's `eqD` is K1's
+  `dataOfR` equality, ledger 2026-12-11 "D10 Q2"; a file linked but not yet synced, `snap/db.go:60-80`,
   may be left beside them, an image too: `fileOldG`'s certificate `img`), and the request-id prefix's invariant
   (`idPfxInv`, decision R1).
 * `RestDR c img L d := RestDU c img L d ∨ RestDB c img L d`: theorem A's `RestD`. The first arm is milestone 1's
@@ -48,7 +49,8 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 outside the data region (the root `c.rw`), so `member` holds only `.touch` and `snap` (`dataLeftNamesU`): the deployment
 sets `DataDir = DataBase/<name>.etcd` and `DedicatedWALDir = WALBase/<name>.etcd/wal`
 (`examples/etcd/dist/server/server.go:157-158`; `etcdstart` the same). -/
-def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -56,8 +58,8 @@ def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
         (E : GMap w64 Unit),
       ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i) ∧
-        ∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' ↔
-          ∃ k : w64, uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'⌝ ∗
+        ∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ ∗
       osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
@@ -68,23 +70,26 @@ def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- **Theorem A's `RestD`** (I-B, I-S, I-F): milestone 1's (not born) or a born member's. -/
-def RestDR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+def RestDR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
-  iprop(RestDU c img L d ∨ RestDB c img L d)
+  iprop(RestDU c img L d ∨ RestDB c img eqD L d)
 
 /-- Milestone 1's `RestD` is the extended one's first arm. -/
-theorem RestDR_of_U (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF)
-    (d : DA) : RestDU (G := G) c img L d ⊢ RestDR c img L d := by
+theorem RestDR_of_U (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
+    (L : GooseLocalGS GF) (d : DA) : RestDU (G := G) c img L d ⊢ RestDR c img eqD L d := by
   iintro H; iunfold RestDR; ileft; iexact H
 
 /-- **The extended transfer is the disjunction of milestone 1's and the born arm's** (the boot-only reduction):
 whatever the crash's resources `X` (raftcrash's `CrD … ∗ crashed ∗ idIssueCrashStart …`), a transfer of `RestDU`
 (milestone 1's, raftcrash's at boot-only) and one of `RestDB` give a transfer of `RestDR`. -/
 theorem restTransferD_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
     (L0 L' : GooseLocalGS GF) (d : DA) (X : IProp GF)
     (hU : ⊢ RestDU (G := G) c img L0 d -∗ X ={⊤}=∗ RestDU c img L' d)
-    (hB : ⊢ RestDB (G := G) c img L0 d -∗ X ={⊤}=∗ RestDR c img L' d) :
-    ⊢ RestDR (G := G) c img L0 d -∗ X ={⊤}=∗ RestDR c img L' d := by
+    (hB : ⊢ RestDB (G := G) c img eqD L0 d -∗ X ={⊤}=∗ RestDR c img eqD L' d) :
+    ⊢ RestDR (G := G) c img eqD L0 d -∗ X ={⊤}=∗ RestDR c img eqD L' d := by
   iintro H HX
   iunfold RestDR at H
   icases H with (H | H)

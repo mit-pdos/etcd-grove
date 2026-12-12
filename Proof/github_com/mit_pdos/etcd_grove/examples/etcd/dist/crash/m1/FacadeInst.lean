@@ -47,11 +47,12 @@ def memberNameD (d : Deployment) (i : Nat) : GoString := (d.members.getD i ⟨go
 /-- **Member `i`'s data names** (I-B, I-S, I-N; `config.go:300-352`, `server.go:328`, `bootstrap.go:252`): its data
 directory `memberDataDir n`, its WAL area's root `walAreaOf dd` (outside the data directory), its snapshot location in
 raft's names (`snapLoc id`, defined at a first start: `memberRowsD`), and the request-id prefix's names (the cluster's
-`gen`, the member id's prefix). -/
+`gen`, the member id's prefix); the born payload's configuration (P3, ledger 2026-12-11) at boot-only's: `Conf := Unit`
+(no born arm is reachable), the cluster's raft names. -/
 def memberDataNU [GooseExts] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : DataNU :=
   ⟨walAreaOf (memberDataDir (memberNameD d i)), memberDataDir (memberNameD d i),
     ((memberClD c d bl).γ.snapLoc (memberIdD d i)).getD 0, (memberClD c d bl).gen,
-    idPfxOf (W16 (uint.Z (memberIdD d i)))⟩
+    idPfxOf (W16 (uint.Z (memberIdD d i))), Unit, fun _ => (), fun _ => (), (memberClD c d bl).γ.cl⟩
 
 section inst
 variable [GooseExts] [GooseSemantics] [GooseInterp]

@@ -1,0 +1,131 @@
+/- Lean-first (no Rocq counterpart).
+
+**A saved index of the raw snapshot directory names a file** (D10 Q2, ledger 2026-12-11 "D10 Q2"): `snapDirRawM_saved`.
+Beside `SnapDirRaw` (which seals `snapDirRawM`), so that its 1400 importers do not rebuild for it.
+
+Defs tier: a lemma; no proof of a Go function. -/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
+import all Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
+import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace snapCrash
+
+open Iris Iris.BI Iris.ProofMode Fs backend
+
+section gdefs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- (D10 Q2, ledger 2026-12-11) **A saved index whose removal is refuted names a file of the raw directory** (I-S: a
+received image `j ∈ d.snaps` was recorded at `SaveDBFrom`'s return, `snap/db.go:39-98`, and is never removed while the
+store holds it): the snapshot map's fragment `snapSaved γd k` gives `E !! k ≠ none` against the authority, and the
+removal fact `Rm k`, which `E ∖ M` would give, is refuted by `U`; so `M !! k = some D` with its image's certificate. -/
+theorem snapDirRawM_saved (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) (k : w64) (U : IProp GF) :
+    ⊢ (U -∗ Rm k -∗ False) -∗ U -∗ snapSaved γd k -∗ snapDirRawM R sd γd img Rm M E -∗
+      snapDirRawM R sd γd img Rm M E ∗ U ∗
+        ∃ D : Data, ⌜E !! k ≠ none ∧ M !! k = some D⌝ ∗ □ img k D := by
+  iintro Hnr HU #Hs H
+  iunfold snapDirRawM at H
+  icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+  iunfold snapSaved at Hs
+  icombine Ha Hs gives %hl
+  have hE : E !! k ≠ none := by
+    intro h; simp_all
+  rcases hM : M !! k with _ | D
+  · have hEM : E !! k ≠ none ∧ M !! k = none := ⟨hE, hM⟩
+    ihave HRk := HR $$ %k %hEM
+    iexfalso
+    iapply Hnr $$ HU HRk
+  · icases (BigSepM.bigSepM_lookup_acc
+      (Φ := fun (i : w64) (D : Data) => fileOldG iprop(emp) (rootsIs R) sd img E i D) hM).1 $$ HM
+      with ⟨Hx, HMr⟩
+    iunfold fileOldG at Hx
+    icases Hx with ⟨Hf, #Hi⟩
+    ihave HM := HMr $$ [Hf]
+    · iunfold fileOldG; iframe Hf Hi
+    iframe HU
+    isplitl [Hd Ht Ha HM HF]
+    · iunfold snapDirRawM
+      iexists J, h, F
+      iframe Hd Ht Ha HM HF HE HR
+      ipureintro; exact hF
+    · iexists D; iframe Hi; ipureintro; exact ⟨hE, rfl⟩
+
+/-- (D10 Q2) **Every recorded image names a file of the raw directory, up to `eqD`** (`RestDB`'s snapshot row, ledger
+2026-12-11 "D10 Q2"): for each `j` of the store's record `S` (its `d.snaps`), the body's saved fragment at an index
+`k` with `uint.nat k = j` and the image's certificate at `k`; the removal refuted (`U`); images certified at one index
+agree up to `eqD` (`Hdet`: K1's level, `Img_of_imageOn`). -/
+theorem snapDirRawM_savedAll (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) (U : IProp GF)
+    (S : Nat → Option Data) (eqD : Data → Data → Prop) :
+    ⊢ □ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
+          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D') -∗
+      □ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝) -∗
+      □ (∀ k : w64, U -∗ Rm k -∗ False) -∗ U -∗ snapDirRawM R sd γd img Rm M E -∗
+      snapDirRawM R sd γd img Rm M E ∗ U ∗
+        ⌜∀ (j : Nat) (D' : Data), S j = some D' →
+          ∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ := by
+  -- `P` holds the persistent facts and the resources; `keep` reads the pure conclusion off it.
+  have hone : ∀ (j : Nat) (D' : Data), S j = some D' →
+      (iprop((□ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
+          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D')) ∗
+        (□ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝)) ∗
+        (□ (∀ k : w64, U -∗ Rm k -∗ False)) ∗ snapDirRawM R sd γd img Rm M E ∗ U) ⊢
+        ⌜∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝) := by
+    intro j D' hj
+    iintro ⟨#Hsv, #Hdet, #Hnr, Hraw, HU⟩
+    icases Hsv $$ %j %D' %hj with ⟨%k, %hk, #Hs, #Hi⟩
+    icases snapDirRawM_saved R sd γd img Rm M E k U $$ [] HU Hs Hraw with ⟨-, -, %D'', ⟨%hE, %hM⟩, #Hi''⟩
+    · iintro HU HR; iapply Hnr $$ %k HU HR
+    ihave %he := Hdet $$ %k %D'' %D' Hi'' Hi
+    ipureintro; exact ⟨k, D'', hk, hE, hM, he⟩
+  have hall : iprop((□ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
+          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D')) ∗
+        (□ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝)) ∗
+        (□ (∀ k : w64, U -∗ Rm k -∗ False)) ∗ snapDirRawM R sd γd img Rm M E ∗ U) ⊢
+      ⌜∀ (j : Nat) (D' : Data), S j = some D' →
+        ∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ := by
+    refine (BI.forall_intro fun (j : Nat) => BI.forall_intro fun (D' : Data) => ?_).trans
+      ((BI.forall_mono fun _ => BI.pure_forall.2).trans BI.pure_forall.2)
+    by_cases hj : S j = some D'
+    · exact (hone j D' hj).trans (BI.pure_mono fun h _ => h)
+    · iintro -; ipureintro; intro h; exact absurd h hj
+  iintro #Hsv #Hdet #Hnr HU Hraw
+  icases (BI.and_intro hall .rfl) $$ [Hraw HU] with ⟨%h, ⟨-, -, -, Hraw, HU⟩⟩
+  · iframe Hsv Hdet Hnr Hraw HU
+  iframe Hraw HU
+  ipureintro; exact h
+
+/-- The raw directory's removal facts weakened (`□ (Rm i -∗ Rm' i)`): its contents unchanged. -/
+theorem snapDirRawM_monoRm (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm Rm' : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) :
+    ⊢ □ (∀ i, Rm i -∗ Rm' i) -∗ snapDirRawM R sd γd img Rm M E -∗ snapDirRawM R sd γd img Rm' M E := by
+  iintro #Hm H
+  iunfold snapDirRawM at H
+  icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+  iunfold snapDirRawM
+  iexists J, h, F
+  iframe Hd Ht Ha HM HF HE
+  isplitr; · ipureintro; exact hF
+  iintro !> %i %hi
+  iapply Hm
+  iapply HR $$ %i %hi
+
+end gdefs
+
+end snapCrash
+end EtcdGrove
+end Perennial

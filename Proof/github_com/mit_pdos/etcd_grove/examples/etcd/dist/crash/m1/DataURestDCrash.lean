@@ -45,11 +45,12 @@ theorem keepM_of_E {V' : Hist} {J : Ino} {E : GMap w64 Unit} {M : GMap w64 backe
 /-- **A born member's data directory at rest crosses a crash** (see the module docstring). As `restDU_crash`: the
 file system's configuration (`hfs`) and the data directory's length bound (`hdf`) are the deployment's. -/
 theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
-    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (d : DA) (R : Roots)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDB c img L' d := by
+      RestDB c img eqD L' d := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
@@ -172,21 +173,21 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_⟩
     · rw [memberCrash.namesOf_only_cur]; exact hdbV
     · intro j D'
-      rw [hsn j D']
-      constructor
-      · rintro ⟨k, hk, hE, hMk⟩; exact ⟨k, hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk⟩
-      · rintro ⟨k, hk, hE, hMk⟩; exact ⟨k, hk, hE, by rw [hM' k, keepM_of_E hE] at hMk; exact hMk⟩
+      intro hj
+      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn j D' hj
+      exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
   iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hraw' Hroot
 
 /-- **The born arm of `restTransferD`** (`restTransferD_split`'s `hB`): `restDB_crash` into theorem A's `RestD`. -/
 theorem restDB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
-    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (d : DA) (R : Roots)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDR c img L' d := by
+      RestDR c img eqD L' d := by
   iintro #Himg HR Hin Hic
-  imod restDB_crash Q L L' V' c img d R hfs hdf $$ Himg HR Hin Hic with HR
+  imod restDB_crash Q L L' V' c img eqD d R hfs hdf $$ Himg HR Hin Hic with HR
   imodintro
   iunfold RestDR; iright; iexact HR
 
