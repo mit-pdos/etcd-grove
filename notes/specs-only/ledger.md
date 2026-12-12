@@ -42542,7 +42542,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   With a weaker invariant in their pre, on paper they **claim more**. In content they claim the same: `noLead`'s only
   use, refuting `isLeader`, is still derivable (`noLead_leader_cl`), so what the invariant certifies about leaders is
   unchanged. No axiom is added. Walcu is the carrier. No `--update` until E's and Frans's answers are relayed.
-- **Decision:** posted to E and Frans by the coordinator (#92, 2026-12-12). Rows unrecorded, attributed to walcu.
+- **Decision:** APPROVED. It was already approved: Frans approved the `lcMiss` arm on exactly these two axioms as item 2
+  (#84 7622412135). E ruled that the walcu port is covered (7644557454) and applied the second-lander rule (#92
+  7652978697, relayed by the coordinator 2026-12-12). The two rows are recorded on walcu with `--check --update`, with
+  the coordinator's OK.
 
 ## 2026-12-12 — G10: C12's pre takes `bootLen ≤ (walLastRead w).commit`; `hBootLenB` goes (walcu; restartwalk's `walCatchUpCU.spec`/`walR.open`)
 
