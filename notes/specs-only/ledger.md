@@ -41604,3 +41604,38 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - Checks with the code: `tcb --check`, the M1 diff, and ClosureChk before and after.
 - **Estimate:** 450-800 lines, which includes G5's 250-450.
 - **Decision:** pending (coordinator).
+
+## 2026-12-12 — AMENDMENT to `5a7264a25f` (G5's bound held by the keep): the boot pin disjunct (shape (B)), the mint as its own law, allocation at the at-rest commit (branch `raftcrash-real/2026-12-11`; proposed)
+
+- **(B), agreed by the coordinator and kveq, pending E's OK on dataOpen's `WDOk` premise.** kveq's correction:
+  `dataOpen` and `walOpen` run in one fancy update, and the rename runs in code after both. The window not covered is a
+  rest/reopen/run crash before any sync, with `prov = some j` inherited from an earlier generation. `DS` is fixed at
+  `dataOpen`, before `walPinF` is set.
+  - `WLb`'s instance becomes
+    `WLb j := (∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j) ∨
+              (∃ w0, walBootPin γf w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j → walSyncedPos (αw w0))⌝)`.
+  - `walBootPin γf w` is kveq's: a persistent pin of the at-rest WAL that `dataOpen` allocates. They define and name it.
+  - The keep's `walOpen` reads the pin, which agrees with its at-rest `w0`. It allocates `γc` at `c0 :=` the commit
+    `w0` reads at its mark (so `walDurCommitGe (αw w0) j → j ≤ c0`), not at 0, and keeps `rnCommitLb γc c0` with the
+    pin's agreement.
+  - The keep's crash turns either disjunct into the post. The first is `j ≤ c` against the frozen authority. The
+    second is `j ≤ c0 ≤ c` through the agreement.
+- **The mint as its own law (in place of `rnDurK_enter.law`'s post; `rnDurK_enter.law` unchanged):**
+  `rnDurK_commitLb.law : ∀ γn id νk h Hp σ, walRead Hp = some σ → ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗
+  walHistLb h Hp -∗ walSyncedLb h.dir h.γ.inc |Hp| ={⊤}=∗ notCrashed ∗ rnCommitLb νk.γc σ.commit`.
+  - Inside, the invariant raises its mark to `max n |Hp|`, as *enter* does, and raises `c`.
+  - Called in `raftNode.start`'s snapshot branch after raft.go:291's `Sync` and *enter*, before the :296 send, with
+    the `Save`'s prefix bound (`walHistLb`, `rnDurK_save.law`'s COMM) and the `Sync`'s mark. This is D14's mint point.
+  - It is a new law, proved and passed by the Link. It needs no premise in *enter*'s unsynced arm, which a post
+    conjunct of `rnDurK_enter.law` would have needed.
+- **Allocation:** `rnDurK_alloc.law` allocates at `c = 0`. `rnDurK_allocH.law` (the restart, piece 4) takes `c0` with
+  `CommitBndK Hs n c0` and returns `rnCommitLb νk.γc c0`. The post is stronger and the premise pure, given by the keep.
+- **The crash law's callback:** `rnDurK_crashW.law`'s callback receives `∃ c, rnCommitFrozen νk.γc c ∗
+  ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ reads defined from n⌝`. This is the frozen authority, so the keep's crash
+  checks the bounds after the crash. `rnDurK_crash.law`'s derived callback drops it. The callback's input is stronger
+  (the law gives more); the law is proved.
+- **`rnSnapSent1`:** keeps `Skel.walCommitLb` (coordinator) and adds `rnCommitLb γc (uint.nat i)`. Its 12 copies take
+  the keep's `γc` (`X.walK.γc`).
+- **Polarity:** as in `5a7264a25f`. The new law is proved. `WLb`'s instance, in the realization, gains a disjunct, so
+  it is weaker as a hypothesis the keep consumes, and the keep proves both arms.
+- **Decision:** pending (coordinator; E for dataOpen's premise).
