@@ -103,6 +103,34 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `MustMarshalMessage.wp_proofWalSnapOwned` (`MarshalPbOwnedM`, the `…At` method specs) changed, the WAL `Link`
   regenerated. `SaveSnapshot.wp_proofOwned`/`wp_proofPreNEOwned` and `walSnapArgOk_owned` unchanged. No spec's text
   changed; no axiom.
+## 2026-12-12: `Skel.bootCert.law` at the m1 realization (`M1Left.cert`) -- refutable at `γd = 0`, so `M1LeftOpen` is false and `etcd_bootonly_robust_m1` is vacuous (milestone 1's statement retired; branch `m1retire/2026-12-12`)
+
+- **Spec.** `bootCert.law` (`Proof/.../dist/crash/skel/Specs/BootOps.lean:405`, `∀ γd, ⊢ D.openCertU γd`), as milestone
+  1 required it: the field `cert` of `M1Left` (`m1/FacadeNsLinked.lean`), `bootCert.law ((m1R c d bl i).FD L)`, which
+  `M1LeftOpen` asks at every member and `etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec` took.
+  No `SpecPlan/` counterpart.
+- **Defect.** Vacuous hypothesis. At the realization `(m1R …).FD L = FDU …` (`m1/FacadeInst.lean:118`),
+  `openCertU cl γd = ∃ g, ⌜gnAt g γd⌝ ∗ …` (`m1/DataU.lean:786`), and `gnAt g γd := ∃ k, γd = gnEnc g.code k` with
+  `gnEnc c k = 2^k * (2c+1) ≥ 1`: no `g` sits at `γd = 0`, so the law at `γd = 0` is `⊢ False`. Hence `M1Left` holds at
+  no generation whose context is `lctx`, `M1LeftOpen` is false whenever one exists (adequacy needs one), and
+  `etcd_bootonly_robust_m1` proved nothing. The obvious repair (quantify only over allocated `γd`) is not enough:
+  `bootIcLaw`'s `∀ γA π Ir'` lets `metaTMR` admit a stored index `π.m0.1 ≠ 0` (not refuted formally). Not an etcd bug:
+  the Go property (every boot-time commit stores consistent index 0) holds for the boot-only program.
+- **Evidence.** Lean, against the same `DataU`/`DataUBase` text (zeldovich-proving-3's `m1left/certcheck/CertFalseM1.lean`,
+  built clean, axioms `propext, Classical.choice, Quot.sound`): `gnAt_zero' (g : DataGU) : ¬ gnAt g 0`,
+  `m1_cert_false … : ¬ bootCert.law ((m1R c d bl i).FD L)`, `m1Left_false … : ¬ M1Left c d bl i`,
+  `m1LeftOpen_false_of_init`. Report: `m1left/cert.md` (§2 the refutation, §3 the Go argument).
+- **Proposed change (as made).** Retire milestone 1's statement instead of repairing it (the user, 2026-12-12: no more
+  special-case boot-only theorems; work that serves only the boot-only theorem stops). Delete the linking modules
+  that only assemble it: `m1/FacadeNsLinked.lean` (`M1Left`, `M1LeftOpen`, `m1Open_of_left`, `m1_ns`, `m1_walkHyps`,
+  `etcd_bootonly_robust_m1`, ...), `m1/FacadeTopLinked.lean` (`M1Open`, `M1Hyps`, `imgOpen_of_m1`, `m1_bootHyps`,
+  `etcd_bootonly_robust_m1Open`, `m1Parts`, `m1Extra`, ...), `skel/BootOnlyImgLinked.lean` (`ImgOpenLaws`,
+  `etcdBootOnly_img`, `etcd_bootonly_robust_img`). `bootCert.law` itself stays (it is a field of `walkF.hyps`, kept
+  with the fresh walk), unrepaired: a future use at `FDU` must restate it (allocated `γd`, the server's `γA`/`π`, the
+  pre-`Start` token; theorem A's phase-aware certificate is the applyOn work, `notes/crash-dev/design.md` §5).
+  Theorem A (`etcdBootCOff_img`, `skel/ThmAImageLinked.lean`) imports none of the deleted modules.
+  Note: `notes/crash-dev/m1-retired.md`.
+- **Decision.** Accepted (the user, 2026-12-12, via zeldovich-proving-3, the coordinator of #92).
 
 ## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
 
