@@ -1114,6 +1114,24 @@ theorem srvLtAt_mono (E : apply.AEnv GF) (γr : ReadNames) (A A' : List EntryMod
   (srvLtAt_at E { E with ix := uint.nat γr.raft.ai0 + A'.length } γr A L L' false _ rfl rfl rfl
     (by simp only [Bool.false_eq_true, ↓reduceIte]; omega) hL)
 
+open Iris.ProofMode in
+/-- **The anchors at the start** (`NewServer*`): `NewLessor`'s anchors `[(0, ai0, ids)]`, at the applied log `A`
+whose length is `0`, give `srvLtAt` at the live set `L` of the same members. -/
+theorem srvLtAt_init (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (ids L : List w64) (k : Nat)
+    (hA : A = []) (hL : ∀ id, id ∈ ids ↔ id ∈ L) :
+    lease.ltOwn (mvcc.api.mvccLeases E.γ) [(k, uint.nat γr.raft.ai0, ids)] ⊢ srvLtAt E γr A L := by
+  subst hA
+  unfold srvLtAt apply.ltAnc
+  dsimp only
+  cases E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro H
+    iexists _, (k, uint.nat γr.raft.ai0, ids)
+    iframe H
+    ipureintro
+    exact ⟨rfl, hL, by simp⟩
+
 theorem ltHalfK_ix (E : apply.AEnv GF) (i : Nat) (T : List w64) :
     apply.ltHalfK { E with ix := i } T = apply.ltHalfK E T := rfl
 

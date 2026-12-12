@@ -137,7 +137,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   iintro #Hinvs #Himg Hka Hrest #Hrc
   iunfold srvRestRpM at Hrest
   icases Hrest with ⟨Hrest, Hclh⟩
-  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpMB_open E γr A r0 $$ Hrest
+  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE, HrLa⟩ := srvRestRpMB_open E γr A r0 $$ Hrest
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, %Hw, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
@@ -246,12 +246,12 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     iunfold kvAppliedLOn
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE Hclh]
+  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE HrLa Hclh]
   · iunfold srvRestRpM
     iframe Hclh
     iapply srvRestRpMB_close
     iexists f0
-    iframe HrL HrG HrQ HrE
+    iframe HrL HrG HrQ HrE HrLa
     isplitr
     · ipureintro; exact Hf0
     rw [hRO]

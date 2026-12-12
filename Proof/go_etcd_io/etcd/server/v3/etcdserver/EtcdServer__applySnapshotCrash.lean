@@ -148,7 +148,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
       imod Hpl0 with %Hpl0
       unfold imageLeasesAtM at hleaseI
       -- the apply thread's rest buckets, opened
-      ihave ⟨%f0, %Hf0, HRO, HL0, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E γr A r0 $$ HRS
+      ihave ⟨%f0, %Hf0, HRO, HL0, #HGI, #HRq, HEv, HLa⟩ := srvRestRpMB_open E γr A r0 $$ HRS
       ihave ⟨%U, HEvU, %HUok⟩ := srvEver_open E A $$ HEv
       have hsI : ∀ X : List w64, srvIds E X = X := fun X => by simp [srvIds, hlgE]
       have eG : srvGrantIf (GF := GF) E = srvGrantable E := by

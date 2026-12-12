@@ -779,7 +779,7 @@ theorem mergedCreate_window_replay
   icases Hclh with ⟨Hcl1, Hck, Hokf⟩
   ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A) $$ [Hck]
   · rw [← hγck]; iexact Hck
-  ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E γr A rest $$ HRs
+  ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv, HLa⟩ := srvRestRpMB_open E γr A rest $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
   icases HRs with ⟨Hro, HH⟩
@@ -955,11 +955,11 @@ theorem mergedCreate_window_replay
       isplitl [Hra]
       · iexact Hra
       iexact Hw
-    isplitl [Hrc Hrn Hcl HH HLt HEv Hclh]
+    isplitl [Hrc Hrn Hcl HH HLt HEv HLa Hclh]
     · iunfold srvRestRpM
       iframe Hclh
       iapply srvRestRpMB_close
-      iframe HLt HGI HRq HEv
+      iframe HLt HGI HRq HEv HLa
       iexists f
       isplitr
       · ipureintro; exact Hfb

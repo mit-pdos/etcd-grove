@@ -882,7 +882,7 @@ theorem EtcdServer.apply.wp_proofOn
         · iframe Hdv Hdvr' Hrun
         iunfold srvRestM at HRS
         icases HRS with ⟨HRS, Hclh⟩
-        ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr (A ++ ms.take (sint.nat j)) $$ HRS
+        ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv, HLa⟩ := srvRestMB_open E γr (A ++ ms.take (sint.nat j)) $$ HRS
         have hmm := restModel_members γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ ms.take (sint.nat j)))
         wp_apply (hACC s cc_ptr ep cm csl ci ua E (srvApi.srvChan γ ρ.lw) ρ.raft
           iprop(applyThread γ (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -1040,12 +1040,12 @@ theorem EtcdServer.apply.wp_proofOn
         icases Hpost' with ⟨%eff', Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩
         ihave HKV := HKVk $$ Hua Hrt HplP Hlh Hub
         -- (D22, 2026-10-23) the rest buckets: the conf change's effect, `v3` the entry's
-        ihave HRS : iprop(srvRestM E γr (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv Hclh]
+        ihave HRS : iprop(srvRestM E γr (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv HLa Hclh]
         · iunfold srvRestM
           rw [srvClaimM_snoc_noop γr _ m (Or.inr (by rw [h1]; decide))]
           iframe Hclh
           iapply srvRestMB_snoc _ _ _ _ (appliedTableM_cc _ _ _ (by rw [h1]; decide))
-          iframe HEv
+          iframe HEv HLa
           rw [restEntry_cc _ _ cm _ (by rw [h1]; decide) Hdec,
             decide_eq_true (hkbm.1 (by omega))]
           iapply (srvRestAt_open E _ _).2
