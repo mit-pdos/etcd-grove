@@ -118,7 +118,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   iunfold memberDistFacts at Hdf
   icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
   iunfold etcdstart.clusterFacts at Hcf
-  icases Hcf with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
+  icases Hcf with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -, #Hkvp0⟩
   simp only [memberClD, memberClOf]
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m, %Hm', -⟩
@@ -174,6 +174,12 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   icases idutil.idMember_elim ρ.ids slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hsh, Hwt⟩
   -- raft's names, the cluster's rows at them
   have hγ : ρ.rd.raft.raft = { c.γ with reg := γr } := by rw [hraft]
+  -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
+  ihave #Hktie : srvKvTie { c.γ with reg := γr } ρ.rd.kv $$ []
+  · iapply (srvKvTie_congr (γ := { c.γ with reg := γr }) hcg)
+    iapply srvKvTie_of_pin
+    have e : srvKvPin (GF := etcdDistGF) { c.γ with reg := γr } c.γk = srvKvPin c.γ c.γk := rfl
+    rw [e]; iexact Hkvp0
   ihave #Hsrl : srvRaftLogInv ρ.rd.raft $$ []
   · rw [hraft]; iapply (srvRaftLogInv_reg c.γ γr); iexact Hsrl0
   ihave #Hpmint : srvPropMint ρ.rd.raft ρ.ids $$ []
@@ -366,6 +372,8 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     · iExactEq Hrev; rfl
     isplitr
     · rw [hraft]; iexact Hkvρ
+    isplitr
+    · rw [hγ]; iexact Hktie
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
