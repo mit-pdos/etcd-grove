@@ -40309,3 +40309,11 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   only through `ImgR.Hyps`' `newServer`/`start` rows' `E.RO` (as in (a′)) and the skel's `specFresh` (post stronger).
   No axiom row expected.
 - **Decision:** forced by (a′); for the coordinator/E with the (a′) review.
+
+## 2026-12-12 — `RaftCluster.SetBackend.spec` at the lock's `U` (forced by (a′); addendum to the entry above; branch `k0/2026-12-12`)
+- **Spec:** `Spec/.../api/membership/RaftCluster__SetBackend.lean` (`spec`, proved; callers: the snapshot walks only).
+- **Defect:** pre/post `clusterBeOn c oldbe`/`clusterBeOn c d.be` (`∃ U`): the walk calls `SetBackend` between taking
+  `clusterBeOnU c be U` out of `E.RO` and `Recover`, which needs the lock's `U` (the (a′) entry): the `∃` loses it.
+- **Change:** binder `(U : w64 → Option (List GoString))` after `r`; pre `clusterBeOnU c oldbe U`, post `clusterBeOnU c
+  d.be U`. Stronger (implies the old by `clusterBeOn_U`); the proof passes the version share through as before.
+- **Decision:** forced by (a′); for the coordinator/E with the (a′) review.
