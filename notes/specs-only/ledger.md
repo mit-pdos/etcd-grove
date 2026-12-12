@@ -40412,4 +40412,21 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   file returned) set `none`.
 - **Theorem A:** check before the Lean edit that no statement of theorem A's closure reads `Slices.lean` (raftcrash:
   only `skel.Model.WalAbsCountable`).
-- **Decision:** proposed 2026-12-11; awaiting the coordinator.
+- **Amendment before the edit (2026-12-11):** the crash's rename arm (`dataAbsCrash`: `db := snaps k`) needs the
+  renamed image's index to be `k` to set `r := some k`, and `MOk` keeps only `k ≤ D.ci`; so `WDOk`'s first conjunct
+  carries it: `(∀ k, d.ren = some k → walDurCommitGe w k ∧ ∀ D, d.snaps k = some D → D.ci = k)`. Discharged at the
+  rename's start from the image certificate (`srvImageM γ k D` pins the `consistent_index` key to `k`,
+  `ImageOn.lean:49`).
+- **Go check (`D.ci = j`, condition 2):** the sender raises the message's index to the backend's
+  (`snapshot_merge.go:38-41` at `8b012706e4ed`: `s.KV().Commit()`, `dbsnap := s.be.Snapshot()`, `if ci > snapi { snapi
+  = ci }`), so the received db's `consistent_index` is the snapshot's metadata index whenever `ci ≥ snapi` (raft's
+  snapshot index is at most the applied index the backend holds after the forced commit); the certificate the
+  verified sender mints, `srvImageOn γ j D`, pins it (`imageRestAtOn`'s first conjunct). The receiver does not
+  re-check it (`applySnapshot`, `server.go:1076` checks only `index > appliedi`; `RecoverSnapshotBackend` only
+  `index > ci`), so the fact is the certificate's.
+- **`walDurCommitGe`:** raftcrash's, unchanged, in `skel/Model/WalDurCommit.lean` (its standalone commit; minted only at
+  a synced mark `m ≥ 1`, which both mint points satisfy; preservation and minting on raftcrash).
+- **Decision:** OK (coordinator, 2026-12-11): (ii), the provenance parameter `r`, with the conditions: K1's crash
+  statements quantify it existentially (`∃ r', WDOk w' d' r'`); the Iris side's choice of `r` agrees with the
+  payload's ghost agreement and introduces no new phase token (documented as I-S in the docstring); `D.ci = j` checked
+  against Go (above); `walDurCommitGe` raftcrash's name and shape.
