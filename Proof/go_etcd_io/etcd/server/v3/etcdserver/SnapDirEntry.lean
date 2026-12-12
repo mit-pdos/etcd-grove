@@ -488,6 +488,153 @@ theorem snapEntryInv_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
           · iapply HEs $$ %k %hE
           · iintro _; iexists D_win; iexact Himg
 
+/-- **`fsyncDir(sd)` for `SaveDBFrom` preserving `SaveDBFrom.spec` verbatim (0 TCB changes)** (I-S, D64, D80):
+Same preconditions as `snapEntryInv_fsyncDir_sd`, but when a racing `ReleaseSnapDBs` unlinked `<k>.snap.db`
+before `fsyncDir` (`h.cur !! b = none`), `everLinked = true` already implies `allowAbsent = true` (which carries
+`Rm k`), and `osCommitLb n` guarantees every crash leaves `none` (no phantom file, no fake receipt).
+Inserting `k ↦ ()` into `E` therefore preserves `snapEntryInv` identically (`entryCrashOk` holds via `.inr ha`)
+and unconditionally returns **`snapSaved γd k`** — matching `Spec/.../api/snap/Snapshotter__SaveDBFrom.lean:96`
+without changing `SaveDBFrom.spec`, `netSnapRecv`, `snapshotHandler__ServeHTTP`, `InvNet`, or `InvNode` (0 TCB rows moved),
+while still delivering D80 `∃ D_win, □ img k D_win` when present and `Rm k` when absent! -/
+theorem snapEntryInv_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString)
+    (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (E : GMap w64 Unit) (k : w64)
+    (R : Roots) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (S : GMap Ino Data)
+    (allowAbsent : Bool) (n : Nat)
+    (hcoh : HistCoh h j (.only [snap.snapDBName k]))
+    (hn : ∀ xe ∈ h.ents, xe.1 < n)
+    (hfits : PathFits (snap.snapDBPath sd k))
+    (hcur : match h.cur !! snap.snapDBName k with
+      | none => True
+      | some v => ∃ x : Ino, v = .file x ∧ S !! x ≠ none)
+    (hel : h.cur !! snap.snapDBName k = none → allowAbsent = true) :
+    ⊢ ghostMapAuth γd 1 E -∗
+      □ (∀ i, ⌜E !! i ≠ none⌝ -∗ snapSaved γd i) -∗
+      osCommitLb n -∗
+      Oi -∗ Sh R -∗ osPathS R sd dq j -∗ osCallPerm (callKey R sd) qc -∗
+      osNames j (.only [snap.snapDBName k]) (DFrac.own 1) h -∗
+      ([∗map] x ↦ D ∈ S, fileHoldsMDurS x D ∗ □ img k D) -∗
+      □ (⌜allowAbsent = true⌝ → Rm k) ={⊤}=∗
+      ∃ E' : GMap w64 Unit,
+        ⌜E' = E ∨ (E !! k = none ∧ E' = E.insert k ())⌝ ∗
+        ghostMapAuth γd 1 E' ∗
+        □ (∀ i, ⌜E' !! i ≠ none⌝ -∗ snapSaved γd i) ∗
+        snapEntryInv Oi Sh sd img Rm E' k ∗
+        snapSaved γd k ∗
+        (⌜(h.cur !! snap.snapDBName k).isSome⌝ -∗ ∃ D_win, □ img k D_win) ∗
+        (⌜h.cur !! snap.snapDBName k = none⌝ -∗ Rm k) := by
+  iintro Ha #HEs #Hlb HOi HSh Hp Hc Hn HS #Hrm
+  have hcl : CrashLeaves h j (snap.snapDBName k) (· = h.cur !! snap.snapDBName k) n :=
+    crashLeaves_of_coh hcoh (by simp [NameSet.Mem]) hn
+  cases hc : h.cur !! snap.snapDBName k with
+  | none =>
+    have ha : allowAbsent = true := hel hc
+    by_cases hE : E !! k = none
+    · imod ghost_map_insert_persist (GF := GF) (γ := γd) k () hE $$ Ha with ⟨Ha, #Hsk⟩
+      imodintro
+      iexists (E.insert k ())
+      iframe Ha
+      isplitr; · ipureintro; right; exact ⟨hE, rfl⟩
+      isplitr
+      · iintro !> %i %hi
+        by_cases he : k = i
+        · subst he; iunfold snapSaved; iexact Hsk
+        · iapply HEs; ipureintro
+          show E.lookup i ≠ none
+          have hi' : (E.insert k ()).lookup i ≠ none := hi
+          rw [GMap.lookup_insert_eq_iff] at hi'; simp [he] at hi'; exact hi'
+      isplitl [HOi HSh Hp Hc Hn HS]
+      · iunfold snapEntryInv
+        iexists R, dq, j, qc, h, S, true, allowAbsent
+        iframe HOi HSh Hp Hc Hn HS Hrm
+        isplitr; · ipureintro; exact hfits
+        isplitr; · ipureintro; rw [hc]; trivial
+        isplitr
+        · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
+          refine crashLeaves_mono hcl (fun v hv => ?_)
+          rw [hc] at hv; right; exact ⟨hv, .inr ha⟩
+        · ipureintro; intro ⟨_, _⟩; exact ha
+      isplitr; · iunfold snapSaved; iexact Hsk
+      isplitr
+      · iintro %hbad; cases hbad
+      · iintro _; iapply Hrm $$ %ha
+    · imodintro
+      iexists E
+      iframe Ha HEs
+      isplitr; · ipureintro; exact .inl rfl
+      isplitl [HOi HSh Hp Hc Hn HS]
+      · iunfold snapEntryInv
+        iexists R, dq, j, qc, h, S, true, allowAbsent
+        iframe HOi HSh Hp Hc Hn HS Hrm
+        isplitr; · ipureintro; exact hfits
+        isplitr; · ipureintro; rw [hc]; trivial
+        isplitr
+        · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
+          refine crashLeaves_mono hcl (fun v hv => ?_)
+          rw [hc] at hv; right; exact ⟨hv, .inr ha⟩
+        · ipureintro; intro ⟨_, _⟩; exact ha
+      isplitr; · iapply HEs $$ %k %hE
+      isplitr
+      · iintro %hbad; cases hbad
+      · iintro _; iapply Hrm $$ %ha
+  | some v =>
+    rw [hc] at hcur
+    obtain ⟨x, rfl, hx⟩ := hcur
+    cases hSx : S !! x with
+    | none => exact absurd hSx hx
+    | some D_win =>
+      ihave HS' := (BigSepM.bigSepM_lookup_acc (Φ := fun x D => iprop(fileHoldsMDurS x D ∗ □ img k D)) hSx) $$ HS
+      icases HS' with ⟨⟨Hfx, #Himg⟩, Hback⟩
+      ihave HS := Hback $$ [Hfx]
+      · iframe Hfx Himg
+      by_cases hE : E !! k = none
+      · imod ghost_map_insert_persist (GF := GF) (γ := γd) k () hE $$ Ha with ⟨Ha, #Hsk⟩
+        imodintro
+        iexists (E.insert k ())
+        iframe Ha
+        isplitr; · ipureintro; right; exact ⟨hE, rfl⟩
+        isplitr
+        · iintro !> %i %hi
+          by_cases he : k = i
+          · subst he; iunfold snapSaved; iexact Hsk
+          · iapply HEs; ipureintro
+            show E.lookup i ≠ none
+            have hi' : (E.insert k ()).lookup i ≠ none := hi
+            rw [GMap.lookup_insert_eq_iff] at hi'; simp [he] at hi'; exact hi'
+        isplitl [HOi HSh Hp Hc Hn HS]
+        · iunfold snapEntryInv
+          iexists R, dq, j, qc, h, S, true, allowAbsent
+          iframe HOi HSh Hp Hc Hn HS Hrm
+          isplitr; · ipureintro; exact hfits
+          isplitr; · ipureintro; rw [hc]; exact ⟨rfl, x, rfl, by rw [hSx]; simp⟩
+          isplitr
+          · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
+            refine crashLeaves_mono hcl (fun v hv => ?_)
+            rw [hc] at hv; left; exact ⟨x, hv, by rw [hSx]; simp⟩
+          · ipureintro; intro ⟨_, hn'⟩; rw [hc] at hn'; cases hn'
+        isplitr; · iunfold snapSaved; iexact Hsk
+        isplitr
+        · iintro _; iexists D_win; iexact Himg
+        · iintro %hbad; cases hbad
+      · imodintro
+        iexists E
+        iframe Ha HEs
+        isplitr; · ipureintro; exact .inl rfl
+        isplitl [HOi HSh Hp Hc Hn HS]
+        · iunfold snapEntryInv
+          iexists R, dq, j, qc, h, S, true, allowAbsent
+          iframe HOi HSh Hp Hc Hn HS Hrm
+          isplitr; · ipureintro; exact hfits
+          isplitr; · ipureintro; rw [hc]; exact ⟨rfl, x, rfl, by rw [hSx]; simp⟩
+          isplitr
+          · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
+            refine crashLeaves_mono hcl (fun v hv => ?_)
+            rw [hc] at hv; left; exact ⟨x, hv, by rw [hSx]; simp⟩
+          · ipureintro; intro ⟨_, hn'⟩; rw [hc] at hn'; cases hn'
+        isplitr; · iapply HEs $$ %k %hE
+        isplitr
+        · iintro _; iexists D_win; iexact Himg
+        · iintro %hbad; cases hbad
+
 end defs
 
 /-! ### D80: Received snapshot winner certificate determinism (under `srvImageM`, zero encode-injective axioms) -/

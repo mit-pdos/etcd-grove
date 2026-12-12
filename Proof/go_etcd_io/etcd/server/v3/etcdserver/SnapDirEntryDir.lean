@@ -318,6 +318,75 @@ theorem snapDirBodyE_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     · ileft; iexact H1
     · iright; iframe Hrmk; ipureintro; exact hn0
 
+/-- **Directory-level `fsyncDir(sd)` for `SaveDBFrom` preserving `SaveDBFrom.spec` verbatim (0 TCB changes)** (I-S, D64, D80):
+Wraps `snapEntryInv_fsyncDir_saved`: unconditionally returns **`snapSaved γd k`** (matching
+`Spec/.../api/snap/Snapshotter__SaveDBFrom.lean:96` without editing `SaveDBFrom.spec`, `Net.lean`,
+`snapshotHandler__ServeHTTP.lean`, `InvNet.lean`, or `InvNode.lean`), while still providing
+D80 `∃ D_win, □ img k D_win` when present and `Rm k` (no fake receipt, no phantom file) when a racing
+`ReleaseSnapDBs` unlinked `<k>.snap.db` before `fsyncDir`. -/
+theorem snapDirBodyE_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString) (γd : GName)
+    (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (E U : GMap w64 Unit) (k : w64)
+    (R : Roots) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (S : GMap Ino Data)
+    (allowAbsent : Bool) (n : Nat)
+    (hUk : U !! k = some ())
+    (hcoh : HistCoh h j (.only [snap.snapDBName k]))
+    (hn : ∀ xe ∈ h.ents, xe.1 < n)
+    (hfits : PathFits (snap.snapDBPath sd k))
+    (hcur : match h.cur !! snap.snapDBName k with
+      | none => True
+      | some v => ∃ x : Ino, v = .file x ∧ S !! x ≠ none)
+    (hel : h.cur !! snap.snapDBName k = none → allowAbsent = true) :
+    ⊢ ghostMapAuth γd 1 E -∗
+      ([∗map] k' ↦ _x ∈ U.delete k, snapEntryInv Oi Sh sd img Rm E k') -∗
+      □ (∀ k' : w64, ⌜E !! k' ≠ none⌝ → snapSaved γd k') -∗
+      □ (∀ k' : w64, ⌜U !! k' = none⌝ → ⌜E !! k' ≠ none⌝ ∗ Rm k') -∗
+      Oi -∗ Sh R -∗ osPathS R sd dq j -∗ osCallPerm (callKey R sd) qc -∗
+      osNames j (.only [snap.snapDBName k]) (DFrac.own 1) h -∗
+      ([∗map] x ↦ D ∈ S, fileHoldsMDurS x D ∗ □ img k D) -∗
+      □ (⌜allowAbsent = true⌝ → Rm k) -∗
+      osCommitLb n ={⊤}=∗
+      snapDirBodyE Oi Sh sd γd img Rm ∗
+      snapSaved γd k ∗
+      (⌜(h.cur !! snap.snapDBName k).isSome⌝ -∗ ∃ D_win : Data, □ img k D_win) ∗
+      (⌜h.cur !! snap.snapDBName k = none⌝ -∗ Rm k) := by
+  iintro Ha HUrest #HE #Hout HOi HSh Hp Hc Hn HS #Hrm #Hlb
+  ihave #HEw : □ (∀ i, ⌜E !! i ≠ none⌝ -∗ snapSaved γd i) $$ []
+  · iintro !> %i %hi; iapply HE $$ %i %hi
+  imod snapEntryInv_fsyncDir_saved Oi Sh sd γd img Rm E k R dq j qc h S allowAbsent n hcoh hn hfits hcur hel
+    $$ Ha HEw Hlb HOi HSh Hp Hc Hn HS Hrm with ⟨%E', %hE', Ha', #HE', Hent', #Hsav, Hwin, HrmOut⟩
+  imodintro
+  isplitr [Hwin HrmOut]
+  · iunfold snapDirBodyE
+    iexists E', U
+    iframe Ha'
+    isplitl [HUrest Hent']
+    · iapply (BigSepM.bigSepM_delete (Φ := fun k' _ => snapEntryInv Oi Sh sd img Rm E' k') hUk).2
+      iframe Hent'
+      rcases hE' with rfl | ⟨-, rfl⟩
+      · iexact HUrest
+      · iapply BigSepM.bigSepM_impl
+          (Ψ := fun k' _ => snapEntryInv Oi Sh sd img Rm (E.insert k ()) k') $$ HUrest []
+        iintro !> %k' %_ %hk' Hk'
+        have hne : k' ≠ k := by
+          intro heq; subst heq
+          have hk'' : (U.delete k') !! k' = some () := hk'
+          rw [GMap.lookup_delete_eq] at hk''; cases hk''
+        iapply snapEntryInv_insert_E_ne Oi Sh sd img Rm E (Ne.symm hne) $$ Hk'
+    isplitr
+    · iintro !> %k' %hEk'
+      iapply HE' $$ %k' %hEk'
+    · iintro !> %k' %hUk'
+      icases Hout $$ %k' %hUk' with ⟨%hEk', Hrk'⟩
+      isplitr
+      · ipureintro
+        rcases hE' with rfl | ⟨-, rfl⟩
+        · exact hEk'
+        · by_cases hkk' : k' = k
+          · subst hkk'; simp [GMap.lookup_insert_eq_iff]
+          · rw [GMap.lookup_insert_eq_iff, ite_eq_right (Ne.symm hkk')]; exact hEk'
+      · iexact Hrk'
+  · iframe Hsav Hwin HrmOut
+
 /-- **Specialization of `snapDirBodyE_fsyncDir_sd` to `srvSnapSd`'s disjunction** (I-S, D64):
 when `Rm k ⊢ monoNatLbOwn γf (uint.nat k)` (e.g. `Rm_live(k) := 0 < k ∗ □ WLb k ∗ monoNatLbOwn γf k`),
 `fsyncDir(sd)` yields `snapSaved γd k ∨ monoNatLbOwn γf (uint.nat k)` (definitionally `bkImage.srvSnapSd γd γf k`). -/
