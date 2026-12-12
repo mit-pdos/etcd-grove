@@ -44180,3 +44180,42 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Defect:** `hSnap : bootstrapSnapshot.spec` (the full spec) makes theorem A's restart path inherit the server Link's `?` row 1243: the full spec's `.restart` arm is proved only over `bootstrapSnapDirCleanOpen.spec`, the graceful restart's `?` law over the open handle `snapDirInvH`, unprovable (its header). The walk's pre offered that disjunct (`snapDirPre ∨ snapDirInvH`) though theorem A restarts only after a crash, where the crash law gives the prefix `snapDirPre` (`snapDir_crash.law`, `SnapDirRaw.lean`; the image restarts of `CrashImageKRFHolds.lean`, `SrvRowsFromImage.lean`).
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
+
+## 2026-12-12 — v6 §2.2 step 2 as it will be built: the access law's shape, the abstract half's lagging mark, `WalNamesK`'s new fields (raftcrash lead 15; I-W, I-R; amends e94cceb856f items 2, 6, 7; a record, no approval needed since 2026-12-12)
+
+- **Supersedes** the text of e94cceb856f item 2 (`walHistAccK`'s inner AU and mask) and item 7 option (i) (the handed
+  arm at the body's mark). Items 1, 3-6 stand.
+- **Defect found (item 7 (i) as written).** `walSlotK`'s handed arm holds the abstract state at the body's synced mark
+  `n` (`walAbsOfHist md Hs n`). `rnDurK_enter`, `rnDurK_commitLb` and `rnDurK_ownSnap` raise `n` without an append
+  (`walSlotK_update _ Hs Hs n n'`, `InvWalCrashSteps.lean:631,729,1032`). With the partner `½` at the owner (the restart
+  store, at its own mark `m`, `walRestOkR`), those steps would have to update a ghost variable whose other half is in
+  another invariant: impossible. And the appends, which must move both halves, happen in the durability's step, which
+  does not hold the owner's half.
+- **Evidence that a lagging value claims nothing false.** No consumer reads the slot's value: `walKeep_crashK`
+  (`robust/WalKeepK.lean`) recomputes `w := walAbsOfHist h.md Hs n` and uses only `walHandedK` and
+  `walReadsCommitted`; `rnDurK_handover.law` and `rnDurK_allocH.law` have no users outside `InvWalCrash*`.
+- **Change (I-W).**
+  1. `WalNamesK` gains `γs : GName` (the share), `ab : WalHist → IProp GF` (the owner's companion of the share, fixed
+     at allocation) and `bc : IProp GF` (the data track's boot-bit guard, coordinator 2026-12-12: `rnDurBodyK` gains
+     `⌜Robust.walNz Hs ≠ []⌝ → □ νk.bc`; `rnDurK_save.law`/`rnDurK_saveSnap.law` take `□ νk.bc`; the crash callback
+     hands it on). Allocations take `ab` and `bc` as arguments; the current users pass `fun _ => True` and `True`.
+  2. `walHistAccK h γs ab := □ ∀ o Q, (notCrashed -∗ AU <{ ∃∃ Hs, walHistShK γs ½ Hs ∗ ab Hs }> @ ↑rnDurKN, ∅
+     <{ walHistShK γs ½ (Hs ++ [o]) ∗ ab (Hs ++ [o]), COMM notCrashed ∗ Q Hs }>) -∗ (notCrashed -∗ AU <{ ∃∃ Hs,
+     walHistH h Hs true }> @ walAuMask, ∅ <{ walHistH h (Hs ++ [o]) true, COMM notCrashed ∗ Q Hs }>)`. The inner mask is
+     the durability's own namespace (`rnDurKN ⊆ walAuMask`, disjoint from every owner's), so no owner namespace is named
+     in the server tree. What the owner needs at the longer history (e94's `walAppendOkK`) is in `ab (Hs ++ [o])`.
+  3. The owner's companion:
+     - generic owner (fresh path, item 6) and an unhanded slot: `ab := fun _ => True`;
+     - restart store: `ab := walAbsPartR γw md cl sd := fun Hs => (∃ k, ⌜k ≤ Hs.length⌝ ∗ ghostVar γw ½
+       (walAbsOfHist md Hs k)) ∗ ⌜(walRead Hs).isSome ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ walIdxLe (2^61-1) Hs ∧
+       SnapPos Hs⌝ ∗ walReadsCommitted cl sd 0 Hs` (the facts `walRestOkR_snoc` and `storeCertR` take).
+  4. `walSlotK`'s handed arm: `∃ γw md, walHandedK νk γw md ∗ ⌜νk.ab = walAbsPartR γw md cl νk.sd⌝ ∗ walReadsCommitted
+     cl νk.sd 0 Hs ∗ ∃ k, ⌜k ≤ n⌝ ∗ ghostVar γw ½ (walAbsOfHist md Hs k)`. `enter`/`commitLb`/`ownSnap`'s raises keep
+     `k`. An append agrees the two halves (equal values; `k, m ≤ |Hs|`, so the value after `Hs ++ [o]` is the same at
+     both marks) and moves both, inside the access law. The unhanded arms carry `⌜νk.ab = fun _ => True⌝`.
+  5. `rnDurK_handover.law` (unhanded → handed at a first start; no caller) cannot keep `ab` fixed: deleted with its
+     proof, not restated. A later first-start handover is a new entry.
+- **Polarity:** as e94cceb856f's table, with `walSlotK` (in theorem A's closure via `rnDurBodyK`) holding `½` at a
+  lagging mark: it claims less of the slot (a value no consumer reads); `isRaftNode` gains `□ walHistAccK γ.wal.h
+  γ.walK.γs γ.walK.ab`. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 15's record (rules of 2026-12-12: no approval for untrusted changes). Built in step 2.
