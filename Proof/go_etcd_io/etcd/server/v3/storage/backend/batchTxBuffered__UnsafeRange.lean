@@ -38,7 +38,7 @@ theorem backend.batchTxBuffered.UnsafeRange.wp_proof
     iapply batchLocked_rdB γ P b st st' s v c $$ [$Hr $Hl]
     ipureintro
     exact Htx
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
   · iframe #
   unfold batchLocked batchLockedAt batchPhys
@@ -46,7 +46,7 @@ theorem backend.batchTxBuffered.UnsafeRange.wp_proof
     Hg, %Hwf⟩
   icombine Ht Ht' gives %Heq
   subst Heq
-  wp_apply (hBT γ P W Pk b t st bk bi key endKey kb eb dk de limit)
+  wp_apply (hBT γ P W Pk Pr b t st bk bi key endKey kb eb dk de limit)
     $$ [Htxf Hpend Hwtx $Hkey $HendKey] as %keys %vals ⟨Hw, Hkey, HendKey, Hout⟩
   · iframe #
     unfold btW

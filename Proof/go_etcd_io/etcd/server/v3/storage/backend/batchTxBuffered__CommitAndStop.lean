@@ -36,18 +36,18 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b t X Y
   wp_start as ⟨#Hb, #Ht, Ho, Hq, HX, #Hreq⟩
-  icases isBackend_b γ P W Pk b $$ Hb with
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t2, %rt, %db1, %lg2, #Ht2, #Hrt, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %HP⟩
   wp_auto
   wp_method_call
   wp_call
-  wp_apply (hlock γ P W Pk b t (1 : Qp).half.half) $$ [$Hq] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR⟩, Hq⟩
+  wp_apply (hlock γ P W Pk Pr b t (1 : Qp).half.half) $$ [$Hq] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR, -⟩, Hq⟩
   · iframe #
   ihave Hl := batchLocked_W γ P b st $$ Hl
   ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
   ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
   ihave #Hreq := commitReqD_of_commitReq γ P Pk b X Y $$ Hreq
-  wp_apply (hC γ P W Pk b t rt st false true 0 0 X (fun _ => Y) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
+  wp_apply (hC γ P W Pk Pr b t rt st false true 0 0 X (fun _ => Y) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
       CoPset.subseteq_top) $$ [$Hl $HWR Ho Hq HX HWv]
     as ⟨HY, -, HWR, -, Hpost, HWv⟩
   · iframe #
@@ -82,7 +82,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (hBU γ P W Pk b t) $$ [$Hown Hpend]
+  wp_apply (hBU γ P W Pk Pr b t) $$ [$Hown Hpend]
   · iframe #
     iright
     iframe

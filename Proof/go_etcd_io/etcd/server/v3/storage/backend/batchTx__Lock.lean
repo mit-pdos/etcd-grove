@@ -34,16 +34,16 @@ theorem backend.batchTx.Lock.wp_proof
   intro γ P W Pk Pr b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's (what the lock check takes)
-  ihave #Hvoff := isBackend_etcdVerifyOff γ P W Pk b $$ Hb
+  ihave #Hvoff := isBackend_etcdVerifyOff γ P W Pk b Pr $$ Hb
   unfold bOpen
   icases Ho with ⟨Ho, Hcls⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
   · iframe #
   wp_auto
   wp_apply hValidate $$ []
   · iframe #
-  wp_apply (hlock γ P W Pk b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, HWR, Ho⟩
+  wp_apply (hlock γ P W Pk Pr b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, HWR, Ho⟩
   · iframe #
   iapply HΦ
   iexists st

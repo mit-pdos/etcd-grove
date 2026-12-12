@@ -112,7 +112,7 @@ theorem backend.batchTx.unsafePut.wp_proof
   replace hPut := bbolt.kvGlue_Bucket__Put_kv hPut
   intro γ P W Pk Pr b t st bk bi key value kb vb dk seq Hk0 Hk1
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, #Hval⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW

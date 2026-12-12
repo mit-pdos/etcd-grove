@@ -268,7 +268,7 @@ theorem reader_RLock (hRL : Perennial.EtcdGrove.backend.readTx.RLock.spec (GF :=
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, #Hp, Ht, Hlc, Ho⟩ HΦ
   imod rdTok_borrow γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hp $Ht] with ⟨Hr, Hl⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hr with Hr
-  iapply (hRL γ P W Pk b rt qo) $$ %Φ [Hr Ho]
+  iapply (hRL γ P W Pk (fun _ => iprop(True)) b rt qo) $$ %Φ [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
   iintro ⟨%rtx, %rv, Hh, Ho⟩
@@ -286,7 +286,7 @@ theorem reader_RUnlock
     {{ RET #(); threadTok }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh, Hl⟩ HΦ
   iapply wp_fupd
-  iapply (hRU γ P W Pk b rt rtx rv) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hh]
+  iapply (hRU γ P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hh]
   · iframe Hh; iframe #
   inext
   iintro Hr

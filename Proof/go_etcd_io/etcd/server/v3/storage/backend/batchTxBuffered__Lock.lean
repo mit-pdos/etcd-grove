@@ -31,7 +31,7 @@ theorem backend.batchTxBuffered.Lock.wp_proof
     backend.batchTxBuffered.Lock.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
-  wp_apply (hM γ P W Pk b t qo) $$ [$Ho] as ⟨%st, Hl, %Hfo, HWR, Ho⟩
+  wp_apply (hM γ P W Pk Pr b t qo) $$ [$Ho] as ⟨%st, Hl, %Hfo, HWR, Ho⟩
   · iframe #
   iapply HΦ
   iexists st

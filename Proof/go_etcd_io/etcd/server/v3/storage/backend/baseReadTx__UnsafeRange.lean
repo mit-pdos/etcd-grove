@@ -59,7 +59,7 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
     backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvr hBucket
   replace hCursor := bbolt.kvGlue_Bucket__Cursor_kvr hCursor
-  intro γ P W Pk Pr b base dq rtx rv q bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
+  intro γ P W Pk b base dq rtx rv q bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨Hrd, #Hbk, Hk, He⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit

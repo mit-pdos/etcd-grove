@@ -79,7 +79,7 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proof
   replace hCreate := bbolt.kvGlue_Tx__CreateBucketIfNotExists_kv hCreate
   intro γ P W Pk Pr b t st bk bi Hn0 Hn1
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW

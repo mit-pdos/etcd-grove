@@ -85,7 +85,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
   · iapply isPkgInit_access $$ Hep
   icases Hei with ⟨%e, #He, %Hel, -⟩
   obtain ⟨Hptr, Hleaf, HIs⟩ := Hel
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW

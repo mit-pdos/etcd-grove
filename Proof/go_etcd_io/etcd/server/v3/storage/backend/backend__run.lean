@@ -40,7 +40,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     backend.backend.run.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b sc dc γsc γdc u d tg
   wp_start as ⟨#Hb, #Hsc, #Hbi, Hdcp, Hrt, Hq, Hus⟩
-  icases isBackend_b γ P W Pk b $$ Hb with
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
   unfold isStopChansAtM
   icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
@@ -70,7 +70,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     wp_auto
     rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"safePending") #t]
     wp_call
-    wp_apply (lc := 2) (hSP γ P W Pk b t u) $$ [$Hq $Hus] as %p ⟨Hq, Hus, Hp⟩
+    wp_apply (lc := 2) (hSP γ P W Pk Pr b t u) $$ [$Hq $Hus] as %p ⟨Hq, Hus, Hp⟩
     · iframe #
     by_cases hp : p = W64 0
     · subst hp
@@ -89,12 +89,12 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       wp_auto
       rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"lock") #t]
       wp_call
-      wp_apply (hlock γ P W Pk b t (1 : Qp).half.half) $$ [$Hq] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR⟩, Hq⟩
+      wp_apply (hlock γ P W Pk Pr b t (1 : Qp).half.half) $$ [$Hq] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR, HPr⟩, Hq⟩
       · iframe #
       ihave Hl := batchLocked_W γ P b st $$ Hl
       ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
       ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
-      wp_apply (hC γ P W Pk b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
+      wp_apply (hC γ P W Pk Pr b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
           CoPset.subseteq_top) $$ [$Hl $HWR Hus HWv]
         as ⟨-, -, HWR, Hpo, Hpost, Hcnt⟩
       · iframe #
@@ -131,11 +131,12 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       icases Hph2 with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩
       rw [Hfin.2.2.1]
       wp_auto
-      wp_apply (hBU γ P W Pk b t) $$ [$Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hg2 HWv HWR]
+      wp_apply (hBU γ P W Pk Pr b t) $$ [$Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hg2 HWv HWR HPr]
       · iframe #
         ileft
         iexists st2, db2
-        iframe HWv HWR Hg2
+        rw [Hfin.2.2.2]
+        iframe HWv HWR HPr Hg2
         isplitl
         · unfold batchPhys
           iexists hk
@@ -163,7 +164,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     -- (2026-11-04, R2b-3d stage 3) `Close`'s caller's request, served by the stop's commit
     iunfold stopReq at Hrq
     icases Hrq with ⟨%X, %Y, HX, #Hreq, Hrq⟩
-    wp_apply (hCS γ P W Pk b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
+    wp_apply (hCS γ P W Pk Pr b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
     · iframe #
     -- (G1 (β)) the stop's tag is the stop channels'
     ihave %Htgeq := bModeTag_agree γ tg' tg $$ [Htg' Htg0]

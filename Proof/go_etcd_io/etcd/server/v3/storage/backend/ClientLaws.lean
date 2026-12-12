@@ -307,7 +307,7 @@ theorem backend.guarded_RLock (hRL : backend.readTx.RLock.spec (GF := GF) (hG :=
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hr, Hg⟩ HΦ
   imod hG1 q $$ Hg with ⟨Ho, Hback⟩
   iapply wp_fupd
-  iapply (hRL γ P W Pk b rt (f q)) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hr Ho]
+  iapply (hRL γ P W Pk (fun _ => iprop(True)) b rt (f q)) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
   iintro ⟨%rtx, %rv, Hh, Ho⟩

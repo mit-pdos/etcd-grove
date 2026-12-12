@@ -35,16 +35,16 @@ theorem backend.batchTxBuffered.commit.wp_proof
     backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
   wp_start as ⟨#Hb, #Ht, #Hrt, Hl, HWR, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #-⟩
   · iframe #
-  icases isBackend_b γ P W Pk b $$ Hb with
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t', %rt', %db1, %lg', #-, #Hrt', #-, #-, #-, #-, #-, #Hrg, #-⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq
   wp_auto
   wp_apply (hLock γ P rt) $$ [$Hrg] as ⟨Hwl, Hrr⟩
-  wp_apply (hUC γ P W Pk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE)
+  wp_apply (hUC γ P W Pk Pr b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE)
       $$ [$Hl $HWR $Hrr $Hpre $Hpay $HX $HRr $Hlb $HWc]
     as ⟨HY, HRr, Hrr, HWR, Hpo, Hpost, Hcnt⟩
   · iframe #

@@ -106,7 +106,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   replace hDelete := bbolt.kvGlue_Bucket__Delete_kv hDelete
   intro γ P W Pk Pr b t st bk bi key kb dk own
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW

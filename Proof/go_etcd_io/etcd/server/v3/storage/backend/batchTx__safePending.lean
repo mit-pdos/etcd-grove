@@ -29,7 +29,7 @@ theorem backend.batchTx.safePending.wp_proof :
     backend.batchTx.safePending.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b t u
   wp_start as ⟨#Hb, #Ht, Hopn, Hu⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
   wp_auto

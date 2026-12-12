@@ -480,13 +480,13 @@ theorem backend.batchTx.commit.wp_proof
   intro γ P W Pk Pr b t db st stop n F md hArm
   wp_start as ⟨#Hb, #Hcmt, #Htag, #Ht, Hw, Hown, #Htxdb, Hmu, Hopn, Hsp, Hcert, #HfkS, %hSC⟩
   imod machineClockLb_min with #Hmclk
-  icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩
+  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨-, %path, %hns⟩
   replace hCommit := bbolt.kvGlue_Tx__Commit_kvM hCommit md
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
-  icases isBackend_b γ P W Pk b $$ Hb with ⟨%t', %rt, %db1, %lg', #-, #-, #-, #-, #Hmi, #-⟩
-  ihave #Hbc := isBackend_beginCtx γ P W Pk b $$ Hb
+  icases isBackend_b γ P W Pk b Pr $$ Hb with ⟨%t', %rt, %db1, %lg', #-, #-, #-, #-, #Hmi, #-⟩
+  ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
   ihave Hi : (backendInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hi with ⟨⟨%h1, #Hg1, #Hs1⟩, ⟨%h2, #Hg2, #Hs2⟩, ⟨%h3, #Hg3, #Hs3⟩, ⟨%h4, #Hg4, #Hs4⟩, -⟩

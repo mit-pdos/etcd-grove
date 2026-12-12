@@ -32,10 +32,10 @@ theorem backend.backend.ForceCommit.wp_proof
     backend.backend.ForceCommit.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b qo X Y
   wp_start as ⟨#Hb, Ho, Htok, HX, #Hrq⟩
-  icases isBackend_b γ P W Pk b $$ Hb with
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t, %rt, %db1, %lg2, #Ht, #-⟩
   wp_auto
-  wp_apply (hCommit γ P W Pk b t qo X Y) $$ [$Ho $Htok $HX] as ⟨Ho, HY⟩
+  wp_apply (hCommit γ P W Pk Pr b t qo X Y) $$ [$Ho $Htok $HX] as ⟨Ho, HY⟩
   · iframe #
   iapply HΦ
   iframe

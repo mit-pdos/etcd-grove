@@ -35,7 +35,7 @@ theorem backend.batchTxBuffered.UnsafeForEach.wp_proof
     Hg, %Hwf⟩
   icombine Ht Ht' gives %Heq
   subst Heq
-  wp_apply (hFE γ P W Pk b t st bk bi fn I E) $$ [Htxf Hpend Hwtx $HI] as %err ⟨Hw, Hr⟩
+  wp_apply (hFE γ P W Pk Pr b t st bk bi fn I E) $$ [Htxf Hpend Hwtx $HI] as %err ⟨Hw, Hr⟩
   · iframe #
     unfold btW
     iframe

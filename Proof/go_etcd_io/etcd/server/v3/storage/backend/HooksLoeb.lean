@@ -82,8 +82,9 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
   isplitr
   · ipureintro; exact HP
   iexists md
-  rw [cmtInvMH_Pk]
-  iframe Hc Htg
+  iframe Htg
+  iapply cmtInvMH_Pk
+  iexact Hc
 
 end defs
 
