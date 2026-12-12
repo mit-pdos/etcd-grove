@@ -103,7 +103,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   | fresh =>
   have γmv : mvcc.api.MvccName := Classical.choice hnn.1
   simp only [memberClOk, memberClD, memberClOf] at Hcok
-  obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   -- `ImgR.bootOnly R`'s families the first start reads are `R`'s (projections of the structure update)
   simp only [ImgR.IB, ImgR.I, codeI]
   iunfold codeFresh
@@ -247,6 +247,11 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     isplitr
     · iexact Hpaf
     iexact Hnp
+  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ) $$ []
+  · iapply peerAddrsOk_of_facts c.net c.γ d
+    isplitr
+    · iexact Hpaf
+    iexact Hnp
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := γr } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
       http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ))) $$ []
@@ -268,6 +273,9 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     isplitr
     · iexact Hpeers
     iexact Hnp
+  -- (#90 pg13) at the mode `none` no registration right (as `CompFirst.compCodeRows_first`)
+  ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
+    (by rw [hlmρ]; exact fun h => nomatch h)
   -- the core's triple, at the seam's law and raft's lend
   have hB := bootFreshK_of_walk (ImgR.bootOnly R) ⟨fl, lctx, nh, gs, th, cr⟩ (hW _ rfl h3) (hDs _ rfl) (hWs _ rfl)
     ((hDataCl _).trans hClId.1.symm)
@@ -322,15 +330,16 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
       v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ Hret) rfl Htb Hrb48 HrbN
       (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx rfl ⟨fgp, Hfgp, rfl⟩
       Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm) (etcdURLsFit_httpURL m.peer Hpf)
-      (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvsγ]; exact Hbc)
+      (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
+        (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg (fun h => absurd ((hau'.trans hcau).symm.trans h) Bool.false_ne_true))
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
       (by rw [htok]; exact hdir.symm) Hmem0)
-    $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hkvs Hcok2 Hrev Hrdn Hlw]
+    $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hspn Hkvs Hcok2 Hrev Hrdn Hlw]
   · iframe Hbnet Hγa' Htok Hro Hws Hds Hmi Hbpre Hcell Hth Hts Hnboot Hsrl Hidc Hpfxi HNZ0 Hpmint
-      Hrdctx Hsh Hwt Hcok2 Hrdn Hlw Hnet Hcci
+      Hrdctx Hsh Hwt Hspn Hcok2 Hrdn Hlw Hnet Hpao Hcci
     isplitl [Hlh Hls]
     · ihave Hlsl : iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗
           lease.lessorSlot (Gg := hG.goose_globalGS) γl) $$ [Hlh Hls]

@@ -53,9 +53,9 @@ theorem StartMemberAuth.wp_proof
   iunfold bootPremiseOn at Hboot
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold memberBootOn at Hmb
-  icases Hmb with ⟨%Hρ, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+  icases Hmb with ⟨%Hρ, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hlgf, hau⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hlgf, hau, hmlt⟩ := Hρ
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -75,6 +75,8 @@ theorem StartMemberAuth.wp_proof
   -- `NewServer(cfg)` with auth on
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   wp_apply (wp_NewServer _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd m hraft (by rw [hboot]; exact hrule)
       (fun h => by simpa using Hcu h) hc0 hch hlog
@@ -87,7 +89,7 @@ theorem StartMemberAuth.wp_proof
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot; (auth-lease S4) at the member's
       -- mode, with auth on no lease expiring in the revocable mode (`memberBootOn`'s row)
@@ -97,7 +99,7 @@ theorem StartMemberAuth.wp_proof
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
       ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩
       HwbN)
-    $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
+    $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
   · iframe
     iframe #
     isplitr

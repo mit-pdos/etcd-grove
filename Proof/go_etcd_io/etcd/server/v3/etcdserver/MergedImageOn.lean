@@ -82,6 +82,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have Hrows := And.intro Hrows0 Hrows1
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
   imod (kvInvOn_ch0 γr.raft γr.kv) $$ HkI with %hch
+  -- (#90 pg64) the member's minimum lease TTL the cluster's (`kvInv_mt`): the certificate's
+  ihave %hmtR := kvInv_mt γr.raft γr.kv $$ HkI
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hal, %Hch'⟩
   iunfold kvAppliedLOn at Hal
@@ -109,7 +111,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   iframe Hrow
   iexists γr.kv
   isplitr
-  · ipureintro; exact ⟨h0.1, hch, h0.2⟩
+  · ipureintro; exact ⟨h0.1, hch, h0.2, hmtR⟩
   iunfold dbImageOn
   iexists A, u
   iframe HA'

@@ -295,6 +295,18 @@ theorem memUrls_memMap_dir [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps 
     rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
     exact h.symm
 
+/-- (rows (C), 2026-12-11) **The boot members are the directory's** (pure; the developer invariant I-M at a first start): of distinct
+peers, `NewClusterFromURLsMap`'s members map `memMap` has the keys `ps` (ascending, `mergeSort` by
+id), each member under its own id (`c.members[m.ID] = m`), its peer URLs the directory's (`dir`, the
+`find?` of the one member with that id). -/
+theorem membersDirOk_memMap [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps U t).Nodup) :
+    membersDirOk (memMap U t) (ps U t) (dir U t) := by
+  refine ⟨ps_lt U t hnd, fun k => (memMap_isSome U t k).symm, fun k mm h => ?_⟩
+  obtain ⟨hmem, hid⟩ := memMap_some U t k mm h
+  refine ⟨hid, ?_⟩
+  unfold dir
+  rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
+
 /-- (#84 (ii), 2026-12-05) **The members of a new cluster are voters** (`memberOf`'s `IsLearner` is
 `false`): what the cluster's lock invariant (`rcLockInv_boot`'s `allVoters`) takes at `Finalize`. -/
 theorem memMap_voters [GooseExts] (U : BootURLs) (t : GoString) :

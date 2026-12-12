@@ -14,7 +14,7 @@
   `recover_ok` (`Model/Recover.lean`) applies: `fresh` with no `Save`, else an image (`member_crash_recover`).
 
 The restart's entry (`memberR_alloc_restart`): from a disk at rest whose K1 node is `NodeInv` with the WAL's records
-in `A0`, arm `R` is allocated with the receipts of `A0` (`MOk` from `NodeInv`'s fields: `MOk_of_NodeInv`, the converse
+in `A0`, arm `R` is allocated, its invariant holding the receipts of `A0` (`MOk` from `NodeInv`'s fields: `MOk_of_NodeInv`, the converse
 of K1's `NodeInv_of_slices`).
 
 Defs tier: lemmas over hypotheses, no proof of a Go function. -/
@@ -247,13 +247,13 @@ theorem mint_list (γa : GName) :
 member's half of the data directory at `d` with K1's slice `MOk C (αd d) L` at a committed bound (`MOk_of_NodeInv` of
 the disk's node, `L` the WAL's records), the WAL store's mark and raft's handover (`RH`: on a restart raft's state
 goes to the code with the facade's `proto` and to the WAL's live representation at `Open`'s handover, never into the
-member invariant), arm `R` is allocated with a fresh code token, the crash handler's token `γt`, and the receipts of
-`L` (for the live representation's allocation, `walLive_alloc`). -/
+member invariant), arm `R` is allocated with a fresh code token and the crash handler's token `γt`; the member
+invariant holds `L`'s receipts (they refute arm `U` at the crash). The WAL's open takes the records' certificates `SD`
+from the data store's open, not receipts (ruling (B), ledger 2026-12-11, C9). -/
 theorem memberR_alloc_restart (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64) (γw γd : GName) (E : CoPset)
     (d : DA) (C : List K.P.Ent) (L : List Nat) (hM : MOk C (K.αd d) L) :
     ⊢ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ K.Clb C -∗ WH -∗ RH ={E}=∗
-      ∃ γc γt γa, memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa ∗ token (GF := GF) γt ∗
-        rcpts (snapAvailR (GF := GF) γa) L := by
+      ∃ γc γt γa, memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa ∗ token (GF := GF) γt := by
   iintro Hd #Hc Hwh Hrh
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
@@ -284,9 +284,7 @@ theorem memberR_alloc_restart (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
   imodintro
   iexists γc, γt, γa
   iframe Ht
-  isplitr
-  · unfold memberInvU; iexact Hinv
-  · iunfold rcpts; iintro !> %x %hx; iapply Hr; ipureintro; exact (hL x).2 hx
+  unfold memberInvU; iexact Hinv
 
 end crash
 

@@ -96,7 +96,7 @@ abbrev NewServer.specR : Prop :=
   peerURLsDir dir id U.peer →
   -- (fmt stage 1, 2026-11-24) the URLs within etcd's URL bounds (`NewServer.spec`'s)
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
   -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
@@ -134,6 +134,9 @@ abbrev NewServer.specR : Prop :=
       "Hlw" ∷ srvLateFresh ρ ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗

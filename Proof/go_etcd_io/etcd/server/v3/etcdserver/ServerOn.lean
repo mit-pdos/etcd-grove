@@ -107,7 +107,7 @@ def srvReqBuiltM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     structFieldRef EtcdServer go!"cluster" s ↦□ v.cluster ∗
     structFieldRef raftNodeConfig go!"transport"
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
-    srvPeersOk v.cluster v.cid v.tr ∗
+    srvPeersOk ρ.raft.raft v.cluster v.cid v.tr ∗
     srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
@@ -155,7 +155,7 @@ def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuiltNK s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -270,18 +270,23 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 (`srvIndices_alloc` with `srvAppliedInvM`, E3k): the start log is the mode's model of the empty
 log either way (`kvModel γk [] = γk.log0`), so the allocation is `srvIndices_alloc`'s. -/
 theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
-    (hai : γr.raft.ai0 = W64 0) :
+    (hai : γr.raft.ai0 = W64 0) (c : w64) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvCommittedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
-      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ appliedPubM E γr (W64 0) ={Ec}=∗
+      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ appliedPubM E γr (W64 0) -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
       srvAppliedInvM s E γr ∗ srvAppliedOwn γr (W64 0) ∗ appliedLogAt γr (W64 0) γr.kv.log0 ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub0
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub0 Hcl
   have h0 : uint.nat (W64 0) = 0 := rfl
+  -- (#90 S7b, pg34) T3′'s floor at `0`: the empty log claims `0`
+  ihave Hfl := appliedFloor_init E γr (W64 0) c [] (by rw [hai]; simp) (by simp)
+    (by have := kvClaim_le_length γr.kv [] (by simp); simp at this; word) $$ [Hcl]
+  · iframe Hcl HL
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩
@@ -302,12 +307,12 @@ theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
     iframe HL
     ipureintro; rw [hai]; simp
   imod inv_alloc srvN Ec (srvAppliedBodyM s E γr)
-    $$ [Hai Hap1 Hlogs Hp1] with #Hainv
+    $$ [Hai Hap1 Hlogs Hp1 Hfl] with #Hainv
   · inext
     iunfold srvAppliedBodyM
     iexists W64 0, W64 0, γr.kv.log0, (∅ : GMap w64 mvcc.Log).insert (W64 0) γr.kv.log0, false
     rw [h0]
-    iframe Hai Hap1 Hlogs Hp1 Hcert
+    iframe Hai Hap1 Hlogs Hp1 Hcert Hfl
     isplitr
     · ipureintro
       refine ⟨Int.le_refl _, ?_⟩
@@ -624,7 +629,7 @@ vacuously (both ask of normal entries only). So `NewServer.specM true`'s KV inva
 satisfiable. (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`,
 as `kvInv_alloc_boot`'s). -/
 theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
-    (ps : List w64) (E : CoPset)
+    (ps : List w64) (E : CoPset) {S : GMap w64 (Option GName)}
     (hpre : γs.pre = []) (hai : γs.ai0 = W64 0) (hboot : srvBootLogOk ps γs.raft.boot)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
@@ -636,15 +641,25 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     (hrl : γk.rlog = γs.raft.log := by first | rfl | assumption)
     -- (no-mode N3 m5a) the cluster's workload pin (FIT's, `kvInv_alloc_boot`'s), none with auth on
     (wl : Option KVWl) (hwl : ∀ w, wl = some w → mvcc.LogIn w.keys w.valMax γk.log0)
-    (hwlau : γk.au = true → wl = none) :
+    (hwlau : γk.au = true → wl = none)
+    -- (#90 pg64) the member's minimum lease TTL the cluster's (`kvInv`'s last conjunct)
+    (hmt : γk.lt.mt = γs.raft.mt)
+    -- (#90 pg77 (d)) the KV names' promotion extension not negative (`kvInv`'s last conjunct)
+    (hD : 0 ≤ γk.lt.D) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
       monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      ghostVar γk.dep 1 ([] : List w64) ={E}=∗
+      ghostVar γk.dep 1 ([] : List w64) -∗
+      -- (#90, the promise ghost's S4) the lease timing's invariants, allocated by the caller (`leaseTimeInvK_alloc`)
+      leaseTimeInvK γk γs -∗
+      -- (#90, the promise ghost's S6) the epoch owners' authority (empty) and the spenders' (`S`)
+      ghostMapAuth γk.lt.eo 1 (∅ : GMap Nat (Option GName)) -∗ ghostMapAuth γk.lt.sp 1 S -∗
+      -- (#90 pg55, S8c) the grant stamps' authority and the grant-once tokens' names' (both empty, `gsInvK_init`)
+      ghostMapAuth γk.lt.gs 1 (∅ : GMap w64 Rat) -∗ ghostMapAuth γk.lt.go 1 (∅ : GMap w64 GName) ={E}=∗
       kvInv γs γk ∗ etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
         authHistView γk [srvAuthSt0] := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv Hh #Hpin Hdep
+  iintro HL Hv Hh #Hpin Hdep #Hlti Heo Hsp Hgs Hgo
   icases onGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
   -- the other half: the clients' (#90, ported from `lease-kvswitch`: in every lease mode and auth setting;
   -- until then the share invariant's in a granting cluster with auth off)
@@ -737,8 +752,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
         cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-      kvWork γs.raft γk L ∗ kvGrantDepM γk L))
-    $$ [HL Hv1 Hh Hd1] with #Hinv
+      kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L))
+    $$ [HL Hv1 Hh Hd1 Heo Hsp Hgs Hgo] with #Hinv
   · inext
     iexists bootEntries bootLog
     rw [kvLeasesOn_conf γk _ hconf]
@@ -758,6 +773,11 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
           fun m hm => attrEntryOk_conf _ m (by rw [hty m hm]; decide)⟩
       · iexists wl; iframe Hpin; ipureintro
         exact ⟨fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩, hwlau⟩
+    isplitl [Hd1]
+    rotate_left
+    · isplitl [Heo Hsp]
+      · iapply (eoInvK_init (GF := GF) γk _ S (claimsOf_noNormal γk _ hconf)) $$ Heo Hsp
+      · iapply (gsInvK_init (GF := GF) γk _ (logRevGrantIds_none _ _ hconf)) $$ Hgs Hgo
     · iunfold kvGrantDepM
       isplitr
       · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
@@ -769,7 +789,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
         unfold depIds kvModelSt; rw [kvLeasesOn_conf γk _ hconf]; split <;> rfl
       rw [hd0]; iexact Hd1
   imodintro
-  iframe Hinv Hsh Hhv Hv2
+  iframe Hinv Hsh Hlti Hhv Hv2
+  ipureintro; exact ⟨hmt, hD⟩
 
 end lemmasHF
 

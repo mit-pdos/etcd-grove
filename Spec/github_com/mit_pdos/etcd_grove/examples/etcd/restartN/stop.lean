@@ -41,7 +41,9 @@ abbrev stop.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
       srvAppliedInvM s Ea ρ.rd ∗ srvDataDir s (memberDataDir name) ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
-      srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E }}
+      srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
+      -- (lease 7(b) Phase B, 2026-12-11) the network's peer URLs' protocol (persistent), for the restart bundle
+      peerAddrsOk γn }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.stop)) (Val #s)) (Val #k))
   {{ RET #(); etcdstart.memberRestartRes name {} γn ρ.rd.raft.raft ρ id }}
 

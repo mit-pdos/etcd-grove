@@ -45,8 +45,8 @@ theorem lease.lessor.Grant.wp_proof
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Grant.spec (GF := GF) (hG := hG) := by
-  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w ε
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, Hwgd⟩
+  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w ε τ0
+  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -187,11 +187,13 @@ theorem lease.lessor.Grant.wp_proof
         ∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
           lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ leaseAnchor oa ∗
           ⌜(dc = chan.nil ∧ oa = none ∧ e = zero_val _root_.Perennial.time.Time) ∨
-            (dc ≠ chan.nil ∧ ∃ a : Clock.ClockAnchor, oa = some a ∧
+            (dc ≠ chan.nil ∧ ∃ a : Clock.ClockAnchor, oa = some a ∧ τ0 ≤ (a.τ : Rat) ∧
               (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → xv e ≠ xvForever) ∧
               (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → ¬ xvMono (xv e) →
                 sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ (sint.Z (grantTTL mt ttl))) <
-                  2 ^ 63 → xWall (xv e)))⌝)
+                  2 ^ 63 → xWall (xv e)) ∧
+              (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → sint.Z (grantTTL mt ttl) ≤ 946080000 → xvMono (xv e) ∧
+                sint.Z (xv e).2 + sint.Z a.s = sint.Z a.mono + sint.Z (grantTTL mt ttl) * 1000000000))⌝)
       with [l Hrem Hexp] as ⟨l, Hrem, %e, %oa, Hexp, #Hanc, %Hjf⟩
     · (try wp_auto)
       wp_apply (hForever l _) $$ [$Hpkg $Hexp $HexG] as Hexp
@@ -207,28 +209,61 @@ theorem lease.lessor.Grant.wp_proof
       imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
       imod (preceipt_zero (GF := GF)) with #Hz0
       wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _ clockMinReading
-        (fun _ _ => iprop(True)) 0) $$
+        (fun τ' _ => iprop(⌜τ0 ≤ (τ' : Rat)⌝)) 0) $$
         [$Hpkg $Hz0 $Hrem $Httl $Hexp $HexG $Hmin0]
-        as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, -, -, -, -, -, %p5, %p6⟩
-      · iapply Clock.readAU_true
+        as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, %HXa, -, -, %p2, %p3, %p5, %p6⟩
+      · iapply reachedBy_readAU; iexact Hrb
       wp_join_done
       iframe l Hrem
       iexists e', some ra
       iframe Hexp Hra
       ipureintro
-      refine Or.inr ⟨hdcP, ra, rfl, fun hS ht => ?_, fun hS ht hn hsum => ?_⟩
+      refine Or.inr ⟨hdcP, ra, rfl, HXa, fun hS ht => ?_, fun hS ht hn hsum => ?_, fun hS ht0 ht1 => ?_⟩
       · exact p5 (hS _) (by simpa using ht)
       · have hm : e'.hasMono = false := by
           cases hb : e'.hasMono
           · rfl
           · exact absurd ((xvMono_xv e').2 hb) hn
         exact p6 (hS _) (by simp) (by simpa using ht) hm (by simpa using hsum)
+      · -- (#90 pg91, U1) under S3 the refresh's expiry is its reading plus the TTL (`Grant`'s `hnw`)
+        have hr : (if 0 < sint.Z (W64 0 : w64) then (W64 0 : w64) else grantTTL mt ttl) = grantTTL mt ttl := by
+          have h0 : sint.Z (W64 0 : w64) = 0 := by decide
+          simp
+        rw [hr] at p2 p3
+        have hz : sint.Z (W64 0 : w64) = 0 := by decide
+        have hm : e'.hasMono = true := p3 (hS _) (by rw [hz]; exact Int.le_refl 0) (by rw [hz]; unfold promoteDMax; omega) ht0 ht1
+        have hT : ttlDurationZ (sint.Z (grantTTL mt ttl)) = sint.Z (grantTTL mt ttl) * 1000000000 := by
+          simp only [ttlDurationZ, clampI64, maxI64, minI64]; omega
+        have hA : addDurationSatZ (sint.Z (W64 0 : w64)) (sint.Z (grantTTL mt ttl) * 1000000000) =
+            sint.Z (grantTTL mt ttl) * 1000000000 := by
+          have h0 : sint.Z (W64 0 : w64) = 0 := by decide
+          have h1 := addDurationSatZ_cases 0 (sint.Z (grantTTL mt ttl) * 1000000000)
+          rw [h0]; simp only [maxI64, minI64] at *; omega
+        have he := (p2 (hS _) hm).1
+        rw [hT, hA] at he
+        exact ⟨(xvMono_xv e').2 hm, he⟩
     wp_apply (wp_mapInsert LeaseID.ty lm M id l) $$ HM as HM
     -- the live set grows; the lessor's state and its history with the new lease
     iapply fupd_wp
+    -- (#90 pg53 (B)) the new lease's TTL record, from `Grant.spec`'s TTL wand
+    have hokR : id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L := ⟨hid0, httl, hnot⟩
+    ihave #HttlR := HttlW $$ %hokR Hmt
+    -- (#90 pg95, ledger pg93 (c′)) before the reader append: no snapshot has `id`, so its time history has no
+    -- `.grant` entry yet (`lessorTimeMuNG`, kept to the time append)
+    icases Hhist with ⟨%γrh, %hsh, #Hprh, Hlh, %Hlasth⟩
+    obtain ⟨Th, Hlasth⟩ := Hlasth
+    imod (lessor_fresh_absent γl γrh hsh M I Th id U ⊤ (fun _ _ => CoPset.mem_full) Hlasth hM)
+      $$ [$Hrd $Hprh $Hlh $Hfr $HUo] with ⟨Hlh, Hfr, HUo, %Hev⟩
+    imod (lessorTimeMuT_noGrant γl M dc id γrh (1 : Qp).half.half hsh ⊤ (fun _ _ => CoPset.mem_full) Hev)
+      $$ [$Hrd $Htm $Hprh $Hlh] with ⟨Htm, Hlh⟩
+    ihave Hhist : (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
+        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hlh]
+    · iexists γrh, hsh
+      iframe Hprh Hlh
+      ipureintro; exact ⟨Th, Hlasth⟩
     imod closers_grant γl lp L M id l rc I I0 sm (grantTTL mt ttl) ⊤ (fun _ _ => CoPset.mem_full)
       Hlnn hM HL U ttl (grantTTL_ge mt ttl) w
-      $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $Httl $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
+      $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $Httl $HttlR $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
       with ⟨Ha, Hcls, Hrvk, Hhist, #Hlo, #HID, #Hlive, HUo, #Hreq⟩
     imod lessor_live_grant γl lp L (M.insert id l) id $$ [$Ha $Hg $Hown $Hgr] with ⟨Ha, Hg, Hown⟩
     imodintro
@@ -278,15 +313,29 @@ theorem lease.lessor.Grant.wp_proof
     -- the TTL in the cap, `lessorMtTie`)
     ihave Hupd : |={⊤}=> (lessorTimeMuT (GF := GF) γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 (xv e) ∗
         epochHalf γl ε) $$ [Htm Heh Hwgd]
-    · rcases Hjf with ⟨hdcN, -, he⟩ | ⟨hdcP, a, hoa, hw5, hw6⟩
-      · have L := lessorTimeMuT_insert_forever (GF := GF) γl M dc id l (grantTTL mt ttl) hM hdcN
+    · rcases Hjf with ⟨hdcN, -, he⟩ | ⟨hdcP, a, hoa, hτa, hw5, hw6, hw7⟩
+      · ihave Htm := lessorTimeMuNG_weak (GF := GF) γl M dc id $$ Htm
+        have L := lessorTimeMuT_insert_forever (GF := GF) γl M dc id l (grantTTL mt ttl) hM hdcN
         rw [show (xvForever : w64 × w64) = xv e from by rw [he]; rfl] at L
         imod L $$ [$Htm $Httl] with ⟨Htm, Hxe⟩
         imodintro; iframe
       · subst hoa
-        icases Hwgd with (#Hend | #Hwg)
-        · ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
+        icases Hwgd with (#Hend | #Hwgw)
+        · ihave Htm := lessorTimeMuNG_weak (GF := GF) γl M dc id $$ Htm
+          ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
           exact absurd hnil hdcP
+        have hok : id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L := ⟨hid0, httl, hnot⟩
+        ihave #Hwg := Hwgw $$ %hok
+        ihave #HttlG0 := HttlW $$ %hok Hmt
+        ihave #Hwit : (∃ (i : Nat) (σ : LSnap), lessorAt (GF := GF) γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) $$ []
+        · ihave #Hlv := Hlive
+          iunfold leaseLiveFrom at Hlv
+          icases Hlv with ⟨%iw, %σw, %hσw, #Hat⟩
+          iexists iw, σw
+          iframe Hat
+          ipureintro; rw [hσw.2]; rfl
+        ihave #HttlG : ▷ ttlRec (GF := GF) γl id (sint.Z (grantTTL mt ttl)) $$ []
+        · inext; iexact HttlG0
         ihave #Hst2 := Hstr
         icases Hst2 with ⟨-, #Hmtt, -⟩
         iunfold lessorMtTie at Hmtt
@@ -309,8 +358,9 @@ theorem lease.lessor.Grant.wp_proof
             (if xvMono (xv e) then sint.Z (xv e).2 + sint.Z a.s else 2 ^ 62) ⊤ (fun _ _ => CoPset.mem_full)
             hM hdcP (fun hS => hw5 hS ht0) (by by_cases hv : xvMono (xv e) <;> simp [hv])
             (sint.Z (grantTTL mt ttl)) ht0 ht1 hs0 (fun hS hn hsum => hw6 hS ht0 hn hsum)
-            (fun _ => ⟨ht0, ht1⟩))
-          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc] with ⟨Htm, Hxe, Heh, -⟩
+            (fun _ => ⟨ht0, ht1⟩) τ0 hτa
+            (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [if_pos hm7]; omega))
+          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc $HttlG $Hwit] with ⟨Htm, Hxe, Heh, -⟩
         imodintro; iframe
     iapply fupd_wp
     imod Hupd with ⟨Htm, Hxe, Heh⟩

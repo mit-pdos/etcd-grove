@@ -114,7 +114,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
-  obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+  obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
   imodintro
   isplitl [Hct]
   · iunfold compMemK
@@ -154,7 +154,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     isplitr
     · iexact Hsrl
     isplitl [Hids Hwtok]
-    · iapply (srvReqIds_intro ρ E₀ id hpfx)
+    · iapply (srvReqIds_intro_nr ρ E₀ id hpfx (Hcok.lm_ne Hkc'))
       isplitr
       · iexact Hidc
       isplitr

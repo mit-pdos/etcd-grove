@@ -128,7 +128,7 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
   /-- The certificates of the WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)). -/
-  SD : GooseLocalGS GF → GName → Nat → IProp GF
+  SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -346,6 +346,8 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   rw [Hauth]
   iintro Hshare Hfs
   icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
+  icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨-, #Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, -, -, Ht⟩
   icases Hsd with ⟨%γd, %hsl, Hsa⟩

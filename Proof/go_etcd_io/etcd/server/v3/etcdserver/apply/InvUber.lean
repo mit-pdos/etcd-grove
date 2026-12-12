@@ -467,9 +467,10 @@ takes and gives back raised. (Lease timing stage B step 4, #84 7519754546, ledge
 `⅜` (`claimFrac38`) and the parked `⅛` (`claimPark`), a separate conjunct; `claimHalf_split` reads them as the
 old `½`. (Lease stage B, #90 ruling 1, ledger 2026-12-08) And the environment's lessor-epoch resource `E.LE` (the
 server's half of its lessor's epoch, `srvLessorEpoch`), which the promotion moves; (#90 r47, ledger 2026-12-09 r47) at the
-claim `c` (the server's: the epoch at most `c`). -/
+claim `c` (the server's: the epoch at most `c`). (#90 S7b, pg34, coordinator-E #84 7600276006) Its share of `γcl` is `¼`: the
+other `¼` is T3′'s floor's, in the applied index's invariant (`appliedFloor`). -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
-  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
+  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
     claimPark E c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c)
 
 instance claimHalf_timeless (E : AEnv GF) (c : w64) [Timeless (E.LE c)] : Timeless (claimHalf E c) := by
@@ -498,7 +499,7 @@ theorem claimPark_join (E : AEnv GF) (c : w64) :
 
 /-- **`claimHalf` at the old `½` of `γck`**: the `⅜` and the parked `⅛` together. -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
-    claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
+    claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗
       dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c := by
   unfold claimHalf
   constructor
@@ -527,17 +528,24 @@ theorem lrOwn_win (E : AEnv GF) (w : Option lease.LWin) : lrOwn { E with win := 
 half at `cl`, the batch lock's critical-section contract at the tie's backend `B` (its hook, a write-back token and
 its reader token, as `kvOwnPre` holds them), takes the lock (`Post`) and moves the claim to `cl + 1`. Both borrow
 `lrOwn E` and give it back. (#90 r47, ledger 2026-12-09 r47) `ApplyLeasePrimary` at a claim whose successor does
-not wrap (`lpWT`'s). -/
+not wrap (`lpWT`'s). (S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg16) `ApplyLeasePrimary` borrows a
+share of the lessor owner's live set (`lease.leaseLiveList` at the store's lessor name, `leasesLive`'s), which the
+promotion lends to the lessor's `Promote`. (S5c, ledger 2026-12-10 pg19) It takes the claim's evidence `E.LPEv` at
+the image's live set `T`, which is the lent share's in a cluster that grants leases. -/
 def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜lp = GoInterface.ok li⌝ ∗
     □ (∀ (claim cl : w64),
       {{ claimHalf E cl ∗ lrOwn E }} (App (Val #(methods li.ty go!"LeaseClaimCurrent" li.v)) (Val #claim))
       {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
-    □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
+    □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (q : Qp) (L T : List w64),
       {{ ⌜uint.Z cl + 1 < 2 ^ 64⌝ ∗ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
-          srvApi.csContractA (E.Pk B) E.f Pre Q Post }}
+          srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+          -- (S5c, pg19) the claim's evidence at the image's live set `T`, which is the lent share's in a cluster
+          -- that grants leases
+          E.LPEv member (cl + W64 1) T ∗ ⌜E.lg = true → L = T⌝ }}
         (App (Val #(methods li.ty go!"ApplyLeasePrimary" li.v)) (Val #member))
-      {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B }}))
+      {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B ∗
+          lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}))
 
 instance lpOk_persistent (E : AEnv GF) (lp : GoInterface) : Persistent (lpOk E lp) := by
   unfold lpOk; infer_instance

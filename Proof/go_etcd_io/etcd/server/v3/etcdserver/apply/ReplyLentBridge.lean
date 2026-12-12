@@ -115,7 +115,7 @@ theorem apply.grantRespIs_lent (E : apply.AEnv GF) (r : Loc) (g : apply.LeaseGra
       (leaseGrantRespLent r (DFrac.own 1) DFrac.discard c -∗ apply.grantRespIs E r g) := by
   iintro H0
   iunfold apply.grantRespIs at H0
-  icases H0 with ⟨%Hn, #HI, ⟨%t, #HT⟩, ⟨%e, #HE⟩, ⟨%log, Hg⟩, #Hp⟩
+  icases H0 with ⟨%Hn, #HI, ⟨%t, #HT, %Ht⟩, ⟨%e, #HE⟩, ⟨%log, Hg⟩, #Hp⟩
   icases apply.grantHdr_lent E log _ $$ Hg with ⟨%h, %hc, #HH, Hl, Hback⟩
   iexists ⟨some hc, g.id, t, e, []⟩
   isplitl [Hl]
@@ -143,7 +143,7 @@ theorem apply.grantRespIs_lent (E : apply.AEnv GF) (r : Loc) (g : apply.LeaseGra
     · ipureintro; exact Hn
     iframe HI Hp
     isplitr
-    · iexists t; iexact HT
+    · iexists t; iframe HT; ipureintro; exact Ht
     isplitr
     · iexists e; iexact HE
     iexists log

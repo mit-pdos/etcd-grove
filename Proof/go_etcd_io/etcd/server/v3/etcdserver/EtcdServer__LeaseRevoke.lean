@@ -195,7 +195,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     have hop : reqKVOp rq = some (.leaseRevoke id) := by
       unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) [] rfl
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq
+        (fun _ L => iprop(kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
@@ -205,13 +206,15 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
-        iexists (fun L => kvRes γc Q (kvModelSt ρ.kv L))
+        iexists (fun L => iprop(kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L))
         isplitl
         · iunfold reqPropOk
           iright; iright; ileft
           iunfold reqPropOkL
           ileft
-          iexists .leaseRevoke id, Q, γc
+          iexists .leaseRevoke id, Q, γc, γc, 0
+          ihave #Hrt := rtLbImpl_of_kind (GF := GF) ρ.kv rq 0 (by rw [Hk]; decide)
+          iframe Hrt
           iframe Hperm
           isplitr
           · ipureintro; exact ⟨Or.inr ⟨⟨hlm, Hrk⟩, rfl⟩, Hshape, hop, rfl⟩
@@ -245,6 +248,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 1
       -- (#90) the client's result, with its token
+      icases HQq with ⟨#HQq, -⟩
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd
@@ -350,7 +354,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       -- the client's result
       iunfold revokeQhOn at HQq
       iunfold grantedRes at HQq
-      icases HQq with (⟨-, #HQr⟩ | %Hng)
+      icases HQq with ⟨(⟨-, #HQr⟩ | %Hng), -⟩
       rotate_left
       · exact absurd Hga Hng
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ

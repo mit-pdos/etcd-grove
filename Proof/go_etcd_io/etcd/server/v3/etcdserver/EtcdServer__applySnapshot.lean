@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.raft.v3.IsEmptySnap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyPost
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeasesOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRFacts
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Recover
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
@@ -127,7 +128,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) none := by
   · intro hrbw s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp γd γt img nt hnt halarm halbi hmbP hmemb memI himg hpeer hvoters γn t c rs dir ps idm hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hleaseI hpre0 hlmk hany hauthI γnc γw q hns rt hrt
     iintro %Φ Hpre HΦ
-    icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hrcn, #HmetaB⟩
+    icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #HmetaB⟩
     -- (the claim tie's ghost, ledger 2026-12-07) the rows of the replay arm, and the apply thread's half of the
     -- claim ghost (at the backend's log's claim), lent to the walk's `loadLeaseClaim`
     iunfold srvRestRpM at HRS
@@ -184,7 +185,24 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       iunfold srvReqs at HRq2
       -- the image's records (`imageLeasesAt_recs`) and their TTLs
       -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, for the lessor's floor)
-      obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
+      obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB, hrecT⟩ :=
+        imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
+      -- (#90 pg66, S8c's (B), ledger pg65 (R1)) the records' TTLs at the server's TTL pin (`srvWlt`), as at a restart
+      -- (`restart_ttlPin` at the image's log `A'`), for `Recover`'s wand
+      ihave %hργ : ⌜ρ.rd = γr⌝ $$ []
+      · ihave #HsrvR := Hsrv
+        iunfold isServerM at HsrvR
+        icases HsrvR with ⟨%h, -⟩
+        ipureintro; exact h
+      ihave #HkOt := HkM
+      iunfold srvKVInvsU at HkOt
+      icases HkOt with ⟨#HkOt, -⟩
+      iunfold srvKVInvs at HkOt
+      icases HkOt with ⟨#HkIt, -, #HrIt, -⟩
+      imod restart_ttlPin γr A' hpre0 γr.kv.lt.mt rfl recs hperm' hrecT $$ HkIt HrIt HAlb with #HWltRg
+      ihave #HWltR : □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+          srvWlt ρ.kv γl id (sint.Z (lease.grantTTL ρ.kv.lt.mt tr))) $$ []
+      · imodintro; iExactEq HWltRg; subst hργ; rfl
       obtain ⟨f, hfT, hfb⟩ := hleaseI
       have hnT' : (appliedTableM γr A').ids.Nodup := appliedTableM_nodup γr A'
       have hmodes : E.lm = .mono ∨ E.lm = .revocable := by
@@ -288,8 +306,10 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         intro _ p hp
         obtain ⟨x, hx, hx1⟩ := List.mem_map.1 (hperm'.mem_iff.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
         exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
+      -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
+      ihave %hmtE := isServerM_mt s γ ci TM E ρ γr $$ Hsrv
       ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
-        (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => hfT) hreqT) $$ [Hw Hclh]
+        (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT) $$ [Hw Hclh]
       · iframe #
         iframe Hw Hclh
       imod Hpost
@@ -333,7 +353,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     have hleaseI : imageLeasesAt γr d.P D A' := by
       obtain ⟨f, hf, hb⟩ := hleaseI
       refine ⟨f, ?_, ?_⟩
-      · exact leaseTTLsGeReq_of_ids_nil hTnil f
+      · exact ⟨leaseTTLsGeReq_of_ids_nil hTnil f, leaseTTLsMt_of_ids_nil hTnil f⟩
       · rw [hb, hTnilM, hTnil]
     have hlease : ((backend.rbData d.P D).lookup go!"lease").getD ∅ = ∅ :=
       imageLeasesAt_nil hTnil hleaseI
@@ -364,6 +384,12 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       intro n hn
       rw [hids, apply.restLeasesWith_nil, hlease]
       exact snapRestImgM_bk E.authMode γr d.P D A' hany hon hA'.1 n hn
+    -- (#90 pg66) no record: the walk's TTL wand holds vacuously
+    ihave #HWltR0 : □ (∀ (γl : GName) (id tr : w64),
+        ⌜(id, tr) ∈ ([] : List (w64 × w64 × w64)).map (fun x => (x.1, x.2.1))⌝ -∗
+        srvWlt ρ.kv γl id (sint.Z (lease.grantTTL ρ.kv.lt.mt tr))) $$ []
+    · iintro !> %_ %_ %_ %hm
+      exfalso; simp at hm
     iapply wp_fupd
     iapply (applySnapshot_walk hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hOpen hRest hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta hSB st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec) false [] [] (fun _ => 0) [] []
       hbe0 (fun h => by cases h) (by simp) (fun h => by cases h) (by simp) List.Perm.nil (by simp) (by simp)

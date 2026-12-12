@@ -58,6 +58,32 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
+
+- **Spec.** The opaque `membership.peerURLsOk` (`Proof/.../etcdserver/api/membership/Defs.lean`), a conjunct of
+  `membersDirOk` and `memberDirIs` (`Proof/.../etcdserver/MembersDir.lean`) and `memberRO` (`InvBoot.lean`); through them
+  the open laws `bootClusterRows.spec`, `bootClusterRowsR.spec` (`Spec/.../etcdserver/bootClusterRows{,R}.lean`, `?` in
+  the server's link) and the posts of the four trust-boundary axioms `bootstrap.wp_proof_dist`, `wp_proofOne`,
+  `wp_proofRestart`, `wp_proofUnserved` (`bootOk`'s `Hmembers`, `memberRO`). Not rafthttp's `peerURLsOk Rh` (a
+  definition, unchanged). No `SpecPlan/` counterpart.
+- **Defect.** False as documented, and unused. Documented as "`types.NewURLs(us)` returns no error"; `NewURLs` needs
+  `net.SplitHostPort(u.Host)` to succeed, which a host without a port fails, while `bootGo.bootURLsPlain`
+  (`http.urlRootPlain`) admits one: at `U.initURLs k = [http://a]` the laws and the four axioms' posts assert a false
+  fact. Only the opacity kept it consistent. Nothing eliminates it: no proof unfolds or uses it, and no axiom takes it
+  as a premise (`NewServer`'s `AddPeer` loop takes the separate `netDirOk dir`, `types.plainPeerURL`).
+- **Evidence.** `client/pkg/types/urls.go:41-44` (`SplitHostPort` in `NewURLs`, whose error `NewURLs` replaces);
+  measured under go1.27.3 at the etcd fork `8b012706e4ed` (`/shared/tmp/zeldovich-proving-3/m1/goev/t/urls/main.go`,
+  output `urls.out`): `NewURLs(["http://a"])` fails with `URL address does not have the form "host:port": http://a`. Bootstrap never calls `NewURLs` on these strings (`server.go:149,160`: a `types.URLs`
+  literal). `/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, section (C).
+- **Proposed change (as made).** Delete the opaque and its conjunct in `membersDirOk`, `memberDirIs`, `memberRO` and
+  the lemmas passing it along. `membersDirOk` then formalizes the developer invariant I-M without a parse claim (the
+  members are the boot members, under their own ids, ascending, with the directory's URLs). Every change weakens: the
+  four axioms' posts claim one conjunct less; the TCB loses the row `opaque membership.peerURLsOk`. `bootClusterRows.spec`
+  is then proved (`bootClusterRows.wp_proof`, from `bootGo.membersOk`: `ps_lt`, `memMap_isSome`, `memMap_some`,
+  `find?_id_of_nodup`). `bootClusterRowsR.spec` stays open: it does not say each recovered member is under its own id
+  (`membership.memIdsOk`), outside this change.
+- **Decision.** Accepted: the coordinator (packet section (C), recommendation "delete"), 2026-12-11.
+
 ## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
@@ -129,6 +155,250 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
   (`d4-m1-callees-rows/2026-12-11`).
 - **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
+## 2026-12-11: the WAL's live representation is `rnDurInvK` with a WAL slot (C9-C11; design §3)
+
+The coordinator approved the design (2026-12-11; `/shared/tmp/zeldovich-proving-3/raftcrash/C10-SKETCH.md`), with
+ledger entries first for every statement change. These are the five changes, one per item.
+
+1. **`skel/Specs/WalLive.lean`** (K2).
+   - **Spec.** `walLiveInv` (a second invariant holding `walAbsU γw 1 w` with a raft part `RaftD w` stepped at mask
+     `∅`); `walStepAU`/`walOp.spec` (`walSave`, `walSaveSnap`, `walSync`, `walCatchUp`); `walLive_serves`;
+     `walLive_crash.spec`.
+   - **Defect.** It cannot be realized without a second copy of raft's durable state and the WAL history. Raft's
+     state and the history live in `rnDurInvK`, whose laws open it inside the WAL contract's own update over
+     `walHistH`; a raft part stepped at mask `∅` cannot reach it.
+   - **Proposed change.** The keep `WK := rnDurInvK γn id νk h`. The writes are the existing `rnDurK_*.law`s.
+     `walLiveInv`, `walLiveBody`, `walStepAU`, `walOp.spec` and the four write specs, and `walLive_serves` go.
+     `walLive_crash.spec` is restated over `rnDurInvK` and the slot. `walKeep_crash.spec` and `member_crash` are
+     unchanged; they are generic in `WK`. The pure relations `saveRel`/`syncRel`/`WriteOk` stay.
+2. **`rnDurBodyK`/`WalNamesK`** (`InvWalCrash.lean`). (Revised while writing it, 2026-12-11: no `Rw` parameter, and
+   the abstract state's name and metadata in the handover mark, so that no allocation statement changes and
+   `newRaftNode`'s spec stays as it is.)
+   - **Proposed change, the names.** `WalNamesK` gains `γu`, the handover mark, allocated inside the existing
+     allocations.
+   - **Proposed change, the body's new conjunct `walSlotK cl νk Hs n`.** Either unhanded
+     (`dghostVar γu (own 1) none`), or handed at some `γw`, `md`. The handed arm holds:
+     - `walHandedK νk γw md := dghostVar γu discard (some (γw, md))`, persistent;
+     - `ghostVar γw 1 (walAbsOfHist md Hs n)`: the dist's `walAbsU γw 1`, recomputed from the history, no second copy;
+     - `walReadsCommitted cl 0 Hs`.
+   - **I-W, stated at raft's level.** `walReadsCommitted cl k Hs`: every successful read of a prefix `j ≥ k` is
+     committed up to its commit index (a committed log `l` with `σ.b ≤ σ.commit ≤ |l|`, and the entries in between
+     are `l`'s).
+   - **Receipts (I-S)** need no new conjunct: the dist instance chooses `sd` (already a field, `walHistCertsK`'s) to
+     include the member's receipt `snapAvailR γa`.
+   - **Evidence.** Design §3 ("the live representation is `rnDurInvK`, extended with the authority of `walAbs γw`, kept
+     equal to `made md (walReadsOf Hs) n`").
+3. **The `rnDurK` laws.** No existing statement changes (save, saveSnap, enter, ownSnap, take, alloc,
+   `rnRestartAllocK`, crash); their proofs carry the slot, and an allocation's slot is unhanded. New laws: item 4 and
+   item 5. The restart's handover (at `Open`'s return, after `rnRestartAllocK`) is C9's, not designed yet: it needs
+   the dist to identify the restarted history in the body (to give `walReadsCommitted` of its reads from the at-rest
+   `WOk`).
+4. **The `Start` handover** (`FacadeFresh`'s `fresh_handover`, design §3): a new law `rnDurK_handover.law`. From
+   `rnDurInvK` and the loop's half at the fresh flag `true` (which gives `Hs = []`), it moves
+   `ghostVar γw 1 (walAbsOfHist md [] 0)` into the slot and returns `walHandedK νk γw md`. If the slot was handed
+   already, it returns that mark and gives the state back. The handover moves the authority into `rnDurInvK`, not into
+   a new invariant.
+5. **Option (a) on `rnDurK_crash.law`'s callback.** A new law `rnDurK_crashW.law`, the same as `rnDurK_crash.law` but
+   with the callback also given the slot's persistent facts `walSlotFacts cl νk Hs` (once handed, every read of `Hs`
+   is committed). The old law is derived from it (its callback drops the
+   slot), so its many callers (`robust/Comp*`, `MemberCrash`) stay unchanged.
+
+- **Trust base.** Before C11 is built, `etc/tcb-report.py --check` on a build with only these definition and statement
+  changes (proofs of the changed laws left as they fail, on a local probe branch). If an axiom fingerprint moves, a
+  per-axiom polarity table goes to the coordinator first.
+- **Decision.** Accepted in design (coordinator, 2026-12-11); the statements above pending the trust-base
+  measurement.
+- **Trust-base result (2026-12-11).** Probe (laws' proofs sorried): two axiom fingerprints moved,
+  `etcd_dist.NewPeerHandler_dist.wp_proof` and `etcd_dist.Serve_dist.wp_proof`. Both are neutral: each reaches only
+  the field `WalNamesK.γu`, under `srvProcOk`'s `∃ γ : RNNames GF`, which no conjunct reads. E approved them (#92),
+  to be recorded with `--check --update` once every probe sorry is proved.
+- **Revision while proving (2026-12-11), `walSlotK`'s unhanded arm.** The unhanded slot `dghostVar γu (own 1) none`
+  cannot give `walSlotFacts` (persistent) at a nonempty history: nothing persistent refutes a later handover.
+  `walSlotK` gains a third arm, `⌜Hs ≠ []⌝ ∗ dghostVar γu DFrac.discard none` (never to be handed). The crash moves an
+  unhanded slot there when `Hs ≠ []` (`walSlotK_facts`, by `dghostVar_persist`). A handover needs the fresh flag, hence
+  `Hs = []`, so it never meets that arm. Only the C11-new definition changes; no law statement does.
+- **Result.** All of the above proved (branch `raftcrash-c11/2026-12-11`): the existing laws' proofs carry the slot,
+  `rnDurK_crashW_law_holds`, `rnDurK_crash_law_holds` derived from it, and `rnDurK_handover_law_holds`.
+- **Revision 2 (C10, 2026-12-11, branch `raftcrash-c10/2026-12-11`): each read also carries its snapshot record's
+  certificate.**
+  - Change: `walReadsCommitted cl sd k Hs` now requires `walReadOk cl sd σ := (∃ l, isCommittedLogLb cl l ∗
+    ⌜ReadCmt σ l⌝) ∗ walSnapDur sd σ` of every read; the slot uses it at `νk.sd`.
+  - Why: `walKeep_crash.spec` (ruling (B)) must certify every read's record, and the crashed prefix can be any read
+    the slot holds.
+  - Source of the certificate: the history's certificates at its whole length (`walHistCertsK_snapCert`, new helper
+    `walHistCertsK_readsDur`).
+  - Consequence: since `sd` is not timeless, `walSlotK_update` now works under the invariant's later.
+  - The statements of the laws are unchanged.
+  - Trust base: checked on `raftcrash-c10tcb/2026-12-11` (c11 plus this commit alone, since the skeleton merge blocks
+    the full build of `raftcrash-c10`): full build green, `etc/tcb-report.py --check` matches the baseline (303
+    axioms, 0 sorries), so no fingerprint moves.
+
+## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
+
+- **Spec.** `Params.confAt`'s docstring ("raft's ConfState after the prefix", `SetConfState`) and `Img`'s conf row
+  (`D.conf` the one at `ci`, or at `ci+1`).
+- **Defect.** Finding (2) of the entry below: `Conf` is now the membership `cl.Recover` reads back (`skel/MemConf.lean`),
+  which raft's ConfState does not determine (member records, removed set, cluster version, downgrade record; the
+  bootstrap batch's boot-member prefix), and which is exact at `ci` (every membership write is a `LockInsideApply`
+  session, whose post-lock hook moves `ci`).
+- **Evidence.** `cluster.go:256-260`; `schema/membership.go:50-61, 83-116, 190-206`; `server.go:2043-2110`.
+- **Proposed change.** `confAt`'s docstring: "the membership `cl.Recover` reads back after the prefix", the realization
+  instantiating it by `memConfAt boot` (kveq's `skelPB MemConf (memConfAt boot)`). `Img`'s `ci+1` arm kept as optional
+  (it only weakens `Img`; the membership never needs it) with its docstring saying so; no statement change to `Img`.
+  Scope: `memConfAt` matches Go under S-DG (`notes/crash-dev/scope-S-DG.md`).
+- **Decision.** Accepted (coordinator, 2026-12-11); applied on `raftcrash/2026-12-11` (docstrings only).
+
+## 2026-12-11: K1's `Data` drops what the restart reads back from the backend (skeleton B8, `dataOf`)
+
+- **Spec.** `skel/Model/Base.lean`'s `Data` (`ci`, `kv : P.KV`, `conf : P.Conf`) and `skel/Maps.lean`'s `dataOf D :=
+  ⟨uint.nat (metaIdx D), bkPreImageU D, ()⟩` with `skelP.KV := Prop`, `Conf := Unit`.
+- **Defect.** The same as `RS`'s (ruling 2), on the data side: the restart reads back from the backend (`bootstrap.go:
+  302-370`, `server.go:329-369`) (1) the consistent index's **term** (`schema/cindex.go:39-51`; written back by the next
+  save, `:64-94`), which `ci : Nat` drops; (2) the **membership** (`cl.Recover`, `bootstrap.go:514`: members, removed,
+  cluster version), which `Conf := Unit` drops; (3) the key-value store with its compaction revisions, the leases, auth
+  and alarms, which `KV := Prop` (the pre-`Create` bit) drops. (1) changes no apply decision (only the index is
+  compared), but it is read back and rewritten. The meta bucket's `ConfState` is not read back by the server's restart
+  (only `etcdutl`), so `Conf` need not hold it.
+- **Evidence.** Code reading at the fork `ffcd2bf6e` (lines above).
+- **Proposed change.** (3) is kveq's B1 (`KV` the log-derived state, `kvEq := Eq`; `notes/crash-dev/kveq.md`). (2): `Conf`
+  instantiated by the membership the restart recovers (the membership row). (1): `Data` gains `ciTerm : Nat` (and
+  `dataOf` fills it from the meta bucket's term key), or a note that K1 deliberately ignores it because no restart
+  decision reads it. Not applied: `Data` and the `Params` fields are outside raftcrash's edit (coordinator, 2026-12-11:
+  "`RS` structure and `walOk` only"), and `KV` is kveq's.
+- **Decision.** Coordinator, 2026-12-11: (1) **ci's term: ignored on purpose**, the reason in `Data`'s docstring
+  (`Model/Base.lean`) and design §2 (no decision reads it; its other readers, `verify` under `ETCD_VERIFY` and the
+  storage-version detection without a `storageVersion` key, are outside the deployment); closed. (2) **Membership
+  kept**: `Conf` is what `cl.Recover` reads back, the `members`, `members_removed` and `cluster` buckets
+  (`skel/MemConf.lean`: `MemConf`, the reader `memConfOf`, kveq's `dataOfR`'s `confOf`; `memConfAt boot A` the
+  buckets of the server's log-derived `restModel` at `A`), not `Unit` and not the meta `ConfState`. (3) KV: kveq's B1,
+  done on `kveq/2026-12-11`.
+- **Finding (2), K1's `confAt` against `cl.Recover`.** `Params.confAt`'s docstring says raft's ConfState
+  (`SetConfState`, `server.go:2068`) and `Img` allows it at `ci` or `ci+1`. That is not what `cl.Recover` rebuilds:
+  (i) the buckets hold member records (peer and client URLs, names, learner flags), the removed set, the cluster
+  version and the downgrade record, of which a ConfState has only the ids; (ii) inside the bootstrap batch the
+  `members` bucket holds the first `i` boot members while raft's ConfState is the whole boot configuration at every
+  index (`confRowW`'s third arm, F12); (iii) every membership write takes `LockInsideApply`
+  (`schema/membership.go:57-60` and its siblings), whose post-lock hook moves `ci` in the same session, so the buckets
+  are exact at `ci`: the `ci+1` arm is the meta `ConfState`'s (`hooks.go:45-61`), not theirs; (iv) `restModel` stores no
+  `DowngradeInfoSet` (Go does, in `cluster`), so `memConfAt` agrees with Go only under the workload premise
+  `clusterVerLogOk` (`InvRest.lean`). **Proposed**: `Params.confAt`'s docstring says "the membership `cl.Recover`
+  reads back after the prefix" and the realization instantiates it by `memConfAt boot`; `Img`'s conf row may then drop
+  its `ci+1` arm (optional: it only weakens `Img`). Both are in `Params`/`Img` (`Model/Base.lean`), not raftcrash's to
+  edit: pending the coordinator.
+
+## 2026-12-11: the skeleton's `diskI`/`RecRel` (K2, B11) -- an image's raft records are not pinned to the WAL's read-back
+
+- **Spec.** `diskI` and `ImgR.RecRel` (`skel/FacadeImage.lean`), K1's `RS` (`skel/Model/Base.lean`) and `rsOf`
+  (`skel/Maps.lean`); consumed by `newServer` at an image (law (4), G3) through `codeImg`.
+- **Defect.** `RecRel ds m` compares the facade's `ds = .image x` with K1's `m` only, and K1's image keeps only
+  `rsOf σ` (snapshot index, restart commit, entries as `LogEntry`): not the hard state's term and vote. So `diskI`
+  does not say that `x.σ` is what the at-rest WAL reads back. At a restart `CodeR L (.image x)` (raft's input, E5:
+  `raftState x.S` with `StorageHoldsHF x.S x.σ`) and the WAL's `ReadAll` (`CodeW`, records `σ'` with only
+  `rsOf σ' = rsOf x.σ`) do not meet: `RestartNode`'s `loadState` needs `StorageHoldsHF x.S σ'` (raft `raft.go:2069-2076`).
+  The same for `x.D` against the backend `dataOpen` opens.
+- **Evidence.** `rsOf` (`Maps.lean`) drops `σ.hs.Term'`, `σ.hs.Vote'`; `codeImg` keeps no WAL state.
+  `raftProto_protoCrash` (E3) is unaffected: it needs only `ProtoRel`, which holds for either fix.
+- **Proposed change.** (a) K1's `RS` gains the raw read-back (a `Params.Raw` and a field `raw`; `rsOf σ` sets it to
+  `σ`, so `RecRel (.image x) m := m = .image (rsOf x.σ) (dataOf x.D)` pins `x.σ`), or (b) `diskI` gains a
+  realization relation between `ds` and the WAL and data states (`R.DiskRel ds w d`). Either before G3.
+- **Decision.** Accepted, a variant of (a) (coordinator, 2026-12-11, ruling 2): K1's `RS` keeps the hard state (term,
+  vote, the stored commit) beside the log and the snapshot, not a raw copy: "dropping term and vote loses the very fact
+  I-R exists for: a vote must survive a crash". Applied on `raftcrash/2026-12-11`: `RS` gains `term`, `vote`,
+  `snapTerm`, `snapConf` (the snapshot's `ConfState`, `RSConf`); `commit` is the stored commit; `rsOf` fills them;
+  `rsOf_inj` (records meeting `walReadFacts`, which every WAL read-back and `wal.crashImageR` have, are determined by
+  `rsOf`) and `recRelSkel_pins` (the facade image's `x.σ` is the WAL's read-back). Data side: the entry above.
+
+## 2026-12-11: `ImgR.raftStart.spec` (skeleton E9) -- raft's handover mark cannot carry the member's rows from a first start
+
+- **Spec.** `ImgR.raftStart.spec` and `fresh_startNode` (`Proof/.../dist/crash/skel/FacadeFresh.lean`), at the raft
+  side's realization `RaftProtoR` (`skel/RaftProto.lean`, branch `raftcrash/2026-12-11`: `RH L γw γr := R.rows L`).
+- **Defect.** `ImgR.Specs.protoCrash` must give the next generation's `ProtoP L' ds`, which holds the member's rows
+  (`FreshSpecs.protoOut` reads them out of `ProtoP L .fresh`), from `ProtoX L w`, `▷ (memberRaftU ∨ RH L γw γr)` and
+  `£ 1` only. `memberRaftU` is fixed and `ProtoX` comes from the WAL keep's crash law, whose producers (`walOpen`,
+  `walHandover.spec`) take no rows; so raft's mark `RH` must carry them (`raftOpen` can: `ProtoP (.image x)` holds
+  them). But `raftStart.spec` (`memberRaftU ∗ U L γw ={E}=∗ RH ∗ PreR ∗ CodeR .fresh`) has no rows to give `RH`:
+  with `RH := rows` it is unprovable; with an `RH` that does not carry them, `protoCrash` is (a fresh-booted
+  generation's crash after `Start` reaches `protoCrash` at `m = .fresh`, `imgR_freshCrash`).
+- **Evidence.** `raftProto_protoCrash` (`skel/RaftProto.lean`) is proved with `RH = rows`; no premise of
+  `raftStart.spec` names `R.rows`. Go: the rows are persistent configuration facts (`config.go:300-352`, raft's
+  bootstrap facts, raft `bootstrap.go:77`), which every generation's code has (`codeFresh`'s `R.rows L`).
+- **Proposed change.** `raftStart.spec` takes `R.rows L` (`⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ …`),
+  and `fresh_startNode` takes it too (no callers yet; its caller in G2 holds `codeFresh`'s `R.rows L`, persistent by
+  `FreshSpecs.rowsP`). Nothing else moves. Alternative (larger): `protoCrash` takes the rows, then `keepImg` and
+  `ImgR.runCrash.law` must hold them.
+- **Decision.** Accepted (coordinator, 2026-12-11, ruling 1); applied on `raftcrash/2026-12-11`.
+## 2026-12-11: skeleton restart side of ruling (B): record certificates, not receipts, at the restart's WAL open; `Specs/WalLive.lean`'s live representation retired (C9; design §3)
+
+- **Spec.**
+  - `skel/MemberCrash.lean`'s `memberR_alloc_restart`.
+  - `skel/Specs/WalLive.lean`: `walLiveBody`, `walLiveInv`, `walStepAU`, `walLive_alloc`, `walLive_serves`,
+    `walOp.spec`, `walSave.spec`, `walSaveSnap.spec`, `walSync.spec`, `walCatchUp.spec`, `walLive_crash.spec`.
+  - `skel/FacadeImage.lean`'s `ImgR.Specs.walOpen`/`dataOpen`: proposed text only, since FacadeImage is a facade file
+    the milestone-1 lead owns.
+- **Defect.**
+  - The restart side still feeds the WAL's open the member's receipts `rcpts (snapAvailR γa) A`:
+    `memberR_alloc_restart` mints them, and `walOpen` takes them. The previous entry (ruling (B)) moved I-S to the data
+    side on the crash side, and the WAL's keep (`walKeep_crash.spec`) now certifies records by `SD`. At a restart the
+    new keep (`rnDurInvK`'s handed slot, C9) needs `SD` at the new incarnation for every record of the image's WAL
+    (`walReadsCommitted`, C11 revision 2), and nothing on the WAL side can turn a receipt into `SD`.
+  - `Specs/WalLive.lean`'s second invariant cannot be realized without an overlay (C9-C11 sketch §1). Its replacement,
+    `rnDurInvK` with the slot, is proved (C11), and nothing outside the file uses it.
+- **Evidence.** As in the previous entry: etcd writes a record's data before the record (`http.go:279` before `:307`;
+  `server.go:2140` before `:2158`). At a restart, the data store's open makes those `.snap.db` files and the backend
+  (`bootstrap.go:322-345`) what the new incarnation's `sd` (`srvSnapSd γd γf`) certifies.
+- **Proposed change.**
+  1. `memberR_alloc_restart`: the post's `rcpts (snapAvailR γa) L` is dropped. Arm `R` is still allocated with `L`'s
+     receipts inside the member invariant, which `member_crash` uses to refute arm `U`. No user.
+  2. `Specs/WalLive.lean`: the live part (the names above) is deleted. The pure relations (`saveRel`, `syncRel`,
+     `saveSyncRel`, `WriteOk`) and `Clb_cmp.law` and `rcpts` stay. The header says the live representation is
+     `rnDurInvK` with its WAL slot (`InvWalCrash.lean`), with the writes being its `rnDurK_*.law`s.
+  3. Proposed for the lead (`FacadeImage.lean`; not edited here):
+     - `ImgR` gains a row `SD : GooseLocalGS GF → GName → Nat → IProp GF`, persistent. The instance is
+       `srvSnapSd γd γf (W64 j)`, the WAL's `νk.sd`.
+     - `walOpen` takes `(γd : GName)` in place of `(γa : GName)` and `□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j` in place of
+       `rcpts (snapAvailR γa) A`. Its keep is `walKeep_crash.spec R.K (R.SD L γd) WK tokW (R.RestW L) (R.ProtoX L)`.
+     - `dataOpen` gains `(C : List R.K.P.Ent) (A : List Nat)` and `MOk C (R.K.αd d) A`. Its post gives
+       `□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j`, and its store's law is `dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)`.
+  No axiom and no top-level statement.
+- **Decision.** Accepted (coordinator, 2026-12-11: C9 approved as designed; WalLive retirement approved; facade files
+  left to the milestone-1 lead).
+- **Result (raftcrash-c10/2026-12-11).** C9's raft side:
+  - `rnDurK_allocH.law` (`InvWalCrash.lean`, a new law; no existing statement changes) is proved by
+    `rnDurK_allocH_law_holds`.
+  - `WalKeepK.lean`'s `walReadsCommitted_of_WOk` gives its slot premise from the image's `WOk`, `Clb`, the records'
+    `SDK sd` and `□ sd 0`.
+  - Items 1-2 are on `raftcrash-c10skel/2026-12-11`.
+- **Result, item 3 and the real instance (branch `raftcrash-facade/2026-12-11`, off `d4-m1-facade` @ `f0142522b4`,
+  coordinator 2026-12-11).**
+  - The lead's `f0142522b4` already had the `SD` row and `walOpen`/`walHandover` at `R.SD L γd`, without the
+    receipts. What was left of item 3:
+    - `dataOpen` gains `C A` and `MOk C (R.K.αd d) A`, and its post gives `□ ∀ j ∈ A, R.SD L γd j`;
+    - `walOpen` takes those certificates;
+    - `imgR_bootImage` passes them;
+    - `FacadeBootOnly`'s vacuous proofs gain the binders.
+    `FacadeFresh` needs no change: a first start hands the slot over at the empty history, where
+    `walReadsCommitted_nil` needs no certificate.
+  - The real instance is `robust/WalKeepBorn.lean`'s `walKeep_crashK_born`: `walKeep_crash.spec (skelK cl) (SDK νk.sd)`
+    at `RestW := bornRestW` (`walBornC`), `Proto := raftProtoX` and the WAL store's part `crashed -∗ |={⊤}=> bornResidue`.
+    - For it, `walKeep_crashK` now takes the WAL side's crash as a resource `WS` in `tokW`, opened at the crash,
+      instead of a closed entailment: the store's residue exists only after the crash.
+    - `srvSnapSd_zero` and `walReadsCommitted_of_WOk_srv` give `□ sd 0` and the slot's premise at
+      `sd := srvSnapSd γd γf`.
+- **Revision (coordinator ruling 2026-12-11, kveq's seam): `SD` takes the per-open `γf`.**
+  - Defect: the facade's `SD L γd j` cannot be the dist's `srvSnapSd γd γf j`. `γf`, the backend's durable-index
+    floor, is allocated at each open inside `dataOpen`, not as a function of `(L, γd)`. Hiding it behind an existential
+    would break `srvKB`'s `k.νk.sd = srvSnapSd k.γd γf`.
+  - Evidence: etcd's `bootstrap()` opens the backend before the WAL (`bootstrapBackend` before
+    `bootstrapWALFromSnapshot`), so the WAL's open can take what the backend's open allocated.
+  - Change (on `raftcrash-facade/2026-12-11`):
+    - the row is `ImgR.SD : GooseLocalGS GF → GName → GName → Nat → IProp GF` (`SD L γd γf j`; also `m1/FacadeRows`,
+      `m1/FacadeInst`, and the boot-only `SD := False`);
+    - `dataOpen` and `dataHandover` return `γf`, and `walOpen` and `walHandover` take it;
+    - `keepImg` and `freshCell`'s live arm hold `γf` beside the keeps;
+    - `fresh_handover` runs the data store's handover before the WAL's, as `bootstrap()` does.
+    The real instance is unchanged: `walKeep_crashK_born` is stated at `SDK νk.sd` with `νk.sd = srvSnapSd γd γf`.
+  - Decision: ruled by the coordinator, 2026-12-11; kveq builds D9's `dataOpen` in this shape.
+
 ## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
 
 - **Spec.** `skel/MemberCrash.lean`: `walKeep_crash.spec` (the WAL keep's crash law), `dataStoreR_crash.spec` (the
@@ -164,6 +434,11 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
   No axiom and no top-level statement.
 - **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
+- **Result (raftcrash-c10/2026-12-11).** The WAL side is proved against the new statement:
+  - `etcdserver/robust/WalKeepK.lean`'s `walKeep_crashK` proves `walKeep_crash.spec (skelK cl) (SDK νk) …` at
+    `WK := rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK`, generic in `RestW`/`Proto`;
+  - `SDK νk j := ⌜j = 0⌝ ∨ ∃ x, ⌜uint.nat x = j⌝ ∗ □ νk.sd x` (`rsOf`'s `recs = [σ.b]` includes `0`).
+  For it, C11's slot carries each read's record certificate too (see C11's entry, revision 2).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
@@ -35242,6 +35517,2899 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   line 887, r42) is still the one writer that does not keep `xWallOk`.
 - **Decision:** within the brief (#90 r52 (5): "`Expired`'s escape `¬ xS3` only").
 
+## 2026-12-10 pg1 (S3 of the promise ghost): `KVNames.lt`, the lease timing's names and constants
+
+- **Spec:** `KVNames` (`Proof/.../etcdserver/InvRequest.lean`), which every server spec reaches; the defs of
+  `LeaseTimeGhost.lean` (no users). SpecPlan: no counterpart (the clock is stage B's).
+- **Defect:** the server's lease-timing ghost (`LeaseTimeGhost.lean`, r28-srv (0)) took a bundle `LeaseTimeK` (the
+  KV names, `LeaseTimeNames`, the handover bound `D`, the minimum TTL `mt`) beside the KV names, so nothing tied its
+  names or constants to the cluster's: the KV invariant (S4) cannot name an invariant over names the KV names do not
+  carry, and `D`/`mt` (which the justifications read, `floorOk`, `ttlK`) were free.
+- **Evidence:** `notes/lease-stage-b.md` §1.3, §6 points 1 and 3; `tmp/s23-plan.md` §1 and S3; ruling R1 (coordinator-E,
+  #84 7584980576: `KVNames.lt` gains `D` and `mt`, each member's configuration condition states equality with them).
+- **Change (before → after):** `LeaseTimeNames` moves from `LeaseTimeGhost.lean` to `InvRequest.lean` and gains
+  `D : Int := 1000000000` and `mt : w64 := W64 2` (every deployment's values: `config.leaseD 0`, and the ceiling of
+  the examples' 1.5 s minimum); its names default to `0` until S4 allocates them. `KVNames` gains `lt : LeaseTimeNames
+  := {}` (after `dep`). `LeaseTimeK` is dropped: every definition and lemma of `LeaseTimeGhost.lean` takes the KV names
+  `γk` (`Γ.kv` → `γk`, `Γ.lt` → `γk.lt`, `Γ.D` → `γk.lt.D`, `Γ.mt` → `γk.lt.mt`). No statement's text changes but
+  through `KVNames`; every fingerprint that reaches `KVNames` moves (as r50's already do).
+- **Decision:** ruling R1. The member's side of R1 (the configuration's equality with `γk.lt.D`/`γk.lt.mt`) is a
+  separate entry when it lands.
+
+## 2026-12-10 pg2 (S3b of the promise ghost, plumbing): `kvCongr` and the cluster allocation carry `KVNames.lt`
+
+- **Spec:** `kvCongr` (`Proof/.../etcdserver/InvRequest.lean`, a defs abbrev that `Serve_dist.spec`, `ServeK`,
+  `ServeDistR`/`ServeDistCanonical` and the axioms `Serve_dist.wp_proof`, `Watch_dist.wp_proof` read); the allocation
+  lemmas `srvClusterBoot_allocGW`, `srvClusterBootOn_allocG`, `etcdstart.clusterAllocNC`, `etcd_dist.clusterStartDCK`
+  (proofs, not specs). SpecPlan: no counterpart. Plumbing a names field only: no statement's text changes.
+- **Defect:** two KV names `kvCongr` to each other could differ in `lt` (pg1 added the field without `kvCongr`), so
+  S4's `kvInvOff` could not read `γk.lt` and stay `kvInv_congr`-invariant; and the allocation fixed `lt := {}`, with
+  no way for a start to pass the deployment's.
+- **Evidence:** `tmp/pghost-handoff.md` pg1 ("`kvCongr` NOT extended yet"); `tmp/s23-plan.md` §1 (S4 allocates
+  `leaseTimeInvK` where `kvInvOff` is).
+- **Change (before → after):** `kvCongr γk γk'` gains a last conjunct `γk.lt = γk'.lt` (its meaning strengthens: in
+  `Serve_dist.spec`'s and the two axioms' preconditions a stronger premise, so a weaker axiom). The four allocation
+  lemmas take `lt : LeaseTimeNames := {}` (after `clk`) and post `γk.lt = lt` (`clusterAllocNC`, `clusterStartDCK`: a
+  separate pure conjunct after `clk`'s; the two server lemmas: appended to the pure list), as `clk`; every caller
+  keeps the default. `clusterAllocN`, `clusterStartDC`, `srvClusterBoot_allocG`/`_alloc` unchanged.
+- **Decision:** the coordinator's S3b scope (independent of rulings (a), (b)). The member boot forms' conjunct is not
+  in this entry (not landed: pg2's handoff).
+
+## 2026-12-10 pg3 (S3b of the promise ghost, the boot forms): the member's lease timing constants `memberLtOk`
+
+- **Spec:** the boot forms `etcdstart.memberBoot`, `memberBootOn`, `memberRestartBoot`, `memberRestartFacts`
+  (`Proof/.../examples/lib/etcdstart/{Defs,Restart}.lean`, defs that the `Spec/` triples of `newServer`,
+  `newServerMode`, `StartServer`, `StartMember`, `BuildServer`, `NewMember`, `StartMemberAuth`, cluster3's
+  `StartMember`, auth's `startServer`, auth3's `startMember`, restart's `build`/`newMember`, `StartMemberDist`, ... take
+  as preconditions); the producers `memberBoot_ofK`/`_of`, `memberBoot_of_sliceK`/`_slice`, `memberBoots_of`,
+  `memberBootOn_ofMC`/`_ofM`/`_of`, `memberBootOn_of_slice`, `memberBootsOn_ofM`, `memberBoot_restartFacts`,
+  `memberRestartFacts_alloc`; the server allocations `srvClusterBoot_alloc`, `srvClusterBootOn_alloc` (proofs).
+  SpecPlan: no counterpart. No `TopLevelRobustness` statement names a boot form (checked: the statements and the
+  definitions they import name none).
+- **Defect:** the member's configuration's tie to the cluster's lease timing constants (ruling (a), #84 7585599665:
+  `lease.minTTLCfg D mt cfg` at `ρ.rd.kv.lt.D`/`.mt`) has nothing to discharge it from: no boot form says what the
+  member's `ρ.rd.kv.lt.D`/`.mt` are.
+- **Evidence:** pg2's handoff (`tmp/pghost-handoff.md`, "NOT done: the boot forms' conjunct"); the 13
+  `lease.minTTLCfg_of _ rfl rfl` sites, each with a boot form (or `kvCongr` to the cluster's names) in scope.
+- **Change (before → after):** a pure `etcdstart.memberLtOk ρ lt := ρ.rd.kv.lt.D = lt.D ∧ ρ.rd.kv.lt.mt = lt.mt`
+  (the constants only, not the ghost names: pg2's proposal, approved by coordinator-E); each of the four boot forms
+  takes `(lt : LeaseTimeNames := {})` (last) and gains `memberLtOk ρ lt` as the last conjunct of its first pure list.
+  A `Spec/` triple that states a form at its default (all of them) now also asks "the member's lease timing constants
+  are every deployment's (`D` one second, `mt` two seconds)", which S4 does not falsify (it allocates the names, not
+  the constants). Producers take `(lt) (Hlt : kvLtOk γk lt)` (`kvLtOk γk lt := γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt`,
+  the cluster's, from the allocation's `γk.lt = lt`, `kvLtOk_of_eq`) and state the form at `lt`;
+  `srvClusterBoot_alloc`/`srvClusterBootOn_alloc` take `lt : LeaseTimeNames := {}` and post `γk.lt = lt` (as their
+  `G`/`GW` counterparts since pg2); `allocNW` calls `clusterAllocNC` to keep its `γk.lt = lt`. Congruence lemmas
+  `memberBoot_lt_congr` (and `On`, `RestartBoot`, `RestartFacts`): the forms read only `lt`'s constants.
+- **Decision:** coordinator-E (step 1 of pg3's brief: pg2's form approved; `memberBootOn`/`memberRestartBoot` decided
+  by "a member that builds a lessor needs it": all four, every `NewServer` builds a lessor). Not landed in full: the
+  dist (`ClusterOk`) and crash (`memberClOk`) producers' callers are pg3's handoff.
+
+## 2026-12-10 pg4 (S3b of the promise ghost, the boot forms' callers): `ClusterOk` and `memberClOk` carry the cluster's lease timing constants
+
+- **Spec:** `etcd_dist.ClusterOk` (`Proof/.../examples/etcd/dist/ClusterStart.lean`, the start's pure post, a defs
+  abbreviation that `memberShareD`, putget's and putgetk's `memberShare` state), `etcd_dist.memberClOk`
+  (`dist/crash/MemberBoot.lean`, the premise of `memberGen_boot.law` and of the crash arms' laws,
+  `MemberDiskI.StartOk`); `etcd_dist.clusterStartDCK` (a hypothesis); `server_cluster_alloc_on` (`Results.lean`,
+  statement unchanged, proof). No `Spec/` file, `Link` hypothesis, axiom or `TopLevelRobustness` statement names
+  `ClusterOk` or `memberClOk` (checked by grep).
+- **Defect:** pg3's slice producers take `kvLtOk γk lt` and state the boot forms at `lt`; the dist starts' members
+  (`StartOneSlice`, `MainLogger` ×2, putgetk's `Member`) and the crash boots (`MemberBootHolds`, `SlotRealize`,
+  `CompFirst`) state them at the default `{}` and had nothing to discharge `kvLtOk c.γk {}` from.
+- **Evidence:** pg3's handoff ("Left for step 1"); the full VM build at pg3's head.
+- **Change (before → after):** `ClusterOk` and `memberClOk` gain a last conjunct `kvLtOk c.γk {}` (resp. `C.γk`): the
+  cluster's lease timing constants every deployment's. `etcdClusterStart` calls `clusterAllocNC … 0 {}` (for its
+  `γk.lt = {}`); `clusterStartDCK` takes `Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt`
+  (an auto-parameter, `⟨rfl, rfl⟩` at the default `lt`); the three proofs of `memberClOk` read it off `ClusterOk`.
+  `server_cluster_alloc_on` keeps its statement and drops `srvClusterBootOn_alloc`'s new `γk.lt = lt` (its term proof
+  timed out on the mismatch). Meaning: `memberGen_boot.law` and the crash laws take one more premise (weaker laws, all
+  proved); no axiom's statement text changes.
+- **Decision:** the brief (step 1 of pg4, coordinator-E's pg3 plan).
+
+## 2026-12-10 pg4 (ruling (a)): `lease.minTTLCfg D mt cfg` ties the configuration to the cluster's lease timing constants
+
+- **Spec:** `lease.minTTLCfg` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseCfgApi.lean`, sealed), named by the
+  `NewServer` specs (`Spec/.../etcdserver/NewServer.lean`: `specG`, `specGAt`, `specGAtA`; `NewServerR.lean`'s
+  `specR`, `NewServerCrash.lean`'s `specC`, dist's `NewServer.specG_dist`; the restatements in
+  `Proof/.../etcdserver/NewServer.lean` and `NewServerRAt.lean`) and by `MemberDir.cfgOk` (`cfgOk_intro`). SpecPlan: no
+  counterpart.
+- **Defect:** the promise ghost's justifications read the cluster's constants `γk.lt.D` (the promotion's handover
+  bound) and `γk.lt.mt` (the minimum lease TTL) (§6, "equal on every member"), but nothing tied a member's
+  configuration, from which its lessor's `D` and `MinLeaseTTL` come, to them.
+- **Evidence:** ruling (a), coordinator-E #84 7585599665; pg1's design (S3b), pg3's `memberLtOk`.
+- **Change (before → after):** `lease.minTTLCfg cfg` → `lease.minTTLCfg D mt cfg`, its range conjuncts unchanged plus
+  `sint.Z (config.leaseD cfg.LeasePromoteExtension') = D` and `lease.minTTLSecsOf cfg = mt`, where
+  `lease.minTTLSecsOf cfg := W64 ((sint.Z (lease.minTTLOf cfg) + 999999999) / 10^9)` is the configuration's own exact
+  ceiling in seconds (not the lessor's minimum, which Go computes in floating point: tying the two waits for ruling
+  (b), Perennial `exact-seconds-ceil`, queued). Every spec passes `ρ.rd.kv.lt.D ρ.rd.kv.lt.mt` (`MemberDir.cfgOk` too).
+  New laws `lease.minTTLCfg_D`, `lease.minTTLCfg_mt`; `minTTLCfg_bound`, `minTTLsecs_le` take `D mt` implicit.
+  `lease.minTTLCfg_of` takes `cfg.LeasePromoteExtension' = W64 0` and `D = 10^9`, `mt = W64 2`; its 13 sites
+  discharge the last two from the member's `memberLtOk ρ {}` (the boot forms', or `kvCongr` to the cluster's names
+  with `memberClOk`'s `kvLtOk`). Meaning: the `NewServer` specs ask more of their caller (a stronger premise); no
+  axiom's or `Link` hypothesis's text changes, no `TopLevelRobustness` statement names them.
+- **Decision:** coordinator-E, ruling (a) (#84 7585599665).
+
+## 2026-12-10 pg5 (S4 of the promise ghost, clock-free): `kvInv` carries the lease timing's invariants
+
+- **Spec:** `kvInv` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModel.lean`), named by the `NewServer` specs
+  (`Spec/.../etcdserver/NewServer.lean`, `NewServerR.lean`, `NewServerCrash.lean`, dist's `NewServerDist.lean`), by
+  `Serve_dist.specCanon`, dist's `RunAuth`/`RunAuthLease`, the compaction checks' specs, and through `isServerReqM`/
+  `srvReqFieldsAtM` by every request spec. The brief and the plan (`tmp/s23-plan.md` §1) say `kvInvOff`; the KV
+  invariant the starts allocate and the request path reads is `kvInv` since the no-mode merge (N3 m5a, 2026-12-06;
+  `isServerReqM_kvInv`), `kvInvOff` is the auth-off form nothing allocates at the live start chain (`KVChainOff`), so
+  the conjunct goes into `kvInv`; `kvInvOff` is unchanged. SpecPlan: no counterpart.
+- **Defect:** the promise ghost's invariants (the promises' `promiseInvK`, the promotion records' `promoInvK`) had no
+  owner: nothing allocated `γk.lp`, `γk.lt.pr`, `γk.lt.rg`, and no lease path could open them.
+- **Evidence:** the plan's S4 (`tmp/s23-plan.md` §1, §5); coordinator-E's ruling on q176 (#84 7586648442): the clock
+  mirror (`clockTieInv`) stays beside the KV invariant, not inside (it needs the clock extension's instances).
+- **Change (before → after):** `kvInv γ γk := inv kvMainN (…) ∗ kvDepInv γk` → `… ∗ kvDepInv γk ∗ leaseTimeInvK γk`,
+  `leaseTimeInvK γk := inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)` (new defs module
+  `LeaseTimeInv.lean`, below `KVAuthModel`, with the definitions moved down from `LeaseTimeGhost.lean`, names and
+  statements unchanged). `kvInvOn_alloc_boot` takes `leaseTimeInvK γk` (a new premise, after the deposits' variable);
+  its three callers (`srvClusterBoot_allocGW`, `srvClusterBootOn_allocG` and its sibling in `NewServerAllocOn.lean`)
+  allocate `lp`, `lt.pr` (empty maps) and `lt.rg` (empty list) fresh and the invariants by `leaseTimeInvK_alloc`. So
+  the allocations' post `γk.lt = lt` becomes `γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt` (the names are fresh; `lt` gives the
+  constants), as do `clusterAllocNC`'s and `clusterStartDCK`'s; `etcdstart.kvLtOk_of_eq` takes that pair.
+  `kvInvOn_congr` takes `γk.lt = γk'.lt` (as `kvCongr` already does). Not in S4: the epoch owners' authority
+  (`γk.lt.eo`: S6, in the KV invariant's body beside the claim arm that mints `c ↦ none`; a separate invariant would let
+  any thread mint the promote token) and the grant stamps' (`γk.lt.gs`, S8); both names stay `0` until then. Meaning:
+  `kvInv` is stronger, so every spec taking it asks more of its caller and every spec giving it (the allocations)
+  gives more; no `TopLevelRobustness` statement, `Link` hypothesis or axiom's text changes. Axioms whose meaning moves
+  (premises naming `kvInv` through `isServerReqM`/the member forms, `memberUpL`: weaker): `Serve_dist.wp_proof`,
+  `etcd_noRefusal`, `etcd_noOtherRefusal`; `Watch_dist.wp_proof` if `etcdAddrAt`'s server facts reach `kvInv` (not
+  checked by hand: `etc/tcb-report.py --check` lists the fingerprints).
+- **Built (pg6):** `kvInv`'s section is at `GooseGlobalGS` (no `HeapGS`), and `promiseOkK` names `lease.renewTok`, which was declared at `HeapGS` (`InvLessor.lean`'s `defs` section; it needs no `[lease.Assumptions]`). So `lessorPinT`, `epochHalf`/`epochHalfO`, `epochLb`, `epochEnded`, `xhistLb`, `xhistAuth`, `sealed` and `renewTok` (with their instances) moved to a `defsHF` section of their own, as `lessorPinR` already was: the same names and bodies, over `[GooseGlobalGS]` instead of `[HeapGS]`, which every `HeapGS` caller supplies by `HeapGS.goose_globalGS`; `LeaseTimeInv.lean`'s definitions are at `GooseGlobalGS` too. Also fixed: `KVPropOff`'s two `⟨#Hinv, #Hdi⟩` destructurings of `kvInv`, `kvInvOn_alloc` (unused) takes `leaseTimeInvK γk`, `kvInvOn_congr` unfolds the lease timing's definitions first.
+- **Decision:** the brief (pg5, step 2), coordinator-E #84 7586648442; coordinator-E (the pg6 brief) confirmed `kvInv`, not `kvInvOff`, as the KV invariant that carries the clock-free part, with `clockTieInv γk` a separate persistent fact beside it, allocated at the lease-mode dist start and taken only by the clock-reading lease paths.
+
+## 2026-12-10 pg6 (R2 of the promise ghost): the clock mirror's start moves to the dist start
+
+- **Spec:** none (start glue): `leasetiming.clusterStartDC_tie` (defs tier), moved from the lease-timing workload
+  (`examples/etcd/dist/leasetiming/ClusterAllocTie.lean`) to the dist start's server directory
+  (`examples/etcd/dist/server/ClusterStartClock.lean`), beside `clusterStartDCK`; name, namespace and statement unchanged.
+- **Defect:** the mirror (`clockTieInv γk`) is the cluster's (the server's clock-reading lease paths will take it,
+  coordinator-E #84 7586648442), but its allocation lived in the workload's directory.
+- **Evidence:** the plan's R2 (`tmp/s23-plan.md` §5). Already since session 17 the dist start (`etcd_start`,
+  `Start.lean`) allocates it (`clusterStartDC_tie`: the mirror, then `clusterStartDCK` at its clock name) and hands
+  it to the workload's node share (`ltNodeShare_alloc`, under `lmOf d = .revocable`); the workload allocates none of its
+  own. The other starts (`clusterStartDC`: `TopLevelRobustness`, `StartAuth`, boot-only, crash) name no clock.
+- **Change (before → after):** the module's path and header only; `Start.lean` imports the new path. No statement,
+  `Link` hypothesis or axiom text changes; no fingerprint moves (the declaration is unchanged, only its module).
+- **Decision:** coordinator-E (the pg6 brief, R2 approved).
+
+## 2026-12-10 pg7 (S5 of the promise ghost, proposed; not made): the server's real lessor pins and `Promote`'s live list
+
+- **Spec:** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`). With it:
+  `lessorOk`'s `Promote` triple, `EtcdServer.leasePromote.spec`, `EtcdServer.ApplyLeasePrimary.spec`, `apply.leLend`
+  (`apply/Chain.lean`), `srvLessorEpoch`/`lessorEpoch`/`srvWPins` (`InvApplier.lean`), and the server's pins at
+  `NewLessor` (`NewServer.lean`, `NewServerR.lean`).
+- **Defect:** the server passes `True` for `W`/`Wp`/`Wg` (`srvWPins`), so the lessor's `.promote`/`.grant` entries
+  carry no payload. `revokeExpiredLease`'s close (`closeOkK_of_seal`, S9) needs that payload: the epoch's owner, the
+  live prefix, and the grant stamp. `Promote.spec` states `Wp` of every id (`∀ id`), which no real `Wp` satisfies.
+- **Evidence:** `tmp/s23-plan.md` S5 and §4; `notes/lease-stage-b.md` §2.1 (the live-list form) and pg7 (the threading,
+  who supplies `W` at each lessor call).
+- **Proposed change (before → after):**
+  - `Promote.spec`'s pre: `□ (∀ id : w64, lessorWp γl id n)` → `leaseLiveList γl L ∗ [∗list] id ∈ L, □ lessorWp γl
+    id n`. `leaseLiveList` is new: a fraction of the owner's live-set share.
+  - `leLend`: lends `Wg` only under the grant's evidence, or `epochEnded`.
+  - `srvLessorEpoch`: ended, or primary at the claim with its prefix.
+  - The pins: `srvW γk`, `srvWp γk`, `srvWg γk` at `γk = ρ.rd.kv`.
+- **Status:** not made. Every pin begins with the `eo` token, which is S6's, and `srvWg` holds the `gs` stamp, which is
+  S8's. The prefix facts S5 owns need new apply-thread invariants (`notes/lease-stage-b.md` pg7). Proposed order: S6
+  before or with S5.
+- **Axioms:** no text changes. When it is made, the premises of the axioms that reach `isServer` move (expected:
+  `Serve_dist.wp_proof`, `etcd_noRefusal`, `etcd_noOtherRefusal`). `Promote.spec`'s fingerprint rows go to M6's
+  follow-up packet.
+- **Decision:** `Promote`'s pre change approved by coordinator-E (#84 7584980576). The rest is pending (S6's order).
+
+## 2026-12-10 pg8 (S6 of the promise ghost, with S5): `kvInv`'s body carries the epoch owners' invariant
+
+- **Spec:** `kvInv` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModel.lean`; its body only: statement and
+  arguments unchanged), named by the specs listed under "2026-12-10 pg5". New definitions (defs tier,
+  `LeaseTimeInv.lean`): `claimsOf`, `promoTok`, `eoSpent`, `eoSlot`, `eoInvK`, `spRight`, `spRow`; a new name
+  `LeaseTimeNames.sp` (defaulted, `0` until allocated). SpecPlan: no counterpart.
+- **Defect:** the promote token `ε ↪[γk.lt.eo] none` that every real lessor pin starts with (`srvW`, `srvWp`, `srvWg`)
+  had no authority: nothing minted it, so no pin could be produced (pg7).
+- **Evidence:** the design `notes/lease-promise-ghost-s6.md` §1 (in-boot uniqueness, §0: a revocable deployment never
+  restarts, `srvModeOk`, `NewServerR.spec`); pg7 in `notes/lease-stage-b.md`.
+- **Change (before → after):** `kvInv`'s `kvMainN` body `… ∗ kvWork γ.raft γk L ∗ kvGrantDepM γk L` → `… ∗ kvGrantDepM
+  γk L ∗ eoInvK γk L`. `eoInvK γk L` is `True` unless `γk.lm = .revocable`; there it holds the authorities of `eo` (over
+  exactly the claim numbers of `claimsOf γk L`) and of `sp` (the spenders), and per claim its slot: the promote token
+  (unspent) or the persistent owner with the spend's record (`eoSpent`: the member's registered floor name, its floor
+  past the claim). A claim entry's commit mints its token (the claim numbers strictly grow, `claimsOf_nodup`, from
+  `kvLogSmall`). The allocations (`kvInvOn_alloc_boot`'s callers) allocate `eo` empty and `sp` with a right
+  `mid ↪[sp] none` per member of the deployment, which each member's boot takes (S6-b (i): inside `srvReqIds`'s sealed
+  body; S6-c: a member added by a conf change registers at its own boot, the same way). Meaning: `kvInv` is stronger,
+  as in pg5: every spec taking it asks more, the allocations give more; no `TopLevelRobustness` statement, `Link`
+  hypothesis or axiom text changes. Axioms whose meaning moves (premises through `isServerReqM` and the member forms):
+  `Serve_dist.wp_proof`, `NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`, `etcd_noOtherRefusal`,
+  `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` (`etc/tcb-report.py --check` after the build).
+- **Status:** step 6a (the definitions, no users) built; 6b (the body) built (`91ed328124`). 6c (pg9): `srvReqIds`'s
+  sealed body holds `⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id` (S6-b (i)); its six producers are the crash
+  deployments' (`CompFirst`, `SlotRealize` ×2, `CompImgPieces`, `MemberCrashBoot` ×2), all at lease mode `.none`
+  (`memberClOk`), so they give it vacuously (`srvReqIds_intro_nr`, `memberClOk.lm_ne`). **Open (pg9):** no revocable
+  deployment reaches `srvReqIds`: the revocable ones start through `NewServer.specGAtA` (dist's `NewServer_dist`,
+  `server/AdequacyMember.lean`) or `specG` (etcdstart), whose pres take the request-id pieces unsealed, so the right has no
+  carrier to the NewServer that registers it. A ruling is needed before 5c (`notes/lease-stage-b.md`, pg9).
+- **Decision:** coordinator-E, #84 7588335097: S6-a (R3 and d6 (C)'s leftovers deferred), S6-b (i), S6-c (register at
+  their own boot), S6-d (the live list an inclusion), S6-e (`leLend`'s grant arm a named hypothesis on this branch until
+  S8's `gs`); the design's §3 texts approved, each with its ledger entry first.
+
+## 2026-12-10 pg11 (S6-b option (1)): four `NewServer` forms take the spender's registration right
+
+- **Spec:** `NewServer.specG`, `NewServer.specGAt`, `NewServer.specGAtA` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  NewServer.lean`) and `etcd_dist.NewServer.specG_dist` (`Spec/.../examples/etcd/dist/NewServerDist.lean`).
+  `NewServer.specCase` is not changed (it has the right through `srvReqIds`'s sealed body, pg9 `dee31dbff1`).
+  SpecPlan: no counterpart (its `NewServer` has no lease timing).
+- **Defect:** the claims' spender needs a per-member-id exclusive right (`spRight γk id`, `notes/lease-promise-ghost-s6.md`
+  §1.3) at the `NewServer` that registers it (5c). The revocable deployments start through these four forms, whose pres
+  carry no such resource: option (3) (key the right by a resource the forms already own per member) is not available
+  (pg10: `idShare` is per incarnation and not spare, `nodeVacant`/the snapshot directory's authority are returned and
+  retaken, `raftState … init` is kept by the raft loop).
+- **Evidence:** pg9 and pg10 in `notes/lease-stage-b.md`; `tmp/q182.md` (the proposal); the walk (fixed `etc/fpwalk.py`,
+  `lean` `677ca3cf49`, over this branch's TCB json at `91ed328124`): none of the four forms, `specCase`, `srvReqIds` or
+  `spRight` is in any axiom's deep fingerprint (0 of 319 axioms; `kvInv` reaches 24, so the walk sees the server's
+  definitions), and no `Spec/` statement other than their own names them.
+- **Change (before → after):** each of the four preconditions gains one conjunct,
+  `"Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)`. Polarity: the forms require more, so they claim less;
+  they are proved specs (no axiom), so nothing is trusted more. Producers: the cluster allocation (`srvClusterBoot_allocGW`,
+  `srvClusterBootOn_allocG`) allocates `γk.lt.sp` with one right per member id of the cluster, minted once with the
+  cluster's names (`spRights_alloc`), so no second `NewServer` of an id gets another; the revocable starts (dist's
+  `AdequacyMember` → `NewServer_dist`, `StartAuth`'s `authLease`, etcdstart's `specG` callers) pass it; every other caller
+  (the crash and restart paths, the non-revocable examples) discharges the wand from `ρ.rd.kv.lm ≠ .revocable`.
+- **Status:** walk done (`tmp/pg11-rows.md`). The allocation's mint: see `notes/lease-stage-b.md` pg11 for what is built.
+  The threading of the rights from the allocation to the forms' callers: built at pg13. The forms' text: made at pg14
+  (the four pres gain `"Hsp"`, after `"Hwtok"`; `srvReqIds_elim` returns the right; the callers pass it), built.
+- **Decision:** S6-b option (1), approved by coordinator-E as the fallback (#90) and OKed by etcd-grove-d4 (#84
+  7589956416), to ride in d4's "Landing 1" beside the `minTTLCfg D mt` conjunct the same forms gain there.
+
+## 2026-12-10 pg15 (S5 step 5a of the promise ghost): the server's lessor predicates take the KV names `γk`
+
+- **Spec:** `EtcdServer.leasePromote.spec`, `EtcdServer.leaseDemote.spec`, `EtcdServer.loadLeaseClaim.spec`,
+  `EtcdServer.ApplyLeasePrimary.spec`, `EtcdServer.NewUberApplier.spec` (its wand's `∀`) and
+  `EtcdServer.revokeExpiredLease.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`), through the definitions
+  `srvWPins`, `lessorEpoch`, `lessorEpochO`, `lessorOk`, `srvLeaseFacts`, `srvLR`, `srvLessorEpoch`, `srvLpFix`,
+  `srvEnvOk`, `srvLpCtx` (`InvApplier.lean`), and `srvFieldsBuilt`/`srvFieldsBuiltNA` (`InvStart`, `InvBuild`: their
+  `au : Bool` becomes `γk : KVNames`, read as `γk.au`). SpecPlan: no counterpart.
+- **Defect:** none yet: the parameter ripple of `notes/lease-promise-ghost-s6.md` §3.6, so that 5c/5d can state the
+  pins (`srvW γk`, ...), the claim prefix (`lastIsClaim γk`) and the spender row (`spRow γk`) at the KV invariant's names.
+- **Evidence:** the design §3.6 (approved with §3, coordinator-E #84 7588335097).
+- **Change (before → after):** each definition above gains `(γk : KVNames)` (after `s` where it has one, else first);
+  its body is unchanged (`srvWPins γk` is today's trivial pins at every `lm`). The specs gain a binder
+  `(γk : KVNames)` after `s` (`leasePromote`, `leaseDemote`, `loadLeaseClaim`, `ApplyLeasePrimary`, the
+  `NewUberApplier` wand) or use `ρ.kv` (`revokeExpiredLease`, which has `ρ`). The server's field predicates
+  (`srvFieldsAt`, `srvFieldsAtM`) and the built forms instantiate it at `ρ.kv` / `γr.kv`, so `isServer`, `isServerM`
+  and every `NewServer` form keep their text. Meaning: unchanged (the parameter is unused until 5c).
+- **Status:** made (pg15); green in pg16 (the cone, 37003 jobs), on `lease-promise-ghost/2026-12-10`.
+- **Decision:** within §3.6 (approved).
+
+## 2026-12-10 pg16 (S5 step 5b of the promise ghost): `Promote` takes the live list, threaded from `dispatch`
+
+- **Spec:** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`),
+  `EtcdServer.leasePromote.spec`, `EtcdServer.ApplyLeasePrimary.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`),
+  and the definitions `lessorOk` (`InvApplier.lean`, its `Promote` triple) and `apply.lpOk` (`apply/InvUber.lean`, its
+  `ApplyLeasePrimary` triple). New: `lease.leaseLiveList` (`InvLessor.lean`). SpecPlan: its `lessor__Promote.lean`
+  (over opaque predicates, no `Wp`) unchanged; no counterpart of the others.
+- **Defect:** `Promote.spec` asked `Wp γl id n` of every id (`∀ id`), which no real `Wp` gives (pg7's entry above).
+- **Evidence:** pg7's entry; `notes/lease-promise-ghost-s6.md` §3.3 (approved, #84 7584980576), §3.2 and §3.4 (their
+  live-list parts; §3 approved with the design, coordinator-E #84 7588335097).
+- **Change (before → after):** `Promote.spec`: `∀ … (q : Qp) (L : List w64)`; pre `□ (∀ id : w64, lessorWp γl id n)` →
+  `leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lessorWp γl id n)`; post `∗ leaseLiveList γl q L`. `leaseLiveList γl q L :=
+  leaseFrag γl q L` (a share of the owner's live set). `lessorOk`'s `Promote` triple, `leasePromote.spec`,
+  `ApplyLeasePrimary.spec` (at `mvcc.api.mvccLeases E.γ`) and `lpOk`'s `ApplyLeasePrimary` triple: `∀ q L`, the share in
+  the pre, given back in the post. `dispatch`'s `LeasePrimary` arm lends the owner's half out of `leasesLive`
+  (`apply.leasesLive_liveList`). §3.2/§3.4's other parts (`kvInv`, `Pc`, the inclusion `L ⊆ (kvLeases γk Pc).ids`, the
+  spender row) are step 5c. Meaning: `Promote` needs `Wp` only of the live leases; the server's `Wp` is still trivial
+  (`srvWPins`), so the server proves it of every list (`srvWPins_wpL`).
+- **Status:** made (pg16).
+- **Decision:** within §3 (approved).
+
+## 2026-12-10 pg19 (5c): the lease-primary claim's evidence through the apply package
+
+- **Spec:** `apply.AEnv` (new field `LPEv`, `apply/Chain.lean`), `apply.lpEv` (new, `apply/Chain.lean`),
+  `apply.uberApplier.dispatch.spec`, `apply.uberApplier.Apply.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/`),
+  `apply.Apply.specRec` (`ApplyRec.lean`), `apply.lpOk` (`apply/InvUber.lean`, its `ApplyLeasePrimary` triple);
+  the server's `srvLPEv`, `claimSpend` (new), `srvLpFix` (`InvApplier.lean`, a triple), `srvLessorEpoch` (primary arm
+  and spender row under `⌜lm = revocable⌝ -∗`), `EtcdServer.ApplyLeasePrimary.spec`, `EtcdServer.leasePromote.spec`.
+  SpecPlan: no counterpart.
+- **Defect:** pg17's three blockers: `lpOk` cannot name `kvInv` (import layering), the live set's inclusion in the
+  claim prefix's lease table had no source, and the apply thread's claim was not tied to the KV model's.
+- **Evidence:** `notes/lease-promise-ghost-s5c.md` (pg18: the carrier `AEnv.LPEv`, default `True`; the inclusion as an
+  equality through `γlt`'s halves, `ltHalf_agree`; the claim tie `srvClaimM`; the new lemma L1 `kv_claimPfx_on`).
+- **Change (before → after):** the texts of `notes/lease-promise-ghost-s5c.md` §1.2-§1.4, §2.1-§2.3, §3.1-§3.3 verbatim:
+  `AEnv.LPEv : w64 → w64 → List w64 → IProp GF` (default `True`); `dispatch`/`Apply`/`specRec` pres gain
+  `apply.lpEv E rq cl T v3`; `lpOk`'s `ApplyLeasePrimary` pre gains `E.LPEv member (cl + 1) T ∗ ⌜E.lg = true → L = T⌝`;
+  `srvLpFix` pins `(E.LR, E.LE, E.LPEv)`; `ApplyLeasePrimary.spec` takes `srvLPEv γk E.lg member (c + 1) L`;
+  `leasePromote.spec` takes `srvLPEv γk lg mid index L` and the spender row (in and out, under `⌜lm = revocable⌝ -∗`)
+  instead of `kvInv`/`Pc`; `srvLessorEpoch`'s primary arm and spender row under `⌜γk.lm = .revocable⌝ -∗`. Meaning:
+  `lpOk`'s triple asks more of its caller (premise-weakening in the 4 axioms of the design's §7, R-c accepted);
+  the server's evidence is real in a revocable deployment and `True` otherwise.
+- **Status:** in progress (pg19): the apply package's and the server's texts made, on `lease-promise-ghost-5c-wip/2026-12-10`;
+  the producer (L1) and §3.2/§3.3 left. (pg20) L1 and the producer built green; §3.2/§3.3 written, unbuilt. (pg21) §3.2/§3.3 built green, the cone too.
+- **Decision:** approved, coordinator-E #84 7593847685 (all of R-a; R-c accepted; `E.LPEv` not pinned in
+  `isServerReadM`).
+
+## 2026-12-10 pg23 (5d, ruling (a)): the server's real `W`/`Wp` pins, `Wg` trivial until S8
+
+- **Spec:** the server's `srvWPins` (`InvApplier.lean`; new helpers `srvWl`, `srvWlp`, `LeaseTimeGhost.lean`) and
+  `lessorOk`'s `Promote` triple (`InvApplier.lean`). No Spec file, `Link` hypothesis or axiom text.
+- **Defect:** the server's pins were trivial (`W`, `Wp`, `Wg` all `True`, ruling 1 (b)), so `Promote`'s `.promote`
+  entries carried no `Wp` content: the promise ghost's `Expired` payload had nothing to read in a revocable deployment.
+- **Evidence:** `notes/lease-promise-ghost-s6.md` §1.4, §3.1, §3.3, §5 (step 5d); pg22 (`notes/lease-stage-b.md`):
+  §3.1's real `Wg` pin makes `srvLeLend` unprovable until S8's `gs` stamp (texts 1-4 of 5e), so option (a).
+- **Change (before → after):** `srvWPins γk γl`: `lessorTimePins γl True True True` → `lessorTimePins γl (srvWl γk)
+  (srvWlp γk) (fun _ _ _ => True)`, with `srvWl γk := if γk.lm = .revocable then srvW γk else True` and `srvWlp γk :=
+  if γk.lm = .revocable then srvWp γk else True` (so in a revocable deployment `lessorTimePins γl (srvW γk) (srvWp γk)
+  (fun _ _ _ => True)`, `srvWPins_revocable`: §3.1 with the grant slot `True` until S8's `gs` stamp). `lessorOk γk`'s
+  `Promote` triple's pre gains `[∗list] id ∈ L, □ lease.lessorWp γl id n` (§3.3), which `lessorOk_of_lessorInv` passes
+  to `lease.lessor.Promote.spec` (until then it made them from the trivial pins). `leasePromote` builds each live id's
+  `srvWp γk γl id (uint.nat index)` from the spend's `eo` record and `srvLPEv`'s prefix (`lastIsClaim`, the grant ids'
+  `Nodup`, the live list's inclusion, which pg19 derived through `ltHalf_agree` and `kv_grantIds_nodup`), and
+  `lessorWp` from those through the pins (`srvWPins_wpL`, restated). `srvLeLend` unchanged (`Wg` is `True` in both
+  branches). Meaning: `lessorOk`'s `Promote` asks more of its caller (only `leasePromote`); the lessor's `.promote`
+  entries carry the server's `Wp`.
+- **Status:** made (pg23); its cone built green on the VM in pg24 (`etc/importers.py --leaves` of `LeaseTimeGhost.lean`:
+  100 targets, 3050 modules, 37005 jobs, with the usual temporary `sorry` at `lessor__Promote.lean:895`), on
+  `lease-promise-ghost/2026-12-10`.
+- **Decision:** ruling (a), coordinator-E #84 7595910631 (5d now, `Wg` trivial until S8; 5e, texts 1-4, at S8).
+
+## 2026-12-10/11 pg25 (S7a): the KV invariant's lease-timing conjunct carries the clock mirror in a revocable deployment
+
+- **Spec:** `leaseTimeInvK` (`LeaseTimeInv.lean`, a conjunct of `kvInv`), with the new instance-free `leasetiming.clockTieX`
+  and `clockTieXc` (`ClockMirror.lean`); `leaseTimeInvK_alloc` and the cluster allocations that call it
+  (`srvClusterBoot_allocGW`, `srvClusterBoot_allocG`, `srvClusterBoot_alloc`, `srvClusterBootOn_alloc`,
+  `srvClusterBootOn_allocG`, `server_cluster_alloc_on`) and the starts above them take the start's guarded mirror
+  `⌜lm = .revocable⌝ -∗ clockTieXc clk`. No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Defect:** the clock-reading lease paths (S7's record and registration, S8's mints, S9's raise) compare a reading
+  with a K-level bound (`realTimeLbK`), which needs the clock mirror; `kvInv` did not carry it (it needs the clock's
+  instances, which the server's sections do not take: #84 7586648442).
+- **Evidence:** `notes/lease-promise-ghost-s78.md` §0 finding 2, §1.1 (a); `xAnchor`'s instance-existential form (r44).
+- **Change (before → after):** `leaseTimeInvK γk := inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)` →
+  `… ∗ (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk)`, with `clockTieX γk := ∃ (S : ExtSemantics clockExt)
+  (_ : ClockSemOk) (_ : HasExt clockExt), ⌜∀ S', HasExt clockExt (at S') → S' = S⌝ ∗ clockTieInv γk` (R-m with E's
+  condition: the pure conjunct says the quantified semantics is the program's, the only one a `HasExt` admits, so the
+  instances are those of every reading: `clockSem_unique`, `clockTieX_elim`). `leaseTimeInvK_alloc` takes the guarded
+  `clockTieXc γk.clk`. Meaning: `kvInv` claims more in a revocable deployment (the mirror, a persistent `inv`: only
+  readings raise it, ghost); in the other modes nothing. The 24 axioms reaching `kvInv` rely on more (their pres);
+  none allocates `kvInv`.
+- **Which starts can be revocable (E asked):** the dist start `etcd_start` (`Start.lean`, `clusterStartDC_tie`: the
+  mirror exists, `lmOf d`); `StartAuth.lean`'s two starts (`clusterStartDC` at `lmOf d`, `lmOf_authLease`; its section
+  has the clock instances, so it can take `clusterStartDC_tie`); `leaseexpiry` (`etcdstart.alloc1W` at `.revocable`,
+  `runCfg_revocable`); `authlease` (`etcdstart.allocNOnM` at `.revocable`). Each has the clock's instances
+  (`Main.wp_proof`'s binders, `StartAuth`'s section), so each can allocate a mirror (`clockMirror_alloc`,
+  `clockTieXc_intro`). Not revocable (`.none` literal): `bootonly`, `crash` (`ThmA`, `ClusterStartCC`), `k8s`,
+  `etcd_safe`'s `clusterStartDC` call (`TopLevelRobustness.lean:215`), `auth`'s `MainAlloc`, `Alloc3On`, `allocNOn`;
+  they pass `clockTieXc_nonRev`. Generic in `lm` (the premise passed up): `clusterAllocNC`, `clusterAllocN`, `allocNW`,
+  `alloc1W`, `alloc1`, `alloc3Http`, `alloc3W` (its callers `restart`, `putget3`, `cluster3`), `allocNOnM`,
+  `clusterStartDCK`, `clusterStartDC`.
+- **Status:** in progress (pg25): the definitions, `leaseTimeInvK_alloc` and the server-level allocations written, on
+  `lease-promise-ghost-s7a-wip/2026-12-10`; the examples' start chain (above) partly threaded (`alloc1W`,
+  `clusterAllocNC`; the rest left); the server-level part built green on the VM (`NewServerAlloc`, `NewServerAllocOn`), the start chain not built.
+- **Decision:** approved, coordinator-E #84 7597332174 (S7's texts; R-m with the condition that the existential ties
+  to the readings' instances, explicit in the definition and its docstring).
+
+## 2026-12-10/11 pg26 (S7a): `cluster3.StartCluster` takes the guarded clock mirror
+
+- **Spec:** `cluster3.StartCluster.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/StartCluster.lean`).
+  Not a `TopLevelRobustness` statement; no `Link` text changes. SpecPlan: no counterpart.
+- **Defect:** the spec allows the revocable lease mode (`lm` generic, `lease.runCfg lm lm`) but has no clock instances,
+  so its proof cannot allocate the clock mirror that `leaseTimeInvK` now holds in a revocable deployment (pg25).
+- **Evidence:** pg26's threading: `etcdstart.alloc3W` takes `⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk`.
+- **Change (before → after):** the precondition `… ∗ threadTok ∗ premises …` → `… ∗ premises … ∗ (∃ clk : GName,
+  ⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk)`. In the modes `none` and `mono` the conjunct is vacuous
+  (`leasetiming.clockTieXcE_nonRev`); the two callers (`partition`, `.none`; `leasecatchup`, `.mono`) give it so.
+  The alternative, the premise `lm ≠ .revocable`, would drop the revocable mode the spec now covers.
+- **Status:** made, built (pg26, in the cone of `LeaseTimeInv.lean`), on `lease-promise-ghost-s7a-wip/2026-12-10`.
+- **Decision:** approved (option (i), the guarded existential mirror), coordinator-E, #84 7598177133 (2026-12-10).
+
+## 2026-12-11 pg28 (S7b): the confirmation's stamp needs three facts the approved texts do not give
+
+- **Spec:** S7b's approved texts (coordinator-E, #84 7597332174): `EtcdServer.leaseFreshRead.spec`'s post registers
+  `(τc, dom R)` inside `time.Now`'s atomic update; `confPtrOk γk`/`srvLeaseConfInv γk` store `stampOkK γk claim τc`,
+  which `confirmLeaseClaim` establishes from `LeaseClaimCurrent` (`notes/lease-promise-ghost-s78.md` §1.1 (d), §1.2).
+  Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect:** `confirmLeaseClaim` cannot prove `stampOkK γk claim τc` (every claim `c` listed at the registration has
+  `c ≤ claim`) from what its callees say. In Go it holds because a record of a claim `c` is made after `c`'s entry is
+  committed (the spend, on the member that applied it), the registration is before the read's request
+  (`lease_primary.go:213-218`), the linearizable read applies through every entry committed before the request, and
+  `LeaseClaimCurrent(claim)` true means `claim` is the latest applied claim, at least every applied entry's claim. Three
+  links of that chain have no text:
+  1. `promoInvK`'s records say only `monoListLbOwn γk.rlog P` (the **requested** log, `KVNames.rlog = γ.raft.log`): `P`
+     need not be committed, so no read index can cover it. `KVNames` names no committed log.
+  2. `leaseFreshRead`'s read is at the committed index `0` with `Q := True`; the design's `appliedPrefixLb γr P` (§1.2,
+     "name to fix at S7b") has no definition: the read's `readIndexOk γr i` gives `appliedAtLeast γr ai` (an index),
+     and nothing relates an index to an rlog prefix's claim.
+  3. `LeaseClaimCurrent.spec` with `h = none` (`confirmLeaseClaim`'s) says nothing of `b` (`claimAnsOk _ _ none =
+     True`), and `srvLeaseClaimInv s γcl` ties the latest claim to no log: the approval's "from `LeaseClaimCurrent`"
+     has nothing to read.
+- **Evidence:** pg28's read of `register_mint` (`LeaseTimeGhost.lean:258`), `promoInvK` (`LeaseTimeInv.lean:75`),
+  `isReadNotify` (`InvRequest.lean:3908`), `readIndexOk`/`committedAtLeast` (`InvRequest.lean:2427, 2556`),
+  `LeaseClaimCurrent.spec`, `srvLeaseClaimInv` (`InvLeasePrimary.lean:130`).
+- **Proposed change (texts for E; none applied):**
+  - T1, `promoInvK`'s record (`LeaseTimeInv.lean:78-79`, and `register_mint`'s post with it):
+    `∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝` →
+    `∃ P, monoListLbOwn γk.rlog P ∗ isCommittedLogLb γk.lt.cl (P.map EntryModel.toLE) ∗ ⌜kvClaim γk P = c⌝`, with a new
+    `LeaseTimeNames.cl : GName := 0` and the allocations' tie `γk.lt.cl = γ.raft.cl` (as `γk.rlog = γ.raft.log`). Its
+    producer is S7c's spend (the apply thread holds `srvRLogLb` of the applied entries, the claim's included).
+  - T2, the name the design left open (`InvRead.lean`):
+    `def appliedPrefixLb (γr : ReadNames) (P : List EntryModel) : IProp GF :=
+      iprop(∃ i : w64, appliedAtLeast γr i ∗ ⌜P.length ≤ γr.raft.pre.length + (uint.nat i - uint.nat γr.raft.ai0)⌝)`
+    (the index form to check against `srvLE`/`srvIdxOkW`); `leaseFreshRead`'s read at the ghost index of the longest
+    listed `P` (committed lower bounds of one log are prefixes of each other), via `committedAtLeast`'s `srvRLogLb` arm.
+  - T3, `EtcdServer.LeaseClaimCurrent.spec` (`h = none`) and `srvLeaseClaimInv` take `γr`; the invariant holds, with the
+    latest claim `c`, `□ ∀ P, appliedPrefixLb γr P -∗ ⌜uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝`; the post gains
+    `⌜b = true⌝ -∗ ⌜claim ≠ W64 0⌝ -∗ ∀ P, appliedPrefixLb γr P -∗ ⌜uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝`. Its
+    producers are the apply thread's claim moves (`ApplyLeasePrimary`, `loadLeaseClaim`) and the applied index's raise
+    (`setAppliedIndex`: the entries it covers are applied, so their claims are at most the latest).
+  - Size: T1 ~100 lines (a field, a tie, S7c's producer), T2 ~100, T3 300-600 (the apply side; `srvLeaseClaimInv`'s
+    ripple through `srvFieldsAt`/`srvReadFieldsAt` and `NewUberApplier`). Beyond S7b's 300-500.
+- **Status:** stopped (pg28) before any Lean edit: the `γk` threading of `confPtrOk`/`srvLeaseConfInv` (45 sites, and
+  `srvGoResLp`'s ripple into the `apply`/`applyEntries`/`applyEntryNormal` specs) only serves the stamp, and T3 may
+  make `γr` the parameter to thread instead; held until E decides.
+- **Decision:** approved with conditions (coordinator-E, #84 7599010530); T1 superseded by pg29/pg30 (T1″ (A)), T2 by pg29's corrected text; T3 as proposed (applied from pg31).
+
+## 2026-12-11 pg29 (S7b): T1 and T2 as approved do not fit; T2 corrected and proved, T1 needs a decision
+
+- **Spec:** ledger "2026-12-11 pg28 (S7b)", T1-T3, approved by coordinator-E (#84 7599010530) with conditions (every
+  start arm establishes the new state; T2's index arithmetic first; the fpwalk of `srvLeaseClaimInv`; ledger before
+  each edit). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defects found (pg29, T2's check first):**
+  1. **T2's `appliedPrefixLb` is too weak.** `P` is the server's log *after* its start (`srvLE γ P = (γ.pre ++
+     P).map toLE`, `srvIdxOkW γ.ai0 P`: `P`'s entries are at indices `ai0 + 1 …`), so `P` is applied when the applied
+     index reaches `ai0 + P.length`; the text's `P.length ≤ pre.length + (i - ai0)` admits `pre.length` entries past
+     the applied index. And it names no fact of `P` itself: T3's invariant `∀ P, appliedPrefixLb γr P -∗ kvClaim P ≤
+     c` would quantify over arbitrary lists, unprovable at `setAppliedIndex`.
+  2. **T1's record is ill-typed and misses `pre`.** `isCommittedLogLb` takes a `Cluster`, not a `GName`
+     (`LeaseTimeNames.cl : GName := 0` cannot be `γ.raft.cl`; `Cluster` has no default: a function field `mode`), and
+     the committed log holding `P` is `(γ.pre ++ P).map toLE`, not `P.map toLE`; what T2's read needs is `srvRLogLb
+     γr.raft P` (`committedAtLeast`'s disjunct), which names the member's `ServerRaftNames`.
+- **Evidence:** `SrvRaftLog.lean:209` (`srvLE`), `:398` (`srvRLogLb`), `KVModelDefs.lean:352` (`srvIdxOkW`),
+  `InvRequest.lean:2427` (`committedAtLeast`), `InvApi.lean:119` (`Cluster`), `InvRequest.lean:183`
+  (`LeaseTimeNames`, every field defaulted, `KVNames.lt := {}`); every allocation's names are `⟨γ, [], W64 0⟩`
+  (`NewServerAlloc.lean:379`, `NewServerAllocOn.lean:244, 580`), and a restart keeps them (`restartNames`: `ρ'.rd.raft
+  = ρ.rd.raft`, `kvCongr`'s `γk.lt = γk'.lt`).
+- **Change made (T2, corrected; a new module, no existing text changed):**
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/AppliedPrefix.lean`:
+  `def appliedPrefixLb (γr : ReadNames) (P : List EntryModel) : IProp GF :=
+     iprop(srvRLogLb γr.raft P ∗ ∃ i : w64, appliedAtLeast γr i ∗ ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z i⌝)`,
+  and T2's arithmetic, proved (built on the VM): `appliedPrefixLb_of_read` (a committed prefix `Pm` gives
+  `committedAtLeast γr i` at `i = ai0 + Pm.length`, and `readIndexOk γr i` makes every prefix of `Pm` applied),
+  `srvRLogLb_longest` (listed committed prefixes have a longest, by `srvRLogLb_prefix`), `appliedPrefixLb_of_reads`
+  (the read index covering every listed prefix; `0` for none; premise: the indices fit a word, `kvLogSmall`).
+- **Proposed change (T1′, for E; not applied):** the record carries the member's committed bound by name:
+  `LeaseTimeNames.sr : Option ServerRaftNames := none`; `promoInvK`'s record `∃ P, monoListLbOwn γk.rlog P ∗
+  srvRLogLbK γk P ∗ ⌜kvClaim γk P = c⌝` with `srvRLogLbK γk P := ∃ γ, ⌜γk.lt.sr = some γ⌝ ∗ srvRLogLb γ P`; the tie
+  `γk.lt.sr = some γ` beside `γk.rlog = γ.raft.log` in `kvInvOff`'s pure conjunct (set at the three allocations,
+  `lt := { … with sr := some ⟨γ, [], W64 0⟩ }`; kept by a restart through `kvCongr`/`restartNames`). The consumer reads
+  `srvRLogLb γr.raft P` through the tie and hands it to `appliedPrefixLb_of_reads`. (Alternative: `cl : Option Cluster`
+  and `pre : List EntryModel` fields with the record `isCommittedLogLb cl ((pre ++ P).map toLE)`, `srvIdxOkW` from the
+  rlog's; more fields, the same ties.)
+- **fpwalk (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`, `tmp/pg29-walk/`):** `srvLeaseClaimInv` is reached by 4 axioms,
+  each in a **premise only**: `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof` (pre
+  `isServerReqM`/`isServerReadM`), `etcd_dist.NewPeerHandler_dist.wp_proof` (pre `isServerReqM`; post a handler and
+  `srvLgReader`), `etcd_dist.Serve_dist.wp_proof` (pre `memberUpL`/`memberUpOnL`; post `True`). No axiom's post. (T1's
+  `promoInvK`/`LeaseTimeNames`: 24/25 axioms, as S7a's `leaseTimeInvK`, pg25.)
+- **Status:** T2 corrected and green (pg29); T1′ open (E); T3 waits for T1′ (its invariant reads the corrected
+  `appliedPrefixLb`).
+- **Decision:** T1′ approved (coordinator-E, #84 7599252226), then superseded by pg30's T1″ (A) (it does not typecheck).
+
+## 2026-12-11 pg30 (S7b): T1′ as approved does not typecheck against `KVNames`' countability; T1″ proposed
+
+- **Spec:** ledger "2026-12-11 pg29 (S7b)", T1′, approved by coordinator-E (#84 7599252226): `LeaseTimeNames.sr :
+  Option ServerRaftNames := none`; `promoInvK`'s record `srvRLogLbK γk P := ∃ γ, ⌜γk.lt.sr = some γ⌝ ∗ srvRLogLb γ P`;
+  the tie `γk.lt.sr = some γ` in `kvInvOff`'s pure conjunct. Not a `TopLevelRobustness` statement, `Link` hypothesis or
+  axiom text. SpecPlan: no counterpart.
+- **Defects found (pg30, before any Lean edit):**
+  1. **`KVNames` must be countable, `ServerRaftNames` cannot be.** `SrvLink.lean:93-104` gives `Pos.Countable
+     LeaseTimeNames` and `Pos.Countable KVNames` by a left inverse over every field, and `SrvLate` (`SrvLink.lean:139`,
+     a field `γk : KVNames`) is the value of the late slot `dghostVar γw … (Option SrvLate)` (14 sites:
+     `SrvLinkClose.lean:421, 490, 510`, `NewServerR.lean:386`, ...), which needs it. `ServerRaftNames.raft : SrvRaft`
+     has function fields (`snapLoc : w64 → Option GName`; `cl : Cluster`, whose `mode` is a function), so no
+     `Pos.Countable ServerRaftNames` exists, and a field `sr : Option ServerRaftNames` breaks both instances. (This is
+     why `SrvLate` itself carries `pre`/`ai0` and not `raft`.) `isCommittedLogLb` is sealed (`InvNode.lean:106`,
+     `@[no_expose]`), so the record cannot be restated over a countable part of the cluster either.
+  2. **`kvInvOff` is not the invariant the spend opens.** Since no-mode N3 m5a the KV invariant is `kvInv`
+     (`KVAuthModel.lean:857`, tie `γk.rlog = γ.raft.log` in its pure conjunct; it carries `leaseTimeInvK γk`);
+     `kvInv_spend`/`kvInv_claimSpend` (`KVAuthModel.lean:1329, 1355`) open `kvInv`; `kvInvOff` is the auth-off body
+     kept for `KVStoreApi`/`KVApply`. The tie belongs in `kvInv` (a static fact: as a fourth conjunct
+     `⌜γk.lt.sr = some γ⌝` outside its `inv`, the ~40 sites that unfold it (`icases … ⟨#Hinv, -⟩`) keep their pattern; inside the pure
+     conjunct every `Hok` built anew changes).
+- **Evidence:** `SrvLink.lean:93` (`leaseTimeNames_countable`), `:97` (`kvNames_countable`), `:139`
+  (`srvLate_countable`); `SrvRaftLog.lean:91` (`SrvRaft`), `:121` (`ServerRaftNames`); `InvApi.lean:119` (`Cluster`);
+  `KVAuthModel.lean:857` (`kvInv`). The starts: `tmp/pg30-starts.md` (every start reaches one of three arms,
+  `NewServerAlloc.lean:372`, `NewServerAllocOn.lean:236, 572`, each at `⟨γ, [], W64 0⟩`).
+- **Proposed change (T1″, for E; not applied):**
+  - **(A, recommended)** no new field: the lease timing's invariants take the member's raft names as a parameter.
+    `promoInvK γk γs`, `leaseTimeInvK γk γs` (`γs : ServerRaftNames`); the record `∃ P, monoListLbOwn γk.rlog P ∗
+    srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`; `kvInv γ γk`'s last conjunct `leaseTimeInvK γk γ` (so no tie: the KV
+    invariant names `γ` already); `register_mint`'s post `… ∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗
+    ⌜kvClaim γk P = c⌝`; `leaseTimeInvK_alloc γk γs` at the three arms with `γs := ⟨γ, [], W64 0⟩` (the
+    `kvInvOn_alloc_boot` value). A restart keeps `γs` (`restartNames`: `ρ'.rd.raft = ρ.rd.raft`). Ripple: the 24
+    `leaseTimeInvK` and 4 `inv promoN (promoInvK γk)` sites in 8 files, plus `stampOkK_rec`/`closeOkK_of_seal`'s
+    hypotheses; ~80-120 lines; `kvInvOn_congr`'s statement unchanged (fixed `γs`). No Spec text (the cluster3 spec
+    names `leaseTimeInvK` only in a comment).
+  - (C) keep a countable field: `LeaseTimeNames.sr : GName` naming a saved predicate `P ↦ srvRLogLb γ P` held in
+    `kvInv`; the record `∃ Φ, savedPred γk.lt.sr Φ ∗ Φ P`. Agreement costs a later at every use; more text than (A).
+- **Status:** stopped (pg30) before any Lean edit; T3 and S7b's remaining steps (the registration in
+  `leaseFreshRead` via `appliedPrefixLb_of_reads`, `confirmLeaseClaim`'s `stampOkK`) wait for T1's record.
+- **Decision:** T1″ (A) approved (coordinator-E, #84 7599471811); applied in pg31.
+
+## 2026-12-11 pg31 (S7b): T1″ (A) applied; T3 next
+
+- **Spec:** ledger "2026-12-11 pg30 (S7b)", T1″ (A), approved by coordinator-E (#84 7599471811). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Change (T1″ (A)):** `promoInvK γk γs` and `leaseTimeInvK γk γs` take the member's raft names `γs :
+  ServerRaftNames`; `promoInvK`'s record `∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`;
+  `kvInv γ γk`'s last conjunct `leaseTimeInvK γk γ`; `register_mint`'s post `∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb
+  γs P ∗ ⌜kvClaim γk P = c⌝`; `stampOkK_rec`/`closeOkK_of_seal` read `inv promoN (promoInvK γk γs)`;
+  `leaseTimeInvK_alloc γk γs` and `kvInvOn_alloc(_boot)`'s premise `leaseTimeInvK γk γs`; the three allocation arms
+  (A1 `NewServerAlloc.lean`, A2/A3 `NewServerAllocOn.lean`) pass `⟨γ, [], W64 0⟩`. A restart keeps `γs`
+  (`restartNames`). No new field, no tie.
+- **Decision:** approved (as above); see pg31's notes for the build.
+
+## 2026-12-11 pg31 (S7b): T3 as approved cannot be maintained (a persistent floor over a growing applied index)
+
+- **Spec:** ledger "2026-12-11 pg28 (S7b)", T3, approved by coordinator-E (#84 7599010530): `srvLeaseClaimInv` and
+  `EtcdServer.LeaseClaimCurrent.spec` take `γr`; the invariant keeps, with the latest claim `c`, `□ ∀ P,
+  appliedPrefixLb γr P -∗ ⌜kvClaim γr.kv P ≤ c⌝`; the post at `h = none` gains `⌜b = true⌝ -∗ ⌜claim ≠ 0⌝ -∗ ∀ P,
+  appliedPrefixLb γr P -∗ ⌜kvClaim γr.kv P ≤ claim⌝`; maintained by `ApplyLeasePrimary`, `loadLeaseClaim`,
+  `setAppliedIndex`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (pg31, before any Lean edit of T3):** both texts are false over time, so no proof can establish them.
+  `appliedPrefixLb γr P` is persistent and holds for every committed `P` the applied index *ever* reaches
+  (`appliedAtLeast γr i` is a lower bound of `γr.applied`, which grows). The floor `□ ∀ P, appliedPrefixLb γr P -∗
+  ⌜kvClaim P ≤ c⌝` is a closed persistent proposition: a reader that opens the invariant keeps a copy, and once an
+  entry with a claim `c' > c` is applied (a later `ApplyLeasePrimary` and `setAppliedIndex`), the prefix through it
+  is an `appliedPrefixLb` with `kvClaim = c' > c`, refuting the copy. So `setAppliedIndex` cannot re-establish it
+  (it would have to bound an *arbitrary* future `appliedAtLeast γr i` by the index at which `c` was validated,
+  which only the authority of `γr.applied` can), and the post's wand is false for the same reason (it outlives the
+  call). Also: `applySnapshot` raises the ghost applied index without `setAppliedIndex` (`applied_jump`,
+  `srvAppliedBody`'s J5), a fourth maintainer the approval does not list.
+- **Evidence:** `InvRequest.lean:2418` (`appliedAtLeast`, a `monoNatLbOwn`), `:3398` (`srvAppliedBody`: the
+  invariant's half of `γr.applied`'s authority at the ghost index `a`; the apply thread's half `srvAppliedOwn`),
+  `AppliedPrefix.lean` (`appliedPrefixLb`), `InvLeasePrimary.lean:130` (`srvLeaseClaimInv`: `γcl`'s half at `c`),
+  `apply/InvUber.lean:471` (`claimHalf`: the apply thread's half).
+- **Proposed change (T3′, for E; not applied):** the floor is a fact of a *state* (the claim `c` and the ghost
+  applied index `a` read together), and the reader's prefixes are bounded by the call, not after it:
+  - the floor lives where `a`'s authority is: `srvAppliedBody` gains (or a new invariant at `srvN` holding a third
+    share of `γcl` and of `γr.applied`'s authority) `∃ c, dghostVar γcl q c ∗ □ ∀ P, srvRLogLb γr.raft P -∗
+    ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z a → uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝` (stable: `a` and `c` fixed in
+    the state; `srvRLogLb`s are prefixes of one log);
+  - `LeaseClaimCurrent.spec` at `h = none`: pre `srvLeaseClaimInv s γcl` and `srvAppliedInv s E γr` (the reader
+    opens both at the `Load`; `γcl`'s shares agree) and the caller's prefixes `[∗list] P ∈ Ps, appliedPrefixLb γr
+    P`; post `⌜b = true⌝ -∗ ⌜claim ≠ 0⌝ -∗ ⌜∀ P ∈ Ps, uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝` (pure, about
+    prefixes applied before the call: stable);
+  - maintainers: `ApplyLeasePrimary` (raises `c`: needs the claims' order, a claim entry applied only above the
+    latest), `setAppliedIndex` and `applied_jump` (raise `a`: the apply thread's applied raft log, its claim
+    `≤ c`), `loadLeaseClaim` and every start/restart arm (the image's applied prefix against the backend's claim).
+  - Size: `γcl`'s split changes at its five allocations and `claimHalf`; `srvAppliedBody`'s producers
+    (`setAppliedIndex`, `applied_jump`, `applied_predeposit`, the builds); likely 500-900 lines.
+- **Status:** stopped (pg31) before any Lean edit of T3; T1″ (A) applied and green (pg31).
+- **Decision:** T3′ approved (coordinator-E, #84 7599833134), with conditions; see "2026-12-11 pg32 (S7b)".
+
+## 2026-12-11 pg32 (S7b): T3′ in progress (the floor's laws proved; its placement planned)
+
+- **Spec:** T3′ (entry above), approved by coordinator-E (#84 7599833134): the floor at the applied index's authority
+  (`srvAppliedBody`, with a share of `γcl`): `srvRLogLb γr.raft P -∗ ⌜ai0 + |P| ≤ a → kvClaim P ≤ c⌝` at the current
+  `a` and `c`; `LeaseClaimCurrent` (at `h = none`) takes `[∗list] P ∈ Ps, appliedPrefixLb γr P` and returns `⌜b = true
+  → claim ≠ 0 → ∀ P ∈ Ps, kvClaim P ≤ claim⌝`. E's conditions: every writer of the ghost applied index named in the
+  floor's docstring; `ApplyLeasePrimary` raises `c`; the restart arms from the image's applied prefix and
+  `loadLeaseClaim`'s claim; `srvAppliedBody` walked first.
+- **Walk** (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`; chains by `tmp/fppath.py`, `tmp/pg32-walk.sh`): `srvAppliedBody`
+  reaches no axiom. Its mode-`on` twin `srvAppliedBodyM`, which the floor needs too (`srvLeaseClaimInv` is in
+  `srvFieldsAtM`, the auth-on arms), reaches 7, each through a PREMISE only: `leaseTimeToLive`, `rangeStream`
+  (`isServerReadM` in the pre), `monitorClusterVersions` (`srvMonitorPermitM`), `monitorStorageVersion`,
+  `NewPeerHandler_dist`, `etcd_noRefusal` (`isServerReqM` in the pre/left side), `Serve_dist` (`memberUpL` in the pre).
+  No axiom has either in its post.
+- **Writers of the ghost applied index** (`γr.applied`'s authority, `monoNat_halves_update`/allocation):
+  `EtcdServer.setAppliedIndex` (`EtcdServer__setAppliedIndex.lean:103`, both modes' body `srvAppliedBodyM`);
+  `applied_jump` (`InvRequest.lean:3527`, off) and `applied_jumpM` (`AppliedOn.lean:152`, on) (`applySnapshot`); the
+  allocations `srvIndices_alloc` (`BuildAlloc.lean:331`, no caller), `srvIndices_allocM` (`ServerOn.lean:272`, fresh),
+  `srvIndices_allocR` (`NewServerRFacts.lean:686`, restart). Openers that close at the same `a` (carry the floor):
+  `applied_predeposit(M)`, `InvRequest.lean:3595, 3620, 3716`, `ReadOn.lean:915`, `getAppliedIndex`,
+  `ApplyNormalOn.lean:391`, `ServerOnDefs.lean:174`. Writers of `γcl`: `ApplyLeasePrimary` (`srvClaimLatest_wp_store`,
+  `LeasePrimaryOps.lean:104`), `loadLeaseClaim` (before the applied invariant exists: `tmp/pg32-restarts.md`).
+- **Done (pg32, green):** `claimFloor γr a c` and its laws in `AppliedPrefix.lean`: `claimFloor_of_log` (from the
+  applied log `A` through `a` with `kvClaim A ≤ c`: every start and every raise of `a`), `claimFloor_raise` (a raise
+  of `c`), `claimFloor_applied(s)` (the reader, against `appliedPrefixLb`s and the authority). Not placed yet.
+- **Found while planning the placement (not text changes beyond T3′, but the sites' size):**
+  1. both bodies hold it (`srvAppliedBody`, `srvAppliedBodyM`), at a third share of `γcl`: the apply thread's `½`
+     (`claimHalf`) split `¼ + ¼` after `loadLeaseClaim` (R0/R1 of `tmp/pg32-restarts.md`);
+  2. `ApplyLeasePrimary` must then open the applied invariant at its `Store` (all three shares of `γcl`): its spec
+     gains `srvAppliedInvM s E γr` (a premise; it names no `γr` today), and `c + 1` must not wrap (`kvClaim_le_length`
+     with the applied log's length bound);
+  3. `setAppliedIndex`/`applied_jump(M)` need the applied raft log through the new index and `kvClaim` of it at most
+     the apply thread's claim: `applied_predeposit`'s `kvLogAt γr v' L` names that log; `srvAppliedPre` can keep it;
+  4. the mode-off apply thread's claim is `kvClaim (pre ++ A)`, the mode-on's `kvClaim A`; every arm has `pre = []`
+     (`srvClaimM_pre_nil`), which the off sites must carry.
+- **Status:** in progress; the next session places the floor (items 1-4), then S7b's `confirmLeaseClaim` and
+  `leaseFreshRead` steps.
+- **Decision:** approved (T3′); the placement as above unless E objects to item 2's premise.
+
+## 2026-12-11 pg33 (S7b): placing T3′'s floor needs `ApplyLeasePrimary.spec`'s `γcl` share at `¼` (stopped)
+
+- **Spec:** `EtcdServer.ApplyLeasePrimary.spec` (`Spec/.../EtcdServer__ApplyLeasePrimary.lean:61`, `:72`): the apply
+  thread's share of the claim ghost, `dghostVar E.γcl (DFrac.own (1 : Qp).half) c` in the pre and `… (c + W64 1)` in the
+  post. Approved for pg33 (coordinator-E, #84 7600057239): the spec gains `srvAppliedInvM s E γr`, nothing else; the
+  floor's share split off the apply thread's `½` (`claimHalf`): `½` claim inv `+ ¼` `claimHalf` `+ ¼` the floor (pg32,
+  item 1).
+- **Defect (pg33, before any Lean edit):** with the split, the apply thread holds `¼` of `γcl` (`claimHalf`), and
+  `ApplyLeasePrimary`'s caller is the apply thread (`apply.lpOk`'s `claimHalf E cl`, through `srv_lpOk`,
+  `EtcdServer__NewUberApplier.lean:103`): it cannot pass `½`. So the spec's pre and post must name `¼`: a text change
+  beyond the approved premise. Every other place of the split is a definition or a proof (`claimHalf`; `claimHalfOpt`,
+  which `LeaseClaimCurrent.spec` names, `InvLeasePrimary.lean:154`; `SnapApplyWalk.lean:276, 361`,
+  `SnapApplyPost.lean:177`). The alternatives that keep the thread's `½` fail elsewhere: the floor's `¼` taken from the
+  claim invariant's `½` breaks `loadLeaseClaim` (it moves `γcl` from any `c` before the applied invariant exists,
+  `tmp/pg32-restarts.md`: its pre would need the floor's `¼`, a `loadLeaseClaim.spec` change); a monotone lower bound of
+  the claim instead of a share needs `loadLeaseClaim` monotone (its pre is "any `c`") and a new ghost name in `AEnv`.
+- **Also found (not text changes; the plan for the placement once the above is decided):**
+  1. `srvLpFix` cannot carry the invariant: `E.LR = srvLR …` is an equation a literal environment proves by `rfl`,
+     and `srvAppliedInvM s E γr` depends on `E` itself. `srvLpCtx` (`InvApplier.lean:1123`, the persistent context
+     `srv_lpOk` takes) can: `∃ γr, srvAppliedInvM s E γr` (any `γr` will do: every applied invariant over `E` holds a
+     `¼` of `E.γcl`). Its producers are the environment's builders (`NewServer`, `NewServerR`, the snapshot walk),
+     each to be checked to come after its applied invariant's allocation.
+  2. `setAppliedIndex.spec` need not change: the body keeps the floor at an index `af` with `a ≤ af` and `p = true →
+     a + 1 ≤ af` (the floor at the deposited index), so `applied_predeposit(M)` (lemmas: they take the thread's `¼` and
+     the deposited log's raft log with its `kvClaim` at most the thread's claim) raise it, `setAppliedIndex` keeps it,
+     and the reader reads it at `a` (`claimFloor` is monotone in its index; a lemma to add). Writers of the floor:
+     `applied_predeposit(M)`, `applied_jump(M)`, `srvIndices_alloc`, `srvIndices_allocM`, `srvIndices_allocR`; the
+     claim's writer `ApplyLeasePrimary` raises it. `Results.lean`'s `server_applied_predeposit_on` restates
+     `applied_predepositM` and changes with it (a result, not a `Link` hypothesis).
+  3. The mode-off caller (`EtcdServer__apply.lean`'s `cc_kv_applied`) holds `claimHalf E (kvClaim (pre ++ A))` inside
+     `srvRest`: it needs `γr.raft.pre = []` (pg32 item 4).
+- **Proposed change (for E):** `ApplyLeasePrimary.spec`'s `dghostVar E.γcl (DFrac.own (1 : Qp).half) c` (pre) and
+  `… (c + W64 1)` (post) at `(1 : Qp).half.half`, with the approved `srvAppliedInvM s E γr`. Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text.
+- **Status:** stopped before any Lean edit (pg33); applied from pg34 (entry below).
+- **Decision:** approved (coordinator-E, #84 7600276006): the `γcl` share at `(1 : Qp).half.half` in the pre and the
+  post, with `srvAppliedInvM s E γr` (#84 7600057239); see "2026-12-11 pg34 (S7b)".
+
+## 2026-12-11 pg34 (S7b): T3′'s floor placed (the approvals of pg33 applied)
+
+- **Spec:** `EtcdServer.ApplyLeasePrimary.spec`: the pre gains `srvAppliedInvM s E γr` (coordinator-E, #84 7600057239),
+  and the apply thread's share of `γcl` is `(1 : Qp).half.half` in the pre and the post (#84 7600276006). Definitions,
+  approved with them: `srvLpCtx` carries `∃ γr, srvAppliedInvM s E γr` (the context `srv_lpOk` passes to the spec);
+  `apply.claimHalf`'s and `claimHalfOpt`'s share of `γcl` is `¼` (the other `¼` is the floor's, in
+  `srvAppliedBody(M)`); the lemmas `applied_predeposit(M)` raise the floor (they take the thread's `¼` of `γcl` and
+  the floor at the deposited index), and `Results.lean`'s `server_applied_predeposit_on` follows
+  `applied_predepositM` (a result restated, not a `Link` hypothesis). Not a `TopLevelRobustness` statement, `Link`
+  hypothesis or axiom text. SpecPlan: no counterpart.
+- **Status:** in progress (pg34; see `notes/lease-stage-b.md`, "pg34").
+- **Decision:** approved (as above).
+
+## 2026-12-11 pg35 (S7b): the snapshot walk's `loadLeaseClaim` needs the claim ghost's half the apply thread no longer holds (stopped)
+
+- **Spec:** `EtcdServer.loadLeaseClaim.spec` (`Spec/.../EtcdServer__loadLeaseClaim.lean:46`): pre
+  `dghostVar γcl (DFrac.own (1 : Qp).half) c`, post the same at `srvClaimM γr A₀` (it moves the claim ghost with
+  the claim invariant's other `½`). With pg34's approved split (`½` claim invariant `+ ¼` the apply thread,
+  `claimHalf` `+ ¼` the floor in `srvAppliedBody(M)`), only the starts hold `½` (`γcl` split after `loadLeaseClaim`,
+  before the applied invariant exists). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect (pg35, found by the cone build):** the snapshot install calls `loadLeaseClaim` too
+  (`SnapApplyWalk.lean:745`, `applySnapshot_walk`, its premise `dghostVar E.γcl (½) cw` at `:276` and its post's `½` at
+  `:361`), after the applied invariant exists: the apply thread holds `¼` (`claimHalf`), and the floor's `¼` is
+  inside `srvAppliedInvM`, at the old claim `cw`. The walk cannot take the floor's `¼` out across the call (the
+  invariant must hold it at every step), and `loadLeaseClaim`'s `Store` moves `γcl` from `cw` to the image's claim,
+  so every share, the floor's included, must move in the same atomic step. First error: `SnapApplyPost.lean:316`
+  (the walk's `½` given back as the thread's `¼`); everything above it in the cone (`applySnapshot`,
+  `ApplyAllSnap`, the apply loop, `Results`) not checked.
+- **Evidence:** `tmp/pg35-c1.log` (VM, 107 leaves of `etc/importers.py --git 3e661bd733 --leaves`, with the temporary
+  `sorry` at `lessor__Promote.lean:895`): one error, `SnapApplyPost.lean:316:6`. The claim's monotonicity at the
+  install is proved already (`SnapApplyWalk.lean:813`, `hcw : cw ≤ srvClaimM γr A'`, `kvClaim_mono_prefix`), which
+  is what `appliedFloor_raise` needs.
+- **Proposed change (for E; not applied):**
+  - (A, recommended) a second triple for the install, `EtcdServer.loadLeaseClaim.specF` (a new spec, its `Link`
+    entry beside `loadLeaseClaim.spec`'s; the start's text unchanged): pre the thread's `¼` at `c`,
+    `srvAppliedInvM s E γr` and `⌜uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝` (with `γcl = E.γcl`), post the `¼` at
+    `srvClaimM γr A₀`; proved as `ApplyLeasePrimary`'s store is, by `srvClaimLatest_wp_storeF` (both invariants
+    opened at the `Store`, `appliedFloor_raise`). `applySnapshot_walk`'s premise and post at `¼`
+    (`SnapApplyWalk.lean:276, 361`), `SnapApplyPost`'s at `¼`. The walk holds `srvAppliedInvM` through `isServerM`.
+  - (B) one triple with the share as a parameter (`q = ½` alone, or `q = ¼` with the applied invariant): one spec,
+    a disjunctive premise; more case analysis in both callers.
+  - (C) the floor's share optional in the body (`∃ c, ¼ γcl c ∨ a parked token`), the walk parking it: a body
+    change, and the reader then reads nothing during an install.
+- **Also found (not text changes):** the mode-off conf-change macro `cc_kv_applied` (`EtcdServer__apply.lean`, the
+  only mode-off caller of `applied_predeposit`) was never invoked (dead since no-mode N3); dropped, so the mode-off
+  twin of `srvRestM_floor` (pg34's plan) is not needed.
+- **Status:** stopped (pg35) at the cone build; the WIP branch red at `SnapApplyPost.lean:316`. Applied (pg36).
+- **Decision (coordinator-E, #84 7600953369): option (B).** One `loadLeaseClaim.spec`, with a case parameter as its
+  first binder, `inst : Option (apply.AEnv GF)`; no second triple. At `none` (the starts, `NewServer`/`NewServerR`):
+  exactly the former pre and post (`½` of `γcl`). At `some E` (the snapshot install, `SnapApplyWalk.lean`): pre
+  `⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗ dghostVar γcl (¼) c ∗ srvAppliedInvM s E γr`, post the `¼` at
+  `srvClaimM γr A₀`; proved by `srvClaimLatest_wp_storeF` (`appliedFloor_raise`), the walk passing `hcw` (moved
+  before the call) and the server's applied invariant (`isServerM`'s `srvAtomicsM`). `applySnapshot_walk`'s premise
+  and post and `SnapApplyPost`'s premise at `¼` (pg36).
+
+## 2026-12-11 pg36 (S7b): `LeaseClaimCurrent.spec`'s T3′ text applied
+
+- **Spec:** `EtcdServer.LeaseClaimCurrent.spec` (`Spec/.../EtcdServer__LeaseClaimCurrent.lean`), T3′ as approved
+  (coordinator-E, #84 7599833134; entries "2026-12-11 pg31", "2026-12-11 pg32"): new binders `E γr Ps` and the
+  premise `γcl = E.γcl`; pre `srvAppliedInvM s E γr ∗ [∗list] P ∈ Ps, appliedPrefixLb γr P` (the reader opens both
+  invariants at the `Load`: `srvN` and `srvLeasePrimaryN` are disjoint); post `⌜b = true → claim ≠ W64 0 → ∀ P ∈ Ps,
+  uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Form, for E's review:** the pre and the post are not split on `h`: at `h = some cl` (the apply thread's call,
+  `srv_lpOk`) the caller passes `Ps = []` and the applied invariant `srvLpCtx` already gives it (`∃ γr,
+  srvAppliedInvM s E γr`), and the post holds there too (the floor bounds the latest claim whatever the caller's
+  share); at `h = none` (`confirmLeaseClaim`) it is the approved text exactly. A `match h` would add case analysis
+  at both callers for no strength. If E wants it only at `h = none`, the change is local to the spec and its two
+  callers.
+- **Proof:** `srvClaimLatest_wp_loadF` (`LeasePrimaryOps.lean`: both invariants opened at the `Load`, the floor's `¼`
+  agreeing with the claim invariant's `½`, `claimFloor_mono` to the authority's index, `claimFloor_applieds`).
+  `confirmLeaseClaim` passes `Ps = []` for now (its `stampOkK` and `leaseFreshRead`'s registration are next).
+- **Status:** applied (pg36), green (the cone of the change, VM, `tmp/pg36-c4.log`).
+- **Decision:** approved as T3′ (#84 7599833134); the `h`-uniform form pending E's look.
+
+## 2026-12-11 pg37 (S7b): storing the confirmation's stamp needs three texts beyond the approved (stopped)
+
+- **Spec:** S7b's approved texts (coordinator-E, #84 7597332174; design `notes/lease-promise-ghost-s78.md` §1.1 (d),
+  §1.2): `confPtrOk γk`/`srvLeaseConfInv γk s` store `stampOkK γk c.claim' τc` (with `lease.xAnchorAt c.at' τc`),
+  `confirmLeaseClaim` establishes it from `LeaseClaimCurrent` at the registration's prefixes; `leaseFreshRead.spec`'s
+  post the registration. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect (three texts the approved ones do not give; no Lean edited):**
+  1. **The ripple is wider than the approved list** (§1.1 (d) lists `srvReadFieldsAtM`, `start`, `LeasePrimaryOps`,
+     `confirmLeaseClaim`, `leasePromote.spec`'s pre). `srvLeaseConfInv s` (45 occurrences) is also in five spec texts:
+     `EtcdServer.kickLeasePrimary.spec`'s pre (no KV names in scope: a new binder `γk`), `EtcdServer.applyAll.spec`'s
+     pre (`srvLeaseConfInv C.s`), and, through `srvGoResLp s E` (`InvGoAttach.lean:171`; `apply.AEnv` names no
+     `KVNames`, so it becomes `srvGoResLp s γk E`), `EtcdServer.apply.specAt`, `EtcdServer.applyEntries.specBatchAt`
+     and `EtcdServer.applyEntryNormal.spec` (pre and post: the argument `ρ.kv`, an existing binder). Defs beside them:
+     `srvRunFieldsAt` (`γr.kv`), `srvReadFieldsAt(M)` (`γr.kv`), `srvLeaseFacts` (its own `γk`), `ModeSpecs.lean`,
+     `LrLend.lean`. The names agree: the apply side's lessor is at `ρ.kv` (`srvLpFix s ρ.kv E`), the reader's at
+     `γr.kv`, and `start` has `ρ.kv = γr.kv` (`EtcdServer__start.lean:490, 627`); `run`/`applyAll` hold both. pg28 found
+     this ripple and held it; no decision recorded it.
+  2. **`claim = 0`**: `LeaseClaimCurrent.spec`'s T3′ post is `b = true → claim ≠ W64 0 → ∀ P ∈ Ps, kvClaim P ≤
+     claim`; `confirmLeaseClaim.spec` takes any `claim`, and its proof reaches the `Swap` at `claim = 0` (when
+     `LeaseClaimCurrent(0)` answers `true` and `leaseClaimMine.Load() == 0`; nothing excludes a stored claim numbered
+     `0`), where `stampOkK γk 0 τc` (every listed claim `≤ 0`) has no source. The premise is vestigial: `LeaseClaimCurrent.wp_proof`'s nil arm answers `false` (`claimPtrAt`: nil iff
+     the claim is `0`), and its other arm does not use it (`intro hb _`): `b = true` means `claim` is the loaded claim,
+     which the floor bounds.
+  3. **`lease.xAnchorAt` is not defined** (it is in both approved posts, `confPtrOk`'s and `leaseFreshRead`'s); the brief
+     of pg37 asks only for the stamp.
+- **Evidence:** pg37's read of `InvLeasePrimary.lean`, `InvGoAttach.lean:171`, `LrLend.lean`, the five specs,
+  `EtcdServer__LeaseClaimCurrent.lean` (spec and proof), `EtcdServer__confirmLeaseClaim.lean`, `grep xAnchorAt`.
+- **Proposed change (for E):**
+  1. Approve the ripple as parameter-only: `srvLeaseConfInv γk s`, `srvGoResLp s γk E`; the three apply specs pass
+     `ρ.kv`, `applyAll.spec` `C.ρ.kv`; `kickLeasePrimary.spec` gains `∀ γk` (or, instead, the wake-up channel split
+     into `srvLeaseKickInv s`, which `kickLeasePrimary.spec` takes and `srvLeaseConfInv γk s` includes: no binder, one
+     name changed).
+  2. Drop `claim ≠ W64 0 →` from `LeaseClaimCurrent.spec`'s post (a stronger post, same proof; its two callers pass
+     `Ps = []` today). Alternative: `confPtrOk`'s conjunct guarded `c.claim' ≠ 0 →`.
+  3. Store `∃ τc, stampOkK γk c.claim' τc` only at S7b and leave `xAnchorAt` (its definition and both posts' conjunct)
+     to S8 with its consumer; or define it now from `time.Now.atomicSpec`'s reading as `Lease.refresh`'s `leaseAnchor`.
+- **The rest, planned (no text beyond the approved):** `leaseFreshRead` registers after `time.Now` returns (the
+  reading's `realTimeLb τ'` by `Clock.readAU_reading`) and before the read: the same ghost result as inside the update;
+  `realTimeLbK γr.kv τ'` by a new `leasetiming.clockTieX_raiseH` (the `HeapGS` form of `clockTieInv_raise`, as
+  `clockTieXc_allocH`) from `kvInv`'s guarded `clockTieX`; `register_mint` at `inv promoN (promoInvK γr.kv γr.raft)`
+  (`srvKVInvs`'s `kvInv γr.raft γr.kv`); a list-choice lemma (`∀ c ∈ S, ∃ P` to `Ps` with `S = Ps.map kvClaim`); the
+  read at `appliedPrefixLb_of_reads`' index (its `hsm` from `srvRLogLb`'s `srvIdxOkW`: the last entry's index is a
+  `w64`); the callee `=_root_.Perennial.EtcdGrove.time.Now.wp_atomic` in `etc/link-lean-first-server.txt` (Link text,
+  no hypothesis).
+- **Status:** stopped (pg37) before any Lean edit; rulings 2 and 4 applied (pg38), 1 and 3 held (pg38's entry).
+- **Decision:** coordinator-E, #84 7601674157: (1) thread `srvLeaseConfInv γk` through the five specs as
+  parameter-only changes, no premise, `ρ.kv = γr.kv` proved at `start`: `kickLeasePrimary.spec` a binder `γk`,
+  `applyAll.spec` `C.ρ.kv`, `apply.specAt`/`applyEntries.specBatchAt`/`applyEntryNormal.spec` through `srvGoResLp s
+  γk E`; (2) drop `claim ≠ 0` from `LeaseClaimCurrent`'s post (`b = true → ∀ P ∈ Ps, kvClaim P ≤ claim`); (3) store
+  `∃ τc, stampOkK γk c.claim' τc` alone in `confPtrOk`; `lease.xAnchorAt` is defined and added at S8: **S8's text
+  includes it** (both `confPtrOk`'s conjunct and `leaseFreshRead.spec`'s post gain `lease.xAnchorAt c.at' τc` /
+  `lease.xAnchorAt t τc` there); (4) also approved: `leaseFreshRead` registers right after `time.Now` returns, before
+  the read; the read at `appliedPrefixLb_of_reads`' index; the callee `=_root_.Perennial.EtcdGrove.time.Now.wp_atomic`
+  in `etc/link-lean-first-server.txt` (Link regenerated); the new lemmas `clockTieX_raiseH` and the `∀ c ∈ S, ∃ P` →
+  `Ps` lemma.
+
+## 2026-12-11 pg38 (S7b): `start`'s confirmation has no stamp (`confPtrOk`'s conjunct held)
+
+- **Spec:** `confPtrOk γk`'s conjunct `⌜γk.lm = .revocable⌝ -∗ ∃ τc, stampOkK γk c.claim' τc` (ruling 3 of pg37's
+  entry, design `notes/lease-promise-ghost-s78.md` §1.1 (d)), at `srvLeaseConfInv γk s`, reached by the 4 axioms of
+  `isServerReadM`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect:** `start` stores the first confirmation, `&leaseConfirmation{done: make(chan struct{})}`
+  (`EtcdServer__start.lean:300-330`): its `claim` is `0`. `stampOkK γk 0 τc` needs a registration `(τc, S)` with
+  every listed claim `≤ 0`, and a registration lists the records' whole domain at its time (`register_mint`, `promoInvK`):
+  on a restart (the promotion records are the cluster's, kept across boots) the records of earlier claims `> 0` are
+  listed, so no registration `start` can make is a stamp of `0`, and none older is in `start`'s hands. The design's
+  §1.1 (d) lists `start` as a parameter ripple only. (The swap in `confirmLeaseClaim` at `claim = 0` is fine since
+  ruling 2: `LeaseClaimCurrent(0)` true bounds every registered prefix's claim by `0`.)
+- **Evidence:** pg38's read of `EtcdServer__start.lean:300-330`, `LeaseTimeInv.lean` (`promoInvK`, `stampOkK`),
+  `LeaseTimeGhost.lean` (`register_mint`).
+- **Proposed change (for E):** (A) guard the conjunct by the claim: `⌜γk.lm = .revocable⌝ -∗ ⌜c.claim' ≠ 0⌝ -∗ ∃ τc,
+  stampOkK γk c.claim' τc` (pg37's alternative to its item 2; S8's consumer acks a confirmation of the own claim, which
+  is not `0` once promoted, `claimMineTie`); or (B) the start's confirmation stamped from a registration the KV
+  invariant's allocation makes, `(0, [])`, kept in `kvInv` (a new conjunct of `leaseTimeInvK`, ledger-level, reached by
+  its 24 axioms): more text for no consumer. (A) recommended.
+- **Applied in pg38 (no text beyond the approved):** ruling 2 (`LeaseClaimCurrent.spec`'s post, its proof's `intro`);
+  `leaseFreshRead.spec`'s post (the registration, without `xAnchorAt`, ruling 3), its `∀ c ∈ S, ∃ P, …` under `□`
+  (persistent, as `register_mint`'s, so that it can be used per claim); its proof by `time.Now.atomicSpec`
+  (`readAU_reading`), `leaseFreshRead_register` (in the proof file: the guarded mirror from `kvInv`'s
+  `leaseTimeInvK`, `leasetiming.clockTieX_raiseH`, `register_mint`, `appliedPrefixLb_of_regs`), the read at that index;
+  `AppliedPrefix.lean`: `srvIdxOkW_fits`, `appliedPrefix_regs_choose`, `appliedPrefixLb_of_regs`,
+  `appliedPrefix_choose` (the approved list lemma), `regs_claims_le`; the callee in
+  `etc/link-lean-first-server.txt`, the `Link` regenerated; `confirmLeaseClaim` asks `LeaseClaimCurrent` at the
+  registration's prefixes and derives `⌜γk.lm = .revocable⌝ -∗ ∃ τc, stampOkK γr.kv claim τc` on `true`, not stored.
+- **Held (with the conjunct, one rebuild of `InvLeasePrimary`'s cone, ~3000 modules):** ruling 1's threading and
+  ruling 3's conjunct, until E rules on the defect.
+- **Status:** stopped (pg38) at the conjunct.
+- **Decision:** coordinator-E, #84 7602090655: APPROVED (A): `confPtrOk`'s conjunct is guarded by the claim,
+  `⌜c.claim' ≠ 0⌝ → ∃ τc, stampOkK γk c.claim' τc` (pg39 reads it as added to the proposal's `⌜γk.lm = .revocable⌝ -∗`
+  guard, which the ruling's text does not repeat: the stamp is only derivable under it); the `□` on `leaseFreshRead.spec`'s registration (`∀ c ∈ S, ∃ P, …`) is fine.
+
+
+## 2026-12-11 pg39 (S7b): ruling 1's threading reaches `leasePromote.spec` (stopped)
+
+- **Spec:** `EtcdServer.leasePromote.spec`'s premise `srvLeaseConfInv s` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  EtcdServer__leasePromote.lean:49`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect:** ruling 1 (pg37's entry, #84 7601674157) threads `srvLeaseConfInv γk s` through five specs; a sixth names
+  it: `leasePromote.spec` takes `srvLeaseConfInv s` to pass to `kickLeasePrimary` (its proof's `hK`), whose spec
+  gets the binder `γk` by ruling 1. So `leasePromote.spec`'s premise must name `γk` too, a text the approved list does
+  not include. (Its other users are defs or proofs: `ReadOn`, `InvRead`, `InvRunRes`, `InvGoAttach`'s `srvGoResLp`,
+  `InvApplier`'s `srvLeaseFacts`, `LrLend`, `ModeSpecs`, `LeasePrimaryOps`, `run`, `start`, `leasePrimaryLoop`,
+  `ApplyLeasePrimary`.) No import cycle: `LeaseTimeInv`'s closure does not contain `InvLeasePrimary`.
+- **Evidence:** pg39's grep of `srvLeaseConfInv` over `Spec/` (three specs: `kickLeasePrimary`, `applyAll`,
+  `leasePromote`), `EtcdServer__leasePromote.lean` (proof) `hK : EtcdServer.kickLeasePrimary.spec`.
+- **Proposed change (for E):** (A) `leasePromote.spec`'s premise `srvLeaseConfInv γk s`, at the spec's existing
+  binder `γk` (that of `lessorOk γk lg on l`, the server's KV names at its caller `leasePrimaryLoop`): parameter-only,
+  no new binder; or (B) split the wake-up channel out of `srvLeaseConfInv` (`srvLeaseKickInv s`, no `γk`), named by
+  `kickLeasePrimary.spec` and `leasePromote.spec` instead (both texts change, ruling 1's `kickLeasePrimary` binder
+  dropped). (A) recommended (smaller, the binder is already there).
+- **Status:** stopped (pg39) before any Lean edit of step 4 (the threading, the guarded conjunct, `confirmLeaseClaim`
+  storing `Hstamp`); applied in pg40.
+- **Decision:** coordinator-E, #84 7602306279: both OK: (A) `leasePromote.spec`'s premise `srvLeaseConfInv γk s` at its
+  existing binder (the `γk` of `lessorOk`), parameter-only, no premise; and `confPtrOk`'s conjunct is
+  `⌜γk.lm = .revocable⌝ -∗ ⌜c.claim' ≠ 0⌝ → ∃ τc, stampOkK γk c.claim' τc` (pg39's reading of pg38's ruling confirmed),
+  `confirmLeaseClaim` storing its `Hstamp`, `start` establishing it at claim `0` (vacuous). Ruling 1's six specs:
+  `kickLeasePrimary.spec` (binder `γk`), `applyAll.spec(Batch)` (`srvLeaseConfInv ρ.kv s`: the ruling's "`C.ρ.kv`" is
+  pg37's name for it, which was `run`'s local `applyAll` lemma over `C : ApplyCtx`; that lemma takes `C.ρ.kv`),
+  `apply.specAt`/`applyEntries.specBatchAt`/`applyEntryNormal.spec` (`srvGoResLp s ρ.kv E`), `leasePromote.spec`.
+
+## 2026-12-11 pg41 (S7c): `Promote.spec`'s reading check; `lessorOk`'s triple needs `reachedBy` where no caller has a clock (stopped)
+
+- **Spec:** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean:74`) and `lessorOk`'s
+  `Promote` triple (`InvApplier.lean:802`, defs; through `lessorOk`, in `leasePromote.spec`'s and the server's field
+  predicates). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Implements** the approved S7 text (coordinator-E, #84 7597332174: "`Promote.spec`'s `reachedBy X` pre and
+  `epochRec … ∗ X ≤ τs` post are fine"; design `notes/lease-promise-ghost-s78.md` §1.1 (e) and §1.2): binder
+  `(X : Rat)`; pre `… ∗ ([∗list] id ∈ L, □ lessorWp γl id n) ∗ lease.reachedBy X`; post `… ∗ leaseLiveList γl q L ∗
+  ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`; `lessorOk`'s triple "takes the same `reachedBy X` /
+  `epochRec` (pre and post)" (§1.2); `lease.reachedBy X := ∃ S _ hX, ∃ n : Nat, realTimeLb n ∗ ⌜X ≤ n⌝` (instance-free,
+  as `xAnchor`). Proof plan (checked against the proof, not edited): the first refresh's `Clock.readAU` with
+  `Q τ' _ := ⌜nX ≤ τ'⌝` (`realTimeLb_valid` at the reading's `ownRealTime τ'`, the semantics pinned by `HasExt`, r44),
+  so the first loop's start `sa` has `X ≤ sa.2`, kept in the loop invariant's started arm; `promote_finishQ` keeps
+  `lessorTimeMuP_finish`'s `epochStart` (`epochStart_rec`); `promote_finish0` at `(X, 0, sint.Z d)` keeps
+  `lessorTimeMuQ_finish0`'s `epochRec`.
+- **Defect (pg41, before any Lean edit):** `lessorOk`'s triple with an unconditional `lease.reachedBy X` cannot be met
+  by its caller `leasePromote` outside a revocable deployment. `reachedBy` quantifies the clock instances, so a proof
+  makes one only from a reading at instances it has, or from a mirror (`clockTieX`) that has them; `leasePromote`'s and
+  `lessorOk_of_lessorInv`'s sections take no clock instances (`EtcdServer__leasePromote.lean:28-32`,
+  `LessorOk.lean:62-67`), and the KV invariant carries the mirror only under `⌜γk.lm = .revocable⌝`
+  (`leaseTimeInvK`), while `leasePromote.spec` covers every mode (`srvLPEv` is `True` and the spender row guarded
+  outside it). No `X` is available there, not even `0`.
+- **Evidence:** pg41's read of `InvLessor.lean:1009` (`xAnchor`'s instance existential), `LessorOk.lean:80-115`,
+  `EtcdServer__leasePromote.lean`, `LeaseTimeInv.lean:588` (`leaseTimeInvK`), `LeaseTimeGhost.lean:528` (`srvLPEv`).
+- **Proposed change (for E):** (A, recommended) the reading check or a non-positive bound, in both texts:
+  `Promote.spec`'s pre `… ∗ (lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, `lessorOk`'s triple's pre `… ∗ (lease.reachedBy X ∨
+  ⌜X ≤ 0⌝)`; both posts as approved (`∃ τs ms D, lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`). Proof: in the right arm
+  `X ≤ 0 ≤ τs` (a reading's real time is a `Nat`; the empty map records `X` itself). `leasePromote` passes `X := τp`
+  (the spend's record, entry below) with the left arm in a revocable deployment, `X := 0` with the right arm otherwise.
+  (B) guard only `lessorOk`'s triple by `⌜γk.lm = .revocable⌝`: does not work, since `lessorOk_of_lessorInv` must still
+  give `Promote.spec`'s pre with no instance.
+- **Status:** stopped (pg41) before any Lean edit (the temporary `sorry` at `lessor__Promote.lean:895` not used).
+- **Decision:** (A), coordinator-E #84 7602833783 (ruling 1): `Promote.spec`'s and `lessorOk`'s triple's pre `(lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, the posts as approved; `leasePromote` passes `X := τp` with the left arm in revocable mode, `X := 0` otherwise. (pg42: applying it found the approved post unprovable for a non-empty map outside `xS3 ∧ ¬ leasesNoExpiry`: entry "2026-12-11 pg42 (S7c)" below.)
+
+## 2026-12-11 pg41 (S7c): `leasePromote.spec`'s record cannot be minted: `promoInvK`'s record asks one list that is a requested and a committed prefix (stopped)
+
+- **Spec:** `EtcdServer.leasePromote.spec`'s post (`Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  EtcdServer__leasePromote.lean:46`), through `kvInv_claimSpendRec` (`KVAuthModel.lean`, new) and `claimSpend`
+  (`LeaseTimeInv.lean:350`, defs, in `srvLPEv`); the record of `promoInvK` (`LeaseTimeInv.lean:77`, reached by the 24
+  axioms of `kvInv`) as T1″ (A) made it (coordinator-E #84 7599471811). Not a `TopLevelRobustness` statement, `Link`
+  hypothesis or axiom text.
+- **Implements** the approved S7 text (#84 7597332174; design §1.1 (c) "the spend and the record in one step, while the
+  promote token is held", §1.2): `leasePromote.spec`'s guarded post `(⌜γk.lm = .revocable⌝ -∗ spRow γk mid γa
+  (uint.nat index) ∗ uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ (τp τs : Rat) (ms D : Int), promoRecK γk
+  index τp γl ∗ lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝)`.
+- **Defect (pg41, before any Lean edit):** the record's body is `∃ P, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗
+  ⌜kvClaim γk P = c⌝`: one `P` that is a lower bound of the requested log (`γk.rlog = γ.raft.log`, `srvLogCore`'s
+  `Lf`, none of whose entries is a filler or an empty `ConfChangeV2`: `SrvRaftLog.lean:823`) and of the committed log
+  (`srvRLogLb γ P := isCommittedLogLb γ.raft.cl (srvLE γ P) ∗ …`, `SrvRaftLog.lean:397`), which holds raft's own entries,
+  every leader's empty first entry included (`LogEntry.isFiller`: data `[]`, type `0`, `NodeApiVocab.lean:50`). The two
+  logs agree only up to `srvEqv` (`opsOf` drops those entries): `srvReqLogLb_of_rlogLb` (`SrvRaftLog.lean:1528`) maps a
+  committed `A` to a different requested `L₀ = Lf.take k`. At the spend the apply thread has the committed
+  `srvRLogLb γ (A ++ [m])` (`HAm`, `EtcdServer__applyEntryNormal.lean`) and `kv_claimPfx_on`'s requested `Pc`; a committed
+  prefix through the claim in general holds a leader's empty entry (every term's leader appends one), so it is no
+  requested prefix, and no `P` exists. Not seen before: no record was minted until S7c (`register_mint` only reads them, and
+  `leaseFreshRead`'s post inherits the same one-`P` form).
+- **Also needed (a definition text):** `leasePromote` cannot name `kvInv`, so the record reaches it only through
+  `claimSpend`'s post (§1.1 (c) gives no text for it): proposed `spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option
+  GName) ∗ ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗ leasetiming.clockTieX
+  γk` (`claimSpend` is only in `srvLPEv`'s revocable arm, where `kvInv` has the mirror); `leasePromote` makes
+  `lease.reachedBy τp` of the last two (`reachedBy_of_lbK`, §1.1 (b), opening `clockTieInv`), and `k = index` from
+  `srvLPEv`'s `lastIsClaim`.
+- **Evidence:** pg41's read of `LeaseTimeInv.lean:77-91, 350-356`, `SrvRaftLog.lean:389-443, 816-828, 1528-1560`,
+  `KVAuthModel.lean:1329-1361, 1461-1468`, `EtcdServer__applyEntryNormal.lean:2180-2215`, `LeaseTimeGhost.lean:258-270`,
+  `Spec/…/EtcdServer__leaseFreshRead.lean:49-54`.
+- **Proposed change (for E):** (A, recommended) the record keeps both prefixes, tied by `srvEqv`:
+  - `promoInvK`'s record: `∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P ∗ ⌜srvEqv γs P Pr ∧
+    kvClaim γk P = c⌝`;
+  - `register_mint`'s post: `□ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P
+    ∗ ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝)`;
+  - `leaseFreshRead.spec`'s post: `… -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel, monoListLbOwn γr.kv.rlog Pr ∗
+    ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P`;
+  - `kv_claimPfx_on`'s post (a lemma) gains `⌜srvEqv γ (A ++ [m]) Pc⌝` (its proof has it); `kvInv_claimSpendRec` takes
+    `srvRLogLb γ (A ++ [m])`, `kvClaim γk (A ++ [m]) = kvClaim γk Pc` by `kvClaim_eqv` (`uint.Z γk.c0 ≤ uint.Z γ.ai0`,
+    `kvInv`'s); `claimSpend` as above. `confirmLeaseClaim` reads the committed `P` as now (`kvClaim_mono_prefix` over
+    the applied prefix); `Pr` is for S9's requested-log comparisons.
+  - (B) drop the requested-log bound: the record `∃ P, srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝`, `register_mint`'s and
+    `leaseFreshRead.spec`'s posts without `monoListLbOwn`. Smaller, but S9 then gets a requested prefix back only
+    through `srvReqLogLb_of_rlogLb`.
+  Rows: `promoInvK` is reached by the same 24 axioms of `kvInv` (premise side, its record weakened: one list is the
+  case `P = Pr`); fpwalk to confirm at landing. `leaseFreshRead.spec`, `leasePromote.spec`, `claimSpend`: 0 axioms.
+- **Status:** stopped (pg41) before any Lean edit; S7c waits for both pg41 decisions.
+- **Decision:** (A), coordinator-E #84 7602833783 (ruling 2): both lists tied by `srvEqv` in `promoInvK`'s record, `register_mint`'s post, `leaseFreshRead.spec`'s post, `claimSpend`'s post, `kv_claimPfx_on` (+ `⌜srvEqv γ (A ++ [m]) Pc⌝`) and the new `kvInv_claimSpendRec`. E's check, `claimSpend`'s unguarded `clockTieX γk`: (pg42) spends happen only in revocable mode, so it stays unguarded. Evidence: `claimSpend` occurs only in `srvLPEv`'s revocable arm (`LeaseTimeGhost.lean:528-531`, `if γk.lm = .revocable then … claimSpend …`); its only producer `kvInv_claimSpend` takes `(hlm : γk.lm = .revocable)` (`KVAuthModel.lean:1353-1355`), called only in `applyEntryNormal`'s lease-primary arm under `by_cases hrev : γr.kv.lm = .revocable`, its positive branch (`EtcdServer__applyEntryNormal.lean:2199-2205`); its only consumer `leasePromote` unfolds it from `srvLPEv`'s revocable arm (`EtcdServer__leasePromote.lean:55`). In that mode `kvInv`'s `leaseTimeInvK` has the mirror (`⌜γk.lm = .revocable⌝ -∗ clockTieX γk`), which `kvInv_claimSpendRec` (taking `hlm`) discharges.
+
+## 2026-12-11 pg42 (S7c): `Promote.spec`'s approved post `∃ τs ms D, epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝` is unprovable for a non-empty map outside `xS3 ∧ ¬ leasesNoExpiry` (stopped)
+
+- **Spec:** `lease.lessor.Promote.spec`'s post (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean:74`), and
+  through it `lessorOk`'s `Promote` triple (`InvApplier.lean:802`) and `EtcdServer.leasePromote.spec`'s guarded post
+  (`Spec/…/EtcdServer__leasePromote.lean:46`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Implements** the approved S7 post (#84 7597332174, design `notes/lease-promise-ghost-s78.md` §1.2): `… ∗ ∃ (τs :
+  Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`, with ruling 1 of #84 7602833783 (the pre `(lease.reachedBy
+  X ∨ ⌜X ≤ 0⌝)`), the proof "via `promote_finish0` at `(X,0,d)`".
+- **Defect (pg42, before any Lean edit):** `Promote` records its epoch's start only in two cases. Over an empty map,
+  `promote_finish0` (`lessorTimeMuQ_finish0`, `LessorTimeTie.lean:2459`) records any start, unconditionally: there
+  `(X, 0, sint.Z d)` works. Over a non-empty map the start is recorded by `lessorTimeMuP_finish` (`LessorTimeTie.lean:
+  2124-2128`, through `promote_finishQ`, `lessor__Promote.lean:148`), whose post is `(⌜C⌝ ∗ epochStart γl ε τs ms D) ∨
+  ⌜¬ C⌝` at `C := xS3 ∧ ¬ leasesNoExpiry`. In the `¬ C` case nothing is recorded, and cannot be: putting `ε ↦ (τs, ms, D)`
+  into the time invariant's `Es` takes, for every lease's history, its segment of `ε` growing and floored at the start
+  (`xhists_startP`'s `hφ`, `LessorTimeAppend.lean:633-635`, `epochMonoS`, `epochFloor`), which `promoteFacts ε C τs D`
+  gives only under `C` (`LessorTimeTie.lean:2081`): outside S3 the refreshes' readings need not be monotone. Neither
+  conjunct of `C` is provable in the lessor proof (`xS3` quantifies the clock semantics, `InvLessor.lean:1218`;
+  `leasesNoExpiry` is a trusted `opaque`, `LessorTime.lean:76`). So the approved unconditional `epochRec` is false of
+  the proof's ghost state for a promotion with leases outside `C`, whatever `X`. Not seen at S7's design: the design's
+  proof sentence names only the empty map's `promote_finish0`.
+- **Evidence:** pg42's read of `LessorTimeTie.lean:2081-2200, 2459-2462`, `LessorTimeAppend.lean:633-641`,
+  `lessor__Promote.lean:146-171, 518-534, 944-947`.
+- **Proposed change (for E):** (A, recommended) the post's record under the class: `Promote.spec`'s and `lessorOk`'s
+  posts `… ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝)` (pre
+  as ruled); `leasePromote.spec`'s guarded post `(⌜γk.lm = .revocable⌝ -∗ spRow γk mid γa (uint.nat index) ∗ uint.nat
+  index ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ τp : Rat, promoRecK γk index τp γl ∗ (⌜xS3 ∧ ¬
+  leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝))`. Proof:
+  the empty map's case gives the record under any premise; the non-empty map's `promote_finishQ` returns `lessorTimeMuP_
+  finish`'s disjunction, `epochStart_rec` in the left arm, the right arm refuting the premise; the started arm keeps
+  `X ≤ sa.2` from the first reading. Polarity: the posts claim less than approved (the record only under the class the
+  lessor's floor facts are proved in); whether S9's consumer of the record can take the class as a premise is to check
+  at S9 (not checked by pg42). (B) a disjunction `(∃ τs ms D, epochRec … ∗ ⌜X ≤ τs⌝) ∨ ⌜¬ (xS3 ∧ ¬ leasesNoExpiry)⌝`: the same
+  content, a less convenient elimination.
+- **Status:** stopped (pg42) before any Lean edit of the Promote part (the temporary `sorry` at `lessor__Promote.lean:895`
+  not used).
+- **Decision:** (A), coordinator-E #84 7603320159: the epoch record under `⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗` in the posts of `Promote.spec`, `lessorOk` and `leasePromote.spec`, `promoRecK` outside the guard. E asks for the list of the places where a consumer needs `¬ leasesNoExpiry` from the case split, for the statement's packet (pg43 onward: "¬leasesNoExpiry consumers" in `notes/lease-stage-b.md`).
+
+## 2026-12-11 pg45 (S8a): `lease.xAnchorAt` has no approved definition text (stopped)
+
+- **Spec:** S8a, pg37's ruling 3 (coordinator-E #84 7601674157): `lease.xAnchorAt` is defined and added at S8, to
+  `confPtrOk γk`'s conjunct (`… → ∃ τc, stampOkK γk c.claim' τc ∗ lease.xAnchorAt c.at' τc`) and to
+  `EtcdServer.leaseFreshRead.spec`'s post (`monoListIdxOwn γr.kv.lt.rg i (τc, S) ∗ lease.xAnchorAt t τc ∗ …`), the
+  placements approved in #84 7597332174 (design `notes/lease-promise-ghost-s78.md` §1.1 (d), §1.2). `confPtrOk` is
+  reached by the 4 axioms of `isServerReadM` (premise side); `leaseFreshRead.spec` by none. Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect:** the placements are approved as exact, the definition only as prose (§1.1 (d): "the confirmation's `at` is
+  a reading of this boot at real time `τ` (`xAnchor (mono of t, τ)` with `t`'s monotonic field, as `leaseAnchor`'s)").
+  Turning it into Lean needs four choices the prose does not make: (1) `xAnchor` takes `(mono, n) : w64 × Nat`, the
+  posts' `τc` is a `Rat` (`register_mint`'s), so the cast `τc = (n : Rat)`; (2) "mono of `t`" is `t.ext' + startNano`
+  only when `t.hasMono` (`time.Now.atomicSpec`'s `t.hasMono = true → t.ext' = mono - s`), so the `startNano` points-to
+  and that implication; (3) S8b's consumer (`waitLeaseAckWindow`: `time.Since(conf.at) <= delta`,
+  `lease_primary.go:235`) needs `conf.at`'s monotonic reading to exist and its arithmetic not to wrap, facts
+  `time.Now`'s post gives only at the reading (under `ClockStepSat ReadingCond`), so they must be stored: under `xS3`
+  (S8b's posts are conditional on it); (4) the home: `InvLessor.lean` after `xS3` (lease package, namespace `lease`,
+  beside `xAnchor`, `reachedBy`).
+- **Evidence:** pg45's read of `InvLessor.lean` (`xAnchor` :1009, `xS3` :1233, `leaseAnchor`), `Spec/time/NowAtomic.lean`,
+  `EtcdServer__leaseFreshRead.lean` (proof: the reading's `Clock.bootReading (mono, τ')`, `realTimeLb τ'` and `s0` are
+  in hand at `:109-111`, the `hasMono` facts dropped there), `LeaseRealTime.lean`'s `realExpiry` (the same
+  `hasMono`/`startNano` reading of a `Time`), `InvLeasePrimary.lean:170` (`confPtrOk`).
+- **Proposed change (for E):** (A, recommended) in `InvLessor.lean`, after `xS3`:
+  ```lean
+  /-- (#90 pg45, S8a; pg37 ruling 3) **The time `t` is a reading of this boot at real time `τ`** (persistent;
+  instance-free, as `xAnchor`): `time.Now`'s result for a reading `mono` at real time `n = τ`, with `startNano` `s`:
+  its monotonic field, when it has one, is `mono − s`; in S3 (`xS3`) it has one and `mono` is in `(0, 2^62)`. -/
+  def xAnchorAt (t : _root_.Perennial.time.Time) (τ : Rat) : IProp GF :=
+    iprop(∃ (mono s : w64) (n : Nat), ⌜τ = (n : Rat)⌝ ∗ xAnchor (mono, n) ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+      ⌜(t.hasMono = true → t.ext' = mono - s) ∧
+        (xS3 → t.hasMono = true ∧ 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62)⌝)
+  ```
+  with its `Persistent` instance; the two posts as approved. Producer: `leaseFreshRead`'s proof keeps `time.Now`'s
+  `hasMono` facts and `s0`, `xAnchor (mono, τ')` from the reading's `bootReading`/`realTimeLb` (packing the instances),
+  the `xS3` clause from the post's `ClockStepSat ReadingCond →` conjunct (its `wallMonoWindow` and `mono ≠ 0` give
+  `hasMono`) at the program's semantics; `confirmLeaseClaim` stores it with the stamp (`c.at' = t`, `lease_primary.go:
+  213`); `start`'s claim-`0` confirmation vacuous. Polarity: both posts claim more (ghost facts of the reading Go made);
+  `confPtrOk` holds more, so the 4 axioms rely on more, true of Go. (B) without the `xS3` clause (the prose read
+  literally): S8b would then need a text of its own to get `conf.at`'s monotonic reading. (C) `τ : Nat` in the
+  definition and `xAnchorAt t τc` only through a cast at the use sites: changes the approved placements' text.
+- **Status:** stopped (pg45) before any Lean edit of S8a.
+- **Decision:** (A) approved (coordinator-E #84 7604177046): `lease.xAnchorAt` exactly as written, in `InvLessor.lean` after `xS3`, with a `Persistent` instance; fpwalk at landing for the 4 `isServerReadM` axioms. Applied pg46.
+
+## 2026-12-11 pg46 (S8b): the renewal mint's texts need four exact choices the approved fragments do not make (stopped)
+
+- **Spec:** S8b, design `notes/lease-promise-ghost-s78.md` §2.3, approved as texts in #84 7597332174 ("the renewal
+  mint's texts, conditional on xS3 and revocable mode"): `lease.lessor.Renew.spec`, `EtcdServer.waitLeaseAckWindow.spec`,
+  `EtcdServer.leaseRenewAsPrimary.spec` (and their callers `LeaseRenew`, `LeaseHandler`). None is reached by an axiom
+  (§2.5's rows: fpwalk 0); not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect:** the approved texts are fragments that do not elaborate as written: (1) `realTimeLbX oτ0` ("the
+  instance-free optional bound, as `reachedBy`") has no definition text; (2) `Renew`'s post names `□ lessorW γl ids ε`,
+  but the lease package has no `lessorW` (its live-set witness is `lessorWv γl k ids ε`, `InvLessor.lean:982`, with the
+  window index `k`); (3) `promiseUntilK` takes `τ0 : Rat` and `oτ0 : Option Nat`, so the cast `(τ0 : Rat)` at each use;
+  (4) `waitLeaseAckWindow`'s post names `E.γkv.lm` and `γk`, neither bound by the spec (its binders are `s E γr … claim
+  au`; the KV names are `γr.kv`, as `leaseFreshRead.spec`'s), and `leaseRenewAsPrimary`'s `γk` likewise.
+- **Evidence:** pg46's read of `Spec/…/lease/lessor__Renew.lean`, `Spec/…/etcdserver/EtcdServer__waitLeaseAckWindow.lean`,
+  `…/EtcdServer__leaseRenewAsPrimary.lean`, `InvLessor.lean` (`renewTok` :948, `lessorWv` :982, `reachedBy`),
+  `LeaseTimeInv.lean:41` (`promiseUntilK (τ0 : Rat) (t : w64)`), `LeaseTimeGhost.lean:89` (`validUntilUnderK`).
+- **Proposed change (for E):** (A, recommended)
+  - in `InvLessor.lean`, after `reachedBy` (with a `Persistent` instance, by cases):
+    ```lean
+    /-- (#90 pg46, S8b) **An optional real-time bound** (persistent; instance-free, through `reachedBy`): none, or
+    real time has reached `τ0` (a client's send time, `Renew`'s and its callers' `oτ0`). -/
+    def realTimeLbX (oτ0 : Option Nat) : IProp GF :=
+      match oτ0 with
+      | none => iprop(True)
+      | some τ0 => reachedBy ((τ0 : Nat) : Rat)
+    ```
+  - `lease.lessor.Renew.spec`: binders `(oτ0 : Option Nat) (c : Nat)` after `id`; pre `… ∗ ⌜threadBound GF ≤ 2 ^ 30 -
+    1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c }}`; the nil arm
+    ```lean
+      (⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
+          renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨ …
+    ```
+    (`lessorWv` in place of `lessorW`, its window `k` existential; it is persistent, so no `□`.) Note:
+    `promiseUntilK` is the server's (`LeaseTimeInv.lean`), which the lease package does not import; the lease-side
+    text needs its body inlined, `(τ0 : Rat) + ((sint.Z ttl * 1000000000 : Int) : Rat) / (1 + Clock.rho)`, or
+    `promiseUntilK` moved down to the lease package (name and statement unchanged): **choice for E**, recommended the
+    move.
+  - `EtcdServer.waitLeaseAckWindow.spec`: binder `(oτ0 : Option Nat)` after `claim`; pre `… ∗ leaseCtx w ctx cd ∗
+    lease.realTimeLbX oτ0 }}`; post
+    ```lean
+      {{ (err : GoInterface), RET #err; leaseCtx w ctx cd ∗
+          (⌜err = GoInterface.nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ τc : Rat,
+            stampOkK γr.kv claim τc ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜(τ0 : Rat) ≤ τc + (γr.kv.lt.D : Rat) / (1 + Clock.rho)⌝)) }}
+    ```
+  - `EtcdServer.leaseRenewAsPrimary.spec`: binder `(oτ0 : Option Nat)` after `id`; pre `… ∗ srvReadReader s γr ∗
+    lease.realTimeLbX oτ0 }}`; the nil arm
+    ```lean
+      (⌜err = GoInterface.nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+          ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨ …
+    ```
+    (`validUntilUnderK` is in `LeaseTimeGhost.lean`, a defs module: the spec imports it.)
+  Polarity: each pre asks more (an optional bound), each post claims more (ghost facts, conditional on `xS3` and the
+  revocable mode); no axiom reaches them. (B) `realTimeLbX` as `∀ τ0, ⌜oτ0 = some τ0⌝ -∗ reachedBy τ0` (the same
+  meaning; its persistence needs a lemma rather than `infer_instance`).
+- **Status:** stopped (pg46) before any Lean edit of S8b. S8a (`xAnchorAt`, the two placements) is done.
+- **Decision:** (A) approved, all four texts (coordinator-E #84 7604536531): (1) `realTimeLbX` as defined; (2)
+  `lessorWv γl k ids ε` with `k` existential; (3) the `(τ0 : Rat)` cast, and `promiseUntilK` **moved** into the lease
+  package with the same text; (4) `γr.kv` in `waitLeaseAckWindow`/`leaseRenewAsPrimary`. Recorded pg47.
+
+## 2026-12-11 pg47 (S8a): the `validUntilK` swap -- some promise of `id` is `X` is a claim-recording promise (`∃ c, validUntilUnderK γk id c X`)
+
+- **Spec:** `validUntilK` (`InvRequest.lean`), and through it `expiryEvK`, `depositAU` and `kvInv`'s body (the 24 axioms
+  of `kvInv`, premise side; dist: `validUntil Γ L g X := validUntilK Γ.kv L X`, `ClientLaws.lean`'s laws, hypotheses).
+  Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect:** `validUntilK γk id X` read `γk.lp`'s per-lease lists as `List Rat` mono-lists, which nothing allocates;
+  the promise ghost's lists (`promiseInvK`, S4-S7) are `List PEv` with each promise's claim and witness, so the
+  expiry evidence the commit builds (`expiryEvKP_of_commit`) was over a parallel `validUntilKP`, not `validUntilK`.
+- **Change (the design `notes/lease-promise-ghost-s78.md` §2.1, ledger 2026-12-08 "the expiry evidence is made in two
+  halves", approved #84 7597332174):**
+  ```lean
+  def validUntilK (γk : KVNames) (id : w64) (X : Rat) : IProp GF :=
+    iprop(∃ c : w64, validUntilUnderK γk id c X)
+  ```
+  `validUntilUnderK`, `promiseWitK`, `PEv` and `pevOk` move down to `InvRequest.lean` (names, statements unchanged;
+  CLAUDE.md "moved down"); `validUntilKP` and `expiryEvKP` are deleted; `expiryEvKP_of_commit` becomes
+  `expiryEvK_of_commit`, concluding `expiryEvK` (its hypotheses unchanged). `expiryEvK`'s text is unchanged; its meaning
+  moves. The `unfold` lists (`kvInv_congr`, `NewServerAlloc`, `LeaseReqOn`, `NodeRight`) gain the moved names.
+- **Polarity:** `kvInv`'s deposits are told `expiryEvK`, now "real time is past every promise of the claim-recording
+  ghost"; the axioms that take `kvInv` rely on that as before (premise side), and the ghost has no other promises to
+  miss. The client laws (hypotheses) state promises in the same vocabulary.
+- **Status:** applied pg47.
+- **Decision:** the 2026-12-08 entries' change, approved (#84 7597332174, the design's S8a row); applied.
+
+## 2026-12-11 pg50 (S8b): step 3's approved texts need a TTL fact nothing produces, 5e's `Wg` pin, and a clock read at `time.Since` (stopped)
+
+- **Spec:** S8b step 3 (design `notes/lease-promise-ghost-s78.md` §2.3; texts pg46 (A), approved #84 7604536531):
+  `EtcdServer.waitLeaseAckWindow.spec`, `EtcdServer.leaseRenewAsPrimary.spec`, and their callers `LeaseRenew`,
+  `LeaseHandler`. Fpwalk 0 (§2.5); not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect (found before any Lean edit of step 3):**
+  1. **`ttlK` has no producer.** `leaseRenewAsPrimary`'s nil arm (`∃ e, validUntilUnderK γr.kv id e (promiseUntilK
+     τ0 ttl)`) is minted by `promiseK_mint` from `promiseOkK γr.kv id ε (promiseUntilK τ0 ttl)` (`promiseOkK_renew`,
+     `LeaseTimeGhost.lean:586`), whose (F) needs `ttlK γr.kv id ttl` (`LeaseTimeInv.lean:119`: a committed prefix `P`
+     with `(id, tr) ∈ kvLeases γk P ∧ ttl = lease.grantTTL γk.lt.mt tr`). Nothing in the tree produces a `ttlK` (grep:
+     its only uses are `promiseOkK`, `promiseOkK_renew`, `promiseOkK_grant`). `Renew`'s approved post gives only
+     `x.t = sint.Z ttl` (the lessor's `l.ttl`), and the pins give `id ∈ (kvLeases γk P).ids` (`srvWp`, `srvWg`,
+     `srvW`), not the request TTL `tr` of `id`'s grant nor that the lessor's `l.ttl` is `grantTTL mt tr`. The design's
+     "`ttlK` from the prefix" (§2.3) does not hold: the prefix has `tr`, not the tie to `ttl`.
+  2. **`Wg` is trivial until 5e.** `Renew`'s mint's `lessorWv γl k [id] ε` has `k = 1` (`.promote`, `Wp`) or `k = 2`
+     (`.grant`, `Wg`) (pg48/pg49: the segment's first entry). The server pins `Wg` to `True` (`srvWPins`,
+     `InvApplier.lean:705`; pg23's ruling (a), "`Wg` trivial until S8"), so for a lease granted after its epoch began
+     (`k = 2`) there is no `eo` record and no prefix: no `promiseWitK`, no promise. The real pin (`srvWlg`, design §3
+     text 4) is S8c+5e's.
+  3. **`waitLeaseAckWindow` needs a real-time reading at `time.Since`.** Its post's `τ0 ≤ τc + D/(1+ρ)` comes from a
+     reading at real time `τ' ≥ τ0` (after the entry's `reachedBy τ0`) within `δ` of the confirmation's anchor
+     (`xAnchorAt c.at' τc`), by `Clock.readingDrift`. The proof calls Perennial's `time.wp_Since` (`time.Since.spec`),
+     whose post has only `machineClockLb mono`: no `Clock.bootReading (mono, τ')`, no `realTimeLb τ'`. The tree has
+     the atomic form for `time.Until` (`Spec/time/UntilAtomic.lean`, ledger r51) but not for `Since`.
+- **Proposed change (for E):**
+  - (3) A proved helper spec, the mirror of `time.Until.atomicSpec`, in a new `Spec/time/SinceAtomic.lean`:
+    ```lean
+    /-- **`time.Since(t)`, a clock read** (Perennial's `time.Since.spec` with the read's atomic update, as
+    `time.Until.atomicSpec`): one read (`runtimeNano()` for a `t` with a monotonic reading, `Now()` otherwise). -/
+    abbrev time.Since.atomicSpec : Prop :=
+      ∀ (r : w64) (t : time.Time) (Q : Nat → w64 → IProp GF),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ machineClockLb r ∗ readAU r Q }}
+        (App (Val (@! time.Since)) (Val #t))
+      {{ (d : w64), RET #d;
+          ∃ (mono s : w64) (τ' : Nat), Q τ' mono ∗ machineClockLb mono ∗
+            ⌜sint.Z r ≤ sint.Z mono⌝ ∗ globalAddr time.startNano ↦□ s ∗
+            ⌜t.hasMono = true → d = time.subMonoOf (time.nanoOf mono - s) t.ext'⌝ }}
+    ```
+    proved in `Proof/time/SinceAtomic.lean` as `Until`'s (`runtimeIsBubbled`, `runtimeNano.atomicSpec`, `subMono`,
+    `Now.atomicSpec`, `Time.Sub`), linked as `time.Since.wp_atomic` in `Proof/time/ClockAtomicLinked.lean`;
+    `waitLeaseAckWindow.wp_proof` takes it as a callee (the server `Link` passes `time.Since.wp_atomic`). No axiom.
+  - (2) **Order, no text:** `leaseRenewAsPrimary`'s mint after S8c+5e (the real `Wg` pin), not in S8b.
+  - (1) **A design decision, recommended route (A):** a persistent per-lease TTL record on the lessor's ghost, `lease.ttlRec
+    γl id t` (`id ↪[γt.tt]□ t`, minted where the lessor stores `l.ttl`: `Grant` and the recovery's
+    `lsF go!"ttl" l ↦□ grantTTL mt x.2.1`), returned by `Renew`'s nil arm (`∗ lease.ttlRec γl id (sint.Z ttl)`), and
+    the server's `Wp`/`Wg` pins (`srvWp`, `srvWg`) strengthened to carry the committed TTL of each id at the epoch:
+    `∀ t, lease.ttlRec γl id t -∗ ∃ tr, ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝`
+    (from the apply's grant arm, which passes `tr` to `Grant`, and `srvLPEv`'s prefix for `Wp`, which then needs the
+    lessor's live set's TTLs at `Pc`). Route (B): a server-side law over the lessor's lease map at `Renew` time
+    (the lessor's leases are the applied log's: `ttl = grantTTL mt tr` for `id`'s committed grant), which no
+    invariant of the tree states today. Either is a text change to the lessor's or the server's pins beyond pg46 (A).
+- **Status:** stopped (pg50) before any Lean edit of step 3; S8b's lessor half (pg48-pg49) is on
+  `lease-promise-ghost/2026-12-10`, green. (3)'s `time.Since.atomicSpec` applied pg51.
+- **Decision:** coordinator-E #84 7605693646 (recorded pg51): (1) route **(A)**, `lease.ttlRec γl id t`, not
+  implemented in S8b: it goes with S8c. E's condition: name the restart arm that mints it from the recovered lessor
+  map. That arm is `lessor_rd_alloc` (`NewLessorGhost.lean`), `NewLessor`'s recovery (`lessor__initAndRecover`'s
+  scan, the snapshot `recSnap mt xs`): it holds `[∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1` and mints
+  one record per recovered lease, `ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))`; the live arm is `Grant`'s
+  (`lessor__Grant.lean`, where it stores `l.ttl`). (2) **The order:** `leaseRenewAsPrimary`'s mint comes after
+  S8c+5e. (3) `time.Since.atomicSpec` **approved** as written, proved over Perennial's model and linked as
+  `time.Since.wp_atomic`; its docstring carries the line "The atomic/plain spec pair (as `Now`, `Until`) is the one
+  accepted exception to one spec per function: the two are different contracts. Do not copy the pattern
+  elsewhere." Applied pg51 (`Spec/time/SinceAtomic.lean`, `Proof/time/SinceAtomic.lean`, `ClockAtomicLinked.lean`,
+  the server `Link`).
+
+## 2026-12-11 pg51 (S8b): `waitLeaseAckWindow`'s approved post is false at `claim = 0`, and its `D` tie is not in the server's invariants (stopped)
+
+- **Spec:** `EtcdServer.waitLeaseAckWindow.spec` (pg46 (A)'s approved text, #84 7604536531; design
+  `notes/lease-promise-ghost-s78.md` §2.3). Fpwalk 0; not a `TopLevelRobustness` statement, `Link` hypothesis or
+  axiom text. SpecPlan: no counterpart.
+- **Defect (found before the spec's edit; pg51 did pg50 (3)'s `Since` and `srvLeaseConf_wp_load`'s conjunct first):**
+  1. **The post is unprovable at `claim = 0`.** The approved nil arm is `⌜err = nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+     ⌜lease.xS3⌝ -∗ ∃ τc, stampOkK γr.kv claim τc ∗ (∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ⌜τ0 ≤ τc + D/(1+ρ)⌝)`. The function
+     returns `nil` when `s.leaseClaimMine.Load() == claim`, `conf.claim == claim` and `time.Since(conf.at) <= δ`. At
+     `claim = 0` that is reachable: `leaseClaimMine` starts at `0`, and `start`'s first confirmation is of claim `0`
+     (`EtcdServer__start.lean:330`), which carries no stamp and no anchor (`confPtrOk`'s conjunct is guarded by
+     `c.claim' ≠ 0`, coordinator-E #84 7602090655). With no `xAnchorAt` for `conf.at`, nothing bounds `τc` against
+     the reading, so no `τc` with `stampOkK γr.kv 0 τc` meets the bound for an arbitrary `τ0` (and nothing produces a
+     `stampOkK` of claim `0` either). Both callers check `claim == 0` before the call (`leaseRenewAsPrimary`:
+     `if claim == 0 { return -1, lease.ErrNotPrimary }`; `leaseTimeToLiveAsPrimary`: `le.Demoted() || claim == 0`).
+  2. **The `D` tie is not in the server's invariants.** The bound `τ0 ≤ τc + D/(1+ρ)` uses `δ(1+ρ) ≤ leaseD(x)(1−ρ)`
+     (`LeaseLocalAckWindow.spec`, `x` the configuration's `LeasePromoteExtension`), so the proof needs
+     `sint.Z (config.leaseD x) = γr.kv.lt.D`. The field reaches the proof through `srvLeaseClaimInv s E.γcl`'s `∃ x,
+     srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x⌝` (`InvLeasePrimary.lean:130`), with no KV names;
+     `lease.minTTLCfg γr.kv.lt.D mt cfg` (which gives the tie, `lease.minTTLCfg_D`) is a premise of the `NewServer`
+     specs and is not carried into `isServerReadM`.
+- **Proposed change (for E):**
+  - (1) **(A, recommended)** the nil arm guarded as `confPtrOk`'s conjunct is:
+    ```lean
+      {{ (err : GoInterface), RET #err; leaseCtx w ctx cd ∗
+          (⌜err = GoInterface.nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ⌜claim ≠ W64 0⌝ -∗ ∃ τc : Rat,
+            stampOkK γr.kv claim τc ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜(τ0 : Rat) ≤ τc + (γr.kv.lt.D : Rat) / (1 + Clock.rho)⌝)) }}
+    ```
+    (the callers pass their `claim ≠ 0`). **(B)** pre `… ∗ lease.realTimeLbX oτ0 ∗ ⌜claim ≠ W64 0⌝ }}`, the post as
+    approved (a stronger pre; both callers meet it).
+  - (2) **(A, recommended)** `srvLeaseClaimInv`'s field conjunct names the cluster's `D`: `srvLeaseClaimInv (s : Loc)
+    (γcl : GName) (D : Int)` with `∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD
+    x) = D⌝`, at `E.γkv.lt.D`/`γr.kv.lt.D` (55 uses), made in `NewServer` from `lease.minTTLCfg_D`. **(B)** the same
+    conjunct in `srvLeaseConfInv γk s` (it has the KV names already: `⌜sint.Z (config.leaseD x) = γk.lt.D⌝` for the
+    field's `x`), made in `start`, which then needs the tie from `NewServer`'s post. Either is an invariant text
+    beyond pg46 (A).
+- **Status:** stopped (pg51) before `waitLeaseAckWindow.spec`'s edit; pg50 (3)'s `time.Since.atomicSpec` and
+  `srvLeaseConf_wp_load`'s conjunct are on `lease-promise-ghost/2026-12-10`, green.
+- **Decision:** coordinator-E #84 7605950328 (recorded pg52): (1) **(A)**, the nil arm guarded, the text above
+  exactly (`⌜err = nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ⌜claim ≠ W64 0⌝ -∗ ∃ τc : Rat, stampOkK γr.kv
+  claim τc ∗ (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜(τ0 : Rat) ≤ τc + (γr.kv.lt.D : Rat) / (1 + Clock.rho)⌝)`). (2) **(A)**,
+  `srvLeaseClaimInv s γcl D` with `⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = D⌝`, made in `NewServer` from
+  `lease.minTTLCfg_D`: parameter threading (about 55 uses; `D` is the KV names' `lt.D` at each use: `γk.lt.D`,
+  `ρ.kv.lt.D`, `γr.kv.lt.D`). The fingerprint walk is run at landing (fpwalk at landing). Applied pg52
+  (`LeaseClaimCurrent.spec` takes `D` as a binder after `γcl`: its caller `srv_lpOk` has no tie between its `γk`
+  and the applied invariant's `γr`).
+
+## 2026-12-11 pg53 (S8c): the TTL record's exact texts; the tie in `srvWg` is unprovable as ruled (stopped before any Lean edit)
+
+- **Spec:** S8c with 5e (design `notes/lease-promise-ghost-s78.md` §2.2, §2.4, §3; 5e texts 1-4 approved exact,
+  #84 7597332174; route (A) of pg50, #84 7605693646: "the pin's exact text comes with S8c's `srvWlg`"). Definitions:
+  `lease.ttlRec` (new), `srvWg`, `srvWp`, `srvWPins`, `kvInv`'s body, `LeaseTimeNames`; specs `lease.lessor.Grant`,
+  `lease.lessor.Renew`, `lease.lessor.Recover`, `lease.NewLessor`, `EtcdServer.LeaseGrant`. Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found before any Lean edit):**
+  1. **The tie as ruled cannot be produced for `Wg`.** The ruled text adds to `srvWg` (and `srvWp`), at their prefix
+     `P`, `∀ t, lease.ttlRec γl id t -∗ ∃ tr, ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝`.
+     `srvWg γk γl id ε` is built *before* the lessor's `Grant` runs: its producer is `applyEntryNormal`'s grant arm
+     (text 4's `srvGrantEv`), carried through `grantPre` and `leLend` (text 3) into `Grant`'s pre payload (text 1a),
+     which the lessor stores in the `.grant` entry. The record `ttlRec γl id t` is minted *by that `Grant`*. A
+     persistent wand proved before the mint, about every record of `id` the lessor will ever make, has nothing to
+     constrain `t` with: no resource the producer holds controls the lessor's later mints.
+  2. **`srvWp`'s producer has no source either.** `leasePromote` builds `srvWp` for the live ids from `srvLPEv`'s
+     prefix `Pc` (ids only: `ltHalf_agree` equates the live list with `(kvLeases γk Pc).ids`, no TTLs). Nothing in the
+     server ties the lessor's TTLs to the log's requests (no invariant relates `lsF go!"ttl"` to `kvLeases`).
+  3. **A record keyed by `id` is not functional at the lessor.** The wand form's consumer needs `ttlRec_agree`
+     (`ttlRec γl id t ∗ ttlRec γl id t' ⊢ ⌜t = t'⌝`). `Grant` alone keeps ids fresh (`leaseEver`, `¬ everIn hs id`,
+     as `grant_hist` mints `leaseReqIs`), but `Recover` (snapshot install) re-creates leases of ids the lessor had, at
+     the backend's TTL (`LessorHist.lean`: one `*Lease` per id, "which `Recover` breaks"; `reqOk` keeps only `r ≤ t`).
+     A ghost map `id ↪[γt.tt]□ t` cannot be re-minted there at another TTL.
+  4. **Every route needs a restart tie.** At recovery (`lessor_rd_alloc`, the ruled restart arm) the recovered leases'
+     TTLs are the backend's (`lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1`). For a renewal of a recovered lease the
+     server must know that TTL is `grantTTL γk.lt.mt tr` for `id`'s committed request `tr`: a fact about the backend's
+     lease bucket against the applied prefix at `NewServer` (and at `applySnapshot` for `Recover`), which no invariant
+     of the tree states as far as pg53 found (to check: the backend/consistent-index invariants of
+     `NewServer`/`NewServerR`).
+- **Proposed change (for E): (B, recommended) the record carries the server's evidence, as `W`/`Wp`/`Wg` do.** No
+  tie in `srvWp`/`srvWg` (they stay as in the tree and as text 4 has them); a fourth pinned predicate `Wt`:
+  ```lean
+  -- LessorTimeNames (LessorTime.lean) gains, last:
+    /-- (#90 pg53, S8c) the TTL pin: a saved predicate over `(γl, id, t)` (`ttlRec`). -/
+    wt : GName
+
+  -- InvLessor.lean, after `lessorTimePins`:
+  /-- (#90 pg53, S8c; route (A) of ledger pg50, #84 7605693646) **The lessor `γl`'s lease `id` has TTL `t`**
+  (seconds; persistent): the lessor's TTL pin holds of the `ttl` field it wrote for `id` (`Grant`, `NewLessor`'s
+  recovery, `Recover`), kept for every live lease and returned by `Renew`. Not one per id: the pin is the tie. -/
+  def ttlRec (γl : GName) (id : w64) (t : Int) : IProp GF :=
+    iprop(∃ (γt : LessorTimeNames) (Φ : GName × w64 × Int → IProp GF), lessorPinT γl γt ∗
+      savedPredOwn γt.wt DFrac.discard Φ ∗ □ Φ (γl, id, t))
+
+  /-- **The lessor `γl`'s TTL pin is `Wt`** (persistent; `NewLessor` pins it). -/
+  def lessorTtlPin (γl : GName) (Wt : GName → w64 → Int → IProp GF) : IProp GF :=
+    iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗
+      savedPredOwn γt.wt DFrac.discard (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2))
+
+  -- the server (LeaseTimeGhost.lean, beside srvWlp):
+  /-- (#90 pg53, S8c) **The server's TTL pin**: in a revocable deployment `t` is the lessors' TTL of `id`'s committed
+  request (`ttlK`'s content); `True` otherwise. -/
+  def srvWlt (γk : KVNames) (γl : GName) (id : w64) (t : Int) : IProp GF :=
+    if γk.lm = .revocable then
+      iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
+        ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝)
+    else iprop(True)
+  ```
+  Laws: `ttlRec_of_pin : lessorTtlPin γl Wt ∗ □ Wt γl id t ⊢ ttlRec γl id t`; `ttlRec_pin : lessorTtlPin γl Wt ∗
+  ttlRec γl id t ⊢ ▷ □ Wt γl id t` (saved-predicate agreement, as `lessorWv`'s); the server's `ttlK_of_ttlRec :
+  lessorTtlPin γl (srvWlt γk) ∗ ttlRec γl id (sint.Z ttl) ⊢ ▷ (⌜γk.lm = .revocable⌝ -∗ ttlK γk id ttl)`.
+  Spec texts:
+  - `lease.NewLessor.spec`: binder `(Wt : GName → w64 → Int → IProp GF)`; pre `+ □ (∀ (γl : GName) (id tr : w64),
+    ⌜(id, tr) is a lease record of the backend it recovers⌝ -∗ Wt γl id (sint.Z (lease.grantTTL mt tr)))` (the
+    record's predicate to be named from `lessor__initAndRecover`'s scan, the one `recSnap mt xs` is built from);
+    post `+ lease.lessorTtlPin γl Wt`. The server passes `srvWlt ρ.rd.kv`; its proof of the pre is defect 4's tie.
+  - `lease.lessor.Grant.spec` (text 1a's payload unchanged): pre `+ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉
+    L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl)))`;
+    no post change (the lessor keeps the record with the lease).
+  - apply's `isApplyLessor` `Grant` triple (text 1b's payload unchanged): pre `+ □ (⌜grantIdsOk L id ttl⌝ -∗ ∀ mt :
+    w64, (the lessor's `minLeaseTTL` cell) ↦□ mt -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl)))`,
+    carried as text 3's `GrantEv`: a second carrier field `GrantTtlEv : w64 → w64 → IProp GF` (default `True`) beside
+    `GrantEv` in `AEnv`, `grantPre` `+ (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantTtlEv g.id g.ttl)`, `leLend`'s right arm
+    `+ □ (∀ id ttl, E.GrantTtlEv id ttl -∗ ∀ mt, … -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL mt
+    ttl)))`, `srvLpFix` pinning it to `srvGrantTtlEv ρ.rd.kv`:
+    ```lean
+    def srvGrantTtlEv (γk : KVNames) (id ttl : w64) : IProp GF :=
+      if γk.lm = .revocable then
+        iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝)
+      else iprop(True)
+    ```
+    (produced with text 4's `srvGrantEv`, from the same prefix `P`).
+  - `lease.lessor.Renew.spec`'s nil arm (pg46 (A), applied pg49): `+ lease.ttlRec γl id (sint.Z ttl)` inside the
+    `⌜xS3⌝ -∗ ∃ …` (beside `x.t = sint.Z ttl`).
+  - `lease.lessor.Recover.spec`: pre `+` the same backend-record wand as `NewLessor`'s, at the lessor's `γl` (the
+    server's `applySnapshot` proves it from the snapshot's KV state).
+  - The lessor's reader invariant: `ttlTie σ`'s per-lease conjunct `∃ t, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l
+    ↦□ t` gains `∗ ttlRec γl id (sint.Z t)` (`ttlTie` gains the parameter `γl`).
+  **(A, as ruled) the tie in the pins:** `srvWg`'s and `srvWp`'s prefix conjunct gains `∗ □ (∀ t : Int, lease.ttlRec
+  γl id t -∗ ∃ tr : w64, ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝)` (`□`: the pins are
+  persistent), with `ttlRec γl id t := ∃ γt, lessorPinT γl γt ∗ id ↪[γt.tt]□ t` (a new ghost map, field `tt`,
+  authority in `lessorRdBody` beside `Q`). Not provable: defects 1-3 (for `Wg` at all; for `Wp` only with a new
+  apply-thread conjunct holding each live lease's record at its committed TTL, and with `Recover` excluded).
+- **Also needed for S8c, not given exactly by the approved texts:**
+  - `kvInv`'s grant stamps (§2.4 gives the list; the authorities "`eoInvK`'s pattern" in prose), beside `eoInvK`:
+    ```lean
+    def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
+      if γk.lm = .revocable then
+        iprop(∃ (G : GMap w64 Rat) (O : GMap w64 GName), ghostMapAuth γk.lt.gs 1 G ∗ ghostMapAuth γk.lt.go 1 O ∗
+          ⌜∀ id, G.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+          ⌜∀ id, O.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+          [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+      else iprop(True)
+    ```
+    allocated empty by `kvInvOn_alloc_boot`'s three callers (as `eoInvK`).
+  - `realTimeLbKO` (§2.4 names it): `def realTimeLbKO (γk : KVNames) (oτ0 : Option Nat) : IProp GF := match oτ0 with
+    | none => iprop(True) | some τ0 => realTimeLbK γk ((τ0 : Nat) : Rat)`.
+  - `EtcdServer.LeaseGrant.spec` (§2.4 in prose: "leaseGrantedResp's id", "ttl answered", "kvClaim at the grant"):
+    binder `(oτ0 : Option Nat)` after `n`; pre `+ realTimeLbKO ρ.kv oτ0`; success arm `+`
+    ```lean
+          (⌜ρ.kv.lm = .revocable⌝ -∗ ∃ (gid t c : w64),
+            structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ gid ∗
+            structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ t ∗ grantedOnceK ρ.kv gid ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ validUntilUnderK ρ.kv gid c (promiseUntilK ((τ0 : Nat) : Rat) t)))
+    ```
+    (`c` the grant's claim, `kvClaim ρ.kv L` at the commit; no `xS3` guard: the grant mint reads no clock, design §0
+    finding 3). Its callers (the dist layer's `Lease` service) pass `none` until `grantPromise.law`'s proof.
+- **Polarity.** (B): `ttlRec`, `lessorTtlPin`, `srvWlt`, `srvGrantTtlEv` are new and reached by no axiom.
+  `NewLessor`/`Grant`/`Recover`/`Renew`: pres ask more and posts claim more of the lessor, true of Go (the lessor
+  writes `ttl` once per lease, from `Grant`'s argument or the backend's record, and `Renew` reads that lease's field).
+  `isApplyLessor`'s triple is reached by the 4 axioms of text 1b's rows (`EtcdServer.leaseTimeToLive`, `rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `Serve_dist`), premise side (`isServerReadM`), none of whose paths calls `Grant`:
+  they rely on more. `gsInvK` in `kvInv`: the 24 axioms of `kvInv`, premise side, as §2.5's row (the stamps change only
+  at a grant's commit, on the `LeaseGrant` path, ghost-only). `LeaseGrant.spec`, `realTimeLbKO`: no axiom (fpwalk 0,
+  §2.5). (A): `srvWp`/`srvWg` reached by no axiom (fpwalk 0). To confirm by the fingerprint walk at landing.
+- **Status:** stopped (pg53) before any Lean edit of S8c; pg53's phase 2 (5e texts 1-4) is in
+  `notes/lease-stage-b.md` pg53.
+- **Decision:** coordinator-E, #84 7606540027: (B) for `ttlRec` approved, and the other S8c texts above (`gsInvK`,
+  `realTimeLbKO`, `LeaseGrant.spec`'s success arm) approved, subject to the open restart-tie check (ledger pg54) and
+  to `LeaseGrant`'s success arm being provable without the `xS3` guard (else the guard is added and noted here).
+
+## 2026-12-11 pg54 (S8c restart tie): the recovered leases' TTLs are not tied to their committed requests (read-only check)
+
+- **Spec:** the restart tie pg53's defect 4 asks for, at `lessor_rd_alloc` (`NewServer`/`NewServerR`'s `NewLessor`)
+  and at `Recover` in `applySnapshot`: is a recovered lease's TTL `lease.grantTTL γk.lt.mt tr` for its committed
+  request `tr`? Definitions: `leaseTTLsGeReq` and the places that state the lease bucket against the applied log
+  (`srvRestAt`, `bkRestAtL`, `imageLeasesAt`/`imageLeasesAtT`), apply's `isApplyLessor` `Grant` triple. Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Answer: missing.** Every invariant that relates the `lease` bucket to the applied KV state states only a lower
+  bound (the request) and the maximum, never the TTL itself:
+  - `leaseTTLsGeReq T f := ∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1) ∧ sint.Z (f p.1) ≤ maxLeaseTTL`
+    (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVModelDefs.lean:412-413`) is the only TTL fact of `srvRestAt`'s
+    leased arm (`InvRest.lean:966-969`, the apply thread's rest buckets), `bkRestAtL` (`RestLeased.lean:28-31`, the
+    image certificate's), `imageLeasesAt`/`imageLeasesAtT` (`ImageLeases.lean:51-62`, what `Recover` reads in
+    `applySnapshot`, `EtcdServer__applySnapshot.lean:141,184`), the auth-on image's `bkRestAtNAL`
+    (`InvImage.lean:195-198`, the same `∃ f, leaseTTLsGeReq T f ∧ …`) and the restart's `imageLeasesOn_recs`
+    (`RestartLeasesOn.lean:73-81`, from `bkRestAtNAL`: `tableReq … x.1 ≤ x.2.1` only). `membership.clusterImageOk`
+    (`InvRest.lean:863-866`, E's other suggestion) is the three membership buckets only (`memBucketsOk`), no lease
+    bucket.
+  - Its producer, apply's `Grant` triple, forgets the TTL: `∃ t, lsF go!"ttl" l ↦□ t ∗ ⌜sint.Z ttl ≤ sint.Z t ∧
+    sint.Z t ≤ maxLeaseTTL⌝` (`apply/Contracts.lean:465-466`), although `lease.lessor.Grant.spec` gives `lsF go!"ttl"
+    l ↦□ lease.grantTTL mt ttl` with `lF go!"minLeaseTTL" lp ↦□ mt` (`Spec/.../lease/lessor__Grant.lean:71-74`).
+  - The consumers take only `≤`: `lessor_rd_alloc`'s `hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1`
+    (`lease/NewLessorGhost.lean:400`; the recovered field `lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1`, `:402`), and
+    `lease.lessor.Recover.spec`'s `reqOf`, "at most its TTL" (`Spec/.../lease/lessor__Recover.lean:61`; `reqOk` keeps
+    `r ≤ t`).
+  So in the model a recovered lease's TTL `grantTTL mt (f id)` may exceed `grantTTL mt tr`. **Go makes the equality
+  true**: `mt` is cluster-wide (`LeaseTimeNames.mt`, `InvRequest.lean:199-200`; each member's `lease.minTTLCfg`
+  states it equal), `Grant` persists `l.ttl = grantTTL mt ttl` (`persistTo`), `Renew`/`Checkpoint` never change
+  `l.ttl`, `initAndRecover`/`Recover` raise to `mt` (idempotent on `grantTTL mt _`), and a snapshot's bucket is
+  another member's, at the same `mt`.
+- **Smallest fact needed** (for E; not applied):
+  ```lean
+  -- KVModelDefs.lean, beside leaseTTLsGeReq:
+  /-- (#90 pg54) **The records' TTLs are their grants'**: each lease's record has the TTL a lessor of minimum TTL
+  `mt` gives its request. -/
+  def leaseTTLsMt (mt : w64) (T : LeaseTable) (f : w64 → w64) : Prop :=
+    ∀ p ∈ T, f p.1 = lease.grantTTL mt p.2
+  ```
+  conjoined to `leaseTTLsGeReq` (`⌜leaseTTLsGeReq T f ∧ leaseTTLsMt mt T f⌝`) in `srvRestAt` (its `mt`: a new
+  `AEnv` field `mt : w64 := W64 2`, the server's environments `mt := ρ.rd.kv.lt.mt`), `bkRestAtL` (`γk.lt.mt`),
+  `bkRestAtNAL` (a parameter `mt`) and `imageLeasesAtT`/`imageLeasesAt` (`γr.kv.lt.mt`); produced by apply's `Grant` triple's success post gaining
+  `⌜t = lease.grantTTL mt ttl⌝` (`isApplyLessor` gains a parameter `mt`; the server's instance from the lessor's
+  `minLeaseTTL` cell and `lease.minTTLCfg`); consumed with a new pure lemma `lease.grantTTL_idem : grantTTL mt
+  (grantTTL mt t) = grantTTL mt t` at `lessor_rd_alloc` and `Recover` (their premises `hrq`/`reqOf` would then be
+  stated as the equality, or the server derives it beside them). Polarity: `srvRestAt`/`bkRestAtL`/`imageLeasesAt`
+  are premise side for the axioms that read `srvRest`/`imageAt` (to list by the fingerprint walk); the conjunct asks
+  more of them, true of Go (above). `isApplyLessor`: text 1b's 4 rows, premise side, none calls `Grant`: they rely
+  on more.
+- **5e text 2 is unprovable as approved (found pg54, stopped before editing it).** Text 2 (design
+  `notes/lease-promise-ghost-s78.md` §3) puts `∃ (τp τs : Rat) (ms D : Int), promoRecK γk c τp γl ∗ lease.epochRec γl
+  ε τs ms D ∗ ⌜τp ≤ τs⌝` unguarded in `srvLessorEpoch`'s primary arm. Its only source, `EtcdServer.leasePromote.spec`'s
+  post (`Spec/.../etcdserver/EtcdServer__leasePromote.lean`, S7c's text, pg42-44), gives the epoch record only under
+  `⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗` (the guard ruled at S7c; the design's §3 predates it). Proposed text 2′
+  (the post's own shape; the `eo` record, which `srvWg` needs, unchanged):
+  ```lean
+      (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        (∃ τp : Rat, promoRecK γk c τp γl ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)) ∗
+        ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc ε⌝) ∗
+  ```
+  Rows: as text 2 (fpwalk 0). It adds a pass-through of the guarded record (`srvLessorEpoch`, beside pg44's list); S9,
+  the record's reader, is where the guard is discharged either way. Alternative: text 2 with only the `eo` record (the
+  record part deferred to S9).
+- **E's condition on `LeaseGrant`'s success arm (pg53's text, no `xS3` guard), checked by reading:** the grant mint's
+  ingredients carry no clock read and no `xS3`: `promiseK_mint` (`LeaseTimeGhost.lean:416`) from `promiseOkK`, made by
+  `promiseOkK_grant` (`:616`) of `promiseWitK` (the committed prefix through the grant), the `gs` stamp, `stampOkK`
+  (`register_mint`, `:236`, from `realTimeLbK γk τ0`, which `realTimeLbKO ρ.kv (some τ0)` gives; at `none` nothing is
+  minted) and `ttlK` (from `kvLeases γk P` at the commit, `γk.lt.mt`); none of `promiseOkK`, `stampOkK`, `ttlK`,
+  `validUntilUnderK` mentions `xS3` (`LeaseTimeInv.lean:110-134`, `InvRequest.lean:1497-1510`). So no guard is
+  needed by what the texts say; to be confirmed when the commit step is proved (it needs `inv promoN` on
+  `LeaseGrant`'s path).
+- **Status:** read-only check (pg54); no Lean edited for it. 5e texts 1a and 1b (approved, #84 7597332174) applied in
+  pg54 exactly; text 2 not applied (above).
+- **Decision:** coordinator-E, #84 7606839405: both approved. (1) `leaseTTLsMt` as written (the five places, `AEnv.mt`
+  in `srvRestAt`, apply's `Grant` post `⌜t = lease.grantTTL mt ttl⌝`, `grantTTL_idem`); E expects one claim-more row
+  (`bkRestAtNAL` in `bootstrap.wp_proofRestart`'s post), to be checked by the fingerprint walk before `bkRestAtNAL` is
+  edited (done pg55: ledger pg55); once it is in, (B)'s restart arms become possible. (2) Text 2′: `srvLessorEpoch`'s
+  primary arm takes the `xS3 ∧ ¬ leasesNoExpiry` guard; it is the first ¬leasesNoExpiry consumer.
+
+## 2026-12-11 pg55 (S8c): `gsInvK` and `realTimeLbKO` applied; `leaseTTLsMt`'s fingerprint walk (before any edit of `bkRestAtNAL`)
+
+- **Spec:** pg53's approved `gsInvK` (in `kvInv`'s body, beside `eoInvK`) and `realTimeLbKO`, applied exactly; with them
+  the field `LeaseTimeNames.go` (design `notes/lease-promise-ghost-s78.md` §2.2, approved with `grantedOnce`), which
+  `gsInvK`'s text names. And the walk E asked for before `leaseTTLsMt` (ledger pg54, approved #84 7606839405) is
+  conjoined in `bkRestAtNAL`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **`gsInvK`'s commit (no new text):** `gsInvK_snoc γk L m τ0` mints, for a revocable grant of an id new to the log, its
+  stamp at `τ0` and its grant-once token's name (`token γt`, handed out in a wand); a repeated id keeps its stamp. The
+  thirteen commit sites (`ProposeOn`, `KVPropOff`) go through `eoGsInvK_snocK`, which stamps at `0` and drops the token:
+  the grant's commit step on `LeaseGrant`'s path (S8c's next, with `realTimeLbKO`) replaces it there with the client's
+  `τ0` and keeps the token. Nothing reads a stamp yet, so the `0` claims nothing.
+- **Fingerprint walk of `bkRestAtNAL`** (`tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`): 3 axioms.
+  | axiom | path | side |
+  |---|---|---|
+  | `bootstrap.wp_proofRestart` | `bkRestAtNAL ← imageRestAt ← bootstrapRestartContract ← bootstrap.specRestart` | the contract it gives: **claim more** (E's expected row) |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | `bkRestAtNAL ← imageRestAtOn ← dbImageOn ← srvImageOn ← srvImageM ← srvNet ← srvProcOk ← srvNetMember ← NewPeerHandler_dist.spec` | pre (`srvNetMember`): relies on more |
+  | `etcd_dist.Serve_dist.wp_proof` | `bkRestAtNAL ← imageRestAt ← srvDiskImageAt ← srvDiskImage ← srvDoneInv ← srvStopRight ← etcdstart.memberUpL ← Serve_dist.spec` | pre (`memberUpL`): relies on more |
+  Go evidence for the claim-more row (the restart's image has each lease at its grant's TTL): `mt` is the cluster's
+  (`LeaseTimeNames.mt`, each member's `lease.minTTLCfg`); the lessor writes `l.ttl` once, in `Grant` (raised to
+  `minLeaseTTL`: the translation `Code/go_etcd_io/etcd/server/v3/lease.lean:1180-1181`) and in `initAndRecover`
+  (`lpb.TTL` raised the same way: `:2964-2965`), and persists it with the lease (`persistTo`); `Renew`, `refresh` and
+  `Checkpoint` write `remainingTTL`/the expiry, never `ttl`. Cited (pg56) at the fork's pin, the etcd project's
+  `e1c6e849a` (`etc/goose.py`; branch `lease-fix10-11-12`):
+  - **`mt` uniform:** `server/lease/lessor.go:188-190` (`minLeaseTTL int64`, "the minimum lease TTL that can be
+    granted"), `:219` (`LessorConfig.MinLeaseTTL`), `:250` (`newLessor`: `minLeaseTTL: cfg.MinLeaseTTL`, the only
+    write of the field); its one source, `server/etcdserver/server.go:326` (`heartbeat := TickMs ms`), `:354`
+    (`minTTL := ((3*ElectionTicks)/2) * heartbeat`), `:358-359` (`NewLessor(…, MinLeaseTTL:
+    int64(math.Ceil(minTTL.Seconds())))`): a function of the member's `ElectionTicks` and `TickMs`, so one value per
+    cluster whose members share them (the model's `LeaseTimeNames.mt` and each member's `lease.minTTLCfg`).
+  - **`l.ttl` written once:** `server/lease/lease.go:42-45` (`NewLease(id, ttl)`: `ttl: ttl`); `lessor.go:300-339`
+    (`Grant`: `:311` `NewLease(id, ttl)`, `:320-321` raised to `le.minLeaseTTL`, `:330` `persistTo`); `lessor.go:916-
+    931` (`initAndRecover`, which `Recover` `:708-717` calls after emptying `leaseMap`: `:925-926` the record's
+    `lpb.TTL` raised to `le.minLeaseTTL`, `:930` `ttl: lpb.TTL`); `lease.go:55-56` (`persistTo` writes `TTL: l.ttl`).
+    No other write: `l.ttl` is only read elsewhere (`:333`, `Renew` `:503`, the checkpoint scheduler `:902`);
+    `Checkpoint` (`:386-401`) writes `l.remainingTTL` only. So a record persisted by a lessor of minimum `mt` holds
+    `grantTTL mt ttl`, and a recovery at the same `mt` keeps it (`grantTTL_idem`).
+- **Status:** `gsInvK`/`realTimeLbKO` applied (pg55); `leaseTTLsMt` not yet applied.
+- **Decision:** (nothing new to rule: approved texts and E's requested walk.)
+
+## 2026-12-11 pg56 (S8c): `leaseTTLsMt`'s producer needs the apply chain's posts to carry the TTL (stopped before editing it)
+
+- **Spec:** `leaseTTLsMt` as approved (ledger pg54, #84 7606839405): the five places, `AEnv.mt` in `srvRestAt`, apply's
+  `Grant` post `⌜t = lease.grantTTL mt ttl⌝`, `grantTTL_idem`. Definitions: `apply.grantTTLOk`, `apply.grantPost`
+  (`apply/Chain.lean`); specs `apply.uberApplier.dispatch`, `apply.uberApplier.Apply` (their posts' `∃ t, ⌜grantTTLOk
+  rq t⌝ ∗ E.RO (… grantRest t rq v3 o …)`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect (found before editing):** the approved texts name the producer (`isApplyLessor`'s `Grant` post) and the
+  consumer (`srvRestAt`'s `⌜leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f⌝`), but not the path between them. The
+  server's `srvRestAt` is re-established after each applied entry (`InvRest.lean:1426-1467`, `RestOn.lean:465-500`,
+  through `AppliedTable.lean:193,235`'s `dispatchTable`) from `dispatch`'s/`Apply`'s post, whose only fact on the
+  record's TTL is `⌜apply.grantTTLOk rq t⌝` (the request a lower bound, `max req maxLeaseTTL` an upper): the
+  equality the lessor gives is dropped at `grantPost` (`Chain.lean:2861`) and so in `dispatch.spec`
+  (`Spec/.../apply/uberApplier__dispatch.lean:83`) and `Apply.spec` (`…/uberApplier__Apply.lean:72`). `grantTTLOk`
+  itself cannot carry it: it has no outcome and no `mt`, and its rejected arms put `t := grantTTLW rq` (the request),
+  which is not `grantTTL mt req` in general.
+- **Proposed change (for E):**
+  ```lean
+  -- apply/Chain.lean, after grantTTLOk:
+  /-- (#90 pg56) **An applied grant's record TTL is the lessor's** (`leaseTTLsMt`'s one-request form): the `t`
+  `grantRest` puts at an applied v3 grant is `grantTTL mt` of the request; vacuous at any other request or outcome
+  (whose `t` `grantRest` does not use). -/
+  def grantTTLMt (mt : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (t : w64) : Prop :=
+    dispatchKind rq = .leaseGrant → v3 = true → (∃ l ns, o = .applied l ns) →
+      ∀ g : LeaseGrantModel, rq.leaseGrant = some g → t = lease.grantTTL mt g.ttl
+  ```
+  and in three posts `⌜grantTTLOk rq t⌝` becomes `⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq v3 o t⌝`: `grantPost`
+  (`v3 := true`), `dispatch.spec`, `Apply.spec`. `isApplyLessor` gains `mt` as approved, instantiated at `E.mt` where
+  the chain names it (`Chain.lean:2991,3052`, `newAuthApplierV3.spec`), and at the lessor's own `mt` in
+  `NewLessor.spec`'s post. The rejected and non-grant arms prove `grantTTLMt` vacuously; the applied grant arm from
+  the lessor's post.
+- **Polarity:** `dispatch.spec`/`Apply.spec` posts claim more; reached by the axioms that reach `isApplyLessor` (text
+  1b's rows: `EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`, premise side,
+  none calls `Grant` or dispatches an entry) only through the applier's environment, as before; to confirm by the
+  fingerprint walk with `bkRestAtNAL`'s. True of Go (ledger pg55's evidence: `Grant` writes `l.ttl =
+  max(ttl, minLeaseTTL)`, `lessor.go:311,320-321`).
+- **Fingerprint walk (pg57, before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`):**
+  `dispatch.spec`, `Apply.spec`: reached by no axiom (not in the deep-fingerprint graph). `grantPost`: 4 axioms, all
+  premise side (none claim-more):
+  | axiom | path | side |
+  |---|---|---|
+  | `EtcdServer.leaseTimeToLive.wp_proof` | `grantPost ← applierTriples ← applierSpec ← applierSpecW ← uberOwn ← uberKVC ← srvUberOn ← srvKVInvsU ← srvReadFieldsAtM ← isServerReadM ← leaseTimeToLive.spec` | pre (`isServerReadM`), the post of a triple the axiom is given: relies on more |
+  | `EtcdServer.rangeStream.wp_proof` | the same through `isServerReadM ← rangeStream.spec` | pre: relies on more |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | the same through `isServerReadM ← srvPeerServeOk ← NewPeerHandler_dist.spec` | pre (`srvPeerServeOk`): relies on more |
+  | `etcd_dist.Serve_dist.wp_proof` | the same through `isServerReadM ← etcdstart.memberUpL ← Serve_dist.spec` | pre (`memberUpL`): relies on more |
+  The same four rows as text 1b's `isApplyLessor` (ledger pg53's polarity), none of whose paths dispatches an entry.
+- **Status:** stopped (pg56) before any edit of `leaseTTLsMt`; text 2′ applied in pg56 (approved, independent). pg57:
+  the walk above; the pure pieces applied (`grantTTLMt` with its vacuity lemmas, `leaseTTLsMt` with `nil`/`sub`/
+  `congr`, `lease.grantTTL_idem`, `AEnv.mt := W64 2`); the three posts, `isApplyLessor`'s `mt` and the five places not
+  yet (`notes/lease-stage-b.md` pg57).
+- **Decision:** coordinator-E, #84 7607356144: approved (`grantTTLMt` as written, conjoined as `⌜grantTTLOk rq t ∧
+  grantTTLMt E.mt rq v3 o t⌝` in `grantPost`, `dispatch.spec` and `Apply.spec`).
+
+## 2026-12-11 pg57 (S8c): `isApplyLessor`'s `mt` has no source at the server (stopped before editing the posts)
+
+- **Spec:** `leaseTTLsMt`'s producer as approved (ledger pg54, pg56: `isApplyLessor` gains `mt`, its `Grant` post
+  `⌜t = lease.grantTTL mt ttl⌝`, instantiated at `E.mt` in the chain, "the server's instance from the lessor's
+  `minLeaseTTL` cell and `lease.minTTLCfg`"). Definitions: `apply.isApplyLessor`, `apply.backendOptsOk`,
+  `apply.authIs`, the server's `srvLpFix`; theorems `apply.isApplyLessor_of_lessorInv`, `snap_isApplyLessor`,
+  `lessor_apply_contract` (`Results.lean`, an exported result); spec `EtcdServer.applySnapshot.spec` (its pre's
+  `lease.lessorCfg lp`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect (found pg57, before editing the posts):** the chain's producer (`applierV3backend.LeaseGrant`) can give
+  `grantTTLMt E.mt` only if `isApplyLessor`'s `mt` is `E.mt`, and its three producers (`NewServer.lean:2017`,
+  `NewServerR.lean:2153`, `SnapApplyOpts.lean:128`, all through `snap_isApplyLessor`, from
+  `isApplyLessor_of_lessorInv`) can prove that only from the lessor's cell `lease.lF go!"minLeaseTTL" lp ↦□ E.mt`.
+  Nothing in the server carries that cell's value: `NewLessor`'s post gives `lF "minLeaseTTL" lp ↦□
+  cfg.MinLeaseTTL'`, which `NewServer`'s proof drops; `lease.minTTLCfg_mt` (`LeaseCfgApi.lean:89`) is used nowhere;
+  the server's predicates and `applySnapshot.spec`'s pre hold `lease.lessorCfg lp` (the cell at some `mt0 ≤
+  MaxLeaseTTL`) only; and no server environment sets `AEnv.mt` (default `W64 2`, not `ρ.rd.kv.lt.mt` for an
+  arbitrary `ρ`).
+- **Proposed change (for E):**
+  1. `isApplyLessor le γ mt Pk f BT RO RW` (`mt` after `γ`); its `Grant` success post `∃ t, lsF "ttl" l ↦□ t ∗
+     ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL mt ttl⌝ ∗ RO (restGrantT id t rs)`;
+     `backendOptsOk`/`authIs` at `E.mt`; `isApplyLessorAny` quantifies it beside `RO`. (Approved in substance.)
+  2. `isApplyLessor_of_lessorInv`, `snap_isApplyLessor`, `lessor_apply_contract`: premise `+ lease.lF
+     go!"minLeaseTTL" lp ↦□ mt` (agreement with `lessorCfg`'s cell, as the proof already does with the `Grant`
+     post's). `lessor_apply_contract` is an exported result of `Results.lean`: its premise list grows by one.
+  3. **New text:** the server keeps the cell at the cluster's minimum. `srvLpFix s γk E` gains `E.mt = γk.lt.mt`
+     (`(E.LR, E.LE, E.LPEv, E.mt) = (…, γk.lt.mt)`), the server's environments set `mt := ρ.rd.kv.lt.mt`; and
+     `applySnapshot.spec`'s pre (and its source, the apply thread's lessor facts beside `lessorCfg lp`) gains
+     `lease.lF go!"minLeaseTTL" lp ↦□ ρ.rd.kv.lt.mt`, produced at `NewServer`/`NewServerR` from `NewLessor`'s post
+     with `cfg.MinLeaseTTL' = lease.minTTLSecsOf scfg` (the code's `int64(math.Ceil(minTTL.Seconds()))`,
+     `LeaseCfgApi.lean`'s definition) and `lease.minTTLCfg_mt`.
+- **Polarity:** (1)/(2) as pg54/pg56 (the 4 premise-side rows of text 1b). (3) `srvLpFix` and `applySnapshot.spec`'s
+  pre ask more of the server, true of Go (ledger pg55's evidence: `minLeaseTTL` set once from the member's
+  `TickMs`/`ElectionTicks`, `lessor.go:250`, `server.go:354,358-359`); their axioms to list by the fingerprint walk
+  before the edit (`srvLpFix` is reached through the server's applier invariants).
+- **Status:** stopped (pg57) before editing `isApplyLessor`, the posts and the five places; the pure pieces are in
+  (`grantTTLMt` and its lemmas, `leaseTTLsMt` and its lemmas, `lease.grantTTL_idem`, `AEnv.mt`).
+- **Condition (a) (pg58):** `etc/importers.py --uses lessor_apply_contract Proof/go_etcd_io/etcd/server/v3/etcdserver/
+  Results.lean`: `Results` only (no other module uses it; exported, no consumer to discharge the premise).
+- **Landing table:** `lessor_apply_contract` (`Results.lean`): exported statement, new premise (the lessor's
+  `minLeaseTTL` cell).
+- **Decision:** coordinator-E, #84 7607631604: approved (1-3 as written), on two conditions: (a) `etc/importers.py
+  --uses lessor_apply_contract <its file>` run and every use discharging the new premise; (b) the landing-table line
+  above.
+
+## 2026-12-11 pg58 (S8c): the lessor's float minimum is not provably `mt` (stopped before editing pg57's texts)
+
+- **Spec:** pg57's item 3 as approved (#84 7607631604): `srvLpFix`'s `E.mt = γk.lt.mt`, `applySnapshot.spec`'s pre
+  keeping `lease.lF go!"minLeaseTTL" lp ↦□ ρ.rd.kv.lt.mt`, "produced at `NewServer`/`NewServerR` from `NewLessor`'s
+  post with `cfg.MinLeaseTTL' = lease.minTTLSecsOf scfg` and `lease.minTTLCfg_mt`". Definitions: `lease.minTTLCfg`
+  (sealed, `LeaseCfgApi.lean`); spec `time.Duration.Seconds_ptr.spec` (`Spec/time/Duration__Seconds_ptr.lean`). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found pg58, before any edit of pg57's texts):** the equality pg57 relies on is not provable. `NewServer`
+  (`NewServer.lean:759-768`, `NewServerR.lean` likewise) computes the lessor's minimum `minTTLsecs =
+  int64(math.Ceil(minTTL.Seconds()))` and has only `lease.minTTLsecs_le` (`0 ≤ minTTLsecs ≤ 946080000`): the local
+  `Seconds_ptr.spec` keeps three of Perennial's four conjuncts (`Proof/time/Duration__Seconds_ptr.lean` drops the
+  fourth, pg5), so `d.Seconds()` is known only within `[sec, sec + 1]` and its ceiling may be `sec` where
+  `minTTLSecsOf = sec + 1` (the deployments' `1.5e9` ns: ceiling 1 or 2). Perennial's fourth conjunct (strictly above
+  `sec` off whole seconds) holds only for `0 ≤ d < 2^53`, and `ieee754.float64Trunc_ceil_seconds_exact` needs it; but
+  `lease.minTTLCfg` bounds `minTTLOf cfg` by `946080000·10^9 > 2^53`, and `bootCfg`'s `TickMs ≤ 2^20`,
+  `ElectionTicks ≤ 2^19` by about `8.2·10^17`: neither gives `< 2^53`. (pg5 recorded "ruling (b)'s use, not done".)
+- **Proposed change (for E):**
+  1. `time.Duration.Seconds_ptr.spec`'s post: Perennial's exact text again (ledger 2026-12-09's approved form), its
+     fourth conjunct `∧ (0 ≤ sint.Z d → sint.Z d < 2 ^ 53 → (sint.Z d).tmod 1000000000 ≠ 0 → (((sint.Z
+     d).tdiv 1000000000 : Int) : Rat) < ieee754.signed s m)` restored; its proof stops dropping it.
+  2. `lease.minTTLCfg D mt cfg` gains `∧ sint.Z (lease.minTTLOf cfg) < 2 ^ 53` (last; the minimum below about 104
+     days). `lease.minTTLCfg_of` unchanged in statement (`decide` at `1.5·10^9`).
+  3. A new law in `LeaseCfgApi.lean` beside `minTTLsecs_le`: `lease.minTTLsecs_eq` (its hypotheses with the fourth
+     conjunct in `hs`) `: k = mt`, from `float64Trunc_ceil_seconds_exact` and `minTTLCfg`'s `minTTLSecsOf cfg = mt`.
+  Then pg57's items 1-3 as approved, `NewServer`/`NewServerR` giving the cell at `ρ.rd.kv.lt.mt` by `minTTLsecs_eq`.
+- **Polarity:** (1) the post of a proved spec claims more, true (Perennial's own post, proved); (2) a premise on the
+  configuration asks more of `NewServer`'s callers, true of every deployment (`TickMs = 100`, `ElectionTicks = 10`:
+  `1.5·10^9`) and of every configuration etcd validates (`ElectionMs ≤ 50000`: at most `7.5·10^10` ns). Fingerprint
+  walk (pg58, `tmp/fpwalk.py` on `tmp/pg24/tcb.json`): `lease.minTTLCfg`, `time.Duration.Seconds_ptr.spec`, and pg57's
+  `srvLpFix`, `EtcdServer.applySnapshot.spec`, `lessor_apply_contract`: reached by no axiom (0 rows). No
+  `TopLevelRobustness` statement or `Link` hypothesis names `minTTLCfg` (grep).
+- **Status:** stopped (pg58) before any edit of pg57's items 1-3 (all three need the cell at `E.mt` at `NewServer`).
+- **Decision:** coordinator-E, #84 7608011188: approved (1-3 as written).
+
+## 2026-12-11 pg59 (S8c): `Apply.spec`'s post has no `Outcome` for `grantTTLMt` (stopped at that post)
+
+- **Spec:** pg56 as approved (#84 7607356144): `⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq v3 o t⌝` in `grantPost`,
+  `dispatch.spec` and `Apply.spec`. Spec `apply.uberApplier.Apply.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/uberApplier__Apply.lean:72`). Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found pg59, editing the posts):** `Apply.spec`'s post is over the wrapper's outcome `out : ApplyOut`
+  (`skipped | rejected | dispatched o skip`), not an `Outcome`: its rest is `grantRestA t rq v3 out …`
+  (`GrantRest.lean:30`: `grantRest t rq v3 o` at `.dispatched o _`, the identity otherwise). The approved text
+  `grantTTLMt E.mt rq v3 o t` names an `o` this post does not bind (pg56's text was written from `dispatch.spec`'s
+  post, which has one).
+- **Proposed change (for E):** in `Apply.spec`, `⌜apply.grantTTLOk rq t⌝` becomes
+  ```lean
+  ⌜apply.grantTTLOk rq t ∧ ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝
+  ```
+  (`grantRestA`'s own case split: vacuous at `skipped`/`rejected`, whose `t` `grantRestA` does not use). The proof
+  of `Apply` from `dispatch.spec`'s post: the dispatched arm is `dispatch`'s conjunct, the other arms vacuous.
+- **Polarity:** the post of a spec claims more, as pg56's (no axiom reaches `Apply.spec`: pg57's walk).
+- **Status:** stopped (pg59) before editing `Apply.spec`; `grantPost` and `dispatch.spec` edited on the WIP branch
+  `lease-promise-ghost-s8-wip/2026-12-11` (unbuilt). Applied (pg60) as approved: `Apply.spec`'s post, its proof from
+  `dispatch.spec`'s (`apply.exPure_imp`), `ApplyRec`'s restated contract and `apply.exPure_and_left` (the package's
+  `Apply.spec` unchanged).
+- **Decision:** coordinator-E, #84 7608376907: approved (`∀ o skip, out = .dispatched o skip → grantTTLMt E.mt rq v3 o
+  t`, as proposed).
+
+## 2026-12-11 pg62 (S8c step 4): the snapshot image certificate does not pin the sender's `mt` (stopped)
+
+- **Spec:** `leaseTTLsMt` in the five places as approved (ledger pg54, #84 7606839405; the `bkRestAtNAL` row, pg55):
+  `bkRestAtNAL mt T …` (a parameter `mt`, first), its definers `imageRestAt`/`imageRestAtOn`/`imageRestAtG` at the
+  certificate's names' `γk.lt.mt`, `imageLeasesAt`/`imageLeasesAtT` at the receiver's `γr.kv.lt.mt`, `srvRestAt` at
+  `E.mt`. Definitions `srvImageOn`/`srvImage` (`ImageOn.lean:77`, `InvImage.lean:313`), the network certificate
+  (`srvNet`'s `srvImageM`): premise side of `NewPeerHandler_dist.wp_proof` (pg55's walk, row 2). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found pg62, editing the snapshot receive, `SnapRecvOn.lean:622`):** the certificate is
+  `∃ γk, ⌜γk.c0 = 0 ∧ γk.ch0 = … ∧ γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], 0⟩ γk i D`: its KV names agree with the
+  receiver's on `c0`/`ch0`/`log0` only. With `bkRestAtNAL` at `γk.lt.mt` (the only `mt` `imageRestAtOn` has), the
+  receiver learns that the records are `grantTTL γk.lt.mt` of the requests for a `γk.lt.mt` it does not know, but its
+  `srvRestAt` after the snapshot (`ApplyAllSnap`, `SnapApplyPost`'s `hf`, `imageLeasesAtT`) needs them at its own
+  `E.mt = ρ.kv.lt.mt`. Unprovable as written; the same at `dbImage_kv_congr` (`InvImage.lean:325-346`, the VM build's one error),
+  `ApplyAllSnapLemmas.lean:222` and on the auth-off
+  `srvImage`/`SnapRecvFacts` path. True of Go: `minLeaseTTL` is one value per cluster (ledger pg55's evidence,
+  `server.go:354-359`), and the sender's records carry it.
+- **Proposed change (for E), the `authOn` pattern:** `SrvRaft` (`SrvRaftLog.lean:91`) gains a field
+  ```lean
+    /-- (#90 pg62) the cluster's minimum lease TTL (`LeaseTimeNames.mt`): the image certificate's records' TTLs are
+    `grantTTL mt` of their requests (`bkRestAtNAL`); every member's KV invariant ties its own to it -/
+    mt : w64 := W64 2
+  ```
+  `srvImageOn`'s and `srvImage`'s pure conjunct gains `∧ γk.lt.mt = γ.mt`, and `kvInv`/`kvInvOff`'s
+  (`InvRequest.lean:1673`, beside `γ.raft.authOn = false`) gains `γk.lt.mt = γ.raft.mt` (the allocators
+  `srvLogInv_alloc`, `NewServerAlloc`/`NewServerAllocOn` set it to the member's `ρ.kv.lt.mt`, as `authOn`).
+  Alternative: `imageRestAtOn` takes `mt` as a parameter and `srvImageOn γ i D` passes `γ.mt` (the same field, without
+  the certificate's equality). The sender (`mergedImgM`/`bkRestAtM`, `bkRestIf_of_rb`, `SnapSendBranch.lean:520-590`)
+  then needs `E.mt = γr.kv.lt.mt` (`srvLpFix.mt`), which it has.
+- **Polarity:** `srvImageOn`/`srvImage` are premise side for `NewPeerHandler_dist`/`Serve_dist` (pg55's rows 2-3): they
+  rely on more (the certificate states the cluster's `mt`), true of Go as above; `kvInv`'s conjunct asks the
+  allocators for `γ.raft.mt = ρ.kv.lt.mt`, set together.
+- **Also open (step 4's consumers):** `lessor_rd_alloc`'s `hrq` and `lease.lessor.Recover.spec`'s `reqOf` take `≤`
+  only. The approved text names `grantTTL_idem` but no text where the recovered equality is stated: the premise as an
+  equality (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Recover.lean:61`, `NewLessor.spec`: a spec text), or a
+  server-side fact with no reader until (B)'s restart arms. `imageLeasesAtT_recs` now gives the records' equality
+  (`x.2.1 = grantTTL γr.kv.lt.mt p.2`, its new last conjunct).
+- **Status:** stopped (pg62) at the receive path, on the WIP branch `lease-promise-ghost-s8-wip/2026-12-11` (red);
+  `notes/lease-stage-b.md` pg62 lists what is written.
+- **Decision:** coordinator-E #84 7608895673: (1) **`SrvRaft.mt`**, with `γk.lt.mt = γ.mt` in the certificates
+  (`srvImageOn`/`srvImage`) and `γk.lt.mt = γ.raft.mt` in `kvInv`/`kvInvOff`, on the `authOn` pattern; walk first
+  (`tmp/fpwalk.py`/`tmp/fppath.py` on `tmp/pg24/tcb.json`: `srvImageOn`, `srvImage`, `kvInv`, `kvInvOff`; in particular
+  `NewPeerHandler_dist`'s storing side for the certificate); a row on an axiom's post side (claim more) stops before
+  editing, written in pg63 for Frans (with the cindex2 packet). (2) **The restart consumers:** (B)'s backend-record wand
+  on `NewLessor`/`Recover`, discharged by the server from `leaseTTLsMt` + `grantTTL_idem`; no new text; it lands with
+  (B)'s restart arms, after step 4 is green. (3) **`revokeExpiredLease.lean:210`'s `sorry`:** a landing blocker, S9's
+  first item. (Walk done pg63: one post-side row, ledger pg63.)
+
+## 2026-12-11 pg63 (S8c step 4): `SrvRaft.mt`'s fingerprint walk: one post-side row (`bootstrap.wp_proofRestart`), stopped before editing
+
+- **Spec:** ruling (1) of coordinator-E #84 7608895673 on ledger pg62: `SrvRaft.mt : w64 := W64 2`, `γk.lt.mt = γ.mt`
+  in the image certificates' pure conjunct (`srvImageOn`, `ImageOn.lean:77`; `srvImage`, `InvImage.lean:313`), and
+  `γk.lt.mt = γ.raft.mt` in `kvInv` (`KVAuthModel.lean:857`) and `kvInvOff` (`InvRequest.lean:1668`), on the `authOn`
+  pattern. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text; but `srvImageOn` is in an axiom's
+  post (below). SpecPlan: no counterpart.
+- **Fingerprint walk (before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`, the same graph as
+  pg55/pg57's walks):**
+  | target | axiom | path | side |
+  |---|---|---|---|
+  | `srvImageOn` | `bootstrap.wp_proofRestart` | `srvImageOn ← srvImageM ← bootstrapRestartContract ← bootstrap.specRestart` | **post (claim more)**, pass-through: both triples of the contract take the member's snapshot directory as `snapDirPre … (srvImageM γ) … ∨ snapDirInvH … (srvImageM γ) …` (pre, `InvRestart.lean:1163-1165`, `:1221-1223`) and give back `snapDirInvH … (srvImageM γ) …` on success (post, `:1177`, `:1233`); the recovery case also takes the `.snap.db`'s `□ srvImageM γ j Ds` (pre, `:346`) |
+  | `srvImageOn` | `etcd_dist.NewPeerHandler_dist.wp_proof` | `srvImageOn ← srvImageM ← srvNet ← srvProcOk ← srvNetMember ← NewPeerHandler_dist.spec` | pre (relies on more); the storing side is inside the pre, below |
+  | `srvImageOn` | `etcd_dist.Serve_dist.wp_proof` | `srvImageOn ← srvImageM ← srvDiskImageAt ← srvDiskImage ← srvDoneInv ← srvStopRight ← etcdstart.memberUpL ← Serve_dist.spec` | pre (relies on more) |
+  | `srvImage` | none | not in the deep-fingerprint graph | — |
+  | `kvInv` | the 24 of pg55's `gsInvK` row: `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}`, `etcd_dist.{NewPeerHandler_dist,Serve_dist}`, `etcd_noRefusal` (through `isServerReqM`/`srvReqFieldsAtM`), `etcd_dist.{RequestProgress_dist,Watch_dist}` and the 15 `authd` axioms (through `isNewClient ← … ← wgsGuard ← … ← srvKVFacts ← srvKVCore`) | e.g. `kvInv ← srvReqFieldsAtM ← isServerReqM ← EtcdServer.leaseTimeToLive.spec` | premise side, as every earlier strengthening of `kvInv` (S4's `leaseTimeInvK`, S6's `eoInvK`, pg55's `gsInvK`); `New_user_dist`'s occurrence is in its post's `isNewClient` but under `wgsGuard`'s antecedent (`□ (watchSrvFacts V -∗ isWGS …)`, `InvWatch.lean:1483`): claims less; the conjunct is a pure equation of ghost names, which no step changes |
+  | `kvInvOff` | none | not in the deep-fingerprint graph | — |
+  | `SrvRaft` (the structure) | 28 (the 24 above, `bootstrap.{wp_proofOne,wp_proofRestart,wp_proofUnserved,wp_proof_dist}`) | the type of the statements' binders | a new field with a default: read by no statement but through `srvImageOn` and `kvInv` (rows above) |
+- **The storing side (E's question): `NewPeerHandler_dist` stores nothing it does not receive.** Its raft route saves a
+  received `MsgSnap`'s database in the member's snapshot directory, whose invariant is `trState`'s `snapDirInvH sd c.γd
+  γn.N.img Rm` (`TransportState.lean:137`), in the same pre (`srvNetMember`); the network's payload is `srvNet γ`
+  (`srvProcOk`'s `γn.N = srvNet γ.node`), whose `img` is `srvImageM γ` (`InvApplyAll.lean:91`): the image the delivered
+  message carries (`netRecv`, relied on) and the one the directory's invariant asks of a stored file are the same
+  predicate at the same `γ`. The post (`http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ ∗ threadTok) h ∗
+  srvLgReader s`) names no image. So: premise side, the stored certificate the received one.
+- **Defect (the stop):** `bootstrap.wp_proofRestart`'s post gives back the snapshot directory's handle at `srvImageM
+  γ`; with the ruled conjunct, it states that every file of the directory is certified at the cluster's `γ.mt`. A post
+  occurrence: by ruling (1)'s condition, stopped before any edit. It is a pass-through: `snapDirPre` and `snapDirInvH`
+  (`api/rafthttp/Net.lean:333`, `:298`) both hold the same `inv snapDirN (snapDirInvK sd γd γk γl γh img Rm)`; the post
+  re-packs the invariant the pre gave (the `snapDirPre` arm trades its prefix tokens for `snapDirOpen γl`), and
+  `bootstrap` writes no file into the directory (the recovery case takes one: `snapDir_take`). So the post states no
+  certificate the pre did not. Go: every snapshot file in a member's directory was received from a member of the same
+  cluster (rafthttp's `snapshotHandler`, `SaveDBFrom`) or written by the member itself, and `minLeaseTTL` is one value
+  per cluster (ledger pg55's evidence: `server.go:354-359`, `lessor.go:250`), so its leases carry that cluster's
+  `grantTTL mt`. No form of the ruling avoids the row: any certificate that tells the receiver the sender's `mt`
+  changes `srvImageM γ`, the directory's `img` (pg62's alternative, `imageRestAtOn` at `γ.mt`, too).
+- **Proposed change (for Frans, with the cindex2 packet):** accept the row as ruled: `bootstrap.wp_proofRestart` claims
+  more by the pass-through above, the same axiom and directory as pg55's approved claim-more row for `bkRestAtNAL`
+  (whose `imageRestAtOn` is inside the same `srvImageM`). Then pg62's ruling (1) is applied as written.
+- **Status:** stopped (pg63) before any Lean edit; the WIP branch `lease-promise-ghost-s8-wip/2026-12-11` unchanged
+  in Lean (red at `InvImage.lean:345`).
+- **Decision:** coordinator-E #84 7609021012: PROCEED with `SrvRaft.mt` as ruled (pg62's ruling 1); the post-side row of
+  `bootstrap.wp_proofRestart` (a pass-through) joins the Frans bundle (with the cindex2 packet); landing waits for
+  Frans. Applied pg64.
+
+## 2026-12-11 pg65 (S8c's (B) restart arms): `NewLessor`'s backend-record wand applied; `Recover.spec`'s wand has no exact text (stopped)
+
+- **Spec:** ruling 2 of coordinator-E #84 7608895673 on ledger pg62 ((B)'s restart arms: the backend-record wand on
+  `lease.NewLessor.spec`/`lease.lessor.Recover.spec`, discharged by the server from `leaseTTLsMt` + `grantTTL_idem`),
+  with ledger pg53's approved (B) texts. Specs `lease.NewLessor.spec`/`specAt`, `lease.newLessor.spec`/`specAt`,
+  `lease.lessor.Recover.spec`, `lease.lessor.Grant.spec`; definitions `isApplyLessor`, `grantPre`, `leLend`, `AEnv`,
+  `srvLpFix`, `ttlTie`, `lessorRdBody`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Fingerprint walk (before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`):**
+  | target | axioms | path | side |
+  |---|---|---|---|
+  | `NewLessor.spec`, `newLessor.spec`, `lessor.Recover.spec`, `lessor.Grant.spec`, `lessor.Renew.spec` | none | not in the deep-fingerprint graph | — |
+  | `isApplyLessor` | `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist` | `isApplyLessor ← srvReadFieldsAtM ← isServerReadM ←` the spec's pre (`leaseTimeToLive`, `rangeStream`), `srvPeerServeOk` (pre), `etcdstart.memberUpL` (pre) | premise side: pg53's 4 rows confirmed. The triple sits in the pre, so its own pre is contravariant there (a triple asking more is easier to give); harmless as pg53 says: none of these paths dispatches an entry or calls `Grant` |
+  | `grantPre`, `leLend` | the same 4 | through `isApplyLessor` | premise side |
+  | `srvLpFix` | none | not in the graph | — |
+  | `AEnv` (a new field with a default) | the 24 of `kvInv`'s row (pg63) | the type of the environments' binders | read only through `grantPre`/`leLend`/`srvLpFix` (rows above) |
+  | `ttlTie`, `lessorRdBody` (step 3; not in pg53's polarity list) | 21: `EtcdServer.{leaseTimeToLive,rangeStream}`, `etcd_dist.{NewPeerHandler_dist,Serve_dist,RequestProgress_dist,Watch_dist}`, the 15 `authd` axioms | `ttlTie ← lessorRdBody ← lessorRdInv ←` `lessorInv ← srvLessorRd` (`leaseTimeToLive`'s pre; `srvPeerServeOk`; `srvInvAt ← srvLeaseRd ← memberUpL`), `winTieRes ← srvKVInvs ← … ← isServerReadM` (`rangeStream`'s pre), `isLeaseObj ← lessorMu ← lessorRd ← mvcc.isLessor ← … ← srvKVCore ← srvKVFacts ← … ← wgsGuard ← … ← isNewClient` (the clients' pres; `New_user_dist`'s post under `wgsGuard`'s antecedent, as pg63's `kvInv` row) | premise side: an invariant's content, relied on |
+  No post-side row.
+- **Applied (exact, ledger pg53's (B) text and ruling 2):** `NewLessor.spec`/`specAt` (and `newLessor`'s, the
+  internal spec they rest on): binder `(Wt : GName → w64 → Int → IProp GF)`; pre `+ □ (∀ (γl : GName) (id tr : w64),
+  ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ Wt γl id (sint.Z (lease.grantTTL cfg.MinLeaseTTL' tr)))` (pg53's
+  "`(id, tr)` is a lease record of the backend it recovers" named as the records' id and TTL); post `+
+  lease.lessorTtlPin γl Wt` (the allocation's placeholder `True` replaced by `Wt`). The server passes `srvWlt
+  ρ.rd.kv` and discharges the wand by the new `restart_ttlPin` (`NewServerRFacts.lean`: the committed `A`'s
+  requested log through `srvReqLogLb_of_rlogLb`, `kvInv`'s tie `γk.rlog = γ.raft.log`, `kvModel_eqv`;
+  `imageLeasesAtT_recs`' last conjunct and `grantTTL_idem`); a fresh boot (`recs = []`) and mvccfull's `runner.open`
+  (`Wt := True`) trivially. The wand has no reader yet (step 3's `ttlTie`).
+- **Defect (the stop): `Recover.spec`'s wand is not given exactly.** "The same backend-record wand as `NewLessor`'s, at
+  the lessor's `γl`": `Recover` has no `Wt` (a lessor's `Wt` is pinned by `NewLessor`, not in `lessorInv`), and its pre
+  names no minimum (`lessorCfg`'s `minLeaseTTL` is existential; `Recover`'s post gives `∃ mt, lF "minLeaseTTL" lp ↦□
+  mt`), so `NewLessor`'s text, at `cfg.MinLeaseTTL'`, has no instance. Proposed (for E):
+  (R1, recommended: `Grant`'s approved shape, text 1a's wand)
+  ```lean
+      □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
+        lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt tr))) ∗
+  ```
+  in `Recover.spec`'s pre; the server proves it at `applySnapshot` by `ttlRec_of_pin` from `NewLessor`'s
+  `lessorTtlPin γl (srvWlt ρ.kv)` (to be kept with the server's lessor facts, beside `lessorTimePins`) and
+  `restart_ttlPin`'s analogue at the snapshot's applied list (`hpre0`, `imageLeasesAtT_recs`), the cell's `mt` the
+  member's by `srvSnapRO`'s cell at `E.mt` (pg60). (R2) the literal reading: binder `Wt`, pre `+ lease.lessorTtlPin γl
+  Wt ∗ □ (∀ id tr, ⌜…⌝ -∗ ∀ mt, lF "minLeaseTTL" lp ↦□ mt -∗ Wt γl id (sint.Z (grantTTL mt tr)))`: the same with the pin
+  in the pre. Rows: `Recover.spec` none (walk above). Either is needed by step 3 (`ttlTie γl` holds `ttlRec` of every
+  lease; `Recover` replaces the history by `recSnap`, whose leases' records only this wand gives).
+- **Step 3's plumbing, found (no text):** `ttlTie γl` makes `lessorRdBody` take `γl`, and `NewLessorAlloc` allocates
+  `inv lessorRdN (lessorRdBody γr)` (`lessor_rd_alloc`) before `γl`'s ghost key pins `γr` (`lessorPinR`), which
+  `ttlRec` needs: the readers' invariant is to be allocated after the pin (inside the slot's opening, `inv_alloc` at any
+  mask), `lessor_rd_alloc` split into the names and the invariant.
+- **Polarity:** as the walk: `NewLessor`'s pre asks more of its caller and its post claims a pin (ghost only, the
+  saved predicate allocated fresh); reached by no axiom. True of Go: the lessor's recovered TTLs are the records',
+  raised to `minLeaseTTL` (`initAndRecover`, `lessor.go:815-830`).
+- **Status:** `NewLessor`'s half applied and green (pg65); `Recover`'s wand, `Grant`'s TTL wand, `Renew`'s nil arm,
+  `GrantTtlEv` and `ttlTie` not started (`Grant`'s and the carrier's producer need text 4's `srvGrantEv`, not in the
+  tree; `Renew`'s needs `ttlTie`, which needs `Recover`'s).
+- **Decision:** coordinator-E, #84 7609725506: (R1) approved; re-check the 21 `ttlTie` rows against lean at landing.
+
+## 2026-12-11 pg67 (S8c step 1): the grant's commit step on `LeaseGrant`'s path has no approved text (stopped before any Lean edit)
+
+- **Spec:** S8c step 1, design `notes/lease-promise-ghost-s78.md` §2.4 ("The commit step": `register_mint` at `τ0`,
+  the stamp, `g.id ↪[go]□ γt` and `token γt`, handed to `LeaseGrant`'s post), ledger pg53 (`gsInvK`, `realTimeLbKO`,
+  `LeaseGrant.spec`'s success arm: approved exact). §2.4 gives the commit step in prose only; pg55 left it at
+  `eoGsInvK_snocK` (stamp `0`, token dropped) at all thirteen commit sites. Definitions: `reqPropOkL`
+  (`InvRequest.lean:2268`), `reqPropOkOn` (`ProposeOn.lean:588`), proof-side `grantQhOn` (`LeaseReqOn.lean:390`), a new
+  `grantOutK`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found before any Lean edit): the commit cannot hand anything to `LeaseGrant` under the current texts.**
+  1. *Nothing goes out.* The commit (`kv_prop_auW_off`/`kv_prop_au_on`'s grant arms, `KVPropOff.lean:250,335`,
+     `ProposeOn.lean:933,1014`) returns only `Qr L` (`srvPropAu1 γ d Qr`), and `raftRequest.spec` returns it as
+     `□ Qh hm L` (persistent). `reqPropOkL`'s client arm fixes `Qr = fun L => kvRes γc Q (kvModelSt γk L)` (off) and
+     `reqPropOkOn`'s second arm (`ProposeOn.lean:598`) to `grantedRes …` (on): no room for the stamp, and a token (not persistent) can only travel
+     inside an invariant taken by a token, as the client's result does (`kvRes`, `kvRes_take`).
+  2. *Nothing comes in.* The commit has no `τ0`: `reqPropOkL`'s arm carries no time; `LeaseGrant.spec`'s new
+     `realTimeLbKO ρ.kv oτ0` stays in its proof.
+  3. *The registration must be at the commit.* `promiseOkK_grant` needs `stampOkK γk c τ0` at the grant's claim `c =
+     kvClaim γk L` (`L` the log before the entry). `register_mint`'s `S` holds claims of prefixes reached when it
+     runs; registered by `LeaseGrant` before proposing, nothing orders that prefix before `L` (two lower bounds of
+     the log are comparable, but the registration's may be the longer). Registered inside the commit (the log's
+     authority held), every claim of `S` is `≤ kvClaim γk L` (claims monotone along the log).
+- **Proposed change (for E):**
+  ```lean
+  -- InvRequest.lean, beside kvRes (new); `stampOkK`, `ttlK` move down from LeaseTimeInv.lean (names and texts
+  -- unchanged; `promiseWitK` is already here):
+  /-- (#90 S8c, pg67) **A revocable grant's commit output**, at the log `L` before its entry: the grant id's stamp at
+  `τ0`, `τ0` registered and validated for the grant's claim, the lease's witness and TTL under that claim, and its
+  grant-once token, left at the token `γg` (`kvRes`: the proposer's to take); `True` for any other request. -/
+  def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
+    match rqRevGrantId γk.lm rq, rq.leaseGrant with
+    | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+        promiseWitK γk id (kvClaim γk L) ∗ ttlK γk id (lease.grantTTL γk.lt.mt g.ttl) ∗
+        kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+    | _, _ => iprop(True)
+
+  -- reqPropOkL's client arm, before:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName),
+        ⌜(grantPropOk γk.lm rq ∨ …) ∧ rqShape γk.lm rq ∧
+          reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
+        grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q)
+  -- after:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat),
+        ⌜(grantPropOk γk.lm rq ∨ …) ∧ rqShape γk.lm rq ∧
+          reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
+        (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗ grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q)
+
+  -- reqPropOkOn's second arm (ProposeOn.lean:594, the on form; plain writes share it, `grantOutK` is `True` for them),
+  -- before:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName) (L₀ : List EntryModel),
+      ⌜(…) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧ rqShape γk.lm (apply.withHeader rq₀ hm) ∧
+        Qr = grantedRes γk (apply.withHeader rq₀ hm) γc Q ∧ (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
+      srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗ grantIdOwn γk (apply.withHeader rq₀ hm))
+  -- after:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat) (L₀ : List EntryModel),
+      ⌜(…) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧ rqShape γk.lm (apply.withHeader rq₀ hm) ∧
+        Qr = (fun L => iprop(grantedRes γk (apply.withHeader rq₀ hm) γc Q L ∗
+          grantOutK γk (apply.withHeader rq₀ hm) τ0 γg L)) ∧
+        (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
+      (⌜rqRevGrantId γk.lm (apply.withHeader rq₀ hm) ≠ none⌝ → realTimeLbK γk τ0) ∗ srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
+      grantIdOwn γk (apply.withHeader rq₀ hm))
+  -- (proof-side only: `grantQhOn` gains `γg τ0` and the same conjunct; `leaseGrantPermit_reqPropOk` the `realTimeLbK`;
+  -- every other proposer of this arm (the plain writes) picks `γg` free and `τ0 := 0`, the guarded bound vacuous.)
+  ```
+  The commit sites: the grant arms (`KVPropOff.lean:250,335`, `ProposeOn.lean:933,1014`) call a new
+  `eoGsInvK_snocK_grant` (`gsInvK_snoc` at `τ0`, then `register_mint` at `τ0` under the log's authority, the token
+  left by `kvRes_alloc`-style `inv_alloc` at `γg`) instead of `eoGsInvK_snocK`; the other nine sites unchanged.
+  `LeaseGrant`'s proof: allocates `γg` (`kvResTok_alloc`), passes `τ0 := oτ0.getD 0`'s cast and its `realTimeLbKO`
+  (for `none`: `realTimeLbK γk 0`, from any `realTimeLbG` the request view holds, to check; a revocable grant only), takes the token with a
+  second later credit (`wp_auto_lc 2`), and mints the post's `validUntilUnderK` after the call (`promiseOkK_grant`,
+  `promiseK_mint` at `⊤`, a third credit).
+  To check when applied: `register_mint`'s mask (`promoN`) inside the commit's (`⊤ \ srvRaftN`, `kvN` open); the
+  ids' freshness at the commit (`grantIdOwn` → `id ∉ logRevGrantIds γk.lm L`, `kvGrantDepM_snoc_off`'s argument).
+- **Polarity.** fpwalk (`tmp/pg24/tcb.json`): `reqPropOkL`, `grantedRes` (so `reqPropOkOn`) are
+  reached by 1 axiom, `EtcdServer.monitorClusterVersions.wp_proof` (`reqPropOkL ← reqPropOk ← reqPropOkM ←
+  srvMonitorPermitM ← monitorClusterVersions.spec`, and `grantedRes ← reqPropOkOn ← reqPropOkM ← …`), premise side:
+  its proposals are cluster-version updates, `plainReq` (the first arm), which the changed arms do not admit; the
+  time bound is guarded by `rqRevGrantId … ≠ none`, vacuous for every proposal but a revocable grant. `grantQhOn`: not in the graph
+  (proof only). pg55's `kvInv` row covers the commit (ghost-only). The arm's pre asks more of the proposer (a time
+  bound, a free name) and its result claims more (persistent ghost facts and an invariant): both on the proposer's
+  side; no Go behaviour is claimed (the stamp and the token are ghost). `grantOutK` new. 
+- **Alternative kept:** (b) only the stamp and the token in `grantOutK` (no `stampOkK`/`promiseWitK`/`ttlK`), the
+  promise's facts then built by `LeaseGrant` from the apply answer: blocked by defect 3 (no order between a
+  pre-proposal registration and `L`).
+- **Status:** stopped (pg67) before any Lean edit of step 1. Steps 2-3 (text 4's `srvGrantEv`, text 3's carrier,
+  `srvWlg`; (B)'s `GrantTtlEv`) do not depend on it (their stamp is `gsInvK`'s `∃ τ0`); not started (the session's
+  order).
+- **Decision:** coordinator-E, #84 7610259163: approved (`grantOutK` on both arms' `Qr`, binders `γg τ0`, the guarded
+  `realTimeLbK`, `stampOkK`/`ttlK` moved down unchanged, `eoGsInvK_snocK_grant` at the four grant sites); fpwalk at
+  landing. Not implemented in pg68 (next).
+
+## 2026-12-11 pg68 (S8c steps 2-3): text 3's `leLend` is unprovable at the server outside `.revocable`; (B)'s `GrantTtlEv` cannot sit in its primary arm (stopped before any Lean edit)
+
+- **Spec:** 5e text 3 (design `notes/lease-promise-ghost-s78.md` §3, approved exact #84 7597332174): `apply.AEnv.GrantEv`,
+  `apply.leLend`, `apply.grantPre`, `apply.grantEv`; text 4's `srvGrantEv` and `srvWlg`; ledger pg53's (B) carrier
+  `GrantTtlEv`/`srvGrantTtlEv` ("`leLend`'s right arm `+ □ (∀ id ttl, E.GrantTtlEv id ttl -∗ ∀ mt, … -∗ lease.ttlRec
+  …)`") and apply's `isApplyLessor` `Grant` triple's TTL wand. Not a `TopLevelRobustness` statement, `Link` hypothesis
+  or axiom text. SpecPlan: no counterpart.
+- **Defect 1 (text 3, `srvLeLend`).** Text 3's `leLend` gives, for every `c`, from `E.LE c`, `∃ ε, epochHalf ε ∗
+  (epochEnded ε ∨ ⌜ε = uint.nat c⌝ ∗ □ (∀ id, E.GrantEv id ε -∗ lessorWg id ε)) ∗ …`. The server's `E.LE` is
+  `srvLessorEpoch s γk (mvccLeases E.γ)` in every lease mode (`srvLpFix`, `InvApplier.lean:972`), and
+  `srvLessorEpoch` (`InvApplier.lean:952`) holds `epochEnded ε ∨ ⌜ε = uint.nat c⌝ ∗ …` only under `⌜γk.lm =
+  .revocable⌝ -∗` (text 2′'s arm); unguarded it has only `⌜ε ≤ uint.nat c⌝`. So at `.none`/`.mono` `srvLeLend`
+  (`InvApplier.lean:1004`) can give neither arm: no `epochEnded ε`, no `ε = c`. (Whether Go keeps the equality
+  outside `.revocable` was not checked: the server keeps no ghost for it there; the `eo` record and the claim prefix
+  are the revocable ghost's.)
+- **Defect 2 ((B)'s placement).** `lease.lessor.Grant.spec`'s approved TTL wand (pg53 (B)) is unconditional (not under
+  `epochEnded ∨`), as it must be: `ttlTie` keeps a `ttlRec` of every live lease (pg66 finding 1), granted at an ended
+  epoch too. Carried in `leLend`'s right (primary) arm, the record is unavailable to a grant at an ended epoch: the
+  applier (`applierV3backend__LeaseGrant.lean:58`) could not supply `Grant`'s wand there. And the wand's `∀ mt, (the
+  lessor's minLeaseTTL cell) ↦□ mt -∗` predates pg57's `isApplyLessor … mt` parameter and `AEnv.mt` (`srvLpFix.mt`):
+  in the apply package no cell location is in scope of `leLend`.
+- **Proposed change (for E):**
+  ```lean
+  -- text 3′: leLend (apply/Chain.lean:3025); the evidence at the claim `c`, the equality left to the server:
+  def leLend (E : AEnv GF) : IProp GF :=
+    iprop(□ (∀ c : w64, E.LE c -∗ ∃ ε : Nat, lease.epochHalf (mvccLeases E.γ) ε ∗
+      (lease.epochEnded (mvccLeases E.γ) ε ∨
+        □ (∀ id : w64, E.GrantEv id (uint.nat c) -∗ lease.lessorWg (mvccLeases E.γ) id ε)) ∗
+      (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c))) ∗
+    -- (B′) the TTL carrier, outside the epoch: every applied grant's record, at the lessor's minimum `E.mt`
+    □ (∀ id ttl : w64, E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
+  -- apply's isApplyLessor Grant triple (apply/Contracts.lean:444), (B′): pre `+ □ (⌜grantIdsOk L id ttl⌝ -∗
+  --   lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl)))` at the triple's `mt` (no cell quantifier;
+  --   its producer converts to Grant.spec's `∀ mt', lF "minLeaseTTL" lp ↦□ mt' -∗ …` with the cell it already
+  --   reads for its post's `t = grantTTL mt ttl`)
+  ```
+  `grantPre`, `grantEv`, `AEnv.GrantEv`/`GrantTtlEv`, `srvGrantEv`, `srvGrantTtlEv`, `srvWlg` as approved (text 3/4,
+  (B)). `srvLeLend`: `.revocable`, the ended arm, or the primary arm's `ε = c` rewrites `srvGrantEv id (uint.nat c)`
+  to `srvGrantEv id ε`, which with the arm's `eo` record is `srvWg` (= `srvWlg`), hence `lessorWg` through
+  `srvWPins`; otherwise the right arm with `srvWlg = True`. The TTL conjunct from `srvWPins`' `lessorTtlPin γl (srvWlt
+  γk)` (`ttlRec_of_pin`; `srvGrantTtlEv`'s prefix gives `srvWlt`, `E.mt = γk.lt.mt` by `srvLpFix.mt`; `True` outside
+  `.revocable`). The applier: `grantIdsOk` decided, then the wands, so that text 1b's `□ (⌜grantIdsOk⌝ -∗ …)` comes
+  from the persistent `lessorWg`/`ttlRec` (`E.GrantEv` itself is not persistent).
+  Alternative to 3′: keep text 3 and give `srvLessorEpoch` the arm unguarded (needs the `eo` record and the claim prefix
+  at `.mono`, new ghost: not recommended).
+- **Polarity (fpwalk, `tmp/pg24/tcb.json`):** `apply.leLend`, `apply.grantPre`, `apply.isApplyLessor`: the 4 axioms of
+  text 1b's rows (`EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`,
+  `etcd_dist.Serve_dist`), premise side (`isServerReadM`), none of whose paths calls `Grant`: 3′ asks less of `E.LE`
+  (no `ε = c`), (B′) asks the TTL wand at `mt` (the cell's value there, `srvLpFix.mt`); both true of Go as (B)/text 3.
+  `srvLessorEpoch`, `srvLeLend`: not reached.
+- **Status:** stopped (pg68) before any Lean edit of steps 2-3 (both go through `leLend`). Step 3 (pg66's step 2,
+  `ttlTie γl` with the record) needs `Grant.spec`'s TTL wand, hence the carrier: not started.
+- **Decision:** coordinator-E, #84 7610365747: approved, 3′ and (B′) as proposed (`leLend`'s right arm `□ (∀ id,
+  E.GrantEv id (uint.nat c) -∗ lessorWg id ε)`, no `⌜ε = c⌝`; the separate TTL conjunct at `E.mt`; apply's triple's
+  wand at its `mt`; `srvWlg = True` outside the revocable primary arm). Implementation (pg70) stopped at text 4's
+  producer: ledger pg70.
+
+## 2026-12-11 pg69 (S8c step 1, pg67 applied): `grantOutK`'s lease facts are unprovable at a grant the apply rejects (TTL above `maxLeaseTTL`) (stopped before any Lean edit)
+
+- **Spec:** ledger pg67's approved `grantOutK` (coordinator-E #84 7610259163), its `some id, some g` arm: `promiseWitK γk
+  id (kvClaim γk L)` and `ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)`, both "the lease `id` is in the table of a
+  committed prefix" (`promiseWitK`: `id ∈ (kvLeases γk P).ids`; `ttlK`: `(id, tr) ∈ kvLeases γk P`). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found applying pg67, before any Lean edit): a revocable grant the proposal admits can be rejected at
+  apply, and then no prefix holds the lease.** The proposal admits any `grantPropOk γk.lm rq ∧ rqShape γk.lm rq`
+  grant: `grantKindOk` (`apply/Chain.lean:355`) asks only `g.id ≠ 0`, and `rqOk`'s grant arm (`Chain.lean:409`) is
+  `grantKindOk`; nothing bounds `g.ttl`. The model's step (`kvOpStep (.leaseGrant id ttl)`, `KVModelDefs.lean:1249`)
+  adds `(id, ttl)` only under `leaseGrantOk` (`id ≠ 0 ∧ sint.Z ttl ≤ maxLeaseTTL ∧ id ∉ lt.ids`, `:452`), as the
+  lessor's `Grant` returns `ErrLeaseTTLTooLarge` (`server/lease/lessor.go`; `KVTableTTL.lean`'s header). At a
+  revocable grant `id ≠ 0` (`grantKindOk`) and `id ∉ lt.ids` (the log's grant ids distinct, `kvStateOf_grant_fresh`)
+  hold; `sint.Z g.ttl ≤ maxLeaseTTL` does not. So at `KVPropOff.lean:513` / `ProposeOn.lean:985` with `g.ttl >
+  maxLeaseTTL` the entry is committed (and `gsInvK` stamps `id`: `logRevGrantIds` counts it), but `kvLeases γk (L ++
+  [e]) = kvLeases γk L ∌ id`: `promiseWitK` and `ttlK` have no witness. `LeaseGrant`'s client gets an error answer
+  there and needs neither.
+- **Proposed change (for E):** the lease facts guarded by the grant's TTL bound (the stamp, `stampOkK` and the token
+  stay unconditional: `gsInvK` stamps every revocable grant id the log commits):
+  ```lean
+  def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
+    match rqRevGrantId γk.lm rq, rq.leaseGrant with
+    | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+        (⌜sint.Z g.ttl ≤ apply.maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
+          ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+        kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+    | _, _ => iprop(True)
+  ```
+  The rest of pg67 unchanged. `LeaseGrant`'s proof discharges the guard on its success arm from the apply answer
+  (`apply/Contracts.lean:470`'s grant success: `sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL`).
+  Alternative: guard on `leaseGrantOk (kvModelSt γk L).leases id g.ttl` (the model's own test; the client would then
+  need the table's freshness, which it does not see): not proposed.
+- **Corrections to pg67's sites (no text change):** the grant commit sites are `KVPropOff.lean:513`
+  (`kv_prop_au_leaseC_off`, shared with the client's revocation, where `grantOutK` is `True`) and `ProposeOn.lean:985`
+  (`kv_prop_au_on`'s granted branch); `ProposeOn.lean:1016` (the refused branch) never sees a grant
+  (`grantedAt_grant`), so `grantOutK` is `True` there by `rqRevGrantId`; `KVPropOff.lean:257,342` (pg67's "250,335")
+  are `kv_prop_auW_off`'s plain writes, outside `reqPropOkL`. Proof side, for the implementer: `reqPropOk_shape`
+  (`KVLemmas.lean:1509`, `Qr = fun L => Q (kvModelSt γk L)`) no longer holds of the client arm (`grantOutK` reads
+  `kvClaim γk L`), so it and `reqPropOk_qinv`/`reqPropOk_qinvOn`/`reqPropOkOn_qinv` take the shape `fun L => Q
+  (kvModelSt γk L) (kvClaim γk L)` with `kvClaim_eqv` (`KVAuthModel.lean:1419`) beside `kvFold_eqv` (lemma
+  statements, not spec texts); `eoGsInvK_snocK_grant` goes in `LeaseTimeGhost.lean` (it needs `register_mint`;
+  `ProposeOn` imports it), opens `promoN` before `kvMainN`'s mask is closed (`(⊤ \ srvRaftN) \ kvN`), and bounds the
+  registration's claims by the requested log's authority at `L` (`kvClaim_eqv`, `kvClaim_mono_prefix`, `kvLogSmall`);
+  `kv_prop_au_leaseC_off` keeps `kvInv`'s `leaseTimeInvK` (now dropped) for `promoN`.
+- **Polarity.** As pg67's: `grantOutK` is reached through `reqPropOkL`/`grantedRes` by 1 axiom,
+  `monitorClusterVersions.wp_proof`, premise side, whose proposals take the first arm; the guard weakens the result
+  the commit owes (the commit's side), and the proposer's pre is pg67's. No Go behaviour claimed.
+- **Status:** stopped (pg69) before any Lean edit of pg67. Only `grantOutK`'s text and its producer
+  `eoGsInvK_snocK_grant` depend on the guard; the move of `stampOkK`/`ttlK` could go first, not done (one build for
+  nothing to use it).
+- **Decision:** coordinator-E, #84 7610467926: approved (the guard `⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ →` on
+  `promiseWitK`/`ttlK`, the corrected sites, the `reqPropOk_shape` lemmas with `kvClaim`, `eoGsInvK_snocK_grant` in
+  `LeaseTimeGhost.lean`). Implemented with pg67 in pg71.
+
+## 2026-12-11 pg70 (S8c steps 2-3, pg68 approved): text 4's `srvGrantEv` is unprovable at a grant applied before any claim (stopped before any Lean edit)
+
+- **Spec:** 5e text 4 (`notes/lease-promise-ghost-s78.md` §3, approved exact #84 7597332174): `srvGrantEv`, the
+  server's `E.GrantEv` (`srvLpFix`), which `applyEntryNormal`'s grant arm must produce for `grantPre`'s `⌜grantIdsOk T
+  g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl)` (text 3, unchanged by 3′) through text 3's `grantEv`. Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect.** The producer runs at every applied grant, at the apply thread's claim `cl = kvClaim γk A`
+  (`EtcdServer__applyEntryNormal.lean:1871`, the `cl` passed to `Apply_specRec_win`). `kvClaim γk [] = 0`
+  (`InvRequest.lean:432`: `claimAfter γk.c0 (W64 0)`), and nothing orders a lease-primary claim before a grant: the
+  proposal admits a revocable grant at any point (`grantKindOk`, `apply/Chain.lean:355`: kind, no admin, `id ≠ 0`), and
+  `gsInvK` (`LeaseTimeInv.lean:621`) stamps every grant id without a claim. So a revocable deployment's first grant,
+  applied before any claim entry, with `grantIdsOk` (a fresh id, `ttl ≤ maxLeaseTTL`), needs `srvGrantEv γk id 0`,
+  whose revocable arm asks `Pc` with `lastIsClaim γk Pc 0`, i.e. `uint.nat (kvClaim γk P') + 1 = 0` (Nat): false.
+  The consumer never needs that case: `srvLeLend` reads `srvGrantEv` only in `srvLessorEpoch`'s primary arm, whose own
+  `lastIsClaim γk Pc ε` gives `ε ≠ 0` (the ended arm needs no payload: text 3's "at the ended arm the payload is not
+  needed").
+- **Proposed change (for E): text 4′**, the revocable arm only at a claim past `0`:
+  ```lean
+  def srvGrantEv (γk : KVNames) (id : w64) (ε : Nat) : IProp GF :=
+    if γk.lm = .revocable ∧ ε ≠ 0 then
+      iprop((∃ (P Pc : List EntryModel), monoListLbOwn γk.rlog P ∗
+          ⌜uint.nat (kvClaim γk P) = ε ∧ Pc <+: P ∧ lastIsClaim γk Pc ε ∧ id ∉ (kvLeases γk Pc).ids ∧
+            id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝) ∗
+        ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+    else iprop(True)
+  ```
+  (`srvLeLend`: in the primary arm `ε = c` and `lastIsClaim γk Pc ε` give `ε ≠ 0`, so the `if` takes its first branch;
+  `srvWlg`, `srvWPins`, 3′ and (B′) unchanged.) Alternative: guard at the apply level (`grantPre`'s and `grantEv`'s
+  `⌜grantIdsOk … ∧ cl ≠ 0⌝`): touches text 3 and the 4 rows of text 1b's premise side; not recommended.
+- **Polarity (fpwalk):** `srvGrantEv` is new (no row; `srvLpFix`, `srvLeLend` reached by no axiom, ledger pg68). The
+  guard asks less of the producer; the consumer's use is unchanged.
+- **Also for E (not a text change; to confirm the reading):**
+  1. **The TTL carrier through `grantEv`.** (B)/(B′) give `AEnv.GrantTtlEv`, `grantPre`'s `(⌜grantIdsOk T g.id g.ttl⌝
+     -∗ E.GrantTtlEv g.id g.ttl)` and `srvGrantTtlEv`, "carried as text 3's `GrantEv`", but text 3's `grantEv` (the
+     dispatch-level carrier, beside `lpEv` in `dispatch.spec`/`Apply.spec`/`Apply.specRec`) names only `E.GrantEv`.
+     Proposed reading: `grantEv`'s body `… -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗
+     E.GrantTtlEv g.id g.ttl` (one carrier; a second `grantTtlEv` beside it would double the threading).
+  2. **(B′)'s conjunct needs the TTL pin where `leLend` is proved.** The conjunct is outside `E.LE c -∗`, so the
+     server's proof cannot take the pin from `srvLessorEpoch`'s `srvWPins`: `srvLeLend`/`srvLpFix.leLend` take
+     `lease.lessorTtlPin (mvccLeases E.γ) (srvWlt γk)` as a premise (proof plumbing: theorems), supplied at
+     `NewServer.lean:3096` and `NewServerR.lean:2988` (the new lessor's `HltPin`) and by `snap_backendOptsOk`
+     (`SnapApplyOpts.lean:150`) from a new hypothesis its caller (`SnapApplyPost.lean:236`) gives from the lessor's
+     `srvWPins` (`lessorEpoch`'s, as pg66's walk does).
+- **Not affected by the defect:** `srvGrantTtlEv` (no claim), (B′), `Grant.spec`'s TTL wand, `LessorDerive`, mvccfull's
+  `Grant`; but every step goes through `srvLpFix`'s 6-tuple and the grant arm's producer of `grantEv`, which carries
+  both, so none builds green alone (pg70 made no Lean edit).
+- **Status:** stopped (pg70) before any Lean edit; steps 2-4 not started.
+- **Decision:** approved by coordinator-E (#84 7610566420): text 4′ as proposed (the revocable arm guarded by
+  `γk.lm = .revocable ∧ ε ≠ 0`); readings 1 (the TTL evidence rides in `grantEv`, one carrier) and 2 (the TTL pin a
+  premise of `srvLeLend`/`srvLpFix.leLend`/`snap_backendOptsOk`) confirmed.
+
+## 2026-12-11 pg77 (S8c step 4): `LeaseGrant.spec`'s success arm needs facts no answer carries to the proposer (stopped before any Lean edit)
+
+- **Spec:** ledger pg53's `EtcdServer.LeaseGrant.spec` success arm (approved exact, #84 7606540027): `(⌜ρ.kv.lm =
+  .revocable⌝ -∗ ∃ (gid t c : w64), ID ↦□ gid ∗ TTL ↦□ t ∗ grantedOnceK ρ.kv gid ∗ (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+  validUntilUnderK ρ.kv gid c (promiseUntilK ((τ0 : Nat) : Rat) t)))`, with pg67/pg69's `grantOutK` (approved) as
+  the commit's output, and pg69's note "`LeaseGrant`'s proof discharges the guard on its success arm from the apply
+  answer (`apply/Contracts.lean:470`)".
+- **The proof plan (unchanged, and what is available):** allocate `γg` (`kvResTok_alloc`), pass `τ0' := ((oτ0.getD 0
+  : Nat) : Rat)` with `realTimeLbKO`'s bound (`realTimeLbK_zero` at `none`) into `reqPropOkL`'s client arm (off) /
+  `grantQhOn` (on); `raftRequest`'s `□ Qh hm Lq` gives `grantOutK ρ.kv rq τ0' γg Lq`; `kvRes_take` at `γg` (a second
+  later credit) gives `∃ γt, i ↪[go]□ γt ∗ token γt`, which is `grantedOnceK ρ.kv i` (design §2.4's definition, to be
+  added beside `grantOutK`); `c := kvClaim ρ.kv Lq`; `inv promiseN` from `kvInv`'s `leaseTimeInvK`; then
+  `promiseOkK_grant` and `promiseK_mint` (a third credit). `gid := i` (`grantRespIs`'s `ID ↦□ g.id`).
+- **Defect (found before any Lean edit): three facts the mint needs reach no hypothesis of `LeaseGrant`'s proof.**
+  1. *The TTL guard and the answered TTL.* `grantOutK`'s `promiseWitK`/`ttlK` are under `⌜sint.Z ttl ≤
+     maxLeaseTTL⌝ →`, and `ttlK` is at `lease.grantTTL ρ.kv.lt.mt ttl`, while the post's promise is at the
+     response's `t` (`TTL ↦□ t`). The success answer `raftRequest` returns (`appliedOkM`'s `grantAnsM` →
+     `apply.grantAnswer` → `apply.grantRespIs`, `apply/Chain.lean:1993`) has `∃ t, TTL ↦□ t` (any value), the
+     lease's `leaseLiveFrom` and `leaseReqIs` (the request's ttl, no bound); `modelOutM`/`authTie` carry nothing of
+     the TTL. `Contracts.lean:470`'s `sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = grantTTL mt ttl` is the
+     lessor's `Grant` post to the backend applier, about the lease's `ttl` field; the applier writes `resp.TTL` from
+     `l.TTL()`, whose contract `apply.leaseTTLIs` (`Contracts.lean:352`) returns any `t` (`{{ True }} l.TTL() {{ (t),
+     RET #t; True }}`), so even the applier cannot state the response's TTL, and `grantRespIs` drops it.
+  2. *`E.mt` against `ρ.kv.lt.mt`.* The answer's TTL would be at the apply environment's `E.mt`; `ttlK` is at
+     `ρ.kv.lt.mt`. Nothing in `LeaseGrant.spec`'s pre ties them: `srvLpFix` (`InvApplier.lean:976`, `E.mt = γk.lt.mt`)
+     is only in `srvLpCtx`/the apply side, not in `isServerReqM`/`srvReqFieldsAtM`; `srvGrantsLeases` is `ρ.rd.kv.lg
+     = true`.
+  3. *`0 ≤ ρ.kv.lt.D`.* `promiseOkK_grant` (`LeaseTimeGhost.lean:893`) takes `hD : 0 ≤ γk.lt.D` (the (F) clause
+     `promiseUntilK τ0 t ≤ τ0 + (D + t·10⁹)/(1+ρ)` needs it). `LeaseTimeNames.D` is any `Int`; no predicate of the
+     request view states its sign. (`lease.minTTLCfg D mt cfg`, `LeaseCfgApi.lean:65`, sealed, gives `D = sint.Z
+     (config.leaseD _) > 0` where a member's configuration is known: `NewServer`.)
+- **Proposed change (for E):**
+  ```lean
+  -- (a) apply/Contracts.lean:352, `leaseTTLIs`: the TTL getter returns the lease's field (Go: `(*Lease).TTL()`
+  --     returns `l.ttl`, `server/lease/lease.go`; `lease.Lease.TTL.spec` already says so)
+  def leaseTTLIs (l : Loc) (id : w64) : IProp GF :=
+    iprop(⌜l ≠ null⌝ ∗ structFieldRef lease.Lease go!"ID" l ↦□ id ∗
+      □ ({{ True }} (App (Val (l @!! go.GoType.PointerType lease.Lease.ty @!! go!"TTL")) (Val #()))
+        {{ (t : w64), RET #t; lease.lsF go!"ttl" l ↦□ t }}))
+  -- (b) apply/Chain.lean:1993, `grantRespIs`: the answered TTL is the granted lease's (Go: `resp.TTL = l.TTL()`,
+  --     `server/etcdserver/apply/backend.go`'s `LeaseGrant`), with Contracts.lean:470's facts
+      (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t ∗
+        ⌜sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL E.mt g.ttl⌝) ∗
+  -- (c) ReqOn.lean:766, `isServerReqM`: the request view's apply environment at the KV names' minimum TTL
+  def isServerReqM (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
+    iprop((∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
+      (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt⌝)
+  -- (d) KVAuthModel.lean:857, `kvInv`'s last conjunct (pg64's): `⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D⌝`,
+  --     produced by `kvInvOn_alloc_boot`'s callers from `lease.minTTLCfg` through a new law
+  --     `lease.minTTLCfg_D_pos : lease.minTTLCfg D mt cfg → 0 < D` (LeaseCfgApi.lean, the sealed body's
+  --     `config.leaseD` positive).
+  ```
+  Proof side: `LessorDerive` gives (a) from `Lease.TTL.spec`; the backend applier joins (a)'s field with `Grant`'s
+  `lsF go!"ttl" l ↦□ t` (persistent points-to agreement) and gives (b) from `Contracts.lean:470`; the capped,
+  corrupt and quota appliers pass `grantRespIs` through. (c)'s producers: `EtcdServer__start.lean:597` and
+  `processInternalRaftRequestOnce.lean:511` (from `srvLpFix`/`srvLpCtx` where `E` is built; to check), its consumers
+  unchanged but for the `icases` patterns of the eight `iunfold isServerReqM` sites. (d): `kvInv_D` beside `kvInv_mt`.
+  `LeaseGrant`'s proof then gets the guard and `t = grantTTL ρ.kv.lt.mt ttl` from (b) with (c), and `hD` from (d).
+- **Polarity / rows (fpwalk, `tmp/pg24/tcb.json`):** `EtcdServer.LeaseGrant.spec`: 0 axioms (as pg53). (a)
+  `apply.leaseTTLIs`: 4 axioms, text 1b's rows (`EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist`), premise side (`isApplyLessor` in `isServerReadM`/
+  `srvPeerServeOk`/`memberUpL`): they rely on more of the lessor; true of Go. (b) `apply.grantRespIs`: 7 axioms, the
+  four above plus `EtcdServer.monitorClusterVersions`, `EtcdServer.monitorStorageVersion`, `etcd_noRefusal`, by
+  `grantRespIs ← grantAnswer ← grantArM ← resultIsWOn ← resultΨOn ← resultΨM ← reqWaitRM ← waitInvM ←
+  srvReqFieldsAtM ← isServerReqM ← …`: the wait registry's invariant inside the request view, premise side (the
+  specs' pres; `etcd_noRefusal` left of `⊢`). Inside an `inv` the content is not monotone: the apply thread's
+  result now owes more (its producer is the applier, true of Go), its readers learn more. (c) `isServerReqM`: the
+  same 7, premise side (a pure conjunct more: the axioms ask more). (d) `kvInv`: its 24 axioms, premise side, as
+  pg64's `mt` conjunct (pure, a configuration fact).
+- **Alternatives:** (c′) the tie in `srvGrantsLeases` (`E.mt = ρ.rd.kv.lt.mt` and `0 ≤ ρ.rd.kv.lt.D` beside `lg =
+  true`): smaller, but `srvGrantsLeases` is a hypothesis of exported results (`v3rpc/Results.lean:2072,2087`,
+  `lessorGrantOkLM_server`, `lessorGrantOkLiveM_server`), whose statements would change; not proposed. (e) the
+  approved arm with the promise at `lease.grantTTL ρ.kv.lt.mt ttl` instead of the response's `t`: needs only (d) and
+  the guard, but the client's promise must be at the TTL it reads (`TTL ↦□ t`); not proposed.
+- **Status:** stopped (pg77) before any Lean edit of step 4; `leaseRenewAsPrimary`'s mint (S8b) not started.
+- **Decision:** (a)-(d) approved (coordinator-E #84 7613089422, recorded pg78). E's condition on (d): `lease.minTTLCfg_D_pos`
+  is a **proved** lemma from `minTTLCfg`'s text, not an assumed law; if it cannot be proved, stop and write it up.
+
+## 2026-12-11 pg78 (S8b): `leaseRenewAsPrimary`'s mint has no route from the reader's view to the lessor's pins (stopped before any Lean edit)
+
+- **Spec:** S8b, `EtcdServer.leaseRenewAsPrimary.spec` (pg46 (A), approved #84 7604536531: binder `oτ0`, pre `+
+  lease.realTimeLbX oτ0`, nil arm `⌜err = nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some
+  τ0⌝ -∗ ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))`), proof per design
+  `notes/lease-promise-ghost-s78.md` §2.3 ("`srvW`'s witness (`Renew`'s `□ lessorW` through the pins)", "`ttlK`
+  from the prefix", `promiseOkK_renew`, `promiseK_mint`). Fpwalk (`tmp/pg24/tcb.json`): the spec 0 rows (§2.5).
+  Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **What the mint needs and has.** `promiseOkK_renew γr.kv γl id ε claim …` (`LeaseTimeGhost.lean:863`) takes
+  `promiseWitK γr.kv id ε`, `uint.nat ε ↪[γr.kv.lt.eo]□ some γl`, `renewTok γl id (uint.nat ε) n x`, `stampOkK γr.kv
+  claim τc`, `ttlK γr.kv id ttl`, `uint.Z claim ≤ uint.Z ε`, `promiseUntilK τ0 ttl ≤ x.E`, `τ0 ≤ τc + D/(1+ρ)`.
+  `Renew`'s nil arm (applied pg49/pg76) gives `renewTok γl id ε n x`, `lessorWv γl k ids ε` with `id ∈ ids`, `c ≤ ε`
+  (at its `epochLb γl c`), `ttlRec γl id (sint.Z ttl)` and the `x.E` bound; `waitLeaseAckWindow`'s (pg52) gives
+  `stampOkK γr.kv claim τc` and the `τ0` bound (`claim ≠ 0` from the `claim == 0` check); `kvInv γr.raft γr.kv`
+  (`srvKVInvs`, in the reader's view) gives `inv promiseN` and the prefix's `Nodup` (`kvInv_grantIds_nodup`).
+- **Defect (found before any Lean edit): the lessor's pins at `γr.kv` reach no hypothesis of the proof.** Turning
+  `lessorWv γl k ids ε` into `srvW`/`srvWp`/`srvWg` (the `eo` record and `promiseWitK`'s prefix), and `ttlRec γl id
+  (sint.Z ttl)` into `ttlK γr.kv id ttl` (`ttlK_of_ttlRec`), needs `srvWPins γr.kv γl`
+  (`lessorTimePins γl (srvWl γr.kv) (srvWlp γr.kv) (srvWlg γr.kv) ∗ lessorTtlPin γl (srvWlt γr.kv)`, saved-predicate
+  agreement). The pins live only in `lessorEpoch γk l γl ε` (`InvApplier.lean:771`), inside `srvLessorEpoch`, the
+  apply thread's `E.LE` (in `apply.claimHalf`): exclusive, never in the reader's view. The spec's pre has
+  `isServerReadM au s E γr` (`srvReadFieldsAtM`: no pin), `srvLessorRd s γl` (`lessorInv lp γl`, no KV names) and
+  `lessorRdPoolB γl`. Second, smaller: `Renew`'s `c ≤ ε` needs `epochLb γl (uint.nat claim)` at the spec's `γl`;
+  the load's `claimMineTie s claim` gives `epochLb γl' (uint.nat claim)` at the tie's `γl'` (with the same `lp`,
+  by the `lessor` field), and nothing equates `γl'` with `γl` (`lessorPin γl lp` maps a name to a location, not
+  back). `revokeExpiredLease` meets the second by calling the lessor at the tie's `γl'`; the same works here
+  (`Renew`'s pool and `epochLb` from the tie, the bound from `lessorRdPoolB_elim`), so only the pins are missing.
+- **Not pg77's items.** The `E.mt` tie (pg77 (c)) is not needed: `ttlK_of_ttlRec` reads `srvWlt γr.kv`, at
+  `γr.kv.lt.mt` itself, so no apply environment's `mt` enters. `0 ≤ D` (pg77 (d)) is not needed:
+  `promiseOkK_renew` has no `hD`. `ttlK` from `ttlRec` is fine given the pin. (For the next session: (d)'s
+  `lease.minTTLCfg_D_pos` is provable from `minTTLCfg`'s text: its third conjunct is `sint.Z (config.leaseD x) =
+  D`, and `config.leaseD x = if 0 < sint.Z x then x else W64 1000000000` (`config/LeaseWindow.lean:30`).)
+- **Proposed change (for E): (A, recommended) the own claim's tie carries the server's pins at the KV names.**
+  ```lean
+  -- InvLeasePrimary.lean:108: `claimMineTie` gains the KV names and, in its right arm, the pins
+  def claimMineTie (γk : KVNames) (s : Loc) (m : w64) : IProp GF :=
+    iprop(⌜m = W64 0⌝ ∨ ∃ (lp : Loc) (γl : GName),
+      structFieldRef EtcdServer go!"lessor" s ↦□ lease.lessorIface lp ∗ lease.lessorInv lp γl ∗
+        lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl)
+  -- InvLeasePrimary.lean:125: `srvLeaseClaimInv` takes the KV names in place of `D` (`D := γk.lt.D`)
+  def srvLeaseClaimInv (s : Loc) (γcl : GName) (γk : KVNames) : IProp GF :=
+    iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m c : w64),
+        sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
+        dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
+        sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie γk s m) ∗
+      sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
+      ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = γk.lt.D⌝)
+  ```
+  `srvWPins` (and `srvWPins_revocable`) move down from `InvApplier.lean` to `LeaseTimeGhost.lean` beside `srvWlt`
+  (names and statements unchanged), and `InvLeasePrimary.lean` imports `LeaseTimeGhost` (its direct importers are
+  `LeasePrimaryCtx`, `LeasePrimaryOps(B)`, `InvApplier`, `ClaimKeyTie`; `LeaseTimeGhost` imports `InvRequest`,
+  `LeaseTimeInv`, `LessorTimeTie`: to confirm no cycle). Uses: every `srvLeaseClaimInv s γcl X.lt.D` becomes `… X`
+  (`ReadOn.lean:88`, `InvRead.lean:124`, `FieldsOn.lean:47,57`, `InvBuild.lean:301`, `InvStart.lean:98`,
+  `LrLend.lean:37`, `InvApplier.lean:926,1282`, the specs `leasePromote`, `leaseDemote`, `loadLeaseClaim`,
+  `revokeExpiredLease`); `LeaseClaimCurrent.spec`'s binder `D : Int` becomes `γk : KVNames` (pg52 gave it `D`
+  because its caller `srv_lpOk` has no tie between its `γk` and the applied invariant's `γr`: the caller passes its
+  own `γk`, as for `D`; to check). Producers of the tie's right arm: `leasePromote` only (it holds `lessorEpoch γk l
+  γl ε`'s `srvWPins γk γl`, `EtcdServer__leasePromote.lean:136`); `NewServer`/`NewServerR`/`leaseDemote` build the
+  left arm (`m = 0`), unchanged. Consumers: `revokeExpiredLease` (drops the new conjunct), `leaseRenewAsPrimary`
+  (uses it). `leaseRenewAsPrimary`'s proof then calls `Renew` at the tie's `lp, γl` with `c := uint.nat claim`
+  (as `revokeExpiredLease`), gets `ε`'s `eo` record and `promiseWitK` from `lessorWv` through the pins (a lease-side
+  agreement lemma `lessorWv_pin : lessorTimePins γl W Wp Wg ∗ lessorWv γl k ids ε ⊢ ▷ □ wvPred W Wp Wg (k, γl, ids,
+  ε)`, as `ttlRec_pin`; the three arms `srvW`/`srvWp`/`srvWg` each give `eo` and a prefix with the claim `ε` and
+  `id` live, `Nodup` from `kvInv_grantIds_nodup` where `srvW` lacks it), `ttlK` from `ttlK_of_ttlRec`, and mints
+  with two later credits (the pins' `▷`, `promiseK_mint`). The spec's `srvLessorRd s γl ∗ lessorRdPoolB γl` stay
+  (the bound; `levelTok`).
+  **(B)** `leaseRenewAsPrimary.spec`'s pre `+ srvWPins γr.kv γl` and `claimMineTie`'s `γl` pinned to the spec's
+  (an agreement `lessorInv lp γl ∗ lessorInv lp γl' ⊢ ⌜γl = γl'⌝`, which needs a new lessor-side key `lp ↪ γl`):
+  a pre change rippling to `LeaseRenew`, `LeaseHandler` and their callers up to the dist layer (who holds
+  `srvWPins` there: only `NewServer`'s post, through the apply thread); not recommended.
+- **Polarity / rows (fpwalk, `tmp/pg24/tcb.json`):** `claimMineTie`: 4 axioms
+  (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`); `srvLeaseClaimInv`: the same 4. Premise side: through `isServerReadM` in their
+  pres (`srvReadFieldsAtM`'s `srvLeaseClaimInv`), an `inv`'s content: its producer (`leasePromote`, from the apply
+  thread's own `lessorEpoch`) owes more, which is ghost and true of Go (the stored claim is the lessor's promoted
+  epoch, whose pins `NewServer` made); its readers learn more. `srvLeaseClaimInv`'s `D → γk` is a reparametrisation
+  (the conjunct reads `γk.lt.D`, as every use passes today). `leaseRenewAsPrimary.spec`, `LeaseRenew.spec`,
+  `LeaseHandler.spec`, `lessor.Renew.spec`: 0 rows. (The json is pg24's; re-walk at landing.)
+- **Status:** stopped (pg78) before any Lean edit of `leaseRenewAsPrimary`'s mint (the approved spec text not
+  applied either: its post is unprovable without the pins). pg77's (a)-(d) approved meanwhile (#84 7613089422,
+  recorded in ledger pg77); not implemented (the renewal mint needs neither (c) nor (d)).
+- **Decision:** (A) approved (coordinator-E #84 7613216017, recorded pg80): `claimMineTie γk s m`'s right arm `∗ srvWPins γk γl` (from `leasePromote`), `srvLeaseClaimInv s γcl γk` in place of `D` (the conjunct at `γk.lt.D`), `srvWPins` moved down to `LeaseTimeGhost.lean`, `LeaseClaimCurrent.spec`'s binder `D` to `γk`, the lemma `lessorWv_pin`. Applied pg80.
+
+## 2026-12-11 pg79 (S8c): pg77 (a)-(d) applied; (d)'s producer is the allocation's constants, not `minTTLCfg` (implementation note)
+
+- **Spec:** ledger pg77 (a)-(d), approved (#84 7613089422), applied exactly: (a) `apply.leaseTTLIs`'s getter returns
+  `lease.lsF go!"ttl" l ↦□ t`; (b) `apply.grantRespIs`'s TTL `∃ t, TTL ↦□ t ∗ ⌜sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤
+  maxLeaseTTL ∧ t = lease.grantTTL E.mt g.ttl⌝`; (c) `isServerReqM`'s pure conjunct `⌜ρ.kv.au = au ∧ E.mt =
+  ρ.kv.lt.mt⌝`; (d) `kvInv`'s last conjunct `⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D⌝`, and `lease.minTTLCfg_D_pos :
+  lease.minTTLCfg D mt cfg → 0 < D` **proved** (`LeaseCfgApi.lean`, from `config.leaseD_pos`). With them, ledger pg53's
+  `LeaseGrant.spec` success arm and `realTimeLbKO` pre (binder `oτ0`), exact.
+- **Deviation in (d)'s route (no spec text changed beyond the approved; decision pending):** pg77 said (d) is
+  "produced by `kvInvOn_alloc_boot`'s callers from `lease.minTTLCfg`". The callers (`srvClusterBoot_allocGW`,
+  `srvClusterBoot_alloc`, `srvClusterBootOn_alloc`, `srvClusterBootOn_allocG`) allocate the cluster's KV names at the
+  caller's constants `lt` before any member's configuration exists: no `cfg`, so no `minTTLCfg` to apply the law to
+  (`minTTLCfg` is `NewServer`'s premise, at `ρ.rd.kv.lt.D`, after the allocation). Applied instead: the four, and
+  `etcdstart.clusterAllocNC`, take `(hD : 0 ≤ lt.D := by decide)` as their last binder (the deployments' `lt` is `{}`,
+  `D = 10^9`, decided; `clusterStartDCK` passes it from its `Hltd : lt.D = ({} : LeaseTimeNames).D ∧ …`), and
+  `kvInvOn_alloc_boot`/`kvInvOn_alloc` take `(hD : 0 ≤ γk.lt.D)`. A premise of allocation lemmas (proof side; no
+  `Link` hypothesis, axiom or `TopLevelRobustness` statement), discharged by computation at every use, never assumed.
+  `lease.minTTLCfg_D_pos` is proved and available but has no user yet. (Alternative, not taken: keep `0 ≤ D` out of
+  `kvInv` and give it to `LeaseGrant` from the member's `minTTLCfg` through `NewServer`'s request view: a new conjunct
+  of `isServerReqM`, beyond pg77's text.)
+- **Status:** applied (pg79); E to confirm (d)'s route.
+- **Decision:** confirmed (coordinator-E #84 7613701154, recorded pg80): the allocations' `hD := by decide` route stands; `lease.minTTLCfg_D_pos` to be removed in cleanup if it stays unused.
+
+## 2026-12-11 pg80 (S8b): `Renew`'s nil arm names `lessorWv γl k ids ε` with `id ∈ ids`, which says nothing of `id` when `k ≠ 0` (stopped before the mint)
+
+- **Spec:** `lease.lessor.Renew.spec`'s nil arm (pg46 (A), approved #84 7604536531, applied pg49/pg76), used by the
+  renewal mint (`EtcdServer.leaseRenewAsPrimary.spec`, pg46 (A); route pg78 (A), approved #84 7613216017). Fpwalk
+  (`tmp/pg24/tcb.json`): `Renew.spec` 0 rows. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Defect (found writing the mint, before `leaseRenewAsPrimary.spec`'s edit):** the arm gives `lessorWv γl k ids ε ∗
+  ⌜id ∈ ids ∧ …⌝` with `k` and `ids` existential. Through the pins (`lessorWv_pin`, pg80) it is `wvPred (srvW γk)
+  (srvWp γk) (srvWg γk) (k, γl, ids, ε)`: at `k = 0` `srvW γk γl ids ε` (every id of `ids` live at a prefix of claim
+  `ε`: `id` live, good), but at `k = 1`/`2` `srvWp`/`srvWg` of `ids.headD 0` only, which is not `id` unless `ids =
+  [id]`. So `promiseWitK γk id ε` (a prefix of claim `ε` at which `id` is live) is not derivable when `k ≠ 0`, and
+  `promiseOkK_renew` cannot be applied. pg78's "the three arms each give `eo` and a prefix with the claim `ε` and
+  `id` live" holds only of `[id]`.
+- **Evidence:** `Renew`'s proof already instantiates `ids := [id]` (`lessor__Renew.lean`, `renew_mintPost`: `iexists
+  ε, n, k, x, [id]`, from `LessorTimeTie`'s `∃ k, lessorWv γl k [id] ε`); `LeaseTimeGhost.lean`'s `srvWv_claimPrefix`
+  (pg80) is the `[id]` reading of the three arms, `renewWit_of_pins` (pg80) the pins' step, both proved.
+- **Proposed change (for E): (A, recommended)** the nil arm at the singleton:
+  ```lean
+      ((⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+          renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+          lease.ttlRec γl id (sint.Z ttl) ∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨ …
+  ```
+  (`ids` and `id ∈ ids` dropped; `renew_mintPost`'s conclusion likewise). Polarity: a post of a proved spec, claiming
+  more; its callers (`leaseRenewAsPrimary`, the only user of the arm) learn more. **(B)** keep `ids`, add `⌜k = 0 ∨
+  ids = [id]⌝` (the same content, longer).
+- **Status:** stopped (pg80) before `leaseRenewAsPrimary.spec`'s edit (the approved text needs the mint, the mint
+  needs this). pg78 (A) applied (green); `srvWv_claimPrefix`, `renewWit_of_pins` proved for the mint.
+- **Decision:** (A) approved (coordinator-E #84 7614186216, recorded pg81): the nil arm at the singleton,
+  `lessorWv γl k [id] ε`, no `ids`. Applied pg81 (`Renew.spec`, `renew_mintPost`).
+
+## 2026-12-11 pg81 (S8b): `LeaseRenew.spec`'s `oτ0` "for its local-primary path only" has no exact text (stopped)
+
+- **Spec:** `EtcdServer.LeaseRenew.spec` (design `notes/lease-promise-ghost-s78.md` §2.3, "Callers": "gains `oτ0` for
+  its local-primary path only"; approved with the S8b texts, #84 7604536531, as that sentence, not as a text). Fpwalk
+  (`tmp/pg24/tcb.json`): 0 rows. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect:** the approved fragment fixes the binder and the pre (`(oτ0 : Option Nat)`, `+ lease.realTimeLbX oτ0`)
+  but not the post: `LeaseRenew`'s nil arm is reached by the local primary (`leaseRenewAsPrimary`, which now mints,
+  pg81) and by the forwarding loop (`leasehttp.RenewHTTP`, an axiom whose post carries no promise: design §2.3, "Not
+  in S8"). A post stating the promise unconditionally is false on the forwarded path; one stating it under a
+  disjunction needs a name for the path, which the post does not have.
+- **Evidence:** `EtcdServer__LeaseRenew.lean`'s `renew_leader_tail` (the local path, `hRAP`) and its forwarding loop
+  (`RenewHTTP`); `Spec/…/EtcdServer__LeaseRenew.lean`'s nil arm `⌜err = nil⌝ ∗ leaseCheckFrom …`.
+- **Proposed change (for E):** **(A, recommended)** defer: `LeaseRenew` passes `none` to `leaseRenewAsPrimary` (as
+  `LeaseHandler`, design §2.3) and its spec is unchanged until `RenewHTTP` carries `oτ0` and the promise
+  (`keepAliveOnce.law`'s proof, an axiom text change, for E/Upamanyu); then both paths give the same arm. (Applied
+  pg81 as the interim: `none`, the spec unchanged.) **(B)** binder `oτ0`, pre `+ lease.realTimeLbX oτ0`, nil arm `+
+  ((⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64, validUntilUnderK ρ.kv id e
+  (promiseUntilK (τ0 : Rat) ttl)) ∨ ⌜forwardedRenew⌝)` with a new marker for the forwarded answer (a text to write;
+  its value to the keep-alive's client is nil until (A)'s axiom change).
+- **Status:** stopped (pg81) before `LeaseRenew.spec`'s edit; `LeaseRenew` and `LeaseHandler` pass `none` (green).
+- **Decision:** pending.
+
+## 2026-12-11 pg82 (S9): `revokeExpiredLease`'s expiry evidence needs R4 (`Expired`'s `¬ xS3` escape) and a carrier for the older epoch's promotion record (stopped before any Lean edit)
+
+- **Spec:** the committed `sorry` at `EtcdServer__revokeExpiredLease.lean:210` (`ihave #HGe : expiryEvK ρ.kv lid`,
+  "KV-DEP: §10 expiry evidence"), reached by exported results (pg62's note). Texts involved: `revokeEvOwn`,
+  `expiryEvK` (`InvRequest.lean:1576`, `:1622`), `closeOkK_of_seal`'s older arm (`LeaseTimeGhost.lean:1006`, a lemma),
+  a per-epoch promotion-start fact (new). Fpwalk (`tmp/pg24/tcb.json`, `tmp/s9-walk.sh`, outputs `tmp/s9-walk/`):
+  `revokeEvOwn` 1 (`monitorClusterVersions.wp_proof`), `reqPropOk`/`reqPropOkL` 1 (the same), `expiryEvK` 24, `depositAU`
+  24 (the 24 of `kvInv`, pg55's row), `lease.xS3` 21; `promisesPastUpTo`, `closeOkK_of_seal`,
+  `EtcdServer.revokeExpiredLease{,s}.spec` 0. No `TopLevelRobustness` statement or `Link` hypothesis is touched by (A)
+  below; (B) below reaches the dist starts.
+- **The plan found.** `expiryEvK` cannot be made at the proposal (ledger 2026-12-08, "the expiry evidence is made in two
+  halves": a later claim's renewal makes it false). The approved form (that entry, Form OK, coordinator-E 7503833582;
+  revision 2's `promiseClaim` folded into `validUntilUnderK`, now `promiseClaim_law_holds`) is:
+  1. `revokeEvOwn`'s `some` arm carries `£ 1 ∗ promisesPastUpTo γk id rq.leaseRevokeClaim` (`promisesPastUpTo` moved down
+     from `LeaseTimeGhost.lean:92` to `InvRequest.lean`, text unchanged);
+  2. at proposal: `Expired`'s sealed arm (`c ≤ ε`, `sealed`, `x.E ≤ τn`, `segFirst`) → `closeOkK_of_seal` (its
+     hypotheses: `inv promoN`, `ε ↪[eo]□ some γl` from `srvWp`/`srvWg` through `srvWPins`, `hseg` by
+     `lease.renewTok_le_seal`, `hinc`, `hgr`, the older arm) → `promisesPastUpTo_mint` (a third later credit,
+     `wp_auto_lc 4`; `realTimeLbK γk τn` by `clockTieInv_raise` from `realTimeLb τn`);
+  3. at the commit (`KVLemmas.lean:1405`, `KVPropOff.lean:619`, where `revokeEvOwn_some` is consumed):
+     `expiryEvK_of_commit` with `promiseClaim_law_holds`, `hmono` (`kvClaim` monotone along prefixes, the step not
+     skipped: `kvClaim γk L₀ = c`), `hgone` (`kvGrantIds`' `Nodup`: the revoked id is never granted again).
+- **Defect 1 (R4, `xS3` at the server).** `Expired`'s post gives the seal only under `xS3`: its arm `⌜¬ xS3⌝` carries no
+  seal, so step 2 has no `promisesPastUpTo` there, and the approved form leaves the `sorry` in that arm. The server never
+  has S3 (`notes/lease-timing-scw-proof.md`, session 14: its posts are conditional on `xS3`, S3 reaches `NodeMain` only
+  with S5's statement change). The deposit (`depositAU`) is told `expiryEvK` unconditionally.
+- **Defect 2 (the older epoch's record).** `closeOkK_of_seal`'s older arm (a promise under `c' < ε`, the segment
+  `.promote`d) needs `promoRecK γk cε τ γl'` at a time `τ` with `stampOkK_rec`'s `τ_reg ≤ τ` and `lease.late_le_floor`'s
+  `τ ≤ τs` (`Expired`'s `epochStart γl ε τs ms D`). The record is made at the spend at `τp` (S7c), and `τp ≤ τs` exists
+  only as `leasePromote.spec`'s post, kept in `srvLessorEpoch`'s primary arm, the apply thread's, for its current
+  epoch only. `revokeExpiredLease`'s goroutine holds the claim tie (`claimMineTie`: `epochLb γl claim`, the pins), not
+  `srvLessorEpoch`, and `Expired`'s `ε` may exceed the claim it read. No persistent fact reachable from the revoke path
+  names `ε`'s promotion record with `τp ≤ τs`. (`closeOkK_of_seal` itself also needs the τp form, design s78 §0 finding
+  1, "S9's text, flagged": its arm reads `promoRecK γk cε τs γl'` at the start's own `τs`.)
+- **Defect 3 (lessor lemmas; possibly a text).** `hinc` (no renewal token of `ε` in another segment) and `hgr` (the grant
+  promise `promiseUntilK τ0 t ≤ xs.E`) have no lemma: `hinc` needs every segment's first entry's payload
+  (`xhist_entry_read` generalised) with `Wg`'s `Nodup`; `hgr` needs the grant's lessor entry to be at a reading `≥ τ0`
+  (the stamp `id ↪[gs]□ τ0`, `srvWg`), which neither `Grant`'s post nor `srvWg` states today: if it is not derivable from
+  `lessorTimeMuT_grantMint`'s record, it is a `Grant.spec`/`srvWg` text (not written here). And the older arm's
+  `floorOk τs γk.lt.D xs` needs `Expired`'s `D` to be `γk.lt.D` (R1's tie, to check at the pins).
+- **Proposed change (for E; R4 for Upamanyu).**
+  - **T1 (approved form, exact):** `revokeEvOwn γk rq := match rqExpiryId rq with | none => iprop(True) | some id =>
+    iprop(£ 1 ∗ promisesPastUpTo γk id rq.leaseRevokeClaim)`; `revokeEvOwn_some`'s right side likewise. Row: 1
+    (`monitorClusterVersions.wp_proof`, premise, its requests cluster-version updates, `rqExpiryId = none`, arm `True`:
+    unchanged meaning on its path).
+  - **T4, R4. (A, recommended)** the evidence conditional on S3, as the lessor's mints are:
+    `expiryEvK γk id := iprop(□ (⌜lease.xS3⌝ -∗ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X))`, and T1's arm
+    `£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim)` (`¬ xS3`: vacuous); `expiryEvK_of_commit`'s
+    conclusion through the guard. Rows: `expiryEvK` 24 (the 24 of `kvInv`, premise side, `inv`: the deposit's update is
+    told less, only under S3; no axiom fires a deposit, only the server's commit does). Clients: the cache's consumers
+    (`cache__put.lean:321`, `ClockTie.lean:153`, `NodeInv.lean:180`, `OwnOps.lean:485`) discharge the guard from S3
+    (`ClockStepSat ReadingCond` under the clock's instances, `lease.xS3.intro`), which `CacheOp.spec`/`cache__put` take;
+    `NodeInv`/`OwnOps` to check. `InvRequest.lean` must see `lease.xS3` (an import of `lease.InvLessor`, or `xS3` moved
+    down: to check). **(B)** the server takes S3: `EtcdServer.revokeExpiredLease.spec` and `revokeExpiredLeases.spec`
+    pre `+ ⌜lease.xS3⌝`; its source is the member's start (`srvRevokeOpen_intro`, `dist/server/AdequacyMember.lean:107`,
+    authlease's and leaseexpiry's `MainLinked.lean`), which has none: a statement premise or an axiom, so (B) needs
+    Upamanyu's S3 ruling.
+  - **T2 (Defect 2; the carrier is the decision).** The fact, persistent: `promoStartK γk γl ε := ∃ (k : w64) (τp :
+    Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗ □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D :
+    Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)` (`srvLessorEpoch`'s primary sub-arm, made persistent), and
+    `closeOkK_of_seal`'s older arm `(∃ (cε : w64) (τp τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs
+    γk.lt.D xs ∧ τp ≤ τs⌝ ∗ promoRecK γk cε τp γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝))` (a lemma: no
+    row). Where the revoke path finds `promoStartK γk γl ε` for `Expired`'s `ε`: (a) `Expired`'s `.promote` arm, through
+    the `Wp` pin (`srvWp` gains it): but `Wp` is minted by `Promote` from its pre's live list, before the post's record
+    exists; (b) a server ghost map at a new `KVNames.lt` name, `ε ↪[γk.lt.ps]□ ()` with `promoStartK` in `promoInvK`,
+    written by `Promote`'s reading check (pg41's update, run at the reading that becomes `epochStart`'s `τs`), which
+    needs `Promote.spec` to say the check ran at the recorded start. Neither is written as a text here: E to choose.
+  - **T3:** `hinc`/`hgr`/TTL lemmas as Defect 3; texts only if `hgr` is not derivable (then a `Grant.spec`/`srvWg`
+    text, a later entry).
+- **¬leasesNoExpiry consumers:** S9's close is the first that discharges the guard: `Expired`'s `⌜b = true → ¬
+  leasesNoExpiry⌝` with its sealed arm's `xS3` discharges `⌜xS3 ∧ ¬ leasesNoExpiry⌝` of the promotion-start record
+  (T2's `promoStartK`, from `leasePromote.spec`'s post / `srvLessorEpoch`'s primary arm). Pass-throughs unchanged from
+  pg58 (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
+- **Also:** the temporary `sorry` at `lessor__Promote.lean` (pg21-24's, toggled by text for the builds) and `Promote:887`
+  stay outside S9's first item; a sorry-free close needs them (s23 plan, S9's row).
+- **Status:** stopped (pg82) before any Lean edit: T1 alone would move the `sorry` into `Expired`'s `¬ xS3` arm
+  (Defect 1) and leave the older arm (Defect 2) unprovable.
+- **Decision:** coordinator-E, #84 7614652907. (1) **(A):** `expiryEvK γk id := □ (⌜lease.xS3⌝ -∗ ∀ X, validUntilK γk id X
+  -∗ realTimeLbK γk X)`, and T1's `some` arm `£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim)`;
+  `NodeInv`/`OwnOps` to discharge the guard as the cache does (`lease.xS3.intro`). (2) `promoStartK γk γl ε` lives in a
+  NEW persistent per-epoch `KVNames.lt` map, written at `Promote`'s reading check, on the `gs`/`go` pattern; it does not
+  depend on the current lessor pin; the fact is this entry's T2 text, and `closeOkK_of_seal`'s older-epoch arm is in
+  the `τp` form. (3) The lessor lemmas `hinc`/`hgr`: if `hgr` needs a `Grant.spec`/`srvWg` text, STOP and bring it as
+  pg83. Applied in pg83 (S9): (1)'s `expiryEvK` and its consumers, (2)'s `τp` arm; (2)'s write site stopped, ledger
+  pg83.
+
+## 2026-12-11 pg83 (S9): `promoStartK`'s map cannot be written "at `Promote`'s reading check" without a `Promote.spec` text, and a map written in `leasePromote` after `Promote` races with `Expired` (stopped at the write site)
+
+- **Spec:** ruling (2) of pg82 (#84 7614652907): `promoStartK γk γl ε` in a new persistent per-epoch `KVNames.lt` map,
+  written at `Promote`'s reading check (`leasePromote`), on the `gs`/`go` pattern, not through the current lessor pin.
+  Texts involved: `LeaseTimeNames` (new field), `promoInvK`/`leaseTimeInvK` (the map's invariant),
+  `lease.lessor.Promote.spec` (`Spec/.../lease/lessor__Promote.lean:80`), `EtcdServer.leasePromote.spec`. Fpwalk
+  (`tmp/pg24/tcb.json`, `tmp/s9/walk.sh`, outputs `tmp/s9/walk/`): `LeaseTimeNames` 25, `promoInvK` 24, `leaseTimeInvK`
+  24 (the `kvInv` rows, premise side), `ltNode_cachedRead`/`expiryEvK_of_commit` 0 (lemmas). `Promote.spec`/
+  `leasePromote.spec` are not in the graph under those names (0 found: to re-walk by full name before an edit).
+- **Defect (the write site).** `Promote.spec` (pre `… ∗ (reachedBy X ∨ ⌜X ≤ 0⌝)`, post `… ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝
+  -∗ ∃ τs ms D, epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝)`) runs no caller's update: its reading check (the reading that
+  becomes `epochStart`'s `τs`) is internal to `lessor__Promote.lean`'s proof. The only server code after it is
+  `leasePromote`'s, after `Promote` returns, i.e. after the lessor's mutex is released. The revoke goroutine does not
+  take `leasePrimaryMu` (only `leasePromote`/`leaseDemote` do, `Code/.../etcdserver/chunk0.lean:4496-4527`): its
+  `Expired` (under the lessor's mutex) can observe the new epoch `ε` (`epochStart γl ε τs ms D`, a `.promote`d
+  segment) between `Promote`'s unlock and a ghost write in `leasePromote`. So a map entry written in `leasePromote`
+  is not there for every `Expired` that needs it, and nothing ties `Expired`'s `ε` to the entry: the revoke path
+  cannot look the entry up (no persistent fact from `Expired`'s post names `ε ↪[ps]□ _`).
+- **What is green without it:** (1)'s `expiryEvK` and its consumers (`ClockTie.ltNode_cachedRead` takes `hS3 :
+  ClockStepSat ReadingCond`, its one caller `CacheRead` passes it; `cache__put` discharges the guard with
+  `lease.xS3.intro hS3`; `NodeInv`/`OwnOps`/`NodeRight` carry `expiryEvK` opaquely, unchanged); `expiryEvK_of_commit`
+  takes `(⌜lease.xS3⌝ -∗ promisesPastUpTo γk id c)` (a case split on `xS3`); (2)'s `τp` arm of `closeOkK_of_seal`.
+- **Proposed change (for E; texts exact, decision pending).**
+  - **(P1, ruling (2) as worded) The reading check runs the server's update, and the map is tied to the start.** Two
+    texts, not written here (their exact form is the decision): (i) `Promote.spec`'s pre gains an update the lessor runs
+    at the reading check, in the same atomic step as the start's record (`epochRec γl n τs ms D`, `X ≤ τs`), under
+    `⌜xS3 ∧ ¬ leasesNoExpiry⌝`, which the server uses to write `uint.nat index ↪[γk.lt.ps]□ ()` with `promoStartK`
+    into `promoInvK`; (ii) a way for the revoke path to find the entry from `Expired`'s `ε`: a per-epoch "not
+    started" ghost of the lessor (`lease.epochFresh γl n`, refuted by `epochStart γl n …`) that `promoInvK` holds per
+    record `c ↦ (τp, γl)` as `(ps entry ∗ promoStartK) ∨ epochFresh γl (uint.nat c)`, handed to the lessor by (i)'s
+    update and consumed by the start. Rows: the `Promote.spec` rows (to walk by full name), `promoInvK` 24 (premise
+    side, `inv`), a lessor law (none).
+  - **(P2) The lessor records `X`.** `Promote.spec`'s post (and the lessor's epoch record) keeps the bound it was given:
+    `epochRec γl n τs ms D` gains `X` (`epochRecX γl n X τs ms D`, `X ≤ τs`), and `Expired`'s sealed arm gives it;
+    the server ties `X` to `ε`'s promotion record by `Wp` (`srvWp` gains `promoRecK γk ε X γl`, minted before
+    `Promote` from the spend's record, which exists then). No server map: this is pg82's (a)/(the lessor pin) family,
+    which ruling (2) set aside.
+- **¬leasesNoExpiry consumers:** unchanged from pg82: S9's close is the first that discharges the guard (T2's
+  `promoStartK`); pass-throughs unchanged from pg58.
+- **Status:** stopped (pg83) at the write site; (1) and (2)'s `τp` arm applied (green). T1, the commits'
+  `expiryEvK_of_commit`, `hinc`/`hgr` not started.
+- **Decision:** coordinator-E, #84 7615818946: **(P1)**. `Promote.spec` takes the server's update at its reading
+  check; the exact text is to be drafted for E before any edit (not drafted yet: pg84 did step 3 only).
+  Superseded: coordinator-E, #84 7616100597: **W4** (the P1 draft's "smaller alternative",
+  `/shared/tmp/lease-p1-promote-draft.md` §7), provided the pin walk is clean: a fourth saved-predicate pin `Ws γl ε`,
+  fixed when the lessor is created and recorded per started epoch (the `W`/`Wp`/`Wg`/`Wt` pattern); the revoke path goes
+  from `epochStart` to `promoStartK` through it; the update runs at `promote_finishQ`/`promote_finish0`, under the write
+  lock (`Expired` takes the lessor lock). Walk clean, texts in ledger pg86.
+
+## 2026-12-11 pg85 (S9): `closeOkK_of_seal`'s `hgr` at `Expired`'s grant arm needs a `Grant.spec`/`srvWg` text (the grant entry's reading against the grant stamp `τ0`)
+
+- **Spec:** S9's mint at the proposal (`EtcdServer__revokeExpiredLease.lean`, the committed `sorry` under `iintro %hS3`,
+  goal `promisesPastUpTo ρ.kv lid rq.leaseRevokeClaim`), through `closeOkK_of_seal` (`LeaseTimeGhost.lean`), whose
+  premise `hgr` is `□ ∀ τ0 t, id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t ={⊤∖promiseN}=∗ ⌜promiseUntilK τ0 t ≤ xs.E⌝` (every
+  promise of the grant path is bounded by the seal's entry `xs`). Texts involved: `lease.lessor.Grant.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Grant.lean:57`), `srvWg` (`LeaseTimeGhost.lean`, the server's `Wg`).
+- **Defect.** `Expired`'s sealed arm gives, for a segment that began with a grant, only `⌜x0.kind = .grant⌝ ∗ □
+  lessorWg γl id ε` (with `x0` the segment's first entry, `xs` its last; `x0.E ≤ xs.E` not checked here). `x0.E` is
+  the lessor's own reading at `Grant` plus the TTL. The grant stamp `τ0` (`γk.lt.gs`, carried by `srvWg`'s `∃ τ0, id
+  ↪[γk.lt.gs]□ τ0`) is a server-side real time, but no text relates it to `Grant`'s
+  reading: `Grant.spec` takes no `reachedBy`/real-time lower bound and its post says nothing of the entry's reading
+  (unlike `Promote.spec`'s `reachedBy X` and `X ≤ τs`), and `srvWg` names `τ0` with no relation to the lessor's entry.
+  So `promiseUntilK τ0 t ≤ xs.E` is not derivable (and `t` = the entry's TTL needs `ttlK`/`ttlRec` at `x0.t`, which
+  `ttlRec` gives).
+- **Proposed change (decision pending; texts to draft for E, not written):** (G1) `Grant.spec` takes `realTimeLb τ0`
+  (or `reachedBy τ0`, as `Promote.spec`) and its payload wand is `lessorWg γl id ε` given the entry's reading `≥ τ0`:
+  i.e. the lessor's `Wg` payload is applied to a lower bound the entry satisfies (`lessorWgAt γl id ε τ0`, sealed
+  under the lock with the grant entry: `x0.kind = .grant → τ0 + x0.t ≤ x0.E` in the anchor's units), and `Expired`'s
+  grant arm gives it; or (G2) `srvWg` carries the stamp's relation to the lessor's grant entry through a server-side
+  ghost written at the apply thread's `Grant` call (where the stamp is minted relative to `Grant` is to be
+  checked), needing `Grant.spec`'s post to name the entry it appended (`renewTok`-style
+  `grantTok γl id ε x0`). Both are `Grant.spec` texts. Rows: `Grant.spec`'s (to walk by full name), `srvWg` (premise
+  side through `srvWPins`).
+- **Also open (not texts yet):** `hinc` (`renewTok γl id ε n' x` impossible for `n' ≠ n`): a segment `n' < n` exists
+  only if `id` was granted twice in `ε`, which the KV's distinct grant ids exclude (`kvLeases_grant_fresh`,
+  `kvGrantIds_nodup`), but no text carries that to the lessor's segment index; and `D = γk.lt.D` for the promote arm
+  (`epochStart γl ε τs ms D`'s `D` against the server's): not attempted.
+- **Status:** stopped (pg85) before any edit for `hgr`; the commit's half (pg84) green.
+- **Decision:** coordinator-E, #84 7616416261: **(G1)**, `Grant.spec` takes `realTimeLb τ0`, and the `Wg` payload names
+  it. Not applied yet (pg86 did W4).
+
+## 2026-12-11 pg86 (S9): W4, the lessor's start pin `Ws` (pg83's decision, E #84 7616100597): the texts
+
+- **Spec:** E's W4 (ledger pg83's decision line): a saved-predicate pin `Ws γl ε` fixed by `NewLessor`, recorded per
+  started epoch, which the server instantiates with `promoStartK`, so that the revoke path goes from `Expired`'s
+  `epochStart γl ε …` to `promoStartK γk γl ε`; recorded at `promote_finishQ`/`promote_finish0` under the write lock.
+- **Walk** (`tmp/pg86/walk.sh` on `tmp/pg24/tcb.json`, by full name; `tmp/fppath.py` for the paths):
+  `lease.lessorTimePins` 0, `lease.NewLessor.spec` 0, `lease.newLessor.spec` 0, `srvWPins` 0, `lease.wvPred` 0,
+  `lease.lessorTtlPin` 0 (none in the axioms' graph); `lease.lessorTimeInv` 21 and `lease.LessorTimeNames` 24, premise
+  side: every path enters through the lessor's invariant (`inv lessorTimeN (lessorTimeInv …)` in `lessorRdInv`, reached
+  from a pre: `srvLessorRd` (`leaseTimeToLive`, `Serve_dist`), `isServerReadM` (`rangeStream`), `mvcc.isStore` through
+  the client's (`*_dist` rows), `kvInv` through `isServerReqM` (`monitorClusterVersions`, `monitorStorageVersion`,
+  `etcd_noRefusal`, whose `isServerReqM` is left of its `⊢`)). No axiom has any of them in its post: clean.
+- **Why a pin of its own (`LessorTimeNames.ws`, the `Wt` pattern) and not a fourth `wvPred` index** (the draft's
+  wording): `Renew.spec`'s post gives `lessorWv γl k [id] ε` at an existential `k`, and `renewWit_of_pins`
+  (`LeaseTimeGhost.lean`) reads a claim prefix with `id` live off every `k` (`srvWv_claimPrefix`); an index `3` meaning
+  `Ws` would make that false at `k = 3` and need a `Renew.spec` text (`k ≤ 2`). A pin of its own changes neither
+  `lessorTimePins` nor `wvPred`.
+- **Texts (approved by E #84 7616100597 subject to a clean walk; the walk is clean):**
+  - `LessorTimeNames` gains `ws : GName` ("(#90 pg86, W4) the epochs' start pin: a saved predicate over `(γl, ε)`,
+    `lessorWs`"), its `Countable`/`DecidableEq` instances with it.
+  - The record and the pin (`InvLessor.lean`, beside `ttlRec`/`lessorTtlPin`):
+    `def lessorWs (γl : GName) (ε : Nat) : IProp GF := iprop(∃ (γt : LessorTimeNames) (Φ : GName × Nat → IProp GF),
+    lessorPinT γl γt ∗ savedPredOwn γt.ws DFrac.discard Φ ∗ □ Φ (γl, ε))` (persistent);
+    `def lessorStartPin (γl : GName) (Ws : GName → Nat → IProp GF) : IProp GF := iprop(∃ γt : LessorTimeNames,
+    lessorPinT γl γt ∗ savedPredOwn γt.ws DFrac.discard (fun a : GName × Nat => Ws a.1 a.2))` (persistent);
+    laws `lessorWs_of_pin : lessorStartPin γl Ws ∗ □ Ws γl ε ⊢ lessorWs γl ε` and `lessorWs_pin : lessorStartPin γl
+    Ws ∗ lessorWs γl ε ⊢ ▷ □ Ws γl ε` (as `ttlRec_of_pin`/`ttlRec_pin`).
+  - `lessorTimeInv γl γt` gains, last, `∗ ([∗map] ε ↦ _ ∈ Es, lessorWs γl ε)`: every recorded start carries its `Ws`.
+    The law from a start: `epochRec_ws (hE : ↑lessorTimeN ⊆ E) : lessorRdInv γl ∗ epochRec γl ε τs ms D ⊢ |={E}=> ▷
+    lessorWs γl ε`, and `epochStart_ws` the same from `epochStart` (through `epochStart_rec`).
+  - The records: `lessorTimeMuP_finish`, `lessorTimeMuQ_finish0` and `lessorTimeMu_start` (every `Es` insert) take
+    `(epochRec γl ε τs ms D -∗ lessorWs γl ε)` at the start they record; `promote_finishQ`/`promote_finish0` take the
+    caller's `□ (∀ τs ms D, epochRec γl εn τs ms D -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl εn)` and instantiate it (`X ≤ sa.2`,
+    `X ≤ X`).
+  - `lease.lessor.Promote.spec`'s pre gains `∗ □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝
+    -∗ lessorWs γl n)` (the W4 form of P1's update: its output is the saved predicate); its post unchanged. `lessorOk`'s
+    `Promote` triple (`InvApplier.lean`) gains the same conjunct; `lessorOk_of_lessorInv` forwards it.
+  - `lease.NewLessor.spec`, `.specAt`, `lease.newLessor.spec`, `.specAt`: a binder `(Ws : GName → Nat → IProp GF)`
+    after `Wt`, and the post's `∗ lease.lessorStartPin γl Ws`.
+  - The server: `promoStartK` (`LeaseTimeInv.lean`, pg82's T2 text) `∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗
+    promoRecK γk k τp γl ∗ □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε
+    τs ms D ∗ ⌜τp ≤ τs⌝)`; `srvWls γk γl ε := if γk.lm = .revocable then promoStartK γk γl ε else True` (E's `Ws :=
+    fun γl ε => promoStartK γk γl ε` in a revocable deployment; outside one there is no promotion record, as for
+    `srvWl`/`srvWlp`/`srvWlg`/`srvWlt`); `srvWPins γk γl` gains, last, `∗ lease.lessorStartPin γl (srvWls γk)`;
+    `NewServer`/`NewServerR` pass `srvWls γk`.
+  - `leasePromote` supplies `Promote`'s new conjunct from the spend's `promoRecK γk index X γl` (revocable; `k :=
+    index`, `τp := X`, the guarded record from the one given) through `srvWPins` (`lessorWs_of_pin`), `True` otherwise.
+  - mvccfull passes `Ws := fun _ _ => True`.
+- **¬leasesNoExpiry consumers:** unchanged (`promoStartK`'s guard is the T2 text's; no new consumer).
+- **Status:** walk clean; written (pg86), WIP red at `LessorTimeTie.lean:2089`, `:2321` (`notes/lease-stage-b.md` pg86).
+- **Decision:** approved, E #84 7616100597, subject to a clean walk (clean); readings confirmed by E #84 7616793370 (pg88).
+
+## 2026-12-11 pg88 (S9): G1's server half needs the grant stamp's real-time bound at the apply thread (texts beyond pg85's approved G1)
+
+- **Spec:** G1 (ledger pg85, E #84 7616416261: `lease.lessor.Grant.spec` takes the bound, `reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝` as
+  `Promote.spec`, and the `Wg` payload names it, `lessorWg γl id ε τ0`). The caller of `Grant` on the apply thread
+  (`applierV3backend.LeaseGrant`, through `apply.isApplyLessor`'s `Grant` triple, `apply/Contracts.lean:448-470`, and
+  `apply.leLend`, `apply/Chain.lean:3055-3064`, the server's `srvLeLend`, `InvApplier.lean:1030`) must supply
+  `reachedBy τ0` for the stamp `τ0` the `Wg` payload names (`srvWg`'s `id ↪[γk.lt.gs]□ τ0`).
+- **Defect.** Nothing at the apply thread bounds the stamp by real time. `gsInvK` (`LeaseTimeInv.lean:603`) keeps, per
+  revocable grant id of the log, only `∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0`; `gsInvK_snoc` (`:633`) stamps at any `τ0`;
+  `srvGrantEv` (`LeaseTimeGhost.lean:788`, `E.GrantEv`, 5e text 4′) and `srvWg` (`:712`) carry the stamp alone; the
+  applier's `kv_grantEvs_on` (`GrantFresh.lean:536`) reads it from `gsInvK` (`:402`). The bound exists only at the
+  commit (`eoGsInvK_snocK_grant`'s premise `⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0`, `LeaseTimeGhost.lean:387`)
+  and is dropped there. And `realTimeLbK` → `lease.reachedBy` is an update (`reachedBy_of_lbK`, `|={E}=>`, needs
+  `clockTieX`), where `leLend`'s payload wand is pure.
+- **Walk** (`tmp/pg88/walk.sh` on `tmp/pg24/tcb.json`, by full name): `lease.WArg`, `lease.lessorWv`, `lease.xPayload`,
+  `lease.lessorWg` 21 rows each, the same 21 as `lease.lessorTimeInv`'s (pg86), all premise side (`xPayload` through
+  `xhistOk` ← `lessorTimeInv` ← `lessorRdInv`; `WArg`/`lessorWv`/`lessorWg` also through `apply.isApplyLessor` ←
+  `srvReadFieldsAtM` ← `isServerReadM`, a pre); `lease.wvPred`, `lease.lessor.Grant.spec`, `lease.lessor.Expired.spec`,
+  `srvWg`, `srvWlg` 0 (not in the graph). Clean.
+- **Proposed texts (decision pending; none written):**
+  - (T1) `gsInvK`'s per-id element `∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0`; `gsInvK_snoc` takes
+    `(γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none → realTimeLbK γk τ0)` (its callers have it:
+    `eoGsInvK_snocK_grant`'s premise; `eoGsInvK_snocK`, at `0`, from pg71's unit bound, which needs its `|==>` to become
+    the update that makes it).
+  - (T2) `srvGrantEv`'s stamp `∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0` (`kv_grantEvs_on` from T1).
+  - (T3, the approved "names it") `srvWg γk γl id ε τ0`: the stamp `id ↪[γk.lt.gs]□ τ0` (no `∃`); `srvWlg` the same;
+    `wvPred`'s `Wg` slot at four arguments.
+  - (T4) `apply.leLend`'s primary arm: `□ (∀ id : w64, E.GrantEv id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat,
+    (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg (mvccLeases E.γ) id ε τ0)` (an update: `reachedBy_of_lbK`;
+    `srvLeLend` takes `clockTieX γk`, `True`'s `τ0 := 0` outside a revocable deployment).
+  - (T5) `apply.isApplyLessor`'s `Grant` triple (`Contracts.lean:448`): a binder `τ0 : Rat`, the pre's
+    `(lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝)`, the payload `□ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε τ0)`
+    (forwarded from `Grant.spec`'s; `applierV3backend__LeaseGrant` picks `τ0` after deciding `grantIdsOk`, `0` when it
+    fails).
+  - Lessor side (within the approved, listed for the record): `WArg` gains a `Rat`; `lessorWvAt γl k ids ε τ` the
+    saved-predicate witness at `τ`, `lessorWv γl k ids ε := ∃ τ, lessorWvAt …` (so `Renew.spec`'s `∃ k, lessorWv γl k
+    [id] ε` reads unchanged), `lessorW`/`lessorWp` at `τ := 0`, `lessorWg γl id ε τ0 := lessorWvAt γl 2 [id] ε τ0`;
+    `NewLessor.spec`/`newLessor.spec`'s `Wlg : GName → w64 → Nat → Rat → IProp GF`; `xPayload`'s grant arm
+    `∃ τ0, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0`; `Expired.spec`'s grant arm names `τ0` (pg87 items 1-4).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (no new consumer).
+- **Status:** stopped (pg88) before any Lean edit; `lease-promise-ghost/2026-12-10` at its pg87 head.
+- **Decision:** approved, coordinator-E, #84 7617283391: T1-T5 as proposed, with the lessor half (`lessorWvAt`) as listed (pg89 applies them).
+
+## 2026-12-11 pg90 (S9): `closeOkK_of_seal`'s `hgr`, `hinc`, the older arm's `D` and TTL need lessor/server texts beyond the approved (stopped before any Lean edit)
+
+- **Spec:** the committed `sorry` at `EtcdServer__revokeExpiredLease.lean:213` (`promisesPastUpTo ρ.kv lid
+  rq.leaseRevokeClaim` under `xS3`), through `Expired`'s sealed arm → `closeOkK_of_seal` (`LeaseTimeGhost.lean:1063`) →
+  `promisesPastUpTo_mint` (pg82's plan, approved). Its hypotheses checked against what `Expired.spec`'s post
+  (`Spec/.../lease/lessor__Expired.lean`), the lessor's history invariant (`xhistOk`, `InvLessor.lean:1192`) and the
+  claim tie's `srvWPins` give.
+- **What is derivable (no text):** `x0.E ≤ xs.E` (the brief's check): `epochMonoS` is not needed. `x0`, the segment's
+  first entry, is a `.grant` in the grant arm, so it is a `renewTok γl id ε (segIdx h ε) x0` (`renewTok`'s kinds are
+  `.renew ∨ .grant`; `x0 ∈ segIn h ε = segAt h ε (segIdx h ε)`), and `renewTok_le_seal` (`LessorTimeTie.lean:2369`,
+  the `hseg` hypothesis) gives `x0.E ≤ xs.E`. `ε ↪[eo]□ some γl` and `τ0`'s agreement with the KV stamp from `□ lessorWg
+  γl id ε τ0` through `srvWPins` (`lessorWv_pin`, `srvWg`'s `id ↪[gs]□ τ0`). `hinc`'s promote/grant pair: `srvWp`'s and
+  `srvWg`'s `lastIsClaim` prefixes of one `rlog` are comparable, hence equal (a KV lemma to write), and give `id` live
+  and not live at it.
+- **Defect 1 (`hgr`: the grant entry's deadline).** `hgr` needs `promiseUntilK τ0 t ≤ x0.E`, i.e. (with `entryOk`,
+  `x0.E = reachBound x0.a x0.m`, and `promise_le_reach`) `τ0 ≤ x0.a.2` (`Expired`'s grant arm, pg89) and
+  `sint.Z x0.a.1 + t * 10^9 ≤ x0.m`. The latter is `grantMint`'s `hnw` at `Grant` (under `xS3`, `renewNoWrap`), not kept:
+  `xhistOk`'s per-entry facts are `entryOk`, `xAnchor`, `xPayload` only.
+- **Defect 2 (the TTL, `hgr` and the older arm's `Httl`).** `hgr` takes the KV TTL `t` (`ttlK γk id t`) and the older
+  arm needs `□ ∀ t, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝`. No entry's `x.t` is tied to the lessor's TTL record (`ttlRec γl
+  id t`, the `Wt` pin → `srvWlt` → with `ttlK`, one lease's `tr` at two comparable prefixes, a KV lemma): `xhistOk`
+  names no `ttlRec`, and `Expired` gives none.
+- **Defect 3 (`D = γk.lt.D`, the older arm's `floorOk τs γk.lt.D xs`).** `Expired`'s `epochStart γl ε τs ms D` names the
+  epoch's `D`, and the revoke path's `promoStartK γk γl ε` (via `epochStart_ws`/`lessorWs_pin`, W4) gives `∃ τs ms D,
+  epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝`, at its own existential `D` (the `es` element's agreement makes it `Expired`'s, but
+  nothing makes it `γk.lt.D`). `leasePromote` calls `Promote` at `config.leaseD x` with `sint.Z (config.leaseD x) =
+  γk.lt.D` (`srvLeaseClaimInv`), but `Promote.spec`'s pre `□ (∀ τs ms D, epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝ -∗ lessorWs
+  γl n)` quantifies `D`, so `srvWPins_promoStart` (`InvApplier.lean:729`) cannot record it.
+- **Defect 4 (`hinc`'s grant/grant pair).** Two segments of `ε` both started by a `.grant` of `id` carry two `□ lessorWg
+  γl id ε τ0`, whose server contents (`srvWg`: `id` not live at `ε`'s claim prefix, live at a later prefix, the stamp)
+  are both satisfied by one KV grant: the KV's distinct grant ids (`logRevGrantIds … Nodup`) do not reach the lessor's
+  segment index. Refuting it needs an exclusive per-id fact the lessor's history holds per `.grant` entry.
+- **Walk** (`tmp/pg90/walk.sh` on `tmp/pg24/tcb.json`, by full name; outputs `tmp/pg90/walk/`): `lease.xhistOk`,
+  `lease.xPayload`, `lease.lessorTimeInv` 21 rows each (pg86/pg88's 21, premise side: `xhistOk` ← `lessorTimeInv` ←
+  `lessorRdInv`); `lease.lessor.Expired.spec`, `lease.lessor.Promote.spec`, `promoStartK`, `srvWls`, `lease.ttlRec`,
+  `srvWg`, `lease.lessorStartPin` 0 (not in that graph: the json predates them; `ttlRec`, `promoStartK` reach it only
+  through `lessorTimeInv`/`srvWPins`, premise side, pg86). No `TopLevelRobustness` statement, `Link` hypothesis or axiom
+  text is touched by U1-U4.
+- **Proposed texts (decision pending; none written):**
+  - (U1, Defects 1-2) `xhistOk`'s per-entry list `[∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x ∗
+    ttlRec γl id x.t`, and `xPayload`'s `.grant` arm `∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t *
+    1000000000 ≤ x.m)⌝ ∗ lessorWg γl id x.ep τ0` (the appends have them: `Grant`'s `hnw` and its `ttlRec` from the
+    `Wt` pin; `Renew`/`Promote` the lease's `ttlTie` record).
+  - (U2, Defects 1-2) `Expired.spec`'s sealed arm adds `∗ ttlRec γl id x.t` after `⌜x.E ≤ (τn : Rat)⌝`, and its grant
+    arm reads `∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧ (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝
+    ∗ □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t` (post side of a lease-package spec; 0 rows).
+  - (U3, Defect 3) `Promote.spec`'s (and `lessorOk`'s, `promote_finishQ`/`promote_finish0`'s) pre `□ (∀ τs ms,
+    epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl n)` (`d` `Promote`'s `D` argument, the value it records);
+    `promoStartK γk γl ε := ∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗ □ (⌜lease.xS3 ∧ ¬
+    lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms : Int), lease.epochRec γl ε τs ms γk.lt.D ∗ ⌜τp ≤ τs⌝)` (pg82's T2 at
+    `D := γk.lt.D`); `srvWPins_promoStart` at `D := γk.lt.D`, `leasePromote` from `srvLeaseClaimInv`'s `sint.Z
+    (config.leaseD x) = γk.lt.D`.
+  - (U4, Defect 4; recommended (a), E to choose) (a) a fifth lessor pin, exclusive: `NewLessor.spec`/`newLessor.spec`
+    binder `Wo : GName → w64 → IProp GF` with law `∀ γ id, Wo γ id ∗ Wo γ id ⊢ False`, pinned `lessorOncePin γl Wo`
+    (the `Wt` pattern, `LessorTimeNames.wo`); `xhistOk`'s per-entry list adds `(if x.kind = .grant then lessorWo γl id
+    else True)` (not persistent: the list moves out of `xhistOk_persistent`'s users' `#`); `Grant.spec`'s pre adds
+    `lessorWo γl id`; the server's `Wo γ id := id ↪[γk.lt.go] ()` (an exclusive element of a new `KVNames.lt` map,
+    minted by the revocable grant's commit, `eoGsInvK_snocK_grant`, once per id by `logRevGrantIds`' `Nodup`), handed
+    through `leLend`'s primary arm with `Wg`. (b) `closeOkK_of_seal` without `hinc`, its (S) arm bounded per segment
+    by a seal of every older segment of `ε` (`Expired` returns the seals of all of `ε`'s segments): a lessor-side text
+    of `Expired.spec` and `sealOk`, larger.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard: `Expired`'s
+  `b = true → ¬ leasesNoExpiry` with its sealed arm's `xS3`, against `promoStartK`'s `⌜xS3 ∧ ¬ leasesNoExpiry⌝`, U3
+  keeps the guard; pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
+- **Status:** stopped (pg90) before any Lean edit; `lease-promise-ghost/2026-12-10` at `786a4981ce` plus this notes commit.
+- **Decision:** APPROVED by E (#84 7618348204): U1-U3 as proposed; U4 = (a), the exclusive "grant once" pin `Wo` (one per
+  `.grant` history entry, held by the lessor's history, taken by `Grant.spec`; the server's `Wo` is an exclusive element of a
+  new `KVNames.lt` field map, minted once per id at the revocable grant's commit). **U4 (a) WITHDRAWN** (pg92: the server cannot supply one `Wo` per
+  lessor; E ruled pg92's (c) instead, #84 7619087354).
+
+## 2026-12-11 pg92 (S9): U4 (a) as approved cannot be supplied by the server (one token per id for the cluster, one `Grant` per id per lessor); stopped before any Lean edit
+
+- **Spec:** ledger pg90's U4 (a), approved (#84 7618348204): `Grant.spec`'s pre takes `lessorWo γl id`; the server's `Wo γ id
+  := id ↪[γk.lt.·] ()`, an exclusive element of a new `KVNames.lt` field map, minted once per id at the revocable grant's
+  commit (`eoGsInvK_snocK_grant`), handed through `leLend`'s primary arm with `Wg`; mvccfull `Wo := True`.
+- **Defect 1 (the supply: one token per id, one `Grant` per id per lessor).** The commit that mints is the cluster's: one
+  KV invariant (`kvMainN`, `gsInvK` at the committed log `L`), the mint at the proposal's commit (`KVPropOff.lean:528`,
+  `ProposeOn.lean:1003`), and `KVNames.lt` is "one for the cluster" (`InvRequest.lean:177`). But `lease.lessor.Grant` is
+  called once per grant entry by every member's apply thread (`applierV3backend.LeaseGrant`, both `leLend` arms: the
+  ended arm too), each member with its own lessor `γl`, and again by a restarted member's new lessor for the entries
+  above its consistent index. `Grant.spec`'s pre takes `Wo` on every call, so the server needs one `Wo γl id` per
+  (lessor, id), where the approved text mints one per id: the second member's (or the second boot's) `Grant` of `id`
+  has no token. Moving `Wo` into the pre's primary arm (`epochEnded γl ε ∨ (□ (… -∗ lessorWg …) ∗ lessorWo γl id)`, the
+  only arm that appends a `.grant` entry, `lessorTimeMuT_grant`) does not help: two members (or two boots) can each be
+  primary when they apply the same entry (a demoted primary is demoted by leadership, not at a log index), and each
+  appends a `.grant` to its own lessor's history.
+- **Defect 2 (names, small).** `γk.lt.go` (the name pg90's text used) is taken: the client's grant-once tokens' names
+  (`grantedOnceK`, `LeaseGrant`'s post), minted at the same commit. And the law `∀ γ id, Wo γ id ∗ Wo γ id ⊢ False` as a
+  `NewLessor` premise contradicts mvccfull's `Wo := True`; the lessor's proofs do not use it (the server refutes with its
+  own `Wo`), so it would be dropped.
+- **What the lessor already has (the evidence for (c)).** `Grant.spec`'s pre `lessorModeIs γl true ∨ ⌜id ∉ U⌝` with
+  `leaseEver γl U` (exclusive half; the other in `lessorRdBody`, `InvLessor.lean:1533`): a revocable lessor (the server's
+  in a revocable deployment, mode `false`) is only ever asked to grant an id it never had, and the applier already proves
+  it (`apply/Chain.lean:1275`, `:2902`, `Contracts.lean:460`). That is the per-lessor grant-once `hinc` needs, with no
+  new pin.
+- **Proposed texts (decision pending; none written):**
+  - (c, recommended) No `Wo`. Internal: under `le.mu` (where `Grant` holds `lessorRdBody`'s `U` and `lessorTimeMu`'s
+    histories) a pure tie "every id whose history has a `.grant` entry is in `U`"; `Grant`'s `.grant` append, at `id ∉ U`,
+    then finds no earlier `.grant`, so in a revocable lessor (mode pinned, `lessorModeIs γl false`) every history has at
+    most one `.grant` entry, kept in `xhistOk`'s pure part as `lessorModeIs γl false → (h.filter (·.kind = .grant)).length
+    ≤ 1` (or the mode as a time-names field). Text: a lease API law for `hinc`, e.g. `lessorRevocable γl ∗ renewTok γl id
+    ε n x ∗ renewTok γl id ε n' x' ∗ ⌜n ≠ n'⌝ ⊢ |={E}=> ⌜one of the two segments starts with a .promote⌝` (with
+    `lessorRdInv γl`), leaving the server the promote/grant pair (comparable `lastIsClaim` prefixes, pg90). The server's
+    side pins the mode (`lessorModeIs … (decide (E.lm = .mono))`, `InvRest.lean:888-892`, `LeaseApi.lean:150`): revocable
+    at `.revocable`, where the close runs; its reach to the revoke path is to check.
+  - (a′) `Wo` per (lessor, id): the server's `Wo γ id := (γ, id) ↪[γk.lt.wo] ()`, minted by the apply thread when it
+    applies a revocable grant (not at the commit), from an apply-side authority of the ids its lessor `γ` was granted,
+    "minted ⊆ the grant ids of the entries applied by this lessor" (fresh by `logRevGrantIds`' `Nodup` and the applied
+    index's monotony); `Grant.spec`'s pre `lessorWo γl id` as approved, mvccfull `True`, no law premise. Larger: an
+    apply-thread invariant text and `NewServer(R)`'s allocation per boot.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm).
+- **Status:** stopped (pg92) before any Lean edit; `lease-promise-ghost/2026-12-10` at `f472ce78ad` plus this notes commit.
+  No `TopLevelRobustness` statement, `Link` hypothesis or axiom text touched.
+- **Decision:** RULED by E (#84 7619087354): **(c)**, no new pin (the lessor's own `id ∉ U`, tied to its `.grant`
+  entries under `le.mu`, exported as a lease API law for `hinc`; `Grant.spec` unchanged). U4 (a) withdrawn (ledger pg90).
+  (pg93: the law's mode premise has no supplier on the revoke path; ledger pg93.)
+
+## 2026-12-11 pg93 (S9): (c)'s law as sketched needs the lessor's mode, which the revoke path does not have; a mode-free law proposed (stopped before any Lean edit)
+
+- **Spec:** ledger pg92 (c), ruled by E (#84 7619087354): the lessor's invariant adds "an id with a `.grant` history entry
+  is in `U`" (under `le.mu`), so a history has at most one `.grant` per id; `Grant.spec`'s existing `id ∉ U` pre reused,
+  no pre or post changed; exported as a law of the lease API for `closeOkK_of_seal`'s `hinc`. pg92's sketch of the law
+  takes `lessorRevocable γl` (the clause gives "at most one `.grant`" only in the revocable mode: the monotone arm of
+  `Grant.spec`'s pre, `lessorModeIs γl true`, gives no `id ∉ U`). The brief's first check: the revoke path sees the
+  pinned mode (`InvRest.lean:888-892`).
+- **Defect (the check fails).** The pinned mode is `srvGrantable E`'s `lessorModeIs (mvccLeases E.γ) (decide (E.lm =
+  .mono))` (`InvRest.lean:890-892`), as are `srvSnapRO`'s (`SnapRO.lean:508`) and `LeaseApi.lean:150`'s: all at the
+  apply environment's lessor name `mvccLeases E.γ`, all held on the apply side (`srvRest`, `applySnapshot`).
+  `revokeExpiredLease.spec`'s pre (`Spec/.../EtcdServer__revokeExpiredLease.lean:50-55`) names no mode: `lessorOk ρ.kv lg
+  on l` (`InvApplier.lean:827`: its `∃ lp γl, lessorInv lp γl ∗ lessorRdPool γl`), `isServerReqM` (`srvReqFieldsAtM`,
+  `ReqOn.lean:588`: no lessor field), `srvLeaseClaimInv` → `claimMineTie γk s m` (`InvLeasePrimary.lean:111-114`:
+  `lessorInv lp γl ∗ lessorRdPool γl ∗ epochLb γl _ ∗ srvWPins γk γl`, at the tie's own `γl`: its docstring, "nothing
+  maps a lessor's location to one name"), and `srvWPins` (`LeaseTimeGhost.lean:919`: `srvW`/`srvWp`/`srvWg`/`srvWlt`/
+  `srvWls`, KV facts and `ε ↪[γk.lt.eo]□ some γl`, no mode). The pre's `srvRevokesLeases E ρ` is `ρ.rd.kv.lm =
+  .revocable`, the KV names' mode, not the lessor's. So a law premised on `lessorRevocable γl` has no supplier at the
+  close (`revokeExpiredLease.lean:213`).
+- **Evidence a mode-free law holds (no pre or post changed, `Grant.spec` unchanged).** A `.grant` entry is appended only
+  in `Grant`'s success branch (`lessor__Grant.lean:335`, `lessorTimeMuT_grant`), at `M !! id = none` (`id ∉ L`, `hnot`,
+  `:169`), where the lessor's reader history appends a snapshot with `id` live. The reader history's `histOnce`
+  (`InvLessor.lean:624`, unconditional, `lessorRdBody`'s) then refutes a second `.grant` of `id`: `id` live at the first
+  grant's snapshot `i`, not live at the last snapshot `j ≥ i` (the map `M`), live at the new one `j + 1`. Equivalently
+  "in `U`" at both modes: revocable by `Grant.spec`'s `id ∉ U`, monotone by `ever_live_mono` (`LessorHist.lean:708`,
+  `U ⊆ L`) and `id ∉ L`. Either way the lessor's proofs need no mode, and neither does the law.
+- **Proposed texts (decision pending; none written):**
+  - (c′, recommended) (c) without the mode. Internal: `xhistOk`'s per-entry list adds the persistent `(if x.kind =
+    .grant then ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝ else True)` (or the approved "in
+    `U`" clause, proved at both modes as above). The lease API law, no mode premise: `lessorRdInv γl ∗ renewTok γl id ε
+    n x ∗ renewTok γl id ε' n' x' ∗ ⌜x.kind = .grant ∧ x'.kind = .grant⌝ ⊢ |={E}=> ⌜ε = ε' ∧ n = n' ∧ x = x'⌝` (two
+    `.grant` entries of one history are one entry), stated in the lease package (`LessorTimeTie.lean`, beside
+    `renewTok_le_seal`), exported through the importable list. `hinc`'s grant/grant pair then refutes; the promote/grant
+    pair stays the server's (comparable `lastIsClaim` prefixes, pg90).
+  - (c″) The mode to the revoke path: `claimMineTie` adds `lease.lessorModeIs γl (decide (γk.lm = .mono))`, supplied at
+    `leasePromote`'s store of the claim from `srvGrantable`, which needs the tie's `γl` identified with `mvccLeases E.γ`
+    (no fact does today). A server defs text; larger; not recommended.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- **Status:** stopped (pg93) before any Lean edit; `lease-promise-ghost/2026-12-10` at `c70f69aefb` plus this notes commit.
+  No `TopLevelRobustness` statement, `Link` hypothesis or axiom text touched.
+- **Decision:** RULED by E (#84 7619233366): **(c′)**, the same clause and law as (c) with no mode premise (the law
+  `lessorRdInv γl ∗ renewTok γl id ε n x ∗ renewTok γl id ε' n' x' ∗ ⌜x.kind = .grant ∧ x'.kind = .grant⌝ ⊢ |={E}=> ⌜ε =
+  ε' ∧ n = n' ∧ x = x'⌝` in the lease package; a clause only if needed, proved at both modes; no pre or post changed).
+  (c″) rejected. CONFIRMED by E (#84 7619676516, after pg94's finding) the clause as: the count `h.countP (·.kind =
+  .grant) ≤ 1` per id in `xhistOk`'s pure part, no mode; the per-entry `∃ i σ, lessorAt γl i σ ∗ ⌜(σ.1.lookup
+  id).isSome⌝` in `xPayload`'s grant arm; `lessorTimeMuNG` as plumbing. The law's statement, `Grant.spec` and every pre
+  and post unchanged.
+
+## 2026-12-11 pg97 (S9): `hgr`'s promote arm needs the grant promise's epoch in `promiseOkK` (stopped before that edit; (a) closed without a text)
+
+- **Spec:** `closeOkK_of_seal`'s `hgr` (`LeaseTimeGhost.lean`, `□ ∀ τ0 t, id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t -∗ |={⊤ \
+  ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝`), asked in both of `Expired`'s sealed arms. pg96 (b): in the promote arm
+  (the sealed segment `0` begins with ε's `.promote`, `segAt_zero_promote`; `id` live at ε's start, `srvWp`) no argument
+  was written; pg82's sketch refutes the arm "by `Wp` against the stamp's grant".
+- **Defect.** `hgr` is used in the same-epoch (S) case of a promise `(c', X)`, `uint.nat c' = ε`, on `promiseOkK`'s grant
+  disjunct (`LeaseTimeInv.lean:111`: `∃ τ0 t, id ↪[γk.lt.gs]□ τ0 ∗ ttlK γk id t ∗ ⌜X = promiseUntilK τ0 t⌝`). Nothing
+  in `promiseOkK` ties that disjunct to the claim `c'`: its witness (W) `promiseWitK` only says `id` is live at a prefix
+  of claim `c'`, its (F) part `stampOkK γk c' τ` allows `c' ∈ S` (a registration after ε's promotion). So a grant promise
+  at claim ε whose grant was in an older epoch is not excluded by the texts, and its bound `promiseUntilK τ0 t` is not
+  below the promote segment's seal: `gsInvK`'s T1 gives only `realTimeLbK γk τ0` (a lower bound of real time), and
+  `promoInvK` relates promotion records to the registered times `rg` only, never to the grant stamps `gs`, so `τ0 ≤ τp`
+  (ε's promotion reading) is not derivable either. In the code the claim is the grant's epoch (`promiseOkK_grant` is
+  called at `kvClaim γk L` of the commit's log `L`, `EtcdServer__LeaseGrant.lean:73`), but no text records it.
+- **Proposed texts (decision pending; none written):**
+  - T-pg97a (`promiseOkK`'s grant disjunct, the grant's epoch): `(∃ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 ∗ ttlK
+    γk id t ∗ ⌜X = promiseUntilK τ0 t⌝ ∗ □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc
+    (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝))` ("not live at the prefix ending with `c`'s claim entry": `srvWg`'s
+    first half, universal so that it is vacuous at `c = 0`). `lastIsClaim` moves down from `LeaseTimeGhost.lean` to
+    `LeaseTimeInv.lean` (or `InvRequest.lean`), name and body unchanged.
+  - T-pg97b (`closeOkK_of_seal`'s `hgr`, the same premise at ε): `□ ∀ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 -∗ ttlK
+    γk id t -∗ □ (∀ Pc, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗ |={⊤ \
+    ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝`. The promote arm is then `srvWp`'s prefix `P` (`lastIsClaim γk P ε`, `id ∈
+    kvLeases γk P`) against the new premise: `False`, no length bound needed. The grant arm is pg90's plan, unchanged.
+  - T-pg97c (`promiseOkK_grant`, the mint): takes the same `□ ∀ Pc …` at `c`; `LeaseGrant`'s proof supplies it from the
+    KV invariant at the commit (`L` ends with `id`'s grant, `kvClaim γk L = c`, grant ids distinct: a prefix ending with
+    `c`'s claim entry is a prefix of `L` before the grant, where `id` is not yet granted; a lemma beside
+    `kvInv_grantIds_nodup`).
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes; `promiseOkK` is a defs-tier
+    predicate (an invariant's vocabulary: `pevOkK`, `closeOkK`, the promises' invariant).
+- **Walk** (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`, `tmp/pg24/walk-promiseOkK.txt`): `promiseOkK` reaches 24 of the
+  axioms (sorried `wp_proof`s at pg24: `leaseTimeToLive`, the dist `authd` results, `etcd_noRefusal`, ...);
+  `closeOkK_of_seal` 0 (not in the graph at pg24).
+- **(a), closed without a text:** `srvWp_srvWg_false`'s length premise comes from the KV invariant: new
+  `kvInv_rlogLb_len` (`KVAuthModel.lean`: a lower bound of `γk.rlog` is a prefix of `kvInv`'s `L`, `srvIdxOkW γ.ai0 L`
+  makes `ai0 + |L|` a word), and `srvWp_srvWg_false` takes the premise under an update at a mask `E` (`□ ∀ P,
+  monoListLbOwn γk.rlog P -∗ |={E}=> ⌜P.length < 2^64⌝ ⊢ |={E}=> False`). `kvInv ρ.raft ρ.kv` is in
+  `revokeExpiredLease`'s pre (`isServerReqM` → `srvReqFieldsAtM`); `kvN` is disjoint from `promiseN`.
+- **Decision:** APPROVED (T-pg97a-c as proposed), E #84 7620909924.
+
+## 2026-12-11 pg98 (S9): T-pg97c's supply needs the premise in `grantOutK` (T-pg97a/b written; stopped at `grantOut_mint`)
+
+- **Spec:** `grantOutK` (`InvRequest.lean:2328`), the commit output `grantOut_mint` (`EtcdServer__LeaseGrant.lean:47`)
+  turns into the grant promise; T-pg97c (approved) has `promiseOkK_grant` take `□ ∀ Pc, monoListLbOwn γk.rlog Pc -∗
+  ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝` at `c = kvClaim γk L`, which `LeaseGrant` was to supply
+  "from the KV invariant at the commit".
+- **Defect.** In `grantOut_mint` nothing places the grant's entry in the requested log: its `L` is `raftRequest`'s
+  `srvRLogLb ρ.raft L` (raft's committed log *before* the entry; the post states no lower bound through the entry),
+  `grantOutK`'s witness `promiseWitK` gives a prefix `P` at claim `c` with `id` live (which does not say `id` was granted
+  after `c`'s claim entry: a lease granted in an older epoch and still live satisfies it), `gsInvK` relates the stamps'
+  domain to the log's grant ids only, and `kvRes` is keyed by the model state. So at `grantOut_mint` the premise is not
+  derivable: for a lower bound `Pc` ending with `c`'s claim entry, `Pc <+: L` follows (claims monotone, lengths below
+  `2^64`), but `id ∉ kvLeases γk Pc` needs `id`'s (unique) grant to be after `Pc`, i.e. the entry's position.
+- **Where it is derivable:** at the commit, `eoGsInvK_snocK_grant` (`LeaseTimeGhost.lean:387`) holds the authority
+  `srvRLog γ (L ++ [m])` (`γk.rlog = γ.raft.log`, `hrl`), `hnd : (logRevGrantIds γk.lm (L ++ [m])).Nodup` with `m`'s grant
+  id `id` (`hm`), and `kvLogSmall γk L`: a lower bound `Pc` with `lastIsClaim γk Pc (uint.nat (kvClaim γk L))` is a prefix
+  of `L ++ [m]`; not `L ++ [m]` itself nor longer than `L` (its last entry moves the claim, `m` a grant does not:
+  `kvClaim_snoc_grant`; and `kvClaim_mono_prefix` under the length bound), so `Pc <+: L`; `id ∉ logRevGrantIds γk.lm L`
+  by `hnd`, so `id` is not in `kvLeases γk Pc` (the table only holds granted ids: as `kvLeases_grant_fresh` /
+  `kvRaftOfOn_ids_out` from the empty table).
+- **Proposed texts (decision pending; none written):**
+  - T-pg98a (`grantOutK`'s revocable arm, the grant's epoch): `id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+    (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗ ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+    □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉
+    (kvLeases γk Pc).ids⌝) ∗ kvRes γg (…) (kvModelSt γk L)` (the new conjunct before `kvRes`; `grantOutKAt`
+    (`KVLemmas.lean:1365`) the same at `c`).
+  - T-pg98b: `lastIsClaim` moves from `LeaseTimeInv.lean` (where pg98 put it, per T-pg97a) down to `InvRequest.lean`
+    (before `grantOutK`), name and body unchanged (T-pg97a allowed either).
+  - Proofs only: `eoGsInvK_snocK_grant` proves the conjunct (above; a lemma beside `kvInv_grantIds_nodup`'s argument,
+    over the authority), `grantOut_mint` passes it to `promiseOkK_grant`; the `grantOutK_withHeader`/`grantOutK_at`
+    `rfl`s and the openers (`grantOut_mint`'s `⟨#Hgs, #Hst, #Hpw, #Hres⟩`) take one more component.
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes (`grantOutK` is a defs-tier
+    predicate, the result predicate `raftRequest`'s callers pass for a grant).
+- **Alternative not taken:** `raftRequest`'s post giving a lower bound through the entry (`srvRLogLb ρ.raft (L ++ [e])`):
+  a `Spec/` change, and the entry's position in the requested log would still need the equivalence argument.
+- **Decision:** APPROVED (T-pg98a/b as proposed), E #84 7621163876, on the condition of the walk. Walk: 0 rows, all premise side (`tmp/fpwalk.py` on `tmp/pg24/tcb.json` by full name, `Perennial.EtcdGrove.grantOutK` and `Perennial.EtcdGrove.grantOutKAt`, `tmp/pg24/walk-grantOutK.txt`: neither is in the pg24 graph, so no axiom's deep fingerprint reaches them); approved by E #84 7621163876.
+
+## 2026-12-11 pg99 (S9): T-pg98a's conjunct is not provable at the commit without a length bound on `Pc` (T-pg98a/b written; stopped at `eoGsInvK_snocK_grant`)
+
+- **Spec:** the conjunct T-pg98a adds to `grantOutK`'s revocable arm (`InvRequest.lean`, and `grantOutKAt`,
+  `KVLemmas.lean`), `□ (∀ Pc, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉
+  (kvLeases γk Pc).ids⌝)`, the same text as T-pg97a's in `promiseOkK`'s grant disjunct, T-pg97b's `hgr` premise and
+  T-pg97c's `promiseOkK_grant` premise. `eoGsInvK_snocK_grant` (`LeaseTimeGhost.lean:387`) was to prove it.
+- **Defect.** The conjunct is under `□` with a pure conclusion and no update, so inside it the proof has only
+  persistent resources: the lower bound `monoListLbOwn γk.rlog (L ++ [m])` (`monoListLbOwn_get` of the authority), not
+  the authority `srvRLog γ (L ++ [m])` (exclusive) and no invariant. A lower bound `Pc` is comparable with `L ++ [m]`
+  (`mono_list_lb_valid`). If `Pc <+: L ++ [m]`, the argument of ledger pg98 holds (`kvClaim_mono_prefix` under
+  `kvLogSmall`, `kvClaim_snoc_grant`: `Pc <+: L`; `id` is not among `L`'s grant ids, `hnd`). If `L ++ [m] <+: Pc`,
+  with `Pc = P' ++ [e]`, `lastIsClaim` asks `uint.nat (kvClaim γk P') + 1 = uint.nat (kvClaim γk L) =
+  uint.nat (kvClaim γk (L ++ [m]))` with `L ++ [m] <+: P'`: the claim, a `w64` that `claimStep` raises by one per
+  `LeasePrimary` entry, wrapped around between `L ++ [m]` and `P'`. Excluding that needs `P'.length < 2^64` (as
+  `lastIsClaim_prefix_eq` takes it), and nothing persistent bounds a lower bound's length: the only bound is the KV
+  invariant's (`kvInv_rlogLb_len`, `srvIdxOkW γ.ai0 L`), under an update at a mask containing `kvN`. So the conjunct
+  as approved is not derivable at the mint (at `c = 0` it is vacuous; at `c ≠ 0` it is not).
+- **Proposed texts (decision pending; none written):**
+  - T-pg99a: in all four places (T-pg97a `promiseOkK`'s grant disjunct, T-pg97b `closeOkK_of_seal`'s `hgr`, T-pg97c
+    `promiseOkK_grant`, T-pg98a `grantOutK`/`grantOutKAt`), the pure part takes the length as a premise:
+    `□ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat c) →
+    id ∉ (kvLeases γk Pc).ids⌝)` (`c` the claim of each place; at `hgr`, `ε`).
+  - Proofs only: `eoGsInvK_snocK_grant` proves it (both cases above; the second now by `kvClaim_mono_prefix` at `P'`,
+    `P'.length < Pc.length < 2^64`), with a new pure hypothesis `hfr : ∀ (Pc : List EntryModel) (x : w64), γk.lm =
+    .revocable → x ∉ logRevGrantIds γk.lm Pc → x ∉ (kvLeases γk Pc).ids` (LeaseTimeGhost does not import
+    `GrantFresh`), which its two callers (`KVPropOff.lean:528`, `ProposeOn.lean:1003`) supply as
+    `kvLeases_grant_fresh γk Pc Hok.2.2.2.2.2.1.2` (the `LogNoLease γk.log0` they already pass to `grant_lease_in`).
+    `hgr`'s promote arm (`revokeExpiredLease`) supplies the length of `srvWp`'s prefix by `kvInv_rlogLb_len` (`kvN`
+    inside `hgr`'s mask `⊤ \ ↑promiseN`), as pg97 (a) did for `srvWp_srvWg_false`.
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes (all four are defs-tier
+    predicates or lemmas).
+- **Alternative not taken:** the conjunct under an update at a mask containing `kvN` (`-∗ |={E}=> ⌜…⌝`): the same
+  supply at `hgr`, but the mint would have to prove an update (it could, from `kvInv`), and the text grows a mask.
+- **Walk:** to be run on the decision (`tmp/fpwalk.py` on `grantOutK`, `grantOutKAt`, `promiseOkK`, by full name);
+  pg98's walk of `grantOutK`/`grantOutKAt` found 0 rows (not in the pg24 graph), pg97's of `promiseOkK` 24 rows.
+- **Decision:** APPROVED (E #84 7621328583): T-pg99a, the length hypothesis `Pc.length < 2 ^ 64 →` in all four places.
+  Written in pg100. The walk stays OPEN: a fresh-graph re-walk (`grantOutK`, `grantOutKAt`, `promiseOkK`, by full
+  name) is to be done once, just before the mint is done.
+
+## 2026-12-11 pg101 (S9): `closeOkK_of_seal`'s older arm needs its two premises under the close's update (`Httl`'s TTL agreement and `Hno`'s claim order need the KV invariant)
+
+- **Spec:** `closeOkK_of_seal` (`LeaseTimeGhost.lean:1174`), its older-epoch premise `Hold`, both disjuncts:
+  (left) `□ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)` (`Httl`, pg90 U1/U2's TTL tie) and (right)
+  `□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗ False` (`Hno`, s23). Both are wands to a pure
+  conclusion with no update, so their supplier (`revokeExpiredLease`'s close) has only persistent facts inside them.
+- **Defect.**
+  - `Httl` (the promote arm: `x0` a `.promote`): the seal's TTL record `ttlRec γl id xs.t` gives, through the TTL pin
+    (`srvWlt`), a committed prefix `Px` with `(id, tr) ∈ kvLeases γk Px` and `xs.t = grantTTL mt tr`; the promise's
+    `ttlK γk id t` a prefix `Pt` with `(id, tr')`, `t = grantTTL mt tr'`. The two prefixes are comparable, and the TTLs
+    agree only given the LONGER prefix's grant ids distinct (otherwise the lease could be revoked and re-granted with
+    another TTL between them): `kvLeases_ttl_agree` (pg101, `LeaseCloseLemmas.lean`, green). `Pt` is any later
+    prefix (the promise is checked against the close at any later time: `closeOkK` is `□`), so the `Nodup` comes only
+    from the KV invariant (`kvInv_grantIds_nodup`, an update at a mask containing `kvN`). Also, the pin gives `srvWlt`
+    under a later, which the update strips (`ttlRec_ttlK_agree`, green) and a pure wand cannot.
+  - `Hno` (the grant arm: `x0` a `.grant`, so `□ Wg` at `ε`): a witness `promiseWitK γk id c'` (`c' < ε`, prefix `Pw`)
+    against `srvWg`'s prefixes (`Pc` ending with `ε`'s claim entry, `id ∉` its table; `P` above it, `id ∈` its table,
+    its grant ids distinct). If `Pw <+: Pc`, a pure argument (id granted in `Pw`, revoked, granted again above `Pc`:
+    two grants in `P`). If `Pc <+: Pw`, `kvClaim γk Pw = c' < ε = kvClaim γk Pc` needs the claim to have wrapped,
+    excluded only by `Pw.length < 2^64` (`kvClaim_mono_prefix`), which, as ledger pg97/pg99 found for `hgr`, only the
+    KV invariant gives (`kvInv_rlogLb_len`, under an update).
+- **Proposed texts (decision pending; none written):**
+  - T-pg101a: `Hold`'s left disjunct's TTL premise under the close's update: `□ (∀ t : w64, ttlK γk id t -∗
+    |={(⊤ : CoPset) \ ↑promiseN}=> ⌜xs.t = sint.Z t⌝)`.
+  - T-pg101b: `Hold`'s right disjunct under it: `□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗
+    |={(⊤ : CoPset) \ ↑promiseN}=> False`.
+  - Proof only: `closeOkK_of_seal`'s two uses become `imod` (its goal is already `|={⊤ \ ↑promiseN}=>`, as `Hseg`,
+    `Hinc`, `Hgr` are); the supplier opens `kvInv` inside (`kvN ⊆ ⊤ \ ↑promiseN`, `kvN_sub_promise`, green).
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes (`closeOkK_of_seal` is a
+    defs-tier lemma with no user yet; `closeOkK`, the invariant's text, is unchanged).
+- **Alternative not taken:** extra premises of `closeOkK_of_seal` carrying the KV invariant's facts persistently
+  (`□ ∀ P, lb P -∗ |={E}=> ⌜P.length < 2^64 ∧ Nodup …⌝`) and the pure parts unchanged: the same update, in a longer
+  text.
+- **Walk:** to be run on the decision (`tmp/fpwalk.py` on `closeOkK_of_seal` by full name; pg97's found 0 rows).
+- **Decision:** T-pg101a/b APPROVED (E, #84 7622127586), recorded 2026-12-11 (pg102); the walk stays OPEN until the
+  fresh-graph re-walk (not done in pg102).
+
+## 2026-12-11 pg102 (S9): `closeOkK_of_seal`'s `hinc` needs two laters inside `closeOkK`'s credit-free update
+
+- **Spec:** `closeOkK_of_seal` (`LeaseTimeGhost.lean`), its premise `Hinc`: `□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ n⌝ -∗
+  lease.renewTok γl id ε n' x -∗ |={(⊤ : CoPset) \ ↑promiseN}=> False`; used inside the invariant text `closeOkK`
+  (`LeaseTimeInv.lean:127`, `□ ∀ c' X, ⌜…⌝ -∗ promiseOkK γk id c' X -∗ |={⊤ \ ↑promiseN}=> ⌜X ≤ τn⌝`) for `promiseOkK`'s
+  same-epoch renew arm at a token of another segment.
+- **Defect.** pg96's argument (`renewTok_other_seg`, the pins, `srvWp_srvWg_false`) is sound but costs two laters:
+  `renewTok_other_seg` gives `|={E}=> ▷ ∃ τ0, lessorWp γl id ε ∗ lessorWg γl id ε τ0` (the payloads sit under the time
+  invariant's `▷`: `xhistOk`'s `[∗list]` and its saved predicates are not timeless), and each payload meets the pin only
+  after another step (`lessorWvAt_pin`: `▷ □ wvPred …`, saved-predicate agreement). `srvWp`/`srvWg` are timeless, but
+  `▷ ▷ T` does not give `◇ T` (Iris-Lean has no `later_timeless`; the entailment is false), and `closeOkK`'s update has no
+  later credit. `closeOkK` is checked once per pair of promise events (`pev_pair` in `pev_append`), so credits in its text
+  (`£ 2 -∗`) would cost the appender credits per past close: unbounded. Every other premise of the close is supplied
+  (pg102's `promisesPast_of_seal`, green): `Hseg`, `Hgr` (both arms), `Hold` (both arms, T-pg101a/b).
+- **Proposed texts (decision pending; none written):**
+  - T-pg102a (the promise carries its segment's server fact): `promiseOkK`'s same-epoch renew arm (`∃ γl' n' x, ε ↪[eo]□
+    γl' ∗ renewTok γl' id ε n' x ∗ ⌜…⌝`) gains `∗ (srvWp γk γl' id ε ∨ ∃ τ0 : Rat, srvWg γk γl' id ε τ0)` for the token's
+    segment (its first entry's payload), read by the renew path at its mint (`leaseRenewAsPrimary`, with a credit, as
+    `renewWit_of_pins`). `Hinc`: the inv's timeless part gives the segments `0` and `1` (`segAt_two`), the seal's arm one of
+    `Wp`/`Wg` (stripped at the revoke with a credit), the promise the other: `srvWp_srvWg_false`, no later.
+  - T-pg102b (the lessor's history excludes the pair): `xhistOk`'s pure part gains "no `.grant` of `ε` in a history whose
+    first entry of `ε` is a `.promote`" (refuting `segAt_two`'s conclusion), established at `Grant`'s append (its `Wg`
+    against the promote entry's `Wp` payload, with `Grant`'s credits); `renewTok_other_seg` then ends in `False` from the
+    inv's timeless part. Changes a lessor invariant text and `Grant`'s proof.
+- **Not proposed:** `£ 2` in `closeOkK` (unbounded, above); `Hinc` ending in `▷ ▷ False` (`closeOkK_of_seal` cannot
+  strip it either).
+- **State:** `revokeExpiredLease.lean`'s committed `sorry` narrowed to `Hinc` (same declaration; the rest of the close is
+  wired through `promisesPast_of_seal`). No `Spec/**`, `TopLevelRobustness`, `Link` hypothesis or axiom text changed.
+- **Decision:** T-pg102b APPROVED (E, #84 7622517426), recorded 2026-12-11 (pg103): per id, in `xhistOk`'s pure part, no `.grant` entry in an epoch whose first entry is a `.promote`; it follows from `Grant`'s fresh-id branch in both modes (revocable: a promoted id is in `U`, `Grant` requires `id ∉ U`; mono: `ever_live_mono`), established at `Grant`'s append with pg95's `lessorTimeMuNG` share; `Hinc` then pure via `segAt_two`. T-pg102a not taken. (Its establishment stopped at ledger pg103.)
+
+## 2026-12-11 pg103 (S9): T-pg102b's clause cannot be established at `Grant`'s append: a `.promote` entry carries no reader-history witness
+
+- **Spec:** `xPayload` (`lease/InvLessor.lean:1178`), its `.promote` arm `lessorWp γl id x.ep`; with it `xhist_noGrant_core`
+  (`LessorTimeTie.lean:1195`) and `lessorTimeMuNG` (`:615`), pg95's plumbing of `Grant`'s "no grant yet".
+- **Defect.** T-pg102b (APPROVED) asks, at `Grant`'s append of `grantEntry ε …` to `h1`, that `ε`'s first entry in `h1` is no
+  `.promote` (with `epochFirstOk` and pg95's count `0`: `entriesIn h1 ε = []`). The approved derivation is the fresh-id branch
+  (`lessor_fresh_absent`: `¬ everIn hs id`) carried by `lessorTimeMuNG`; pg95 turns `¬ everIn hs id` into "no `.grant` entry"
+  only because a `.grant` entry's payload holds `∃ i σ, lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝` (`xhist_noGrant_core`). A
+  `.promote` entry's payload is `lessorWp γl id ε` alone, an abstract saved predicate (the server's `srvWp`): nothing in the
+  lessor's time invariant ties a `.promote` entry (or a history in `H`) to the reader history, `xTieAt` says nothing at
+  `X.lookup id = none`, and `Wp` against `Grant`'s `Wg` is the server's `srvWp_srvWg_false` (T-pg102b's ledger alternative,
+  "with `Grant`'s credits", needs a lessor-level law on the pins: a text too). So the clause is true of every run (a promoted
+  id was in `Promote`'s map, the last snapshot) but not derivable from the current texts.
+- **Proposed text (decision pending; none written):**
+  - T-pg103a: `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗
+    ⌜(σ.1.lookup id).isSome⌝` (the grant arm's witness, pg95/(c′)). Supplied by `Promote` at each `.promote` append
+    (`lessorTimeMuQ_promote`, `lessorTimeMuQ_repromote` take it; `lessor__Promote.lean:291` holds `monoListAuthOwn γr.1 … hs ∗
+    ⌜hs.getLast? = some (M, I, T)⌝` under the write lock, and the appended id is in `M`: the last index's `lessorAt`).
+    `xhist_noGrant_core` then gives "no `.grant` and no `.promote` entry", so (`epochFirstOk`) `h1 = []`; `lessorTimeMuNG`'s
+    plumbing property `i = id → h = []` (subsuming the count `0`); T-pg102b's clause at `Grant`'s append holds of `[g]`; the
+    renew/promote appends keep it from the entry's kind (a renew changes no first entry and adds no grant; a promote first in
+    its epoch has no grant of it before). `Hinc`: `renewTok_other_seg`'s history (its timeless part) with `segAt_two` and the
+    clause, `False` with no later.
+- **Not proposed:** a lessor-level `Wp ∗ Wg ⊢ False` law on the pins (a `NewLessor` premise; E chose the fresh-id route).
+- **State:** no Lean edit; `revokeExpiredLease.lean:230`'s committed `sorry` (`Hinc`) stays. No `Spec/**`, `TopLevelRobustness`,
+  `Link` hypothesis or axiom text changed.
+- **Decision:** T-pg103a APPROVED (E, #84 7622687404), recorded 2026-12-11 (pg104): `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
@@ -36846,6 +40014,64 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
+
+Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
+
+- **Spec.** `srvPeersOk` (`InvProposer.lean`, inside `isServerReq`/`isServerReqM`'s fields and `srvReqBuilt`/
+  `srvReqBuiltM`); `EtcdServer.waitLeader.spec`'s `nil` arm; every `NewServer` arm's precondition (`specG`, `specGAt`,
+  `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) and the example specs that pass `netHttpOk γn id` on to them.
+- **Defect.** Too weak for a user: `EtcdServer.LeaseRenew` forwards to the leader's peer URL with `RenewHTTP`, and to prove
+  `RenewHTTP` over `ClientDo` (lease-timing's R2, retiring its axiom) the request path needs the URL's host to answer the
+  raft protocol (`http.httpProtoAt h (raftProto (netRh γn))`) at the server's network `γn` (payload `srvNet γ`). Today
+  `srvPeersOk` holds only `srvPeerUrlsPlain cl` (Phase A: the URLs plain), and `peerAddrsOk γn` stops at
+  `rafthttp.memberNet` (`NewServer.specCase`); the arms take `netHttpOk γn id` only.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/phaseB-in.md` (lease-timing's items 1-3); `waitLeader`'s post gives only
+  `∀ u ∈ urls, types.plainPeerURL u`; `AllocN.netHttp_reserveLP` and `MemberCrashBoot.lean:690, :1119`
+  (`peerAddrsOk_of_facts`) already make the fact at every allocation and restart.
+- **Change.**
+  - New (defs, `PeerUrls.lean`): `srvPeerUrlsOk γ cl := ∃ γn : NetNames GF, srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗
+    ⌜netDirOk γn.dir ∧ γn.N = srvNet γ⌝` (developer invariant: the members' peer URLs etcd's cluster stores are the
+    ones the peers serve the raft protocol on, `--initial-advertise-peer-urls` = the listeners); `srvLeaderUrls γ urls :=
+    ∃ γn k, peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ γn.N = srvNet γ ∧ urls = γn.dir k⌝` (the leader's `PeerURLs` are one
+    member's directory URLs). Laws `srvPeerUrlsOk_plain` (to `srvPeerUrlsPlain`), `srvPeerUrlsOk_intro`.
+  - `srvNet` moves down from `InvApplyAll.lean` to a new defs module `SrvNet.lean`, name and statement unchanged (so
+    `InvProposer` can name it: `InvApplyAll` imports `InvProposer`).
+  - `srvPeersOk cl cid tr`, before: `clusterCid cl cid ∗ isRaftCluster cl ∗ (∃ Rd, isTransporter tr Rd) ∗ srvPeerUrlsPlain cl`;
+    after: `srvPeersOk γ cl cid tr`, the last conjunct `srvPeerUrlsOk γ cl`; its four users pass `ρ.raft.raft`.
+  - `waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls ρ.raft.raft urls` (the plain-URL conjunct stays).
+  - Each `NewServer` arm gains the premise `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`; `specCase` discharges it from
+    `memberNet_elim`; the example specs that pass `netHttpOk γn id` to an arm gain it, their allocators make it
+    (`netHttp_reserveLP`'s form).
+  - `EtcdServer.LeaseRenew.spec`'s text is unchanged: items 1-3 reach its pre through `isServerReqM`.
+  - Lease-timing's "srvNet's KV names = `ρ.kv`": `srvNet γ` names no KV names (its fields are over `SrvRaft` only), so
+    there is nothing to tie; no `SrvRaft` field (answered on #84).
+- **Trust base.** Every axiom whose statement reaches `isServerReq`/`isServerReqM`/`srvReqBuilt*` or a `NewServer` arm
+  changes fingerprint; the walk (rows and polarity) goes to coordinator-E before landing.
+- **Decision.** Plan approved by coordinator-E (relayed by zeldovich-proving-3, 2026-12-11); the tcb walk pending.
+
+### 2026-12-11 lease 7(b) Phase B, dist `putget_safe`: the member's peer address and `HProxy` (option (ii); branch `phaseB-single/2026-12-11`; Upamanyu's choice via coordinator-E, #84 7640040450)
+
+- **Spec.** `etcd_putget_dist.putget_safe.spec` (`Spec/.../examples/etcd/dist/putget/TopLevelRobustness.lean`),
+  `etcd_putget_dist.Member.spec` (`.../putget/Member.lean`), `memberShare`/`memberShareIf` (`Proof/.../putget/Defs.lean`),
+  `etcd_dist.wp_StartServer1_slice`'s pre (`StartOneSlice.lean`).
+- **Defect.** With Phase B, `NewServer` takes `peerAddrsOk γn`: the member's own peer URL must answer the raft protocol
+  over HTTP, `http.httpProtoAt peer = httpProtoAtG peer _ ∗ proxyOk peer`. `putget_safe`'s member's `peer` is any
+  address `AddrOk` accepts, not only a loopback literal (which Go never proxies), so `proxyOk peer` needs
+  `noProxyEnv`, which nothing gave the member: `StartOneSlice` could not be proved.
+- **Evidence.** `StartOneSlice.lean` fails on `phaseB-single` at `memberStartRes_fresh`'s `peerAddrsOk` premise;
+  `http.proxyOk a = ⌜netAddrLit a⌝ ∨ noProxyEnv` (`Proof/net/http/Boundary.lean`).
+- **Change.** `putget_safe.spec` gains the initial-state assumption `HProxy : ∀ k ∈ [HTTP_PROXY, http_proxy,
+  HTTPS_PROXY, https_proxy], (extLocal Fs.fsExt σm.world).env k = ""` beside `HEnv` (developer invariant: the member's
+  operator runs it without an HTTP proxy, as etcd's peers expect to reach one another directly). `Member.spec`'s wand
+  gains `etcd_dist.noProxyEnv` beside `⌜EtcdVerifyOff⌝`; `memberShare peer ep …` gains `∃ gr, peerRegInv gr ∗ peerAddrG
+  gr (dir1 peer id) γ peer` (the start sets the peer address to the cluster's raft protocol; developer invariant: the
+  member's advertised peer URL is where it serves raft); `wp_StartServer1_slice` takes `gr` and the same three facts.
+  The request named `NO_PROXY` and `REQUEST_METHOD` in place of the lowercase pair: those two only turn a proxy off,
+  and `noProxyEnv` (`etcd_dist.proxyEnvKeys`) needs the four above.
+- **Trust base.** No axiom's statement names these; the rows are those of Phase B and (A).
+- **Decision.** (ii) chosen by Upamanyu (E, #84 7640040450); the statement diff goes to E before landing.
 - **Spec:** `bootFirstG.snap.law` (`robust/BootFirstG.lean`), `btfSnapDirF.law` (`robust/HSCFLent.lean`), `bootOkK`'s crash-mode `HrDirs` (`InvBoot.lean`), `NewServer.specLent`'s `Hsdir`.
 - **Defect:** the post's `dataHalfK` holds code's ½ of the snapshot directory `js`'s claims `.except [db]` and code's ½ of the data and member directories' claims whole. From the return (D29: the pin and the invariant at `TouchDirAll(SnapDir)`'s return, bootstrap.go:243 at ffcd2bf6) `snapDirInvK` holds `js`'s names but the snapshot names and each snapshot name, which overlap `.except [db]` (`NamesCoh.disj`). The invariant's and `R0`'s paths to `js` need shares of `member`/`snap` beyond the store's ½ and code's ½. `btfFx0`'s `osCallPerm (callKey R dd) 1` and `dataHalfK`'s `qc` exceed 1. A spec/proof gap, not an etcd bug.
 - **Evidence:** hss5's analysis to the lead (2026-12-11), `NamesCoh.disj` (`GooseLang/Ext/Fs/NamesGhost.lean:176`).
@@ -36870,3 +40096,15 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Evidence:** the M1 boundary packet (B), `/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`; measured runs in `/shared/tmp/zeldovich-proving-3/m1/goev/t/pb/`. The verification attempt (no text-format model; prototext reflects through protoreflect, `unsafe` and `reflect`) is in the packet's "(B) verification attempt".
 - **Change:** the header is corrected (nil prints `"<nil>"`; trust boundary, an axiom). New axiom `raftpb.ConfState.String.wp_proof` (`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`), linked in the server Link (`ConfState__String:`, no callees). `M1Left.csStr` dropped. Retirement plan: pbgen's text-format model (`models/README.md`, "The protobuf model"), which would also retire `RangeRequest.String.wp_proof`.
 - **Decision:** coordinator-E #92 (2026-12-11): "csStr: the axiom now, with the generated text-format model recorded as its retirement plan".
+### 2026-12-11 lease 7(b) Phase B, merged with M1: the crash skeleton's `NewServer.specFreshK` takes `peerAddrsOk γn`
+
+- **Spec.** `Skel.NewServer.specFreshK` (`Proof/.../examples/etcd/dist/crash/skel/Specs/NewServerFresh.lean`, M1's, landed
+  on lean `7a930c1aa5`) and its restatement in `NewServerFreshCore.lean`.
+- **Defect.** It is a copy of `NewServer`'s first-start arm, which Phase B extends: with `srvPeersOk`'s `srvPeerUrlsOk γ cl`
+  the core cannot build `srvReqBuiltM` from `srvPeerUrlsPlain` alone (`NewServerFreshCore.lean`, `iframe: cannot frame
+  srvPeerUrlsPlain`, after merging lean into `phaseB-single`).
+- **Change.** The pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`, as every `NewServer` arm did in Phase B (entry
+  "2026-12-11 — lease 7(b) Phase B"); law (4) (`NewServerFreshLaw4.lean`) makes it from `peerAddrsOk_of_facts` at its
+  `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
+- **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
+- **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.

@@ -403,7 +403,7 @@ def srvRunFieldsAt (s : Loc) (γr : ReadNames) (γg : GoNames) (γcx : context.C
     sync.isRWMutexGuard (srvLeadTimeMuAddr s) (leadTimeP s) ∗
     srvCommittedInv s γr ∗ srvGoAttachOk s γg ∗
     -- (lease timing S5 stage B, 2026-12-06) the confirmation and wake-up fields (`InvLeasePrimary.lean`)
-    srvLeaseConfInv s)
+    srvLeaseConfInv γr.kv s)
 
 instance srvRunFieldsAt_persistent (s : Loc) (γr : ReadNames) (γg : GoNames)
     (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF) :

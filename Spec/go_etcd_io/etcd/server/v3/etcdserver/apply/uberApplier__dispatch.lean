@@ -52,7 +52,8 @@ In a cluster that grants leases, the lessor window's target for the request (`wi
 server's models track (`dispatchNoEff`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The apply
 thread's half of the latest applied claim at `cl` (`claimHalf`) and the lease-primary applier's resource (`lrOwn`),
 which `LeaseClaimCurrent` and `ApplyLeasePrimary` borrow (`uberIs`'s `lpOk`); given back, the claim one more after a
-`LeasePrimary` request with `v3` (`claimNext`). -/
+`LeasePrimary` request with `v3` (`claimNext`). (S5c of the promise ghost, ledger 2026-12-10 pg19) A lease-primary
+request with `v3` carries the claim's evidence at `T` (`lpEv`), which `ApplyLeasePrimary` consumes (`lpOk`). -/
 abbrev apply.uberApplier.dispatch.spec : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : IRRModel) (skip v3 : Bool) (log F : mvcc.Log) (Pre Q Post : IProp GF)
@@ -70,7 +71,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       apply.revokeOwn E rq ∗
       ⌜c.authOn = E.authOn⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ E.RO rs ∗
-      apply.cmpOwn E crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 }}
+      apply.cmpOwn E crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
       apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) ∗
@@ -79,7 +80,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
         apply.kvOwn E (o.logAfter log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
-        (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
+        (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk c rq v3 T o⌝ ∗
         apply.cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs o) ∗
