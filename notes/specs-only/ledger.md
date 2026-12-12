@@ -38593,6 +38593,57 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
       so the 11 that do not reach `srvNet` are neutral, as the `nx` rows; the 7 that reach `srvNet` are text 2's rows.
     - Under (b) (a parameter) the 7 `srvNet` axioms' texts change (`srvPeerUrlsOk γ` and its users gain the names),
       and every proof naming them (113 files). Under (a) all 18 also reach `KVNames` through `SrvRaft`.
+- **Session 6 (2026-12-12): the moves built; `bootstrap.wp_proof_dist`'s row classified; text 1 and design (d) planned,
+  not applied.** Rulings: design (d) approved with texts 1-4, (D)(a) and (U) (coordinator-E #84 7643699076); texts 3 and
+  4 land with the link of `RenewHTTP.wp_proofProto` and the axiom's retirement, as one change.
+  - **The moves** (session 5's, `lease/RealTimeReached.lean`, the registry in `rafthttp/Stream.lean`): VM targeted build
+    green (`tmp/r26-b1.sh`).
+  - **`bootstrap.wp_proof_dist`'s CHANGED row**, classified: path `raftRespOk <- raftProto <- etcd_dist.bootRTOk <-
+    bootstrap.specDist <- bootstrap.wp_proof_dist` (session 5's fresh `tcb.json`); the post `bootOk` does not reach
+    `raftProto` (no path). **Pre side, neutral in effect**: `bootRTOk` (`dist/S5Interim.lean:196`) is the boot round
+    tripper's contract, `httpProtoAtG a (raftProto (netRh γn))` for the other members' peer addresses; (D)(a) added a
+    `resp` clause for `POST /leases` with status 200 only, and `bootstrap` sends through that round tripper only
+    `isMemberBootstrapped`'s `GET <peer>/members` (`cluster_util.go:41-121`). The `req` side is unchanged.
+  - **Text 1 plan (finding: the dist's `memberNet` cannot share `gr` for `rnw`).** Ghost names are per functor: the
+    renewal registry (`GhostMapF GName (Option Nat)`) cannot be allocated at the name `gr` the stream registry
+    (`GhostMapF GName StreamKey`) was allocated at, and `etcd_dist.memberNet gr dir γ := ⟨srvNet γ, gr, dir, gr⟩` (and
+    `clusterNetAt`) build the network names from one name. So the dist needs a second cluster name. Plumbing only (no axiom
+    reaches `memberNet`, `clusterNetAt`, `peerRegInv`, `peerAddrG`: `r25-walk.py`, 0 axioms each). Proposed, simplest:
+    the dist's `gr : GName` becomes a pair `gr : GName × GName` (`.1` the stream registry, `.2` the renewal registry):
+    `memberNet gr dir γ := ⟨srvNet γ, gr.1, dir, gr.1, gr.2⟩`, `clusterNetAt` the same, `peerRegInv gr := inv streamRegN
+    (… gr.1 …) ∗ leasehttp.renewRegInv gr.2`, `peerRegInv_alloc` allocates both, `ClusterNames.net : GName × GName`
+    (the starts that pass `0` pass `(0, 0)`: `ClusterStart.lean:227,272,278,282`), binders `(gr : GName)` in
+    `S5Interim` (15), `MemberSplit` (3), `MemberDefs` (2), `ClusterStartD` (2), `StartOneSlice`, `putget/Defs`,
+    `putget/TopLevelRobustness`; `memberNet_reg : … .reg = gr.1`. Call sites `memberNet c.net …` are unchanged.
+  - **Text 1, the rest:**
+    1. `Net.lean`: `NetNames` gains `rnw : GName` (after `reg`); `leasehttp.renewRegN` moves here from `Stream.lean`
+       (namespace `leasehttp`, text unchanged) so that `netNames_alloc` can allocate the registry: a 4th conjunct
+       `inv leasehttp.renewRegN (∃ m : GMap GName (Option Nat), ghostMapAuth γn.rnw 1 m)`; its six callers
+       (`auth/MainAlloc`, `etcdstart/{Alloc,AllocN,AllocNOn,Alloc3,Alloc3On}`) destructure `⟨%γn, %Hγn, -, #Hreg, #Hrnw⟩`.
+    2. `InvNet.lean:77` `obtain ⟨N, g, dir, r⟩ := γn` gains a fifth binder.
+    3. `MemberNet.lean`: `peerAddrsOk γn := leasehttp.renewRegInv γn.rnw ∗ □ ∀ …` (trusted text, pre side of the 8 Phase B
+       axioms: approved text 1); add `peerAddrsOk_intro` (`renewRegInv γn.rnw ∗ □ ∀ … ⊢ peerAddrsOk γn`) and
+       `peerAddrsOk_at` (`peerAddrsOk γn ⊢ □ ∀ …`) and use them at the `iunfold peerAddrsOk` sites: `MemberNet.lean:120`
+       (`netHttp_reserve3P`: new premise `renewRegInv γn.rnw`), `etcdstart/AllocN.lean:92` (`netHttp_reserveLP`: same),
+       `etcdstart/StartRes.lean:235` (`memberStartRes_fresh1`: same premise; its 11 uses in `StartRes`), `StartOneSlice.lean:114`
+       (from `peerRegInv gr`'s `.2`), `MemberSplit.peerAddrsOk_of_facts` (from `peerAddrFactsAt`'s `peerRegInv gr`),
+       `PeerUrls.lean:161` (elimination: `peerAddrsOk_at`).
+    4. The premise ripples to the callers of `netHttp_reserve3P`/`netHttp_reserveLP`/`memberStartRes_fresh1`: the etcdstart
+       `Alloc*` lemmas (they have `#Hrnw` from step 1) and the examples' `Main`s (~25 files, `r26-grep.sh
+       'netHttp_reserve3P|netHttp_reserveLP|memberStartRes_fresh1'`), which take γn from an `Alloc*` lemma: thread
+       `renewRegInv γn.rnw` out of the `Alloc*` lemmas' posts (beside their `netHttpOk`). The `Spec/` files naming
+       `memberFreshRes` change only through its body (it contains `peerAddrsOk`).
+    5. Build targets: `Net`, `MemberNet`, `PeerUrls`, `InvNet`, `S5Interim`, `MemberSplit`, `StartOneSlice`, `StartRes`,
+       the `Alloc*`, then the full build; tcb `--check`: the 8 Phase B axioms change through `peerAddrsOk` (pre side), and
+       everything reaching `NetNames` through its new field (neutral: nothing constrains `rnw` but `renewRegInv`).
+  - **Design (d) plan:** `SrvRaft` (`SrvRaftLog.lean:91`) gains `kvp : GName := 0` (one anonymous constructor,
+    `SrvRaftLog.lean:2618`, gains it); `KVNames` is above `SrvRaftLog`, so the pin's value type is named in `srvNet`
+    (`SrvNet.lean`, which reaches `InvRequest` through `ImageOn`), not in `SrvRaft`. `validUntilUnderK_kvCongr`
+    (`InvRequest.lean`, beside `kvCongr` at :1776): `kvCongr γk γk' → validUntilUnderK γk id c X ⊢ validUntilUnderK γk'
+    id c X` (it reads `γk.lp` and `promiseWitK`'s fields). The member's tie `∃ γk, dghostVar γ.kvp DfracDiscarded γk ∗
+    ⌜kvCongr ρ.kv γk⌝`: allocated where `DistView.kv` is built (the dist starts) and carried on the request path (the
+    member's server predicate). Text 2 (`NetPayload.renewP`, `renewP_pers`) lands with it: every `NetPayload` literal
+    (one: `srvNet`, `SrvNet.lean:39-48`; none in the parts) gains the field.
 
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
