@@ -41023,3 +41023,58 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `hns`. `BootRestartWalk` is outside `skel/ThmAImageLinked.lean`'s cone (imported by `KSwalk`, `CatchUpC12`): no move
   for `etcdBootCOff_img`, no axiom, no `tcb` row.
 - **Decision:** approved (coordinator, 2026-12-12). The edit is restartwalk's.
+## 2026-12-12 — correction to the (a′) entry (016d269a6b): its `bootOk`/`bootOkR` row moves four axiom rows (branch `k0/2026-12-12`; found by restartwalk's tcb after merging k0, vm27 at `0329b52655e`)
+- **Defect (of the entry, not of a spec):** 016d269a6b's "No axiom row expected (`Recover` proved)" is wrong. `bootOkK`'s
+  and `bootOkRK`'s `HclBe` (`InvBoot.lean`, `InvRestart.lean`) moved from `clusterBeOn bc.cl' d.be` (`∃ U`) to
+  `clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot))` (f30fddfa128), and they are the success posts of four
+  interim axioms, which now claim more (the lock's URL map pinned): `bootstrap.wp_proofOne`, `bootstrap.wp_proofUnserved`,
+  `bootstrap.wp_proof_dist` (through `bootOk`), `bootstrap.wp_proofRestart` (through `bootOkR`). None is in
+  `etcdBootCOff_img`'s or `etcd_bootonly_robust_m1`'s closure (their `#print axioms` unchanged).
+- **Evidence the stronger posts are true** (Go at the pinned fork `d3feef9bc`; the lock's `U` is ghost, its invariant
+  `memUrlsOk U mem` must hold of the actual members):
+
+  | axiom | path | pinned `U` true? | evidence |
+  |---|---|---|---|
+  | `bootstrap.wp_proofOne` | first start | yes, exactly | `bootstrap.specOne_of_spec` (`BootOneDefs.lean:30`): from `bootstrap.spec`, proved at this post (`wp_bootstrap`, server `Link`) |
+  | `bootstrap.wp_proofUnserved` | first start | yes, exactly | `bootstrap.spec` restricted, post word for word (an `_of_spec` lemma: see below) |
+  | `bootstrap.wp_proof_dist` | first start | yes, exactly | as `wp_proofUnserved` |
+  | `bootstrap.wp_proofRestart` | restart | yes, under its own premise `InvRestart.lean:1133` | the same statement proved: `wp_bootstrapRestartContract : bootstrap.specRestartContract` (`= bootstrap.specRestart`, server `Link`) |
+
+  - First start: `NewClusterFromURLsMap` (`membership/cluster.go:81-95`; called at `bootstrap.go:347,379,401`) puts
+    `NewMember(name, urls, token, nil)` for each entry of `cfg.InitialPeerURLsMap` into `NewCluster`'s empty map
+    (`cluster.go:106-118`); `bootstrapRaftFromCluster` (`bootstrap.go:544-554`) makes the boot log's peers of those
+    members (`Context = json.Marshal(cl.Member(id))`). The specs' premise `memBoot γ.boot = bootGo.memMap U token` states
+    it, so `memUrls (memBoot γ.boot) = memUrls (bootGo.memMap U token)`, the members' URL map exactly (the proved
+    `Finalize`'s `bootClusterDone` at `memUrls (bootGo.memMap …)`, then `funext`).
+  - Restart: `bootstrapClusterWithWAL`'s `NewCluster` (`bootstrap.go:423`, no members), then `Finalize`'s `SetBackend` and
+    `Recover` (`bootstrap.go:512-514`), which loads `c.members, c.removed = MustReadMembersFromBackend()`
+    (`cluster.go:258`). The pin holds because `bootstrapRestartContract` already had (before k0) the static-cluster
+    premise `InvRestart.lean:1133`, `∀ f, ((restModel 0 γ.boot L).mem !! f).map peerURLs = ((memBoot γ.boot) !! f).map
+    peerURLs`, with `bootLen ≤ i` (`:1124`): the post's `Hmem` row is `restModelAt 0 γ.boot (min i bootLen) L` =
+    `restModel … L` (`restModelAt_full`), every recovered member with its boot URLs. The proved `Finalize` takes
+    `memUrlsOk Ur mem'` and posts `bootClusterDoneR` at `Ur`; `BootRestartG.okRK` discharges `Ur = memUrls (memBoot boot)`
+    from `:1133`. Without `:1133` (a `MemberAdd`/`MemberUpdate` changing URLs) the pinned post would be false and the old
+    `∃ U` one true (`U = memUrls` of the recovered members); `:1133` is outside this change.
+- **Change:** none to the specs; the four `etc/tcb-baseline.txt` fingerprints move (on the coordinator's OK, `--check --update`).
+- **Decision:** for the coordinator, E and Frans (claim-more positions); the coordinator asked for this entry, 2026-12-12.
+
+## 2026-12-12 — rulings on the four bootstrap rows of the (a′) correction (b2a910d0157) (branch `k0/2026-12-12`)
+- **Rows** (fresh `tcb --check` on b2a910d0157's tree, the only deviations; cause k0's f30fddfa128, not the lean merge;
+  position: each axiom's success post, `bootOkK`/`bootOkRK`'s `HclBe`; direction: claims more, the lock's URL map pinned
+  to `memUrls (memBoot γ.boot)`):
+  - `bootstrap.wp_proofOne` 3727621176973606274 → 998836195159540443
+  - `bootstrap.wp_proofUnserved` 8890827623944281961 → 1861199899663004944
+  - `bootstrap.wp_proof_dist` 11209526328772906174 → 16485677793624959007
+  - `bootstrap.wp_proofRestart` 13209347858117822000 → 4631106794268140816
+- **Machine checks:** `wp_proofOne`'s post follows from the proved `bootstrap.spec` (`specOne_of_spec`).
+  `wp_proofUnserved` and `wp_proof_dist` have no `_of_spec`: `bootstrap.spec`'s precondition asks for what theirs does not
+  give (`srvTermPos γ.cl` and `bootNetOk` for Unserved; `wal.bootRes` where Dist has the wider `wal.bootResLeftD`); their
+  posts are `bootstrap.spec`'s word for word, true by the same Go facts (the table of b2a910d0157).
+  `wp_proofRestart`'s statement is proved as `wp_bootstrapRestartContract`, the pin true under `InvRestart.lean:1133`.
+- **Decision:**
+  - E (#92 7652314250): the three first-start pins stay, to Frans for review (etcd-grove-03 relays).
+  - E (#92 7652405139), option (C): `wp_proofRestart` stays pinned (its statement proved; the pin follows from `:1133`).
+    The alternative (A), for when `:1133` is relaxed, is recorded in `notes/crash-dev/design.md` §5.
+  - E (#92 7652437238): the packet's `A`-field moves (`E.RO`'s literal in `Start.law`'s precondition re-pinned,
+    `clusterApplyOk` at `∀ U`) OK.
+  - Pending: Frans on the four rows; no `--update` of `etc/tcb-baseline.txt` until he OKs. k0 lands after.
