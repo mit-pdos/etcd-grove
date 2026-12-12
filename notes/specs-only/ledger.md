@@ -43953,7 +43953,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
 
-## 2026-12-12 — `dbCertAt`'s boot-window disjunct, guarded by one data-owned bit whose closure the WAL's first record carries (step 3's decision point: lead 4's option (b), refined; (a) and (c) rejected) (branch `kveq-data/2026-12-11`; Data/K1 lead 5) — PROPOSED, before any edit
+## 2026-12-12 — `dbCertAt`'s boot-window disjunct, guarded by one data-owned bit whose closure the WAL's first record carries (step 3's decision point: lead 4's option (b), refined; (a) and (c) rejected) (branch `kveq-data/2026-12-11`; Data/K1 lead 5) — APPROVED (coordinator, 2026-12-12)
 
 - **Spec.** `dbCertAt` (`skel/DbCert.lean`), `dbRowW`/`RestDBw` (m1 `DataURestW.lean`) and the born store's rest and run
   arms (m1 `DataBorn*`, step 3); on the WAL side `storeCertR` (`real/WalKeepR.lean:141`) and its record write; raft's
@@ -44047,7 +44047,12 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   | `EtcdServer.Start.spec` | yes | none if the narrowing is inside its proof | else pre stronger: E's OK |
   | axioms | -- | none expected | `tcb --check` with the edit |
 
-- **Decision.** Pending (coordinator; E for any row reached by A). Step 3's data side can be coded once the shape is
+- **Decision.** APPROVED by the coordinator (zeldovich-proving-3, 2026-12-12), all five parts: the data store's one-way
+  boot-window bit `γb`; `dbCertP γ (n = 0)`; closing the bit at the `Start` narrowing (c8397ab880); `⌜¬ noRecord w⌝ →
+  bootClosed γb` in `storeCertR`; the WAL's first record write taking the witness, through `raftNode.start`'s `rh`. A
+  monotone fact, not a location: it passes "Invariant first". E's OK is still needed for any row reached by theorem A
+  that moves (step 5's `dataStoreR_crash.spec`; `Start.spec` if the narrowing leaves its proof).
+  Earlier text: pending (coordinator; E for any row reached by A). Step 3's data side can be coded once the shape is
   approved, taking the WAL's half as the crash core's input. Step 4 (removal on the unsaved-WAL branch) is independent
   of this entry: it resets the bit with the db (a fresh `γb` at 0 once the WAL is discarded, `noRecord`).
 
