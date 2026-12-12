@@ -201,7 +201,11 @@ theorem bootOnly_crash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
   obtain ⟨-, -, hW, -⟩ := hsp
   ihave HCW : (ImgR.bootOnly R).CrW L L' Q V' $$ []
   · dsimp only [ImgR.bootOnly]; itrivial
-  imod hW L' Q V' hL' hQ $$ HWK HtW HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, -, HP, -⟩
+  -- (W77) the WAL keep's credit (`ImgR.walCrash`), one of the crash's `crashCredits`
+  ihave Hl1 := lc_weaken 1 (by unfold Robust.crashCredits; omega) $$ Hlc
+  ihave HtW1 : iprop(£ 1 ∗ tokW) $$ [Hl1 HtW]
+  · iframe Hl1 HtW
+  imod hW L' Q V' hL' hQ $$ HWK HtW1 HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, -, HP, -⟩
   iexfalso
   dsimp only [ImgR.bootOnly]
   iexact HP

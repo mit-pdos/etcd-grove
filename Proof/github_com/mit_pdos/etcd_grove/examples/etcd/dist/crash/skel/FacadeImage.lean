@@ -234,12 +234,15 @@ variable (R : ImgR GF)
 /-- **The WAL keep's crash law at the realization** (K3; R1, ledger 2026-12-11): `walKeep_crash.spec` at generation
 `L`'s certificates `SD`, for every crash of `L` into a generation `L'` of the deployment's Go context whose OS crash
 meets W1: it takes the crash's input `CrW` and gives the next generation's at-rest WAL `RestW L' w'` with the data
-directory's share `CrD` (raft's crashed state `ProtoX L w'` goes over by `protoCrash`). -/
+directory's share `CrD` (raft's crashed state `ProtoX L w'` goes over by `protoCrash`).
+(W77, ledger 2026-12-12, I-W) The keep's token is `£ 1 ∗ tokW`: the WAL's one later credit (raft's `rnDurInvK`, opened
+by every real producer, `walKeep_crashK`) is supplied by the crash's budget (`imgR_crash`, `imgR_freshCrash`), since
+`walOpen` and `walHandover.spec`, which return `tokW`, are ghost updates with no credit to put in it. -/
 abbrev ImgR.walCrash (L : GooseLocalGS GF) (SD WLb : Nat → IProp GF) (WK tokW : IProp GF) : Prop :=
   ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
     L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)
+    walKeep_crash.spec R.K SD WLb WK iprop(£ 1 ∗ tokW) (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)
 
 /-- **The data store's crash law at the realization** (K3; ruling (A), 2026-12-11, the data side's R1; kveq's ledger
 entry): `dataStoreR_crash.spec` at generation `L`, for every crash of `L` into a generation `L'` of the deployment's Go
@@ -642,9 +645,13 @@ theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsS
   have hD := hD L' Q V' hL' hQ hB
   haveI := hWKp
   haveI := hDSp
-  ihave Hlc1 := lc_weaken 1 (by unfold Robust.crashCredits; omega) $$ Hlc
+  -- (W77) the budget: `crashCredits` = 5 = 1 (`protoCrash`) + 1 (the WAL keep's, `ImgR.walCrash`) + 3 unused
+  ihave Hlc2 := lc_weaken 2 (by unfold Robust.crashCredits; omega) $$ Hlc
+  icases (lc_split (n := 1) (m := 1)).1 $$ Hlc2 with ⟨Hlc1, HlcW⟩
+  ihave HtW1 : iprop(£ 1 ∗ tokW) $$ [HlcW HtW]
+  · iframe HlcW HtW
   iapply imgR_runCrash R hS hcmp Q hQ L L' V' hL hL' γm (R.RH L γw γr) iprop(emp) iprop(emp) γw γr (by iintro H; iexact H) γd γc γt γa k
-    (R.SD L γd γf) (R.WLb L γf) WK tokW DS tokD hW hD $$ Hm Hk HWK HDS Ht HtW HtD Hlc1 Hcr Hfs Hid Hos
+    (R.SD L γd γf) (R.WLb L γf) WK iprop(£ 1 ∗ tokW) DS tokD hW hD $$ Hm Hk HWK HDS Ht HtW1 HtD Hlc1 Hcr Hfs Hid Hos
 
 /-- **(5) restCrash** (the facade's `MemberDiskI.restCrash.law`): a disk at rest crosses a crash unchanged (K1: the
 stopped node is at rest, its crash the identity; the files move by `restTransfer`, raft's state by `protoRest`). -/
