@@ -262,6 +262,7 @@ theorem snapDirBodyE_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     (hcoh : HistCoh h j (.only [snap.snapDBName k]))
     (hn : ∀ xe ∈ h.ents, xe.1 < n)
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S true allowAbsent)
     (hcur : match h.cur !! snap.snapDBName k with
       | none => True
       | some v => ∃ x : Ino, v = .file x ∧ S !! x ≠ none)
@@ -281,7 +282,7 @@ theorem snapDirBodyE_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
   iintro Ha HUrest #HE #Hout HOi HSh Hp Hc Hn HS #Hrm #Hlb
   ihave #HEw : □ (∀ i, ⌜E !! i ≠ none⌝ -∗ snapSaved γd i) $$ []
   · iintro !> %i %hi; iapply HE $$ %i %hi
-  imod snapEntryInv_fsyncDir_sd Oi Sh sd γd img Rm E k R dq j qc h S allowAbsent n hcoh hn hfits hcur hel
+  imod snapEntryInv_fsyncDir_sd Oi Sh sd γd img Rm E k R dq j qc h S allowAbsent n hcoh hn hfits hcard hcur hel
     $$ Ha HEw Hlb HOi HSh Hp Hc Hn HS Hrm with ⟨%E', %hE', Ha', #HE', Hent', Hres⟩
   imodintro
   isplitr [Hres]
@@ -332,6 +333,7 @@ theorem snapDirBodyE_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
     (hcoh : HistCoh h j (.only [snap.snapDBName k]))
     (hn : ∀ xe ∈ h.ents, xe.1 < n)
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S true allowAbsent)
     (hcur : match h.cur !! snap.snapDBName k with
       | none => True
       | some v => ∃ x : Ino, v = .file x ∧ S !! x ≠ none)
@@ -352,7 +354,7 @@ theorem snapDirBodyE_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
   iintro Ha HUrest #HE #Hout HOi HSh Hp Hc Hn HS #Hrm #Hlb
   ihave #HEw : □ (∀ i, ⌜E !! i ≠ none⌝ -∗ snapSaved γd i) $$ []
   · iintro !> %i %hi; iapply HE $$ %i %hi
-  imod snapEntryInv_fsyncDir_saved Oi Sh sd γd img Rm E k R dq j qc h S allowAbsent n hcoh hn hfits hcur hel
+  imod snapEntryInv_fsyncDir_saved Oi Sh sd γd img Rm E k R dq j qc h S allowAbsent n hcoh hn hfits hcard hcur hel
     $$ Ha HEw Hlb HOi HSh Hp Hc Hn HS Hrm with ⟨%E', %hE', Ha', #HE', Hent', #Hsav, Hwin, HrmOut⟩
   imodintro
   isplitr [Hwin HrmOut]

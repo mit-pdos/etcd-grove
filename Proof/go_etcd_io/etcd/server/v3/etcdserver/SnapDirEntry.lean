@@ -57,16 +57,83 @@ def entryCrashOk (E : GMap w64 Unit) (k : w64) (S : GMap Ino Data) (allowAbsent 
   (∃ x : Ino, v = some (.file x) ∧ S !! x ≠ none) ∨
     (v = none ∧ (E !! k = none ∨ allowAbsent = true))
 
+/-- **Cardinality invariant on `S`** (I-S, D63): before the first link `S` is empty; while
+`allowAbsent = false` (no `ReleaseSnapDBs` unlink has occurred), `S` holds at most one inode, so
+`entryCrashOk E k S false` implies `backend.durNamed x` for the unique file `x ∈ S`. -/
+def snapEntrySCard (S : GMap Ino Data) (everLinked allowAbsent : Bool) : Prop :=
+  (everLinked = false → S = ∅) ∧
+  (allowAbsent = false → ∀ x1 x2 : Ino, S !! x1 ≠ none → S !! x2 ≠ none → x1 = x2)
+
+theorem snapEntrySCard_empty (ev aa : Bool) : snapEntrySCard ∅ ev aa :=
+  ⟨fun _ => rfl, fun _ _ _ h1 _ => absurd (GMap.lookup_empty _) h1⟩
+
+theorem snapEntrySCard_singleton (x : Ino) (D : Data) (aa : Bool) :
+    snapEntrySCard (GMap.insert x D ∅) true aa := by
+  refine ⟨(fun h => by cases h), fun _ x1 x2 h1 h2 => ?_⟩
+  have hx1 : x1 = x := Classical.byContradiction fun hne => by
+    have hne' : x ≠ x1 := fun h => hne h.symm
+    have : (GMap.insert x D (∅ : GMap Ino Data)) !! x1 = none := by
+      show (GMap.insert x D (∅ : GMap Ino Data)).lookup x1 = none
+      rw [GMap.lookup_insert_eq_iff, ite_eq_right hne', GMap.lookup_empty]
+    exact h1 this
+  have hx2 : x2 = x := Classical.byContradiction fun hne => by
+    have hne' : x ≠ x2 := fun h => hne h.symm
+    have : (GMap.insert x D (∅ : GMap Ino Data)) !! x2 = none := by
+      show (GMap.insert x D (∅ : GMap Ino Data)).lookup x2 = none
+      rw [GMap.lookup_insert_eq_iff, ite_eq_right hne', GMap.lookup_empty]
+    exact h2 this
+  exact hx1.trans hx2.symm
+
+theorem snapEntrySCard_link {S : GMap Ino Data} {ev aa : Bool} (hc : snapEntrySCard S ev aa)
+    (hfree : aa = false → ev = false) (x_new : Ino) (D_new : Data) :
+    snapEntrySCard (S.insert x_new D_new) true aa := by
+  refine ⟨(fun h => by cases h), fun haa x1 x2 h1 h2 => ?_⟩
+  have hS : S = ∅ := hc.1 (hfree haa)
+  subst hS
+  exact (snapEntrySCard_singleton x_new D_new false).2 rfl x1 x2 h1 h2
+
+theorem snapEntrySCard_unlink {S : GMap Ino Data} {ev aa : Bool} (hc : snapEntrySCard S ev aa) :
+    snapEntrySCard S ev true :=
+  ⟨hc.1, fun h => by cases h⟩
+
+/-- **Exact `backend.durNamed x` extraction from `entryCrashOk` when `allowAbsent = false`** (I-S, D63):
+feeds `storage.snapHeld_intro` / `storage.snapHeldQ_intro` and `storage.OpenSnapshotBackend.spec` directly. -/
+theorem entryCrashOk_durNamed {E : GMap w64 Unit} {k : w64} {S : GMap Ino Data} {x : Ino} {D : Data}
+    (hEk : E !! k ≠ none) (hSx : S !! x = some D)
+    (hcard : ∀ x1 x2 : Ino, S !! x1 ≠ none → S !! x2 ≠ none → x1 = x2)
+    {v : Option Node} (hv : entryCrashOk E k S false v) : backend.durNamed x v := by
+  rcases hv with ⟨x', rfl, hx'⟩ | ⟨-, hE | hbad⟩
+  · have heq : x' = x := hcard x' x hx' (by rw [hSx]; simp)
+    subst heq; rfl
+  · exact absurd hE hEk
+  · cases hbad
+
+theorem nameCrash_entryCrashOk_durNamed {E : GMap w64 Unit} {k : w64} {S : GMap Ino Data}
+    {h : NamesH} {j x : Ino} {D : Data}
+    (hEk : E !! k ≠ none) (hSx : S !! x = some D)
+    (hcard : ∀ x1 x2 : Ino, S !! x1 ≠ none → S !! x2 ≠ none → x1 = x2) :
+    nameCrash (GF := GF) h j (snap.snapDBName k) (entryCrashOk E k S false) ⊢
+      nameCrash h j (snap.snapDBName k) (backend.durNamed x) := by
+  iintro Hnc
+  iunfold nameCrash at Hnc
+  icases Hnc with ⟨%n, #Hlb, %hc⟩
+  iunfold nameCrash
+  iexists n
+  iframe Hlb
+  ipureintro
+  exact crashLeaves_mono hc (fun _ hv => entryCrashOk_durNamed hEk hSx hcard hv)
+
 /-- **One uniform per-index invariant for `<k>.snap.db` over `NamesH`** (I-S, I-B): holds in every
 phase — unborn, free, pending link, durable, pending unlink, pending re-link at `k ∈ E`, and at
 rest. `Oi` and `Sh` parameterize live (`osInv`, `osSharedInv`) vs raw-at-rest (`emp`, `rootsIs R`).
 `E` is strictly historical durable naming; `allowAbsent = true → Rm k` gates any absence once linked
-or historically saved. -/
+or historically saved; `snapEntrySCard S everLinked allowAbsent` keeps `S` a singleton while
+unreleased so `snapDirBodyE_take` recovers exact `backend.durNamed x`. -/
 def snapEntryInv (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString)
     (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (E : GMap w64 Unit) (k : w64) : IProp GF :=
   iprop(∃ (R : Roots) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (S : GMap Ino Data)
       (everLinked allowAbsent : Bool),
-    ⌜PathFits (snap.snapDBPath sd k)⌝ ∗
+    ⌜PathFits (snap.snapDBPath sd k) ∧ snapEntrySCard S everLinked allowAbsent⌝ ∗
     Oi ∗ Sh R ∗ osPathS R sd dq j ∗ osCallPerm (callKey R sd) qc ∗
     osNames j (.only [snap.snapDBName k]) (DFrac.own 1) h ∗
     ([∗map] x ↦ D ∈ S, fileHoldsMDurS x D ∗ □ img k D) ∗
@@ -83,7 +150,7 @@ def snapEntryLinked (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString)
     (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (E : GMap w64 Unit) (k : w64) : IProp GF :=
   iprop(∃ (R : Roots) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (S : GMap Ino Data)
       (allowAbsent : Bool),
-    ⌜PathFits (snap.snapDBPath sd k)⌝ ∗
+    ⌜PathFits (snap.snapDBPath sd k) ∧ snapEntrySCard S true allowAbsent⌝ ∗
     Oi ∗ Sh R ∗ osPathS R sd dq j ∗ osCallPerm (callKey R sd) qc ∗
     osNames j (.only [snap.snapDBName k]) (DFrac.own 1) h ∗
     ([∗map] x ↦ D ∈ S, fileHoldsMDurS x D ∗ □ img k D) ∗
@@ -126,7 +193,7 @@ instance snapEntryInv_raw_timeless (R : Roots) (sd : GoString) (img : w64 → Da
     fun _ => BigSepM.bigSepM_timeless fun {_} {_} _ => inferInstance
   haveI h1 : ∀ (R1 : Roots) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (S : GMap Ino Data)
       (everLinked allowAbsent : Bool),
-      Timeless iprop(⌜PathFits (snap.snapDBPath sd k)⌝ ∗
+      Timeless iprop(⌜PathFits (snap.snapDBPath sd k) ∧ snapEntrySCard S everLinked allowAbsent⌝ ∗
         emp ∗ rootsIs R R1 ∗ osPathS R1 sd dq j ∗ osCallPerm (callKey R1 sd) qc ∗
         osNames j (.only [snap.snapDBName k]) (DFrac.own 1) h ∗
         ([∗map] x ↦ D ∈ S, fileHoldsMDurS (GF := GF) x D ∗ □ img k D) ∗
@@ -158,7 +225,7 @@ theorem snapEntryInv_of_freeG (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : Go
   obtain ⟨rfl, rfl⟩ := child_inj (snap.snapDBName_nameOk k) hb hpe
   iexists R, dq, j, qc, h, ∅, false, (E !! k).isSome
   iframe HOi HSh Hp Hc Hn
-  isplitr; · ipureintro; exact hfits
+  isplitr; · ipureintro; exact ⟨hfits, snapEntrySCard_empty false _⟩
   isplitr
   · iapply BigSepM.bigSepM_empty.2; iempintro
   isplitr
@@ -197,7 +264,7 @@ theorem snapEntryInv_of_fileOldG (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     obtain ⟨rfl, rfl⟩ := child_inj (snap.snapDBName_nameOk k) hb hpe
     iexists R, dq, j, qc, h, (GMap.insert x D ∅), true, false
     iframe HOi HSh Hp Hc Hn
-    isplitr; · ipureintro; exact hfits
+    isplitr; · ipureintro; exact ⟨hfits, snapEntrySCard_singleton x D false⟩
     isplitl [Hfh]
     · iapply (BigSepM.bigSepM_insert (Φ := fun x D => iprop(fileHoldsMDurS x D ∗ □ img k D)) (GMap.lookup_empty x)).2
       isplitl [Hfh]
@@ -222,7 +289,7 @@ theorem snapEntryInv_of_fileOldG (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     obtain ⟨rfl, rfl⟩ := child_inj (snap.snapDBName_nameOk k) hb hpe
     iexists R, dq, j, qc, h, (GMap.insert x D ∅), true, false
     iframe HOi HSh Hp Hc Hn
-    isplitr; · ipureintro; exact hfits
+    isplitr; · ipureintro; exact ⟨hfits, snapEntrySCard_singleton x D false⟩
     isplitl [Hfh]
     · iapply (BigSepM.bigSepM_insert (Φ := fun x D => iprop(fileHoldsMDurS x D ∗ □ img k D)) (GMap.lookup_empty x)).2
       isplitl [Hfh]
@@ -382,6 +449,7 @@ theorem snapEntryInv_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     (hcoh : HistCoh h j (.only [snap.snapDBName k]))
     (hn : ∀ xe ∈ h.ents, xe.1 < n)
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S true allowAbsent)
     (hcur : match h.cur !! snap.snapDBName k with
       | none => True
       | some v => ∃ x : Ino, v = .file x ∧ S !! x ≠ none)
@@ -414,7 +482,7 @@ theorem snapEntryInv_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     · iunfold snapEntryInv
       iexists R, dq, j, qc, h, S, true, allowAbsent
       iframe HOi HSh Hp Hc Hn HS Hrm
-      isplitr; · ipureintro; exact hfits
+      isplitr; · ipureintro; exact ⟨hfits, hcard⟩
       isplitr; · ipureintro; rw [hc]; trivial
       isplitr
       · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -457,7 +525,7 @@ theorem snapEntryInv_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
         · iunfold snapEntryInv
           iexists R, dq, j, qc, h, S, true, allowAbsent
           iframe HOi HSh Hp Hc Hn HS Hrm
-          isplitr; · ipureintro; exact hfits
+          isplitr; · ipureintro; exact ⟨hfits, hcard⟩
           isplitr; · ipureintro; rw [hc]; exact ⟨rfl, x, rfl, by rw [hSx]; simp⟩
           isplitr
           · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -476,7 +544,7 @@ theorem snapEntryInv_fsyncDir_sd (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
         · iunfold snapEntryInv
           iexists R, dq, j, qc, h, S, true, allowAbsent
           iframe HOi HSh Hp Hc Hn HS Hrm
-          isplitr; · ipureintro; exact hfits
+          isplitr; · ipureintro; exact ⟨hfits, hcard⟩
           isplitr; · ipureintro; rw [hc]; exact ⟨rfl, x, rfl, by rw [hSx]; simp⟩
           isplitr
           · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -503,6 +571,7 @@ theorem snapEntryInv_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
     (hcoh : HistCoh h j (.only [snap.snapDBName k]))
     (hn : ∀ xe ∈ h.ents, xe.1 < n)
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S true allowAbsent)
     (hcur : match h.cur !! snap.snapDBName k with
       | none => True
       | some v => ∃ x : Ino, v = .file x ∧ S !! x ≠ none)
@@ -546,7 +615,7 @@ theorem snapEntryInv_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
       · iunfold snapEntryInv
         iexists R, dq, j, qc, h, S, true, allowAbsent
         iframe HOi HSh Hp Hc Hn HS Hrm
-        isplitr; · ipureintro; exact hfits
+        isplitr; · ipureintro; exact ⟨hfits, hcard⟩
         isplitr; · ipureintro; rw [hc]; trivial
         isplitr
         · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -565,7 +634,7 @@ theorem snapEntryInv_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
       · iunfold snapEntryInv
         iexists R, dq, j, qc, h, S, true, allowAbsent
         iframe HOi HSh Hp Hc Hn HS Hrm
-        isplitr; · ipureintro; exact hfits
+        isplitr; · ipureintro; exact ⟨hfits, hcard⟩
         isplitr; · ipureintro; rw [hc]; trivial
         isplitr
         · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -604,7 +673,7 @@ theorem snapEntryInv_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
         · iunfold snapEntryInv
           iexists R, dq, j, qc, h, S, true, allowAbsent
           iframe HOi HSh Hp Hc Hn HS Hrm
-          isplitr; · ipureintro; exact hfits
+          isplitr; · ipureintro; exact ⟨hfits, hcard⟩
           isplitr; · ipureintro; rw [hc]; exact ⟨rfl, x, rfl, by rw [hSx]; simp⟩
           isplitr
           · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -623,7 +692,7 @@ theorem snapEntryInv_fsyncDir_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (s
         · iunfold snapEntryInv
           iexists R, dq, j, qc, h, S, true, allowAbsent
           iframe HOi HSh Hp Hc Hn HS Hrm
-          isplitr; · ipureintro; exact hfits
+          isplitr; · ipureintro; exact ⟨hfits, hcard⟩
           isplitr; · ipureintro; rw [hc]; exact ⟨rfl, x, rfl, by rw [hSx]; simp⟩
           isplitr
           · iunfold nameCrash; iexists n; iframe Hlb; ipureintro
@@ -750,7 +819,7 @@ theorem snapEntryInv_crash (Q : OsState → OsState → Prop) (L L' : GooseLocal
       · iunfold snapEntryInv
         iexists R, dq', J, qc', namesOf V' J (.only [snap.snapDBName k]), (GMap.insert x D ∅), true, false
         iframe Hp' Hc' Hn'
-        isplitr; · ipureintro; exact hfits'
+        isplitr; · ipureintro; exact ⟨hfits', snapEntrySCard_singleton x D false⟩
         isplitr; · unfold rootsIs; ipureintro; rfl
         isplitl [HfhNew]
         · iapply (BigSepM.bigSepM_insert (Φ := fun x D => iprop(fileHoldsMDurS (hG := ⟨G, L'⟩) x D ∗ □ img' k D))
@@ -779,7 +848,7 @@ theorem snapEntryInv_crash (Q : OsState → OsState → Prop) (L L' : GooseLocal
     · iunfold snapEntryInv
       iexists R, dq', J, qc', namesOf V' J (.only [snap.snapDBName k]), ∅, false, aa
       iframe Hp' Hc' Hn'
-      isplitr; · ipureintro; exact hfits'
+      isplitr; · ipureintro; exact ⟨hfits', snapEntrySCard_empty false aa⟩
       isplitr; · unfold rootsIs; ipureintro; rfl
       isplitr
       · iapply BigSepM.bigSepM_empty.2; iempintro

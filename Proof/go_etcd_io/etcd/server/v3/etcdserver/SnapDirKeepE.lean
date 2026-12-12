@@ -109,9 +109,11 @@ given `k ∈ U`, `h'` binding `snapDBName k` to fresh `.file x_new` (`S !! x_new
 theorem snapDirBodyE_link_fresh (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString) (γd : GName)
     (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (E U : GMap w64 Unit) (k : w64)
     (R : Roots) (dq : DFrac) (j x_new : Ino) (qc : Qp) (h h' : NamesH) (S : GMap Ino Data)
-    (allowAbsent : Bool) (D_new : Data)
+    (everLinked allowAbsent : Bool) (D_new : Data)
     (hUk : U !! k = some ())
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S everLinked allowAbsent)
+    (hfree : allowAbsent = false → everLinked = false)
     (hcur' : h'.cur !! snap.snapDBName k = some (.file x_new))
     (hfresh : S !! x_new = none)
     (hstep : ∀ P : Option Node → Prop, nameCrash (GF := GF) h j (snap.snapDBName k) P ⊢
@@ -140,7 +142,7 @@ theorem snapDirBodyE_link_fresh (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : 
   iexists R, dq, j, qc, h', (S.insert x_new D_new), allowAbsent
   iframe HOi HSh Hp Hc Hn' HS' Hnc' Hrm
   ipureintro
-  refine ⟨hfits, hcurS, fun hn => by rw [hcur'] at hn; cases hn⟩
+  refine ⟨⟨hfits, snapEntrySCard_link hcard hfree x_new D_new⟩, hcurS, fun hn => by rw [hcur'] at hn; cases hn⟩
 
 /-- **D64 + D80 `SaveDBFrom` `EEXIST` step on `snapDirBodyE`** (I-S, I-B, D64, D80):
 when `os.Link` sees `EEXIST` (`h.cur !! snapDBName k = some (.file x_win)`), keeps `snapDirBodyE`
@@ -151,6 +153,7 @@ theorem snapDirBodyE_link_eexist (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
     (everLinked allowAbsent : Bool)
     (hUk : U !! k = some ())
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S true allowAbsent)
     (hcur : h.cur !! snap.snapDBName k = some (.file x_win))
     (hSwin : S !! x_win ≠ none) :
     ⊢ ghostMapAuth γd 1 E -∗
@@ -181,7 +184,7 @@ theorem snapDirBodyE_link_eexist (Oi : IProp GF) (Sh : Roots → IProp GF) (sd :
       iexists R, dq, j, qc, h, S, true, allowAbsent
       iframe HOi HSh Hp Hc Hn HS Hnc Hrm
       ipureintro
-      refine ⟨hfits, ?_, fun ⟨_, hn⟩ => by rw [hcur] at hn; cases hn⟩
+      refine ⟨⟨hfits, hcard⟩, ?_, fun ⟨_, hn⟩ => by rw [hcur] at hn; cases hn⟩
       rw [hcur]; exact ⟨rfl, x_win, rfl, hSwin⟩
     · iexists D_win; iexact Himg
 
@@ -195,6 +198,7 @@ theorem snapDirBodyE_unlink (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoSt
     (everLinked allowAbsent : Bool)
     (hUk : U !! k = some ())
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S everLinked allowAbsent)
     (hcur' : h'.cur !! snap.snapDBName k = none)
     (hstep : ∀ P : Option Node → Prop, nameCrash (GF := GF) h j (snap.snapDBName k) P ⊢
       nameCrash h' j (snap.snapDBName k) (fun v => v = none ∨ P v)) :
@@ -219,7 +223,7 @@ theorem snapDirBodyE_unlink (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoSt
   iexists R, dq, j, qc, h', S, everLinked, true
   iframe HOi HSh Hp Hc Hn' HS Hnc' Hrm'
   ipureintro
-  refine ⟨hfits, ?_, fun _ => rfl⟩
+  refine ⟨⟨hfits, snapEntrySCard_unlink hcard⟩, ?_, fun _ => rfl⟩
   rw [hcur']; trivial
 
 /-- **D63 `OpenSnapshotBackend` take step on `snapDirBodyE`** (I-S, I-B, D63):
@@ -245,6 +249,7 @@ theorem snapDirBodyE_take (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoStri
       ∃ (E U : GMap w64 Unit) (R : Roots) (dq : DFrac) (j x : Ino) (qc : Qp) (h : NamesH)
           (S : GMap Ino Data) (D : Data),
         ⌜E !! k ≠ none ∧ U !! k = some () ∧ PathFits (snap.snapDBPath sd k) ∧
+          snapEntrySCard S true false ∧
           h.cur !! snap.snapDBName k = some (.file x) ∧ S !! x = some D⌝ ∗
         ghostMapAuth γd 1 E ∗
         ([∗map] k' ↦ _x ∈ U.delete k, snapEntryInv Oi Sh sd img Rm E k') ∗
@@ -254,7 +259,8 @@ theorem snapDirBodyE_take (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoStri
         osNames j (.only [snap.snapDBName k]) (DFrac.own 1) h ∗
         fileHoldsMDurS x D ∗ □ img k D ∗
         ([∗map] x' ↦ D' ∈ S.delete x, fileHoldsMDurS x' D' ∗ □ img k D') ∗
-        nameCrash h j (snap.snapDBName k) (entryCrashOk E k S false) := by
+        nameCrash h j (snap.snapDBName k) (entryCrashOk E k S false) ∗
+        nameCrash h j (snap.snapDBName k) (backend.durNamed x) := by
   iintro Hb #Hsav HnoRm
   iunfold snapDirBodyE at Hb
   icases Hb with ⟨%E, %U, Ha, HU, #HE, #Hout⟩
@@ -270,7 +276,7 @@ theorem snapDirBodyE_take (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoStri
     icases (BigSepM.bigSepM_delete (Φ := fun k' _ => snapEntryInv Oi Sh sd img Rm E k') hUk).1 $$ HU
       with ⟨Hent, HUrest⟩
     iunfold snapEntryInv at Hent
-    icases Hent with ⟨%R, %dq, %j, %qc, %h, %S, %ev, %aa, %hfits, HOi, HSh, Hp, Hc, Hn, HS, %hcur, #Hnc, %hel, #Hrm⟩
+    icases Hent with ⟨%R, %dq, %j, %qc, %h, %S, %ev, %aa, ⟨%hfits, %hcard⟩, HOi, HSh, Hp, Hc, Hn, HS, %hcur, #Hnc, %hel, #Hrm⟩
     cases aa with
     | true =>
       ihave Hrmk := Hrm $$ %rfl
@@ -294,16 +300,19 @@ theorem snapDirBodyE_take (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoStri
         · cases hfab
       | some v =>
         rw [hc] at hcur
-        obtain ⟨-, x, rfl, hSxne⟩ := hcur
+        obtain ⟨hev, x, rfl, hSxne⟩ := hcur
+        subst hev
         cases hSx : S !! x with
         | none => exact absurd hSx hSxne
         | some D =>
           icases (BigSepM.bigSepM_delete (Φ := fun x' D' => iprop(fileHoldsMDurS x' D' ∗ □ img k D')) hSx).1 $$ HS
             with ⟨⟨Hfx, #Himg⟩, HSrest⟩
+          ihave #Hdur : nameCrash h j (snap.snapDBName k) (backend.durNamed x) $$ []
+          · iapply nameCrash_entryCrashOk_durNamed hEkNe hSx (hcard.2 rfl) $$ Hnc
           iexists E, U, R, dq, j, x, qc, h, S, D
-          iframe Ha HUrest HE Hout HOi HSh Hp Hc Hn Hfx Himg HSrest Hnc
+          iframe Ha HUrest HE Hout HOi HSh Hp Hc Hn Hfx Himg HSrest Hnc Hdur
           ipureintro
-          exact ⟨hEkNe, hUk, hfits, hc, hSx⟩
+          exact ⟨hEkNe, hUk, hfits, hcard, hc, hSx⟩
 
 end bodyOps
 

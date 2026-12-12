@@ -57,6 +57,7 @@ theorem snapDirBodyE_putBack (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoS
     (R : Roots) (dq : DFrac) (j x : Ino) (qc : Qp) (h : NamesH) (S : GMap Ino Data) (D : Data)
     (hUk : U !! k = some ())
     (hfits : PathFits (snap.snapDBPath sd k))
+    (hcard : snapEntrySCard S true false)
     (hcur : h.cur !! snap.snapDBName k = some (.file x))
     (hSx : S !! x = some D) :
     ⊢ ghostMapAuth γd 1 E -∗
@@ -77,7 +78,7 @@ theorem snapDirBodyE_putBack (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoS
   · iunfold snapEntryInv
     iexists R, dq, j, qc, h, S, true, false
     iframe HOi HSh Hp Hc Hn HS Hnc
-    isplitr; · ipureintro; exact hfits
+    isplitr; · ipureintro; exact ⟨hfits, hcard⟩
     isplitr
     · ipureintro
       rw [hcur]
@@ -176,6 +177,7 @@ def snapDirBodyEL (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString) (γd
       if (Lset !! k).isSome then snapEntryLinked Oi Sh sd img Rm E k
       else snapEntryInv Oi Sh sd img Rm E k) ∗
     □ (∀ k : w64, ⌜E !! k ≠ none⌝ → snapSaved γd k) ∗
+    □ (∀ k : w64, ⌜Lset !! k ≠ none⌝ → snapLinked γlink k) ∗
     □ (∀ k : w64, ⌜U !! k = none⌝ → ⌜E !! k ≠ none⌝ ∗ Rm k))
 
 /-- **Weaken `snapDirBodyEL` to `snapDirBodyE`** (I-S; used directly by the crash law):
@@ -185,7 +187,7 @@ theorem snapDirBodyEL_to_E (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoStr
     snapDirBodyEL (GF := GF) Oi Sh sd γd γlink img Rm ⊢ snapDirBodyE Oi Sh sd γd img Rm := by
   iintro H
   iunfold snapDirBodyEL at H
-  icases H with ⟨%E, %U, %Lset, Ha, -, HU, #HE, #Hout⟩
+  icases H with ⟨%E, %U, %Lset, Ha, -, HU, #HE, -, #Hout⟩
   iunfold snapDirBodyE
   iexists E, U
   iframe Ha HE Hout
@@ -210,10 +212,13 @@ theorem snapDirBodyEL_alloc (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoSt
   iunfold snapDirBodyEL
   iexists E, U, ∅
   iframe Ha HL HE Hout
-  iapply (BigSepM.bigSepM_mono (Φ := fun k _ => snapEntryInv Oi Sh sd img Rm E k)
-    (Ψ := fun k _ => if ((∅ : GMap w64 Unit) !! k).isSome then snapEntryLinked Oi Sh sd img Rm E k
-      else snapEntryInv Oi Sh sd img Rm E k) (fun {k _} => by
-      simp [GMap.lookup_empty])) $$ HU
+  isplitl [HU]
+  · iapply (BigSepM.bigSepM_mono (Φ := fun k _ => snapEntryInv Oi Sh sd img Rm E k)
+      (Ψ := fun k _ => if ((∅ : GMap w64 Unit) !! k).isSome then snapEntryLinked Oi Sh sd img Rm E k
+        else snapEntryInv Oi Sh sd img Rm E k) (fun {k _} => by
+        simp [GMap.lookup_empty])) $$ HU
+  · iintro !> %k %hbad
+    exact absurd (GMap.lookup_empty k) hbad
 
 /-- **`snapEntryLinked` is preserved when inserting a distinct key `k ≠ k'` into `E`** (I-S). -/
 theorem snapEntryLinked_insert_E_ne (Oi : IProp GF) (Sh : Roots → IProp GF) (sd : GoString)
@@ -261,7 +266,7 @@ theorem snapDirBodyEL_fsync_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (sd 
       snapDirBodyEL Oi Sh sd γd γlink img Rm ∗ snapSaved γd k := by
   iintro Hb #Hlnk #Hlb
   iunfold snapDirBodyEL at Hb
-  icases Hb with ⟨%E, %U, %Lset, Ha, HL, HU, #HE, #Hout⟩
+  icases Hb with ⟨%E, %U, %Lset, Ha, HL, HU, #HE, #HLwit, #Hout⟩
   iunfold snapLinked at Hlnk
   ihave %hLk := ghost_map_lookup $$ HL Hlnk
   cases hUk : U !! k with
@@ -272,7 +277,7 @@ theorem snapDirBodyEL_fsync_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (sd 
     iframe Hsav
     iunfold snapDirBodyEL
     iexists E, U, Lset
-    iframe Ha HL HU HE Hout
+    iframe Ha HL HU HE HLwit Hout
   | some u =>
     cases u
     icases (BigSepM.bigSepM_delete (Φ := fun k' _ =>
@@ -330,7 +335,7 @@ theorem snapDirBodyEL_fsync_saved (Oi : IProp GF) (Sh : Roots → IProp GF) (sd 
     iframe Hsav
     iunfold snapDirBodyEL
     iexists E', U, Lset
-    iframe Ha' HL HE'
+    iframe Ha' HL HE' HLwit
     isplitl [HUrest HOi HSh Hp Hc Hn HS]
     · iapply (BigSepM.bigSepM_delete (Φ := fun k' _ =>
         if (Lset !! k').isSome then snapEntryLinked Oi Sh sd img Rm E' k' else snapEntryInv Oi Sh sd img Rm E' k') hUk).2
