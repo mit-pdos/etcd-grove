@@ -42371,3 +42371,56 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   some j` by an instance at `WLb γf j := walBootPin γf w ∗ ⌜walDurCommitGe …⌝`.
 - **Polarity:** an internal lemma; no A field, no axiom.
 - **Decision:** the coordinator approved the plan (2026-12-12, relaying the audit).
+
+## 2026-12-12 — R1 (B1/B8 amendment): K1's selection stays structural (`skelP`/`skelK`, permanently); the file certificate is applied separately, in Iris (branch `kveq-data/2026-12-11`; plan v5 "Data and WAL composition", R1; for E through the coordinator) — PROPOSED, before any edit
+
+- **Spec:** the realization's K1 view of the data directory: obligations B1 (`SkelK.P`) and B8 (`SkelK.αd`)
+  (`notes/crash-dev/obligations.md`), and their readers on the data side: the born store (`m1/DataBorn.lean`,
+  `DataBornOpen.lean`, `DataBornCrash.lean`), D10's payload (`skel/DataStoreKB.lean`), `skel/DataCrashR.lean`'s
+  `dataStoreA_crash.spec` instance, the store's `eqD` (`m1/DataURestD.lean`). Not a field of theorem A: `ImgR`, and so its
+  `K`, is still `etcdBootCOff_img`'s parameter `Rf` (`skel/ThmAImageLinked.lean:62`); the choice binds the realization
+  `realR` the plan builds.
+- **Defect:** two K1 views coexist. The WAL side (raftcrash's keep, `walKeep_crashK_img`/`_born`, `WalKeepK.lean`) and
+  every A1-A8 law in use are at `skelK cl` (`skelP`: an entry is a `LogEntry`, `Data` is the stored consistent index
+  and the pre-`Create` flag, `KV := Prop`, `Conf := Unit`); the born store's crash law is at `skelKR cl confOf`
+  (`skelPB Conf confAt`, `dataOfR`: the key-value state decoded off the buckets, `KVImg`, and a membership `MemConf`).
+  One `realR` has one `K`, so the born store cannot be plugged into the facade as it is. `skelPB`'s decoder needs three
+  trust-boundary injectivity axioms (`mvcc.kvEncode_injective`, `auth.userEncode_inj`, `auth.roleEncode_injective`) for
+  `hDet` (`MapsR.lean:192,248,281`, `DataStoreKB.lean:66`), and its boot stage (index 0 **and** `kvOfData ≈ kvStart`)
+  is stronger than what `dataCrashC` gives (#92 7653609944, S7). Selection does not need any of it: K1's `Recover`,
+  `IF`, `Img`, `MOk` and `armU` choose which backend and which WAL record to resume from by the stored index and the
+  pre-`Create` class only; what a restart then reads of the chosen file (members, removed ids, version, key-value) is
+  what the Iris certificate of that file says, and recovery consumes it there.
+- **New:**
+  1. B1/B8 are realized by `skelP`/`dataAOf` permanently: `realR`'s `K := skelK cl`. Rows B2-B6 hold trivially (as at
+     M1); `Params.confAt` stays `Unit` (supersedes the realization plan of the entry "K1's `Params.confAt` is the
+     membership `cl.Recover` reads back", 2026-12-11; `Model/Base.lean`'s docstring updated with the port).
+  2. The full file certificate is applied separately, in Iris, at its consumers: `dbCertS` for the actual file (the
+     born store's rest/run arms), `bootWin` for the construction stages, `srvImageM` for each received winner (`□ img`
+     in the snapshot directory), and `Recover`'s members, removed ids and version from the exact `restModelAt` /
+     `confRowW` prefix (D1, the restart walk). Raw raft `ConfState` stays separate. Nothing claims byte equality or
+     equal compaction progress of two files at one index.
+  3. The store's `eqD D D' := dataOf D = dataOf D'`; `hDet` (`DataBornCrash`'s boxed curried premise) by
+     `crash_hDet` (V5Checks): `srvImageM γ k D` gives `metaIdx D = k` and `¬ bkPreImageU D` (the `auth` bucket's
+     `authRevisionKey`) at every `k`, including 0, with no injectivity axiom. A generation change uses
+     `srvImageM_gen` separately.
+  4. The readers port to the structural forms: `Img skelP C (dataOf D) ↔ metaIdx D ≤ |C|` (`img_iff`),
+     `MOk → Img` of the held DB (`open_hImg`), `preCreate skelP (dataOf D) ↔ metaIdx D = 0 ∧ bkPreImageU D`
+     (`structural_pre`). D10's payload keeps both certificates (durable and pending), the order, prefix extension
+     and the commit proofs; only its `Img` row becomes the index bound.
+  5. Retired, only after every consumer compiles without them and E approves the deletion: `MapsR` (`skelPB`,
+     `dataOfR`, `dataAOfR`, `kvOfData`, `kvImgIn`), `MapsLawsR` (`skelKR`, `walOfR`, `rsOfR`), `KVImg`, `MemConf`,
+     `Model/EqKV`'s `Params.ofEq`/`ofProj`, the KV lemmas of `DataStoreKB`, the injectivity axioms with them, and the
+     mvcc API law `mvccImageOk_det` (`Spec/.../mvcc/EtcdBackend.lean:62`) with its `stateAfter` chain
+     (`storage/mvcc/ImageDet.lean`, steps 1-3, the one use of `kvEncode_injective`): its only consumers are
+     `MapsR:192` (which needs only `imageOk_crev_len`, axiom-free) and `DataStoreKB:66`. Proposed: retire the law and
+     the whole of `ImageDet` if no consumer remains after the port; else keep only an axiom-free `mvccImageOk_crev_len`.
+- **Go:** `bootstrap.go:52-158` (selection by `haveWAL`, `Unsaved`, the stored index: `schema/cindex.go:97-101`),
+  `bootstrap.go:782-842` (`catchUpWithBackend` reads the chosen backend's index and term), `cluster.go:256-260`,
+  `schema/membership.go` (`Recover` reads the chosen backend's buckets: the Iris certificate's content).
+- **Polarity:** no field of theorem A moves (`Rf` is a parameter; closure of `etcdBootCOff_img`'s type to be checked
+  unchanged with the code). The trust base can only shrink: the three injectivity axioms leave the tree; none is in
+  `etc/tcb-baseline.txt` today (unreached by any root), so no baseline row moves. The born store's laws claim the same
+  at a weaker K1 image (index + pre flag), with the content carried by the certificates it already holds.
+- **Decision:** proposed (coordinator relays to E). The port of the readers proceeds on the branch meanwhile; nothing
+  is deleted before E's OK.
