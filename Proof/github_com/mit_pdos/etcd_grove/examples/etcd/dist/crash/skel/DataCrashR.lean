@@ -15,6 +15,7 @@ Defs tier: definitions and pure lemmas. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataStoreKB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberCrash
 
 @[expose] public section
 
@@ -83,6 +84,27 @@ theorem MOk_daRestRen (d : DA) (C : List LogEntry) (A : List Nat) {j : Nat} {Ds 
   Skel.Model.MOk_crash hM (dataAbsCrash_ren confOf d hr hs)
 
 end pure
+
+section law
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **The data store's crash law, option (A)** (ledger 2026-12-11 "D10 (A)"; I-B, I-L, I-S): as
+`dataStoreR_crash.spec` (`skel/MemberCrash.lean`), but the law also consumes the data's share of the file-system crash
+`CD` (generic: the skeleton names no `Fs` shape; at the real parts `CrD L L' Q V'`) and the id issuer's crash start
+`IS`, and returns the at-rest representation of the **new** generation `RestD'`. LOCAL statement until raftcrash's
+edit of `dataStoreR_crash.spec` lands on `raftcrash-real`; then this name is replaced by the skeleton's. -/
+abbrev dataStoreA_crash.spec (K : SkelK GF) (γd : GName) (DS tokD CD IS : IProp GF) (RestD' : DA → IProp GF) : Prop :=
+  ∀ (d : DA) (C : List K.P.Ent) (A : List Nat), MOk C (K.αd d) A →
+    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      CD -∗ IS ={⊤}=∗
+      ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
+        ⌜C <+: C' ∧ MOk C' (K.αd dcur) A ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
+        RestD' d'
+
+end law
 
 end Skel
 end etcd_dist
