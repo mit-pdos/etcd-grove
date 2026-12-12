@@ -40174,3 +40174,78 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - this entry is committed alone;
   - check that theorem A's statement does not read these texts (its closure), and `tcb --check` has no moved rows;
   - `#print axioms etcd_bootonly_robust_m1` unchanged.
+
+## 2026-12-11 — K1 reads an all-blank WAL history as fresh, as Go does (option 4; branch `raftcrash-real/2026-12-11`)
+
+- **Spec:** K1 (`skel/Model/Base.lean`, `Node.lean`, `Recover.lean`, `Slices.lean`): `IF`, `recover`, `recover_ok`, the steps
+  `removeBackend` and `discard`, `NodeInv.born`, `NodeInv.renBoot`. Also the facade arm `SkelK.armU`
+  (`skel/MemberU.lean`).
+- **Defect:**
+  - `recover (.made _ H _)` is an image as soon as `H ≠ []`, and K1's `removeBackend`/`discard` run only at `H = []`.
+  - Go's rule is different. `Unsaved` answers `true` on a WAL whose every operation is blank (a `Save` of the empty
+    hard state and no entries, which writes nothing, `wal.go` `Save`'s early return). `bootstrap` then removes the
+    backend, discards the WAL and starts fresh (`bootstrap.go:89-94, 302-320`).
+  - Such histories are reachable. Raft's first `Save` can be blank, the model appends `save hsZero []` for it, and a
+    crash keeps any prefix `j ≥ m`, so `made md [blank] 1` is a crash image.
+  - K1 calls that state an image, but Go treats it as fresh. The gap could be closed only by a raft fact ("raft's
+    first `Save` is non-blank") that is proved nowhere: not for `StartNode`, and not for a joining `RestartNode` on an
+    empty log. The robust side rests on the same belief (`robust/Abs.lean:298`, `notes/etcd-robust-plan.md` R9).
+- **Evidence:**
+  - `unsaved.go:36-94` (the fork, `8b012706e`) and `UnsavedDefs.walOpBlank`/`walBlank`;
+  - `WalEncRecs.opDs` (a blank `Save` encodes to no record);
+  - `bootstrap.go:75-101, 302-320`;
+  - `Maps.rsOf` (`rsOf walFresh` is blank in the sense below);
+  - the born-fix (iii) size report (raftcrash, 2026-12-11).
+  - `Create`'s index-0 snapshot record is a header record (`WalEncRecs.hdrDs`), not an operation of `H`.
+- **Change (old → new):**
+  - New in `Base.lean`:
+    ```
+    def RS.blank (σ : RS P) : Prop :=
+      σ.snapIdx = 0 ∧ σ.snapTerm = 0 ∧ σ.snapConf = none ∧ (∀ j ∈ σ.recs, j = 0) ∧ σ.term = 0 ∧ σ.vote = 0 ∧
+        σ.commit = 0 ∧ ∀ k, σ.ent k = none
+    def allBlank (H : List (RS P)) : Prop := ∀ σ ∈ H, σ.blank
+    ```
+    A blank state holds no vote, no term and no entry: discarding it loses nothing raft relied on. Its snapshot
+    records are at index 0 only (`rsOf`'s `recs` is `[σ.b]`, `[0]` at `walFresh`); I-S needs that, at `dbOK_zero`.
+  - `IF` (I-F, `Base.lean`): the unsaved arm `| .made _ [] _, d => ∀ D, durOut P d D → Img P C D` and the saved arm
+    `| .made _ (_ :: _) _, _ => True` become one arm, `| .made _ H _, d => allBlank P H → ∀ D, durOut P d D → Img P C D`.
+    Unsaved now means all blank. `NodeInv.iB` implies it at every node, as before (K1 finding F1).
+  - `recover`:
+    - old: `| .made _ H _, d => match H.getLast? with | none => some .fresh | some σ => (recoverD P σ d).map (.image σ)`;
+    - new: `| .made _ H _, d => if allBlank H then some .fresh else match H.getLast? with` (the same two arms), with
+      a classical decision.
+  - `recover_ok`:
+    - first conjunct, old `hist n.w = [] → … = some .fresh`; new `allBlank (hist n.w) → … = some .fresh`;
+    - second conjunct gains the premise `¬ allBlank (hist n.w)`.
+  - Steps `removeBackend` and `discard`: `(hw : n.w = .made md [] m)` becomes
+    `(hw : n.w = .made md H m) (hb : allBlank H)`. The step's effect is unchanged.
+  - `NodeInv.born`: `hist n.w ≠ [] → n.d.db ≠ none` becomes `¬ allBlank (hist n.w) → n.d.db ≠ none`. This is weaker,
+    and it must be: `removeBackend` at an all-blank history leaves `db = none`.
+  - `NodeInv.renBoot`: `… → hist n.w ≠ []` becomes `… → ¬ allBlank (hist n.w)`. This is stronger. `bootRecoverSnap`
+    renames only above `D.ci ≥ 0`, so the last state's `snapIdx > 0` and it is not blank.
+  - `SkelK.armU`: `∃ md, K.αw w = .made md [] 0` becomes
+    `∃ md H m, K.αw w = .made md H m ∧ m ≤ H.length ∧ allBlank H`. The sync mark is free: blank `Save`s never sync,
+    but a later sync can move the mark past them. The `≤` is `NodeInv.wf`'s.
+  - `ProtoRel` (`skel/RaftProto.lean`, B11): the kept-`Save` arm
+    `| some σ => ∀ S, ∃ D, RecRel (.image ⟨σ, D, S⟩) m` becomes
+    `| some σ => (σ = walFresh ∧ RecRel .fresh m) ∨ ∀ S, ∃ D, RecRel (.image ⟨σ, D, S⟩) m`.
+    A kept prefix of blank `Save`s reads as `walFresh` (`contents?` is `some walFresh`), and K1 now recovers it as
+    fresh. Raft's side needs no new law: I-R at `walFresh` is raft's initial state and the vacancy
+    (`raftDurAt_fresh`, from `raftState_init_of_fresh`, proved).
+  - Proofs that follow: K1's step preservation, `armU_nodeInv`, `FacadeFresh`, `RaftProto`'s fresh case,
+    `FacadeImage`'s uses of `recover_ok`.
+  - The real WAL store proves its side from facts it keeps, with no new premise:
+    - a crash whose kept prefix reads all blank goes to the fresh arm, and the disk is rebuilt with the history
+      without its zero-write operations (`walNzH`, `[]`);
+    - otherwise it goes to the saved arm, which is then born.
+    - Three history facts are proved from the store's operations: no drop before the first non-blank operation, no
+      `SaveSnapshot` at index 0, and every prefix read defined.
+  - The born fix's (iii), the raft law, is dropped.
+- **Decision:** option 4 approved by the coordinator 2026-12-11. Conditions:
+  - this entry is committed alone;
+  - recheck the statement closures of theorem A and `etcd_bootonly_robust_m1`;
+  - `#print axioms etcd_bootonly_robust_m1` identical;
+  - (c)'s three facts proved, not premised;
+  - the K1/facade edits land as one early commit, whose sha goes to the coordinator for walcu, kveq and the
+    restart walk;
+  - robust's R9 stays with its owner.
