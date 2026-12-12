@@ -78,7 +78,8 @@ def realCodeR (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (x : DiskImage) : 
 /-- **The real realization's extra families** (see the module's docstring), at member `i`'s cluster, id and rows,
 with the code's handles as parameters. -/
 def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (CodeW CodeD : GooseLocalGS GF → GName → IProp GF) (CodeWF CodeDF : GooseLocalGS GF → GName → Loc → IProp GF)
+    (CodeW CodeD : GooseLocalGS GF → GName → GName → IProp GF)
+    (CodeWF CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF)
     (BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF) :
     MemberExtra GF where
   ProtoI := realProtoI (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
@@ -149,7 +150,8 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj] [HasExt idIssueExt]
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
-  (CodeW CodeD : GooseLocalGS GF → GName → IProp GF) (CodeWF CodeDF : GooseLocalGS GF → GName → Loc → IProp GF)
+  (CodeW CodeD : GooseLocalGS GF → GName → GName → IProp GF)
+    (CodeWF CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF)
   (BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF)
 
 /-- **E3, `ImgR.Specs.protoCrash`, at the real parts** (I-R; `realE_protoCrash`). -/
