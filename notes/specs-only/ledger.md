@@ -39889,3 +39889,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   row above. `RestDU`'s arm ignores it; raftcrash's text names neither.
 - **Evidence:** the etcd fork at the pin `ffcd2bf6` (`etc/goose.py`; the five files are identical to 9472867), the lines above.
 - **Decision:** approved by the coordinator (#92, 2026-12-11, option (2)).
+
+## 2026-12-11 — D10 Q1 (P3): m1's configuration record names the born payload (branch `kveq-data/2026-12-11`; coordinator, #92)
+
+- **Spec:** `DataNU` (`crash/m1/DataURest.lean`), m1's configuration record; `memberDataNU` (`crash/m1/FacadeInst.lean`),
+  its one construction.
+- **Old:** `DataNU := ⟨rw, dd, γsd, gen, pfx⟩`; m1's only backend payload is the staged `KBp γpf` (pre-birth).
+- **Defect:** a born store's open backend runs at I-L's payload `dsKB cl confOf` (skel `DataStoreKB`), which its crash
+  law needs back (`bkKc_crash` returns `KB Dl Dn`). m1 had no way to name it: a saved-predicate pin (P1) is a new ghost
+  mechanism (ruled out); a parameter of `dataHU`/`isDataStoreU` (P2) changes every m1 statement.
+- **New (P3):** `DataNU` gains plain fields `Conf : Type`, `confAt : List LogEntry → Conf`, `confOf : backend.Data → Conf`,
+  `cl : Cluster` (as `dd`, `γsd`: configuration, no ghost). The born arms and the born registry (`γpkB`, Q1 (ii)) name
+  `dsKB (Conf := c.Conf) (confAt := c.confAt) c.cl c.confOf` directly; m1 imports skel `DataStoreKB` (its import closure
+  holds no m1 module: checked 2026-12-11, 2806 modules). `DataNU` moves to `Type 1` (nothing keys a ghost map, list or
+  `Countable` on it). `memberDataNU` takes the three conf arguments from its caller; boot-only passes `Unit`/`fun _ => ()`
+  (no born arm is reachable there), theorem A's born case the deployment's (B12 fixes `confOf`). Every `(c : DataNU)`
+  binder is unchanged.
+- **Evidence:** the coordinator's ruling (#92, 2026-12-11: "P3 … no ghost, no signature change beyond the record's
+  fields"); the closure check above.
+- **Decision:** approved by the coordinator (P3), 2026-12-11.
