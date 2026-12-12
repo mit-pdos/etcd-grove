@@ -40630,3 +40630,41 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
   move.
 - **Decision:** pending (asked the coordinator 2026-12-12).
+
+### 2026-12-12 — C12 arm B: `SaveSnapshot` freezes the conf state the reopened record shares (G6) (branch `walcu/2026-12-11`; pending)
+
+- **Spec:** `cu.snap.law`'s `walSnapIn` (`crash/restart/Ops.lean:416`, walcu's draft text), and under it the WAL's
+  `WAL.SaveSnapshot.spec` / `specPreNE` (`walSnapAt`, `storage/wal/walpb/PbSnapshot.lean:461`: `walSnapRoC`, the whole
+  `walpb.Snapshot` frozen, its `ConfState` by `walCsRoC`, `↦□`), with `pbutil.MustMarshal`'s and
+  `ValidateSnapshotForWrite`'s specs that pass it down.
+- **Defect:** in arm B (`bootstrap.go:825-840`) one `cs` (`buildConfStateFromV3store`'s, `AutoLeave` nil) is shared by
+  `&walpb.Snapshot{…, ConfState: &cs}` (to `SaveSnapshot`) and `sn := &raftpb.Snapshot{Metadata:
+  &raftpb.SnapshotMetadata{…, ConfState: &cs}}` (to `openWALFromSnapshot`, then `wal.snapshot`). `walSnapIn` /
+  `walSnapAt` freeze `cs` for good. Afterwards nothing can own `sn` as its consumers require:
+  `walRecRowsC`/`walRecRows` (`Ops.lean:409, 352`) want `ownSnapCC v.snapshot' (own 1) …`, whose `csOptCC (some c)`
+  is `csPtsCC p (own 1) c false ∨ csPtsCC p discard c true` (`PbContentOwn.lean`: the frozen arm needs the
+  `AutoLeave` pointer set), and raft's restart (`bootstrapRaft.spec`'s `snapArg`, `InvPbSnapSet.lean:245`: `ownSnapM`
+  at `own 1`, `csOptA` the same two arms, or `ownSnapS`, `csSet` with `AutoLeave` set) needs it because
+  `MemoryStorage.ApplySnapshot` → `pb.EnsureSnapshot` → `EnsureConfState` writes `cs.AutoLeave = new(false)`
+  (raft `565c2bd` `raftpb/util.go:24-26`, `storage.go:222`). In Go this is harmless (the `walpb.Snapshot` is dead
+  once `SaveSnapshot` has marshalled it); the proof cannot follow it because the WAL's spec takes the record frozen.
+  Not a Go bug.
+- **Evidence:** `restart/CatchUpC12.lean` (arm B, the `WOc` rebuild after `cu.reopen`); the defs cited. Note: the
+  `snapOptCC` / `ownSnapCC` shapes themselves line up (`snapOptCC sp dq (some c)` is `ownSnapCC sp dq c`; `cu.reopen`
+  gives it back at the `dq` it takes); only the frozen `cs` blocks.
+- **Change (proposed; options):**
+  (a) the WAL's `SaveSnapshot` takes the `walpb.Snapshot` read-only at a fraction and returns it (`walSnapAt Mr sp md
+  al cs` → a fractional `walSnapAtF … dq` in the pre and post of `WAL.SaveSnapshot.spec`, `specPreNE`, and the
+  marshal/validate callees; `walSnapIn` likewise, in `cu.snap.law`'s pre and post). Callers that today freeze
+  (`StorageRep`, `CreateSnap`) pass `DFrac.discard` and are unchanged in substance. Then arm B splits `cs` (`own 1/2`
+  each to the two literals, or lends the whole `cs` to `SaveSnapshot` and gets it back before `sn` is built: `sn` is
+  built after `SaveSnapshot` returns), and `sn` is owned at `own 1` with `csPtsCC … (own 1) c false`.
+  (b) a fork change giving the `walpb.Snapshot` its own copy of `cs`: changes verified Go to suit a spec; not
+  recommended.
+  (a) is the general fix; it is a change to the WAL's proved specs (owner: the WAL / raftcrash).
+- **Polarity / reach (ClosureChk):** (a) weakens `SaveSnapshot`'s pre (a fraction instead of `□`) and strengthens its
+  post (the fraction back): every caller still proves its pre (`discard` is a fraction), the proof of `SaveSnapshot`
+  and its marshal callees must read at a fraction. `cu.snap.law` changes the same way (the realizer, raftcrash, uses
+  the new WAL spec). The WAL's specs are reached by linked results (the server's `Link`); no axiom changes, but the
+  WAL's `wp_proof`s are re-proved. To be measured with `tcb --check` when made.
+- **Decision:** pending (asked the coordinator 2026-12-12).
