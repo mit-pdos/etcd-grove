@@ -48,44 +48,51 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section pure
 
-/-- (I-L) **The readers see the hook's own keys as committed**: on every hook key the readers' view (committed data
-with the read buffer over it) is the committed data's. Holds after every commit (`hkRd_commitSt`: the read buffer is
-reset), and is what the backend's invariant keeps for the read rule. -/
+/-- (I-L) **The readers see the hook's non-open-value keys as committed**: on every hook key that is not an
+open-value key (`P.ok`; etcd's consistent index, term and raft term, which only the hook writes) the readers' view
+(committed data with the read buffer over it) is the committed data's. Holds after every commit (`hkRd_commitSt`: the
+read buffer is reset), and is what the backend's invariant keeps for the read rule. -/
 def hkRd (P : BParams) (st : BSess) : Prop :=
-  ∀ n k, P.hk n k = true → viewOf P st n k = dget st.C n k
+  ∀ n k, P.hk n k = true → P.ok n k = false → viewOf P st n k = dget st.C n k
 
 /-- A commit leaves the readers at the committed data (whatever it commits). -/
 theorem hkRd_commitSt (P : BParams) (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt) :
     hkRd P (backend.commitSt st C' tx' cnt') := by
-  intro n k _
+  intro n k _ _
   have h := vOf_resetC P C' st.R
   exact congrFun (congrFun h n) k
 
-/-- (I-L, the open risk of lead 2's handoff) **The write buffer's hook keys hold committed values**: every entry of a
-hook key in the write buffer (outside the hook's window: the last commit's hook's leftovers, `freeOk`) holds the
-committed data's value. Model2's `agreeOff` relates the writer and the view off the hook's buckets only, so this is a
-fact the model does not track today: it holds because the hook writes each value into bbolt and the buffer at once and
-the commit then makes bbolt's contents the committed data, and no other session writes a hook key (`hkOwn`). -/
+/-- (I-L) **The write buffer's non-open-value hook keys hold committed values**: every entry of such a key in the
+write buffer holds the committed data's value. Not kept on its own: it is `sessWf`'s `hkWS ∧ hkSC` out of the hook's
+window (`hkWC_of_sessWf`), which is where the write-back runs (`Unlock`). The open-value key (the lease-primary claim,
+which the apply thread writes outside the hook) is excluded: its buffer entry holds the staged value until the next
+commit. -/
 def hkWC (P : BParams) (st : BSess) : Prop :=
-  ∀ n k, P.hk n k = true → ∀ i, P.BT.lookup n = some i → ∀ v, lastVal (bkOf st.W.bks i) k = some v →
-    dget st.C n k = some v
+  ∀ n k, P.hk n k = true → P.ok n k = false → ∀ i, P.BT.lookup n = some i → ∀ v,
+    lastVal (bkOf st.W.bks i) k = some v → dget st.C n k = some v
+
+/-- **Out of the hook's window the write buffer's non-open-value hook keys are committed**: the entry is the writer's
+value (`hkWS`), and the writer's value is the committed one (`hkSC`). -/
+theorem hkWC_of_sessWf {P : BParams} {st : BSess} (h : sessWf P st) (hw : st.cnt.hw = false) : hkWC P st :=
+  fun n k hk hok i hi v hv =>
+    (sessWf_hkSC h n k hk hok hw).symm.trans (sessWf_hkWS h n k hk i hi v hv)
 
 /-- **A write-back keeps the readers at the committed hook keys**, given the write buffer's hook keys committed
 (`hkWC`): the write-back puts the write buffer over the readers' view (`vOf_writeback`). -/
 theorem hkRd_writeback {P : BParams} {st : BSess} (h : hkRd P st) (hw : hkWC P st) : hkRd P (wbSt P st) := by
-  intro n k hk
+  intro n k hk hok
   have hV : viewOf P (wbSt P st) = ovB P.BT st.W.bks (viewOf P st) := vOf_writeback P st.C st.W st.R
   rw [hV]
   have hC : (wbSt P st).C = st.C := rfl
   rw [hC]
   unfold ovB
   cases hb : P.BT.lookup n with
-  | none => simp only [Option.bind_none, Option.none_or]; exact h n k hk
+  | none => simp only [Option.bind_none, Option.none_or]; exact h n k hk hok
   | some i =>
     simp only [Option.bind_some]
     cases hl : lastVal (bkOf st.W.bks i) k with
-    | none => simp only [Option.none_or]; exact h n k hk
-    | some v => simp only [Option.some_or]; exact (hw n k hk i hb v hl).symm
+    | none => simp only [Option.none_or]; exact h n k hk hok
+    | some v => simp only [Option.some_or]; exact (hw n k hk hok i hb v hl).symm
 
 /-- **What a reader reads of the meta keys**: the committed pair's encoding. -/
 theorem hkRd_meta {P : BParams} {st : BSess} {m : MetaCI} (hP : ciKeys P) (h : hkRd P st)
@@ -94,7 +101,10 @@ theorem hkRd_meta {P : BParams} {st : BSess} {m : MetaCI} (hP : ciKeys P) (h : h
       viewOf P st schema.metaName schema.termKeyBytes = encMeta m.2 := by
   have h1 := ciKeys_hk hP (Or.inl rfl)
   have h2 := ciKeys_hk hP (Or.inr rfl)
-  exact ⟨(h _ _ h1).trans hm.1, (h _ _ h2).trans hm.2⟩
+  -- the index and term keys are not the open-value key (`okKey`)
+  have o1 : P.ok schema.metaName schema.ciKeyBytes = false := BParams.ok_of_not_okKey (by decide)
+  have o2 : P.ok schema.metaName schema.termKeyBytes = false := BParams.ok_of_not_okKey (by decide)
+  exact ⟨(h _ _ h1 o1).trans hm.1, (h _ _ h2 o2).trans hm.2⟩
 
 end pure
 

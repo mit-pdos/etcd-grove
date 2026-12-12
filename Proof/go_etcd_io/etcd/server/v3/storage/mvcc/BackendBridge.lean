@@ -2772,6 +2772,11 @@ theorem bt_metaPut (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG 
         unfold BParams.hk at h
         rw [show metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName from rfl, h2,
           Bool.and_false] at h
+        cases h) (fun h => by
+        have h2 := hHK k hk
+        unfold BParams.hk at h
+        rw [show metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName from rfl, h2,
+          Bool.and_false] at h
         cases h))
     $$ [$Hb $Ht $Hl $Hbk $Hk $Hv $Hhk $Hrb $Hfp] as ⟨Hl, -, -, Hfp⟩
   have hfk : fkPut (GF := GF) γ go_etcd_io.etcd.server.v3.storage.schema.metaName k =
@@ -3427,6 +3432,11 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     · rw [fkPut_of_fk γ _ _ (fkKey_meta hk)]; iexact Hfk
     wp_apply (hUP γ P W Pk Pr b t st' bk2 metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
         (fun _ => hFV v hv) (fun h => by
+        have h2 := hHK k hk
+        unfold BParams.hk at h
+        rw [show metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName from rfl, h2,
+          Bool.and_false] at h
+        cases h) (fun h => by
         have h2 := hHK k hk
         unfold BParams.hk at h
         rw [show metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName from rfl, h2,

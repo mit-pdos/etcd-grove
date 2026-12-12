@@ -140,6 +140,14 @@ theorem KBReal.P_hv_of_ne (d : KBReal) {n k v : GoString}
   unfold backend.BParams.hk KBReal.P at h
   simp [hn] at h
 
+/-- Off `Meta`, no key is a hook's own key (so a put needs no hook window: `UnsafePut`'s I-L premise). -/
+theorem KBReal.P_hw_of_ne (d : KBReal) {n k : GoString} {Q : Prop}
+    (hn : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName) :
+    (KBReal.P d).hk n k = true → (KBReal.P d).ok n k = false → Q := by
+  intro h
+  unfold backend.BParams.hk KBReal.P at h
+  simp [hn] at h
+
 /-- The ghost names of a store: its index's and its bucket's, and its backend's instance (`kb`:
 `none`, mvcc's assumed backend contract over the store's own ghost map `bucket`; `some d`, the
 real backend). -/

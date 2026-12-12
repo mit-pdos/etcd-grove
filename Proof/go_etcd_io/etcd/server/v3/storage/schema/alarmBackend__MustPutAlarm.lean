@@ -113,7 +113,8 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
     wp_apply (hUP d.γB d.P W P Pr d.be t st bka mvcc.alarmBI key val (EtcdPb.alarmMemEnc c)
         ([] : GoString) hhas hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSB]; decide))
         (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-        (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
+        (mvcc.KBReal.P_hv_of_ne d (by decide))
+      (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
         (_hkc := by decide))
       $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hv $Hhkp $Hrb $Hfkp] as ⟨Hl, -, Hrb, -⟩
     iapply HΦ'

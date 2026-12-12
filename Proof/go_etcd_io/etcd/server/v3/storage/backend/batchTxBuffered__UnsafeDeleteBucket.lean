@@ -68,7 +68,7 @@ theorem backend.batchTxBuffered.UnsafeDeleteBucket.wp_proof
     iframe
     iframe #
   · ipureintro
-    exact sessWf_delBucket Hwf Hp Hsb
+    exact sessWf_delBucket Hwf Hp Hsb Hhk
 
 end proof
 

@@ -171,7 +171,8 @@ theorem lessorBackend_real
       ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.leaseBI.name kb (mvcc.lease_not_fk kb)
       wp_apply (hUP d.γB d.P W Pk Pr d.be t st bk mvcc.leaseBI key val kb vb hhas (by rw [Hkl]; decide)
           (by rw [Hkl]; decide) hpend1 (fun h => absurd h (by rw [hSB]; decide))
-          (fun h => absurd h (mvcc.lease_not_fk kb)) (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
+          (fun h => absurd h (mvcc.lease_not_fk kb)) (mvcc.KBReal.P_hv_of_ne d (by decide))
+      (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
           (_hkc := by decide))
         $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hkey $Hval $Hhkp $Hrb $Hfkp] as ⟨Hl, -, Hrb, -⟩
       iapply HΦ'

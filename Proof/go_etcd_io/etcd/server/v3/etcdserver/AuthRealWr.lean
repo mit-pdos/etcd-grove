@@ -710,6 +710,14 @@ theorem hv_auth (d : mvcc.KBReal) (n k v : GoString) (h : n ∈ authBktL) :
   simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl <;> decide
 
+/-- (I-L) The auth buckets hold no hook key: `UnsafePut`'s hook-window premise is vacuous. -/
+theorem hw_auth (d : mvcc.KBReal) (n k : GoString) {Q : Prop} (h : n ∈ authBktL) :
+    d.P.hk n k = true → d.P.ok n k = false → Q := by
+  have hn : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by
+    simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl | rfl <;> decide
+  exact mvcc.KBReal.P_hw_of_ne d hn
+
 theorem fk_auth (n k : GoString) (h : n ∈ authBktL) : ¬ fkKey n k := by
   simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
   rintro ⟨hm, -⟩
@@ -1338,7 +1346,7 @@ theorem lk_put (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := h
   ihave Hfk := fkPut_other (hG := hG) d.γB bi.name kb (fk_auth _ kb hbi)
   wp_apply (@hUP d.γB d.P W Pk Pr d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
       (fun h => absurd h (by rw [sb_auth d _ hbi]; decide)) (fun h => absurd h (fk_auth _ kb hbi))
-      (hv_auth d _ kb vb hbi) true true (by decide))
+      (hv_auth d _ kb vb hbi) (hw_auth d _ kb hbi) true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval $Hhk $Hrbp $Hfk] as ⟨Hl, -, Hrbp, -⟩
   have hS : (bs.put bi kb vb false true).S = bs.S.insert bi.name ((bktOf bs.S bi.name).insert kb vb) := rfl
   icases (rbPut_true d.γB d.P bi.name _).1 $$ Hrbp with ⟨-, Hn⟩
@@ -1395,7 +1403,7 @@ theorem lk_putA (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := 
   ihave Hfk := fkPut_other (hG := hG) d.γB bi.name kb (fk_auth _ kb hbi)
   wp_apply (@hUP d.γB d.P W Pk Pr d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
       (fun h => absurd h (by rw [sb_auth d _ hbi]; decide)) (fun h => absurd h (fk_auth _ kb hbi))
-      (hv_auth d _ kb vb hbi) true true (by decide))
+      (hv_auth d _ kb vb hbi) (hw_auth d _ kb hbi) true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval $Hhk $Hrbp $Hfk] as ⟨Hl, -, Hrbp, -⟩
   have hS : (bs.put bi kb vb false true).S = bs.S.insert bi.name ((bktOf bs.S bi.name).insert kb vb) := rfl
   icases (rbPut_true d.γB d.P bi.name _).1 $$ Hrbp with ⟨-, Hn⟩
