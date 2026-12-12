@@ -1356,18 +1356,18 @@ theorem srvLtAt_srvIds (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     srvLtAt E γr A L ⊢ srvLtAt E γr A (srvIds E L) := by
   cases h : E.lg
   · rw [srvLtAt_false E γr A L h, srvLtAt_false E γr A (srvIds E L) h]
-    exact Iris.BI.BIBase.Entails.rfl
+    try exact Iris.BI.BIBase.Entails.rfl
   · rw [srvIds_lg E L h]
-    exact Iris.BI.BIBase.Entails.rfl
+    try exact Iris.BI.BIBase.Entails.rfl
 
 /-- (#90 LT, Part 14) The converse of `srvLtAt_srvIds`. -/
 theorem srvLtAt_of_srvIds (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) :
     srvLtAt E γr A (srvIds E L) ⊢ srvLtAt E γr A L := by
   cases h : E.lg
   · rw [srvLtAt_false E γr A L h, srvLtAt_false E γr A (srvIds E L) h]
-    exact Iris.BI.BIBase.Entails.rfl
+    try exact Iris.BI.BIBase.Entails.rfl
   · rw [srvIds_lg E L h]
-    exact Iris.BI.BIBase.Entails.rfl
+    try exact Iris.BI.BIBase.Entails.rfl
 
 /-- `srvGrantable` in a cluster that grants leases, `True` otherwise (persistent). -/
 def srvGrantIf (E : apply.AEnv GF) : IProp GF := if E.lg then srvGrantable E else iprop(True)
