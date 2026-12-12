@@ -1137,6 +1137,33 @@ def ltAncLb (γl : GName) (ans : List LtAnc) : IProp GF :=
 instance ltAncLb_persistent (γl : GName) (ans : List LtAnc) : Persistent (ltAncLb (GF := GF) γl ans) := by
   unfold ltAncLb; infer_instance
 
+/-- (LT step 3, keepers) **A snapshot with the last one's domain keeps the tie** (`hist_append_set`'s `Attach`/`Detach`,
+and every append that keeps the map's domain): the new snapshot's last anchor is the old last snapshot's. -/
+theorem ltOk_snoc_same {hs : List LSnap} {ans : List LtAnc} {τ σ : LSnap} (h : ltOk hs ans)
+    (hlast : hs.getLast? = some τ) (hdom : ∀ id : w64, (σ.1.lookup id).isSome ↔ (τ.1.lookup id).isSome) :
+    ltOk (hs ++ [σ]) ans := by
+  obtain ⟨hne, hpw, hlt, htie⟩ := h
+  refine ⟨hne, hpw, fun x hx => ?_, ?_⟩
+  · have := hlt x hx; simp only [List.length_append, List.length_singleton]; omega
+  intro j σ' hj x hx id
+  rcases Nat.lt_or_ge j hs.length with hjl | hjl
+  · rw [List.getElem?_append_left hjl] at hj
+    exact htie j σ' hj x hx id
+  · have hjeq : j = hs.length := by
+      have := (List.getElem?_eq_some_iff.mp hj).1
+      simp only [List.length_append, List.length_singleton] at this; omega
+    subst hjeq
+    rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self] at hj
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
+    subst hj
+    have hτ : hs[hs.length - 1]? = some τ := by rw [List.getLast?_eq_getElem?] at hlast; exact hlast
+    have hx' : ltLastAt ans (hs.length - 1) = some x := by
+      unfold ltLastAt at hx ⊢
+      rw [← hx]; congr 1
+      apply List.filter_congr
+      intro y hy; have := hlt y hy; simp only [decide_eq_decide]; omega
+    rw [hdom]; exact htie _ τ hτ x hx' id
+
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
 (as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading
 `y` of the boot bounds the entry's `E` (`entry_reach_le`: `x.E ≤ max τ_a τ_y`, whichever came first). -/
