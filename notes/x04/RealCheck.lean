@@ -30,17 +30,21 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 namespace Pending
 
-/-- I-M, I-W, I-B. W24 concrete interpretation at this member. -/
+/-- I-W. W24 (filled, T2 `skel/WalPinF.lean`, D25): `WLb`'s instance `walLbF` at the member's model map
+(`skelK` of the member's cluster, the `K` of `memberParts`): the generation `γf`'s keep's commit bound through the
+one-shot slot, or the boot pin's at-rest WAL. Keyed by `γf`, as `Inputs.lb`. -/
 def W24_lb (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    GooseLocalGS etcdDistGF → GName → Nat → IProp etcdDistGF := by sorry
+    GooseLocalGS etcdDistGF → GName → Nat → IProp etcdDistGF :=
+  fun L γf j => walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw γf j
 
 /-- I-W. W18 (filled, T2 `skel/ImgRCode.lean`): the fresh WAL handle at the member's WAL location, cluster and
 snapshot names, the same as `X04.codeW`. -/
 def W18_codeWF (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
     GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
-  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberDataNU c d bl i).γsd
+  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) (memberDataNU c d bl i).γsd
 
 /-- I-B. D19 (filled, T2 `skel/ImgRCode.lean`): the fresh data handle at `X04.extra`'s data names, image and
 eqD, at the member's lower bound (W24). -/

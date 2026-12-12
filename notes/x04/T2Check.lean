@@ -25,7 +25,7 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
 /-- W18 at the member: the same location, cluster and snapshot names as `X04.codeW`. -/
 def T2.codeWF : GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
-  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberDataNU c d bl i).γsd
+  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) (memberDataNU c d bl i).γsd
 
 /-- D19 at the member: the same data names, image and eqD as `X04.extra`'s `CodeDB`, at the lower bound `lb`. -/
 def T2.codeDF (lb : GooseLocalGS etcdDistGF → GName → Nat → IProp etcdDistGF) :
