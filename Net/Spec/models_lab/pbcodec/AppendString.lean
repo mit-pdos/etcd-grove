@@ -6,7 +6,7 @@ varint, then its bytes: `EtcdGrove.Wire.FVal.payload (.len s)`; `protowire.Appen
 module
 
 public import Net.Proof.models_lab.pbcodec.WireDefs
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ abbrev AppendString.spec : Prop :=
   {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
     (App (App (Val (@! models_lab.pbcodec.AppendString)) (Val #b)) (Val #s))
   {{ (b' : GoSlice), RET #b'; b' ↦* (bs ++ EtcdGrove.Wire.FVal.payload (.len s)) ∗
-      ownSliceCap w8 b' (DFrac.own 1) ∗ EtcdGrove.sliceKeep w8 b b' }}
+      ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
 end spec
 

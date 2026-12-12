@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.bbolt.Inv.Shape
 public import Proof.go_etcd_io.bbolt.Model.WOps
 public import Perennial.Proof.ThreadPool
 public import Proof.go_etcd_io.bbolt.Inv.State
+public import Perennial.Golang.Theory.Unsafe
 
 @[expose] public section
 
@@ -197,23 +198,8 @@ omit hos in
 open Iris.ProofMode in
 /-- A `w64` owned whole is no read-only one. -/
 private theorem w64_own_discard_false_i (l : Loc) (v w : w64) :
-    typedPointsto (GF := GF) l v (DFrac.own 1) ∗ typedPointsto l w DFrac.discard ⊢ False := by
-  have first : ∀ (x : w64) (dq : DFrac), ∃ b : w8,
-      typedPointsto (GF := GF) l x dq ⊢ heapPointsto l dq (LitV (LitByte b)) := fun x dq => by
-    cases h : natBytes 8 x.toNat with
-    | nil => have := natBytes_length 8 x.toNat; rw [h] at this; simp at this
-    | cons b bs =>
-      refine ⟨b, (typedPointsto_split l x dq).trans ?_⟩
-      rw [typedPointstoDef_w64, h]
-      exact sep_elim_left
-  obtain ⟨b1, k1⟩ := first v (DFrac.own 1)
-  obtain ⟨b2, k2⟩ := first w DFrac.discard
-  iintro ⟨H1, H2⟩
-  ihave H1 := k1 $$ H1
-  ihave H2 := k2 $$ H2
-  icombine H1 H2 gives %Hc
-  have h := DFrac.valid_own_op_discard.1 Hc.1
-  exact absurd h (by simp)
+    typedPointsto (GF := GF) l v (DFrac.own 1) ∗ typedPointsto l w DFrac.discard ⊢ False :=
+  typedPointsto_own_discard_false (by decide) l v w
 
 omit hos in
 open Iris.ProofMode in

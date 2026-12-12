@@ -93,7 +93,7 @@ theorem Server.Serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iright
     iexists q, context.backgroundCtxVal, (interface.mk (go.GoType.PointerType contextKey.ty) #sk), _
     iframe #
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, Or.inl rfl⟩
   -- the onceCloseListener's fields
   icases typedPointsto_split _ _ _ $$ Hoc with Hoc
   simp only [TypedPointsto.typedPointstoDef, named]

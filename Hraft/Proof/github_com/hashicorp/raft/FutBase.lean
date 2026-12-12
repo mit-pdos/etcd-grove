@@ -293,41 +293,6 @@ theorem bag_nb_send_au {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (
     iexact HΦ
   all_goals first | itrivial | (iexfalso; iexact Hi)
 
-/-- A non-blocking receive on a bag channel (`select` with a `default`). -/
-theorem bag_nb_recv_au {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF := GF) V]
-    (γ : ChanNames) (ch : Loc) (P : V → IProp GF) (Φ : V → Bool → IProp GF) :
-    ⊢ £ 1 -∗ isChanBag γ ch P -∗ (▷ ∀ v, P v -∗ Φ v true) -∗ nonblockingRecvAuInner γ V Φ := by
-  rw [isChanBag_unseal]; unfold isChanBagDef nonblockingRecvAuInner
-  iintro Hlc1 ⟨#Hch, #Hinv⟩ HΦ
-  iapply ncfupd_of_fupd  -- (port) channel AUs are `|NC=…` now
-  iinv Hinv with Hi Hclose
-  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc1 Hi with Hi
-  unfold chanBagInv
-  icases Hi with ⟨%s, Hoc0, Hi⟩
-  iapply fupd_mask_intro Std.LawfulSet.empty_subset
-  iintro Hmask
-  inext
-  iexists s
-  iframe Hoc0
-  rcases s with (_ | ⟨v0, buff'⟩) | _ | v | _ | _ | _ | _
-  all_goals dsimp only
-  case Buffered.cons =>
-    iintro Hoc
-    icases BigSepL.bigSepL_cons.1 $$ Hi with ⟨HP, Hi⟩
-    imod Hmask with -
-    imod Hclose $$ [Hoc Hi] with -
-    · inext; iexists .Buffered buff'; iframe
-    imodintro
-    iapply HΦ $$ HP
-  case SndPending =>
-    iintro Hoc
-    imod Hmask with -
-    imod Hclose $$ [Hoc] with -
-    · inext; iexists .RcvCommit; iframe
-    imodintro
-    iapply HΦ $$ Hi
-  all_goals first | itrivial | (iexfalso; iexact Hi)
-
 end github_com.hashicorp.raft.futProof
 
 end proof

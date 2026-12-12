@@ -40,7 +40,7 @@ theorem context.WithCancelBackground.wp_proof : context.WithCancelBackground.spe
   · iframe #
     isplitl []
     · itrivial
-    unfold _root_.Perennial.context.isParentCtx; ileft; ipureintro; exact Or.inl rfl
+    iapply _root_.Perennial.context.isParentCtx_background
   inext
   iintro %c %γ %cancel ⟨#Hcancel, #Hc, #Hf⟩
   ihave #Hdl := _root_.Perennial.context.deadlineSpec_background (GF := GF)

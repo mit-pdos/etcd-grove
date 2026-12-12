@@ -6,7 +6,7 @@ file since rate-wait, 2026-11-23, for `CancelAt`).
 module
 
 public import Spec.golang_org.x.time.rate.Limit__durationFromTokens
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

@@ -117,6 +117,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open; not started.
 ### `int(x)`/`uint64(x)` of a float: only `int64` has a spec (2026-12-09, #90 part E, lease-timing)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `7f421b06a` (etcd-grove#93): `wp_float64_to_int`, `wp_float64_to_uint64` in `Theory/FloatRound.lean`; `Proof/FloatToInt.lean` deleted, its importers import Perennial's module.
+
 - **Limitation.** Since Perennial `b6a3ea1fa` (in `lean` `277a05ad8`, the float work of branch `ceil-value-spec/2026-12-08`),
   `convert_float64_to_integer` steps `T(x)` to an `if` on whether `T` represents `x`'s truncation (that integer, else
   `ArbitraryInt`); `wp_auto` leaves the `if`, and Perennial gives its spec at `int64` only (`wp_float64_to_int64`).
@@ -385,6 +387,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `843bbd9f8` (etcd-grove#93): `sliceKeep`, `sliceKeep_refl/trans/ptr/fit`, `wp_slice_append_keep` in `Theory/Slice.lean`; `Net/Proof/models_lab/pbcodec/SliceKeep.lean` deleted (its uses were `EtcdGrove.`-qualified).
+
 - **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
   gives the input back only in exchange for the result. Neither says that the result is `sl[0:N]` (in
   place) or that `sl`'s array and capacity are untouched and owned again (reallocated): what a caller
@@ -398,6 +402,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Local; not yet proposed.
 
 ### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `57eaaf6f3` (etcd-grove#93): `wp_slice_make3_nn`, `wp_slice_make2_nn`, `wp_slice_append_nn`, `wp_slice_append_dfrac_nn`; `Proof/SliceMakeNN.lean`, SwiftPaxos's `swift/SliceNN.lean` and the k8s `WatchLemmas.lean` copy deleted.
 
 - **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
   it does not say `sl ≠ slice.nil`, though its capacity-0 case allocates a non-null address
@@ -480,6 +486,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open.
 
 ### `bag_nonblocking_recv_au`: a bag channel's non-blocking receive (2026-11-30, #68, Antithesis's patch R3)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `e01dd59af` (etcd-grove#93): `bag_nb_recv_au`, `bag_nb_recv_au_now`, `bag_nb_recv_au_alt` in `Chan/Idioms/Bag.lean`; Hraft's copies (`FutBase.lean`, `tracer/TxDefs.lean`) deleted, `Raft__leaderLoop.lean`'s `bag_nb_recv_au` (the whole `nonblockingRecvAu`) now over `bag_nb_recv_au_now`.
 
 - **Limitation.** `Chan/Idioms/Bag.lean` has the blocking `bag_recv_au` and the non-blocking send
   (`bag_nb_send_au`), not a non-blocking receive. hashicorp raft's `processLogs` checks its shutdown channel with a
@@ -616,6 +624,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open.
 ### `sync.Mutex` has no spec for an owned (unshared) mutex (2026-11-25, claim #34 stage 2)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `9089d0ccf` (etcd-grove#93): `Proof/sync/MutexOwned.lean` (`sync.lockedMutex`, `sync.wp_Mutex_Lock_owned`, ..., `sync.init_Mutex_locked`) and `Proof/sync/RWMutexOwned.lean`; the local `Proof/sync/MutexOwned.lean` and `mvcc/PlainRWMutex.lean` deleted. `mvcc/RWMutexWLocked.lean`'s `init_RWMutex_wlocked` stays (Perennial has no write-locked `init_RWMutex`).
+
 - **Limitation.** Perennial's `sync.Mutex.Lock`/`Unlock` specs take `isMutex m R`, a lock invariant allocated
   for good (`init_Mutex`, an `inv`), so a mutex that a constructor locks before it shares the object cannot be
   given its real lock invariant afterwards.
@@ -694,6 +704,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Not proposed yet.
 
 ### `sync.NewCond.spec` does not say its result is not `nil`; `context.WithValue` names-only (2026-11-23, models-rpc-http)
+
+- **`isParentCtx` done (pin `f7f22b5e0`, 2026-12-12).** Perennial `56232e2a4` (etcd-grove#93): `isParentCtx` is `nilDoneCtx ∨ isContext`, `ctxBg` and `wp_WithCancel_ctxBg` in Perennial; `Net/Proof/context/CtxBg.lean` deleted and the axiom `context.WithCancel.wp_proofValBg` proved from `wp_WithCancel_ctxBg`.
 
 - **Limitation.** (1) `NewCond.spec`'s post is `isCond c m`, without `⌜c ≠ null⌝` (the struct field
   points-to it holds does not give it: no lemma relates `structFieldRef` and `null`). A lazily made
@@ -1128,6 +1140,8 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
   proved on the current pin (pgaps); `lessor.Promote` is blocked by its spec (ledger 2026-11-21), not by floats.
 
 ### `wp_apply` with a `have`-local spec can close the goal with `sorry` (2026-11-20, k8s-authz)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `481915e00` (etcd-grove#93): `wp_apply_core` without recovery, regression tests `ProgramLogic/WpApplyNoSorryTest.lean`.
 
 - **Limitation.** In `Proof/k8s_io/apimachinery/pkg/util/errors/aggregate__visit.lean`, `have hrec :=
   IHn m Hm sl' ys' f I; wp_apply hrec $$ [$HI] as HI` reported no error, skipped the tactics after it
@@ -2392,6 +2406,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ### Specs: the builtin `max` (2026-10-26, branch `kep-6404`)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `320a26e12` (etcd-grove#93): `Theory/MinMax.lean`, `wp_min_<T>`/`wp_max_<T>` at every integer type (and named types over them); the identical copies (tracecheck `Own.lean`'s `wp_max_int`/`wp_min_int`, `cacher/store/DefsWCS.lean`'s `wp_max_uint64`, `etcd3/compactor`'s `wp_max_int64`) deleted. Kept, with a different post: raft's `wp_max2_uint64`, mvcc's `sw_wp_max_int64`, `bufio.wp_max_int`, `grpc.internal.mem.wp_max_int`, k8s `HView`'s `wp_max_u64`.
+
 - **Missing.** No spec of the predeclared `max` (`functions go.max [t, t]`): each proof proves its
   own: raft's `wp_max2_uint64` (`raft/v3/InvTracker.lean`), mvcc's `sw_wp_max_int64`
   (`watchableStore__syncWatchers.lean`), the watch cache store's `wp_max_uint64` (`cacher/store/
@@ -2400,6 +2416,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Not started.
 
 ### Goose: a constraint interface's `comparable` term (2026-10-26, branch `kep-6404`)
+
+- **Done in Perennial (pin `f7f22b5e0`, 2026-12-12).** Perennial `c47e05c3c` (#737) defines `go.comparable`; `client_go/tools/cache.toml` still lists its types by name.
 
 - **Missing.** `translate_types` accepts an interface that embeds `comparable`
   (client-go's `tools/cache.Object`: `interface { GetName() string; GetNamespace() string;
@@ -2470,6 +2488,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
   `edcadb1e5`); `isWellFormed` is translated and proved here since 2026-11-21 (#25).
 
 ### Tactics: `wp_apply` after an atomic spec applied with `iapply` (2026-10-27, client-go consistency)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Already fixed by Perennial #680; regression tests `t_afterAtomic`, `t_atomic` in `481915e00` (etcd-grove#93).
 
 - **Missing.** In a proof that applies a logically atomic spec (the `<<{ … }>>` triples of
   `Perennial/ProgramLogic/AtomicFupd.lean`) with `wp_bind; iapply spec $$ [...]`, a later
@@ -3072,6 +3092,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
   `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise).
 
 ### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
+
+- **`isParentCtx` done (pin `f7f22b5e0`, 2026-12-12).** Perennial `56232e2a4`: `context.WithCancel.wp_proofValBg` is a theorem now (Perennial's `wp_WithCancel_ctxBg`).
 
 - **Limitation.** Perennial translated `context.WithValue` names-only (`context.toml`: `"!WithValue"`,
   `"!internal/reflectlite"` in `imports`), because its `reflectlite.TypeOf(key).Comparable()` was a
@@ -3757,6 +3779,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
   (or one of low priority), so its `TypeRepr` comes from the type assumptions. Not yet proposed.
 ### `wp_apply`'s frame list can admit a goal silently
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `481915e00` (etcd-grove#93), regression test `t_frameBullet`.
+
 - **Missing.** In `mvcc.restoreChunk.wp_proof` (2026-10-23), `wp_apply (wp_spsc_send …) $$
   [$Hsp $Hprod HP]` followed by a bullet for `HP`'s subgoal elaborated with no error, but the
   rest of the enclosing bullet never ran and the theorem got a `sorryAx` (found only through
@@ -3784,6 +3808,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
 
 ### Std, String: the successor string and the order's facts
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `4f800c6a0` (etcd-grove#93): `go.goStringLt_succ_iff`, `go.goStringLe_trans/antisymm/total`, `go.goStringLe_iff_not_lt`, `go.goStringLt_append_left_iff`, ... in `Theory/String.lean`; the same-named copies (`auth/PermTree`, `mvcc/BucketRange`, mvccfull's and txnwork's `inRange`/`StoreLemmas`/`RangeRefine`, k8s `RefineList`, `RModel`) deleted. The differently named ones (`mvcc/InvWatchGroup`'s `strLt_succ_le`, `adt`'s `strLt_append`, ...) remain.
+
 - **Missing.** Lemmas about `GoStringLt`/`GoStringLe` beyond the four in
   `Perennial/Golang/Theory/String.lean`: that `k ++ "\x00"` is the immediate successor of `k`
   (`GoStringLt k b → k ++ "\x00" = b ∨ GoStringLt (k ++ "\x00") b`, so `k < b ↔ k ++ "\x00" ≤ b`
@@ -3799,6 +3825,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
   order instance; the copies here then go.
 
 ### Sequential specs of an `RWMutex` no one else can reach
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `9089d0ccf`: `sync.wp_RWMutex_{RLock,RUnlock,Lock,Unlock}_owned` over `sync.rwMutexZero/R1/W`; `mvcc/PlainRWMutex.lean` deleted.
 
 - **Missing.** Perennial's `RWMutex` specs need the lock allocated (`isRWMutex`/`ownRWMutex`,
   `init_RWMutex`); code that locks a mutex of an object not yet shared (etcd's `restoreIntoIndex`
@@ -3903,6 +3931,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
 
 ### `wp_apply` of a hypothesis triple with no binders in its post drops the continuation
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Already fixed by Perennial #680; regression test `t_noBinderPost` in `481915e00` (etcd-grove#93).
+
 - **Found** (2026-10-29, U8 v2 step 4, `newLogWithSize` over the boot bundle,
   `notes/u8v2/step4-boot-newLogWithSize.patch`): `wp_apply H $$ [$HR]`, with `H` a hypothesis
   triple whose postcondition binds nothing (`{{ P }} e {{ RET v; Q }}`), silently loses the
@@ -3978,6 +4008,8 @@ The receive counterpart of the previous entry: `applyAll`'s `select` on `msgSnap
 lemma in `Bag.lean`, next to `bag_send_au` (with `bag_nb_send_au`).
 
 ## A typed points-to's fraction validity (2026-10-31, lease-keys Part B)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `9e7762e0f` (etcd-grove#93): `typedPointsto_valid_2`, `typedPointsto_own_false`, `typedPointsto_own_discard_false` in `Theory/Unsafe.lean`; the local `w64_own_discard_false` (lease `InvLessor`), `w64_own_discard_false_i` (bbolt `Inv/Txs`) and Hraft's `w64_own_discard` are one-line uses of it.
 
 `typedPointsto l v dq` has value agreement (`typedPointsto_combine_sep_gives`, `⌜v1 = v2⌝`) but
 not the fractions' validity that the heap points-to's `CombineSepGives` gives
@@ -4375,6 +4407,8 @@ name in the macro (`_root_.decide_true`), and consider failing loudly instead of
 - **Status.** Local lemma; to be proposed.
 
 ## `GoStringLe` as the negation of the converse `GoStringLt` (2026-11-10, mvccfull F1 Prove)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `4f800c6a0`: `go.goStringLe_iff_not_lt`; the copies deleted.
 
 - **Missing.** `go.GoStringLe a b ↔ ¬ go.GoStringLt b a`, a general fact about Perennial's string
   order.

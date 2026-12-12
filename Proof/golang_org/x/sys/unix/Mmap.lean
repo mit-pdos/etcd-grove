@@ -71,14 +71,10 @@ private theorem golang_org.x.sys.unix.Mmap.wp_old : golang_org.x.sys.unix.Mmap.t
     rw [show decide ((0 : w64) = W64 0) = true from decide_eq_true rfl]
     simp only [Bool.not_true]
     wp_auto
-    wp_func_call
-    wp_call
-    have hnn : base ≠ null := by intro h; subst h; simp [null] at hpos
     have hlz : sint.Z len = (len.toNat : Int) := by
       simp only [sint.Z]; have := BitVec.toInt_eq_toNat_cond len; split at this <;> omega
-    rw [ite_eq_right (by omega), ite_eq_right hnn,
-      ite_eq_right (by simp only [maxAddr] at hmax; push_cast; omega)]
-    wp_auto
+    wp_apply wp_unsafe_slice (sz := 1) base _ len (go.convert_int_to_int64 _) (isPanic_intoVal _)
+      (by omega) hpos (by simp only [maxAddr] at hmax ⊢; omega) (by decide)
     rw [← show errnoErr 0 = interface.nil by unfold errnoErr; rfl]
     iapply HΦ
     iframe
@@ -107,14 +103,10 @@ private theorem golang_org.x.sys.unix.Mmap.wp_NE : golang_org.x.sys.unix.Mmap.tr
   wp_apply wp_osMmapNE hS fd off len prot fl dq d m CoPset.subseteq_top hrd hoff hlen hprot hfl
     $$ Hinv Hfd Hm as %base %he Hm Hc Hfd
   obtain ⟨hpos, hmax⟩ := he
-  wp_func_call
-  wp_call
-  have hnn : base ≠ null := by intro h; subst h; simp [null] at hpos
   have hlz : sint.Z len = (len.toNat : Int) := by
     simp only [sint.Z]; have := BitVec.toInt_eq_toNat_cond len; split at this <;> omega
-  rw [ite_eq_right (by omega), ite_eq_right hnn,
-    ite_eq_right (by simp only [maxAddr] at hmax; push_cast; omega)]
-  wp_auto
+  wp_apply wp_unsafe_slice (sz := 1) base _ len (go.convert_int_to_int64 _) (isPanic_intoVal _)
+    (by omega) hpos (by simp only [maxAddr] at hmax ⊢; omega) (by decide)
   rw [← show errnoErr 0 = interface.nil by unfold errnoErr; rfl]
   iapply HΦ
   iframe

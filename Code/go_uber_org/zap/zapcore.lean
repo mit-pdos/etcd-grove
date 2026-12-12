@@ -1345,13 +1345,14 @@ noncomputable def AddSync.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "$y"))
   (Let "$r0" (App (Val (GoInstruction (Convert writerWrapper.ty WriteSyncer.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "w"))
   (App (Val (GoInstruction (CompositeLiteral writerWrapper.ty))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.io.Writer.ty (Var "$v0")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap.zapcore where

@@ -449,6 +449,7 @@ noncomputable def ListAccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ListInterface.ty))) (Pair (Var "m") (Var "$r0")))))))))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "$y"))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil List'.ty))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errNotList))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -458,7 +459,7 @@ noncomputable def ListAccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore List'.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))))))))))
+  (App (Val (GoInstruction (GoStore List'.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad List'.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
 /-- Accessor takes an arbitrary object pointer and returns meta.Interface.
@@ -523,6 +524,7 @@ noncomputable def Accessor.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Object.ty))) (Pair (Var "m") (Var "$r0")))))))))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "$y"))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Object.ty))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errNotObject))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -532,7 +534,7 @@ noncomputable def Accessor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Object.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Object.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Object.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
 /-- The package variables goose does not translate (the `skip` entries of the package's

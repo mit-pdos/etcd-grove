@@ -174,21 +174,6 @@ theorem sorted_unique : ∀ (l1 l2 : List GoString), l1.Pairwise go.GoStringLt �
       · subst e; exact absurd (h2.1 _ hk) (go.goStringLt_irrefl _)
       · exact e
 
-theorem goStringLe_trans (a b c : GoString) (h1 : go.GoStringLe a b) (h2 : go.GoStringLe b c) :
-    go.GoStringLe a c := by
-  rcases h1 with rfl | h1
-  · exact h2
-  rcases h2 with rfl | h2
-  · exact Or.inr h1
-  · exact Or.inr (go.goStringLt_trans h1 h2)
-
-theorem goStringLe_total (a b : GoString) : go.GoStringLe a b ∨ go.GoStringLe b a := by
-  by_cases h1 : go.GoStringLt a b
-  · exact Or.inl (Or.inr h1)
-  by_cases h2 : go.GoStringLt b a
-  · exact Or.inr (Or.inr h2)
-  exact Or.inl (Or.inl (go.goStringLt_eq_of_not_lt h1 h2))
-
 /-- `sortedKeysL M` holds `M`'s keys, strictly increasing. -/
 theorem sortedKeysL_spec {V : Type} (M : GMap GoString V) :
     (∀ k, k ∈ sortedKeysL M ↔ (M !! k).isSome) ∧ (sortedKeysL M).Pairwise go.GoStringLt := by
@@ -198,8 +183,8 @@ theorem sortedKeysL_spec {V : Type} (M : GMap GoString V) :
   refine ⟨hmem, ?_⟩
   have hsort : (sortedKeysL M).Pairwise (fun a b => decide (go.GoStringLe a b) = true) :=
     List.pairwise_mergeSort (le := fun a b => decide (go.GoStringLe a b))
-      (fun a b c h1 h2 => by simp only [decide_eq_true_eq] at *; exact goStringLe_trans a b c h1 h2)
-      (fun a b => by simpa using goStringLe_total a b) M.domList
+      (fun a b c h1 h2 => by simp only [decide_eq_true_eq] at *; exact go.goStringLe_trans h1 h2)
+      (fun a b => by simpa using go.goStringLe_total a b) M.domList
   have hnd : (sortedKeysL M).Nodup := hperm.nodup_iff.2 (GMap.nodup_dom_list M)
   rw [List.Nodup] at hnd
   refine (hsort.and hnd).imp ?_

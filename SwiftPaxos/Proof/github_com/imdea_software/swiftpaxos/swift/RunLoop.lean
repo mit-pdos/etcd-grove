@@ -13,7 +13,7 @@ module
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunLoopSpecs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.ReplyChanDefs
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 @[expose] public section
 
 noncomputable section

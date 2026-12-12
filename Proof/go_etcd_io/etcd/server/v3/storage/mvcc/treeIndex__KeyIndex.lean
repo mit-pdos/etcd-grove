@@ -39,7 +39,7 @@ theorem mvcc.treeIndex.KeyIndex.wp_proof
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RLock")]
   wp_call
   (try wp_auto)
-  wp_apply (plain.wp_RLock sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
+  wp_apply (sync.wp_RWMutex_RLock_owned sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
   (try wp_auto)
   -- `ti.keyIndex(keyi)`
   ihave #Hitem : mvcc.kiItemIs (GF := GF) keyi (keyi, k) $$ []
@@ -53,7 +53,7 @@ theorem mvcc.treeIndex.KeyIndex.wp_proof
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
   wp_call
   (try wp_auto)
-  wp_apply (plain.wp_RUnlock sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
+  wp_apply (sync.wp_RWMutex_RUnlock_owned sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
   (try wp_auto)
   iapply HΦ
   isplitl [Hmu Htr]

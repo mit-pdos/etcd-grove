@@ -67,16 +67,6 @@ def resOk (res : w64) (d : Ordering) : Bool :=
   else if res = W64 3 then decide (d = .lt)
   else decide (d = .eq)
 
-theorem goStringLe_iff_not_lt (a b : GoString) : go.GoStringLe a b ↔ ¬ go.GoStringLt b a := by
-  constructor
-  · rintro (rfl | h)
-    · exact go.goStringLt_irrefl a
-    · exact go.goStringLt_asymm h
-  · intro h
-    by_cases h' : go.GoStringLt a b
-    · exact Or.inr h'
-    · exact Or.inl (go.goStringLt_eq_of_not_lt h' h)
-
 theorem mergeL_nil_left (t o : w64) (ys : List KV) : mergeL t o [] ys = ys := by
   unfold mergeL; rfl
 

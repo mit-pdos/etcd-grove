@@ -7,7 +7,7 @@ before their invariants exist. Lean-first (no Rocq counterpart); 2026-10-17, bra
 `readTx.mu` before the backend's invariants exist (the batch lock's resource `batchFree` and
 `readTx.mu`'s `rtRes` are about the transactions that commit begins). So:
 - the `Mutex` is locked and unlocked while owned
-  (`wp_Mutex_Lock_own`, `wp_Mutex_Unlock_own`, from `Proof/sync/MutexOwned`), and its invariant allocated afterwards
+  (`wp_Mutex_Lock_own`, `wp_Mutex_Unlock_own`, from Perennial's `Proof/sync/MutexOwned`), and its invariant allocated afterwards
   (`sync.init_Mutex`);
 - `readTx.mu` is initialized at the protocol level (`rwmutex.init_RWMutex`), locked and unlocked
   through the protocol's own specs, and its guard (`isRWMutexGuard`, with `rtRes`) built
@@ -21,7 +21,7 @@ public import Perennial.Golang.Theory.Map
 public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.GhostMap
 public import Perennial.IrisLib.BI
-public import Proof.sync.MutexOwned
+public import Perennial.Proof.sync.MutexOwned
 
 @[expose] public section
 
@@ -46,15 +46,15 @@ variable [sync_sem : sync.Assumptions]
 theorem wp_Mutex_Lock_own (m : Loc) :
     {{ (m ↦ (zero_val sync.Mutex) : IProp GF) }}
       (App (Val (m @!! go.GoType.PointerType sync.Mutex.ty @!! go!"Lock")) (Val #()))
-    {{ RET #(); m ↦ mutexLocked }} :=
-  wp_Mutex_Lock_owned m
+    {{ RET #(); m ↦ sync.lockedMutex }} :=
+  sync.wp_Mutex_Lock_owned m
 
 /-- `m.Unlock()` on a `Mutex` owned whole and locked: it is free. -/
 theorem wp_Mutex_Unlock_own (m : Loc) :
-    {{ (m ↦ mutexLocked : IProp GF) }}
+    {{ (m ↦ sync.lockedMutex : IProp GF) }}
       (App (Val (m @!! go.GoType.PointerType sync.Mutex.ty @!! go!"Unlock")) (Val #()))
     {{ RET #(); m ↦ (zero_val sync.Mutex) }} :=
-  wp_Mutex_Unlock_owned m
+  sync.wp_Mutex_Unlock_owned m
 
 /-- A `RWMutex` initialized at the protocol level (`rwmutex.init_RWMutex`, its state back at
 unlocked) made a guard over `P` (fractional), its reader slots handed out: the second half of

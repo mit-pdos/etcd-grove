@@ -138,7 +138,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

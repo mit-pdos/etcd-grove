@@ -24,7 +24,7 @@ public import Spec.math.rand.Float64
 public import Spec.time.Duration__Seconds_ptr
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsTooManyRequests
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsInternalError
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

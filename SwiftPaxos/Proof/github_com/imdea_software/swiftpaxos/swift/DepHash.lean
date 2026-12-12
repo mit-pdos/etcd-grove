@@ -13,7 +13,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunSpe
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.HandleSync
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.HashLogSpecs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.KeyDefs
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.SliceNN
+public import Perennial.Golang.Theory.Slice
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.DepHashDefs
 
 @[expose] public section
@@ -184,7 +184,7 @@ theorem swift.Replica.getDepAndHashes.wp_proof [SwiftNetPkgState netDistGF] [SwC
     try wp_auto
     wp_apply wp_conf $$ [$Hlki] as %csl ⟨Hlki, #Hcsl⟩
     try wp_auto
-    wp_apply (swift.wp_slice_append_nn (dq := DFrac.discard)) $$ [$Hd0 $Hd0c $Hcsl]
+    wp_apply (wp_slice_append_dfrac_nn (dq := DFrac.discard)) $$ [$Hd0 $Hd0c $Hcsl]
       as %nsl ⟨Hnsl, Hnslc, -, %Hnsl⟩
     · ipureintro; exact DFrac.valid_own_one
     try wp_auto
@@ -195,7 +195,7 @@ theorem swift.Replica.getDepAndHashes.wp_proof [SwiftNetPkgState netDistGF] [SwC
     · iExactEq Hnsl
       rw [← swift.lkOf_conflict (s ++ hd) c hpg]
       simp
-    ipureintro; exact Hnsl Hd0p
+    ipureintro; exact Hnsl (fun h => Hd0p (by rw [h]; rfl))
   · -- a fresh `lightKeyInfo`
     have hnone : kM !! c.key = none := by simpa using Hif
     have h0 := Hkcov c.key hnone

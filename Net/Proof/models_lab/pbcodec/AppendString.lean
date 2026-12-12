@@ -40,8 +40,8 @@ theorem AppendString.wp_proof (wp_AppendVarint : AppendVarint.spec (GF := GF) (h
   wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b1 ⟨Hb1, Hcap1, Hk1⟩
   (try wp_auto)
   wp_apply wp_string_to_bytes as %sl ⟨Hsl, -⟩
-  wp_apply EtcdGrove.wp_slice_append_keep $$ [$Hb1 $Hcap1 $Hsl] as %b' ⟨Hb', Hcap', Hv, Hk2⟩
-  ihave Hk := EtcdGrove.sliceKeep_trans b b1 b' Hwf.1 $$ [$Hk1 $Hk2]
+  wp_apply wp_slice_append_keep $$ [$Hb1 $Hcap1 $Hsl] as %b' ⟨Hb', Hcap', Hv, Hk2⟩
+  ihave Hk := sliceKeep_trans b b1 b' Hwf.1 $$ [$Hk1 $Hk2]
   (try wp_auto)
   iapply HΦ
   have hl : uint.nat (W64 (s.length : Int)) = s.length := by word

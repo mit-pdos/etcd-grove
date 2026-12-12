@@ -1,6 +1,6 @@
 /-
 **The index during the rebuild** (the restore plan, R3's design point): a tree index no one
-else can reach, its `RWMutex` private memory (`PlainRWMutex.lean`), its tree and key indexes
+else can reach, its `RWMutex` private memory (Perennial's `Proof/sync/RWMutexOwned.lean`), its tree and key indexes
 owned (`ownTree` at `1`). `restoreIntoIndex`'s goroutine owns it while it rebuilds the index and
 calls `put`/`tombstone` on cached key indexes outside the tree's lock; `store.restore` turns it
 into a lock-protected `isTreeIndex` (`init_RWMutex`) once the goroutine is done. Lean-first.
@@ -8,7 +8,7 @@ into a lock-protected `isTreeIndex` (`init_RWMutex`) once the goroutine is done.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndex
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.PlainRWMutex
+public import Perennial.Proof.sync.RWMutexOwned
 
 @[expose] public section
 
@@ -46,7 +46,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 `isTreeIndex`), its `RWMutex` unlocked private memory, the tree and its key indexes owned. -/
 def ownIdxPriv (ti : Loc) (L : List IdxEntry) : IProp GF :=
   iprop(∃ (t lg : Loc), ti.[treeIndex, go!"tree"] ↦□ t ∗ ti.[treeIndex, go!"lg"] ↦□ lg ∗
-    zapLoggerOk lg ∗ idxMuAddr ti ↦ rwZero ∗ ownTree t L 1)
+    zapLoggerOk lg ∗ idxMuAddr ti ↦ sync.rwMutexZero ∗ ownTree t L 1)
 
 /-- **The index lock's ghost part, before the lock exists** (`newTreeIndex` makes it; the rebuild
 advances it and puts it in the lock it makes): the events' count's authority at `n`, the

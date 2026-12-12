@@ -16,7 +16,7 @@ public import Spec.go_uber_org.zap.Duration
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Time__Add
 public import Proof.go_etcd_io.etcd.server.v3.lease.QueueLemmas
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

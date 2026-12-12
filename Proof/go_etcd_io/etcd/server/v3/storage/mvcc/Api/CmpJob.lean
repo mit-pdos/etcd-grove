@@ -215,7 +215,7 @@ theorem job_gap {m m' : Bucket} {X0 X : backend.VData} {bs khi : GoString} {n : 
         ((bucketRange m' bs khi)[i - 1]'(by omega)).2).1
         (List.getElem_mem (show i - 1 < (bucketRange m' bs khi).length by omega))
       rw [hk0] at hm0
-      exact goStringLe_trans hm0.2.1 (Or.inr (rb_lt ⟨hr0.1, hr0.2.1⟩ ⟨h0, h1⟩ hlt0 t0 t'))
+      exact go.goStringLe_trans hm0.2.1 (Or.inr (rb_lt ⟨hr0.1, hr0.2.1⟩ ⟨h0, h1⟩ hlt0 t0 t'))
   have hmem : (revBytes r' t', v') ∈ bucketRange m' bs khi :=
     (hRe.2 _ _).2 ⟨hv', hbs, go.goStringLt_trans hkk hmemi.2.2⟩
   obtain ⟨j, hj, hjk⟩ := range_before hRe.1 hiR hmem (by rw [hk]; exact hkk)

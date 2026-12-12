@@ -15,7 +15,7 @@ prefix exact. The message is given back. Lean-first.
 module
 
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbConfChangeV2Enc
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 
