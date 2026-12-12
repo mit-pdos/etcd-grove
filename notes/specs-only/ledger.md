@@ -40278,3 +40278,34 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `γv`, `bv`: the reads lend it as `rcVerTok (some (γv, bv))` and get it back unchanged). Weaker pre for nobody (the
   caller holds the named share), stronger post. No axiom; internal to `bootstrap`.
 - **Decision:** forced by (a′) (coordinator OK 2026-12-12).
+
+## 2026-12-12 — the cluster's apply contract and the version-share loans at the lock's own `U` (forced by (a′), entry `016d269a6b`; branch `k0/2026-12-12`)
+- **Specs/definitions:** `clusterApplyOk`, `clusterApplyRest` (`SnapRO.lean`; both proved, `ClusterLaws.lean`);
+  `bootOkKP`'s `HclBe` (crash skel, `Specs/NewServerFreshBuilt.lean`); the crash skel's `bootstrap.specFresh` post
+  (`Specs/BootFreshRows.lean`); `EtcdServer.applyConfChange.spec`'s `E.RO` premise; `srvEnvOk`.
+- **Defect:** under (a′) the servers' `E.RO` holds `srvObjsOn … U` (`clusterBeOnU`, the lock at `U`). A lens that lends
+  `clusterBeOn c be` (`∃ U`) cannot be closed back into `clusterBeOnU c be U`: Perennial has no agreement of two
+  `isMutex` at one address, so the `U` (and the version slot's ghost name) handed back may be another's. So
+  `clusterApplyOk`'s lenses (`roLens … clusterBeOn`, `rwLens … clusterBeOn`) are unprovable of the new `E.RO`, and
+  `bootOkKP`/`specFresh` lose the `U` `Recover` needs (the same row as `bootOk`'s, which (a′) already changes).
+- **Change (before → after):**
+  - `clusterApplyOk c`/`clusterApplyRest c`: `∀ … (RO) (RW) (U : w64 → Option (List GoString)),` and both lenses at
+    `clusterBeOnU c d.be U` (was `clusterBeOn c d.be`). True: the rows (`SetVersion`, `UpdateAttributes`,
+    `SetDowngradeInfo`) take the version share at the lock's own `γcv` and give it back there (`SetVersion`'s spec returns
+    `rcVerAppAt c γcv true`), the persistent `isRaftClusterV c γcv U` kept by the caller; proved as before.
+  - `bootOkKP`'s `HclBe`: `clusterBeOn bc.cl' d.be` → `clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot))`,
+    as `bootOk`'s/`bootOkR`'s in (a′). `bootstrap.specFresh`'s post `clusterBeOn bc.cl' be` → `clusterBeOnU bc.cl' be
+    (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken'))` (`Finalize`'s lock, `bootClusterDone`'s row; the
+    seam rewrites by `memBoot γ.boot = bootGo.memMap …`). Posts: stronger, true (Finalize's own lock).
+  - `EtcdServer.applyConfChange.spec`: `∀ … (cid) {U},` its premise `E.RO = srvRestOwnH … (srvObjsOn al st lp cl d.be U)`
+    (any `U`: the proof passes the cluster's share through untouched).
+  - `srvEnvOk`: its `H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot))` (the servers' `E.RO` at the
+    boot members' URLs, as (a′) builds it); `srvSnapRO`/`srvSnapROL`/`srvSnapApplied{,G,Crash}` and `specSnapM`'s `hRO`
+    the same, at `memUrls (memBoot γr.raft.raft.boot)`; the snapshot walk's posts' `clusterBeOn cl d'.be` likewise.
+  - Internal lemmas (no ledger needed, listed for review): `roVerApp` … `srvBuiltRestartRL_verApp` lend `∃ γcv bv,
+    rcVerAppAt cl γcv bv ∗ (∀ b', rcVerAppAt cl γcv b' -∗ …)` (was `rcVerApp cl ∗ (rcVerApp cl -∗ …)`), `start`
+    adjusted; `bootRestartG.okRK` takes `hUb` as `bootRestart.okR` does.
+- **Reach / polarity:** `clusterApplyOk` is in no trusted row (proved, `clusterApplyOk_of`); in theorem A it reaches
+  only through `ImgR.Hyps`' `newServer`/`start` rows' `E.RO` (as in (a′)) and the skel's `specFresh` (post stronger).
+  No axiom row expected.
+- **Decision:** forced by (a′); for the coordinator/E with the (a′) review.
