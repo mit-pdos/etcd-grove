@@ -76,6 +76,43 @@ theorem appliedPrefixLb_of_read (γr : ReadNames) (Pm : List EntryModel) (i : w6
     iframe HPm
     iexists ci; iframe Hci; ipureintro; omega
 
+/-- (#90 R (1)) **The committed index is at least `0`**: a caller of `leaseFreshRead` with no bound of its own. -/
+theorem committedAtLeast_zero (γr : ReadNames) : ⊢ |==> committedAtLeast (GF := GF) γr (W64 0) := by
+  imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
+  imodintro
+  iapply committedAtLeast_of_lb γr (W64 0)
+  rw [show uint.nat (W64 0) = 0 from rfl]
+  iexact H0
+
+/-- (#90 R (1)) **Two committed bounds give one at least both**: the larger. -/
+theorem committedAtLeast_max (γr : ReadNames) (a b : w64) :
+    ⊢ committedAtLeast (GF := GF) γr a -∗ committedAtLeast γr b -∗
+      ∃ m : w64, ⌜uint.Z a ≤ uint.Z m ∧ uint.Z b ≤ uint.Z m⌝ ∗ committedAtLeast γr m := by
+  iintro #Ha #Hb
+  by_cases h : uint.Z a ≤ uint.Z b
+  · iexists b; iframe Hb; ipureintro; omega
+  · iexists a; iframe Ha; ipureintro; omega
+
+/-- (#90 R (1)) A read that succeeded at `m` succeeded at every smaller index. -/
+theorem readIndexOk_le (γr : ReadNames) (c m : w64) (h : uint.Z c ≤ uint.Z m) :
+    readIndexOk (GF := GF) γr m ⊢ readIndexOk γr c := by
+  iintro Hr
+  iunfold readIndexOk at Hr
+  icases Hr with ⟨%ci, %hci, #Hci⟩
+  iunfold readIndexOk
+  iexists ci; iframe Hci; ipureintro; omega
+
+/-- (#90 R (1)) A read that succeeded at `c` made the applied index reach `c`. -/
+theorem readIndexOk_applied (γr : ReadNames) (c : w64) :
+    readIndexOk (GF := GF) γr c ⊢ appliedAtLeast γr c := by
+  iintro Hr
+  iunfold readIndexOk at Hr
+  icases Hr with ⟨%ci, %hci, #Hci⟩
+  iunfold appliedAtLeast at Hci
+  iunfold appliedAtLeast
+  ihave #Hk := monoNatLbOwn_le (GF := GF) (γ := γr.applied) (n := uint.nat ci) (uint.nat c) (by word) $$ Hci
+  iexact Hk
+
 /-- Every listed prefix of `Pm` is applied, from `appliedPrefixLb_of_read`'s post. -/
 theorem appliedPrefixLb_all (γr : ReadNames) (Ps : List (List EntryModel)) (Pm : List EntryModel)
     (h : ∀ P ∈ Ps, P <+: Pm) :

@@ -80,8 +80,8 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hNow : time.Now.atomicSpec (GF := GF) (hG := hG)) :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) := by
-  intro s E γr et tm au
-  wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
+  intro s E γr et tm au c0
+  wp_start as ⟨#Hr, #Het, #Htm, Hrrd, #Hc0⟩
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%v, #Hw⟩
@@ -132,7 +132,9 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
       intro e; subst e; simp at h0
     exact ⟨Hwin hne hw, h0, h62.1⟩
   -- (#90 S7b, pg38) the registration at `τ'`, before the read: the committed index `ci` to read at
-  imod (leaseFreshRead_register γr τ') $$ Hkv Hτ with ⟨%ci, #Hci, Hreg⟩
+  imod (leaseFreshRead_register γr τ') $$ Hkv Hτ with ⟨%ci0, #Hci0, Hreg⟩
+  -- (#90 R (1)) the read at the larger of the registration's index and the caller's bound
+  ihave ⟨%ci, ⟨%hci0, %hc0⟩, #Hci⟩ := committedAtLeast_max γr ci0 c0 $$ Hci0 Hc0
   (try wp_auto)
   wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) et tm as %tmo -
   · iframe #
@@ -167,15 +169,29 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   isplitr
   · iright
     iexact Herr
+  -- (#90 R (1)) the read's success, kept for both arms
+  ihave #Hri : iprop(□ (⌜rerr = GoInterface.nil⌝ -∗ readIndexOk γr ci)) $$ [Hok]
+  · by_cases hn : rerr = GoInterface.nil
+    · ihave ⟨#Hri, -⟩ := Hok $$ %hn
+      iintro !> %_
+      iexact Hri
+    · iintro !> %h
+      exact absurd h hn
+  isplitl [Hreg]
   -- (#90 S7b, pg38) the registration, its claims' prefixes applied on a nil error
-  iintro %hrev
-  ihave ⟨%i, %S, #Hidx, Hrd⟩ := Hreg $$ %hrev
-  iexists (τ' : Rat), i, S
-  iframe Hidx Hanc
-  iintro %hnil
-  ihave ⟨#Hri, -⟩ := Hok $$ %hnil
-  iapply Hrd
-  iexact Hri
+  · iintro %hrev
+    ihave ⟨%i, %S, #Hidx, Hrd⟩ := Hreg $$ %hrev
+    iexists (τ' : Rat), i, S
+    iframe Hidx Hanc
+    iintro %hnil
+    iapply Hrd
+    iapply readIndexOk_le γr ci0 ci hci0
+    iapply Hri $$ %hnil
+  -- (#90 R (1)) the caller's bound applied on a nil error
+  · iintro %hnil
+    iapply readIndexOk_applied γr c0
+    iapply readIndexOk_le γr c0 ci hc0
+    iapply Hri $$ %hnil
 
 end proof
 

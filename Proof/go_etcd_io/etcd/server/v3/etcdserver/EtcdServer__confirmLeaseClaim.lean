@@ -52,7 +52,8 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
   iunfold srvReadFieldsAtM at HvA
   icases HvA with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hainv, -⟩
   wp_auto
-  wp_apply hFR s E γr et tm _ $$ [Hrrd] as %c %err ⟨Hrrd, -, Hreg⟩
+  imod (committedAtLeast_zero γr) with #Hz0
+  wp_apply hFR s E γr et tm _ (W64 0) $$ [Hrrd] as %c %err ⟨Hrrd, -, Hreg, -⟩
   · iframe #; iframe Hrrd
   (try wp_auto)
   cases err with

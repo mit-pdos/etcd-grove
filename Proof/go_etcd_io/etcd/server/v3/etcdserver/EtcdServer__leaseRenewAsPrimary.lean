@@ -222,7 +222,8 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   | true =>
     (try wp_auto)
     -- `if _, rerr := s.leaseFreshRead(); rerr != nil { return -1, lease.ErrNotPrimary }`
-    wp_apply (hF s E γr et tm _) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
+    imod (committedAtLeast_zero γr) with #Hz0
+    wp_apply (hF s E γr et tm _ (W64 0)) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
     · iframe #; iframe Hrrd
     rcases ferr with fei | _
     · (try wp_auto)

@@ -430,7 +430,8 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
   · -- `if le == nil`: a fresh read, then the lookup again
     subst Hnull
     (try wp_auto)
-    wp_apply (hF s E γr et tm _) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
+    imod (committedAtLeast_zero γr) with #Hz0
+    wp_apply (hF s E γr et tm _ (W64 0)) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
     · iframe #; iframe Hrrd
     rcases ferr with fei | _
     · ttl_ret_lc

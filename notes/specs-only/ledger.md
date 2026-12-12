@@ -39895,3 +39895,31 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - **Trust base:** full VM build green; `tcb-report.py --check` and the `lease-timing` collection `--check` give
     Session 7's rows, row for row (no row new or gone); the 14 axioms already `CHANGED` (the axioms that reach
     `gsInvK`, Session 4's walk (b)) have new current fingerprints, since `gsInvK` gained its conjunct.
+- **Session 10 (2026-12-12): R (1), `leaseFreshRead`'s `c`, as approved.** `EtcdServer.leaseFreshRead.spec` gains the
+  binder `c : w64` (after `au`), the pre `committedAtLeast γr c`, and the last conjunct of its post
+  `(⌜err = GoInterface.nil⌝ -∗ appliedAtLeast γr c)` ("applied ≥ c" on the nil arm). The proof reads at the larger of
+  `c` and the registration's index (`committedAtLeast_max`, `readIndexOk_le`, `readIndexOk_applied`,
+  `AppliedPrefix.lean`); its three callers (`leaseRenewAsPrimary`, `leaseTimeToLiveAsPrimary`, `confirmLeaseClaim`)
+  pass `c := 0` (`committedAtLeast_zero`) until R (4) gives `leaseRenewAsPrimary` the keep-alive's grant-commit
+  witness.
+  - **Finding (for E): R (2)'s tie does not exist yet, and needs a new invariant (not edited).** R (2) says
+    `lessor.Renew`'s not-found arm "ties the lessor's map to the applied prefix"; the route (Session 4) assumed such a
+    tie. There is none: the lessor's history (`lease.lessorAt γl i σ`, a monotone list of `LSnap`s indexed by the
+    lessor's own steps) is tied to the server only through (a) the lessor-window tie `srvApi.winTieInv`, whose anchors
+    `(n, j, L)` give `σ_j.2.1 = itemsOfLog L` for the store's mvcc log `L` (the items, not the lease map `σ.1`, and an
+    mvcc log, not the raft prefix `kvLeases` is over), and (b) `leaseLiveFrom`/`leaseGrantedAt` (a granted lease is in
+    the history from some index on: presence, never absence). Absence at the applied prefix needs the converse
+    direction, which no invariant states. **Proposed (LT, the lease-map tie), for E:** an invariant of its own
+    namespace (as `winTieN`), held with the apply thread, recording anchors `(j, a, P)`: the lessor's snapshot `j` has
+    `dom σ_j.1 = (kvLeases γr.kv P).ids` for the applied prefix `P` through index `a` (`appliedPrefixLb γr P`,
+    `ai0 + P.length = a`), anchors growing in `j`, `a` and `P`; the apply thread adds one after each entry it applies
+    whose lease effect it made (`Grant`, `Revoke`, `Recover` at a snapshot; the other entries keep `σ.1`'s domain:
+    the lessor removes a lease only in `Revoke`, which only the applied `LeaseRevoke` reaches, Session 3's pin check),
+    before `setAppliedIndex` publishes `a`. `lessor.Renew.spec`'s not-found arm then gives `∃ j σ, lessorAt γl j σ ∗
+    ⌜σ.1.lookup id = none⌝` at a `j` at least a lessor lower bound the caller passes (as `epochLb`'s `c`), and the
+    server law (applied ≥ `c` ⇒ a lessor bound `j₀` whose later snapshots are anchored at prefixes through ≥ `c`)
+    places `id` outside `kvLeases` of an applied prefix containing the grant: `revokedK` by the admission. Reach: if
+    `LT` is part of `isServerReadM`/`srvLessorRd` (the natural home), it is reached by the axioms that reach those
+    (Session 4's walk (a)/(b): pre side only, inside the server's facts); a walk is due with the build. Cost: the
+    apply thread's lease ops (`applyEntryNormal`'s `LeaseGrant`/`LeaseRevoke` arms, `applySnapshot`'s `Recover`) and
+    `NewServer`'s allocation; several sessions. R (3)-(5) wait on it; R (1) is done (above).

@@ -43,17 +43,21 @@ real time `τc` reached, with the claims `S` recorded then (`monoListIdxOwn γr.
 each listed claim is that of a committed prefix the read made applied (`appliedPrefixLb`). (#90 S8a, pg46;
 coordinator-E #84 7604177046) With the reading's anchor: `t` is a reading of this boot at `τc` (`lease.xAnchorAt`). (#90 pg42, coordinator-E #84 7602833783, ruling 2) Each
 prefix `P` with a lower bound `Pr` of the requested log, tied by `srvEqv`: the requested log has no filler or empty
-entry, the committed one has every leader's, so no one list is both in general. -/
+entry, the committed one has every leader's, so no one list is both in general. (#90 R (1), coordinator-E #84
+7641444073) Given a committed bound `c` of the caller (`committedAtLeast`), on a nil error the applied index has
+reached `c` (`appliedAtLeast`): the read's index is requested after the call, so it is at least `c`. -/
 abbrev EtcdServer.leaseFreshRead.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (au : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
+  ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (au : Bool) (c : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr ∗
+      committedAtLeast γr c }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseFreshRead")) (Val #()))
   {{ (t : _root_.Perennial.time.Time) (err : GoInterface), RET (PairV #t #err);
       srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) ∗
       (⌜γr.kv.lm = .revocable⌝ -∗ ∃ (τc : Rat) (i : Nat) (S : List w64),
         monoListIdxOwn γr.kv.lt.rg i ((τc, S) : Rat × List w64) ∗ lease.xAnchorAt t τc ∗
         (⌜err = GoInterface.nil⌝ -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel,
-          monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) }}
+          monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) ∗
+      (⌜err = GoInterface.nil⌝ -∗ appliedAtLeast γr c) }}
 
 end spec
 
