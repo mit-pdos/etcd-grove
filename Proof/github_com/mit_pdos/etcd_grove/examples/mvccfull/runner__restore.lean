@@ -486,9 +486,9 @@ theorem runner.restore.wp_proof
     iunfold bkCensus at Hocen
     imod Hocen $$ Hoor Hooh Hrest0 with Hone
     icases backend.isBackend_S v1.bk.γB v1.bk.P (mvccW v1.bk.gx) iprop(True) v1.bk.be $$ Hoisb with ⟨%Pkh, %Sv, %HkC, #HobS⟩
-    ihave #Horeq : backend.commitReq v1.bk.γB v1.bk.P iprop(True) Pkh Sv v1.bk.be iprop(True) iprop(True) $$ []
+    ihave #Horeq : backend.commitReq v1.bk.γB v1.bk.P iprop(True) Pkh Sv v1.bk.be iprop(True) iprop(True) (fun _ => iprop(True)) HkC $$ []
     · iapply backend.commitReq_true
-    wp_apply (wp_bClose v1.bk.γB v1.bk.P (mvccW v1.bk.gx) iprop(True) Pkh Sv (fun _ => iprop(True)) v1.bk.be iprop(True)
+    wp_apply (wp_bClose v1.bk.γB v1.bk.P (mvccW v1.bk.gx) iprop(True) Pkh Sv (fun _ => iprop(True)) HkC v1.bk.be iprop(True)
         iprop(True)) $$ [Hone] as %oerr ⟨-, %Do, -, Hocl⟩
     · iframe #; iframe
     icases Hocl with (⟨%Herr, -⟩ | %Hbad)

@@ -70,7 +70,7 @@ theorem restGrantT_bk_congr (id t : w64) (r1 r2 : apply.RestM) (h : r1.bk = r2.b
   simp only [h]
 
 /-- The leased rest image's buckets are a function of the buckets. -/
-theorem restLeasesWith_bk_congr (f : w64 → w64) (ids : List w64) (r1 r2 : apply.RestM) (h : r1.bk = r2.bk) :
+theorem restLeasesWith_bk_congrIL (f : w64 → w64) (ids : List w64) (r1 r2 : apply.RestM) (h : r1.bk = r2.bk) :
     (apply.restLeasesWith f ids r1).bk = (apply.restLeasesWith f ids r2).bk := by
   unfold apply.restLeasesWith
   induction ids generalizing r1 r2 with
@@ -98,7 +98,7 @@ theorem restImgI_congr {γr : ReadNames} {k0 : Nat} {A B : List EntryModel} {v :
   unfold restImgI bkRestAtNALk at *
   obtain ⟨⟨f, hf, hD⟩, ha⟩ := hA
   refine ⟨⟨f, h1 ▸ hf, fun n hn hna => ?_⟩, h3 ▸ ha⟩
-  rw [hD n hn hna, ← h1, restLeasesWith_bk_congr f _ _ _ h2]
+  rw [hD n hn hna, ← h1, restLeasesWith_bk_congrIL f _ _ _ h2]
 
 /-- **`restImg` moves along `ilModel`**, given that at stored index `0` nothing moves the empty prefix (`hgap`, what
 `ilRows_gap` gives: the boot window's arm stays at the empty prefix). -/
