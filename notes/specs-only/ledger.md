@@ -39813,3 +39813,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
   - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
 - **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
+
+## 2026-12-11 — D10 (A): the data store's crash law consumes its share of the file-system crash (branch `kveq-data/2026-12-11`; coordinator, #92, same fix as raftcrash's R1)
+
+- **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean:95`), and with it `member_crash`'s composition and `runCrash`'s
+  running path (`skel/FacadeImage.lean`); the edit to those texts is raftcrash's (it owns `skel/MemberCrash.lean` on
+  `raftcrash-real`), this branch proves the law against the new text.
+- **Old:** `∀ d C A, MOk C (αd d) A → ⊢ DS -∗ dataAbsU γd ½ d -∗ tokD -∗ crashed ={⊤}=∗ ∃ dcur d' C', Clb C' ∗
+  ⌜C <+: C' ∧ MOk C' (αd dcur) A ∧ dataAbsCrash (αd dcur) (αd d')⌝ ∗ RestD d'` (`RestD` at the crashed generation `L`;
+  the file system's crash later, in `restTransferD : RestD L0 d -∗ CrD … ={⊤}=∗ RestD L' d`, at a fixed `d`).
+- **Defect:** the crash outcome `d'` is decided by the file-system crash, which comes after the law. An open backend's
+  survivor (bbolt's crash record `(Dl, Dn)`: `backend.dbCrash` takes it with `crashRest` and returns the data left,
+  `tx.go:615-624`; as `memberBackend_law_KeepB`, `BackendKeep.lean:548ff`), a rename of a received image in flight
+  (`backend.go:70-77`: the old file or the image under `db`) and a received image linked but not yet synced
+  (`snap/db.go:60-80`: the name may not survive) are all fixed only by the crash of the file system, so no `d'` with
+  `dataAbsCrash (αd dcur) (αd d')` can be named before it, and `restTransferD` keeps `d`. (The prototype's
+  `dataAbsCrashP` weakened the open arm for this reason.) Our statement-shape gap, not an etcd bug.
+- **New:** the law takes the data's share of the crash, generic in the skeleton (`CD`: the skeleton names no `Fs`
+  shape, as R1's), and the id issuer's crash start, and returns `RestD` at the new generation:
+  `∀ d C A, MOk C (αd d) A → ⊢ DS -∗ dataAbsU γd ½ d -∗ tokD -∗ crashed -∗ CD -∗ idIssueCrashStart … ={⊤}=∗
+  ∃ dcur d' C', Clb C' ∗ ⌜C <+: C' ∧ MOk C' (αd dcur) A ∧ dataAbsCrash (αd dcur) (αd d')⌝ ∗ RestD L' d'`;
+  `member_crash` threads `CD` to it; `runCrash` drops `restTransferD` on the running path (it stays for `restCrash`,
+  a crash at rest, `d.pend = none ∧ d.ren = none`, and raftcrash's boot-only transfer). At the real parts
+  `CD := CrD L L' Q V'` (`∃ Rd, WalU.dataIn (atCtx L) (atCtx L') Q Rd dd V'`).
+- **Decision:** approved by the coordinator (#92, 2026-12-11, option (A)); the statement edit is raftcrash's.
