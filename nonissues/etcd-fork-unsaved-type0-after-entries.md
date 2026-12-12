@@ -1,8 +1,8 @@
 ---
 upstream: none
 checked: 2026-12-11
-links: [nonissues/etcd-fork-unsaved-crc-after-entries.md]
-blocks-proof: yes
+links: [nonissues/etcd-fork-unsaved-crc-after-entries.md, nonissues/etcd-wal-torn-type-byte-unbootable.md, nonissues/etcd-wal-torn-tail-mid-sector.md]
+blocks-proof: no
 ---
 # wal (fork): Unsaved reports a torn first Save whose next record's Type byte is zero as saved
 
@@ -42,10 +42,14 @@ Such a record arises only from the per-byte crash model (configuration C), with 
 
 ## Proof
 
-yes. `wal.Unsaved.spec` allows this answer (U1's `walTornI` arm). That puts the restart path on a WAL with no `Save`
-(`walFilesK … [] …` plus torn bytes) and on `ReadAll`'s `Fatal`. `etcd_robust` (no top-level `Fatal`) cannot be
-proved over it. The torn arm of the m1 store (raftcrash (a'), 2026-12-11) needs `Unsaved` to answer `(true, nil)`,
-or an error, on such a WAL.
+no. The `Fatal` is zap's `Fatal`, which is `AngelicExit` (`notes/robustness.md`, "An exit is a safe run"), and
+`Robust` allows it. The proof already carries this case as an allowed failure: case (D) of `memberAreasLeft`
+(`walAreaTornA`), `bootFirstG.haveWAL_hard` (`robust/BootFirstHardPath.lean`, `robust/BootFirstHard.lean`), where
+`Unsaved`'s pin mints `walDecStopI`, or the torn `walTornI`, and the `haveWAL` path ends in `Fatal` or a returned
+error. (Corrected 2026-12-11: this section first said it blocks `etcd_robust`.) It is a liveness gap: the member
+never restarts without an operator. It is the fork-side form of WT-1 (`etcd-wal-torn-type-byte-unbootable.md`),
+whose notes proposed this `Unsaved` change, untested. This file's tests are that test. The sub-sector cuts the sweep
+finds (`proto`/CRC errors) are `etcd-wal-torn-tail-mid-sector.md`'s first-`Save` case (`TestTornFirstSaveMidSector`).
 
 ## Notes
 
