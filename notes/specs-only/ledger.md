@@ -38045,6 +38045,13 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `lessorNx γl nx` for `¬ leasesNoExpiry`. No server module now proves or uses `leasesNoExpiry` for the lessor's bit
     (`bootCfg`'s text unchanged; no `bootCfg_nx` was needed).
   - `leaseTimeToLiveAsPrimary`: `Remaining` at `nx = false`.
+- **Rows (coordinator-E #84 7639837818).** The 14 CHANGED rows are premise side, approved. The one post-side
+  row, `LessorTimeNames` gaining `nx : Bool`, reaching the posts of `EtcdServer.leaseTimeToLive` (`lessorLb`) and
+  the five `authd.*On_dist` (`leaseReqIs`), is neutral: the record sits under the posts' `∃` behind the lessor's
+  pin and no post constrains `nx` (an old witness extends with any `nx`, a new one forgets it), as `WalNamesK`'s
+  `γu` (7636789102). Checked: `lessorNx`, `nxOf` reach 4 axioms each, pre only, no post
+  (`/shared/tmp/lease-nx-walk.md`; #84 7639855675).
+
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
