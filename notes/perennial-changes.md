@@ -5800,3 +5800,12 @@ directory `d/b` changes only the resolution of paths through `d/b`, which the ca
 (`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
 (trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
 directory's whole names claim. Not proposed yet; this item proceeds without it.
+
+## `crypto/sha1`: specs of `New` and `(*digest).Sum` (2026-12-12, chord phase 3)
+
+**Needed by** chord's `chordnet.VnodeId` (`sha1.New()`, two `Write`s through `hash.Hash`, `Sum(nil)`). Perennial
+proves `Sum`, `digest.Reset`, `digest.Write` and `digest.checkSum` but has no spec of `New` or of the digest's `Sum`
+method. Proved here, in the part `Chord/` (`Chord/{Spec,Proof}/crypto/sha1/{New,digest__Sum}.lean`, from
+Perennial's `Reset`, `checkSum` and `boring.Unreachable`); `Sum` only at `in = nil`. **The general fix**, to be
+proposed to Perennial separately: `New.spec` and `digest.Sum.spec` over any `in` (`in ↦* bs ∗ ownSliceCap`, result
+`bs ++ sha1 m`), in `Perennial/Spec/crypto/sha1/`; then drop the local copies (`notes/chord-chordnet-notes.md`).
