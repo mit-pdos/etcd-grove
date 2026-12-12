@@ -2,8 +2,8 @@
 
 package semantics
 
-// Measurement behind env_names_fit_at_first_start.go, on configuration C (env_config.go):
-// run-models-on-c.sh -run '^TestNamesFitAtFirstStart$'.
+// Measurement behind env_names_fit_at_first_start.go, for configuration C (env_config.go):
+// run-models-on-c.sh -run '^TestNamesFitAtFirstStart$' (not yet run on C: see the example).
 
 import (
 	"errors"

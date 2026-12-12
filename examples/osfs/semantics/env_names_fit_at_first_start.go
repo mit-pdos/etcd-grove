@@ -43,20 +43,22 @@ import (
 //     htree root and the checksum tail, not for names). So no name the
 //     program can read or name has more than 255 bytes, whoever wrote the
 //     image.
-//   - Measured on C (TestNamesFitAtFirstStart, in
+//   - Measured (TestNamesFitAtFirstStart, in
 //     env_names_fit_at_first_start_test.go): every system call that adds a
-//     name (open O_CREAT, openat, mkdir, mkdirat, mknod (a fifo), symlink,
-//     link, linkat, rename, renameat2 with RENAME_NOREPLACE) fails with
+//     name (open O_CREAT, openat, mkdir, mkdirat, mkfifo, symlink, link,
+//     linkat, rename, renameat2 with RENAME_NOREPLACE) fails with
 //     ENAMETOOLONG on a 256-byte name and succeeds on a 255-byte one, and
-//     getdents returns the 255-byte names whole. Run by
+//     getdents returns the 255-byte names whole. Passed on ext4
+//     (rw,noatime, Linux 7.3.5, go1.27.3) on 2026-12-12, which is NOT
+//     configuration C; still to be run on C with
 //     run-models-on-c.sh -run '^TestNamesFitAtFirstStart$'.
 //
-// Client: os.RemoveAll.specSubSNE (Proof/os/RemoveAllSubNE.lean), which
+// Client: os.RemoveAll.specSubSNE (Spec/os/RemoveAllNE.lean; not proved yet), which
 // wal.Create.specNE takes for the RemoveAll of a leftover dir.tmp (nested,
 // after a crash in an earlier Create or a Discard); bootstrapNewWAL panics on
 // Create's error (server/etcdserver/bootstrap.go:894-897).
 func NamesFitAtFirstStart(dir string) {
-	// Before the program starts, dir.tmp holds entries the program did not
+	// Before the program starts, x.tmp holds entries the program did not
 	// create (or a previous run did, before a crash).
 	err := os.RemoveAll(dir + "/x.tmp")
 	// Linux on C: every name under x.tmp has at most 255 bytes, so every
