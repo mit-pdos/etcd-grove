@@ -39,7 +39,7 @@ theorem schema.CreateMetaBucket.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.CreateMetaBucket.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo hm hRB
+  intro γ P W Pk Pr b t qo hm hRB
   wp_start as ⟨#HB, #Ht, Ho, Hwb⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -47,17 +47,17 @@ theorem schema.CreateMetaBucket.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #HM, -⟩, -⟩
   ihave #Hbm := mvcc.meta_isBucket hID hName hSafe mb $$ [$Hpkg $HM]
-  icases backend.isBackend_b γ P W Pk b $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -,
+  icases backend.isBackend_b γ P W Pk b Pr $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -,
     -, -, -, %HPw⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hLO γ P W Pk (fun _ => iprop(True)) b t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
+  wp_apply (hLO γ P W Pk Pr b t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
   ihave Hn : backend.rbPut (GF := GF) γ P mvcc.metaBI.name st.S $$ []
   · unfold backend.rbPut; rw [hRB]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-  wp_apply (hCB γ P W Pk (fun _ => iprop(True)) b t st mb mvcc.metaBI hm (by decide) (by decide) (by omega) false false
+  wp_apply (hCB γ P W Pk Pr b t st mb mvcc.metaBI hm (by decide) (by decide) (by omega) false false
       (_hkc := by decide)) $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hn] as ⟨Hl, -⟩
   (try wp_auto)
   -- the deferred `Unlock()`: nothing the readers see changed
@@ -68,9 +68,10 @@ theorem schema.CreateMetaBucket.wp_proof
       show sint.Z (st.pend + W64 1) = _; word
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin γ P _ hvs
-  wp_apply (backend.batchTxBuffered.Unlock.bare hUL γ P W Pk b t (st.create mvcc.metaBI) iprop(True)
-      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwb HW HPk]
-  · ileft; iframe HW HPk Hth; ipureintro; exact Hnw
+  -- (D11 (b) step (i)) `Meta` is not a tracked rest bucket: the rest view is the lock's, so `Pr` goes back as taken
+  wp_apply (backend.batchTxBuffered.Unlock.bareR hUL γ P W Pk Pr b t (st.create mvcc.metaBI) iprop(True)
+      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwb HW HPk HPr]
+  · ileft; rw [backend.rbData_create_other st mvcc.metaBI hRB]; iframe HW HPk HPr Hth; ipureintro; exact Hnw
   (try wp_auto)
   iapply HΦ
   iframe Ho
