@@ -116,6 +116,12 @@ def add_ext_binders(text, root, perennial, force=()):
     theorem that names a result taking it (Perennial's modules read from `$PERENNIAL_DIR` if set,
     else `perennial`). `force` is accepted for compatibility and ignored."""
     perennial = os.environ.get("PERENNIAL_DIR") or perennial
+    # Without Perennial's sources its results' binders cannot be read, and the text would silently
+    # lack them (a worktree with no `.lake/packages`: the server Link's `realClock.wp_After` lost
+    # its clock binders, 2026-12-12). Refuse instead.
+    if not perennial or not os.path.isdir(os.path.join(perennial, "Perennial")):
+        raise SystemExit(f"link_exts: no Perennial sources at {perennial!r}: set PERENNIAL_DIR to a "
+                         "checkout of the pinned Perennial (or run where `.lake/packages/perennial` exists)")
     for ext in PROPAGATED:
         need = imported_needing(text, root, perennial, ext)
         if not need:
