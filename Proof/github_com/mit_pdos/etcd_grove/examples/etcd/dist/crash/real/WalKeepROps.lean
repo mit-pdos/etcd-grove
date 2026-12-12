@@ -96,11 +96,12 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 /-- **The code's handle on the closed restart store** (I-W): the store's invariant and the area's persistent part,
 the area's per-call rows, the code's half of the pin at the WAL's incarnation `i`, closed, and (ledger 2026-12-12,
 piece 4 amendment 3) the client's half of the store's abstract state (`storeR_alloc`'s), which the open's
-`RecordSnapshotDrop` moves with the store's half. No crash law reads it. -/
+`RecordSnapshotDrop` moves with the store's half. No crash law reads it. And (piece 4 amendment 5) the store's record
+of its history at rest, `histAtR` (`storeR_alloc`'s), which the open's per-call store steps read. -/
 def walCodeRC (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (i : Nat) : IProp GF :=
   iprop(∃ a : WalA GF, storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗ walAreaFreshAK a ℓ.dir ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
-    ∃ w : WalAbs, walAbsU (GF := GF) γw (1 : Qp).half w)
+    (∃ w : WalAbs, walAbsU (GF := GF) γw (1 : Qp).half w) ∗ ∃ Hs0 : WalHist, □ histAtR γw Hs0)
 
 /-- The store's namespace is in the WAL's update mask. -/
 theorem walStoreRN_sub_walAuMask : (↑walStoreRN : CoPset) ⊆ WalFs.walAuMask := by
@@ -114,16 +115,16 @@ theorem walStoreRN_sub_walAuMask : (↑walStoreRN : CoPset) ⊆ WalFs.walAuMask 
 
 /-- **The closed files' view** (I-W): the durable state at the pinned incarnation, not blank, its snapshot records above
 index 0 (`walFilesFactsC`'s `SnapPos`), and the files back from the same view. -/
-theorem walRestRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
-    walRestRepAt a i w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+theorem walRestRepAt_view (a : WalA GF) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
+    walRestRepAt a i Hs0 w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
-        (WalFs.walDirIsI a.dir i (some d) -∗ walRestRepAt a i w))) := by
+        (WalFs.walDirIsI a.dir i (some d) -∗ walRestRepAt a i Hs0 w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
   · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
   · simp only [walRestRepAt]
-    iintro ⟨%σ, %id, %cid, %Hs, Hf, %hr⟩
+    iintro ⟨%σ, %id, %cid, Hf, %hr⟩
     iunfold walFilesK at Hf
     icases Hf with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
     iunfold WalFs.walDiskAtI at Hd
@@ -133,7 +134,7 @@ theorem walRestRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     · ipureintro
       exact ⟨walNzH_ne_of_saved hf.1.1 hr.2.2, by rw [hf.1.1]; exact hf.1.2.2.2.2.2.2.2.2⟩
     iintro Hd
-    iexists σ, id, cid, Hs
+    iexists σ, id, cid
     isplitl [Hd]
     · iunfold walFilesK
       iexists d
@@ -151,14 +152,14 @@ theorem walNz_restartHist_ne {Hs : WalHist} (h : walNz Hs ≠ []) : walNz (walRe
 
 /-- **The dropped files' view** (I-W; ledger piece 4 amendment 4): as the closed files' (`walRestRepAt_view`), at the
 restart history: present, not blank, its snapshot records above index 0. -/
-theorem walDropRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
-    walDropRepAt a i w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+theorem walDropRepAt_view (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
+    walDropRepAt a i Hs w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
-        (WalFs.walDirIsI a.dir i (some d) -∗ walDropRepAt a i w))) := by
+        (WalFs.walDirIsI a.dir i (some d) -∗ walDropRepAt a i Hs w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Hr
   iunfold walDropRepAt at Hr
-  icases Hr with ⟨%σ, %id, %cid, %Hs, %hw, Hf⟩
+  icases Hr with ⟨%σ, %id, %cid, %hw, Hf⟩
   iunfold walFilesK at Hf
   icases Hf with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
   iunfold WalFs.walDiskAtI at Hd
@@ -172,7 +173,7 @@ theorem walDropRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     rwa [hf.1.1] at h1
   iintro Hd
   iunfold walDropRepAt
-  iexists σ, id, cid, Hs
+  iexists σ, id, cid
   isplitr
   · ipureintro; exact hw
   iunfold walFilesK
@@ -184,15 +185,15 @@ theorem walDropRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
 /-- **A closed pin's view** (I-W): the store's representation at a pin whose tie is `none` is closed or dropped (the
 open arm sets the tie), and either serves the read: the durable state at the pinned incarnation, saved, and the
 representation back from the same view. -/
-theorem walRepRS_view (a : WalA GF) (i : Nat) (w : WalAbs) :
-    walRepRS a ((i, none) : PinR) w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+theorem walRepRS_view (a : WalA GF) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
+    walRepRS a ((i, none) : PinR) Hs0 w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
-        (WalFs.walDirIsI a.dir i (some d) -∗ walRepRS a ((i, none) : PinR) w))) := by
+        (WalFs.walDirIsI a.dir i (some d) -∗ walRepRS a ((i, none) : PinR) Hs0 w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Hrep
   iunfold walRepRS at Hrep
   icases Hrep with (⟨%hp, Hrep⟩ | ⟨%h, %Hs0, %m0, %hh, -, -⟩ | ⟨%hp, Hrep⟩)
-  · icases walRestRepAt_view a i w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
+  · icases walRestRepAt_view a i Hs0 w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
     iexists d
     iframe Hd
     isplitr
@@ -203,7 +204,7 @@ theorem walRepRS_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     · ipureintro; exact hp
     iapply Hback $$ Hd
   · iexfalso; ipureintro; simp at hh
-  · icases walDropRepAt_view a i w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
+  · icases walDropRepAt_view a i Hs0 w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
     iexists d
     iframe Hd
     isplitr
@@ -244,10 +245,10 @@ theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → 
     simp at he
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeCoreR at Hb
-  icases Hb with ⟨%w, %p, Hw, Hrep, Hct, Hs, #Hcert⟩
+  icases Hb with ⟨%w, %p, %Hs0, Hw, Hrep, #HhR, Hct, Hs, #Hcert⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
   subst he
-  icases walRepRS_view a i w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
+  icases walRepRS_view a i Hs0 w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hmc
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -260,8 +261,8 @@ theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → 
     imod Hclose $$ [Hw Hrep Hct Hs] with -
     · inext; ileft
       iunfold storeCoreR
-      iexists w, ((i, none) : PinR)
-      iframe Hw Hct Hs Hcert Hrep
+      iexists w, ((i, none) : PinR), Hs0
+      iframe Hw Hct Hs Hcert Hrep HhR
     imodintro
     iframe Hnc Hpin
   · iintro Hd
@@ -270,8 +271,8 @@ theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → 
     imod Hclose $$ [Hw Hrep Hct Hs] with -
     · inext; ileft
       iunfold storeCoreR
-      iexists w, ((i, none) : PinR)
-      iframe Hw Hct Hs Hcert Hrep
+      iexists w, ((i, none) : PinR), Hs0
+      iframe Hw Hct Hs Hcert Hrep HhR
     imodintro
     iframe Hnc
     iapply hP
@@ -329,7 +330,7 @@ theorem walKeepR_exist
   subst hdir
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc, Hhr⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
@@ -355,7 +356,7 @@ theorem walKeepR_exist
   · ipureintro; rfl
   iunfold walCodeRC
   iexists a
-  iframe Hsi Hak Hpin Hwc
+  iframe Hsi Hak Hpin Hwc Hhr
   iunfold walAreaFreshAK
   iframe Hpath Hres Hcp Htok Hao Hdd
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
@@ -376,7 +377,7 @@ theorem walKeepR_unsaved
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc, Hhr⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
@@ -404,7 +405,7 @@ theorem walKeepR_unsaved
   · ipureintro; rfl
   iunfold walCodeRC
   iexists a
-  iframe Hsi Hak Hpin Hwc
+  iframe Hsi Hak Hpin Hwc Hhr
   iunfold walAreaFreshAK
   iframe Hpath Hres Hcp Htok Hao Hdd
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
@@ -436,7 +437,7 @@ theorem walKeepR_dirW
   subst hdir
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc, Hhr⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   ihave #Hak' := Hak
   iunfold WalU.walAreaKeepU at Hak'
@@ -478,7 +479,7 @@ theorem walKeepR_dirW
   · ipureintro; rfl
   iunfold walCodeRC
   iexists a
-  iframe Hsi Hak Hpin Hwc
+  iframe Hsi Hak Hpin Hwc Hhr
   iunfold walAreaFreshAK
   iframe Hpath Hres Hcp Htok Hao Hdd
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
