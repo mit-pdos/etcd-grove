@@ -66,8 +66,8 @@ theorem storage_walOpen_keep [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.As
 theorem rnWalTokL_unkeep (γ : RNNames GF) (r : Loc) :
     token γ.wal.stop ∗ rnWalTokLK γ r ⊢ rnWalTokL γ r := by
   unfold rnWalTokL rnWalTokLK
-  iintro ⟨Hs, H1, H2⟩
-  iframe Hs H1 H2
+  iintro ⟨Hs, H1, #Hbc, H2⟩
+  iframe Hs H1 Hbc H2
 
 /-- `srvBuiltG_keep` backwards: the stop's token and the keep-mode built part give `srvBuiltG`. -/
 theorem srvBuiltGK_unkeep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)

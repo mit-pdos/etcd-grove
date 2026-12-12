@@ -196,7 +196,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
   iauintro
   unfold atomic_acc
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   all_goals first | exact fun _ h => h | skip
   icases Hi with (Hb | ⟨>Hs', >Ha', >Hok', >Htn'⟩)
@@ -345,7 +345,7 @@ theorem rnDurK_viewOk (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨%fl, Hv, Hok⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   icases Hi with (Hb | ⟨>Hs', >Ha', >Hok', >Htn'⟩)
   rotate_left
@@ -373,17 +373,39 @@ theorem rnDurK_viewOk (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
   ipureintro; exact ⟨σ, Hp.1⟩
 
 /-- (P5; v6 §2.2 step 2, item 7) **A read of the records, as the WAL contract's atomic update**
-(`walRelease_spec`'s): the history is the WAL's owner's (`walHistAccK`, its read clause), read and left
-unchanged, with the apply thread's token framed through it. -/
-theorem rnDurK_read_au (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
-    (sd : w64 → IProp GF) (Q : IProp GF) :
-    walHistAccK h γs ab cl sd -∗ Q -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+(`walRelease_spec`'s, crash-aware): the history is the WAL's owner's, reached through the durability's handle
+(`rnDurInvK`'s access law, its read clause), read and left unchanged, with the apply thread's token (`Q`) framed
+through it. -/
+theorem rnDurK_read_au (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (Q : IProp GF) :
+    rnDurInvK γn id νk h -∗ Q -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
         <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }> := by
-  iintro #Hacc HQ Hnc
+  iintro #Hdur HQ Hnc
+  iunfold rnDurInvK at Hdur
+  icases Hdur with ⟨-, -, #Hacc⟩
   iunfold walHistAccK at Hacc
   icases Hacc with ⟨-, #Hrd⟩
   iapply Hrd $$ HQ Hnc
+
+/-- (I-W; v6 §2.2 step 2 phase 2) **A durability law's update over the share, as the WAL contract's over the
+history** (`rnDurInvK`'s access law, its append clause): what the loop's `Save`/`SaveSnap` and the apply thread's
+`SaveSnap` pass the WAL, which also gives the WAL's lower bound through the new record. -/
+theorem rnDurK_au_hist (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (o : WalOp)
+    (Q : WalHist → IProp GF) :
+    rnDurInvK γn id νk h -∗
+      (AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
+        <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [o]) ∗ νk.ab (Hs ++ [o]) c,
+          COMM walAppendOkK γn.cl νk.sd (Hs ++ [o]) ∗ Q Hs }>) -∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }>
+        @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [o]) true,
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHistLb h (Hs ++ [o]) ∗ Q Hs }>) := by
+  iintro #Hdur HAU
+  iunfold rnDurInvK at Hdur
+  icases Hdur with ⟨-, -, #Hacc⟩
+  iunfold walHistAccK at Hacc
+  icases Hacc with ⟨#Hap, -⟩
+  iapply Hap $$ HAU
 
 theorem srvClusterN_rnDurKN : (↑srvClusterN : CoPset) ⊆ ⊤ \ ↑rnDurKN :=
   fun x h => mask_ndot_ne' nroot "raft_commit" "rnDurK" (by decide) x (srvClusterN_sub x h)
@@ -399,7 +421,7 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
   iauintro
   unfold atomic_acc
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   all_goals first | exact rnDurKN_sub_walAuMask | skip
   icases Hi with (Hb | ⟨>Hs', >Ha', >Hok', >Htn'⟩)
@@ -532,7 +554,7 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
   iauintro
   unfold atomic_acc
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   all_goals first | exact rnDurKN_sub_walAuMask | skip
   icases Hi with (Hb | ⟨>Hs', >Ha', >Hok', >Htn'⟩)
@@ -648,7 +670,7 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨%fl, Hv, Hok⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc1 Hi with Hi
   icases Hi with (Hb | ⟨Hs', Ha', Hok', Htn'⟩)
@@ -760,7 +782,7 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨%fl, Hv, Hok⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)
@@ -1009,7 +1031,7 @@ theorem rnDurK_commitLb_law_holds : rnDurK_commitLb.law (GF := GF) := by
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨%fl, Hv, Hok⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hs', Ha', Hok', Htn'⟩)
@@ -1289,7 +1311,7 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   iunfold rnDurInvK
-  iframe Hinv Hs' Ha
+  iframe Hinv Hs' Ha Hacc
   isplitr
   · ipureintro; rfl
   isplitl [Hv2 Ho]

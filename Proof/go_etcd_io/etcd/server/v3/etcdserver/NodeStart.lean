@@ -905,7 +905,7 @@ abbrev NodeStartSpec : Prop :=
           -- (2026-11-04, R2b-3d) the claim on the loop's stop escrow, kept for the server's stop
           rnStopClaim γw ∗
           -- (P5) the crash-aware durability and the apply thread's WAL token
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.app ∗
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ □ γw.walK.bc ∗ token γw.wal.app ∗
           -- (hNS H4, 2026-12-07: until then `rnLoopTok γw []` above, and here the stop's token and (CS-5,
           -- 2026-12-02) the first start's crash tokens, `rnBootKeep` at `fresh`) the loop's token and those tokens,
           -- or at a lent first start the loop's token but for its view and the lend's closings (`rnStartOwn`)
@@ -1023,7 +1023,7 @@ abbrev NodeStartSpecR : Prop :=
           memSnapNone γs (walSnapCS σ cs) ∗
           rnStopClaim γw ∗
           -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app }}
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ □ γw.walK.bc ∗ token γw.wal.stop ∗ token γw.wal.app }}
 
 end compose
 

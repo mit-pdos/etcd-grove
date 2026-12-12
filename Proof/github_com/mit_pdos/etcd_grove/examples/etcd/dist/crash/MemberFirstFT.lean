@@ -48,7 +48,7 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
   letI := srvStor (GF := GF) γn
   iintro #Hinv Hlc #Hcr Htk Hst Hvw Hw
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)

@@ -1327,10 +1327,13 @@ def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
 /-- **The crash-aware durability invariant** of the raft wrapper's WAL `h` for member `id` of the
 server's cluster `γn` (see the file header): the live body, or the stop's taken state
 (`rnDurInv`'s: the stop's claim, the apply thread's and the loop's tokens; and the stop's mark,
-persistent: `rnTakenK`). -/
+persistent: `rnTakenK`). (I-W; v6 §2.2 step 2 phase 2, 2026-12-12) With the WAL owner's access law at the
+durability's share and companion (`walHistAccK`): the handle every holder of the invariant (the loop, the apply
+thread, the crash) reaches the history through; the allocations give it. -/
 def rnDurInvK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
   iprop(⌜νk.ν.h = h⌝ ∗ inv rnDurKN iprop(rnDurBodyK γn id νk h ∨
-    (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
+    (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())) ∗
+    walHistAccK h νk.γs νk.ab γn.cl νk.sd)
 
 /-- **The stop took the records** (persistent): the stop's mark discarded (`rnDurK_take.law`). It
 contradicts the live body. -/

@@ -264,7 +264,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hs, Ha, Ho, #Htn⟩)

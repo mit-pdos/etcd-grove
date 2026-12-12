@@ -575,6 +575,25 @@ theorem walHistH_releaseAU (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : 
     iframe Hd Ha Hn
     ipureintro; exact hf
 
+/-- (2026-12-12, ledger: crash-aware `Release`) **`walHistH_releaseAU`, crash-aware** (the generation's `notCrashed`
+handed through): what the WAL contract's crash-aware `Release` law (`walRelease_law`) passes on. -/
+theorem walHistH_releaseAU_nc (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : IProp GF) :
+    walSnapRec h i m ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+          <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗
+            ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨m.ConfState', m.Index', m.Term'⟩ al)) ∧ i < i + 1⌝ }>
+          @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc
+              { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) m.Index') },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) := by
+  iintro ⟨#Hw, Hau⟩ Hnc
+  ispecialize Hau $$ Hnc
+  iapply (walHistH_releaseAU h i m iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q))
+  iframe Hw Hau
+
 /-- (etcd_safe P5s, 2026-11-28; was `walRecsH_closeAU` on `etcd-safe-crash-p5s`, ported to `walHistH`) **An
 identity update over the history turned into `Close`'s** (layer 1's update over the WAL's durable state, which
 `Close` reads and leaves unchanged): what the crash-aware `Close` (`walCloseK`, the WAL contract) fires inside the

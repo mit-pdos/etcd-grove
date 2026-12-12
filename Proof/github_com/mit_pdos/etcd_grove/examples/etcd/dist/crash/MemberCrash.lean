@@ -273,7 +273,7 @@ theorem rnTakenK_stop (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
     letI := srvStor (GF := GF) γn;
     ⊢ rnDurInvK γn id νk h -∗ rnTakenK νk -∗ token νk.ν.stop ={E}=∗ False := by
   iintro #Hinv Htk Hst
-  iunfold rnDurInvK at Hinv; icases Hinv with ⟨-, #Hinv⟩
+  iunfold rnDurInvK at Hinv; icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   -- (no credit: the contradiction is pure, under the later)
   ihave Hf : iprop(▷ ⌜False⌝) $$ [Hi Htk Hst]

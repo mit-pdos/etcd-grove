@@ -175,7 +175,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     with ⟨%w', %hwc, Hr, Hin, Hrs⟩
   · iintro %W' Hcw
     iunfold rnDurInvK at Hd
-    icases Hd with ⟨-, #Hinv⟩
+    icases Hd with ⟨-, #Hinv, -⟩
     imod inv_acc (show (↑rnDurKN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
     imod lc_fupd_elim_later $$ Hlc Hi with Hi
     icases Hi with (Hb | ⟨Hst', -, -, -⟩)
