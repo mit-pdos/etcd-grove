@@ -43795,3 +43795,4 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Reach / polarity:** Untrusted crash-dev restart walk & C12 specs only; zero TCB rows moved, zero changes to
   `Model2.lean`, `InvBackend.lean`, `InvServer.lean`, `CindexBackend.lean`, or theorem A's statement.
 - **Decision:** recorded per untrusted-change rule (#92 7658801554, 7658845732).
+  *(Addendum, same session)*: `Ops.lean` defines `bootBackendNewIn` (`bootNewPostIn ∗ rbClaimToks memberBkts ∗ dghostVar ck`, keeping `rbOwnIn` from `NewAlloc.lean:840` before `bootBackendNewIn_to_M` weakens it to `bootBackendNewM` for `hClose`/`Finalize`), `dataR.bootstrapBackend.spec` outputs `bootBackendNewIn` + `bootMetaAtRT0`, and `walFromSnapR_wp` / `bootstrap.wp_restartWalk` instantiate polymorphic `hCU` directly with `C12ReadTxReal.{realBRAt, realMRAt, mrReadTx_realAt, bcsBuild_realAt, borrowBR_realAt}` (discharging W68 inside the walk itself).
