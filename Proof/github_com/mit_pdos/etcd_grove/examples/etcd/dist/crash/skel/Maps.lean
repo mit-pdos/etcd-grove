@@ -107,28 +107,6 @@ def rsOf (σ : StorContents) : Skel.Model.RS skelP where
   commit := σ.commit
   ent := fun k => if σ.b < k then (σ.ents[k - σ.b - 1]?).map LogEntry.ofEntryM else .none
 
-/-- **A blank read-back state is the fresh one** (ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"): the
-records whose image is blank (no snapshot, no hard state, no entry) are `walFresh`. -/
-theorem rsOf_blank {σ : StorContents} (h : Skel.Model.RS.blank skelP (rsOf σ)) : σ = walFresh := by
-  obtain ⟨h1, h2, h3, -, h5, h6, h7, h8⟩ := h
-  have hes : σ.ents = [] := by
-    have e1 := h8 (σ.b + 1)
-    cases hc : σ.ents with
-    | nil => rfl
-    | cons e es =>
-      simp [rsOf, hc] at e1
-      exact absurd e1 (by simp [Option.map])
-  obtain ⟨⟨t, v, c⟩, sn, ⟨bt, bi⟩, es⟩ := σ
-  simp only [rsOf, StorContents.b, StorContents.commit, Option.map_eq_none_iff] at h1 h2 h3 h5 h6 h7 hes
-  subst h3 hes
-  have : t = W64 0 := by word
-  have : v = W64 0 := by word
-  have : c = W64 0 := by word
-  have : bt = W64 0 := by word
-  have : bi = W64 0 := by word
-  subst_vars
-  rfl
-
 /-- **`αw`: the WAL directory's abstract state in K1's terms** (B7; I-W; `R/Abs.lean`'s `WalAbs`, `wal.go:102-283`):
 constructor for constructor, the metadata as it is, each read-back state through `rsOf`, the sync mark as it is. -/
 def walOf : WalAbs → Skel.Model.WalAbsG skelP.Md (Skel.Model.RS skelP)
@@ -201,14 +179,15 @@ def dataOf (D : backend.Data) : Skel.Model.Data skelP := ⟨uint.nat (metaIdx D)
 
 /-- **`αd`: the data directory's abstract state in K1's terms** (B8; I-B, I-S; `bootstrap.go:302-345`,
 `tx.go:615-624`, `snap/db.go:39-80`, `backend.go:66-79`): every backend held, pending or received through `dataOf`, the
-rename as it is. -/
+rename and the provenance as they are. -/
 def dataAOf (d : DA) : Skel.Model.DataAbs skelP :=
-  ⟨d.db.map dataOf, d.pend.map dataOf, fun j => (d.snaps.lookup j).map dataOf, d.ren⟩
+  ⟨d.db.map dataOf, d.pend.map dataOf, fun j => (d.snaps.lookup j).map dataOf, d.ren, d.prov⟩
 
 @[simp] theorem dataAOf_db (d : DA) : (dataAOf d).db = d.db.map dataOf := rfl
 @[simp] theorem dataAOf_pend (d : DA) : (dataAOf d).pend = d.pend.map dataOf := rfl
 @[simp] theorem dataAOf_snaps (d : DA) (j : Nat) : (dataAOf d).snaps j = (d.snaps.lookup j).map dataOf := rfl
 @[simp] theorem dataAOf_ren (d : DA) : (dataAOf d).ren = d.ren := rfl
+@[simp] theorem dataAOf_prov (d : DA) : (dataAOf d).prov = d.prov := rfl
 
 /-- The empty backend stores no index (B8; `schema/cindex.go:71-74`). -/
 theorem metaIdx_empty : metaIdx (∅ : backend.Data) = W64 0 := by
@@ -247,7 +226,7 @@ theorem durOut_dataAOf {d : DA} {D : Skel.Model.Data skelP} :
 
 /-- `removeBackendDurably`'s result holds no backend (B8, the `removed` law; `bootstrap.go:302-320`). -/
 theorem dataAOf_removed (d : DA) :
-    dataAOf (DA.removed d) = { dataAOf d with db := .none, pend := .none, ren := .none } := rfl
+    dataAOf (DA.removed d) = { dataAOf d with db := .none, pend := .none, ren := .none, prov := .none } := rfl
 
 /-- `bootstrapBackend`'s step (B8, the `openStep` law; `bootstrap.go:322-345`): a missing backend becomes `dataOf ∅`,
 a boot stage; an existing one stays. -/

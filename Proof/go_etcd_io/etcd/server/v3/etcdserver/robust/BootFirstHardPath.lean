@@ -725,7 +725,7 @@ theorem wal.Unsaved.wp_blankRH
   · ipureintro; exact hbe
   icases Hd12 with (%hno | #Ht | #Hw | %hfs)
   · exfalso
-    exact hno ⟨hbe, d, ho, hH, hf.2.1, hf.2.2⟩
+    exact hno ⟨hbe, d, ho, by rw [hH]; rfl, hf.2.1, hf.2.2⟩
   · iright; ileft
     iunfold walFilesTorn
     iexists i, d

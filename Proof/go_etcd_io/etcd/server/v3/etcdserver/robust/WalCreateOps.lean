@@ -54,8 +54,8 @@ theorem walFreshPin_true (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) 
     walFreshPin a i true ic w ⊣⊢
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
-        ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 ≠ W64 0 → o ≠ none)⌝ ∗
-        (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ ⌜walWinTag ic w o⌝))) := by
+        ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoWriteD d) ∧ (ic.1 ≠ W64 0 → o ≠ none)⌝ ∗
+        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨ ⌜walWinTag ic w o⌝))) := by
   unfold walFreshPin; exact .rfl
 
 theorem walFreshPin_false (a : WalA GF) (i : Nat) (ic : w64 × w64) (w : WalAbs) :
@@ -88,10 +88,13 @@ theorem walClosedK_fresh (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (ic
       iintro ⟨%d, %σ, -, -, -, -, %hp⟩
       exfalso
       obtain ⟨-, -, -, -, hm, hH⟩ := hp
-      have h0 : Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
-      subst h0
+      have h0 : walNz Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
       have hl := congrArg List.length hH
-      cases dr <;> simp [walRestartHist, walNeedsDrop, walNeedsDropFrom] at hl
+      cases dr
+      · simp [walReadsOf_length, h0] at hl
+      · by_cases hd : walNeedsDrop Hs = true
+        · exact walNz_ne_nil_of_needsDrop hd h0
+        · simp [walRestartHist, hd, walReadsOf_length, h0] at hl
 
 /-- **`wal.Create`'s rename, served from the store** (`walCreateX`, the `osAUncX` `wal.Create.specSrv` takes): from code's
 checked witness and the client's payload update, the rename commits the renamed phase: the store's fresh arm at the
@@ -346,7 +349,12 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
       · ipureintro; trivial
       iright; iright
       unfold walLentAt
-      iframe Hsy
+      isplitl [Hsy]
+      · iexists 0, []
+        iframe Hsy
+        isplitr
+        · unfold walHistLb; ileft; ipureintro; rfl
+        ipureintro; simp
       ipureintro; exact ⟨hmd, id, cid, rfl⟩
     imodintro
     iframe Hnc

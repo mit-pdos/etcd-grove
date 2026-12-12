@@ -293,7 +293,7 @@ theorem EtcdServer.PromoteMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     wp_apply (hWl s E ρ γr cctx _) $$ [] as %ldr %lerr Hl
     · iframe #; iapply v3rpc.ctxDoneErr_of_isContext; iexact Hcctx
     (try wp_auto)
-    icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain⟩ | ⟨%Hln, #Hle⟩)
+    icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain, #Hlurls⟩ | ⟨%Hln, #Hle⟩)
     rotate_left
     · obtain ⟨rfl, Hne⟩ := Hln
       rcases lerr with lei | _

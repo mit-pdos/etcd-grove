@@ -160,6 +160,52 @@ theorem walHistH_opAt_agree (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : N
       unfold walSrvHist; exact (hv.2.map _).map _
     exact prefix_getElem? hpre hp
 
+/-- (Ledger 2026-12-11, "option 4 amended (A)") **A lower bound of the open WAL `h`'s history** (persistent): `Hp` a
+prefix of the history `h`'s records hold (`monoListLbOwn` at `h.γh`, `walOpAt`'s); `[]` always. The lent arm's: the
+abstract mark counts the operations that wrote a record (`walNz`), so the store keeps, with the synced raw mark `p`, a
+prefix of the history that has at least `m` of them below `p` (I-W: the abstract mark is synced;
+`robust/WalStore.lean`'s `walLentAt`). -/
+def walHistLb (h : WalH GF) (Hp : WalHist) : IProp GF :=
+  iprop(⌜Hp = []⌝ ∨ ∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ ⌜Hp <+: walSrvHist H0⌝)
+
+instance walHistLb_persistent (h : WalH GF) (Hp : WalHist) : Persistent (walHistLb h Hp) := by
+  unfold walHistLb; infer_instance
+
+instance walHistLb_timeless (h : WalH GF) (Hp : WalHist) : Timeless (walHistLb h Hp) := by
+  unfold walHistLb; infer_instance
+
+/-- `walHistLb` does not depend on the generation's local state. -/
+theorem walHistLb_genEq {G : GooseGlobalGS HasLC.hasLC GF} (L L' : GooseLocalGS GF) (h : WalH GF) (Hp : WalHist) :
+    walHistLb (hG := ⟨G, L⟩) h Hp = walHistLb (hG := ⟨G, L'⟩) h Hp := by
+  unfold walHistLb; rfl
+
+theorem walHistH_lb (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ⊢ walHistH h Hs sized ∗ walHistLb h Hs := by
+  letI := h.W
+  unfold walHistH walHistLb
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  ihave #Hl := monoListLbOwn_get h.γh 1 d.H $$ Ha
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · iright; iexists d.H; iframe Hl; ipureintro; rw [hf.2.2.2.1]; exact List.prefix_refl _
+
+theorem walHistH_lb_agree (h : WalH GF) (Hs Hp : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ∗ walHistLb h Hp ⊢ walHistH h Hs sized ∗ ⌜Hp <+: Hs⌝ := by
+  letI := h.W
+  unfold walHistH walHistLb
+  iintro ⟨⟨%d, Hd, Ha, #Hn, %hf⟩, (%h0 | ⟨%H0, #Hl, %hp⟩)⟩
+  · isplitl [Hd Ha]
+    · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+    · ipureintro; subst h0; exact List.nil_prefix
+  ihave %hv := mono_list_auth_lb_valid h.γh 1 d.H H0 $$ Ha Hl
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · ipureintro
+    rw [← hf.2.2.2.1]
+    have hpre : walSrvHist H0 <+: walSrvHist d.H := by
+      unfold walSrvHist; exact (hv.2.map _).map _
+    exact hp.trans hpre
+
 /-- (4(b) steps 5-6, A3) **The history's durable state, after the handle is gone** (catch-up's case (B): after
 `Close(.shared)`, the files the store keeps closed, `walFilesK`): `walHistH`'s durable state at the handle's
 incarnation, named, with its facts; the history's authority (the handle's) is dropped. -/

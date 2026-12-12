@@ -175,8 +175,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   -- (2026-10-24, rafthttp stage 6d) the one-member directory is well formed
   have Hdirok : netDirOk (compactkvDir id) :=
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) (by decide)
-  -- (hub step 7) no peer address: the start bundle is the fresh bundle at the network `γn`
-  ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
+  -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
+  -- listened on: the start bundle is the fresh bundle at the network `γn`
+  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23804" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_StartCompactingServer N go!"compactkv" go!"127.0.0.1:23804" go!"127.0.0.1:23794"
       (W64 1) lg
       (LogEntry.toEntries boot 0) ctxs (compactkvDir id) id γ ρ E₀ Φs γn .none Htb Hrb48 HrbN HwbN hvs

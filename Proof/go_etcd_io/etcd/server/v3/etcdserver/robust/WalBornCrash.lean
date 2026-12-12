@@ -48,23 +48,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **What `walRepC` leaves outside at a history `Hc`** (area D's amendment, 2026-12-09): at `Hc = []`, the files'
-code-held part `walFilesH a` (`walRepC`'s `[]` arm 2 has none: code holds it, in `walAreaTornAK`); otherwise nothing
-(the saved arm holds it). -/
+/-- **What `walRepC` leaves outside at a history `Hc`** (area D's amendment, 2026-12-09): at a history with no operation
+that wrote a record (`walNz Hc = []`, ledger 2026-12-11 "option 4 amended (A)"), the files' code-held part
+`walFilesH a` (`walRepC`'s `[]` arm 2 has none: code holds it, in `walAreaTornAK`); otherwise nothing (the saved arm
+holds it). -/
 def walHRest (a : WalA GF) (Hc : WalHist) : IProp GF :=
-  iprop(⌜Hc ≠ []⌝ ∨ walFilesH a)
+  iprop(⌜walNz Hc ≠ []⌝ ∨ walFilesH a)
 
 /-- **Closed files at rest are the recomputed state's closed representation**: `walFilesK ∗ walFilesH` at a history
-`Hc` with the metadata `md` are `walRepC` at `walAbsOfHist md Hc |Hc|` (`made md [] 0` when `Hc = []`), with
-`walHRest a Hc` (the `walFilesH`, at `Hc = []`). -/
+`Hc` with the metadata `md` are `walRepC` at `walAbsOfHist md Hc |Hc|` (`made md [] 0` when no operation of `Hc`
+wrote a record), with `walHRest a Hc` (the `walFilesH`, then). -/
 theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : StorContents) (Hc : WalHist)
     (n : Nat) (hn : n = Hc.length) (hmd : md = walMetaEnc id cid) :
     walFilesK a id cid i σ Hc false ∗ walFilesH a ⊢ walRepC a (walAbsOfHist md Hc n) ∗ walHRest a Hc := by
   subst hn
-  rcases Hc with _ | ⟨x, xs⟩
-  · have e : walAbsOfHist md ([] : WalHist) ([] : WalHist).length = .made md [] 0 := by
-      simp [walAbsOfHist, walReadsOf]
-    rw [e]
+  by_cases hz : walNz Hc = []
+  · rw [walAbsOfHist_nz_nil md _ hz]
     unfold walRepC walHRest
     dsimp only
     iintro ⟨HK, Hh⟩
@@ -73,11 +72,15 @@ theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : 
       · ipureintro; rfl
       iright
       iexists i, σ, id, cid
-      iframe HK
+      isplitl [HK]
+      · unfold walFilesZ
+        iexists Hc
+        iframe HK
+        ipureintro; exact hz
       ipureintro; exact hmd
     iright; iexact Hh
-  · obtain ⟨c, H, he⟩ := walAbsOfHist_cons md (x :: xs).length (List.cons_ne_nil x xs)
-    have hr : c :: H = walReadsOf (x :: xs) := by
+  · obtain ⟨c, H, he⟩ := walAbsOfHist_cons md Hc.length hz
+    have hr : c :: H = walReadsOf Hc := by
       simp only [walAbsOfHist] at he
       injection he with _ h2 _
       exact h2.symm
@@ -86,17 +89,17 @@ theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : 
     dsimp only
     iintro ⟨HK, Hh⟩
     isplitl [HK Hh]
-    · iexists i, σ, id, cid, (x :: xs)
+    · iexists i, σ, id, cid, Hc
       iframe HK Hh
       ipureintro
-      exact ⟨hmd, rfl, hr⟩
-    ileft; ipureintro; exact List.cons_ne_nil x xs
+      exact ⟨hmd, by rw [List.take_length], hr⟩
+    ileft; ipureintro; exact hz
 
 /-- **What a born WAL's crash leaves**, at the kept prefix `Hc` of the history raft held: the next generation's closed
 representation at the state recomputed from `Hc` (finding A: not from the store's `w`), and `Hc` at least the mark `m`
 the store lent the history at, and `walHRest` (the files' `walFilesH` at `Hc = []`, area D). -/
 def walBornC (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (Hc : WalHist) : IProp GF :=
-  iprop(walRepC { h.toWalA with W := W' } (walAbsOfHist md Hc Hc.length) ∗ ⌜m ≤ Hc.length⌝ ∗
+  iprop(walRepC { h.toWalA with W := W' } (walAbsOfHist md Hc Hc.length) ∗ ⌜m ≤ (walNz Hc).length⌝ ∗
     walHRest { h.toWalA with W := W' } Hc)
 
 /-- **The crash of a born WAL whose history is lent** (decision (c)): from `walRep_crash`'s lent residue, the callback
@@ -117,21 +120,23 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨Hcs, Hl, Hu, Hc⟩ %Hs %n HH #Hn
   unfold walLentAt
-  icases Hl with ⟨#Hm, %hl⟩
+  icases Hl with ⟨⟨%p, %Hp, #Hm, #Hlb, %hpm⟩, %hl⟩
   obtain ⟨hmd, id, cid, hid⟩ := hl
-  ihave #Hk : (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n m)) $$ []
-  · rcases Nat.le_total n m with hnm | hmn
+  icases walHistH_lb_agree h Hs Hp true $$ [HH Hlb] with ⟨HH, %hpre⟩
+  · iframe HH Hlb
+  ihave #Hk : (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n p)) $$ []
+  · rcases Nat.le_total n p with hnm | hmn
     · rw [Nat.max_eq_right hnm]; iexact Hm
     · rw [Nat.max_eq_left hmn]; iexact Hn
-  icases walHistH_crashK h W' Hs (max n m) id cid (hmd.trans hid) $$ [Hcs HH Hk] with ⟨HH, %j, %hj, Hf⟩
+  icases walHistH_crashK h W' Hs (max n p) id cid (hmd.trans hid) $$ [Hcs HH Hk] with ⟨HH, %j, %hj, Hf⟩
   · iframe Hcs HH Hk
   imodintro
   iframe HH
   iexists j
   isplitr
   · ipureintro; exact ⟨by omega, hj.2⟩
-  iintro %σ %hpre
-  ihave Hf := Hf $$ %σ %hpre
+  iintro %σ %hrd
+  ihave Hf := Hf $$ %σ %hrd
   unfold walBornC
   ihave Hh : walFilesH { h.toWalA with W := W' } $$ [Hu Hc]
   · unfold walFilesH
@@ -143,8 +148,14 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
   · iframe Hf Hh
   iframe Hr Hx
   ipureintro
-  simp only [List.length_take]
-  omega
+  have hsub : Hp.take p <+: Hs.take j := by
+    have h1 : Hp.take p = Hs.take p := by
+      obtain ⟨t, rfl⟩ := hpre
+      rw [List.take_append_of_le_length hpm.1]
+    have e2 : Hs.take p = (Hs.take j).take p := by rw [List.take_take]; congr 1; omega
+    rw [h1, e2]
+    exact List.take_prefix _ _
+  exact Nat.le_trans hpm.2 (walNz_prefix hsub).length_le
 
 /-- **Non-vacuity of `walRepR_born_crash`**: its callback is the one `rnDurK_crash.law` takes, so raft's crash law
 gives the next generation's WAL (`walBornC`) at the kept prefix `Hc` it reads `σ` from, or `rnTakenK`. The premises
@@ -182,7 +193,7 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     (ic : w64 × w64) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) (d : WalDur)
     (σ : StorContents)
     (hf : walFilesFactsC ic.1 ic.2 σ (if dr then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0 ∧
-          md = walMetaEnc ic.1 ic.2 ∧ m = Hs.length ∧
+          md = walMetaEnc ic.1 ic.2 ∧ m = (walNz Hs).length ∧
           c :: H = walReadsOf (if dr then walRestartHist Hs else Hs)) :
     letI := a.ext; letI := a.semOk; letI := a.has
     WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir iw d ∗ WalFs.walNamed (W := a.W) a.dir iw ∗
@@ -204,12 +215,16 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     · have hfc' : walFilesFactsC ic.1 ic.2 σ (walRestartHist Hs) d := hfc
       show walOkFrom Hs.length (walRestartHist Hs)
       exact walOkFrom_restartHist (by rw [hfc'.2.1]; rfl) hfc'.2.2.1 hfc'.2.2.2.1 hfc'.2.2.2.2.1
-  generalize (if dr then walRestartHist Hs else Hs) = Hd at hfc hok hab
+  have htk : (if dr then walRestartHist Hs else Hs).take Hs.length = Hs := by
+    cases dr
+    · exact List.take_of_length_le (Nat.le_refl _)
+    · exact walRestartHist_take Hs
+  generalize (if dr then walRestartHist Hs else Hs) = Hd at hfc hok hab htk
   have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
   icases walFilesK_crash a W' iw d Hs.length ic.1 ic.2 hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
     hfc.2.2.2.2.2.2.2 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
   · iframe Hcs Hd Hsy Hn
-  rw [← hfc.1] at hok hab
+  rw [← hfc.1] at hok hab htk
   obtain ⟨hrs, hkk⟩ := hok j hj.1 (by rw [hdl]; exact hj.2)
   obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.mp hrs
   have hpre := And.intro hσ' hkk
@@ -219,7 +234,9 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
   iexists walAbsOfHist md ((walSrvHist d.H).take j) j
   isplitr
   · ipureintro
-    rw [hab]
+    have e : WalAbs.made md (c :: H) m = walAbsOfHist md (walSrvHist d.H) Hs.length := by
+      simp only [walAbsOfHist, hab, htk, hm]
+    rw [e]
     exact walAbsOfHist_crash md (by omega) (by rw [hdl]; exact hj.2)
   ihave Hh : walFilesH { a with W := W' } $$ [Hu Hc]
   · unfold walFilesH

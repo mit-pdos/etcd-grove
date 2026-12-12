@@ -73,6 +73,15 @@ server's metadata, sized (`walDiskAt_crash_blank_keep` keeps all four: an image 
 def walNoSaveD (d : WalDur) : Prop :=
   d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true ∧ d.pur = 0
 
+/-- (Ledger 2026-12-12) **`walNoSaveD` up to `Save`s of nothing**: no record written but `Create`'s (`walNzH d.H = []`,
+`wal.go:1501-1504`). What area D's files (`walRepC`'s `made md [] 0` arm 2, `walFilesZ`) and the fresh phase's
+views of them (`walRestDN_view`, the discard window `walPhC_win`, `walFreshPin`) state (I-W). -/
+def walNoWriteD (d : WalDur) : Prop :=
+  WalFs.walNzH d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true ∧ d.pur = 0
+
+theorem walNoSaveD.toW {d : WalDur} (h : walNoSaveD d) : walNoWriteD d :=
+  ⟨by rw [h.1]; rfl, h.2⟩
+
 /-- (hNS H4 (4b), 2026-12-08; Q-D) `walNoSaveF`'s first arm: the directory's disk fragment. -/
 def walNoSaveF0 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
   iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗

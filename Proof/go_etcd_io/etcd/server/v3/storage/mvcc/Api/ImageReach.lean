@@ -115,6 +115,15 @@ theorem mvccImage_reach (D : backend.Data) (L : Log) (c : Int) (u : Bool)
   ipureintro
   exact imageOk_reach h hk
 
+/-- (B8 step 2, 2026-12-11) **An image's facts**: `mvccImage`'s pure part, `snap.imageOk` (the crash skeleton's
+`kvImgIn` reads a backend's KV state off it). -/
+theorem mvccImage_ok (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
+    mvccImage (GF := GF) D L c u ⊢ ⌜snap.imageOk D L c u⌝ := by
+  unfold mvccImage
+  iintro ⟨-, %h⟩
+  ipureintro
+  exact h
+
 end vocabG
 
 end api

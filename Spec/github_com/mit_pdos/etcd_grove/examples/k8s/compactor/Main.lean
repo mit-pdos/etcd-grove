@@ -17,6 +17,12 @@ compactor round panics. The pure premises are the one-member examples' (`compact
 `Main.spec`: the member id and bootstrap log, the thread and receipt bounds, the server's workload
 and effect premises, gRPC's method sets, `errors.As`'s target). Stated under the cache package's
 assumptions, with the context-error classes (`compactwatch`'s).
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -67,7 +73,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address
-      etcdstart.memberStartRes (GF := GF) memberName ⟨none, some clientAddr⟩ ∗ threadTok ∗
+      etcdstart.memberStartRes (GF := GF) memberName ⟨some peerAddr, some clientAddr⟩ ∗ threadTok ∗
       etcdstart.premises memberName peerAddr clientAddr N id ctxs boot ∗
       k8s.regAuth (∅ : GMap GoString GName) }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Main)) (Val #()))

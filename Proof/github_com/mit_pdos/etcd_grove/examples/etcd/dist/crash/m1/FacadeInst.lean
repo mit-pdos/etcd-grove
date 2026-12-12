@@ -47,11 +47,12 @@ def memberNameD (d : Deployment) (i : Nat) : GoString := (d.members.getD i ⟨go
 /-- **Member `i`'s data names** (I-B, I-S, I-N; `config.go:300-352`, `server.go:328`, `bootstrap.go:252`): its data
 directory `memberDataDir n`, its WAL area's root `walAreaOf dd` (outside the data directory), its snapshot location in
 raft's names (`snapLoc id`, defined at a first start: `memberRowsD`), and the request-id prefix's names (the cluster's
-`gen`, the member id's prefix). -/
+`gen`, the member id's prefix); the born payload's configuration (P3, ledger 2026-12-11) at boot-only's: `Conf := Unit`
+(no born arm is reachable), the cluster's raft names. -/
 def memberDataNU [GooseExts] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : DataNU :=
   ⟨walAreaOf (memberDataDir (memberNameD d i)), memberDataDir (memberNameD d i),
     ((memberClD c d bl).γ.snapLoc (memberIdD d i)).getD 0, (memberClD c d bl).gen,
-    idPfxOf (W16 (uint.Z (memberIdD d i)))⟩
+    idPfxOf (W16 (uint.Z (memberIdD d i))), Unit, fun _ => (), fun _ => (), (memberClD c d bl).γ⟩
 
 section inst
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -81,6 +82,9 @@ structure MemberExtra (GF : BundledGFunctors) where
   /-- The issuer's share of a running member's crash (`ImgR.CrI`; ruling (A)): `idIssueCrashStart` at the real
   realization (`real/WalExtra.lean`), whose instance this section does not have. -/
   CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
+  /-- The WAL's commit lower bounds and the at-rest WAL's boot pin (`ImgR.WLb`, `ImgR.WB`; I-W, G5). -/
+  WLb : GooseLocalGS GF → GName → Nat → IProp GF
+  WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -94,9 +98,9 @@ include sem package_sem in
 `StartNode`): the lender invariant of raft's state (`raftLendInv`, `FacadeRaft.lean`; arm `A` raft's initial state with
 the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit with the store's lent token), at some
 `SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`).
-(1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`raftOpen`, `bootstrap.go:646-675` `bootstrapRaftFromWAL` →
-raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot token `γs` itself, which
-`raftOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
+(1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`walOpen`'s raft half, ledger K1; `bootstrap.go:646-675`
+`bootstrapRaftFromWAL` → raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot
+token `γs` itself, which `walOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
 refutes it. -/
 def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -141,6 +145,8 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
     Fs.osInv (L := L'))
   CrD := fun L L' Q V' => iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd (memberWalLoc (memberNameD d i)).dd V')
   CrI := X.CrI
+  WLb := X.WLb
+  WB := X.WB
 
 end inst
 
@@ -297,7 +303,8 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
   icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | ⟨Hts2, -⟩)
   rotate_left
-  · -- a restart's mark (`raftOpen`) holds its own one-shot token: the cell's `γs` refutes it (1b, (c2))
+  · -- a restart's mark (`walOpen`'s raft half, ledger K1) holds its own one-shot token: the cell's `γs` refutes it
+    -- (1b, (c2))
     iexfalso; iapply token_exclusive $$ Hts Hts2
   ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   irevert Hcl

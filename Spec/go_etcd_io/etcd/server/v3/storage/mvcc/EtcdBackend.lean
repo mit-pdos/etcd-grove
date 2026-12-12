@@ -18,6 +18,7 @@ import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ImageDet
 
 @[expose] public section
 
@@ -37,6 +38,33 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.mvcc
 @[no_expose] def etcdStorage (bk : KBReal) : MvccStorage := bk
 
 theorem etcdStorage_inj {bk bk' : KBReal} (h : etcdStorage bk = etcdStorage bk') : bk = bk' := h
+
+section imageOk
+variable [GooseExts]
+
+/-- **The backend data `D`'s buckets are the mvcc restore image of the history `L` compacted at `c`, recording an
+unfinished compaction iff `u`** (I-B: what `restore()` reads back, `kvstore.go:330-423`): `mvccImage`'s pure part,
+without the receipt (ledger 2026-12-11, "kveq skel reaches mvcc's internals"). Sealed; what a client may use of it
+are the laws below. -/
+@[no_expose] def mvccImageOk (D : backend.Data) (L : Log) (c : Int) (u : Bool) : Prop := snap.imageOk D L c u
+
+/-- **A fresh backend's buckets are the image of the empty history** (no `Key` entry, no compaction record:
+`restore()` of a new store, `kvstore.go:330-345`). -/
+theorem mvccImageOk_fresh (D : backend.Data)
+    (hk : ∀ k, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.keyName k = none)
+    (hs : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"scheduledCompactRev" = none)
+    (hf : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" = none) :
+    mvccImageOk D mvccStart.log mvccStart.crev false :=
+  snap.imageOk_fresh D hk hs hf
+
+/-- **A backend's bytes determine what `restore()` rebuilds** (I-B, crash-dev B8; `kvstore.go:330-423`): two histories
+a backend is an image of have the same compaction revision, the same length and the same final state. -/
+theorem mvccImageOk_det {D : backend.Data} {L L' : Log} {c c' : Int} {u u' : Bool}
+    (h : mvccImageOk D L c u) (h' : mvccImageOk D L' c' u') :
+    c = c' ∧ L.length = L'.length ∧ stateAfter L = stateAfter L' :=
+  ⟨(imageOk_crev_len h h').1, (imageOk_crev_len h h').2, imageOk_stateAfter_det h h'⟩
+
+end imageOk
 
 section vocabG
 variable [GooseExts] [GooseInterp]
@@ -68,6 +96,14 @@ instance mvccImage_persistent (D : backend.Data) (L : Log) (c : Int) (u : Bool) 
 instance mvccImage_timeless (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
     Timeless (mvccImage (GF := GF) D L c u) := by
   unfold mvccImage; infer_instance
+
+/-- **An image's pure part** (`mvccImage` without its receipt). -/
+theorem mvccImage_imageOk (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
+    mvccImage (GF := GF) D L c u ⊢ ⌜mvccImageOk D L c u⌝ := by
+  unfold mvccImage mvccImageOk
+  iintro ⟨-, %h⟩
+  ipureintro
+  exact h
 
 end vocabG
 

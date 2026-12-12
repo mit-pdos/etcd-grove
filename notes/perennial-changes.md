@@ -6023,3 +6023,13 @@ Repair route instead). **The general fix**, to be designed on its own: `fmt.Erro
 `%w`, gives the result as an `*errors.errorString` at a freshly allocated location (e.g. its `s` field's points-to
 owned, or a `⌜e ≠ t⌝` for every `t` whose cell the caller holds persistently), from which `errTreeNot e t` follows for
 every pointer target `t` (`errTreeNot_errorString`). Not proposed yet.
+## MonoNat: discard the authority (2026-12-12, G5, raftcrash)
+
+**Found by** the WAL keep's commit bound (ledger 5a7264a25f): at a crash, the keep discards the authority
+`monoNatAuthOwn γ 1 c`, so that lower bounds minted before the crash still check `j ≤ c` afterwards.
+`Perennial/Ghost/MonoNat.lean` has no persistent/discarded authority and no lemma to discard it. **Worked around
+locally** in `InvWalCrash.lean`, clearly marked: `rnCommitFrozen γ c := own γ (MonoNat.auth DFrac.discard
+(MaxNat.ofNat c))`, `rnCommit_freeze` (Iris's `MonoNat.auth_persist` via `own_update`), and `rnCommitFrozen_lb`
+(`MonoNat.both_dfrac_valid`). **The general fix**: `monoNatAuthOwn` over a `DFrac` (or a `monoNatAuthDiscarded`),
+with `mono_nat_own_persist : monoNatAuthOwn γ q n ==∗ monoNatAuthDiscarded γ n`, its `Persistent` instance, and
+`monoNatLbOwn_le_discarded`. Status: recorded; to propose on a Perennial branch once G5 is green (coordinator).

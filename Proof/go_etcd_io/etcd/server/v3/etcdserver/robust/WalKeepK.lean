@@ -26,6 +26,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCommitBridge
 
 @[expose] public section
 
@@ -123,42 +124,37 @@ theorem walReads_bound (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) :
         · exact hC i' τ hlt he
         · rw [hr] at he; cases he
       | some τ =>
-        rw [walReadsOf_getElem?] at hr
-        split at hr
-        · rename_i hil
-          cases hrd : walRead (Hs.take (i + 1)) with
-          | none =>
-            rw [hrd] at hr
-            simp only [Option.getD_none, Option.some.injEq] at hr
-            iexists C; iframe HC; ipureintro
-            intro i' τ' hi' he
+        obtain ⟨k, hk1, hk2, hkτ⟩ := walReadsOf_getElem?_some hr
+        cases hrd : walRead (Hs.take k) with
+        | none =>
+          rw [hrd] at hkτ
+          simp only [Option.getD_none] at hkτ
+          iexists C; iframe HC; ipureintro
+          intro i' τ' hi' he
+          rcases Nat.lt_succ_iff_lt_or_eq.1 hi' with hlt | rfl
+          · exact hC i' τ' hlt he
+          · rw [hr] at he; cases he; subst hkτ; exact walOk_walFresh C
+        | some σ =>
+          rw [hrd] at hkτ
+          simp only [Option.getD_some] at hkτ
+          iunfold walReadsCommitted at H
+          ihave Hσ := H $$ %k %σ []
+          · ipureintro; exact ⟨Nat.zero_le _, hk2, hrd⟩
+          iunfold walReadOk at Hσ
+          icases Hσ with ⟨⟨%l, #Hl, %hl0⟩, -⟩
+          ihave %hcmp := isCommittedLogLb_agree cl C l $$ [HC Hl]
+          · iframe HC Hl
+          have hnew : ∀ C', l <+: C' → C <+: C' → ∀ i' τ', i' < i + 1 → (walReadsOf Hs)[i']? = some τ' →
+              Skel.Model.walOk skelP C' (rsOf τ') := by
+            intro C' hl hc i' τ' hi' he
             rcases Nat.lt_succ_iff_lt_or_eq.1 hi' with hlt | rfl
-            · exact hC i' τ' hlt he
-            · rw [walReadsOf_getElem?, if_pos hil, hrd] at he
-              simp only [Option.getD_none, Option.some.injEq] at he
-              subst he; exact walOk_walFresh C
-          | some σ =>
-            iunfold walReadsCommitted at H
-            ihave Hσ := H $$ %(i + 1) %σ []
-            · ipureintro; exact ⟨Nat.zero_le _, hil, hrd⟩
-            iunfold walReadOk at Hσ
-            icases Hσ with ⟨⟨%l, #Hl, %hl0⟩, -⟩
-            ihave %hcmp := isCommittedLogLb_agree cl C l $$ [HC Hl]
-            · iframe HC Hl
-            have hnew : ∀ C', l <+: C' → C <+: C' → ∀ i' τ', i' < i + 1 → (walReadsOf Hs)[i']? = some τ' →
-                Skel.Model.walOk skelP C' (rsOf τ') := by
-              intro C' hl hc i' τ' hi' he
-              rcases Nat.lt_succ_iff_lt_or_eq.1 hi' with hlt | rfl
-              · exact Skel.Model.walOk_prefix hc (hC i' τ' hlt he)
-              · rw [walReadsOf_getElem?, if_pos hil, hrd] at he
-                simp only [Option.getD_some, Option.some.injEq] at he
-                subst he; exact walOk_of_readCmt hl0 hl
-            rcases hcmp with hCl | hlC
-            · iexists l; iframe Hl; ipureintro
-              exact hnew l (List.prefix_refl _) hCl
-            · iexists C; iframe HC; ipureintro
-              exact hnew C hlC (List.prefix_refl _)
-        · cases hr
+            · exact Skel.Model.walOk_prefix hc (hC i' τ' hlt he)
+            · rw [hr] at he; cases he; subst hkτ; exact walOk_of_readCmt hl0 hl
+          rcases hcmp with hCl | hlC
+          · iexists l; iframe Hl; ipureintro
+            exact hnew l (List.prefix_refl _) hCl
+          · iexists C; iframe HC; ipureintro
+            exact hnew C hlC (List.prefix_refl _)
   ihave HC := key (walReadsOf Hs).length $$ H
   icases HC with ⟨%C, #HC, %hC⟩
   iexists C; iframe HC; ipureintro
@@ -175,37 +171,32 @@ theorem walReads_sd (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
   imodintro
   iintro %j %hj
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hj
-  obtain ⟨i, hi, he⟩ := List.getElem_of_mem hτ
-  have he' : (walReadsOf Hs)[i]? = some τ := by rw [List.getElem?_eq_getElem hi, he]
-  rw [walReadsOf_getElem?] at he'
-  split at he'
-  · rename_i hil
-    cases hrd : walRead (Hs.take (i + 1)) with
-    | none =>
-      rw [hrd] at he'
-      simp only [Option.getD_none, Option.some.injEq] at he'
-      subst he'
-      iunfold SDK; ileft; ipureintro; rfl
-    | some σ =>
-      rw [hrd] at he'
-      simp only [Option.getD_some, Option.some.injEq] at he'
-      subst he'
-      iunfold walReadsCommitted at H
-      ihave Hσ := H $$ %(i + 1) %σ []
-      · ipureintro; exact ⟨Nat.zero_le _, hil, hrd⟩
-      iunfold walReadOk at Hσ
-      icases Hσ with ⟨-, Hd⟩
-      iunfold walSnapDur at Hd
-      iunfold SDK
-      rcases walRead_snapBase hrd with ⟨hn, hb⟩ | ⟨m, hm, hb⟩
-      · ileft; ipureintro; simp [StorContents.b, hb]
-      · icases Hd with (%hn | ⟨%m', %hm', #Hd⟩)
-        · rw [hm] at hn; cases hn
-        · rw [hm] at hm'
-          simp only [Option.some.injEq, SnapshotM.mk.injEq, true_and] at hm'
-          subst hm'
-          iright; iexists m.Index'; iframe Hd; ipureintro; simp [StorContents.b, hb]
-  · cases he'
+  obtain ⟨k, -, hk2, hkτ⟩ := walReadsOf_mem hτ
+  cases hrd : walRead (Hs.take k) with
+  | none =>
+    rw [hrd] at hkτ
+    simp only [Option.getD_none] at hkτ
+    subst hkτ
+    iunfold SDK; ileft; ipureintro; rfl
+  | some σ =>
+    rw [hrd] at hkτ
+    simp only [Option.getD_some] at hkτ
+    subst hkτ
+    iunfold walReadsCommitted at H
+    ihave Hσ := H $$ %k %σ []
+    · ipureintro; exact ⟨Nat.zero_le _, hk2, hrd⟩
+    iunfold walReadOk at Hσ
+    icases Hσ with ⟨-, Hd⟩
+    iunfold walSnapDur at Hd
+    iunfold SDK
+    rcases walRead_snapBase hrd with ⟨hn, hb⟩ | ⟨m, hm, hb⟩
+    · ileft; ipureintro; simp [StorContents.b, hb]
+    · icases Hd with (%hn | ⟨%m', %hm', #Hd⟩)
+      · rw [hm] at hn; cases hn
+      · rw [hm] at hm'
+        simp only [Option.some.injEq, SnapshotM.mk.injEq, true_and] at hm'
+        subst hm'
+        iright; iexists m.Index'; iframe Hd; ipureintro; simp [StorContents.b, hb]
 
 /-- (C9) **An image's WAL slice gives the slot's reads' facts at a restart** (gap 2: every prefix, no certificate
 base): K1's `WOk C (walOf w) A` at the history `Open` read back (`w = walAbsOfHist md Hs n`), the committed bound `C`,
@@ -222,18 +213,13 @@ theorem walReadsCommitted_of_WOk (cl : Cluster) (sd : w64 → IProp GF) (md : Wa
   iintro %j %σ %hj
   obtain ⟨-, hjl, hr⟩ := hj
   iunfold walReadOk
-  rcases j with _ | i
-  · simp only [List.take_zero, walRead_nil', Option.some.injEq] at hr
-    subst hr
-    isplitl
+  rcases walRead_take_mem hr with rfl | hσm
+  · isplitl
     · iexists C; iframe HC; ipureintro; exact readCmt_walFresh C
     · iunfold walSnapDur; ileft; ipureintro; rfl
   · have hmem : rsOf σ ∈ Skel.Model.hist (walOf (walAbsOfHist md Hs n)) := by
       simp only [walAbsOfHist, walOf_made, Skel.Model.hist]
-      apply List.mem_map_of_mem
-      have he : (walReadsOf Hs)[i]? = some σ := by
-        rw [walReadsOf_getElem?, if_pos (by omega), hr]; rfl
-      exact List.mem_of_getElem? he
+      exact List.mem_map_of_mem hσm
     obtain ⟨hok, hrecs⟩ := hW.2 _ hmem
     have hb : σ.b ∈ A := hrecs σ.b (by simp [rsOf])
     ihave #Hsd := HA $$ %σ.b %hb
@@ -260,7 +246,8 @@ crash gives the callback raft's crash law runs on the history it lends (the hist
 representation; `walKeep_crashK_born`: the lent residue and `walRepR_born_crash`); `hProto` raft's crashed state at the
 crashed prefix's read-back. -/
 theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
-    (RestW Proto : WalAbs → IProp GF) (WS CW CD : IProp GF)
+    (RestW Proto : WalAbs → IProp GF) (WS CW CD : IProp GF) (WLb : Nat → IProp GF)
+    (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j)
     (hRest : letI := srvStor (GF := GF) γn;
       ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
         ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
@@ -273,7 +260,7 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
         ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ -∗
         walSnapCert γn.cl σ -∗ isCommittedLogLb γn.cl l -∗ Proto (walAbsOfHist h.md Hc Hc.length)) :
     letI := srvStor (GF := GF) γn;
-    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
+    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD
       RestW Proto := by
@@ -282,11 +269,14 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
   imod hRest $$ HWS HCW Hcr with ⟨HCD, Hcb⟩
   let Φ : WalHist → StorContents → IProp GF := fun Hc _ =>
     iprop(∃ (Hs : WalHist) (n j : Nat), ⌜Hc = Hs.take j ∧ n ≤ j ∧ j ≤ Hs.length⌝ ∗
-      walReadsCommitted γn.cl νk.sd 0 Hs ∗ RestW (walAbsOfHist h.md Hc Hc.length))
+      walReadsCommitted γn.cl νk.sd 0 Hs ∗ RestW (walAbsOfHist h.md Hc Hc.length) ∗
+      -- (I-W; G5) the keep's commit bound, frozen, with its facts
+      ∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+        ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝)
   imod (rnDurK_crashW_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN) $$
       Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
-  · iintro %Hs %n %hz #Hf Hr Hsy
+  · iintro %Hs %n %hz #Hf #Hfz Hr Hsy
     iunfold walSlotFacts at Hf
     ihave #Hrc := Hf $$ %γw %md Hh
     imod Hcb $$ %Hs %n %hz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
@@ -298,13 +288,14 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     iintro %σ %hσ
     ihave HR := HR $$ %σ %hσ
     iexists Hs, n, j
-    iframe Hrc
+    iframe Hrc Hfz
     isplitr
     · ipureintro; exact ⟨rfl, hj⟩
     have hlen : (Hs.take j).length = j := by simp; omega
     rw [hlen]; iexact HR
   · obtain ⟨hh, hb, hda, hrf, hrd⟩ := hf
-    icases HΦ with ⟨%Hs, %n, %j, %hc, #Hrc, HR⟩
+    icases HΦ with ⟨%Hs, %n, %j, %hc, #Hrc, HR, %c, #Hfz, %hcb⟩
+    obtain ⟨hcb, hcm, hnl, hdef⟩ := hcb
     obtain ⟨rfl, hnj, hj⟩ := hc
     ihave HP := hProto S σ l (Hs.take j) $$ HS Hv [] Hsc Hl
     · ipureintro; exact ⟨hh, hb, hda, hrf, hrd⟩
@@ -317,12 +308,25 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
       (walReadsOf Hs).map StorContents.b
     iframe HR HP Hsd HCD
     isplitr
+    rotate_left
+    · -- (I-W; G5) a lower bound is at most the frozen bound, which bounds the durable commit
+      isplitr
+      · have hClb : (skelK (GF := GF) γn.cl).Clb C = isCommittedLogLb γn.cl C := rfl
+        rw [hClb]; iexact HC
+      imodintro
+      iintro %j' Hw
+      ihave #Hl := (hWLb j') $$ Hw
+      ihave %hle := rnCommitFrozen_lb νk.γc c j' $$ Hfz Hl
+      ipureintro
+      simp only [skelK_αw]
+      exact etcd_dist.Skel.walDurCommitGe_of_bnd h.md hcb hcm hnl hdef hle
     · ipureintro
       refine ⟨by simp [walAbsOfHist], ⟨?_, ?_⟩, ?_⟩
       · intro md' H m he
         simp only [skelK_αw, walAbsOfHist, walOf_made, Skel.Model.WalAbsG.made.injEq] at he
         obtain ⟨-, rfl, rfl⟩ := he
-        simp; omega
+        have := (walNz_prefix (List.take_prefix n Hs)).length_le
+        simp [walReadsOf_length] at this ⊢; omega
       · intro τ' hτ'
         simp only [skelK_αw, walAbsOfHist, walOf_made, Skel.Model.hist] at hτ'
         obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hτ'
@@ -332,8 +336,6 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
         exact List.mem_map_of_mem hτ
       · rw [hlen]
         exact walOf_crash (walAbsOfHist_crash h.md hnj hj)
-    · have hClb : (skelK (GF := GF) γn.cl).Clb C = isCommittedLogLb γn.cl C := rfl
-      rw [hClb]; iexact HC
   · imod (memberCrash.rnTakenK_stop γn id νk h ⊤ CoPset.subseteq_top) $$ Hinv Htk2 Hst with %hF
     exact hF.elim
 

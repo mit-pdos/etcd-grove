@@ -66,22 +66,27 @@ structure DA [GooseExts] where
   pend : Option backend.Data
   snaps : GMap Nat backend.Data
   ren : Option Nat
+  /-- (I-S) the provenance of `db`: `some j` when it is the received image `j` renamed into place (D13/D14) and not
+  committed over since, `none` otherwise; K1's `DataAbs.prov`, which `WDOk` reads (ledger 2026-12-11, route (i),
+  7eba5dbb8d). -/
+  prov : Option Nat := .none
 
 /-- I-B: the data directory's abstract state is countable (for its ghost variable). -/
 instance DA_countable [GooseExts] : Pos.Countable DA :=
-  .ofInjective (fun d => Pos.Countable.encode (d.db, d.pend, d.snaps, d.ren))
+  .ofInjective (fun d => Pos.Countable.encode (d.db, d.pend, d.snaps, d.ren, d.prov))
     (by
-      rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ h
+      rintro ⟨_, _, _, _, _⟩ ⟨_, _, _, _, _⟩ h
       have h := Pos.encode_inj h
       simp_all)
 
-instance DA_inhabited [GooseExts] : Inhabited DA := ⟨⟨.none, .none, ∅, .none⟩⟩
+instance DA_inhabited [GooseExts] : Inhabited DA := ⟨⟨.none, .none, ∅, .none, .none⟩⟩
 
 instance skelWalAbs_inhabited [GooseExts] : Inhabited WalAbs := ⟨.none⟩
 
 /-- **What `removeBackendDurably` leaves** (I-F, I-B; `bootstrap.go:302-320`: the backend file removed, its directory
-fsynced at `:314`): no backend, no pending commit; the received images stay. -/
-def DA.removed [GooseExts] (d : DA) : DA := { d with db := .none, pend := .none, ren := .none }
+fsynced at `:314`): no backend, no pending commit, so no provenance (K1's `removeBackend`; ledger amendment 3's G4);
+the received images stay. -/
+def DA.removed [GooseExts] (d : DA) : DA := { d with db := .none, pend := .none, ren := .none, prov := .none }
 
 /-- **The skeleton's view of K1** (K3 obligations): K1's parameters `P`, the maps of the concrete abstract states
 into K1's (`αw`: I-W, `wal.go`'s read-back; `αd`: I-B, the backend image), raft's persistent committed-log lower
