@@ -162,6 +162,73 @@ theorem snapDirRawM_refuteRm (R : Roots) (sd : GoString) (γd : GName) (img : w6
     iintro !> %i %hi
     exact absurd ⟨i, hi⟩ hex
 
+/-- (β, kveq-data 2026-12-12, ledger dcfe8e551e) **The raw directory's image certificates split off**: the directory at
+the trivial certificate `True`, and each file's `□ img`. The former is timeless (`snapDirRawM_timeless` at `True`), so
+a store invariant can hold it with no later credit; the certificates, persistent, are kept beside it. -/
+theorem snapDirRawM_imgSplit (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) :
+    snapDirRawM (GF := GF) R sd γd img Rm M E ⊣⊢
+      snapDirRawM R sd γd (fun _ _ => iprop(True)) Rm M E ∗ [∗map] i ↦ D ∈ M, □ img i D := by
+  have hf : ∀ (i : w64) (D : Data), fileOldG (GF := GF) iprop(emp) (rootsIs R) sd img E i D ⊣⊢
+      iprop(fileOldG iprop(emp) (rootsIs R) sd (fun _ _ => iprop(True)) E i D ∗ □ img i D) := by
+    intro i D
+    unfold fileOldG
+    constructor
+    · iintro ⟨Hf, #Hi⟩
+      iframe Hf Hi
+      imodintro; ipureintro; trivial
+    · iintro ⟨⟨Hf, -⟩, #Hi⟩
+      iframe Hf Hi
+  have hM : ([∗map] i ↦ D ∈ M, fileOldG (GF := GF) iprop(emp) (rootsIs R) sd img E i D) ⊣⊢
+      iprop(([∗map] i ↦ D ∈ M, fileOldG iprop(emp) (rootsIs R) sd (fun _ _ => iprop(True)) E i D) ∗
+        [∗map] i ↦ D ∈ M, □ img i D) := by
+    constructor
+    · exact (BigSepM.bigSepM_mono (fun _ => (hf _ _).1)).trans (BiEntails.of_eq BigSepM.bigSepM_sep_eq).1
+    · exact (BiEntails.of_eq BigSepM.bigSepM_sep_eq).2.trans (BigSepM.bigSepM_mono (fun _ => (hf _ _).2))
+  constructor
+  · iintro H
+    iunfold snapDirRawM at H
+    icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+    icases hM.1 $$ HM with ⟨HM, Hi⟩
+    iframe Hi
+    iunfold snapDirRawM
+    iexists J, h, F
+    iframe Hd Ht Ha HM HF HE HR
+    ipureintro; exact hF
+  · iintro ⟨H, Hi⟩
+    iunfold snapDirRawM at H
+    icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+    ihave HM := hM.2 $$ [HM Hi]
+    · iframe HM Hi
+    iunfold snapDirRawM
+    iexists J, h, F
+    iframe Hd Ht Ha HM HF HE HR
+    ipureintro; exact hF
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 1000000 in
+/-- (β, kveq-data 2026-12-12) **The raw directory at timeless certificates and removal facts is timeless**
+(`snapDirRaw_timeless` at `M`, `E`). -/
+instance snapDirRawM_timeless (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) [hi : ∀ i D, Timeless (img i D)]
+    [hr : ∀ i, Timeless (Rm i)] :
+    Timeless (snapDirRawM (GF := GF) R sd γd img Rm M E) := by
+  haveI : ∀ j cs dq j', Timeless (osSpine (GF := GF) j cs dq j') := osSpine_timelessR
+  haveI : ∀ R p dq j, Timeless (osPathS (GF := GF) R p dq j) := fun R p dq j => by
+    unfold osPathS; infer_instance
+  haveI : ∀ h, Timeless (snapTouchOwn (GF := GF) h) := snapTouchOwn_timeless
+  haveI : ∀ J h, Timeless (dirR (GF := GF) R sd J h) := fun J h => by
+    unfold dirR; infer_instance
+  haveI : ∀ p D P, Timeless (fileG (GF := GF) iprop(emp) (rootsIs R) p D P) := fun p D P => by
+    unfold fileG nameCrash rootsIs; infer_instance
+  haveI : ∀ p, Timeless (freeG (GF := GF) iprop(emp) (rootsIs R) p) := fun p => by
+    unfold freeG nameCrash rootsIs; infer_instance
+  haveI : ∀ E i D, Timeless (fileOldG (GF := GF) iprop(emp) (rootsIs R) sd img E i D) := fun E i D => by
+    unfold fileOldG; infer_instance
+  haveI : ∀ i, Timeless (snapSaved (GF := GF) γd i) := fun i => by unfold snapSaved; infer_instance
+  unfold snapDirRawM
+  infer_instance
+
 end gdefs
 
 end snapCrash
