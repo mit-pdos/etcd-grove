@@ -42307,3 +42307,32 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `dataOpenB`'s precondition; its caller (the facade's `dataOpen` at the born realization, not yet wired) supplies it
   from an approved premise. No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
 - **Decision:** APPROVED by the coordinator (2026-12-12, plan 1-3 OK, ledger first).
+
+## 2026-12-12 — (B) step 1 as built: `ImgR.Specs.dataOpen` takes `WDOk (R.K.αw w) (R.K.αd d)`; step 4 needs no `DS` change (branch `kveq-data/2026-12-11`; supersedes the text of 3c2c6399c1c's steps 1 and 4) — before the edit
+
+- **Spec:** `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`), a field of theorem A's premise (`etcdBootCOff_img`'s
+  closure reaches it through `ImgR.Specs`); its one caller `imgR_bootImage` (same file); its realizations: the boot-only
+  facade's (`skel/FacadeBootOnly.lean`) and, at (b), the born store's from `dataOpenB`.
+- **Defect:** as 3c2c6399c1c: at the open, a provenance `d.prov = some j` inherited from an earlier generation needs
+  `WLb j` at the new `γf` (the born store's `dataRepB` holds `optLb WLb d.prov`, kveq-c's I-DLb, 3a44174222a, and
+  `dataOpenB` takes `□ ∀ j, ⌜d.prov = some j⌝ -∗ WLb j`). The realization can give it only through `WLb`'s boot
+  disjunct (`∃ w0, walBootPin γf w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j → walSyncedPos (αw w0))⌝`, raftcrash's
+  instance), whose pure part is K1's `WDOk` of the at-rest node. `dataOpen` has `NodeInv` only through its caller.
+- **New:**
+  - `dataOpen` gains, after `MOk C (R.K.αd d) A →`, the pure premise
+    `Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →`. `imgR_bootImage` passes `hinv.wdok` (`NodeInv`'s
+    slice, e5bfd1f1985). The boot-only facade's realization ignores it (an extra premise; no work for M1).
+  - Step 2 is done (ba247277979, b80a4635d5a: `walBootPin`, `DataGB.γB`, `dataOpenB`'s `□ walBootPin γf w`).
+  - Step 4: no change to the born store's `DS`. 3c2c6399c1c's "`DS` gains `∃ w0, walBootPin γf w0 ∗ ⌜prov facts⌝`" is
+    superseded by kveq-c's I-DLb: the store carries `WLb` for its provenance abstractly, and (b) supplies
+    `□ ∀ j, ⌜d.prov = some j⌝ -∗ R.WLb L γf j` to `dataOpenB` from this premise, the pin and `WLb`'s boot disjunct.
+    D13's rename (a code step) establishes `WLb` itself, as in 3c2c6399c1c.
+- **Go:** none new: `WDOk` is K1's invariant of the files at rest (ledgers 7eba5dbb8d, ebc08f33148).
+- **Polarity (per field):** `ImgR.Specs.dataOpen` gains a premise, so the field (an obligation of the realization in
+  A's premise) is weaker: A's premise is weaker and A claims more. Its use in `imgR_bootImage` is discharged from
+  `NodeInv` (proved). No other field, no axiom. Checks with the code: closure on `etcdBootCOff_img`, the M1 axiom diff,
+  `tcb --check`.
+- **Decision:** APPROVED by E (#92): 7644418986 (option (i), `dataOpen` gains `WDOk` as a pure premise), 7648765170
+  (`dataOpen` takes `⌜WDOk (K.αw w) (K.αd d)⌝`, with the boot pin and `WLb`'s boot disjunct: A claims more, no axiom),
+  7648795985 (`R.WB`, `dataOpen`'s post giving it, `walOpen` taking it). The coordinator confirmed the polarity and
+  step 4's supersession by I-DLb (2026-12-12).
