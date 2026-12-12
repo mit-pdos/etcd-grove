@@ -462,6 +462,8 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
   dataOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) → MOk C (R.K.αd d) A →
+    -- ((B) step 1, ledger b9d1e926e61) K1's joint slice of the node at rest (I-S): the inherited provenance's `WLb`
+    Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.RestD L d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗
@@ -695,7 +697,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iunfold dataAbsU; iexact Hd1g
   ihave Hd2 : dataAbsU (GF := GF) γd (1 : Qp).half d $$ [Hd2g]
   · iunfold dataAbsU; iexact Hd2g
-  imod hS.dataOpen L E γd w d C L0 hne hM $$ HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, #HWB, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hS.dataOpen L E γd w d C L0 hne hM hinv.wdok $$ HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, #HWB, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
   -- the receipts' authority
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
