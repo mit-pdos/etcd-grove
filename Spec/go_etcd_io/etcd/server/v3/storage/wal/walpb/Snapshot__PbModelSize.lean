@@ -17,6 +17,7 @@ allowed, nothing claimed cached: ledger 2026-12-03.) Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotEnc
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 
 @[expose] public section
 
@@ -44,6 +45,17 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.spec : P
       @!! go!"PbModelSize")) (Val #cached))
   {{ (n : w64), RET #n; ⌜walSnapSize c < 2 ^ 63 → sint.Z n = walSnapSize c⌝ ∗
       (⌜cached = false ∧ walSnapSize c < 2 ^ 63⌝ -∗ snapFresh l c) }}
+
+/-- **On an owned snapshot** (`snapOwnP`, its conf state owned too; 2026-12-12, pbfrac): uncached, or cached
+with both caches fresh (`snapCachesFresh`), the size, and both caches then fresh (claimed below `2^63`). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned : Prop :=
+  ∀ (l : Loc) (c : WalSnapC) (sc csc : w32) (cached : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ snapOwnP (GF := GF) l c sc csc ∗
+      ⌜cached = true → snapCachesFresh c sc csc⌝ }}
+    (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+      @!! go!"PbModelSize")) (Val #cached))
+  {{ (n : w64), RET #n; ∃ sc' csc' : w32, snapOwnP l c sc' csc' ∗
+      ⌜walSnapSize c < 2 ^ 63 → sint.Z n = walSnapSize c ∧ snapCachesFresh c sc' csc'⌝ }}
 
 end spec
 

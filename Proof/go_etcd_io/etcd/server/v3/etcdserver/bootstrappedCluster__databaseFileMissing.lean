@@ -30,15 +30,13 @@ theorem bootstrappedCluster.databaseFileMissing.wp_proof
     (hNew : semver.New.spec (GF := GF) (hG := hG))
     (hLt : semver.Version.LessThan.spec (GF := GF) (hG := hG)) :
     bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG) := by
-  intro c s bc sto bk dq dqs dqb
+  intro c s bc sto bk dq dqs dqb γv bv
   wp_start as ⟨Hc, Hs, Hb, #Hcv, Hva⟩
   iunfold clusterVersionMono at Hcv
   icases Hcv with ⟨%Hnn, #Hv⟩
   -- (AR-8) the apply thread's share of the version slot, lent to both reads
-  iunfold membership.rcVerApp at Hva
-  icases Hva with ⟨%γv, %bv, Hvat⟩
-  ihave Htok : membership.rcVerTok (GF := GF) bc.cl' (some (γv, bv)) $$ [Hvat]
-  · rw [membership.rcVerTok_some]; iexact Hvat
+  ihave Htok : membership.rcVerTok (GF := GF) bc.cl' (some (γv, bv)) $$ [Hva]
+  · rw [membership.rcVerTok_some]; iexact Hva
   icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, %Hcnn⟩
   iStructNamedPrefix Hc "C"
   icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hsnn⟩
@@ -66,8 +64,8 @@ theorem bootstrappedCluster.databaseFileMissing.wp_proof
     · iapply typedPointsto_combine _ _ _ Hbnn
       simp only [TypedPointsto.typedPointstoDef]
       iframe
-    ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Htok]
-    · iunfold membership.rcVerApp; iexists γv, bv; rw [← membership.rcVerTok_some]; iexact Htok
+    ihave Hva : membership.rcVerAppAt (GF := GF) bc.cl' γv bv $$ [Htok]
+    · rw [← membership.rcVerTok_some]; iexact Htok
     iapply HΦ
     iframe
     ipureintro; intro _; rfl
@@ -102,8 +100,8 @@ theorem bootstrappedCluster.databaseFileMissing.wp_proof
       · iapply typedPointsto_combine _ _ _ Hbnn
         simp only [TypedPointsto.typedPointstoDef]
         iframe
-      ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Htok]
-      · iunfold membership.rcVerApp; iexists γv, bv; rw [← membership.rcVerTok_some]; iexact Htok
+      ihave Hva : membership.rcVerAppAt (GF := GF) bc.cl' γv bv $$ [Htok]
+      · rw [← membership.rcVerTok_some]; iexact Htok
       iapply HΦ
       iframe
       ipureintro; intro _; rfl
@@ -120,8 +118,8 @@ theorem bootstrappedCluster.databaseFileMissing.wp_proof
       · iapply typedPointsto_combine _ _ _ Hbnn
         simp only [TypedPointsto.typedPointstoDef]
         iframe
-      ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Htok]
-      · iunfold membership.rcVerApp; iexists γv, bv; rw [← membership.rcVerTok_some]; iexact Htok
+      ihave Hva : membership.rcVerAppAt (GF := GF) bc.cl' γv bv $$ [Htok]
+      · rw [← membership.rcVerTok_some]; iexact Htok
       iapply HΦ
       iframe
       ipureintro; intro h; simp [h]

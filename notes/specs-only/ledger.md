@@ -102,6 +102,51 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshot.lean` (`SaveSnapshot.spec`),
+  `WAL__SaveSnapshotPreNE.lean` (`specPreNE`), `Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustMarshalMessageWalSnap.lean`
+  (`specWalSnap`), `Spec/.../wal/walpb/ValidateSnapshotForWrite.lean`; all take `walSnapAt Mr sp md al cs`
+  (`walpb/PbSnapshot.lean`), a frozen `walpb.Snapshot` (`walSnapRoC`, its conf state `walCsRoC`, every field `↦□`),
+  because `proto.MarshalPb.spec` takes the type's `roC`, persistent by `PbModelC.roC_persistent`. No `SpecPlan/`
+  counterpart.
+- **Defect.** Too strong for a user. etcd's catch-up (`bootstrap.go:825-841` at the fork pin `8b012706e`) shares
+  one `cs` between the WAL's snapshot record and the raft snapshot `sn`; after `SaveSnapshot`, raft's
+  `MemoryStorage.ApplySnapshot` -> `EnsureConfState` writes `cs.AutoLeave` (raft `util.go:24-26`), impossible on
+  frozen data (walcu's G6, ledger 625dc2d6f2).
+- **Evidence.** The frozen form is not only `roC`'s choice: the size cache is modelled by `pbMsg`
+  (`Proof/go_etcd_io/raft/v3/InvPbCore.lean`), a persistent invariant over `state`/`sizeCache` whose flag, set by
+  every uncached `PbModelSize` (the size pass of every `proto.Marshal`), carries the level's visible fields `↦□`
+  (`PbLevelCells.cells`) for good. So a marshal freezes every level it walks, the conf state included
+  (`csFieldCells`), whatever fraction `roC` took.
+- **Proposed change (as decided).** The user first chose (2026-12-12) a `roC` generic over `dq : DFrac` (route A).
+  Measured, it needs a new size-cache ghost model (a per-level epoch register, a flag per epoch, freshness as a
+  refinement of `roC` at `dq`), touching `pbMsg` (957 importers, ~506 unfold it), the 122 `PbLevelCells`
+  instances, `PbFreshOk`/`PbCodecOk`'s shapes and ~758 per-type method proofs: 15-30k lines. **Route A was declined
+  for cost; the user chose route O** (2026-12-12, via coordinator zeldovich-proving-3): the owned framework
+  (`PbOwned`/`PbOwnedOk`, `PbOwned.lean`, proved per type, never asserted), no shared fraction:
+  1. `pbSnapO : PbOwned pbSnapC` (walpb's `Snapshot` owned, its `ConfState` owned at 1 with its hidden fields, the
+     caches held exclusively) and `PbOwnedOk pbSnapC pbSnapO`, from owned variants of the snapshot's and
+     `raftpb.ConfState`'s generated methods (`PbModelSize`, `PbModelAppend`, ...);
+  2. a generic `proto.MarshalPbOwned.spec`: `proto.Marshal` (the default marshal) of an owned message
+     (`ownC`), its encoding and the message given back (`ownC`), proved from `PbOwnedOk`;
+  3. owned variants of the four WAL specs above: the snapshot frozen (`walSnapAt`, as today) or owned at 1
+     (new `walSnapOwnAt`), given back. Today's specs and callers are unchanged.
+  No change to `PbModelC`, `PbCodecOk`, `PbFreshOk`, `pbMsg` or any instance's `roC`; no axiom's text changes
+  (no axiom mentions `roC`). The size-cache argument (`PbCacheFresh.lean`) covers the owned snapshot as an owned
+  message (its levels are levels of no frozen root, held whole by the marshalling thread).
+- **Decision.** Route O, the user (2026-12-12, relayed by coordinator zeldovich-proving-3); route A declined for cost.
+- **As made** (branch `pbfrac/2026-12-12`): raft `PbCsOwn.lean` (`csOwnP`: a conf state owned with its hidden
+  fields and cache), `ConfState.PbModelSize/PbModelAppend.specOwned`; walpb `PbSnapshotOwn.lean` (`snapOwnP`,
+  `snapCachesFresh`, `pbSnapO`, `walSnapOwnAt`), `Snapshot.PbModelSize/PbModelAppend/PbModelUnmarshal/GetIndex.specOwned`,
+  the new `Snapshot.PbModelReset.spec`, `PbSnapshotOwnedOk.lean` (`pbSnapC_ownedOk`); `proto.MarshalPbOwned.spec`
+  (`PbOwnedWp.wp_modelMarshal_owned`); `pbutil.MustMarshalMessage.specWalSnapOwned`,
+  `walpb.ValidateSnapshotForWrite.specOwned`; the WAL: `SnapArg.lean` (`WalSnapArgOk Mr Sv`: what `SaveSnapshot`
+  needs of its snapshot predicate, met by `walSnapAt` and `walSnapOwnAt`), `SaveSnapshot.specS`/`specOwned` and
+  `specPreNES`/`specPreNEOwned` (the predicate given back), one proof for both (`wp_shared`, `wp_pre`, `wp_preNES`
+  generic in `Sv`). `spec`, `specPreNE`, `specWalSnap` and the frozen `ValidateSnapshotForWrite.spec`/`GetIndex.spec`
+  unchanged, their proofs' binders too; every owned variant linked in the WAL's `Link.lean`.
+
 ## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
 
 - **Spec.** The opaque `membership.peerURLsOk` (`Proof/.../etcdserver/api/membership/Defs.lean`), a conjunct of
@@ -40749,3 +40794,218 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `restart/CatchUpC12` (`etc/tier-check.py --tier`, 2026-12-12), not in the cone of `skel/ThmAImageLinked.lean`:
   `etcdBootCOff_img` does not move; no axiom, no `tcb` row.
 - **Decision:** option 1, the coordinator (2026-12-12). The edit is restartwalk's (`walCatchUpCU.spec`, the call).
+## 2026-12-12 — the apply thread's rest model from the recovered members (F12 (A5) for the restart core; branch `restartwalk/2026-12-11`; coordinator, 2026-12-12)
+- **Spec:** the apply thread's rest rows `srvRestB`, `srvRestTB` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRest.lean:1063,1077`),
+  `srvRestMB` (`KVModelM.lean:107`, `srvRestTB` at `appliedTableM`), `srvMemOk` (`InvApRes.lean:81`), hence `srvBuiltRC`/
+  `srvBuiltRCL` (`AuthCompRows.lean:218`, `AuthCompRowsL.lean:53`), the post of `NewServer.specRCore` (restart core,
+  `crash/restart/NewServerRestartCoreSpec.lean`) and D11's `Pr` (stated over `restModel`, same `k0`; the coordinator
+  aligns it). This is F12's (A5) (entries "F12 (A2)" and "F12 (A1)(A3)(A4')(A7)" above; design
+  `/shared/tmp/ps2/f12/item4/A-texts.md` §5-6), reached by the restart core's change 1 (entry "the restart contract at a
+  backend below the boot log", 581865c880). SpecPlan: none.
+- **Defect:** `restModel c0 b L` folds from `restBoot b = ⟨restBootBk, memBoot b⟩` (`InvRest.lean:366,396`): every boot
+  member is in memory whatever `L`. `srvRestTB` states the rest state as `restModel γr.kv.c0 boot (pre ++ A)` (`E.RO`, or
+  `srvRestAt` when leases are granted). At a restart from an image at `ci < bootLen` (inside the bootstrap batch; reachable,
+  kveq's D1 review, nonissue `etcd-restart-from-interior-boot-data.md`) Go's in-memory members are the members bucket, the
+  first `ci` boot entries' (`memBoot (boot.take ci)`), so `srvRestMB` at `A = boot.take ci` is false of Go. The restart
+  core reaches it only by rewriting `bootOkRK`'s `restModelAt (min i bootLen)` to `restModel` with `bootLen ≤ i`
+  (`HbLi`, `restModelAt_min_full`, `take_min_full`, `NewServerRestartCore.lean:401-402`), then `srvRestM_restart`
+  (`NewServerRFacts.lean:654`, core `:3018`); change 1 drops `bootLen ≤ i`, so the core cannot give its post.
+- **Evidence (Go, fork pin `8b012706e4ed`):** `server/etcdserver/bootstrap.go:584-590` (`Finalize`: with a WAL,
+  `c.cl.SetBackend(...)`, then `c.cl.Recover(...)`); `server/etcdserver/api/membership/cluster.go:256-266` (`Recover` calls
+  `UnsafeLoad`, `:258` `c.members, c.removed = c.be.MustReadMembersFromBackend()`, the bucket alone);
+  `bootstrap.go:488-499` (`bootstrapClusterWithWAL` starts from `membership.NewCluster`, empty, not the URLs map); the
+  bucket holds a member once its boot entry applied (`cluster.go:394-404`, `AddMember` with `shouldApplyV3` saves it
+  then sets `c.members[m.ID]`; `schema/membership.go:51`), and entries at or below the consistent index are applied
+  with `shouldApplyV3 = false` ("ignore already added member", `cluster.go:405+`), so the replayed boot entries above
+  `ci` are the ones that add the rest. The fresh start's members are the URLs map's, every boot member
+  (`bootstrap.go:455`, `NewClusterFromURLsMap`): `k0 = bootLen` there.
+- **Change (before → after):** with `k0 : Nat` an **explicit parameter** (F-2 (a), approved coordinator-E #84
+  7584761922: moves no axiom row; a `ReadNames` field moves 24):
+  - `srvRestTB E γr T A` → `srvRestTB E γr k0 T A :=
+      if E.lg then iprop(srvRestAt E T (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)) ∗ srvEver E A)
+      else E.RO (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))`;
+    `srvRestB E γr k0 A`, `srvRestMB E γr k0 A := srvRestTB E γr k0 (appliedTableM γr A) A` likewise; `srvMemOk γs c0 k0 A`
+    over `(restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem`; `srvBuiltRC`/`srvBuiltRCL`/`srvBuiltR` gain `k0` and pass it.
+    (A5)'s `srvPeersCover`/`ccMembRes` restatements and (A6)'s `applyConfChange` branch (A-texts §6) come with it where
+    the apply loop needs them; not in this entry's list unless the owner finds them forced.
+  - Values: a first start `k0 = γ.boot.length` (`restModelAt_full`: the old rows exactly, one rewrite per use); a restart
+    from an image at `i`, `k0 = min (uint.nat i) γ.boot.length` (bootOkRK's `Hmem`/`Hmembers` already at it, F12 (A3));
+    after a `.snap.db` recovery `k0 = bootLen` (A-texts F-2, `σ.b ≥ bootLen`).
+  - Invariant **I-R** (the recovered rest state): the apply thread's in-memory members are the members bucket's at
+    recovery, the first `k0` boot members', plus what the applied log adds (`restModelAt`'s fold).
+  - Lemmas used: `restModelAt_full` (`InvRest.lean:418`, `b.length ≤ k`, any `c0`), `restModelAt_eq_take` (`:414`),
+    `restModelAt_window` (`ClusterImageRest.lean:589`, the members after `n` boot entries are `memBoot (b.take (max k n))`),
+    `restModelAt_catch` (`:630`, at `c0 = W64 0` today; the general form takes `uint.nat c0 ≤ k`, ledger `a78261a24d`;
+    every deployment fixes `c0 = W64 0`), so once the applied log holds the boot log the rows are the old ones.
+  - The restart core: `HbLi`'s rewrite goes; `srvRestM_restart` takes `clusterMem cl (restModelAt c0 boot k0 A).mem` at
+    `k0 = min i bootLen`; `specRCore`'s post at that `k0`.
+- **Sizing** (`etc/importers.py --uses NAME FILE --count`, modules importing the defining file that mention the name):
+  `srvRestTB` 5 modules/5797 lines, `srvRestMB` 6/6679, `srvRestB` 6/6467, `srvMemOk` 7/10224, `srvBuiltRC` 7/9209,
+  `srvBuiltRCL` 5/4876; `restModel` itself (unchanged) 59/39062. Users: `KVModelM`, `RestOn`, `EtcdServer__applyEntryNormal`,
+  `ClusterVerApp`, `SnapApplyRest`, `SnapRecvOn`, `EtcdServer__apply`, `NewServerRFacts`, `InvApRes`'s users, the restart core.
+- **Reach / polarity** (definitional closure, `.x/clos.lean` on the VM, `/shared/tmp/zeldovich-proving-3/restartwalk/clos2.log`,
+  per field of `ImgR.Hyps`, the hypothesis `etcdBootCOff_img` (theorem A's first class) takes for every realization):
+  `newServer` reaches `srvBuiltRC`, `srvRestTB`, `srvRestMB`, `srvMemOk`; `start` reaches those and `srvBuiltRCL`; `fr`
+  reaches only `restModel`; `specs`, `cmp`, `rel` none. So the change moves the text of two hypotheses of theorem A's first
+  class (not theorem A's conclusion, nor an axiom row: F-2 (a)). Polarity: at the fresh start (`k0 = bootLen`) the rows
+  are equal (`restModelAt_full`); at a restart the `newServer` post claims the prefix members where it claimed all (Go's
+  truth, no longer a false claim), and `start` takes the same rows in its pre: mixed, equal outside the bootstrap batch. A
+  `tcb --check` and the `etcdBootCOff_img` closure at the build that lands it.
+- **Decision:** pending (coordinator → E, owner to be assigned).
+
+## 2026-12-12 — k0's forced pass-through changes (amends "the apply thread's rest model from the recovered members", 25b4c7f48d; branch `k0/2026-12-12`; coordinator)
+- **Spec:** what the `k0` parameter of `srvRestTB`/`srvRestMB`/`srvMemOk` forces on its users, beyond the entry it amends.
+  SpecPlan: none.
+- **Defect:** none of its own: the amended entry's change does not typecheck without these. Each is the old text with
+  `k0` threaded, or a premise that restores the old fact where a proof read `restModel` off the rows.
+- **Change (before → after):**
+  - **Parameter order** (fixed): `k0` right after `γr` (after `c0` for the `γs` family, after `C` for the `ApplyCtx`
+    predicates, after `ρ` for `srvBuiltS`): `srvRestB/TB/Rest/RestT/RestMB/RestM E γr k0 …`, `srvMemCover/srvMemOk γs c0 k0 A`,
+    `srvApRes s γr k0 A`, `restReplay γr k0 rp G`, `srvRestR(M) E γr k0 rp G`, `applyRes C k0 A` (and `On`/`RL`/`StopR`/`StopRL`),
+    `applyBuiltR`/`srvBuiltRestartR`/`srvBuiltRC`/`isServerBuiltC`/`srvRestartAtR`/`srvRunRestartR`/`isServerRunC … γr k0 …`,
+    `srvBuiltR γa s γ ci TM E ρ γr k0 …`, `MemberDir.srvBuiltS … ρ k0 E₀ …`, `srvSnapAppliedM`/`srvSnapAppliedCrash … γr k0 …`.
+  - **Specs:** `∀ (k0 : Nat)` right after `γr` in `EtcdServer.{Start,start,run,apply,applyAll,applyEntries,applyEntryNormal,
+    applySnapshot}`'s specs; `applyAll.specSnapM`'s `hpeers` at `restModelAt … k0 (pre ++ A)` (r0 is the apply thread's
+    rest state, `srvRestR_img`). Fresh-only predicates pin `k0 := boot.length` inside. Member-level predicates and the
+    `NewServer` posts (`NewServer`, `NewServerR`, `NewServerCrash`): `∃ k0` (after `D'`).
+  - **New premises** (each restores a fact the proof read off the old rows; discharged by every caller, no deployment
+    premise):
+    - `applySnapshot.specSnapM` (both arms) `hcatch : restModelAt c0 boot k0 (pre ++ A') = restModel c0 boot (pre ++ A')`:
+      the snapshot's entries hold the boot log (`hbl`), so the recovered rows are the model's; `applyAll` discharges it
+      by `restModelAt_catch_inv` (from `srvRaftLogInv` and `srvRLogLb` at `c0 ≤ ai0`). The walk lemmas take it too.
+    - `mergedCreate_window` `hbkAt`: the bucket part at `k0` the model's (`restModelAt_bk_inv`).
+    - `srvRest(M)_restart` `hk0 : boot.length ≤ k0` (the restart witness on `lean` is `boot.length`, `HbLi`; the
+      restart core's change 1 replaces it).
+  - **Generalized premise:** `membership.clusterImageOk_restModel.spec`'s in-memory members, until now with the ids of
+    `restModel c0 boot L`, may have those of `restModelAt c0 boot k0 L` for any `k0` (callers at `k0 = bootLen` by
+    `restModelAt_len`/`restModelAt_full`). A proved spec (no axiom); weaker premise.
+- **Evidence:** the amended entry's. The values of `k0`: fresh start `bootLen`; restart `min i bootLen` (`boot.length`
+  on `lean` today); after a `.snap.db` recovery `bootLen`.
+- **Reach / polarity:** as the amended entry: `newServer`/`start` of `ImgR.Hyps` (at the build that lands it: `tcb
+  --check` and `etcdBootCOff_img`'s closure, per-field note in STATUS).
+- **Decision:** forced by the approved entry (coordinator, 2026-12-12); listed for E with the landing.
+
+## 2026-12-12 — `Recover` on a shared cluster without B6′, and the apply thread's knowledge of the lock's URL map (k0's snapshot path; branch `k0/2026-12-12`; coordinator OK, option (a))
+- **Spec:** `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`, **proved**:
+  `Recover.wp_proof`, no axiom; its docstring's "Still an axiom" was stale) and `Recover.specFolded`'s shared arm;
+  `EtcdServer.applySnapshot.specSnapM` (both arms, its `hpeer`); `snapRecv_imageOnR` (ApplyAllSnapLemmas);
+  `ccMembRes` (InvApRes); `bootClusterDone` (BootParts), `bootOk` (InvBoot), `bootOkR` (InvRestart), `bootRestart.okR`.
+  SpecPlan: none.
+- **Defect:** `Recover.spec`'s B6′ (`∀ k, (mem' !! k).map peerURLs = (mem !! k).map peerURLs`: the loaded members the
+  in-memory ones, by id and peer URLs) is false at `applySnapshot` once the apply thread's members are
+  `restModelAt c0 boot k0 (pre ++ A)` (ledger entry "the apply thread's rest model from the recovered members"): at a
+  restart inside the bootstrap batch (`k0 < bootLen`) with fewer than `bootLen` entries applied, the snapshot's image
+  holds every boot member, the in-memory map only the first ones. Go never needs it.
+- **Evidence (Go, fork pin `8b012706e`):** `server/etcdserver/server.go:1171-1208` (`applySnapshot`:
+  `s.cluster.SetBackend(…newbe)`, `s.cluster.Recover(api.UpdateCapability)`, then `s.r.transport.RemoveAllPeers()` and
+  `AddPeer(m.ID, m.PeerURLs)` for every `m` of `s.cluster.Members()`: the peers rebuilt from the recovered members);
+  `api/membership/cluster.go:256-302` (`Recover` → `UnsafeLoad`: `c.members, c.removed = c.be.MustReadMembersFromBackend()`,
+  overwriting the old map; nothing reads the old members). B6′ was used only by the proof, to re-establish the lock
+  invariant `rcLockInv c γcv U`: `memSzOk U ms' mem'` (`size ≤ 2^62`, `memUrlsOk U mem'`), `rcLocalIn`, `allVoters`.
+- **Change (before → after):**
+  - `Recover.spec`: binder `(U : w64 → Option (List GoString))` after `mem'`; B6′ → `membership.memUrlsOk U mem' →
+    GMap.size mem' ≤ 2 ^ 62 →`; the precondition's `membership.isRaftCluster c` → `membership.isRaftClusterU c U`. Why
+    true: the lock is at `U`; the new map's URL clause and size are the premises; `allVoters` as before; `rcLocalIn`:
+    the local id was in the old map (then `U lid ≠ none` by the old `memUrlsOk U mem`) or a boot member of `U`, and the
+    new removed map is empty, so `localIn U lid ms' ∅` either way.
+  - `Recover.specFolded`: binder `U`; shared arm's premise `memUrlsOk U mem' ∧ GMap.size mem' ≤ 2^62 ∧ allVoters mem'`
+    and `isRaftClusterU c U` in its precondition. The owned arm unchanged.
+  - **Union with D11's `cc18b3d357`** (`∀ Pr`, not landed): `∀ (c) (d) (W Pk) (Pr : GMap GoString backend.BktData →
+    IProp GF) (r) (mem mem') (U), clusterImageOk r mem' → memUrlsOk U mem' → GMap.size mem' ≤ 2^62 → allVoters mem' →
+    … {{ … isRaftClusterU c U ∗ … ∗ backend.isBackend d.γB d.P W Pk d.be Pr ∗ … }}`; whichever lands second takes it.
+  - `applySnapshot.specSnapM` (both arms): `hpeer` (image's members `r0`'s by id and URLs) → binder `U`,
+    `(hurl : memUrlsOk U memI) (hmsz : GMap.size memI ≤ 2^62)`; precondition `isRaftCluster cl` → `isRaftClusterU cl U`.
+  - `snapRecv_imageOnR`: its `hpeers` at `restModelAt … k0 (pre ++ A)` (what `applyAll.specSnapM`'s premise gives);
+    its post's `restModel (pre ++ A')`-vs-`r0` peer equality → `restModel (pre ++ A')`'s peer URLs the boot members'
+    (`committed_peerURLs`).
+  - `ccMembRes γs cl t lid rs mem`: its `membership.isRaftCluster cl` → `srvClusterBootU γs cl := ∃ U,
+    isRaftClusterU cl U ∗ ⌜memUrlsOk U (memBoot γs.raft.boot)⌝` (persistent; `⊢ isRaftCluster cl`).
+  - `bootClusterDone` gains `"#Hrcu" ∷ isRaftClusterU c (memUrls (bootGo.memMap U tok))` (Finalize's own witness);
+    `bootOk` and `bootOkR` gain `"#Hrcb" ∷ ∃ U, isRaftClusterU bc.cl' U ∗ ⌜memUrlsOk U (memBoot γ.boot)⌝`;
+    `bootRestart.okR` takes `memUrlsOk U (memBoot γ.boot)` (callers: `memUrlsOk_self` at `memUrls (memBoot γ.boot)`).
+- **Reach / polarity:** `Recover.spec`: no axiom row (proved). `bootOk`/`bootOkR`: a new row in bootstrap's posts
+  (claims more, true: Finalize's lock). `ccMembRes` (inside `srvApRes`): reaches `ImgR.Hyps`' `newServer`/`start`
+  through `srvBuiltRC`; the per-field closure and polarity at the build that lands it (STATUS), for E.
+- **Decision:** (a) approved by the coordinator 2026-12-12 (code on the branch); the `ccMembRes`/`bootOk` rows go to E
+  with the closure before landing.
+
+## 2026-12-12 — supersedes "`Recover` on a shared cluster without B6′ …" (6b60ca0969): the lock's own `U`, through `clusterBeOnU` (k0's snapshot path, (a′); branch `k0/2026-12-12`; coordinator OK)
+- **Why superseded:** `Recover.wp_proof` locks the cluster's mutex through the lock inside `clusterBeOn c be`
+  (`rcVerApp c = ∃ γcv b, (∃ U, isRaftClusterV c γcv U) ∗ ghostVar γcv ½ b`: the version slot's ghost variable is at that
+  `γcv`) and re-closes `rcLockInv c γcv U` at that lock's `U`. Perennial has no agreement of two `isMutex` at one
+  address, so a premise about `isRaftClusterU c U`'s `U` says nothing about it: the superseded entry's
+  `isRaftClusterU`/`ccMembRes`/`#Hrcb` route is unprovable. Its Defect and Evidence stand (B6′ false under `k0`; Go's
+  `Recover` overwrites the members map, `cluster.go:258`; `applySnapshot` rebuilds the peers, `server.go:1171-1208`).
+- **Change (before → after):**
+  - New `clusterBeOnU c be U := clusterBeField c be ∗ ∃ γcv b, isRaftClusterV c γcv U ∗ ghostVar γcv ½ b` (InvRest),
+    with `clusterBeOn c be ⊣⊢ ∃ U, clusterBeOnU c be U`; every other spec over `clusterBeOn` unchanged.
+  - `Recover.spec` (proved): binder `U` after `mem'`; B6′ → `membership.memUrlsOk U mem' → GMap.size mem' ≤ 2 ^ 62 →`;
+    precondition `clusterBeOn c d.be` → `clusterBeOnU c d.be U`, post likewise (`isRaftCluster c` stays). Why true: the
+    lock is at `U`; URL clause and size from the premises; `allVoters` as before; `rcLocalIn` kept (an old-map local id
+    has `U lid ≠ none` by the old `memUrlsOk`; the new removed map is empty). Docstring's "Still an axiom" fixed.
+  - `Recover.specFolded`: binder `U`; shared arm premise `memUrlsOk U mem' ∧ GMap.size mem' ≤ 2^62 ∧ allVoters mem'`,
+    its `rcVerApp c` with `clusterBeField` read as `clusterBeOnU c d.be U`. Owned arm unchanged.
+  - Union with D11's `cc18b3d357` (`∀ Pr`, unlanded): `∀ c d W Pk Pr r mem mem' U, clusterImageOk r mem' →
+    memUrlsOk U mem' → GMap.size mem' ≤ 2^62 → allVoters mem' → … {{ … clusterBeOnU c d.be U ∗ … ∗
+    isBackend d.γB d.P W Pk d.be Pr ∗ … }}`.
+  - `srvObjsOn al st lp c be` → `srvObjsOn al st lp c be U` (holds `clusterBeOnU c be U`); the servers' `E.RO`
+    (`srvRestOwnH M γB cl (srvObjsOn … U)`) built at `U = memUrls (memBoot γ.boot)`.
+  - `bootOk`/`bootOkR`'s `HclBe` row: `clusterBeOn bc.cl' d.be` → `clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot
+    γ.boot))`; `bootClusterDone`/`bootClusterDoneR`'s `HclBe` at their lock's `U` (fresh: `memUrls (bootGo.memMap …)`,
+    equal to `memUrls (memBoot γ.boot)` by a pure lemma; restart: `okR`'s `U`, `memUrls (memBoot bootLog)` at both callers).
+  - `applySnapshot.specSnapM` (both arms): `hpeer` → `(hurl : memUrlsOk (memUrls (memBoot boot)) memI) (hmsz :
+    GMap.size memI ≤ 2^62)`; `snapRecv_imageOnR`: `hpeers` at `restModelAt … k0 (pre ++ A)`, post the image's peer URLs
+    the boot members' (`committed_peerURLs`).
+  - **Dropped** from the superseded entry: `ccMembRes`'s `srvClusterBootU`, `bootClusterDone`'s `#Hrcu`, the `#Hrcb` rows.
+- **Reach / polarity:** `E.RO`'s literal moves in `ImgR.Hyps`' `newServer` (post: claims more, true: Finalize's own
+  lock) and `start`/apply specs (pre: stronger); `bootOk`/`bootOkR` (bootstrap's posts: stronger, true). The closure
+  and per-field polarity at the green build, for E before landing. No axiom row expected (`Recover` proved).
+- **Decision:** (a′) approved by the coordinator 2026-12-12; E's review of the `newServer`/`start` rows before landing.
+
+## 2026-12-12 — `bootstrappedCluster.databaseFileMissing.spec` at a named version-slot share (forced by (a′), entry above; branch `k0/2026-12-12`)
+- **Spec:** `Spec/.../etcdserver/bootstrappedCluster__databaseFileMissing.lean` (proved; its one caller `Finalize`).
+- **Defect:** its pre/post `membership.rcVerApp bc.cl'` hides the share's ghost name, so `Finalize`'s restart arm loses
+  which lock the share is of and cannot give `bootClusterDoneR`'s `clusterBeOnU … Ur` (the (a′) entry).
+- **Change:** `∀ … (γv : GName) (bv : Bool)`, pre and post `membership.rcVerAppAt bc.cl' γv bv` (the post at the same
+  `γv`, `bv`: the reads lend it as `rcVerTok (some (γv, bv))` and get it back unchanged). Weaker pre for nobody (the
+  caller holds the named share), stronger post. No axiom; internal to `bootstrap`.
+- **Decision:** forced by (a′) (coordinator OK 2026-12-12).
+
+## 2026-12-12 — the cluster's apply contract and the version-share loans at the lock's own `U` (forced by (a′), entry `016d269a6b`; branch `k0/2026-12-12`)
+- **Specs/definitions:** `clusterApplyOk`, `clusterApplyRest` (`SnapRO.lean`; both proved, `ClusterLaws.lean`);
+  `bootOkKP`'s `HclBe` (crash skel, `Specs/NewServerFreshBuilt.lean`); the crash skel's `bootstrap.specFresh` post
+  (`Specs/BootFreshRows.lean`); `EtcdServer.applyConfChange.spec`'s `E.RO` premise; `srvEnvOk`.
+- **Defect:** under (a′) the servers' `E.RO` holds `srvObjsOn … U` (`clusterBeOnU`, the lock at `U`). A lens that lends
+  `clusterBeOn c be` (`∃ U`) cannot be closed back into `clusterBeOnU c be U`: Perennial has no agreement of two
+  `isMutex` at one address, so the `U` (and the version slot's ghost name) handed back may be another's. So
+  `clusterApplyOk`'s lenses (`roLens … clusterBeOn`, `rwLens … clusterBeOn`) are unprovable of the new `E.RO`, and
+  `bootOkKP`/`specFresh` lose the `U` `Recover` needs (the same row as `bootOk`'s, which (a′) already changes).
+- **Change (before → after):**
+  - `clusterApplyOk c`/`clusterApplyRest c`: `∀ … (RO) (RW) (U : w64 → Option (List GoString)),` and both lenses at
+    `clusterBeOnU c d.be U` (was `clusterBeOn c d.be`). True: the rows (`SetVersion`, `UpdateAttributes`,
+    `SetDowngradeInfo`) take the version share at the lock's own `γcv` and give it back there (`SetVersion`'s spec returns
+    `rcVerAppAt c γcv true`), the persistent `isRaftClusterV c γcv U` kept by the caller; proved as before.
+  - `bootOkKP`'s `HclBe`: `clusterBeOn bc.cl' d.be` → `clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot))`,
+    as `bootOk`'s/`bootOkR`'s in (a′). `bootstrap.specFresh`'s post `clusterBeOn bc.cl' be` → `clusterBeOnU bc.cl' be
+    (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken'))` (`Finalize`'s lock, `bootClusterDone`'s row; the
+    seam rewrites by `memBoot γ.boot = bootGo.memMap …`). Posts: stronger, true (Finalize's own lock).
+  - `EtcdServer.applyConfChange.spec`: `∀ … (cid) {U},` its premise `E.RO = srvRestOwnH … (srvObjsOn al st lp cl d.be U)`
+    (any `U`: the proof passes the cluster's share through untouched).
+  - `srvEnvOk`: its `H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot))` (the servers' `E.RO` at the
+    boot members' URLs, as (a′) builds it); `srvSnapRO`/`srvSnapROL`/`srvSnapApplied{,G,Crash}` and `specSnapM`'s `hRO`
+    the same, at `memUrls (memBoot γr.raft.raft.boot)`; the snapshot walk's posts' `clusterBeOn cl d'.be` likewise.
+  - Internal lemmas (no ledger needed, listed for review): `roVerApp` … `srvBuiltRestartRL_verApp` lend `∃ γcv bv,
+    rcVerAppAt cl γcv bv ∗ (∀ b', rcVerAppAt cl γcv b' -∗ …)` (was `rcVerApp cl ∗ (rcVerApp cl -∗ …)`), `start`
+    adjusted; `bootRestartG.okRK` takes `hUb` as `bootRestart.okR` does.
+- **Reach / polarity:** `clusterApplyOk` is in no trusted row (proved, `clusterApplyOk_of`); in theorem A it reaches
+  only through `ImgR.Hyps`' `newServer`/`start` rows' `E.RO` (as in (a′)) and the skel's `specFresh` (post stronger).
+  No axiom row expected.
+- **Decision:** forced by (a′); for the coordinator/E with the (a′) review.
+
+## 2026-12-12 — `RaftCluster.SetBackend.spec` at the lock's `U` (forced by (a′); addendum to the entry above; branch `k0/2026-12-12`)
+- **Spec:** `Spec/.../api/membership/RaftCluster__SetBackend.lean` (`spec`, proved; callers: the snapshot walks only).
+- **Defect:** pre/post `clusterBeOn c oldbe`/`clusterBeOn c d.be` (`∃ U`): the walk calls `SetBackend` between taking
+  `clusterBeOnU c be U` out of `E.RO` and `Recover`, which needs the lock's `U` (the (a′) entry): the `∃` loses it.
+- **Change:** binder `(U : w64 → Option (List GoString))` after `r`; pre `clusterBeOnU c oldbe U`, post `clusterBeOnU c
+  d.be U`. Stronger (implies the old by `clusterBeOn_U`); the proof passes the version share through as before.
+- **Decision:** forced by (a′); for the coordinator/E with the (a′) review.

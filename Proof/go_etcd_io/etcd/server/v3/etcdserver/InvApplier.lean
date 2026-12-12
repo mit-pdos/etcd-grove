@@ -1223,14 +1223,15 @@ the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13
 witness `E.NxT` is the chain's `E.Nx` (the default). (d6 round (B) B2, layer C) The apply thread's share of the
 store's state an eighth (the freed eighth the server's link's), and the target witness the server's (`srvNxT` at the raft
 names `γr` and the late slot `γw`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The
-lease-primary resource `E.LR` the server's (`srvLpFix`). -/
+lease-primary resource `E.LR` the server's (`srvLpFix`). (k0, ledger 2026-12-12, (a′)) The cluster's objects at
+the lock's URL map of the boot members (`memUrls (memBoot γr.boot)`, `srvObjsOn`'s `U`). -/
 def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft)
     (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
     (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
-        H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
+        H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot)) ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
 
 /-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
 theorem srvEnvOk_nxT {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}

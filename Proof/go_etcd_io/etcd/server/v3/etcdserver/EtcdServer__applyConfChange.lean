@@ -211,7 +211,7 @@ local macro "fail_tail" : tactic => `(tactic| (
     ipureintro; exact ⟨by simpa using hv, rfl⟩
   try simp only [↓reduceIte]
   isplitl [Hmb Hcv Hnc Hcm Hal Hau Hle Hbef Hva]
-  · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOn
+  · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
     isplitl [Hmb Hcv Hnc Hcm]
     · iunfold srvRestOwn
       isplitl [Hmb Hcv]
@@ -382,7 +382,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iframe Hcsok
       ipureintro; rw [← Hmb]; exact Hcsm
     isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
-    · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOn
+    · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
       isplitl [Hrb Hnc Hcm]
       · iunfold srvRestOwn
         simp only [apply.RestM.putIn_bk]
@@ -465,7 +465,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iframe Hcsok
       ipureintro; rw [← Hmb]; exact Hcsm
     isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
-    · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOn
+    · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
       isplitl [Hrb Hnc Hcm]
       · iunfold srvRestOwn
         simp only [apply.RestM.putIn_bk]
@@ -519,7 +519,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
   intro s cc ep m cs v3 ci ua E Ch γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
-    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
+    lg bh ix lgh tl lid prs lgc cid U Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -539,7 +539,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     iunfold srvRestOwnH at HRS
     iunfold srvRestOwn at HRS
     iunfold srvObjsOn at HRS
-    iunfold clusterBeOn at HRS
+    iunfold clusterBeOnU at HRS
     iunfold clusterBeField at HRS
     icases HRS with ⟨⟨Hcb, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
       Hva⟩
@@ -629,7 +629,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
-      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOn
+      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
@@ -679,7 +679,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
-      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOn
+      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
@@ -709,7 +709,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
-      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOn
+      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
@@ -742,7 +742,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   iunfold srvRestOwnH at HRS
   iunfold srvRestOwn at HRS
   iunfold srvObjsOn at HRS
-  iunfold clusterBeOn at HRS
+  iunfold clusterBeOnU at HRS
   iunfold clusterBeField at HRS
   icases HRS with ⟨⟨Hcl, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
     Hva⟩
