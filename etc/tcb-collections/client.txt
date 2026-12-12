@@ -52,8 +52,8 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 12247192514994455738
-axiom pbTxnResponseT_reg 16181741790156947692
+axiom pbTxnRequestT_reg 1569223044503364265
+axiom pbTxnResponseT_reg 14150910273829371675
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
 axiom proto.EqualStatus.wp_proof 7395344603139587556
@@ -64,7 +64,7 @@ axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 12557270742821896633
+axiom storage.NewBackendQuota.wp_proof 11694375832064636643
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671

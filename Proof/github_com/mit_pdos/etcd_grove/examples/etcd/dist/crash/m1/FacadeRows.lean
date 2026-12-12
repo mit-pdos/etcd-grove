@@ -395,7 +395,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
 * the WAL and data groups (C1, C6, C7, C13, D1, D6, D7, F3's hand-off): `hFiles` (the split, a linking module),
   `hRest` (the data's), `hAlloc`, `hPreT`, `hCrashU`, `hCrashR`;
 * raft's and the stores' together (E9 with C6/D6, `crashRS`, being composed): `hPreRT`, `hCrashRS`;
-* the class (`ImgOpenLaws`' premise after the F3 fix): `Hauth`. -/
+* the class (theorem A's, auth off; the premise of the retired boot-only `ImgOpenLaws` after the F3 fix): `Hauth`. -/
 theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
     (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0)

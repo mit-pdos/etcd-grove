@@ -33,6 +33,7 @@ public import GooseLang.Ext.Clock.RealTime
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
 public import GooseLang.Ext.Clock.EnvAssumption
+public import Perennial.Golang.Theory.Unsafe
 
 @[expose] public section
 
@@ -3083,27 +3084,11 @@ theorem lessorAt_empty (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
   · iexists γr; iframe Hp Hidx
   iexists γr; iframe Hp HUo
 
-/-- **A `w64` field owned whole is not also read-only** (a local workaround: Perennial's typed
-points-to has value agreement but no fraction validity, `notes/perennial-changes.md`): through its
-first byte's heap points-to. -/
+/-- **A `w64` field owned whole is not also read-only** (Perennial's
+`typedPointsto_own_discard_false`). -/
 theorem w64_own_discard_false (l : Loc) (v w : w64) :
-    typedPointsto (GF := GF) l v (DFrac.own 1) ∗ typedPointsto l w DFrac.discard ⊢ False := by
-  have first : ∀ (x : w64) (dq : DFrac), ∃ b : w8,
-      typedPointsto (GF := GF) l x dq ⊢ heapPointsto l dq (LitV (LitByte b)) := fun x dq => by
-    cases h : natBytes 8 x.toNat with
-    | nil => have := natBytes_length 8 x.toNat; rw [h] at this; simp at this
-    | cons b bs =>
-      refine ⟨b, (typedPointsto_split l x dq).trans ?_⟩
-      rw [typedPointstoDef_w64, h]
-      exact sep_elim_left
-  obtain ⟨b1, k1⟩ := first v (DFrac.own 1)
-  obtain ⟨b2, k2⟩ := first w DFrac.discard
-  iintro ⟨H1, H2⟩
-  ihave H1 := k1 $$ H1
-  ihave H2 := k2 $$ H2
-  icombine H1 H2 gives %Hc
-  have h := DFrac.valid_own_op_discard.1 Hc.1
-  exact absurd h (by simp)
+    typedPointsto (GF := GF) l v (DFrac.own 1) ∗ typedPointsto l w DFrac.discard ⊢ False :=
+  typedPointsto_own_discard_false (by decide) l v w
 
 /-- **A reader's item set is its lease's keys in the history** (Part B; `Keys()` from a reader):
 the element `S` of the item sets' map of a lease `l` of `id` at an index `≥ m` is what the item map
