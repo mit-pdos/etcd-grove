@@ -306,8 +306,9 @@ and the membership row `confRowW`; and the store's rows `DM.Qd γd γf i Dn`. (k
 `bootLen ≤ metaIdx Dn`, false of a backend committed inside the bootstrap batch.) On an error: an exit arm (`Panic`s are `AngelicExit`). -/
 abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γ : SrvRaft) (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) : Prop :=
+  -- (2026-12-12, audit #92 7653374664 (3)) at the walk's cluster names `γ` (`RestartHyps`'), not under the `∀`
+  ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗
@@ -602,7 +603,7 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM 
   wHandover : walR.handover.law W
   wToC : walR.toC.law R W WOc γ.cl cfg id
   wRows : walR.rows.law W WOc CU cfg id γ.cl
-  dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg
+  dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg γ
   catchUp : T.catchUp hG.goose_localGS cfg
   codeRRestart : T.codeRRestart hG.goose_localGS
 

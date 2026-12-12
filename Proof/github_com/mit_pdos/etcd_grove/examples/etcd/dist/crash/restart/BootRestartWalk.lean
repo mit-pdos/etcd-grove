@@ -596,7 +596,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: D1
-  wp_apply (H.dBoot γ ρo N γw γd γf Lk Ir) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
+  wp_apply (H.dBoot ρo N γw γd γf Lk Ir) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
   · iframe Hfg Hvoff Hcd Hcw Hsd0 HLB HIr; iframe #
     ipureintro; exact ⟨Hcok, hPin⟩
   icases Hb with (%Hne | Hb)
