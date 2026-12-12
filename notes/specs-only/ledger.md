@@ -39881,3 +39881,17 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     (`kv_prop_au_leaseC_off`) opens it. `reqPropOkL` is the proposal predicate inside `kvInv`'s and the request
     view's statements, reached by the same 14 axioms as `gsInvK` (Session 4's walk (b)); the axioms assume it of a
     proposal, none gives it.
+- **Sessions 8/9 (2026-12-12): `gsInvK`'s admission conjunct and its 14 sites (no approved text changed).**
+  - **The conjunct as approved:** `gsInvK γk L` (revocable mode) ends with `[∗list] id ∈ logRevokedIds γk L,
+    ⌜γk.au = true⌝ ∨ revokedK γk id` (over `γk`, as Session 7's groundwork). Its commit step `gsInvK_snoc` takes
+    `newRevokedOk γk L m` (now boxed, persistent), carried by `revokedIds_snoc`; `gsInvK_init` starts it empty.
+  - **Proof-internal signatures changed** (no approved text): `eoGsInvK_snocK` and `eoGsInvK_snocK_grant` take
+    `newRevokedOk` first; `kv_prop_au_leaseC_off` takes the proposal's `∀ i, ⌜op = .leaseRevoke i⌝ → revokeGiveK γk i`
+    (Session 7's `reqPropOkL` client form), which `kv_prop_au_off` passes.
+  - **Where each site's evidence comes from:** auth on, `newRevokedOk_au` (`kv_prop_au_on`'s five sites and its grant);
+    an entry that keeps the lease table and grants nothing revocable, `newRevokedOk_same`/`newRevokedOk_kvStep`; a
+    grant the KV refused, `newRevokedOk_grantStep` (its id never live, `expiryEvK_of_never`); a client revocation, the
+    right of `revokeGiveK`, spent at the commit (`revokeSpentK`), then `newRevokedOk_one`; an expiry, its `expiryEvK`.
+  - **Trust base:** full VM build green; `tcb-report.py --check` and the `lease-timing` collection `--check` give
+    Session 7's rows, row for row (no row new or gone); the 14 axioms already `CHANGED` (the axioms that reach
+    `gsInvK`, Session 4's walk (b)) have new current fingerprints, since `gsInvK` gained its conjunct.
