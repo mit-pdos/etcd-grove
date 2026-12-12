@@ -100,8 +100,8 @@ at index 0 gives the start state (`kvOfData_pre`, `skelKR_dataCrashPU_of`) | 500
 | D10 | `dataStoreR_crash.spec`, inside D9 | the S2-c chain: current data from payload commits with `MOk`; crash to `RestD` | tx.go:615-624; server.go:2121-2142 | I-B, I-L, I-S | `dataBody_crash` with I-L in place of KB; K1 `MOk_commitWrite/Sync` (done); re-prove; **risky** (risk 8). **2026-12-11: the prototype is not reused** (coordinator-approved; v2 plan of record: no overlay ghost mechanisms). `robust/DataRep.lean`/`robust/DataCrash.lean` (PROTOTYPE, not for landing) carry overlay state: `DataPh`'s phase tokens (`run`, `ropen`, `ren`, `live`) agreed through a half view `γv`; 17 per-generation names in `DataG` (a ghost map `γlt` of live-take marks, the take token `γtk`, the open tie `γdt`, the retirement one-shot `γrt`, window/pending marks, pins and registries, the payload pair `γdb`); `DataCl`'s `wal.Create` witness (`KBnone`/`KBpre`/`KBown`/`KBdrop`); and `dataAbsCrashP`, which weakens the crash relation in an open arm to any state at rest. Only `DataN`'s `γd`, `γix`, `γrm`, `γf` map to developer invariants. D10 is reproved on the prototype's case structure with none of these: the lifecycle from code state and I-F; I-S `snapDir_crash_law_holds` (SnapDirCrash), `dataLeft0_crashG` (DataLeftCrash), the backend's `cmtInvKc` crash (BackendKeep) with payload `dsKB` (I-L's backend half, `skel/DataStoreKB.lean`: `MOk` reassembled at the crash by `MOk_of_backendHalf`); only the prototype's pure outcome lemmas are copied | 2000-3000 |
 | D11 | I-L per session in InvBackend/InvApply (design §2, §5), under D10 | the lock invariant certifies every commit | batch_tx.go:111-129; server.go:2491-2496 | I-L | `hooksSpecH` (C/IcSaveF1, scratch `d4-hsc-4d`; fails on the request path); re-prove | 2000-4000 |
 | D12 | refreeze spec (`refreeze_law` premise, K/MemberR) | own snapshot's `KV().Commit()` and `Close` move `d` to the payload's image | server.go:2142; backend.go:380, :484 | I-B, I-S | `refreeze_law`/`armR_serve` (done), DataLive commit rows; new | 500-1000 |
-| D13 | rename/fsync store specs (`renStartPre`/`renDonePre`), via G3 | RecoverSnapshotBackend at a restart below the WAL snapshot (milestone 2) | storage/backend.go:66-79, :113; bootstrap.go:525-583 | I-S | `renStart_law`/`renDone_law` (done), DataLive, DataSnapLend (archive); adapt. **Milestone 3** (coordinator, 2026-12-11):
-with no received snapshot the rename is unreachable, so it moves with D14 (risk 7) | 800-1500 |
+| D13 | rename/fsync store specs (`renStartPre`/`renDonePre`), via G3 | RecoverSnapshotBackend at a restart below the WAL snapshot (milestone 2) | storage/backend.go:66-79, :113; bootstrap.go:525-583 | I-S | `renStart_law`/`renDone_law` (done), DataLive, DataSnapLend (archive); adapt. ~~**Milestone 3** (coordinator, 2026-12-11):
+with no received snapshot the rename is unreachable, so it moves with D14 (risk 7)~~ **Withdrawn 2026-12-11** (coordinator; E asked, #92, recommending M2): received snapshots are reachable in M2 runs, so the restart's rename is too (risk 7) | 800-1500 |
 | D14 | `SaveDBFrom`/`Release` store specs (`recvPre`/`releasePre`), milestone 3 | receive `<j>.snap.db`; release older ones | snap/db.go:39-100; storage.go:75-81; server.go:1123, :2164 | I-S, I-N | `recv_law`/`release_law` (done), `snapDirInvH`, `ReleaseSnapDBs` (trusted), `dataFloorDur` (archive); adapt | 1000-1500 |
 | **E** | **raft side** | | | | | |
 | E1 | `ImgR.ProtoP`, `ImgR.ProtoX` | protocol state per `ds`; raft's crashed durable state over `w` | — | I-R | SlotRealize's proto (overlay); new | 100-250 |
@@ -219,6 +219,16 @@ with the new keep; first fix risk 1.
    `KV().Commit()` before `SaveSnap`), so I-S's `dbOK d j` with `snaps` empty gives `ci ≥ j` at every durable backend,
    and `RecoverSnapshotBackend` returns the old backend. At M2, `dataOpen` derives `ci ≥ snapIdx` from `MOk`/`dbOK`
    (the developer argument). It takes no "no received snapshot" premise.
+   **That resolution is withdrawn (2026-12-11): its antecedent fails in theorem A's runs.** The dist deployment passes a
+   finite `SnapCount` and `CatchUp` (`examples/etcd/dist/server/server.go:166-167`); after each disk snapshot etcd compacts
+   raft storage at `snapi - SnapshotCatchUpEntries` (etcd `server.go:2187-2191`); raft's `maybeSendAppend` falls back to
+   `maybeSendSnapshot` when the entries are compacted (raft `raft.go:626, :646`). A follower lagging more than `CatchUp`
+   entries (a crashed and restarted one) receives `MsgSnap`: `SaveDBFrom` writes `<j>.snap.db` (D14) and `applySnapshot`
+   installs it. A crash after the WAL's snapshot record and before the install's rename restarts with `db.ci < snapIdx`,
+   so `RecoverSnapshotBackend`'s rename (D13) is reachable. Nothing in the deployment or theorem A excludes it (V31's
+   argument is `MainBootOnly`'s). Pending E's choice (#92): (a) M2 covers received snapshots, D13 and D14's crash sides
+   included (coordinator's recommendation; D10's received-image cases are built meanwhile), or (b) a scope limit. The
+   `ci ≥ snapIdx` derivation still holds when `snaps` is empty.
 8. **D10-D11 (I-L).** The earlier certificate attempt (IcSaveF1) failed on the request commit path. Per-session I-L rests
    on the LeaseCheckpoint one-checkpoint premise (design §8) and on CHECK §5's unchecked conf-change arms.
 9. **E8/C12.** The I-W and I-CU carriers (T-b′, `walBootSaved`, `BrHist`) exist only on scratch branches; port them before
