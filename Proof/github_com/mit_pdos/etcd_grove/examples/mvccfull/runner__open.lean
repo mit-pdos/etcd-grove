@@ -127,13 +127,13 @@ theorem runner.open.wp_proof
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-      (fun _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      (fun _ _ => iprop(True)) (fun _ => iprop(True)) 0 rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
       (fun x hx => (hrecs3 x hx).2) hrecs4
       -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
       (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
-      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -⟩
+      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr
@@ -144,6 +144,8 @@ theorem runner.open.wp_proof
       iempintro
     isplitr
     · imodintro; iintro %_ %_ %_ %_; itrivial
+    isplitr
+    · imodintro; itrivial
     ipureintro; exact ThreadBoundLe.le_of (2 ^ 28) (by decide)
   subst Hl
   -- (lease stage B, 2026-12-08) the epoch half `Grant` takes, at `NewLessor`'s ended epoch `0`

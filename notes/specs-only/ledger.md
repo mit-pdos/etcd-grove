@@ -39970,3 +39970,13 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   the names (`LessorTimeNames.an`, `.ψ`, pinned by `lessorPinT`, in place of a separate `LessorLtNames`/`lessorPinA`),
   the definitions, and `NewLessor`'s `Ψ`/`a0` with its callers at `ltPsi`; the lock's half allocated and dropped until
   the conjunct lands.
+- **Session 13 (2026-12-12): LT step 2 green (no approved text changed).** Session 12's `ltPsi` fix built; one more
+  caller of `NewLessor.spec` needed its new binders: mvccfull's `runner.open` (`Ψ := fun _ => True`, `a0 := 0`; its
+  `ltOwn` dropped, as the mvccfull example has no apply thread to keep LT). Full VM build green; `tcb-report.py
+  --check` and the lease-timing collection `--check` (no `--update`): the same 38 rows as session 9's, new fingerprints
+  only. Walk (`fppath.py`): every CHANGED axiom reaches `LessorTimeNames` (two new fields, `an`, `ψ`) only through
+  `∃ γr : LessorRdNames`/`∃ γt : LessorTimeNames` under a pin (`lessorLb`, `leaseReqIs`, `lessorAt`, `epochEnded`,
+  `xhistLb`, `lrnPool`), neutral as the `nx` precedent; none reaches `NewLessor.spec`, `ltPsi`, `ltOwn`, `lessorLtMu`,
+  `ltCert` or `ltOk`. Steps 3–5 sized (handoff "Session 13"): `Recover` appends ONE snapshot (`recover_hist`, once),
+  so its anchor is as `Grant`'s; the certificates go through the apply env's lent resource (`leLend`/`srvLessorEpoch`,
+  lease stage B's route for `lessorWg`), not a new thread through the appliers.
