@@ -42798,3 +42798,55 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   and `walHandover`) is easier to prove. `ImgR.runCrash.law` takes one more credit, also weaker. Every caller holds the
   credits. No axiom; no `sorry`. Reach into theorem A's type closure: checked with `ClosureChkL6` (to report).
 - **Survives R1/R2:** yes. It names no `WLb`, `WB`, `prov`, `KVImg` or `MemConf`.
+
+## 2026-12-12 — S3 (option B): the WAL keep's crash law takes arm `R`'s raft part; `protoCrash` no longer does (raftcrash lead 6; audit #92 7653609944, S3; I-W, I-R; proposed)
+
+- **Defect (the audit's, fresh path):** after `Start`, the WAL keep's crash (`walKeep_crashK`) needs raft's crash kit:
+  `rnDurInvK γn id νk h` at the `νk` that `StartNode`'s lend allocated, `token νk.tk`, `token νk.ν.stop`, and
+  `nodeCrashTok cl id νk.x`. The kit sits in `raftLendInv`'s arm `B`, reachable only through `memberRH`'s first arm
+  (`raftLendInv ∗ nodeCrashTok ∗ token γK`) inside arm `R` of `memberInvU`. `fresh_handover` drops the cell's raft part
+  and never opens arm `R`, so `walHandover` cannot put the kit in `WK`/`tokW`.
+- **Sketch check (Lean definitions read, nothing compiled).** The restart path has the same gap, which the audit did
+  not list:
+  - `realE_raftOpenS` (`real/WalExtra.lean`) puts the node's crash token in `memberRH`'s second arm (arm `R` again).
+  - The restart store's lent arm `storeLentR` (`real/WalKeepR.lean:135`) holds `walLentAt`, `walCrashTok` and the pin,
+    but no `rnDurInvK`, `tk` or `stop`.
+  - So `walKeep_crashK_img`'s `tokW` is unproducible at `walOpen` as well: `νk` is allocated later, by the code's
+    `RestartNode`.
+
+  Option (A), opening arm `R` in `fresh_handover`, repairs only the fresh path. Option (B) repairs both, because
+  `member_crash` opens arm `R` at every crash.
+- **Change (statements):**
+  - `walKeep_crash.spec` (`skel/MemberCrash.lean`) gains a parameter `RX : IProp GF` and an input `▷ RX`: what arm
+    `R` holds of raft at the crash.
+  - `member_crash` passes arm `R`'s `▷ ((memberRaftU cl id ∗ RU) ∨ RH)` to `hW`. Its post loses that conjunct.
+  - `ImgR.Specs.protoCrash` loses its input `▷ (memberRaftU ∨ R.RH L γw γr)`. The real field `realE_protoCrashS`
+    already drops it. `raftProto_protoCrash` (`skel/RaftProto.lean`, no users; the audit's S8 conflict) takes the next
+    generation's rows from `ProtoX`, as the real field does, or goes.
+  - `ImgR.walCrash` gains `RX`:
+    - `keepImg` instantiates it at `(memberRaftU ∗ emp) ∨ R.RH L γw γr`.
+    - `freshCell`'s live arm instantiates it at `(memberRaftU ∗ R.U L γw) ∨ RHf R L γw γp γs`.
+    - `walOpen`'s post states it at its own `γr`, and `ImgR.walHandover.spec` gains `γp γs` to state its own.
+  - `imgR_runCrash`'s `hRH` becomes unused (dropped).
+- **Credits (with S2):** at a fresh live crash, `walKeep_crash` needs 3: one to strip `▷ RX` (it holds
+  `raftLendInv`, not timeless), one for `raftLendInv`'s later, and one for `rnDurInvK`'s. `walKeep_crash.spec` takes
+  `£ 3` (S2 takes `£ 1`). Budget: 1 (cell) + 3 + 1 (`protoCrash`) = 5 = `crashCredits`. If `protoCrash`'s unused
+  credit is dropped too, 4.
+- **Obligations this puts on the m1 realization (not reached by theorem A):**
+  1. `raftLendInv` takes the node's crash names `x` as a parameter. Arm `B` records `⌜νk.x = x⌝`, which the give
+     already knows (`rnLendGiveS`), and `raftStartR` passes `memberRaftU`'s `x`. Today `memberRH`'s `x` and arm `B`'s
+     `νk.x` are unrelated.
+  2. At a live crash, arm `R`'s first disjunct (`memberRaftU ∗ U γw`, where `StartNode` has not run) is not refuted:
+     `fresh_handover` drops the cell's `token γp ∨ PreR ∗ token γs`. Either `fresh_startNode` returns a witness that
+     `StartNode` ran, which `fresh_handover` takes to refute `token γp` and keep `PreR ∗ token γs` in the live arm, or
+     the crash law handles that arm. The first is smaller.
+  3. Restart: the restart lend's give (`RestartNode`) deposits `rnDurInvK ∗ tk ∗ stop`, with `⌜νk.x = xc⌝`, in
+     `storeLentR` or in a restart lender reachable from `memberRH`'s second arm.
+- **Polarity:**
+  - `walKeep_crash.spec` and `ImgR.walCrash` get weaker (they receive arm `R`'s raft part).
+  - `ImgR.Specs.protoCrash` gets stronger (it receives less), and its real field already meets it.
+  - `walHandover.spec` gets weaker (it states a weaker `walCrash`).
+  - The reach of `ImgR.Specs`/`walCrash` into theorem A's type closure is to be checked (`ClosureChkL6`). If they are
+    reached, the tcb rows go to E as a polarity table before any `--update`.
+- **Survives R1/R2:** yes. It names no `WLb`, `WB`, `prov`, `KVImg` or `MemConf`. `walCrash`'s `WLb` argument is
+  untouched.
