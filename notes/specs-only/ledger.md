@@ -41701,3 +41701,20 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   allocation and `Start`; crash right after `Start` before the first `Ready`; a second restart after each.
 - **Decision:** design only (coordinator, 2026-12-12). No edit before E's OK, and facade signatures only through the
   integrator.
+
+### 2026-12-11 #92 (H): `srvSnapRO`/`srvSnapROL` carry the configuration's fsync on (branch `d4-hsc-aasnap/2026-12-11`, commit `1a29868da0b`; ported to `lean` on `member-start/2026-12-12`, 2026-12-12)
+
+- Specs: `srvSnapRO` (`SnapRO.lean`) and `srvSnapROL` (`SnapROL.lean`, the same text at any removal facts). Defect:
+  `applySnapshot.specSnapM (some _)`'s crash arm takes `hnf : cfg.UnsafeNoFsync' = false` (the crash-mode open of
+  `OpenSnapshotBackend`, which copies `s.Cfg`, server.go:1080 at the fork's `94728676f`, and opens the backend with the
+  config's `UnsafeNoFsync`, backend.go:78), at the configuration the bundle's rebuild row gives
+  (`srvCfgAddr s ↦□ {cfg with …}`). Nothing in `applyAll.specSnapM (some L)`'s pre fixes that field: the bundle's `cfg`
+  is existential under `□`, so no pure premise of the proof can name it (a pure `∀ cfg, …` is false). Evidence: the
+  rows of `isServerM`/`srvFieldsAtM`, `isServerApplyAll`, `srvSnapROL`, `srvLiveTkS`, `SrvLentAt`, none naming
+  `UnsafeNoFsync`. Change (A): the bundle's pure part gains `cfg.UnsafeNoFsync' = false` (last conjunct), discharged
+  by its three producers (`NewServer`, `NewServerR`, `NewServerLent`) from their `bootCfgOk` (InvBoot.lean:345, last
+  conjunct). Internal predicate; no trusted spec or axiom changed. Classification: spec gap, not an etcd bug.
+- **Decision:** coordinator-E #92 7615873257 (option (A)), relayed by the d4-hSC lead.
+- **Port (2026-12-12, member-start lead 4).** Copied from `d4-hsc-aasnap/2026-12-11` (never landed) with the narrow port
+  of `EtcdServer.applyAll.wp_proofSnapCrash` (coordinator's ruling); the same conjunct, discharged by every producer of
+  the bundle on `lean` from its `bootCfgOk`. Decision unchanged: E #92 7615873257; coordinator's go-ahead 2026-12-12.
