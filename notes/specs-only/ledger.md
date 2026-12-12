@@ -38479,6 +38479,24 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   - Texts 3-4 (`raftProto`'s `/leases` clauses, `namesOnlyReq`'s narrowing), `NetNames.rnw`/`NetPayload.renewP` and the
     `NewPeerHandler_dist` walk are unchanged and still trusted: what makes `renewProtoOk (raftProto (netRh γn)) γn.γrnw
     lease.realTimeLbX (renewPromiseK ρ.kv)` true. Not edited (E pending).
+- **Session 3 (2026-12-12): rulings (coordinator-E, #84 7642487848).** (U) approved as proposed, to Frans (the exact
+  disjunct may be narrowed by the parallel refutation session, `/shared/tmp/lease-url-axiom.md`); texts 3 and 4 approved
+  as design.
+  - **(U) as proposed is FALSE** (the parallel refutation, `/shared/tmp/lease-url-axiom.md`, measured by
+    `examples/premisefix/httplitpath`, `f2d64fe258`): for a path with `?`, `#`, `%` or a control byte, `NewRequest` of
+    the literal `"http://" ++ host ++ path` changes `Path` (query, fragment, unescaping) or errors (`"/a%zz"`,
+    `"/a\n"`), so `if err != nil { panic }` would get a no-panic proof. Narrowed by coordinator-E.
+  - **(U) applied, narrowed** (its own commit): `http.NewRequest_spec` (`net/http/Boundary.lean`, the axiom
+    `http.NewRequest_ok`'s text): premise `u = urlOf host path` → `u = urlOf host path ∨ (u = go!"http://" ++ host ++
+    path ∧ urlPathUnreserved path)`, with the new pure definition `http.urlPathUnreserved path := ∀ c ∈ path,
+    urlHostByte c ∨ c.toNat = 47 ∨ c.toNat = 95 ∨ c.toNat = 126` (RFC 3986's unreserved bytes and `/`, where the literal
+    string is `urlOf`'s byte for byte: TestIdentical). Walk: pre side, a weaker premise (the axiom claims more: the
+    literal URL of an unreserved path). Callers adjusted in place (`Or.inl`): `createPostRequest`, `streamReader.dial`,
+    `TimeToLiveHTTP`; `RenewHTTP`'s discharges `urlPathUnreserved "/leases"` by `decide`.
+  - **Docstring bug fixed** (this repository's, found by the refutation): `http.urlHostOk`'s docstring claimed that
+    `NewRequest` of `"http://" ++ host ++ p` gives `Path = p` for any `p` starting with `/`; false by the same cases.
+    Now: for `p` with `urlPathUnreserved p`. (`ClientGet_spec` was not affected: it takes `urlPathPlain` and allows an
+    error.)
 
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 

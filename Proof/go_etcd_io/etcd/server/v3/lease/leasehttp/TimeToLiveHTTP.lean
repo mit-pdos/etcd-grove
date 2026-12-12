@@ -205,7 +205,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   wp_apply (hNewRequest go!"POST" url
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
       (.fixed (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) host
-      leaseInternalPath hurl hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
+      leaseInternalPath (Or.inl hurl) hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas
