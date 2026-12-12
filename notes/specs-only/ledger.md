@@ -41286,3 +41286,26 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `j`; its env pins `U = memUrls (memBoot boot)`, `InvApplier.lean:1234`). (2) `ccPeersAfter` takes `lid`:
   `ccPeersAfter v3 lid m bk rs`. (3) Order: these specs first, with `ccMembRes`'s static conjuncts of `d8152dcf9a`
   (the coupling still unguarded, so the fresh case is vacuous there); then the guards.
+
+### 2026-12-12 — amends `d8152dcf9a`: `srvPeersCover` over the members, unguarded (k0 < bootLen; change 1 of the restart core) (branch `restartwalk/2026-12-11`; pending E, #92)
+
+- **Spec:** `srvPeersCover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean:70`), in `srvApRes` beside `srvMemOk`;
+  hence `srvBuiltRC`/`srvBuiltRCL`, `specRCore`'s post, and through `srvBuiltRC` the text of `ImgR.Hyps`' `newServer` post
+  and `start` pre (in `etcdBootCOff_img`'s closure). Amends `d8152dcf9a`'s guarded form `G → ∀ f ∈ cfg, f ≠ lid → f ∈ prs`.
+- **Defect (found sizing the guard step, after 31259e8f6b2):** the guarded form cannot be re-established when the boot
+  batch's replay crosses `bootLen` (`EtcdServer.apply`'s conf branch at boot entry `bootLen`, `srvApRes_cc`'s
+  continuation): below `G` it says nothing of `prs`, so at the crossing the post's `cfg \ {lid} ⊆ prs'` has no source.
+- **Evidence (Go, fork pin `8b012706e4ed`):** every member other than the local one is a transport peer at all times:
+  `NewServer` adds `b.cluster.cl.Members()` (`server.go:449-453`); `applyConfChange` `AddPeer`s each added non-local member
+  (`server.go:2112`, now `ccPeersAfter`'s add case, 31259e8f6b2); a snapshot re-adds the new members' peers
+  (`server.go:1196`, `+151..+155`); no `RemoveNode` (static membership).
+- **Change (old → new):** `srvPeersCover γs lid k0 A prs := G → ∀ f, f ∈ cfg → f ≠ lid → f ∈ prs` →
+  `srvPeersCover γs c0 lid k0 A prs := ∀ f, ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! f).isSome → f ≠ lid →
+  f ∈ prs` (unguarded, over the applied members). The guarded voters form becomes a lemma (with `srvMemCover`).
+  Invariant **I-R**: every applied member other than the local one is a transport peer.
+- **Obligations:** the cores (peers `L` from `Members()`, `Hcov`) at the start's members; `applyConfChange`'s post
+  (`ccPeersAfter` adds a fresh non-local member); `ApplyAllSnap` (the walk's `hL` over the directory, the image's members
+  in it); `srvApRes_cc`/`_ccRep`'s peer premise from it (an added or replayed node already a member).
+- **Reach / polarity (as posted by the coordinator):** equivalent outside the batch (members = voters); inside it weaker
+  than the original (unguarded voters) and stronger than the guarded form. No axiom row expected.
+- **Decision:** pending E (#92, posted by the coordinator 2026-12-12). No edit before E's answer.
