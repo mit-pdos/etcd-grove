@@ -42543,3 +42543,28 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   use, refuting `isLeader`, is still derivable (`noLead_leader_cl`), so what the invariant certifies about leaders is
   unchanged. No axiom is added. Walcu is the carrier. No `--update` until E's and Frans's answers are relayed.
 - **Decision:** posted to E and Frans by the coordinator (#92, 2026-12-12). Rows unrecorded, attributed to walcu.
+
+## 2026-12-12 — G10: C12's pre takes `bootLen ≤ (walLastRead w).commit`; `hBootLenB` goes (walcu; restartwalk's `walCatchUpCU.spec`/`walR.open`)
+
+- **Spec:** `walCatchUpCUG.spec`/`walCatchUpCU.spec` (C12, `restart/CatchUpC12.lean`, `restart/BootRestartWalk.lean`): the pre
+  gains `⌜γ.cl.bootLen ≤ (walLastRead w).commit⌝`, which replaces arm B's named pre conjunct `hBootLenB`
+  (`(walLastRead w).commit < uint.nat (metaIdx D) → γ.cl.bootLen ≤ uint.nat (metaIdx D)`). `walR.open.spec`'s post
+  gains the same fact at the open read, and the walk passes it to C12.
+- **Defect:** `hBootLenB` was a named premise with no source. Restartwalk's `c5d54b0ada5` (ledger `cd060c2ad5`) states
+  `bootLen ≤ σ.commit` only in `walR.rows.law`'s post, which reads after C12 (`BootRestartWalk.lean:263` vs `:251`), so
+  it cannot feed C12's arm B.
+- **New:** C12 discharges `hBootLenB` as `bootLen ≤ (walLastRead w).commit < ci` from the pre. Arm B's
+  `catchUp_snapValid` needs this: the backend's index is past the boot batch when it is ahead of the WAL.
+- **Evidence (Go):**
+  - The first `Ready` after `Bootstrap` saves the boot entries and `HardState.Commit = bootLen` in one `Save`. raft's
+    `Bootstrap` commits the boot log (`bootstrap.go:77` in raft).
+  - Where the empty-log restart is excluded: a WAL created and crashed before its first `Save` is blank. The restart
+    path discards it, `wal.Unsaved` → `Discard` → the fresh path (etcd `bootstrap.go:89-96`).
+  - So every WAL that reaches the open read holds the first `Ready`'s `Save`, and its last read's commit is ≥ `bootLen`.
+- **Dependency:** raftcrash's `walKeepR_unsaved`, which proves the blank-WAL discard. It is waiting on E for SnapPos.
+  G10's `walR.open` post is realized from it, by the same route (R-a) as `c5d54b0ada5`'s `walR.rows` post.
+- **Polarity:** C12's pre is stronger and the hypothesis `hCU` weaker, so the obligation moves to `walR.open`'s realizer
+  (raftcrash). C12's proof gets easier: one named premise fewer. These are internal laws, not fields of A's premise. No
+  axiom; no move for `etcdBootCOff_img`; no tcb row.
+- **Decision:** approved (coordinator, 2026-12-12). walcu edits C12 (walcu-wip). Restartwalk lead 3 edits
+  `walCatchUpCU.spec`'s pre and `walR.open`'s post.
