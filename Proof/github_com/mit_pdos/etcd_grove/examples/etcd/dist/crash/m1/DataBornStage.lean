@@ -173,8 +173,8 @@ stage 2 (before `Finalize`), `S` pre-`Create` (obligation B-pre, the backend's: 
 `bootstrapBackend`'s meta bucket, `bootstrap.go:322-345`), the share given back. The backend's
 commit invariant keeps it as its certificate `IC` (`cmtInvKc`'s, `□ IC Dn S`, applied in `kbStepI` beside the payload
 `kbStageB`, which holds the share): the stage is read when the commit applies the certificate, not when the producer
-made it, so a narrowing in between (1 → 2) is seen. Not a persistent "closed → strict" implication: the law is indexed
-by the share, which only the payload holds. -/
+made it, so a narrowing in between (1 → 2) is seen. The boxed law also remains usable with a later share
+after the pair changes (DataHookStage.kbStageIC_replay). -/
 def kbStageIC (c : DataNU) (γb : GName) (Dn S : backend.Data) : IProp GF :=
   iprop(∀ n : Nat, monoNatAuthOwn γb (1 : Qp).half n ==∗ monoNatAuthOwn γb (1 : Qp).half n ∗ dsICP c.γ (n < 3) Dn S ∗
     ⌜n < 2 → preCreateB S⌝)
@@ -238,16 +238,13 @@ theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backe
     ipureintro; exact fun _ => ⟨hD, hD⟩
   · iunfold bootOpened; iexact Hl
 
-/-- **(2) A commit** (`kbStepI`'s shape at the live stage, the provenance kept as `dsKB_step`'s): the producer's obligation is a certificate at the guard of
-the stage it reads off the commit owner's share (`dsICP c.γ (n < 3) Dn S`, and `S` pre-`Create` below 2), given once at
-the commit; the pending data becomes durable, `S` pending, the floor kept. -/
-theorem kbStageB_step (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S : backend.Data) :
-    kbStageB (GF := GF) c γf γb r Dl Dn -∗ kbStageIC c γb Dn S ==∗ kbStageB c γf γb r Dn S := by
-  iintro HK HP
-  iunfold kbStageB at HK
-  icases HK with ⟨%n, Ha, HK, %hpre, Hf⟩
-  iunfold kbStageIC at HP
-  imod HP $$ %n Ha with ⟨Ha, Hic, %hpS⟩
+/-- I-L, I-B, I-F. At the stage held by the payload, move the pair using the new image
+certified at this same stage. Both the access law and a direct observation can supply this row. -/
+theorem kbStageB_step_at (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S : Data)
+    (n : Nat) (hpre : n < 2 → preCreateB Dl ∧ preCreateB Dn) (hpS : n < 2 → preCreateB S) :
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half n -∗ dsKBP c.γ (n < 3) r Dl Dn -∗
+    bornFloor γf Dl Dn -∗ dsICP c.γ (n < 3) Dn S ==∗ kbStageB c γf γb r Dn S := by
+  iintro Ha HK Hf Hic
   iunfold dsKBP at HK
   icases HK with ⟨%C, #Hc, %hM, #Hl, #Hn, #Hnn⟩
   iunfold dsICP at Hic
@@ -284,6 +281,18 @@ theorem kbStageB_step (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S :
     iunfold bornFloor
     iexists f; iframe Hf
     ipureintro; exact ⟨hf.2, Nat.le_trans hf.2 hle⟩
+
+/-- **(2) A commit** (`kbStepI`'s shape at the live stage, the provenance kept as `dsKB_step`'s): the producer's obligation is a certificate at the guard of
+the stage it reads off the commit owner's share (`dsICP c.γ (n < 3) Dn S`, and `S` pre-`Create` below 2), given once at
+the commit; the pending data becomes durable, `S` pending, the floor kept. -/
+theorem kbStageB_step (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S : backend.Data) :
+    kbStageB (GF := GF) c γf γb r Dl Dn -∗ kbStageIC c γb Dn S ==∗ kbStageB c γf γb r Dn S := by
+  iintro HK HP
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Ha, HK, %hpre, Hf⟩
+  iunfold kbStageIC at HP
+  imod HP $$ %n Ha with ⟨Ha, Hic, %hpS⟩
+  iapply kbStageB_step_at c γf γb r Dl Dn S n hpre hpS $$ Ha HK Hf Hic
 
 /-- The network's image of the datum closes its row at any guard (the membership and raft-term rows kept). -/
 theorem dbCertP_img_close (γ : SrvRaft) {o : Prop} (o' : Prop) (r : Option Nat) (D : backend.Data) :
