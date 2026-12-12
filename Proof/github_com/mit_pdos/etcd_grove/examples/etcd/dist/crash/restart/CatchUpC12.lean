@@ -307,27 +307,6 @@ theorem sep_keep_pure {P : IProp GF} {φ : Prop} (h : P ⊢ ⌜φ⌝) : P ⊢ P 
   icases H with ⟨HP, %hφ⟩
   iframe HP; ipureintro; exact hφ
 
-/-- **An owned `walpb.Snapshot` at `sp` of metadata `md`, its `ConfState` field at `pc`** (I-W: the catch-up's
-snapshot argument, owned by the calling thread, its conf state `csOwnP pc` included; route O with the pointer pinned,
-ledger `76f746ec006` and `d04457605bc` (G8)). Written field for field as pinsnap's `snapOwnPin sp c sc csc pc`
-(pbfrac-2, `/shared/tmp/zeldovich-proving-3/pinsnap/spec-text.md`): once that lands this is
-`∃ c, snapOwnAnyAt pc sp c ∗ ⌜…⌝`, and the realization of `cuSnapOwnG8` is `SaveSnapshot.specOwnedAt` at `pc`
-(`walSnapOwnAtP Mr pc`, adding `snapEnc c = Mr.encSnap md al` as `walSnapIn` does). To move to `Ops.lean` with the
-`cu.snap.law` swap. -/
-def walSnapOwnInP (sp pc : Loc) (md : SnapshotMetadataM) : IProp GF :=
-  iprop(∃ (c : WalEnc.WalSnapC) (sc csc : w32)
-      (st : google_golang_org.protobuf.internal.impl.MessageState) (pi pt : Loc) (us : GoSlice),
-    ⌜sp ≠ null⌝ ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"state"] ↦ st ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Index"] ↦ pi ∗ recCell pi c.index ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Term"] ↦ pt ∗ recCell pt c.term ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"ConfState"] ↦ pc ∗
-      walCsOwnOpt pc c.confState csc ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-    ⌜ufWire WalEnc.walSnapSchema c.uf⌝ ∗
-    ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term = some md.Term' ∧ c.confState.isSome⌝)
-
 /-- The conf state `buildConfStateFromV3store` returns (`bcsBuild.law`: only `Voters`, `Learners` set) as the WAL's
 content: `AutoLeave` nil, no other list, no unknown fields. -/
 def bcsWalCs (c : ConfStateM) : WalEnc.WalCsC := ⟨c.Voters', c.Learners', [], [], none, []⟩
@@ -386,26 +365,11 @@ theorem walSnapLit_ownInP (sp pi pt pc : Loc) (i t : w64) (cs : raftpb.ConfState
   subst h1 h2 h3
   rfl
 
-/-- (G6 route O + G8, NAMED, not landed: ledger `76f746ec006`, `d04457605bc`; walcu swaps `cu.snap.law` for it in
-`Ops.lean`; its realizer obligation is pbfrac-2's pinned owned `SaveSnapshot`) **Arm B's `SaveSnapshot` on an owned
-snapshot, given back at the same conf state pointer** (I-W, I-CU; `bootstrap.go:826`). -/
-abbrev cuSnapOwnG8 (C : CatchUpWI GF) : Prop :=
-  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
-    (md : SnapshotMetadataM),
-  σ.commit < uint.nat md.Index' →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
-      walSnapOwnInP sp pc md }}
-    (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
-      (Val #sp))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walSnapOwnInP sp pc md ∗
-      ∃ w' : Robust.WalAbs, C.WOs γw wl w' S σ md ∗
-        ⌜∀ md' H m, w = .made md' H m → w' = .made md' (H ++ [σ]) (H ++ [σ]).length⌝ }}
-
 theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (hL : ∀ (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), CatchUpLaws C WOc cl cfg)
-    (hRT : Robust.mrReadTx.law BR MR) (hBC : Robust.bcsBuild.law BR) (hSnapO : cuSnapOwnG8 C)
+    (hRT : Robust.mrReadTx.law BR MR) (hBC : Robust.bcsBuild.law BR)
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hRCIRT : schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG))
     (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
@@ -716,7 +680,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     · iframe
     ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
     · iPkgInit
-    wp_apply (hSnapO γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl) $$ [HWw Hsp]
+    wp_apply ((hL γ.cl cfg).snap γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl) $$ [HWw Hsp]
       as %err ⟨%herr, Hsp, %w1, HWs, %hw1⟩
     · iframe HWw Hsp
     subst herr
