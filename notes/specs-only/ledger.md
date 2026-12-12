@@ -40232,6 +40232,10 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     A kept prefix of blank `Save`s reads as `walFresh` (`contents?` is `some walFresh`), and K1 now recovers it as
     fresh. Raft's side needs no new law: I-R at `walFresh` is raft's initial state and the vacancy
     (`raftDurAt_fresh`, from `raftState_init_of_fresh`, proved).
+  - `ImgR.Specs.walOpen`/`dataOpen` (`skel/FacadeImage.lean`, R6): the premise `mhist (R.K.αw w) ≠ []` ("an image")
+    becomes `¬ allBlank R.K.P (mhist (R.K.αw w))`. This is what an image now means (`notBlank_of_image`, beside
+    `hist_ne_of_image`). The premise is stronger, so its users must show more (they have it from `recover`'s image),
+    and the realizations owe less: no open at an all-blank history. `MOk_of_NodeInv`'s premise follows.
   - Proofs that follow: K1's step preservation, `armU_nodeInv`, `FacadeFresh`, `RaftProto`'s fresh case,
     `FacadeImage`'s uses of `recover_ok`.
   - The real WAL store proves its side from facts it keeps, with no new premise:
