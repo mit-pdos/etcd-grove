@@ -13,8 +13,8 @@ As raft's `SnapshotMetadata`'s. Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotEnc
+public import Perennial.Golang.Theory.Slice
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
-public import Net.Proof.models_lab.pbcodec.SliceKeep
 
 @[expose] public section
 
