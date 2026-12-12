@@ -16,6 +16,9 @@ public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Spec.bytes.NewReader
 public import Spec.fmt.ErrorfPlain
+public import Perennial.Spec.fmt.Errorf
+public import Perennial.Proof.fmt.BytesResults
+public import Proof.fmt.OutLemmas
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponse
@@ -98,7 +101,8 @@ theorem leasehttp.RenewHTTP.wp_proof
     (hWithContext : http.WithContext_spec (GF := GF))
     (hDo : leasehttp.ClientDo.spec (GF := GF) (hG := hG))
     (hRR : leasehttp.readResponse.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
+    (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
+    (hErrorfB : _root_.Perennial.fmt.Errorf.spec_bytes (GF := GF) (hG := hG)) :
     leasehttp.RenewHTTP.spec (GF := GF) (hG := hG) := by
   intro ctx cd id url host rt P γr K rp oτ0 hurl hhost hlaw
   obtain ⟨hlStr, hlReq, hlProm, hlDec⟩ := hlaw
@@ -288,10 +292,59 @@ theorem leasehttp.RenewHTTP.wp_proof
   wp_if_destruct
   rotate_left
   · -- another status: `fmt.Errorf("lease: unknown error(%s)", b)`, `b` a `[]byte` under `%s` (not `string(b)`, as
-    -- `TimeToLiveHTTP`): no `fmt.Errorf` spec here admits a byte slice argument (`fmt.argsOk` takes no slice since
-    -- fmtmodel; Perennial lends bytes to `Sprintf` only, `argsOkB`). Open: `notes/perennial-changes.md`, "Errorf of
-    -- lent bytes" (#90 R2 session 3).
-    sorry
+    -- `TimeToLiveHTTP`): its bytes lent to Perennial's `fmt.Errorf.spec_bytes`; the message is
+    -- `lease: unknown error(` ++ the body ++ `)` (`fmt.SprintfOutB.text_s_bytes`), an `*errors.errorString`.
+    ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
+    · iPkgInit
+    try wp_auto
+    wp_apply wp_slice_literal (V := GoInterface)
+    isplitr
+    · ipureintro; rfl
+    iintro %asl ⟨Hasl, -⟩
+    have hds : _root_.Perennial.fmt.fmtDirectives go!"lease: unknown error(%s)" =
+        some [⟨W8 115, false⟩] := by decide
+    have hnw : ∀ d ∈ ([⟨W8 115, false⟩] : List _root_.Perennial.fmt.Directive), d.verb ≠ W8 119 := by
+      decide
+    wp_apply (hErrorfB (fun _ => some (_root_.Perennial.fmt.Lent.bytes bs)) (DFrac.own 1)
+        go!"lease: unknown error(%s)" _ _ (DFrac.own 1)) $$ [Hasl Hb]
+      as %err ⟨-, -, %s, %Hs, Herr⟩
+    · iframe #; iframe Hasl
+      try simp only [show sint.nat (W64 (0 + 1)) = 1 by rfl, List.set_cons_succ, List.set_cons_zero]
+      isplitl [Hb]
+      · unfold _root_.Perennial.fmt.bytesOwn _root_.Perennial.fmt.bytesArgOwn
+        isplitl
+        · iexists ⟨go.GoType.SliceType go.byte, #b⟩, b
+          iframe Hb
+          ipureintro; exact ⟨rfl, rfl, rfl⟩
+        · iapply BigSepL.bigSepL_nil.2; itrivial
+      · unfold _root_.Perennial.fmt.argsOkB
+        iright
+        iexists [⟨W8 115, false⟩]
+        isplitr
+        · ipureintro; exact hds
+        unfold _root_.Perennial.fmt.argsOkAtB _root_.Perennial.fmt.argOkAtB
+        isplitl
+        · iright; ipureintro; rfl
+        · unfold _root_.Perennial.fmt.argsOkAtB; itrivial
+    have hs : s = go!"lease: unknown error(" ++ bs ++ go!")" :=
+      _root_.Perennial.fmt.SprintfOutB.text_s_bytes (ii := ⟨go.GoType.SliceType go.byte, #b⟩)
+        (by decide) (by decide) rfl rfl Hs
+    have hpfx : (go!"lease: unknown error(" : GoString) <+: s := by
+      rw [hs]; exact (List.prefix_append _ _).trans (List.prefix_append _ _)
+    iunfold _root_.Perennial.fmt.errorfErr at Herr
+    icases Herr with ⟨%-, #HE, Hcase⟩
+    simp only [hds, _root_.Perennial.fmt.wrapArgs, fmt.wrapArgsFrom_noW hnw]
+    icases Hcase with ⟨%x, %hx, #Hcell⟩
+    subst hx
+    ihave #Hxc : errStrCell (GF := GF) x s $$ []
+    · unfold errStrCell; iexact Hcell
+    try wp_auto
+    iapply HΦ
+    iright; iright
+    isplitr
+    · ipureintro; exact nofun
+    iapply leasehttp.errStr_notLeaseNotFound x s
+      (fun h => by subst h; exact absurd hpfx (by decide)) $$ CLNF Hxc
   -- a `200`: its body decodable (`renewProtoOk`'s fourth law), so `proto.Unmarshal` gives it back
   ihave %Hbody := hlDec host _ γk bs $$ Hw
   obtain ⟨c, hbs, hufv⟩ := Hbody

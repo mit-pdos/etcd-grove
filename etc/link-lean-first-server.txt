@@ -519,7 +519,7 @@ leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClos
 leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
 # (#90 R2, 2026-12-12) `RenewHTTP` proved at its host's protocol with the renewal promise (texts 3+4's
 # hookup): the axiom retired
-leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseKeepAliveReqC_codecOk_linked =pbLeaseKeepAliveRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
+leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseKeepAliveReqC_codecOk_linked =pbLeaseKeepAliveRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain =_root_.Perennial.fmt.wp_Errorf_bytes
 # (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{waitch, renew, timeToLive}`.
 leasehttp_NewHandler:
 # (lease timing S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP` (one `sorry`: a nil
