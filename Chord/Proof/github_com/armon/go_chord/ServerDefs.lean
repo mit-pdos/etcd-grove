@@ -157,24 +157,26 @@ theorem optPtr_is (ok : VnodeV → Prop) (p : Loc) :
 
 theorem optPtrs_is (ok : VnodeV → Prop) (ps : List Loc) :
     ([∗list] p ∈ ps, optVnodePtr (GF := GF) ok p) ⊢
-      ∃ vs, ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗ ⌜∀ o ∈ vs, optOk ok o⌝ := by
+      ∃ vs, ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗
+        ⌜(∀ o ∈ vs, optOk ok o) ∧ vs.length = ps.length⌝ := by
   induction ps with
   | nil =>
     iintro -
     iexists []
     isplitl
     · iapply BigSepL2.bigSepL2_nil.2; iempintro
-    · ipureintro; intro o h; simp at h
+    · ipureintro; exact ⟨fun o h => by simp at h, rfl⟩
   | cons p ps ih =>
     iintro Hps
     icases BigSepL.bigSepL_cons.1 $$ Hps with ⟨Hp, Hps⟩
     icases optPtr_is ok p $$ Hp with ⟨%o, Ho, %ho⟩
-    icases ih $$ Hps with ⟨%vs, Hvs, %hvs⟩
+    icases ih $$ Hps with ⟨%vs, Hvs, %hvs, %hlen⟩
     iexists o :: vs
     isplitl [Ho Hvs]
     · iapply BigSepL2.bigSepL2_cons.2
       iframe Ho Hvs
     · ipureintro
+      refine ⟨?_, by simp [hlen]⟩
       intro x hx
       rcases List.mem_cons.1 hx with rfl | hx
       · exact ho
@@ -182,29 +184,51 @@ theorem optPtrs_is (ok : VnodeV → Prop) (ps : List Loc) :
 
 theorem ptrs_is (ok : VnodeV → Prop) (ps : List Loc) :
     ([∗list] p ∈ ps, vnodePtr (GF := GF) ok p) ⊢
-      ∃ vs, ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗ ⌜∀ o ∈ vs, someOk ok o⌝ := by
+      ∃ vs, ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗
+        ⌜(∀ o ∈ vs, someOk ok o) ∧ vs.length = ps.length⌝ := by
   induction ps with
   | nil =>
     iintro -
     iexists []
     isplitl
     · iapply BigSepL2.bigSepL2_nil.2; iempintro
-    · ipureintro; intro o h; simp at h
+    · ipureintro; exact ⟨fun o h => by simp at h, rfl⟩
   | cons p ps ih =>
     iintro Hps
     icases BigSepL.bigSepL_cons.1 $$ Hps with ⟨Hp, Hps⟩
     icases vnodePtr_is ok p $$ Hp with ⟨%vv, %id, %Hok, -, #Hi⟩
-    icases ih $$ Hps with ⟨%vs, Hvs, %hvs⟩
+    icases ih $$ Hps with ⟨%vs, Hvs, %hvs, %hlen⟩
     iexists some ⟨id, vv.Host'⟩ :: vs
     isplitl [Hi Hvs]
     · iapply BigSepL2.bigSepL2_cons.2
       iframe Hi Hvs
     · ipureintro
+      refine ⟨?_, by simp [hlen]⟩
       intro x hx
       rcases List.mem_cons.1 hx with rfl | hx
       · exact Hok
       · exact hvs x hx
 
+
+theorem bigSepL_take_of {A : Type} (Φ : A → IProp GF) (l : List A) (n : Nat) :
+    ([∗list] x ∈ l, Φ x) ⊢ [∗list] x ∈ l.take n, Φ x :=
+  (BigSepL.bigSepL_take_drop (n := n)).1.trans Iris.BI.sep_elim_left
+
+/-- `trimSlice` of a `vnPrefix` list keeps only its non-nil prefix. -/
+theorem take_prefix (a b : List Loc) (k : Nat) (hb : ∀ p ∈ b, p = null)
+    (hk : k ≤ (a ++ b).length) (hl : 0 < k → (a ++ b)[k - 1]? ≠ some null) : (a ++ b).take k = a.take k := by
+  by_cases h : k ≤ a.length
+  · rw [List.take_append_of_le_length h]
+  · exfalso
+    apply hl (by omega)
+    rw [List.getElem?_append_right (by omega)]
+    have hi : k - 1 - a.length < b.length := by simp at hk; omega
+    rw [List.getElem?_eq_getElem hi]
+    simp [hb _ (List.getElem_mem hi)]
+
+theorem sint_nat_le (n : w64) : sint.nat n ≤ uint.nat n := by
+  simp only [sint.nat, uint.nat, BitVec.toInt_eq_toNat_cond]
+  split <;> omega
 
 theorem someOk_optOk {ok : VnodeV → Prop} {o : Option VnodeV} (h : someOk ok o) : optOk ok o := by
   cases o <;> simp_all [someOk, optOk]

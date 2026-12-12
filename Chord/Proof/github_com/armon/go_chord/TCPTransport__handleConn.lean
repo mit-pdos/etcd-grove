@@ -378,7 +378,97 @@ theorem TCPTransport.handleConn.wp_proof
       isplit
       · ipureintro; rfl
       ipureintro; exact hoo
-    | notify tg sf => sorry
+    | notify tg sf =>
+      have htg : optOk ok tg := hqok tg (by simp [Req.vnodes])
+      have hsf : optOk ok sf := hqok sf (by simp [Req.vnodes])
+      ihave Hd : decAt d (encVnode tg ++ (encVnode sf ++ [])) $$ [Hd]
+      · simp only [Req.args, List.append_nil]; iexact Hd
+      simp only [Req.tag]
+      (try wp_auto)
+      wp_apply wp_getVnode d tg _ (by have := frameMax_lt; simp [encReq] at hql ⊢; omega)
+        $$ [Hd] as %p ⟨Hd, #Hp⟩
+      · iframe Hd
+      (try wp_auto)
+      wp_apply wp_getVnode d sf [] (by have := frameMax_lt; simp [encReq] at hql ⊢; omega)
+        $$ [Hd] as %ps ⟨Hd, #Hps⟩
+      · iframe Hd
+      (try wp_auto)
+      wp_apply wp_done d [] $$ [Hd] as Hd
+      · iframe Hd
+      (try wp_auto)
+      wp_if_destruct
+      · -- a nil target: no reply
+        (try wp_auto)
+        iright
+        iframe
+      ihave #Hpo := vnodeIs_opt ok tg p htg $$ Hp
+      ihave #Hpso := vnodeIs_opt ok sf ps hsf $$ Hps
+      wp_apply wp_lookup ok t p $$ [Htok] as %obj %bb ⟨Htok, Hlk⟩
+      · iframe Hin Hpo Htok
+        ipureintro; exact Hsmall
+      wp_bind (If _ _ _)
+      iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (sl : GoSlice) (vs : List (Option VnodeV))
+          (e : Option GoString), resp_ptr ↦ sl ∗ sl ↦* encRep (.vnodes vs e) ∗ ⌜∀ o ∈ vs, optOk ok o⌝)))
+          $$ [resp Hn0 Hc0 Hlk target vn obj]
+      · ihave Hn1 : slice.nil ↦* ([] : List Loc) $$ []
+        · iapply ownSlice_nil
+        icases Hlk with (%hb | ⟨%hb, %lv, %hobj, #Hlv⟩)
+        · subst hb
+          (try wp_auto)
+          wp_apply wp_putVnodes slice.nil [] slice.nil [] [] (DFrac.own 1) (by simp [encVnodes, u64Le_length])
+            $$ [Hn0 Hc0 Hn1] as %b1 ⟨Hb1, Hc1, -⟩
+          · iframe Hn0 Hc0 Hn1
+            iapply BigSepL2.bigSepL2_nil.2; iempintro
+          wp_apply wp_notFound ok p as %err ⟨%hne, #Herr⟩
+          · iframe Hpo; ipureintro; exact Hsmall
+          wp_apply wp_putError b1 ([] ++ encVnodes []) err (by simp [encVnodes, u64Le_length])
+            $$ [Hb1 Hc1 Herr] as %b2 ⟨%e, Hb2, Hc2, -⟩
+          · iframe Hb1 Hc1 Herr
+          (try wp_auto)
+          iframe
+          isplitr
+          · ipureintro; rfl
+          iexists [], e
+          simp only [encRep, List.nil_append]
+          iframe Hb2
+          ipureintro; intro o h; simp at h
+        · subst hb hobj
+          (try wp_auto)
+          wp_apply wp_Notify ok lv ps as %nsl %err ⟨%he, %nps, Hnsl, %hn8, #Hnps⟩
+          · iframe Hlv Hpso
+          subst he
+          (try wp_auto)
+          wp_apply wp_trimSlice nsl nps (DFrac.own 1) $$ [Hnsl] as %tsl ⟨%k, Htsl, %hk⟩
+          · iframe Hnsl
+          ihave #Htk := bigSepL_take_of _ nps k $$ Hnps
+          icases optPtrs_is ok (nps.take k) $$ Htk with ⟨%vs, #Hvs, %hvs⟩
+          have hv := encVnodes_small ok Hsmall vs hvs.1
+          have hl : vs.length ≤ 8 := by rw [hvs.2]; simp; omega
+          have hm : vs.length * vnMax ≤ 8 * vnMax := Nat.mul_le_mul_right _ hl
+          wp_apply wp_putVnodes slice.nil [] tsl (nps.take k) vs (DFrac.own 1)
+            (by simp only [List.nil_append]; unfold vnMax at hv hm; omega)
+            $$ [Hn0 Hc0 Htsl] as %b1 ⟨Hb1, Hc1, -⟩
+          · iframe Hn0 Hc0 Htsl Hvs
+          wp_apply wp_putError b1 ([] ++ encVnodes vs) interface.nil
+            (by simp only [List.nil_append]; unfold vnMax at hv hm; omega) $$ [Hb1 Hc1]
+            as %b2 ⟨%e, Hb2, Hc2, -⟩
+          · iframe Hb1 Hc1; iapply errOk_nil
+          (try wp_auto)
+          iframe
+          isplitr
+          · ipureintro; rfl
+          iexists vs, e
+          simp only [encRep, List.nil_append]
+          iframe Hb2
+          ipureintro; exact hvs.1
+      iintro %v ⟨%hv, %sl, %vs, %e, resp, Hsl, %hvs⟩
+      subst hv
+      (try wp_auto)
+      ileft
+      iframe
+      isplit
+      · ipureintro; rfl
+      ipureintro; exact hvs
     | findSuc tg n k => sorry
     | clearPred tg sf =>
       have htg : optOk ok tg := hqok tg (by simp [Req.vnodes])
