@@ -16,8 +16,8 @@ Owners (taken as hypotheses, never proved here):
   (`RestartWI.readR`); `Close` on the catch-up's error path; the open handle's hand-off;
 * the data store's calls (`dataR_*`, kveq's draft `CodeD-ops-draft.md`, D9-D13): placeholders `RestartText.d*`, over
   `CodeD L γd γf` once raftcrash adds the floor `γf` to the code families (M9); the image facts are kveq's `dbCert` and
-  `dsRt` (`dbCert`/`dsRt` below: the ledger's text, kveq-data `7fa0408134` and `55c05255dc`, its `walCommitLb` a
-  placeholder field of `RestartDI` until raftcrash names it);
+  `dsRt` (`RestartTmp.dbCert`/`dsRt` below: copies of kveq's `skel/DbCert.lean`, kveq-data `e22ee64f1e`, at the
+  provenance `r`, until it reaches this branch);
 * C12, the catch-up (`bwal.catchUpWithBackend`, `bootstrap.go:782`): walcu (`catchUpRel`, `raftBootFix`), placeholder
   `RestartText.catchUp`; the walk threads only the open WAL `WO` through it and passes the data side's facts (`Clb`
   with the term at `ci`, `committedAtTerm`, `SD ci`, the membership at `ci`);
@@ -75,48 +75,36 @@ structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   readR : GName → Loc → Loc → GoSlice → Loc → IProp GF
   WOh : GName → Loc → IProp GF
 
-/-- **The WAL's durable commit lower bound** (I-S, I-W; kveq-data `55c05255dc`'s `walCommitLb γw c`: raftcrash's
-persistent, monotone lower bound on the member's durable WAL hard-state commit, minted at `notifyc` and at boot from the
-opened WAL). **A placeholder** for raftcrash's name, which replaces this field when it is given. -/
-structure RestartDI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
-  walCommitLb : GName → Nat → IProp GF
-  walCommitLb_persistent : ∀ γw c, Persistent (walCommitLb γw c)
-
-attribute [instance] RestartDI.walCommitLb_persistent
-
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
-/-! Temporary copies (`RestartTmp`, delete on merge): kveq's `dsRt`/`dbCert` (ledger 7fa0408134, 55c05255dc), here
-until kveq's definitions reach this branch; then every `RestartTmp.x` becomes kveq's `x` and this namespace goes. -/
+/-! Temporary copies (`RestartTmp`, delete on merge): kveq's `dsRt`/`dbCert` (`skel/DbCert.lean`, kveq-data
+`e22ee64f1e`, ledger `b7fca40e8a`), here until kveq's definitions reach this branch; then every `RestartTmp.x` becomes
+kveq's `x` and this namespace goes. -/
 namespace RestartTmp
 
-/-- **The backend's raft-term row** (I-B, I-L, I-S, I-W; the ledger's text, kveq-data `7fa0408134` and its amendment
-`55c05255dc`, route (a); kveq's, copied here until it lands on this branch's base): the backend `D` at index `0`, or its
-raft-term key `(metaIdx D, rt)` certified (`srvRtCert`), or `D`'s index at most the WAL's durable commit
-(`walCommitLb`, the backend never ahead of the WAL when it came from a snapshot, D13/D14). -/
-def dsRt (Di : RestartDI GF) (cl : Cluster) (γw : GName) (D : backend.Data) : IProp GF :=
+/-- **The raft-term row of a backend's data** (I-B, I-S; kveq's text, copied): the stored index is 0, or the raft-term
+key holds `(metaIdx D, rt)` with `rt ≠ 0` certified for the index (`srvRtCert`), or `D` is the image renamed at the
+provenance `r` (`WDOk`'s: the WAL's durable commit is at least `metaIdx D`). -/
+def dsRt (cl : Cluster) (r : Option Nat) (D : backend.Data) : IProp GF :=
   iprop(⌜metaIdx D = W64 0⌝ ∨
     (∃ rt : w64, ⌜rt ≠ W64 0 ∧ metaRaftTermOf D = some (metaIdx D, rt)⌝ ∗ □ srvRtCert cl (metaIdx D) rt) ∨
-    (∃ c : Nat, Di.walCommitLb γw c ∗ ⌜uint.nat (metaIdx D) ≤ c⌝))
+    ⌜r = some (uint.nat (metaIdx D))⌝)
 
-instance dsRt_persistent (Di : RestartDI GF) (cl : Cluster) (γw : GName) (D : backend.Data) :
-    Persistent (dsRt Di cl γw D) := by
+instance dsRt_persistent (cl : Cluster) (r : Option Nat) (D : backend.Data) :
+    Persistent (dsRt (GF := GF) cl r D) := by
   unfold dsRt; infer_instance
 
-/-- (M2) **A durable backend's image certificate** (I-B, I-L, I-CU; persistent; the ledger's text, kveq-data
-`7fa0408134` with `55c05255dc`'s `γw`; kveq's, copied here until it lands on this branch's base): what the restart
-contract reads back from the backend `D` (`srvCrashImageAt`'s rows, `InvCrashImage.lean:182-207`;
-`bootstrap.go:782-839`): the network's image certificate at its stored index (`srvImageOn`: `srvRLogLb` of a committed
-prefix `A`, `mvccImage D (kvModel A)`, the rest buckets, the stored pair a committed entry `srvCIPair`), the membership
-row (`confAt`/`confRowW`), and the raft-term row `dsRt`. -/
-def dbCert (Di : RestartDI GF) (γ : SrvRaft) (γw : GName) (D : backend.Data) : IProp GF :=
+/-- (M2) **A durable backend's image certificate** (I-B, I-L, I-CU; persistent; kveq's text, copied): the network's
+image certificate at its stored index (`srvImageOn`), the membership row (`confAt`/`confRowW`), and the raft-term row
+`dsRt` at the provenance `r`. -/
+def dbCert (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : IProp GF :=
   iprop(srvImageOn γ (metaIdx D) D ∗
     (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
-    RestartTmp.dsRt Di γ.cl γw D)
+    RestartTmp.dsRt γ.cl r D)
 
-instance dbCert_persistent (Di : RestartDI GF) (γ : SrvRaft) (γw : GName) (D : backend.Data) :
-    Persistent (dbCert Di γ γw D) := by
+instance dbCert_persistent (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
+    Persistent (dbCert (GF := GF) γ r D) := by
   unfold dbCert; infer_instance
 
 end RestartTmp
@@ -224,15 +212,15 @@ the owners' names reach this branch: `WOc` (raftcrash's keep arm, `[P]`), `BR` (
 read under the same token; so `BR`'s contract hands out `MR γd be D` := `metaReadTxR` of `be`'s `ReadTx()`, persistent;
 who discharges it, kveq's `dataOpen` or the walk, is settled at the D10 merge). `RestartText.catchUp` is this at the
 member once they do. -/
-abbrev walCatchUp.spec (R : ImgR GF) (Di : RestartDI GF)
+abbrev walCatchUp.spec (R : ImgR GF)
     (WOc : GName → Loc → Robust.WalAbs → RaftState → IProp GF)
     (BR : GName → GoInterface → backend.Data → IProp GF)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (MR : GName → GoInterface → backend.Data → IProp GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
-    (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data),
+    (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data) (r : Option Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v.w' w S ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert Di γ γw D ∗
+      bw ↦ v ∗ WOc γw v.w' w S ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
       R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
