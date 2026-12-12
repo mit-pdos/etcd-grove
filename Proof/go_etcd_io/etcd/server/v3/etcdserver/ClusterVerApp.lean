@@ -79,7 +79,12 @@ theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
     srvRestTB E γr T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestTB E γr T A) := by
   cases hlg : E.lg
   · simp only [srvRestTB, hlg, Bool.false_eq_true, ↓reduceIte]
-    exact roVerApp hE _
+    iintro ⟨H, HL⟩
+    ihave ⟨Hva, Hback⟩ := roVerApp hE _ $$ H
+    iframe Hva
+    iintro Hva
+    iframe HL
+    iapply Hback $$ Hva
   · simp only [srvRestTB, hlg, ↓reduceIte]
     iintro ⟨Hat, Hev⟩
     ihave ⟨Hva, Hback⟩ := srvRestAt_verApp hE _ _ $$ Hat
