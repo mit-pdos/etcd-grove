@@ -43047,3 +43047,9 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `walHistH h (walRestartHist Hs0) true`. Nothing after it reads the record.
 - **Theorem A:** no statement change (realization-side; `walR.*` statements and `RestartWI` unchanged).
 - **Decision:** approved (coordinator, 2026-12-12).
+
+## 2026-12-12 — G10/F4, fixed founder and publication checks (#92 7655873667)
+
+- **Scope (I-R, I-W, I-N).** New supporting lemmas on the existing Raft model, without changing an existing spec, predicate, theorem A or trust boundary. Compare the changer's existing-id branch with its fresh case, the reset and nonempty probe transitions with the current progress summaries, and durable evidence with the current message facts. These results must distinguish a local transition from a proof that a caller establishes its inputs.
+- **Evidence.** At raft f3888e784685 the first probe of a new leader follows its no-op. A stale heartbeat can queue an index-zero AppResp in a candidate's batch that a newly elected leader flushes before its next write. An empty-context heartbeat response can cross a restart. The application must identify the sender and justify any saved-state evidence at publication, for the same member across incarnations.
+- **Review boundary.** PrKeptAt currently permits fresh progress for any id and forgets pause even in the copied case. bcastAppend's post preserves Match. replicationFrom covers App and Snap. Empty-context HeartbeatResp has no durable fragment in isMessage. Any contract strengthening, including changing the network payload or extending these existing definitions, needs a separate ledger entry and coordinator review before the edit. No change to a reached premise in this step.
