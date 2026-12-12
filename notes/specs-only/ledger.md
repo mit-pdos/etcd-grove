@@ -39808,3 +39808,33 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     commit, so the evidence wants either the leader's first commit in its term or a grant witness in the request
     (`id ↪[γk.lt.go]□ γt`, `grantedOnceK`'s persistent half, as a ghost of `KaReqM` like `oτ`). To settle with E with
     the server proof.
+- **Session 4 (2026-12-12): the new-leader not-found question (E #84 7640951200), and two walks.** Full text:
+  `/shared/tmp/lease-ka-walks.md`.
+  - **Verdict: guarded at the pin (`8b012706e`), by `leaseRenewAsPrimary`'s fresh read, not by `LeaseRenew`'s own
+    guards.** `isLeader`, `ensureLeadership` (its `isActive` shortcut reads nothing, `server.go:938`) and
+    `waitAppliedIndex` (`v3_server.go:459-469`: the member's own commit index, which at a new leader lags an earlier
+    term's entries until its own term commits) do not bound the applied index past the grant. The lessor's
+    `Promote` (only from applying the member's own claim, `lease_primary.go:81-102`) is not enough either: the claim
+    may be one the member proposed in an earlier term of its own (`leasePrimaryLoop` confirms it instead of claiming,
+    `:172`), at an index below a later term's grant. The guard: `Renew`'s `ErrLeaseNotFound` is answered only after
+    `leaseFreshRead` and a second `Renew` (`lease_primary.go:260-266`); the read index is requested after the call
+    (`read/read.go:111-117`), deferred by raft's leader until its term commits (`stepLeader`, raft `raft.go:1375`), and
+    applied before the read returns (`read/read.go:131-137`), so it covers every grant committed before the
+    keep-alive. The forwarded path (leasehttp, `server.go:661`) ends in the same function.
+  - **Upstream** (`a86c6b486`, the fork before its lease fixes): reachable by code reading (`Promote` on applying ANY
+    empty entry as leader, an earlier term's no-op too, `server.go:1995-2003`; `Renew` straight after
+    `waitAppliedIndex`, `v3_server.go:529`); needs an apply lag across an election; no test.
+    `nonissues/etcd-lease-renew-new-leader-not-found-before-apply.md`.
+  - **Lean route (for E, not edited):** `leaseFreshRead.spec` gains a binder `c`, pre `committedAtLeast γr c`, nil
+    arm applied ≥ `c` (from `LinearizableReadNotify.spec`'s `readIndexOk`); `lessor.Renew.spec`'s not-found arm ties
+    the map to the applied prefix; `leaseRenewAsPrimary`'s not-found arm then gives `id` not live at an applied prefix
+    containing its grant, so `revokedK` by session 3's admission; `c` from a grant-commit ghost in `KaReqM` (as `oτ`)
+    mapped to `committedAtLeast` at the server. Not the Promote ordering.
+  - **Walks** (fresh `tcb.json` of `lease-timing-cs` `b9a0d3af91`, post-D3, VM build green; `tmp/nl-side4.py`):
+    (a) `lease.ttlInv`: the 11 axioms (`Serve_dist`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Watch_dist`,
+    the five `authd.*On_dist`, `EtcdServer.leaseTimeToLive`/`rangeStream`) all reach it on the pre side only, inside
+    the lessor's lock predicate `lessorMu` (through `lessorInv`'s guard or a `lessorRd` slot); none in a post. (b)
+    `gsInvK`: 14 axioms (the nine dist ones, `EtcdServer.{leaseTimeToLive,rangeStream,monitorClusterVersions,
+    monitorStorageVersion}`, `etcd_noRefusal`'s left side) all pre only, inside `kvInv` (`inv kvMainN`), through
+    `isServerReqM`/`isServerReadM` or the client's `srvKVCore`; **none gives it** (no post, no produced `inv`). So
+    (T1) and (A)'s admission strengthen only what the axioms assume.
