@@ -167,7 +167,11 @@ theorem newRevokedOk_grantStep (γk : KVNames) (L : List EntryModel) (e : EntryM
   rcases revokedIds_new_step γk L e op hT x hx.1 hx.2 with hg | hr
   · have hout : x ∉ (kvLeases γk (L ++ [e])).ids := (logRevokedIds_new γk L e x hx.1 hx.2).1
     have hrev : γk.lm = .revocable := Classical.byContradiction fun hne => by
-      simp [entryRevGrantId, rqRevGrantId, hne] at hg
+      have hf : rqRevGrantId γk.lm = fun _ => none := funext fun rq => by unfold rqRevGrantId; simp [hne]
+      simp only [entryRevGrantId, hf] at hg
+      split at hg
+      · cases (apply.irrDecode e.data) <;> simp at hg
+      · simp at hg
     have hgA : x ∈ logRevGrantIds γk.lm (L ++ [e]) := by
       rw [logRevGrantIds_snoc, hg]; simp
     have hnd' := hnd

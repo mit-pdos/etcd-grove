@@ -604,6 +604,7 @@ live in the table of `L` (what `gsInvK`'s admission asks evidence of). -/
 def logRevokedIds (γk : KVNames) (L : List EntryModel) : List w64 :=
   (logRevGrantIds γk.lm L).filter (fun id => decide (id ∉ (kvLeases γk L).ids))
 
+omit [GoLocalContext] in
 /-- (#90 keepAliveOnce N) **An id the entry `m` adds to the revoked ids** is not live after it, and either `m` grants
 it (a grant the KV refused) or it was live before (the entry removed it). -/
 theorem logRevokedIds_new (γk : KVNames) (L : List EntryModel) (m : EntryModel) (id : w64)
@@ -724,8 +725,12 @@ def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
   else iprop(True)
 
 instance gsInvK_timeless (γk : KVNames) (L : List EntryModel) : Timeless (gsInvK (GF := GF) γk L) := by
-  haveI : Timeless (PROP := IProp GF) ([∗list] id ∈ logRevokedIds γk L, ⌜γk.au = true⌝ ∨ revokedK γk id) :=
-    BigSepL.bigSepL_timeless (fun _ => by infer_instance)
+  haveI hR : ∀ id : w64, Timeless (PROP := IProp GF) iprop(revokedK (GF := GF) γk id) := fun id =>
+    revokedK_timeless γk id
+  haveI hO : ∀ id : w64, Timeless (PROP := IProp GF) iprop(⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) := fun id =>
+    inferInstance
+  haveI : Timeless (PROP := IProp GF) iprop([∗list] id ∈ logRevokedIds γk L, ⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) :=
+    BigSepL.bigSepL_timeless (fun _ => hO _)
   unfold gsInvK; split <;> infer_instance
 
 /-- (S8c) **The grant stamps' invariant at a log of no grant**, from the authorities of `gs`, `go` and (D3) `rt`,
