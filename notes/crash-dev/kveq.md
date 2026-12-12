@@ -182,6 +182,11 @@ same restriction, same place.
 **S-C0, no committed `Compaction` at revision 0**: `compactPropOk`'s `1 ≤ sint.Z r` (`KVModelDefs.lean:172-174`),
 in `plainLogOn`'s disjunction; the fork's `fix.patch` would remove the need (E's ruling pending, #92; B1 names it
 a premise nowhere; E ruled for the fix, below).
+**Decided (D72, 2026-12-12, ledger of that date):** at the pinned etcd (`8b012706e4ed`, without `fix.patch`)
+`Compact(0)` really diverges (counterexample 2), so S-C0 stays, as a precondition every caller discharges
+(`RunCompact`: a put's revision minus one, `≥ 1`; the auto-compactor: `0 < r`, and absent from theorem A's class),
+kept by `kvInv`'s `plainLogOn` in every phase. It is no premise of theorem A and gets no phase flag. Lifting it is
+the pin bump below (`compact0-lift`), a separate decision.
 
 **S-AU, the deployment never commits admin (auth) requests** (a scope limit to lift later; E, #92, 2026-12-11).
 Theorem A's class is auth off (`d.cfg.auth = false`); the m5a off permits propose only plain requests, compactions,

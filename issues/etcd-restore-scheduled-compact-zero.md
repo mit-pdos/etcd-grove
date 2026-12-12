@@ -135,12 +135,18 @@ transaction, so a read at `-1` fails on the members at `0` and passes on the mem
 
 ## Proof
 
-no: the top-level adequacy proof needs no fix on the goosed fork for it; `EtcdServer.Compact.spec`
+yes: the proof sidesteps it with a premise excluding a valid request (no fix is on the goosed fork at
+its pin, `8b012706e4ed`); `EtcdServer.Compact.spec`
 takes the scope restriction `1 ≤ r` (no compaction at revision `0`,
 `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Compact.lean`), which etcd does not
 enforce; without it, `store.Restore`'s premise `c ≤ c'` is false in this corner, and the mvcc API's
 snapshot image cannot be produced mid-job of `Compact(0)` (`image_crev0_impossible` in
 `notes/mvcc-api-probes/SnapImageProbe.lean`): its snapshot law will take a premise or a weaker post.
+Decided 2026-12-12 (D72, `notes/specs-only/ledger.md`): the restriction stays a precondition that every
+verified caller discharges (the dist client compacts at a put's revision minus one; the auto-compactor at a
+positive revision), kept by the KV invariant (`compactPropOk` in `plainLogOn`), so the deployment's theorem
+assumes nothing about it. Lifting it needs `fix.patch` on the fork (branches `pin-compact-zero/2026-12-11`,
+`compact0-lift/2026-12-11`).
 
 ## Fix
 

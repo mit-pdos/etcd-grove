@@ -16,9 +16,11 @@ stable machines' shares, as `etcd_start`'s), the stable machines by `orchBoot`/`
 of a committed txn at revision 0, which the verified proposers' plain log keeps, `plainLogOn`); no alarm ever active
 (S-CH: one apply chain, `alarmChain true false false`, pinned by `kvInv`); no committed cluster-version downgrade
 (S-DG: no `DowngradeInfoSet`, every `ClusterVersionSet` at a valid version not above the server's, `clusterVerLogOk`,
-`notes/crash-dev/scope-S-DG.md`, discharged from `logShape`); and, until the fork takes
-`issues/etcd-restore-scheduled-compact-zero/fix.patch`, no `Compaction` at revision 0 (S-C0: `compactPropOk`'s
-`1 ≤ r`); and no committed admin (auth) request: no user, role or `AuthEnable` entry (S-AU: the deployment is auth off,
+`notes/crash-dev/scope-S-DG.md`, discharged from `logShape`); no `Compaction` at revision 0 (S-C0: `compactPropOk`'s
+`1 ≤ r`, `EtcdServer.Compact.spec`'s premise; decided D72, ledger 2026-12-12: at the pinned etcd `Compact(0)` is a
+real divergence, `issues/etcd-restore-scheduled-compact-zero.md`, so it stays out, as a precondition every caller
+discharges: the dist client's `RunCompact` compacts at a put's revision minus one, `≥ 1`, and this class runs no
+auto-compactor; lifted only by the pin bump to the fork's restore fix); and no committed admin (auth) request: no user, role or `AuthEnable` entry (S-AU: the deployment is auth off,
 `d.cfg.auth = false`, and the m5a off permits propose none, `kvInv`'s `γk.au = false → noAdminAbove`; real etcd accepts
 `UserAdd`/`RoleAdd` with auth disabled; `notes/crash-dev/kveq-auth-row.md`).
 -/
