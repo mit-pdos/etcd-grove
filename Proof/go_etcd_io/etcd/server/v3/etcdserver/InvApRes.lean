@@ -103,6 +103,29 @@ def srvMemOk (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
   (∀ k, ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome = true → k ∈ γs.raft.cfg) ∧
     GMap.size γs.raft.cfg ≤ 2 ^ 20 ∧ srvMemCover γs c0 k0 A
 
+/-- (invariant **I-N**; member-start lead 11, 2026-12-12) **Past the bootstrap batch the applied members' ids are the
+voters** (`srvMemOk`: members ⊆ voters, and its cover once the applied log holds the boot log). -/
+theorem srvMemIds_full (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
+    (hm : srvMemOk γs c0 k0 A) (hb : srvBootPast γs k0 A) :
+    srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A) = γs.raft.cfg :=
+  GMap.set_eq fun x => (srvMemIds_elem _ _ _ _ x).trans ⟨hm.1 x, hm.2.2 hb x⟩
+
+/-- (I-N) The applied members' ids are among the voters (`srvMemOk`). -/
+theorem srvMemIds_sub (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
+    (hm : srvMemOk γs c0 k0 A) : srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A) ⊆ γs.raft.cfg :=
+  (GMap.elem_of_subseteq _ _).2 fun x hx => hm.1 x ((srvMemIds_elem _ _ _ _ x).1 hx)
+
+/-- (I-N) **The applied members' membership is valid once it has a member**: its ids are voters (`srvMemOk`), none
+`0`, at most `2 ^ 20` of them. -/
+theorem srvMemIds_valid [GooseSemantics] [GooseInterp] [GoGlobalContext] (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
+    (hm : srvMemOk γs c0 k0 A) (h0 : W64 0 ∉ γs.raft.cfg)
+    (hne : srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A) ≠ ∅) :
+    (Membership.simple (srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A))).Valid := by
+  have hs := GMap.subseteq_size (srvMemIds_sub γs c0 k0 A hm)
+  refine Membership.simple_valid _ hne (fun h => h0 ((GMap.elem_of_subseteq _ _).1 (srvMemIds_sub γs c0 k0 A hm) _ h)) ?_
+  have := hm.2.1
+  omega
+
 /-- **The voters form gives the cover** (members ⊆ voters, `srvMemOk`). -/
 theorem srvPeersCover_of_cfg (γs : ServerRaftNames) (c0 lid : w64) (k0 : Nat) (A : List EntryModel) (prs : trIds)
     (hm : srvMemOk γs c0 k0 A) (h : ∀ f, f ∈ γs.raft.cfg → f ≠ lid → f ∈ prs) : srvPeersCover γs c0 lid k0 A prs :=
@@ -113,34 +136,6 @@ theorem srvPeersCover_and_of_cfg (γs : ServerRaftNames) (c0 lid : w64) (k0 : Na
     (prs : trIds) (h : ∀ f, f ∈ γs.raft.cfg → f ≠ lid → f ∈ prs) (hm : srvMemOk γs c0 k0 A) :
     srvPeersCover γs c0 lid k0 A prs ∧ srvMemOk γs c0 k0 A :=
   ⟨srvPeersCover_of_cfg γs c0 lid k0 A prs hm h, hm⟩
-
-/-- A normal entry keeps the members' ids. -/
-theorem restEntry_normal_memKeys (c0 : w64) (m : EntryModel) (r : apply.RestM) (ht : m.typ = W32 0)
-    (k : w64) : ((restEntry c0 m r).mem !! k).isSome = (r.mem !! k).isSome := by
-  unfold restEntry
-  rw [if_pos ht]
-  split
-  · rfl
-  · split
-    · rename_i rq _
-      unfold apply.restAfter
-      split
-      · unfold apply.restSetVersion; split <;> rfl
-      · split
-        · rename_i a _
-          unfold apply.restUpdateAttrs
-          split
-          · rfl
-          · rename_i mm hl
-            have hins : ((r.mem.insert a.memberID (mm.withAttrs a)) !! k).isSome = (r.mem !! k).isSome := by
-              by_cases hk : a.memberID = k
-              · subst hk; rw [GMap.lookup_insert, hl]; rfl
-              · rw [GMap.lookup_insert_ne _ _ hk]
-            split
-            · exact hins
-            · exact hins
-        · rfl
-    · rfl
 
 theorem putIn_present (r : apply.RestM) (n' k v n : GoString) (h : (r.bk.lookup n).isSome) :
     ((r.putIn n' k v).bk.lookup n).isSome := by
