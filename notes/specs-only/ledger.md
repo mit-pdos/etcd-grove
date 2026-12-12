@@ -40288,3 +40288,62 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     agreed shape (`γf` only), `sdAt` stays separate and is realized from the WAL keep's own tie.
 - **Decision:** ruled by the coordinator (R2/M9, 2026-12-11) as "`γf` in `CodeW`/`CodeD`/`CodeWF`/`CodeDF`". The
   `CodeD` side is agreed with kveq through the coordinator. The `γd` variant is open.
+
+## 2026-12-11 — the restart contract at a backend below the boot log, at a boot-pending raft view, without the stopped image (restartwalk G3; branch `restartwalk/2026-12-11`)
+
+- **Spec:** `bootContractRC`, `NodeStartSpecRK` (`dist/crash/restart/NewServerRestartCoreDefs.lean`), `NewServer.specRCore`'s
+  post (`NewServerRestartCoreSpec.lean`), `imgRestart.law` (`NewServerImageLaw4.lean`); the server's node-start
+  contract `rnStartPre`'s `.restart` arm (`etcdserver/InvNodeStart.lean:361`), raftcrash's to apply through
+  `codeR_restart.law`. All restart/ text or the server's node-start link; no facade, skeleton or theorem A change.
+- **Defect** (found by the restart walk, `bootstrap.wp_restartWalk`, be5a32d033, against D1, kveq's settled
+  `dataR.bootstrapBackend.spec`):
+  1. `bootContractRC`'s post states `γ.cl.bootLen ≤ uint.nat i` (copied from the plain restart contract, where a
+     stopped image always holds the boot log). False in Go at a crash image: a backend committed in the middle of the
+     bootstrap batch has `ci < bootLen` (F12, `confRowW`'s third arm, ledger 2026-12-10). The proved core uses it at
+     `NewServerRestartCore.lean:401` (`HbLi`: the recovered members are the full boot set) and `:415` (raft's
+     `bootLen ≤ σ.commit`, `restart_idx`).
+  2. `bootContractRC`'s post states `∀ cs, v3ConfStateIs D cs → confStateIs cs mb` with `confAt γ.cl i mb`, and
+     `NodeStartSpecRK` takes `confStateIs cs (Membership.simple γr.cfg)` with `confAt γr.cl A₀.length m` (core `:491`).
+     Over-specific: at a boot-pending backend (`i < bootLen`) the members bucket is the boot prefix's, and raft's
+     restart (`RestartNode.spec`, `Spec/go_etcd_io/raft/v3/RestartNode.lean:143`) takes `confView γ a m`, which
+     admits it (`bootPend`, session bp8, 2026-12-04), while `confAt γ a (bootPfx γ a)` does not hold inside the batch
+     (the cluster's membership at `a` is the whole boot log's, `InvNodeRule.lean` "Boot-pending").
+  3. `bootContractRC`'s post states `(A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length)`: nothing at a crash image
+     relates the restarted backend to a stopped image (D1 says nothing of one). Its only consumer is `specRCore`'s post
+     (core `:2462`), and `builtRF` (`R.BuiltR`'s realization) drops it.
+- **Evidence:**
+  - the walk's post (be5a32d033, `BootRestartWalk.lean`), which gives `imageRestAtOn`, `∃ mb, confAt ∗ confRowW` and no
+    bound of `i` by `bootLen`;
+  - Go (etcd fork `8b012706e4ed`, raft `565c2bd`): raft's restart ConfState is the members bucket
+    (`bootstrap.go:134-140` `buildConfStateFromV3store`, `:160` `MustReadMembersFromBackend`), which `v3ConfStateIs`
+    reads (`InvRestart.lean:313`); raft's applied index starts at the WAL snapshot's (etcd sets no `Config.Applied`,
+    raft `raft.go:484`); entries at or below `ci` are applied `ApplyV2storeOnly` (`server.go:1975-1979`) and skip raft's
+    `ApplyConfChange` (`server.go:2086-2091`). So raft starts at the configuration of the members at `ci`, the view
+    `(a, m) = (ci, members at ci)`: `confAt` past the boot log, `bootPend` inside it.
+  - the partial member set inside the boot batch is Go-correct: `nonissues/etcd-restart-from-interior-boot-data.md`
+    (restart inside the batch, the local member last among the boot entries, peer requests in the window: no
+    window-specific panic); the remaining boot conf changes are replayed above `ci` with `ApplyBoth`
+    (`server.go:1976-1979`, `applyConfChange` → `AddMember`, and raft's `ApplyConfChange`); `NewServer`'s `AddPeer`
+    loop covers the members recovered (TODO before the core edit: cite its lines at the pin).
+- **Change (old → new):**
+  1. `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` goes. The core's members are stated at the boot prefix
+     `restModelAt … (min i bootLen)` (`bootOkRK` already carries it, F12 (A3)); raft's `bootLen ≤ σ.commit` comes from
+     the restart's read only where it is true (the [snap k]-only WAL is the joining member's, not in theorem A's
+     deployment; its exclusion is the coordinator's raft-lemma track, and the walk's premise `hBootLen` keeps that half
+     isolated until it lands).
+  2. `bootContractRC`'s post: `∃ mb, confAt γ.cl i mb ∗ confRowW γ.cl i D mb` in place of the `confStateIs` conjunct
+     and the plain `confAt`. `NodeStartSpecRK`: `confStateIs cs m ∗ confView γr.cl A₀.length m` at a general `m`, in
+     place of `confStateIs cs (Membership.simple γr.cfg)` and `confAt γr.cl A₀.length m`; `rnStartPre`'s `.restart`
+     arm: `confView γr.cl a m` in place of `confAt γr.cl a m` (its one consumer, `bootstrappedRaft__newRaftNode.lean:291`,
+     already weakens to `confView`). **TODO (open, kveq):** `confRowW`'s second arm (members one conf change ahead of
+     `ci`) is not reachable for the members bucket (`storage/schema/membership.go:52-82`: the member put and the
+     consistent index's move are one batch transaction under `LockInsideApply`; the nonissue
+     `etcd-confstate-ahead-of-consistent-index.md`'s image has members `[1]` at `ci = 1`, only the stored ConfState key
+     ahead). D1's post is to give `confRowW`'s arms 1 and 3 only (kveq: from existing store facts, or T10's row split).
+     No premise stands in for it meanwhile.
+  3. `bootContractRC`'s post and `specRCore`'s post: the `(A, D)`/`(A₀, D₀)` disjunction goes; `A₀`, `D₀` leave
+     `bootContractRC`'s, `specRCore`'s and `imgRestart.law`'s arguments.
+  (`imageRestAt` stays in `bootContractRC`: the walk derives it from D1's `imageRestAtOn` with `memberRestartFacts ρo`'s
+  `kvInv` and `srvRaftLogInv`, `kvAuth_st0_of_lb`, `imageRestAt_of_on`, through `bootContractRC`'s frame.)
+- **Decision:** pending the coordinator (changes 1, 3 and change 2's `NodeStartSpecRK`/`rnStartPre` part agreed in
+  principle 2026-12-11; change 2's arm-2 restriction waits on kveq).
