@@ -44284,3 +44284,25 @@ the policy decision uses the full committed configuration. Keep the full
 configuration fact distinct from the view. The server supplies the effective
 change and its rule as at its actual call. New proof module only, with the method
 spec passed in as in NodeBridge. No existing statement or trusted text changes.
+
+## 2026-12-12 — B3/C1: `raftApplyCC` without the voters' row; `applyConfChange` reports `m'` (I-N; member-start lead 14)
+
+- **Specs:** `raftApplyCC` (InvCfgView), `dvCCPre`, `dvView_cc`/`dvView_ccR`, `EtcdServer.applyConfChange.spec`.
+- **Defect:** `raftApplyCC`'s premise `v.membership = Membership.simple cfg` and post `m' = Membership.simple cfg`, and
+  `dvCCPre`'s row, are false at a boot-pending view (a restart inside the bootstrap batch, raft's tracker the recovered
+  prefix); `applyConfChange`'s post `epCsVoters` likewise (raft answers the prefix's conf state).
+- **Change:** `raftApplyCC` takes `srvCCBoot r vs l v k e cm` (new, pure: the rule decides `cm` at `k` at any membership;
+  the view covers `vs.take k`; at a bootstrap position `cm` is that voter's `AddNode`) in place of the row, and its post
+  drops `m' = simple cfg` (`srvCCPre` determines `m'`). Its producer `raftApplyCC_of_isNode` splits on `bootPend`: not
+  pending, the view is the cluster's configuration (`nodeConfig_confAt_notPend`, `srv_confAt_simple`, `confAt_agree`);
+  pending, codex-1's `node.ApplyConfChange.boot_pending` (34af6f833d2), the voters raft's (`srv_bootVoters`, split out of
+  `srv_notBootPend`), the decision at the cluster's voters by `srvRuleKeeps`. `dvCCPre` drops its row. `dvView_cc` takes
+  two more `Hdyn` facts (the applied members hold `vs.take |D|`; at a boot position the change is the voter's and
+  validates), proved by codex-1's `srvMemIds_cc_inv` (BootApplyCC, boot-cc-codex1 7ff7a61de59), and returns
+  `srvCCBoot` and (staged until step C's `epCsAt`) `m' = simple cfg`. `applyConfChange.spec`: its v3 premise adds
+  `srvCCBoot … (ccRaftEff rs.bk m)` and `∃ W, m' = simple W ∧ size W ≤ 2^20` (the backend hooks' bound, in place of the
+  voters'); its post `epCsVoters γs csl` becomes `epCsIs csl m'` (new, I-N). `EtcdServer__apply` converts back to
+  `epCsVoters` through `dvView_ccR`'s `m' = simple cfg` until step C generalizes `epCsAt`.
+- **Polarity / reach:** premise-side (theorem A's), no axiom or trusted text: `raftApplyCC` and `applyConfChange.spec` are
+  proved specs; the new premises are discharged at their one caller each.
+- **Decision:** member-start lead 14 (no approval needed: untrusted).
