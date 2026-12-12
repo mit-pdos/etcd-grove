@@ -407,14 +407,17 @@ view's handed log committed, and (d6 (3b) step 1, 2026-12-07) the records' snaps
 snapshot hook `sd` the durability is allocated with (`walSnapDur sd σ`; at `sd = True` it follows from
 `rnRestartWal`, `rnRestartWal_snapDurTriv`). (hNS H4, 2026-12-07) At a lent first start (`some l`), the lend
 (`rnFreshLendK`: raft's durable state and the empty history, the allocation's outputs to the lender); a restart is
-not lent (`rnBootPre`'s `False`). -/
+not lent (`rnBootPre`'s `False`). (v6 §2.2 step 2, items 5 and 7) The restart's handover holds the history's share at
+some `γs` and the code's half of the WAL's abstract state at `γw`, `md`, with the owner's access law at that companion
+(`rnRestartAllocK.law`'s inputs). -/
 def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) (sd : w64 → IProp GF) :
     Option (RNLend GF) → RNBoot → IProp GF
   | none, .fresh => walHistH h [] true
   | some l, .fresh => rnFreshLendK γr id h l.x sd l.Qr l.Qa
   | some _, .restart .. => iprop(emp)
   | none, .restart σ _ S _ _ A₀ =>
-    iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
+    iprop((∃ (γs γw : GName) (md : Robust.WalMeta), rnRestartWal γr.cl (γr.snapLoc id) h γs (walAbsPartK γw md) sd σ ∗
+        walHistAccK h γs (walAbsPartK γw md) γr.cl sd) ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
       walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) ∗ walSnapDur sd σ)
 
 /-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware
