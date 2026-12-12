@@ -73,6 +73,8 @@ structure MemberExtra (GF : BundledGFunctors) where
   CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
+  BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   /-- The certificates of the live WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)): the live keeps' crash
   laws are stated at them, so they exist only after the handover at `Start`. -/
   SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
@@ -122,6 +124,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
     | .image x => X.CodeR L (.image x)
   CodeWF := X.CodeWF
   CodeDF := X.CodeDF
+  BuiltR := X.BuiltR
   FW := WalU.FW (memberWalLoc (memberNameD d i))
   FD := FDU (memberDataNU c d bl i) img p lim
   PreW := WalU.PreW

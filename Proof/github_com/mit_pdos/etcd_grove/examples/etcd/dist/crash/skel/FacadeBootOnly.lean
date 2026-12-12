@@ -74,6 +74,7 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
       | .image _ => iprop(False)
     CodeWF := fun _ _ _ => iprop(False)
     CodeDF := fun _ _ _ => iprop(False)
+    BuiltR := fun _ _ _ _ _ _ _ _ _ => iprop(False)
     SD := fun _ _ _ _ => iprop(False)
     CrW := fun _ _ _ _ => iprop(True)
     CrD := fun _ _ _ _ => iprop(False)
