@@ -40459,7 +40459,8 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   are equal (`restModelAt_full`); at a restart the `newServer` post claims the prefix members where it claimed all (Go's
   truth, no longer a false claim), and `start` takes the same rows in its pre: mixed, equal outside the bootstrap batch. A
   `tcb --check` and the `etcdBootCOff_img` closure at the build that lands it.
-- **Decision:** pending (coordinator → E, owner to be assigned).
+- **Decision:** approved by E (#92, reply to 7645580511, 2026-12-12); the mixed `newServer`/`start` positions are E's
+  call (no axiom row moves). Implemented by the k0 lead on `k0/2026-12-12`; restartwalk merges it to finish change 1.
 ### 2026-12-12 — C12's pre carries the server's raft-log invariant (branch `walcu/2026-12-11`; coordinator 2026-12-12)
 
 - **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
