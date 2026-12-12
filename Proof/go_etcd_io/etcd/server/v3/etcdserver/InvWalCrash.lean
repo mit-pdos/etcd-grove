@@ -905,14 +905,19 @@ def walBcK (bc : IProp GF) (Hs : WalHist) : IProp GF := iprop(⌜Robust.walNz Hs
 instance walBcK_persistent (bc : IProp GF) (Hs : WalHist) : Persistent (walBcK (GF := GF) bc Hs) := by
   unfold walBcK; infer_instance
 
-/-- (I-W; v6 §2.2 step 2, ledger de7961be73d item 2 as built) **The owner's access law** (persistent; v6 §1's
-handle) of the open WAL `h`'s history, shared at `γs` with companion `ab`, in the cluster `cl` with certificates `sd`:
+/-- (I-W; v6 §2.2 step 2, ledger de7961be73d item 2 as built; ledger 2026-12-12 "the WAL's generic owner") **The
+owner's access law** (persistent; v6 §1's handle) of the open WAL `h`'s history, shared at `γs` with companion `ab`, in
+the cluster `cl` with certificates `sd`:
 - appends: a client update over the share (the durability's, `rnDurK_save.law` …), which lends the owner its half and
   its companion at some abstract count `c` and gets them back at the longer history and the same `c`, and tells the
   owner what it keeps at the longer history (`walAppendOkK`), is the WAL contract's crash-aware update over the
   history (`walSaveH.law`'s), which also gives the client the WAL's lower bound through the new record;
-- reads: the WAL contract's crash-aware read of the history (`walRelease_spec`'s update, once crash-aware).
-The inner update's mask is the durability's own namespace, so no owner's namespace is named here. -/
+- reads: given the client's half by an identity update, the WAL contract's crash-aware read of the history
+  (`walRelease_spec`'s update);
+- the crash: given the client's half, the history read in place (the authority stays the owner's);
+- the take: the client's half, deposited, gives the history's authority (the generation's end: the stop's `Close`).
+The inner updates' mask is the durability's own namespace, so no owner's namespace is named here but in the masks of
+the last two clauses. -/
 def walHistAccK (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
     (sd : w64 → IProp GF) : IProp GF :=
   iprop((□ ∀ (o : WalOp) (Q : WalHist → IProp GF),
@@ -923,25 +928,39 @@ def walHistAccK (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) 
         @ WalFs.walAuMask, ∅
         <{ walHistH h (Hs ++ [o]) true,
           COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHistLb h (Hs ++ [o]) ∗ Q Hs }>)) ∗
-    (□ ∀ Q : IProp GF, Q -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    (□ ∀ Q : IProp GF,
+      (AU <{ ∃∃ Hs : WalHist, walHistShK γs (1 : Qp).half Hs }> @ ↑rnDurKN, ∅
+        <{ walHistShK γs (1 : Qp).half Hs, COMM Q }>) -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-        <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>))
+        <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) ∗
+    (□ ∀ (E : CoPset) (Hs : WalHist) (R : IProp GF), ⌜↑walHistKN ⊆ E⌝ -∗ walHistShK γs (1 : Qp).half Hs -∗
+      (walHistH h Hs true ={E \ ↑walHistKN}=∗ walHistH h Hs true ∗ R) ={E}=∗ walHistShK γs (1 : Qp).half Hs ∗ R) ∗
+    (□ ∀ (E : CoPset) (Hs : WalHist), ⌜↑walHistKN ⊆ E⌝ -∗ walHistShK γs (1 : Qp).half Hs ={E}=∗
+      walHistH h Hs true))
 
 instance walHistAccK_persistent (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
     (sd : w64 → IProp GF) : Persistent (walHistAccK (GF := GF) h γs ab cl sd) := by
   unfold walHistAccK; infer_instance
 
-/-- (I-W; v6 §2.2 item 6) **The generic owner of an open WAL's history**: the history's authority `walHistH`, the
-owner's half of the share and its own companion `ab` (the other half of the abstract state, for a slot handed at
-`walAbsPartK`; `True` otherwise); or, after the generation's crash, its crash token `γt` (the owner's crash, run by
-whoever holds it, took the history). -/
-def walHistInvK (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat → IProp GF) : IProp GF :=
+/-- (I-W; v6 §2.2 item 6; ledger 2026-12-12 "the WAL's generic owner") **The generic owner of an open WAL's history**:
+the history's authority `walHistH`, the owner's half of the share and its own companion `ab` (the other half of the
+abstract state, for a slot handed at `walAbsPartK`; `True` otherwise); or, the generation ended by a graceful stop,
+taken (the history handed to `Close`): both halves of the share deposited, so no client holds a half again. -/
+def walHistInvK (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) : IProp GF :=
   inv walHistKN iprop((∃ (Hs : WalHist) (c : Nat), walHistH h Hs true ∗ walHistShK γs (1 : Qp).half Hs ∗ ab Hs c) ∨
-    (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token γt))
+    (∃ Hs : WalHist, walHistShK γs 1 Hs))
 
-instance walHistInvK_persistent (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat → IProp GF) :
-    Persistent (walHistInvK (GF := GF) h γs γt ab) := by
+instance walHistInvK_persistent (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) :
+    Persistent (walHistInvK (GF := GF) h γs ab) := by
   unfold walHistInvK; infer_instance
+
+/-- A half of the share refutes the taken owner. -/
+theorem walHistShK_half_full (γs : GName) (Hs Hs' : WalHist) :
+    ⊢ walHistShK (GF := GF) γs (1 : Qp).half Hs -∗ walHistShK γs 1 Hs' -∗ False := by
+  iintro H1 H2
+  unfold walHistShK
+  ihave %h := monoListAuthOwn_agree γs _ _ Hs' Hs $$ H2 H1
+  exact absurd h.1 (Qp_one_add_not_le _)
 
 /-- (I-W) **The two companions move together at one append** (the owner's at its count `c`, the durability's at its
 `c'`; for the abstract state's halves the two agree). -/
@@ -979,30 +998,29 @@ theorem walAbPairOk_part (γw : GName) (md : Robust.WalMeta) : walAbPairOk (GF :
 
 open Iris.ProofMode in
 /-- (I-W; v6 §2.2 item 6) **Allocating the generic owner** at the history `Hs`, with its half of the share and its
-companion at `c`, and its crash token. -/
+companion at `c`. -/
 theorem walHistInvK_alloc (E : CoPset) (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (Hs : WalHist)
     (c : Nat) :
-    ⊢ walHistH h Hs true -∗ walHistShK γs (1 : Qp).half Hs -∗ ab Hs c ={E}=∗
-      ∃ γt, walHistInvK h γs γt ab ∗ token γt := by
+    ⊢ walHistH h Hs true -∗ walHistShK γs (1 : Qp).half Hs -∗ ab Hs c ={E}=∗ walHistInvK h γs ab := by
   iintro Hr Hsh Hab
-  imod (token_alloc (GF := GF)) with ⟨%γt, Ht⟩
   imod (inv_alloc walHistKN E iprop((∃ (Hs : WalHist) (c : Nat), walHistH h Hs true ∗
-      walHistShK γs (1 : Qp).half Hs ∗ ab Hs c) ∨ (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token γt)))
+      walHistShK γs (1 : Qp).half Hs ∗ ab Hs c) ∨ (∃ Hs : WalHist, walHistShK γs 1 Hs)))
     $$ [Hr Hsh Hab] with #Hinv
   · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
   imodintro
-  iexists γt
   iunfold walHistInvK
-  iframe Hinv Ht
+  iexact Hinv
 
 open Iris.ProofMode in
-/-- (I-W; v6 §2.2 item 6) **The generic owner gives the access law**: an append opens the owner, refutes its crashed
-side with `notCrashed`, lends the WAL contract the history's authority, and at the commit runs the client's update
-(the shares agree, move together, and the two companions move together by `walAbPairOk`); a read lends the
-authority and takes it back. -/
-theorem walHistInvK_acc (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
+/-- (I-W; v6 §2.2 item 6; ledger 2026-12-12 "the WAL's generic owner") **The generic owner gives the access law**: an
+append opens the owner, refutes its taken side by peeking at the client's update (its half), lends the WAL contract the
+history's authority, and at the commit runs the client's update (the shares agree, move together, and the two
+companions move together by `walAbPairOk`); a read refutes the taken side the same way, lends the authority and takes
+it back; the crash and the take refute it with the given half; the crash runs its update in place; the take deposits
+the half with the owner's. -/
+theorem walHistInvK_acc (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
     (sd : w64 → IProp GF) (hab : walAbPairOk ab) [hT : ∀ Hs c, Timeless (ab Hs c)] :
-    walHistInvK h γs γt ab ⊢ walHistAccK h γs ab cl sd := by
+    walHistInvK h γs ab ⊢ walHistAccK h γs ab cl sd := by
   iintro #Hinv
   iunfold walHistInvK at Hinv
   iunfold walHistAccK
@@ -1014,9 +1032,15 @@ theorem walHistInvK_acc (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat �
     unfold atomic_acc
     iinv Hinv with Hi Hclose
     all_goals first | exact walHistKN_sub_walAuMask | skip
-    icases Hi with (Hb | ⟨>Hcr, -⟩)
+    icases Hi with (Hb | Ht)
     rotate_left
-    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, %c2, ⟨Hsh2, -⟩, -⟩
+      iexfalso; iapply walHistShK_half_full γs Hs2 Hf $$ Hsh2 Ht
     imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
     imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
     icases Hb with ⟨>Hr, >Hsh, >Hab⟩
@@ -1051,15 +1075,23 @@ theorem walHistInvK_acc (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat �
       · inext; ileft; iexists (Hs ++ [o]), c; iframe Hr Hsh Hab
       imodintro
       iframe Hnc HQ Hlb
+  isplit
   · imodintro
-    iintro %Q HQ Hnc
+    iintro %Q Hin Hnc
+    ihave Hin := atomic_update_mask_weaken rnDurKN_sub_walAuMask_walHistKN $$ Hin
     iauintro
     unfold atomic_acc
     iinv Hinv with Hi Hclose
     all_goals first | exact walHistKN_sub_walAuMask | skip
-    icases Hi with (Hb | ⟨>Hcr, -⟩)
+    icases Hi with (Hb | Ht)
     rotate_left
-    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, Hsh2, -⟩
+      iexfalso; iapply walHistShK_half_full γs Hs2 Hf $$ Hsh2 Ht
     imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
     imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
     icases Hb with ⟨>Hr, >Hsh, >Hab⟩
@@ -1074,41 +1106,58 @@ theorem walHistInvK_acc (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat �
       imod Hclose $$ [Hr Hsh Hab] with -
       · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
       imodintro
-      iframe Hnc HQ
+      iframe Hnc; irevert Hin; isimp only [Std.Tele.app, ULift.down]; iintro Hin; iexact Hin
     · iintro Hr
       imod Hmask with -
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, Hsh2, Hcl⟩
+      icases Hcl with ⟨-, Hco⟩
+      imod Hco $$ Hsh2 with HQ
       imod Hclose $$ [Hr Hsh Hab] with -
       · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
       imodintro
       iframe Hnc HQ
-
-open Iris.ProofMode in
-/-- (I-W; v6 §2.2 step 2, report (c)) **The owner's crash, composed with the durability's crash callback**: the
-holder of the owner's crash token, after the crash, with the durability's half of the share at `Hs` (the callback's
-input, `rnDurK_crashW.law`), takes the history's authority out of the owner (its half agrees with the given one),
-leaving the owner crashed; the share is given back whole. -/
-theorem walHistInvK_crash (E : CoPset) (h : WalH GF) (γs γt : GName) (ab : WalHist → Nat → IProp GF)
-    (Hs : WalHist) (hE : (↑walHistKN : CoPset) ⊆ E) :
-    ⊢ walHistInvK h γs γt ab -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗ token γt -∗
-      walHistShK γs (1 : Qp).half Hs ={E}=∗ walHistShK γs 1 Hs ∗ walHistH h Hs true := by
-  iintro #Hinv #Hcr Ht Hsh
-  iunfold walHistInvK at Hinv
-  iinv Hinv with Hi Hclose
-  all_goals first | exact hE | skip
-  icases Hi with (Hb | ⟨-, >Ht'⟩)
-  rotate_left
-  · iexfalso; iapply token_exclusive $$ Ht Ht'
-  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs2, Hb⟩
-  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
-  icases Hb with ⟨>Hr, >Hsh2, -⟩
-  ihave %Heq := walHistShK_agree γs _ _ Hs2 Hs $$ Hsh2 Hsh
-  subst Heq
-  imod Hclose $$ [Ht] with -
-  · inext; iright; iframe Hcr Ht
-  imodintro
-  iframe Hr
-  iapply (walHistShK_split_half (GF := GF) γs Hs2).2
-  iframe Hsh Hsh2
+  isplit
+  · imodintro
+    iintro %E %Hs %R %hE Hsh HR
+    iinv Hinv with Hi Hclose
+    all_goals first | exact hE | skip
+    icases Hi with (Hb | Ht)
+    rotate_left
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      iexfalso; iapply walHistShK_half_full γs Hs Hf $$ Hsh Ht
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs2, Hb⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
+    icases Hb with ⟨>Hr, >Hsh2, >Hab⟩
+    ihave %Heq := walHistShK_agree γs _ _ Hs Hs2 $$ Hsh Hsh2
+    subst Heq
+    imod HR $$ Hr with ⟨Hr, HR⟩
+    imod Hclose $$ [Hr Hsh2 Hab] with -
+    · inext; ileft; iexists Hs, c; iframe Hr Hsh2 Hab
+    imodintro
+    iframe Hsh HR
+  · imodintro
+    iintro %E %Hs %hE Hsh
+    iinv Hinv with Hi Hclose
+    all_goals first | exact hE | skip
+    icases Hi with (Hb | Ht)
+    rotate_left
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      iexfalso; iapply walHistShK_half_full γs Hs Hf $$ Hsh Ht
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs2, Hb⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
+    icases Hb with ⟨>Hr, >Hsh2, -⟩
+    ihave %Heq := walHistShK_agree γs _ _ Hs Hs2 $$ Hsh Hsh2
+    subst Heq
+    imod Hclose $$ [Hsh Hsh2] with -
+    · inext; iright; iexists Hs
+      iapply (walHistShK_split_half (GF := GF) γs Hs).2
+      iframe Hsh Hsh2
+    imodintro
+    iexact Hr
 
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot"; design §3; v6 §2.2 step
 2, ledger de7961be73d item 4) **The WAL slot** of the body at the history `Hs` and synced lower bound `n`: unhanded (a
@@ -1421,8 +1470,7 @@ certificates, the handed
 log committed and raft's durable state at the view's, the invariant, the loop's half of the view
 (nothing pending) with its token, the stop's claim, the apply thread's token, the handed log's lower
 bound, and the crash token. (v6 §2.2 step 2, item 6) The history's authority goes to a generic owner
-(`walHistInvK`, its companion `True`), the body holding the share; the post has the owner's access law and its crash
-token; the history's reads committed (`walReadsCommitted`) and the guard row at `bc` (`walBcK`) are inputs. -/
+(`walHistInvK`, its companion `True`), the body holding the share, the invariant the owner's access law; the history's reads committed (`walReadsCommitted`) and the guard row at `bc` (`walBcK`) are inputs. -/
 abbrev rnDurK_alloc.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (Hs : WalHist) (n : Nat) (v : WalView) (bc : IProp GF),
@@ -1433,8 +1481,7 @@ abbrev rnDurK_alloc.law : Prop :=
       walReadsCommitted γn.cl sd 0 Hs -∗ walBcK bc Hs ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.bc = bc ∧ νk.ab = fun _ _ => iprop(True)⌝ ∗
         rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗
-        walHistAccK h νk.γs νk.ab γn.cl νk.sd ∗ ∃ γt, walHistInvK h νk.γs γt νk.ab ∗ token γt
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk
 
 /-- (C9, 2026-12-11; ledger "skeleton restart side of ruling (B)") **The allocation at a restart, the WAL slot
 handed** (design §3; `bootstrap.go:847-890`: `wal.Open`, `ReadAll`, the handover to `raftNode`): `rnDurK_alloc.law`'s
@@ -1443,7 +1490,7 @@ with every read of the history committed and its snapshot record certified by `s
 the image's `WOk`, `Clb` and record certificates give it, `walReadsCommitted_of_WOk`). The slot is allocated handed:
 the caller keeps `walHandedK νk γw md`, which the next crash's law (`rnDurK_crashW.law`'s `walSlotFacts`) needs.
 (v6 §2.2 step 2, item 6) The history's authority and the abstract state's other half go to a generic owner
-(`walHistInvK`, companion `walAbsPartK γw md`), whose access law and crash token the post has. -/
+(`walHistInvK`, companion `walAbsPartK γw md`), whose access law the invariant has. -/
 abbrev rnDurK_allocH.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta) (c0 : Nat) (bc : IProp GF),
@@ -1457,8 +1504,7 @@ abbrev rnDurK_allocH.law : Prop :=
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗ walHandedK νk γw md ∗
         -- (I-W; G5, ledger d772f26b3d) the keep's commit bound allocated at `c0` (piece 4's `walOpen`: the at-rest
         -- WAL's durable commit, from the boot pin)
-        rnCommitLb νk.γc c0 ∗
-        walHistAccK h νk.γs νk.ab γn.cl νk.sd ∗ ∃ γt, walHistInvK h νk.γs γt νk.ab ∗ token γt
+        rnCommitLb νk.γc c0
 
 /-- **The loop's `Save` of a batch without a snapshot** (`rnDur_save_au` with the crash side): from
 the loop's half at the idle view `(v, none)`, a `Save` step to `v'` (`WalSaveStep`), the new prefix
@@ -1574,7 +1620,7 @@ abbrev rnDurK_take.law : Prop :=
     ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ token νk.ν.stop -∗ token νk.ν.app -∗
       rnWalViewK νk (v, none) ={⊤}=∗
       notCrashed ∗ rnTakenK νk ∗ raftState γn.cl id v.S ∗ ∃ (σ : StorContents) (Hs : WalHist),
-        walHistShK νk.γs (1 : Qp).half Hs ∗
+        walHistH h Hs true ∗
         ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs) ∧
           walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ SnapPos Hs⌝ ∗
         ⌜StorageHoldsHF v.S σ ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
@@ -1660,7 +1706,7 @@ which `walHistH_crash`'s continuation asks since row 3's item 2. -/
 abbrev rnDurK_crash.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
     (Φ : WalHist → StorContents → IProp GF),
-    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN →
+    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN → ↑walHistKN ⊆ E \ ↑rnDurKN →
     letI := srvStor (GF := GF) γn;
     (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
@@ -1669,8 +1715,8 @@ abbrev rnDurK_crash.law : Prop :=
         ⌜n = 0 → snapLone Hs⌝ -∗
         -- (v6 §2.2 step 2) the guard row, handed on
         walBcK νk.bc Hs -∗
-        walHistShK νk.γs (1 : Qp).half Hs -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
-          walHistShK νk.γs (1 : Qp).half Hs ∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
+          walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
                 walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
@@ -1729,7 +1775,7 @@ case of a callback that drops them. -/
 abbrev rnDurK_crashW.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
     (Φ : WalHist → StorContents → IProp GF),
-    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN →
+    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN → ↑walHistKN ⊆ E \ ↑rnDurKN →
     letI := srvStor (GF := GF) γn;
     (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
@@ -1743,8 +1789,8 @@ abbrev rnDurK_crashW.law : Prop :=
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
           ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
         walBcK νk.bc Hs -∗
-        walHistShK νk.γs (1 : Qp).half Hs -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
-          walHistShK νk.γs (1 : Qp).half Hs ∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
+          walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
                 walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗

@@ -372,20 +372,69 @@ theorem rnDurK_viewOk (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
     iframe Hv Hok
   ipureintro; exact ⟨σ, Hp.1⟩
 
-/-- (P5; v6 §2.2 step 2, item 7) **A read of the records, as the WAL contract's atomic update**
-(`walRelease_spec`'s, crash-aware): the history is the WAL's owner's, reached through the durability's handle
-(`rnDurInvK`'s access law, its read clause), read and left unchanged, with the apply thread's token (`Q`) framed
-through it. -/
-theorem rnDurK_read_au (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (Q : IProp GF) :
-    rnDurInvK γn id νk h -∗ Q -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+open Iris.ProofMode in
+/-- (I-W; ledger 2026-12-12 "the WAL's generic owner") **The live body's half of the history's share**, and the body
+back from it. -/
+theorem rnDurBodyK_share (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) :
+    rnDurBodyK γn id νk h ⊢ ∃ Hs : WalHist, walHistShK νk.γs (1 : Qp).half Hs ∗
+      (walHistShK νk.γs (1 : Qp).half Hs -∗ rnDurBodyK γn id νk h) := by
+  iintro Hb
+  iunfold rnDurBodyK at Hb
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %f, Hv, Hcm, Htn, Hsh, Hrest⟩
+  iexists Hs
+  iframe Hsh
+  iintro Hsh
+  iunfold rnDurBodyK
+  iexists vk, σ, Hs, n, f
+  iframe Hv Hcm Htn Hsh
+  iexact Hrest
+
+/-- (P5; v6 §2.2 step 2, item 7; ledger 2026-12-12 "the WAL's generic owner") **A read of the records, as the WAL
+contract's atomic update** (`walRelease_spec`'s, crash-aware): the history is the WAL's owner's, reached through the
+durability's handle (`rnDurInvK`'s access law, its read clause), read and left unchanged; the apply thread's token,
+which the stop's taken state holds, gives the owner the body's half of the share (an identity update over it). -/
+theorem rnDurK_read_au (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) :
+    rnDurInvK γn id νk h -∗ token νk.ν.app -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-        <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }> := by
-  iintro #Hdur HQ Hnc
+        <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ token νk.ν.app }> := by
+  iintro #Hdur Ht Hnc
   iunfold rnDurInvK at Hdur
-  icases Hdur with ⟨-, -, #Hacc⟩
+  icases Hdur with ⟨-, #Hinv, #Hacc⟩
   iunfold walHistAccK at Hacc
-  icases Hacc with ⟨-, #Hrd⟩
-  iapply Hrd $$ HQ Hnc
+  icases Hacc with ⟨-, #Hrd, -, -⟩
+  ihave HP : AU <{ ∃∃ Hs : WalHist, walHistShK νk.γs (1 : Qp).half Hs }> @ ↑rnDurKN, ∅
+      <{ walHistShK νk.γs (1 : Qp).half Hs, COMM token νk.ν.app }> $$ [Ht]
+  · iauintro
+    unfold atomic_acc
+    iinv Hinv with Hi Hclose
+    all_goals first | exact fun _ h => h | skip
+    icases Hi with (Hb | ⟨-, >Ha', -, -⟩)
+    rotate_left
+    · iexfalso; iapply token_exclusive $$ Ht Ha'
+    ihave Hb : ▷ (∃ Hs : WalHist, walHistShK νk.γs (1 : Qp).half Hs ∗
+        (walHistShK νk.γs (1 : Qp).half Hs -∗ rnDurBodyK γn id νk h)) $$ [Hb]
+    · inext; iapply rnDurBodyK_share; iexact Hb
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
+    icases Hb with ⟨>Hsh, Hw⟩
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+    iintro Hmask
+    iexists Hs
+    iframe Hsh
+    isplit
+    · iintro Hsh
+      imod Hmask with -
+      imod Hclose $$ [Hw Hsh] with -
+      · inext; ileft; iapply Hw $$ Hsh
+      imodintro
+      iexact Ht
+    · iintro Hsh
+      imod Hmask with -
+      imod Hclose $$ [Hw Hsh] with -
+      · inext; ileft; iapply Hw $$ Hsh
+      imodintro
+      iexact Ht
+  iapply Hrd $$ HP Hnc
 
 /-- (I-W; v6 §2.2 step 2 phase 2) **A durability law's update over the share, as the WAL contract's over the
 history** (`rnDurInvK`'s access law, its append clause): what the loop's `Save`/`SaveSnap` and the apply thread's
@@ -404,7 +453,7 @@ theorem rnDurK_au_hist (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
   iunfold rnDurInvK at Hdur
   icases Hdur with ⟨-, -, #Hacc⟩
   iunfold walHistAccK at Hacc
-  icases Hacc with ⟨#Hap, -⟩
+  icases Hacc with ⟨#Hap, -, -, -⟩
   iapply Hap $$ HAU
 
 theorem srvClusterN_rnDurKN : (↑srvClusterN : CoPset) ⊆ ⊤ \ ↑rnDurKN :=
@@ -782,7 +831,7 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨%fl, Hv, Hok⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv, -⟩
+  icases Hinv with ⟨-, #Hinv, #Hacc⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)
@@ -804,6 +853,11 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   imod dghostVar_persist νk.tkn 1 () $$ Htn with #Htn
   imod Hclose $$ [Hst Hap Hok] with -
   · inext; iright; iframe Hst Hap Hok Htn
+  -- (ledger 2026-12-12 "the WAL's generic owner") the history's authority, from the owner's take clause
+  iunfold walHistAccK at Hacc
+  icases Hacc with ⟨-, -, -, #Htake⟩
+  imod Htake $$ %⊤ %Hs [] Hr with Hr
+  · ipureintro; exact fun _ _ => CoPset.mem_full
   have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
   rw [hr] at *
   imodintro
@@ -830,7 +884,7 @@ fresh flag `f`** (`rnDurK_alloc.law`'s, the loop's half of the view at the flag 
 empty history and the first start's view), at a mask `E`, with `▷ raftState` (it goes into the invariant's body only:
 for a lender that holds raft's state in an invariant, the keep slot's `.first false` row, `srvKeepFirst_lendN`).
 (v6 §2.2 step 2, item 6) The history's share allocated at `Hs`: one half in the body, the other with the history's
-authority in a generic owner (companion `True`), whose access law and crash token the post has. -/
+authority in a generic owner (companion `True`), whose access law the invariant has. -/
 theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF)
     (σ : StorContents) (Hs : WalHist) (n : Nat) (v : WalView) (f : Bool) (bc : IProp GF)
     (hf : f = true → Hs = [] ∧ ((v, none) : WalViewK) = (walView0, none))
@@ -841,8 +895,7 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
       walReadsCommitted γn.cl sd 0 Hs -∗ walBcK bc Hs ={E}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.bc = bc ∧ νk.ab = fun _ _ => iprop(True)⌝ ∗
         rnDurInvK γn id νk h ∗ rnWalViewKF νk (v, none) f ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗
-        walHistAccK h νk.γs νk.ab γn.cl νk.sd ∗ ∃ γt, walHistInvK h νk.γs γt νk.ab ∗ token γt := by
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk := by
   iintro Hr #Hsc #Hsy #Hhc #Hl HrS #Hrc #Hbc
   imod (ghostVar_alloc (GF := GF) ((((v, none) : WalViewK), f) : WalViewK × Bool)) with ⟨%γv, Hvw⟩
   imod (mono_list_own_alloc (GF := GF) v.l) with ⟨%γc, Hca, #Hcl⟩
@@ -860,7 +913,7 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
   ihave Hsh : walHistShK γh 1 Hs $$ [Hsh]
   · iunfold walHistShK; iexact Hsh
   icases (walHistShK_split_half (GF := GF) γh Hs).1 $$ Hsh with ⟨Hsh1, Hsh2⟩
-  imod (walHistInvK_alloc E h γh (fun _ _ => iprop(True)) Hs 0) $$ Hr Hsh2 [] with ⟨%γo', #Hown, Hot⟩
+  imod (walHistInvK_alloc E h γh (fun _ _ => iprop(True)) Hs 0) $$ Hr Hsh2 [] with #Hown
   · itrivial
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), f) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF :=
@@ -892,7 +945,7 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
     · isplitl [Hu]
       · iunfold walSlotK; ileft; iframe Hu; ipureintro; rfl
       · iunfold walCommitK; iexists 0; iframe Hb; ipureintro; exact Or.inl rfl
-  ihave #Hacc := walHistInvK_acc h γh γo' (fun _ _ => iprop(True)) γn.cl sd walAbPairOk_true
+  ihave #Hacc := walHistInvK_acc h γh (fun _ _ => iprop(True)) γn.cl sd walAbPairOk_true
     (hT := fun _ _ => inferInstanceAs (Timeless iprop(True))) $$ Hown
   imodintro
   iexists νk
@@ -904,9 +957,7 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
   · ipureintro; rfl
   isplitl [Hv2 Ho]
   · iunfold rnWalViewKF; iframe Hv2 Ho
-  isplitr
-  · iunfold walCommitLb; iexact Hcl
-  iexists γo'; iframe Hown Hot
+  iunfold walCommitLb; iexact Hcl
 
 /-- (hF0e S3b) **The allocation at a fresh flag `f`** at `⊤`, raft's state now (`rnDurK_allocFE`). -/
 theorem rnDurK_allocF (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF)
@@ -919,8 +970,7 @@ theorem rnDurK_allocF (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → 
       walReadsCommitted γn.cl sd 0 Hs -∗ walBcK bc Hs ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.bc = bc ∧ νk.ab = fun _ _ => iprop(True)⌝ ∗
         rnDurInvK γn id νk h ∗ rnWalViewKF νk (v, none) f ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗
-        walHistAccK h νk.γs νk.ab γn.cl νk.sd ∗ ∃ γt, walHistInvK h νk.γs γt νk.ab ∗ token γt := by
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk := by
   iintro Hr #Hsc #Hsy #Hhc #Hl HrS #Hrc #Hbc
   iapply rnDurK_allocFE ⊤ γn id x sd h σ Hs n v f bc hf Hv Hbl Hpn Hda Hho Hrd $$ Hr Hsc Hsy Hhc Hl [HrS] Hrc Hbc
   inext; iexact HrS
@@ -930,10 +980,10 @@ theorem rnDurK_alloc_law_holds : rnDurK_alloc.law (GF := GF) := by
   intro γn id x sd h σ Hs n v bc Hv Hbl Hpn Hda Hho Hrd
   iintro Hr #Hsc #Hsy #Hhc #Hl HrS #Hrc #Hbc
   imod rnDurK_allocF γn id x sd h σ Hs n v false bc (fun h => by cases h) Hv Hbl Hpn Hda Hho Hrd
-    $$ Hr Hsc Hsy Hhc Hl HrS Hrc Hbc with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk, #Hacc, Hown⟩
+    $$ Hr Hsc Hsy Hhc Hl HrS Hrc Hbc with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
   imodintro
   iexists νk
-  iframe Hinv Hst Hap Hlb Htk Hacc Hown
+  iframe Hinv Hst Hap Hlb Htk
   isplitr; · ipureintro; exact Hx
   iunfold rnWalViewK; iexists false; iexact Hv
 
@@ -964,7 +1014,7 @@ theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
   icases (ghostVar_split_half γw 1 _).1 $$ Hg with ⟨Hg1, Hg2⟩
   have hcn : (Robust.walNz (Hs.take n)).length ≤ (Robust.walNz Hs).length := walNz_take_le Hs n
   imod (walHistInvK_alloc ⊤ h γh (walAbsPartK γw md) Hs (Robust.walNz (Hs.take n)).length) $$ Hr Hsh2 [Hg2]
-    with ⟨%γo', #Hown, Hot⟩
+    with #Hown
   · iunfold walAbsPartK; iframe Hg2; ipureintro; exact hcn
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc⟩
@@ -1001,7 +1051,7 @@ theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
         iframe Hg1
         ipureintro; exact Nat.le_refl _
       · iunfold walCommitK; iexists c0; iframe Hb; ipureintro; exact hc0
-  ihave #Hacc := walHistInvK_acc h γh γo' (walAbsPartK γw md) γn.cl sd (walAbPairOk_part γw md)
+  ihave #Hacc := walHistInvK_acc h γh (walAbsPartK γw md) γn.cl sd (walAbPairOk_part γw md)
     (hT := fun _ _ => inferInstance) $$ Hown
   imodintro
   iexists νk
@@ -1017,9 +1067,7 @@ theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
   · iunfold walCommitLb; iexact Hcl
   isplitr
   · iunfold walHandedK; iexact Hu
-  isplitr
-  · iunfold rnCommitLb; iexact Hblb
-  iexists γo'; iframe Hown Hot
+  iunfold rnCommitLb; iexact Hblb
 
 /-- (I-W; G5, ledger d772f26b3d) **Minting a durable-commit lower bound** (`rnDurK_commitLb.law`): the synced mark
 raised to the prefix's length (`histOk_raise`), the commit bound to the prefix's read commit (`walCommitK_raise`). -/
@@ -1081,7 +1129,7 @@ theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.bc = bc ∧ νk.ab = fun _ _ => iprop(True)⌝ ∗
         rnDurInvK γn id νk h ∗
         rnWalViewKF νk rnViewK0 true ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] ∗
-        token νk.tk ∗ walHistAccK h νk.γs νk.ab γn.cl νk.sd ∗ ∃ γt, walHistInvK h νk.γs γt νk.ab ∗ token γt := by
+        token νk.tk := by
   have hv : ViewOk walView0 walFresh :=
     ⟨walFresh_holds, rfl, Nat.le_refl _, Nat.zero_le _, fun i e _ he => by simp at he,
       fun m hm => by simp at hm⟩
@@ -1101,13 +1149,13 @@ theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64
   · iunfold walBcK; ileft; ipureintro; rfl
   imod rnDurK_allocF γn id x sd h walFresh [] 0 walView0 true bc (fun _ => ⟨rfl, rfl⟩) hv (Nat.le_refl _) rfl
     hv.2.2.2.2.1 hok histReads_fresh
-    $$ Hr Hc Hsy Hhc Hl HrS Hrc Hbc with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk, #Hacc, Hown⟩
+    $$ Hr Hc Hsy Hhc Hl HrS Hrc Hbc with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
   ihave #Hinv' := Hinv
   iunfold rnDurInvK at Hinv'
   icases Hinv' with ⟨%Hh, -⟩
   imodintro
   iexists νk
-  iframe Hinv Hv Hst Hap Hlb Htk Hacc Hown
+  iframe Hinv Hv Hst Hap Hlb Htk
   ipureintro; exact ⟨Hx.1, Hx.2.1, Hh, Hx.2.2⟩
 
 /-- (hNS H4, 2026-12-07) **`rnDurK_alloc_fresh` at any mask, from its inputs under a later**: a lender's
@@ -1119,7 +1167,7 @@ theorem rnDurK_alloc_freshE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNa
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.bc = bc ∧ νk.ab = fun _ _ => iprop(True)⌝ ∗
         rnDurInvK γn id νk h ∗
         rnWalViewKF νk rnViewK0 true ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] ∗
-        token νk.tk ∗ walHistAccK h νk.γs νk.ab γn.cl νk.sd ∗ ∃ γt, walHistInvK h νk.γs γt νk.ab ∗ token γt := by
+        token νk.tk := by
   have hv : ViewOk walView0 walFresh :=
     ⟨walFresh_holds, rfl, Nat.le_refl _, Nat.zero_le _, fun i e _ he => by simp at he,
       fun m hm => by simp at hm⟩
@@ -1139,13 +1187,13 @@ theorem rnDurK_alloc_freshE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNa
   · iunfold walBcK; ileft; ipureintro; rfl
   imod rnDurK_allocFE E γn id x sd h walFresh [] 0 walView0 true bc (fun _ => ⟨rfl, rfl⟩) hv (Nat.le_refl _) rfl
     hv.2.2.2.2.1 hok histReads_fresh $$ Hr Hc Hsy Hhc Hl HrS Hrc Hbc
-    with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk, #Hacc, Hown⟩
+    with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
   ihave #Hinv' := Hinv
   iunfold rnDurInvK at Hinv'
   icases Hinv' with ⟨%Hh, -⟩
   imodintro
   iexists νk
-  iframe Hinv Hv Hst Hap Hlb Htk Hacc Hown
+  iframe Hinv Hv Hst Hap Hlb Htk
   ipureintro; exact ⟨Hx.1, Hx.2.1, Hh, Hx.2.2⟩
 
 theorem walLastHS_restartHist (I : WalHist) : walLastHS (walRestartHist I) = walLastHS I := by
