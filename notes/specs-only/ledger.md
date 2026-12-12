@@ -41508,3 +41508,39 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Decision:** APPROVED by E (#92, reply to 7648965385, relayed by the coordinator 2026-12-12): `dataCrashP`/`dataCrashPU`
   and M1's concrete crash posts gain `prov = .none`. Coded alone, before the `NodeInv` slice (G4's `armU` conjunct comes with
   the slice).
+
+## 2026-12-12 — G5, the data store's side: `dataStoreR_crash.spec`'s post gives `WDOk`'s data half and `WLb` for the rename and the provenance (branch `kveq-data/2026-12-11`; amendment 3's G5 data half, 417e3883d6, E-approved in shape with `ImgR.WLb`; the exact text, which 417e3883d6 did not state) — PROPOSED
+
+- **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean`) and its copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean`),
+  through `ImgR.dataCrash` (`skel/FacadeImage.lean`, a field of theorem A's premise via `keepImg`/`freshCell`/`dataOpen`'s
+  post); its uses `member_crash`, `imgR_runCrash`, `ImgR.runCrash.law`; its realizations: M1's data store and the born
+  store (kveq-c).
+- **Defect:** with `WDOk` in `NodeInv`, `member_crash` must prove `WDOk (αw w) (αd dcur)` of the node before the crash
+  (then `WDOk_crash`). Amendment 3's G5 gives the data post `∀ j, (ren or prov) = some j → WLb j`, which the keep's post
+  (raftcrash, `□ ∀ j, WLb j -∗ ⌜walDurCommitGe (αw w) j ∧ (0 < j → walSyncedPos (αw w))⌝`) turns into `WDOk`'s WAL
+  facts. `WDOk` also has two data-only facts that neither post gives: the renamed image's index (`∀ D, snaps k = some D →
+  D.ci = k` at `ren = some k`) and the provenance's backend (`∃ D, db = some D ∧ D.ci = j` at `prov = some j`). `MOk`
+  does not carry them.
+- **New:**
+  - K1 (`skel/Model/Node.lean`): `WDOkD d := (∀ k, d.ren = some k → ∀ D, d.snaps k = some D → D.ci = k) ∧ ∀ j, d.prov =
+    some j → ∃ D, d.db = some D ∧ D.ci = j` (the data half; `WDOk_of_halves : WDOkD d → (∀ j, d.ren = some j ∨ d.prov =
+    some j → walDurCommitGe w j ∧ (0 < j → walSyncedPos w)) → WDOk w d`; `WDOk_dataHalf : WDOk w d → WDOkD d`).
+  - `dataStoreR_crash.spec (γd) (SD WLb : Nat → IProp GF) (DS tokD CD) (RestD)` (new parameter `WLb`, after `SD`), post:
+    ```
+    ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
+      ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ dataAbsCrash K.P (K.αd dcur) (K.αd d') ∧ WDOkD (K.αd dcur)⌝ ∗
+      (□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j) ∗
+      RestD d'
+    ```
+    `dataStoreA_crash.spec` the same.
+  - `ImgR.dataCrash R L γd SD DS tokD` takes `R.WLb L γf` (so it gains `γf`, or `WLb` as an argument as
+    `ImgR.walCrash` does); `keepImg`, `freshCell`, `dataOpen`'s post pass `R.WLb L γf`.
+  - `member_crash` feeds the data's `WLb j` to the keep's wand (`#Hwlb`) and gets `WDOk (αw w) (αd dcur)` by
+    `WDOk_of_halves`, then `NodeInv_of_slices_crash` (which takes it, G5).
+- **Go:** as 417e3883d6's G5 (D13: the durable read; D14: `raft.go:291`'s `Sync` before `notifyc`). The data half:
+  the image renamed at `k` has `consistent_index = k` (the sender's certificate, `snapshot_merge.go:38-41`), and the
+  provenance is kept only with its backend (no commit since the rename).
+- **Polarity:** the post is stronger, a harder obligation for the realizations (M1: `ren = prov = none` by
+  `dataAbsOkU`, so vacuous; the born store: kveq-c's lemmas, from the arms' certificates and the boot pin), discharged,
+  not assumed. A claims less on paper. `member_crash` is proved. No axiom.
+- **Decision:** proposed; the coordinator posted it to E (#92). Edited only after E's OK.
