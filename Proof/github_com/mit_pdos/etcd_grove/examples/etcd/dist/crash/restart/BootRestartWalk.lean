@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootRestartG
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapPre
 
 @[expose] public section
 
@@ -348,7 +349,9 @@ open go_etcd_io.etcd.server.v3.etcdserver.cindex in
 `RestartHyps`'). -/
 structure walkR.callees : Prop where
   hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], fileutil.TouchDirAll.spec (GF := GF) (hG := hG)
-  hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG)
+  /-- (link-holes, 2026-12-12; ledger "bsnapR: …") the crash restart's `bootstrapSnapshot` over the snapshot directory's
+  crash-image prefix `snapDirPre` only (I-S; `specRestartPre`, proved without the open handle's `?` law). -/
+  hSnap : bootstrapSnapshot.specRestartPre (GF := GF) (hG := hG)
   hClus : bootstrapCluster.spec (GF := GF) (hG := hG)
   hStor : bootstrapStorage.spec (GF := GF) (hG := hG)
   hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG)
@@ -419,8 +422,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
         srvTermPos γ.cl ∗ srvRestartDirs cfg.DataDir' ∗
-        (snapDirPre (config.snapDirOf cfg.DataDir') γsn img Rm ∨
-          snapDirInvH (config.snapDirOf cfg.DataDir') γsn img Rm) ∗
+        snapDirPre (config.snapDirOf cfg.DataDir') γsn img Rm ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -541,7 +543,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg (.restart γsn img Rm) Hlen trivial
+  have hSnapT := hC.hSnap cfg γsn img Rm Hlen
   try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
