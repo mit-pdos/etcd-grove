@@ -335,6 +335,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
       - **Obligation (ruling (iii)), in that contract's text:** in mode on, the apply thread's update gives `authBucketsAt` at `A ++ [e]` inside it.
     - Callers stay at the default: `rbUpdS_true : ⊢ rbUpdS (fun _ => True) S bk bk'`.
     - The same meaning as B's "view-indexed `csContractA`": the caller's one-shot update, consumed at that session's `Unlock`, the end view known on the caller's buckets and as `v0` elsewhere. `csContractA` and its other users (txn's `csA`) do not change.
+  - **Confirmed** by E (#92, re 7651347288, relayed by the coordinator 2026-12-12): the writer is supplied the one-shot update and spends it just before its own `Unlock`, under the batch lock, in place of a view-indexed `csContractA`. This covers slice 3's lessor clause (`RbU`) and slice 4's `rbUpdS`.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
