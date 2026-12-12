@@ -2,7 +2,7 @@
 **A born member's data directory at rest crosses a crash** (K3 rows D8/D10, the closed case; I-B, I-S, I-F; option (A),
 ledger 2026-12-11 "D10 (A)"): `RestDB` of generation `L`, the crash glue's data share (`dataInU`) and the request-id
 issuer's crash rest give `RestDB` of `L'` at the **same** abstract state: the settled `db` file crosses settled
-(`fileHoldsMDurC_crash`), the durable spine and the first start's probes cross as m1's idle rest's do
+(`fileHoldsMDurCI_crash`), the durable spine and the first start's probes cross as m1's idle rest's do
 (`dataIdleU_crash3G`), and the snapshot directory keeps its durably named files (`snapDirRawM_crash`: the names `E` kept,
 every file of `E` kept by `keepM`), so `d.snaps` is the same. This is the born arm of `restTransferD`
 (`restTransferD_split`'s `hB`) and the closed-backend case of the store's crash law.
@@ -121,8 +121,8 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   have hdbV : V'.now.entry js go!"db" = some (.file i) := by rw [eDb]; exact hi
   -- the rows at `L'`, the `db` file and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
-      (bbolt.fileHoldsMDurC (hG := ⟨G, atCtxD L⟩) i D)
-      (bbolt.fileHoldsMDurC (hG := ⟨G, atCtxD L'⟩) i D)
+      (bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L⟩) i D)
+      (bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D)
       iprop(∃ M' : GMap w64 backend.Data, ⌜∀ k, M' !! k = snapCrash.keepM V' js E M k⌝ ∗
         snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
           (fun _ => iprop(True)) M' E)
@@ -132,7 +132,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     with ⟨%D', HP, Hf', #Hsp', #Hsm', #Hsdm', Hjd', Ht1, Hjm', Ht2, Hcall', HdbN, Hr⟩
   · iintro %Dx %hDx Hr Hf
     have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx true V' i hiD ⟨js, go!"db", hdbV⟩ D $$ Hr Hf
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx true V' i hiD ⟨js, go!"db", hdbV⟩ D $$ Hr Hf
       with ⟨Hf, Hr⟩
     imodintro
     iexists [i]

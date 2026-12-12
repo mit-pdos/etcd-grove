@@ -39845,6 +39845,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   top-level crash premise `etcdCQ` (`BootSkel.lean:147`; `MemberBoot.lean:428`'s `hA1`), so the facade discharges it
   there; m1's own data crashes already take it (`dataRestU_crash`, `dataOpenedU_crash`). It stays at the facade
   (`FacadeImage`), not in `skel/MemberCrash` nor theorem A's statement. Also recorded: `RestDB`'s `db` row is
-  `bbolt.fileHoldsMDurC` (what `dbCrash` leaves, reduced as `memberBackend_law_KeepB` does), not `fileHoldsMDurS`
-  (kveq-data 93e7c4abe3). **Decision:** approved by the coordinator (#92, 2026-12-11); the `FacadeImage` edit is
+  `bbolt.fileHoldsMDurCI` (what `dbCrash` leaves, including a crash in bbolt's `init`; what the crash-mode `Open`
+  takes), not `fileHoldsMDurS`: a born member's payload `dsKB` gives `Img`, which does not refute the empty data,
+  so the reduction to `fileHoldsMDurC` of `memberBackend_law_KeepB` is not available. **Decision:** approved by the coordinator (#92, 2026-12-11); the `FacadeImage` edit is
   raftcrash's.
