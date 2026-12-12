@@ -267,7 +267,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     · simp only [backend.rbPut, hRB, Bool.false_eq_true, ↓reduceIte]; itrivial
     wp_apply (hUP d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx st bk mvcc.metaBI key val
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member) hhas hlen0 hlen1 (by omega)
-        (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _) false false
+        (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _)
+        (fun _ h => by rw [ho] at h; cases h) false false
         (_hkc := by decide))
       $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, Hhkp, -, -⟩
     iapply HΦ'

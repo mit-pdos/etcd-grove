@@ -44421,3 +44421,16 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
      keeps it whenever the image is faithful (`srvRestM`'s tie of the rest buckets to the model at `A` and at `A ++ [m]`).
 - **Polarity:** as 7097625a798 (the link claims more; producers owe more). `TLink`'s and `consLk`'s parameter `π`:
   neutral (no fact added; generic consumers pass it). No axiom or trust-base row moves (all proved).
+## 2026-12-12 — I-L step 3 (`hkWS`/`hkSC` in `sessWf`): what the implementation changes beyond the approved entry (branch `backend-il-s3/2026-12-12`, lead 4)
+
+- **Spec/lemmas:** `backend.sessWf_writeback`, `backend.freeOk_writeback` (`WritebackLemmas.lean`); `UnsafePut.spec`
+  (`batchTxBuffered__UnsafePut.lean`); `UnsafeSeqPut.spec`; `batchTx.UnsafePut`/`UnsafeSeqPut` specs.
+- **Deviation 1:** the write-back lemmas gain `st.cnt.hw = false` (`wbSt` closes the hook's window, so `hkSC` after it
+  needs `hkSC` before it in force). Discharged at both `Unlock` call sites by `Unlock.spec`'s existing premise
+  `st.cnt.hw = false` (`Hhw`): no spec moves.
+- **Deviation 2:** only `batchTxBuffered.UnsafePut.spec` gains the premise `P.hk bi.name kb = true → P.ok bi.name kb =
+  false → st.cnt.hw = true`. `batchTxBuffered.UnsafeSeqPut.spec` already requires `P.hk bi.name kb = false` (its proof
+  passes it to `sessWf_put`); `batchTx.UnsafePut`/`UnsafeSeqPut` are the physical (bbolt) specs, with no `BSess`.
+- **Polarity:** internal lemmas claim less (one premise, met by an existing spec premise); `UnsafePut.spec` as approved.
+  No axiom or trust-base row moves.
+- **Decision:** within the approved change (#92 7658340491); recorded, not a request.

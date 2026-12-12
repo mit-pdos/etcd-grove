@@ -73,7 +73,7 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
     iframe
     iframe #
   · ipureintro
-    exact sessWf_del Hwf Hp
+    exact sessWf_del Hwf Hp Hhk
 
 end proof
 

@@ -79,6 +79,7 @@ theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
     iframe #
   · ipureintro
     exact sessWf_put HP Hwf Hhas (by simpa using Hlt) Hp (fun h => (Hsb h).1)
+      (fun h => by rw [Hhk] at h; cases h)
 
 end proof
 

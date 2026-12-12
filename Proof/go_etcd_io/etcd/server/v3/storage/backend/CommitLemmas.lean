@@ -207,7 +207,11 @@ theorem setHw_R : (st.setHw x).R = st.R := rfl
 end setHw_proj
 
 /-- Opening the hook's window keeps the state's facts. -/
-theorem sessWf_setHw {P : BParams} {st : BSess} (h : sessWf P st) : sessWf P (st.setHw true) := h
+theorem sessWf_setHw {P : BParams} {st : BSess} (h : sessWf P st) : sessWf P (st.setHw true) := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -⟩ := h
+  -- (I-L) `hkSC` speaks only out of the window
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13,
+    fun _ _ _ _ hw => absurd hw (by simp [BSess.setHw])⟩
 
 theorem bgOk_setHw {P : BParams} {st : BSess} {free : Bool} {n w u : Nat} (x : Bool)
     (h : bgOk P st free n w u) : bgOk P (st.setHw x) free n w u := h
@@ -285,7 +289,12 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
     rw [vOf_emptyR, vOf_emptyR]
     exact hCS
   have hsw : sessWf P (commitSt st' C' tx' cnt') := by
-    obtain ⟨h1, h2, h3, h4, -, -, -, -, -, -, hsf', hpc'⟩ := hst'
+    obtain ⟨h1, h2, h3, h4, -, -, -, -, -, -, hsf', hpc', hws', -⟩ := hst'
+    -- (I-L) the committed data is the writer's contents (`hC'`, or nothing pending: `hpc'`)
+    have hSC' : st'.S = C' := by
+      rcases hC' with h | ⟨hp, h⟩
+      · exact h.symm
+      · rw [h]; exact hpc' hp
     have hsafe : safeSt P (commitSt st' C' tx' cnt') := by
       refine ⟨?_, fun n i hn hsb => ?_⟩
       · intro n i _ _ kc vc e _ he
@@ -296,13 +305,10 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
         exact absurd he (by show e ∉ bkOf st'.W.bks i; rw [this]; simp)
     refine ⟨h1, RBuf.reset_wf h2, h3, idsOk_bksReset h4, by simp [commitSt], by simp [commitSt],
       by simp [commitSt], by simp [commitSt], fun _ i => bkOf_bksResetC _ i, fun _ => ?_, hsafe,
-      fun _ => ?_⟩
+      fun _ => hSC', hws', fun n k _ _ _ => ?_⟩
     rotate_left
-    · -- (backend-snapshot B2) the committed data is the writer's contents
-      show st'.S = C'
-      rcases hC' with h | ⟨hp, h⟩
-      · exact h.symm
-      · rw [h]; exact hpc' hp
+    · show dget st'.S n k = dget C' n k
+      rw [hSC']
     show agreeOff P.HB (dget st'.S) (ovB P.BT st'.W.bks (ovB P.BT (bksReset st'.R.bks) (dget C')))
     rw [ovB_empty P.BT _ _ (bkOf_bksResetC st'.R.bks)]
     refine agreeOff_trans ?_ (agreeOff_symm (agreeOff_ovB_nonHB P st'.W.bks _ hW'))

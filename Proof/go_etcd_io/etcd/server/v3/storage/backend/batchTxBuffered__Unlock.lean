@@ -300,7 +300,7 @@ private theorem unlock_coreC
         have : 0 ≤ uint.Z st.R.ver := by word
         omega
       have hbg' := bgOk_writeback Hbg Hle
-      have hwf' := sessWf_writeback Hwf hp0
+      have hwf' := sessWf_writeback Hwf hp0 Hhw
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
       icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb $$ Hfkh
         with ⟨Hfkh, #Hfkr⟩
@@ -349,7 +349,7 @@ private theorem unlock_coreC
         · exfalso; exact hcond (Or.inl (by omega))
         wp_if_destruct
         · exfalso; exact hcond (Or.inr (by have : sint.Z (W64 0) = 0 := rfl; omega))
-        have hfo' := freeOk_writeback Hwf hp0 (by omega) (fun h => hcond (Or.inr h))
+        have hfo' := freeOk_writeback Hwf hp0 Hhw (by omega) (fun h => hcond (Or.inr h))
           Hbg.2.2.2.2.2.2.2.2.2.2.1
         ihave Hhkd := trkSide_mode γ P (wbSt P st) true false (fun _ _ _ => HcwWb0 hfo'.2.2.1) $$ Hhkd
         bu_free (wbSt P st) (hbg' true (fun _ => tkWb_idle_of_ndel0 Hbg.2.2.2.2.2.2.2.2.2.2.1 hfo'.2.2.1)) hfo'
@@ -383,7 +383,7 @@ private theorem unlock_coreC
         have : 0 ≤ uint.Z st.R.ver := by word
         omega
       have hbg' := bgOk_writeback Hbg Hle
-      have hwf' := sessWf_writeback Hwf hp0
+      have hwf' := sessWf_writeback Hwf hp0 Hhw
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
       icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb $$ Hfkh
         with ⟨Hfkh, #Hfkr⟩
@@ -437,7 +437,7 @@ private theorem unlock_coreC
         · omega
         · exact Hif (by have : sint.Z (W64 0) = 0 := rfl; omega)
       · -- not committed: the write-back's close moves the view to `relog`
-        have hfo' := freeOk_writeback Hwf hp0 (by omega) (fun h => hcond (Or.inr h))
+        have hfo' := freeOk_writeback Hwf hp0 Hhw (by omega) (fun h => hcond (Or.inr h))
           Hbg.2.2.2.2.2.2.2.2.2.2.1
         have hvf : vData P (st.C, writebackR st.W st.R) = sData P st.S := by
           rw [← wbSt_S P st, ← vData_free P (wbSt P st) hwf' hfo'.2.2.1 hfo'.2.2.2.1, wbSt_C, wbSt_R]

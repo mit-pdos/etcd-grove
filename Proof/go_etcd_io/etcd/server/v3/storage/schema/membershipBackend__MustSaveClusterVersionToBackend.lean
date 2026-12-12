@@ -108,7 +108,8 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
       (semver.render x) hc (by simp [apply.clusterVersionKey]) (by simp [apply.clusterVersionKey, backend.maxKeySize]) (by omega)
       (fun h => absurd h (by rw [hSBc]; decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-      (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
+      (mvcc.KBReal.P_hv_of_ne d (by decide))
+      (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
       (_hkc := by decide))
     $$ [$Hbpkg $HB $Ht $Hl $Hbc $Hkeyb' $Hvs $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
   -- the part of `cluster`, at the entry put
