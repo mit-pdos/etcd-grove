@@ -10,7 +10,7 @@ no protocol state at an image, no restart code, no crashed live-WAL state and no
 `CodeW`, `CodeD`, `CodeR (.image _)`, `ProtoX`, `CodeWF`, `CodeDF := False`, each unreachable, `ImgR.bootOnly`'s
 docstring); the facade's state is `fresh` exactly when K1's is (`RecRel`). The families the program reaches (the
 pre-handover parts, `ProtoP .fresh`, the started node `CodeR .fresh`) are `R`'s. Its image-side K3 obligations
-(`ImgR.Specs`' `walOpen`, `dataOpen`, `raftOpen`, `protoCrash`, premised on an image, `FacadeImage.lean`) hold vacuously
+(`ImgR.Specs`' `walOpen`, `dataOpen`, `protoCrash`, premised on an image, `FacadeImage.lean`) hold vacuously
 (`bootOnly_specs`); `restTransfer` and `protoRest` are left at the fresh disk (`BootRest`); its crash law needs neither
 the committed-log law nor `protoCrash` (`bootOnly_crash`). `laws_bootOnly` assembles the facade's laws from
 `ImgR.BootHyps` (the fresh path's `FreshSpecs`, `BootRest`, (4) `newServer`).
@@ -111,7 +111,7 @@ structure BootRest [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasEx
     ⊢ R.ProtoP L0 .fresh -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗ R.ProtoP L' .fresh
 
 /-- **The boot-only realization meets `ImgR.Specs`** (row F6): the image-side fields vacuously (`walOpen`, `dataOpen`:
-the WAL at rest has no `Save`; `raftOpen`: no protocol state at an image; `protoCrash`: no crashed raft state), the
+the WAL at rest has no `Save`; `protoCrash`: no crashed raft state), the
 others from `BootRest` (at a WAL with no `Save`, at `.fresh`). -/
 theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (h : BootRest R) : (ImgR.bootOnly R).Specs where
@@ -159,17 +159,12 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     show Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))
     rw [hh]; exact Perennial.EtcdGrove.Skel.Model.allBlank_nil
   walOpen := by
-    intro L E γd γf w C A hne hW
+    intro L E γd γf w d C A x m hne hW hm hrel
     dsimp only [ImgR.bootOnly]
-    iintro ⟨%hh, -⟩ - -
+    iintro ⟨%hh, -⟩ - - -
     apply absurd _ hne
     show Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))
     rw [hh]; exact Perennial.EtcdGrove.Skel.Model.allBlank_nil
-  raftOpen := by
-    intro L E x γw
-    dsimp only [ImgR.bootOnly]
-    iintro HP
-    iexfalso; iexact HP
 
 /-- **A running member's crash at the boot-only realization** (`ImgR.runCrash.law`, vacuous: the WAL keep's crash law
 gives raft's crashed state, `ProtoX := False`; I-R). It is what the fresh keep's live arm needs, entered only at the

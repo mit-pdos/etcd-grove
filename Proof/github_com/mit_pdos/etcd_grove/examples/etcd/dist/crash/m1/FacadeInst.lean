@@ -94,9 +94,9 @@ include sem package_sem in
 `StartNode`): the lender invariant of raft's state (`raftLendInv`, `FacadeRaft.lean`; arm `A` raft's initial state with
 the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit with the store's lent token), at some
 `SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`).
-(1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`raftOpen`, `bootstrap.go:646-675` `bootstrapRaftFromWAL` →
-raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot token `γs` itself, which
-`raftOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
+(1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`walOpen`'s raft half, ledger K1; `bootstrap.go:646-675`
+`bootstrapRaftFromWAL` → raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot
+token `γs` itself, which `walOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
 refutes it. -/
 def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -297,7 +297,8 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
   icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | ⟨Hts2, -⟩)
   rotate_left
-  · -- a restart's mark (`raftOpen`) holds its own one-shot token: the cell's `γs` refutes it (1b, (c2))
+  · -- a restart's mark (`walOpen`'s raft half, ledger K1) holds its own one-shot token: the cell's `γs` refutes it
+    -- (1b, (c2))
     iexfalso; iapply token_exclusive $$ Hts Hts2
   ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   irevert Hcl

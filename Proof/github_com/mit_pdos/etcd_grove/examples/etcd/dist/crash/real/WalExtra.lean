@@ -13,8 +13,8 @@ they meet on their own.
 * `CrI`: the issuer's share of a running member's crash, `idIssueCrashStart` (ruling (A)).
 * `realSD`: the certificates of the WAL's snapshot records, `SDK (srvSnapSd γd γf)` at the deployment's context (C9,
   coordinator ruling 2026-12-11: the per-open backend floor `γf`).
-* `realE_protoCrash`, `realE_protoRest`, `realE_raftOpen`: `ImgR.Specs`' `protoCrash` (E3), `protoRest` (E4),
-  `raftOpen` (E5) at the realization from these parts. `protoCrash` needs no credit: arm `R`'s raft part is dropped
+* `realE_protoCrash`, `realE_protoRest`, `realE_raftOpen`: `ImgR.Specs`' `protoCrash` (E3), `protoRest` (E4), and
+  the raft half of `walOpen` (E5; ledger K1, until then the field `raftOpen`) at the realization from these parts. `protoCrash` needs no credit: arm `R`'s raft part is dropped
   (raft's state is in `ProtoX`, and the next generation's protocol state is built from `ProtoX` alone).
 
 The code's handles `CodeW`, `CodeD`, `CodeWF`, `CodeDF` are parameters (pieces 4 and 5), and so is a restart's built
@@ -213,7 +213,7 @@ theorem realE_protoRestS :
     iapply (show realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L0 x ⊢
       realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L' x from .rfl) $$ HP
 
-/-- **E5, `ImgR.Specs.raftOpen`, at the real parts** (I-R; 1b, ledger 2026-12-11, (a) and (c2); `bootstrap.go:646-675`
+/-- **E5, the raft half of `ImgR.Specs.walOpen` (ledger K1), at the real parts** (I-R; 1b, ledger 2026-12-11, (a) and (c2); `bootstrap.go:646-675`
 `bootstrapRaftFromWAL` → raft `node.go:281` `RestartNode`): at an image, the vacancy is armed (`nodeVacant_arm`); its
 crash token and a fresh one-shot token `γr` are raft's restart mark (`memberRH`'s second arm), the armed vacancy with
 raft's state and the records' facts the code's input (`realCodeR`). The rows stay in the protocol state's copy the

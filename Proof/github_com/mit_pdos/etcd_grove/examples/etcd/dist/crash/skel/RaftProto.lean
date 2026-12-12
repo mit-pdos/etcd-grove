@@ -21,7 +21,7 @@ start is durable before the first `Ready`'s `Save`).
   `raftDurAt`), with the member's rows generation-stable and `RecRel` compatible with `recover` (`ProtoRel`);
 * E2 `raftProto_protoOut`/`raftProto_protoIn` (`FreshSpecs.protoOut`/`protoIn`), E3 `raftProto_protoCrash`
   (`ImgR.Specs.protoCrash`), E4 `raftProto_protoRest` (`ImgR.Specs.protoRest`), E5 `raftProto_raftOpen`
-  (`ImgR.Specs.raftOpen`);
+  (the raft half of `ImgR.Specs.walOpen` since ledger K1; until then the field `raftOpen`);
 * `protoRel_skelK`: `ProtoRel` for the skeleton's maps (`skelK`) at the candidate `RecRel` `recRelSkel` (B11's).
 
 Defs tier: definitions and lemmas, no proof of a Go function. -/
@@ -167,7 +167,7 @@ theorem raftProto_protoRest (h : RaftProtoR R) (L0 L L' : GooseLocalGS GF) (ds :
   imodintro
   iapply raftProtoP_gen L0 L' R.cl R.id (R.rows L0) (R.rows L') ds (h.rowsGen L0 L') $$ HP
 
-/-- **E5, `ImgR.Specs.raftOpen`** (I-R; `bootstrap.go:646-675` `bootstrapRaftFromWAL` → raft `node.go:281`
+/-- **E5, the raft half of `ImgR.Specs.walOpen`** (ledger K1; until then the field `raftOpen`; I-R; `bootstrap.go:646-675` `bootstrapRaftFromWAL` → raft `node.go:281`
 `RestartNode`): at an image, the protocol state splits into the restart's raft input for the code (`CodeR`, I-R at the
 image) and raft's handover mark (the rows). Arming the vacancy and allocating `rnDurInvK` (`rnRestartAllocK.law`) are
 the code's, inside `newServer` at the image (G3). -/
@@ -248,12 +248,12 @@ variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
-/-- E3-E5 are `ImgR.Specs`' fields `protoCrash`, `protoRest`, `raftOpen` at a realization whose raft side is E1's. -/
+/-- E3-E4 are `ImgR.Specs`' fields `protoCrash`, `protoRest` at a realization whose raft side is E1's (E5 is the raft
+half of `walOpen`, ledger K1). -/
 theorem imgR_specs_raft (R : ImgR GF) (h : RaftProtoR R) (hS : R.Specs) : R.Specs :=
   { hS with
     protoCrash := fun L L' w d m γw γr hm => raftProto_protoCrash R h L L' w d m γw γr hm
-    protoRest := fun L0 L L' ds => raftProto_protoRest R h L0 L L' ds
-    raftOpen := fun L E x γw => raftProto_raftOpen R h L E x γw }
+    protoRest := fun L0 L L' ds => raftProto_protoRest R h L0 L L' ds }
 
 end fields
 
