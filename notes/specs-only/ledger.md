@@ -40556,8 +40556,9 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   1. `walKeep_crash.spec` gains a parameter `WLb : Nat → IProp GF` (the WAL's commit lower bounds, as the data store
      receives them). Its post gains, for its `w`, `□ (∀ j, WLb j -∗ ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos
      (K.αw w))⌝)`. This is G5's proposal with `walSyncedPos` under `0 < j`: a bound `j = 0` needs no synced record.
-  2. `walSyncedPos (w) := ∃ md H m, w = .made md H m ∧ 1 ≤ m` (I-W), in `skel/Model/WalDurCommit.lean`, unless kveq
-     has defined it first; then theirs is used. Under (A) `m` counts writing ops, so it means "a writing op is synced".
+  2. `walSyncedPos` is kveq's (`skel/Model/Slices.lean:317` on `kveq-data/2026-12-11`, `d41e37b649`: `∃ md H m, w
+     = .made md H m ∧ 1 ≤ m`, with `walSyncedPos_crash`), reused, not redefined. Under (A) `m` counts writing ops, so
+     it means "a writing op is synced". The keep side's code waits for that commit to reach this branch.
   3. **Facade (the choice):** `WLb` must be the same in the WAL's crash law (`walOpen`/`walHandover`) and the data
      store's (`dataOpen`/`dataHandover`). The data store opens first (`γf`, kveq's seam), so the WAL cannot choose it
      existentially. Proposed: a new `ImgR` field `WLb : GooseLocalGS GF → GName → Nat → IProp GF`, indexed like `SD`
