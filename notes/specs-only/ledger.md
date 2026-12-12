@@ -44553,3 +44553,9 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   invariant, stronger certificate); the producers listed above owe the pin. Reached by A's closure only if these
   definitions are (`consInv` is): no axiom, no trusted text.
 - **Decision.** Recorded; implementing.
+
+## 2026-12-12 — #92 I-L, I-B, I-F saved hook image (zeldovich-codex-1)
+Add a standalone hook-side predicate and projection lemmas in SrvHkSaved.
+Tie the filtered rest data and the full backend rows to the same saved prefix
+and pin startup exceptions to the actual stage. No existing contract or
+trusted declaration changes. The hook producer and data consumer are separate work.
