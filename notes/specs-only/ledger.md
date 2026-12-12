@@ -42193,3 +42193,17 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity / reach:** as `76f746ec006`: a `CatchUpLaws` field; the pre names more (the pointer) and the post gives
   more back (the same pointer); `restart/Ops.lean` is outside `skel/ThmAImageLinked.lean`'s cone; no axiom, no `tcb` row.
 - **Decision:** route (a), the coordinator (2026-12-12); pbfrac-2 owns the WAL side.
+
+### 2026-12-12 — C12's pre carries `cfg.UnsafeNoFsync = false` (G9) (branch `walcu/2026-12-11`; proposed)
+
+- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean`, restartwalk's), C12's pre (`∀ cfg`).
+- **Defect:** arm B's reopen is `cu.reopen.law C cfg`, which takes `cfg.UnsafeNoFsync' = false` (R8, the deployment's
+  configuration: `openWALFromSnapshot`'s `w.SetUnlocked…`/no-fsync arm is not modelled). C12's spec quantifies `cfg`
+  with no such premise, so arm B cannot call the law. Ours; Go is right.
+- **Evidence:** `restart/CatchUpC12.lean` (walcu-wip), arm B's `cu.reopen` call; `Ops.lean` `cu.reopen.law`.
+- **Change:** `walCatchUpCU.spec`'s pre gains `⌜cfg.UnsafeNoFsync' = false⌝`. The caller has it: `walFromSnapR_wp`
+  takes `(hns : cfg.UnsafeNoFsync' = false)` (`BootRestartWalk.lean:203`), the restart core `Hns` (`:407`).
+- **Polarity / reach:** a stronger pre for the hypothesis `hCU` of `walFromSnapR_wp`, discharged at its one call from
+  `hns`. `BootRestartWalk` is outside `skel/ThmAImageLinked.lean`'s cone (imported by `KSwalk`, `CatchUpC12`): no move
+  for `etcdBootCOff_img`, no axiom, no `tcb` row.
+- **Decision:** pending (coordinator). The edit is restartwalk's.
