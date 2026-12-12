@@ -41016,3 +41016,30 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     is stronger in `Meta` (its producers, the window's commit points, meet it by the Go above) and weaker in `auth`
     (its only reader, (1), handles `∅`). For D11: `restImg`'s `A = []` arm gains `auth = ∅`, which is weaker, so `Pr`
     is easier to produce. Its readers are `srvPr_at_save` and `dbCert` at index 0, which reads it through `bootWin`.
+
+## 2026-12-12 — `dataStoreR_crash.spec` takes the committed bound `K.Clb C` of its slice (branch `kveq-c/2026-12-12`; D1 (c) finding, coordinator 2026-12-12: approved in principle, to E) — PROPOSED
+
+- **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean:99`, K3's data store crash law, ruling (A)) and its local
+  copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean:103`); through them `ImgR.dataCrash` (`skel/FacadeImage.lean:240`),
+  read in `keepImg`, `freshCell`, `ImgR.Specs.dataOpen` and `ImgR.dataHandover.spec` (`skel/FacadeFresh.lean`).
+- **Defect:** the law quantifies over every `C` with `MOk C (K.αd d) A` and must return `K.Clb C'` with `C <+: C'`,
+  but takes no lower bound of `C`. `MOk`/`Img` (`skel/Model/Base.lean:118`, `Slices.lean:39`) constrain only
+  `C.take D.ci` and `D.ci ≤ C.length`, so `C` may be the committed log followed by entries that are never committed;
+  no store can then give a committed lower bound extending `C`. The store's own bound (the payload `dsKB`'s
+  `skelClb C1`) cannot even be compared with `C` (`Clb_cmp.law` needs both bounds as resources). So no realization
+  meets the law; `dataOpen`/`dataHandover` cannot be proved at any `DS`.
+- **New (exact text):** both copies gain the premise `K.Clb C -∗` after `MOk C (K.αd d) A →`:
+  ```
+  ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
+    ⊢ K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ (unchanged)
+  ```
+- **The one consumer:** `member_crash` (`skel/MemberCrash.lean:126`) opens arm `R` of the member invariant, which holds
+  `K.Clb C0` beside `MOk C0 (K.αd d) A.domList` (`memberInvU`, `skel/MemberU.lean:214`), and already has it as
+  `#Hc0` (`:158`) where it applies the law at `C0` (`:162`): it passes `Hc0`. No other consumer.
+- **Polarity:** the law gains a premise, so it is weaker. `ImgR.dataCrash` occurs positively in what the realization
+  must provide (`ImgR.Specs.dataOpen`'s post, `dataHandover.spec`'s post): those obligations get weaker, so theorem A,
+  whose hypotheses they are, claims more. Inside the proof (`keepImg`, `freshCell`, `member_crash`) the consumer
+  supplies the premise. Whether `etcdBootCOff_img`'s own type reaches it: checked with the code (closure script, before and
+  after), with a fresh `tcb --check` and the `#print axioms etcd_bootonly_robust_m1` diff.
+- **Decision:** pending E (coordinator 2026-12-12: yes in principle, entry committed alone first).
