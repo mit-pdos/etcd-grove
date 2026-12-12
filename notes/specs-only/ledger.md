@@ -43075,3 +43075,40 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Theorem A:** no statement change (realization-side: `walR.*` statements and `RestartWI` unchanged, Skel interface
   unchanged).
 - **Decision:** approved (coordinator, 2026-12-12, T5 with conditions 1-3; condition 1 checked: no pure record fits).
+
+## 2026-12-12 — piece 4 amendment 7: the restart store's representation as one shared fact, `walRestOkR` (raftcrash lead 10; I-W; coordinator's ruling 2026-12-12, "Invariant first")
+
+- **Amends:** amendments 4-5 (`walRepRS`'s closed, open and dropped arms; `real/WalKeepR.lean`).
+- **Defect:** the open arm records `1 ≤ m0 ∧ m0 ≤ |Hs| ∧ walOkFrom m0 Hs ∧ w = walAbsOfHist h.md Hs m0` but not that
+  the history wrote a record by the synced mark. A crash may then keep a prefix with no write, whose successor at rest
+  is `walRestRep`'s `.made md [] 0` arm. That arm needs blank, clean files, which the open WAL cannot give, so the
+  open arm's crash is unprovable. Separately, the three arms state the same abstract fact three ways, and every
+  consumer case-splits on them (the user's rule, 2026-12-12: one invariant true in every phase).
+- **Change (I-W):**
+  - `walRestOkR Hs0 md H m w : Prop := w = walAbsOfHist md H m ∧ walOkFrom m H ∧ walNz (H.take m) ≠ [] ∧ m ≤ |H| ∧
+    Hs0 <+: H ∧ |Hs0| ≤ m`. The store's abstract state is the history `H`'s at the synced mark `m`, with a write by
+    `m` and every prefix from `m` on well formed, and the history at rest `Hs0` (`histAtR`'s) is a synced prefix of
+    `H`. It is true in every phase. The last two conjuncts are what lets the WAL's commit lower bound `WLb` (R2) be
+    read off the record at rest, `histAtR`: no new ghost.
+  - `walRepRS a p Hs0 w` is `walRestOkR` plus where the files live. Two arms remain, because these are two different
+    resources:
+    - **at rest** (`p = (i, none)`): `∃ σ id cid dr, ⌜walRestOkR Hs0 (walMetaEnc id cid) (if dr then walRestartHist Hs0
+      else Hs0) |Hs0| w ∧ (dr → walNeedsDrop Hs0)⌝ ∗ walFilesK a id cid i σ Hs0 dr`. This merges the closed arm
+      (`dr = false`) and the dropped arm (`dr = true`): the same files, `dr` being data (whether the drop record is
+      committed), not a location.
+    - **at the handle** (`p` is `h`'s tie): `∃ h Hs m0, ⌜h.toWalA = a ∧ walRestOkR Hs0 h.md Hs m0 w⌝ ∗ walHistH h Hs
+      true ∗ walSyncedLb h.dir h.γ.inc m0`. An open handle exists and owns the history authority, the lock and the
+      tail.
+  - The crash is proved once, from `walRestOkR` and a crash prefix (`walRestRep_ofPrefix`). Each arm supplies only its
+    resource half: `walFilesK_crash` at rest, `walHistH_crashK` at the handle.
+  - The open's handle step establishes the new conjunct at `m0 = |Hs0|`: `(walRestartHist Hs0).take |Hs0| = Hs0`, and
+    `walNz Hs0 ≠ []` holds at rest. C12's writes keep it, since they only extend `Hs` and raise `m0`, and
+    `walNz (Hs.take m0)` only grows (`walNz_take_mono`). They also keep `Hs0` a prefix synced by `m0`.
+- **Theorem A:** no statement change (realization-side: `walR.*` statements, `RestartWI` and Skel unchanged). To be
+  confirmed by ClosureChk at the push.
+- **Decision:** approved (coordinator, 2026-12-12, the "better still" form).
+- **Also (R2, coordinator 2026-12-12):** `WLb`'s realization shape at the restart store, `walLbR γw j := ∃ Hs0,
+  histAtR γw Hs0 ∗ ⌜j ≤ (walRead Hs0).commit ∧ (0 < j → walNz Hs0 ≠ [])⌝`. It is persistent and read off the record
+  at rest, so it needs no new ghost. Its two crash laws, `walDurCommitGe` and `walSyncedPos` from `walRestOkR`, are
+  stated as hypotheses (`abbrev … .law`), not yet proved; the next lead proves them. A live raise (`rnCommitLb` after
+  `RestartNode`) is not in it yet.
