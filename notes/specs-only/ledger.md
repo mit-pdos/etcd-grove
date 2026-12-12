@@ -42348,3 +42348,42 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   back, not `srvPr`. A commit on a retired backend (its `Close` after a swap) holds that backend's lock; which `Pr`
   that lock carries after the swap (the new backend's `srvPr` is a different session's) is for the snapshot-swap design.
 - **Decision:** approved by the coordinator, 2026-12-12 (option A, `commit_save_auL`, in a side module: v6's option B needs A's link read anyway). Open point, named, not a premise: **retired-backend lock** (which `Pr` an old backend's lock carries after a swap), for the snapshot-swap design.
+
+## 2026-12-12 — I-L: `hkWC`, the write buffer's hook keys hold committed values, as a law of the backend invariant (branch `backend-il/2026-12-12`, lead 4) — law approved by the coordinator to write; its scope and cost found below, PROPOSED before any edit of `Model2.lean`/`InvBackend.lean`
+
+- **Spec:** the backend's session facts (`backend.sessWf`, `Model2.lean`; with `freeOk`, `hookStep` and `hooksSpecH`, all in
+  theorem A's type closure: ClosureChkIL on `3af2c4225f5`, `Skel.etcdBootCOff_img` reaches `backend.sessWf`, `freeOk`,
+  `hookStep`, `hooksSpecH`), for the metaSnap law's producer end (`MetaSnapProto.lean`'s `hkRd_writeback`, which needs
+  `hkWC P st` at every write-back).
+- **Defect (of the law as first stated, "every hook-key entry of the write buffer holds the committed value; kept because
+  only the hook writes hook keys"):** false for the server's instance. `bootP`'s hook keys (`BootKB.lean:50`) include
+  `meta/leasePrimaryClaim` (also its open-value key, `P.ok`), which `EtcdServer.ApplyLeasePrimary` writes on the apply
+  thread with `UnsafeUpdateLeasePrimaryClaim`, outside the pre-commit hook: its write-buffer entry holds the staged value
+  until the next commit. And the backend model does not know that only the hook writes the other hook keys: `UnsafePut`
+  needs only `hkOwn` (`hkPut`), which any holder may use outside the hook's window (`cnt.hw = false`).
+- **Evidence:** `bootP` (`BootKB.lean:47-56`); `Code/go_etcd_io/etcd/server/v3/etcdserver/chunk0.lean:4424-4472`
+  (`ApplyLeasePrimary` calls `schema.UnsafeUpdateLeasePrimaryClaim`); `hkPut`/`hkPutH` (`InvBackend.lean:513-529`): no
+  window condition. Deletes are not a problem: `UnsafeDelete.spec` excludes `P.hk` keys, `UnsafeDeleteBucket.spec` buckets
+  with one.
+- **Proposed change (two facts, the second scoped to the keys only the hook writes):**
+  - `hkWS P st`: every hook-key entry of the write buffer holds the writer's value (`lastVal (bkOf st.W.bks i) k = some v →
+    dget st.S n k = some v`), a conjunct of `sessWf`. Kept by every operation with no new premise: a put writes `S` and
+    `W` at once, deletes of hook keys and of hook buckets are excluded by their specs, a create of a present bucket is the
+    identity (a `W` entry implies the bucket in `S`), commit keeps `S` and `W`, write-back empties `W`; the hook's post
+    carries `sessWf` in `batchLocked`.
+  - `hkSC P st`: off the open-value keys (`P.hk n k ∧ ¬ P.ok n k`: etcd's consistent index, term and raft term), the writer's
+    value is the committed one, outside the hook's window: `st.cnt.hw = false → …` (one implication on the existing
+    flag, not an arm). Established at commit (`C := S`), kept by every operation **given one new premise**: a put of
+    such a key needs the hook's window (`P.hk n k → ¬ P.ok n k → st.cnt.hw = true`), on `UnsafePut.spec` and
+    `UnsafeSeqPut.spec`, or equivalently inside `hkPut`'s non-ok hook branch. Every caller meets it: the hook's puts
+    (`BackendHooks.OnPreCommitUnsafe`, under `hookPre`: `cnt.hw = true`); every other caller puts a key with `P.hk = false`
+    (vacuous). In the translated server, `schema.UnsafeUpdateConsistentIndex` is called only by `cindex`'s `UnsafeSave`
+    (the hook's), and `cindex.UpdateConsistentIndexForce` has no caller (`etcdutl`'s).
+  - Then `hkWC` (for the non-ok hook keys) is `hkWS ∧ hkSC` at a write-back (`Unlock`'s, outside the window), and
+    `hkRd_writeback` is restated over those keys (metaSnap reads the consistent index and term only).
+- **Polarity:** `sessWf` claims more (positive for its readers; more for its producers: every lemma that builds a
+  `sessWf`, inside the backend's proofs). `UnsafePut.spec`/`UnsafeSeqPut.spec` gain a premise: claim less, each of its
+  ~30 caller proofs discharges it (`P.hk = false`, or `hookPre`). Moves theorem A's closure (`sessWf`): needs E's OK
+  before the edit. No axiom or trust-base row moves (both specs are proved).
+- **Decision:** pending (coordinator; E for the move of A's closure). The law's name and approval stand; its scope (non-ok
+  hook keys) and the put premise are new.
