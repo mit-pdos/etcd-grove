@@ -167,13 +167,16 @@ theorem stream_perm (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (a : GoSt
       (by rw [Hpath]; exact streamPfx_ne_members _ (streamPfx_streamPath _ _)),
       fun h => absurd h.2.1 (by rw [Hpath]; exact streamPath_ne_leaseInternal _ _),
       fun h => absurd h.2.1 (by rw [Hpath]; exact streamPath_ne_leases _ _)⟩
-  iintro -
-  unfold streamResp
-  iintro -
-  iexists (γw, ty, pid)
-  iframe #
-  simp only [Hown]
-  iapply streamSent_extend _ _ _ _ fr s s' _ bs k Hc Hf $$ Hfs Hd
+  isplitr
+  · iintro -
+    unfold streamResp
+    iintro -
+    iexists (γw, ty, pid)
+    iframe #
+    simp only [Hown]
+    iapply streamSent_extend _ _ _ _ fr s s' _ bs k Hc Hf $$ Hfs Hd
+  · iintro %h
+    exact absurd h.2.1 (by rw [Hpath]; exact streamPath_ne_leases _ _)
 
 /-- **A live connection can be closed**, giving its response writer back. -/
 theorem swLive_closing (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (fs : Loc)

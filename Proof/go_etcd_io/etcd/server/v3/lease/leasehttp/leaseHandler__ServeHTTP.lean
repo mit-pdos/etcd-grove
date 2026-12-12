@@ -139,7 +139,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
     (hCtx : http.ReqContextCtx_spec (GF := GF)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
-  intro X H a h wi r R γk rd Hhost Hpath Hproto
+  intro X rp H a h wi r R γk rd Hhost Hpath Hproto
   iintro #Hpkg #Hh #HR #Hrq Hbody Hw Hhd %hfl Htok
   iunfold leasehttp.leaseHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, #Hwc, #Hrf, #Htf⟩
@@ -265,13 +265,18 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
           wp_auto
           wp_apply hCtx r R (GoInterface.ok ri) $$ [$HR0] as %ctx #Hctx
           try wp_auto
+          -- (#90 R2 texts 3+4) the request's send time, from `a`'s protocol (`leaseProtoOk`'s keep-alive clause)
+          have hmP : R.meth = go!"POST" := by assumption
+          have hpL : R.path = go!"/leases" := by first | assumption | exact Eq.symm ‹_›
+          ihave ⟨%oτ0, #Hlb, #Hfin⟩ := (Hproto R Hpath).2.2.1 γk hmP hpL $$ Hrq
           iunfold leasehttp.renewFnOk at Hrf
-          wp_apply Hrf $$ [$Htok] as %ttl %rerr ⟨Htok, #Hre⟩
+          wp_apply Hrf $$ [$Htok] as %ttl %rerr ⟨Htok, #Hre, Hprm⟩
           · iframe #
           -- its error: `nil`, or one with an `Error()` and an error tree (`handlerErrOk`)
           iunfold leasehttp.handlerErrOk at Hre
           icases Hre with (%Hn | ⟨%e, %He, #Hm, #Htree⟩)
           · subst Hn
+            ihave #Hprm := Hprm $$ %rfl
             wp_auto
             -- `proto.Marshal(&pb.LeaseKeepAliveResponse{ID: lreq.ID, TTL: ttl})`
             imod leasehttp.keepAliveResp_freeze _ _ ⊤ rfl rfl $$ «$r0» with #Hro'
@@ -294,8 +299,13 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             wp_apply hWrite H _ wi a R γk none [] d _ _ rfl $$ [$Hw $Hd Hhd] as %n %werr ⟨%k, Hd, Hw, -, -⟩
             · isplitr
               · -- a `200` at `LeasePrefix` whose body is the encoded response (`leaseKABodyOk`)
-                imodintro; simp only [Option.getD_none, List.nil_append]; iapply (Hproto R Hpath).2.2.1
-                all_goals first | assumption | exact Eq.symm ‹_› | exact ⟨_, rfl, Hufv⟩
+                imodintro; simp only [Option.getD_none, List.nil_append]
+                rw [show pbEncC (EtcdPb.pbLeaseKeepAliveRespC (GF := GF)) ⟨none, qv.ID', ttl, []⟩ =
+                  EtcdPb.leaseKeepAliveRespEnc ⟨none, qv.ID', ttl, []⟩ from rfl]
+                iapply Hfin $$ %(⟨none, qv.ID', ttl, []⟩ : EtcdPb.LeaseKeepAliveRespC)
+                · ipureintro
+                  exact ⟨Hufv, lt_trans (leasehttp.keepAliveResp_size _ _) (by decide)⟩
+                · iexact Hprm
               simp only [http.hdrsReady]
               iexists _; iframe; ipureintro
               exact ⟨(Hproto R Hpath).2.2.2.2.2.1 _ _ Hrdy.1,

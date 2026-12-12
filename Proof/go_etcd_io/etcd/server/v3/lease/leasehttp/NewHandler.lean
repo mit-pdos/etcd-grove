@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 theorem leasehttp.NewHandler.wp_proof : leasehttp.NewHandler.spec (GF := GF) (hG := hG) := by
-  intro X wc rf tf
+  intro X rp wc rf tf
   wp_start as ⟨#Hwc, #Hrf, #Htf⟩
   wp_auto
   wp_alloc hp as Hh
