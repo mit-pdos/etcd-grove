@@ -8,7 +8,7 @@ depth a physical value). One representation for every member, born or not, at ev
   claim (without the child's name when the child exists, which the durable link `osSpineDur` holds), its probe
   leftover `.touch`, its leftover names (only `.touch` and the child are ever written there, `fileutil.go:36-45`,
   `bootstrap.go:63-69`); a missing level is the value `none` of the level above's child (`orow`), not an arm;
-* at the snapshot directory, when it exists: the name `db`, holding `d.db` (`dbRowW`: no file at `d.db = none`, else a
+* at the snapshot directory, when it exists: the name `db` (its claim settled), holding `d.db` (`dbRowW`: no file at `d.db = none`, else a
   settled bolt file with the image row `dbCertAt c.γ w d.prov`), and the raw snapshot directory (`snapDirRawM`) whose
   durably named files include `d.snaps` up to `eqD`, with the removal law `rmLawW w d` for an index saved whose file is
   gone; when it does not, the snapshot map's authority at `∅`, `d.db = none` and `d.snaps = ∅`;
@@ -180,7 +180,8 @@ def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
         (∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none)⌝ ∗
       lvlRow L jd hd go!"member" om ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
-      orow os (fun s => iprop(osSpineDur jd [go!"member", go!"snap"] s.1 ∗ Robust.dataSnapCall L (c.toN R) ∗
+      orow os (fun s => iprop(⌜namesSettled s.1 s.2⌝ ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
+          Robust.dataSnapCall L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) s.1 (.only [go!"db"]) (DFrac.own 1) s.2 ∗ dbRowW c w L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLawW w d) M E))
         iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
