@@ -250,6 +250,11 @@ ledger entries first for every statement change. These are the five changes, one
 
 ## 2026-12-11: K1's `Data` drops what the restart reads back from the backend (skeleton B8, `dataOf`)
 
+- **Correction (2026-12-11, entry "D10/D11 image row widened: `dbCert`"):** the Go claim below that nothing at a restart
+  branches on the consistent index's term is false at the pin: `catchUpWithBackend` (`bootstrap.go:782-839`) refuses a
+  zero term, compares terms and raises the hard state's term. K1's `Data` may still drop the term; the fact travels in
+  Iris (`dbCert`'s `srvCIPair` and `dsRt`).
+
 - **Spec.** `skel/Model/Base.lean`'s `Data` (`ci`, `kv : P.KV`, `conf : P.Conf`) and `skel/Maps.lean`'s `dataOf D :=
   ⟨uint.nat (metaIdx D), bkPreImageU D, ()⟩` with `skelP.KV := Prop`, `Conf := Unit`.
 - **Defect.** The same as `RS`'s (ruling 2), on the data side: the restart reads back from the backend (`bootstrap.go:

@@ -91,15 +91,14 @@ variable (P : Params)
 /-- **A backend's durable content as the developer sees it** (I-B): its consistent index (`cindex.go:92-99`: the
 meta bucket's `consistent_index`), its key-value data and its stored ConfState (`hooks.go:45-61`).
 
-**The consistent index's term is left out on purpose** (coordinator's ruling, 2026-12-11; ledger "K1's `Data` drops
-what the restart reads back from the backend"). The restart reads it back with the index
-(`schema/cindex.go:39-51`, `UnsafeReadConsistentIndex`) and the next save writes it back, but no decision reads it:
-apply compares only the index (`server.go:1945-1952`), the term is written only when positive
-(`schema/cindex.go:89-93`) and nothing at a restart branches on it. Its only other readers are outside the deployment:
-`verify.validateConsistentIndex` (`verify/verify.go:111-124`, only under `ETCD_VERIFY`) and the storage-version
-detection of a backend without a `storageVersion` key (`schema/schema.go:92-107`, through `Validate`/`Migrate`, which
-the server reaches only from `UpdateStorageVersion`: design §2 I-L, E3, monitors off). So no step of the model depends
-on it, and keeping it would add a field no invariant constrains. -/
+**The consistent index's term is left out of K1's `Data`** (coordinator's ruling, 2026-12-11; ledger "K1's `Data`
+drops what the restart reads back from the backend", corrected by the ledger's `dbCert` entry, 2026-12-11). The restart
+**does** read it and branch on it: `catchUpWithBackend` (`bootstrap.go:782-839`) refuses `ciTerm == 0` (:788), decides
+whether `ci` is in the WAL's log by comparing terms (:798), raises the hard state's term to the larger of `ciTerm` and
+the stored raft term (:791-802), and writes the WAL snapshot record `(ci, ciTerm)` (:826). K1 abstracts that step by
+`walOk C σ'` (`bootWalWrite`), so the model needs no field for it; the fact travels in Iris instead: the durable
+backend's image certificate `dbCert` (skel `DataStoreKB`: `srvCIPair` of the stored pair and the raft-term row `dsRt`)
+is what discharges that `walOk`. -/
 structure Data where
   ci : Nat
   kv : P.KV
