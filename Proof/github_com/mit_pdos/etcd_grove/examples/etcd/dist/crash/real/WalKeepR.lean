@@ -137,6 +137,22 @@ theorem walRestRep_at (a : WalA GF) (w : WalAbs) (hs : walSavedAbs w) :
       iexists i, σ, id, cid, Hs
       iframe Hf; ipureintro; exact h
 
+/-- A saved at-rest WAL's state is its history's at the files' synced mark (amendment 10: `storeR_alloc`'s fact). -/
+theorem walRestRepAt_abs (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
+    walRestRepAt a i Hs w ⊢ ⌜∃ md, w = walAbsOfHist md Hs Hs.length⌝ ∗ walRestRepAt a i Hs w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
+  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
+  simp only [walRestRepAt]
+  iintro ⟨%σ, %id, %cid, HK, %h⟩
+  isplitr
+  · ipureintro
+    obtain ⟨-, rfl, hcH⟩ := h
+    exact ⟨md, by simp only [walAbsOfHist, List.take_length, hcH]⟩
+  iexists σ, id, cid
+  iframe HK
+  ipureintro; exact h
+
 /-- **The restart store's representation** (I-W; ledger 2026-12-12, piece 4 amendments 7-8, "Invariant first"; see
 the module's docstring), at the pin `p` and the store's history at rest `Hs0` (its record `histAtR`): the shared fact
 `walRestOkR` at a history `H`, synced mark `m` and the metadata `walMetaEnc id cid`, true in every phase, and where the
@@ -717,7 +733,8 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
       ∃ (γw : GName) (a : WalA GF), walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
         token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗
         walAreaFreshAK a ℓ.dir ∗ ∃ (i : Nat) (Hs : WalHist),
-          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histAtR γw Hs ∗ tornAtR γw a i := by
+          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histAtR γw Hs ∗ tornAtR γw a i ∗
+          ⌜∃ md, w = walAbsOfHist md Hs Hs.length⌝ := by
   letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
   iintro Hr #HC #HA
   iunfold WalU.walRestW at Hr
@@ -729,6 +746,7 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
   ihave Hrep : ∃ i Hs, walRestRepAt a i Hs w $$ [Hrep]
   · iapply (walRestRep_at (GF := GF) a w hs).1; iexact Hrep
   icases Hrep with ⟨%i, %Hs0, Hrep⟩
+  icases walRestRepAt_abs a i Hs0 w $$ Hrep with ⟨%hwa, Hrep⟩
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
   imod (ghostVar_alloc (GF := GF) ((i, none) : PinR)) with ⟨%γs, Hs⟩
   imod (ghostVar_alloc (GF := GF) (some (0, 0, []) : HandV)) with ⟨%γc, Hc⟩
@@ -792,7 +810,9 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
   · iexact Hak
   · iexists i, Hs0
     iframe HnR HtR
-    rw [hx]; iexact Hs2
+    isplitl [Hs2]
+    · rw [hx]; iexact Hs2
+    · ipureintro; exact hwa
 
 end alloc
 

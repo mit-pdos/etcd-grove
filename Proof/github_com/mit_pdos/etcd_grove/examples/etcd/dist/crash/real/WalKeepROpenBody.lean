@@ -89,6 +89,7 @@ theorem openWALFromSnapshot.wp_storeR
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
         ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+        ⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps Hs0 0)⌝ ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
          WalFs.walAreaRes a.jr)) ∗
@@ -239,13 +240,16 @@ theorem openWALFromSnapshot.wp_storeR
   rw [hnf]
   wp_auto
   -- `ReadAll`
-  wp_apply (wal.WAL.ReadAll.wp_filesLent hReadAll walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) a i
+  wp_apply (wal.WAL.ReadAll.wp_filesLentT hReadAll walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) a i
       (storeFactsR md Hs0 false) go!"wal" w
-      (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) false hia hca walStoreRN_sub_walAuMask hrow
+      (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) false
+      (∀ d : WalDur, storeFactsR md Hs0 false d →
+        some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
+      hia hca walStoreRN_sub_walAuMask hrow
       (storeFactsR_commitMono md Hs0 false))
     $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, Hr⟩
   · iframe; iframe #
-  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
+  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %hPt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
     Hlen, Hpurge⟩)
   · -- `ReadAll` failed: `Close`, then `Repair` once
     obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
@@ -351,7 +355,15 @@ theorem openWALFromSnapshot.wp_storeR
   subst heq2
   wp_auto
   have hd2' := hd2
-  obtain ⟨σ2, id2, cid2, hmd2, hfc2, -, -⟩ := hd2'
+  obtain ⟨σ2, id2, cid2, hmd2, hfc2, hcut2, -⟩ := hd2'
+  -- the opened pair is the history at rest's newest (ledger piece 4 amendment 9)
+  have hpair : some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps Hs0 0) := by
+    have h1 := hPt d2 hd2
+    rw [hcut2] at h1
+    have e : walSrvHist d2.H = Hs0 := by have := hfc2.1; simpa using this
+    rw [h1, ← e]
+    unfold walSrvHist
+    rw [walValidSnaps_map]
   simp only [Bool.false_eq_true, ↓reduceIte] at hfc2
   have hpd : walPendDrop (d2.H.map WalOpG.toM) = walPendDrop Hs0 := by
     rw [← walPendDrop_srvHist, hfc2.1]
@@ -411,6 +423,8 @@ theorem openWALFromSnapshot.wp_storeR
   iframe
   isplitr
   · ipureintro; rfl
+  isplitr
+  · ipureintro; exact hpair
   isplitr
   · ipureintro; exact hmd2
   isplitl [Hhs]

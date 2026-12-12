@@ -31,7 +31,7 @@ namespace Skel
 namespace WalKeepR
 
 open Iris Iris.BI Iris.ProofMode Fs go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (WalAbs walNz walReadsOf walWrites)
+open Perennial.EtcdGrove.Robust (WalAbs walNz walReadsOf walWrites walAbsOfHist)
 open WalU (auxOf HandV)
 
 /-! ## Pure facts of the closed files -/
@@ -97,13 +97,16 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 the area's per-call rows, the code's half of the pin at the WAL's incarnation `i`, closed, and (ledger 2026-12-12,
 piece 4 amendment 3) the client's half of the store's abstract state (`storeR_alloc`'s), which the open's
 `RecordSnapshotDrop` moves with the store's half. No crash law reads it. And (piece 4 amendment 5) the store's record
-of its history at rest, `histAtR` (`storeR_alloc`'s), which the open's per-call store steps read; and (amendment 6)
-the store's record of its torn status at rest at this area and incarnation, `tornAtR` (`storeR_alloc`'s), which turns
-a torn fact found earlier (`tornRR`) into `walTornI` here. -/
+of its history at rest, `histAtR` (`storeR_alloc`'s), which the open's per-call store steps read; the half is at that
+history's closed state, `walAbsOfHist md Hs0 |Hs0|` (amendment 10: the open starts at the closed phase, which
+agreement with the store does not give, the store's drop flag being data); and (amendment 6) the store's record of
+its torn status at rest at this area and incarnation, `tornAtR` (`storeR_alloc`'s), which turns a torn fact found
+earlier (`tornRR`) into `walTornI` here. -/
 def walCodeRC (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (i : Nat) : IProp GF :=
   iprop(∃ a : WalA GF, storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗ walAreaFreshAK a ℓ.dir ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
-    (∃ w : WalAbs, walAbsU (GF := GF) γw (1 : Qp).half w) ∗ (∃ Hs0 : WalHist, □ histAtR γw Hs0) ∗
+    (∃ (Hs0 : WalHist) (md : Robust.WalMeta), walAbsU (GF := GF) γw (1 : Qp).half (walAbsOfHist md Hs0 Hs0.length) ∗
+      □ histAtR γw Hs0) ∗
     □ tornAtR γw a i)
 
 /-- The store's namespace is in the WAL's update mask. -/
