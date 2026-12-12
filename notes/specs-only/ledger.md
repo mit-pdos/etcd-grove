@@ -42463,3 +42463,37 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   conjunct goes **last**, to leave those projections unchanged.
 - **Decision:** the coordinator's route (i) (2026-12-12). E's OK on the polarity table: #92 7652978697 (2026-12-12),
   relayed by the coordinator. SnapPos goes in as `walFilesFactsC`'s last conjunct. The edit follows in its own commits.
+
+## 2026-12-12 — SnapPos at rest, as built (raftcrash lead 5; follows the route (i) entry above and the SnapPos entry, 41743)
+
+- **What the carry needed beyond `walFilesFactsC` and `HistOkK`** (the approved statements). Each change below carries
+  `SnapPos` (I-W, prefix-closed). A side that receives it gets more. A side that produces it discharges it from
+  `HistOkK`'s or `walFilesFactsC`'s conjunct, `SnapPos_take`/`SnapPos_restartHist`/`SnapPos_of_restartHist`/`SnapPos_nil`
+  (`storage/WalSnapPos.lean`). Nothing is assumed:
+  - **The crash callbacks** gain `∧ SnapPos (Hs.take j)` in their pure premise, last. The law gives the callback more:
+    `rnDurK_crash.law`, `rnDurK_crashW.law` (`InvWalCrash.lean`, proved from `HistOkK` in `InvWalCrashLaws.lean`);
+    `walFilesK_crash` (`InvCrashImage.lean`), `walFilesRT_crash`, `walHistH_crashRT` (`OpenWalDefs.lean`),
+    `walHistH_crashK` (`robust/WalStoreCrash.lean`); and the restatements `walKeep_crashK`'s `hRest`
+    (`robust/WalKeepK.lean`), `WalKeepImg`'s, `RaftProto`'s `rnDurK_crash_raftDurAt` and `WalBornCrash`'s. These
+    callbacks build `walFilesK`/`walFilesRT` (now with `SnapPos`), so they need it. `walHistH_crash`'s callback
+    (`walFilesC`, `WalRecsH.lean`) is unchanged: `walFilesC` has no `SnapPos`.
+  - **`rnDurK_take.law`'s post** and **`rnRestartWal`'s pure row** gain `SnapPos Hs`, last; so does
+    **`rnWalClosedW`** (`InvRaftNode.lean`: the stop's closed WAL facts, which `walFilesAt_walFilesRT` turns into
+    `walFilesRT` at `Close`). The producers have it from `HistOkK`.
+  - **Premises gained** (the callers have it): `walFilesAt_walFilesRT (hsp : SnapPos Hs)`,
+    `histOk_restart (hsp)`, `restartOk_startRK (hsp)` (`NewServerR` takes it from the restart's files through the new
+    `srvFilesRTA_snapPos`, `InvRestart.lean`), and `walOkFrom_restartHist (hsp : SnapPos (walRestartHist Hs))`.
+  - **`walOkFrom m Hs`** (`robust/WalStore.lean`; every prefix from the synced mark `m` that a crash may keep is well
+    formed) gains `∧ SnapPos (Hs.take j)` per prefix. Its producers are `walOkFrom_nil`, `walOkFrom_restartHist` and
+    `walClosed_crash_core`, all from `walFilesFactsC`. Its consumers (`compCrash_walLentCode`, `compCrash` unborn)
+    hand it to `walHistH_crashK`'s callback.
+  - **The WAL row's `.handle` arm**, `srvWalRowT` (`InvCrashImage.lean`), gains `SnapPos B.Hs` in its read facts.
+    The handle lens `srvWalRow_filesHandle` gives it from `.files true`'s `walFilesFactsC` at `walRestartHist B.Hs`, by
+    `SnapPos_of_restartHist`. Its consumer is `walHandleK_crash` (`CrashImageKRFHolds.lean`, whose premise gains it).
+  - `walFilesFacts.toC` (unused) is deleted.
+- **`rnDurK_saveSnap.law` needs no new premise** (a departure from the route (i) entry's "remaining raft
+  obligation"). Its proof already has `hab : commit < m.Index'` (`InvWalCrashSteps.lean:480`, the snapshot above the
+  saved commit), and `histOk_snapAbove` gets `0 < m.Index'` from it. `raftNode__start.lean:680` and
+  `rnReadySnap_bootLen` are unchanged; no strict variant was added. `histOk_ownSnap` already had `hpos`.
+- **Theorem A:** see the commit's checks (ClosureChk of `etcdBootCOff_img` against the names above; `tcb --check`
+  rows with a polarity table). The M1 axioms check is dropped (M1 is retired, #92 7653160777).
