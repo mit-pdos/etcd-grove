@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State: phase 2 interface frozen 2026-12-12 (approved by the user; tag `chord-interface-frozen` on `57e14f29f15`); phase 3 (proofs) next
+## State (2026-12-12): phase 3 nearly done: `chord_robust` builds with one `sorry`, `randStabilize` (`math/rand.Float64` untranslatable: on hold, the user's decision); interface frozen with changes H1, H2, H4 (change log, §7); H5 (`AcceptTCP` translated in `Net/`)
 
 No Lean yet. Done on the branch:
 
