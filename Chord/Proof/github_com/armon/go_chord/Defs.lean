@@ -228,6 +228,117 @@ instance tcpLockP_fractional (ok : VnodeV → Prop) (lm im : Loc) :
 
 end laws
 
+/-! ### The dialer's pairing of a reply with its request -/
+
+section pairing
+variable [GooseExts]
+
+theorem forall₂_getElem' {α β : Type} {R : α → β → Prop} :
+    ∀ {l1 : List α} {l2 : List β}, List.Forall₂ R l1 l2 →
+      ∀ i (h1 : i < l1.length) (h2 : i < l2.length), R l1[i] l2[i]
+  | _, _, .cons h _, 0, _, _ => h
+  | _, _, .cons _ t, i + 1, h1, h2 =>
+    forall₂_getElem' t i (by simpa using h1) (by simpa using h2)
+
+/-- **The pure core of the pairing**: the dialer wrote the requests `qs ++ [q]` and read the replies
+`rs` (as many as `qs`) then one more frame `bd`; the acceptor's bytes are the replies `rs'` to the
+requests `qs'`, which the dialer wrote (`qs'`'s frames and the dialer's comparable). Then `bd` is a
+reply to `q`. -/
+theorem pairing_pure (ok : VnodeV → Prop) {qs qs' : List Req} {q : Req} {rs rs' : List Rep}
+    {bd : List w8} (hlen : qs.length = rs.length)
+    (hqb : ∀ x ∈ qs ++ [q], (encReq x).length ≤ frameMax)
+    (hrb : ∀ r ∈ rs, (encRep r).length ≤ frameMax) (hbd : bd.length ≤ frameMax)
+    (hq'b : ∀ x ∈ qs', (encReq x).length ≤ frameMax)
+    (hr'b : ∀ r ∈ rs', (encRep r).length ≤ frameMax)
+    (hcmp : frames (qs'.map encReq) <+: frames ((qs ++ [q]).map encReq) ∨
+      frames ((qs ++ [q]).map encReq) <+: frames (qs'.map encReq))
+    (hpre : frames (rs.map encRep) ++ frame bd <+: frames (rs'.map encRep))
+    (hF : List.Forall₂ (repFor ok) (qs'.take rs'.length) rs') :
+    ∃ r, bd = encRep r ∧ repFor ok q r ∧ (encRep r).length ≤ frameMax := by
+  have hA : ∀ a ∈ rs.map encRep, a.length ≤ frameMax := by
+    intro a ha; obtain ⟨r, hr, rfl⟩ := List.mem_map.1 ha; exact hrb r hr
+  have hB : ∀ a ∈ rs'.map encRep, a.length ≤ frameMax := by
+    intro a ha; obtain ⟨r, hr, rfl⟩ := List.mem_map.1 ha; exact hr'b r hr
+  have h1 := frames_frame_prefix (body := bd) (x := []) hA hB
+    (by have := frameMax_lt; omega) (by rw [List.append_nil]; exact hpre)
+  have hl1 := h1.length_le
+  simp only [List.length_append, List.length_map, List.length_singleton] at hl1
+  have hFl := hF.length_eq
+  rw [List.length_take] at hFl
+  have hi : rs.length < rs'.length := by omega
+  have hi' : rs.length < qs'.length := by
+    have : Min.min rs'.length qs'.length = rs'.length := by omega
+    omega
+  -- `bd` is the reply `rs'[i]`
+  have hbd_eq : bd = encRep rs'[rs.length] := by
+    have := h1.getElem (i := rs.length) (by simp)
+    simpa using this
+  -- the request `qs'[i]` is `q`
+  have hQA : ∀ a ∈ qs'.map encReq, a.length ≤ frameMax := by
+    intro a ha; obtain ⟨r, hr, rfl⟩ := List.mem_map.1 ha; exact hq'b r hr
+  have hQB : ∀ a ∈ (qs ++ [q]).map encReq, a.length ≤ frameMax := by
+    intro a ha; obtain ⟨r, hr, rfl⟩ := List.mem_map.1 ha; exact hqb r hr
+  have hqeq : encReq qs'[rs.length] = encReq q := by
+    rcases hcmp with h | h
+    · have h2 := frames_prefix_inv hQA hQB h
+      have hl := h2.length_le
+      simp only [List.length_map, List.length_append, List.length_singleton] at hl
+      have := h2.getElem (i := rs.length) (by simp; omega)
+      simp only [List.getElem_map] at this
+      rw [this, List.getElem_append_right (by omega)]
+      simp [hlen]
+    · have h2 := frames_prefix_inv hQB hQA h
+      have := h2.getElem (i := rs.length) (by simp; omega)
+      simp only [List.getElem_map] at this
+      rw [← this, List.getElem_append_right (by omega)]
+      simp [hlen]
+  have hqi : qs'[rs.length] = q :=
+    encReq_inj hqeq (by have := hq'b _ (List.getElem_mem hi'); have := frameMax_lt; omega)
+  have hrf := forall₂_getElem' hF rs.length (by simp; omega) hi
+  simp only [List.getElem_take] at hrf
+  rw [hqi] at hrf
+  exact ⟨rs'[rs.length], hbd_eq, hrf, hr'b _ (List.getElem_mem hi)⟩
+
+variable [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [π : NetProtoGS]
+
+/-- **The pairing**: the dialer of `cn`, which wrote the requests `qs ++ [q]` and read the replies
+`rs` (one per request of `qs`) and then a frame `bd`, read a reply to `q`. -/
+theorem reply_pairs (ok : VnodeV → Prop) (cn : Nat) (qs : List Req) (q : Req) (rs : List Rep)
+    (bd : List w8) (hlen : qs.length = rs.length)
+    (hqb : ∀ x ∈ qs ++ [q], (encReq x).length ≤ frameMax)
+    (hrb : ∀ r ∈ rs, (encRep r).length ≤ frameMax) (hbd : bd.length ≤ frameMax) :
+    sendTok (Gg := hG.goose_globalGS) cn false (reqProto ok) (frames ((qs ++ [q]).map encReq)) ∗
+      recvTok (Gg := hG.goose_globalGS) cn false (repProto (Gg := hG.goose_globalGS) ok)
+        (frames (rs.map encRep) ++ frame bd) ⊢
+    sendTok (Gg := hG.goose_globalGS) cn false (reqProto ok) (frames ((qs ++ [q]).map encReq)) ∗
+      recvTok (Gg := hG.goose_globalGS) cn false (repProto (Gg := hG.goose_globalGS) ok)
+        (frames (rs.map encRep) ++ frame bd) ∗
+      ⌜∃ r, bd = encRep r ∧ repFor ok q r ∧ (encRep r).length ≤ frameMax⌝ := by
+  iintro ⟨Hs, Hr⟩
+  icases recvTok_proto _ _ _ _ $$ Hr with ⟨Hr, Hp⟩
+  icases sendTok_sentLb _ _ _ _ $$ Hs with ⟨Hs, #HlbW⟩
+  iframe Hs Hr
+  unfold protoPrefix
+  icases Hp with (%h | ⟨%ext, %hpre, #Hext⟩)
+  · exfalso
+    have := congrArg List.length h
+    simp [frame_length] at this
+  unfold repProto
+  icases Hext with ⟨%qs', %rs', #Hlb, %hx⟩
+  obtain ⟨hext, hF, hq'b, hr'b⟩ := hx
+  ihave %hcmp := sentLb_agree (Gg := hG.goose_globalGS) cn false (frames (qs'.map encReq))
+    (frames ((qs ++ [q]).map encReq)) $$ [Hlb HlbW]
+  · isplitl [Hlb]
+    · iexact Hlb
+    · iexact HlbW
+  ipureintro
+  subst hext
+  exact pairing_pure ok hlen hqb hrb hbd hq'b hr'b hcmp hpre hF
+
+end pairing
+
 end github_com.armon.go_chord
 
 end Perennial
