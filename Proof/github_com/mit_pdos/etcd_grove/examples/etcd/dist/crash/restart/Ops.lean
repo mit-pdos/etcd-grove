@@ -219,15 +219,20 @@ through `codeR_restart.law`), the open backend `BR γd be D` with its certificat
 `dbCert`'s `dsRt` and F2; a `Fatal` is an exit), the backend back, and the WAL either unchanged or grown by the
 catch-up's write (`CR`, walcu's `catchUpRelR`) to the raised state's records, read-back certified. Parameters until
 the owners' names reach this branch: `WOc` (raftcrash's keep arm, `[P]`), `BR` (kveq's open backend), `CR`
-(`catchUpRelR`, `robust/WalCatchUpRel.lean` on walcu). `RestartText.catchUp` is this at the member once they do. -/
+(`catchUpRelR`, `robust/WalCatchUpRel.lean` on walcu), and `MR`, the open backend's read view (walcu `aa95aa23f9`:
+`schema.ReadConsistentIndexRaftTerm` is proved over `metaReadTxR`, `MetaReadR.lean`: `metaReadTx` with the raft-term
+read under the same token; so `BR`'s contract hands out `MR γd be D` := `metaReadTxR` of `be`'s `ReadTx()`, persistent;
+who discharges it, kveq's `dataOpen` or the walk, is settled at the D10 merge). `RestartText.catchUp` is this at the
+member once they do. -/
 abbrev walCatchUp.spec (R : ImgR GF) (Di : RestartDI GF)
     (WOc : GName → Loc → Robust.WalAbs → RaftState → IProp GF)
     (BR : GName → GoInterface → backend.Data → IProp GF)
-    (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop) : Prop :=
+    (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
+    (MR : GName → GoInterface → backend.Data → IProp GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
     (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v.w' w S ∗ BR γd be D ∗ RestartTmp.dbCert Di γ γw D ∗
+      bw ↦ v ∗ WOc γw v.w' w S ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert Di γ γw D ∗
       R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
