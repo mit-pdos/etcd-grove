@@ -38459,6 +38459,27 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `NetNames`/`NetPayload`'s changes reach every dist statement through `httpProtoAt`/`raftHttpNet`.
 - **Status:** stopped (R2, 2026-12-11) before any Lean edit: needs `memberNet` (Phase B).
 - **Decision:** pending (coordinator-E).
+- **Session 2 (2026-12-12, after Phase B, lean `29402bd6b5`).** Re-checked against Phase B's texts: `srvLeaderUrls γ urls`
+  (`PeerUrls.lean`) and its `srvLeaderUrls_hosts` give, for each leader URL `u`, `u = "http://" ++ h`, `urlHostOk h`,
+  `httpProtoAt h (raftProto (netRh γn))` and `γn.N = srvNet γ`: §0's blocker is gone. Two texts change from the entry:
+  - **(new, trusted) the URL.** `LeaseRenew` calls `RenewHTTP` at `u ++ "/leases"` = `"http://" ++ h ++ "/leases"`, but
+    `http.NewRequest_spec` (an axiom's text, `net/http/Boundary.lean:1541`) takes only `u = http.urlOf host path`, and
+    `urlOf` is opaque: text 5's premise `url = http.urlOf host "/leases"` is not dischargeable at the caller. Its
+    docstring (`urlHostOk`, `Boundary.lean:420-424`) already claims the concatenated form (measured,
+    `examples/premisefix/httphost`). Proposed: `NewRequest_spec`'s premise `u = urlOf host path` becomes `u = urlOf host
+    path ∨ u = go!"http://" ++ host ++ path` (walk: a weaker premise, every proved caller unchanged; claim measured by
+    the existing example). STOPPED here: E's OK needed.
+  - **(texts 1-2 refined, not trusted) the registry and the law are abstract.** Implemented in
+    `leasehttp/RenewProto.lean`: `renewSent γr γk oτ0`, `renewRegInv γr` (a registry name `γr`, no `NetNames.rnw` field
+    yet), `renew_ticket_alloc`, `renewSent_agree`, and `renewProtoOk P γr K rp` (the request not streamed; registered
+    with `K oτ0`, `RenewHTTP`'s request is `P`'s; a decodable `200` gives `rp c.id τ0 c.ttl`). Text 5 is
+    `Spec/.../leasehttp/RenewHTTPProto.lean`'s `RenewHTTP.specProto` (abstract in `P`, `γr`, `K`, `rp`; transitional,
+    the axiom's `RenewHTTP.spec` untouched). `etcdserver/RenewForward.lean`: the server's `rp`, `renewPromiseK ρ.kv`,
+    and `renewPromiseK_nilArm` (its nil arm is `LeaseRenew.spec`'s forwarded nil arm, ka branch's text).
+  - Texts 3-4 (`raftProto`'s `/leases` clauses, `namesOnlyReq`'s narrowing), `NetNames.rnw`/`NetPayload.renewP` and the
+    `NewPeerHandler_dist` walk are unchanged and still trusted: what makes `renewProtoOk (raftProto (netRh γn)) γn.γrnw
+    lease.realTimeLbX (renewPromiseK ρ.kv)` true. Not edited (E pending).
+
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
