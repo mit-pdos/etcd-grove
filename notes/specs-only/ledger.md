@@ -44219,3 +44219,19 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   lagging mark: it claims less of the slot (a value no consumer reads); `isRaftNode` gains `□ walHistAccK γ.wal.h
   γ.walK.γs γ.walK.ab`. No axiom, `sorry` or trusted text moves.
 - **Decision:** lead 15's record (rules of 2026-12-12: no approval for untrusted changes). Built in step 2.
+
+## 2026-12-12 — amendment to the step-2 record (de7961be73d): the companion carries the abstract synced count through the append (raftcrash lead 15; v6.1 test 1, coordinator)
+
+- **Defect:** with `ab : WalHist → IProp` holding `∃ k, ghostVar γw ½ (walAbsOfHist md Hs k)`, the append's post gives
+  the owner its half back at an existential mark: the owner cannot conclude it is at its own mark `m`
+  (`walRestOkR_snoc`'s `walAbsOfHist md (H ++ [o]) m`), so the owner's bound over the extended history is lost.
+- **Change:** `ab : WalHist → Nat → IProp GF`, and the access law's atomic state is `∃∃ Hs c, walHistShK γs ½ Hs ∗ ab Hs c`
+  with post `walHistShK γs ½ (Hs ++ [o]) ∗ ab (Hs ++ [o]) c`: the normalized synced count `c` (the abstract state's
+  third component, `(walNz (Hs.take k)).length`) is the same on both sides and unchanged by an append. The slot's handed
+  arm holds its half at some `c ≤ (walNz (Hs.take n)).length`; `enter`/`commitLb`/`ownSnap` (no append, `n` rises) keep
+  `c`. Generic owner: `ab := fun _ _ => True`.
+- **Checks asked by v6.1 (reported in the raftcrash HANDOFF when built):** the no-append steps keep `c`; an append keeps
+  the same `c` on both halves and equals the owner's `walAbsOfHist md (H ++ [o]) m` (normalization by `walNz`, including
+  a `Save` that writes nothing); the crash callback composes with the owner's crash at `max n m`; the first record write
+  (`rnDurK_save.law`, `rnDurK_saveSnap.law`, separately) cannot be discharged with `bootOpened` (LB 1) alone when `bc` is
+  `bootClosed` (LB 2).
