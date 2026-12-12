@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State: phase 2 interface drafted (2026-12-12), in review; `chord_robust.spec` frozen (tag `chord-statement-frozen`)
+## State: phase 2 interface frozen 2026-12-12 (approved by the user; tag `chord-interface-frozen` on `57e14f29f15`); phase 3 (proofs) next
 
 No Lean yet. Done on the branch:
 
@@ -140,7 +140,15 @@ proofs, to check against Perennial's models:
    deployment vnode. That is a ghost fact carried by every message.
 3. **Proofs**, riskiest first: the transport's codec and connection pool, then stabilization.
 
-## 7. The phase 2 interface (drafted 2026-12-12; review, then the freeze `chord-interface-frozen`)
+## 7. The phase 2 interface (frozen 2026-12-12, approved by the user: tag `chord-interface-frozen`)
+
+After the freeze, a change to any statement below is logged here (old → new, why, tag F/R/W/E/D/A/C) and
+needs the user's approval. Internal statements (go-chord's slot bodies, internal specs) are not frozen.
+
+### Change log
+
+(none yet)
+
 
 Two packages, so two provers: go-chord (`Chord/{Spec,Proof}/github_com/armon/go_chord/`) and the
 workload `chordnet` (`.../examples/chordnet/`). The interface is what both, and the top level, name.
