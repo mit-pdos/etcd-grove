@@ -218,6 +218,16 @@ structure ImgR (GF : BundledGFunctors) where
   store's crash law of the request-id issuer's ghost state (the prefix invariants the data directory carries move with
   it). The intended instance is `idIssueCrashStart`; `ImgR.Specs.crashI` gives it from that. -/
   CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
+  /-- (I-W; G5, ledger cd51ae7529/5a7264a25f, E 7648647972) **The WAL's commit lower bounds, as the data store holds
+  them**: `WLb L γf j` says the WAL's durable commit is at least `j`. The WAL keep's crash law bounds every crash's
+  commit by it (`walKeep_crash.spec`'s post); the data store's crash law gives it for its renamed or provisional
+  image (kveq's side). Indexed by the generation and by `γf`, the name both opens share (as `SD`). Intended instance
+  (piece 4): the keep's commit bound through the one-shot cell `walPinF γf`, or the boot pin (`WB`). -/
+  WLb : GooseLocalGS GF → GName → Nat → IProp GF
+  /-- (I-W; G5 shape (B), ledger d772f26b3d, E 7648765170/7648772446) **The boot pin of the at-rest WAL**: `dataOpen`
+  gives `WB L γf w` (persistent) at the WAL `w` it finds at rest; `walOpen` takes it at its own `w`, so its keep
+  allocates its commit bound at `w`'s durable commit. Intended instance: kveq's `walBootPin γf w`. -/
+  WB : GooseLocalGS GF → GName → WalAbs → IProp GF
 
 variable (R : ImgR GF)
 
@@ -225,11 +235,11 @@ variable (R : ImgR GF)
 `L`'s certificates `SD`, for every crash of `L` into a generation `L'` of the deployment's Go context whose OS crash
 meets W1: it takes the crash's input `CrW` and gives the next generation's at-rest WAL `RestW L' w'` with the data
 directory's share `CrD` (raft's crashed state `ProtoX L w'` goes over by `protoCrash`). -/
-abbrev ImgR.walCrash (L : GooseLocalGS GF) (SD : Nat → IProp GF) (WK tokW : IProp GF) : Prop :=
+abbrev ImgR.walCrash (L : GooseLocalGS GF) (SD WLb : Nat → IProp GF) (WK tokW : IProp GF) : Prop :=
   ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
     L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    walKeep_crash.spec R.K SD WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)
+    walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)
 
 /-- **The data store's crash law at the realization** (K3; ruling (A), 2026-12-11, the data side's R1; kveq's ledger
 entry): `dataStoreR_crash.spec` at generation `L`, for every crash of `L` into a generation `L'` of the deployment's Go
@@ -257,7 +267,7 @@ a receipt and the crash handler's token, the WAL's keep and the data store with 
 def keepImg (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iprop(∃ (γw γd γf γc γt γa γr : GName) (k : Nat) (WK tokW DS tokD : IProp GF),
-    ⌜Persistent WK ∧ Persistent DS ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW ∧
+    ⌜Persistent WK ∧ Persistent DS ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW ∧
       ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
     memberInvU R.K (R.RH L γw γr) (R.WH L γw) iprop(emp) iprop(emp) R.cl R.id γw γd γc γt γa ∗ snapAvailR γa k ∗ WK ∗ DS ∗
     token (GF := GF) γt ∗ tokW ∗ tokD)
@@ -292,7 +302,7 @@ def freshCell (L : GooseLocalGS GF) (γw γd γa γh γp γl γs : GName) : IPro
   inv freshCellN iprop(
     (R.PreW L γw ∗ R.PreD L γd ∗ (token (GF := GF) γp ∨ R.PreR L γs ∗ token (GF := GF) γs)) ∨
     (∃ (γf : GName) (WK tokW DS tokD : IProp GF),
-      ⌜Persistent WK ∧ Persistent DS ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW ∧
+      ⌜Persistent WK ∧ Persistent DS ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW ∧
         ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
       WK ∗ DS ∗ tokW ∗ tokD ∗ snapAvailR γa 0 ∗ token (GF := GF) γh) ∨
     (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γl))
@@ -453,15 +463,15 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) → MOk C (R.K.αd d) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.RestD L d -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
-      R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗
+      R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf
   walOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat) (x : DiskImage) (m : Skel.Model.MemberDur R.K.P),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) → WOk C (R.K.αw w) A →
     recover R.K.P (R.K.αw w) (R.K.αd d) = some m → R.RecRel (.image x) m →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.ProtoP L (.image x) ={E}=∗
-      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW⌝ ∗
+    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.ProtoP L (.image x) ={E}=∗
+      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
         R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x)
 end real
 
@@ -535,10 +545,10 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (L L' : GooseLocalGS GF) (V' : Fs.Hist) (hL : L.goose_go_local_context = lctx)
     (hL' : L'.goose_go_local_context = lctx) (γm : GName) (RH' RU' FU' : IProp GF) (γw γr : GName) (hRH : ⊢ RH' -∗ R.RH L γw γr)
-    (γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW DS tokD : IProp GF) [Persistent WK]
+    (γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW DS tokD : IProp GF) [Persistent WK]
     [Persistent DS]
     (hW : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-      walKeep_crash.spec R.K SD WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L))
+      walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L))
     (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
       dataStoreR_crash.spec R.K γd SD DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -552,7 +562,7 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
   iintro #Hm #Hk #HWK #HDS Ht HtW HtD Hlc1 #Hcr Hfs Hid Hos
   ihave HCW := hS.crashW L L' Q V' $$ Hfs Hos
   ihave HCI := hS.crashI L L' $$ Hid
-  imod member_crash (hG := ⟨G, L⟩) R.K hcmp RH' (R.WH L γw) RU' FU' R.cl R.id γw γd γc γt γa k SD WK tokW
+  imod member_crash (hG := ⟨G, L⟩) R.K hcmp RH' (R.WH L γw) RU' FU' R.cl R.id γw γd γc γt γa k SD WLb WK tokW
     (R.CrW L L' Q V') (R.CrD L L' Q V') (R.CrI L L') (R.RestW L') (R.ProtoX L) DS tokD (R.RestD L') hW hD
     $$ Hm Hk HWK HDS Ht HtW HtD HCW HCI Hcr
     with ⟨%w', %d', %C, %hn, #HC, HRw', HRd', HP, Hr⟩
@@ -590,10 +600,10 @@ arm needs (`imgR_freshCrash`). At the restart's realization it is `imgR_runCrash
 abbrev ImgR.runCrash.law (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName) (RH' RU' FU' : IProp GF) (γw γr : GName),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx → (⊢ RH' -∗ R.RH L γw γr) →
-    ∀ (γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW DS tokD : IProp GF), Persistent WK →
+    ∀ (γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW DS tokD : IProp GF), Persistent WK →
     Persistent DS →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-      walKeep_crash.spec R.K SD WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)) →
+      walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)) →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
       dataStoreR_crash.spec R.K γd SD DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -607,8 +617,8 @@ abbrev ImgR.runCrash.law (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
 theorem imgR_runCrash_law (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') :
     ImgR.runCrash.law R Q :=
-  fun L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k SD WK tokW DS tokD _ _ hW hD =>
-    imgR_runCrash R hS hcmp Q hQ L L' V' hL hL' γm RH' RU' FU' γw γr hRH γd γc γt γa k SD WK tokW DS tokD hW hD
+  fun L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k SD WLb WK tokW DS tokD _ _ hW hD =>
+    imgR_runCrash R hS hcmp Q hQ L L' V' hL hL' γm RH' RU' FU' γw γr hRH γd γc γt γa k SD WLb WK tokW DS tokD hW hD
 
 /-- **(3) crash** (the facade's `MemberDiskI.crash.law`; I-R … I-F): a restart's keep by `imgR_runCrash`, a fresh
 boot's by `ImgR.freshCrash.law` (`imgR_freshCrash`, which goes through `imgR_runCrash` once the cell is live). -/
@@ -631,7 +641,7 @@ theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsS
   haveI := hDSp
   ihave Hlc1 := lc_weaken 1 (by unfold Robust.crashCredits; omega) $$ Hlc
   iapply imgR_runCrash R hS hcmp Q hQ L L' V' hL hL' γm (R.RH L γw γr) iprop(emp) iprop(emp) γw γr (by iintro H; iexact H) γd γc γt γa k
-    (R.SD L γd γf) WK tokW DS tokD hW hD $$ Hm Hk HWK HDS Ht HtW HtD Hlc1 Hcr Hfs Hid Hos
+    (R.SD L γd γf) (R.WLb L γf) WK tokW DS tokD hW hD $$ Hm Hk HWK HDS Ht HtW HtD Hlc1 Hcr Hfs Hid Hos
 
 /-- **(5) restCrash** (the facade's `MemberDiskI.restCrash.law`): a disk at rest crosses a crash unchanged (K1: the
 stopped node is at rest, its crash the identity; the files move by `restTransfer`, raft's state by `protoRest`). -/
@@ -684,7 +694,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iunfold dataAbsU; iexact Hd1g
   ihave Hd2 : dataAbsU (GF := GF) γd (1 : Qp).half d $$ [Hd2g]
   · iunfold dataAbsU; iexact Hd2g
-  imod hS.dataOpen L E γd w d C L0 hne hM $$ HRw HRd Hd1 with ⟨HRw, %γf, #HSD, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hS.dataOpen L E γd w d C L0 hne hM $$ HRw HRd Hd1 with ⟨HRw, %γf, #HSD, #HWB, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
   -- the receipts' authority
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
@@ -700,7 +710,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
       · exact h
     · exact .inr
   -- the WAL's keep, raft's handover, arm `R`
-  imod hS.walOpen L E γd γf w d C L0 x (.image σ D) hne hW hm hrel $$ HRw HC HSD HP with
+  imod hS.walOpen L E γd γf w d C L0 x (.image σ D) hne hW hm hrel $$ HRw HC HSD HWB HP with
     ⟨%γw, %γr, %WK, %tokW, %hWK, HWH, HRH, HWK, HtW, HcW, HcR⟩
   imod memberR_alloc_restartA R.K (R.RH L γw γr) (R.WH L γw) iprop(emp) iprop(emp) R.cl R.id γw γd γa E d C A
       (MOk_sub (fun x hx => (hL x).1 hx) hM) $$ Hd2 HC HWH HRH Ha Hr with ⟨%γc, %γt, #Hm, Ht⟩

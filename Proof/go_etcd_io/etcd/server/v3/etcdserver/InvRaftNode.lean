@@ -2296,12 +2296,15 @@ def rnApN (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp GF :
 the snapshot's record in the WAL `h` (from its `SaveSnap`, raft.go:269; what `applySnapshot`'s `Release` takes), and
 the WAL synced through a prefix whose saved commit is at least `i` (`Skel.walCommitLb`, from raft.go:291's `Sync`
 after the `Save` of the batch's hard state, whose commit covers the snapshot: what the install's rename needs,
-kveq's `installStart`). -/
-def rnSnapSent1 (h : WalH GF) (i : w64) : IProp GF :=
+kveq's `installStart`). (I-W; G5, ledger 5a7264a25f) And the keep's commit bound at least `i` (`rnCommitLb` at
+the keep's `γc`, minted after the same `Sync`, `rnDurK_commitLb.law`): what the keep's crash turns into K1's durable
+commit bound (`WLb`'s instance). -/
+def rnSnapSent1 (h : WalH GF) (γc : GName) (i : w64) : IProp GF :=
   iprop((∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec h j m ∗ ⌜m.Index' = i⌝) ∗
-    etcd_dist.Skel.walCommitLb h (uint.nat i))
+    etcd_dist.Skel.walCommitLb h (uint.nat i) ∗ rnCommitLb γc (uint.nat i))
 
-instance rnSnapSent1_persistent (h : WalH GF) (i : w64) : Persistent (rnSnapSent1 (GF := GF) h i) := by
+instance rnSnapSent1_persistent (h : WalH GF) (γc : GName) (i : w64) :
+    Persistent (rnSnapSent1 (GF := GF) h γc i) := by
   unfold rnSnapSent1; infer_instance
 
 /-- (D22 J6a, 2026-10-26) **The `i`th payload on `applyc` with a snapshot** (raft's snapshot `Ready`,
@@ -2343,7 +2346,7 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
     -- W2) the first send after the snapshot's `SaveSnap` (raft.go:257), with the WAL's records
     -- starting at or above the snapshot's index (what `applySnapshot`'s `Release` takes)
     (∃ γnc : NotifyNames, isNotify2 γnc ap.notifyc'
-      (rnSnapSent1 γ.wal.h sv.Metadata'.Index')
+      (rnSnapSent1 γ.wal.h γ.walK.γc sv.Metadata'.Index')
       iprop(True) ∗ notifyRcvN γnc 0) ∗
     -- closed once `Advance` returned: the node's applied index at the snapshot
     rnAdvChan ap.raftAdvancedC' iprop(nodeAppliedLb γ.node.cl γ.key (γ.pre ++ A').length ∗ nodeCommitLb γ.node.cl γ.key (γ.pre ++ A').length ∗

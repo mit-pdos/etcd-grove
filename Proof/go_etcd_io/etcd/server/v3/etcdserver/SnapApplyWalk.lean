@@ -280,7 +280,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        isServerM s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
-         (rnSnapSent1 γw.wal.h sv.Metadata'.Index') iprop(True) ∗
+         (rnSnapSent1 γw.wal.h γw.walK.γc sv.Metadata'.Index') iprop(True) ∗
        rnWalTokA γw (srvRAddr s) q ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
@@ -425,7 +425,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · exfalso; word
   (try wp_auto)
   -- `<-toApply.notifyc`: raft persisted the snapshot
-  wp_apply wp_notify2_receive1 γnc nc (rnSnapSent1 γw.wal.h sv.Metadata'.Index')
+  wp_apply wp_notify2_receive1 γnc nc (rnSnapSent1 γw.wal.h γw.walK.γc sv.Metadata'.Index')
       iprop(True) $$ [Hrcv] as ⟨Hrcv, #HS1⟩
   · iframe #; iexact Hrcv
   iunfold rnSnapSent1 at HS1

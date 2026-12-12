@@ -60,6 +60,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
 public import Perennial.Ghost.SavedProp
+public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
 -- (C11) the one `Pos.Countable WalAbs` instance, so that the slot's `ghostVar γw` is the dist skeleton's `walAbsU γw`
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalAbsCountable
@@ -238,6 +239,105 @@ def CertBaseK (σ0 : StorContents) (k : Nat) (Hs : WalHist) : Prop :=
     walNoDrop (Hs.drop k)
 
 
+/-- (I-W; G5, ledger 5a7264a25f) **`c` bounds the durable commit at the synced mark `n`**: `c = 0`, or the prefix
+`n` of the history reads a commit at least `c`. With the history's monotone commits and its reads defined from `n` on
+(`HistOkK0`), every read a crash can leave has commit at least `c`, i.e. K1's `walDurCommitGe` of the abstract state
+`walAbsOfHist md Hs n` (`walDurCommitGe_of_read`). -/
+def CommitBndK (Hs : WalHist) (n c : Nat) : Prop :=
+  c = 0 ∨ ∃ σ, walRead (Hs.take n) = some σ ∧ c ≤ σ.commit
+
+/-! (moved from `InvWalCrashPure`, for `CommitBndK`) -/
+
+theorem walLastHS_snoc_snapP (I : WalHist) (m : SnapshotMetadataM) (al : Bool) :
+    walLastHS (I ++ [WalOpG.snap m al]) = walLastHS I := by
+  rw [walLastHS_eq, walLastHS_eq, List.foldl_append]; rfl
+
+theorem walLastHS_snoc_saveP (I : WalHist) (h : HardStateM) (es : List EntryM) :
+    walLastHS (I ++ [WalOpG.save h es]) = phsNext (walLastHS I) h := by
+  rw [walLastHS_eq, walLastHS_eq, List.foldl_append]; rfl
+
+/-- `walCommitMono` is prefix-closed (a crash image's history). -/
+theorem walCommitMono_take {I : WalHist} (h : walCommitMono I) (k : Nat) : walCommitMono (I.take k) := by
+  intro j hj
+  have hjk : j < k := by simp at hj; omega
+  have hjI : j < I.length := by simp at hj; omega
+  have e2 : (I.take k).take j = I.take j := by rw [List.take_take, Nat.min_eq_left (Nat.le_of_lt hjk)]
+  rw [List.getElem_take, e2]
+  exact h j hjI
+
+/-- (R3-38) **A record keeps or raises the last saved commit** (`walCommitMono`). -/
+theorem walCommitMono_take_succ {I : WalHist} (h : walCommitMono I) {k : Nat} (hk : k < I.length) :
+    uint.nat (walLastHS (I.take k)).Commit' ≤ uint.nat (walLastHS (I.take (k + 1))).Commit' := by
+  have hm := h k hk
+  rw [List.take_succ_eq_append_getElem hk]
+  generalize I[k] = o at hm ⊢
+  cases o with
+  | save hs es =>
+    rw [walLastHS_snoc_saveP]
+    by_cases he : hsEmptyP hs
+    · exact Nat.le_of_eq (by rw [phsNext_empty _ _ he])
+    · have hp : phsNext (walLastHS (I.take k)) hs = hs := by unfold phsNext; exact if_neg he
+      rw [hp]
+      rcases hm with he' | hle
+      · exact absurd he' he
+      · exact hle
+  | snap m al => exact Nat.le_of_eq (by rw [walLastHS_snoc_snapP])
+  | drop hd => exact Nat.le_of_eq (by rw [walLastHS_snoc_drop])
+
+/-- (R3-38) **Every prefix's last saved commit is at most the history's** (`walCommitMono`). -/
+theorem walCommitMono_take_le {I : WalHist} (h : walCommitMono I) {j : Nat} (hj : j ≤ I.length) :
+    uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat (walLastHS I).Commit' := by
+  suffices hs : ∀ d, j + d ≤ I.length →
+      uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat (walLastHS (I.take (j + d))).Commit' by
+    have := hs (I.length - j) (by omega)
+    rwa [show j + (I.length - j) = I.length by omega, List.take_of_length_le (Nat.le_refl _)] at this
+  intro d
+  induction d with
+  | zero => intro _; exact Nat.le_refl _
+  | succ d ih =>
+    intro hd
+    exact Nat.le_trans (ih (by omega)) (by
+      have := walCommitMono_take_succ h (k := j + d) (by omega)
+      rwa [show j + d + 1 = j + (d + 1) by omega] at this)
+
+/-- `CommitBndK` is kept by a longer history and a higher mark, the new mark's read defined. (The prefix reads'
+commits are monotone, as `Skel.walRead_commit_mono`'s, whose module imports this one.) -/
+theorem commitBndK_mono {Hs Hs' : WalHist} {n n' c : Nat} (h : CommitBndK Hs n c) (hpre : Hs <+: Hs')
+    (hn : n ≤ Hs.length) (hnn : n ≤ n') (hn' : n' ≤ Hs'.length) (hm : walCommitMono Hs')
+    (hr : ∃ σ', walRead (Hs'.take n') = some σ') : CommitBndK Hs' n' c := by
+  rcases h with h | ⟨σ, hσ, hc⟩
+  · exact Or.inl h
+  obtain ⟨σ', hσ'⟩ := hr
+  refine Or.inr ⟨σ', hσ', Nat.le_trans hc ?_⟩
+  have e : Hs'.take n = Hs.take n := by
+    obtain ⟨t, rfl⟩ := hpre; exact List.take_append_of_le_length hn
+  have e1 : σ.hs = walLastHS (Hs'.take n) := by
+    rw [e]; exact walReadCut_hs (k := 0) (by rw [walReadCut_zero]; exact hσ)
+  have e2 : σ'.hs = walLastHS (Hs'.take n') := walReadCut_hs (k := 0) (by rw [walReadCut_zero]; exact hσ')
+  unfold StorContents.commit; rw [e1, e2]
+  have := walCommitMono_take_le (walCommitMono_take hm n') (j := n) (by simp only [List.length_take]; omega)
+  rwa [List.take_take, Nat.min_eq_left hnn] at this
+
+/-- `CommitBndK` at a mark whose read is defined, at that read's commit. -/
+theorem commitBndK_read {Hs : WalHist} {n : Nat} {σ : StorContents} (h : walRead (Hs.take n) = some σ) :
+    CommitBndK Hs n σ.commit := Or.inr ⟨σ, h, Nat.le_refl _⟩
+
+/-- **Raising the synced mark** within the history: every crash fact holds from the mark on, and the lone-snapshot
+row only at mark 0, which a raise from a positive mark never reaches. -/
+theorem histOk_raise {vk : WalViewK} {Hs : WalHist} {n n' : Nat} (h : HistOkK vk Hs n) (hnn : n ≤ n')
+    (hn' : n' ≤ Hs.length) : HistOkK vk Hs n' := by
+  obtain ⟨⟨_, hpos, hcr, ⟨hidx, hle⟩, hcm, hmono⟩, hsl⟩ := h
+  refine ⟨⟨hn', hpos, fun j h1 h2 => hcr j (Nat.le_trans hnn h1) h2,
+    ⟨hidx, fun j h1 h2 => hle j (Nat.le_trans hnn h1) h2⟩,
+    fun j h1 h2 => hcm j (Nat.le_trans hnn h1) h2, hmono⟩, fun hz => hsl (by omega)⟩
+
+/-- `CommitBndK` across a step of the body: the history grown, the mark raised, both histories' crash facts. -/
+theorem commitBndK_step {vk vk' : WalViewK} {Hs Hs' : WalHist} {n n' : Nat} (hok : HistOkK vk Hs n)
+    (hok' : HistOkK vk' Hs' n') (hpre : Hs <+: Hs') (hnn : n ≤ n') :
+    ∀ c, CommitBndK Hs n c → CommitBndK Hs' n' c := fun c hc =>
+  commitBndK_mono hc hpre hok.1.1 hnn hok'.1.1 hok'.1.2.2.2.2.2
+    (let ⟨σ, h, _⟩ := hok'.1.2.2.1 n' (Nat.le_refl _) hok'.1.1; ⟨σ, h⟩)
+
 end pure
 
 section defs
@@ -266,6 +366,10 @@ structure WalNamesK (GF : BundledGFunctors) where
   slot's handover mark**: own (`none`) in the unhanded slot; discarded at the abstract state's name and the WAL's
   metadata once handed (`walHandedK`) -/
   γu : GName
+  /-- (I-W; G5, ledger 5a7264a25f/d772f26b3d) **the keep's commit bound**: a monotone nat whose authority the live
+  body holds (`walCommitK`), frozen at the crash; its lower bounds (`rnCommitLb`) are the WAL's durable-commit lower
+  bounds the data store receives (`rnSnapSent1`, `WLb`'s instance) -/
+  γc : GName
 
 /-- **Every snapshot record of the history `Hs` is certified** (persistent): valid in the cluster
 `cl` (`snapshotValid` of the snapshot of no data, as `walSnapCert`) and its index durable in the
@@ -685,6 +789,112 @@ theorem walSlotK_update (E : CoPset) (cl : Cluster) (νk : WalNamesK GF) (Hs Hs'
     iunfold walSlotK; iright; iright; iexists γw, md; iframe Hh Hg
     iapply Hw; iexact Hr
 
+/-! ### The keep's commit bound (I-W; G5, ledger 5a7264a25f, amendment d772f26b3d) -/
+
+/-- **A lower bound on the keep's commit bound** (persistent): the data store's view of the WAL's durable commit. -/
+def rnCommitLb (γ : GName) (j : Nat) : IProp GF := monoNatLbOwn γ j
+
+/-- **The keep's commit bound, frozen at the crash** (persistent): the authority discarded, so a lower bound
+`rnCommitLb γ j` still checks `j ≤ c` once the generation crashed (`rnCommitFrozen_lb`). -/
+def rnCommitFrozen (γ : GName) (c : Nat) : IProp GF := own γ (MonoNat.auth DFrac.discard (MaxNat.ofNat c))
+
+instance rnCommitLb_persistent (γ : GName) (j : Nat) : Persistent (rnCommitLb (GF := GF) γ j) := by
+  unfold rnCommitLb; infer_instance
+
+instance rnCommitFrozen_persistent (γ : GName) (c : Nat) : Persistent (rnCommitFrozen (GF := GF) γ c) := by
+  unfold rnCommitFrozen; infer_instance
+
+open Iris.ProofMode in
+/-- **LOCAL WORKAROUND (Perennial change pending, `notes/perennial-changes.md`, "MonoNat: discard the
+authority")**: Perennial's `monoNatAuthOwn` has no discard; this is Iris's `MonoNat.auth_persist` at
+Perennial's definition. To move to `Perennial/Ghost/MonoNat.lean` once G5 is green. -/
+theorem rnCommit_freeze (γ : GName) (c : Nat) : ⊢ monoNatAuthOwn (GF := GF) γ 1 c ==∗ rnCommitFrozen γ c := by
+  unfold monoNatAuthOwn rnCommitFrozen
+  iintro H
+  iapply own_update γ _ _ (MonoNat.auth_persist (MaxNat.ofNat c) (DFrac.own 1)) $$ H
+
+open Iris.ProofMode in
+/-- A lower bound gives every lower one. -/
+theorem rnCommitLb_le (γ : GName) {j j' : Nat} (h : j' ≤ j) : ⊢ rnCommitLb (GF := GF) γ j -∗ rnCommitLb γ j' := by
+  unfold rnCommitLb
+  iintro H
+  iapply monoNatLbOwn_le j' h $$ H
+
+open Iris.ProofMode in
+/-- **A lower bound is at most the frozen bound** (`MonoNat.both_dfrac_valid`). -/
+theorem rnCommitFrozen_lb (γ : GName) (c j : Nat) :
+    ⊢ rnCommitFrozen (GF := GF) γ c -∗ rnCommitLb γ j -∗ ⌜j ≤ c⌝ := by
+  unfold rnCommitFrozen rnCommitLb monoNatLbOwn
+  iintro H1 H2
+  icombine H1 H2 gives %Hvalid
+  ipureintro
+  exact ((MonoNat.both_dfrac_valid _ _ _).mp Hvalid).2
+
+/-- (I-W; G5) **The keep's commit bound in the live body**: some `c` bounding the durable commit at the body's
+history and synced mark (`CommitBndK`), its authority whole, or frozen once the generation crashed. -/
+def walCommitK (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) : IProp GF :=
+  iprop(∃ c : Nat, ⌜CommitBndK Hs n c⌝ ∗ (monoNatAuthOwn νk.γc 1 c ∨ (rnCommitFrozen νk.γc c ∗ crashed)))
+
+open Iris.ProofMode in
+/-- **The bound moved to a new history and mark** (pure: `commitBndK_mono` at the caller). -/
+theorem walCommitK_mono (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat)
+    (hc : ∀ c, CommitBndK Hs n c → CommitBndK Hs' n' c) :
+    ⊢ ▷ walCommitK νk Hs n -∗ ▷ walCommitK νk Hs' n' := by
+  iintro H
+  inext
+  iunfold walCommitK at H
+  icases H with ⟨%c, %hb, H⟩
+  iunfold walCommitK
+  iexists c
+  iframe H
+  ipureintro; exact hc c hb
+
+open Iris.ProofMode in
+/-- **Raising the bound** (the live side: `notCrashed` refutes the frozen arm): at a `c'` the body's history and
+mark bound, the bound raised to it if lower, and a lower bound at `c'` (the history and mark moved first, `hmv`). -/
+theorem walCommitK_raise (νk : WalNamesK GF) (Hs0 Hs : WalHist) (n0 n c' : Nat)
+    (hmv : ∀ c, CommitBndK Hs0 n0 c → CommitBndK Hs n c) (hc' : CommitBndK Hs n c') :
+    ⊢ walCommitK νk Hs0 n0 ∗ notCrashed ==∗ walCommitK νk Hs n ∗ notCrashed ∗ rnCommitLb νk.γc c' := by
+  iintro ⟨H, Hnc⟩
+  iunfold walCommitK at H
+  icases H with ⟨%c, %hb0, (Ha | ⟨-, Hcr⟩)⟩
+  have hb := hmv c hb0
+  · rcases Nat.le_total c' c with hle | hle
+    · ihave #Hl := monoNatLbOwn_get νk.γc 1 c $$ Ha
+      ihave #Hl' := monoNatLbOwn_le c' hle $$ Hl
+      imodintro
+      iframe Hnc
+      isplitl [Ha]
+      · iunfold walCommitK; iexists c; iframe Ha; ipureintro; exact hb
+      · iunfold rnCommitLb; iexact Hl'
+    · imod (mono_nat_own_update c' hle) $$ Ha with ⟨Ha, #Hl⟩
+      imodintro
+      iframe Hnc
+      isplitl [Ha]
+      · iunfold walCommitK; iexists c'; iframe Ha; ipureintro; exact hc'
+      · iunfold rnCommitLb; iexact Hl
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+
+open Iris.ProofMode in
+/-- **Freezing the bound at the crash**: with `crashed`, the authority discarded; the frozen bound and its facts. -/
+theorem walCommitK_freeze (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
+    ⊢ walCommitK νk Hs n ∗ crashed ==∗ walCommitK νk Hs n ∗
+      ∃ c, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c⌝ := by
+  iintro ⟨H, #Hcr⟩
+  iunfold walCommitK at H
+  icases H with ⟨%c, %hb, (Ha | ⟨#Hf, -⟩)⟩
+  · imod (rnCommit_freeze νk.γc c) $$ Ha with #Hf
+    imodintro
+    isplitl
+    · iunfold walCommitK; iexists c; isplitr; · ipureintro; exact hb
+      iright; iframe Hf Hcr
+    · iexists c; iframe Hf; ipureintro; exact hb
+  · imodintro
+    isplitl
+    · iunfold walCommitK; iexists c; isplitr; · ipureintro; exact hb
+      iright; iframe Hf Hcr
+    · iexists c; iframe Hf; ipureintro; exact hb
+
 /-- **The live body** (see the file header) at the WAL `h`: the crash-aware view `vk` (half; the
 other the loop's), the handed log's authority, the history `Hs` (`walHistH`) and the records `σ` it reads
 as (`HistReadsK`, the view's `ViewOk` and the certificate of `recsOf`), a synced lower bound `n`, the
@@ -703,7 +913,9 @@ def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
     rnBaseRowK (γn.snapLoc id) vk.1 σ ∗
     ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
     ((raftState γn.cl id (durOf vk) ∗ rnPendK γn id νk.x vk) ∨ (crashed ∗ token νk.tk)) ∗
-    walSlotK γn.cl νk Hs n)
+    walSlotK γn.cl νk Hs n ∗
+    -- (I-W; G5, ledger 5a7264a25f) the keep's commit bound at the history and the synced mark
+    walCommitK νk Hs n)
 
 /-- **The crash-aware durability invariant** of the raft wrapper's WAL `h` for member `id` of the
 server's cluster `γn` (see the file header): the live body, or the stop's taken state
@@ -814,14 +1026,17 @@ the image's `WOk`, `Clb` and record certificates give it, `walReadsCommitted_of_
 the caller keeps `walHandedK νk γw md`, which the next crash's law (`rnDurK_crashW.law`'s `walSlotFacts`) needs. -/
 abbrev rnDurK_allocH.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
-    (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta),
+    (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta) (c0 : Nat),
     ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
-    HistOkK (v, none) Hs n → HistReads σ Hs →
+    HistOkK (v, none) Hs n → HistReads σ Hs → CommitBndK Hs n c0 →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
       walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S -∗
       walReadsCommitted γn.cl sd 0 Hs -∗ ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗ walHandedK νk γw md
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗ walHandedK νk γw md ∗
+        -- (I-W; G5, ledger d772f26b3d) the keep's commit bound allocated at `c0` (piece 4's `walOpen`: the at-rest
+        -- WAL's durable commit, from the boot pin)
+        rnCommitLb νk.γc c0
 
 /-- **The loop's `Save` of a batch without a snapshot** (`rnDur_save_au` with the crash side): from
 the loop's half at the idle view `(v, none)`, a `Save` step to `v'` (`WalSaveStep`), the new prefix
@@ -1114,6 +1329,10 @@ abbrev rnDurK_crashW.law : Prop :=
         ⌜n = 0 → snapLone Hs⌝ -∗
         -- (C11) the WAL slot's facts at `Hs`: once handed, every read of `Hs` committed
         walSlotFacts γn.cl νk Hs -∗
+        -- (I-W; G5, ledger d772f26b3d) the keep's commit bound, frozen, with the facts that make it K1's
+        -- `walDurCommitGe` of `walAbsOfHist md Hs n` (`HistOkK0`'s monotone commits, reads defined from `n` on)
+        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
@@ -1126,6 +1345,20 @@ abbrev rnDurK_crashW.law : Prop :=
         walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc ∗
         isCommittedLogLb γn.cl l) ∨
       rnTakenK νk)
+
+/-- (I-W; G5, ledger d772f26b3d) **Minting a durable-commit lower bound**: a prefix `Hp` of the history
+(`walHistLb`) synced to its length and reading `σ`: the invariant raises its synced mark to `|Hp|` if lower and its
+commit bound to `σ.commit`, and gives the bound's lower bound; the loop's half of the view (whose token refutes
+the stop's taken state) passed through. Called after raft.go:291's `Sync` of a snapshot batch,
+before the `notifyc` send (D14's mint point: `rnSnapSent1`). -/
+abbrev rnDurK_commitLb.law : Prop :=
+  ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (vk : WalViewK) (Hp : WalHist)
+    (σ : StorContents),
+    walRead Hp = some σ →
+    letI := srvStor (GF := GF) γn;
+    ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ rnWalViewK νk vk -∗ walHistLb h Hp -∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hp.length) ={⊤}=∗
+      notCrashed ∗ rnWalViewK νk vk ∗ rnCommitLb νk.γc σ.commit
 
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot", item 4) **The handover
 at `Start`** (design §3; first start: `server.go:531`, before `go s.run()`): from the invariant and the loop's half of

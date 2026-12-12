@@ -489,7 +489,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         · ipureintro; decide
         -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
         -- snapshot's index, from its `SaveSnap` (`rnApSnap`'s)
-        imod start_notify2 (rnSnapSent1 γ.wal.h l.snap.Metadata'.Index') iprop(True) nc γnc0
+        imod start_notify2 (rnSnapSent1 γ.wal.h γ.walK.γc l.snap.Metadata'.Index') iprop(True) nc γnc0
           (by rw [Hncap]; rfl) $$ Hncch Hncown with
           ⟨%γnc, %Hγnc, #Hncb, Hnsnd, Hnrcv⟩
         wp_apply chan.wp_make2 (V := Unit) $$ [] as %ac %γac ⟨#Hacch, -, Hacown⟩
@@ -811,7 +811,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iintro %v Hf
             iexfalso
             iexact Hf
-          wp_auto_lc 2
+          wp_auto_lc 3
           -- (2026-11-03, R2b-3) *enter*, after the `Save`; (P5) after the `Sync`, the batch's record synced
           -- (`rnDurK_enter.law`: a snapshot batch need not be commit-only)
           iapply (wp_ncfupd _ _ (by rfl))
@@ -820,6 +820,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
               $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun, #HhSy⟩
           · ileft; iexact Hsynced
+          -- (I-W; G5, ledger d772f26b3d) the keep's commit bound raised to the synced prefix's commit
+          -- (`rnDurK_commitLb.law`), at least the snapshot's index
+          imod rnDurK_commitLb_law_holds γ.node γ.id γ.walK γ.wal.h _ (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)])
+              σs hσs $$ Hdur Hnc Hlc3 Hwv HhLb [Hsynced] with ⟨Hnc, Hwv, #HkLb0⟩
+          · iExactEq Hsynced; simp
+          ihave #HkLb := rnCommitLb_le γ.walK.γc hge $$ HkLb0
           ihave Hwv : rnWalView γ _ $$ [Hwv]
           · iunfold rnWalView; iexact Hwv
           imodintro
@@ -830,7 +836,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           icases Hdur2 with ⟨%Hwloc, -⟩
           wp_apply wp_notify2_send1 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
           · iunfold rnSnapSent1
-            iframe HcLb
+            iframe HcLb HkLb
             iexists Hs0.length, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
           (try wp_auto)
           -- `r.raftStorage.ApplySnapshot(raftSnap)`: at node `id`'s justifications

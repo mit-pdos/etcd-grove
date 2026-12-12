@@ -127,11 +127,12 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
 /-- **The WAL keep's crash law for a WAL opened at an image** (see the module's docstring). -/
 theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (id : w64)
-    (νk : WalNamesK GF) (h : WalH GF) (m : Nat) :
+    (νk : WalNamesK GF) (h : WalH GF) (m : Nat) (WLb : Nat → IProp GF)
+    (hWLb : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; ∀ j, WLb j ⊢ rnCommitLb νk.γc j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvStor (GF := GF) γn;
-    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
+    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
         (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK L ℓ h m))
@@ -142,7 +143,7 @@ theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γn
   refine walKeep_crashK γn id νk h (WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ) (raftProtoX γn.cl id) _ _ _
-    (walU_lentImg_rest L L' ℓ Q hQ V' γn h m) ?_
+    WLb hWLb (walU_lentImg_rest L L' ℓ Q hQ V' γn h m) ?_
   intro S σ l Hc
   iintro HS Hv %hf #Hsc #Hl
   iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl

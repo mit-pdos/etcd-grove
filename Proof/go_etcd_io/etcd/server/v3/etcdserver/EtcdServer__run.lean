@@ -548,7 +548,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
           snapshotCert γn.node.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
           nodeSnapLocal γn.node.cl γn.id sv.Metadata'.Index')) ∗
         taNotifycAddr apL ↦□ nc ∗
-        isNotify2 γnc nc (rnSnapSent1 γn.wal.h sv.Metadata'.Index') iprop(True) ∗
+        isNotify2 γnc nc (rnSnapSent1 γn.wal.h γn.walK.γc sv.Metadata'.Index') iprop(True) ∗
         notifyRcvN γnc 0 ∗
         taRaftAdvancedCAddr apL ↦□ rac ∗
         rnAdvChan rac (letI := srvStor (GF := GF) γn.node

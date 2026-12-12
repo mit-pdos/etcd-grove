@@ -82,6 +82,9 @@ structure MemberExtra (GF : BundledGFunctors) where
   /-- The issuer's share of a running member's crash (`ImgR.CrI`; ruling (A)): `idIssueCrashStart` at the real
   realization (`real/WalExtra.lean`), whose instance this section does not have. -/
   CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
+  /-- The WAL's commit lower bounds and the at-rest WAL's boot pin (`ImgR.WLb`, `ImgR.WB`; I-W, G5). -/
+  WLb : GooseLocalGS GF → GName → Nat → IProp GF
+  WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -142,6 +145,8 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
     Fs.osInv (L := L'))
   CrD := fun L L' Q V' => iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd (memberWalLoc (memberNameD d i)).dd V')
   CrI := X.CrI
+  WLb := X.WLb
+  WB := X.WB
 
 end inst
 

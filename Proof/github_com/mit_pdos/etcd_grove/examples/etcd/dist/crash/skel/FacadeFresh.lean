@@ -526,7 +526,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) WK tokW DS tokD hWKp hDSp
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) (R.WLb L γf) WK tokW DS tokD hWKp hDSp
       (hW L' etcdCQ V' hL' (fun _ _ h => h.2)) (hD L' etcdCQ V' hL' (fun _ _ h => h.2) (fun _ _ h => h.1))
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
@@ -576,7 +576,7 @@ abbrev ImgR.walHandover.spec : Prop :=
     R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
-      ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW⌝ ∗ WK ∗ tokW ∗
+      ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw γf h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after

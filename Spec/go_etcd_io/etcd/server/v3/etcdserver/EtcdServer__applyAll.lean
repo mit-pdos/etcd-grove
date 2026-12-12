@@ -264,7 +264,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop
           -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
           -- snapshot's index (`rnApSnap`'s)
           taNotifycAddr ap ↦□ nc ∗
-          isNotify2 γnc nc (rnSnapSent1 γn.wal.h sv.Metadata'.Index') iprop(True) ∗
+          isNotify2 γnc nc (rnSnapSent1 γn.wal.h γn.walK.γc sv.Metadata'.Index') iprop(True) ∗
           notifyRcvN γnc 0 ∗
           taRaftAdvancedCAddr ap ↦□ rac ∗
           rnAdvChan rac (letI := srvStor (GF := GF) ρ.raft.raft
@@ -385,7 +385,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop
           -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
           -- snapshot's index (`rnApSnap`'s)
           taNotifycAddr ap ↦□ nc ∗
-          isNotify2 γnc nc (rnSnapSent1 γn.wal.h sv.Metadata'.Index') iprop(True) ∗
+          isNotify2 γnc nc (rnSnapSent1 γn.wal.h γn.walK.γc sv.Metadata'.Index') iprop(True) ∗
           notifyRcvN γnc 0 ∗
           taRaftAdvancedCAddr ap ↦□ rac ∗
           rnAdvChan rac (letI := srvStor (GF := GF) ρ.raft.raft

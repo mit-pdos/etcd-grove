@@ -63,6 +63,8 @@ def m1Extra : MemberExtra etcdDistGF where
   BuiltR := fun _ _ _ _ _ _ _ _ _ => iprop(False)
   SD := fun _ _ _ _ => iprop(False)
   CrI := fun _ _ => iprop(True)
+  WLb := fun _ _ _ => iprop(False)
+  WB := fun _ _ _ => iprop(False)
 
 /-- **Member `i`'s parts** (see the module's docstring). -/
 def m1Parts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)

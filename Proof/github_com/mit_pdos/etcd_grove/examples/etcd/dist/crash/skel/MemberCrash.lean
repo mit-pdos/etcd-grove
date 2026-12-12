@@ -116,12 +116,19 @@ the member's receipts `rcpts (snapAvailR γa) A`, which the WAL cannot mint.) (2
 input `CW`, generic here, and its leftover `CD`. Which prefix of a saved WAL survives is decided by the OS crash, so the
 law takes the crash's input (the facade's `CrW`: the file system's crash rest) and gives the next generation's `RestW
 w'` directly; the WAL area's crash consumes the whole input and hands back the data directory's share `CD`. Until then
-it gave `RestW w'` from `crashed` alone, which only a WAL with no `Save` meets.) -/
-abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WK tokW CW CD : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
+it gave `RestW w'` from `crashed` alone, which only a WAL with no `Save` meets.) (G5, ledger cd51ae7529/5a7264a25f,
+E 7648647972: `WLb j`, a lower bound on the WAL's durable commit as the data store receives it, bounds every crash of
+`w`, `walDurCommitGe`, and a positive one is synced, `walSyncedPos`.) -/
+abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WLb : Nat → IProp GF) (WK tokW CW CD : IProp GF)
+    (RestW Proto : WalAbs → IProp GF) : Prop :=
   ⊢ WK -∗ tokW -∗ CW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w w' : WalAbs) (C : List K.P.Ent) (A : List Nat),
         ⌜K.αw w ≠ .none ∧ WOk C (K.αw w) A ∧ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w')⌝ ∗
-        K.Clb C ∗ (□ ∀ j, ⌜j ∈ A⌝ → SD j) ∗ RestW w' ∗ Proto w' ∗ CD
+        K.Clb C ∗ (□ ∀ j, ⌜j ∈ A⌝ → SD j) ∗
+        -- (I-W; G5, ledger cd51ae7529, E 7648647972) the WAL's commit lower bounds, as the data store holds them
+        (□ ∀ j, WLb j -∗ ⌜Perennial.EtcdGrove.Skel.Model.walDurCommitGe (K.αw w) j ∧
+          (0 < j → Perennial.EtcdGrove.Skel.Model.walSyncedPos (K.αw w))⌝) ∗
+        RestW w' ∗ Proto w' ∗ CD
 
 /-- **A created member's crash** (the facade's law (3), component level; I-R, I-W, I-B, I-S, I-F). From the member
 invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's keep (`walKeep_crash.spec`, its records'
@@ -131,10 +138,10 @@ K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` 
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
 `NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
 theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
-    (γw γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW CW CD CI : IProp GF)
+    (γw γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW CW CD CI : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
     [hDS : Persistent DS] [hWK : Persistent WK]
-    (hW : walKeep_crash.spec K SD WK tokW CW CD RestW Proto)
+    (hW : walKeep_crash.spec K SD WLb WK tokW CW CD RestW Proto)
     (hD : dataStoreR_crash.spec K γd SD DS tokD iprop(CD ∗ CI) RestD) :
     ⊢ memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
@@ -157,7 +164,8 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Ha
   imod Hc0 with #Hc0
   imod Hmk with %hmk
-  imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP, HCD⟩
+  imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, #Hwlb, HRw, HP, HCD⟩
+  -- (G5) `Hwlb`, the keep's commit lower bounds' wand: kveq feeds it the data post's `WLb j` (`WDOk`)
   obtain ⟨hne, hwok, hwc⟩ := hw
   imod hD d C0 A.domList A2 hmk $$ Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
   · iframe HCD HCI

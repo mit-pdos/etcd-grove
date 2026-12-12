@@ -282,9 +282,16 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
   -- (C11) the slot's facts, the slot kept
+  icases Hslot with ⟨Hslot, Hcmt⟩
   imod (walSlotK_facts γn.cl νk Hs n) $$ Hslot with ⟨Hslot, #Hfacts⟩
+  -- (I-W; G5) the keep's commit bound frozen at the crash
+  imod (walCommitK_freeze νk Hs n) $$ [Hcmt] with ⟨Hcmt, Hfz⟩
+  · iframe Hcmt Hcr
+  icases Hfz with ⟨%c, #Hfz, %hcb⟩
   -- the WAL's crash, with the history borrowed
-  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
+  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts [] Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
+  · iexists c; iframe Hfz; ipureintro
+    exact ⟨hcb, Hcm, Hho.1.1, fun k h1 h2 => let ⟨σ0, h0, _⟩ := Hcrh k h1 h2; ⟨σ0, h0⟩⟩
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -300,7 +307,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
   ihave #Hdg := walHistCertsK_dangling γn.cl (γn.snapLoc id) νk.sd Hs n j hnj hjl $$ Hhc
   -- close with the crash's side
-  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk Hslot] with -
+  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk Hslot Hcmt] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists vk, σ, Hs, n, fv
     iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr
@@ -308,7 +315,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     isplitl [Htk]
     · iright; iframe Hcr Htk
-    iexact Hslot
+    iframe Hslot Hcmt
   have hN : ↑srvClusterN ⊆ E := fun p hp => (Iris.Std.LawfulSet.mem_diff.1 (hE2 p hp)).1
   obtain ⟨v, pb⟩ := vk
   cases pb with
@@ -370,7 +377,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2) $$ Hinv Hcl Hlc Hcr Htk Hct
-  iintro %Hs %n %hz - Hr Hsy
+  iintro %Hs %n %hz - - Hr Hsy
   iapply Hwal $$ %Hs %n %hz Hr Hsy
 
 end defs
