@@ -44527,3 +44527,8 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Decisions 1 and 3.** `Q = srvLockQ γq` (the floor only, no `lockImg`); one `γq` per lock generation, allocated at
   each open, no retired arm (lead 8's `SrvLockQ.lean`).
 - **Decision.** Recorded; implementing.
+- **Addendum (same day, before the edit).** The server's certificate (`il_commitW`) is built from the lock side's
+  `srvPr` at the view, which the batch lock holds as `Pr (rbData P st.S)` (`batchFree`), not the hook: so the hooks'
+  contract (`hooksSpec`, `hooksSpecH`, `hooksReq(D)`, `saveSpec`/`saveReq`, `hooksOk`) also takes the lock's `Pr`
+  (default `fun _ => True`), lent to the hook and returned at the same view (`hookStep` keeps `rbData`). Polarity as
+  above: the trivial `Pr` gives the old statements.
