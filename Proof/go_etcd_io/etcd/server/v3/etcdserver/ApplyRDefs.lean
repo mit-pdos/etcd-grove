@@ -381,6 +381,118 @@ theorem restModelAt_catch_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
   rw [← hR]
   exact restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)
 
+/-- (invariant **I-N**; member-start lead 12, 2026-12-12) **The rest members' ids over a log of the server's changes**:
+from members whose ids are `S`, normal entries and conf entries whose v1 changes are `AddNode`s of nodes of `S` keep
+the ids `S` (`ccRest` only inserts a node of `S`, and removes none). -/
+theorem restFold_keys (c0 : w64) (S : GSet w64) (D : List EntryModel)
+    (hD : ∀ m ∈ D, m.typ ≠ W32 0 → ∀ cc, ccDecodeV1 m.data = some cc → cc.type = W32 0 ∧ cc.nodeId ∈ S) :
+    ∀ r : apply.RestM, (∀ k, (r.mem !! k).isSome = true ↔ k ∈ S) →
+      ∀ k, ((D.foldl (fun r m => restEntry c0 m r) r).mem !! k).isSome = true ↔ k ∈ S := by
+  induction D with
+  | nil => intro r h; exact h
+  | cons m D ih =>
+    intro r h
+    rw [List.foldl_cons]
+    apply ih (fun m' hm' => hD m' (List.mem_cons_of_mem _ hm'))
+    intro k
+    by_cases ht : m.typ = W32 0
+    · rw [restEntry_normal_memKeys c0 m r ht]; exact h k
+    · unfold restEntry
+      rw [if_neg ht]
+      cases hd : ccDecodeV1 m.data with
+      | none => exact h k
+      | some cc =>
+        obtain ⟨hct, hin⟩ := hD m List.mem_cons_self ht cc hd
+        exact ⟨fun hk => ccRest_memKeys _ cc r S hin (fun k' hk' => (h k').1 hk') k hk,
+          fun hk => ccRest_memKeys_mono _ cc r hct k ((h k).2 hk)⟩
+
+/-- (I-N; member-start lead 12) **Once the generation holds the whole boot log, the applied members' ids are the
+voters**: at `k0` past the boot log (a first start), or over a log holding the boot log (`restModelAt_catch`), a log
+whose conf changes are `AddNode`s of voters keeps the boot members' ids, the voters `ps`. What the raft loop's view row
+(`srvCfgOkN`) takes at a first start, at a restart past the boot log and after a snapshot. -/
+theorem srvMemIds_eq_cfg (ps : List w64) (boot : List EntryM) (k0 : Nat) (D : List EntryModel)
+    (hb : srvBootLogOk ps boot) (hnd : ps.Nodup) (hurl : bootURLsOk boot)
+    (hbcc : ∀ e ∈ boot, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
+    (hD : ∀ m ∈ D, m.typ ≠ W32 0 → ∀ cc, ccDecodeV1 m.data = some cc →
+      cc.type = W32 0 ∧ cc.nodeId ∈ (GMap.listToSet ps : GSet w64))
+    (hpast : boot.length ≤ k0 ∨ ∃ R, boot.map EntryModel.ofM ++ R = D) :
+    srvMemIds (W64 0) boot k0 D = GMap.listToSet ps := by
+  have hr : restModelAt (W64 0) boot k0 D = restModel (W64 0) boot D := by
+    rcases hpast with h | ⟨R, rfl⟩
+    · exact restModelAt_full _ _ _ _ h
+    · exact restModelAt_catch ps boot k0 R hb hnd hurl hbcc
+  have h0 : ∀ k, ((restBoot boot).mem !! k).isSome = true ↔ k ∈ (GMap.listToSet ps : GSet w64) := by
+    intro k
+    constructor
+    · refine memBoot_keys boot _ (fun e he cc hd => ?_) k
+      obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 he
+      obtain ⟨-, -, -, ⟨m, hdm, -, hpk⟩⟩ := hb.2.2 j e hj
+      rw [hd] at hdm
+      cases hdm
+      rw [GMap.elem_of_list_to_set]
+      exact List.mem_of_getElem? hpk
+    · intro hk
+      show ((memBoot boot) !! k).isSome = true
+      rw [GMap.elem_of_list_to_set] at hk
+      obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hk
+      have hlt : j < boot.length := by
+        rw [hb.1]; exact (List.getElem?_eq_some_iff.1 hj).1
+      obtain ⟨e, he⟩ : ∃ e, boot[j]? = some e := ⟨_, List.getElem?_eq_getElem hlt⟩
+      obtain ⟨-, -, -, ⟨m, hdm, -, hpk⟩⟩ := hb.2.2 j e he
+      rw [hj] at hpk
+      cases hpk
+      exact memBoot_cover _ e (List.mem_of_getElem? he) m hdm
+  apply GMap.set_eq
+  intro x
+  rw [srvMemIds_elem, hr]
+  exact restFold_keys (W64 0) _ D hD (restBoot boot) h0 x
+
+/-- (I-N; member-start lead 12) **`srvMemIds_eq_cfg` over the server's committed log**: once the generation's boot
+members `k0` or the committed log `L` reach the boot log's length, the applied members' ids after `L` are the voters
+(the log's conf changes `AddNode`s of voters, `srv_committed_ccBoot`; its entries normal or v1 conf changes,
+`srvRLogLb`'s `srvIdxOkW`). -/
+theorem srvMemIds_cfg_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (E : CoPset)
+    (hL : ↑srvLogN ⊆ E) (hbl : γ.raft.boot.length ≤ max k0 (γ.pre ++ L).length) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ L ⊢
+      |={E}=> ⌜srvMemIds (W64 0) γ.raft.boot k0 (γ.pre ++ L) = γ.raft.cfg⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, -, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γ (γ.raft.boot.map EntryModel.ofM) L $$ [Hb HA]
+  · iframe Hb HA
+  ihave #HA2 := HA
+  iunfold srvRLogLb at HA2
+  icases HA2 with ⟨#Hc, %Hidx⟩
+  imod srv_committed_ccBoot γ (srvLE γ L) E hL $$ [$Hinv $Hc] with %Hall
+  imodintro; ipureintro
+  obtain ⟨-, hnd, hbo, -⟩ := Hok
+  rw [Hpre, List.nil_append] at hbl ⊢
+  refine srvMemIds_eq_cfg γ.raft.vs γ.raft.boot k0 L hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd) ?_ ?_
+  · intro m hm ht cc hd
+    obtain ⟨n, hn⟩ := List.getElem?_of_mem hm
+    have h1 : m.typ = W32 1 := by
+      rcases (Hidx n m hn).2 with h | ⟨h, -⟩
+      · exact absurd h ht
+      · exact h
+    have he : m.toLE ∈ srvLE γ L := by
+      unfold srvLE; rw [Hpre, List.nil_append]; exact List.mem_map_of_mem hm
+    have := Hall _ he (by simpa [EntryModel.toLE] using h1) cc (by simpa [EntryModel.toLE] using hd)
+    exact ⟨this.1, this.2.1⟩
+  · by_cases hk : γ.raft.boot.length ≤ k0
+    · exact Or.inl hk
+    · refine Or.inr ?_
+      have hlen : γ.raft.boot.length ≤ L.length := by omega
+      rcases Hp with hR | hpb
+      · exact hR
+      · refine ⟨[], ?_⟩
+        rw [List.append_nil]
+        have h1 := hpb.length_le
+        rw [List.length_map] at h1
+        exact (hpb.eq_of_length (by rw [List.length_map]; omega)).symm
+
 /-- (2026-12-12, restartwalk; ledger `ae1048086e`) **A normal entry comes after the boot log**: every boot entry is a
 conf change (`srvBootLogOk`: `Type' = 1`), so a committed log `A ++ [m]` with `m` normal holds the whole boot log in
 `A` (`srvBootPast`, at any `k0`). -/
