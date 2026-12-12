@@ -52,8 +52,8 @@ One entry per defect, newest first, in this format:
   | `rnRestartAllocK.law` | yes | entry (c) | -- |
   | axioms | -- | none | none |
 
-- **Decision:** pending (coordinator → E), and the cell question to the coordinator first (invariant first). Facade
-  signatures (`memberRH`, `ImgR` realization) through the integrator as patches.
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed), as amended below (no registration cell). (Was: pending (coordinator → E), and the cell question to the coordinator first (invariant first). Facade
+  signatures (`memberRH`, `ImgR` realization) through the integrator as patches.)
 - **Amendment (coordinator's ruling, 2026-12-12): no registration cell.** Item 2's recommendation is adopted: the code
   receives `nodeVacantA γn.cl id νk.x` itself (its uniqueness is raft's own `nodeVacant` fact; the owner never needs it
   back for the crash), and `durOwnR γn id νk h := rnDurInvK γn id νk h ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x`,
@@ -87,7 +87,7 @@ One entry per defect, newest first, in this format:
   | `newRaftNode`'s spec at a restart (`rnBootKeep .restart`) | yes | `emp` → `token νk.tk` (with entry (d)) | the post gives more |
   | axioms | -- | none | none |
 
-- **Decision:** pending (coordinator → E).
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed).
 
 ## 2026-12-12: `Robust.MemberDiskI.start.law` -- hands the image arm `EtcdServer.Start.spec` at the plain mode only, but a crash-aware restart's built row needs `Start` at the member's crash mode (facade; v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
 
@@ -117,7 +117,7 @@ One entry per defect, newest first, in this format:
   | `EtcdServer.Start.spec` | yes | none | none |
   | axioms | -- | none | no new axiom: the crash-mode callees are proved, or A stays unlinked at the image arm |
 
-- **Decision:** pending (coordinator → E). Facade signature: through the integrator (`robust-int/2026-12-12`) as a
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed). Facade signature: through the integrator (`robust-int/2026-12-12`) as a
   patch.
 
 ## 2026-12-12: `builtRF` (`NewServer.specRCore`'s success rows at a restart) -- `Start` at the seam's mode needs two facts it drops: the member's guarantee `K.Mem` at raft's restart commit (G1) and the monitors-off rows (G2) (v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
@@ -181,8 +181,11 @@ One entry per defect, newest first, in this format:
   | axioms | -- | none expected | tcb `--check` with the edit |
 
 - **Test.** `start_of_builtRF` re-checked at the edited `builtRF` with `hMem` dropped (it then comes from the row).
-- **Decision:** pending (coordinator → E). Statement edits only after OK; `newServer_law_image` and `KSwalk` belong to
-  the restart walk, the facade to the integrator.
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed), with the amendment above (91ecb94b7af: `ρ.rd.kv.au = false`; G1's discharge
+  owes `srvLentIC.law`), and with `srvLentIC.law` at its restated form (kveq-data's ledger entry 3ea472fa927: the lock at
+  `srvLockQ` with fixed names `γ P γq ρ γk`; the backend lead builds the lock side, the data lead proves the law), also
+  approved (#92 7658340491). `srvLentIC.law` stays a named open obligation of `DM.memOk` until they deliver. Statement
+  edits: `newServer_law_image` and `KSwalk` belong to the restart walk, the facade to the integrator.
 
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
