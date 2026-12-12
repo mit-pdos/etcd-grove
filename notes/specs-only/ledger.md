@@ -8,6 +8,57 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12: `builtRF` (`NewServer.specRCore`'s success rows at a restart) -- `Start` at the seam's mode needs two facts it drops: the member's guarantee `K.Mem` at raft's restart commit (G1) and the monitors-off rows (G2) (v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `builtRF K srv ρ E₀ lg γn idm lm γl` (`Proof/.../crash/restart/NewServerRestartBuilt.lean`), the
+  realization of `ImgR.BuiltR` (`builtR.law`), built from `NewServer.specRCore`'s post
+  (`NewServerRestartCoreSpec.lean`). No `SpecPlan/` counterpart. Statements only; nothing is edited by this entry.
+- **Finding (the zero obstacle is not one).** `ai₀` in every built/run row is the KV model's origin (`kvRunAtOn`:
+  `γr.raft.ai0 = ai₀`, `γr.kv.c0 = c₀`), not the generation's applied index; the restart point is `γrn.a0`, `γrn.t0`,
+  `γrn.commit0`. `replay_row_facts` (`StartReplayRow.lean`) shows `srvBuiltRCL` constrains only the origin, and
+  `start_of_builtRF` (same file, kernel-checked, axioms `propext`/`Classical.choice`/`Quot.sound`) shows
+  `EtcdServer.Start.spec (some K.mode) IL` consumes `builtRF K` at any `a0`, `at₀`, `commit0`, given two inputs
+  `builtRF` does not carry:
+  - **G1** `K.Mem srv ρ.rd γrn.id γrn.commit0` (`srvStop.slot_introL`; `run` reads it off the slot,
+    `srvStop.slotL_mem`, for `applyAll.specSnapM (some L)`). `γrn` is existential in `builtRF`, so the fact must sit
+    inside it.
+  - **G2** `srvMonitorsOff srv`. `builtRF` keeps `srvMonitorCfg srv cfg` at an existential `cfg`, losing the tie to
+    `NewServer`'s argument (which `specRCore`'s post has: its `srvMonitorCfg srv cfg` is at the input `cfg`).
+- **G1's source (the defect).** Nothing discharges `K.Mem` today: `RestartSeam.Mem` is `KSwalk`'s `DM.Mem γd γf`, an
+  abstract family of `RestartDM` with no realization. Its intended content is the data store's `SrvLentAt Tk Rm s γr
+  nid c0 S` (`SnapLiveDefs.lean:137`): four conjuncts are stable facts of the data store and the cluster's names
+  (`Rm = dataRmG …`, `γr.raft.raft.snapLoc nid = some S.c.γd`, the image certificate and the index reader): the data
+  owner's (kveq-data), with `snapLoc` from `ksSnapDir` in the walk's `Pb`. The fifth, `∀ i J a, Tk i J a =
+  srvLiveTkS s S c0 i J a`, equates the seam's ticket family (fixed per `L γw γd γf`, before `NewServer` runs) with one
+  that names the server location `s` (`srvCfgFieldAddr s "DataDir" ↦□ _`, allocated by `NewServer` after
+  `bootstrap`) and raft's restart commit `c0` (`γrn.commit0`, fixed at `RestartNode`). For a fresh `s` that equation
+  cannot hold: G1 is unprovable at any realization of `DM` as the seam is shaped.
+- **Proposed change.**
+  1. (G1) Index the seam's start mode by the server and raft's restart commit: `RestartDM.Tk`/`RestartSeam.Tk` (and
+     `Mem`) take `(s : Loc) (c0 : Nat)`; `RestartSeam.modeAt K s c0 : SrvLent GF`; `specRCore`'s post and `builtRF`'s
+     row at `srvBuiltRCL (some (K.modeAt srv γrn.commit0))`, and `builtRF` gains `⌜K.Mem srv ρ.rd γrn.id
+     γrn.commit0⌝`, discharged from a new data-owner law `DM.memOk` (the four stable conjuncts; the fifth by `rfl` once
+     `Tk` is `srvLiveTkS s S c0`). `SrvLent.TkMono` premise of `specRCore` becomes `∀ s c0, TkMono (K.modeAt s c0)`.
+     (Rejected: weakening `SrvLentAt`'s equation to an entailment under a ghost agreement on `s`, `c0`: it moves the
+     crash snapshot specs' vocabulary, `applySnapshot.specSnapM (some L)`, for no gain.)
+  2. (G2) `builtRF` takes NewServer's `cfg` as a parameter (no `∃ cfg`), and `builtRE`/the image arm of law (4)
+     (`newServer_law_image`) add `srvMonitorsOff srv`, derived there as `MainLogger.lean:400` and `RestartGlue.lean:345`
+     do (the deployment's `cfg` fields by `rfl`, the feature gate's `featureIs … "CompactHashCheck" false` from
+     the main's pre). `specRCore` does not change for G2.
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `builtRF` (defs) | no (`ImgR.BuiltR` is abstract in A; `builtRF` is reached only by `NewServerImageLaw4`, `KSwalk`) | post gains G1, G2; `cfg` a parameter | its producer (`newServer_law_image`) proves more; its consumer (the image arm of `start`) assumes more |
+  | `NewServer.specRCore` (defs) | no | mode at `K.modeAt srv γrn.commit0`; `TkMono` premise `∀ s c0` | post at a finer mode (same rows); premise claims more of `K` |
+  | `RestartSeam`, `RestartDM` (defs) | no | `Tk`, `Mem` take `s c0`; `DM` gains `memOk` | the data owner's realization owes one more law |
+  | `ImgR` fields, `builtI` | yes | none | none |
+  | axioms | -- | none expected | tcb `--check` with the edit |
+
+- **Test.** `start_of_builtRF` re-checked at the edited `builtRF` with `hMem` dropped (it then comes from the row).
+- **Decision:** pending (coordinator → E). Statement edits only after OK; `newServer_law_image` and `KSwalk` belong to
+  the restart walk, the facade to the integrator.
+
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
 - **Spec.** `skel/FacadeImage.lean`'s `builtI` (the `.image` arm of `ImgR.IB`'s built row: what law (4) `newServer`
