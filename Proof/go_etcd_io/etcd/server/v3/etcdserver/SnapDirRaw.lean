@@ -247,6 +247,45 @@ theorem snapDirRaw_mono (R : Roots) (sd : GoString) (γd : GName) (img img' : w6
   iapply HRm'
   iapply HRm $$ %i %hi
 
+/-- (D10, kveq-data 2026-12-11; I-S) **The raw directory at its files' data `M` and durable names `E`** (sealed): what
+`snapDirRaw` hides behind its existential, so a client can tie its abstract received images to the durably named files
+(`RestDB`: `d.snaps` is `M` on `E`; a file named but not yet durably, `SaveDBFrom`'s `Link` before its `fsyncDir`,
+`snap/db.go:60-80`, is in `M` but not `E`). -/
+@[no_expose] def snapDirRawM (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) : IProp GF :=
+  iprop(∃ (J : Ino) (h : NamesH) (F : GMap w64 Unit), dirR R sd J h ∗ snapTouchOwn h ∗
+    ghostMapAuth γd 1 E ∗ ⌜∀ i, F !! i ≠ none ↔ (E !! i = none ∧ M !! i = none)⌝ ∗
+    ([∗map] i ↦ D ∈ M, fileOldG iprop(emp) (rootsIs R) sd img E i D) ∗
+    ([∗map] i ↦ _x ∈ F, freeG iprop(emp) (rootsIs R) (snap.snapDBPath sd i)) ∗
+    □ (∀ i, ⌜E !! i ≠ none⌝ → snapSaved γd i) ∗
+    □ (∀ i, ⌜E !! i ≠ none ∧ M !! i = none⌝ → Rm i))
+
+/-- `snapDirRaw` is `snapDirRawM` at some `M`, `E`. -/
+theorem snapDirRaw_iff_M (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    snapDirRaw (GF := GF) R sd γd img Rm ⊣⊢ ∃ (M : GMap w64 Data) (E : GMap w64 Unit), snapDirRawM R sd γd img Rm M E := by
+  constructor
+  · iintro H
+    iunfold snapDirRaw at H
+    icases H with ⟨%J, %h, Hd, Ht, Hb⟩
+    iunfold bodyG at Hb
+    icases Hb with ⟨%M, %E, %F, Ha, %hF, HM, HF, #HE, #HR⟩
+    iexists M, E
+    iunfold snapDirRawM
+    iexists J, h, F
+    iframe Hd Ht Ha HM HF HE HR
+    ipureintro; exact hF
+  · iintro ⟨%M, %E, H⟩
+    iunfold snapDirRawM at H
+    icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+    iunfold snapDirRaw
+    iexists J, h
+    iframe Hd Ht
+    iunfold bodyG
+    iexists M, E, F
+    iframe Ha HM HF HE HR
+    ipureintro; exact hF
+
 /-- **A not-born raw directory gives the snapshot map's authority back**: with the images and removal facts refuted,
 the maps are empty (`M` from the images, `E` from `E ∖ M → Rm`), and the raw form splits into `snapDirRawNA` and
 `ghostMapAuth γd 1 ∅`. -/
