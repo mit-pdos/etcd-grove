@@ -364,14 +364,19 @@ read-back (`walR.open.spec`'s post) with the snapshot argument, at the record `b
 become the keep's open arm in C12's form `WOc γw v w S` (the WAL's abstract state `w` and raft's restart state `S`),
 the metadata read-only at the member's id beside it (the function's log line reads the open's `meta` after the
 catch-up, which may replace the record's), and the keep's tie of raft's restart state to the WAL's last read
-(`wal.crashImageR`, C12's pre; ledger `b366ee4bed`). A ghost step. -/
-abbrev walR.toC.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
+(`wal.crashImageR`, C12's pre; ledger `b366ee4bed`) and the last read's certificate at the data store's names
+(`walReadOk`, G2, ledger `ff60a98f1c`), and the read's base at most the open's snapshot index (G1's amendment,
+`a7af6c2420`). A ghost step. -/
+abbrev walR.toC.law (R : ImgR GF) (W : RestartWI GF)
+    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) : Prop :=
-  ∀ (γw : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
+  ∀ (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
     W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗ snapOptCC sp (DFrac.own 1) so ⊢ |==>
       ∃ (wa : Robust.WalAbs) (S : RaftState) (cid : w64),
         WOc γw (bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp) wa S ∗ mp ↦□ snapshotMetadata.mk id cid ∗
-        □ wal.crashImageR cl S (walLastRead wa)
+        □ wal.crashImageR cl S (walLastRead wa) ∗
+        □ walReadOk cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead wa) ∗
+        ⌜(walLastRead wa).b ≤ uint.nat (snapPairOf (so.map SnapC.model)).1⌝
 
 /-- **The open WAL's rows after the catch-up** (I-W, I-R, I-CU; DRAFT for raftcrash; re-cut of 2026-12-11, approved
 by the coordinator; corrected 2026-12-11 by the coordinator and raftcrash): from the open WAL in C12's form
@@ -572,7 +577,7 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM 
   wOpen : walR.open.spec R W cfg
   wClose : walR.close.spec W
   wHandover : walR.handover.law W
-  wToC : walR.toC.law W WOc γ.cl cfg id
+  wToC : walR.toC.law R W WOc γ.cl cfg id
   wRows : walR.rows.law W WOc CU cfg id
   dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg
   catchUp : T.catchUp hG.goose_localGS cfg
