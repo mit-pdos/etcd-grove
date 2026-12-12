@@ -155,6 +155,33 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
       - Not coded: per the coordinator's "stop if it fails", this waits for a ruling.
     - The first start (`pre = []`, `A` within the boot log during the batch) is the same statement: no case split in `Pr`.
   - **Moves.** None expected beyond the 16 rows (`Pr` is the server's instance, inside `srvBeHooked`). A 17th row: stop and report.
+- (Amended 2026-12-11, before layer 3's edit, by the new D11 (b) lead: **three gaps in layer 3 as approved, and the I-L lemma kveq reads**. Nothing coded.)
+  - **G1. `Pr` must hold where the lock is made, and at every session of the boot.**
+    - The lock's resource is fixed when `New` allocates it (`NewAlloc.batchFree_init`: `batchFree … Pr` inside `isMutex`), and `Pr (rbData P D)` must hold there for the opened data `D`.
+    - First start: `bootBackendData` (`BootParts.lean:491`) has every rest bucket empty or absent, and it is still so in `bootstrap`'s post. `restModel c0 boot [] = restBoot boot`, whose `.bk` is `restBootBk` (`InvRest.lean:348`): every rest bucket present. So `v ≡ (restModel … (pre ++ A)).bk` is false at `New`, and stays false while the boot creates the buckets one session at a time (`Finalize`'s `SetBackend` the cluster buckets in `bootstrap`; `NewServer`'s store, lessor, auth and alarm constructors the others).
+    - Restart: the image's `lease` bucket is `restLeasesWith f` of `restModel`'s (`bkRestAtNAL`, `InvImage.lean:195`), with any `f` meeting `leaseTTLsGeReq`; and at index `0` the `alarm` bucket may be absent (`srvCrashImageAt`, D3). So `≡` on `restSet M` is false at a restart's `New` too.
+  - **G2. Layer 3 builds only together with layers 4-5.**
+    - Every predicate the server and mvcc keep of this backend names it at the default `Pr`: `srvBeRO` (`InvApplier.lean:816`), mvcc's `isKeyBackendG`/`mvccBackend` and the mvcc API (`Api/CommitApi.lean:52`, `RestoreApi.lean:132`, ...), the schema, lease, alarm and membership specs. One `isMutex` has one resource, so once `New` makes the server's backend at the server's `Pr`, all of them must take it at that `Pr`: the `∀ Pr` specs of layers 4-5.
+    - The server's `Pr` must also reach `New`: through `bootstrapBackend.spec` (beside its `Ir`/`Q`), `bootstrap.spec{,Restart,Unserved,Dist}` and `OpenSnapshotBackend`/`applySnapshot` (the received snapshot's backend).
+    - **Proposed order:** (i) layers 4-5 at the default `Pr`: every spec that takes this backend goes `∀ Pr`, and every non-rest session carries `Pr` from `Lock` to `Unlock` with its rest view unchanged (a backend lemma `rbData` of an untracked put). This needs no instance yet, and no row moves beyond those whose text names `isBackend`, which are among the 16. (ii) Then layer 3 and link (a) in one step: the instance at `New`, `srvBeHooked`, and the rest writers' `Unlock`s.
+  - **G3. A lower bound in `Pr` gives `|A| ≤ n`, not `|A| = n`.**
+    - Link (a) as approved puts `monoNatAuthOwn γls 1 n` in `consInv` and `monoNatLbOwn γls |A|` in `Pr`. At a commit this gives only `|A| ≤ n`. The models of the entries in `(|A|, n]` are not known to equal `A`'s.
+    - Proposed: split the authority, `½` in `consInv` and `½` in `Pr`. Agreement then gives `|A| = n`. The apply thread holds `Pr`'s half from its `Lock`, opens `consInv` at its `Unlock` and raises both halves to the session's entry. It is still one counter, I-L's: no phase, lent or idle state.
+  - **Proposed `Pr`** (I-L, the rest-bucket half; a defs module beside `srvRestTB`):
+    `srvPr γr γls v := ∃ A, srvRLogLb γr.raft A ∗ monoNatAuthOwn γls ½ |A| ∗ ⌜clusterAgree v (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).bk A⌝`, where
+    `clusterAgree v r A := ∀ n, membership.clusterBkts n → v.lookup n = r.lookup n ∨ (A = [] ∧ v.lookup n = none)`.
+    - **Buckets: `clusterBkts` only**, not `restSet M`. That set is what kveq's end goal (the membership row) reads; it is exact at a restart's image (`bkRestAtNAL` covers `members*` and `cluster` with no `f`); and it is the apply thread's (`srvRestOwn`'s `rbOwnIn γB clusterBkts r.bk`). Widening to `lease`/`alarm`/auth later is the same shape with `restLeasesWith f` and the D3 alarm case. Pending a ruling: whether D10 needs those buckets now.
+    - **The `A = []` arm:** buckets are absent until `Finalize`'s `SetBackend` creates them empty (`restBootBk`'s `∅`) at a first start, and at a restart from an index-0 image. Past the empty log, the apply thread's `srvRestOwn` has `restPresent`.
+    - **Names:** all known before `New`. `NewServer.specR`/`spec` fix `ρ.rd.raft = ⟨γ, [], W64 0⟩` and `ρ.rd.kv.c0 = W64 0`. `γls` is allocated by `NewServer` beside `ρ.lw`, at `|A|` of the image (`0` at a first start). `consInv`'s half goes in `srvLink`, in both its boot part `B` and its live part `IL` (`ixLinkAt`).
+    - **I-L's protocol half** (`ixLinkAt`): `monoNatAuthOwn γls ½ n ∗ ⌜uint.Z s.eff ≤ ai0 + n ≤ uint.Z s.k⌝`, raised only by the apply thread's `Unlock`. With the image row `□ Rw.IR s.eff s.p` (`srvImgRow`: the models agree on `[eff, p]`), this gives the lemma below.
+  - **The lemma kveq reads (stated now, proved in step (ii)):**
+    `srvPr_at_save : srvPr γr γls (rbData P S) ∗ (the link's half at state s) ∗ srvImgRow γr.raft srvImgModel s.eff s.p ∗ ⌜k = stored index of S ∧ uint.Z s.eff ≤ uint.Z k ≤ uint.Z s.p⌝ ⊢ ∃ L, srvRLogLb γr.raft L ∗ ⌜uint.Z k = uint.Z γr.raft.ai0 + L.length ∧ clusterAgree (rbData P S) (restModel … (pre ++ L)).bk L⌝`.
+    - Use: at `certKR_get`'s commit point, kbIcLawR's `Pr (rbData P S)` with the save's `k` gives "the `members` bucket is `restModel`'s at the stored index, or `k = 0` and it is absent". Then `v3ConfStateIs` gives `confRowW`'s arm 1, and arm 3 inside the boot batch (`restModelAt_bk_committed` at `c0 = 0`, ruling a78261a24d).
+  - **Moves** (named run needed before step (ii)'s commit): the same 16 rows, with new claim-more positions.
+    - `bootstrap.wp_proof{One,Restart,Unserved,_dist}`: the post's backend at the caller's `Pr`, an obligation on every boot session for whoever proves `bootstrap`.
+    - `monitorStorageVersion`, `Serve_dist`, `NewPeerHandler_dist`: `srvBeRO` at `srvPr`.
+    - `leaseTimeToLive`, `rangeStream`: `mvccBackend` at `srvPr`, in a pre and a post.
+    - A 17th row: stop.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
