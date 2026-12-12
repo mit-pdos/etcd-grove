@@ -247,6 +247,11 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     isplitr
     · iexact Hpaf
     iexact Hnp
+  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ) $$ []
+  · iapply peerAddrsOk_of_facts c.net c.γ d
+    isplitr
+    · iexact Hpaf
+    iexact Hnp
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := γr } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
       http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ))) $$ []
@@ -334,7 +339,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
       (by rw [htok]; exact hdir.symm) Hmem0)
     $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hspn Hkvs Hcok2 Hrev Hrdn Hlw]
   · iframe Hbnet Hγa' Htok Hro Hws Hds Hmi Hbpre Hcell Hth Hts Hnboot Hsrl Hidc Hpfxi HNZ0 Hpmint
-      Hrdctx Hsh Hwt Hspn Hcok2 Hrdn Hlw Hnet Hcci
+      Hrdctx Hsh Hwt Hspn Hcok2 Hrdn Hlw Hnet Hpao Hcci
     isplitl [Hlh Hls]
     · ihave Hlsl : iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗
           lease.lessorSlot (Gg := hG.goose_globalGS) γl) $$ [Hlh Hls]

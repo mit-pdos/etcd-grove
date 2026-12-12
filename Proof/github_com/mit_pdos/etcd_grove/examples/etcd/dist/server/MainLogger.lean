@@ -302,6 +302,13 @@ theorem MainLogger.wp_proof
         isplitr
         · iexact Hpaf
         iexact Hnp
+      -- (lease 7(b) Phase B) every listed peer URL answers the raft protocol, for `NewServer`'s `#Hpao`
+      ihave #Hpao : peerAddrsOk γn $$ []
+      · rw [hγn]
+        iapply peerAddrsOk_of_facts c.net c.γ d
+        isplitr
+        · iexact Hpaf
+        iexact Hnp
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
@@ -554,6 +561,13 @@ theorem MainLogger.wp_proof
     ihave #Hnet : netHttpOk γn idm $$ []
     · rw [hγn]
       iapply netHttpOk_of_facts c.net c.γ d idm Hdok.1
+      isplitr
+      · iexact Hpaf
+      iexact Hnp
+    -- (lease 7(b) Phase B) every listed peer URL answers the raft protocol, for `NewServer`'s `#Hpao`
+    ihave #Hpao : peerAddrsOk γn $$ []
+    · rw [hγn]
+      iapply peerAddrsOk_of_facts c.net c.γ d
       isplitr
       · iexact Hpaf
       iexact Hnp

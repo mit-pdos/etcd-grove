@@ -80,9 +80,9 @@ def setSnap {P : Params} (s : Nat → Option (Data P)) (j : Nat) (D : Data P) : 
   fun k => if k = j then some D else s k
 
 /-- **The rename of `<j>.snap.db` over `db` made durable** (`backend.go:66-79`, `syncDir`): the directory after it.
-Also a crash's third outcome (`dataAbsCrash`). -/
+Also a crash's third outcome (`dataAbsCrash`). `db` is now the received image `j` (`prov := some j`). -/
 def renamed {P : Params} (d : DataAbs P) (j : Nat) (D : Data P) : DataAbs P :=
-  { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none }
+  { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none, prov := some j }
 
 /-- **The node's steps: the developer's events.** -/
 inductive Step : Node P → Node P → Prop
@@ -149,9 +149,9 @@ inductive Step : Node P → Node P → Prop
   `tx.go:615-624` write before its fdatasync). -/
   | commitWrite (n : Node P) (r : Run P) (hr : n.run = some r) :
       Step n { n with d := { n.d with pend := some r.data } }
-  /-- **A backend commit's sync** (`tx.go:615-624`): bbolt's atomic commit lands. -/
+  /-- **A backend commit's sync** (`tx.go:615-624`): bbolt's atomic commit lands; `db` is the payload's (`prov := none`). -/
   | commitSync (n : Node P) (D : Data P) (hp : n.d.pend = some D) :
-      Step n { n with d := { n.d with db := some D, pend := none } }
+      Step n { n with d := { n.d with db := some D, pend := none, prov := none } }
   /-- **Install, the rename** (`server.go:1068-1078` → `OpenSnapshotBackend`, `backend.go:70`), of the next accepted
   snapshot, after `notifyc` (`server.go:1069`); `server.go:1058` panics unless `j > appliedi`. -/
   | installStart (n : Node P) (r : Run P) (j : Nat) (rest : List Nat) (hr : n.run = some r) (hp : r.pend = j :: rest)
@@ -183,7 +183,7 @@ inductive Step : Node P → Node P → Prop
   /-- **Boot: `removeBackendDurably`** of an unsaved WAL's backend (`bootstrap.go:89-90, 302-320`). -/
   | removeBackend (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md H m)
       (hb : allBlank P H) :
-      Step n { n with d := { n.d with db := none, pend := none } }
+      Step n { n with d := { n.d with db := none, pend := none, prov := none } }
   /-- **Boot: `wal.Discard`** after the removal (`bootstrap.go:92-94`, `unsaved.go:105-122`). -/
   | discard (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md H m)
       (hb : allBlank P H)
@@ -713,7 +713,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
           dle := fun D hD => by rcases hsub D hD with h' | rfl <;> first | exact R.dle D h' | exact Nat.le_refl _
           lid := fun D hD => by rcases hsub D hD with h' | rfl <;> first | exact R.lid D h' | exact R.liC } }
   | commitSync D hp =>
-    have hsub : ∀ D', durOut P { n.d with db := some D, pend := none } D' → durOut P n.d D' :=
+    have hsub : ∀ D', durOut P { n.d with db := some D, pend := none, prov := none } D' → durOut P n.d D' :=
       fun D' hD' => durOut_sync hp hD'
     exact {
       wf := h.wf, iW := h.iW
@@ -882,7 +882,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
   | removeBackend md H m hrun hw hb =>
     have hH : hist n.w = H := by rw [hw]; rfl
     have hren := ren_none_of_allBlank h hrun (hH ▸ hb)
-    have hnil : ∀ D, ¬ durOut P { n.d with db := none, pend := none } D := by
+    have hnil : ∀ D, ¬ durOut P { n.d with db := none, pend := none, prov := none } D := by
       intro D hD; rcases hD with h' | h' <;> cases h'
     exact {
       wf := h.wf, iW := h.iW

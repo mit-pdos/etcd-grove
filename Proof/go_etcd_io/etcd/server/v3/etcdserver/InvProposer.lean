@@ -468,13 +468,15 @@ holds as `srvTrReader`). Contracts of names-only code
 (`membership`'s fields, rafthttp): premises of the server's start (`srvReqBuilt`). (lease 7(b) Phase A,
 2026-12-09) And the cluster at members' peer URLs that are all plain (`srvPeerUrlsPlain`, from `bootOk`'s
 `#Hrcd` and the directory's `netDirOk`): what `waitLeader` gives `LeaseRenew`'s and `PromoteMember`'s
-forwarding loops of `leader.PeerURLs`. -/
-def srvPeersOk (cl : Loc) (cid : w64) (tr : GoInterface) : IProp GF :=
+forwarding loops of `leader.PeerURLs`. (lease 7(b) Phase B, 2026-12-11) Those URLs are the directory of the server's
+raft network, at the cluster's raft names `γ` (`srvPeerUrlsOk γ cl`: every listed host answers the raft protocol, the
+payload `srvNet γ`), in place of `srvPeerUrlsPlain cl` (which follows: `srvPeerUrlsOk_plain`). -/
+def srvPeersOk (γ : SrvRaft) (cl : Loc) (cid : w64) (tr : GoInterface) : IProp GF :=
   iprop(membership.clusterCid cl cid ∗ membership.isRaftCluster cl ∗
-    (∃ Rd : IProp GF, rafthttp.isTransporter tr Rd) ∗ srvPeerUrlsPlain cl)
+    (∃ Rd : IProp GF, rafthttp.isTransporter tr Rd) ∗ srvPeerUrlsOk γ cl)
 
-instance srvPeersOk_persistent (cl : Loc) (cid : w64) (tr : GoInterface) :
-    Persistent (srvPeersOk (GF := GF) cl cid tr) := by
+instance srvPeersOk_persistent (γ : SrvRaft) (cl : Loc) (cid : w64) (tr : GoInterface) :
+    Persistent (srvPeersOk (GF := GF) γ cl cid tr) := by
   unfold srvPeersOk; infer_instance
 
 /-- **The server `s` as a proposer sees it** at the fields' values `v` (persistent; see the file
@@ -498,7 +500,7 @@ def srvReqFieldsAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields)
     structFieldRef EtcdServer go!"cluster" s ↦□ v.cluster ∗
     structFieldRef raftNodeConfig go!"transport"
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
-    srvPeersOk v.cluster v.cid v.tr ∗
+    srvPeersOk ρ.raft.raft v.cluster v.cid v.tr ∗
     srvIndexInvs s E ∗
     srvMintInv ρ ∗ kvInvOff ρ.raft ρ.kv ∗ kvCertInvOff ρ.raft ρ.kv ∗
     ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧ v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)

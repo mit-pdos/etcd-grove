@@ -441,6 +441,17 @@ def indexOf (evs : List Ev) : IndexM := evs.foldl idxApply []
 properties are the trusted specs of `Marshal` and `Unmarshal`. -/
 opaque kvEncode : EtcdKv → GoString
 
+/-- **Trust boundary: the encoding of a key-value is injective** (2026-12-11, E's ruling on #92; ledger of that date;
+`notes/axiom-review/encode-injective.md`). `proto.Unmarshal` of protobuf-go v1.36.12 is a function of its bytes and
+decodes `kvEncode kv` back to `kv`'s six fields (`proto.Unmarshal.spec`, no premise), so two key-values with one
+encoding have the same fields; `EtcdKv` has exactly `mvccpb.KeyValue`'s six fields, its byte fields `GoString`s (nil and
+empty, which proto3 conflates, are one value here too). Not derivable from the trusted specs: they are Iris triples
+of an opaque function, with no determinism to compare two runs. Refutation attempted (survives):
+`examples/axiomcx/encinj` (`TestKvEncodeInjective`: 15625 messages over nil/empty/non-empty bytes and
+0, ±1, 2^62 and -2^63 int64s, no collision between distinct model values, `Unmarshal ∘ Marshal` the identity on them).
+Used by crash-dev B8 (`skel/MapsR.lean`): a backend's `Key` bucket determines its current state. -/
+axiom kvEncode_injective : Function.Injective kvEncode
+
 /-- The bytes of a revision as a key of the backend's `Key` bucket (`BucketKeyToBytes`): the
 main and the sub in big-endian, separated by `_`, and `t` appended for a tombstone. -/
 def revBytes (rev : Rev) (tomb : Bool) : GoString :=

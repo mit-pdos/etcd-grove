@@ -38,21 +38,31 @@ open Iris Iris.BI Iris.ProofMode Fs backend
 /-- **The member's data names, fixed for its life** (realization parameters; `server/config/config.go:300-352`): the
 WAL root's path `rw` (outside the region), the data directory `dd`, the snapshot
 directory's saved-indices map `γsd` (raft's snapshot map's authority, `snapDir_init`'s), and the request-id prefix's
-names (`gen`, `pfx`: `idPfxInv`, decision R1). -/
-structure DataNU where
+names (`gen`, `pfx`: `idPfxInv`, decision R1). (D10 Q1 P3, ledger 2026-12-11) And I-L's payload's configuration, for
+the born arms (`dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ r c.confOf`, skel `DataStoreKB`): K1's ConfState type,
+its value at a committed prefix and at a backend's data (B12), and the server's raft names (`dbCert`'s `γ`; ledger
+2026-12-11 "`dbCert`": `cl` until then, now `DataNU.cl`). -/
+structure DataNU [GooseExts] where
   rw : GoString
   dd : GoString
   γsd : GName
   gen : GName
   pfx : w64
+  Conf : Type
+  confAt : List LogEntry → Conf
+  confOf : backend.Data → Conf
+  γ : SrvRaft
+
+/-- The raft cluster of a member's data names: its server raft names' (`γ.cl`). -/
+abbrev DataNU.cl [GooseExts] (c : DataNU) : Cluster := c.γ.cl
 
 /-- `dataIdleFresh`'s names at the file system's roots `R` (the machine's, `ServerStart`'s: existential in `RestDU`,
 the generation's in the store, `DataGU.R`): the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/
-def DataNU.toN (c : DataNU) (R : Roots) : Robust.DataN := ⟨R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
+def DataNU.toN [GooseExts] (c : DataNU) (R : Roots) : Robust.DataN := ⟨R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
 
-theorem DataNU.toN_R (c : DataNU) (R : Roots) : (c.toN R).R = R := rfl
-theorem DataNU.toN_dd (c : DataNU) (R : Roots) : (c.toN R).dd = c.dd := rfl
-theorem DataNU.toN_γd (c : DataNU) (R : Roots) : (c.toN R).γd = c.γsd := rfl
+theorem DataNU.toN_R [GooseExts] (c : DataNU) (R : Roots) : (c.toN R).R = R := rfl
+theorem DataNU.toN_dd [GooseExts] (c : DataNU) (R : Roots) : (c.toN R).dd = c.dd := rfl
+theorem DataNU.toN_γd [GooseExts] (c : DataNU) (R : Roots) : (c.toN R).γd = c.γsd := rfl
 
 /-- (D3-18, the data lead's decision 2026-12-11; every-crash form, OPEN2-1, coordinator's OK 2026-12-11) **A first
 start's data and member directories name only the probe and the child, at every crash of their claims' histories**
