@@ -38718,6 +38718,13 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `srvReqBuiltM`; the corollary specs pass it (`specCase` through `MemberDir.kvMember` and `kvMember_intro`); (3) the
     callers: single-server from the allocation's pin (`srvKvTie_of_pin`), dist from `clusterFacts_kvTie` with
     `memberBoot_of_sliceK`'s `kvCongr`, restarts through `srvKvTie_congr`.
+- **Session 11 (2026-12-12): the tie threaded (WIP, red: the auth-on allocations).** As planned, but the NewServer pres
+  take `"#Hktie" ∷ srvKvTie ρ.rd.raft.raft ρ.rd.kv` (the read names, not `γ`: framed as is), and the member boots
+  (`memberBoot`, `memberBootOn`, `memberBootNM`, `memberRestartFacts`, `memberRestartBoot`) carry it after `kvInv`;
+  `memberBoot_ofK`/`memberBootNM_ofK` take the cluster's pin (`srvKvPin γ γk -∗`) and make the tie by `srvKvTie_congr`;
+  the restart allocation moves it along `restartNames`. No text approved or trusted changes beyond `isServerReqM`'s.
+  Left: `srvClusterBootOn_alloc` allocates no pin (default `kvp := 0`), so the auth-on producers (`memberBootOn_of*`,
+  `auth/MainAlloc`) cannot give the tie yet (handoff "Session 11").
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
