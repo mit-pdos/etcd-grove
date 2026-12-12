@@ -44344,3 +44344,28 @@ said otherwise. Polarity per row at the end.
   clause asks its client one more input (the share's identity update, which `rnDurK_read_au` builds). No axiom,
   `sorry` or trusted text moves.
 - **Decision:** lead 17's record (rules of 2026-12-12); reported to the coordinator.
+
+## 2026-12-12 — the body's reads row from a mark: `walReadsCommitted cl sd k Hs` with `k = νk.rk` (new `WalNamesK.rk`), in `rnRestartWal`, `walSlotFacts`, `walAppendOkK`/`walHistAccK` (raftcrash lead 17; I-W; coordinator's option (b), #92 2026-12-12)
+
+- **Defect:** step 2 phase 1 (item 8) put `walReadsCommitted cl sd 0 Hs` (every prefix's read committed) in the body and in
+  the restart handover `rnRestartWal`. The solo restart (`NewServer.wp_proofRG`, `NewServerR.lean`: `wal.restartOk` from
+  the stop image's files) has no such fact: the stop image carries a committed log reaching the records' base only, and
+  the files' facts (`walCommitLe/Mono`, `walNoDangling`) say nothing of truncations below a prefix's commit. So
+  `NodeStartSpecR`'s `Hwrec` cannot be produced there; NewServerR (linked by etcdstart, authwork, txnwork, partition, the
+  dist client) does not build.
+- **Check (coordinator's condition):** the restart's own read is committed: `ReadCmt.of_holds` (InvWalCrash.lean) gives
+  `ReadCmt σ (strip ((fp ++ S.ents).take S.commit))` from `StorageHoldsHF S σ` and `raftState_logViewE`'s facts, and
+  NewServerR holds `raftState γ.cl id S` and the cluster (`raftState_logViewE` gives the committed log). Not from the stop
+  image's `∃ l'` (it exposes `σ.b ≤ |l'|` and term agreement only), but from raft's state the restart holds; so
+  `walReadsCommitted cl sd |Hs| Hs` holds (its only read is the whole history's), with `walSnapDur (fun _ => True) σ`
+  (`walRead_snapSrc`). Fallback (a) is not needed.
+- **Change:** `WalNamesK` gains `rk : Nat`, the reads' mark; the body's row is `walReadsCommitted γn.cl νk.sd νk.rk Hs`;
+  `walSlotFacts`, `walAppendOkK` (the owner's inner COMM) and `walHistAccK` read from the mark (a parameter `k`);
+  `rnRestartWal … k` and `rnRestartAllocK.law` take `k` (post `νk.rk = k`). Allocations: fresh and `rnDurK_allocH` at
+  `rk = 0`; the dist restart at `k = 0` (`walReadsCommitted_of_WOk`); the solo restart at `k = |Hs|`.
+- **Consumers that need `k = 0`:** the dist crash's slot facts (`WalKeepK`, `walSlotFacts_of` in `rnDurK_crashW`) and the
+  restart store's append (step 4): each holds a durability allocated at `rk = 0` (fresh: `rnDurK_alloc_fresh(E)`;
+  handed: `rnDurK_allocH`; dist restart: `NewServerRestartCore`, `k := 0`), and states `νk.rk = 0` where it uses it.
+- **Polarity:** untrusted, premise side of theorem A: `rnRestartWal` and the body claim less (reads from the mark on),
+  the allocations' posts say which mark. No axiom, `sorry` or trusted text moves.
+- **Decision:** coordinator, option (b) (#92, 2026-12-12; fallback (a) if the check failed: it did not).
