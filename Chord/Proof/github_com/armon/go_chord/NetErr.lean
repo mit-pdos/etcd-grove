@@ -40,8 +40,7 @@ theorem newVar_errOk (X msg : GoString) :
   iexists x
   iframe Hx
   unfold errOk
-  simp only [fmt.argOk, interface.mkOk]
-  iright; ileft
+  simp only [interface.mkOk]
   isplitl
   · rw [fmt.stringMethodSpec_unfold]
     imodintro
@@ -95,8 +94,7 @@ theorem opErr_errOk (op : GoString) (src addr e err : GoInterface) :
   isplitr
   · ipureintro; intro h; cases h
   unfold errOk
-  simp only [fmt.argOk, interface.mkOk]
-  iright; ileft
+  simp only [interface.mkOk]
   isplitl
   · rw [fmt.stringMethodSpec_unfold]
     imodintro
@@ -163,8 +161,6 @@ theorem errorfErr_errOk (format : GoString) (xs : List GoInterface) (s : GoStrin
   unfold fmt.errorfErr
   iintro ⟨%Hp, #HE, -⟩
   unfold errOk
-  simp only [fmt.argOk]
-  iright; ileft
   isplitl
   · rw [fmt.stringMethodSpec_unfold]
     imodintro

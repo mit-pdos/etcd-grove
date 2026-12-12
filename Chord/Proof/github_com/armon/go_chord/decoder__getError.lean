@@ -63,7 +63,7 @@ theorem decoder.getError.wp_proof (wp_NewOk : errors.NewOk.spec (GF := GF) (hG :
     iunfold errIs
     isplitr
     · ipureintro; intro h; cases h
-    iunfold errOk; iexact Herr
+    iapply errOk_of_newOk $$ Herr
 
 
 end proof

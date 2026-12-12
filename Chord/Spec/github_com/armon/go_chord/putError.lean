@@ -1,10 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`putError`'s spec: the error encoded (`encErr`: nil, or `Error()`'s message, `errMsg`).
+`putError`'s spec: the error encoded (`encErr`: nil, or `Error()`'s message, `errOk`).
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.ErrMsg
+public import Chord.Proof.github_com.armon.go_chord.Defs
 
 @[expose] public section
 
@@ -30,7 +30,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev putError.spec : Prop :=
   ∀ (b : GoSlice) (bs : List w8) (err : GoInterface), (bs.length : Int) + 16 ≤ 2 ^ 62 →
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) ∗ errMsg err }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) ∗ errOk err }}
     (App (App (Val (@! github_com.armon.go_chord.putError)) (Val #b)) (Val #err))
   {{ (b' : GoSlice), RET #b'; ∃ e : Option GoString, b' ↦* (bs ++ encErr e) ∗
       ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜err = interface.nil → e = none⌝ }}

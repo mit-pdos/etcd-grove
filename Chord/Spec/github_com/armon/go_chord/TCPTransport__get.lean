@@ -5,7 +5,7 @@ token), the object registered under `vn`'s string, if any: a vnode core.
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.ErrMsg
+public import Chord.Proof.github_com.armon.go_chord.Defs
 
 @[expose] public section
 

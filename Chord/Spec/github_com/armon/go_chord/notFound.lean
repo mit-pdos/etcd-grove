@@ -1,10 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`notFound`'s spec: a non-nil `fmt.Errorf` error (with a message: `errMsg`).
+`notFound`'s spec: a non-nil `fmt.Errorf` error (with a message: `errOk`).
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.ErrMsg
+public import Chord.Proof.github_com.armon.go_chord.Defs
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ abbrev notFound.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (vn : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg ∗ optVnodePtr ok vn }}
     (App (Val (@! github_com.armon.go_chord.notFound)) (Val #vn))
-  {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ errMsg err }}
+  {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ errOk err }}
 
 end spec
 

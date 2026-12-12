@@ -7,7 +7,7 @@
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.ErrMsg
+public import Chord.Proof.github_com.armon.go_chord.Defs
 
 @[expose] public section
 
