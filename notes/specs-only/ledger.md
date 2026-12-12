@@ -44399,3 +44399,11 @@ Give WOw and WOc for the restart store. W63 handles read-only access and the spl
 independently of the snapshot suffix and closed families. The handle is specialized
 at the member's real cluster and configuration. The enclosing walk will need to
 instantiate CatchUpLaws at these names, not universally for every other cluster.
+## 2026-12-12 — W54, ValidSnapshotEntries at the restart store (#92 7660311706)
+
+I-W and I-S. Combine the existing WAL read contract over the actual restart
+store with its pinned history and data certificates. Recover the exact record
+slice and certificate for the newest valid base from the closed store. Preserve
+the raw torn suffix evidence when it changes the selected index. In particular
+a surviving read's nonempty state says nothing about a suffix lost at a crash.
+No change to existing contracts, restart ownership, or trusted statements.
