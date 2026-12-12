@@ -991,9 +991,12 @@ theorem mergedCreate_window
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (st : ApplyState)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (b : GoInterface) (st : ApplyState)
     (ai a t : w64) (A : List EntryModel) (x : apply.ApplyKV) (γw : GName) (γp : WTNames)
     (ua kv : GoInterface)
+    -- (k0, ledger 2026-12-12) the apply thread's rest buckets the model's (`restModelAt_bk_inv`)
+    (hbkAt : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk =
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).bk)
     (hok : loopOk γ st ai)
     (hTP : srvTermPos_of_cluster.law (GF := GF)) (tk : w64)
     -- (#7-on, `lean`'s) the buckets lent to the window (the auth buckets, with auth on)
@@ -1003,7 +1006,7 @@ theorem mergedCreate_window
       isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
-      srvRestM E γr A ∗ bkLendW E SA QA RA ∗
+      srvRestM E γr k0 A ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
         (Qd : backend.Data → IProp GF),
@@ -1012,7 +1015,7 @@ theorem mergedCreate_window
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw γA lw x ua ∗ srvRestM E γr A ∗
+        srvApplyKVCore s E γw γA lw x ua ∗ srvRestM E γr k0 A ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
@@ -1020,7 +1023,7 @@ theorem mergedCreate_window
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ rfl hok hTP tk SA QA RA hSA
+      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA
 
 /-- When the backend is at or below the apply cursor, the sender retains the
 caller's configuration, index and term. -/

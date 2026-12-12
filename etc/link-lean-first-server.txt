@@ -232,6 +232,7 @@ pbutil_MustUnmarshalMessage: proto_UnmarshalConfChange proto_UnmarshalIRR
 # (#37 IRR step 2a-ii, 2026-12-05) the `InternalRaftRequest` case, over the instance's linked decoder
 proto_UnmarshalIRR: proto_modelOfTyped =InternalRaftRequest.wp_PbModelUnmarshalDec
 proto_modelOfTyped: @
+# (2026-12-12, ledger 4d3ef33b1ec) `applyConfChange` also calls `AddPeer` of a new peer (the boot batch's replay at a restart inside it)
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).
@@ -248,7 +249,7 @@ snapshotmeta_ReadMembers: readTx__UnsafeForEach snapshotmeta_MustParseMemberID j
 schema_UnsafeReadMembers: snapshotmeta_ReadMembers schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_membershipBackend__readMembersFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeForEach schema_UnsafeReadMembers schema_mustParseMemberIDFromBytes schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_membershipBackend__MustReadMembersFromBackend: schema_membershipBackend__readMembersFromBackend
-EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
+EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer rafthttp_Transport__AddPeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
 # The apply thread's small callees, with bodies (proved): the server's leader test and
 # logger (server.go), the notifier (pkg/notify), the election timeout (server/config), the
 # alarm store's Get (api/v3alarm).
@@ -1317,7 +1318,7 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend e
 # the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over
 # `openWALFromSnapshot.spec`, not linked here: its WAL callees are linked in the WAL Link only), `bootstrapWalDirWriteable`
-# (likewise), `ConfState.String` (PROPOSED, as for `recoverSnapshot`), and the decided laws
+# (likewise), `ConfState.String` (an axiom since 2026-12-11, as for `recoverSnapshot`), and the decided laws
 # (notes/bootstrap-restart-s5.md, Packet (S5)): `bootClusterRowsR` (the restart's rows of the static cluster),
 # `bootClusterImageR` (G12, option (a): the restart's image tie), and the WAL probes and `TouchDirAll` on existing
 # directories at the file extension's instances (proved in the WAL Link, whose results take the extension's
@@ -1332,11 +1333,13 @@ etcdserver_bootstrapWALFromSnapshot+Torn: etcdserver_openWALFromSnapshot
 # probe of a WAL's directory, the WAL unlocked, the WAL invariant lending the probe's steps: `Proof/.../storage/wal/
 # TouchLend.lean`, hNS H7 N2-os item 5 rev. 9), the WAL Link's result at every instance, an `=` term
 etcdserver_bootstrapWalDirWriteable: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
-etcdserver_bootClusterRowsR: ?
+# (link-holes, 2026-12-12; ledger "rowsR: …") proved over `memIdsOk`, which its callers have of the rest model's members
+etcdserver_bootClusterRowsR:
 # (F12, 2026-12-10, coordinator-E #84 7579604207) `bootClusterImageR` retired: it was false as stated (ledger
 # "`bootClusterImageR.spec` ties no log to the boot log"); the restart branch derives the image tie itself
 # (`image_clusterImageOk`) from the crash/restart contracts' premise (the rest model's own image, `restart_clusterImageOk`)
-ConfState__String: ?
+# (M1 csStr, 2026-12-11, coordinator-E #92) the trust boundary: an axiom (`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`)
+ConfState__String:
 SnapshotMetadata__GetTerm+CC:
 etcdserver_bootstrap+RestartBranch: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll etcdserver_bootstrapSnapshot =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr =_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved~walSrvMr~walSrvU~walSrvU_ok~walSrvU_snapCoh~wal_decEnvSupply etcdserver_bootstrapBackend etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =wal.Reopen.specSrv.law_holds etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,

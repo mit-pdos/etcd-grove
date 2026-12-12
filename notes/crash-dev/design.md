@@ -184,6 +184,25 @@ Premises, not axioms, that change or are recorded:
 
 **The I-L statement change in `InvBackend`/`InvApply` (4d's work) moves the fingerprints of every axiom that names `isBackend`:** at least `bootstrap.wp_proof_dist`, `Serve_dist.wp_proof` and `NewBackendQuota`. List them with `etc/tcb-report.py --check` before the change.
 
+**The cluster lock's URL map in `bootstrap`'s posts (k0, 2026-12-12; ledger entries b2a910d0157 and the rulings after it).**
+`bootOkK`/`bootOkRK`'s `HclBe` is `clusterBeOnU bc.cl' d.be (memUrls (memBoot γ.boot))`: the lock's ghost URL map
+pinned to the boot members'. This moves `bootstrap.wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist` (first start:
+the members `NewClusterFromURLsMap` builds, exactly) and `wp_proofRestart` (restart: true only under the static-cluster
+premise `InvRestart.lean:1133`, every member of the image's committed log with its boot peer URLs). E ruled (C): the
+restart stays pinned while `:1133` holds; the three first-start rows go to Frans.
+
+When `:1133` is relaxed (a cluster whose members' URLs change after boot: `MemberAdd`, `MemberUpdate`), the pin becomes
+false at a restart, and the form to use is (A):
+- `bootOkRK`'s `HclBe` := `∃ U, clusterBeOnU bc.cl' d.be U ∗ ⌜membership.memUrlsOk U memR⌝`, with `memR` the post's
+  recovered members (`Hmem`'s `restModelAt … L`): the lock's map covers the members it holds. True in Go without `:1133`:
+  `Finalize` (proved) takes any `Ur` with `memUrlsOk Ur mem'`, e.g. `memUrls mem'`.
+- `srvEnvOk`'s `E.RO` (in theorem A's type: `Start.law`'s precondition) := `∃ U, H = srvObjsOn al st lp cl be U ∧`
+  `U` agrees with the members the server may later hold, in place of the pin; for the snapshot path,
+  `applySnapshot.specSnapM`'s `hurl : memUrlsOk U memI` at that `U`, and every `memUrls (memBoot …)` site of the
+  snapshot walk (about 178, in 28 files) at that `U`. Plain `∃ U` (no agreement) is not enough: nothing outside the lock
+  ties the ghost `U` to any members, and Perennial has no agreement of two `isMutex` at one address, so a consumer
+  cannot recover a pin from the image's premises.
+
 ## 6. Reuse, corrected, and size
 
 Overlay-name counts are by my grep, which differs from CHECK's (`KBc0|KBrekey|Rk0|KBexcl|KBown|KBnone|γco|γuk|SrvKeep|SrvLent|kbRun|walLentAt|walPendLent|Lent`); the direction agrees.
@@ -236,6 +255,11 @@ Plus `btfCreUpd`, and the file-level lemmas of `DataSnapLend` (1907 lines, with 
   - M3 (install, release, theorem A): 6-10k.
 
 ## 7. Milestone 1: exact scope and the first three tasks
+
+> **Retired 2026-12-12** (`m1-retired.md`): milestone 1's statement `etcd_bootonly_robust_m1` was vacuous (its
+> hypothesis `M1Left.cert`, `bootCert.law` at the m1 realization, is refutable at `γd = 0`), and the user stopped
+> special-case boot-only theorems. Its linking modules are gone; the m1 realization stays for theorem A. This section
+> is kept as the record of the milestone's scope.
 
 **Statement.** `etcd_bootonly_robust.spec` (`Spec/.../dist/bootonly/TopLevelRobustness.lean`), with no hypotheses. It is proved over a new realization `I_dev` of `MemberDiskI.Laws`, replacing `etcdBootOnly_viaSlot`/`I_slot_laws`. `#print axioms` must show only the trust-boundary axioms of the collection; in particular **not `bootstrap.wp_proof_dist`**, since M1 proves `bootstrap`'s fresh path.
 
@@ -306,6 +330,8 @@ This can start at once, in parallel with Tasks 1 and 2.
 - Task 4: `NewServer`'s remaining constructors over the data store, and `newRaftNode`/`StartNode` taking `raftState init` from `memberInvU`.
 - Task 5: link the result into `etcd_bootonly_robust`, renaming `BootOnlyRobust.lean` to `TopLevelRobustness.lean` once it has no hypotheses.
 
+**Plan of record after M1.** 2026-12-12, user's direction (E #92 7653011774): no intermediate closed theorem after M1. M1 (`etcd_bootonly_robust_m1`) stays as it is. Work that serves only the boot-only theorem stops. An M1Left field is worked only if theorem A needs it. The per-change `#print axioms etcd_bootonly_robust_m1` check stays. If M1 needs real work to keep building, raise it on #92 (the user decides between a minimal fix and retiring it). M3 = the snapshot install and release plus theorem A.
+
 ## 8. Open checks
 
 - Reconcile the checkpoint issue/nonissue pair, and get Frans/E to choose between the one-checkpoint premise and the weaker lease row.
@@ -326,3 +352,4 @@ This can start at once, in parallel with Tasks 1 and 2.
   (`recRelSkel_pins`). Go fact: `ReadAll` returns them and the restart hands them to raft (`bootstrap.go:918-927`,
   `raft.go:2069-2076`); a vote must survive a crash. Data side: what the restart reads back from the backend listed
   (§2), the gaps on the ledger. Coordinator's ruling 2, ledger "the skeleton's `diskI`/`RecRel` (K2, B11)".
+- 2026-12-12: §7 plan of record after M1 (user's direction, E #92 7653011774): no intermediate closed theorem after M1; M1 kept as is, its `#print axioms` check kept per change; M3 = the snapshot install and release plus theorem A.

@@ -110,7 +110,7 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s)
     (hfix : srvLpFix s ρ.kv (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
-      d'.be γL)) :
+      d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
@@ -124,7 +124,7 @@ theorem snap_backendOptsOk {γL : GName}
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, for `leLend`'s TTL conjunct
       lease.lessorTtlPin (mvcc.api.mvccLeases E.γ) (srvWlt ρ.kv) ⊢
-    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL) Ch
+    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts

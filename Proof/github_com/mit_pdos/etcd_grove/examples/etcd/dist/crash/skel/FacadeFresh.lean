@@ -73,8 +73,8 @@ theorem diskFresh_of_armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF)
     {C : List K.P.Ent} {w : WalAbs} {d : DA} (hU : K.armU C w d) :
     Skel.Model.NodeInv K.P ⟨C, K.αw w, K.αd d, none⟩ ∧ (K.αd d).ren = none ∧
       ∃ m, Skel.Model.recover K.P (K.αw w) (K.αd d) = some m ∧ RecRel .fresh m := by
-  obtain ⟨hw, hF, hs, hren⟩ := hU
-  obtain ⟨hinv, hrec⟩ := Skel.Model.armU_nodeInv hw hF hs hren
+  obtain ⟨hw, hF, hs, hren, hwd⟩ := hU
+  obtain ⟨hinv, hrec⟩ := Skel.Model.armU_nodeInv hw hF hs hren hwd
   exact ⟨hinv, hren, .fresh, hrec, (hrel _).2 rfl⟩
 
 /-- **Arm `U`'s pure part from a fresh disk's** (I-F; `nodeInv_fresh_armU`, and `RecRel` at `.fresh`). -/
@@ -87,7 +87,7 @@ theorem armU_of_diskFresh [GooseExts] {GF : BundledGFunctors} (K : SkelK GF)
   have hm' : m = .fresh := (hrel m).1 hr
   subst hm'
   obtain ⟨hw, hF, hs⟩ := nodeInv_fresh_armU hinv hm
-  exact ⟨hw, hF, hs, hren⟩
+  exact ⟨hw, hF, hs, hren, hinv.wdok⟩
 
 /-! ## The member invariant's allocation and crash -/
 
@@ -592,7 +592,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
+      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeDF L γd γf bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,

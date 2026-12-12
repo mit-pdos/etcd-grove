@@ -29,6 +29,7 @@ the ghost log `ghostOf rp G` (`RestReplay.lean`) while Go's rows walk `G`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterImageRest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvGoAttach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApRes
@@ -76,22 +77,22 @@ def srvRestRp (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r 
 /-- **The image after Go's log `G` inside the window** (R2d' A4): the rest model of the
 backend's log `A₀` (`cluster.Recover`'s members, `bootstrap.go:255-273` at the pin `673da07c8`),
 the entries Go replayed since its start index (`G.drop rp.b`) replayed v2-only on it. -/
-def restReplay (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) : apply.RestM :=
+def restReplay (γr : ReadNames) (k0 : Nat) (rp : RestartPt) (G : List EntryModel) : apply.RestM :=
   (G.drop rp.b).foldl (fun r m => restEntryV2 m r)
-    (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀))
+    (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀))
 
 /-- **The apply thread's rest buckets after Go's log `G`** (R2d' A4): inside the window
 (`|G| < |A₀|`), the replay arm at the backend's log; past it, `srvRest` at Go's log (the ghost log,
 `ghostOf_past`). -/
-def srvRestR (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) :
+def srvRestR (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (rp : RestartPt) (G : List EntryModel) :
     IProp GF :=
-  if G.length < rp.A₀.length then srvRestRp E γr rp.A₀ (restReplay γr rp G) else srvRest E γr G
+  if G.length < rp.A₀.length then srvRestRp E γr rp.A₀ (restReplay γr k0 rp G) else srvRest E γr k0 G
 
 /-- `srvRestR` in the auth mode `on` (auth-lease S3a, Draft rev 5 §4, the `srvRestM` form): the replay
 arm at `srvRestRpM`, past the window `srvRestM`. -/
-def srvRestRM (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) :
+def srvRestRM (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (rp : RestartPt) (G : List EntryModel) :
     IProp GF :=
-  if G.length < rp.A₀.length then srvRestRpM E γr rp.A₀ (restReplay γr rp G) else srvRestM E γr G
+  if G.length < rp.A₀.length then srvRestRpM E γr rp.A₀ (restReplay γr k0 rp G) else srvRestM E γr k0 G
 
 /-- **The batch over Go's log** (R2d' A5; `kvBatch`'s window form): Go's log through the batch
 and the backend's log committed, Go's start index at most `|G|` and Go's index `ai` at `G`; the
@@ -121,8 +122,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The replay changes only the members: its buckets are the backend log's model's. -/
-theorem restReplay_bk (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) :
-    (restReplay γr rp G).bk = (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).bk := by
+theorem restReplay_bk (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel) :
+    (restReplay γr k0 rp G).bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).bk := by
   unfold restReplay
   rw [fold_restEntryV2]
 
@@ -140,43 +141,43 @@ theorem restLeasesWith_bk_congr (f : w64 → w64) (ids : List w64) (r r' : apply
 
 
 /-- **A first start's** rest buckets are lean's. -/
-theorem srvRestR_first (E : apply.AEnv GF) (γr : ReadNames) (G : List EntryModel) :
-    srvRestR E γr RestartPt.first G = srvRest E γr G := by
+theorem srvRestR_first (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (G : List EntryModel) :
+    srvRestR E γr k0 RestartPt.first G = srvRest E γr k0 G := by
   unfold srvRestR; simp [RestartPt.first]
 
 /-- Past the window, `srvRest` at Go's log. -/
-theorem srvRestR_past (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel)
-    (h : rp.A₀.length ≤ G.length) : srvRestR E γr rp G = srvRest E γr G := by
+theorem srvRestR_past (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel)
+    (h : rp.A₀.length ≤ G.length) : srvRestR E γr k0 rp G = srvRest E γr k0 G := by
   unfold srvRestR; rw [if_neg (by omega)]
 
 /-- Inside the window, the replay arm. -/
-theorem srvRestR_in (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel)
+theorem srvRestR_in (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel)
     (h : G.length < rp.A₀.length) :
-    srvRestR E γr rp G = srvRestRp E γr rp.A₀ (restReplay γr rp G) := by
+    srvRestR E γr k0 rp G = srvRestRp E γr rp.A₀ (restReplay γr k0 rp G) := by
   unfold srvRestR; rw [if_pos h]
 
-theorem srvRestRM_first (E : apply.AEnv GF) (γr : ReadNames) (G : List EntryModel) :
-    srvRestRM (GF := GF) E γr RestartPt.first G = srvRestM E γr G := by
+theorem srvRestRM_first (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (G : List EntryModel) :
+    srvRestRM (GF := GF) E γr k0 RestartPt.first G = srvRestM E γr k0 G := by
   unfold srvRestRM; simp [RestartPt.first]
 
-theorem srvRestRM_past (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
-    (G : List EntryModel) (h : rp.A₀.length ≤ G.length) : srvRestRM (GF := GF) E γr rp G = srvRestM E γr G := by
+theorem srvRestRM_past (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (rp : RestartPt)
+    (G : List EntryModel) (h : rp.A₀.length ≤ G.length) : srvRestRM (GF := GF) E γr k0 rp G = srvRestM E γr k0 G := by
   unfold srvRestRM; rw [if_neg (by omega)]
 
-theorem srvRestRM_in (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel)
+theorem srvRestRM_in (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel)
     (h : G.length < rp.A₀.length) :
-    srvRestRM (GF := GF) E γr rp G = srvRestRpM E γr rp.A₀ (restReplay γr rp G) := by
+    srvRestRM (GF := GF) E γr k0 rp G = srvRestRpM E γr rp.A₀ (restReplay γr k0 rp G) := by
   unfold srvRestRM; rw [if_pos h]
 
 /-- The replay arm at the model's image is `srvRest`. -/
-theorem srvRestRp_model (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRestRp E γr A (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) = srvRest E γr A := by
+theorem srvRestRp_model (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvRestRp E γr A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)) = srvRest E γr k0 A := by
   unfold srvRestRp srvRest srvRestRpB srvRestB; rfl
 
 /-- The replay arm at the model's image is `srvRestM`. -/
-theorem srvRestRpM_model (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRestRpM (GF := GF) E γr A (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) =
-      srvRestM E γr A := by
+theorem srvRestRpM_model (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvRestRpM (GF := GF) E γr A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)) =
+      srvRestM E γr k0 A := by
   rfl
 
 open Iris.ProofMode in
@@ -226,9 +227,9 @@ theorem srvRestRpB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
     ipureintro; exact Hf
 
 /-- One more replayed entry (Go's log one longer, past the start index). -/
-theorem restReplay_snoc (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (m : EntryModel)
+theorem restReplay_snoc (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel) (m : EntryModel)
     (hb : rp.b ≤ G.length) :
-    restReplay γr rp (G ++ [m]) = restEntryV2 m (restReplay γr rp G) := by
+    restReplay γr k0 rp (G ++ [m]) = restEntryV2 m (restReplay γr k0 rp G) := by
   unfold restReplay
   rw [List.drop_append_of_le_length hb, List.foldl_append]
   rfl
@@ -241,9 +242,9 @@ theorem restEntryV2_conf (m : EntryModel) (r : apply.RestM) (h : m.typ ≠ W32 0
   split <;> rfl
 
 /-- The replay keeps the members' ids. -/
-theorem restReplay_memKeys (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (k : w64) :
-    ((restReplay γr rp G).mem !! k).isSome =
-      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem !! k).isSome := by
+theorem restReplay_memKeys (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel) (k : w64) :
+    ((restReplay γr k0 rp G).mem !! k).isSome =
+      ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).mem !! k).isSome := by
   unfold restReplay
   rw [fold_restEntryV2]
   show ((foldMem _ _).lookup k).isSome = (GMap.lookup _ k).isSome
@@ -266,16 +267,16 @@ theorem gK_id_peer (S : List EntryModel) (k : w64) (mm : apply.MemberM) :
 
 /-- (2026-12-11) **The replayed members are the directory's iff the ghost log's are** (`membersDirOk`: the replay
 writes attributes only, which keep ids and peer URLs). -/
-theorem membersDirOk_restReplay (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (ps : List w64)
+theorem membersDirOk_restReplay (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel) (ps : List w64)
     (dir : w64 → List GoString) :
-    membersDirOk (restReplay γr rp G).mem ps dir ↔
-      membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem ps dir := by
-  have he : (restReplay γr rp G).mem =
-      foldMem (G.drop rp.b) (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem := by
+    membersDirOk (restReplay γr k0 rp G).mem ps dir ↔
+      membersDirOk (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).mem ps dir := by
+  have he : (restReplay γr k0 rp G).mem =
+      foldMem (G.drop rp.b) (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).mem := by
     unfold restReplay; rw [fold_restEntryV2]
   rw [he]
   have hl := fun k => foldMem_lookup (G.drop rp.b)
-    (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem k
+    (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).mem k
   constructor
   · intro h
     refine membersDirOk_congr _ _ ps dir h (fun k => ?_) (fun k mm' hk => ?_)
@@ -294,7 +295,7 @@ theorem membersDirOk_restReplay (γr : ReadNames) (rp : RestartPt) (G : List Ent
       rw [hl k]; cases (GMap.lookup _ k) <;> rfl
     · have hk' : (foldMem (G.drop rp.b) _).lookup k = some mm' := hk
       rw [hl k] at hk'
-      cases h0 : GMap.lookup (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem k with
+      cases h0 : GMap.lookup (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).mem k with
       | none => rw [h0] at hk'; cases hk'
       | some mm0 =>
         rw [h0] at hk'
@@ -305,14 +306,224 @@ theorem membersDirOk_restReplay (γr : ReadNames) (rp : RestartPt) (G : List Ent
 
 /-- (B6′, 2026-12-04) The replay keeps the members' peer URLs (attribute writes only,
 `foldMem_peerURLs`). -/
-theorem restReplay_memPeers (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (k : w64) :
-    ((restReplay γr rp G).mem !! k).map apply.MemberM.peerURLs =
-      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem !! k).map
+theorem restReplay_memPeers (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (G : List EntryModel) (k : w64) :
+    ((restReplay γr k0 rp G).mem !! k).map apply.MemberM.peerURLs =
+      ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)).mem !! k).map
         apply.MemberM.peerURLs := by
   unfold restReplay
   rw [fold_restEntryV2]
   show ((foldMem _ _).lookup k).map _ = (GMap.lookup _ k).map _
   exact foldMem_peerURLs _ _ k
+
+/-- (k0, ledger 2026-12-12) **A committed log's rest buckets do not depend on the start index**: inside the boot log
+every entry is a conf change (`restModelAt_bk_conf`), past it the boot log's entries put back every boot member
+(`restModelAt_catch`), so the buckets of `restModelAt … k0` are `restModel`'s. What the merged snapshot's image
+(`mergedImgM`, the model's buckets) takes of the apply thread's rest state. -/
+theorem restModelAt_bk_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft L ⊢
+      ⌜(restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ L)).bk =
+        (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ L)).bk⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, %Hai, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) L $$ [Hb HA]
+  · iframe Hb HA
+  ipureintro
+  have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
+  have hc00 : γr.kv.c0 = W64 0 := by word
+  rw [Hpre, List.nil_append, hc00]
+  rcases Hp with ⟨R, hR⟩ | hpb
+  · rw [← hR]
+    obtain ⟨-, hnd, hbo, -⟩ := Hok
+    rw [restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)]
+  · obtain ⟨-, -, hbo, -⟩ := Hok
+    apply restModelAt_bk_conf
+    intro m hm
+    have hm' : m ∈ γr.raft.raft.boot.map EntryModel.ofM := hpb.subset hm
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hm'
+    obtain ⟨k, hk⟩ := List.getElem?_of_mem he
+    have hty1 := (hbo.2.2 k e hk).2.2.1
+    simp only [EntryModel.ofM, hty1]; decide
+
+/-- (k0, ledger 2026-12-12) **A committed log at least as long as the boot log has the model's rest state whatever the
+start index** (`restModelAt_catch`): what the received snapshot's recovered members take (`applySnapshot`'s `hcatch`). -/
+theorem restModelAt_catch_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) (hbl : γr.raft.raft.boot.length ≤ L.length) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft L ⊢
+      ⌜restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ L) =
+        restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ L)⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, %Hai, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) L $$ [Hb HA]
+  · iframe Hb HA
+  ipureintro
+  have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
+  have hc00 : γr.kv.c0 = W64 0 := by word
+  rw [Hpre, List.nil_append, hc00]
+  obtain ⟨-, hnd, hbo, -⟩ := Hok
+  have hR : ∃ R, γr.raft.raft.boot.map EntryModel.ofM ++ R = L := by
+    rcases Hp with hR | hpb
+    · exact hR
+    · refine ⟨[], ?_⟩
+      rw [List.append_nil]
+      have h1 := hpb.length_le
+      rw [List.length_map] at h1
+      exact (hpb.eq_of_length (by rw [List.length_map]; omega)).symm
+  obtain ⟨R, hR⟩ := hR
+  rw [← hR]
+  exact restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)
+
+/-- (2026-12-12, restartwalk; ledger `ae1048086e`) **A normal entry comes after the boot log**: every boot entry is a
+conf change (`srvBootLogOk`: `Type' = 1`), so a committed log `A ++ [m]` with `m` normal holds the whole boot log in
+`A` (`srvBootPast`, at any `k0`). -/
+theorem srvBootPast_normal_inv (γ : ServerRaftNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ = W32 0) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ (A ++ [m]) ⊢ ⌜srvBootPast γ k0 A⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, -, -, -, %Hpre, #Hb, %Hok⟩
+  ihave %Hp := srvRLogLb_prefix γ (γ.raft.boot.map EntryModel.ofM) (A ++ [m]) $$ [Hb HA]
+  · iframe Hb HA
+  ipureintro
+  obtain ⟨-, -, hbo, -⟩ := Hok
+  unfold srvBootPast
+  rw [Hpre, List.nil_append]
+  refine Nat.le_trans ?_ (Nat.le_max_right _ _)
+  apply Classical.byContradiction
+  intro hlt
+  have hlt' : A.length < γ.raft.boot.length := by omega
+  -- the boot log's entry at `|A|` is `m`
+  have hm : (γ.raft.boot.map EntryModel.ofM)[A.length]? = some m := by
+    have hlm : A.length < (γ.raft.boot.map EntryModel.ofM).length := by rw [List.length_map]; exact hlt'
+    rcases Hp with ⟨R, hR⟩ | ⟨R, hR⟩
+    · have e : (γ.raft.boot.map EntryModel.ofM)[A.length]? =
+          (γ.raft.boot.map EntryModel.ofM ++ R)[A.length]? := (List.getElem?_append_left hlm).symm
+      rw [e, hR, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
+      simp
+    · rw [← hR, List.append_assoc, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
+      simp
+  rw [List.getElem?_map] at hm
+  cases hk : γ.raft.boot[A.length]? with
+  | none => rw [hk] at hm; cases hm
+  | some e =>
+    rw [hk] at hm
+    simp only [Option.map_some, Option.some.injEq] at hm
+    have hty1 := (hbo.2.2 A.length e hk).2.2.1
+    rw [← hm] at ht
+    simp only [EntryModel.ofM, hty1] at ht
+    exact absurd ht (by decide)
+
+/-- (2026-12-12, restartwalk; ledger `d8152dcf9a`) **The entry that ends the boot log**: at a committed log `A ++ [m]`
+holding the boot log while `A` does not (`srvBootPast`, from the first `k0` boot members), `A ++ [m]` is the boot log
+and the members after it every boot member (`restModelAt_window`). -/
+theorem restModelAt_cross_inv (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
+      ⌜srvBootPast γr.raft k0 (A ++ [m]) → srvBootPast γr.raft k0 A ∨
+        ∀ f, ((memBoot γr.raft.raft.boot) !! f).isSome = true →
+          ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem !! f).isSome = true⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, %Hai, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) (A ++ [m]) $$ [Hb HA]
+  · iframe Hb HA
+  ipureintro
+  intro hG'
+  by_cases hG : srvBootPast γr.raft k0 A
+  · exact Or.inl hG
+  right
+  have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
+  have hc00 : γr.kv.c0 = W64 0 := by word
+  unfold srvBootPast at hG hG'
+  rw [Hpre, List.nil_append] at hG hG'
+  rw [Hpre, List.nil_append, hc00]
+  simp only [List.length_append, List.length_singleton] at hG'
+  have hk0 : k0 < γr.raft.raft.boot.length := by omega
+  have hlen : (A ++ [m]).length = γr.raft.raft.boot.length := by simp; omega
+  have heq : A ++ [m] = (γr.raft.raft.boot.take γr.raft.raft.boot.length).map EntryModel.ofM := by
+    rw [List.take_of_length_le (Nat.le_refl _)]
+    rcases Hp with hp | hp
+    · exact (hp.eq_of_length (by rw [List.length_map, hlen])).symm
+    · exact hp.eq_of_length (by rw [List.length_map, hlen])
+  obtain ⟨-, hnd, hbo, -⟩ := Hok
+  rw [heq, restModelAt_window γr.raft.raft.vs γr.raft.raft.boot k0 _ hbo hnd Hurl
+    (fun e he cc hd => Hbcc0 e he cc hd), Nat.max_eq_right (Nat.le_of_lt hk0),
+    List.take_of_length_le (Nat.le_refl _)]
+  exact fun f hf => hf
+
+/-- (k0, ledger 2026-12-12, (a′)) **At a committed log the members of `restModelAt … k0` are boot members, at the boot
+members' peer URLs, and the boot members are raft's configuration**: inside the boot log the members are the first
+`max k0 n` boot members (`restModelAt_window`), past it the model's (`restModelAt_catch`), whose peer URLs are the boot
+members' (`committed_peerURLs`). What `applyAll`'s snapshot case takes to carry the apply thread's members' directory
+(at `k0`) to the image's members. -/
+theorem restModelAt_bootUrls_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
+    ⊢ srvRaftLogInv (GF := GF) γr.raft -∗ srvRLogLb γr.raft L ={⊤}=∗
+      ⌜membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot))
+          (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ L)).mem ∧
+        (∀ k, ((memBoot γr.raft.raft.boot) !! k).isSome → k ∈ γr.raft.raft.cfg) ∧
+        ∀ m : GMap w64 apply.MemberM, (∀ k, (m !! k).isSome → ((memBoot γr.raft.raft.boot) !! k).isSome) →
+          GMap.size m ≤ 2 ^ 62⌝ := by
+  iintro #Hinv #HA
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, %Hai, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) L $$ [Hb HA]
+  · iframe Hb HA
+  imod committed_peerURLs γr.raft L Hpre $$ Hinv HA with %Hpe
+  imodintro
+  ipureintro
+  have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
+  have hc00 : γr.kv.c0 = W64 0 := by word
+  obtain ⟨-, hnd, hbo, hlt⟩ := Hok
+  have hbcc : ∀ e ∈ γr.raft.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γr.raft.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
+  have hndS : ((bootSaved γr.raft.raft.boot).map (·.id)).Nodup := by
+    rw [bootSaved_ids _ _ hbo]; exact hnd
+  have hinvs : ∀ k, ((memBoot γr.raft.raft.boot) !! k).isSome → k ∈ γr.raft.raft.vs := by
+    intro k hk
+    obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.1 hk
+    have hm := memBoot_some_mem γr.raft.raft.vs γr.raft.raft.boot hbcc k mm hmm
+    rwa [bootSaved_ids _ _ hbo] at hm
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Hpre, List.nil_append, hc00]
+    intro k mm hk
+    show ((memBoot γr.raft.raft.boot).lookup k).map apply.MemberM.peerURLs = some mm.peerURLs
+    rcases Hp with ⟨R, hR⟩ | hpb
+    · subst hR
+      rw [restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl hbcc] at hk
+      rw [← Hpe k]
+      change ((restModel (W64 0) γr.raft.raft.boot _).mem !! k).map apply.MemberM.peerURLs = _
+      rw [hk]; rfl
+    · have hL : L = (γr.raft.raft.boot.take L.length).map EntryModel.ofM := by
+        rw [List.map_take]; exact List.prefix_iff_eq_take.1 hpb
+      rw [hL, restModelAt_window γr.raft.raft.vs γr.raft.raft.boot k0 _ hbo hnd Hurl hbcc] at hk
+      rw [memBoot_mono γr.raft.raft.vs γr.raft.raft.boot _ (fun e he => List.mem_of_mem_take he) hndS
+        (fun e he => hbcc e (List.mem_of_mem_take he)) k mm hk]
+      rfl
+  · intro k hk
+    show k ∈ GMap.listToSet γr.raft.raft.vs
+    exact (GMap.elem_of_list_to_set _ _).2 (hinvs k hk)
+  · intro m hm
+    have hle : GMap.size m ≤ γr.raft.raft.vs.length := by
+      rw [GMap.size_eq_dom_list_length]
+      exact List.Nodup.length_le_of_subset (GMap.nodup_dom_list _)
+        (fun f hf => hinvs f (hm f ((GMap.mem_dom_list _ f).1 hf)))
+    omega
 
 /-- **The window closes on the model** (R2d' A2; `restReplay_close` over the server's facts):
 once Go's log reaches the backend's (`G = A₀`), the replayed image is the rest model of `A₀`. The
@@ -320,11 +531,11 @@ facts: the server's log invariant (the bootstrap log, its peers distinct, the st
 the boot members' URLs (`srvClusterOk`), the committed conf entries the server's
 (`srv_committed_ccBoot`), the start's `c0` at most raft's first index, and the backend's log's
 entries normal or v1 conf changes (`apply`'s `logShape` of the batches that applied them). -/
-theorem restReplay_closeI (γr : ReadNames) (rp : RestartPt) (Em : CoPset) (hL : ↑srvLogN ⊆ Em)
+theorem restReplay_closeI (γr : ReadNames) {k0 : Nat} (rp : RestartPt) (Em : CoPset) (hL : ↑srvLogN ⊆ Em)
     (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0)
     (hty : ∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) :
     srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft rp.A₀ ⊢ |={Em}=>
-      ⌜restReplay γr rp rp.A₀ = restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)⌝ := by
+      ⌜restReplay γr k0 rp rp.A₀ = restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ rp.A₀)⌝ := by
   iintro ⟨#Hinv, #HA⟩
   ihave #Hinv2 := Hinv
   iunfold srvRaftLogInv at Hinv2
@@ -355,6 +566,8 @@ theorem restReplay_closeI (γr : ReadNames) (rp : RestartPt) (Em : CoPset) (hL :
   · -- past the bootstrap log
     rw [← hR]
     obtain ⟨hne, hnd, hbo, -⟩ := Hok
+    -- (k0) once the log holds the boot log, the start index does not matter (`restModelAt_catch`)
+    rw [restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)]
     refine restReplay_close γr.raft.raft.vs γr.raft.raft.boot R rp.b hbo hnd Hurl ?_ ?_
     · -- (route B) the boot policy's, `srvClusterOk`'s boot fact
       intro e he cc hd
@@ -413,22 +626,22 @@ theorem srv_promote_novalid (γ : ServerRaftNames) (L : List EntryModel) (c0 : w
 the cluster, the transport, the member id), the node a peer unless the local member (it is a voter:
 `ccApplyOk`, `srvPeersCover`), and the resource back at the same log (a replay does not move the
 ghost log, and `AddPeer` of a known peer keeps the peers). -/
-theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) (A : List EntryModel) (cm : ConfChangeM)
+theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (cm : ConfChangeM)
     (hok : ccApplyOkM γr.raft cm) :
-    srvApRes (GF := GF) s γr A ⊢
+    srvApRes (GF := GF) s γr k0 A ⊢
       ∃ (bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (cl lgc : Loc) (cid : w64)
         (prs : trIds),
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
         srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
         membership.rcCidAddr cl ↦□ cid ∗
-        ccMembRes γr.raft cl tl lid prs (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem ∗
+        ccMembRes γr.raft cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
         ⌜(cm.nodeId ≠ lid → cm.nodeId ∈ prs) ∧
           ∀ mem : GMap w64 apply.MemberM, (∀ k, (mem !! k).isSome =
-              ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome) →
+              ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).isSome) →
             GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm) mem) ≤ 2 ^ 62⌝ ∗
-        (ccMembRes γr.raft cl tl lid prs (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem -∗
-          srvApRes s γr A) := by
+        (ccMembRes γr.raft cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem -∗
+          srvApRes s γr k0 A) := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6,
     #H7, #H8, Hmr, %Hp, #Hd⟩
