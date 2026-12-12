@@ -44,7 +44,7 @@ variable [chordnet_sem : github_com.armon.go_chord.examples.chordnet.Assumptions
 
 /-- The bridge at the addresses `addrs`, from a start that gives the machines' share. -/
 theorem chord_robust_at (d : chord_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads bound : Nat)
-    (hfips : crypto.fips140.GodebugFips140Off) (addrs : List GoString) (Hnd : addrs.Nodup)
+    (hfips : crypto.fips140.GodebugFips140Off) (hth : threads ≤ 2 ^ 30) (addrs : List GoString) (Hnd : addrs.Nodup)
     (Hok : ∀ a ∈ addrs, addrOk a = true)
     (Hsh : ∀ [G : GooseGlobalGS .hasLC netGF] [π : NetProtoGS],
       ⊢ regCtx (Gg := G) -∗ ([∗list] a ∈ addrs, addrUnset (Gg := G) a) ={⊤}=∗
@@ -64,16 +64,16 @@ theorem chord_robust_at (d : chord_dist.Deployment) (σ : Nat → state) (g : Gl
   iexists (fun _ => (iprop(True) : IProp netGF))
   isplitr
   · ipureintro
-    intro i m hm L hL _ _ _
+    intro i m hm L hL _ _ hT
     obtain ⟨_, rfl⟩ := machines_getElem? d σ i m hm
     obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
     dsimp only at hL
     subst hL
     letI hG : HeapGS .hasLC netGF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
-    iintro ⟨Hgs, #HS⟩ -
+    iintro ⟨Hgs, #HS⟩ Htok
     imodintro
-    isplitl [Hgs]
-    · iapply (wp_nodeProg (hG := hG) hfips EtcdGrove.chordnet.wp_Node d i) $$ [] Hgs
+    isplitl [Hgs Htok]
+    · iapply (wp_nodeProg (hG := hG) hfips (hT ▸ hth) EtcdGrove.chordnet.wp_Node d i) $$ [] Hgs Htok
       iunfold nodeShare
       iexact HS
     · iintro %L' - - Hgs' -
@@ -99,9 +99,9 @@ end at_
 
 /-- **chord, over every deployment** (see the statement's file). -/
 theorem chord_robust : chord_robust.spec := by
-  intro gctx lctx sem s0 d σ g threads bound hfips
+  intro gctx lctx sem s0 d σ g threads bound hfips hth
   by_cases hD : d.WF
-  · refine chord_robust_at d σ g threads bound hfips d.nodes hD.2.2.2 hD.2.2.1 ?_
+  · refine chord_robust_at d σ g threads bound hfips hth d.nodes hD.2.2.2 hD.2.2.1 ?_
     intro G π
     iintro #Hreg Hs
     imod chord_start (Gg := G) d hD $$ Hreg Hs with #Hn
@@ -109,7 +109,7 @@ theorem chord_robust : chord_robust.spec := by
     imodintro
     iintro -
     iexact Hn
-  · refine chord_robust_at d σ g threads bound hfips [] List.nodup_nil (by simp) ?_
+  · refine chord_robust_at d σ g threads bound hfips hth [] List.nodup_nil (by simp) ?_
     intro G π
     iintro - -
     imodintro

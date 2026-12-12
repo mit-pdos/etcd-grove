@@ -69,19 +69,20 @@ instance nodeShare_persistent (d : Deployment) : Persistent (nodeShare (GF := GF
 
 /-- **Node `i`'s machine** (see the file header). -/
 theorem wp_nodeProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hfips : crypto.fips140.GodebugFips140Off)
+    (hfips : crypto.fips140.GodebugFips140Off) (htb : threadBound GF ≤ 2 ^ 30)
     (wp_Node : chordnet.Node.spec (GF := GF) (hG := hG)) (d : Deployment) (i : Nat) :
-    ⊢ nodeShare d -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
+    ⊢ nodeShare d -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (nodeProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
-  iintro #Hsh Hgs
+  iintro #Hsh Hgs Htok
   unfold nodeProg
   wp_apply chordnet.wp_boot $$ Hgs as #Hkp
   wp_pures
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
-  wp_apply (wp_Node d v (W64 (i : Int)) hfips) $$ []
+  wp_apply (wp_Node d v (W64 (i : Int)) hfips htb) $$ [Htok]
   · iunfold nodeShare at Hsh
+    iframe
     iframe #
   ipureintro; rfl
 
