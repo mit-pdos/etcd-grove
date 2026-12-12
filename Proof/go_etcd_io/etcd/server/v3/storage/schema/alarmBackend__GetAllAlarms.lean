@@ -37,16 +37,16 @@ theorem schema.alarmBackend.GetAllAlarms.wp_proof
     (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hU : schema.alarmBackend.unsafeGetAllAlarms.spec (GF := GF) (hG := hG)) :
     schema.alarmBackend.GetAllAlarms.spec (GF := GF) (hG := hG) := by
-  intro abl γ P W Pk be qo r Sb hRB hhas hr hSb
+  intro abl γ P W Pk Pr be qo r Sb hRB hhas hr hSb
   wp_start as ⟨#Hbe, #HB, Ho, #Hpl, Htk, Hin, Hct⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply +noauto (hRT γ P W Pk (fun _ => iprop(True)) be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT γ P W Pk Pr be) $$ [$Hbpkg $HB] as %rt #Hrt
   wp_auto_lc 1
-  wp_apply (backend.reader_RLock hRL γ P W Pk be rt qo) $$ [$Hbpkg $HB $Hrt $Hpl $Htk $Hlc1 $Ho]
+  wp_apply (backend.reader_RLock hRL γ P W Pk be rt qo Pr) $$ [$Hbpkg $HB $Hrt $Hpl $Htk $Hlc1 $Ho]
     as ⟨%rtx, %rv, Hh, Hloan, Ho⟩
   -- the readers' alarm bucket: the idle part's, empty
   iapply fupd_wp
@@ -56,11 +56,11 @@ theorem schema.alarmBackend.GetAllAlarms.wp_proof
   icases backend.rtHeld_wf γ P be rtx rv $$ Hh with ⟨Hh, %Hwf⟩
   rw [backend.rtHeld_eq]
   (try wp_auto)
-  wp_apply (hU abl γ P W Pk be rt rtx rv _ Sb hhas (by rw [Hrv]; exact hr) hSb Hwf)
+  wp_apply (hU abl γ P W Pk Pr be rt rtx rv _ Sb hhas (by rw [Hrv]; exact hr) hSb Hwf)
     $$ [$Hpkg $HB $Hrt $Hh] as %ms %err ⟨%Herr, Hms, Hh⟩
   (try wp_auto)
   rw [← backend.rtHeld_eq]
-  wp_apply (backend.reader_RUnlock hRU γ P W Pk be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh $Hloan] as Htk
+  wp_apply (backend.reader_RUnlock hRU γ P W Pk be rt rtx rv Pr) $$ [$Hbpkg $HB $Hrt $Hh $Hloan] as Htk
   (try wp_auto)
   iapply HΦ
   iframe Hms Ho Htk Hin Hct

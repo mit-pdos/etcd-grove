@@ -77,7 +77,7 @@ theorem v3alarm.AlarmStore.restore.wp_proof
   icases (backend.rbOwnIn_split γB (· = go!"alarm") (fun n => S n ∧ n ≠ go!"alarm") _
     (fun n h1 h2 => h2.2 h1)).1 $$ Hrb with ⟨HrbA, HrbR⟩
   -- `a.be.GetAllAlarms()`: a record per pair of `Sb`, no error
-  wp_apply (hGAA abl γB P W Pk be qo (r.insert go!"alarm" (alarmBk Sb)) Sb hRB hhas
+  wp_apply (hGAA abl γB P W Pk (fun _ => iprop(True)) be qo (r.insert go!"alarm" (alarmBk Sb)) Sb hRB hhas
       (by rw [GMap.lookup_insert]; rfl) hSb) $$ [$Hspkg $Hbb $HB $Ho $Hrp $Htk $HrbA $Hct]
     as %ms %err ⟨%Herr, ⟨%ps, %ds, Hms, Hps, %Hds⟩, Ho, Htk, HrbA, Hct⟩
   subst Herr

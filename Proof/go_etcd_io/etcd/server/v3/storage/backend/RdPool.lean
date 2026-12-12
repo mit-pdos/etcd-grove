@@ -259,16 +259,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 the backend's pool, `RLock`s with an open share it gets back at once, and holds the live read and
 the loan, no open share. -/
 theorem reader_RLock (hRL : Perennial.EtcdGrove.backend.readTx.RLock.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (qo : Qp) :
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (qo : Qp)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rdPool γ P b ∗
+        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rdPool γ P b ∗
         threadTok ∗ £ 1 ∗ bOpen γ qo }}
       (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RLock")) (Val #()))
     {{ RET #(); ∃ (rtx : Loc) (rv : RView), rtHeld γ P b rtx rv ∗ rdLoan γ P b ∗ bOpen γ qo }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, #Hp, Ht, Hlc, Ho⟩ HΦ
   imod rdTok_borrow γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hp $Ht] with ⟨Hr, Hl⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hr with Hr
-  iapply (hRL γ P W Pk (fun _ => iprop(True)) b rt qo) $$ %Φ [Hr Ho]
+  iapply (hRL γ P W Pk Pr b rt qo) $$ %Φ [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
   iintro ⟨%rtx, %rv, Hh, Ho⟩
@@ -279,14 +280,15 @@ theorem reader_RLock (hRL : Perennial.EtcdGrove.backend.readTx.RLock.spec (GF :=
 /-- **The reader ends its read** (glue): `RUnlock` gives the slot back, the pool the thread token. -/
 theorem reader_RUnlock
     (hRU : Perennial.EtcdGrove.backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) :
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ rdLoan γ P b }}
+        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ rdLoan γ P b }}
       (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RUnlock")) (Val #()))
     {{ RET #(); threadTok }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh, Hl⟩ HΦ
   iapply wp_fupd
-  iapply (hRU γ P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hh]
+  iapply (hRU γ P W Pk Pr b rt rtx rv) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hh]
   · iframe Hh; iframe #
   inext
   iintro Hr

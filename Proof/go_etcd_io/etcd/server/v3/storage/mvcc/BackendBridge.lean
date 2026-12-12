@@ -693,15 +693,16 @@ theorem rtUR_held (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
     (bk : GoInterface) (bi : BucketInfo) (key endKey : GoSlice) (kb eb : GoString)
     (dk de : DFrac) (limit : w64) (h1 : endKey = slice.nil ↔ eb = [])
-    (h2 : sint.Z (rangeLimit eb limit) ≤ 1 ∨ bi.safe = true) (h3 : P.has bi) :
+    (h2 : sint.Z (rangeLimit eb limit) ≤ 1 ∨ bi.safe = true) (h3 : P.has bi)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ bOpen γ qo ∗
+        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ bOpen γ qo ∗
         isBucket bk bi ∗ key ↦*{dk} kb ∗ endKey ↦*{de} eb }}
       (App (App (App (App (Val (rt @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty @!! go!"UnsafeRange"))
         (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
     {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeld γ P b rtx rv ∗ bOpen γ qo ∗
         key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }} := by
-  have h := hUR γ P W Pk (fun _ => iprop(True)) b rt rtx rv sync.rfrac.half bk bi key endKey kb eb dk de limit h1 h2 h3
+  have h := hUR γ P W Pk Pr b rt rtx rv sync.rfrac.half bk bi key endKey kb eb dk de limit h1 h2 h3
   rw [← rtHeld_eq] at h
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh, Ho, #Hbk, Hk, He⟩ HΦ
   iapply h $$ %Φ [Hh Hk He]

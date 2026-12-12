@@ -42,7 +42,7 @@ theorem schema.membershipBackend.DowngradeInfoFromBackend.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG) := by
-  intro mb γ P W Pk be qo r hRB hhas hnone
+  intro mb γ P W Pk Pr be qo r hRB hhas hnone
   wp_start as ⟨#Hbe, #HB, Ho, Htok, Hin, Hct⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -57,16 +57,16 @@ theorem schema.membershipBackend.DowngradeInfoFromBackend.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply +noauto (hRT γ P W Pk (fun _ => iprop(True)) be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT γ P W Pk Pr be) $$ [$Hbpkg $HB] as %rt #Hrt
   (try wp_auto)
-  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) be rt qo) $$ [$Hbpkg $HB $Hrt $Htok $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk Pr be rt qo) $$ [$Hbpkg $HB $Hrt $Htok $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   -- the readers' `cluster` bucket: the idle part's
   iapply fupd_wp
   imod (backend.rtHeld_rbOwnIn_idle γ P be rtx rv go!"cluster" r ⟨_, hhas⟩ hRB ⊤
       (fun _ _ => CoPset.mem_full)) $$ [$Hh $Hin $Hct] with ⟨Hh, Hin, Hct, %Hrv⟩
   imodintro
   (try wp_auto)
-  wp_apply (mvcc.rtUR_held hUR γ P W Pk be rt rtx rv qo bk mvcc.clusterBI skey slice.nil
+  wp_apply (mvcc.rtUR_held (Pr := Pr) hUR γ P W Pk be rt rtx rv qo bk mvcc.clusterBI skey slice.nil
       go!"downgrade" [] DFrac.discard DFrac.discard (W64 0) (by simp)
       (Or.inl (by simp [backend.rangeLimit])) hhas) $$ [$Hbpkg $HB $Hrt $Hh $Ho $Hbk $Hkeyb $Hnil]
     as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
@@ -87,7 +87,7 @@ theorem schema.membershipBackend.DowngradeInfoFromBackend.wp_proof
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
-    wp_apply (hRU γ P W Pk (fun _ => iprop(True)) be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Htok
+    wp_apply (hRU γ P W Pk Pr be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Htok
     (try wp_auto)
     iapply HΦ
     iframe Ho Htok Hin Hct

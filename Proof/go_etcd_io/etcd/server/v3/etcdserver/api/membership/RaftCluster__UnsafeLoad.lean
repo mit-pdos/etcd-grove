@@ -73,7 +73,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
   icases (backend.bigSepL_replicate_pred _ _ h1).1 $$ Hsh with ⟨Hsh, Hb1⟩
   imod backend.rdTok_borrow d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hrp $Htt] with ⟨Hrd, Hloan⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrd with Hrd
-  wp_apply (hCV mbl d.γB d.P W Pk d.be backend.rdOpen r hRB Hcl hparse) $$ [Hb1 Hrd HRBc HTokc]
+  wp_apply (hCV mbl d.γB d.P W Pk (fun _ => iprop(True)) d.be backend.rdOpen r hRB Hcl hparse) $$ [Hb1 Hrd HRBc HTokc]
     as %v ⟨Hb1, Hrd, HRBc, HTokc, Hv⟩
   · iframe #; iframe
   imod backend.rdTok_giveBack d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hloan $Hrd] with Htt
@@ -99,7 +99,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
   icases (backend.bigSepL_replicate_pred _ _ h1).1 $$ Hsh with ⟨Hsh, Hb1⟩
   imod backend.rdTok_borrow d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hrp $Htt] with ⟨Hrd, Hloan⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 Hrd with Hrd
-  wp_apply (hDI mbl d.γB d.P W Pk d.be backend.rdOpen r hRB Hcl hdg) $$ [Hb1 Hrd HRBc HTokc]
+  wp_apply (hDI mbl d.γB d.P W Pk (fun _ => iprop(True)) d.be backend.rdOpen r hRB Hcl hdg) $$ [Hb1 Hrd HRBc HTokc]
     as ⟨Hb1, Hrd, HRBc, HTokc⟩
   · iframe #; iframe
   imod backend.rdTok_giveBack d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hloan $Hrd] with Htt

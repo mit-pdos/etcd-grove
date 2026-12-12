@@ -38,14 +38,14 @@ back. Go: `be.ReadTx()`, `RLock()`, `unsafeGetAllAlarms(tx)` (`UnsafeForEach` of
 unmarshaled), the deferred `RUnlock()`. SpecPlan's `alarmBackend.GetAllAlarms.spec` at `al = Sb`. (#89 step 4,
 2026-12-10; until then the empty-bucket case only, `ms` empty.) -/
 abbrev schema.alarmBackend.GetAllAlarms.spec : Prop :=
-  ∀ (abl : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (qo : Qp)
+  ∀ (abl : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc) (qo : Qp)
     (r : GMap GoString backend.BktData) (Sb : AlarmSet),
   P.RB go!"alarm" = true → P.has mvcc.alarmBI → (r.lookup go!"alarm").getD ∅ = alarmBk Sb → Sb.Nodup →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #be : GoInterface) ∗
-      backend.isBackend γ P W Pk be ∗ backend.bOpen γ qo ∗ backend.rdPool γ P be ∗ threadTok ∗
+      backend.isBackend γ P W Pk be Pr ∗ backend.bOpen γ qo ∗ backend.rdPool γ P be ∗ threadTok ∗
       backend.rbOwnIn γ (· = go!"alarm") r ∗ backend.rbClaimToks γ P (· = go!"alarm") }}
     (App (Val (abl @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty @!! go!"GetAllAlarms")) (Val #()))

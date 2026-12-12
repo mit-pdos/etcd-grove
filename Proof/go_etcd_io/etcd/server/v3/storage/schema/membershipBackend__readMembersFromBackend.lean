@@ -50,7 +50,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.membershipBackend.readMembersFromBackend.spec (GF := GF) (hG := hG) := by
-  intro mb lg d W Pk bk hdec hm hmr
+  intro mb lg d W Pk Pr bk hdec hm hmr
   have hmb : (membership.memberBkts : GoString → Prop) =
       fun n => n = go!"members" ∨ n = go!"members_removed" := rfl
   have hd : ∀ n, n = go!"members" → n = go!"members_removed" → False := by
@@ -72,13 +72,13 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Bool)) as %rp Hrp
   (try wp_auto)
-  wp_apply +noauto (hRT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT d.γB d.P W Pk Pr d.be) $$ [$Hbpkg $HB] as %rt #Hrt
   wp_auto_lc 1
   -- `tx.RLock()`: a reader slot and an open share from the pool
   iunfold backend.bkRPool at Hpool
   icases Hpool with ⟨#Hrp0, Hsh⟩
   icases (backend.bigSepL_replicate_pred _ _ h1).1 $$ Hsh with ⟨Hsh, Hb1⟩
-  wp_apply (backend.reader_RLock hRL d.γB d.P W Pk d.be rt backend.rdOpen)
+  wp_apply (backend.reader_RLock hRL d.γB d.P W Pk d.be rt backend.rdOpen Pr)
     $$ [$Hbpkg $HB $Hrt $Hrp0 $Htt $Hlc1 $Hb1] as ⟨%rtx, %rv, Hh, Hloan, Hb1⟩
   -- the two buckets, read as `bk`'s: never claimed
   iapply fupd_wp
@@ -91,7 +91,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
   rw [backend.rtHeld_eq]
   (try wp_auto)
   -- `UnsafeReadMembers(s.lg, tx)`: no error
-  wp_apply (hURM lg d.γB d.P W Pk d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
+  wp_apply (hURM lg d.γB d.P W Pk Pr d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
     $$ [$Hpkg $HB $Hrt $Hh] as %mp %err ⟨%Herr, Hh, Hmr⟩
   subst Herr
   (try wp_auto)
@@ -107,7 +107,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
     ∃ m : GMap w64 Bool, rp ↦$ m ∗
       ⌜∀ id, m !! id = if apply.memberKey id ∈
         ((backend.rtForEach rv mvcc.membersRemovedBI).take i).map Prod.fst then some true else none⌝)
-  wp_apply (hFE d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
+  wp_apply (hFE d.γB d.P W Pk Pr d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
     $$ [Hh s removed Hrp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [s removed Hrp]
@@ -190,7 +190,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
   subst hmeq
   wp_auto
   rw [← backend.rtHeld_eq]
-  wp_apply (backend.reader_RUnlock hRU d.γB d.P W Pk d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh $Hloan] as Htt
+  wp_apply (backend.reader_RUnlock hRU d.γB d.P W Pk d.be rt rtx rv Pr) $$ [$Hbpkg $HB $Hrt $Hh $Hloan] as Htt
   (try wp_auto)
   iapply HΦ
   isplitr

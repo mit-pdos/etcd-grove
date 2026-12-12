@@ -55,7 +55,7 @@ theorem snapshotmeta.ReadMembers.wp_proof
     (hP : snapshotmeta.MustParseMemberID.spec (GF := GF) (hG := hG))
     (hU : encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG)) :
     snapshotmeta.ReadMembers.spec (GF := GF) (hG := hG) := by
-  intro lg γ P W Pk b rt rtx rv p bkt bk hhas hwf hrv hdec
+  intro lg γ P W Pk Pr b rt rtx rv p bkt bk hhas hwf hrv hdec
   wp_start as ⟨#HB, #Hrt, Hh, #Hbk⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -82,7 +82,7 @@ theorem snapshotmeta.ReadMembers.wp_proof
         ⌜((bk.lookup go!"members").getD ∅).lookup (apply.memberKey id) = some v ∧
           membership.memDecodeT ⟨id, [], false, [], [], true⟩ v = some st ∧ st.m.id = id⌝ ∗
         membership.memDecPostT l st)
-  wp_apply (hFE γ P W Pk (fun _ => iprop(True)) b rt rtx rv p bkt mvcc.membersBI _ I (fun _ _ => iprop(False)))
+  wp_apply (hFE γ P W Pk Pr b rt rtx rv p bkt mvcc.membersBI _ I (fun _ _ => iprop(False)))
     $$ [Hh lg members Hmp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [lg members Hmp]
