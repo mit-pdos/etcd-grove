@@ -44282,3 +44282,22 @@ said otherwise. Polarity per row at the end.
   inner AU (3) asks less of the durability's client; the outer COMM's `walHistLb` (4) gives more to it, proved by the
   owner. No axiom, `sorry` or trusted text moves.
 - **Decision:** lead 16's record of lead 15's build (rules of 2026-12-12).
+
+## 2026-12-12 — crash-aware `Release`: `WAL.ReleaseLockTo.spec(R)`, `storage.Release.spec`, `isWalStorage`'s `Release` law and `walRelease_spec` take `notCrashed -∗ AU … COMM notCrashed ∗ Q` (raftcrash lead 16; I-W; step 2 phase 2, the read clause's client; follows e94cceb856f item 3's shape)
+
+- **Defect:** step 2 moved `walHistH` out of the durability's body into the owner (`walHistAccK`), whose read clause is
+  crash-aware (`notCrashed -∗ AU <{∃∃ Hs s, walHistH h Hs s}> … COMM notCrashed ∗ Q`): the owner's invariant has a
+  crashed arm, refuted only with `notCrashed`. The apply thread's `Release` (`walRelease_spec`, at `SnapApplyWalk`,
+  `SnapApplyWalkCrash`, `EtcdServer__snapshot`) takes a plain AU, which the read clause cannot give: `notCrashed` is not
+  persistent and cannot be held across the call.
+- **Evidence the WAL can give it:** `ReleaseLockTo`'s commit (`walInv_unlAU`, `ReleaseAu.lean`) already holds the
+  generation's `notCrashed` (it opens `walInv` with it), as `Save`'s `walTail_append` and `Close`'s `walCloseLaw` did in
+  step 1.
+- **Change:** the client update of `WAL.ReleaseLockTo.spec` and `.specR`, `walInv_unlAU`, `storage.Release.spec`,
+  `isWalStorage`'s `Release` law and `walRelease_spec` becomes `notCrashed -∗ AU <{…}> @ walAuMask, ∅ <{…, COMM
+  notCrashed ∗ Q …}>` (the WAL hands the step's `notCrashed` in and gets it back). `WAL.ReleaseLockTo.au_nc` (by
+  `au_frameComm`) converts a plain update, for the plain clients (the WAL tester's `member.opOwnSnap`).
+- **Polarity:** `isWalStorage` (in theorem A's closure via `isRaftNode`): a weaker precondition, the same post: claims
+  more of its producer (`RnNewStorage`, which proves it from the WAL's proof), nothing more of a client. The WAL's
+  specs are not in the closure. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 16's record (rules of 2026-12-12).
