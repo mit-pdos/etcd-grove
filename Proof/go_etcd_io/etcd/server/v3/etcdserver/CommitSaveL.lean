@@ -37,9 +37,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {Rw : TRow GF}
 
 /-- (I-L) **What a commit gives the apply protocol's link at its commit point** (one-shot): at the state `s` the
-commit persists (nothing in flight, `commitOk s m` of the stored index `m`), the link is kept and `R m` is produced. -/
+commit persists (nothing in flight, `commitOk s m` of the stored index `m`, which is not below the backend's opened
+one), the link is kept and `R m` is produced. -/
 def commitLkW (γ : ApplyNames) (Lk : TLink GF) (R : w64 → IProp GF) : IProp GF :=
-  iprop(∀ (s : ApplyState) (m : w64), ⌜s.pending = false⌝ -∗ ⌜commitOk s m⌝ -∗ consLk γ Lk s ==∗
+  iprop(∀ (s : ApplyState) (m : w64), ⌜s.pending = false⌝ -∗ ⌜commitOk s m⌝ -∗
+    ⌜uint.Z γ.ph.m0.1 ≤ uint.Z m⌝ -∗ consLk γ Lk s ==∗
     consLk γ Lk s ∗ R m)
 
 /-- **`commit_save_auR` reading the link before the invariant closes** (I-L finding 3, option A; see the module
@@ -153,7 +155,9 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iintro Hk
     imod Hmask with -
     iunfold commitLkW at HW
-    imod HW $$ %s %(if s.k = W64 0 then mm.1 else s.k) %hps %hsave HL with ⟨HL, HR⟩
+    have hge : uint.Z γ.ph.m0.1 ≤ uint.Z (if s.k = W64 0 then mm.1 else s.k) := by
+      rw [hif, ← hmi]; exact hw1
+    imod HW $$ %s %(if s.k = W64 0 then mm.1 else s.k) %hps %hsave %hge HL with ⟨HL, HR⟩
     imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw] with -
     · inext
       iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
@@ -206,8 +210,13 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     by_cases hk : s.k = W64 0
     · have := Hk0 hk; simp only [hk, ↓reduceIte] at Hok ⊢; rw [this]; exact Hok
     · simp only [hk, ↓reduceIte] at Hok ⊢; exact Hok
+  have hge : uint.Z γ.ph.m0.1 ≤ uint.Z (if s.k = W64 0 then mm.1 else s.k) := by
+    by_cases hk : s.k = W64 0
+    · rw [ite_eq_left hk]; exact Hw0
+    · rw [ite_eq_right (fun h => absurd h hk)]; have := Hmk hk; have h0 : uint.Z γ.ph.m0.1 ≤ uint.Z mm.1 := Hw0
+      omega
   iunfold commitLkW at HW
-  imod HW $$ %s %(if s.k = W64 0 then mm.1 else s.k) %hps %hsave HL with ⟨HL, HR⟩
+  imod HW $$ %s %(if s.k = W64 0 then mm.1 else s.k) %hps %hsave %hge HL with ⟨HL, HR⟩
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s s (if s.k = W64 0 then mm.1 else s.k) (w || decide (s.k ≠ W64 0))
@@ -238,22 +247,23 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
 
 /-- (I-L) **I-L's certificate at a commit storing `m`**: the lock side's `srvPr` back, and either the committed prefix
 `B` ending at `m` with the view as its `restImg`, from the link's live part (`il_commit`), or, in the link's boot part
-(the counter at the backend's opened stored index `n0`), the view as `restImg` of the committed prefix of length `n0`. -/
+(the counter at the backend's opened stored index `n0`), the view as `restImg` of the committed prefix of length `n0`,
+stored at `n0` (`uint.nat m = n0`: the boot part pins `p` to the opened index, `consLk`). -/
 def ilCommitR (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (v : GMap GoString backend.BktData) (m : w64) :
     IProp GF :=
   iprop(srvPr γr k0 γls v ∗
     ((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
         ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∨
-      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ restImg γr k0 A v⌝)))
+      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ uint.nat m = n0 ∧ restImg γr k0 A v⌝)))
 
 /-- (I-L, step 5) **I-L's certificate of a view `v` stored at `m`**, persistent: `ilCommitR` without the lock side's
 `srvPr`. The live part's committed prefix ending at `m` with `v` its `restImg`, or the boot part's prefix of length
-`n0` with `v` its `restImg`. The server's hook certificate (`backend.hooksSpec`'s `Hk`) is this at the view and
+`n0`, stored at `n0`, with `v` its `restImg`. The server's hook certificate (`backend.hooksSpec`'s `Hk`) is this at the view and
 stored index of the data the hook leaves. -/
 def ilCert (γr : ReadNames) (k0 : Nat) (n0 : Nat) (v : GMap GoString backend.BktData) (m : w64) : IProp GF :=
   iprop((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
         ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∨
-      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ restImg γr k0 A v⌝))
+      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ uint.nat m = n0 ∧ restImg γr k0 A v⌝))
 
 instance ilCert_persistent (γr : ReadNames) (k0 n0 : Nat) (v : GMap GoString backend.BktData) (m : w64) :
     Persistent (ilCert (GF := GF) γr k0 n0 v m) := by
@@ -272,14 +282,14 @@ theorem ilCommitR_split (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (
 
 /-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the current backend's counter and the view
 `v` the commit persists, and the server's raft-log invariant (persistent). -/
-theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (v : GMap GoString backend.BktData) :
+theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) (v : GMap GoString backend.BktData) :
     srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γ.ph.ls v ⊢
-      commitLkW γ (ilTLink γr k0) (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
+      commitLkW γ (ilTLink γr k0 γb) (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
   iintro ⟨#Hinv, Hpr⟩
   iunfold commitLkW
-  iintro %s %m %hpd %hok HL
+  iintro %s %m %hpd %hok %hge HL
   iunfold consLk at HL
-  icases HL with (⟨HB, Hls⟩ | ⟨#Hbe, Hl⟩)
+  icases HL with (⟨HB, Hls, %Hp⟩ | ⟨#Hbe, Hl⟩)
   · -- the boot part: the counter's half at the opened stored index, so `srvPr`'s prefix is that long
     iunfold lsOwn at Hls
     iunfold srvPr at Hpr
@@ -287,14 +297,16 @@ theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (v : GMap GoSt
     icases monoNatAuthOwn_agree γ.ph.ls _ _ _ _ $$ Hls HnA with %hag
     imodintro
     isplitl [HB Hls]
-    · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iexact Hls
+    · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iframe Hls; ipureintro; exact Hp
     iunfold ilCommitR
     isplitl [HnA]
     · iunfold srvPr
       iexists A
       iframe HA HnA
       ipureintro; exact hrA
-    iright; iexists A; iframe HA; ipureintro; exact ⟨hag.2.symm, hrA⟩
+    have hm : m = γ.ph.m0.1 := by
+      unfold commitOk at hok; rw [Hp] at hok; exact uint_Z_inj.mp (by omega)
+    iright; iexists A; iframe HA; ipureintro; exact ⟨hag.2.symm, by rw [hm], hrA⟩
   · -- the live part: `il_commit`
     rw [ilTLink_IL]
     icases il_commit γr k0 γ.ph.ls s m hpd hok v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩

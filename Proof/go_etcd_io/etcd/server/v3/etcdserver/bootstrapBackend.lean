@@ -529,7 +529,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   · iunfold lsOwn; iexact Hls0
   wp_apply (wp_ci_swapBoot hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, m0.1, W64 0, false⟩ π' jf γcf
       GoInterface.nil (interface.mkOk (go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) (W64 0, W64 0).1 rfl rfl hok hle (Lk := Lk))
+        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) (W64 0, W64 0).1 rfl rfl hok hle (by first | rfl | simp [π']) (Lk := Lk))
     $$ [Hst Hown Hrt0 HmtBb Hwr0 Hls' Htcf Hbtok HmtP] as ⟨Hst, #Hreg', Hfs, Hbtok, Hown, Hrt0⟩
   · iframe HisCI0 Hinv Hst Hown Hrt0 Hwr0 Hls' Htcf Hidxf Hbtok HmtP
     iexact HmtBb
@@ -1964,7 +1964,8 @@ theorem bootstrapBackend.wp_proof
     wp_apply (wp_ci_swapBoot hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, W64 0, W64 0, false⟩ π' jf γcf
         GoInterface.nil (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) (W64 0, W64 0).1 rfl rfl
-        ⟨by simp [ciEff, π', π0], by simp [ciEff, π', π0]⟩ (by simp [ciEff, hγm0, π', π0]) (Lk := Lk))
+        ⟨by simp [ciEff, π', π0], by simp [ciEff, π', π0]⟩ (by simp [ciEff, hγm0, π', π0])
+        (by first | rfl | simp [π', π0]) (Lk := Lk))
       $$ [Hst Hown Hrt0 Hmt0b Hwr0 Hls' Htcf Hbtok HmtP] as ⟨Hst, #Hreg', Hfs, Hbtok, Hown, Hrt0⟩
     · iframe HisCI0 Hinv Hst Hown Hrt0 Hwr0 Hls' Htcf Hidxf Hbtok HmtP
       iexact Hmt0b

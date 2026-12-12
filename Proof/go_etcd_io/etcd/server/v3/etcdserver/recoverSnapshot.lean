@@ -772,7 +772,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     ihave Hls : lsOwn (GF := GF) (futPhys π1 γB) $$ [Hls]
     · iunfold lsOwn; iunfold lsOwn at Hls; iexact Hls
     wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π1.m0.1, W64 0, false⟩ (futPhys π1 γB) jf γcf
-        (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle' Lk)
+        (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle' (by first | rfl | simp [futPhys]) Lk)
       $$ [Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
     · iframe Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx; iframe #
     -- the open token and the write-back tokens back from the futures; a reader slot borrowed for the meta reads
