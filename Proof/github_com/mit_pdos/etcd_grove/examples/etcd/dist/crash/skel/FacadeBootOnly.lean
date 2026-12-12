@@ -154,7 +154,7 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
   dataOpen := by
     intro L E γd w d C A hne hM
     dsimp only [ImgR.bootOnly]
-    iintro ⟨%hh, -⟩ - -
+    iintro ⟨%hh, -⟩ - - -
     apply absurd _ hne
     show Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))
     rw [hh]; exact Perennial.EtcdGrove.Skel.Model.allBlank_nil
