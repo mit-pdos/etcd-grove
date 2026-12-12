@@ -38740,7 +38740,9 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `gr` is a pair (`etcd_dist.ClusterNames.net : GName × GName`; `.1` the stream registry, `.2` the renewal registry's
   name, `r26-plan.md`): `memberNet gr dir γ := ⟨srvNet γ, gr.1, dir, gr.1⟩`, `clusterNetAt` the same, `peerRegInv` at
   `gr.1`, `peerRegInv_alloc` returns `(g, 0)` until (b)/(c) allocate the renewal registry; the starts that allocate
-  none pass `(0, 0)`. Neutral by design (no axiom reaches these names, `r25-walk.py`): expected rows unchanged.
+  none pass `(0, 0)`. Neutral by design (no axiom reaches these names, `r25-walk.py`). **Full VM build green** at
+  `3a682492b7`; TCB rows identical to session 13's, fingerprints included (20 rows). (b) written, unbuilt, on
+  `lease-timing-renew-wip/2026-12-12` (`91c3245631`); (c) not started.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
