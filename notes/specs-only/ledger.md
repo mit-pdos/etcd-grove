@@ -41543,7 +41543,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** the post is stronger, a harder obligation for the realizations (M1: `ren = prov = none` by
   `dataAbsOkU`, so vacuous; the born store: kveq-c's lemmas, from the arms' certificates and the boot pin), discharged,
   not assumed. A claims less on paper. `member_crash` is proved. No axiom.
-- **Decision:** proposed; the coordinator posted it to E (#92). Edited only after E's OK.
+- **Decision:** APPROVED by E (#92, re 7649087369) in its `WLb` parameter and ren/prov → `WLb` wand. Its `WDOkD` conjunct is WITHDRAWN by amendment 5 below (E, #92 re 7649214261).
 
 ## 2026-12-12 — AMENDMENT 5 to the prov entry: `WDOk` carries only the WAL facts; amendment 3's G3 and the G5 data post's `WDOkD` withdrawn (branch `kveq-data/2026-12-11`; kveq-c helper 2's finding; coordinator endorsed, posted to E #92) — PROPOSED
 
@@ -41596,4 +41596,4 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - `dataStoreR_crash.spec`'s post without `WDOkD` is weaker than cefc90390e, so the realization's obligation is easier.
     `member_crash` is proved either way.
   - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
-- **Decision:** proposed. The coordinator endorsed it and posted it to E (#92). It is coded only after E's OK.
+- **Decision:** APPROVED by E (#92, reply to 7649214261, relayed by the coordinator 2026-12-12). `WDOk` carries only the WAL facts; G3 and `WDOkD` are withdrawn. It is coded together with the G5 data post: the `WLb` parameter and the ren/prov → `WLb` wand, without `WDOkD`.
