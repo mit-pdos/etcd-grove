@@ -222,6 +222,31 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Decision.** M1 lead, 2026-12-11 (staging branch only; the model change it rests on awaits E's and Upamanyu's
   approval on #92).
 
+## 2026-12-12: `os.RemoveAll.specSubSNE` -- unprovable: the file extension's names have no NAME_MAX bound, so `NoIoErr` need not cover `RemoveAll`'s `*at` calls of a name it reads (#92 gap 2(2), option 2a′; branch `osmodel-v5/2026-12-12`)
+
+- **Spec.** `Spec/os/RemoveAllNE.lean`, `os.RemoveAll.specSubSNE` (the WAL `Link`'s hypothesis `h_os_RemoveAllSubSNE`
+  of `walfs.wal.wp_CreateNE`; `WalU.walU_create_specL`'s `hRA`). The spec is unchanged: the defect is in the trusted
+  semantics it is stated over. No `SpecPlan/` counterpart.
+- **Defect.** Below `d/b`, `RemoveAll` names each entry by the name a directory read returned (`Unlinkat`, `Rmdirat`,
+  `Openat` under a directory fd). `IoCovers` covers those only under `PathFits b` (`Impl.lean`, R2), and nothing bounds
+  the names of the tree: `TreeWf` gives `NameOk` only, and `FsInit` says nothing of lengths. So, for all the model
+  knows, a name under `dir.tmp` of 256 bytes or more makes every call on it fail with no I/O error, and `RemoveAll`
+  returns an error under `FsNoErr`. On ext4 of configuration C no such name exists (one-byte `name_len` with the
+  `filetype` feature; every call that adds a name fails with `ENAMETOOLONG` at 256 bytes).
+- **Evidence.** wRemove's report (`/shared/tmp/zeldovich-proving-3/m1left/wRemove.md`, section 2, gap 2(2));
+  `examples/osfs/semantics/env_names_fit_at_first_start.go` and its test `TestNamesFitAtFirstStart` (passes on the
+  host's ext4 under go1.27.3; configuration C pending Upamanyu).
+- **Proposed change.** Option 2a′: a trusted `NamesFit m` (every entry's name has `PathFits`) next to `PathFits` in
+  `Impl.lean`, and `FsInit` gains `NamesFit st.fs.treeDur` (fewer initial states: claims less). Untrusted: a field
+  `fits` of `FsTreeWf` (the durable tree's names fit and every logged operation's added name fits), preserved by every
+  step (each step that adds a name already requires `PathFits` of its path) and by a crash (a replayed prefix); the
+  directory read's spec gives `PathFits` of the name it returns. Then prove `os.RemoveAll.wp_proofSubSNE` and drop the
+  hypothesis from the `Link` and from `walU_create_specL`. Rejected: (2a) the bound inside `TreeWf`/`NameOk` (same
+  trusted claim, three times the edit), (2b) a deployment premise on the WAL directory's names (a new premise of
+  theorem A).
+- **Decision.** Pending: Upamanyu (configuration C) and E, then Frans (trusted semantics), with the rest of the
+  `osmodel-v5` packet (`/shared/tmp/zeldovich-proving-3/osmodel/PACKET.md`).
+
 ## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
