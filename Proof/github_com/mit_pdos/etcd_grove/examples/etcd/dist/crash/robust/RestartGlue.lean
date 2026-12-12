@@ -361,7 +361,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, Hγn0.1⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -691,7 +691,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, Hγn0.1⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,

@@ -479,7 +479,8 @@ theorem memberUpL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc
     (id : w64) (lm : lease.Mode) (γl : GName) :
     etcdstart.memberUpL s ρ E₀ lg γn id lm γl ⊢
       (srvLgReader s -∗ etcdstart.memberUpL s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
-      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗
+        srvPeerServeOk s E ρ' := by
   iintro H
   ihave H := etcdstart.memberUpL_K s ρ E₀ lg γn id lm γl $$ H
   icases etcdstart.memberUpLK_req false s ρ E₀ lg γn id lm γl $$ H with ⟨Hk, Hlg, Hreq⟩
@@ -554,7 +555,8 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     (id : w64) (γa : auth.AuthNames) (lm : lease.Mode) (γl : GName) :
     etcdstart.memberUpOnL s ρ E₀ lg γn id γa lm γl ⊢
       (srvLgReader s -∗ etcdstart.memberUpOnL s ρ E₀ lg γn id γa lm γl) ∗ srvLgReader s ∗
-      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗
+        srvPeerServeOk s E ρ' := by
   iintro H
   iunfold etcdstart.memberUpOnL at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, Htls,
@@ -571,6 +573,8 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   isplitl [Hlg]
   · iexact Hlg
   iexists (AuthC.on γa).isOn, E, { ρ with wait := γw }
+  isplitr
+  · ipureintro; rfl
   isplitr
   · iexact Hreq
   iapply srvPeerServeOk_intro (AuthC.on γa).isOn s E { ρ with wait := γw }

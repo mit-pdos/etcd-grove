@@ -399,7 +399,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   iframe Htok
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨hcg, trivial, by rw [hγ]; rfl⟩
   simp only [Robust.MemberDiskI.built, builtI]
   isplitl [Hstk Hwb Hbg Hgap Hserve Hsv Hmon Hrc Hnm Htokp Hslots Hli Httl Hcca Hkeep]
   · iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩)

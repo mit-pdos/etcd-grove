@@ -240,7 +240,8 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
           (fun srv ρ E₀ γl => iprop(∃ x : GName × Perennial.EtcdGrove.Robust.MemberDur, I.built x.1 ⟨fl, lctx, nh, gs, th, cr⟩ x.2 srv ρ E₀ lg
             (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) .none γl))
-          (fun _ => True) cv lg (d.members.map peerOf) (c.view false) $$ [Hslot' Htkb Hlc4]
+          (fun _ => True) cv lg (d.members.map peerOf) (memberNet (hG := hG) c.net (dirD d) c.γ).N (c.view false)
+          $$ [Hslot' Htkb Hlc4]
       · iunfold server.MainLogger.nsStepB
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)

@@ -83,7 +83,9 @@ It says nothing of whether those calls return (the context's own facts say that:
 program's own whose `Err()` returns another error with no `*cancelCtx` under it: `net/http`'s transport
 returns `context.Cause` of its child of the request's context (go1.27.3 `net/http/transport.go:675, 698`),
 so over such a context `RenewHTTP` returned an error whose `Is` method panics
-(`notes/renewhttp-cause-refuted.md`, `TestRenewHTTPCausePanics`, `TestLeaseTimeToLiveFollowerCausePanics`).
+(`notes/renewhttp-cause-refuted.md`, `TestRenewHTTPCausePanics`, `TestLeaseTimeToLiveFollowerCausePanics`): the
+axiom that takes it is `leasehttp.ClientDo.wp_proof` (until 2026-12-12 also `leasehttp.RenewHTTP.wp_proof`, now
+proved over it).
 Perennial's model does not track causes (`cancelCtxLockInv`'s `cause`, no fact), so no proof can derive
 this; it is claimed where contexts are made and carried.
 

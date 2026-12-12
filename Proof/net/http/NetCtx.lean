@@ -12,7 +12,8 @@ that replaces the resolver: `net/lookup.go:321`). A context whose `Value` panics
 refuted `leasehttp.RenewHTTP.spec` (`TestRenewHTTPValuePanics`, `examples/premisefix/streamctx`).
 
 * `http.netCtxOk ctx` (persistent): `ctx.Value` returns `nil` at the three keys (`context.valueAt`,
-  the WP form `LibKeys.lean` defines): what `RenewHTTP`'s premise takes.
+  the WP form `LibKeys.lean` defines): what `leasehttp.ClientDo.spec`'s premise takes (and `RenewHTTP.spec`'s,
+  passed on to it; until 2026-12-12 `RenewHTTP`'s was an axiom's).
 * `http.netCtxOkC ctx` (persistent): the same in Perennial's chain form (`ctxValue`), which
   `WithCancel` and the deadline constructors carry (`ctxValueFrom`, `http.netCtxOkC_from`) and which
   grpc's model gives of a stream's run context (`srvRawStreamIs`); back to the WP form by

@@ -184,7 +184,8 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
     (id : w64) (lm : lease.Mode) (γl : GName) :
     memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
       (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
-      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗
+        srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, #Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
@@ -201,6 +202,8 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
   isplitl [Hlg]
   · iexact Hlg
   iexists ρ.kv.au, E, { ρ with wait := γw }
+  isplitr
+  · ipureintro; rfl
   isplitr
   · iexact Hreq
   iapply srvPeerServeOk_intro ρ.kv.au s E { ρ with wait := γw }

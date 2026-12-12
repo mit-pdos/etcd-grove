@@ -462,7 +462,7 @@ theorem MainLogger.wp_proof
       · iexact Htok
       iexists ρ, _, c.ls idm
       isplitr
-      · ipureintro; exact ⟨Hcg, rfl⟩
+      · ipureintro; exact ⟨Hcg, rfl, by rw [hraft]; exact HγnN⟩
       iexact Hmb
     iexact HΦ
   · -- auth on (#50 F7 S2 step 4): the token provider, the member's
@@ -751,11 +751,12 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`, the request view at auth on
     icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
     -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
     -- directory's distinct hosts (`dirD_ok`)
     wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdok.2.1)
-        (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+        (by rw [Hγndir]; exact Hdir) Hmux
+        (by show γn.N = srvNet ρr.rd.raft.raft; rw [Hρr, hraft]; exact HγnN)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
     · isplitr
       · iexact Hzlg
       isplitr

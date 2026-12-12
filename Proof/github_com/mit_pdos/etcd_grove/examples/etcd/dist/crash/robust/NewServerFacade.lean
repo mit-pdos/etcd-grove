@@ -146,7 +146,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       I.code γm L ds -∗
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
+        (fun _ => True) cv lg (d.members.map peerOf) (memberNet c.net (dirD d) c.γ).N (c.view false))
 
 /-- **(4) at the plain row** (`MainLogger.nsStepC`, the statement before batch 3; no `atCtx` shadow): what a
 realization with the default row (`builtO = none`) proves; `MemberDiskI.newServer.law_of_none` turns it into (4). -/

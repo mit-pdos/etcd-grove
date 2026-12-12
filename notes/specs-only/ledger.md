@@ -38816,6 +38816,18 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   without it: `LeaseRenew.wp_proof` calls `RenewHTTP.specProto` at `oτ0 := none` (`realTimeLbX none` is `True`) and
   drops the `nil` arm's promise; `LeaseRenew.spec` is unchanged. Text 7 lands with the ka branch's `LeaseRenew.spec`
   (which has the premise), whose forwarded-arm `sorry` this hookup can then fill.
+- **Session 20 (2026-12-12): the approved premise applied to `NewPeerHandler_dist.spec`** (E #84 7648678642). The axiom's
+  premises gain `γn.N = srvNet ρ.raft.raft →` (pure, pre side: the axiom claims less); `specG` is the spec again. Its
+  callers get the tie from the `NewServer` step, whose post (`MainLogger.nsStepC`, and `nsStepB`, which gains the
+  network payload `N` as a parameter, `nsStepC … γn … = nsStepB … γn.N …` still definitional) gains `γn.N = srvNet
+  ρ.rd.raft.raft` beside `kvCongr ρ.rd.kv Γ.kv ∧ Pl γl` (not `ρ.rd.raft.raft = γ`: a restart builds at `{c.γ with reg :=
+  r}`, which `srvNet` does not distinguish), and `memberUpLK_req` gains `ρ'.rd = ρ.rd` for the request names it
+  returns. Every producer already held the fact (`Hγn0`/`HγnN` at the step's `ρ.rd.raft`). Plumbing, not trusted: no
+  axiom reaches `nsStepB`, `nsStepC`, `memberUpLK_req` or the law statements that name them (walk of `tmp/r217-tcb`).
+- **Session 20: `gen-link.py`'s dropped binders.** Regenerating the server Link in a worktree without
+  `.lake/packages` dropped `clockwork.realClock.wp_After`'s clock binders (`etc/link_exts.py` read no Perennial
+  source and silently propagated nothing). `link_exts.add_ext_binders` now refuses to run without Perennial's sources
+  (`PERENNIAL_DIR`); with them the generator reproduces the committed Link.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

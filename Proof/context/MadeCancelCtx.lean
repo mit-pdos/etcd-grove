@@ -58,8 +58,10 @@ must never read, nor let Go read, the found `*cancelCtx`'s embedded `Context` fi
 the found `*cancelCtx` only through `parentCancelCtx`, `propagateCancel`, `removeChild` and `Cause`.
 The consumers (2026-11-26, `grep -rn 'madeCancelCtx\|ctxDoneErr\|ctxChildErr' --include=*.lean`; none
 in Perennial):
-* `leasehttp.RenewHTTP.wp_proof` (TRUSTED axiom; premise `v3rpc.ctxDoneErr ctx cd` of
-  `leasehttp.RenewHTTP.spec`): its Go reaches the found `*cancelCtx` only inside `context`, through
+* `leasehttp.ClientDo.wp_proof` (TRUSTED axiom; premise `v3rpc.ctxDoneErr ctx cd` of
+  `leasehttp.ClientDo.spec`, the client's `Do` that the proofs of `RenewHTTP` and `TimeToLiveHTTP` call; until
+  2026-12-12 also the axiom `leasehttp.RenewHTTP.wp_proof`, now proved over it): its Go reaches the found
+  `*cancelCtx` only inside `context`, through
   net/http's `WithCancelCause(req.Context())` (go1.27.3 `net/http/transport.go:675`) and
   `WithDeadline` (`client.go:373, 380`, a client timeout; `withCancel`/`WithDeadlineCause` →
   `propagateCancel`, `:476-528`: `parentCancelCtx` and `Cause` of the request context, then the found
