@@ -27,6 +27,12 @@ go-chord prover owns. No axiom, trusted code or `opaque` added; no frozen statem
 - `join(d, i, t, create)`: from `d.WF`, `i < len`, `isTCP ok t` and `chordNet ok` (`ok = isDeplVnode d`): a ring
   `isRing ok r`. `Join`'s `chordAddr ok d.Nodes[j]` comes from `chordNet` at node `j`'s vnode 0
   (`ownVnodes_depl`); with one node and `create` false it loops forever, which the WP allows.
+  Since H1 (2026-12-12) it also takes `threadBound GF ≤ 2 ^ 30` and the caller's `threadTok`, passed to
+  `Create`/`Join` and returned.
+
+`Node` (H1): the boot's `threadTok` (the crash bridge gives each generation's main thread one, with
+`threadBound GF = threads`, and `chord_robust` takes `threads ≤ 2 ^ 30`) is kept in the rounds' invariant and
+passed through `join`, `Ring.Lookup` and `Ring.Leave` (`wp_nodeProg` takes it and the bound).
 
 `Node`'s rounds keep `∃ r, r_ptr ↦ r ∗ isRing ok r` (persistent `isRing`), the churn test's short-circuit
 `&&` joined once (`wp_join (Q := fun w => ∃ b, ⌜w = #b⌝)`), so the lookup round is proved once.
