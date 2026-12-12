@@ -274,3 +274,22 @@ Library gaps added: `net.TCPListener.AcceptTCP` (no model in `Net/Code/net.lean`
 only), so `TCPTransport.listen` stays a `sorry`; `encoding/binary.Write` (`genId`); `math/rand.Float64`
 (`randStabilize`); `log.Printf`'s `argsOk` (a local `log.PrintfOk`); `errors.New`'s method spec
 (`NewOk`). Go bugs found: none.
+
+**A defect of our own invariant (2026-12-12): `vnLockInv`'s `started` flag is not monotone.**
+`notifySuccessor` reads a non-nil `succ` in one critical section and writes non-nil successors in a
+later one; between them the invariant allows the creator's half of `ghostVar γ` to set `started`
+back to `false` (every successor nil), which the writes would break. Go never resets the flag (no
+Go bug). The proof's `sorry` `notifySuccessor_started_false` names it. Fix (not done: it rebuilds
+everything over `Api.lean`): the flag as Perennial's `dghostVar` (`DGhostVar.lean`), made persistent
+(`dghostVar_persist`) when `Join`/`setLocalSuccessors` set it, so a reader of `true` keeps a witness
+that contradicts a later `false`; `Ring.init`'s, `localVnode.init`'s and `setLocalSuccessors`' specs
+and `Join`'s proof follow.
+
+**Link's build (2026-12-12, 899a109899e): 10 `sorry` declarations** in
+`Chord.Proof.github_com.armon.go_chord.Link`'s cone: `TCPTransport.handleConn` (its `tcpListReq` case,
+H4), `TCPTransport.listen` (`AcceptTCP` unmodeled), `closestPreceedingVnodeIterator.init`/`Next`,
+`closest_preceeding_vnode`, `powerOffset` (the finger iterator's helpers, in progress),
+`localVnode.fixFingerTable`, `localVnode.genId` (`encoding/binary.Write`), `localVnode.notifySuccessor`
+(the flag above), `randStabilize` (`math/rand.Float64`). Down from 10 at 47608919233 with far more
+proved (`Ring.init`, `FindSuccessors`, `leave`, `checkNewSuccessor`, `checkPredecessor`, `reapOld`,
+the server side but one case); the counted ones are now leaves.
