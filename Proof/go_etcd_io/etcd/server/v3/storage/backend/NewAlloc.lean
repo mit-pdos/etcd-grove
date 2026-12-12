@@ -415,11 +415,11 @@ theorem batchFree_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db wtx
 
 /-- The stop protocol of a new backend (G1 (β): at its mode tag `t`). -/
 theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (b : Loc) (t : Option Fs.Ino) :
+    (b : Loc) (t : Option Fs.Ino) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     dghostVar γ.sdn (DFrac.own 1) false ∗ savedPropOwn γ.rq (DFrac.own 1) iprop(True) ∗ bModeTag γ t ⊢
-    |={⊤}=> isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t ∗
+    |={⊤}=> isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t Pr ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Pending := by
   iintro ⟨#Hsc, #Hdc, #Hscc, Hsco, #Hdcc, Hdco, Hsdn, Hrq, #Htag⟩
   ihave ⟨Hrq1, Hrq2⟩ : iprop(savedPropOwn (GF := GF) γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
@@ -435,7 +435,7 @@ theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan)
         savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
         savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True)) ∨
      (ghostVar γ.cls (1 : Qp).half () ∗
-       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P Pk b) ∨ runTok γ)))
+       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P W Pk b Pr) ∨ runTok γ)))
     $$ [Hsb Hsdn Hrq1 Hrq2] with #Hinv
   · inext; ileft; iframe
   imodintro

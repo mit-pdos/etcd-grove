@@ -54,25 +54,32 @@ instance runTok_timeless (γ : BNames) : Timeless (runTok (GF := GF) γ) := by
 /-- (2026-11-04, the restart plan's R2b-3d stage 3) **The request `Close`'s caller made of the stop's
 commit**: some `X ⇒ Y` (`commitReq`, as any commit takes from its caller: the snapshot window's
 `commitReq_freeze`, `commitReq_true` for none) with `X`, and half of the saved proposition `γ.rq` at
-`Y` (`Close` keeps the other half: `donec`'s escrow gives `Y` back under it). -/
-def stopReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) : IProp GF :=
-  iprop(∃ X Y : IProp GF, X ∗ commitReq γ P Pk b X Y ∗
+`Y` (`Close` keeps the other half: `donec`'s escrow gives `Y` back under it).
+
+(D11 (b) layer 2, ruling (b), ledger 2026-12-11 "the backend's commit chain", the stop-path amendment) With the
+backend at the request's held resources `Pkh Sv` (`isBackendS`): the request is served by the hook of the stop's
+commit, whose contract is the backend's at its own `Pkh Sv`, so the request names its backend, as mvcc's `bkReq`
+does. It formalizes the developer's invariant that the stop's commit runs the same pre-commit hook, in the same
+lock session, as any commit (`CommitAndStop`: `lock(); commit(true); Unlock()`, batch_tx.go:368-372). -/
+def stopReq (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GMap GoString BktData → IProp GF) :
+    IProp GF :=
+  iprop(∃ Pkh Sv X Y : IProp GF, X ∗ commitReq γ P Pk Pkh Sv b X Y ∗ isBackendS γ P W Pk Pkh Sv b Pr ∗
     savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y)
 
 /-- The stop invariant: before `Close`, the right to close `stopc` (and the request's saved
 proposition, both halves, at `True`); after, the close right, and the clients' half of the open
 token with the caller's request (`stopReq`), until `run` takes them (leaving its token). -/
-def stopInv (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames) :
-    IProp GF :=
+def stopInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames)
+    (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
   iprop(inv (bN.@"stop")
     iprop((ownBroadcastChan sc γsc (stopQ γ) .Pending ∗ dghostVar γ.sdn (DFrac.own 1) false ∗
         savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
         savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True)) ∨
      (ghostVar γ.cls (1 : Qp).half () ∗
-       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P Pk b) ∨ runTok γ))))
+       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P W Pk b Pr) ∨ runTok γ))))
 
-instance stopInv_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : GoChan)
-    (γsc : ChanNames) : Persistent (stopInv (GF := GF) γ P Pk b sc γsc) := by
+instance stopInv_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc : GoChan)
+    (γsc : ChanNames) (Pr : GMap GoString BktData → IProp GF) : Persistent (stopInv (GF := GF) γ P W Pk b sc γsc Pr) := by
   unfold stopInv; infer_instance
 
 /-- (2026-11-04, R2b-3c) **What closing `donec` announces: the stop's escrow** (persistent; until then
@@ -108,27 +115,28 @@ instance bDoneEscM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (t :
 /-- The stop channels of the backend `b`, with their ghost names (R2b-3c part 2: at the parameters
 and the batch lock's client resources of `isBackend`, which `donec`'s escrow returns). -/
 def isStopChansAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
-    (γsc γdc : ChanNames) : IProp GF :=
+    (γsc γdc : ChanNames) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
     ownBroadcastChan sc γsc (stopQ γ) .Unknown ∗ ownBroadcastChan dc γdc (bDoneEsc γ P W Pk) .Unknown ∗
-    stopInv γ P Pk b sc γsc)
+    stopInv γ P W Pk b sc γsc Pr)
 
 instance isStopChansAt_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (sc dc : GoChan) (γsc γdc : ChanNames) :
-    Persistent (isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc) := by
+    (sc dc : GoChan) (γsc γdc : ChanNames) (Pr : GMap GoString BktData → IProp GF) :
+    Persistent (isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc Pr) := by
   unfold isStopChansAt stopInv; infer_instance
 
 /-- (G1 (β)) **The stop channels at the mode tag `t`, with the tag** (what `run`, generic in the tag, takes; the
 plain `isStopChansAt` is the same at `none` without the tag). -/
 def isStopChansAtM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
-    (γsc γdc : ChanNames) (t : Option Fs.Ino) : IProp GF :=
+    (γsc γdc : ChanNames) (t : Option Fs.Ino) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    IProp GF :=
   iprop(bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
     ownBroadcastChan sc γsc (stopQ γ) .Unknown ∗ ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Unknown ∗
-    stopInv γ P Pk b sc γsc ∗ bModeTag γ t)
+    stopInv γ P W Pk b sc γsc Pr ∗ bModeTag γ t)
 
 instance isStopChansAtM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (sc dc : GoChan) (γsc γdc : ChanNames) (t : Option Fs.Ino) :
-    Persistent (isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t) := by
+    (sc dc : GoChan) (γsc γdc : ChanNames) (t : Option Fs.Ino) (Pr : GMap GoString BktData → IProp GF) :
+    Persistent (isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t Pr) := by
   unfold isStopChansAtM stopInv; infer_instance
 
 /-- (G1 (β)) The plain stop escrow is the one at the tag `none` (`bDBOutM_none`). -/
@@ -137,9 +145,9 @@ theorem bDoneEsc_eq_none (γ : BNames) (P : BParams) (W Pk : IProp GF) :
 
 /-- (G1 (β)) A plain backend's stop channels, with its tag `none`, are its tagged ones at `none`. -/
 theorem isStopChansAtM_none (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
-    (γsc γdc : ChanNames) :
-    isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc ∗ bModeTag γ none ⊢
-      isStopChansAtM γ P W Pk b sc dc γsc γdc none := by
+    (γsc γdc : ChanNames) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc Pr ∗ bModeTag γ none ⊢
+      isStopChansAtM γ P W Pk b sc dc γsc γdc none Pr := by
   unfold isStopChansAt isStopChansAtM
   rw [bDoneEsc_eq_none]
   iintro ⟨⟨#H1, #H2, #H3, #H4, #H5⟩, #Ht⟩
@@ -152,17 +160,20 @@ theorem ownDonePending_none (γ : BNames) (P : BParams) (W Pk : IProp GF) (dc : 
   rw [bDoneEsc_eq_none]
 
 /-- (G1 (β)) **The stop channels of the backend `b` at the mode tag `t`**. -/
-def isStopChansM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) : IProp GF :=
-  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAtM γ P W Pk b sc dc γsc γdc t)
+def isStopChansM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAtM γ P W Pk b sc dc γsc γdc t Pr)
 
-instance isStopChansM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
-    Persistent (isStopChansM (GF := GF) γ P W Pk b t) := by
+instance isStopChansM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
+    (Pr : GMap GoString BktData → IProp GF) :
+    Persistent (isStopChansM (GF := GF) γ P W Pk b t Pr) := by
   unfold isStopChansM; infer_instance
 
 /-- The stop channels of the backend `b` (persistent; `New` gives it with `isBackend γ P W Pk b`): (G1 (β)) a
 plain backend's, at the tag `none`, so that `Close` gives back the plain file (`bClosedM … none`, `bClosed`). -/
-abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
-  isStopChansM γ P W Pk b none
+abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  isStopChansM γ P W Pk b none Pr
 
 /-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
 database with the data `D`), or in crash mode the database's inode `i0` only (K-20, option (a) decided by
@@ -243,18 +254,20 @@ theorem recClosedM_of_at (γ : BNames) (t : Option Fs.Ino) (D : Data) :
 hidden. A client that only closes the backend (the snapshot path's old backend) keeps this; one that
 needs what `Close` gives back (`bStopView`) keeps its own `W`, `Pk`. -/
 def isStopChansE (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ W Pk : IProp GF, isBackend γ P W Pk b ∗ isStopChans γ P W Pk b)
+  iprop(∃ (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF), isBackend γ P W Pk b Pr ∗
+    isStopChans γ P W Pk b Pr)
 
 instance isStopChansE_persistent (γ : BNames) (P : BParams) (b : Loc) :
     Persistent (isStopChansE (GF := GF) γ P b) := by
   unfold isStopChansE; infer_instance
 
 /-- `isStopChansE` from a backend and its stop channels. -/
-theorem isStopChansE_intro (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend (GF := GF) γ P W Pk b ∗ isStopChans γ P W Pk b ⊢ isStopChansE γ P b := by
+theorem isStopChansE_intro (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend (GF := GF) γ P W Pk b Pr ∗ isStopChans γ P W Pk b Pr ⊢ isStopChansE γ P b := by
   unfold isStopChansE
   iintro ⟨#Hb, #Hs⟩
-  iexists W, Pk
+  iexists W, Pk, Pr
   iframe #
 
 /-- (2026-11-04, R2b-3c part 2) **What `Close` hands back of the stopped batch lock, at the file's data
@@ -305,13 +318,14 @@ theorem bStopG_view (γ : BNames) (P : BParams) (W Pk : IProp GF) (C : Data) :
 /-- `Close`'s step: the right to close `stopc`, for the clients' whole open token, depositing the
 caller's request `X ⇒ Y` (`stopReq`, R2b-3d stage 3) and keeping half of its result's saved
 proposition. -/
-theorem stop_take (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames)
-    (X Y : IProp GF) :
-    stopInv (GF := GF) γ P Pk b sc γsc ∗ bOpen γ 1 ∗ X ∗ commitReq γ P Pk b X Y ∗ £ 1 ⊢
+theorem stop_take (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames)
+    (Pr : GMap GoString BktData → IProp GF) (X Y : IProp GF) :
+    stopInv (GF := GF) γ P W Pk b sc γsc Pr ∗ bOpen γ 1 ∗ X ∗ commitReq γ P Pk Pkh Sv b X Y ∗
+      isBackendS γ P W Pk Pkh Sv b Pr ∗ £ 1 ⊢
       |={⊤}=> ▷ ownBroadcastChan sc γsc (stopQ γ) .Pending ∗ stopQ γ ∗
         -- (2026-11-04, R2b-3c) half the close right, `Close`'s claim on `donec`'s escrow
         ghostVar γ.cls (1 : Qp).half () ∗ savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y := by
-  iintro ⟨#Hinv, Ho, HX, #Hreq, Hlc⟩
+  iintro ⟨#Hinv, Ho, HX, #Hreq, #HbS, Hlc⟩
   unfold bOpen
   icases Ho with ⟨Ho, Hcls⟩
   unfold stopInv
@@ -332,8 +346,8 @@ theorem stop_take (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : Go
       ileft
       iframe Ho
       unfold stopReq
-      iexists X, Y
-      iframe HX Hreq Hrq1
+      iexists Pkh, Sv, X, Y
+      iframe HX Hreq HbS Hrq1
     imodintro
     iframe Hpend Hclaim Hrq2
     unfold stopQ
@@ -345,9 +359,10 @@ theorem stop_take (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : Go
 
 /-- `run`'s step: once `stopc` closed, the clients' half of the open token, with `Close`'s caller's
 request (`stopReq`, R2b-3d stage 3), for its token. -/
-theorem stop_get (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames) :
-    stopInv (GF := GF) γ P Pk b sc γsc ∗ stopQ γ ∗ runTok γ ∗ £ 1 ⊢
-      |={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P Pk b := by
+theorem stop_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames)
+    (Pr : GMap GoString BktData → IProp GF) :
+    stopInv (GF := GF) γ P W Pk b sc γsc Pr ∗ stopQ γ ∗ runTok γ ∗ £ 1 ⊢
+      |={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P W Pk b Pr := by
   iintro ⟨#Hinv, #Hq, Ht, Hlc⟩
   unfold stopInv
   iinv Hinv with Hi Hclose
@@ -373,9 +388,9 @@ theorem stop_get (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : GoC
 /-- (2026-11-04, R2b-3c) **`Close` takes bbolt's database out of `donec`'s escrow**, with its half
 of the close right (`stop_take`'s): the other alternative would make three halves, the stop
 invariant keeping one once `stopc` closed (`stopQ`). -/
-theorem bDoneEscX_take (γ : BNames) (P : BParams) (Pk : IProp GF) (O : IProp GF) (b : Loc) (sc : GoChan)
-    (γsc : ChanNames) :
-    ⊢ bDoneEscX (GF := GF) γ O -∗ stopInv γ P Pk b sc γsc -∗ stopQ γ -∗
+theorem bDoneEscX_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (O : IProp GF) (b : Loc) (sc : GoChan)
+    (γsc : ChanNames) (Pr : GMap GoString BktData → IProp GF) :
+    ⊢ bDoneEscX (GF := GF) γ O -∗ stopInv γ P W Pk b sc γsc Pr -∗ stopQ γ -∗
       ghostVar γ.cls (1 : Qp).half () -∗ £ 1 -∗ £ 1 ={⊤}=∗
       O ∗ ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y := by
   iintro #Hesc #Hinv #Hq Hclaim Hlc1 Hlc2
@@ -405,11 +420,11 @@ theorem bDoneEscX_take (γ : BNames) (P : BParams) (Pk : IProp GF) (O : IProp GF
 of the close right (`stop_take`'s): the other alternative would make three halves, the stop
 invariant keeping one once `stopc` closed (`stopQ`). -/
 theorem bDoneEsc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc : GoChan)
-    (γsc : ChanNames) :
-    ⊢ bDoneEsc (GF := GF) γ P W Pk -∗ stopInv γ P Pk b sc γsc -∗ stopQ γ -∗
+    (γsc : ChanNames) (Pr : GMap GoString BktData → IProp GF) :
+    ⊢ bDoneEsc (GF := GF) γ P W Pk -∗ stopInv γ P W Pk b sc γsc Pr -∗ stopQ γ -∗
       ghostVar γ.cls (1 : Qp).half () -∗ £ 1 -∗ £ 1 ={⊤}=∗
       bDBOut γ P W Pk ∗ ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y :=
-  bDoneEscX_take γ P Pk (bDBOut γ P W Pk) b sc γsc
+  bDoneEscX_take γ P W Pk (bDBOut γ P W Pk) b sc γsc Pr
 
 end preds
 

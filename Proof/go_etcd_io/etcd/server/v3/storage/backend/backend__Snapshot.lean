@@ -151,17 +151,18 @@ the quarter comes back, so that the record is put back whole (`_putSame`). -/
 private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) :
-  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
-  intro db γ P W Pk path qo i n R Q hns hl0
+  intro db γ P W Pk Pkh Pr path qo i n R Q hns hl0
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, onFs_none hfs]
@@ -181,7 +182,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     · iintro Hnc
       iauintro
       unfold atomic_acc
-      iunfold cmtInvKc at Hinv
+      iunfold cmtInvKcH at Hinv
       icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
       iinv Hinv with Hb Hclose
       try exact hE
@@ -272,10 +273,11 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1) **`snapGlue_DBBegin` in the backend's mode**. -/
 private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (md : BMode HasLC.hasLC GF) :
-  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvM γ P W Pk md ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvMH γ P W Pk Pkh Pr md ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -283,8 +285,8 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
-  | plain => simp only [cmtInvM]; exact bbolt.snapGlue_DBBegin h
-  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB IC Out gic gout γt
+  | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.snapGlue_DBBegin h db γ P W Pk
+  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvMH]; exact bbolt.snapGlue_DBBeginK h i0 KB IC Out gic gout γt
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `Tx.Size` of a read transaction in the backend's vocabulary, at `theFs`
@@ -325,7 +327,207 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
     backend.backend.Snapshot.spec (GF := GF) (hG := hG) := by
-  sorry -- D11 probe
+  replace hSize := bbolt.snapGlue_TxSizeRo hSize
+  intro hTB γ P W Pk Pr b qo R Q
+  wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hwand⟩
+  -- (D11 (b) layer 2) the backend at its held resources, for its own `Commit()`
+  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+  imod machineClockLb_min with #Hmclk
+  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  ihave #Hw : obsWand γ P W Pk R Q $$ []
+  · unfold obsWand; iexact Hwand
+  iclear Hwand
+  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %md, #Hcmt, #Htag⟩, %path, %hns⟩
+  replace hBegin := bbolt.snapGlue_DBBeginM hBegin md
+  ihave #Hb' := HbS
+  iunfold isBackendS at Hb'
+  icases Hb' with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -, -, #Hlg, #Hlgn, -, -, -, -, -, -, -, -, -, -,
+    -, #Hmug, #Hisdb, -, ⟨%path', #HdbAt, -⟩, -, -⟩
+  -- the package's facts the goroutine reads
+  ihave Hi : (backendInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hi with ⟨-, -, -, -, -, -, -, -, ⟨%hst, #Hgst, #Hsst⟩, #Hmin⟩
+  unfold histSpec
+  -- (1) the registration
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod (reg_registerM γ P W Pk Pkh' Pr qo R Q) $$ [$Hcmt $Hopen $HR $Hw] Hnc with ⟨Hnc, Hopen, %i, %n, Hrg, #Hlb⟩
+  imodintro
+  iframe Hnc
+  wp_auto
+  wp_apply wp_with_defer as %defer defer
+  -- (2) `b.batchTx.Commit()`, which arms it
+  wp_apply (hCommit γ P W Pk Pkh Sv Pr b t qo iprop(True) (fun _ => iprop(True)) n) $$ [$HbS $Ht $Hopen $Hwb $Hlb]
+    as ⟨Hopen, -, #Hlb'⟩
+  · iapply commitReqD_true
+  -- (3) `b.mu.RLock()`, with the slot the caller's reader token lends
+  unfold rdTok
+  icases Hrd with ⟨%rt2, #Hrt2, Hrmu, Hcr, Hbm⟩
+  unfold bmSlot
+  icases Hbm with ⟨%db2, #HdbAt2, Hbmu⟩
+  iunfold bDB at HdbAt2
+  icases HdbAt2 with ⟨%p2, #HdbAt2⟩
+  ihave %Hg := bDBAt_agree γ db db2 path' p2 $$ [HdbAt HdbAt2]
+  · iframe HdbAt HdbAt2
+  obtain ⟨hdb, -⟩ := Hg
+  subst hdb
+  ihave %hl0 := bDBAt_lvl γ db path' $$ HdbAt
+  wp_apply (lc := 2) sync.RWMutex.wp_RLock $$ [$Hbmu] as ⟨Hrl, Hdbf⟩
+  -- (4) `b.db.Begin(false)`, its update fired from the commit invariant
+  wp_apply (hBegin db γ P W Pk Pkh' Pr path qo i n R Q hns hl0) $$
+    [$Hisdb $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2] as %tx %err Hr
+  icases Hr with (⟨%Herr, %D, Htx, Hrr, Hopen, HR, #Hfk, %HQ⟩ | %Herr)
+  rotate_left
+  · -- an error: `lg.Fatal`
+    rcases err with ei | _
+    · wp_auto
+      wp_apply hError as %f -
+      wp_apply wp_slice_literal
+      try (isplitr; (ipureintro; rfl))
+      try iintro %_ ⟨_, -⟩
+      try wp_auto
+      wp_apply hFatal lg $$ [] as %v Hf
+      · iexact Hlgn
+      iexfalso
+      iexact Hf
+    · exact absurd rfl Herr
+  subst Herr
+  wp_auto
+  -- (5) the channels, as broadcast channels
+  wp_apply chan.wp_make1 (V := Unit) as %sc %γsc ⟨#Hsc, %_, Hsoc⟩
+  imod alloc_broadcast_chan (E := ⊤) (iprop(True) : IProp GF) γsc sc $$ Hsc Hsoc with Hspend
+  icases ownBroadcastChan_open _ _ _ _ $$ Hspend with ⟨%γsb, #Hsbi, Hspend⟩
+  ihave #HscU := ownBroadcastChan_close sc γsc iprop(True) Broadcast.Unknown γsb $$ [$Hsbi]
+  ihave Hspend := ownBroadcastChan_close sc γsc iprop(True) Broadcast.Pending γsb $$ [$Hsbi $Hspend]
+  wp_apply chan.wp_make1 (V := Unit) as %dc %γdc ⟨#Hdc, %_, Hdoc⟩
+  imod alloc_broadcast_chan (E := ⊤) (iprop(True) : IProp GF) γdc dc $$ Hdc Hdoc with Hdpend
+  icases ownBroadcastChan_open _ _ _ _ $$ Hdpend with ⟨%γdb, #Hdbi, Hdpend⟩
+  ihave #HdcU := ownBroadcastChan_close dc γdc iprop(True) Broadcast.Unknown γdb $$ [$Hdbi]
+  ihave Hdpend := ownBroadcastChan_close dc γdc iprop(True) Broadcast.Pending γdb $$ [$Hdbi $Hdpend]
+  try wp_auto
+  -- (6) `tx.Size()`
+  wp_apply (hSize tx γ.db 1 D) $$ [$Htx] as %nb Htx
+  try wp_auto
+  -- (7) the warning goroutine, its own fork's fuel
+  ipersist b
+  ipersist stopc
+  ipersist donec
+  ipersist dbBytes
+  wp_apply wp_fork $$ [Hdpend]
+  · wp_auto
+    wp_apply wp_with_defer as %defer2 defer2
+    (try wp_auto)
+    wp_apply wp_float64_div as %_ -
+    (try wp_auto)
+    wp_apply wp_float64_mul as %_ -
+    (try wp_auto)
+    wp_apply wp_float64_to_int64 as %x -
+    have h30 : sint.Z (W64 30000000000) = 30000000000 := by decide
+    -- the ticker's interval: at least `minSnapshotWarningTimeout`, positive
+    wp_join iprop(∃ d : w64, warningTimeout_ptr ↦ d ∗ ⌜0 < sint.Z d⌝) with [warningTimeout]
+      as ⟨%d, warningTimeout, %Hd⟩
+    · iexists _; iframe warningTimeout; ipureintro; omega
+    · iexists _; iframe warningTimeout; ipureintro; omega
+    wp_apply (hNow _) $$ [$Hmclk] as %st -
+    wp_apply (lc := 2) hNewTicker d as %tk %tch %γt #Htk
+    · ipureintro; exact Hd
+    ihave #Htk' := Htk
+    iunfold _root_.Perennial.time.isTicker at Htk'
+    icases Htk' with ⟨#HtC, #HtI, #HtR, #Htbag⟩
+    try wp_auto
+    wp_for
+    try wp_auto
+    wp_apply_core chan.wp_select_blocking
+    iapply BigAndL.bigAndL_cons.2
+    isplit
+    · -- a tick: a warning
+      simp only [chan.blockingClausePre]
+      iexists _root_.Perennial.time.Time, inferInstance, inferInstance, inferInstance, inferInstance, tch, γt
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iapply is_bag_is_chan $$ Htbag
+      iapply bag_recv_au $$ [$Hlc1 $Hlc2] Htbag
+      inext
+      iintro %tm0 -
+      wp_auto_lc 2
+      wp_apply (hSince _) $$ [$Hmclk] as %dur -
+      wp_apply hDuration as %f1 -
+      wp_apply hInt64 as %f2 -
+      wp_apply hBytes as %str -
+      wp_apply hString as %f3 -
+      wp_apply wp_slice_literal
+      try (isplitr; (ipureintro; rfl))
+      try iintro %_ ⟨_, -⟩
+      try wp_auto
+      wp_apply hWarn lg $$ []
+      · iexact Hlgn
+      wp_for_post
+      iframe
+    iapply BigAndL.bigAndL_cons.2
+    isplit
+    · -- `stopc` closed: observe and return
+      simp only [chan.blockingClausePre]
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, sc, γsc
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iexact Hsc
+      iapply broadcast_chan_receive _ _ _ _ _ $$ HscU
+      iintro ⟨-, -⟩
+      try wp_auto
+      wp_apply (hSince _) $$ [$Hmclk] as %dur -
+      wp_apply hSeconds as %secs -
+      try wp_auto
+      wp_apply Hsst
+      wp_for_post
+      try wp_auto
+      wp_apply hStop tk $$ []
+      · iexists tch, γt; iexact Htk
+      try wp_auto
+      wp_apply (wp_broadcast_chan_close (ty := go.GoType.ChannelType go.ChanDir.sendrecv
+        (go.GoType.StructType [])) dc γdc iprop(True)) $$ [$Hdpend] as -
+      · imodintro; itrivial
+      try wp_auto
+      itrivial
+    iapply BigAndL.bigAndL_nil.2
+    itrivial
+  try wp_auto
+  -- the snapshot's ghost variable, whole, and its invariant with `stopc`'s close right
+  imod (ghostVar_alloc (GF := GF) ((tx, γ.db) : Loc × DBNames)) with ⟨%γs, Hg⟩
+  imod inv_alloc snapN ⊤ iprop((ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∗ rdRest γ.db) ∨
+      ghostVar γs 1 (tx, γ.db)) $$ [Hspend Hrr] with #Hinv
+  · inext; ileft; iframe Hspend Hrr
+  -- (8) the `*snapshot`, its fields read-only for good
+  wp_alloc sp as Hsp
+  iStructNamed Hsp
+  ipersist Tx
+  ipersist stopc
+  ipersist donec
+  try wp_auto
+  -- the deferred `b.mu.RUnlock()`
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl $Hdbf] as Hbmu
+  try wp_auto
+  iapply HΦ
+  iframe Hopen HR Hfk
+  isplitl [Hg Htx]
+  · unfold snapOpen snapOpenQ
+    iexists γs, tx, γ.db
+    iframe Hg Htx
+    unfold snapAt
+    iexists sc, dc, γsc, γdc
+    iframe Tx stopc donec HscU HdcU Hinv
+  isplitl [Hrmu Hcr Hbmu]
+  · iexists rt2
+    iframe Hrt2 Hrmu Hcr
+    iexists db
+    iframe Hbmu
+    unfold bDB
+    iexists path'
+    iexact HdbAt
+  ipureintro; exact HQ
+
 
 end proof
 

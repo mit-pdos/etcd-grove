@@ -76,13 +76,13 @@ invariant, the closer gets the inode) and the token's halves discarded at `true`
 beside the inode in `bClosedM`). -/
 private theorem bbolt.kvGlue_DB__CloseK
     (h : bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
-  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString) (C : backend.Data), γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ isDB db γ.db ∗ ownDB db γ.db C ∗
-      cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
+      cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by
-  intro db γ P W Pk i0 KB IC Out gic gout γt path C hns
+  intro db γ P W Pk Pkh Pr i0 KB IC Out gic gout γt path C hns
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, onFs_none hfs]
@@ -103,7 +103,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     · iintro Hnc
       iauintro
       unfold atomic_acc
-      iunfold cmtInvKc at Hinv
+      iunfold cmtInvKcH at Hinv
       icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
       iinv Hinv with Hb Hclose <;> try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
@@ -176,7 +176,89 @@ theorem backend.backend.Close.wp_proof
     (hClose :
       bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
     backend.backend.Close.spec (GF := GF) (hG := hG) := by
-  sorry -- D11 probe
+  have hCloseC := bbolt.kvGlue_DB__CloseK hClose
+  replace hClose := bbolt.kvGlue_DB__Close hClose
+  intro γ P W Pk Pkh Sv Pr b X Y tg
+  wp_start as ⟨#HbS, #Hsc, Ho, HX, #Hreq⟩
+  ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
+    ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
+  unfold isStopChansM isStopChansAtM
+  icases Hsc with ⟨%sc, %dc, %γsc, %γdc, #Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
+  ihave #Hdcc := ownBroadcastChan_is_chan _ _ _ _ $$ Hdcb
+  wp_auto
+  wp_apply (lc := 2) wp_with_defer as %defer defer
+  -- (D11 (b) layer 2, the stop-path amendment) the request deposited with its backend
+  imod (stop_take γ P W Pk Pkh Sv b sc γsc Pr X Y) $$ [$Hinv $Ho $HX $Hreq $HbS $Hlc1] with ⟨Hpend, #Hq, Hclaim, Hrq⟩
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 Hpend with Hpend
+  wp_apply (wp_broadcast_chan_close (ty := go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))
+    sc γsc (stopQ γ)) $$ [$Hpend $Hq] as -
+  wp_apply_core chan.wp_receive (V := Unit) dc γdc $$ Hdcc
+  iintro ⟨Hlc1, Hlc2, Hlc3, Hlc4⟩
+  iapply broadcast_chan_receive _ _ _ _ _ $$ Hdcb
+  iintro ⟨#Hesc, -⟩
+  -- (R2b-3c) bbolt's database out of the stop's escrow, with `Close`'s claim
+  icases isBackend_dbFile γ P W Pk b Pr $$ Hb with ⟨%db2, %path, #Hmug2, #Hisdb2, #Hdbat, #Hfile⟩
+  iunfold bDoneEscM at Hesc
+  imod (bDoneEscX_take γ P W Pk (bDBOutM γ P W Pk tg) b sc γsc Pr) $$ Hesc Hinv Hq Hclaim Hlc1 Hlc2
+    with ⟨Hout, %Y', Hrq', HY'⟩
+  -- (R2b-3d stage 3) the request's result, by the saved proposition's halves
+  ihave #Heq := saved_prop_agree γ.rq _ _ Y Y' $$ Hrq Hrq'
+  ihave HY : ▷ Y $$ [HY']
+  · inext
+    ihave Hiff := internalEq_iff _ _ $$ Heq
+    icases Hiff with ⟨-, Hiff⟩
+    iapply Hiff $$ HY'
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc3 HY with HY
+  iunfold bDBOutM at Hout
+  iunfold bDBOutGM at Hout
+  iunfold bDBOutGX at Hout
+  icases Hout with ⟨⟨%db', %C, #Hbdb, Hown, Hhalf, Hg⟩, HW, HPk⟩
+  -- (R2b-3c part 2) what the stopped lock held, at the committed data
+  ihave Hsv := bStopG_view γ P W Pk C $$ [$Hg $HW $HPk]
+  iunfold bDB at Hbdb
+  icases Hbdb with ⟨%path', #Hdbat'⟩
+  ihave %Hag := bDBAt_agree γ db' db2 path' path $$ [Hdbat' Hdbat]
+  · iframe Hdbat' Hdbat
+  obtain ⟨rfl, rfl⟩ := Hag
+  wp_auto
+  wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmug2] as ⟨Hwl, Hdbp⟩
+  cases tg with
+  | none =>
+    -- (plain) bbolt closed with the commit invariant's half, which the stop handed out
+    iunfold stopOutM at Hhalf
+    wp_apply (hClose db' γ.db C) $$ [$Hisdb2 $Hown $Hhalf] as %err ⟨%He, Hf⟩
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
+    iapply HΦ
+    iframe HY
+    iexists C
+    iframe Hsv
+    ileft; iframe %He
+    unfold bClosedM
+    iframe Hf
+  | some i0 =>
+    -- (crash, G1 (β)) the mode is crash at `i0` (the tags agree), the record's token from the stop
+    iunfold stopOutM at Hhalf
+    icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %md, #Hcmt, #Htag⟩, %path2, %hns⟩
+    ihave %Htg := bModeTag_agree γ md.tagOf (some i0) $$ [Htag Htg0]
+    · iframe Htag Htg0
+    cases md with
+    | plain => simp [BMode.tagOf] at Htg
+    | crash i0' KB IC Out gic gout γt hh hKBt =>
+      simp only [BMode.tagOf, Option.some.injEq] at Htg
+      subst Htg
+      iunfold cmtInvMH at Hcmt
+      iunfold bModeTag at Htg0
+      icases Htg0 with ⟨%gm, %gc, %gt, %gk, %gic', %gout', -, -, #Hti⟩
+      wp_apply (hCloseC db' γ P W Pk Pkh' Pr _ KB IC Out gic gout γt path2 C hns) $$ [$Hisdb2 $Hown $Hcmt $Hhalf $Hti $Hlc4]
+        as %err ⟨%He, Hf⟩
+      wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
+      iapply HΦ
+      iframe HY
+      iexists C
+      iframe Hsv
+      ileft; iframe %He
+      iexact Hf
 
 end proof
 

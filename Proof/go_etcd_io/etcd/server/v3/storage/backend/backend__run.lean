@@ -161,11 +161,12 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     iapply broadcast_chan_receive _ _ _ _ _ $$ Hscb
     iintro ⟨#Hsq, -⟩
     wp_auto
-    imod (stop_get γ P Pk b sc γsc) $$ [$Hinv $Hsq $Hrt $Hlc1] with ⟨Hhalf, Hrq⟩
+    imod (stop_get γ P W Pk b sc γsc Pr) $$ [$Hinv $Hsq $Hrt $Hlc1] with ⟨Hhalf, Hrq⟩
     -- (2026-11-04, R2b-3d stage 3) `Close`'s caller's request, served by the stop's commit
     iunfold stopReq at Hrq
-    icases Hrq with ⟨%X, %Y, HX, #Hreq, Hrq⟩
-    wp_apply (hCS γ P W Pk Pr b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
+    -- (D11 (b) layer 2, the stop-path amendment) with the backend at the request's `Pkh Sv`
+    icases Hrq with ⟨%Pkh', %Sv', %X, %Y, HX, #Hreq, #HbS', Hrq⟩
+    wp_apply (hCS γ P W Pk Pkh' Sv' Pr b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
     · iframe #
     -- (G1 (β)) the stop's tag is the stop channels'
     ihave %Htgeq := bModeTag_agree γ tg' tg $$ [Htg' Htg0]

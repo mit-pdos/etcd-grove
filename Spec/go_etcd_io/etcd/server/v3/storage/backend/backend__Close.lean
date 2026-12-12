@@ -41,12 +41,13 @@ durable file of bbolt's crash-mode `DB.Close.spec` at `inv` (the crash record, k
 handed to bbolt at its commit point) with its commit witness `recClosed γ` (T1, B4-R R4 point 3, 2026-12-05: the
 record's token discarded at `Close`'s commit, what `cmtKc_take` needs; until then over `γ.db`, without it). -/
 abbrev backend.backend.Close.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (X Y : IProp GF) (t : Option Fs.Ino),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
-      isStopChansM γ P W Pk b t ∗ bOpen γ 1 ∗
+  ∀ (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (X Y : IProp GF) (t : Option Fs.Ino),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackendS γ P W Pk Pkh Sv b Pr ∗
+      isStopChansM γ P W Pk b t Pr ∗ bOpen γ 1 ∗
       -- (2026-11-04, the restart plan's R2b-3d stage 3) the caller's request `X ⇒ Y` of the stop's
       -- commit (`commitReq`; none: `commitReq_true`), its result `Y` given back
-      X ∗ commitReq γ P Pk b X Y }}
+      -- (D11 (b) layer 2, the stop-path amendment) at the backend's held resources `Pkh Sv`
+      X ∗ commitReq γ P Pk Pkh Sv b X Y }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err;
       -- (2026-11-04, R2b-3c) the data `D` the stop's commit left: the stopped lock's resources and
