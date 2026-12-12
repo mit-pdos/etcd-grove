@@ -12,9 +12,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.wp_proof 17187383000670004382
-axiom EtcdServer.monitorStorageVersion.wp_proof 10905141995058194237
-axiom NewRaftLoggerZap.wp_proof 5935360363120597731
+axiom EtcdServer.monitorClusterVersions.wp_proof 12461621391902242612
+axiom EtcdServer.monitorStorageVersion.wp_proof 6194639245409835971
+axiom NewRaftLoggerZap.wp_proof 10133778281789924017
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -33,9 +33,9 @@ axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 3727621176973606274
-axiom bootstrap.wp_proofRestart 13209347858117822000
-axiom bootstrap.wp_proofUnserved 8890827623944281961
+axiom bootstrap.wp_proofOne 7063147889263913443
+axiom bootstrap.wp_proofRestart 4135647448460996653
+axiom bootstrap.wp_proofUnserved 15552806679837652292
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
@@ -107,7 +107,7 @@ axiom snap.Snapshotter.DBFilePath.wp_proof 16029875861574375004
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 11044118681993479195
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 7183495000020943987
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 11694375832064636643
+axiom storage.NewBackendQuota.wp_proof 12557270742821896633
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom transport.NewTimeoutTransport.wp_proof 3086871238691025806
