@@ -94,10 +94,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The code's handle on the closed restart store** (I-W): the store's invariant and the area's persistent part,
-the area's per-call rows, and the code's half of the pin at the WAL's incarnation `i`, closed. -/
+the area's per-call rows, the code's half of the pin at the WAL's incarnation `i`, closed, and (ledger 2026-12-12,
+piece 4 amendment 3) the client's half of the store's abstract state (`storeR_alloc`'s), which the open's
+`RecordSnapshotDrop` moves with the store's half. No crash law reads it. -/
 def walCodeRC (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (i : Nat) : IProp GF :=
   iprop(∃ a : WalA GF, storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗ walAreaFreshAK a ℓ.dir ∗
-    ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR))
+    ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
+    ∃ w : WalAbs, walAbsU (GF := GF) γw (1 : Qp).half w)
 
 /-- The store's namespace is in the WAL's update mask. -/
 theorem walStoreRN_sub_walAuMask : (↑walStoreRN : CoPset) ⊆ WalFs.walAuMask := by
@@ -263,7 +266,7 @@ theorem walKeepR_exist
   subst hdir
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
@@ -289,7 +292,7 @@ theorem walKeepR_exist
   · ipureintro; rfl
   iunfold walCodeRC
   iexists a
-  iframe Hsi Hak Hpin
+  iframe Hsi Hak Hpin Hwc
   iunfold walAreaFreshAK
   iframe Hpath Hres Hcp Htok Hao Hdd
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
@@ -310,7 +313,7 @@ theorem walKeepR_unsaved
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
@@ -338,7 +341,7 @@ theorem walKeepR_unsaved
   · ipureintro; rfl
   iunfold walCodeRC
   iexists a
-  iframe Hsi Hak Hpin
+  iframe Hsi Hak Hpin Hwc
   iunfold walAreaFreshAK
   iframe Hpath Hres Hcp Htok Hao Hdd
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
@@ -370,7 +373,7 @@ theorem walKeepR_dirW
   subst hdir
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, Hwc⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   ihave #Hak' := Hak
   iunfold WalU.walAreaKeepU at Hak'
@@ -412,7 +415,7 @@ theorem walKeepR_dirW
   · ipureintro; rfl
   iunfold walCodeRC
   iexists a
-  iframe Hsi Hak Hpin
+  iframe Hsi Hak Hpin Hwc
   iunfold walAreaFreshAK
   iframe Hpath Hres Hcp Htok Hao Hdd
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
