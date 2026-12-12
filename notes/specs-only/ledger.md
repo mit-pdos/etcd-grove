@@ -40084,3 +40084,39 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
        whether `E.RO`'s argument at the lessor call is the live set's `rs` on every path (`restLeasesWith f T r`), and
        that `srvGrantTtlEv`'s strengthening keeps `ttlRec_of_grantTtlEv`.
     Either way `leLend` (`E.LE c`) keeps no LT part (Part 2's sketch withdrawn), and `srvLessorEpoch` is unchanged.
+- **Session 17 (2026-12-12): option 2 chosen (the coordinator's), its pre-edit checks run; check (i) and the evidence
+  link FAIL; STOPPED before any `Spec/`/`Proof/` edit.** Decision recorded: the evidence channel is option 2 of Session
+  16 (`srvLtAt` inside the server's `E.RO` instance `srvRestOwnH`, the entry index in `srvGrantTtlEv`, a similar path
+  for Revoke, one LT law in `backendOptsOk` beside `leLend`; no `AEnv` change). The checks, before any edit:
+  - **(iii) the walk** (`tmp/lt2-ax.py` on `tmp/ka14/tcb.json`): `srvRestOwnH` 0, `srvGrantTtlEv` 0, `srvRestOwn` 0,
+    `srvEnvOk` 0; `backendOptsOk` and `AEnv.RO` the 4 known (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+    `Serve_dist`; pre side, Session 15). As reported. But **Revoke has no evidence carrier to walk**: no `AEnv` field
+    reaches `revokeClause` per entry (`grantEv`, `Chain.lean:2548`, is the only per-entry lessor evidence, and only for
+    grants), so Revoke's "similar path" is a new `AEnv` field, option 1's 14-axiom STOP.
+  - **(ii) `ttlRec_of_grantTtlEv`** (`LeaseTimeGhost.lean:947`) uses only `(id, ttl) ∈ kvLeases γk P` of the revocable
+    arm: adding conjuncts (`P`'s last entry the grant, its index) keeps it. Passes. But `srvGrantTtlEv` (and
+    `srvGrantEv`) is `True` outside `.revocable`, and `.mono` grants (`AEnv.lg = decide (lm ≠ .none)`): in a `.mono`
+    server the strengthened evidence carries nothing, so a `.mono` grant's certificate (Ψ = `ltPsi`) has no source.
+    (A way out for this part alone: the server's Ψ `True` outside `.revocable`, if B9 needs the tie only there.)
+  - **(i) FAILS: `E.RO` cannot carry `srvLtAt`.** The server's `E.RO` is fixed per backend: `srvEnvOk`
+    (`InvApplier.lean:1227`) has `E.RO = srvRestOwnH E.authMode γB cl H` with `H = srvObjsOn al st lp cl B.be`, and the
+    per-entry environment is `{ E with win := wn }` (same `RO`). So whatever goes in `srvRestOwnH` is a function of the
+    rest image `r : RestM` alone (the rest buckets and the members; no raft index in it). Session 16's `srvLtAt γl γr
+    A` depends on the applied prefix `A` twice: the bound `x.2.1 ≤ ai0 + |A|` (which gives the Grant/Revoke/Recover
+    premise `x.2.1 < a`) cannot be read off `r`; the domain `D ≈ (kvLeases γr.kv A).ids` can be restated as `D ≈` the
+    lease ids of `r` (`E.RO`'s argument is `restLeasesWith f T.ids r'` in `srvRestAt`, `srvRestRpB_open`; `r'` itself
+    in the `E.lg = false` arm, where no grant is applied).
+  - **The evidence link FAILS too** (what an `r`-only `srvLtAt` would need): the certificate at `(a, id :: x.2.2)` is
+    `ltPsi γr`, i.e. `x.2.2 ≈ (kvLeases γr.kv P).ids` for the prefix `P` before the grant at `a = ai0 + |P| + 1`. The
+    law sees `E.RO rs` (gives `x.2.2 ≈` ids of `rs`) and `E.GrantTtlEv id ttl` (gives some committed `P`); nothing ties
+    `P` to `rs` (that `P` is the applied prefix whose image is `rs` is only in the server's apply-thread state). The
+    evidence cannot name it: the field is `w64 → w64 → IProp GF` (no live set, no image), and it is persistent
+    (`srvGrantTtlEv_persistent`; `leLend`'s TTL conjunct is under `□`), so the universally quantified law would have to
+    turn a stale evidence (an earlier grant of `id`, revoked since) into a certificate as well, which is false. The
+    producer does know the live set: `apply.grantEv E rq cl T v3` (`applyEntryNormal.lean:1891`) takes `T`, but hands
+    the fields `E.GrantEv`/`E.GrantTtlEv` only `g.id`, `g.ttl`. `LPEv` (`AEnv`, `w64 → w64 → List w64 → IProp`) is the
+    precedent: its live-set argument is what made the same kind of evidence work for the lease-primary claim.
+  - **So:** both channels need an `AEnv` change (a field whose evidence takes the live set `T`, or the entry's index
+    and prefix, for Grant and for Revoke; or `GrantTtlEv` gaining a `T` argument), which the walk rule stops (`AEnv`:
+    14 axioms, 10 beyond the known 4). The coordinator's call: walk those 10 axioms' sides (option 1), or another
+    channel. Nothing in `Spec/`/`Proof/` changed; build state as Part 2.
