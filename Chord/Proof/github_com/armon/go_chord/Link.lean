@@ -78,6 +78,56 @@ public import Perennial.Proof.crypto.sha1.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.sync.Link
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__reapOnce
+public import Chord.Proof.github_com.armon.go_chord.putBool
+public import Chord.Proof.github_com.armon.go_chord.putError
+public import Chord.Proof.github_com.armon.go_chord.putVnodes
+public import Chord.Proof.github_com.armon.go_chord.trimSlice
+public import Chord.Proof.github_com.armon.go_chord.notFound
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__get
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__lookup
+public import Chord.Proof.github_com.armon.go_chord.InitLocalTransport
+public import Chord.Proof.github_com.armon.go_chord.localVnode__init
+public import Chord.Proof.github_com.armon.go_chord.localVnode__genId
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__Register
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__Register
+public import Chord.Proof.github_com.armon.go_chord.Vnode__String
+public import Chord.Proof.github_com.armon.go_chord.Ring__Len
+public import Chord.Proof.github_com.armon.go_chord.Ring__Less
+public import Chord.Proof.github_com.armon.go_chord.Ring__Swap
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__Ping
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__GetPredecessor
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__Notify
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callNone
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__ClearPredecessor
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__SkipSuccessor
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__get
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__Ping
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__GetPredecessor
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__ClearPredecessor
+public import Chord.Proof.github_com.armon.go_chord.Ring__invokeDelegate
+public import Chord.Proof.github_com.armon.go_chord.localVnode__GetPredecessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__ClearPredecessor
+public import Perennial.Proof.sort.Link
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__FindSuccessors
+public import Chord.Proof.github_com.armon.go_chord.localVnode__knownSuccessors
+public import Chord.Proof.github_com.armon.go_chord.between
+public import Chord.Proof.github_com.armon.go_chord.betweenRightIncl
+public import Chord.Proof.github_com.armon.go_chord.closestPreceedingVnodeIterator__init
+public import Chord.Proof.github_com.armon.go_chord.closestPreceedingVnodeIterator__Next
+public import Chord.Proof.github_com.armon.go_chord.closest_preceeding_vnode
+public import Chord.Proof.github_com.armon.go_chord.distance
+public import Chord.Proof.github_com.armon.go_chord.distanceWidth
+public import Chord.Proof.github_com.armon.go_chord.maskBits
+public import Chord.Proof.github_com.armon.go_chord.trimLeadingZeros
+public import Chord.Proof.github_com.armon.go_chord.powerOffset
+public import Chord.Proof.github_com.armon.go_chord.localVnode__firstSuccessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__dropFirstSuccessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__Notify
+public import Chord.Proof.github_com.armon.go_chord.localVnode__SkipSuccessor
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__Notify
+public import Chord.Proof.github_com.armon.go_chord.LocalTransport__SkipSuccessor
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__handleConn
 
 @[expose] public section
 
@@ -167,7 +217,66 @@ theorem wp_TCPTransport_callVnodes : TCPTransport.callVnodes.spec (GF := GF) (hG
     wp_decoder_getError wp_decoder_done
 
 -- go-chord's internal functions
-theorem wp_Ring_init : Ring.init.spec (GF := GF) (hG := hG) := Ring.init.wp_proof
+theorem wp_Vnode_String : Vnode.String.spec (GF := GF) (hG := hG) :=
+  Vnode.String.wp_proof fmt.wp_Sprintf
+theorem wp_TCPTransport_Register : TCPTransport.Register.spec (GF := GF) (hG := hG) :=
+  TCPTransport.Register.wp_proof wp_Vnode_String
+theorem wp_LocalTransport_Register : LocalTransport.Register.spec (GF := GF) (hG := hG) :=
+  LocalTransport.Register.wp_proof wp_Vnode_String wp_TCPTransport_Register
+theorem wp_localVnode_genId : localVnode.genId.spec (GF := GF) (hG := hG) :=
+  localVnode.genId.wp_proof
+theorem wp_localVnode_init : localVnode.init.spec (GF := GF) (hG := hG) :=
+  localVnode.init.wp_proof wp_localVnode_genId wp_LocalTransport_Register
+theorem wp_InitLocalTransport : InitLocalTransport.spec (GF := GF) (hG := hG) :=
+  InitLocalTransport.wp_proof
+theorem wp_Ring_Len : Ring.Len.spec (GF := GF) (hG := hG) := Ring.Len.wp_proof
+theorem wp_Ring_Less : Ring.Less.spec (GF := GF) (hG := hG) := Ring.Less.wp_proof bytes.wp_Compare
+theorem wp_Ring_Swap : Ring.Swap.spec (GF := GF) (hG := hG) := Ring.Swap.wp_proof
+theorem wp_Ring_init : Ring.init.spec (GF := GF) (hG := hG) :=
+  Ring.init.wp_proof wp_InitLocalTransport wp_localVnode_init wp_Ring_Len wp_Ring_Less wp_Ring_Swap
+    sort.wp_Sort
+-- the vnode RPCs: the TCP client side, the local side, and LocalTransport's dispatch
+theorem wp_TCPTransport_Ping : TCPTransport.Ping.spec (GF := GF) (hG := hG) :=
+  TCPTransport.Ping.wp_proof wp_TCPTransport_call wp_putInt wp_putVnode wp_newDecoder
+    wp_decoder_getBool wp_decoder_getError wp_decoder_done
+theorem wp_TCPTransport_GetPredecessor : TCPTransport.GetPredecessor.spec (GF := GF) (hG := hG) :=
+  TCPTransport.GetPredecessor.wp_proof wp_TCPTransport_call wp_putInt wp_putVnode wp_newDecoder
+    wp_decoder_getVnode wp_decoder_getError wp_decoder_done
+theorem wp_TCPTransport_callNone : TCPTransport.callNone.spec (GF := GF) (hG := hG) :=
+  TCPTransport.callNone.wp_proof wp_TCPTransport_call wp_newDecoder wp_decoder_getError wp_decoder_done
+theorem wp_TCPTransport_Notify : TCPTransport.Notify.spec (GF := GF) (hG := hG) :=
+  TCPTransport.Notify.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode
+theorem wp_TCPTransport_ClearPredecessor : TCPTransport.ClearPredecessor.spec (GF := GF) (hG := hG) :=
+  TCPTransport.ClearPredecessor.wp_proof wp_TCPTransport_callNone wp_putInt wp_putVnode
+theorem wp_TCPTransport_SkipSuccessor : TCPTransport.SkipSuccessor.spec (GF := GF) (hG := hG) :=
+  TCPTransport.SkipSuccessor.wp_proof wp_TCPTransport_callNone wp_putInt wp_putVnode
+theorem wp_Ring_invokeDelegate : Ring.invokeDelegate.spec (GF := GF) (hG := hG) :=
+  Ring.invokeDelegate.wp_proof
+theorem wp_localVnode_GetPredecessor : localVnode.GetPredecessor.spec (GF := GF) (hG := hG) :=
+  localVnode.GetPredecessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+theorem wp_localVnode_ClearPredecessor : localVnode.ClearPredecessor.spec (GF := GF) (hG := hG) :=
+  localVnode.ClearPredecessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_Vnode_String
+    wp_Ring_invokeDelegate
+theorem wp_LocalTransport_get : LocalTransport.get.spec (GF := GF) (hG := hG) :=
+  LocalTransport.get.wp_proof wp_Vnode_String sync.rwmutex.RWMutex.wp_RLock sync.rwmutex.RWMutex.wp_RUnlock
+theorem wp_LocalTransport_Ping : LocalTransport.Ping.spec (GF := GF) (hG := hG) :=
+  LocalTransport.Ping.wp_proof wp_LocalTransport_get wp_TCPTransport_Ping
+theorem wp_LocalTransport_GetPredecessor : LocalTransport.GetPredecessor.spec (GF := GF) (hG := hG) :=
+  LocalTransport.GetPredecessor.wp_proof wp_LocalTransport_get wp_localVnode_GetPredecessor
+    wp_TCPTransport_GetPredecessor
+theorem wp_LocalTransport_ClearPredecessor : LocalTransport.ClearPredecessor.spec (GF := GF) (hG := hG) :=
+  LocalTransport.ClearPredecessor.wp_proof wp_LocalTransport_get wp_localVnode_ClearPredecessor
+    wp_TCPTransport_ClearPredecessor
+-- the server side's helpers
+theorem wp_putBool : putBool.spec (GF := GF) (hG := hG) := putBool.wp_proof wp_putInt
+theorem wp_putError : putError.spec (GF := GF) (hG := hG) := putError.wp_proof wp_putInt wp_putString
+theorem wp_putVnodes : putVnodes.spec (GF := GF) (hG := hG) := putVnodes.wp_proof wp_putInt wp_putVnode
+theorem wp_trimSlice : trimSlice.spec (GF := GF) (hG := hG) := trimSlice.wp_proof
+theorem wp_notFound : notFound.spec (GF := GF) (hG := hG) := notFound.wp_proof fmt.wp_Errorf wp_Vnode_String
+theorem wp_TCPTransport_get : TCPTransport.get.spec (GF := GF) (hG := hG) :=
+  TCPTransport.get.wp_proof wp_Vnode_String sync.rwmutex.RWMutex.wp_RLock sync.rwmutex.RWMutex.wp_RUnlock
+theorem wp_TCPTransport_lookup : TCPTransport.lookup.spec (GF := GF) (hG := hG) :=
+  TCPTransport.lookup.wp_proof wp_TCPTransport_get
 theorem wp_min : min.spec (GF := GF) (hG := hG) := min.wp_proof
 theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) :=
   Ring.setLocalSuccessors.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_min
@@ -177,14 +286,37 @@ theorem wp_log_PrintfOk : log.PrintfOk.spec (GF := GF) (hG := hG) := log.PrintfO
 theorem wp_randStabilize : randStabilize.spec (GF := GF) (hG := hG) := randStabilize.wp_proof
 theorem wp_Ring_shutdownCh : Ring.shutdownCh.spec (GF := GF) (hG := hG) :=
   Ring.shutdownCh.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof fmt.wp_Errorf
+theorem wp_localVnode_knownSuccessors : localVnode.knownSuccessors.spec (GF := GF) (hG := hG) :=
+  localVnode.knownSuccessors.wp_proof
+theorem wp_between : between.spec (GF := GF) (hG := hG) := between.wp_proof bytes.wp_Compare
+theorem wp_betweenRightIncl : betweenRightIncl.spec (GF := GF) (hG := hG) :=
+  betweenRightIncl.wp_proof bytes.wp_Compare
+theorem wp_localVnode_Notify : localVnode.Notify.spec (GF := GF) (hG := hG) :=
+  localVnode.Notify.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_between wp_Ring_invokeDelegate
+theorem wp_localVnode_SkipSuccessor : localVnode.SkipSuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.SkipSuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_Vnode_String
+    wp_Ring_invokeDelegate wp_localVnode_knownSuccessors
+theorem wp_LocalTransport_Notify : LocalTransport.Notify.spec (GF := GF) (hG := hG) :=
+  LocalTransport.Notify.wp_proof wp_LocalTransport_get wp_localVnode_Notify wp_TCPTransport_Notify
+theorem wp_LocalTransport_SkipSuccessor : LocalTransport.SkipSuccessor.spec (GF := GF) (hG := hG) :=
+  LocalTransport.SkipSuccessor.wp_proof wp_LocalTransport_get wp_localVnode_SkipSuccessor
+    wp_TCPTransport_SkipSuccessor
+theorem wp_localVnode_firstSuccessor : localVnode.firstSuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.firstSuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+theorem wp_localVnode_dropFirstSuccessor : localVnode.dropFirstSuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.dropFirstSuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 theorem wp_localVnode_checkNewSuccessor : localVnode.checkNewSuccessor.spec (GF := GF) (hG := hG) :=
-  localVnode.checkNewSuccessor.wp_proof
+  localVnode.checkNewSuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
+    wp_between wp_localVnode_firstSuccessor wp_localVnode_dropFirstSuccessor
+    wp_localVnode_knownSuccessors wp_LocalTransport_GetPredecessor wp_LocalTransport_Ping
 theorem wp_localVnode_notifySuccessor : localVnode.notifySuccessor.spec (GF := GF) (hG := hG) :=
-  localVnode.notifySuccessor.wp_proof
+  localVnode.notifySuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
+    wp_Vnode_String wp_localVnode_firstSuccessor wp_LocalTransport_Notify
 theorem wp_localVnode_fixFingerTable : localVnode.fixFingerTable.spec (GF := GF) (hG := hG) :=
   localVnode.fixFingerTable.wp_proof
 theorem wp_localVnode_checkPredecessor : localVnode.checkPredecessor.spec (GF := GF) (hG := hG) :=
-  localVnode.checkPredecessor.wp_proof
+  localVnode.checkPredecessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_LocalTransport_Ping
 /-- `stabilize` from `schedule`, a later away (the half of the Löb induction `schedule`'s proof uses). -/
 theorem wp_localVnode_stabilizeL : localVnode.stabilize.specL (GF := GF) (hG := hG) :=
   localVnode.stabilize.wp_proofL sync.Mutex.wp_Lock sync.Mutex.wp_Unlock time.wp_Now wp_log_PrintfOk
@@ -200,7 +332,6 @@ theorem wp_Ring_nearestVnode : Ring.nearestVnode.spec (GF := GF) (hG := hG) := R
 theorem wp_Ring_stopVnodes : Ring.stopVnodes.spec (GF := GF) (hG := hG) := Ring.stopVnodes.wp_proof
   sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 theorem wp_Ring_stopDelegate : Ring.stopDelegate.spec (GF := GF) (hG := hG) := Ring.stopDelegate.wp_proof
-theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) := localVnode.FindSuccessors.wp_proof
 /-- `stabilize`'s spec, from `wp_localVnode_stabilizeL` and `schedule`'s (Löb induction, closed). -/
 theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := by
   intro ok lv
@@ -210,20 +341,45 @@ theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG
     iapply (localVnode.scheduleI_holds sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_randStabilize
       wp_time_AfterFuncTok wp_localVnode_stabilizeL ok)
   iapply H $$ Hpre HΦ
-theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) := localVnode.leave.wp_proof
-theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof fmt.wp_Errorf
+theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) :=
+  localVnode.leave.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_Ring_invokeDelegate
+    wp_mergeErrors wp_LocalTransport_SkipSuccessor wp_LocalTransport_ClearPredecessor
 theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) :=
   TCPTransport.ListVnodes.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putString
 theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
   TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
+theorem wp_cp_init : closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) :=
+  closestPreceedingVnodeIterator.init.wp_proof
+theorem wp_cp_Next : closestPreceedingVnodeIterator.Next.spec (GF := GF) (hG := hG) :=
+  closestPreceedingVnodeIterator.Next.wp_proof
+theorem wp_LocalTransport_FindSuccessorsL : LocalTransport.FindSuccessors.specL (GF := GF) (hG := hG) :=
+  LocalTransport.FindSuccessors.wp_proofL wp_LocalTransport_get wp_TCPTransport_FindSuccessors
+theorem wp_localVnode_FindSuccessorsS : localVnode.FindSuccessors.specS (GF := GF) (hG := hG) :=
+  localVnode.FindSuccessors.wp_proofS sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
+    wp_log_PrintfOk wp_localVnode_knownSuccessors wp_betweenRightIncl wp_cp_init wp_cp_Next
+    wp_Vnode_String wp_LocalTransport_FindSuccessorsL
+theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) :=
+  localVnode.FindSuccessors.wp_proof wp_localVnode_FindSuccessorsS
 theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := nearestVnodeToKey.wp_proof
   bytes.wp_Compare
 
 theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultConfig.wp_proof
+/-- The server side, linked standalone: `listen` (its caller) is a `sorry` (`AcceptTCP`). -/
+theorem wp_TCPTransport_handleConn : TCPTransport.handleConn.spec (GF := GF) (hG := hG) :=
+  TCPTransport.handleConn.wp_proof sync.atomic.wp_LoadInt32 sync.rwmutex.RWMutex.wp_Lock
+    sync.rwmutex.RWMutex.wp_Unlock sync.rwmutex.RWMutex.wp_RLock sync.rwmutex.RWMutex.wp_RUnlock
+    net.Conn.Close.wp_proof wp_log_PrintfOk wp_readFrame wp_writeFrame wp_newDecoder wp_decoder_getInt
+    wp_decoder_getVnode wp_decoder_getString wp_decoder_getBytes wp_decoder_done wp_putBool wp_putVnode
+    wp_putVnodes wp_putError wp_trimSlice wp_notFound wp_TCPTransport_lookup wp_localVnode_GetPredecessor
+    wp_localVnode_Notify wp_localVnode_FindSuccessors wp_localVnode_ClearPredecessor
+    wp_localVnode_SkipSuccessor
 theorem wp_TCPTransport_listen : TCPTransport.listen.spec (GF := GF) (hG := hG) :=
   TCPTransport.listen.wp_proof
+theorem wp_TCPTransport_reapOnce : TCPTransport.reapOnce.spec (GF := GF) (hG := hG) :=
+  TCPTransport.reapOnce.wp_proof time.wp_Since sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+    net.Conn.Close.wp_proof
 theorem wp_TCPTransport_reapOld : TCPTransport.reapOld.spec (GF := GF) (hG := hG) :=
-  TCPTransport.reapOld.wp_proof
+  TCPTransport.reapOld.wp_proof sync.atomic.wp_LoadInt32 time.wp_Sleep wp_TCPTransport_reapOnce
 theorem wp_InitTCPTransport : InitTCPTransport.spec (GF := GF) (hG := hG) :=
   InitTCPTransport.wp_proof net.Listen.wp_proof wp_TCPTransport_listen wp_TCPTransport_reapOld
 theorem wp_Create : Create.spec (GF := GF) (hG := hG) :=
