@@ -5066,9 +5066,11 @@ noncomputable def BlackholeTransport.Register.impl [GooseExts] [GoGlobalContext]
   (Val #())))))
   (Val #())))))
 
-/-- Generates a random stabilization time
+/-- Generates a random stabilization time, uniform in [StabilizeMin, StabilizeMax)
+    (StabilizeMin when the interval is empty or its length overflows).
+    Rewritten from rand.Float64 to rand.Int63n, which Goose translates (notes/chord-plain-plan.md).
 
-    go: util.go:11:6 -/
+    go: util.go:13:6 -/
 noncomputable def randStabilize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "conf"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -5077,29 +5079,35 @@ noncomputable def randStabilize.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"StabilizeMin"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Config.ty)))) (Var "conf"))))
   (Let "min" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"StabilizeMax"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Config.ty)))) (Var "conf"))))
-  (Let "max" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"StabilizeMax"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Config.ty)))) (Var "conf")))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "min"))))
+  (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Float64 []))) (Val #())) (Val #()))
-  (Let "r" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert go.float64 _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoOp GoPlus go.float64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "r")) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "max")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "min"))))))) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "min"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "min")) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.rand.Int63n []))) (Val #())) (Var "$a0")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "min"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "r") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "max") (Var "$r0")))))))))
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "d") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "min") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")))))
 
 /-- Checks if a key is STRICTLY between two ID's exclusively
 
-    go: util.go:19:6 -/
+    go: util.go:23:6 -/
 noncomputable def between.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id1"
   (Lam "id2"
@@ -5139,7 +5147,7 @@ noncomputable def between.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Checks if a key is between two ID's, right inclusive
 
-    go: util.go:32:6 -/
+    go: util.go:36:6 -/
 noncomputable def betweenRightIncl.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id1"
   (Lam "id2"
@@ -5183,7 +5191,7 @@ noncomputable def betweenRightIncl.impl [GooseExts] [GoGlobalContext] : val :=
     The fork computes it on byte arrays instead of math/big (notes/chord-plain-plan.md, Q2), with
     the same result for every id, exp >= 0 and mod >= 0 (TestPowerOffsetMatchesBig).
 
-    go: util.go:48:6 -/
+    go: util.go:52:6 -/
 noncomputable def powerOffset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Lam "exp"
@@ -5269,7 +5277,7 @@ noncomputable def powerOffset.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- maskBits clears every bit of the big-endian number b at position bits or above.
 
-    go: util.go:74:6 -/
+    go: util.go:78:6 -/
 noncomputable def maskBits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "bits"
@@ -5311,7 +5319,7 @@ noncomputable def maskBits.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- trimLeadingZeros returns b without its leading zero bytes.
 
-    go: util.go:87:6 -/
+    go: util.go:91:6 -/
 noncomputable def trimLeadingZeros.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -5341,7 +5349,7 @@ noncomputable def trimLeadingZeros.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- max returns the max of two ints
 
-    go: util.go:96:6 -/
+    go: util.go:100:6 -/
 noncomputable def max.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -5366,7 +5374,7 @@ noncomputable def max.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- min returns the min of two ints
 
-    go: util.go:105:6 -/
+    go: util.go:109:6 -/
 noncomputable def min.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -5391,7 +5399,7 @@ noncomputable def min.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Returns the vnode nearest a key
 
-    go: util.go:114:6 -/
+    go: util.go:118:6 -/
 noncomputable def nearestVnodeToKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vnodes"
   (Lam "key"
@@ -5433,7 +5441,7 @@ noncomputable def nearestVnodeToKey.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Merges errors together
 
-    go: util.go:125:6 -/
+    go: util.go:129:6 -/
 noncomputable def mergeErrors.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err1"
   (Lam "err2"

@@ -1,11 +1,13 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `randStabilize.spec`: not written. **Library gap**: `math/rand.Float64` is not
-translated (Perennial's `math/rand` has no model of it), and the duration is computed in floats.
+The proof of `randStabilize.spec`. The fork computes the duration with `math/rand.Int63n` (upstream:
+`rand.Float64`, which Goose does not translate; notes/chord-plain-plan.md), guarded so that its
+argument is positive.
 -/
 module
 
 public import Chord.Spec.github_com.armon.go_chord.randStabilize
+public import Perennial.Spec.math.rand.Int63n
 
 @[expose] public section
 
@@ -26,8 +28,27 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
 
-theorem randStabilize.wp_proof : randStabilize.spec (GF := GF) (hG := hG) := by
-  sorry
+theorem randStabilize.wp_proof
+    (wp_Int63n : math.rand.Int63n.spec (GF := GF) (hG := hG)) :
+    randStabilize.spec (GF := GF) (hG := hG) := by
+  intro cfg cv
+  wp_start as #Hcfg
+  iStructNamed Hcfg
+  wp_auto
+  by_cases h : sint.Z (cv.StabilizeMax' - cv.StabilizeMin') ≤ sint.Z (W64 0)
+  · simp only [h, _root_.decide_true]
+    wp_auto
+    iapply HΦ; itrivial
+  · simp only [h, _root_.decide_false]
+    wp_auto
+    ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+    · iPkgInit
+    have hd : 0 < sint.Z (cv.StabilizeMax' - cv.StabilizeMin') := by
+      have : sint.Z (W64 0) = 0 := by decide
+      omega
+    wp_apply wp_Int63n $$ [] as %x %Hx
+    · ipureintro; exact hd
+    iapply HΦ; itrivial
 
 end proof
 

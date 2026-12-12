@@ -306,3 +306,7 @@ proof; the loop keeps `netLis l a true`, each accepted connection's `connEnd` co
 over `chordAddr ok a`, `inbound` is written under the write lock, and `handleConn` runs on a fresh
 thread token, `wp_fork_tok`). A note for proofs: `wp_for H` runs `iNamed H`, which unfolds a sealed
 ghost predicate such as `netLis` past refolding; `wp_for` (the whole context) keeps it.
+
+**The full path's build (2026-12-12, after Q5): no `sorry`.** `randStabilize` rewritten in the fork
+over `rand.Int63n` (plan §5, Q5) and proved over Perennial's `math.rand.Int63n.spec`; `#print axioms
+chord_robust`: `propext`, `Classical.choice`, `Quot.sound`.

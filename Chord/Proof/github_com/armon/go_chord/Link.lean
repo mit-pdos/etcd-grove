@@ -71,6 +71,7 @@ public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
 public import Chord.Proof.errors.NewOk
 public import Net.Proof.net.Conn__Close
 public import Perennial.Proof.time.Link
+public import Perennial.Proof.math.rand.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
@@ -296,7 +297,8 @@ theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG
 theorem wp_time_AfterFuncTok : time.AfterFunc.specTok (GF := GF) (hG := hG) :=
   time.AfterFunc.wp_proofTok time.wp_when time.wp_newTimer
 theorem wp_log_PrintfOk : log.PrintfOk.spec (GF := GF) (hG := hG) := log.PrintfOk.wp_proof
-theorem wp_randStabilize : randStabilize.spec (GF := GF) (hG := hG) := randStabilize.wp_proof
+theorem wp_randStabilize : randStabilize.spec (GF := GF) (hG := hG) :=
+  randStabilize.wp_proof math.rand.wp_Int63n
 theorem wp_Ring_shutdownCh : Ring.shutdownCh.spec (GF := GF) (hG := hG) :=
   Ring.shutdownCh.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof fmt.wp_Errorf

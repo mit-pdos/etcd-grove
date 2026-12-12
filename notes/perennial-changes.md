@@ -5831,6 +5831,9 @@ modeled with a spec (any value in `[0, 1)`), and `randStabilize`'s float arithme
 `randStabilize.wp_proof` (`notes/chord-gochord-notes.md`).
 **On hold (2026-12-12, the user's decision, relayed by the chord coordinator):** no Perennial change
 and no fork change is proposed for it; `randStabilize.wp_proof` stays a marked `sorry`.
+**Resolved here (2026-12-12, the user's decision):** the fork computes the delay with `rand.Int63n`
+(`notes/chord-plain-plan.md` §5, Q5), proved over Perennial's `Int63n` spec; chord no longer needs
+`Float64`. A translation or model of `Float64` remains a general gap (Go's source uses `goto`).
 
 ## `encoding/binary.Write`: no spec (chord, 2026-12-12)
 

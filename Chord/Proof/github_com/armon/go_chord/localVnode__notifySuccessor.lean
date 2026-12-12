@@ -3,8 +3,8 @@
 The proof of `localVnode.notifySuccessor.spec`: the first successor (`firstSuccessor`), `Notify`
 through the ring's `LocalTransport`, the reply trimmed to `NumSuccessors - 1` (7: `cfgOk`), then
 under `vn.mu` each non-nil entry not this vnode (by `Vnode.String`) written at `idx + 1`
-(`shapeAt_set` keeps `succShape`). One case left open: the flag `started` false at the second
-critical section (`vnLockInv`'s flag is not monotone; see the `sorry`).
+(`shapeAt_set` keeps `succShape`). The flag `started` is `true` at the second critical section:
+`succ` was read non-nil, which takes the flag `true` (`Hw`), and the flag's ghost variable agrees.
 -/
 module
 

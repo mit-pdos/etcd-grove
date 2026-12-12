@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State (2026-12-12): phase 3 nearly done: `chord_robust` builds with one `sorry`, `randStabilize` (`math/rand.Float64` untranslatable: on hold, the user's decision); interface frozen with changes H1, H2, H4 (change log, §7); H5 (`AcceptTCP` translated in `Net/`)
+## State (2026-12-12): phase 3 done: `chord_robust` proved, on Lean's three axioms only (no `sorry`; `randStabilize` rewritten in the fork over `rand.Int63n`, Q5); interface frozen with changes H1, H2, H4 (change log, §7); H5 (`AcceptTCP` translated in `Net/`)
 
 No Lean yet. Done on the branch:
 
@@ -109,7 +109,7 @@ proofs, to check against Perennial's models:
   `GODEBUG=fips140=only` (the statement's premise).
 - **`time.AfterFunc`** (stabilization) and **`time.After`** (the transport's call timeouts, with a
   goroutine per call that outlives a timed-out call).
-- **`rand.Float64`** (the stabilization interval).
+- **`rand.Float64`** (the stabilization interval): untranslatable; the fork uses `rand.Int63n` (Q5).
 - **`fmt.Sprintf("%x", id)`** (the vnode map keys) and `fmt.Errorf`; `log.Printf` (a trusted model).
 - **`sort.Sort`** over the ring's vnodes (`Ring` implements `sort.Interface`).
 
@@ -125,6 +125,15 @@ proofs, to check against Perennial's models:
   rejoins with the same ids.
 - **Q4, the check: order and distinctness dropped.** `LookupOk` checks only length, no nil, and that
   each vnode is a deployment vnode (§1); go-chord's protocol is left as it is.
+- **Q5, `rand.Float64`: integer randomness** (the user, 2026-12-12: "go ahead with the Int63n
+  rewrite"; before it, on hold). Perennial's `math/rand.Float64` uses `goto`, which Goose does not
+  translate, so `randStabilize`'s call was stuck. The fork computes the delay as
+  `StabilizeMin + Int63n(StabilizeMax - StabilizeMin)`, and returns `StabilizeMin` when that length is
+  not positive (`Int63n` panics on it; the check on the difference also catches its overflow). For
+  `min < max` both versions return a delay in `[min, max)` (the new one uniform in nanoseconds); for
+  `max == min` both return `min`; only `max < min`, which no configuration uses, differs (upstream: a
+  value between them). Upstream's `TestRandStabilize` passes. `randStabilize.wp_proof` is over
+  Perennial's proved `math.rand.Int63n.spec`; its spec is unchanged.
 
 ## 6. Phases
 

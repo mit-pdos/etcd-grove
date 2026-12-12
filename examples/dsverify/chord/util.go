@@ -7,12 +7,16 @@ import (
 	"time"
 )
 
-// Generates a random stabilization time
+// Generates a random stabilization time, uniform in [StabilizeMin, StabilizeMax)
+// (StabilizeMin when the interval is empty or its length overflows).
+// Rewritten from rand.Float64 to rand.Int63n, which Goose translates (notes/chord-plain-plan.md).
 func randStabilize(conf *Config) time.Duration {
 	min := conf.StabilizeMin
-	max := conf.StabilizeMax
-	r := rand.Float64()
-	return time.Duration((r * float64(max-min)) + float64(min))
+	d := conf.StabilizeMax - min
+	if d <= 0 {
+		return min
+	}
+	return min + time.Duration(rand.Int63n(int64(d)))
 }
 
 // Checks if a key is STRICTLY between two ID's exclusively
