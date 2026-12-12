@@ -106,7 +106,7 @@ theorem lease.newLessor.wp_proofAt
   ihave ⟨⟨%s0, #Hs0⟩, -⟩ := _root_.Perennial.time.isInit_access $$ Htime
   imod (newLessor_alloc_at γl lp lm im np h' hx'
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
-      cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Wt Ws Hnn Hlen hnd hrq hLr hrem hcap s0)
+      cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Wt Ws Hnn Hlen hnd hrq hLr hrem hcap Hmtb.1 s0)
     $$ [$Hhalf $Hslot $mu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
       $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0 $minLeaseTTL $HWt]
     with ⟨#Hinv, #Hmode, #Hexp, #Hguard, Hrds, Hown, Hwt, Hever, Hrvk, Hrdo, Hbh, Hstop, #Hstr,

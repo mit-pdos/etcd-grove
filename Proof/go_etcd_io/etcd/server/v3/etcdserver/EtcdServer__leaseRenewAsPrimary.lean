@@ -93,15 +93,17 @@ set_option hygiene false in
 /-- `Renew`'s post, split: its error (`leaseRenewErr`, persistent) and its nil arm's mint at the tie's lessor
 `γlT` and the claim (`Hmn`, `renewAsPrimary_mint`'s). -/
 local macro "renew_split" : tactic => `(tactic| (
-  ihave ⟨#Hre, Hmn⟩ : iprop(leaseRenewErr (GF := GF) rerr ∗ (⌜rerr = GoInterface.nil⌝ -∗ ⌜lease.xS3⌝ -∗
+  ihave ⟨#Hre, Hmn⟩ : iprop(leaseRenewErr (GF := GF) rerr ∗ (⌜rerr = GoInterface.nil⌝ -∗ ⌜0 < sint.Z ttl⌝ ∗ (⌜lease.xS3⌝ -∗
       ∃ (ε n k : Nat) (x : lease.XEntry), lease.renewTok γlT id ε n x ∗ lease.lessorWv γlT k [id] ε ∗
         ⌜uint.nat claim ≤ ε ∧ x.t = sint.Z ttl⌝ ∗ lease.ttlRec γlT id (sint.Z ttl) ∗
-        (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) $$ [Hre0]
+        (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝)))) $$ [Hre0]
   · iunfold leaseRenewErr
-    icases Hre0 with (⟨%h, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0⟩)
+    icases Hre0 with (⟨%h, %hpos, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0⟩)
     · isplitl []
       · ileft; ipureintro; exact h
-      · iintro -; iexact Hm
+      · iintro -; isplitr
+        · ipureintro; exact hpos
+        · iexact Hm
     · isplitl []
       · iright; ileft; iexists e0; iframe He0; ipureintro; exact he0
       · iintro %h; rw [he0] at h; cases h
@@ -124,7 +126,7 @@ local macro "renew_tail" : tactic => `(tactic| (
     · cases Hn
     · iright; ileft; iexact Hnp
     · iright; iright; iexact Hnf
-  ihave Hmn := Hmn $$ %rfl
+  ihave ⟨%Hpos, Hmn⟩ := Hmn $$ %rfl
   wp_auto_lc 2
   wp_apply (hW s E γr et tm w ctx cd claim oτ0 _) $$ [Hctx] as %werr ⟨Hctx, Hwt⟩
   · iframe #; iframe Hctx
@@ -144,6 +146,8 @@ local macro "renew_tail" : tactic => `(tactic| (
   ileft
   isplitl []
   · ipureintro; rfl
+  isplitl []
+  · ipureintro; exact Hpos
   · iexact Hpr))
 
 set_option maxHeartbeats 1600000 in

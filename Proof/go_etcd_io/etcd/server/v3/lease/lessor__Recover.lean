@@ -40,7 +40,7 @@ theorem lease.lessor.Recover.wp_proof
   icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd⟩
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
-  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, -, -, -, -, -, -, -⟩
+  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, %Hmtb1, -, -, -, -, -, -, -⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
@@ -124,7 +124,7 @@ theorem lease.lessor.Recover.wp_proof
     $$ [$Hrd $Hmode $HUo $Hrq' $Ha $Hg $Hown $Hp $Hcs $Hch $Hhist $Hrvk $Himw' $HI'' $Hgr' $HttlRs $Hrl]
     with ⟨Ha, Hg, Hown, Hrvk, Hhist, #Hlos, Hmetas, HUo, #HrqOut, #Httls, %i, #Hat⟩
   -- (#90 r38) the recovered leases' TTLs in `ttlInv` (the records' in the cap, `hcap`)
-  ihave #Htts := lessorTtls_rec lp mt (recs.zip ls) hnd (fun p hp => hcap p.1 (List.of_mem_zip hp).1) $$ [$Httls $Hmt]
+  ihave #Htts := lessorTtls_rec lp mt (recs.zip ls) hnd (fun p hp => hcap p.1 (List.of_mem_zip hp).1) Hmtb1.1 $$ [$Httls $Hmt]
   -- (S2–S4, Q-S7) the live set in the caller's order
   have hLr' : Lr.Perm ((recs.zip ls).map (·.1.1)) := by rw [hids]; exact hLr
   imod lessor_live_perm γl lp _ Lr _ ∅ hLr' $$ [$Ha $Hg $Hown $Hrvk] with ⟨Ha, Hg, Hown, Hrvk⟩

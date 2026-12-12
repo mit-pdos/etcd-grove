@@ -61,12 +61,15 @@ negative); the configuration etcd builds it from is validated by `embed.Config.V
 and `ElectionTicks = ElectionMs / TickMs`, `:1204`), which bounds the minimum by `1.5 · 50000` ms, well
 inside. (#90 pg58, ledger 2026-12-11 pg58 (2)) The minimum below `2^53` ns (about 104 days), where Go's
 `Duration.Seconds` is exact enough that its ceiling is `minTTLSecsOf` (`lease.minTTLsecs_eq`). A premise on the
-configuration, met at every deployment's clock (`lease.minTTLCfg_of`). -/
+configuration, met at every deployment's clock (`lease.minTTLCfg_of`). (#90 T1, coordinator-E #84 7641444073) The
+minimum positive, so that the lessor's minimum TTL `mt` is at least one second (`lease.minTTLCfg_mt_pos`): every running
+member's (raft refuses `ElectionTicks < 2`; `TickMs = 0` never ticks;
+`nonissues/etcd-lease-renew-zero-ttl-at-zero-min-ttl.md`). -/
 @[no_expose] def lease.minTTLCfg (D : Int) (mt : w64) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
   0 ≤ sint.Z (lease.minTTLOf cfg) ∧ sint.Z (lease.minTTLOf cfg) ≤ 946080000 * 1000000000 ∧
     sint.Z (config.leaseD cfg.LeasePromoteExtension') = D ∧ lease.minTTLSecsOf cfg = mt ∧
-    sint.Z (lease.minTTLOf cfg) < 2 ^ 53
+    sint.Z (lease.minTTLOf cfg) < 2 ^ 53 ∧ 0 < sint.Z (lease.minTTLOf cfg)
 
 /-- `lease.minTTLCfg` at the examples' clock (`TickMs = 100`, `ElectionTicks = 10`,
 `examples/lib/etcdstart/common.go`): a minimum of `1.5e9` ns, whose ceiling is `2` s, and the promotion's
@@ -97,6 +100,19 @@ theorem lease.minTTLCfg_D_pos {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server
 tie; not yet the lessor's minimum, which Go computes in floating point: ruling (b)). -/
 theorem lease.minTTLCfg_mt {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (h : lease.minTTLCfg D mt cfg) : lease.minTTLSecsOf cfg = mt := h.2.2.2.1
+
+/-- (#90 T1, coordinator-E #84 7641444073) **The cluster's `mt` is at least one second**: the exact ceiling in seconds
+of a positive minimum below `2^53` ns. -/
+theorem lease.minTTLCfg_mt_pos {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (h : lease.minTTLCfg D mt cfg) : 1 ≤ sint.Z mt := by
+  unfold lease.minTTLCfg at h
+  obtain ⟨-, -, -, hmt, hd53, hpos⟩ := h
+  rw [← hmt]; unfold lease.minTTLSecsOf
+  generalize sint.Z (lease.minTTLOf cfg) = x at hd53 hpos ⊢
+  have h1 : 1 ≤ (x + 999999999) / 1000000000 := by omega
+  have h2 : (x + 999999999) / 1000000000 ≤ 2 ^ 53 := by omega
+  generalize (x + 999999999) / 1000000000 = n at h1 h2 ⊢
+  word
 
 /-- **The lessor's minimum `NewServer` computes is in `[0, MaxLeaseTTL]`**: `int64(math.Ceil(minTTL.Seconds()))`
 of the minimum `minTTLOf cfg` (`hs`: `Seconds`'s spec, Perennial's; `hc`: `math.Ceil`'s; `hk`: the conversion's,
@@ -156,7 +172,7 @@ theorem lease.minTTLsecs_eq {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server.v
     (hk : ∀ n, float64Trunc ceil = some n → -2 ^ 63 ≤ n → n < 2 ^ 63 → k = W64 n) :
     k = mt := by
   unfold lease.minTTLCfg at h
-  obtain ⟨hd0, hd1, -, hmt, hd53⟩ := h
+  obtain ⟨hd0, hd1, -, hmt, hd53, -⟩ := h
   obtain ⟨s, m, hf, hpos, -, hwh, hgt⟩ := hs
   obtain ⟨-, h2⟩ := hpos hd0
   have hn := ieee754.float64Trunc_ceil_seconds_exact hd0 hf h2 hwh (hgt hd0 hd53) hc

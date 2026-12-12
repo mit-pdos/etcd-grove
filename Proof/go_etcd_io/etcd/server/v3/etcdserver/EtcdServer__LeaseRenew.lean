@@ -447,7 +447,7 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     first | (rw [leaseCtx_true]; done) | (rw [leaseCtx_true]; exact .rfl)) $$ Hlc
   icases Hlc with ⟨-, -, Hetok⟩
   (try wp_auto)
-  icases Hre with (⟨%Hrn, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
+  icases Hre with (⟨%Hrn, %Htpos, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
   · subst Hrn
     (try wp_auto)
     iright
@@ -462,11 +462,8 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     isplitl []
     · iexact Hchk1
     isplitl []
-    · -- #90 keepAliveOnce SORRY (ttl-pos): `Renew`'s TTL is positive. The lessor's invariant keeps a live lease's
-      -- TTL at least `minLeaseTTL` (`lessorTtls`, `ttlInv`) and `minLeaseTTL` in `[0, MaxLeaseTTL]` (`lessorMtTie`),
-      -- not `1 ≤ minLeaseTTL` (`NewServer`'s `ceil(3*ElectionTicks/2 * TickMs)` seconds): not yet stated.
-      ipureintro
-      sorry
+    · -- (#90 T1) `Renew`'s TTL is positive (`leaseRenewAsPrimary`'s nil arm: `ttlInv`'s `1 ≤ minLeaseTTL`)
+      ipureintro; exact Htpos
     rw [hkv]
     iexact Hprm
   all_goals (

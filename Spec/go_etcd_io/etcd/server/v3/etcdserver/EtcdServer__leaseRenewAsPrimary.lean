@@ -50,7 +50,7 @@ abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseRenewAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
       levelTok lease.lessorLvl ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+      ((⌜err = GoInterface.nil⌝ ∗ ⌜0 < sint.Z ttl⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
           ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨

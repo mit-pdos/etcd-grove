@@ -902,6 +902,9 @@ theorem NewServer.wp_proofRG
     (by obtain ⟨s, m, h0, h1, h2, h3, -⟩ := Hsecs; exact ⟨s, m, h0, h1, h2, h3⟩) Hceil Hmts
   -- (#90 pg58 (3), pg57 (3)) and it is the cluster's `mt` exactly (`lease.minTTLsecs_eq`)
   have Hmteq : minTTLsecs = ρ.rd.kv.lt.mt := lease.minTTLsecs_eq cfg Hmtc Hsecs Hceil Hmts
+  -- (#90 T1) at least one second (`lease.minTTLCfg_mt_pos`): `NewLessor`'s premise
+  have Hmtb : 1 ≤ sint.Z minTTLsecs ∧ sint.Z minTTLsecs ≤ 946080000 :=
+    ⟨by rw [Hmteq]; exact lease.minTTLCfg_mt_pos cfg Hmtc, Hmtb.2⟩
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'

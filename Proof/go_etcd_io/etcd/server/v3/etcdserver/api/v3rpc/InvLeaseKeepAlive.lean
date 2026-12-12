@@ -82,6 +82,16 @@ def leaseEndedK (γk : KVNames) (id : w64) : IProp GF :=
 instance leaseEndedK_persistent (γk : KVNames) (id : w64) : Persistent (leaseEndedK (GF := GF) γk id) := by
   unfold leaseEndedK; infer_instance
 
+/-- (#90 keepAliveOnce N) **A revoked lease has ended** (`kvRevoked_expiryEv`). -/
+theorem leaseEndedK_of_revoked (γk : KVNames) (id : w64) :
+    revokedK (GF := GF) γk id ⊢ leaseEndedK γk id := by
+  iintro #Hr
+  iunfold leaseEndedK
+  imodintro
+  iintro Ht
+  iapply kvRevoked_expiryEv γk id
+  iframe Hr Ht
+
 /-- (#90 keepAliveOnce) **A renewal's promise** (persistent): in the revocable mode, under S3, at the send time
 `τ0` the caller gave (`oτ0 = some τ0`), the lease `id` valid until `promiseUntilK τ0 ttl` (`leaseRenewAsPrimary`'s
 nil arm, boxed). -/

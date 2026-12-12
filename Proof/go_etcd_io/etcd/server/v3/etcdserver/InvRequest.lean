@@ -1597,6 +1597,56 @@ instance expiryEvK_persistent (γk : KVNames) (id : w64) :
     Persistent (expiryEvK (GF := GF) γk id) := by
   unfold expiryEvK; infer_instance
 
+/-- (#90 keepAliveOnce N, coordinator-E #84 7641444073) **Lease `id`'s revoke right, spent** (persistent): the right's
+element persisted, by the revocation that removed `id` for its holder. Excludes `revokeTokK γk id`
+(`revokeSpentK_tok_false`). -/
+def revokeSpentK (γk : KVNames) (id : w64) : IProp GF := id ↪[γk.rt]□ ()
+
+instance revokeSpentK_persistent (γk : KVNames) (id : w64) : Persistent (revokeSpentK (GF := GF) γk id) := by
+  unfold revokeSpentK; infer_instance
+
+theorem revokeSpentK_tok_false (γk : KVNames) (id : w64) :
+    ⊢ revokeSpentK (GF := GF) γk id -∗ revokeTokK γk id -∗ False := by
+  iintro Hs Ht
+  iunfold revokeSpentK at Hs
+  iunfold revokeTokK at Ht
+  ihave %Hne := ghostMapElem_ne γk.rt id id DFrac.discard () () $$ Ht Hs
+  exact absurd rfl Hne
+
+/-- (#90 keepAliveOnce N) **Lease `id` was revoked with its evidence** (persistent): its right spent, or its expiry
+evidence. -/
+def revokedK (γk : KVNames) (id : w64) : IProp GF := iprop(revokeSpentK γk id ∨ expiryEvK γk id)
+
+instance revokedK_persistent (γk : KVNames) (id : w64) : Persistent (revokedK (GF := GF) γk id) := by
+  unfold revokedK; infer_instance
+
+/-- (#90 keepAliveOnce N) **The right handed to the server with a revocation** (persistent: grpc may resend): the
+right, until the revocation that removes `id` spends it. -/
+def revokeGiveK (γk : KVNames) (id : w64) : IProp GF :=
+  inv ((nroot .@ "revokeGive") .@ id) iprop(revokeTokK γk id ∨ revokeSpentK γk id)
+
+instance revokeGiveK_persistent (γk : KVNames) (id : w64) : Persistent (revokeGiveK (GF := GF) γk id) := by
+  unfold revokeGiveK; infer_instance
+
+/-- (#90 keepAliveOnce N) **The KV law**: a revoked lease whose right its holder still has was revoked by its expiry
+(the spent element and the whole one disagree). -/
+theorem kvRevoked_expiryEv (γk : KVNames) (id : w64) :
+    revokedK (GF := GF) γk id ∗ revokeTokK γk id ⊢ expiryEvK γk id := by
+  iintro ⟨#Hr, Ht⟩
+  iunfold revokedK at Hr
+  icases Hr with (#Hs | #He)
+  · iexfalso; iapply revokeSpentK_tok_false γk id $$ Hs Ht
+  · iexact He
+
+/-- (#90 keepAliveOnce N) **A client's revoke right given to the server** (`revokeGiveK`, allocated from the right). -/
+theorem revokeGiveK_alloc (γk : KVNames) (id : w64) (E : CoPset) :
+    revokeTokK (GF := GF) γk id ⊢ |={E}=> revokeGiveK γk id := by
+  iintro Ht
+  unfold revokeGiveK
+  imod (inv_alloc ((nroot .@ "revokeGive") .@ id) E iprop(revokeTokK (GF := GF) γk id ∨ revokeSpentK γk id)) $$ [Ht] with #Hinv
+  · inext; ileft; iexact Ht
+  imodintro; iexact Hinv
+
 /-- **Lease `id`'s deposited revocation**: a client's update of the revocation of `id`, fired at most once, told the
 expiry evidence when it fires (its result the client's own, existential: the server drops it). -/
 def depositAU (γk : KVNames) (id : w64) : IProp GF :=

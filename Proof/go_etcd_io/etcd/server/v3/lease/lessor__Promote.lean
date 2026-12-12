@@ -238,7 +238,7 @@ theorem lease.lessor.Promote.wp_proof
   iunfold lessorCfg at Hcfg'
   icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, %Hmtb, -, -, -, -, -, -, #Hrr, %Hrr0, %Hrrb⟩
   icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
-  ihave #Hcap := lessorTtls_capped (GF := GF) lp M mt Hmtb.1 Hmtb.2 $$ [$Htts $Hmt]
+  ihave #Hcap := lessorTtls_capped (GF := GF) lp M mt (by have := Hmtb.1; omega) Hmtb.2 $$ [$Htts $Hmt]
   ihave #Hcap' := Hcap
   iunfold xTtlsCapped at Hcap'
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
@@ -547,7 +547,7 @@ theorem lease.lessor.Promote.wp_proof
     -- (#90 r42) `demotec`'s `minLeaseTTL` tie at the new channel (`minLeaseTTL` in the cap)
     ihave #Hstr' : iprop(lessorStopRecv (GF := GF) lp ∗ lessorMtTie lp c ∗ lessorTtls lp M) $$ []
     · iframe Hsr Htts
-      iunfold lessorMtTie; iright; iexists mt; iframe Hmt; ipureintro; exact Hmtb
+      iunfold lessorMtTie; iright; iexists mt; iframe Hmt; ipureintro; exact ⟨by have := Hmtb.1; omega, Hmtb.2⟩
     by_cases hlt : sint.Z (W64 (GMap.size M)) < sint.Z rr
     · -- fewer leases than the revoke rate: no pile-up, return
       simp only [hlt, _root_.decide_true]

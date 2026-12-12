@@ -39674,7 +39674,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
 
-## 2026-12-12 keepAliveOnce chain (#90 lease timing, the last client law; approved: coordinator-E #84 7640300307)
+## 2026-12-12 keepAliveOnce chain (#90 lease timing, the last client law; approved: coordinator-E #84 7640300307; T1, N, R: coordinator-E #84 7641444073)
 
 - **Spec:** `keepAliveOnce.law` (`dist/leasetiming/ClientLaws.lean`), the auth-off table `etcdLeaseSvc`
   (`dist/S2Interim.lean`, a new `LeaseKeepAlive` stream entry), `KaReqM` (`etcdserverpb/LeaseKeepAliveMsg.lean`), the
@@ -39838,3 +39838,11 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     monitorStorageVersion}`, `etcd_noRefusal`'s left side) all pre only, inside `kvInv` (`inv kvMainN`), through
     `isServerReqM`/`isServerReadM` or the client's `srvKVCore`; **none gives it** (no post, no produced `inv`). So
     (T1) and (A)'s admission strengthen only what the axioms assume.
+- **Session 5 (2026-12-12): T1, N and R approved** (coordinator-E #84 7641444073): T1 (session 3's (ttl-pos) route),
+  N (session 3's (not-found) texts: `revokeSpentK`/`revokedK`/`revokeGiveK`, `gsInvK`'s admission, (2a), (2b)) and R
+  (session 4's Lean route: `leaseFreshRead` `c`, `Renew`'s not-found tie, `KaReqM`'s grant-commit witness), as written above.
+  - **Implemented (session 5):** T1 as written (`lease.minTTLCfg`'s new last conjunct `0 < sint.Z (minTTLOf cfg)`,
+    `lease.minTTLCfg_mt_pos`; `newLessor.spec`, the internal function's, carries the same `1 ≤` premise as
+    `NewLessor.spec`; `lessorMtTie` keeps `0 ≤`); the (ttl-pos) `sorry` closed. N's KV names and law (`revokeSpentK`,
+    `revokedK`, `revokeGiveK`, `kvRevoked_expiryEv`, `v3rpc.leaseEndedK_of_revoked`). Left: `gsInvK`'s admission (its
+    commit step is at propose time, `eoGsInvK_snocK`/`_grant`, 14 call sites), (2a), (2b), R.

@@ -70,7 +70,7 @@ abbrev lease.lessor.Renew.spec : Prop :=
       lessorRdPool γl ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Renew")) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok lessorLvl ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+      ((⌜err = GoInterface.nil⌝ ∗ ⌜0 < sint.Z ttl⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
           renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
           lease.ttlRec γl id (sint.Z ttl) ∗
           (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨

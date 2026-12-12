@@ -66,7 +66,7 @@ theorem lease.lessor.Grant.wp_proof
   icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd⟩
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
-  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, #Hcpp, #Hcl, #Hclok, #Hci, #Hlg, -⟩
+  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, %Hmtb1, #Hcpp, #Hcl, #Hclok, #Hci, #Hlg, -⟩
   ihave #Hbe' := Hbe
   iunfold lessorBackend at Hbe'
   icases Hbe' with ⟨%b, #Hbk, #Hlens⟩
@@ -382,7 +382,7 @@ theorem lease.lessor.Grant.wp_proof
     imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
     -- (#90 r38) the new lease's TTL in `ttlInv` (the cap check and the raise to `minLeaseTTL`)
     icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
-    ihave #Htts' := lessorTtls_insert lp M id l (grantTTL mt ttl) mt hM (ttlInv_raise mt ttl httl)
+    ihave #Htts' := lessorTtls_insert lp M id l (grantTTL mt ttl) mt hM (ttlInv_raise mt ttl httl Hmtb1.1)
       $$ [$Htts $Httl $Hmt]
     ihave Hx : lessorExtra lp γl (<[id := l]> M) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
     · iunfold lessorExtra; iexists dc, np, h', hx', b; iframe; iframe Hsr Hmtt Htts'

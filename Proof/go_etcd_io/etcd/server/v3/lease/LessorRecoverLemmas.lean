@@ -878,7 +878,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
 /-- (#90 r38) **The recovered leases' TTLs in `ttlInv`** (`lessorTtls`): each record's TTL in the cap, raised to the
 lessor's `minLeaseTTL` `mt`. -/
 theorem lessorTtls_rec (lp : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
-    (hnd : (xs.map (·.1.1)).Nodup) (hcap : ∀ p ∈ xs, sint.Z p.1.2.1 ≤ 946080000) :
+    (hnd : (xs.map (·.1.1)).Nodup) (hcap : ∀ p ∈ xs, sint.Z p.1.2.1 ≤ 946080000) (h1 : 1 ≤ sint.Z mt) :
     ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗ lF go!"minLeaseTTL" lp ↦□ mt ⊢
       lessorTtls (GF := GF) lp (recMap xs) := by
   iintro ⟨#Hl, #Hm⟩
@@ -890,7 +890,7 @@ theorem lessorTtls_rec (lp : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × 
   iexists grantTTL mt p.1.2.1, mt
   iframe Ht Hm
   ipureintro
-  exact ttlInv_raise mt _ (hcap p (List.mem_of_getElem? hk))
+  exact ttlInv_raise mt _ (hcap p (List.mem_of_getElem? hk)) h1
 
 /-- **The live set reordered** (the lease-expiry plan's S2–S4, Q-S7, 2026-11-05: `Recover`'s
 caller picks the order of the recovered live set): the lessor's authority, the lock's half of the

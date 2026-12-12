@@ -678,11 +678,17 @@ theorem lease.lessor.Renew.wp_proof
       icases Hcrns with #Hcrns
       wp_apply Hcrns
       (try wp_auto)
+      -- (#90 T1) the TTL positive (`lessorTtls`)
+      ihave #Hstr2 := Hstr'
+      icases Hstr2 with ⟨-, -, #Htts⟩
+      ihave %Htpos := lessorTtls_pos (GF := GF) lp M id l' t hM' $$ [$Htts $Httl]
       iapply HΦ
       iframe Htt
       ileft
       isplitr
       · ipureintro; rfl
+      isplitr
+      · ipureintro; exact Htpos
       iexact Hmint
 
 end proof

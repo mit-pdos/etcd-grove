@@ -2333,22 +2333,27 @@ theorem lessorMtTie_nil (lp : Loc) : ⊢ lessorMtTie (GF := GF) lp chan.nil := b
 
 /-- (#90 r38) **A live lease's TTL word `tw` against the lessor's `minLeaseTTL` `mt`**: at least `mt` (`Grant` and
 `Recover` raise to it), and in fix12's cap or `mt` itself. With `mt` in the cap (`Promote`'s premise) it puts `tw` in
-the cap (`ttlInv_cap`). -/
-def ttlInv (mt tw : w64) : Prop := sint.Z mt ≤ sint.Z tw ∧ (sint.Z tw ≤ 946080000 ∨ tw = mt)
+the cap (`ttlInv_cap`). (#90 T1, coordinator-E #84 7641444073) And `mt` at least one second (`lessorCfg`'s), so that a
+live lease's TTL is positive (`ttlInv_pos`, `Renew`'s answer). -/
+def ttlInv (mt tw : w64) : Prop := 1 ≤ sint.Z mt ∧ sint.Z mt ≤ sint.Z tw ∧ (sint.Z tw ≤ 946080000 ∨ tw = mt)
 
 theorem ttlInv_cap {mt tw : w64} (h : ttlInv mt tw) (h1 : 0 ≤ sint.Z mt) (h2 : sint.Z mt ≤ 946080000) :
     0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000 := by
-  rcases h with ⟨ha, hb | hb⟩
+  rcases h with ⟨-, ha, hb | hb⟩
   · omega
   · subst hb; omega
 
 /-- A TTL in the cap raised to `mt` (`grantTTL mt x`, `Grant`'s and `Recover`'s raise, unfolded) is in `ttlInv mt`. -/
-theorem ttlInv_raise (mt x : w64) (hx : sint.Z x ≤ 946080000) :
+theorem ttlInv_raise (mt x : w64) (hx : sint.Z x ≤ 946080000) (h1 : 1 ≤ sint.Z mt) :
     ttlInv mt (if sint.Z x < sint.Z mt then mt else x) := by
   unfold ttlInv
   split
-  · exact ⟨Int.le_refl _, Or.inr rfl⟩
-  · exact ⟨by omega, Or.inl hx⟩
+  · exact ⟨h1, Int.le_refl _, Or.inr rfl⟩
+  · exact ⟨h1, by omega, Or.inl hx⟩
+
+/-- (#90 T1) **A live lease's TTL is positive**: at least `mt`, at least one second. -/
+theorem ttlInv_pos {mt tw : w64} (h : ttlInv mt tw) : 0 < sint.Z tw := by
+  obtain ⟨h1, h2, -⟩ := h; omega
 
 /-- (#90 r38) **Every live lease's TTL word in `ttlInv`** against the lessor's `minLeaseTTL` (persistent, the third
 part of `lessorExtra`'s read-only pair): kept by `Grant` (its cap check and the raise to `minLeaseTTL`) and `Recover`
@@ -2381,6 +2386,16 @@ theorem lessorTtls_delete (lp : Loc) (M : GMap w64 Loc) (id : w64) (l : Loc) (hM
   icases (BigSepM.bigSepM_delete (Φ := fun _ l => iprop(∃ tw mt : w64, lsF go!"ttl" l ↦□ tw ∗
     lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜ttlInv mt tw⌝)) hM).1 $$ HM with ⟨-, #H⟩
   iexact H
+
+/-- (#90 T1) **A live lease's TTL word is positive** (`ttlInv_pos`): `Renew`'s answer. -/
+theorem lessorTtls_pos (lp : Loc) (M : GMap w64 Loc) (id : w64) (l : Loc) (t : w64) (hM : M.lookup id = some l) :
+    lessorTtls (GF := GF) lp M ∗ lsF go!"ttl" l ↦□ t ⊢ ⌜0 < sint.Z t⌝ := by
+  unfold lessorTtls
+  iintro ⟨#HM, #Ht⟩
+  ihave ⟨%tw, %mt, #Htw, -, %hi⟩ := BigSepM.bigSepM_lookup hM $$ HM
+  ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Ht Htw
+  subst Heq
+  ipureintro; exact ttlInv_pos hi
 
 /-- **The lessor's apply-side fields** under `le.mu` at `q`, for its lease map `M`: `demotec`,
 the expiry notifier, the checkpoint heap (a queue of fresh items, any ids), the checkpointer
@@ -2465,7 +2480,7 @@ premise; the server's from `lease.minTTLCfg`). -/
 def lessorCfg (lp : Loc) : IProp GF :=
   iprop(∃ (mt : w64) (cpp : Bool) (cl : GoInterface) (ci : _root_.Perennial.time.Duration)
       (lg : Loc) (rr : w64),
-    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜0 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝ ∗ lF go!"checkpointPersist" lp ↦□ cpp ∗
+    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜1 ≤ sint.Z mt ∧ sint.Z mt ≤ 946080000⌝ ∗ lF go!"checkpointPersist" lp ↦□ cpp ∗
     lF go!"cluster" lp ↦□ cl ∗ clusterOk cl ∗
     lF go!"checkpointInterval" lp ↦□ ci ∗ lF go!"lg" lp ↦□ lg ∗ (⌜lg = null⌝ ∨ zapLoggerOk lg) ∗
     lF go!"leaseRevokeRate" lp ↦□ rr ∗ ⌜0 < sint.Z rr⌝ ∗
