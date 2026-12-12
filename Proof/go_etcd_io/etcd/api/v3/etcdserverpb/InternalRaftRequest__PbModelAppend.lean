@@ -74,6 +74,7 @@ public import Spec.go_etcd_io.etcd.api.v3.membershippb.ClusterVersionSetRequest_
 public import Spec.go_etcd_io.etcd.api.v3.membershippb.ClusterMemberAttrSetRequest__PbModelAppend
 public import Spec.go_etcd_io.etcd.api.v3.membershippb.DowngradeInfoSetRequest__PbModelAppend
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeVersionTestRequest__PbModelAppend
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -3152,7 +3153,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3205,7 +3206,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3258,7 +3259,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3311,7 +3312,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3364,7 +3365,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3417,7 +3418,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3470,7 +3471,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3523,7 +3524,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3576,7 +3577,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3653,7 +3654,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3706,7 +3707,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3759,7 +3760,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3812,7 +3813,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3865,7 +3866,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3918,7 +3919,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -3971,7 +3972,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4024,7 +4025,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4077,7 +4078,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4130,7 +4131,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4183,7 +4184,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4236,7 +4237,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4289,7 +4290,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4342,7 +4343,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4395,7 +4396,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4448,7 +4449,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4501,7 +4502,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4554,7 +4555,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4607,7 +4608,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4660,7 +4661,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4713,7 +4714,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4766,7 +4767,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -4819,7 +4820,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5000,7 +5001,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5053,7 +5054,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5106,7 +5107,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5159,7 +5160,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5212,7 +5213,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5265,7 +5266,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5318,7 +5319,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5371,7 +5372,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5424,7 +5425,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5501,7 +5502,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5554,7 +5555,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5607,7 +5608,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5660,7 +5661,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5713,7 +5714,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5766,7 +5767,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5819,7 +5820,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5872,7 +5873,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5925,7 +5926,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -5978,7 +5979,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6031,7 +6032,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6084,7 +6085,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6137,7 +6138,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6190,7 +6191,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6243,7 +6244,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6296,7 +6297,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6349,7 +6350,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6402,7 +6403,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6455,7 +6456,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6508,7 +6509,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6561,7 +6562,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6614,7 +6615,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
@@ -6667,7 +6668,7 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
