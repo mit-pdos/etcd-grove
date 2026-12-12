@@ -39613,3 +39613,25 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Trust base.** Every axiom whose statement reaches `isServerReq`/`isServerReqM`/`srvReqBuilt*` or a `NewServer` arm
   changes fingerprint; the walk (rows and polarity) goes to coordinator-E before landing.
 - **Decision.** Plan approved by coordinator-E (relayed by zeldovich-proving-3, 2026-12-11); the tcb walk pending.
+
+### 2026-12-11 lease 7(b) Phase B, dist `putget_safe`: the member's peer address and `HProxy` (option (ii); branch `phaseB-single/2026-12-11`; Upamanyu's choice via coordinator-E, #84 7640040450)
+
+- **Spec.** `etcd_putget_dist.putget_safe.spec` (`Spec/.../examples/etcd/dist/putget/TopLevelRobustness.lean`),
+  `etcd_putget_dist.Member.spec` (`.../putget/Member.lean`), `memberShare`/`memberShareIf` (`Proof/.../putget/Defs.lean`),
+  `etcd_dist.wp_StartServer1_slice`'s pre (`StartOneSlice.lean`).
+- **Defect.** With Phase B, `NewServer` takes `peerAddrsOk γn`: the member's own peer URL must answer the raft protocol
+  over HTTP, `http.httpProtoAt peer = httpProtoAtG peer _ ∗ proxyOk peer`. `putget_safe`'s member's `peer` is any
+  address `AddrOk` accepts, not only a loopback literal (which Go never proxies), so `proxyOk peer` needs
+  `noProxyEnv`, which nothing gave the member: `StartOneSlice` could not be proved.
+- **Evidence.** `StartOneSlice.lean` fails on `phaseB-single` at `memberStartRes_fresh`'s `peerAddrsOk` premise;
+  `http.proxyOk a = ⌜netAddrLit a⌝ ∨ noProxyEnv` (`Proof/net/http/Boundary.lean`).
+- **Change.** `putget_safe.spec` gains the initial-state assumption `HProxy : ∀ k ∈ [HTTP_PROXY, http_proxy,
+  HTTPS_PROXY, https_proxy], (extLocal Fs.fsExt σm.world).env k = ""` beside `HEnv` (developer invariant: the member's
+  operator runs it without an HTTP proxy, as etcd's peers expect to reach one another directly). `Member.spec`'s wand
+  gains `etcd_dist.noProxyEnv` beside `⌜EtcdVerifyOff⌝`; `memberShare peer ep …` gains `∃ gr, peerRegInv gr ∗ peerAddrG
+  gr (dir1 peer id) γ peer` (the start sets the peer address to the cluster's raft protocol; developer invariant: the
+  member's advertised peer URL is where it serves raft); `wp_StartServer1_slice` takes `gr` and the same three facts.
+  The request named `NO_PROXY` and `REQUEST_METHOD` in place of the lowercase pair: those two only turn a proxy off,
+  and `noProxyEnv` (`etcd_dist.proxyEnvKeys`) needs the four above.
+- **Trust base.** No axiom's statement names these; the rows are those of Phase B and (A).
+- **Decision.** (ii) chosen by Upamanyu (E, #84 7640040450); the statement diff goes to E before landing.

@@ -8,8 +8,10 @@ interim vocabulary of `etcd/dist/S2Interim.lean` and the cluster start's pieces 
 view `c.view`, no publication):
 
 * `memberShare`: the one-member cluster's names `c` as `clusterAllocN` chose them (`ClusterOk`), the
-  cluster's facts, the member's slice, and the member's client address set to serve etcd's table for its id
-  at the view (`etcdAddrAt`);
+  cluster's facts, the member's slice, the member's client address set to serve etcd's table for its id
+  at the view (`etcdAddrAt`), and its peer address set to the cluster's raft protocol (`peerAddrG`, at a stream
+  registry `peerRegInv gr` of the start's): the member's network covers its own peer URL, which it may dial (a
+  lease renewal forwarded to the leader, itself);
 * `clientShare`: the member's address fact at the view, auth off, and the client's putget invariant at the
   view's KV names (`etcd_dist.putGetInvK`, the in-process putget's `client.putGetInv` at KV names), at every
   heap over the global ghost state (the client's heap is not the start's; the invariant reads the heap only
@@ -22,6 +24,8 @@ invariant, `putgetPub`.)
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ClusterStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OneMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberNames
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVClientDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.TopLevelDefs
@@ -67,18 +71,20 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 facts, the member's slice, its client address set to serve etcd's table for `id` at the view `c.view`, and (F7
 step 2) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`: the member's lessor is made at the
 view's `c.view.ls id`). -/
-def memberShare (ep : GoString) (c : ClusterNames) (ctxs : List (List w8)) (boot : List LogEntry)
+def memberShare (peer ep : GoString) (c : ClusterNames) (ctxs : List (List w8)) (boot : List LogEntry)
     (id : w64) : IProp GF :=
   iprop(⌜ClusterOk c [id] boot .none 0 [id]⌝ ∗ clusterFactsOf c ∗
     memberSliceOf c [id] [id] ctxs (LogEntry.toEntries boot 0) id ∗ etcdAddrAt ep c.view id ∗
-    memberNamesShare (c.ls id) (c.au id))
+    memberNamesShare (c.ls id) (c.au id) ∗
+    ∃ gr : GName, peerRegInv (Gg := G) gr ∗
+      peerAddrG (Gg := G) gr (etcdstart.dir1 peer id) { c.γ with reg := c.reg id } peer)
 
 /-- **The member machine's share, once its addresses pass its check** (2026-11-24): `Member` returns at
 once unless `peer` and `client` are valid (`AddrOk`) and distinct, so the start owes it `memberShare` only
 then. -/
 def memberShareIf (peer ep : GoString) (c : ClusterNames) (ctxs : List (List w8))
     (boot : List LogEntry) (id : w64) : IProp GF :=
-  iprop(⌜Net.addrOk peer = true ∧ Net.addrOk ep = true ∧ peer ≠ ep⌝ -∗ memberShare ep c ctxs boot id)
+  iprop(⌜Net.addrOk peer = true ∧ Net.addrOk ep = true ∧ peer ≠ ep⌝ -∗ memberShare peer ep c ctxs boot id)
 
 /-- **The client's share** (persistent; see the file header): the member's address fact at the view `Γ`,
 auth off, and the client's putget invariant at `Γ`'s KV names, at every local ghost state over `G`. -/
