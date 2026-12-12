@@ -41078,3 +41078,41 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   - E (#92 7652437238): the packet's `A`-field moves (`E.RO`'s literal in `Start.law`'s precondition re-pinned,
     `clusterApplyOk` at `∀ U`) OK.
   - Pending: Frans on the four rows; no `--update` of `etc/tcb-baseline.txt` until he OKs. k0 lands after.
+
+### 2026-12-12 — `srvMemCover` only once the applied log passes the boot log (k0 < bootLen; change 1 of the restart core) (branch `restartwalk/2026-12-11`; pending E, #92)
+
+- **Spec:** `srvMemCover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRest.lean:663`), hence `srvMemOk`
+  (`InvApRes.lean:81`), `srvApRes`, `srvBuiltRC`/`srvBuiltRCL`, the post of `NewServer.specRCore` (restart core) and
+  `ModeSpecs.lean:86`'s pre; through `srvBuiltRC`, the text of `ImgR.Hyps`' `newServer` post and `start` pre. Continues
+  "the apply thread's rest model from the recovered members" (`c365634be0`, k0), whose (A5) restatements it names
+  "not in this entry's list unless the owner finds them forced": this one is forced.
+- **Defect:** `srvMemCover γs c0 k0 A := ∀ k ∈ γs.raft.cfg, ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome`.
+  At a restart from an image inside the bootstrap batch (`k0 = ci < bootLen`, `A` the image's log, the first `ci` boot
+  entries) the in-memory members are `memBoot (boot.take ci)` (I-R, `c365634be0`): every voter past `ci` is absent. The
+  cover is false of Go there, so `specRCore`'s post at `k0 < bootLen` (`srvBuiltRCL` at `k0` → `srvApRes` → `srvMemOk`)
+  cannot be proved, and change 1 (dropping `bootLen ≤ i`, `581865c880`) cannot finish.
+- **Evidence (Go, fork pin `8b012706e4ed`):** `Recover` loads the members bucket alone (`cluster.go:256-266`, `:258`);
+  the boot entries above `ci` are replayed with `ApplyBoth` and add the rest (`server.go:1976-1979`, `applyConfChange` →
+  `AddMember`, `cluster.go:394-404`); nonissue `etcd-restart-from-interior-boot-data.md` (no window-specific panic).
+  The cover's only consumer is `restReqOk_of_attr` (`InvRest.lean:670`), at `applyEntryNormal`'s four calls
+  (`EtcdServer__applyEntryNormal.lean:1859,2206,2382,2647`): applying a normal entry `m` after `A`. Every boot entry is
+  a conf change (`srvBootLogOk`: `Type' = 1`), so a normal entry sits past the boot log: `bootLen ≤ |pre ++ A|` there.
+- **Change (old → new):**
+  `srvMemCover γs c0 k0 A := γs.raft.boot.length ≤ max k0 (γs.pre ++ A).length →
+     ∀ k, k ∈ γs.raft.cfg → ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome = true`.
+  Unchanged in meaning at a first start (`k0 = bootLen`) and at a restart past the boot log (`k0 = bootLen`); vacuous
+  inside the batch until the replay holds the whole boot log. Invariant **I-R**: the apply thread's in-memory members
+  cover the voters once its applied log holds the boot log.
+- **Obligations:** (1) the four `applyEntryNormal` calls show `bootLen ≤ |pre ++ A|` from `m` normal and `A ++ [m]` a
+  prefix of raft's log (`srvRLogLb`), whose first `bootLen` entries are the boot conf entries; (2) `srvMemCover_append`
+  over conf entries (`InvApRes.lean:786`) establishes the cover when `A` crosses `bootLen`, by `restModelAt_window`
+  (`ClusterImageRest.lean:589`: the members after `n` boot entries are `memBoot (b.take (max k n))`) and the log's boot
+  prefix; (3) `srvMemOk_boot` and `srvMemOk_of_keys` gain forms at any `k0` (restartwalk).
+- **Sizing** (`etc/importers.py --uses NAME FILE --count`): `srvMemCover` 5 modules/4132 lines, `srvMemOk` 8/11986,
+  `restReqOk_of_attr` 2/4661. Users: `InvRest`, `InvApRes`, `NewServerRFacts`, `ModeSpecs`, `EtcdServer__applyEntryNormal`.
+- **Reach / polarity:** `srvMemCover`/`srvMemOk` are in `etcdBootCOff_img`'s closure (type-changed in the k0 merge's
+  closure diff, vm26): the text of theorem A's first-class hypotheses `newServer` (post) and `start` (pre) moves.
+  `newServer`'s post claims less inside the batch (now true of Go), `start`'s pre takes the same rows (asks less): mixed,
+  equal outside the batch. `ModeSpecs.lean:86`'s pre gets weaker. No axiom row; a `tcb --check` and the closure at the
+  build that lands it.
+- **Decision:** pending E (#92, posted by the coordinator 2026-12-12). Owner: restartwalk (k0 is frozen for Frans).
