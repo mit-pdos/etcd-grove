@@ -333,7 +333,7 @@ at `restart σ cs S a m A₀`, `RestartNode`'s (the configuration, `rnRestartCfg
 configuration point `a` between the restored base and commit, the bootstrap log within the commit,
 `cs` reporting `m`, the storage holding `S`; the storage as `RestartNode` reads it, `restartStorage`
 at `σ`, `cs` and `Applied = 0`, with the frame `Q`; the cluster, its receipts' bound, the id vacant,
-the durable state `S`, the configuration `m` at `a`). (hNS H4, 2026-12-07) At a lent first start (`some l`),
+the durable state `S`, the configuration view `confView` of `m` at `a`). (hNS H4, 2026-12-07) At a lent first start (`some l`),
 the vacancy armed at `l.x` by the caller, the durable state lent (`rnBootWal`'s `rnFreshLendK`); a restart is
 not lent (`False`). -/
 def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk)
@@ -367,7 +367,10 @@ def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInt
             restartStorage γr.cl (memStorIface bv.storage') σ cs 0 Q SV -∗ Φ #out) -∗
         WP (App (Val (@! replayTermsFromStorage)) (Val #bv.storage')) {{ Φ }}) ∗
       isCluster γr.cl srvClusterN ∗ readyFits γr.cl srvClusterN ∗ (∃ x, nodeVacantA γr.cl cv.ID' x) ∗
-      raftState γr.cl cv.ID' S ∗ confAt γr.cl a m)
+      raftState γr.cl cv.ID' S ∗
+      -- (restartwalk G3, 2026-12-11, ledger "the restart contract at a backend below the boot log…") the configuration
+      -- view raft's `RestartNode` takes: `m` at `a`, or boot-pending at `a` (`bootPend`, a backend inside the boot batch)
+      confView γr.cl a m)
 
 /-- (restart S3 item 5, Q35 (a), r2db §4.3, 2026-11-11) **What the node's start gives of the boot
 `bt`**, for the node `n` and the storage's key `K`: at `fresh`, `StartNode`'s (made by `StartNode`,

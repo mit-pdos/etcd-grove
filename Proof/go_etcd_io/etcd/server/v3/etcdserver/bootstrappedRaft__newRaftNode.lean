@@ -286,9 +286,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           $$ [Hc Hbs Hvac Hau]
           as %nd ⟨%n', %S', %l, %K, %Hnd, #Hnode, #Hl, %Hll, %-, Hdrv, Hncfg, Hrun, #Hpin, #Harm, #Hst0, Hrst, HQ⟩
         · iframe #; iframe Hc Hvac Hau
-          -- (2026-12-04, raft boot-pending) the configuration view: the boot's `confAt`
-          isplitr [Hbs]
-          · iunfold confView; ileft; iexact Hconf
+          -- (2026-12-04, raft boot-pending) the configuration view: `rnBootPre`'s own (restartwalk G3, 2026-12-11), framed
           rw [Hcfg.applied]
           iExactEq Hbs; rfl
         subst Hnd
