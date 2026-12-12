@@ -81,8 +81,9 @@ theorem catchUpRel_recover {σ0 σ' : RS P} {a b : WalAbsG P.Md (RS P)} (h : cat
   have hnb : ¬ Skel.Model.allBlank P (H ++ X) := by
     intro hb
     have hmem : σ' ∈ H ++ X := List.mem_of_getLast? hl
-    have := (hb σ' hmem).2.2.2.2.2.2.1
-    omega
+    unfold Skel.Model.allBlank at hb
+    rw [hb] at hmem
+    cases hmem
   have hl' : (H ++ X).getLast? = some σ' := hl
   unfold Skel.Model.recover
   dsimp only
