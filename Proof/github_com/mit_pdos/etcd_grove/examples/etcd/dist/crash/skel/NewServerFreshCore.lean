@@ -436,7 +436,7 @@ theorem NewServer.wp_proofFreshCore
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
-        "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
+        "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -2604,10 +2604,12 @@ theorem NewServer.wp_proofFreshCore
     ihave #HtrrE : iprop(∃ Rd : IProp GF, rafthttp.isTransporter
         (interface.mkOk (go.GoType.PointerType api.rafthttp.Transport.ty) #t) Rd) $$ []
     · iexists _; iexact Htrr
-    -- (lease 7(b), 2026-12-09) the members' peer URLs plain: `bootOk`'s `#Hrcd` and the directory's `netDirOk`
-    ihave #Hpup : srvPeerUrlsPlain (GF := GF) bc.cl' $$ []
-    · iapply (srvPeerUrlsPlain_of_dir bc.cl' dir Hdirok.2.2)
-      iexact Hrcd
+    -- (lease 7(b) Phase B) the members' peer URLs the server's raft network's: `bootOk`'s `#Hrcd`, the pre's
+    -- `#Hpao`, `%Hγn` and the directory's `netDirOk`
+    ihave #Hpup : srvPeerUrlsOk (GF := GF) ρ.rd.raft.raft bc.cl' $$ []
+    · iapply (srvPeerUrlsOk_intro ρ.rd.raft.raft bc.cl' γn dir Hγn.2 Hdirok
+        (by rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; exact Hγn.1))
+      iframe Hrcd Hpao
     unfold srvReqBuiltM srvAtomicU64 srvPeersOk
     dsimp only
     rw [Hfgi]
