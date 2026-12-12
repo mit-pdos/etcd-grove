@@ -44707,3 +44707,25 @@ Refines step (1) of 2e9bc49fa34 after reading the backend's commit and read path
   untrusted. No axiom, no trusted text.
 - **Order.** 1b (ghost, law, readers' law; one atomic change: the commit cannot move the readers' half without the
   law), then 1c, then step 2 (protocol half), step 3 (the law). Each with a full build and a ClosureChk.
+
+## 2026-12-12 — D67 step 1b as implemented: the law's mask, where the commit applies it, and `New`'s callers (branch `z4-t3-d67/2026-12-12`; T3, third lead; RECORD, under f03f6432e96)
+
+Refines f03f6432e96's 1b on three points found while implementing it; the owners and the law's shape are unchanged.
+
+- **The law's mask.** `hkcLaw γ P W Pk := □ ∀ C S X, hkcOwn γ (hkData P C) -∗ obsInX γ P W Pk S X -∗
+  |={hkcMask}=> hkcOwn γ (hkData P S) ∗ obsInX γ P W Pk S X`, with `hkcMask := (⊤ \ ↑(nroot.@"etcdBackendDb")) \ ↑cmtN`
+  (every database namespace `dbNs p` out, not only `γ.db.ns`): the mask names no ghost name, so a client can prove the
+  law for every `γ` its fresh-names update is given (`hkcLaw_inv`, its invariant at `hkcN := bN.@"hkc"`), and at a
+  commit point (`γ.db.ns = dbNs path`, `dbFile`) the law applies at `(⊤ \ ↑γ.db.ns) \ ↑cmtN` by mask monotonicity.
+- **Where the commit applies it.** In `unsafeCommit`, under `readTx.Lock` and the batch lock, after `batchTx.commit`
+  returns with its frame (the frame holds `obsInX … S X` in both modes) and before `rtRes_cm_closeX` sets the readers'
+  committed data to `S`: the readers' half comes out at `rtRes_cm_open` (at `C`), the law moves it to `S`,
+  `rtRes_cm_closeX` takes it at `S`. A commit with nothing pending (`S = C`) moves nothing. No reader can run in
+  between (`readTx`'s write lock), so the half tracks what readers see. The obsInX at the frame is at the hooks'
+  held resource `Pkh`; the give-back (`Sv -∗ Pkh -∗ Pk`) turns it to `Pk` before the law (`obsInX_gb`).
+- **`New`'s callers.** Only `New`'s and `newBackend`'s fresh-names update changes (left: `hkcOwn γ (hkData P D)`;
+  right: `hkcLaw γ P (W γ) (Pk γ)`). `openPre` and the server's statements keep the old update: `New`'s callers
+  (`storage/newBackend`, `New.spec_plain`) turn it into the new one by `fresh_hkc` (`hkcLaw_inv`: the half in an
+  invariant of the opener's). Step 2 moves the server's half into `consInvAt` by changing `openPre` then.
+- **Polarity.** As f03f6432e96: invariants (`clnPart`, `isBackendX(H)`) claim more; `New`'s update owes more.
+  Untrusted; theorem A's closure moves (`BNames`, `clnPart`, `isBackendX(H)`, `New.spec`).
