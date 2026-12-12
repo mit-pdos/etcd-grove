@@ -271,7 +271,7 @@ local macro "renew_forward" : tactic => `(tactic| (
   wp_apply (hWl s E ρ γr cctx _) $$ [] as %ldr %lerr Hl
   · iframe #; try (iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx)
   (try wp_auto)
-  icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain⟩ | ⟨%Hln, #Hle⟩)
+  icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain, #Hlurls⟩ | ⟨%Hln, #Hle⟩)
   rotate_left
   · obtain ⟨rfl, Hne⟩ := Hln
     rcases lerr with lei | _

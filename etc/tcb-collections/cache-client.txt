@@ -48,11 +48,15 @@ axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque apply.backendUnderQuota
+opaque auth.roleEncode
+opaque auth.userEncode
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

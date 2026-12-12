@@ -130,8 +130,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     simp [LogEntry.toEntries, hblen0]
   have Hdirok : netDirOk (etcdstart.dir1 peerAddr id) :=
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) (by decide)
-  -- (hub step 7) no peer address: the start bundle is the fresh bundle at the network `γn`
-  ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
+  -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
+  -- listened on: the start bundle is the fresh bundle at the network `γn`
+  imod (etcdstart.memberStartRes_fresh1 _ peerAddr _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_StartCompactingServer N memberName peerAddr clientAddr (W64 0) lg
       (LogEntry.toEntries boot 0) ctxs (etcdstart.dir1 peerAddr id) id γ ρ E₀ Φs γn .none Htb Hrb48 HrbN
       HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok

@@ -353,6 +353,8 @@ theorem Run.wp_proof
   ihave Hfrs := BigSepL.bigSepL_cons.1 $$ Hfrs
   icases Hfrs with ⟨Hfr0, Hfrs⟩
   icases etcdstart.memberFreshRes_verify _ _ _ $$ Hfr0 with ⟨#Hvoff, Hfr0⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ _ $$ Hfr0 with ⟨#Hpao, Hfr0⟩
   ihave Hfrs : [∗list] m ∈ members k, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn $$ [Hfr0 Hfrs]
   · rw [hms]; iapply BigSepL.bigSepL_cons.2; iframe
   -- each member with its ghost names and its premises; its restart facts
