@@ -42497,3 +42497,19 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `rnReadySnap_bootLen` are unchanged; no strict variant was added. `histOk_ownSnap` already had `hpos`.
 - **Theorem A:** see the commit's checks (ClosureChk of `etcdBootCOff_img` against the names above; `tcb --check`
   rows with a polarity table). The M1 axioms check is dropped (M1 is retired, #92 7653160777).
+
+## 2026-12-12 — `walKeepR_unsaved`: the closed restart store's `Unsaved` step (raftcrash lead 5; piece 4; I-W)
+
+- **Spec (new, `real/WalKeepROps.lean`):** `wal.Unsaved(lg, dir)` at `walCodeRC ℓ γw cl sd i` (the code's handle on
+  the closed restart store) returns `(b, err)` with `b = false`, and gives the handle back. It is proved from
+  `wal.Unsaved.spec` at `cl := false` (a hypothesis; no clean token at a restart).
+- **Internal definitions strengthened (realization only, not reached by theorem A):** `walRestRepAt_view`'s pure
+  part and `viewQR`'s view facts gain `SnapPos (walSrvHist d.H)`, taken from `walFilesFactsC`'s last conjunct (the
+  route (i) entry). `walKeepR_exist` ignores it.
+- **Why `b = false`:** `not_walBlank_of_nz`. A history that wrote a record (`walNzH d.H ≠ []`, the saved WAL's) with
+  `SnapPos` is not `walBlank`. Its non-zero op is a `Save` of entries or of a non-empty state, a snapshot record above
+  index 0, or a drop record, and each is one of `unsaved.go:60-96`'s `false` arms. The audit's point (#92 7653374664)
+  that `Unsaved` treats trailing entries specially does not apply: the fork's `Save` (`wal.go:1521-1529`) writes a
+  state record after every non-empty batch, so trailing entries come only from a torn `Save`, which is not an
+  operation of `d.H`.
+- **Error:** `err` is unconstrained. On `(false, err)` the caller (`bootstrap.go:89`) keeps the WAL.
