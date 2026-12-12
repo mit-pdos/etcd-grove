@@ -246,6 +246,36 @@ One entry per defect, newest first, in this format:
   approved (#92 7658340491). `srvLentIC.law` stays a named open obligation of `DM.memOk` until they deliver. Statement
   edits: `newServer_law_image` and `KSwalk` belong to the restart walk, the facade to the integrator.
 
+- **As applied (2026-12-12, member-start lead 6; change 1 and the row, after merging restart-laws c560423f818).**
+  1. **The ticket, not the guarantee, is re-indexed.** `RestartSeam`/`RestartDM` keep `Tk` (the ticket as the facts law
+     hands it, before `NewServer` allocates the server) and gain `TkS s c0` (the mode's ticket at the server and raft's
+     restart commit; at the member `srvLiveTkS s S c0`). `Mem` already takes `(s, γr, nid, c0)`. The mode is
+     `RestartSeam.modeAt K s c0 := ⟨RD, TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', Rm⟩`:
+     its guarantee holds only at its own server and commit, so `SrvLent.memOk (modeAt s c0)` can equate the ticket
+     with the store's (with an unindexed `Mem`, `∀ s c0, memOk (modeAt s c0)` would be refutable).
+  2. **The bind law** (the coordinator's "law turning the pre-server ticket into `srvLiveTkS srv S c0`"):
+     `RestartSeam.bind.law K dd := ∀ s c0 i J a, srvCfgFieldAddr s "DataDir" ↦□ dd ∗ K.Tk i J a ⊢ |==> K.TkS s c0 i J a`.
+     `NewServer.specRCore` takes it (in place of the unused `SrvLent.TkMono K.mode`) and binds the ticket once `s`
+     exists; its post is at `srvBuiltRCL (some (K.modeAt srv γrn.commit0))` and gains `γrn.id = id`.
+  3. **`builtRF K cfg …` is lead 3's `builtRFc`** at `modeAt srv γrn.commit0` (cfg a parameter; G1 `K.Mem srv ρ.rd
+     γrn.id γrn.commit0`, `ρ.rd.kv.au = false`, G2 `srvMonitorsOff srv`); `startCfgOk` moves beside it;
+     `builtR.law`/`builtRE` carry `⌜startCfgOk cfg ∧ ∀ s c0, SrvLent.startOk (modeAt s c0)⌝`. `builtRFc`, `builtREc`
+     and `StartReplayRow.start_of_builtRF` (superseded) are deleted; `startB_builtRF(_of)`, `start_image_of_E`.
+  4. **Where the obligations sit:** `imgRestart.law` (the walk's conclusion, a hypothesis of `newServer_law_image`)
+     gives `∀ s c0, startOk (modeAt s c0)`, the bind law at `cfg.DataDir'`, and the guarantee producer `∀ s γr c0,
+     γr.raft.raft = {c.γ with reg := r} → K.Mem s γr (memberIdD d i) c0`; `newServer_law_image` discharges G1 from it
+     (`γrn.id = id` from the core, `ρ.rd.raft` from `memberRestartBoot`), G2 from the deployment's configuration (as
+     `MainLogger`'s first start), `au` from `memberRestartBoot`. The walk owes them from `DM`'s laws (data owner:
+     the bind, `TkMono`, `rmOpt`, `memOk` with `srvLentIC.law`; open, named).
+  - **Non-refutability.** bind: at the member `Tk` is the store's ticket with ceiling `x0 ≤ a ≤ max c0 a` and
+    `TkS s c0 := srvLiveTkS s S c0` needs only the data directory field the hypothesis gives. Guarantee producer: at
+    the member `Mem s γr nid c0 := ∃ S, SrvLentAt (TkS s c0) Rm s γr nid c0 S ∧ srvLentIC.law …`; its conjuncts are
+    the store's definitions (rfl) and the cluster's snapshot location pin for the member. `startOk (modeAt s c0)`:
+    `memOk` is that `Mem` unfolded (consistent by 1.); `TkMono` holds of `srvLiveTkS`; `rmOpt` the data owner's.
+  - **Reach.** None of these statements is in `etcdBootCOff_img`'s type closure (`builtRF`, `specRCore`,
+    `RestartSeam`, `imgRestart.law` are reached only by `NewServerImageLaw4`/`KSwalk`/`StartImageRow`; checked by
+    ClosureChk at the commit).
+
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
 - **Spec.** `skel/FacadeImage.lean`'s `builtI` (the `.image` arm of `ImgR.IB`'s built row: what law (4) `newServer`
