@@ -41278,3 +41278,11 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `restModelAt_bk_inv`), not Go's consistent index, which is `dvOk`'s `c` (`ciEff`), bounded only below the entry
   (`c < g + 1`); so `hfr` (`pre = []`, `c0 = 0`) holds at an interior restart, and the model's validation of boot entry
   `j > ci` (bucket after entries `1..j-1`) agrees with Go's (`ccValidOn` true, member absent from `rs.mem`).
+- **Amendment (2026-12-12, before the edit; internal proved specs, the coordinator's call as above):** (1) the new T4 is
+  the conjunction `(memBoot γs.raft.boot !! m.nodeId).map peerURLs = some (ccMemberAt m).peerURLs ∧ U m.nodeId = some
+  (ccMemberAt m).peerURLs`: `U` alone does not tie the added member's URLs to the network directory, which
+  `membersDirOk` (`mm.peerURLs = dir id`) and `AddPeer.spec` (URLs owned by the id) need; the directory reaches `memBoot`
+  through `ccMembRes`'s static conjunct (`d8152dcf9a`). The caller has both (`EtcdServer.apply`: the entry is boot entry
+  `j`; its env pins `U = memUrls (memBoot boot)`, `InvApplier.lean:1234`). (2) `ccPeersAfter` takes `lid`:
+  `ccPeersAfter v3 lid m bk rs`. (3) Order: these specs first, with `ccMembRes`'s static conjuncts of `d8152dcf9a`
+  (the coupling still unguarded, so the fresh case is vacuous there); then the guards.
