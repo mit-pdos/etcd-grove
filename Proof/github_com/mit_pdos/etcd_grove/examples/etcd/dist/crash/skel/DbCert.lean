@@ -10,7 +10,9 @@ from a backend's data `D` (`srvCrashImageAt`'s rows, `InvCrashImage.lean`; `boot
   `catchUpWithBackend` reads when the backend is ahead of the WAL, `bootstrap.go:785-802`), or `D` came from a snapshot
   renamed at the provenance `r` K1's `WDOk` carries (`r = some (metaIdx D)`: the WAL's durable commit is at least the
   index, so `catchUpWithBackend` returns at `:785`; I-S, D13/D14).
-* `dbCert γ r D`: the three rows, persistent.
+* `dbCertS γ r D`: the three rows, persistent (a born store's durable data, `RestDB`, `dataRunB`).
+* `bootWin D`, `dbCert γ r D` (ledger 2026-12-12, c8397ab880, a673a8a6f3): a commit point's certificate, `dbCertS`
+  with its image row `srvImageOn ∨ ⌜bootWin D⌝` (the first start's boot window at stored index 0).
 * `dbCert_gen`: the certificate is the same at every generation (the backend crosses the crash with it): `srvImageOn`
   by `srvImageM_gen`, the rest global ghost state and pure facts.
 
@@ -22,6 +24,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootWin
 
 @[expose] public section
 
@@ -77,6 +80,20 @@ theorem kvPin_imageRestAtOn {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γ
   unfold imageRestAtOn
   rw [kvPin_leases h h', kvPin_auth h h', h.1, h'.1, h.2.2.2, h'.2.2.2]
 
+/-- (ledger 2026-12-12, c8397ab880 as corrected by a673a8a6f3) **A backend inside the first start's boot window**
+(I-B, I-F): stored index 0 (the hooks write `0` at every commit, `cindex.go:140-150`), no lease-primary claim and no
+compaction record in `Meta` (written only by the apply thread and compaction), every rest bucket absent, empty or as
+its creator leaves it (`bootBkOk`; `bootstrap.go:342`, `:588`, `server.go:358-402`), and the `Key` bucket absent or
+empty (`mvcc.New`, `kvstore.go:122-125`). -/
+def bootWin (D : backend.Data) : Prop :=
+  metaIdx D = W64 0 ∧
+  backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = none ∧
+  backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes = none ∧
+  backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none ∧
+  (∀ n ∈ mvcc.restBuckets, bootBkOk n (D.lookup n)) ∧
+  (D.lookup mvcc.keyName = none ∨ D.lookup mvcc.keyName = some ∅)
+
 end pin
 
 section defs
@@ -105,10 +122,30 @@ I-CU; persistent): what the restart contract reads back from the backend `D` (`s
 `InvCrashImage.lean`; `bootstrap.go:782-842`): the network's image certificate at its stored index (`srvImageOn`:
 `srvRLogLb` of a committed prefix `A`, `mvccImage D (kvModel A)`, the rest buckets, the stored pair a committed entry
 `srvCIPair`), the membership row (`confAt`/`confRowW`), and the raft-term row `dsRt` at the provenance `r`. -/
-def dbCert (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : IProp GF :=
+def dbCertS (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : IProp GF :=
   iprop(srvImageOn γ (metaIdx D) D ∗
     (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
     dsRt γ.cl r D)
+
+/-- (ledger 2026-12-12, "`dbCert` at stored index 0: the boot window's commit points", c8397ab880, a673a8a6f3)
+**A commit point's image certificate** (I-B, I-L): `dbCertS`, or its image row replaced by the first start's boot
+window (`bootWin`). Live only in the unborn store and the first start's payload; a born store's durable data carries
+`dbCertS` (narrowed at the data handover at `Start`). -/
+def dbCert (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : IProp GF :=
+  iprop((srvImageOn γ (metaIdx D) D ∨ ⌜bootWin D⌝) ∗
+    (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
+    dsRt γ.cl r D)
+
+theorem dbCertS_dbCert (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
+    dbCertS (GF := GF) γ r D ⊢ dbCert γ r D := by
+  unfold dbCertS dbCert
+  exact sep_mono or_intro_l .rfl
+
+instance dbCertS_persistent (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
+    Persistent (dbCertS (GF := GF) γ r D) := by
+  haveI : ∀ m, Persistent (confRowW (GF := GF) γ.cl (metaIdx D) D m) := fun m => by
+    unfold confRowW; infer_instance
+  unfold dbCertS; infer_instance
 
 instance dbCert_persistent (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
     Persistent (dbCert (GF := GF) γ r D) := by
@@ -127,6 +164,11 @@ theorem dsRt_none (cl : Cluster) (r : Option Nat) (D : backend.Data) :
 theorem dbCert_none (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
     dbCert (GF := GF) γ none D ⊢ dbCert γ r D := by
   unfold dbCert
+  exact sep_mono .rfl (sep_mono .rfl (dsRt_none γ.cl r D))
+
+theorem dbCertS_none (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
+    dbCertS (GF := GF) γ none D ⊢ dbCertS γ r D := by
+  unfold dbCertS
   exact sep_mono .rfl (sep_mono .rfl (dsRt_none γ.cl r D))
 
 /-- **An image certificate's facts at any pinned KV names** (D1's `ρo` tie, ruled 2026-12-11): `srvImageOn`'s facts,
@@ -170,6 +212,14 @@ theorem dbCert_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
     dbCert (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ r D ⊢
       dbCert (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ r D := by
   unfold dbCert
+  exact sep_mono (or_mono (srvImageM_gen G L L' γ (metaIdx D) D) .rfl) .rfl
+
+/-- `dbCertS` likewise. -/
+theorem dbCertS_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
+    (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
+    dbCertS (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ r D ⊢
+      dbCertS (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ r D := by
+  unfold dbCertS
   exact sep_mono (srvImageM_gen G L L' γ (metaIdx D) D) .rfl
 
 end gen

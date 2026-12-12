@@ -40,7 +40,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 no pending data and no rename; the data root's rights, the durable spine and the first start's probes as `RestDB`'s;
 `db` naming the file `i0` of the **open** backend, whose commit invariant at the payload `KB` (I-L: `dsKB` for the store)
 and its token and later credit the body holds (`dataBkOpen`'s, `backend.dbCrash`'s), and (ledger 2026-12-11,
-"`RestDB`/`RestDR`/`dataRunB` take the provenance `r`") the payload's image certificates at `r` (`dsKB`'s `dbCert`s); the snapshot directory's invariant
+"`RestDB`/`RestDR`/`dataRunB` take the provenance `r`") the payload's image certificates at `r` (`dbCertS`: a born store's data is past the first start's boot window, ledger 2026-12-12 c8397ab880); the snapshot directory's invariant
 at the removal facts `Rm` and its later credit (`snapDirKeep`); for each received image `j ∈ d.snaps`, its index saved
 in the snapshot map with the image's certificate (I-S: `SaveDBFrom` returned before the store recorded it,
 `snap/db.go:39-98`, `rafthttp/http.go:279,307`), and `U`, which refutes its removal; the request-id prefix's
@@ -59,7 +59,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
       £ 1 ∗ cmtInvKc γb P W Pk i0 KB IC Out gic gout γt ∗ token γt ∗
-      □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCert c.γ r Dl ∗ dbCert c.γ r Dn) ∗
+      □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn) ∗
       £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗
       dataRootU c L R) ∗
     □ (∀ (j : Nat) (D' : backend.Data), ⌜d.snaps !! j = some D'⌝ →
@@ -196,10 +196,10 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   icases HP with ⟨%M', %E, Hraw'⟩
   icases Hf' with ⟨%Dl, %Dn, %D0, %hD0, HK, Hf'⟩
   icases HKc $$ HK with ⟨HK, #Hl, #Hn⟩
-  ihave #Hdc : dbCert (hG := ⟨G, atCtxD L'⟩) c.γ r D0 $$ []
+  ihave #Hdc : dbCertS (hG := ⟨G, atCtxD L'⟩) c.γ r D0 $$ []
   · rcases hD0 with rfl | rfl
-    · iapply (dbCert_gen G L L' c.γ r _) $$ Hl
-    · iapply (dbCert_gen G L L' c.γ r _) $$ Hn
+    · iapply (dbCertS_gen G L L' c.γ r _) $$ Hl
+    · iapply (dbCertS_gen G L L' c.γ r _) $$ Hn
   icases snapCrash.snapDirRawM_savedAll (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm M' E U
       (fun j => d.snaps !! j) eqD $$ [] Hdet Hnr HU Hraw' with ⟨Hraw', HU, %hsn⟩
   · iintro !> %j %D' %hj

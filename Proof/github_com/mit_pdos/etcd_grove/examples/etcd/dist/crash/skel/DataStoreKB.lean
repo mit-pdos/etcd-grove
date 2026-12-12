@@ -85,6 +85,68 @@ theorem bootStage_dataOfR_of {Conf : Type} {confAt : List LogEntry → Conf} (co
   · exact kvOfData_pre hp
   · exact kvOfData_eq hp h
 
+/-- With no state decoding from a backend, it holds the start state (`kvOfData`'s fallback). -/
+theorem kvOfData_none {D : backend.Data} (h : ¬ ∃ k, kvImgIn D k) : kvOfData D = kvStart := by
+  unfold kvOfData
+  split <;> (try split) <;> first | rfl | exact absurd ‹∃ k, kvImgIn D k› h
+
+/-- An auth bucket without the revision key decodes to no auth state. -/
+theorem not_authBucketsAt_of_noRev {D : backend.Data} {st : auth.AuthState}
+    (h : ((D.lookup go!"auth").getD ∅).lookup EtcdGrove.schema.authRevisionKey = none) : ¬ authBucketsAt st D := by
+  intro ha
+  have h3 := ha.1.2.2.1
+  unfold authDataOf at h3
+  rw [h] at h3
+  cases h3
+
+/-- **(ledger 2026-12-12, reader (1)) A backend in the first start's boot window holds the start state** (I-B, I-F):
+with the auth store's revision committed, it decodes to `kvStart` (`kvImgIn_start`); before it, no state decodes
+(`authBucketsAre` reads the revision key) and `kvOfData`'s fallback is `kvStart`. -/
+theorem kvOfData_bootWin {D : backend.Data} (h : bootWin D) : kvOfData D = kvStart := by
+  obtain ⟨-, hc, hs, hf, hb, hk⟩ := h
+  have hmem : ∀ n, n ∈ mvcc.restBuckets → bootBkOk n (D.lookup n) := hb
+  have hA := hmem go!"auth" (by decide)
+  have hU := hmem go!"authUsers" (by decide)
+  have hR := hmem go!"authRoles" (by decide)
+  have hL := hmem go!"lease" (by decide)
+  unfold bootBkOk at hA hU hR hL
+  have eA : bootRestView.lookup go!"auth" = some authBoot := by
+    simp [bootRestView, authBucketsAfter, GMap.lookup_insert_eq_iff]
+  have eU : bootRestView.lookup go!"authUsers" = some ∅ := by
+    simp [bootRestView, authBucketsAfter, GMap.lookup_insert_eq_iff]
+  have eR : bootRestView.lookup go!"authRoles" = some ∅ := by
+    simp [bootRestView, authBucketsAfter, GMap.lookup_insert_eq_iff]
+  have eL : bootRestView.lookup go!"lease" = some ∅ := by
+    simp [bootRestView, authBucketsAfter, restBootBk, GMap.lookup_insert_eq_iff]
+  rw [eU] at hU; rw [eR] at hR; rw [eL] at hL; rw [eA] at hA
+  have hU' : (D.lookup go!"authUsers").getD ∅ = ∅ := by rcases hU with h | h | h <;> rw [h] <;> rfl
+  have hR' : (D.lookup go!"authRoles").getD ∅ = ∅ := by rcases hR with h | h | h <;> rw [h] <;> rfl
+  rcases hA with hA | hA | hA
+  · apply kvOfData_none
+    rintro ⟨k, hkI⟩
+    exact not_authBucketsAt_of_noRev (by rw [hA]; rfl) hkI.1.1
+  · apply kvOfData_none
+    rintro ⟨k, hkI⟩
+    exact not_authBucketsAt_of_noRev (by rw [hA]; rfl) hkI.1.1
+  · have ha : authBucketsAt srvAuthSt0 D := by
+      have e : authDataOf D = authDataOf (authBucketsAfter (∅ : GMap GoString backend.BktData)) := by
+        unfold authDataOf
+        rw [hA, hU', hR']
+        simp [authBucketsAfter, GMap.lookup_insert_eq_iff]
+      have h0 := authBucketsAt_after (∅ : GMap GoString backend.BktData)
+      unfold authBucketsAt at h0 ⊢
+      rw [e]; exact h0
+    have hk' : ∀ k, backend.dget D mvcc.keyName k = none := by
+      intro k; unfold backend.dget; rcases hk with h | h <;> rw [h] <;> rfl
+    have hl : ∀ i, backend.dget D mvcc.leaseName (apply.leaseKey i) = none := by
+      intro i; unfold backend.dget
+      have hn : mvcc.leaseName = go!"lease" := rfl
+      rw [hn]; rcases hL with h | h | h <;> rw [h] <;> rfl
+    have hI := kvImgIn_start ha hk' hs hf hl hc
+    by_cases hp : bkPreImageU D
+    · exact kvOfData_pre hp
+    · exact kvOfData_eq hp hI
+
 /-- **The image law's key-value half over the real image** (I-B; D10's certificate): a backend off the pre-`Create`
 class that holds the server's fold of `A` (`bkImg_kvImgIn_fold`) is ≈ K1's image of `A`, at the server's start
 (`c0 = 0`, the alarm chain, the empty log: `MemberBoot.lean:80`) and entries at positive indices. -/

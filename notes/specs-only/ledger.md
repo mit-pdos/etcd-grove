@@ -40973,7 +40973,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - Inside the realization: `dbCert` weaker (more data at index 0), so its producers (`dsIC` at commit points) are
     easier, now satisfiable in the window. Its consumers must handle the new arm: (1) by the pure lemma; (2) never see it
     (`RestDB`'s `dbCertS`, discharged at the handover). No reader's statement in `Spec/` changes.
-- **Decision:** proposed; nothing edited until the coordinator rules.
+- **Decision (coordinator, 2026-12-12): APPROVED** (the shape; live only in `RestDU` and the first start's `dsKB`,
+  narrowed at `Start`, no new ghost), on three conditions: closure re-checked by name with the code; `bootRestView`
+  one definition shared with D11's `restImg` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootWin.lean`); this
+  decision recorded with the code. The correction a673a8a6f3 below: no objection (coordinator, 2026-12-12).
 - (Amended 2026-12-12, before any code edit: **`bootWin` corrected by the Go, two clauses**. The approved shape is
   unchanged; this narrows the arm to states the Go actually commits, and widens one bucket's options.)
   - **An auth bucket can be committed empty.** `NewAuthStore` (`auth/store.go:977-1004`) creates `auth`, `authUsers`

@@ -163,7 +163,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
   imodintro
-  ihave #Hdc' := (dbCert_gen G L L' c.γ r D) $$ Hdc
+  ihave #Hdc' := (dbCertS_gen G L L' c.γ r D) $$ Hdc
   iunfold RestDB
   isplitr; · ipureintro; exact hpr
   iframe Hid'
