@@ -40488,3 +40488,43 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   and `hdrop : Pt → walRowDrop …`, both used only after a successful `ReadAll`; `wp_filesLentG` keeps its statement
   as a corollary. `bootstrapWALFromSnapshot.wp_tornLentG` (`Pt = False`) takes `P` with `hPm` (commit monotone) and
   no drop lens. `walTRows_drop` is deleted.
+
+## 2026-12-12 — D14: the snapshot batch's `Sync` issues `walCommitLb` at the snapshot's index, in `notifyc`'s first payload (branch `raftcrash-real/2026-12-11`; for kveq amendment 2 (`5ac27cc9f5`) and G5; proposed)
+
+- **Laws and definitions:** `rnDurK_save.law` (`InvWalCrash.lean`, proved by `rnDurK_save_law_holds`, passed by the
+  Link: a hypothesis of `raftNode.start.wp_proof`, never an axiom); the snapshot batch's `notifyc` first payload, written
+  out in `rnApSnap` (`InvRaftNode.lean`) and restated where the channel is made or received (`raftNode__start`,
+  `EtcdServer__run`, `RunResL`, `InvRaftLoop`, `SnapApplyWalk`, `SnapApplyWalkCrash`); `Skel.walCommitLb`
+  (`crash/real/WalCommitLb.lean`, I-W, 2026-12-11), whose module drops its import of `SrvKeep` (which reaches
+  `InvRaftNode`) so `InvRaftNode` can name it; name and body unchanged.
+- **Defect (ours; Go is right):** kveq's `installStart` (D14) needs, at the install's rename after `<-apply.notifyc`,
+  `walDurCommitGe n.w j` at the snapshot's index `j` and a synced record. Nothing on the server side gives it: the
+  payload has the snapshot's record (`walSnapRec`), `rnWalHanded` has only the first record synced (`walSyncedLb 1`),
+  and the `Sync` at raft.go:291 is used only to enter the batch (`rnDurK_enter.law`'s synced arm). Go (fork pin
+  `8b012706e4ed`, `server/etcdserver/raft.go`): for a Ready with a snapshot, `SaveSnap` (:269), `Save(rd.HardState,
+  rd.Entries)` (:276), `r.storage.Sync()` (:291, etcd#10219), then `notifyc <- struct{}{}` (:296); the Ready's hard
+  state is synced before the send, and its `Commit` is at least the snapshot's index (raft's `restore` sets
+  `committed` to it; in the proof: `WalSaveStep`'s `ViewOk` after the batch gives `StorageHoldsHF`'s `sv.Index ≤
+  σ.commit` for the snapshot just applied, and `σ.hs = phsNext p hs`).
+- **Change (old → new):**
+  1. `rnDurK_save.law`'s `COMM` gains `walHistLb h (Hs ++ [WalOpG.save hs es])` (the history's prefix through the
+     `Save`'s record, persistent, `WalRecsH.lean`). Post stronger; the law is proved (`walHistH`'s authority gives
+     the lower bound at the commit).
+  2. A pure-ghost lemma, no law: `walCommitLb_of_lb : walHistLb h Hp ∗ walSyncedLb |Hp| ∗ ⌜walRead Hp = some σ⌝ ⊢
+     Skel.walCommitLb h σ.commit` (and `walCommitLb_le`, weakening `c`). In `raftNode.start`'s snapshot branch, after
+     the `Sync`'s `walSyncedLb (|Hs|+1)`, it mints `Skel.walCommitLb γ.wal.h (uint.nat sv.Metadata'.Index')`, from
+     the `Save`'s `COMM` (`walRead (Hs ++ [save]) = some σ'`, `walLastHS Hs = p`) and the snapshot step's `ViewOk`.
+  3. The snapshot `notifyc`'s first payload `∃ j m, walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Index'⌝` gains
+     `∗ Skel.walCommitLb γ.wal.h (uint.nat sv.Metadata'.Index')`; the payload gets a name (`rnSnapSent1`,
+     `InvRaftNode.lean`, I-W) so its eight copies are one. The receivers get more and may drop it.
+- **Polarity and reach:** (1) a proved law's post strengthened: callers get more, no hypothesis gets stronger. (3) the
+  payload is produced by `raftNode.start` (proved) and consumed by the apply thread (proved); every
+  `isNotify2 … S1 S2` statement that names it (`EtcdServer.run`'s, `RunResL`'s, the snapshot walk's) changes with it,
+  in both the producer's and consumer's positions, which is consistent as both are proved. Checked at the build, per
+  the coordinator: no axiom names `rnWalHanded`, `rnDurK_save.law`/`rnDurK_enter.law`'s posts or the payload (tcb
+  `--check` rows unchanged), and ClosureChk: `etcdBootCOff_img`'s type does not reach them.
+- **Not changed:** `rnDurK_enter.law` (the mint needs only the prefix lower bound and the synced mark, not the
+  invariant); `rnWalHanded`; the `walSync` contract; theorem A.
+- **Estimate:** 150-300 lines (`InvWalCrash`/`InvWalCrashSteps` for (1), `WalCommitLb.lean` for (2), the payload's
+  copies and `raftNode__start` for (3)).
+- **Decision:** pending (coordinator).
