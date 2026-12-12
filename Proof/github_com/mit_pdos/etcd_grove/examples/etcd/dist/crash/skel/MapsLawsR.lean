@@ -66,6 +66,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable {Conf : Type} {confAt : List LogEntry → Conf}
 
+set_option warn.classDefReducibility false in
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
 /-- **The skeleton's view of K1 over the real image, for the cluster `cl`** (B1 at `skelPB`, B7, B8, B9): the
 ConfState read by `confOf` (a parameter, as `skelPB`'s `confAt`). -/
 def skelKR (cl : Cluster) (confOf : backend.Data → Conf) : SkelK GF where
