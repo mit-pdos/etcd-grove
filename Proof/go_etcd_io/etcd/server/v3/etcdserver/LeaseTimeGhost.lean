@@ -933,22 +933,22 @@ theorem srvWlg_of_grantEv (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (h
 /-- (#90 S8c, ledger pg53 (B)) **The server's evidence of a grant of `id` at the request TTL `ttl`**
 (`E.GrantTtlEv`, `srvLpFix`): in a revocable deployment, a committed prefix whose lease table holds `(id, ttl)`;
 `True` otherwise. Persistent. -/
-def srvGrantTtlEv (γk : KVNames) (id ttl : w64) (_T : List w64) : IProp GF :=
+def srvGrantTtlEv (γk : KVNames) (id ttl : w64) (_T : List w64) (_i : Nat) : IProp GF :=
   if γk.lm = .revocable then
     iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝)
   else iprop(True)
 
-instance srvGrantTtlEv_persistent (γk : KVNames) (id ttl : w64) (T : List w64) :
-    Persistent (srvGrantTtlEv (GF := GF) γk id ttl T) := by
+instance srvGrantTtlEv_persistent (γk : KVNames) (id ttl : w64) (T : List w64) (i : Nat) :
+    Persistent (srvGrantTtlEv (GF := GF) γk id ttl T i) := by
   unfold srvGrantTtlEv; split <;> infer_instance
 
 /-- (#90 S8c, (B′)) **A grant's TTL evidence is a TTL record** of the server's lessor (through its pin `srvWlt`), at the
 cluster's minimum TTL. -/
-theorem ttlRec_of_grantTtlEv (γk : KVNames) (γl : GName) (id ttl : w64) (T : List w64) :
-    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ srvGrantTtlEv γk id ttl T ⊢
+theorem ttlRec_of_grantTtlEv (γk : KVNames) (γl : GName) (id ttl : w64) (T : List w64) (i : Nat) :
+    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ srvGrantTtlEv γk id ttl T i ⊢
       lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) := by
   by_cases hrv : γk.lm = .revocable
-  · have e1 : srvGrantTtlEv (GF := GF) γk id ttl T =
+  · have e1 : srvGrantTtlEv (GF := GF) γk id ttl T i =
         iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝) := by
       unfold srvGrantTtlEv; rw [if_pos hrv]
     have e2 : srvWlt (GF := GF) γk γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) =
