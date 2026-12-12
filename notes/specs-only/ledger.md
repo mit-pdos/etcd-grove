@@ -36720,5 +36720,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   excludes it). Strictly weaker premises; callers that compact at a positive revision (the dist compactor
   `RunCompact`, `compactwatch`, k8s' compactor, which skips `0` itself, `revOk`) pass the weaker bound. Not changed:
   SpecPlan's `KV.CompactTriple` (`SpecPlan/Spec/go_etcd_io/etcd/client/v3/Api.lean`) still states the scope
-  restriction `rev ≠ 0` with the old reason; stale, for SpecPlan's owner. Decision: approved by E (#92, relayed by
-  the coordinator 2026-12-11).
+  restriction `rev ≠ 0` with the old reason; stale, for SpecPlan's owner. Also stale: the spec skill's example
+  `.claude/skills/spec/examples/compact-client.md:25` shows `1 ≤ sint.Z rev` in candidate 1's text (an example's
+  text, not a principle; left as is). Decision: requested by E (#92 7639451197); rows pending E's OK (`Serve_dist`
+  claims more: its table's Compact entry takes `0 ≤`).
