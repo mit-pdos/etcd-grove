@@ -15,8 +15,8 @@ depth a physical value). One representation for every member, born or not, at ev
 * the data root's rights (`dataRootW`: the root's whole call permission before the snapshot directory exists, its
   durable spine after), and the request-id prefix's invariant (`idPfxInv`).
 
-`RestDB` (the born store at rest, `DataURestD.lean`) is this at a saved WAL and full depth with `bornRmD` for the
-removal law; M1's `RestDU` is NOT an instance (no image row: ledger e3d5bc7d338) and stays frozen with M1.
+`RestDB` (the born store at rest: `DataURestD.lean`'s `RestDBR` at `rmLawW w d`, defined here) is this at a saved WAL
+and full depth; M1's `RestDU` is NOT an instance (no image row: ledger e3d5bc7d338) and stays frozen with M1.
 
 Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
@@ -154,7 +154,81 @@ theorem rmLiveB_of_law (WLb : Nat → IProp GF) (w : Perennial.EtcdGrove.Robust.
   iframe Hk
   ipureintro; exact ⟨h0, hfl _ hf⟩
 
+/-- The removal law at another data state whose `db` keeps the floor (the WAL unchanged). -/
+theorem rmLawW_mono (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
+    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
+      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) (k : w64) :
+    rmLawW (GF := GF) w d k ⊢ rmLawW w d' k := by
+  unfold rmLawW
+  exact pure_mono fun ⟨h0, hs, hd, hf⟩ => ⟨h0, hs, hd, hfl _ hf⟩
+
+/-- The live form at another data state whose `db` keeps the floor. -/
+theorem rmLiveB_mono (WLb : Nat → IProp GF) (d d' : DA)
+    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
+      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) (k : w64) :
+    rmLiveB (GF := GF) WLb d k ⊢ rmLiveB WLb d' k := by
+  iintro Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, %h0, %hf⟩
+  iunfold rmLiveB
+  iframe Hk
+  ipureintro; exact ⟨h0, hfl _ hf⟩
+
+/-- The live form's floor: an index whose file is gone is at most the held `db`'s stored index. -/
+theorem rmLiveB_floor (WLb : Nat → IProp GF) (d : DA) (k : w64) :
+    rmLiveB (GF := GF) WLb d k ⊢ ⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝ := by
+  iintro Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨-, %h0, %hf⟩
+  ipureintro; exact hf
+
 end rmlaw
+
+section restB
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (I-B, I-S, I-F, I-W; coordinator 2026-12-12 option (A), ledger a2f99606a30 as corrected by e3d5bc7d338) **A born
+member's data directory at rest beside the WAL `w`**: `RestDBR` at the removal law `rmLawW w d` (an index saved whose
+`.snap.db` is gone is positive, covered by `w`'s durable commit with a well-formed synced record, and at most the held
+`db`'s stored index). -/
+def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+  RestDBR c img eqD r (rmLawW w d) L d
+
+/-- **Theorem A's `RestD`** (I-B, I-S, I-F): milestone 1's (not born) or a born member's beside the WAL `w`. -/
+def RestDR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+  iprop(RestDU c img L d ∨ RestDB c img eqD r w L d)
+
+/-- Milestone 1's `RestD` is the extended one's first arm. -/
+theorem RestDR_of_U (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (L : GooseLocalGS GF) (d : DA) : RestDU (G := G) c img L d ⊢ RestDR c img eqD r w L d := by
+  iintro H; iunfold RestDR; ileft; iexact H
+
+/-- **The extended transfer is the disjunction of milestone 1's and the born arm's** (the boot-only reduction):
+whatever the crash's resources `X` (raftcrash's `CrD … ∗ crashed ∗ idIssueCrashStart …`), a transfer of `RestDU`
+(milestone 1's, raftcrash's at boot-only) and one of `RestDB` give a transfer of `RestDR`. -/
+theorem restTransferD_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (L0 L' : GooseLocalGS GF) (d : DA) (X : IProp GF)
+    (hU : ⊢ RestDU (G := G) c img L0 d -∗ X ={⊤}=∗ RestDU c img L' d)
+    (hB : ⊢ RestDB (G := G) c img eqD r w L0 d -∗ X ={⊤}=∗ RestDR c img eqD r w L' d) :
+    ⊢ RestDR (G := G) c img eqD r w L0 d -∗ X ={⊤}=∗ RestDR c img eqD r w L' d := by
+  iintro H HX
+  iunfold RestDR at H
+  icases H with (H | H)
+  · imod hU $$ H HX with H
+    iapply RestDR_of_U; iexact H
+  · iapply hB $$ H HX
+
+end restB
 
 /-! ## The representation -/
 

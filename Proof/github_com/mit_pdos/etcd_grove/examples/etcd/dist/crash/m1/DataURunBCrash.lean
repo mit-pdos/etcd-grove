@@ -68,22 +68,24 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     U ∗ □ (∀ k : w64, U -∗ Rm k -∗ False) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
-/-- **The running born store crosses a crash** (see the module docstring): `RestDB` at `L'` at the state with `db` the
-file the crash left, one of the payload's pair (`KB Dl Dn` given back to the client), the removal's refutation `U` kept.
+/-- **The running born store crosses a crash** (see the module docstring): `RestDBR` at `L'` at the state with `db` the
+file the crash left, one of the payload's pair (`KB Dl Dn` given back to the client), the removal's refutation `U` kept,
+at **any** removal row `Rm'` (`U` refutes every removal, so the raw directory's removed set is empty: `RestDB` beside any
+WAL `w` is the instance `Rm' := rmLawW w _`).
 `Hdet`: images certified at one index agree up to `eqD` (the store's: K1's level, `Img_of_imageOn`). As
 `restDB_crash`, the file system's configuration (`hfs`) and the length bound (`hdf`) are the deployment's; `hQ` is
 `etcdCQ`'s first conjunct. -/
 theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (r : Option Nat) (d : DA) (R : Roots) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF)
-    (U : IProp GF)
+    (U : IProp GF) (Rm' : w64 → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗
       dataRunB c img r L d KB Rm U -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗ U ∗
-        RestDB c img eqD r L' { d with db := some D' } := by
+        RestDBR c img eqD r Rm' L' { d with db := some D' } := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
@@ -212,9 +214,9 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
         unfold snapSaved; exact .rfl) $$ Hs
     iintro !>; iapply Himg $$ Hi
   icases snapCrash.snapDirRawM_refuteRm (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-    Rm (bornRmD { d with db := some D0 }) U M' E $$ Hnr HU Hraw' with ⟨Hraw', HU⟩
+    Rm Rm' U M' E $$ Hnr HU Hraw' with ⟨Hraw', HU⟩
   icases snapCrash.snapDirRawM_savedE (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-    (bornRmD { d with db := some D0 }) M' E $$ Hraw' with ⟨Hraw', #HsE⟩
+    Rm' M' E $$ Hraw' with ⟨Hraw', #HsE⟩
   -- (3) a durably named index is saved, so the run's row puts it in `d.snaps`
   ihave %hcv : iprop(⌜∀ k : w64, E !! k ≠ none → M' !! k ≠ none → d.snaps !! uint.nat k ≠ none⌝) $$ []
   · by_cases hex : ∃ k : w64, E !! k ≠ none ∧ d.snaps !! uint.nat k = none
@@ -234,7 +236,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   iexists Dl, Dn, D0
   iframe HK HU
   isplitr; · ipureintro; exact hD0
-  iunfold RestDB
+  iunfold RestDBR
   isplitr; · ipureintro; exact hpr
   iframe Hid'
   iexists R0, jd, jm, js, i, namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"]),
