@@ -8,6 +8,12 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12 X04, F32–33, X01–03. Mechanical check of theorem A at the image facade (#92, 7658242303 and 7658550714)
+
+- **Question.** Can the integrated realization be constructed once per deployment, protocol, boot log, cluster and member, and do the component proofs supply all six fields of `ImgR.Hyps`? In particular the old fresh allocation expects the unborn data representation while a recovered image needs a born one.
+- **Evidence.** On robust-int 1c711484e94, `memberParts` selects `RestDU`, `realExtra` takes seven arguments and `etcdBootCOff_img` takes a family, its hypotheses at StartOk and canonical Serve. The facade still lacks the WAL argument to RestD. Test the actual types without changing any existing definition or assuming that boot-only laws cover the born state.
+- **Decision and polarity.** Add assembly proofs only. A separate diagnostic outside the library instantiates A and enumerates the missing inputs by inventory number as requested. Its holes are not linked evidence. Check the residual type by definitional equality and compare A's type closure with the integrated base. No change to either side of A, any caller, trusted model, final statement or TCB baseline.
+
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
 - **Spec.** `skel/FacadeImage.lean`'s `builtI` (the `.image` arm of `ImgR.IB`'s built row: what law (4) `newServer`
