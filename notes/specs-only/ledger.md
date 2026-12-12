@@ -42496,3 +42496,45 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `etcdBootCOff_img` by name, fresh `tcb --check`).
 - **Decision:** proposed; coordinator takes it to E (it changes `RestD`'s type). The generalization of `alloc` and
   `DataURemove` to `RestDB`'s layout proceeds on the branch meanwhile (it holds under either form).
+
+## 2026-12-12 — Correction to a2f99606a30 (at rest, `RestD L w d`): item 5's `RestDU` instance is false; `RestDB`'s removal row changes; the removal law carries the WAL's `m ≤ |H|` (branch `kveq-data/2026-12-11`; Data/K1 lead 2; coordinator 2026-12-12) — before any edit
+
+- **Spec:** a2f99606a30's items 4 and 5 (the removal law; the realization's one representation). Realization only:
+  `RestDB` and its removal row `bornRmD` (`m1/DataURestD.lean`), the born store `m1/DataBorn.lean` (rest arm `restCB`)
+  and its crash lemmas (`m1/DataURestDCrash.lean` `restDB_crash`, `m1/DataURunBCrash.lean` `runB_crash`,
+  `m1/DataBornCrash.lean`), M1's `RestDU` (`m1/DataURest.lean`). `ImgR`'s fields are as in a2f99606a30.
+- **Defect 1 (item 5 is false).** "M1's `RestDU` becomes an instance at `noRecord w`" cannot be proved.
+  `dbCertAt c.γ w r D` needs the membership row `∃ m, confAt γ.cl (uint.nat (metaIdx D)) m`, i.e.
+  `ApiImpl.confAtU` (`raft/v3/InvApiDec.lean:77`: `isCommittedLogLb γ l ∗ decLb γ.raft M` fragments), and `RestDUi`
+  holds no ghost state at `c.γ` (only `dataIdleU`, `dataRootU`, `idPfxInv`). And `RestDU`'s blank arm
+  (`dataSnapFileU`'s third arm, `m1/DataUSnapDbU.lean:51`) admits any `D` with `metaIdx D = 0`, weaker than `bootWin`
+  (its `∅`, meta-only and init-leftover arms are `bootWin`). This is the M1 representation the Step 0 probe refutes.
+- **Defect 2 (item 5's "RestDB's layout" is not `RestDB`).** `RestDB`'s removal row `bornRmD d k` (`k ≤ metaIdx` of
+  the held db) is weaker than item 4's law, so `RestDB` is not `RestD` at a saved `w` either: its removal row must
+  itself change to item 4's law, and with it the crash lemmas that produce or consume it (`restDB_crash`, `runB_crash`,
+  `DataBornCrash`; the running arm's live missing-file transitions register `□ WLb k`, `k > 0`, with the floor).
+- **Defect 3 (item 4's lemma has a missing premise).** "`noRecord w →` the removed set is empty" uses
+  `not_walSyncedPos_of_nil`, which needs `m ≤ |H|` (`hwf`); `WalAbs` does not carry it (`.made md [] 1` is a value).
+- **New:**
+  1. Item 5 replaced: the realization's `RestD L w d` is one representation, `RestDBw` (`RestDB`'s rows with
+     `dbCertAt γ w d.prov` for `db` and item 4's law), whose file layout is a function of `d` (which files exist is
+     decided by `d`'s own fields, no case arms; definition shown to the coordinator before use). The fresh path's
+     store is the born store (`DataBorn`) with `RestDBw` in its rest arm: allocation is a `dataOpenB`-like lemma at
+     `noRecord w`, `removeBackendDurably` a transition on the rest arm (reusing `DataURemove`'s file-level lemmas).
+     M1's `RestDU`, `DataU`, `dataAllocU` and `DataURemove` stay frozen for the retired M1 facade's build, with no
+     instance lemma; they go with the M1 statement.
+  2. Item 4's law, as written: a `.snap.db` index `k` in `Rm` satisfies `0 < k ∧ walSyncedIn (walOf w) ∧
+     walDurCommitGe (walOf w) k ∧ ∀ D, d.db = some D → k ≤ uint.nat (metaIdx D)`, with `walSyncedIn w := ∃ md H m,
+     w = .made md H m ∧ 1 ≤ m ∧ m ≤ |H|` (`walSyncedPos` plus `m ≤ |H|`). **The law carries `m ≤ |H|`, not `RestW`:**
+     every producer of the rest form gets it for free (the crash: `walAbsCrashG w w'` gives `w' = .made md (H.take j) j`
+     with `j ≤ |H|`, so `j ≤ |H.take j|`, the `walSyncedPos_crash` witness; `restTransferD` keeps `w`; the first start
+     has `Rm = ∅`), while putting it in `RestW` would change an `ImgR` field of theorem A's premise owned by raftcrash.
+     Lemma: `noRecord w → ¬ walSyncedIn (walOf w)` (no premise), so the removed set is empty beside a WAL with no
+     record.
+  3. `RestDB`'s `bornRmD` is replaced by item 4's law at `w` (`RestDB` gains the `w` argument; at a saved `w` its
+     certificate is `dbCertS` by `dbCertAt_saved`).
+- **Polarity:** theorem A's statement is as in a2f99606a30 (no `ImgR` field changes here); the realization's
+  obligations shrink by one false lemma and change `RestDB`'s removal row, which no axiom reaches (to be checked with
+  the code: closure on `etcdBootCOff_img`, fresh `tcb --check`).
+- **Decision:** coordinator 2026-12-12: option A approved (the born store is the fresh path's), no instance lemma,
+  missing files as values of `d` not arms; this correction goes to E with a2f99606a30.
