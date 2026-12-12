@@ -40606,3 +40606,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   nothing imports `BootRestartWalk.lean`. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base
   do not move.
 - **Decision:** approved by the coordinator (2026-12-12). restartwalk adds it to `Ops.lean`, and raftcrash realizes it.
+
+### 2026-12-12 — C12's data-side certificate at `ci` persistent (`□ R.SD … (metaIdx D)`, G5) (branch `walcu/2026-12-11`; pending)
+
+- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean:142`, its pre's `R.SD … (metaIdx D)`), the
+  `walFromSnapR_wp` pre that passes it on (`BootRestartWalk.lean:212`), the provisional `walCatchUp.spec`
+  (`crash/restart/Ops.lean:251`) and D1's post `dataR.bootstrapBackend.spec` (`Ops.lean:321`), all drafts.
+- **Defect:** arm B of C12 (`bootstrap.go:826-839`) writes a snapshot record at `ci = metaIdx D`, and its post owes
+  `walReadOk … σ'` of the new read, whose `walSnapDur` is `□ sd m.Index'` (`InvWalCrash.lean:329`: `walReadOk` is
+  persistent). The pre gives `R.SD … (uint.nat (metaIdx D))` spatially, and `ImgR.SD` is an abstract field with no
+  persistence law (`skel/FacadeImage.lean:204`), so `□ R.SD … ci` is not derivable. No other lemma gives it: the
+  pre's `□ walReadOk … (walLastRead w)` certifies the old read's snapshot index, not `ci`.
+- **Evidence:** `restart/CatchUpC12.lean` (arm B goal); `robust/CatchUpReads.lean` `walReadOk_armB` (needs
+  `□ sd md.Index'`, `md.Index' = ci`). The intended instance `realSD` is persistent (`real/WalExtra.lean:65`,
+  `realSD_persistent`), so the realizer owes nothing new.
+- **Change (old → new):** in the four places, `R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D))` →
+  `□ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D))` (`Dn` in D1 and `walFromSnapR_wp`). Rejected alternative: an
+  `ImgR` field `Persistent (SD L γd γf j)`, which reaches `ImgR`'s instances (`FacadeRows`, `FacadeInst`,
+  `FacadeTopLinked`, `WalExtra`) and theorem A's hypotheses.
+- **Polarity / reach (ClosureChk):** C12's and `walFromSnapR_wp`'s pres get stronger (easier for their proofs, more
+  for the caller); D1's post gets stronger (kveq's realization owes `□`, which `realSD_persistent` gives). `Ops.lean`
+  is imported only by `BootRestartWalk.lean`, `robust/WalLastReadEq.lean` and `restart/CatchUpC12.lean`, nothing
+  imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
+  move.
+- **Decision:** pending (asked the coordinator 2026-12-12).
