@@ -5,8 +5,9 @@ database certificate supplies the committed log needed by the skeleton. The orde
 comes from the caller, e.g. the backend generation's floor.
 
 The projection to the existing boxed certificate requires evidence at every future
-stage. This can demand a strict image for data discarded before the boot window
-closes. The direct step instead consumes a current observation together with the
+stage. A boxed certificate issued before Finalize rules out reaching stage 3 on the
+same counter, even if the data are discarded before the boot window closes.
+The direct step consumes a current observation together with the
 payload. Its caller must supply an observation that pins the live backend generation
 and establishes the database certificate and pre-Create row at that stage.
 
@@ -39,7 +40,7 @@ theorem dbCertP_commitStep (γ : SrvRaft) (o : Prop) (Dn S : Data)
   iunfold skelClb
   iframe Hlb Hd
   ipureintro
-  exact ⟨⟨hb, trivial, fun _ => Or.inl rfl⟩, hle⟩
+  exact ⟨(Img_dataOf_iff C S).2 hb, hle⟩
 
 /-- I-F. This is a logical reduction. An unguarded stage reader for a saved
 image is strictly stronger than an obligation just about the current pair. -/
@@ -75,10 +76,35 @@ theorem kbStageIC_replay (c : DataNU) (γb : GName) (Dn S : Data) (n : Nat) (hn 
   · iexact Himg
   · exact absurd hw.1 (Nat.not_lt.mpr hn)
 
+/-- I-F, I-B. Saving a boxed certificate below Finalize rules out closing
+the boot window under the same stage name. This holds even after both
+members of the payload have changed. -/
+theorem kbStageIC_before_finalize (c : DataNU) (γb : GName) (Dn S : Data) (n : Nat) (hn : n < 2) :
+    □ kbStageIC (GF := GF) c γb Dn S -∗ monoNatAuthOwn γb (1 : Qp).half n ==∗
+      monoNatAuthOwn γb (1 : Qp).half n ∗
+      □ ∀ m : Nat, monoNatAuthOwn γb (1 : Qp).half m ==∗
+        monoNatAuthOwn γb (1 : Qp).half m ∗ ⌜m < 3⌝ := by
+  iintro #H Ha
+  ihave #Hcopy := H
+  iunfold kbStageIC at Hcopy
+  imod Hcopy $$ %n Ha with ⟨Ha, -, %hp⟩
+  imodintro
+  iframe Ha
+  iintro !> %m Hb
+  rcases Nat.lt_or_ge m 3 with hm | hm
+  · imodintro
+    iframe Hb
+    ipureintro; exact hm
+  · imod kbStageIC_replay c γb Dn S m hm $$ H Hb with ⟨-, Himg⟩
+    have himg := srvImageM_meta_not_pre (GF := GF) c.γ (metaIdx S) S
+    unfold srvImageM at himg
+    ihave %hi := himg $$ Himg
+    exact absurd (hp hn).2 hi.2
+
 open Classical in
 /-- I-L, I-B, I-F. The caller chooses R, e.g. an observation witnessing the live
-generation. Consume that observation together with the
-payload's current share and put both back in the very same commit update. -/
+generation. Consume that observation together with the payload's
+current share and put both back in the very same commit update. -/
 theorem kbStageB_step_obs (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S : Data)
     (E : CoPset) (R : IProp GF)
     (hle : uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)) :
