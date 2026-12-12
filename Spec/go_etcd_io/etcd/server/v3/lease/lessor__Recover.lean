@@ -103,7 +103,7 @@ abbrev lease.lessor.Recover.spec : Prop :=
       lease.leaseRevokers γl Lr ∗ lease.rdOwn γl rd ∗
       backend.bOpen d.γB qo ∗ lease.epochHalf γl ε ∗
       backend.rbOwnIn d.γB S (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) ∗
-      (∃ ans' : List lease.LtAnc, ⌜ans <+: ans'⌝ ∗ lease.ltOwn γl ans') ∗
+      (∃ j : Nat, lease.ltOwn γl (ans ++ [(j, a, recs.map (·.1))])) ∗
       ∃ (i : Nat) (ls : List Loc) (mt : w64), ⌜ls.length = recs.length⌝ ∗
         lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
         lease.lessorAt γl i (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs) }}

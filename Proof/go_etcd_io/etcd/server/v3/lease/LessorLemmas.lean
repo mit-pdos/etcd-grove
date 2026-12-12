@@ -810,7 +810,8 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
           monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗
           ⌜∃ T, hs.getLast? = some (M.insert id l, I, T)⌝ ∗ lessorLtMu γl 1 hs) ∗
         isLeaseObj γl l ∗ lsF go!"ID" l ↦□ id ∗ leaseLiveFrom γl 0 id l ∗ leaseEver γl (U ++ [id]) ∗
-        leaseReqIs γl id r ∗ ∃ ans' : List LtAnc, ⌜ans <+: ans'⌝ ∗ ltOwn γl ans' := by
+        leaseReqIs γl id r ∗ ∃ (j : Nat) (x : LtAnc), ⌜ans.getLast? = some x⌝ ∗
+          ltOwn γl (ans ++ [(j, a, id :: x.2.2)]) := by
   iintro ⟨#Hrd, Hfr, HUo, Ha, Hcls, Hrvk, ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl, HLt⟩, HltO, #Hcw, #Httl, #HttlR, #Hrc,
     Hrcl, HiS, Hsm, Hmu0, HID, #HexG, HexRest⟩
   iunfold leaseClosers at Hcls
@@ -972,9 +973,9 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
   · iexists γr, hs ++ [(M.insert id l, I, T.insert id t)]
     iframe Hpr Hl HLt
     ipureintro; exact ⟨_, hlast'⟩
-  iexists ans ++ [(hs.length, a, id :: x.2.2)]
+  iexists hs.length, x
   iframe HltO
-  ipureintro; exact List.prefix_append _ _
+  ipureintro; exact hx
 
 /-- **The owner's resource of one live lease, taken out** (unit T3, L2b): its closers' map's
 element and its half of the item set, and back with the item map changed from `I` to any `I'`

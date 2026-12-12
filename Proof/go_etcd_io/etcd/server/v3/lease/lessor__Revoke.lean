@@ -49,10 +49,10 @@ theorem lease.lessor.Revoke.wp_proof
     (hisB : mvcc.api.mvccBackend_isBackend.law (GF := GF) (hG := hG))
     (hLD : mvcc.api.mvccTxn_leaseDelete.law (GF := GF) (hG := hG)) :
     lease.lessor.Revoke.spec (GF := GF) (hG := hG) := by
-  intro lp γ id rd q B P f σ₀ L r Pre Q Y w
+  intro lp γ id rd q B P f σ₀ L r Pre Q Y w a ans
   dsimp only
   wp_start as ⟨#Hinv, #Hrev, Hrdr, Hro, Hrd, Hbk, #Hhook, HPre, Htr, %Hlen, Hau, Hown, Hrvk, Hrb, %Hlpar,
-    Hbeon, %Hwd⟩
+    Hbeon, %Hwd, HltO, #Hcrt, %Hia⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -94,7 +94,7 @@ theorem lease.lessor.Revoke.wp_proof
     iapply HΦ
     iframe Hrdr Hro Hbk Hbeon
     ileft
-    iframe HPre Hrb Hrvk
+    iframe HPre Hrb Hrvk HltO
     isplitr
     · ipureintro; exact hnot
     isplitr
@@ -328,7 +328,7 @@ theorem lease.lessor.Revoke.wp_proof
       wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
       iunfold lessorMu at HR
       icases HR with ⟨%lm2, %im2, %M2, %I2, %rd2, %L2, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL2, #Hsz2, #Hls2, Hx,
-        %γrl, %hsl, #Hprl, Hhl, %Hlastl⟩
+        %γrl, %hsl, #Hprl, Hhl, %Hlastl, HLt⟩
       iunfold leaseOwnW at Hown
       icases Hown with ⟨Hfr, Hcls⟩
       ihave %Hag := leaseFrag_agree _ _ _ _ _ $$ [$Hfr $Hg]
@@ -480,13 +480,33 @@ theorem lease.lessor.Revoke.wp_proof
             exact (HC4 x).1 (HIL4 it x hx))
         w (winStep_same w _) (fun _ => itemsLive_of _ hIL5 hC5)
         $$ [$Hrdi $Hpr $Ho $Hhl $HSo $Hwo] with ⟨Ho, Hhl, HSo, Hwo⟩
+      -- (LT A6) the new snapshot's anchor: its domain is the last anchor's without `id`
+      ihave ⟨HLt, HltO, %Hok⟩ := lessorLtMu_ltOwn_agree (mvccLeases γ) 1 hs ans $$ [$HLt $HltO]
+      obtain ⟨xa, hxa⟩ : ∃ xa, ans.getLast? = some xa := by
+        cases h : ans.getLast? with
+        | none => exact absurd (List.getLast?_eq_none_iff.mp h) Hok.1
+        | some xa => exact ⟨xa, rfl⟩
+      have hDa := ltOk_last_dom Hok Hlast hxa
+      have hdoma : ∀ k : w64, (((C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del),
+          T.delete id) : LSnap).1.lookup k).isSome ↔ k ∈ xa.2.2.filter (· != id) := by
+        intro k
+        show ((C4.delete id).lookup k).isSome ↔ _
+        rw [List.mem_filter, ← hDa k, GMap.lookup_delete_iff]
+        by_cases hk : id = k
+        · subst hk; simp
+        · simp [hk, Ne.symm hk]
+      have hxDa : ans.getLast? = some xa ∧ xa.2.2 = xa.2.2 := ⟨hxa, rfl⟩
+      ihave #Hcerta := Hcrt $$ %xa %(xa.2.2) %hxDa
+      imod lessorLtMu_snoc_new (mvccLeases γ) ⊤ (σ := (C4.delete id,
+          mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del), T.delete id)) Hia hdoma
+        $$ [$HLt $HltO $Hcerta] with ⟨HLt, HltO⟩
       imodintro
       have hlast' : (hs ++ [(C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del),
           T.delete id)]).getLast? =
           some (C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del), T.delete id) := by
         simp
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hdt Htm Hhl]
+          Hmeta Hbl Hdt Htm Hhl HLt]
       · inext
         iunfold lessorMu
         iexists lm2, im2, (C4.delete id), _, rd2, (L.filter (· != id))
@@ -513,7 +533,7 @@ theorem lease.lessor.Revoke.wp_proof
           icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
           ihave #Htts' := lessorTtls_delete lp C4 id l4 hC4l $$ Htts
           iframe; iframe Hsr Hmtt Htts'
-        iexists γr, _; iframe Hpr Hhl
+        iexists γr, _; iframe Hpr Hhl HLt
         ipureintro; exact ⟨_, hlast'⟩
       (try wp_auto)
       -- the deferred `close(l.revokec)`
@@ -542,15 +562,17 @@ theorem lease.lessor.Revoke.wp_proof
         isplitr
         · ipureintro; exact HIS4
         iexists γr, _, Sm; iframe Hpr Ho HSo Hwo; ipureintro; exact ⟨_, hlast'⟩
-      iunfold leaseRevokers
-      iexists lp, γga, γcl, (C3.delete id)
-      iframe Hp Hrs
-      ipureintro
-      intro x
-      rw [hfilt, HC3 x, GMap.lookup_delete_iff]
-      by_cases hx : id = x
-      · subst hx; simp
-      · simp [hx, Ne.symm hx]
+      isplitl [Hrs]
+      · iunfold leaseRevokers
+        iexists lp, γga, γcl, (C3.delete id)
+        iframe Hp Hrs
+        ipureintro
+        intro x
+        rw [hfilt, HC3 x, GMap.lookup_delete_iff]
+        by_cases hx : id = x
+        · subst hx; simp
+        · simp [hx, Ne.symm hx]
+      iexists hs.length, xa; iframe HltO; ipureintro; exact hxa
 
 end proof
 

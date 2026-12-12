@@ -692,7 +692,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       (⌜xs = []⌝ ∨ leaseEver γl (U ++ xs.map (·.1.1))) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), leaseReqIs γl id (rq id)) ∗
       ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
-      (∃ ans' : List LtAnc, ⌜ans <+: ans'⌝ ∗ ltOwn γl ans') ∗
+      (∃ j : Nat, ltOwn γl (ans ++ [(j, a, xs.map (·.1.1))])) ∗
       ∃ i : Nat, lessorAt γl i (recSnap mt xs) := by
   iintro ⟨#Hrd, #Hmode, HUo, #Hrq, Ha, Hg1, Hg2, #Hp, Hcs, ⟨%γr, %hs, %Sm, #Hpr, Ho, %Hlast, HSo, Hwo⟩,
     ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl, HLt⟩, HltO, #Hcert, Hrvk, Him, HI, #Hgr, #HttlRs, Hrec⟩
@@ -882,7 +882,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   · iexists γr, hs ++ [recSnap mt xs]; iframe Hpr Hl HLt; ipureintro; exact ⟨_, hlast'⟩
   iframe Httls
   isplitl [HltO]
-  · iexists ans ++ [(hs.length, a, xs.map (·.1.1))]; iframe HltO; ipureintro; exact List.prefix_append _ _
+  · iexists hs.length; iframe HltO
   iexists hs.length
   iunfold lessorAt
   iexists γr; iframe Hpr Hidx0

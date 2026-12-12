@@ -58,7 +58,8 @@ real-time lower bound `τ0` (real time has reached it, `reachedBy τ0`, or it is
 named by the payload `Wg γl id ε τ0`: the grant's reading is at or after it. (#90 keepAliveOnce LT A5, coordinator-E
 #84 7644658959, ledger 2026-12-12 Session 14) The apply thread's half of the lease-map tie's anchors `ans` (`ltOwn`),
 a certificate at the raft index `a` for the domain with `id` added to the last anchor's (`ltCertAt`), `a` above the
-last anchor's index: a grant that succeeds appends the anchor (`ans` grows), a refused one gives `ltOwn γl ans` back. -/
+last anchor's index: a grant that succeeds appends the anchor `(j, a, id :: D)` (`j` the new snapshot's index; ledger 2026-12-12 Session 15),
+a refused one gives `ltOwn γl ans` back. -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
@@ -88,7 +89,8 @@ abbrev lease.lessor.Grant.spec : Prop :=
         Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse
           (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0))) ∗
         lease.leaseEver γl (U ++ [id]) ∗ lease.leaseReqIs γl id ttl ∗
-        ∃ ans' : List lease.LtAnc, ⌜ans <+: ans'⌝ ∗ lease.ltOwn γl ans')) }}
+        ∃ (j : Nat) (x : lease.LtAnc), ⌜ans.getLast? = some x⌝ ∗
+          lease.ltOwn γl (ans ++ [(j, a, id :: x.2.2)]))) }}
 
 end spec
 

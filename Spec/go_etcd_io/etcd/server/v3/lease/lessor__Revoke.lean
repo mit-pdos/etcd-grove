@@ -54,11 +54,15 @@ update (`notes/mvcc-migration/server.md`, "Found", third session, (2)).
 lease-grant plan's D2, 2026-11-02, from `lean`, merged 2026-11-06).
 **In a lessor window** (auth-lease S4 item 7b, 2026-11-17): the owner's resource in its window `w` (`leaseOwnW`;
 `leaseOwn` is `w = none`), the window dropping the lease's items (`winDrops`: every item on `id` has no target),
-so that the deletes push snapshots stable in it. -/
+so that the deletes push snapshots stable in it.
+(#90 keepAliveOnce LT A6, ledger 2026-12-12 Sessions 14–15) The apply thread's half of the lease-map tie's anchors
+`ans` (`ltOwn`), a certificate at the raft index `a` for the last anchor's domain without `id` (`D.filter (· != id)`:
+membership exact even if `D` repeats `id`), `a` above the last anchor's index: a revoke that finds the lease appends
+the anchor `(j, a, D.filter (· != id))` (`j` the new snapshot's index), one that does not gives `ltOwn γl ans` back. -/
 abbrev lease.lessor.Revoke.spec : Prop :=
   ∀ (lp : Loc) (γ : MvccName) (id : w64) (rd : GoFunc) (q : Qp) (B : mvcc.KBReal) (P : IProp GF)
     (f : GoFunc) (σ₀ : MvccState) (L : List w64) (r : GMap GoString backend.BktData)
-    (Pre Q Y : IProp GF) (w : Option lease.LWin),
+    (Pre Q Y : IProp GF) (w : Option lease.LWin) (a : Nat) (ans : List lease.LtAnc),
   let γl := mvccLeases γ
   let dels := mvcc.leaseDels (mvcc.stateAfter σ₀.log) id
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
@@ -75,7 +79,9 @@ abbrev lease.lessor.Revoke.spec : Prop :=
       lease.leaseOwnW γl L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗ lease.leaseRevokers γl L ∗
       backend.rbPart B.γB (· = mvcc.leaseName) r ∗ ⌜mvcc.leaseParams B.P⌝ ∗ lease.lessorBeOn lp B.be ∗
       ⌜lease.winDrops w (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log))
-        (fun it => (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)).lookup it = some id)⌝ }}
+        (fun it => (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)).lookup it = some id)⌝ ∗
+      lease.ltOwn γl ans ∗ □ (∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+        lease.ltCertAt γl (a, D.filter (· != id))) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝ }}
     (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
       @!! go!"Revoke")) (Val #id))
   {{ (err : GoInterface), RET #err; mvccReaders γ 1 ∗ lease.rdOwn γl rd ∗
@@ -86,13 +92,15 @@ abbrev lease.lessor.Revoke.spec : Prop :=
             GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝) ∗
           Pre ∗
           lease.leaseOwnW γl L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗ lease.leaseRevokers γl L ∗
-          backend.rbPart B.γB (· = mvcc.leaseName) r) ∨
+          backend.rbPart B.γB (· = mvcc.leaseName) r ∗ lease.ltOwn γl ans) ∨
        (⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗
           lease.leaseOwnW γl (L.filter (· != id))
             (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog σ₀.log dels))) w ∗
           lease.leaseRevokers γl (L.filter (· != id)) ∗
           backend.rbPart B.γB (· = mvcc.leaseName)
-            (mvcc.rbDel r mvcc.leaseName (u64Le id).reverse))) }}
+            (mvcc.rbDel r mvcc.leaseName (u64Le id).reverse) ∗
+          ∃ (j : Nat) (x : lease.LtAnc), ⌜ans.getLast? = some x⌝ ∗
+            lease.ltOwn γl (ans ++ [(j, a, x.2.2.filter (· != id))]))) }}
 
 end spec
 

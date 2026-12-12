@@ -40012,3 +40012,21 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `∃ ans'`). This is the domain of `recMap (recs.zip ls)`, by `recMap_isSome`.
   - `lessorMu`'s last conjunct: `∃ γr hs, lessorPinR γl γr ∗ monoListAuthOwn γr.1 q/4 hs ∗ ⌜last⌝ ∗ lessorLtMu γl q hs`
     (pre side only: the lock predicate, beside `lessorExtra`'s `ttlInv`). `NewLessor`'s alloc then keeps the lock's half.
+- **Session 15 (2026-12-12): LT part 1 on the side branch `lease-timing-ka-lt/2026-12-12`; Revoke's certificate and
+  the exact posts (decisions of the session's coordinator; proved lessor specs that no axiom reaches, so not trusted
+  text).** **Part 1 (done before this entry, `83452d92eb`, red outside the lease package by design):** A1 (the
+  conjunct `lessorLtMu γl q hs` in `lessorMu`; the alloc keeps the lock's half, `ltOk_init` by `recMap_isSome`), A2
+  (`lessorLtMu_fractional` splits with `lessorMu`), A4 (the openers that destructure the history frame `HLt` back;
+  Attach/Detach by `lessorLtMu_snoc_same`), A5 (Grant) and A7 (Recover) as Session 14's texts, with the new lemmas
+  `lessorLtMu_snoc_same`, `lessorLtMu_ltOwn_agree`, `lessorLtMu_snoc_new` and `ltOk_last_dom`.
+  - **Defect (A6, Revoke):** Session 14's Revoke certificate at `(a, D.erase id)` is unprovable: the new snapshot's map
+    is `M.delete id`, and the tie needs `k ∈ D' ↔ (M.delete id).lookup k` defined; with `D' = D.erase id` that needs
+    `id ∉ D.erase id`, i.e. `D` without a duplicate of `id`, which `ltOk` does not give (it ties membership only).
+    **Change:** Revoke's certificate (pre) and its found arm's anchor are at `(a, D.filter (· != id))` (membership
+    exact; `ltPsi` is membership-based, so the server side is the same work).
+  - **Defect (B8):** the success posts `∃ ans', ⌜ans <+: ans'⌝ ∗ ltOwn γl ans'` lose the new last anchor's index
+    `a`, which the next `Grant`/`Revoke`/`Recover` needs for its premise `∀ x, ans'.getLast? = some x → x.2.1 < a'`.
+    **Change:** the success arms give the new anchor exactly, `j` being `|hs|` as the proofs build it: `Grant`'s
+    `∃ j x, ⌜ans.getLast? = some x⌝ ∗ ltOwn γl (ans ++ [(j, a, id :: x.2.2)])`, `Revoke`'s found arm the same with
+    `x.2.2.filter (· != id)`, `Recover`'s `∃ j, ltOwn γl (ans ++ [(j, a, recs.map (·.1))])`. A refused `Grant` and a
+    not-found `Revoke` keep `ltOwn γl ans`.
