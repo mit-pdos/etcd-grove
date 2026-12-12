@@ -35,6 +35,23 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- (#90 pg89, ledger pg88 T4) **The server's clock mirror** (its KV invariant's, `kvInv_clockTieX`), for `srvLeLend`. -/
+theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨%hρ, -, -, -, #Hat, -⟩
+  iunfold srvAtomicsM at Hat
+  icases Hat with ⟨-, -, #Hki⟩
+  iunfold srvKVInvsU at Hki
+  icases Hki with ⟨#Hki, -⟩
+  iunfold srvKVInvs at Hki
+  icases Hki with ⟨#Hkv, -⟩
+  subst hρ
+  iapply kvInv_clockTieX
+  iexact Hkv
+
 /-- **Step 3: the new applier's options' contracts** at `E' = snapE …` (persistent).
 
 Brief for the prover: as `NewServer.lean:1040-1110` (the lessor's and the auth store's) and
@@ -92,7 +109,7 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.ConsistentIndex' = ciIface ci ∧
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s)
-    (hfix : srvLpFix s (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
+    (hfix : srvLpFix s ρ.kv (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
       d'.be γL)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
@@ -102,13 +119,17 @@ theorem snap_backendOptsOk {γL : GName}
       □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E Ch ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
-      lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ⊢
+      lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗
+      -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's
+      lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+      -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, for `leLend`'s TTL conjunct
+      lease.lessorTtlPin (mvcc.api.mvccLeases E.γ) (srvWlt ρ.kv) ⊢
     apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
   iintro ⟨#Hpkg, #HS, #Hlg, #HCI, #HB, #Hhook, #HisM, #Haus, #HalA, #HauA, #HleA, #HclA, #Hlcfg,
-    #Hvcn, #Hlinv⟩
+    #Hvcn, #Hlinv, #Hmtc, #HtPin⟩
   iunfold apply.backendOptsOk
   simp only [snapE_kv, snapE_γ, snapE_Pk, snapE_f, snapE_BkTie, snapE_RD, snapE_authMode, snapE_FS,
     snapE_ciC, snapE_RO, snapE_RW]
@@ -125,9 +146,10 @@ theorem snap_backendOptsOk {γL : GName}
     iunfold apply.envAus at Haus
     iexact Haus
   isplitr
-  · iapply snap_isApplyLessor hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
+  · rw [srvLpFix.mt hfix]
+    iapply snap_isApplyLessor hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
       hgnn hlp
-    iframe Hpkg HleA Hlcfg Hlinv HB Hhook
+    iframe Hpkg HleA Hlcfg Hmtc Hlinv HB Hhook
   isplitr
   · iapply snap_isAuthStore E.authMode al ast lp cl E.RD d' W _ g hgnn
     iframe HauA HB Hhook
@@ -145,6 +167,10 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isConsistentIndexer hCIg s _ ci _ γr.raft.raft ρ.lw $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
     iapply (srvLpFix.leLend hfix)
+    simp only [snapE_γ]
+    isplitr
+    · iexact HtPin
+    · iapply isServerM_clockTieX $$ HS
 
 end proof
 end EtcdGrove

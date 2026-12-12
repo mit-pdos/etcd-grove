@@ -33,9 +33,9 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
     IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInvM v.w ρ E ∗
-      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster ρ.raft.raft ρ.lw⌝ ∗
+      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s ρ.kv γ ci E v.cluster ρ.raft.raft ρ.lw⌝ ∗
       hookSpec γ ci cl TM ρ.lw v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg ρ.kv.au v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk ρ.kv E.lg ρ.kv.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
@@ -44,7 +44,7 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s E.γcl)
+      srvLeaseClaimInv s E.γcl ρ.kv)
 
 instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
@@ -54,7 +54,7 @@ instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cl
 /-- **The server's claim fields** (lease timing S5 stage B: `srvFieldsAtM`'s last conjunct). -/
 theorem srvFieldsAtM_claim (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
-    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ srvLeaseClaimInv s E.γcl := by
+    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ srvLeaseClaimInv s E.γcl ρ.kv := by
   iintro #Hf
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc⟩

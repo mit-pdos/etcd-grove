@@ -49,6 +49,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
 
 @[expose] public section
@@ -694,39 +695,104 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
   · rfl
   · exact absurd (Hg.2 h) Hnx
 
-/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent): `W`,
-`Wp`, `Wg` all trivial, as `NewServer`/`NewServerR` pass them to `NewLessor` (ruling 1: trivial at the server until its
-ghost exists). -/
-abbrev srvWPins (γl : GName) : IProp GF :=
-  lease.lessorTimePins γl (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-
-/-- At the server's pins, `Wg` holds of every id at every epoch. -/
-theorem srvWPins_wg (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γl ⊢ lease.lessorWg γl id ε := by
-  unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWv
-  iintro #Hp
-  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
-  iexists γt, (lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-    (fun _ _ _ => iprop(True)))
+/-- (#90 S8c, pg70's step 3) At the server's pins, `Wg` of `id` from the server's (`srvWlg`). -/
+theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) :
+    srvWPins (GF := GF) γk γl ∗ srvWlg γk γl id ε τ0 ⊢ lease.lessorWg γl id ε τ0 := by
+  unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWvAt
+  iintro ⟨#Hp, #Hw⟩
+  icases Hp with ⟨⟨%γt, #Hpin, #Hsv⟩, -⟩
+  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (srvWlg γk))
   iframe Hpin Hsv
   isplitr
-  · ipureintro; intro _ _ _ _ _; exact .rfl
-  rw [show lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-    (fun _ _ _ => iprop(True)) (2, γl, [id], ε) = iprop(True) from rfl]
-  imodintro; ipureintro; trivial
+  · ipureintro; exact srv_wvLawT γk
+  rw [show lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk)
+    (srvWlg γk) (2, γl, [id], ε, τ0) = srvWlg γk γl id ε τ0 from rfl]
+  imodintro; iexact Hw
+
+/-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of `id` from the server's (`srvWlp`). -/
+theorem srvWPins_wp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
+    srvWPins (GF := GF) γk γl ∗ srvWlp γk γl id ε ⊢ lease.lessorWp γl id ε := by
+  unfold srvWPins lease.lessorTimePins lease.lessorWp lease.lessorWvAt
+  iintro ⟨#Hp, #Hw⟩
+  icases Hp with ⟨⟨%γt, #Hpin, #Hsv⟩, -⟩
+  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (srvWlg γk))
+  iframe Hpin Hsv
+  isplitr
+  · ipureintro; exact srv_wvLawT γk
+  rw [show lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk)
+    (srvWlg γk) (1, γl, [id], ε, 0) = srvWlp γk γl id ε from rfl]
+  imodintro; iexact Hw
+
+/-- (#90 pg86, W4, ledger pg86) **`Promote`'s start pin's fact at the server's pins**: from the claim's promotion
+record at `X` (in a revocable deployment), the new epoch's start recorded at or after `X` gives the lessor's record of
+`srvWls` (`promoStartK`); trivially otherwise. What `leasePromote` gives `Promote`. -/
+theorem srvWPins_promoStart (γk : KVNames) (γl : GName) (index : w64) (X : Rat) :
+    srvWPins (GF := GF) γk γl ∗ (⌜¬ γk.lm = .revocable⌝ ∨ promoRecK γk index X γl) ⊢
+      □ (∀ τs : Rat, ∀ ms : Int, lease.epochRec γl (uint.nat index) τs ms γk.lt.D -∗ ⌜X ≤ τs⌝ -∗
+        lease.lessorWs γl (uint.nat index)) := by
+  unfold srvWPins
+  by_cases hrv : γk.lm = .revocable
+  · have e : srvWls (GF := GF) γk γl (uint.nat index) = promoStartK γk γl (uint.nat index) := by
+      unfold srvWls; rw [if_pos hrv]
+    iintro ⟨⟨-, -, #Hsp⟩, #Hr⟩
+    icases Hr with (%hn | #Hr)
+    · iexfalso; ipureintro; exact hn hrv
+    iintro !> %τs %ms #Hrec %hX
+    iapply (lease.lessorWs_of_pin (GF := GF) γl (srvWls γk) (uint.nat index))
+    iframe Hsp
+    rw [e]
+    iintro !>
+    iunfold promoStartK
+    iexists index, X
+    iframe Hr
+    isplitr
+    · ipureintro; rfl
+    iintro !> %_
+    iexists τs, ms
+    iframe Hrec
+    ipureintro; exact hX
+  · have e : srvWls (GF := GF) γk γl (uint.nat index) = iprop(True) := by
+      unfold srvWls; rw [if_neg hrv]
+    iintro ⟨⟨-, -, #Hsp⟩, -⟩
+    iintro !> %τs %ms - %_
+    iapply (lease.lessorWs_of_pin (GF := GF) γl (srvWls γk) (uint.nat index))
+    iframe Hsp
+    rw [e]
+    iintro !>
+    itrivial
+
+/-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of each id of a list from the server's
+(`srvWlp`) of each: `Promote`'s payload over the live list (`leasePromote`'s). -/
+theorem srvWPins_wpL (γk : KVNames) (γl : GName) (ε : Nat) (L : List w64) :
+    srvWPins (GF := GF) γk γl ∗ □ (∀ id : w64, ⌜id ∈ L⌝ -∗ srvWlp γk γl id ε) ⊢
+      [∗list] id ∈ L, □ lease.lessorWp γl id ε := by
+  refine (show _ ⊢ iprop(□ (srvWPins (GF := GF) γk γl ∗ ∀ id : w64, ⌜id ∈ L⌝ -∗ srvWlp γk γl id ε)) from ?_).trans ?_
+  · iintro ⟨#Hp, #H⟩
+    imodintro
+    iframe Hp
+    iexact H
+  refine BigSepL.bigSepL_intro fun _ id hk => ?_
+  iintro #H
+  icases H with ⟨#Hp, #H⟩
+  imodintro
+  ihave #Hw := H $$ %id %(List.mem_of_getElem? hk)
+  iapply srvWPins_wp γk γl id ε
+  iframe Hp Hw
 
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the lessor `l`'s epoch**, at `ε`
 (exclusive): `l` is the real lessor at `lp`, of ghost name `γl` (`lease.lessorInv`), and the half `lease.epochHalf γl ε`.
 It names its `γl` (`lessorOk`'s is existential, and nothing ties a lessor's location to one name), so `lessorOk`'s
 `Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`; since r46 to the ghost `n > ε` it is given). (Ruling 1 (b)) With the server's
-trivial pins (`srvWPins`), from which the grant's payload `Wg` (`srvLeLend`). -/
-def lessorEpoch (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
-  iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε ∗ srvWPins γl)
+pins (`srvWPins`; the real `W`/`Wp` in a revocable deployment since pg23), from which the grant's payload `Wg`
+(`srvLeLend`, trivial until S8). -/
+def lessorEpoch (γk : KVNames) (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε ∗ srvWPins γk γl)
 
 /-- (#90 r36, ledger 2026-12-09 r36) `lessorEpoch l γl ε` when the caller has one (`some (γl, ε)`), nothing otherwise:
 what `lessorOk`'s `Demote` triple and `leaseDemote` lend. -/
-def lessorEpochO (l : GoInterface) : Option (GName × Nat) → IProp GF
+def lessorEpochO (γk : KVNames) (l : GoInterface) : Option (GName × Nat) → IProp GF
   | none => iprop(True)
-  | some (γl, ε) => lessorEpoch l γl ε
+  | some (γl, ε) => lessorEpoch γk l γl ε
 
 /-- `l` is a `lease.Lessor` whose `Promote` returns (in memory: no backend writes), on a thread
 holding its token (`threadTok`, given back; prove-ps2-promote, 2026-11-21: the real `Promote`'s sort
@@ -749,15 +815,28 @@ the lessor's lock and of the lease's with a thread token's level 0. (Lease stage
 (#90 r41, ledger 2026-12-09 r41) at most `config.leaseDMax` (`lease.promoteDMax`; `leasePromote`'s `config.leaseD_range`).
 (#90 r36, ledger 2026-12-09 r36) `Demote` lends the apply thread's epoch half when the caller has it (`lessorEpochO`),
 and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `applySnapshot` gives `Recover`.
-(#90 r46, ledger 2026-12-09 r46) `Promote` moves the epoch to a ghost `n > ε` (the claim number), not `ε + 1`. -/
-def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
+(#90 r46, ledger 2026-12-09 r46) `Promote` moves the epoch to a ghost `n > ε` (the claim number), not `ε + 1`.
+(S5 step 5b of the promise ghost, ledger 2026-12-10 pg7) `Promote` borrows a share of the lessor owner's live set
+(`lease.leaseLiveList`, `lease.lessor.Promote.spec`'s). (S5 step 5d, ruling (a), ledger 2026-12-10 pg23; §3.3) And
+`Wp` of each id of that share at the new epoch (`lease.lessorWp`, persistent), which the caller makes from the
+server's pins (`srvWPins_wpL`). (S7c of the promise ghost, rulings #84 7602833783 (1) and 7603320159; ledger
+2026-12-11 pg41, pg42) `Promote`'s reading check and record (`lease.lessor.Promote.spec`'s): a bound `X` real time has
+reached (`lease.reachedBy X`) or a non-positive one, and, in the class `xS3 ∧ ¬ leasesNoExpiry`, the new epoch's start
+recorded at or after it (`lease.epochRec`). (#90 pg86, W4, ledger pg86) And the caller's start pin's fact of the new
+epoch from that record (`lease.lessorWs`; the server's from `srvWPins`, `srvWPins_ws`). -/
+def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
-    □ (∀ (d : w64) (γl : GName) (ε n : Nat),
-      {{ threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ }}
+    □ (∀ (d : w64) (γl : GName) (ε n : Nat) (q : Qp) (L : List w64) (X : Rat),
+      {{ threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ ∗
+          lease.leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lease.lessorWp γl id n) ∗
+          (lease.reachedBy X ∨ ⌜X ≤ 0⌝) ∗
+          □ (∀ τs : Rat, ∀ ms : Int, lease.epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lease.lessorWs γl n) }}
         (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
-      {{ RET #(); threadTok ∗ lessorEpoch l γl n }}) ∗
-    □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
-      {{ RET #(); lessorEpochO l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
+      {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}) ∗
+    □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO γk l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
+      {{ RET #(); lessorEpochO γk l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
       {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
         isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ lease.leasesNoExpiry⌝ ∗
@@ -765,8 +844,8 @@ def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
     (∃ (lp : Loc) (γl : GName), ⌜li = interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty) #lp⌝ ∗
       lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝))
 
-instance lessorOk_persistent (lg on : Bool) (l : GoInterface) :
-    Persistent (lessorOk (GF := GF) lg on l) := by
+instance lessorOk_persistent (γk : KVNames) (lg on : Bool) (l : GoInterface) :
+    Persistent (lessorOk (GF := GF) γk lg on l) := by
   unfold lessorOk; infer_instance
 
 /-- **The apply thread's right to `s.forceDiskSnapshot`** (D14i, 2026-10-17): what the applier's
@@ -862,20 +941,20 @@ def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
 (`srvLeaseConfInv`), the lessor (`lessorOk` at the grant flag `lg` and some auth setting `on`: since the no-mode
 N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
 id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
-def srvLeaseFacts (s : Loc) (γcl : GName) (lg : Bool) : IProp GF :=
-  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗
-    srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
+def srvLeaseFacts (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) : IProp GF :=
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl γk ∗ srvLeaseConfInv γk s ∗
+    srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
 
-instance srvLeaseFacts_persistent (s : Loc) (γcl : GName) (lg : Bool) :
-    Persistent (srvLeaseFacts (GF := GF) s γcl lg) := by
+instance srvLeaseFacts_persistent (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) :
+    Persistent (srvLeaseFacts (GF := GF) s γk γcl lg) := by
   unfold srvLeaseFacts; infer_instance
 
 /-- (the claim tie's ghost) **The server's lease-primary resource at the backend `B`** (the environment's
 `E.LR`, `srvLpFix`; what `apply.lrOwn` lends the `LeasePrimaryApplier`'s methods): the lease-primary facts, the
 apply thread's reader slot of `s.bemu` (`s.Backend()`), its thread token (the lessor's `Promote`) and its quarter
 of the current backend's ghost variable `γbe` at `B`'s key (`srvBeOwn`'s, which ties `s.Backend()` to `B`). -/
-def srvLR (s : Loc) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IProp GF :=
-  iprop(srvLeaseFacts s γcl lg ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
+def srvLR (s : Loc) (γk : KVNames) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IProp GF :=
+  iprop(srvLeaseFacts s γk γcl lg ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
     dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey B))
 
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the server's lessor's epoch**: the
@@ -885,72 +964,241 @@ name `mvcc.api.mvccLeases E.γ` (`srvLpFix`: the name `isApplyLessor`'s clauses 
 which `leasePromote` puts in the own claim's tie (`claimMineTie`) for `revokeExpiredLease`. (#90 r47, ledger 2026-12-09
 r47) At the apply thread's latest claim `c` (`apply.claimHalf`'s), which bounds the epoch: `ε ≤ uint.nat c` (a promotion
 happens at a claim and raises the epoch to it, `Demote` keeps it, claims only grow, a restart starts at `0`), so that
-`ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim. -/
-def srvLessorEpoch (s : Loc) (γl : GName) (c : w64) : IProp GF :=
-  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε ∗ lease.lessorRdPool γl ∗
-    ⌜ε ≤ uint.nat c⌝)
+`ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim.
+(S5c of the promise ghost, ledger 2026-12-10 pg19; `notes/lease-promise-ghost-s5c.md` §3.3, S6 §3.1 guarded) In a
+revocable deployment, the epoch ended or primary at the claim `c` with a committed prefix through its entry, and the
+apply thread's spender row (`spRow`, of the member in `memberID`), its floor at most the claim. (#90 pg56, 5e text 2′,
+coordinator-E #84 7606839405) The primary arm also holds the epoch's `eo` record, the claim's promotion record `τp`, and,
+under `xS3 ∧ ¬ leasesNoExpiry` (S7c's guard), the epoch's record at a time at least `τp`: `leasePromote`'s post. -/
+def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF :=
+  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch γk l γl ε ∗ lease.lessorRdPool γl ∗
+    ⌜ε ≤ uint.nat c⌝ ∗
+    (⌜γk.lm = .revocable⌝ -∗
+      -- (S5) the epoch is ended, or primary at the claim `c` with the prefix through its entry
+      -- (#90 pg56, text 2′, #84 7606839405) with its `eo` record and its promotion record, and (guarded) the epoch's
+      -- record at least as late as the promotion (`leasePromote`'s post)
+      (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        (∃ τp : Rat, promoRecK γk c τp γl ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)) ∗
+        ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc ε⌝) ∗
+      -- (S6) the apply thread's spender row, its floor at most the claim
+      ∃ (mid : w64) (γa : GName) (f : Nat), srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗ ⌜f ≤ uint.nat c⌝))
 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
-`srvLessorEpoch` at the store's lessor name. A pair, so that a literal environment proves it by `rfl`. -/
-def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
-  (E.LR, E.LE) = (srvLR s E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s (mvcc.api.mvccLeases E.γ))
+`srvLessorEpoch` at the store's lessor name; (S5c of the promise ghost, ledger 2026-12-10 pg19) and its claim evidence
+(`E.LPEv`, in `apply.lpOk`) the server's `srvLPEv`; (#90 pg57 (3), ledger 2026-12-11 pg57) and its lessor's minimum
+TTL (`E.mt`, `isApplyLessor`'s) the cluster's `γk.lt.mt`; (#90 S8c, 5e texts 3/4′, (B)) and its grant evidence
+(`E.GrantEv`, `E.GrantTtlEv`, `apply.grantEv`'s) the server's `srvGrantEv`, `srvGrantTtlEv`. A tuple, so that a literal
+environment proves it by `rfl`. -/
+def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
+  (E.LR, E.LE, E.LPEv, E.GrantEv, E.GrantTtlEv, E.mt) =
+    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg,
+      srvGrantEv γk, srvGrantTtlEv γk, γk.lt.mt)
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
-epoch. -/
-theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) (c : w64) (hc : ε ≤ uint.nat c) :
+epoch; (S5c, ledger 2026-12-10 pg19) in a revocable deployment with the epoch ended (`NewLessor`'s at `0`) and the
+member's spender row below the claim (the registration's, `kvInv_spRegisterW`). -/
+theorem srvLessorEpoch_intro (s lp : Loc) (γk : KVNames) (γl : GName) (ε : Nat) (c : w64) (hc : ε ≤ uint.nat c) :
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ∗
-      srvWPins γl ∗ lease.lessorRdPool γl ⊢ srvLessorEpoch s γl c := by
-  iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool⟩
+      srvWPins γk γl ∗ lease.lessorRdPool γl ∗ lease.epochEnded γl ε ∗
+      (⌜γk.lm = .revocable⌝ -∗ ∃ (mid : w64) (γa : GName) (f : Nat), srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗
+        ⌜f ≤ uint.nat c⌝) ⊢ srvLessorEpoch s γk γl c := by
+  iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool, #Hee, Hrow⟩
   iunfold srvLessorEpoch
   iexists lease.lessorIface lp, ε
   iframe Hl Hpool
-  isplitl
+  isplitl [Heh]
   · iunfold lessorEpoch
     iexists lp
     iframe Hinv Heh Hpins
     ipureintro; rfl
+  isplitr
   · ipureintro; exact hc
+  iintro %hlm
+  ihave Hr := Hrow $$ %hlm
+  isplitl []
+  · ileft; iexact Hee
+  iexact Hr
 
 /-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
 half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at that epoch (#90 r47: which keeps
-the claim's bound). -/
-theorem srvLeLend (s : Loc) (γl : GName) :
-    ⊢ □ (∀ c : w64, srvLessorEpoch (GF := GF) s γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
-      (∀ id : w64, lease.lessorWg γl id ε) ∗ (lease.epochHalf γl ε -∗ srvLessorEpoch s γl c)) := by
+the claim's bound). (#90 S8c, 3′ and (B′), ledger pg68/pg70 reading 2) The payload in the primary arm, from a grant's
+evidence (`srvGrantEv` at the claim, which is the epoch there: with the arm's `eo` record, `srvWlg`), and, from the lessor's TTL pin (a premise: the conjunct
+is outside the epoch), the TTL record of every grant's TTL evidence (`srvGrantTtlEv`). (#90 pg89, ledger pg88 T4,
+coordinator-E #84 7617283391) The payload at the evidence's stamp `τ0`, an update: real time past it
+(`srvGrantEv`'s `realTimeLbK`) is the lessor's `reachedBy τ0` through the clock mirror (`reachedBy_of_lbK`, a
+premise: the KV invariant's, in a revocable deployment); `τ0 := 0` outside one. -/
+theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
+    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk) ⊢
+      □ (∀ c : w64, srvLessorEpoch (GF := GF) s γk γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
+        (lease.epochEnded γl ε ∨ □ (∀ id : w64, srvGrantEv γk id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat,
+          (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg γl id ε τ0)) ∗
+        (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) ∗
+      □ (∀ id : w64, ∀ ttl : w64, srvGrantTtlEv γk id ttl -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
+  iintro ⟨#Hpin, #Hck⟩
+  isplitl []
+  rotate_left
+  · iintro !> %id %ttl #Hev
+    iapply ttlRec_of_grantTtlEv γk γl id ttl
+    iframe Hpin Hev
   iintro !> %c Hse
   iunfold srvLessorEpoch at Hse
-  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc⟩
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc, Hrv⟩
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
-  iexists ε
-  iframe Heh
-  isplitr
-  · iintro %id
-    iapply srvWPins_wg γl id ε $$ Hpins
-  iintro Heh'
+  by_cases hrv : γk.lm = .revocable
+  · -- (pg70's step 3) the arm from `srvLessorEpoch`'s revocable conjunct: the ended arm, or the primary arm's `ε = c`
+    -- and `eo` record, with which a grant's evidence is `srvWlg`
+    ihave Hr := Hrv $$ %hrv
+    icases Hr with ⟨Harm, Hrow⟩
+    icases Harm with (#Hend | ⟨%he, #Heo, Hpr, %Pc, #HPc, %hPc⟩)
+    · iexists ε
+      iframe Heh
+      isplitl []
+      · ileft; iexact Hend
+      iintro Heh'
+      iunfold srvLessorEpoch
+      iexists l, ε
+      iframe Hl Hpool
+      isplitl [Heh']
+      · iunfold lessorEpoch
+        iexists lp
+        iframe Hinv Heh' Hpins
+        ipureintro; exact Hlp
+      isplitr
+      · ipureintro; exact Hc
+      iintro %_
+      iframe Hrow
+      ileft; iexact Hend
+    · have hne : ε ≠ 0 := by
+        obtain ⟨_, _, _, h2⟩ := hPc.2
+        omega
+      subst he
+      iexists (uint.nat c)
+      iframe Heh
+      isplitl []
+      · iright
+        iintro !> %id #Hge
+        ihave ⟨%τ0, #Hlb, #Hwl⟩ := srvWlg_of_grantEv γk γl id (uint.nat c) hrv hne $$ [$Heo $Hge]
+        ihave #Hx := Hck $$ %hrv
+        imod (reachedBy_of_lbK γk ⊤ (fun _ _ => CoPset.mem_full) τ0) $$ Hx Hlb with #Hrb
+        imodintro
+        iexists τ0
+        isplitl []
+        · ileft; iexact Hrb
+        imodintro
+        iapply srvWPins_wg γk γl id (uint.nat c) τ0
+        iframe Hpins Hwl
+      iintro Heh'
+      iunfold srvLessorEpoch
+      iexists l, (uint.nat c)
+      iframe Hl Hpool
+      isplitl [Heh']
+      · iunfold lessorEpoch
+        iexists lp
+        iframe Hinv Heh' Hpins
+        ipureintro; exact Hlp
+      isplitr
+      · ipureintro; exact Hc
+      iintro %_
+      iframe Hrow
+      iright
+      iframe Heo Hpr
+      isplitr
+      · ipureintro; rfl
+      iexists Pc
+      iframe HPc
+      ipureintro; exact hPc
+  · iexists ε
+    iframe Heh
+    isplitr
+    · iright
+      iintro !> %id -
+      imodintro
+      iexists 0
+      isplitl []
+      · iright; ipureintro; exact Rat.le_refl
+      imodintro
+      iapply srvWPins_wg γk γl id ε 0
+      iframe Hpins
+      iapply srvWlg_nonRev γk γl id ε 0 hrv iprop(True)
+      try (ipureintro; trivial)
+    iintro Heh'
+    iunfold srvLessorEpoch
+    iexists l, ε
+    iframe Hl Hpool Hrv
+    isplitl
+    · iunfold lessorEpoch
+      iexists lp
+      iframe Hinv Heh' Hpins
+      ipureintro; exact Hlp
+    · ipureintro; exact Hc
+
+/-- (#90 S8c, ledger pg70 reading 2) **The server's lessor-epoch resource holds the lessor's TTL pin** (its `srvWPins`'). -/
+theorem srvLessorEpoch_ttlPin (s : Loc) (γk : KVNames) (γl : GName) (c : w64) :
+    srvLessorEpoch (GF := GF) s γk γl c ⊢ srvLessorEpoch s γk γl c ∗ lease.lessorTtlPin γl (srvWlt γk) := by
+  iintro Hse
+  iunfold srvLessorEpoch at Hse
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc, Hrv⟩
+  iunfold lessorEpoch at Hep
+  icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
+  ihave #Hpins2 := Hpins
+  icases Hpins2 with ⟨-, #Ht, -⟩
+  iframe Ht
   iunfold srvLessorEpoch
   iexists l, ε
-  iframe Hl Hpool
+  iframe Hl Hpool Hrv
   isplitl
   · iunfold lessorEpoch
     iexists lp
-    iframe Hinv Heh' Hpins
+    iframe Hinv Heh Hpins
     ipureintro; exact Hlp
   · ipureintro; exact Hc
 
-theorem srvLpFix.lr {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : E.LR = srvLR s E.γcl E.γbe E.γlv E.lg :=
+theorem srvLpFix.lr {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.LR = srvLR s γk E.γcl E.γbe E.γlv E.lg :=
   (Prod.mk.inj h).1
 
-theorem srvLpFix.le {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) :
-    E.LE = srvLessorEpoch s (mvcc.api.mvccLeases E.γ) :=
-  (Prod.mk.inj h).2
+theorem srvLpFix.le {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.LE = srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) :=
+  (Prod.mk.inj (Prod.mk.inj h).2).1
 
-/-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s). -/
-theorem srvLpFix.leLend {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : ⊢ apply.leLend (GF := GF) E := by
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) A server environment's claim evidence is the server's. -/
+theorem srvLpFix.lpev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.LPEv = srvLPEv γk E.lg :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).1
+
+/-- (#90 S8c) A server environment's grant evidence is the server's. -/
+theorem srvLpFix.gev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.GrantEv = srvGrantEv γk :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).1
+
+/-- (#90 S8c) A server environment's grant TTL evidence is the server's. -/
+theorem srvLpFix.gtev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.GrantTtlEv = srvGrantTtlEv γk :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).1
+
+/-- (#90 pg57 (3)) A server environment's lessor minimum TTL is the cluster's. -/
+theorem srvLpFix.mt {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.mt = γk.lt.mt :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).2
+
+/-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s); (#90 S8c,
+ledger pg70 reading 2) from the lessor's TTL pin. -/
+theorem srvLpFix.leLend {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    lease.lessorTtlPin (GF := GF) (mvcc.api.mvccLeases E.γ) (srvWlt γk) ∗
+      (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk) ⊢ apply.leLend (GF := GF) E := by
   unfold apply.leLend
+  rw [h.le, h.gev, h.gtev, h.mt]
+  exact srvLeLend s γk _
+
+/-- (#90 S8c) A server environment's `E.LE` holds the lessor's TTL pin (`srvLessorEpoch_ttlPin`). -/
+theorem srvLpFix.ttlPin {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) (c : w64) :
+    E.LE c ⊢ E.LE c ∗ lease.lessorTtlPin (GF := GF) (mvcc.api.mvccLeases E.γ) (srvWlt γk) := by
   rw [h.le]
-  exact srvLeLend s _
+  exact srvLessorEpoch_ttlPin s γk _ c
 
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its
@@ -976,16 +1224,23 @@ witness `E.NxT` is the chain's `E.Nx` (the default). (d6 round (B) B2, layer C) 
 store's state an eighth (the freed eighth the server's link's), and the target witness the server's (`srvNxT` at the raft
 names `γr` and the late slot `γw`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The
 lease-primary resource `E.LR` the server's (`srvLpFix`). -/
-def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft) (γw : GName) : Prop :=
+def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft)
+    (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
     (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
-        H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI ∧ srvLpFix s E
+        H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
 
 /-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
-theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft} {γw : GName}
-    (h : srvEnvOk s γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2
+theorem srvEnvOk_nxT {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
+    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2
+
+/-- (#90 pg77 (c)) The server's environment is at its KV names' minimum TTL (`srvLpFix`). -/
+theorem srvEnvOk_mt {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
+    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) : E.mt = γk.lt.mt := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := h
+  exact srvLpFix.mt h
 
 /-- **The server's current backend, with its hooks** (persistent; 2026-11-02, the user's approval,
 branch `snap-window`): the store's backend `d` (`E.γ.kb`) is the real backend whose batch lock has
@@ -1039,17 +1294,7 @@ theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) 
   ipureintro
   exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1⟩
 
-/-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
-`LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
-(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
-(`srvLpFix`). -/
-def srvLpCtx (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
-    ⌜E.f ≠ func.nil ∧ srvLpFix s E⌝)
-
-instance srvLpCtx_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    Persistent (srvLpCtx (GF := GF) s γ ci cl E) := by
-  unfold srvLpCtx; infer_instance
+-- (#90 S7b, pg34) `srvLpCtx` moved to `ServerOnDefs.lean` (it names `srvAppliedInvM`).
 
 
 /-- The server `s`'s fields hold `v`, with their contracts; the apply environment `E`'s batch
@@ -1064,9 +1309,9 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInv v.w ρ E ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗
-      ⌜srvEnvOk s γ ci E v.cluster ρ.raft.raft ρ.lw⌝ ∗
+      ⌜srvEnvOk s ρ.kv γ ci E v.cluster ρ.raft.raft ρ.lw⌝ ∗
       hookSpec γ ci cl TM ρ.lw v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg ρ.kv.au v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk ρ.kv E.lg ρ.kv.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
@@ -1075,7 +1320,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s E.γcl)
+      srvLeaseClaimInv s E.γcl ρ.kv)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :

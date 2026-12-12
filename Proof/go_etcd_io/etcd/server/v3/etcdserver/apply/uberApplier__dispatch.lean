@@ -140,7 +140,10 @@ local macro "grant_same" : tactic => `(tactic| (
   isplitl [HRO]
   · iexists (apply.grantTTLW rq)
     isplitr
-    · ipureintro; exact apply.grantTTLOk_w rq
+    · ipureintro
+      first
+        | exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_v2 _ _ _ _⟩
+        | exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_kind _ _ _ _ _ (by simp [hk])⟩
     first
       | rw [apply.grantRest_noV3, apply.revokeRest_noV3]
       | rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]),
@@ -343,7 +346,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
   intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
-    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw⟩
+    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw, Hle, Hge⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -581,7 +584,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           apply.kvOwn E (o.logAfter log) ∗
           apply.ltHalf E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
           apply.everOwn E (apply.grantIds rq true o U) ∗ apply.revokeOwn E rq ∗
-          (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRest T rq true o
+          (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRest T rq true o
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
           ⌜apply.grantOutOk c rq true T o⌝ ∗
           apply.cPost true Pre Post (apply.dispatchNoEff c rq true log crev T rs o) ∗
@@ -590,7 +593,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw]
+    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw Hle Hge]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -771,13 +774,17 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (lease stage B, ruling 1 (b)) the lessor-epoch resource `E.LE` lent out of `claimHalf` for the grant
     iunfold apply.claimHalf at Hcl
     icases Hcl with ⟨Hcl1, Hck, Hpk, Hokn, HLE⟩
+    -- (#90 S8c, 5e text 3) the grant's evidence, for the request's grant (`grantEv`)
+    iunfold apply.grantEv at Hge
+    rw [if_pos (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
+    ihave Hge := Hge $$ %x %hs
     wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %cl %Pre %Q %Post %info
-      [Htt HLt HRO Hmp HEv HLE] as %resp %err ⟨Htt, %o, Hpost⟩
+      [Htt HLt HRO Hmp HEv HLE Hge] as %resp %err ⟨Htt, %o, Hpost⟩
     · iframe Htt
       iunfold apply.grantPre
       isplitr
       · ipureintro; exact ⟨by simpa [apply.AEnv.lg_eq] using hok.1, hs, hk⟩
-      iframe HR HSp HGf' Hmp HLt HRO HEv HLE
+      iframe HR HSp HGf' Hmp HLt HRO HEv HLE Hge
       iapply Hgr $$ %x %hs
     iunfold apply.grantPost at Hpost
     icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans, HLE⟩
@@ -893,7 +900,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         isplitl [HRO]
         · iexists (apply.grantTTLW rq)
           isplitr
-          · ipureintro; exact apply.grantTTLOk_w rq
+          · ipureintro; exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_rejected _ _ _ _ _⟩
           rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
             apply.revokeRest_rejected]
           iexact HRO
@@ -990,7 +997,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       isplitl [HRO]
       · iexists (apply.grantTTLW rq)
         isplitr
-        · ipureintro; exact apply.grantTTLOk_w rq
+        · ipureintro; exact ⟨apply.grantTTLOk_w rq, apply.grantTTLMt_kind _ _ _ _ _ (by simp [hk])⟩
         rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk])]; iexact HRO
       isplitr
       · ipureintro; exact apply.grantOutOk_nonGrant _ _ _ _ _ (by simp [hk])
@@ -1061,8 +1068,16 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (#90 r47) and the claim's successor does not wrap (`lpWT`'s, dispatched with `v3`)
     icases Hlw with ⟨Hlw, %Hnw⟩
     ihave ⟨Htie, Hwt2⟩ := apply.bkWTFor_at E B $$ [$Htie $Hlw]
-    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
-    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs; ipureintro; exact Hnw rfl
+    -- (S5 step 5b, ledger 2026-12-10 pg16) the owner's half of the live set, lent for the lessor's `Promote`
+    -- (S5c, ledger 2026-12-10 pg19) at the apply thread's live set `T` (`ltHalf_agree`)
+    ihave ⟨%LL, %HLT, HLL, HLb, HLt⟩ := apply.leasesLive_liveList_lt E _ T $$ [$HLl $HLt]
+    -- (S5c) the claim's evidence, for the request's member
+    iunfold apply.lpEv at Hle
+    rw [if_pos (show dispatchKind rq = .leasePrimary ∧ true = true from ⟨hk, rfl⟩)]
+    ihave Hle := Hle $$ %x %hs
+    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
+    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle; ipureintro; exact ⟨Hnw rfl, HLT⟩
+    ihave HLl := HLb $$ HLL
     ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
     ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]
     · iunfold apply.kvOwn

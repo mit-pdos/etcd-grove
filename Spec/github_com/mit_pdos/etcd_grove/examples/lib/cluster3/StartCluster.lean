@@ -25,7 +25,9 @@ the scope premise `lm ≠ .revocable`) in the revocable mode the members' ids ap
 collide, `issues/etcd-lease-id-mask-member-prefix.md`; checked per configuration by its Go
 `TestMemberIDs`); the lease reads' deployment premise `leasePeersOk` only in a mode that grants
 leases. Both premises are gated by the mode, so that no closed theorem at the mode `none` or `mono`
-gains a premise. The success is `clusterUp … lm`: in a mode that grants leases every member
+gains a premise. (#90 pg26, S7a) In the revocable mode the caller hands the clock tie's mirror
+(`leasetiming.clockTieXc`, at the program's clock instances, which the revocable lessor's timing reads by; the
+precondition's last conjunct), vacuous in the other modes. The success is `clusterUp … lm`: in a mode that grants leases every member
 registers the lease specs in place of the KV ones; the client's `etcdKV` is returned in every mode (#90, ledger
 2026-12-08: a granting cluster's workload puts it in the clients' invariant `kvHalfInv`).
 -/
@@ -33,6 +35,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClockMirror
 
 @[expose] public section
 
@@ -78,7 +81,10 @@ abbrev StartCluster.spec : Prop :=
       -- directory fresh, its peer and client addresses free, the peer's HTTP protocol unregistered)
       -- and the bridges' addresses free
       startRes (GF := GF) cfg ∗
-      threadTok ∗ premises cfg N id₁ id₂ id₃ ps ctxs boot }}
+      threadTok ∗ premises cfg N id₁ id₂ id₃ ps ctxs boot ∗
+      -- (#90 pg26, S7a) in the revocable mode the clock tie's mirror at some clock name (the KV invariant's lease
+      -- timing carries it, `leaseTimeInvK`); vacuous in the other modes (`leasetiming.clockTieXcE_nonRev`)
+      (∃ clk : GName, ⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartCluster))
       (Val #cfg)) (Val #lg))
   {{ (srvs brs : GoSlice) (ok : Bool), RET (PairV (PairV #srvs #brs) #ok);

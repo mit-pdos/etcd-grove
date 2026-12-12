@@ -33,11 +33,11 @@ variable {lw : GName}
 /-- **`apply.lrOwn E` lent from the apply loop's resources** at the server's current backend `d`, from the server's
 lease fields (`srvFieldsAt`'s, `srvFieldsAtM`'s) and `srvLpFix`. -/
 theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : GoInterface) (id : w64)
-    {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s E) :
-    srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg on l ∗
-      srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ⊢ srvGoResLp s E -∗
+    {γk : KVNames} {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s γk E) :
+    srvLeaseClaimInv s E.γcl γk ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk E.lg on l ∗
+      srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ⊢ srvGoResLp s γk E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
-      apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s E ∗
+      apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s γk E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by
   iintro ⟨#Hcl, #Hlp, #Hlok, #Hmid, #Hlead⟩ Hg Hq
   iunfold srvGoResLp at Hg
@@ -70,9 +70,9 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
 /-- `srvLrOwn_lend_core` from `isServerM`. -/
 theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    isServerM s γ ci TM E ρ γr ⊢ srvGoResLp s E -∗
+    isServerM s γ ci TM E ρ γr ⊢ srvGoResLp s ρ.kv E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
-      apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s E ∗
+      apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s ρ.kv E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by
   iintro #Hs
   iunfold isServerM at Hs
@@ -86,9 +86,9 @@ theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
 /-- `srvLrOwn_lend_core` from `isServer` (the mode off). -/
 theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    isServer s γ ci TM E ρ γr ⊢ srvGoResLp s E -∗
+    isServer s γ ci TM E ρ γr ⊢ srvGoResLp s ρ.kv E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
-      apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s E ∗
+      apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s ρ.kv E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by
   iintro #Hs
   iunfold isServer at Hs

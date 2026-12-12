@@ -110,7 +110,10 @@ local macro "ttl_tail" : tactic => `(tactic| (
     wp_if_destruct
     · ttl_ret_lc
     (try wp_auto)
-    wp_apply (hW s E γr et tm w ctx cd claim _) $$ [Hctx] as %werr Hctx
+    -- (#90 S8b, pg52) no send time (`none`); the nil arm unused
+    ihave #Hτn : lease.realTimeLbX (GF := GF) none $$ []
+    · iunfold lease.realTimeLbX; itrivial
+    wp_apply (hW s E γr et tm w ctx cd claim none _) $$ [Hctx] as %werr ⟨Hctx, -⟩
     · iframe #; iframe Hctx
     rcases werr with wei | _
     · ttl_ret_lc

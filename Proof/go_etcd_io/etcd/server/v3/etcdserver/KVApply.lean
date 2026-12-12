@@ -205,7 +205,7 @@ theorem kv_log_plain (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel
       ⌜plainLogM γk.lm B ∧ γk.ch0 = apply.alarmChain false false false⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -230,7 +230,7 @@ theorem kv_log0_noLease (γ : ServerRaftNames) (γk : KVNames) :
     ⊢ kvInvOff (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
   iintro #Hinv
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩

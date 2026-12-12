@@ -48,7 +48,7 @@ def imageRestAtOn (γk : KVNames) (bootLog : List EntryM) (i : w64)
     (L A : List EntryModel) (D : backend.Data) : Prop :=
   backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧
+    bkRestAtNAL γk.lt.mt (kvLeases γk L) γk.c0 bootLog L D ∧
     authBucketsAt (kvAuth γk A) D
 
 /-- **`dbImage` in the mode `on`** (persistent): of a committed prefix `A` of the server's log
@@ -76,7 +76,7 @@ runs auth on, `srvImageM`): `srvImage`'s, the
 start's chain the mode `on`'s and the model's start state `srvAuthSt0`. -/
 def srvImageOn (γ : SrvRaft) (i : w64) (D : backend.Data) : IProp GF :=
   iprop((∃ γk : KVNames, ⌜γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-    γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], W64 0⟩ γk i D) ∗
+    γk.log0 = [[], []] ∧ γk.lt.mt = γ.mt⌝ ∗ dbImageOn ⟨γ, [], W64 0⟩ γk i D) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)))
 
 /-- **The image certificate in the cluster's auth mode** (decision 7; #7-on (b), the user's go-ahead

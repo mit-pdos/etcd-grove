@@ -162,7 +162,7 @@ theorem srvRestMB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
 open Iris.ProofMode in
 /-- **`srvRestMB` opened** (`srvRestB_open` at the mode's table). -/
 theorem srvRestMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRestMB E γr A ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
+    srvRestMB E γr A ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
@@ -177,7 +177,7 @@ theorem srvRestMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
 open Iris.ProofMode in
 /-- **`srvRestMB` closed again** (`srvRestB_close` at the mode's table). -/
 theorem srvRestMB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
+    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗

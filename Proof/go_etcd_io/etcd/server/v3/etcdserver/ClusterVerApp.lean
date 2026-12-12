@@ -30,11 +30,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft} {γk : KVNames}
 
 /-- **The rest resource lends the version share**: of the server's `E.RO` (`srvEnvOk`), at any value. -/
 theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (r : apply.RestM) :
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (r : apply.RestM) :
     E.RO r ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ E.RO r) := by
   obtain ⟨-, -, -, γB, H, hRO, -, B, al, st, lp, -, -, hH, -⟩ := hE
   rw [hRO]
@@ -57,7 +57,7 @@ theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl 
 
 /-- `roVerApp` through `srvRestAt`. -/
 theorem srvRestAt_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (T : LeaseTable) (r : apply.RestM) :
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (T : LeaseTable) (r : apply.RestM) :
     srvRestAt E T r ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestAt E T r) := by
   cases hlg : E.lg
   · simp only [srvRestAt, hlg, Bool.false_eq_true, ↓reduceIte]
@@ -75,7 +75,7 @@ theorem srvRestAt_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
 
 /-- `roVerApp` through `srvRestTB`. -/
 theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) :
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) :
     srvRestTB E γr T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestTB E γr T A) := by
   cases hlg : E.lg
   · simp only [srvRestTB, hlg, Bool.false_eq_true, ↓reduceIte]
@@ -90,7 +90,7 @@ theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
 
 /-- `roVerApp` through `srvRestT` (the claim half kept). -/
 theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
     srvRestT E γr T c A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr T c A) := by
   unfold srvRestT
   iintro ⟨H, Hc⟩
@@ -102,7 +102,7 @@ theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv G
 
 /-- `roVerApp` through `srvRestM`. -/
 theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) (A : List EntryModel) :
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) (A : List EntryModel) :
     srvRestM E γr A ⊢
       membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM E γr A) := by
   cases on
@@ -111,7 +111,7 @@ theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv G
 
 /-- `roVerApp` through `applyBuiltR`. -/
 theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (ai₀ c₀ : w64)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (ai₀ c₀ : w64)
     (x₀ : apply.ApplyKV) (A₀ : List EntryModel) (ai rt₀ : w64) :
     applyBuiltR C s γ ci b E γr ai₀ c₀ x₀ A₀ ai rt₀ lw ⊢ membership.rcVerApp cl ∗
       (membership.rcVerApp cl -∗ applyBuiltR C s γ ci b E γr ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
@@ -130,7 +130,7 @@ theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEn
 
 /-- **`start` borrows the version share from the built restart form** (`HBr`). -/
 theorem srvBuiltRestartR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (γn : RNNames GF)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (γn : RNNames GF)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) :
     srvBuiltRestartR C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw ⊢ membership.rcVerApp cl ∗
       (membership.rcVerApp cl -∗ srvBuiltRestartR C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw) := by

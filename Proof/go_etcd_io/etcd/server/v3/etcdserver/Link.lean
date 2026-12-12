@@ -2879,11 +2879,11 @@ theorem leasehttp.wp_NewHandler :
 
 theorem EtcdServer.wp_leaseFreshRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout
+  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout _root_.Perennial.EtcdGrove.time.Now.wp_atomic
 
 theorem EtcdServer.wp_waitLeaseAckWindow [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) :=
-  EtcdServer.waitLeaseAckWindow.wp_proof config.ServerConfig.wp_ReqTimeout config.ServerConfig.wp_LeaseLocalAckWindow
+  EtcdServer.waitLeaseAckWindow.wp_proof config.ServerConfig.wp_ReqTimeout config.ServerConfig.wp_LeaseLocalAckWindow _root_.Perennial.EtcdGrove.time.Since.wp_atomic
 
 theorem lease.lessor.wp_Renew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Renew.spec (GF := GF) (hG := hG) :=

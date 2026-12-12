@@ -62,7 +62,7 @@ theorem StartCluster.wp_proof
   intro cfg N id₁ id₂ id₃ ps ctxs boot lg lm Hcfg Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf
     Hdbo Hmux Hms Hrun Hap HlP
   -- (lease-mono3) the mode: `alloc3` at it, `StartMember` at it
-  wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
+  wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem, ⟨%clk, #Htie⟩⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   -- the members' start bundles (to `alloc3`) and the bridges' listen rights (to `StartBridge`)
   icases startRes_members cfg $$ Hstart with ⟨⟨Hs₁, Hs₂, Hs₃⟩, Hba₁, Hba₂, Hba₃⟩
@@ -134,8 +134,8 @@ theorem StartCluster.wp_proof
   imod (etcdstart.alloc3W hne id₁ id₂ id₃ ps Hbf.perm ctxs boot Hbf.toBootCore (dir3 cfg id₁ id₂ id₃)
       cfg.Peer1' cfg.Peer2' cfg.Peer3' Hdok.1 (dir3_host cfg id₁ id₂ id₃) (by omega) (by omega)
       cfg.Name1' cfg.Name2' cfg.Name3' (some cfg.Client1') (some cfg.Client2') (some cfg.Client3') lm Hrun Hap
-      0)
-      $$ Hmarsh Hs₁ Hs₂ Hs₃
+      0 clk)
+      $$ Htie Hmarsh Hs₁ Hs₂ Hs₃
     with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, ⟨#Hpin₁, #Hpin₂, #Hpin₃⟩, %Hal, Hmb₁, ⟨#Hsl₁, Hfr₁⟩, Hmb₂,
     ⟨#Hsl₂, Hfr₂⟩, Hmb₃, ⟨#Hsl₃, Hfr₃⟩, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, -, -, -, -, -, -, hst₂, hst₃, hcret₁⟩ := Hal

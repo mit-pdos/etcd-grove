@@ -11,6 +11,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnDefs
 
 @[expose] public section
 
@@ -50,25 +51,35 @@ B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` 
 ruling 1, ledger 2026-12-08) And the apply thread's half of the lessor's epoch (`srvLessorEpoch`), which the
 promotion moves and gives back; (#90 r47, ledger 2026-12-09 r47) at the claim (`c`, then `c + 1`), which bounds the
 epoch, the new claim not wrapping (the caller's, from the applied index), so the promotion raises the epoch to exactly
-the new claim. -/
+the new claim. (S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg16; `notes/lease-promise-ghost-s6.md` §3.4's
+live-list part) With a share `q` of the lessor owner's live set `L` (`lease.leaseLiveList` at the store's lessor name),
+which the promotion lends to `Promote`, given back. (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) With an
+applied index's invariant over `E` (`srvAppliedInvM`), whose T3′ floor the new claim raises (`appliedFloor`), and the
+apply thread's share of `γcl` a `¼` (the floor holds the other `¼`). -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
-  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (member : w64) (d : mvcc.KBReal)
-    (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
+  ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
+    (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
-      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg ∗
-      dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
+      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg ∗
+      -- (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) an applied index's invariant over `E`, whose
+      -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`
+      srvAppliedInvM s E γr ∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗
       -- (claim tie step 4, ledger 2026-12-08) the apply thread's share of the backend's claim-key ghost: (lease
       -- timing stage B step 4, ledger 2026-12-08) its `⅜` and the parked `⅛`, until (B)'s `TLink` takes the latter
       dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗ apply.claimPark E c ∗
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
-      srvLessorEpoch s (mvcc.api.mvccLeases E.γ) c ∗ ⌜uint.Z c + 1 < 2 ^ 64⌝ ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
-      srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
+      srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) c ∗ ⌜uint.Z c + 1 < 2 ^ 64⌝ ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
+      srvApi.csContractA (E.Pk d) E.f Pre Q Post ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+      -- (S5c, pg19) the claim's evidence (`E.LPEv`, the server's): its spend, its prefix, the live list in its table
+      srvLPEv γk E.lg member (c + W64 1) L }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
-  {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+  {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (c + W64 1) ∗
       dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ apply.claimPark E (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
       srvBemuReaderAt s E.γbe E.γlv ∗
-      threadTok ∗ srvLessorEpoch s (mvcc.api.mvccLeases E.γ) (c + W64 1) ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
+      threadTok ∗ srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) (c + W64 1) ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d ∗
+      lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}
 
 end spec
 

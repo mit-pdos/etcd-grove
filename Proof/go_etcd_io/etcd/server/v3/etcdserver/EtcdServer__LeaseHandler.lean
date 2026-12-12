@@ -122,11 +122,14 @@ theorem EtcdServer.LeaseHandler.wp_proof
     icases Hc with ⟨-, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
-    wp_apply (hRAP s E γr γl et tm false ctx cd id _) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
+    -- (#90 pg81, S8b) no send time (`none`: the forwarded renewal has no client bound; design §2.3, "Callers")
+    ihave #Hτn : lease.realTimeLbX (GF := GF) none $$ []
+    · iunfold lease.realTimeLbX; itrivial
+    wp_apply (hRAP s E γr γl et tm false ctx cd id none _) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
     · iframe #; iframe Htk Hrd Hlc
     iapply HΦ'
     iframe Htk Hrd
-    icases Hre with (%Hn | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
+    icases Hre with (⟨%Hn, -⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
     · subst Hn; unfold leasehttp.handlerErrOk; ileft; ipureintro; rfl
     · subst Hre; iapply leasehttp.handlerErrOk_of_leaseErrVar _ e $$ HNP He
     · subst Hre; iapply leasehttp.handlerErrOk_of_leaseErrVar _ e $$ HNF He

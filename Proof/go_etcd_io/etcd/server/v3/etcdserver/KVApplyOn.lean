@@ -759,7 +759,7 @@ theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #HA
   iunfold kvInvOff at HkI
-  icases HkI with ⟨#HkI, #HkISh⟩
+  icases HkI with ⟨#HkI, #HkISh, -⟩
   have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩

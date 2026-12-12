@@ -134,7 +134,7 @@ theorem clusterWorkloadOk_of (ρ : ReqNames) (E : apply.AEnv GF) :
     apply Hv2 m.toLE (by unfold srvLE; exact List.mem_map_of_mem (List.mem_append_right _ hm))
     exact ⟨hd, ht⟩
   iunfold kvInvOff at Hkv
-  icases Hkv with ⟨#Hkv, #HkvSh⟩
+  icases Hkv with ⟨#Hkv, #HkvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hkv with >Hi Hclose
   icases Hi with ⟨%L', HL', Hσ, %Hok, #Hw, HG⟩

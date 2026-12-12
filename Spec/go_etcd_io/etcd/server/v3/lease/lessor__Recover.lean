@@ -68,7 +68,9 @@ writes; the deployments have no checkpointer: ledger 2026-12-09 r34). (#90 r36, 
 lessor's epoch at some `ε` that ended (`epochHalf γl ε ∗ epochEnded γl ε`: the lessor is not primary, the caller demoted
 it), given back: the recovered leases' expiry records are all `forever` (ledger 2026-12-09 r36). (#90 r38) Each record's
 TTL is at most `MaxLeaseTTL` (what `Grant` writes when its lessor's `minLeaseTTL` is: the lessor keeps every live
-lease's TTL in `ttlInv`, which `Promote` reads; ledger 2026-12-09 r38). -/
+lease's TTL in `ttlInv`, which `Promote` reads; ledger 2026-12-09 r38). (#90 pg66, S8c's (B), ledger pg65 (R1),
+coordinator-E #84 7609725506) Each record's TTL record (`lease.ttlRec`) at the lessor's minimum, as `Grant`'s wand: the
+lessor keeps one for every live lease (`ttlTie`), and `Recover`'s leases are the records'. -/
 abbrev lease.lessor.Recover.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (oldbe : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (rd rd0 : GoFunc) (L : List w64)
@@ -83,6 +85,8 @@ abbrev lease.lessor.Recover.spec : Prop :=
       lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorModeIs γl mono ∗
       (if recs = [] then iprop(True) else lease.leaseEver γl U) ∗
       □ ([∗list] x ∈ recs, ⌜x.1 ∉ U⌝ ∨ lease.leaseReqIs γl x.1 (reqOf x.1)) ∗
+      □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
+        lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt tr))) ∗
       lease.lessorBeOn lp oldbe ∗ lease.leaseOwn γl L I ∗ lease.leaseRevokers γl L ∗
       lease.rdOwn γl rd0 ∗ □ ([∗list] id ∈ recs.map (·.1), lease.leaseGranted γl id) ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
