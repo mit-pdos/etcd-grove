@@ -40552,6 +40552,15 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
         `l`, in order, the `recR` records' pairs); D1's post (it runs `recoverSnapshot`) gains
         `W.newestR γw (snapPairOf (so.map SnapC.model))` (`some pair = walNewestPair l`, or `l = []` and the zero pair);
         `walR.open.spec`'s pre takes `W.newestR` in place of the `recR` disjunction. No premise: the walk threads it.
+      - (Shape settled 2026-12-12: raftcrash's and kveq's OK, via the coordinator.) The torn disjunct stays, as in
+        `wp_filesLentP`'s form: `walR.ValidSnapshotEntries.spec`'s post gives `□ (W.snapsR γw l ∨ walTornI …)`, and
+        `walR.open.spec`'s pre takes `□ (W.newestR γw pair ∨ walTornI …)`; on the torn arm the open `Fatal`s, so the
+        walk loses nothing. `W.snapsR γw l` is pure in content (`l = walValidSnaps B.Hs 0` at the realization's fixed
+        history): `l` is the slice's records' exact `(GetIndex, GetTerm)` pairs in slice order. `W.newestR γw pair`
+        (D1's post, kveq): `l ≠ []` and `some pair = walNewestPair l`, or `l = []` (the slice of length 0) and
+        `pair = (0, 0)`. Realizer of both families and of the open: raftcrash (piece 4, after (A)); D1's discharge:
+        kveq. D1's post carries the strict `dbCertS γ r Dn` (no boot-window arm, ledger `c8397ab880`), which replaces
+        `RestartTmp.dbCert` when the real definitions arrive.
   - (G2) `walR.toC.law`'s post gains `□ walReadOk cl (fun i => R.SD … γd γf (uint.nat i)) (walLastRead wa)`. The
     law gains the SD names `γd γf` (or the `sd` function) as parameters. Provider: the WAL keep (raftcrash), as with
     `□ wal.crashImageR`. `walCatchUpCU.spec`'s pre gains the same fact at `w`, and `walFromSnapR_wp` passes it on.
