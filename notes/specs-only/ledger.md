@@ -43765,3 +43765,33 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Defect:** `hSnap : bootstrapSnapshot.spec` (the full spec) makes theorem A's restart path inherit the server Link's `?` row 1243: the full spec's `.restart` arm is proved only over `bootstrapSnapDirCleanOpen.spec`, the graceful restart's `?` law over the open handle `snapDirInvH`, unprovable (its header). The walk's pre offered that disjunct (`snapDirPre ∨ snapDirInvH`) though theorem A restarts only after a crash, where the crash law gives the prefix `snapDirPre` (`snapDir_crash.law`, `SnapDirRaw.lean`; the image restarts of `CrashImageKRFHolds.lean`, `SrvRowsFromImage.lean`).
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
+
+
+## 2026-12-12 — W68: `BR` borrow/return seam in `BootRestartWalk`/`Ops`, non-leaking `RT = BR` in `mrReadTx.law`, and pre-`SetRaftTerm` `bootMetaAtRT0` (branch `agy1-snap/2026-12-12`; #92 7658789004, 7658801554, 7658817361, 7658845732)
+
+- **Spec:** `Robust.mrReadTx.law` (`robust/C12ReadTx.lean:39-49`), `walCatchUpCUG_holds` (`restart/CatchUpC12.lean:369-478`),
+  `dataR.bootstrapBackend.spec` and `RestartHyps` (`restart/Ops.lean:318-370, 620-636`), and
+  `walFromSnapR_wp` / `bootstrap.wp_restartWalk` (`restart/BootRestartWalk.lean:192-335, 611-635`).
+- **Defect:**
+  1. `dataR.bootstrapBackend.spec` required a disjoint `BR γd bk.be' Dn` alongside `bootBackendNewM` (which holds
+     whole `bOpen d.γB 1`, all `rdSlotsN` `rdTok`s, `rbOwnIn`, and `rbClaimToks`) and `bootBackendRowsRX` (which
+     holds `applyThread` and `ciRaftTerm γA.ci 0`), and `BootRestartWalk` dropped `BR` after `walFromSnapR_wp`.
+     Because `bOpen γ 1 ∗ bOpen γ q ⊢ False`, no disjoint `BR` can hold a reader slot for `readTx.RLock` or
+     `buildConfStateFromV3store` while `bootBackendNewM` is held on the side.
+  2. `Robust.mrReadTx.law` returned a separate `RT` beside `BR ∗ MR`, and `CatchUpC12.lean` dropped both `HRT` and
+     `HRT2` at the end of `walCatchUpCUG_holds` — making it impossible for `RT` to hold linear reader resources
+     (`metaSlot`, `applyThread`, `ciRaftTerm 0`) without leaking them.
+  3. Route A (adding `raftTermKeyBytes` to `Model2.okKey`) conflicts with `backend-il-s3`'s `hkSC` and
+     `CindexBackend.lean:871` (`P.ok meta raftTermKeyBytes = false`).
+- **Change:**
+  - `Robust.mrReadTx.law`: `be.ReadTx()` returns `metaReadTxR rt E View (BR γd (.ok bi) D) ViewR` using
+    `BR γd (.ok bi) D` directly as the lock token `RT` (no separate leaked `RT`); `CatchUpC12.lean` passes `HBR`
+    to `hRCI` and `hRCIRT`, receiving `HBR` back intact each time, and returns `HBR` intact.
+  - `dataR.bootstrapBackend.spec`: drops the impossible disjoint `BR γd bk.be' Dn`, keeping persistent `MR γd bk.be' Dn`.
+  - `RestartHyps` gains `borrowBR` (pure Iris framing: `bootBackendRowsRX ∗ bootBackendNewM ∗ MR ⊢ ∃ Rem, BR ∗ (BR -∗ bootBackendRowsRX ∗ bootBackendNewM)`, no ghost cell, no lent mode), and `walFromSnapR_wp` takes and returns `bootBackendNewM` intact, borrowing `BR` before `hCU` and restoring `bootBackendRowsRX ∗ bootBackendNewM` before `SetRaftTerm` and `cluster.Finalize`.
+  - Concrete realization (`BootMetaRT0.lean`, `MetaReadRBackend.lean`, `restart/C12ReadTxReal.lean`) uses the
+    pre-`SetRaftTerm` observation `bootMetaAtRT0` (gated by `ciRaftTerm γ.ci 0`, keeping `Model2.okKey` untouched
+    so `(KBReal.P d).ok meta raftTermKeyBytes = false` and `hkSC` hold simultaneously — v6.1 Test #4).
+- **Reach / polarity:** Untrusted crash-dev restart walk & C12 specs only; zero TCB rows moved, zero changes to
+  `Model2.lean`, `InvBackend.lean`, `InvServer.lean`, `CindexBackend.lean`, or theorem A's statement.
+- **Decision:** recorded per untrusted-change rule (#92 7658801554, 7658845732).
