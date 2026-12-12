@@ -3,18 +3,25 @@
 **The born store's payload: the actual pair and the live stage** (v6.1 item 2 and step 5; I-L, I-B, I-S). The floor
 `bornFloor` and the at-rest payload `dsKBF` (the `rest` arm's), and the running backend's payload `kbStageB c γf γb r Dl
 Dn`: the commit owner's share `monoNatAuthOwn γb ½ n` of the data's stage (the born store's representation holds the
-other half, `dataRepB`), D10's payload with its rows at the live guard `n < 2` (`dsKBP`), and the floor. Evidence
+other half, `dataRepB`), D10's payload with its rows at the live guard `n < 3` (`dsKBP`), (Data/K1 step 4, ledger
+fdcd861410f) the pre-`Create` row `⌜n < 2 → preCreateB Dl ∧ preCreateB Dn⌝`, and the floor. The stages: 0 removable,
+1 opened, 2 finalized, 3 closed (`bootClosed`). Evidence
 indexed by the actual durable and pending data `(Dl, Dn)` and by the stage the owner reads off its own share; it
 replaced (Data/K1 P2, 2026-12-12) `dsKBStrict`'s universal implication (every pair passing the weak predicate certified
 strict). The shapes are the Start lead's probe's (`member-start/T1Stage.lean`), over the real payload. The steps:
 
-* `kbStageB_open` (0 → 1, the fresh boot open, rest → ropen): both shares move; mints `bootOpened`;
+* `kbStageB_open` (0 → 1, the fresh boot open, rest → ropen, at a pre-`Create` datum): both shares move; mints
+  `bootOpened`;
 * a commit (P3, the coordinator's access-law shape): the backend's commit invariant keeps `kbStageB` as its payload `KB`
   and the access law `kbStageIC` as its certificate `IC` (the share given, the certificate at that share's stage
-  produced, the share returned: at 2 the strict row); `kbStageB_step`/`kbStageB_stepI` (`kbStepI`), `kbStageB_sync`
-  (`kbSyncI`). The producer's side, `kbIcLaw` at `(kbStageB, kbStageIC)`, is the backend's;
-* `kbStageB_narrow` (1 → 2, `Start`): both shares and both actual rows at one step, given the network's image of
+  produced, the share returned: at 3 the strict row, below 2 a pre-`Create` datum); `kbStageB_step`/`kbStageB_stepI`
+  (`kbStepI`), `kbStageB_sync` (`kbSyncI`). The producer's side, `kbIcLaw` at `(kbStageB, kbStageIC)`, is the
+  backend's (obligation B-pre: below stage 2 the commits are `bootstrapBackend`'s meta bucket);
+* `kbStageB_finalize` (1 → 2, `Finalize`, `bootstrap.go:126`): both shares, the `Finalize` token `γpf` given up into
+  `preFinB` (I-F: the token's holder knows the stage is below 2);
+* `kbStageB_narrow` (2 → 3, `Start`): both shares and both actual rows at one step, given the network's image of
   each actual datum; mints `bootClosed`;
+* `kbStageB_pre` (persistent, any stage): the pair is pre-`Create`, or the stage is at least 2;
 * `kbStageB_crash` (either cut) and its persistent form `kbStageB_atLaw` (the running store's crash law): beside any
   surviving WAL `w'` whose guard `□ (⌜¬ noRecord w'⌝ → bootClosed γb)` holds, the payload's rows are `dbCertAt` at `w'`
   (strict at a retained record), with no other share.
@@ -98,6 +105,39 @@ instance dsKBF_timeless (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : bac
   unfold dsKBF; infer_instance
 
 
+/-- (I-F, D3-13; Data/K1 step 4, ledger fdcd861410f) **A pre-`Create` backend**: stored index 0 and `∅` or the meta
+bucket alone: what `bootstrapBackend`'s commits leave (`bootstrap.go:322-345`), before `wal.Create` (`:118`) and
+`Finalize` (`:126`); `dataCrashCU`'s outcome row. -/
+def preCreateB (D : backend.Data) : Prop := bootStageB D ∧ bkPreImageU D
+
+/-- (I-F; Data/K1 step 4, ledger fdcd861410f) **`Finalize`'s one-shot, in the data's stage**: the born store's
+representation holds, beside its share of the stage `γb` at `n`, either the `Finalize` token `γpf` with the stage's
+lower bound 2 (the bump to 2 gave the token up), or `n < 2`. The born instance of the facade's `preFinU` is the token:
+its holder knows the stage is below 2 (`preFinB_lt`), so a crash then leaves pre-`Create` data only. -/
+def preFinB (γpf γb : GName) (n : Nat) : IProp GF :=
+  iprop((token γpf ∗ monoNatLbOwn γb 2) ∨ ⌜n < 2⌝)
+
+instance preFinB_timeless (γpf γb : GName) (n : Nat) : Timeless (preFinB (GF := GF) γpf γb n) := by
+  unfold preFinB; infer_instance
+
+/-- The token's holder knows the stage is below 2. -/
+theorem preFinB_lt (γpf γb : GName) (q : Qp) (n : Nat) :
+    token (GF := GF) γpf -∗ preFinB γpf γb n -∗ monoNatAuthOwn γb q n -∗ ⌜n < 2⌝ := by
+  iintro Ht Hp Ha
+  iunfold preFinB at Hp
+  icases Hp with (⟨Ht', -⟩ | %h)
+  · iexfalso; iapply token_exclusive $$ Ht Ht'
+  · ipureintro; exact h
+
+/-- Beside the token, a lower bound 2 of the stage is refuted. -/
+theorem preFinB_lb (γpf γb : GName) (q : Qp) (n : Nat) :
+    token (GF := GF) γpf -∗ preFinB γpf γb n -∗ monoNatAuthOwn γb q n -∗ monoNatLbOwn γb 2 -∗ False := by
+  iintro Ht Hp Ha #Hl
+  ihave %h := preFinB_lt γpf γb q n $$ Ht Hp [Ha]
+  · iexact Ha
+  icases monoNatLbOwn_valid γb q n 2 $$ Ha Hl with %h2
+  ipureintro; omega
+
 /-- (I-L, I-B) **D10's payload with its rows at the guard `o`** (`dsKB` at `o = True`). -/
 def dsKBP (γ : SrvRaft) (o : Prop) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
   iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
@@ -109,10 +149,12 @@ def dsICP (γ : SrvRaft) (o : Prop) (Dn S : backend.Data) : IProp GF :=
   iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
     ⌜Img skelP C (dataOf S) ∧ uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)⌝ ∗ dbCertP γ o none S)
 
-/-- (I-L, I-B, I-S; v6.1 item 2) **The running backend's payload at the actual pair `(Dl, Dn)` and the live stage**:
-the commit owner's share of the data's stage at `n`, D10's payload with its rows at `n < 2`, and the floor. -/
+/-- (I-L, I-B, I-S, I-F; v6.1 item 2, Data/K1 step 4) **The running backend's payload at the actual pair `(Dl, Dn)` and
+the live stage**: the commit owner's share of the data's stage at `n`, D10's payload with its rows at `n < 3` (below
+`bootClosed`), the pair pre-`Create` below stage 2 (before `Finalize`), and the floor. -/
 def kbStageB (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(∃ n : Nat, monoNatAuthOwn γb (1 : Qp).half n ∗ dsKBP c.γ (n < 2) r Dl Dn ∗ bornFloor γf Dl Dn)
+  iprop(∃ n : Nat, monoNatAuthOwn γb (1 : Qp).half n ∗ dsKBP c.γ (n < 3) r Dl Dn ∗
+    ⌜n < 2 → preCreateB Dl ∧ preCreateB Dn⌝ ∗ bornFloor γf Dl Dn)
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
@@ -124,15 +166,18 @@ instance kbStageB_timeless (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl D
     Timeless (kbStageB (GF := GF) c γf γb r Dl Dn) := by
   unfold kbStageB; infer_instance
 
-/-- (I-L, I-B; coordinator 2026-12-12, P3) **A commit's certificate, as an access law at the commit owner's stage
-share**: given the commit owner's share of the data's stage at the `n` it holds, the certificate of the new data `S`
-at that stage's guard (`dsICP c.γ (n < 2)`: strict once the boot window is closed), the share given back. The backend's
+/-- (I-L, I-B, I-F; coordinator 2026-12-12, P3; Data/K1 step 4) **A commit's certificate, as an access law at the
+commit owner's stage share**: given the commit owner's share of the data's stage at the `n` it holds, the certificate
+of the new data `S` at that stage's guard (`dsICP c.γ (n < 3)`: strict once the boot window is closed) and, below
+stage 2 (before `Finalize`), `S` pre-`Create` (obligation B-pre, the backend's: the commits then are
+`bootstrapBackend`'s meta bucket, `bootstrap.go:322-345`), the share given back. The backend's
 commit invariant keeps it as its certificate `IC` (`cmtInvKc`'s, `□ IC Dn S`, applied in `kbStepI` beside the payload
 `kbStageB`, which holds the share): the stage is read when the commit applies the certificate, not when the producer
 made it, so a narrowing in between (1 → 2) is seen. Not a persistent "closed → strict" implication: the law is indexed
 by the share, which only the payload holds. -/
 def kbStageIC (c : DataNU) (γb : GName) (Dn S : backend.Data) : IProp GF :=
-  iprop(∀ n : Nat, monoNatAuthOwn γb (1 : Qp).half n ==∗ monoNatAuthOwn γb (1 : Qp).half n ∗ dsICP c.γ (n < 2) Dn S)
+  iprop(∀ n : Nat, monoNatAuthOwn γb (1 : Qp).half n ==∗ monoNatAuthOwn γb (1 : Qp).half n ∗ dsICP c.γ (n < 3) Dn S ∗
+    ⌜n < 2 → preCreateB S⌝)
 
 theorem dbCertP_none_r (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) :
     dbCertP (GF := GF) γ o none D ⊢ dbCertP γ o r D := by
@@ -171,8 +216,9 @@ theorem dsKBP_of_dsKB (γ : SrvRaft) {o : Prop} (ho : o) (r : Option Nat) (Dl Dn
   iapply (dbCertP_true γ ho none Dn).2 $$ Hx
 
 /-- **(1) The fresh boot open** (0 → 1, rest → ropen): the store's whole stage authority at 0 and the open's weak
-payload at `(D, D)` give the store's share at 1, the commit owner's payload `kbStageB` at 1, and `bootOpened`. -/
-theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backend.Data) :
+payload at `(D, D)`, a pre-`Create` datum (`bootstrapBackend.spec`'s first-start arm's `bkPreImage`), give the store's
+share at 1, the commit owner's payload `kbStageB` at 1, and `bootOpened`. -/
+theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backend.Data) (hD : preCreateB D) :
     monoNatAuthOwn (GF := GF) γb 1 0 ∗ dsKBF c γf r D D ==∗
       monoNatAuthOwn γb (1 : Qp).half 1 ∗ kbStageB c γf γb r D D ∗ bootOpened γb := by
   iintro ⟨Ha, HK⟩
@@ -182,30 +228,31 @@ theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backe
   ihave ⟨H1, H2⟩ := hsp.1 $$ Ha
   iunfold dsKBF at HK
   icases HK with ⟨HK, Hf⟩
-  ihave HK := dsKBP_of_dsKB c.γ (o := 1 < 2) (by omega) r D D $$ HK
+  ihave HK := dsKBP_of_dsKB c.γ (o := 1 < 3) (by omega) r D D $$ HK
   imodintro
   iframe H1
   isplitl [H2 HK Hf]
   · iunfold kbStageB
     iexists 1
     iframe H2 HK Hf
+    ipureintro; exact fun _ => ⟨hD, hD⟩
   · iunfold bootOpened; iexact Hl
 
 /-- **(2) A commit** (`kbStepI`'s shape at the live stage, the provenance kept as `dsKB_step`'s): the producer's obligation is a certificate at the guard of
-the stage it reads off the commit owner's share (`dsICP c.γ (n < 2) Dn S`), given once at the commit; the pending data
-becomes durable, `S` pending, the floor kept. -/
+the stage it reads off the commit owner's share (`dsICP c.γ (n < 3) Dn S`, and `S` pre-`Create` below 2), given once at
+the commit; the pending data becomes durable, `S` pending, the floor kept. -/
 theorem kbStageB_step (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S : backend.Data) :
     kbStageB (GF := GF) c γf γb r Dl Dn -∗ kbStageIC c γb Dn S ==∗ kbStageB c γf γb r Dn S := by
   iintro HK HP
   iunfold kbStageB at HK
-  icases HK with ⟨%n, Ha, HK, Hf⟩
+  icases HK with ⟨%n, Ha, HK, %hpre, Hf⟩
   iunfold kbStageIC at HP
-  imod HP $$ %n Ha with ⟨Ha, Hic⟩
+  imod HP $$ %n Ha with ⟨Ha, Hic, %hpS⟩
   iunfold dsKBP at HK
   icases HK with ⟨%C, #Hc, %hM, #Hl, #Hn, #Hnn⟩
   iunfold dsICP at Hic
   icases Hic with ⟨%C', #Hc', ⟨%hI, %hle⟩, #HS0⟩
-  ihave #HS := dbCertP_none_r c.γ (n < 2) r S $$ HS0
+  ihave #HS := dbCertP_none_r c.γ (n < 3) r S $$ HS0
   have hlaw : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C' -∗ ⌜C <+: C' ∨ C' <+: C⌝ :=
     skelK_Clb_cmp (GF := GF) c.γ.cl C C'
   icases hlaw $$ Hc Hc' with %hcmp
@@ -233,7 +280,8 @@ theorem kbStageB_step (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn S :
         · ipureintro; exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
         · isplitl; iexact Hn; isplitl; iexact HS
           iintro -; iexact HS0
-  · iunfold bornFloor
+  · isplitr; · ipureintro; exact fun h => ⟨(hpre h).2, hpS h⟩
+    iunfold bornFloor
     iexists f; iframe Hf
     ipureintro; exact ⟨hf.2, Nat.le_trans hf.2 hle⟩
 
@@ -245,15 +293,15 @@ theorem dbCertP_img_close (γ : SrvRaft) {o : Prop} (o' : Prop) (r : Option Nat)
   icases Hc with ⟨-, #Hm, #Hr⟩
   iframe Hm Hr; ileft; iexact Hi
 
-/-- **(3) The narrowing** (1 → 2, `Start`): the store's share at 1 and the payload at the actual pair, with the
-network's image of each actual datum, move both shares and both rows at one step; mints `bootClosed`. -/
-theorem kbStageB_narrow (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data) :
-    monoNatAuthOwn (GF := GF) γb (1 : Qp).half 1 -∗ kbStageB c γf γb r Dl Dn -∗
-      srvImageOn c.γ (metaIdx Dl) Dl -∗ srvImageOn c.γ (metaIdx Dn) Dn ==∗
-      monoNatAuthOwn γb (1 : Qp).half 2 ∗ kbStageB c γf γb r Dl Dn ∗ bootClosed γb := by
-  iintro Hs HK #Hil #Hin
+/-- **(3a) `Finalize`** (1 → 2, `bootstrap.go:126`, Data/K1 step 4): the store's share at 1, the payload at the actual
+pair and the `Finalize` token move both shares to 2 at one step; the token goes into `preFinB` (the representation's
+row at 2), so its holder can no longer claim a stage below 2. The rows are kept (the window stays open). -/
+theorem kbStageB_finalize (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (Dl Dn : backend.Data) :
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half 1 -∗ kbStageB c γf γb r Dl Dn -∗ token γpf ==∗
+      monoNatAuthOwn γb (1 : Qp).half 2 ∗ kbStageB c γf γb r Dl Dn ∗ preFinB γpf γb 2 := by
+  iintro Hs HK Ht
   iunfold kbStageB at HK
-  icases HK with ⟨%n, Hc, HK, Hf⟩
+  icases HK with ⟨%n, Hc, HK, %hpre, Hf⟩
   ihave %hag := monoNatAuthOwn_agree γb _ _ n 1 $$ Hc Hs
   obtain ⟨-, rfl⟩ := hag
   have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb 1).fractional (1 : Qp).half (1 : Qp).half)
@@ -264,27 +312,76 @@ theorem kbStageB_narrow (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn :
   have hsp2 := ((monoNatAuthOwn_fractional (GF := GF) γb 2).fractional (1 : Qp).half (1 : Qp).half)
   rw [Qp.half_add_half] at hsp2
   ihave ⟨H1, H2⟩ := hsp2.1 $$ Ha
+  ihave HK := dsKBP_mono c.γ (o := 1 < 3) (o' := 2 < 3) (fun _ => by omega) r Dl Dn $$ HK
+  imodintro
+  iframe H1
+  isplitl [H2 HK Hf]
+  · iunfold kbStageB
+    iexists 2
+    iframe H2 HK Hf
+    ipureintro; omega
+  · iunfold preFinB; ileft; iframe Ht Hb
+
+/-- **(3b) The narrowing** (2 → 3, `Start`): the store's share at 2 and the payload at the actual pair, with the
+network's image of each actual datum, move both shares and both rows at one step; mints `bootClosed`. -/
+theorem kbStageB_narrow (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data) :
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half 2 -∗ kbStageB c γf γb r Dl Dn -∗
+      srvImageOn c.γ (metaIdx Dl) Dl -∗ srvImageOn c.γ (metaIdx Dn) Dn ==∗
+      monoNatAuthOwn γb (1 : Qp).half 3 ∗ kbStageB c γf γb r Dl Dn ∗ bootClosed γb := by
+  iintro Hs HK #Hil #Hin
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Hc, HK, -, Hf⟩
+  ihave %hag := monoNatAuthOwn_agree γb _ _ n 2 $$ Hc Hs
+  obtain ⟨-, rfl⟩ := hag
+  have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb 2).fractional (1 : Qp).half (1 : Qp).half)
+  rw [Qp.half_add_half] at hsp
+  ihave Ha := hsp.2 $$ [Hs Hc]
+  · iframe Hs Hc
+  imod (mono_nat_own_update (GF := GF) (γ := γb) 3 (by omega)) $$ Ha with ⟨Ha, #Hb⟩
+  have hsp2 := ((monoNatAuthOwn_fractional (GF := GF) γb 3).fractional (1 : Qp).half (1 : Qp).half)
+  rw [Qp.half_add_half] at hsp2
+  ihave ⟨H1, H2⟩ := hsp2.1 $$ Ha
   iunfold dsKBP at HK
   icases HK with ⟨%C, #Hc, %hI, #Hl, #Hn, #Hnn⟩
   imodintro
   iframe H1
   isplitl [H2 Hf]
   · iunfold kbStageB
-    iexists 2
+    iexists 3
     iframe H2 Hf
-    iunfold dsKBP
-    iexists C
-    iframe Hc
-    isplitr; · ipureintro; exact hI
-    isplitr; · iapply dbCertP_img_close c.γ (2 < 2) r Dl $$ Hil Hl
-    isplitr; · iapply dbCertP_img_close c.γ (2 < 2) r Dn $$ Hin Hn
-    iintro %hne
-    ihave #Hx := Hnn $$ %hne
-    iapply dbCertP_img_close c.γ (2 < 2) none Dn $$ Hin Hx
+    isplitl
+    · iunfold dsKBP
+      iexists C
+      iframe Hc
+      isplitr; · ipureintro; exact hI
+      isplitr; · iapply dbCertP_img_close c.γ (3 < 3) r Dl $$ Hil Hl
+      isplitr; · iapply dbCertP_img_close c.γ (3 < 3) r Dn $$ Hin Hn
+      iintro %hne
+      ihave #Hx := Hnn $$ %hne
+      iapply dbCertP_img_close c.γ (3 < 3) none Dn $$ Hin Hx
+    · ipureintro; omega
   · iunfold bootClosed; iexact Hb
 
+/-- **(3c) The pair's pre-`Create` row, read** (persistent, Data/K1 step 4): the actual pair is pre-`Create`, or the
+stage is at least 2 (`Finalize` ran: refuted beside the `Finalize` token, `preFinB_lb`). -/
+theorem kbStageB_pre (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data) :
+    kbStageB (GF := GF) c γf γb r Dl Dn ⊢
+      kbStageB c γf γb r Dl Dn ∗ (⌜preCreateB Dl ∧ preCreateB Dn⌝ ∨ monoNatLbOwn γb 2) := by
+  iintro HK
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Ha, HK, %hpre, Hf⟩
+  by_cases hn : n < 2
+  · isplitl
+    · iunfold kbStageB; iexists n; iframe Ha HK Hf; ipureintro; exact hpre
+    · ileft; ipureintro; exact hpre hn
+  · ihave #Hl := monoNatLbOwn_get γb _ n $$ Ha
+    ihave #Hl2 := monoNatLbOwn_le 2 (by omega) $$ Hl
+    isplitl
+    · iunfold kbStageB; iexists n; iframe Ha HK Hf; ipureintro; exact hpre
+    · iright; iexact Hl2
+
 /-- **(4) The payload at a crash, either cut**: beside a surviving WAL `w'` whose guard holds, the payload's rows at
-the actual pair are `dbCertAt` at `w'` (the commit owner's share alone decides: at a retained record the stage is 2 and
+the actual pair are `dbCertAt` at `w'` (the commit owner's share alone decides: at a retained record the stage is 3 and
 the rows strict, `dbCertAt_saved`; at the empty cut the boot window may stay open). -/
 theorem kbStageB_crash (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data)
     (w' : Perennial.EtcdGrove.Robust.WalAbs) :
@@ -292,7 +389,7 @@ theorem kbStageB_crash (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : 
       dsKBP c.γ (noRecord w') r Dl Dn ∗ bornFloor γf Dl Dn := by
   iintro HK #Hw
   iunfold kbStageB at HK
-  icases HK with ⟨%n, Ha, HK, Hf⟩
+  icases HK with ⟨%n, Ha, HK, -, Hf⟩
   ihave %hn := bootBit_noRecord γb _ n w' $$ [Ha]
   · iframe Ha Hw
   iframe Hf
@@ -318,7 +415,7 @@ theorem kbStageB_sync (c : DataNU) (γf γb : GName) (r : Option Nat) :
   iunfold backend.kbSyncI
   iintro !> %Dl %Dn HK
   iunfold kbStageB at HK
-  icases HK with ⟨%n, Ha, HK, Hf⟩
+  icases HK with ⟨%n, Ha, HK, %hpre, Hf⟩
   iunfold dsKBP at HK
   icases HK with ⟨%C, #Hc, %hI, -, #Hn, -⟩
   iunfold bornFloor at Hf
@@ -335,7 +432,8 @@ theorem kbStageB_sync (c : DataNU) (γf γb : GName) (r : Option Nat) :
       isplitr; · ipureintro; exact ⟨hI.2.1, hI.2.1, Nat.le_refl _⟩
       isplitl; iexact Hn; isplitl; iexact Hn
       iintro %h; exact absurd rfl h
-    · iunfold bornFloor
+    · isplitr; · ipureintro; exact fun h => ⟨(hpre h).2, (hpre h).2⟩
+      iunfold bornFloor
       iexists f; iframe Hf
       ipureintro; exact ⟨hf.2, hf.2⟩
   · iintro !>; ipureintro; trivial
@@ -350,7 +448,7 @@ theorem kbStageB_atLaw (c : DataNU) (γf γb : GName) (r : Option Nat) (w' : Per
   iintro #Hw
   iintro !> %Dl %Dn HK
   iunfold kbStageB at HK
-  icases HK with ⟨%n, Ha, HK, Hf⟩
+  icases HK with ⟨%n, Ha, HK, %hpre, Hf⟩
   iunfold dsKBP at HK
   icases HK with ⟨%C, #Hc, %hI, #Hl, #Hn, #Hnn⟩
   icases dbCertP_bit_crash c.γ γb _ n w' r Dl $$ Ha Hw Hl with ⟨Ha, #Hl'⟩
@@ -360,14 +458,74 @@ theorem kbStageB_atLaw (c : DataNU) (γf γb : GName) (r : Option Nat) (w' : Per
     icases dbCertP_bit_crash c.γ γb _ n w' none Dn $$ Ha Hw Hx with ⟨Ha, #Hx'⟩
     iframe Hl' Hn'
     isplitl
-    · iunfold kbStageB; iexists n; iframe Ha Hf; iunfold dsKBP; iexists C; iframe Hc Hl Hn Hnn
-      ipureintro; exact hI
+    · iunfold kbStageB; iexists n; iframe Ha Hf
+      isplitl
+      · iunfold dsKBP; iexists C; iframe Hc Hl Hn Hnn; ipureintro; exact hI
+      · ipureintro; exact hpre
     · iintro -; iexact Hx'
   · iframe Hl' Hn'
     isplitl
-    · iunfold kbStageB; iexists n; iframe Ha Hf; iunfold dsKBP; iexists C; iframe Hc Hl Hn Hnn
-      ipureintro; exact hI
+    · iunfold kbStageB; iexists n; iframe Ha Hf
+      isplitl
+      · iunfold dsKBP; iexists C; iframe Hc Hl Hn Hnn; ipureintro; exact hI
+      · ipureintro; exact hpre
     · iintro %h; exact absurd h hne
+
+/-! ### v6.1 item 3's tests at the stage level (Data/K1 step 4, ledger fdcd861410f) -/
+
+/-- **Test 1a (first `Save`, both cuts)**: the fresh boot's stage sequence, open (0 → 1), `Finalize` (1 → 2) and the
+narrowing (2 → 3), mints `bootClosed` (what the WAL's first record write takes); a crash beside any surviving WAL `w'`
+(the WAL's guard then holds) finds the payload's rows at `noRecord w'`: strict when the record survived, at the open
+guard when it was lost. -/
+example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D : backend.Data) (hD : preCreateB D)
+    (w' : Perennial.EtcdGrove.Robust.WalAbs) :
+    monoNatAuthOwn (GF := GF) γb 1 0 -∗ dsKBF c γf r D D -∗ token γpf -∗
+      srvImageOn c.γ (metaIdx D) D ==∗
+      bootClosed γb ∗ dsKBP c.γ (noRecord w') r D D := by
+  iintro Ha HK Ht #Hi
+  imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨Hs, HK, -⟩
+  · iframe Ha HK
+  imod kbStageB_finalize c γf γb γpf r D D $$ Hs HK Ht with ⟨Hs, HK, -⟩
+  imod kbStageB_narrow c γf γb r D D $$ Hs HK Hi Hi with ⟨Hs, HK, #Hc⟩
+  ihave #Hw : □ (⌜¬ noRecord w'⌝ → bootClosed γb) $$ []
+  · iintro !> -; iexact Hc
+  icases kbStageB_crash c γf γb r D D w' $$ HK Hw with ⟨HK, -⟩
+  imodintro
+  iframe Hc HK
+
+/-- **Test 1b (the record needs stage 3)**: below the narrowing, the WAL's guard leaves no record (`bootBit_noRecord`
+at stage 2: after `Finalize`, before `Start`). -/
+example (γb : GName) (q : Qp) (w : Perennial.EtcdGrove.Robust.WalAbs) :
+    monoNatAuthOwn (GF := GF) γb q 2 ∗ □ (⌜¬ noRecord w⌝ → bootClosed γb) ⊢ ⌜noRecord w⌝ := by
+  iintro H
+  ihave %h := bootBit_noRecord γb q 2 w $$ H
+  ipureintro; exact h (by omega)
+
+/-- **Test 3 (a second crash after the open, before `Finalize`)**: the open (0 → 1) at a pre-`Create` datum, then a
+commit whose certificate the producer gives at the stage it reads (pre-`Create` below 2, obligation B-pre); the
+`Finalize` token's holder, beside the representation's `preFinB` at 1, reads the payload's pair as pre-`Create` (the
+other disjunct, `Finalize` ran, is refuted). -/
+example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D S : backend.Data) (hD : preCreateB D) :
+    monoNatAuthOwn (GF := GF) γb 1 0 -∗ dsKBF c γf r D D -∗ token γpf -∗ kbStageIC c γb D S ==∗
+      ∃ Dl Dn, kbStageB c γf γb r Dl Dn ∗ ⌜preCreateB Dl ∧ preCreateB Dn⌝ ∗ token γpf := by
+  iintro Ha HK Ht HP
+  imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨Hs, HK, -⟩
+  · iframe Ha HK
+  imod kbStageB_step c γf γb r D D S $$ HK HP with HK
+  ihave Hpf : preFinB γpf γb 1 $$ []
+  · iunfold preFinB; iright; ipureintro; omega
+  icases kbStageB_pre c γf γb r D S $$ HK with ⟨HK, (%hp | #Hl)⟩
+  · imodintro; iexists D, S; iframe HK Ht; ipureintro; exact hp
+  · iexfalso; iapply preFinB_lb γpf γb _ 1 $$ Ht Hpf Hs Hl
+
+/-- **Test (`Finalize` gives the token up)**: after the bump to 2, no holder of the `Finalize` token remains (the
+representation's `preFinB` at 2 holds it), so arm `U`'s crash (which takes it) cannot run after `Finalize`. -/
+example (γb γpf : GName) : token (GF := GF) γpf ∗ preFinB γpf γb 2 ⊢ False := by
+  iintro ⟨Ht, Hp⟩
+  iunfold preFinB at Hp
+  icases Hp with (⟨Ht', -⟩ | %h)
+  · iapply token_exclusive $$ Ht Ht'
+  · ipureintro; omega
 
 end stage
 

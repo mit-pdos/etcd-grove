@@ -213,7 +213,7 @@ theorem srvImageOn_at (γ : SrvRaft) (γk' : KVNames) (hp : kvPin γ γk') (i : 
 /-- (ledger 2026-12-12, 42423a0f48c; I-B, I-F) **A backend's image row with its boot-window guard `o`**: the network's
 image certificate at the stored index, or, while `o` holds, a state of the first start's boot window; with the
 membership and raft-term rows. `o` is `noRecord w` beside the WAL `w` at rest (`dbCertAt`) and the data's bit open
-(`n < 2`, the stage counter's window) in the born store. Monotone in `o` (`dbCertP_mono`). -/
+(`n < 3`, the stage counter's window: below `bootClosed`) in the born store. Monotone in `o` (`dbCertP_mono`). -/
 def dbCertP (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) : IProp GF :=
   iprop((srvImageOn γ (metaIdx D) D ∨ ⌜o ∧ bootWin D⌝) ∗
     (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
@@ -257,12 +257,13 @@ instance dbCertAt_persistent (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalA
     Persistent (dbCertAt (GF := GF) γ w r D) := by
   unfold dbCertAt; infer_instance
 
-/-- (ledger 2026-12-12, 42423a0f48c, as refined by the Data/K1 step 4 entry; I-B, I-F) **The data's boot window is
-closed**: the persistent lower bound 2 of the data store's one-way stage counter `γb` (0: the boot rest of a fresh
-start, where `removeBackendDurably` may run; 1: the backend opened at boot (`bootstrapBackend`), the window still open;
-2: closed at the narrowing at `Start`; the born store keeps the authority). The WAL's certificate carries
+/-- (ledger 2026-12-12, 42423a0f48c, as refined by the Data/K1 step 4 entries, fdcd861410f; I-B, I-F) **The data's
+boot window is closed**: the persistent lower bound 3 of the data store's one-way stage counter `γb` (0: the boot rest
+of a fresh start, where `removeBackendDurably` may run; 1: the backend opened at boot (`bootstrapBackend`), the window
+still open and every commit pre-`Create`; 2: `Finalize` ran (`bootstrap.go:126`), the window still open; 3: closed at
+the narrowing at `Start`; the born store keeps the authority). The WAL's certificate carries
 `⌜¬ noRecord w⌝ → bootClosed γb` (its first record write takes it), so a WAL with a record implies the window closed. -/
-def bootClosed (γb : GName) : IProp GF := monoNatLbOwn γb 2
+def bootClosed (γb : GName) : IProp GF := monoNatLbOwn γb 3
 
 instance bootClosed_persistent (γb : GName) : Persistent (bootClosed (GF := GF) γb) := by
   unfold bootClosed; infer_instance
@@ -297,23 +298,23 @@ theorem bootOpened_pos (γb : GName) (q : Qp) (n : Nat) :
   iframe Ha
   ipureintro; have := h.2; omega
 
-/-- (42423a0f48c) **The joint crash outcome**: the data's stage at `n` and the WAL's half at `w` give `n < 2 → noRecord w`
+/-- (42423a0f48c) **The joint crash outcome**: the data's stage at `n` and the WAL's half at `w` give `n < 3 → noRecord w`
 (the window open means the WAL has no record). -/
 theorem bootBit_noRecord (γb : GName) (q : Qp) (n : Nat) (w : Perennial.EtcdGrove.Robust.WalAbs) :
-    monoNatAuthOwn (GF := GF) γb q n ∗ □ (⌜¬ noRecord w⌝ → bootClosed γb) ⊢ ⌜n < 2 → noRecord w⌝ := by
+    monoNatAuthOwn (GF := GF) γb q n ∗ □ (⌜¬ noRecord w⌝ → bootClosed γb) ⊢ ⌜n < 3 → noRecord w⌝ := by
   iintro ⟨Ha, #Hw⟩
   by_cases hw : noRecord w
   · ipureintro; exact fun _ => hw
   · ihave #Hc := Hw $$ %hw
     iunfold bootClosed at Hc
-    icases monoNatLbOwn_valid γb q n 2 $$ Ha Hc with %h
+    icases monoNatLbOwn_valid γb q n 3 $$ Ha Hc with %h
     ipureintro; intro h0; have := h.2; omega
 
 /-- (42423a0f48c) **The born store's row becomes the at-rest row at a crash**: the data's bit at `n`, its row at the
-guard `n < 2`, and the WAL's half at the crashed `w'` give the row beside `w'`. -/
+guard `n < 3`, and the WAL's half at the crashed `w'` give the row beside `w'`. -/
 theorem dbCertP_bit_crash (γ : SrvRaft) (γb : GName) (q : Qp) (n : Nat) (w' : Perennial.EtcdGrove.Robust.WalAbs)
     (r : Option Nat) (D : backend.Data) :
-    monoNatAuthOwn (GF := GF) γb q n -∗ □ (⌜¬ noRecord w'⌝ → bootClosed γb) -∗ dbCertP γ (n < 2) r D -∗
+    monoNatAuthOwn (GF := GF) γb q n -∗ □ (⌜¬ noRecord w'⌝ → bootClosed γb) -∗ dbCertP γ (n < 3) r D -∗
       monoNatAuthOwn γb q n ∗ dbCertAt γ w' r D := by
   iintro Ha #Hw Hc
   ihave %h := bootBit_noRecord γb q n w' $$ [Ha]

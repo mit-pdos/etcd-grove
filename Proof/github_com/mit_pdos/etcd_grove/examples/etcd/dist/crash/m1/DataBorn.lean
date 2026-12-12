@@ -87,7 +87,8 @@ dcfe8e551e) the handles' names: the pins of the machine's roots `γR` and of the
 handles in `restHB`), and the registries of the image certificates `γI`, the crash-mode opens' records `γO` and the
 running backends' handles `γK` (`dataHBB`), and (G5 shape (B), ledger 3c2c6399c1c, step 2) the boot pin's ghost
 variable `γB` (`walBootPin`, `skel/WalBootPin.lean`: the at-rest WAL `dataOpen` found), and (ledger 42423a0f48c) the
-data's one-way boot-window bit `γb` (`bootClosed`, `skel/DbCert.lean`; its authority in `dataRepB`). -/
+data's one-way boot-window bit `γb` (`bootClosed`, `skel/DbCert.lean`; its authority in `dataRepB`), and (Data/K1 step
+4, ledger fdcd861410f; I-F) the `Finalize` token `γpf` (`preFinB`: the born instance of the facade's `preFinU`). -/
 structure DataGB where
   γt : GName
   γv : GName
@@ -98,11 +99,12 @@ structure DataGB where
   γK : GName
   γB : GName
   γb : GName
+  γpf : GName
 
 /-- The names' code (a natural number, injective), `γB` first (`gnPair`), so that a `γf` carrying the names carries the
 boot pin's name in `walBootPin`'s form. -/
 def DataGB.code (g : DataGB) : Nat :=
-  gnPair g.γB (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK, g.γb]).toNat
+  gnPair g.γB (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK, g.γb, g.γpf]).toNat
 
 theorem DataGB.code_inj {g g' : DataGB} (h : g.code = g'.code) : g = g' := by
   obtain ⟨hB, hl⟩ := gnPair_inj h
@@ -452,7 +454,7 @@ docstring; β, ledger dcfe8e551e: timeless, its handles `dataHandB`'s, tied by p
 state at the open (S2): the backend's commits move only the payload, in the record or the commit invariant. The payload
 is at the provenance `d.prov` (`WDOk`'s; ledger route (i)). (Ledger 42423a0f48c) The `rest` arm is the one formula
 `RestDBwP`'s core (any depth of the spine, `d.db` possibly `none`, the floor's authority alone then) with its image row
-at the guard `n < 2` (the data's stage `n` in the boot window, `dataRepB`) and (Data/K1 step 4) `removeBackendDurably`'s
+at the guard `n < 3` (the data's stage `n` in the boot window, below `bootClosed`, `dataRepB`) and (Data/K1 step 4) `removeBackendDurably`'s
 window, a value of the snapshot directory's row, only at the boot rest `n = 0`. The `rest` arm holds no later credit (a crash can follow the
 open at once); the others, entered by code steps, hold one for the crash law to read the registry (`dataHBB`) besides
 the crash lemmas' own. Each arm with its handles is the arm's full form (`bornRestF`, `bornROpenF`, `bornRenF`,
@@ -462,7 +464,7 @@ commit lower bound `WLb`, which the store keeps across the WAL's moves; `RestDB`
 `rmLiveB_of_law`, and back beside the crashed WAL at the crash, `rmLawW_of_live`). -/
 def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
     (WLb : Nat → IProp GF) (n : Nat) (d : DA) : BornPh → IProp GF
-  | .rest v => iprop(restCB c eqD (n < 2) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d ∗
+  | .rest v => iprop(restCB c eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d ∗
       orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov D D)
         iprop(∃ f : Nat, monoNatAuthOwn γf 1 f) ∗
       monoNatAuthOwn g.γb (1 : Qp).half n ∗
@@ -555,14 +557,15 @@ theorem optLb_some (WLb : Nat → IProp GF) (j : Nat) : optLb WLb (some j) ⊢ W
 other), the view's half at the sub-state, and the body there; (G5) the commit lower bounds `WLb` at the rename and the
 provenance (`optLb`); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) half the authority of the data's one-way stage
 counter `g.γb` at `n` (Data/K1 P1: the other half is the `rest` arm's, or the running backend's payload's, `kbStageB`,
-in the open's record, the commit invariant or the `ren` arm) (0: the boot rest of a fresh start, where the removal window may be open; 1: opened at boot; 2: closed at
-the narrowing at `Start`, minting `bootClosed g.γb` for the WAL's first record), the body's image row at the guard
-`n < 2` (the db may be a boot-window state). -/
+in the open's record, the commit invariant or the `ren` arm) (0: the boot rest of a fresh start, where the removal window may be open; 1: opened at boot; 2:
+`Finalize` ran; 3: closed at the narrowing at `Start`, minting `bootClosed g.γb` for the WAL's first record), the body's
+image row at the guard `n < 3` (the db may be a boot-window state); (Data/K1 step 4, ledger fdcd861410f; I-F) beside it
+`preFinB g.γpf g.γb n`: the `Finalize` token given up at 2, or the stage below 2. -/
 def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
     (γd γf : GName) (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗
-    ∃ n : Nat, monoNatAuthOwn g.γb (1 : Qp).half n ∗
+    ∃ n : Nat, monoNatAuthOwn g.γb (1 : Qp).half n ∗ preFinB g.γpf g.γb n ∗
     ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ dataBodyB c eqD L γf g WLb n d ph)
 
 /-- **The born store's invariant** (`ImgR.Specs.dataOpen`'s `DS`; persistent; I-B): the representation, or the crashed
@@ -924,13 +927,13 @@ theorem bornRest_join (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
     (n : Nat) (v : Option (Ino × NamesH × NamesH)) (d : DA) :
     dataHandB c img L γf WLb g ∗ dataBodyB c eqD L γf g WLb n d (.rest v) ⊢
-      bornRestF c img eqD L γf WLb (n < 2) (bornWin v n) d := by
+      bornRestF c img eqD L γf WLb (n < 3) (bornWin v n) d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
   iintro ⟨#Hh, Hr, HK, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
-  ihave Hr := restCB_join c img eqD (n < 2) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d $$ [Hr]
+  ihave Hr := restCB_join c img eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d $$ [Hr]
   · iframe Hr Hrest
   iunfold bornRestF
   iframe Hr HK
