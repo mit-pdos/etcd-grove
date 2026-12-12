@@ -517,6 +517,453 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     ihave #Hn := Hcn $$ %hDl
     iapply (dbCertS_gen G L L' c.γ none _) $$ Hn
 
+
+/-! ## `RestDB` with its `db` file's resource generic (the `ropen` arm) -/
+
+/-- **`RestDB`'s rows with the `db` file's resource `X i` and the removal facts `Rm` generic** (for the `ropen` arm,
+whose file is lent to the open's record): `RestDB` is the instance `X i := fileHoldsMDurCI i D ∗ dbCertS r D` at
+`d.db = some D`, `Rm := bornRmD d` (`restDB_ofX`). -/
+def RestDBX (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d : DA) (Rm : w64 → IProp GF)
+    (X : Ino → IProp GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
+    (∃ (R : Roots) (jd jm js i : Ino) (hd hm hs : NamesH) (M : GMap w64 backend.Data) (E : GMap w64 Unit),
+      ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
+        hs.cur !! go!"db" = some (.file i) ∧
+        (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+        ∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none⌝ ∗
+      osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
+      osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
+      osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
+      Robust.dataSnapCall L (c.toN R) ∗
+      osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ X i ∗
+      snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E ∗
+      dataRootU c L R) ∗
+    idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
+
+/-- `RestDBX` along maps of its removal facts and its file's resource, at a state with the same `pend`, `ren`, `snaps`
+(it reads nothing else of the state). -/
+theorem restDBX_mono (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d1 d2 : DA) (Rm1 Rm2 : w64 → IProp GF)
+    (X1 X2 : Ino → IProp GF) (h : d2.pend = d1.pend ∧ d2.ren = d1.ren ∧ d2.snaps = d1.snaps) :
+    ⊢ RestDBX c img eqD L d1 Rm1 X1 -∗ □ (∀ k, Rm1 k -∗ Rm2 k) -∗ (∀ i, X1 i -∗ X2 i) -∗
+      RestDBX c img eqD L d2 Rm2 X2 := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  obtain ⟨ep, er, esn⟩ := h
+  iintro H #Hrm Hx
+  iunfold RestDBX at H
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %M, %E, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm,
+    Hsc, Hdbn, Hf, Hraw, Hroot⟩, Hid⟩
+  ihave Hf := Hx $$ %i Hf
+  ihave Hraw := snapCrash.snapDirRawM_monoRm R (config.snapDirOf c.dd) c.γsd (img L) Rm1 Rm2 M E $$ Hrm Hraw
+  iunfold RestDBX
+  iframe Hid
+  isplitr; · ipureintro; rw [ep, er]; exact hpr
+  iexists R, jd, jm, js, i, hd, hm, hs, M, E
+  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hraw Hroot
+  ipureintro
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := hf
+  refine ⟨a1, a2, a3, a4, a5, a6, ?_, ?_⟩
+  · rw [esn]; exact a7
+  · rw [esn]; exact a8
+
+/-- A resource of `RestDBX`'s file that does not depend on the file comes out. -/
+theorem restDBX_pull {T : Type} (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d : DA) (Rm : w64 → IProp GF)
+    (P : T → IProp GF) (W : T → Ino → IProp GF) :
+    ⊢ RestDBX c img eqD L d Rm (fun i => iprop(∃ x, P x ∗ W x i)) -∗ ∃ x, P x ∗ RestDBX c img eqD L d Rm (W x) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro H
+  iunfold RestDBX at H
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %M, %E, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm,
+    Hsc, Hdbn, ⟨%x, HP, Hf⟩, Hraw, Hroot⟩, Hid⟩
+  iexists x
+  iframe HP
+  iunfold RestDBX
+  iframe Hid
+  isplitr; · ipureintro; exact hpr
+  iexists R, jd, jm, js, i, hd, hm, hs, M, E
+  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hraw Hroot
+  ipureintro; exact hf
+
+/-- **`RestDB` from `RestDBX`** at the file of `d`'s data with its certificate. -/
+theorem restDB_ofX (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (L : GooseLocalGS GF) (d : DA) (D : backend.Data)
+    (hdb : d.db = some D) :
+    ⊢ RestDBX c img eqD L d (bornRmD d)
+        (fun i => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(bbolt.fileHoldsMDurCI i D ∗ dbCertS c.γ r D)) -∗
+      RestDB c img eqD r L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro H
+  iunfold RestDBX at H
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %M, %E, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm,
+    Hsc, Hdbn, ⟨Hf, Hdc⟩, Hraw, Hroot⟩, Hid⟩
+  iunfold RestDB
+  iframe Hid
+  isplitr; · ipureintro; exact hpr
+  iexists R, jd, jm, js, i, hd, hm, hs, D, M, E
+  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hdc Hraw Hroot
+  ipureintro
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := hf
+  exact ⟨a1, a2, a3, a4, a5, hdb, a6, a7, a8⟩
+
+/-- **`RestDBX` crosses a crash** (`restDB_crash`'s proof with the file's crossing the caller's, `Hcb`). -/
+theorem restDBX_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (d : DA) (Rm : w64 → IProp GF) (X Y : Ino → IProp GF) (R : Roots)
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBX c img eqD L d Rm X -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
+      (∀ (i : Ino) (Dx : List Ino) (J : Ino), ⌜i ∉ Dx⌝ -∗ ⌜V'.now.entry J go!"db" = some (.file i)⌝ -∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx true V' -∗ X i ={⊤}=∗
+        Y i ∗ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i :: Dx) true V') ={⊤}=∗
+      RestDBX c img eqD L' d Rm Y := by
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  obtain rfl : okc = Of := Subsingleton.elim _ _
+  obtain rfl : hasc = Hf := Subsingleton.elim _ _
+  iintro #Himg HR Hin Hic Hcb
+  iunfold RestDBX at HR
+  icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %M, %E,
+    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hi, %hsn⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, Hraw,
+    Hroot⟩, #Hid⟩
+  iunfold dataRootU at Hroot
+  icases Hroot with ⟨-, -, #Hsi0, -⟩
+  iunfold dataInU at Hin
+  icases Hin with ⟨%Dc, %Js, ⟨%hV2, %hw, %hJs, %hD⟩, Hr, #Hsi, #Hsi', Hcp, #Hos, #Hab, Hpath, HJs⟩
+  imod osSharedInv_roots (L := atCtxD L) R0 ⊤ (by simp) $$ Hsi0 with Hr0
+  imod osSharedInv_roots (L := atCtxD L) R ⊤ (by simp) $$ Hsi with Hr1
+  ihave %eR := osRoots_agree (L := atCtxD L) R0 R $$ Hr0 Hr1
+  subst eR
+  imod osSharedInv_rootsOk (L := atCtxD L') (E := ⊤) R0 (by simp) $$ Hsi' with %hRok
+  have hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] :=
+    Robust.snapDirOf_joinPath_root hRok hrd
+  have hfit := snap.pathFits_snapDBPath hdf
+  -- the spine at the crashed tree (`dataSpineRestU_crash`'s first steps)
+  imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') Dc true V' R0 ⊤ (by simp) [go!"member", go!"snap"] jd js
+    $$ Hsi Hr Hsp with ⟨%hwk, Hr⟩
+  obtain ⟨jm', h1, h2⟩ := memberCrash.walk_two hwk
+  imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') Dc true V' R0 ⊤ (by simp) [go!"snap"] jm js
+    $$ Hsi Hr Hsm with ⟨%hwm, Hr⟩
+  have ejm : jm' = jm := (hw.2.2.2.2 _ _ _ _ _ h2 (walk_one hwm)).1
+  have h1m : V'.now.entry jd go!"member" = some (.dir jm) := ejm ▸ h1
+  have hk : callKey R0 (config.snapDirOf c.dd) = callKey R0 c.dd := by
+    rw [hsd]; exact callKey_joinPath hRok hrd _
+  ihave Hown : Robust.dataSnapOwnJ L' (c.toN R0) $$ [Hcp]
+  · iunfold Robust.dataSnapOwnJ; iframe Hos; simp only [DataNU.toN_R, DataNU.toN_dd]; rw [hk]; iexact Hcp
+  -- the probes, as the settled claims keep them
+  ihave Htp : iprop(⌜touchP (fun b => hd.cur !! b) ∧ touchP (fun b => hm.cur !! b)⌝) $$ [Htd Htm]
+  · iunfold touchLeft at Htd Htm
+    icases Htd with (%ht | ⟨%i, %ht, -⟩) <;> icases Htm with (%ht' | ⟨%i', %ht', -⟩) <;> ipureintro <;>
+      simp only [touchP] <;> simp_all
+  icases Htp with %htp
+  imod (osCommitLb_zero (L := atCtxD L)) with #Hlb
+  ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), DFrac.own 1),
+      ((jm, NameSet.except [go!"snap"], hm), DFrac.own 1), ((js, NameSet.only [go!"db"], hs), DFrac.own 1)]
+      $$ [Hcd Hcm Hdbn]
+  · iunfold osClaims
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hcd]; · iexact Hcd
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hcm]; · iexact Hcm
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hdbn]; · iexact Hdbn
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
+    with ⟨%hRC, Hr, -⟩
+  obtain ⟨K, -, -, hK3⟩ := hRC
+  have eD : V'.now.entry jd go!".touch" = hd.cur !! go!".touch" :=
+    (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember).trans (ssd K _)
+  have eM : V'.now.entry jm go!".touch" = hm.cur !! go!".touch" :=
+    (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap).trans (ssm K _)
+  have eDb : V'.now.entry js go!"db" = hs.cur !! go!"db" :=
+    (hK3 (js, NameSet.only [go!"db"], hs) (by simp) go!"db" (by simp [NameSet.Mem])).trans (sss K go!"db")
+  have htd : touchP (V'.now.entry jd) := by
+    have := htp.1; simp only [touchP] at this ⊢; rw [eD]; exact this
+  have htm : touchP (V'.now.entry jm) := by
+    have := htp.2; simp only [touchP] at this ⊢; rw [eM]; exact this
+  have hnms := dataLeftNamesU_entry (T := V'.now) K hln
+    (fun b hb => (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)))
+    (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)))
+  have hdbV : V'.now.entry js go!"db" = some (.file i) := by rw [eDb]; exact hi
+  -- the rows at `L'`, the `db` file and the snapshot directory being this arm's
+  have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
+      (X i) (Y i)
+      iprop(∃ M' : GMap w64 backend.Data, ⌜∀ k, M' !! k = snapCrash.keepM V' js E M k⌝ ∗
+        snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
+          Rm M' E)
+      hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
+  simp only [DataNU.toN_R, DataNU.toN_dd] at h3
+  imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp Hf [Hcb] [Hraw]
+    with ⟨%D', HP, Hf', #Hsp', #Hsm', #Hsdm', Hjd', Ht1, Hjm', Ht2, Hcall', HdbN, Hr⟩
+  · iintro %Dx %hDx Hr Hf
+    have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
+    imod Hcb $$ %i %Dx %js %hiD %hdbV Hr Hf with ⟨Hf, Hr⟩
+    imodintro
+    iexists [i]
+    simp only [List.singleton_append]
+    iframe Hf Hr
+    ipureintro
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | h
+    · exact ⟨fun k => file_ne_of_ne hw hdbV (.inr (Robust.snapDBName_ne_db k).symm),
+        file_ne_of_ne hw hdbV (.inr (by decide))⟩
+    · exact ⟨fun k => hDx x h _, hDx x h _⟩
+  · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
+    imod snapCrash.snapDirRawM_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
+        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm M E hJ
+        (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
+        $$ Hraw Hsi [] Himg Hk Hr Hdo Hslots with ⟨%D4, %M', %hM', Hraw', Hr⟩
+    · iintro !> %j H; iexact H
+    imodintro
+    iexists D4
+    iframe Hr
+    iexists M'
+    iframe Hraw'
+    ipureintro; exact hM'
+  icases HP with ⟨%M', %hM', Hraw'⟩
+  imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
+  ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
+  · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
+  imodintro
+  iunfold RestDBX
+  isplitr; · ipureintro; exact hpr
+  iframe Hid'
+  iexists R0, jd, jm, js, i, namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"]),
+    namesOf V' js (.only [go!"db"]), M', E
+  isplitr
+  · ipureintro
+    refine ⟨hrd, namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _, namesOf_nil_settled V' hV2 js _,
+      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, ?_, ?_, ?_⟩
+    · rw [memberCrash.namesOf_only_cur]; exact hdbV
+    · intro j D'
+      intro hj
+      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn.1 j D' hj
+      exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
+    · intro k hE hMk
+      rw [hM' k, keepM_of_E hE] at hMk
+      exact hsn.2 k hE hMk
+  iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hraw' Hroot
+
+/-- **A saved image is below the stored data or held** (`restDB_saved` at `RestDBX`; the fragment at the generation
+`L0` of the certificate, the same ghost name at every generation). -/
+theorem restDBX_saved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L L0 : GooseLocalGS GF) (d d0 : DA) (X : Ino → IProp GF) (k : w64) :
+    ⊢ RestDBX c img eqD L d (bornRmD d0) X -∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L0⟩; snapSaved c.γsd k) -∗
+      RestDBX c img eqD L d (bornRmD d0) X ∗
+        ⌜(∀ D : backend.Data, d0.db = some D → uint.nat k ≤ uint.nat (metaIdx D)) ∨ d.snaps !! uint.nat k ≠ none⌝ := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  by_cases hk : ∀ D : backend.Data, d0.db = some D → uint.nat k ≤ uint.nat (metaIdx D)
+  · iintro H -
+    iframe H
+    ipureintro; exact .inl hk
+  iintro H Hs0
+  ihave #Hs := (show (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L0⟩; snapSaved (GF := GF) c.γsd k) ⊢
+    snapSaved c.γsd k from .rfl) $$ Hs0
+  iunfold RestDBX at H
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %M, %E, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm,
+    Hsc, Hdbn, Hf, Hraw, Hroot⟩, Hid⟩
+  ihave Hx := snapCrash.snapDirRawM_saved R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d0) M E k iprop(True)
+    $$ [] [] Hs Hraw
+  · iintro - Hrm
+    iunfold bornRmD at Hrm
+    icases Hrm with %hrm
+    exact absurd hrm hk
+  · ipureintro; trivial
+  icases Hx with ⟨Hraw, -, %D', %hD', -⟩
+  have hsn : d.snaps !! uint.nat k ≠ none := hf.2.2.2.2.2.2.2 k hD'.1 (by simp [hD'.2])
+  isplitl
+  · iunfold RestDBX
+    iframe Hid
+    isplitr; · ipureintro; exact hpr
+    iexists R, jd, jm, js, i, hd, hm, hs, M, E
+    iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hraw Hroot
+    ipureintro; exact hf
+  · ipureintro; exact .inr hsn
+
+/-- **The open's record crosses a crash** (`bkKc_crash` at `bkRecAt`): its two later credits open it once, its
+token closes it on the crashed side, and the file left (a crash record by `backend.dbCrash`, or `Close`'s durable
+file) holds one of the payload's pair at the new generation. -/
+theorem bkRec_crashF (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
+    (V' : Hist) (i0 J : Ino) (D : backend.Data)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (P : BParams) (W Pk : BNames → IProp GF)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
+    (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
+    ⊢ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
+      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D KB IC Out gic gout γo P W Pk -∗ token (GF := GF) γo -∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
+      ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  iintro Hl1 Hl2 #Hcr Hrec Htok Hr
+  imod (bkRecAt_crash i0 D KB IC Out gic gout γo P W Pk) $$ [Hrec Htok Hl1 Hl2] with Hbody
+  · iframe Hrec Htok Hcr Hl1 Hl2
+  icases Hbody with (⟨%γd, %Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
+  · imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γd i0 Dl' Dn' hQ Dx hi V'
+        ⟨J, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
+    imodintro
+    iexists Dl', Dn', D'
+    iframe HK Hf' Hr
+    ipureintro; exact hD'
+  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+      with ⟨Hf', Hr⟩
+    imodintro
+    iexists Dl', Dn', Dn'
+    iframe HK Hr
+    isplitr; · ipureintro; exact .inr rfl
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hf'
+
+/-- **The `ropen` arm crosses a crash** (D10 between the open and the handover; `dcur = daCur d Dl Dn`,
+`d' = daRest d Dl D'`): the open's record leaves `D' ∈ {Dl, Dn}` (`bkRec_crashF`) and the directory crosses with it
+(`restDBX_crash`); the committed bound, the new records and the certificates as in the `run` arm. -/
+theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (γf : GName) (g : DataGB) (d : DA) (R : Roots) (C : List LogEntry) (A A2 : List Nat) (SD : Nat → IProp GF)
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A)
+    (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
+      skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
+      dataHandB c img L γf g -∗ dataBodyB c eqD L γf g d .ropen -∗
+      (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      ∃ (Dl Dn D' : backend.Data) (C' : List LogEntry), skelClb c.γ.cl C' ∗
+        ⌜C <+: C' ∧ MOk (P := skelPB c.Conf c.confAt) C' (dataAOfR c.confOf (daCur d Dl Dn)) (A ++ A2) ∧
+          Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf (daCur d Dl Dn))
+            (dataAOfR c.confOf (daRest d Dl D'))⌝ ∗
+        RestDB c img eqD (daRest d Dl D').prov L' (daRest d Dl D') := by
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  obtain rfl : okc = Of := Subsingleton.elim _ _
+  obtain rfl : hasc = Hf := Subsingleton.elim _ _
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Himg #Hc0 #Hcr #Hh Hb #HSD Hin Hic
+  imod bornROpen_revive c img eqD L γf g d $$ Hh Hb with HF
+  iunfold bornROpenF at HF
+  icases HF with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %IC, %Out, %gic, %gout, %γo, %P, %W,
+    %Pk, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, Hrec, Htok, Hl1, Hl2, #Hlb, #Hstr, Hraw, Hroot⟩, #Hid⟩
+  obtain ⟨a1, a2, a3, a4, a5, hdb, a7, a8, a9⟩ := hf
+  -- the directory with the open's record in place of the file
+  ihave HX : RestDBX c img eqD L d (bornRmD d) (fun i => iprop(⌜i = i0⌝ ∗
+      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D (dsKBF c γf d.prov) IC Out gic gout γo P W Pk ∗ token (GF := GF) γo ∗
+      £ 1 ∗ £ 1)) $$ [H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hrec Htok Hl1 Hl2 Hraw Hroot]
+  · iunfold RestDBX
+    iframe Hid
+    isplitr; · ipureintro; exact hpr
+    iexists R0, jd, jm, js, i0, hd, hm, hs, M, E
+    iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hraw Hroot
+    isplitr; · ipureintro; exact ⟨a1, a2, a3, a4, a5, a7, a8, a9⟩
+    isplitr; · ipureintro; rfl
+    isplitl [Hrec]; · iexact Hrec
+    iframe Htok Hl1 Hl2
+  imod restDBX_crash Q L L' V' c img eqD d (bornRmD d) _
+      (fun i => iprop(∃ x : backend.Data × backend.Data × backend.Data,
+        (⌜x.2.2 = x.1 ∨ x.2.2 = x.2.1⌝ ∗ dsKBF c γf d.prov x.1 x.2.1) ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i x.2.2)) R hfs hdf
+      $$ Himg HX Hin Hic [] with HX
+  · iintro %i %Dx %J %hiD %hent Hr ⟨%e, Hrec, Htok, Hl1, Hl2⟩
+    subst e
+    imod bkRec_crashF Q L L' Dx true V' i J D (dsKBF c γf d.prov) IC Out gic gout γo P W Pk hQ nec hent hiD
+      $$ Hl1 Hl2 Hcr Hrec Htok Hr with ⟨%Dl, %Dn, %D', %hD', HK, Hf, Hr⟩
+    imodintro
+    iframe Hr
+    iexists (Dl, Dn, D')
+    iframe HK Hf
+    ipureintro; exact hD'
+  icases restDBX_pull c img eqD L' d (bornRmD d) _ _ $$ HX with ⟨%x, ⟨%hD', HK⟩, HX⟩
+  obtain ⟨Dl, Dn, D'⟩ := x
+  simp only at hD'
+  iunfold dsKBStrict at Hstr
+  icases Hstr $$ %Dl %Dn HK with ⟨HK, #HcL, #HcN, #Hcn⟩
+  iunfold dsKBF at HK
+  icases HK with ⟨HK, Hfl⟩
+  iunfold dsKB at HK
+  icases HK with ⟨%C1, #Hc1, %hI, -, -, -⟩
+  iunfold bornFloor at Hfl
+  icases Hfl with ⟨%f, Ha, %hfl⟩
+  ihave #Hl0 := Hlb $$ %D %hdb
+  ihave %h0 := monoNatLbOwn_valid γf 1 f (uint.nat (metaIdx D)) $$ Ha Hl0
+  have hcmp : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C1 -∗ ⌜C <+: C1 ∨ C1 <+: C⌝ :=
+    skelKR_Clb_cmp (GF := GF) (confAt := c.confAt) c.γ.cl c.confOf C C1
+  ihave %hc := hcmp $$ Hc0 Hc1
+  -- the new records
+  by_cases h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx Dl) ∨ ∃ D'', d.snaps.lookup j = some D''
+  rotate_left
+  · obtain ⟨j, hj, hc'⟩ : ∃ j, j ∈ A2 ∧ ¬(j ≤ uint.nat (metaIdx Dl) ∨ ∃ D'', d.snaps.lookup j = some D'') :=
+      Classical.byContradiction fun hn => h2 fun j hj => Classical.byContradiction fun hc => hn ⟨j, hj, hc⟩
+    obtain ⟨hjD, hjs⟩ := not_or.1 hc'
+    iexfalso
+    ihave Hj := HSD $$ %j %hj
+    ihave Hj := hSD j $$ Hj
+    ihave Hc := SDK_floor c.γsd γf f j $$ Hj Ha
+    icases Hc with ⟨-, (%hjf | ⟨%x, %hx, #Hx⟩)⟩
+    · ipureintro; omega
+    · icases restDBX_saved c img eqD L' L d d _ x $$ HX Hx with ⟨-, %hs⟩
+      ipureintro
+      subst hx
+      rcases hs with h | h
+      · have := h D hdb; omega
+      · obtain ⟨D'', hD''⟩ := Option.ne_none_iff_exists'.1 h
+        exact hjs ⟨D'', hD''⟩
+  -- the committed bound: the longer of the slice's and the payload's
+  obtain ⟨C', hCe, hC', hIl, hIn⟩ : ∃ C', (C' = C1 ∨ C' = C) ∧ C <+: C' ∧
+      Img (skelPB c.Conf c.confAt) C' (dataOfR c.confOf Dl) ∧ Img (skelPB c.Conf c.confAt) C' (dataOfR c.confOf Dn) := by
+    rcases hc with h | h
+    · exact ⟨C1, .inl rfl, h, hI.1, hI.2.1⟩
+    · exact ⟨C, .inr rfl, List.prefix_refl C, Skel.Model.Img_prefix h hI.1, Skel.Model.Img_prefix h hI.2.1⟩
+  have hmok := MOk_bornKeep c.confOf d hM hpr.2 hdb hC' hIl hIn (by omega) hI.2.2 h2
+  have hac := dataAbsCrash_keep (confAt := c.confAt) c.confOf d hD'
+  ihave #HC' : skelClb c.γ.cl C' $$ []
+  · rcases hCe with rfl | rfl
+    · iexact Hc1
+    · iexact Hc0
+  imodintro
+  iexists Dl, Dn, D', C'
+  iframe HC'
+  isplitr; · ipureintro; exact ⟨hC', hmok, hac⟩
+  -- the file's certificate at the crash state's provenance
+  have hdb' : (daRest d Dl D').db = some D' := by simp [daRest]
+  have hle : uint.nat (metaIdx D) ≤ uint.nat (metaIdx D') := by
+    rcases hD' with rfl | rfl <;> omega
+  ihave #Hc' : dbCertS (hG := ⟨G, atCtxD L'⟩) c.γ (daRest d Dl D').prov D' $$ []
+  · by_cases hDl : D' = Dl
+    · subst hDl
+      have hp' : (daRest d D' D').prov = d.prov := by simp [daRest]
+      rw [hp']
+      iapply (dbCertS_gen G L L' c.γ d.prov _) $$ HcL
+    · have hDn : D' = Dn := hD'.resolve_left hDl
+      subst hDn
+      have hp' : (daRest d Dl D').prov = none := by simp [daRest, hDl]
+      rw [hp']
+      ihave #Hn := Hcn $$ %hDl
+      iapply (dbCertS_gen G L L' c.γ none _) $$ Hn
+  iapply restDB_ofX c img eqD _ L' (daRest d Dl D') D' hdb'
+  iapply restDBX_mono c img eqD L' d (daRest d Dl D') (bornRmD d) (bornRmD (daRest d Dl D')) _ _
+    ⟨by simp [daRest, hpr.1], by simp [daRest, hpr.2], by simp [daRest]⟩ $$ HX
+  · iintro !> %k Hk
+    iunfold bornRmD at Hk
+    iunfold bornRmD
+    icases Hk with %hk
+    ipureintro
+    intro D0 hD0
+    rw [hdb'] at hD0
+    cases hD0
+    have := hk D hdb
+    omega
+  · iintro %i Hf
+    isplitl [Hf]
+    · iexact Hf
+    · iexact Hc'
+
 end arms
 
 end Skel
