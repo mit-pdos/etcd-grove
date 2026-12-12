@@ -315,13 +315,15 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   - **Approved** by E (#92, 7648708537, relayed by the coordinator 2026-12-12) for slices 2-5: the session-start `Pr`, the `rbOut` derivation, the one view-indexed update at `Unlock` with the agreement law, `restImg`'s two arms, the writers' contracts ("complete as listed"). After slice 5: one per-position polarity table, the 16 rows and step (ii)'s new positions, to E and Frans together.
   - As built (slice 2, `f466ac36821`): `SrvPr.lean` (defs) has `bkRestAtNALk`, `bootWinOk`, `restImg γr k0 A v`, `srvPr γr k0 γls v` (`k0` after `γr`) and the pure lemmas above but `restImg_step`/`srvPr_at_save`, which need the held parts and the link's half: slice 5.
   - As built (slice 3, `203454bff1d`; differs from B above, the coordinator told of it before this note):
-    - The lock token carries `Pr` at the **current** view, `Pr (rbData P st.S)`, not `∃ v0, Pr v0 ∗ ⌜rbOut P st v0⌝`.
-      - `bkLockedAt`/`bkLocked`/`bkLockedO`/`bkLockedC` hold it. Puts, creations and deletes in untracked buckets keep it by `rbData_*_other`.
-      - No `rbOut` and no written set.
+    - The lock token carries `Pr` at the session's start **exactly**, not as `∃ v0, Pr v0 ∗ ⌜rbOut P st v0⌝`.
+      - `bkLockedAt`/`bkLocked`/`bkLockedO`/`bkLockedC` hold `Pr (rbData P st.S)`. Every write those tokens allow is to an untracked bucket, so that is the start's view (`rbData_*_other`).
+      - `bkLockedD` holds `Pr (rbData P st0.S)`, the view before the delete, with the update beside it.
+      - No `rbOut` and no written set: the one tracked write is the delete, and its token names its view.
+      - (Correction of this note's first wording, "at the current view", which was misleading: `Pr` never moves to a view with a pending tracked write before `Unlock`.)
     - The lessor's `lease` delete is the one in-session tracked write. Its clause takes the caller's one-shot update, a new conjunct `RbU r k` of `batchTxSpecG`/`isBatchTxG`/`isKeyBackendG` (default `fun _ _ => True`).
       - `isKeyBackendG_of_backendC` asks `RbU r k ⊢ rbUpd Pr r k`, where `rbUpd Pr r k := ∀ v0, ⌜v0[lease] = r[lease]⌝ -∗ Pr v0 ={⊤}=∗ Pr (rbDel v0 lease k)`.
       - `bkLockedD` stores the update, and `bt_unlockD` spends it before `Unlock`, through the agreement law and `rbData_del`.
-      - So the update moves from `Unlock` to the delete: still one-shot, still the caller's, not persistent.
+      - So the update is **supplied** at the delete, because only the lessor's caller knows `r` and `k`. It is **applied** at `Unlock`: `bt_unlockD` runs it under the batch lock, immediately before the backend's `Unlock` takes `Pr`. It stays one-shot, the caller's, and not persistent.
     - `csContractA` is unchanged.
     - Moves: the same 16 rows (tcb60). 11 of them change fingerprint through the lessor clause's `∗ RbU r k`.
   - Slice 4 (planned in this form, before its statement changes): **the rest writers' update as a conjunct of their pre, not inside `csContractA`.**
