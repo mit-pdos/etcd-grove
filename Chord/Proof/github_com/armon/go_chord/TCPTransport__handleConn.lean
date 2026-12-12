@@ -469,7 +469,124 @@ theorem TCPTransport.handleConn.wp_proof
       isplit
       · ipureintro; rfl
       ipureintro; exact hvs
-    | findSuc tg n k => sorry
+    | findSuc tg n k =>
+      have htg : optOk ok tg := hqok tg (by simp [Req.vnodes])
+      ihave Hd : decAt d (encVnode tg ++ (u64Le n ++ (lp k ++ []))) $$ [Hd]
+      · simp only [Req.args, List.append_nil, List.append_assoc]; iexact Hd
+      simp only [Req.tag]
+      (try wp_auto)
+      wp_apply wp_getVnode d tg _ (by have := frameMax_lt; simp [encReq, lp] at hql ⊢; omega)
+        $$ [Hd] as %p ⟨Hd, #Hp⟩
+      · iframe Hd
+      (try wp_auto)
+      wp_apply wp_getInt d n _ $$ [Hd] as Hd
+      · iframe Hd
+      (try wp_auto)
+      wp_apply wp_getBytes d k [] (by have := frameMax_lt; simp [encReq, lp] at hql ⊢; omega) $$ [Hd] as %ksl ⟨Hd, Hkey⟩
+      · iframe Hd
+      (try wp_auto)
+      wp_apply wp_done d [] $$ [Hd] as Hd
+      · iframe Hd
+      (try wp_auto)
+      ihave #Hpo := vnodeIs_opt ok tg p htg $$ Hp
+      wp_apply wp_lookup ok t p $$ [Htok] as %obj %bb ⟨Htok, Hlk⟩
+      · iframe Hin Hpo Htok
+        ipureintro; exact Hsmall
+      wp_bind (If _ _ _)
+      iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ threadTok ∗ ∃ (sl : GoSlice)
+          (vs : List (Option VnodeV)) (e : Option GoString), resp_ptr ↦ sl ∗ sl ↦* encRep (.vnodes vs e) ∗
+          ⌜(∀ o ∈ vs, someOk ok o) ∧ vs.length ≤ uint.nat n⌝)))
+          $$ [resp Hn0 Hc0 Hlk Htok Hkey target num key obj]
+      · ihave Hn1 : slice.nil ↦* ([] : List Loc) $$ []
+        · iapply ownSlice_nil
+        icases Hlk with (%hb | ⟨%hb, %lv, %hobj, #Hlv⟩)
+        · subst hb
+          (try wp_auto)
+          wp_apply wp_putVnodes slice.nil [] slice.nil [] [] (DFrac.own 1) (by simp [encVnodes, u64Le_length])
+            $$ [Hn0 Hc0 Hn1] as %b1 ⟨Hb1, Hc1, -⟩
+          · iframe Hn0 Hc0 Hn1
+            iapply BigSepL2.bigSepL2_nil.2; iempintro
+          wp_apply wp_notFound ok p as %err ⟨%hne, #Herr⟩
+          · iframe Hpo; ipureintro; exact Hsmall
+          wp_apply wp_putError b1 ([] ++ encVnodes []) err (by simp [encVnodes, u64Le_length])
+            $$ [Hb1 Hc1 Herr] as %b2 ⟨%e, Hb2, Hc2, -⟩
+          · iframe Hb1 Hc1 Herr
+          (try wp_auto)
+          iframe
+          isplitr
+          · ipureintro; rfl
+          iexists [], e
+          simp only [encRep, List.nil_append]
+          iframe Hb2
+          ipureintro; exact ⟨fun o h => by simp at h, by simp⟩
+        · subst hb hobj
+          (try wp_auto)
+          wp_apply wp_FindSuccessors ok lv n ksl k (DFrac.own 1) $$ [Hkey Htok]
+            as %nsl %err ⟨Hkey, Htok, #Herr, Hres⟩
+          · iframe Hlv Hkey Htok
+          icases Hres with (%hres | ⟨%he, %nps, Hnsl, %hnl, #Hpre⟩)
+          · obtain ⟨hne, rfl⟩ := hres
+            (try wp_auto)
+            wp_apply wp_trimSlice slice.nil [] (DFrac.own 1) $$ [Hn1] as %tsl ⟨%k', Htsl, -⟩
+            · iframe Hn1
+            ihave Htsl : tsl ↦* ([] : List Loc) $$ [Htsl]
+            · simp only [List.take_nil]; iexact Htsl
+            wp_apply wp_putVnodes slice.nil [] tsl [] [] (DFrac.own 1) (by simp [encVnodes, u64Le_length])
+              $$ [Hn0 Hc0 Htsl] as %b1 ⟨Hb1, Hc1, -⟩
+            · iframe Hn0 Hc0 Htsl
+              iapply BigSepL2.bigSepL2_nil.2; iempintro
+            wp_apply wp_putError b1 ([] ++ encVnodes []) err (by simp [encVnodes, u64Le_length])
+              $$ [Hb1 Hc1 Herr] as %b2 ⟨%e, Hb2, Hc2, -⟩
+            · iframe Hb1 Hc1 Herr
+            (try wp_auto)
+            iframe
+            isplitr
+            · ipureintro; rfl
+            iexists [], e
+            simp only [encRep, List.nil_append]
+            iframe Hb2
+            ipureintro; exact ⟨fun o h => by simp at h, by simp⟩
+          · subst he
+            iunfold vnPrefix at Hpre
+            icases Hpre with ⟨%a, %b, %hab, #Ha⟩
+            obtain ⟨rfl, -, hbn⟩ := hab
+            (try wp_auto)
+            wp_apply wp_trimSlice nsl (a ++ b) (DFrac.own 1) $$ [Hnsl] as %tsl ⟨%k', Htsl, %hk⟩
+            · iframe Hnsl
+            ihave Htsl : tsl ↦* a.take k' $$ [Htsl]
+            · rw [← take_prefix a b k' hbn hk.1 hk.2.2]; iexact Htsl
+            ihave #Htk := bigSepL_take_of _ a k' $$ Ha
+            icases ptrs_is ok (a.take k') $$ Htk with ⟨%vs, #Hvs, %hvs⟩
+            have hv := encVnodes_small ok Hsmall vs (fun o h => someOk_optOk (hvs.1 o h))
+            have hla : vs.length ≤ a.length := by rw [hvs.2]; simp; omega
+            have hl : vs.length ≤ 8 := by simp at hnl; omega
+            have hn : vs.length ≤ uint.nat n := by
+              have := sint_nat_le n; simp at hnl; omega
+            have hm : vs.length * vnMax ≤ 8 * vnMax := Nat.mul_le_mul_right _ hl
+            wp_apply wp_putVnodes slice.nil [] tsl (a.take k') vs (DFrac.own 1)
+              (by simp only [List.nil_append]; unfold vnMax at hv hm; omega)
+              $$ [Hn0 Hc0 Htsl] as %b1 ⟨Hb1, Hc1, -⟩
+            · iframe Hn0 Hc0 Htsl Hvs
+            wp_apply wp_putError b1 ([] ++ encVnodes vs) interface.nil
+              (by simp only [List.nil_append]; unfold vnMax at hv hm; omega) $$ [Hb1 Hc1]
+              as %b2 ⟨%e, Hb2, Hc2, -⟩
+            · iframe Hb1 Hc1; iapply errOk_nil
+            (try wp_auto)
+            iframe
+            isplitr
+            · ipureintro; rfl
+            iexists vs, e
+            simp only [encRep, List.nil_append]
+            iframe Hb2
+            ipureintro; exact ⟨hvs.1, hn⟩
+      iintro %v ⟨%hv, Htok, %sl, %vs, %e, resp, Hsl, %hvs⟩
+      subst hv
+      (try wp_auto)
+      ileft
+      iframe
+      isplit
+      · ipureintro; rfl
+      ipureintro; exact hvs
     | clearPred tg sf =>
       have htg : optOk ok tg := hqok tg (by simp [Req.vnodes])
       have hsf : optOk ok sf := hqok sf (by simp [Req.vnodes])
