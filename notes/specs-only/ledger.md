@@ -58,6 +58,40 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-12: `wal.WAL.SaveSnapshot.specOwned` (and `specPreNEOwned`, the owned walpb/pbutil variants) -- the owned snapshot is given back with its conf state at an unknown pointer, so a caller cannot reuse its `ConfState` (pinned variants added; G8, branch `pinsnap/2026-12-12`)
+
+- **Spec.** `SaveSnapshot.specOwned`/`specPreNEOwned` (`Spec/.../wal/WAL__SaveSnapshot{,PreNE}.lean`), which are `specS`/`specPreNES`
+  at `Sv := walSnapOwnAt Mr`; `walSnapOwnAt` (`walpb/PbSnapshotOwn.lean`) is `∃ c, snapOwnAny sp c ∗ ⌜…⌝`, and
+  `snapOwnP` quantifies every field pointer, the conf state's `pc` included. The callees' owned variants
+  (`ValidateSnapshotForWrite.specOwned`, `Snapshot.GetIndex/PbModelSize/PbModelAppend.specOwned`,
+  `pbutil.MustMarshalMessage.specWalSnapOwned`) have the same shape. No `SpecPlan/` counterpart.
+- **Defect.** Too weak for the caller that route O was made for (previous entry). After the call the caller
+  holds `csOwnP pc' w csc` for an unknown `pc'`. etcd's catch-up (`bootstrap.go:825-841`, fork `goose-lean`) then
+  builds `&raftpb.Snapshot{Metadata: &…{ConfState: &cs}}` with the **original** `&cs` and passes it to raft's
+  `MemoryStorage.ApplySnapshot` -> `EnsureConfState`, which writes `cs.AutoLeave`. It needs the conf state at
+  that pointer (gap G8, walcu lead).
+- **Evidence.** `snapOwnP`'s definition (`∃ … pc …, l.ConfState ↦ pc ∗ walCsOwnOpt pc …`). The post gives
+  `snapOwnAny`/`walSnapOwnAt` back with nothing that ties the new `pc` to the old one.
+- **Proposed change.** Route (a), coordinator zeldovich-proving-3, 2026-12-12: pin the pointer, make the pinned form
+  primary, and derive the existential forms from it:
+  `snapOwnPin l c sc csc pc` (`snapOwnP`'s body with `pc` a parameter; `snapOwnP ⊣⊢ ∃ pc, snapOwnPin …`),
+  `snapOwnAnyAt pc`, `snapOwnFreshAt pc`, `walSnapOwnAtP Mr pc` (`walSnapOwnAt ⊣⊢ ∃ pc, walSnapOwnAtP Mr pc …`);
+  `SaveSnapshot.specOwnedAt := ∀ pc, specS P Mr (walSnapOwnAtP Mr pc)` (and `specPreNEOwnedAt`), from the
+  existing `Sv`-generic proofs with `WalSnapArgOk Mr (walSnapOwnAtP Mr pc)`; pinned variants (`…At`) of the
+  callees' owned specs, whose proofs are the owned ones with `pc` carried through; the existing owned proofs
+  become corollaries (`WalSnapArgOk` is closed under `∃`). Only `pc` is pinned: the Go code reuses only `&cs`.
+  Text of the existing specs unchanged.
+  **Framework question.** `PbOwnedOk`'s decoded-object law (`decC l c ⊢ |={E}=> ownC l c`) excludes a
+  `pc`-indexed `PbOwned` instance, because a decoded snapshot's conf state pointer is arbitrary. So
+  `proto.MarshalPbOwned.spec` (which takes `PbOwnedOk`) cannot marshal a pinned snapshot. Its proof uses 5 of
+  the 12 conjuncts (`ufValid`, `PbModelSize(false)`, `PbModelAppend`, `PbModelIsInit`, `PbModelIsNil`), never
+  `decC`. Proposed (F): an additive `PbOwnedMarshalOk I O` (those 5), `PbOwnedOk -> PbOwnedMarshalOk`, and
+  `proto.MarshalPbOwnedM.spec` over it, from which `MarshalPbOwned.spec` (text unchanged) is derived. The
+  alternative (W) is a walpb-local copy of the marshal proof (~135 lines).
+- **Decision.** Route (a), coordinator zeldovich-proving-3, 2026-12-12. Framework question: **(F)**, coordinator
+  zeldovich-proving-3, 2026-12-12. It is additive and framework-generic: a weaker requirement for the marshal spec,
+  `MarshalPbOwned.spec`'s text kept and derived from it, no change to the trust base.
+
 ## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshot.lean` (`SaveSnapshot.spec`),
