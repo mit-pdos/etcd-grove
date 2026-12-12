@@ -41160,3 +41160,57 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   old one was not. `RestartHyps` and `bootContractRC` are restart/ text: no `ImgR.Hyps` field, no axiom row, theorem
   A's statement unchanged.
 - **Decision:** approved by the coordinator (2026-12-12); the realizer's pointer goes to raftcrash's next lead.
+
+### 2026-12-12 — amends `ae1048086e` (`srvMemCover` after the boot log): `ccMembRes`'s directory coupling and `srvPeersCover` too, the directory's static facts unguarded (k0 < bootLen; change 1 of the restart core) (branch `restartwalk/2026-12-11`; pending E, #92)
+
+- **Spec:** `ccMembRes` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean:475`), `srvPeersCover`
+  (`InvApRes.lean:70`), both in `srvApRes` (`:506`) beside `srvMemOk`; hence `srvBuiltRC`/`srvBuiltRCL`, `specRCore`'s
+  post, and through `srvBuiltRC` the text of `ImgR.Hyps`' `newServer` post and `start` pre. Amends the approved entry
+  `ae1048086e` (E #92 7652500032), which guards `srvMemCover` alone: with only that edit `srvApRes` is still false of Go
+  inside the batch.
+- **Defect:** at a restart from an image inside the bootstrap batch (`k0 = ci < bootLen`; in-memory members
+  `memBoot (boot.take ci)`, I-R of `c365634be0`):
+  1. `ccMembRes … mem` (`mem` the members of `restModelAt c0 boot k0 (pre ++ A)`) states `membersDirOk mem ps γn.dir`
+     (`MembersDir.lean:34`: `ps` exactly `mem`'s ids), `∀ f, γn.dir f ≠ [] ↔ f ∈ ps` and `∀ f ∈ cfg, γn.dir f ≠ []`;
+     with the deployment's directory (every boot peer's URLs) these force every voter to be a member: false.
+     (`ccMembRes_cfg_mem`, k0's, derives exactly that.)
+  2. `srvPeersCover γs lid A prs := ∀ f ∈ cfg, f ≠ lid → f ∈ prs` (every other voter a transport peer): false, Go adds
+     only the recovered members.
+- **Evidence (Go, fork pin `8b012706e4ed`; raft `565c2bd`):** `NewServer` adds the transport's peers from
+  `b.cluster.cl.Members()` (`server.go:449-453`), the recovered prefix; the others come as the replayed boot entries
+  reach `applyConfChange` → `AddPeer` (`server.go:2112`). A send to a peer not yet added is dropped with a `Debug` log
+  (`rafthttp/transport.go:199-206`): no panic, an over-claim of the spec, not a Go bug.
+- **The snapshot paths (checked read-only, as asked):** `ApplyRDefs.lean:547` (`srvApRes_ccRep`, a replay at the same
+  log) keeps the resource as it is: no reading of the guarded parts. `SnapRO.lean` mentions `ccMembRes` only in
+  docstrings. `ApplyAllSnap.lean` does read the coupling **at the pre-snapshot log `A`**: `hpeqR`'s `none` case
+  (`:224-235`) uses `γN.dir k ≠ [] → k ∈ ps'` and `cfg ⊆ dir`, and `hcov` (`:427`) uses `cfg ⊆ dir`. A snapshot can be
+  applied with `A` inside the batch: raft's `restore` takes a snapshot only above its commit (`raft.go:1877`), which at
+  a restart is the WAL's `σ.commit ≥ bootLen` (`cd060c2ad5`), and while it is pending no committed entries are handed
+  out (`log.go:254`), so a `MsgSnap` arriving before the first `Ready` after an interior restart gives a `Ready` with the
+  snapshot alone; etcd's `applySnapshot` requires only `index > appliedi` (`server.go:1051`, its check at `+26`), then
+  removes all peers and re-adds the new members' (`server.go:1196`, `+151..+155`). So the post-snapshot log `A'` is past
+  the boot log (index `> σ.commit ≥ bootLen`), and the pre-snapshot `A` may not be. **Snapshot index ≥ bootLen: no Lean
+  lemma exists**; the Go reason is index `>` raft's commit `≥ σ.commit ≥ bootLen`. In the proof, `ApplyAllSnap`'s
+  snapshot certificate (`Hcert`, `epCsVoters_of_snap`) and the raft log invariant are where it would come from; to be
+  written with the edit (name proposed: `snapIdx_bootLen`).
+- **Change (old → new),** with `G := γs.raft.boot.length ≤ max k0 (γs.pre ++ A).length` (the guard of `ae1048086e`):
+  - `srvPeersCover γs lid A prs` → `srvPeersCover γs lid k0 A prs := G → ∀ f, f ∈ cfg → f ≠ lid → f ∈ prs`.
+  - `ccMembRes γs cl t lid rs mem` → `ccMembRes γs cl t lid rs k0 A mem`: `membersDirOk mem ps γn.dir` stays; the
+    directory's static facts stay unguarded and gain the boot members' URLs: `netDirOk γn.dir ∧ (∀ f, f ∈ cfg →
+    γn.dir f ≠ []) ∧ (∀ f, f ∈ ps → γn.dir f ≠ []) ∧ (∀ f, γn.dir f ≠ [] → ((memBoot γs.raft.boot) !! f).map
+    apply.MemberM.peerURLs = some (γn.dir f))`; only the coupling is guarded: `G → ∀ f, γn.dir f ≠ [] → f ∈ ps`.
+  - `ApplyAllSnap`: below the guard at `A`, the post-snapshot rows at `A'` (past the boot log) are built from the
+    static facts, `snapIdx_bootLen` and `Hpeer` (the image's members the boot members, at their URLs), not from the
+    coupling at `A`; above it, as now.
+  - Invariant **I-R** (as `ae1048086e`): the members, the directory's ids and the transport's peers cover the voters
+    once the applied log holds the boot log; the directory is the boot members' at all times.
+- **Obligations:** `applyConfChange` (`EtcdServer__applyConfChange.lean`) re-establishes the coupling when the replay
+  crosses `bootLen` (members and peers added from boot entry `j`); the cores (`NewServerFreshCore`, `NewServerRestartCore`,
+  `NewServer`, `NewServerR`, `NewServerLent`) prove the new static conjunct from `Hdir`/`peerURLsDir`.
+- **Sizing** (`etc/importers.py --uses NAME InvApRes.lean --count`): `ccMembRes` 12 modules/22743 lines, `srvPeersCover`
+  3/2334 (with `ae1048086e`'s `srvMemCover` 5/4132, `srvMemOk` 8/11986). k0's files, frozen for Frans: the edit is
+  restartwalk's.
+- **Reach / polarity:** all in `srvBuiltRC`, in `etcdBootCOff_img`'s closure: the text of `newServer`'s post (claims
+  less inside the batch, now true of Go; claims the directory's boot URLs, which every core already has) and `start`'s
+  pre (asks less inside the batch). Equal outside the batch except the added static conjunct. No axiom row.
+- **Decision:** pending E (#92, posted by the coordinator 2026-12-12). Edits held until E's OK.
