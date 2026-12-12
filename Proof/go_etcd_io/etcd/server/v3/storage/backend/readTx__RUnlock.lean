@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 theorem backend.readTx.RUnlock.wp_proof : backend.readTx.RUnlock.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b rt rtx rv
+  intro γ P W Pk Pr b rt rtx rv
   wp_start as ⟨#Hb, #Hrt, Hh⟩
   unfold rtHeld
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HP, %Hrtx, Hcr⟩
@@ -41,7 +41,7 @@ theorem backend.readTx.RUnlock.wp_proof : backend.readTx.RUnlock.spec (GF := GF)
 
 
 theorem backend.readTx.RUnlock.wp_proofBare : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG) := by
-  intro γ P W Pk b rt
+  intro γ P W Pk Pr b rt
   wp_start as ⟨#Hb, #Hrt, Hh⟩
   unfold rtBare
   icases Hh with ⟨%rt', #Hrt', Hrl, HP, Hcr, Hbm⟩

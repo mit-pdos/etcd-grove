@@ -549,7 +549,7 @@ theorem runner.apply.wp_proof
     icases Hoff with ⟨%εo, Heh, #Hee, #Htp⟩
     wp_apply (wp_Grant v.lp (mvccLeases v.ι.kv) o.id (W64 3600) (leasesAfter ks ops v.ops)
       (pendItems (σOf ks ops v.ops).log []) iprop(True) f (backend.wbTok v.bk.γB)
-      (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) r
+      (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) (fun _ _ _ => iprop(True)) r
       (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
       iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
       (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo (0 : Rat))
@@ -572,11 +572,15 @@ theorem runner.apply.wp_proof
       isplitr
       · ileft; iexact Hee
       -- (#90 S8c, pg53 (B)) the TTL wand, from the trivial TTL pin (`lessorEpochOff`'s)
-      iintro !> - %mt' -
-      iapply lease.ttlRec_of_pin (mvccLeases v.ι.kv) (fun _ _ _ => iprop(True))
-      iframe Htp
-      try simp only
-      imodintro; itrivial
+      isplitl [Htp]
+      · iintro !> - %mt' -
+        iapply lease.ttlRec_of_pin (mvccLeases v.ι.kv) (fun _ _ _ => iprop(True))
+        iframe Htp
+        try simp only
+        imodintro; itrivial
+      -- (D11 (b) slice 4) the put right, `True` here
+      iintro - %_ -
+      itrivial
     ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh]
     · iunfold lessorEpochOff; iexists εo; iframe Heh Hee Htp
     icases Hres with (⟨%Hbad, -⟩ | ⟨%Hok, Hlo, Hrvk, Hpost, -, -, Hmt⟩)
@@ -1185,7 +1189,7 @@ theorem runner.apply.wp_proof
       as ⟨Hr1, Hback, -⟩
     · iframe #; iframe
       isplitr; · itrivial
-      rw [etcdStorage_reqD]; iapply backend.commitReqD_true
+      iapply storageReqD_true
     (try wp_auto)
     ihave Hrdrs := hR1.2 $$ [$Hrdrs $Hr1]
     ihave Hkv : mF go!"kv" mp ↦{DFrac.own qw} v.kv $$ [Hkv]

@@ -243,16 +243,17 @@ theorem real_BER (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk : IProp GF) (hP : schema.authHas d.P)
-    (X : IProp GF) (hs : List auth.AuthState) :
+    (X : IProp GF) (hs : List auth.AuthState)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk d.be ∗ realInv γ d s0 q0 ⊢
+      isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ⊢
       schema.authBE (schema.beIface d.be) (iprop(auth.authWTok γ.γc ∗ X))
         (fun _ : Unit => auth.authOwn (.on γ.γa) hs) (schema.heldR d.γB d.P d.be (yR γ d hs X)) := by
   iintro ⟨#Hp1, #Hp2, #Hb, #Hinv⟩
   iapply schema.authBE_real hRT hRL hRU hUR hFE hID hName hSafe d.γB d.P W Pk d.be
     (iprop(auth.authWTok γ.γc ∗ X)) (fun _ : Unit => auth.authOwn (.on γ.γa) hs) (rcptR γ s0 X hs)
-    (yR γ d hs X) hP
+    (yR γ d hs X) hP (Pr := Pr)
   iframe Hp1 Hp2 Hb
   isplitr
   · iintro !> %o ⟨HR, HL, Hlc⟩
@@ -331,10 +332,11 @@ theorem real_reads3 (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hGR : schema.authBackend.GetRole.spec (GF := GF) (hG := hG))
     (hGA : schema.authBackend.GetAllUsers.spec (GF := GF) (hG := hG))
     (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk : IProp GF) (hP : schema.authHas d.P)
-    (X : IProp GF) (abl lg : Loc) :
+    (X : IProp GF) (abl lg : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk d.be ∗ realInv γ d s0 q0 ∗ ablOn abl d.be lg ⊢
+      isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ∗ ablOn abl d.be lg ⊢
       □ (∀ (hs : List auth.AuthState) (name : GoString),
         {{ (auth.authWTok γ.γc ∗ X) ∗ auth.authOwn (.on γ.γa) hs }}
           (App (Val #(methods (ablIface abl).ty go!"GetUser" (ablIface abl).v)) (Val #name))
@@ -355,7 +357,7 @@ theorem real_reads3 (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
   icases Habl with ⟨#Hbf, #Hlf⟩
   isplitr
   · iintro !> %hs %name !> %Φ ⟨HR, HL⟩ HΦ
-    ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs $$ [$Hp1 $Hp2 $Hb $Hinv]
+    ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv]
     ihave #Hobs := heldR_phiL γ d hs X
     wp_apply (hGU abl (schema.beIface d.be) lg (iprop(auth.authWTok γ.γc ∗ X)) (schema.heldR d.γB d.P d.be (yR γ d hs X))
       (fun _ : Unit => auth.authOwn (.on γ.γa) hs) () (phiL hs) (dUL hs) name
@@ -370,7 +372,7 @@ theorem real_reads3 (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     iapply schema.userOutD_are st D.users u name (dUL hs D) (dUL_at hl hv) $$ Hu
   isplitr
   · iintro !> %hs %name !> %Φ ⟨HR, HL⟩ HΦ
-    ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs $$ [$Hp1 $Hp2 $Hb $Hinv]
+    ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv]
     ihave #Hobs := heldR_phiL γ d hs X
     wp_apply (hGR abl (schema.beIface d.be) lg (iprop(auth.authWTok γ.γc ∗ X)) (schema.heldR d.γB d.P d.be (yR γ d hs X))
       (fun _ : Unit => auth.authOwn (.on γ.γa) hs) () (phiL hs) (dRL hs) name
@@ -384,7 +386,7 @@ theorem real_reads3 (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     · ipureintro; simp only [auth.histLast]; exact hl
     iapply schema.roleOutD_are st D.roles r name (dRL hs D) (dRL_at hl hv) $$ Hr
   · iintro !> %hs !> %Φ ⟨HR, HL⟩ HΦ
-    ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs $$ [$Hp1 $Hp2 $Hb $Hinv]
+    ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv]
     ihave #Hobs := heldR_phiL γ d hs X
     wp_apply (hGA abl (schema.beIface d.be) lg (iprop(auth.authWTok γ.γc ∗ X)) (schema.heldR d.γB d.P d.be (yR γ d hs X))
       (fun _ : Unit => auth.authOwn (.on γ.γa) hs) () (phiL hs) (dUL hs)

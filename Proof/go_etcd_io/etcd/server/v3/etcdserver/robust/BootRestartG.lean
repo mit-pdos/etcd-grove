@@ -342,7 +342,8 @@ theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d 
   iunfold bootBackendNewM at Hn
   icases Hn with ⟨Hn, Hck⟩
   iunfold backend.newPostKM at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  icases Hn with ⟨#HBS, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
   iunfold bootLeft at HK
   icases HK with ⟨Hwb, HO⟩
   icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
@@ -371,7 +372,7 @@ theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d 
   iunfold bootBackendNewM
   iframe Hck
   iunfold backend.newPostKM
-  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl HOk
+  iframe HBS HSC HV HH HRB HRd HDl HFk HSr HCl HOk
   iunfold bootLeft
   iframe Hwb HO
 
@@ -536,7 +537,8 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
           cs.Learners' ↦* (keys.filter (membership.learnerOfBk (backend.rbData d.P D))) }} := by
   iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn, #HnNC⟩ HΦ
   iunfold bootNewPostIn at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  icases Hn with ⟨#HBS, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
   icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
     with ⟨HRm, HRo⟩
   iapply wp_fupd
@@ -546,7 +548,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
   icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
-  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (fun _ => iprop(True)) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
   · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg
@@ -568,7 +570,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   · iExactEq Hcs
     rfl
   iunfold bootNewPoolM
-  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
+  iframe HBS HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
   iunfold bootLeft
   iframe Hwb HO
 
@@ -1144,11 +1146,12 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iunfold bootBackendNewM at Hnew
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
@@ -1192,11 +1195,12 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold bootNewPostIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
@@ -1796,11 +1800,12 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     iunfold bootBackendNewM at Hnew
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i1)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
@@ -1841,11 +1846,12 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold bootNewPostIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i1)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne

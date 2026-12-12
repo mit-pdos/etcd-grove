@@ -279,7 +279,7 @@ theorem EtcdServer.snapshot.wp_proof
     obtain ⟨kty, kvv, Hkveq, -, -, -, -, -, -, -, -, hCommitC, -⟩ := Hsh
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) iprop(True)
         (fun _ => iprop(True)) $$ []
-    · rw [mvcc.api.etcdStorage_reqD]; iapply backend.commitReqD_true
+    · iapply mvcc.api.storageReqD_true
     ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
     · rw [← Hkveq]; imodintro; iexact Hiskv
     icases Hkv' with #Hkv'

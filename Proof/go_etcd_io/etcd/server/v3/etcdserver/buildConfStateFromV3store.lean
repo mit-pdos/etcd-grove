@@ -70,14 +70,14 @@ theorem buildConfStateFromV3store.wp_proof
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hMR : schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG)) :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) := by
-  intro lg d W Pk bk hdec hm hmr
+  intro lg d W Pk Pr bk hdec hm hmr
   wp_start as ⟨%hlg, #HB, Hpl, Htk, #Hnc, Hrb⟩
   ihave #Psch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   (try wp_auto)
   wp_apply hNMB as %mbl ⟨#Hmblg, #Hmblb⟩
   (try wp_auto)
-  wp_apply (hMR mbl lg d W Pk bk hdec hm hmr) $$ [Hpl Htk Hrb] as %mp %rp ⟨Hpl, Htk, Hrb, Hmr, -⟩
+  wp_apply (hMR mbl lg d W Pk Pr bk hdec hm hmr) $$ [Hpl Htk Hrb] as %mp %rp ⟨Hpl, Htk, Hrb, Hmr, -⟩
   · iframe #; iframe; ipureintro; exact hlg
   ihave Hmr := membership.membersReadT_read mp bk $$ Hmr
   imod membersRead_persist mp bk $$ Hmr with ⟨%ml, Hmp, %hdom, #Hmembers⟩

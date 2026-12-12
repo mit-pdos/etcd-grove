@@ -33,13 +33,13 @@ variable [sem : go.Semantics]
 
 /-- See the file header. -/
 abbrev snapshotmeta.ReadMembers.spec : Prop :=
-  ∀ (lg : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b rt rtx : Loc)
+  ∀ (lg : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (b rt rtx : Loc)
     (rv : backend.RView) (p : Qp) (bkt : GoInterface) (bk : GMap GoString backend.BktData),
   P.has mvcc.membersBI → rv.2.Wf →
   backend.rvBkt P rv go!"members" = (bk.lookup go!"members").getD ∅ →
   membership.membersDecode bk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta ∗
-      backend.isBackend γ P W Pk b ∗ backend.bF go!"readTx" b ↦□ rt ∗ backend.rtHeldF γ P b rtx rv p ∗
+      backend.isBackend γ P W Pk b Pr ∗ backend.bF go!"readTx" b ↦□ rt ∗ backend.rtHeldF γ P b rtx rv p ∗
       backend.isBucket bkt mvcc.membersBI }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.ReadMembers)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty)

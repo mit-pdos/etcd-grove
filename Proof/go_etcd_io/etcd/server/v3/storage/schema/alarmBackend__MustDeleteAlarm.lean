@@ -40,8 +40,8 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.alarmBackend.MustDeleteAlarm.spec (GF := GF) (hG := hG) := by
-  intro abl d P f Pre Q Post bk W m c hbk hhas huf
-  wp_start as ⟨#Hbe, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, #Hro⟩
+  intro abl d P f Pre Q Post bk W m c Pr hbk hhas huf
+  wp_start as ⟨#Hbe, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, #Hro, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -50,7 +50,7 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
   ihave #Hbk : backend.isBucket bka mvcc.alarmBI $$ []
   · unfold mvcc.alarmBI
     iapply mvcc.bucketIs_isBucket hID hName hSafe $$ [$Hpkg $HAb]
-  icases backend.isBackend_b d.γB d.P W P d.be $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -,
+  icases backend.isBackend_b d.γB d.P W P d.be Pr $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -,
     -, -, -, %HPw⟩
   -- the bucket's parameters
   have hRB : d.P.RB mvcc.alarmBI.name = true := schema.kb_RB d _ (by decide)
@@ -59,7 +59,7 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
   have hname : mvcc.alarmBI.name = go!"alarm" := rfl
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
@@ -70,8 +70,8 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact Hf
@@ -102,7 +102,7 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
     iframe Hl Hrb
     iintro !> %key %Φ' !> ⟨#Hk, Hl, Hrb⟩ HΦ'
     ihave Hdlp := backend.dlPut_other (GF := GF) d.γB d.P mvcc.alarmBI.name hSB
-    have hDel' := hDel d.γB d.P W P d.be t st bka mvcc.alarmBI key (EtcdPb.alarmMemEnc c) DFrac.discard
+    have hDel' := hDel d.γB d.P W P Pr d.be t st bka mvcc.alarmBI key (EtcdPb.alarmMemEnc c) DFrac.discard
       true hhas (by omega) (schema.kb_hk d _ _ (by decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
       (fun h => absurd h (by rw [hSB]; decide)) false false (_hkc := by decide)
@@ -141,10 +141,16 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
       show sint.Z (st.pend + W64 1) = _; word
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d.γB d.P _ hvs
+  -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
+  have hmod := backend.rbAgree_modify (P := d.P) (S := (· = go!"alarm")) (D := st.S) (bk := bk)
+    (n := mvcc.alarmBI.name) (fun b => b.delete (EtcdPb.alarmMemEnc c)) Hag hRB rfl
+  imod (backend.rbUpdS_spend (P := d.P) (S := (· = go!"alarm")) (D0 := st.S) (D1 := st1.S)
+    (bk' := (apply.bkDel bk go!"alarm" (EtcdPb.alarmMemEnc c))) Hag hmod.1 hmod.2)
+    $$ [$HU $HPr] with HPr
   iunfold apply.bkWT at Hwt
-  wp_apply (backend.batchTxBuffered.Unlock.spec_free hUL d.γB d.P W P d.be t st1 Post (· = mvcc.alarmBI.name) _
-      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost] as ⟨HPost, Hrb⟩
-  · ileft; iframe HW HP HPost Hth; ipureintro; exact Hnw
+  wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL d.γB d.P W P Pr d.be t st1 Post (· = mvcc.alarmBI.name) _
+      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost HPr] as ⟨HPost, Hrb⟩
+  · ileft; iframe HW HP HPost Hth HPr; ipureintro; exact Hnw
   (try wp_auto)
   iapply HΦ
   iframe HPost

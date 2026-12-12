@@ -216,9 +216,11 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
       wp_apply (wp_mapDelete_underlying (K := w64) (V := Loc) (t := v3alarm.alarmSet.ty) tv im id)
         $$ [$Htv] as Htv
       (try wp_auto)
-      wp_apply (hDel abl d Pk f Pre Q Post bk W m0 (alarmMemOf (id, at')) hbk hhas rfl)
+      wp_apply (hDel abl d Pk f Pre Q Post bk W m0 (alarmMemOf (id, at')) (fun _ => iprop(True)) hbk hhas rfl)
         $$ [$Hspkg $Hb0 $Hhk $Hcs $Hwt $Hrt $HB $Hrb $Hat0] as ⟨HPost, Hrt, Hrb⟩
-      · ipureintro; exact Hf
+      · isplit
+        · ipureintro; exact Hf
+        iapply backend.rbUpdS_true
       ihave Hrb := backend.rbOwnIn_part d.γB _ _ $$ Hrb
       (try wp_auto)
       ihave Hs : alarmSetsAt (GF := GF) (DFrac.own 1) (Std.delete gm at') S $$ [Hs]

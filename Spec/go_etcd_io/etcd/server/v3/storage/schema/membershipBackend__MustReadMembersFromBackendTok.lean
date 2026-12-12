@@ -31,13 +31,13 @@ variable [mem_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumpti
 /-- **`mb.MustReadMembersFromBackend()` on the caller's reader slot**: as `MustReadMembersFromBackend.spec`
 (see its docstring), the read on the slot `rdTok` with the open share `bOpen d.γB qo`, both given back. -/
 abbrev schema.membershipBackend.MustReadMembersFromBackend.specTok : Prop :=
-  ∀ (mb lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (bk : GMap GoString backend.BktData) (qo : Qp),
+  ∀ (mb lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (bk : GMap GoString backend.BktData) (qo : Qp),
   membership.membersDecode bk → d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       schema.mbF go!"be" mb ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
-      schema.mbF go!"lg" mb ↦□ lg ∗ ⌜lg ≠ null⌝ ∗ backend.isBackend d.γB d.P W Pk d.be ∗
+      schema.mbF go!"lg" mb ↦□ lg ∗ ⌜lg ≠ null⌝ ∗ backend.isBackend d.γB d.P W Pk d.be Pr ∗
       backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       backend.rbOwnIn d.γB membership.memberBkts bk }}
     (App (Val (mb @!! go.GoType.PointerType

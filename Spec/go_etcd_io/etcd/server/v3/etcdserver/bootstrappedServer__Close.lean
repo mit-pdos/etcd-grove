@@ -34,12 +34,12 @@ deferred close on its error paths after `bootstrap` (`server.go:306-310`). (R-D1
 then `bootOk`'s trusted `#Hclose`, a persistent `{{ True }} b.Close() {{ True }}`, false.) -/
 abbrev bootstrappedServer.Close.spec : Prop :=
   ∀ (b : Loc) (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc),
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       b ↦□ bs ∗ bs.storage' ↦□ sto ∗ sto.backend' ↦□ bk ∗
       ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-      backend.isBackend γ P W Pk be ∗ backend.isStopChans γ P W Pk be ∗ backend.bOpen γ 1 }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.isStopChans γ P W Pk be Pr ∗ backend.bOpen γ 1 }}
     (App (Val (b @!! go.GoType.PointerType bootstrappedServer.ty @!! go!"Close")) (Val #()))
   {{ RET #(); True }}
 

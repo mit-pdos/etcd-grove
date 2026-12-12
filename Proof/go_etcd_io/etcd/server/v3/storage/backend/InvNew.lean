@@ -61,7 +61,7 @@ instance hooksOk_persistent (P : BParams) (W Pk : BNames → IProp GF) (h : GoIn
 plan's R5a). -/
 def newPost (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :
     IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ bOpen γ 1 ∗
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ bOpen γ 1 ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗ ownToks γ.wb wbInit ∗
     rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
     -- (the backend-compaction stage, Draft round 2) the creator's part of the deletable keys
@@ -168,10 +168,13 @@ instance hooksAt_persistent (b : Loc) (h : GoInterface) : Persistent (hooksAt (G
   unfold hooksAt; infer_instance
 
 /-- (G1 (β)) **`newPostK` at the backend's mode tag `t`**: its stop channels at `t` (`isStopChansM`). The
-plain constructor's `newPostK` is the tag `none`'s (`newPostK_eq`); the crash-mode one's is `some i0`. -/
+plain constructor's `newPostK` is the tag `none`'s (`newPostK_eq`); the crash-mode one's is `some i0`. 
+(D11 (b) layer 2, ledger 2026-12-11, the constructor-chain amendment) The backend at its hooks' held resources, `Pk` and
+`True` (`isBackendS`, from `isBackendS_of_hooks`): the developer's invariant that the pre-commit hook hands the lock's
+resource back whole, so that a commit request served by the hooks (`commitReq … Pk iprop(True)`) names this backend. -/
 def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
     (t : Option Fs.Ino) : IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗

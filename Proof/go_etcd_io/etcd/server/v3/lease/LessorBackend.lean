@@ -72,7 +72,8 @@ put per lock, which is all the lessor does, `persistTo`'s one `MustUnsafePutLeas
 number of puts at no cost, which the real backend does not meet, its `UnsafePut` counting a pending
 operation each, `pend + 1 < 2 ^ 58`.) -/
 def leaseBatchTx (tx : GoInterfaceOk) (P : IProp GF) (f : val) (T R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ Lk : Bool → IProp GF → IProp GF,
     □ (∀ (g : GoFunc) (Pre Q Post : IProp GF), ⌜f = #g⌝ →
       {{ srvApi.csContractA P g Pre Q Post ∗ T ∗ R }}
@@ -81,7 +82,7 @@ def leaseBatchTx (tx : GoInterfaceOk) (P : IProp GF) (f : val) (T R : IProp GF)
     □ (∀ (R : IProp GF) (bk : GoInterface) (key val : GoSlice) (kb vb : GoString)
         (r : GMap GoString backend.BktData),
       {{ ⌜kb.length = 8⌝ ∗ Lk false R ∗ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗
-          key ↦*□ kb ∗ val ↦*□ vb ∗ Rb r }}
+          key ↦*□ kb ∗ val ↦*□ vb ∗ Rb r ∗ RbP r kb vb }}
         (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #bk)) (Val #key))
           (Val #val))
       {{ RET #(); Lk true R ∗ Rb (mvcc.rbSet r mvcc.leaseName kb vb) }}) ∗
@@ -89,20 +90,25 @@ def leaseBatchTx (tx : GoInterfaceOk) (P : IProp GF) (f : val) (T R : IProp GF)
       {{ Lk b R }} (App (Val #(methods tx.ty go!"Unlock" tx.v)) (Val #())) {{ RET #(); R }}))
 
 instance leaseBatchTx_persistent (tx : GoInterfaceOk) (P : IProp GF) (f : val) (T R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) : Persistent (leaseBatchTx tx P f T R Rb) := by
+    (Rb : GMap GoString backend.BktData → IProp GF)
+    (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF) :
+    Persistent (leaseBatchTx tx P f T R Rb RbP) := by
   unfold leaseBatchTx; infer_instance
 
 /-- **The backend `b`** as the lessor uses it (persistent): the `Lease` bucket variable of
 `schema` holds a fixed value, and `BatchTx()` returns a `leaseBatchTx`. -/
 def leaseBackend (b : GoInterface) (P : IProp GF) (f : val) (T R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop((∃ bk : GoInterface, globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk) ∗
     ∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"BatchTx" bi.v)) (Val #()))
-      {{ (tx : GoInterfaceOk), RET #(GoInterface.ok tx); leaseBatchTx tx P f T R Rb }}))
+      {{ (tx : GoInterfaceOk), RET #(GoInterface.ok tx); leaseBatchTx tx P f T R Rb RbP }}))
 
 instance leaseBackend_persistent (b : GoInterface) (P : IProp GF) (f : val) (T R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) : Persistent (leaseBackend b P f T R Rb) := by
+    (Rb : GMap GoString backend.BktData → IProp GF)
+    (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF) :
+    Persistent (leaseBackend b P f T R Rb RbP) := by
   unfold leaseBackend; infer_instance
 
 /-- **The lessor's backend** (persistent): a `leaseBackend` `b`, and the lent part `Ln` lends a
@@ -114,14 +120,55 @@ the writes read `le.b` under the lessor's lock, holding it. (The lease-grant sta
 mvcc merge, 2026-11-06: this branch's coordinator had fixed the same give-back by a lens in the lent
 open share `R`; `lean`'s `Ln` kept, the server on `lean` being written against it.) -/
 def lessorBackend (lp : Loc) (P : IProp GF) (f : val) (T Ln R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ b : GoInterface, leaseBackend b P f T R Rb ∗
+    (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
+  iprop(∃ b : GoInterface, leaseBackend b P f T R Rb RbP ∗
     □ (Ln -∗ ∃ dq : DFrac, lF go!"b" lp ↦{dq} b ∗ (lF go!"b" lp ↦{dq} b -∗ Ln)))
 
 instance lessorBackend_persistent (lp : Loc) (P : IProp GF) (f : val) (T Ln R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) :
-    Persistent (lessorBackend lp P f T Ln R Rb) := by
+    (Rb : GMap GoString backend.BktData → IProp GF)
+    (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF) :
+    Persistent (lessorBackend lp P f T Ln R Rb RbP) := by
   unfold lessorBackend; infer_instance
+
+/-- **A weaker put right** (D11 (b) slice 4, 2026-12-12): a lessor backend whose put takes `RbP` is
+one whose put takes any `RbP'` that gives `RbP`; at `RbP' := True`, a backend whose put right the
+caller always has. -/
+theorem lessorBackend_RbP_mono (lp : Loc) (P : IProp GF) (f : val) (T Ln R : IProp GF)
+    (Rb : GMap GoString backend.BktData → IProp GF)
+    (RbP RbP' : GMap GoString backend.BktData → GoString → GoString → IProp GF) :
+    lessorBackend lp P f T Ln R Rb RbP ∗ □ (∀ r kb vb, RbP' r kb vb -∗ RbP r kb vb) ⊢
+      lessorBackend lp P f T Ln R Rb RbP' := by
+  iintro ⟨Hb, #Hw⟩
+  iunfold lessorBackend at Hb
+  icases Hb with ⟨%b, #Hlb, #Hln⟩
+  iunfold lessorBackend
+  iexists b
+  isplitl []
+  · iunfold leaseBackend at Hlb
+    icases Hlb with ⟨#Hbk, %bi, %Hbi, #HBT⟩
+    iunfold leaseBackend
+    iframe Hbk
+    iexists bi
+    isplitr
+    · ipureintro; exact Hbi
+    iintro !> %Φ !> - HΦ
+    iapply HBT $$ [] 
+    · itrivial
+    iintro !> %tx #Htx
+    iapply HΦ
+    iunfold leaseBatchTx at Htx
+    icases Htx with ⟨%Lk, #HL, #HP, #HU⟩
+    iunfold leaseBatchTx
+    iexists Lk
+    iframe HL HU
+    iintro !> %R' %bk %key %val %kb %vb %r %Φ' !> ⟨%Hkl, HLk, #Hbk', #Hk, #Hv, HRb, HRbP⟩ HΦ'
+    iapply HP $$ [HLk HRb HRbP] HΦ'
+    iframe HLk Hbk' Hk Hv HRb
+    isplitr
+    · ipureintro; exact Hkl
+    iapply Hw $$ HRbP
+  · iexact Hln
 
 /-- **The lessor `lp` is on the backend at `be`** (D22 receiver epochs, S7c, 2026-10-23; not
 persistent): its user's half of `le.b` (the other half is the lessor's lock's, `lessorExtra`), the

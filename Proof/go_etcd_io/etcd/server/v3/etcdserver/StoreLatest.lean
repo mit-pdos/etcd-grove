@@ -185,13 +185,13 @@ def authRdM (M : auth.AuthMode) (RD : IProp GF) : IProp GF :=
 P6.2, 2026-11-03): what the store's construction gives from the admin steps' specs
 (`isAuthStepsX_of_authInvTB`, for all `bel Pk f T`), so that an install can rebuild
 `authApplyResB`'s hook facts at the new backend. -/
-def authStepsAny (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) : IProp GF :=
+def authStepsAny (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) (G : Prop := True) : IProp GF :=
   iprop(□ ∀ (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
     apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))
-      (adminW stl bel (.on γa) Pk f T Wb) Wb RD)
+      (adminW stl bel (.on γa) Pk f T Wb) Wb RD G)
 
-instance authStepsAny_persistent (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) :
-    Persistent (authStepsAny (GF := GF) stl γa RD) := by
+instance authStepsAny_persistent (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) (G : Prop) :
+    Persistent (authStepsAny (GF := GF) stl γa RD G) := by
   unfold authStepsAny; infer_instance
 
 /-- **What the apply thread's auth row keeps for a snapshot's install** (persistent; the auth-on
@@ -202,12 +202,12 @@ close), the write contract at `d`'s frozen hook (`authWAtHook`), and the admin s
 (`auth.authCurInv`), for the stop's closing of a store that never enabled auth
 (`auth.authRd_abandon_off`). -/
 def authInstallPre (stl : Loc) (γa : auth.AuthNames) (T : auth.AuthBkNames) (d : mvcc.KBReal)
-    (RD : IProp GF) : IProp GF :=
+    (RD : IProp GF) (G : Prop := True) : IProp GF :=
   iprop(auth.authBkLife γa T (backend.bOpen d.γB authOpenQ) ∗ authWAtHook γa d T ∗
-    authStepsAny stl γa RD ∗ authBkLend γa T d ∗ auth.authCurInv γa)
+    authStepsAny stl γa RD G ∗ authBkLend γa T d ∗ auth.authCurInv γa)
 
 instance authInstallPre_persistent (stl : Loc) (γa : auth.AuthNames) (T : auth.AuthBkNames)
-    (d : mvcc.KBReal) (RD : IProp GF) : Persistent (authInstallPre (GF := GF) stl γa T d RD) := by
+    (d : mvcc.KBReal) (RD : IProp GF) (G : Prop) : Persistent (authInstallPre (GF := GF) stl γa T d RD G) := by
   unfold authInstallPre; infer_instance
 
 /-- **The apply thread's auth resource with the admin steps' facts at the hook `Pk f`** (E3l;
@@ -218,7 +218,7 @@ the apply environment's batch lock invariant and `E.f`, `srvAuthApplyResB`); and
 snapshot plan's P6.2, 2026-11-03) what an install needs (`authInstallPre` at `d`) with the apply
 thread's reader ticket `RD`, what the store's `Recover` reads the new backend with (N4). -/
 def authApplyResB (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvcc.KBReal)
-    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) : IProp GF :=
+    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) (G : Prop := True) : IProp GF :=
   match M with
   | .on γa => iprop(∃ (hs : List auth.AuthState) (P : IProp GF) (f0 : GoFunc) (T : auth.AuthBkNames)
       (be : GoInterface), auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
@@ -227,23 +227,23 @@ def authApplyResB (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvc
       auth.tpAdmin stl (.on γa) ∗
       ⌜hs.getLast? = some st⌝ ∗ authWBackendAt d.be (.on γa) Pk f (auth.authWTok T) (backend.wbTok d.γB) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))
-        (adminW stl d.be (.on γa) Pk f (auth.authWTok T) (backend.wbTok d.γB)) (backend.wbTok d.γB) RD ∗
-      authInstallPre stl γa T d RD ∗ RD)
+        (adminW stl d.be (.on γa) Pk f (auth.authWTok T) (backend.wbTok d.γB)) (backend.wbTok d.γB) RD G ∗
+      authInstallPre stl γa T d RD G ∗ RD)
   | _ => iprop(True)
 
 /-- **The admin steps' facts at whichever post-lock hook the server will freeze** (E3n; persistent):
 for the real backend `d` with its frozen hook `f'` (not `nil`) at the batch lock `Pk'`, the write
 contract at every schema auth backend on `d`'s backend and the store's admin steps there, at the
 write token `T`. -/
-def authStepsAtHook (stl : Loc) (d : mvcc.KBReal) (γa : auth.AuthNames) (T RD : IProp GF) : IProp GF :=
+def authStepsAtHook (stl : Loc) (d : mvcc.KBReal) (γa : auth.AuthNames) (T RD : IProp GF) (G : Prop := True) : IProp GF :=
   iprop(□ ∀ (W' Pk' : IProp GF) (f' : GoFunc),
     backend.isBackend d.γB d.P W' Pk' d.be -∗ backend.plHookRO d.γB f' -∗ ⌜f' ≠ func.nil⌝ -∗
     authWBackendAt d.be (.on γa) Pk' f' T (backend.wbTok d.γB) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk' f' (.on γa) (auth.tieRes stl (.on γa))
-        (adminW stl d.be (.on γa) Pk' f' T (backend.wbTok d.γB)) (backend.wbTok d.γB) RD)
+        (adminW stl d.be (.on γa) Pk' f' T (backend.wbTok d.γB)) (backend.wbTok d.γB) RD G)
 
-instance authStepsAtHook_persistent (stl : Loc) (d : mvcc.KBReal) (γa : auth.AuthNames) (T RD : IProp GF) :
-    Persistent (authStepsAtHook (GF := GF) stl d γa T RD) := by
+instance authStepsAtHook_persistent (stl : Loc) (d : mvcc.KBReal) (γa : auth.AuthNames) (T RD : IProp GF)
+    (G : Prop) : Persistent (authStepsAtHook (GF := GF) stl d γa T RD G) := by
   unfold authStepsAtHook; infer_instance
 
 /-- **The apply thread's auth resource before the hook is frozen** (E3n): `authApplyResB`'s with
@@ -254,15 +254,15 @@ backend (`ablOn`), so that `authApplyResB_of_pre` takes the contract at the froz
 (`authStepsAtHook`'s): the boot write contract is at the boot write token, which holds the unset hook
 (auth-schema-srv A6's fix (A), 2026-11-18), not at `authWTok T`. -/
 def authApplyResPre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvcc.KBReal)
-    (RD : IProp GF) : IProp GF :=
+    (RD : IProp GF) (G : Prop := True) : IProp GF :=
   match M with
   | .on γa => iprop(∃ (hs : List auth.AuthState) (P : IProp GF) (f0 : GoFunc) (T : auth.AuthBkNames)
       (be : GoInterface), auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
       (∃ abl lg : Loc, ⌜be = authBkIface abl⌝ ∗ ablOn abl d.be lg) ∗ auth.authWHeld γa T ∗
       (∃ K : IProp GF, auth.authBkLife γa T K) ∗ auth.authPubTok γa ∗
       auth.tpAdmin stl (.on γa) ∗
-      ⌜hs.getLast? = some st⌝ ∗ authStepsAtHook stl d γa (auth.authWTok T) RD ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗ authInstallPre stl γa T d RD)
+      ⌜hs.getLast? = some st⌝ ∗ authStepsAtHook stl d γa (auth.authWTok T) RD G ∗
+      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗ authInstallPre stl γa T d RD G)
   | _ => iprop(True)
 
 /-- **The rest resource lends the store's half of `be` at the same rest value** (E3n; persistent):
@@ -288,7 +288,7 @@ def srvAuthApplyResB (s : Loc) (E : apply.AEnv GF) (st : auth.AuthState) : IProp
   iprop(∃ (stl : Loc) (d : mvcc.KBReal) (Pk : IProp GF),
     ⌜E.BkTie = (fun B => iprop(⌜B = d⌝)) ∧ E.Pk = fun _ => Pk⌝ ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer
-      go!"authStore" s ↦□ (auth.authIface stl) ∗ authApplyResB E.authMode stl st d Pk E.f E.RD ∗
+      go!"authStore" s ↦□ (auth.authIface stl) ∗ authApplyResB E.authMode stl st d Pk E.f E.RD E.adminGate ∗
     rwLens E.RW (authBeOn stl d.be) ∗ roLendsAuthBe E.RO stl d.be)
 
 /-- **Publication, in the mode `M`** (the auth plan's E3t, 2026-10-27; persistent): in the mode
@@ -445,9 +445,9 @@ omit auth_sem in
 /-- **The construction's apply resource publishes its latest state** (E3u): `authPubAt_publish` at
 `authApplyResPre`, before the server's applied index's invariant is allocated. -/
 theorem authApplyResPre_publish (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState)
-    (d : mvcc.KBReal) (RD : IProp GF) :
-    authPublishM (GF := GF) M stl ⊢ authApplyResPre M stl st d RD ={⊤}=∗
-      authApplyResPre M stl st d RD ∗ authPubAt M st := by
+    (d : mvcc.KBReal) (RD : IProp GF) (G : Prop := True) :
+    authPublishM (GF := GF) M stl ⊢ authApplyResPre M stl st d RD G ={⊤}=∗
+      authApplyResPre M stl st d RD G ∗ authPubAt M st := by
   cases M with
   | on γa =>
     iintro #Hp H
@@ -491,8 +491,8 @@ open Iris.ProofMode
 
 /-- `authApplyResB` forgets its admin steps' facts into `authApplyResAt`. -/
 theorem authApplyResAt_of_B (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvcc.KBReal)
-    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) :
-    authApplyResB (GF := GF) M stl st d Pk f RD ⊢ authApplyResAt M stl st := by
+    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) (G : Prop := True) :
+    authApplyResB (GF := GF) M stl st d Pk f RD G ⊢ authApplyResAt M stl st := by
   cases M with
   | on γa =>
     unfold authApplyResB authApplyResAt
@@ -507,10 +507,10 @@ theorem authApplyResAt_of_B (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState
 instantiated at a real backend `d` with its frozen hook `f` at the batch lock `Pk`, with (P6.2) a
 reader ticket of the apply thread's, `RD` in the mode `on` (`authRdM`). -/
 theorem authApplyResB_of_pre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState)
-    (d : mvcc.KBReal) (W Pk RD : IProp GF) (f : GoFunc) :
-    authApplyResPre (GF := GF) M stl st d RD ∗ backend.isBackend d.γB d.P W Pk d.be ∗
+    (d : mvcc.KBReal) (W Pk RD : IProp GF) (f : GoFunc) (G : Prop := True) :
+    authApplyResPre (GF := GF) M stl st d RD G ∗ backend.isBackend d.γB d.P W Pk d.be ∗
       backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ authRdM M RD ⊢
-      authApplyResB M stl st d Pk f RD ∗ authFreshInit M := by
+      authApplyResB M stl st d Pk f RD G ∗ authFreshInit M := by
   cases M with
   | on γa =>
     unfold authApplyResPre authApplyResB authFreshInit authRdM
@@ -535,9 +535,46 @@ theorem authApplyResB_of_pre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthStat
 /-- `authApplyResB` reads the backend `d` only through its location, names and parameters (P6.2). -/
 theorem authApplyResB_kb_congr (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState)
     (d d' : mvcc.KBReal) (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) (h1 : d'.be = d.be)
-    (h2 : d'.γB = d.γB) (h3 : d'.P = d.P) :
-    authApplyResB (GF := GF) M stl st d' Pk f RD = authApplyResB M stl st d Pk f RD := by
+    (h2 : d'.γB = d.γB) (h3 : d'.P = d.P) (G : Prop := True) :
+    authApplyResB (GF := GF) M stl st d' Pk f RD G = authApplyResB M stl st d Pk f RD G := by
   cases M <;> simp only [authApplyResB, authInstallPre, authWAtHook, authBkLend, h1, h2, h3]
+
+/-- The admin steps at any backend, at a weaker gate (`isAuthStepsX_gate`; I-L). -/
+theorem authStepsAny_gate (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) {G G' : Prop} (h : G' → G) :
+    authStepsAny (GF := GF) stl γa RD G ⊢ authStepsAny stl γa RD G' := by
+  unfold authStepsAny
+  iintro #H !> %bel %Pk %f %T %Wb
+  ihave #H1 := H $$ %bel %Pk %f %T %Wb
+  iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ h); iexact H1
+
+/-- What an install needs, at a weaker gate. -/
+theorem authInstallPre_gate (stl : Loc) (γa : auth.AuthNames) (T : auth.AuthBkNames) (d : mvcc.KBReal)
+    (RD : IProp GF) {G G' : Prop} (h : G' → G) :
+    authInstallPre (GF := GF) stl γa T d RD G ⊢ authInstallPre stl γa T d RD G' := by
+  unfold authInstallPre
+  iintro ⟨#H1, #H2, #H3, #H4, #H5⟩
+  iframe H1 H2 H4 H5
+  iapply (authStepsAny_gate stl γa RD h); iexact H3
+
+/-- **The apply thread's auth row at a weaker gate** (D11 (b) amendment 2; I-L): its admin steps and what an install
+needs, `isAuthStepsX_gate`; the store's construction gives them at `True`, the server's row holds them at
+`E.adminGate`. -/
+theorem authApplyResB_gate (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvcc.KBReal)
+    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) {G G' : Prop} (h : G' → G) :
+    authApplyResB (GF := GF) M stl st d Pk f RD G ⊢ authApplyResB M stl st d Pk f RD G' := by
+  cases M with
+  | on γa =>
+    unfold authApplyResB
+    iintro ⟨%hs, %P0, %f0, %T, %be, H1, H2, H3, H4, H5, H6, H7, %H8, H9, H10, H11, H12⟩
+    iexists hs, P0, f0, T, be
+    iframe H1 H2 H3 H4 H5 H6 H7 H9 H12
+    isplitr
+    · ipureintro; exact H8
+    isplitl [H10]
+    · iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ h); iexact H10
+    iapply (authInstallPre_gate stl γa T d RD h); iexact H11
+  | offN _ => unfold authApplyResB; iintro H; iexact H
+  | any => unfold authApplyResB; iintro H; iexact H
 
 /-- A reader ticket gives the apply thread's in any mode (P6.2). -/
 theorem authRdM_of (M : auth.AuthMode) (RD : IProp GF) : RD ⊢ authRdM M RD := by
@@ -553,7 +590,7 @@ theorem srvAuthApplyResAt_of_B (s : Loc) (E : apply.AEnv GF) (st : auth.AuthStat
   iintro ⟨%stl, %d, %Pk, -, #Hf, H, -, -⟩
   iexists stl
   iframe Hf
-  iapply authApplyResAt_of_B $$ H
+  iapply (authApplyResAt_of_B (G := E.adminGate)) $$ H
 
 /-- **The rest's half of the store's `be` field, as the admin steps' write resource** (E3l):
 with the write contract at every schema auth backend on `bel` and the write token. -/

@@ -73,7 +73,7 @@ theorem srvUberOn_of_kit (hk : uberKitM (GF := GF) (hG := hG)) (s : Loc) :
     iframe Hf
     iapply apply.uberKVC_of hK
     iframe Hpkg HL
-  · iintro %stl %bel %T %Pk %Wb %hPk #Hc #Hf #Hsteps
+  · iintro %G %stl %bel %T %Pk %Wb %hPk #Hc #Hf #Hsteps
     iapply apply.uberAdmC_of hAd
     iframe Hpkg
     iapply srv_uberAuthStepsL_at hUA hRA hUGR hRGP hAE hAD hUD hUC hURR hRD hRRP hAu hApplyL hApply s ua E γa stl bel T Pk Wb hM hPk
