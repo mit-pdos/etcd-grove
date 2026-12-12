@@ -41168,4 +41168,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   the `▷` of arms holding non-timeless invariants (`rest`'s and `ren j`'s), and `dataStoreR_crash.spec` gives no credit
   (`member_crash` has none to spare). `dataOpen` allocates the first; each code step that opens `DS` puts a fresh one
   back from its wp's credits. No Go behavior is claimed (ghost bookkeeping of the proof).
+- **(5) SUPERSEDED, 2026-12-12 (coordinator's ruling (β)):** dropped. A later credit cannot be minted by a fancy update:
+  `ImgR.Specs.dataOpen` takes none and its caller `imgR_bootImage` (`skel/FacadeImage.lean:662`, `diskI ∗ ProtoP ={E}=∗
+  …`) has none to give, so `dataRepB`'s first `£ 1` has no source without a statement change in `etcdBootCOff_img`'s
+  closure (the facade's boot or crash law). Instead (β), as m1's `dataStoreInvU` (`dataHU`, `dataReg`, `inv dataHN`):
+  the born store's invariant body is timeless and each arm's persistent non-timeless parts (invariants, lower bounds)
+  are handles registered in a persistent registry outside it, so the crash law opens the body without a credit.
 - **Decision:** approved by the coordinator 2026-12-12 (relaying D1 (c)'s request).
