@@ -229,10 +229,10 @@ theorem readMembersFromBackend_slot
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Bool)) as %rp Hrp
   (try wp_auto)
-  wp_apply +noauto (hRT d.γB d.P W Pk d.be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %rt #Hrt
   wp_auto
   -- `tx.RLock()` directly with the single reader slot `Hrd ∗ Ho` (no `rdPool`, no `threadTok`!)
-  wp_apply (hRL d.γB d.P W Pk d.be rt qo) $$ [$Hbpkg $HB $Hrt $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL d.γB d.P W Pk (fun _ => iprop(True)) d.be rt qo) $$ [$Hbpkg $HB $Hrt $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   -- Both membership buckets read as `bk`'s via `rtHeld_rbOwnIn_idle` (returns `Hclm`/`Hclr` intact!)
   iapply fupd_wp
   imod (backend.rtHeld_rbOwnIn_idle d.γB d.P d.be rtx rv go!"members" bk ⟨_, hm⟩
@@ -244,7 +244,7 @@ theorem readMembersFromBackend_slot
   rw [backend.rtHeld_eq]
   (try wp_auto)
   -- `UnsafeReadMembers(s.lg, tx)`: no error
-  wp_apply (hURM lg d.γB d.P W Pk d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
+  wp_apply (hURM lg d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
     $$ [$Hpkg $HB $Hrt $Hh] as %mp %err ⟨%Herr, Hh, Hmr⟩
   subst Herr
   (try wp_auto)
@@ -260,7 +260,7 @@ theorem readMembersFromBackend_slot
     ∃ m : GMap w64 Bool, rp ↦$ m ∗
       ⌜∀ id, m !! id = if apply.memberKey id ∈
         ((backend.rtForEach rv mvcc.membersRemovedBI).take i).map Prod.fst then some true else none⌝)
-  wp_apply (hFE d.γB d.P W Pk d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
+  wp_apply (hFE d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
     $$ [Hh s removed Hrp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [s removed Hrp]
@@ -343,7 +343,7 @@ theorem readMembersFromBackend_slot
   subst hmeq
   wp_auto
   rw [← backend.rtHeld_eq]
-  wp_apply (hRU d.γB d.P W Pk d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Hrd
+  wp_apply (hRU d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Hrd
   (try wp_auto)
   iapply HΦ
   isplitr
