@@ -473,7 +473,7 @@ theorem srvRestT_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
         E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
         (apply.restLeasesWith f (srvIds E T.ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
-      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) T'.ids ⊢
+      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (apply.grantIdsA rq v3 out (srvIds E T.ids)) ⊢
       srvRestTB E γr T' (A ++ [m]) := by
   have hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
       apply.restAfter rq v3 (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by

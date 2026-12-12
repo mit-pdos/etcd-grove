@@ -66,6 +66,7 @@ theorem apply.applierV3Corrupt.LeaseGrant.wp_proof :
       · intro h; cases h
       · rintro ⟨h, -⟩; cases h
   rw [apply.grantIds_rejected, apply.grantIds_rejected]
+  ihave HltT := apply.ltHalfPre_ltHalf E T $$ HltT
   iframe HltT HU HLE
   isplitl [HRO]
   · iexists g.ttl
