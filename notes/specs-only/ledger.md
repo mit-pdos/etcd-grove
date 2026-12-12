@@ -8,6 +8,53 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12: `realCodeR` (`ImgR.CodeR` at an image) -- hands the code raft's durable state and the armed vacancy, so a crash before `newRaftNode` cannot recover raft's state; the durability owner `durOwnR` holds them instead (v6 §2.1, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `realCodeR` (`Proof/.../crash/real/WalExtra.lean:73`), the real realization's `ImgR.CodeR L (.image x)`:
+  `∃ xc, raftState cl id x.S ∗ nodeVacantA cl id xc ∗ crashImageR cl x.S x.σ`, held by the code from `raftOpen`
+  until `newRaftNode`'s `RestartNode` (whose client update reads `raftState`) and `rnRestartAllocK.law` (which moves it
+  into `rnDurInvK`'s body). No `SpecPlan/` counterpart.
+- **Defect.** Between `walOpen` and `newRaftNode` raft's durable state is only in the code's hands: a crash there
+  loses it (the crash owner has no copy, and `raftState_excl_top` forbids a second one). v6 §2.1: "keep the unique
+  crash right at the owner … supply a one-use registration … test a crash before registration, after it".
+- **Evidence** (`Proof/.../etcdserver/DurOwnR.lean`, `.x/V6RestartAU.lean`; kernel-checked, standard axioms only):
+  `durOwnR γn id νk h γreg := rnDurInvK ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ inv durOwnRegN (nodeVacantA γn.cl
+  id νk.x ∨ token γreg)`; `durOwn_alloc` (from the allocation, entry (c), and raft's arm), `durOwn_register` (the
+  code's one-use token buys the vacancy once), `durOwn_crash` (`rnDurK_crash.law` at the owner's tokens; it reads
+  nothing of registration, so a crash before and after registration is the same lemma: raft's `nodeCrash` returns the
+  vacancy either way, `InvNodeRule.lean:995`); and `durOwn_restartAU` (`.x/V6RestartAU.lean`, compiled 2026-12-12: axioms `propext`/`Classical.choice`/`Quot.sound`): `RestartNode.spec`'s client
+  update served from `rnDurInvK` at `⊤ \ srvClusterN` (`rnDurKN` disjoint), the crashed arm refuted by `notCrashed`,
+  the taken arm by the code's `token νk.ν.ok`, `S = durOf vk` by the code's half of the view; no later credit.
+- **Proposed change.**
+  1. The member's durability owner (`memberRH`'s restart content, v6 §1's row) holds `durOwnR`; `realCodeR` gives the
+     code the persistent `rnDurInvK`, the loop's half `rnWalViewKF νk (⟨x.S, σ.hs, none, l₀⟩, none) false`, its
+     tokens (`stop`, `app`), `crashImageR` and the one-use registration right. `RestartNode`'s update is
+     `durOwn_restartAU`; `rnRestartAllocK.law` is called before `newRaftNode` (at the owner's allocation), not inside
+     it.
+  2. **Invariant first:** the registration cell `nodeVacantA ∨ token γreg` is a two-arm cell whose arms differ only by
+     where a token sits. Recommended instead: **no cell**; the code receives `nodeVacantA γn.cl id νk.x` itself (a
+     one-use right, as a linear continuation), and `durOwnR := rnDurInvK ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x`
+     (one fact, no arms). The crash never needs the vacancy back (`durOwn_crash` drops the cell), so nothing is lost;
+     `durOwn_register` and `durOwnRegN` are then deleted. The cell form is kept in `DurOwnR.lean` only until this is
+     decided.
+  3. **Open prerequisite:** the allocation needs `rnRestartWal` (the WAL's restart handover), which exists only after
+     `bootstrap`'s drop record. From `walOpen` to the drop record raft's state needs another owner: the WAL track's
+     (raftcrash; v6 §3 pending drop), asked through the coordinator. Until it is covered this entry cannot be
+     applied.
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `ImgR.CodeR` (field) | yes | none (its realization changes) | none |
+  | `realCodeR` | realization (`realExtra`) | `raftState`, `nodeVacantA` → `rnDurInvK` (persistent), view half, tokens, vacancy | code gets less exclusive state; the owner more |
+  | `memberRH` (facade, restart arm) | yes | holds `durOwnR` | the member's crash law reads the owner (`durOwn_crash`) instead of the code's copy |
+  | `newRaftNode`'s restart pre (`rnBootPre … .restart`) | yes | `raftState` read through `durOwn_restartAU`; allocation moved out | its pre asks the update, not the state |
+  | `rnRestartAllocK.law` | yes | entry (c) | -- |
+  | axioms | -- | none | none |
+
+- **Decision:** pending (coordinator → E), and the cell question to the coordinator first (invariant first). Facade
+  signatures (`memberRH`, `ImgR` realization) through the integrator as patches.
+
 ## 2026-12-12: `rnRestartAllocK.law` -- drops the invariant's crash token `token νk.tk`, which the owner of the restart's durability needs for the crash (v6 §2.1, member-start lead 2; branch `member-start/2026-12-12`)
 
 - **Spec.** `rnRestartAllocK.law` (`Proof/.../etcdserver/InvWalCrash.lean:968`), the restart's allocation of the
