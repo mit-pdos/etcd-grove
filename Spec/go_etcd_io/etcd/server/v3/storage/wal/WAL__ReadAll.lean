@@ -64,28 +64,40 @@ failed (`walReadFailedF`, only `Close` takes it). Both arms give `Q d`, `d` the 
 the history, cut and metadata are not changed (only `unl`),
 so the update commits wherever the proof reads the state (the synced mark and `named` raised by the
 syncs are lower bounds the program's copy may lag). The area's spine and a call permission are
-framed (`syncDir(filepath.Dir(dir))` opens the area). -/
+framed (`syncDir(filepath.Dir(dir))` opens the area).
+
+*`hard`* (F12 (D1), ledger 2026-12-10, coordinator-E #84 7588828047/7589013315): at `hard = false` the triple
+above. At `hard = true` the client also gives the incarnation's hard-stop witness (`walDecStopI dir i`, minted by
+`Unsaved`'s pin: the tail ends at a decoder stop that is neither the end nor `io.ErrUnexpectedEOF`); then the
+read fails (the success arm is excluded), so `openWALFromSnapshot` does not return the WAL: it `Fatal`s, at once or
+after `Repair`, which at the same witness returns `false` (`wal.Repair.spec`'s `hard`).
+
+*R1* (ledger 2026-12-09, hNS H7 vse-wo): the client's `Pt`, or the incarnation torn (`walTornI dir i`); success
+gives `Pt`. A client holding `walTornI dir i` takes `Pt := False`: the read fails (the type-0 record,
+S/wal.go:756), so a torn incarnation is never read successfully, whatever the snapshot asked for. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (Mr : WalMarshal) :
     Prop :=
-  ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (w : Loc) (s : w64 × w64) (qp qc : Qp)
-    (Q : WalDur → IProp GF) (i : Nat),
+  ∀ (hard : Bool) (R : Roots) (jr : Ino) (r dir nm : GoString) (w : Loc) (s : w64 × w64) (qp qc : Qp)
+    (Q : WalDur → IProp GF) (i : Nat) (Pt : Prop),
   InArea r dir nm → cleanAbsPath r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗
-      walOpeningF w dir s i ∗
+      walOpeningF w dir s i ∗ (⌜Pt⌝ ∨ WalFs.walTornI dir i) ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
           ⌜walCommitMono (d.H.map WalOpG.toM)⌝ ∗
           (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }>
         @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir i { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) },
-          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) ∗
+      (if hard then WalFs.walDecStopI dir i else (True : IProp GF)) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
       (Val #()))
   {{ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
       RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗ ∃ d : WalDur, Q d ∗
+      if hard then ⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err else
       ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err) ∨
-       (⌜err = GoInterface.nil⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
+       (⌜err = GoInterface.nil⌝ ∗ ⌜Pt⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
         ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
         walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗
         walOpenWFD P Mr w dir i (walPendDrop (d.H.map WalOpG.toM)) ∗

@@ -49,7 +49,9 @@ theorem bootFs.touchData_law_holds
   letI := a.ext; letI := a.semOk; letI := a.has
   icases (Fs.osNames_join j (.except []) _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
   ihave #HL := osNamesLend_own (GF := GF) j (.except []) (1 : Qp).half (touchOk j)
-  have hT1 := hT lg a.R cfg.DataDir' (.dir j) (DFrac.own 1) 1 (.except []) (1 : Qp).half (1 : Qp).half h
+  -- (#92 item 7) the `.dir` arm's log bound: the trivial one (its commit bound is not used here)
+  imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+  have hT1 := hT lg a.R cfg.DataDir' (.dir j 0) (DFrac.own 1) 1 (.except []) (1 : Qp).half (1 : Qp).half h
     (fun h' => Fs.osNames j (.except []) (DFrac.own (1 : Qp).half) h') (fun _ _ => iprop(emp)) (by omega)
     (Qp.half_add_half 1) (by simp [Fs.NameSet.Mem])
   simp only [TouchAt.ino, TouchAt.base] at hT1
@@ -58,7 +60,7 @@ theorem bootFs.touchData_law_holds
   · iframe; iframe #
     rw [show h.cur !! go!".touch" = none from hemp _]
     unfold WalFs.tmpEnt; iempintro
-  iintro %err ⟨#Hfe, Hp, Hperm, %hT', Hq, Hr, -, %hTn'⟩
+  iintro %err ⟨#Hfe, Hp, Hperm, %hT', Hq, Hr, -, %hTn', -⟩
   cases err with
   | ok e =>
     imodintro

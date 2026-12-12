@@ -13,6 +13,7 @@ public import Proof.os.ForLoeb
 public import Proof.os.File__WriteAt
 public import Proof.os.WriteChunks
 public import Proof.os.WriteLongStep
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import GooseLang.Ext.Fs.NoErrSpecsOpen
 
 @[expose] public section
@@ -442,17 +443,19 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
     have hEj : E ≤ j ∧ (j = a → E = a) ∧ (j = 0 ∨ (j ≤ a ∧ a ≤ nn + c)) := by
       rcases hinv with ⟨hj0', -, -, hE0'⟩ | ⟨-, hEj, hja', -, hja, hal, -, ha, -⟩
       · omega
-      · exact ⟨hEj, hja', Or.inr ⟨hja, by omega⟩⟩
+      · exact ⟨hEj, hja', Or.inr ⟨hja, by omega_only [hcdef, hal, ha]⟩⟩
     split <;> omega
   have hjc : j ≤ nn + c := by
-    rcases hinv with ⟨hj0', -⟩ | ⟨-, -, -, -, hja, hal, -, ha, -⟩ <;> omega
+    rcases hinv with ⟨hj0', -⟩ | ⟨-, -, -, -, hja, hal, -, ha, -⟩
+    · omega
+    · omega_only [hj, hcdef, hja, ha]
   have hmeta : pwPost mj oc.toNat cd.length k =
       os.pwPostE m off.toNat (nn + c) (max j (nn + k)) (if k = c then nn + c else E) := by
     rw [hcdl, hocN]
     rcases hinv with ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, hEj', -, -, hja, hal, -, ha, ha0⟩
     · rw [Nat.add_zero, Nat.zero_add, Nat.zero_add, show max 0 k = k by omega]
       exact pwPostE_base _ _ _ _ hk
-    · exact pwPostE_chunk m off.toNat a nn j E c k hml hnj hja (by omega) ha0 hk hc0 hEj'
+    · exact pwPostE_chunk m off.toNat a nn j E c k hml hnj hja (by omega_only [hcdef, hal, ha]) ha0 hk hc0 hEj'
   ihave Hm := (show osMeta (GF := GF) d.ino (DFrac.own 1) (pwPost mj oc.toNat cd.length k) ⊢
     osMeta d.ino (DFrac.own 1)
       (os.pwPostE m off.toNat (nn + c) (max j (nn + k)) (if k = c then nn + c else E)) by

@@ -353,6 +353,8 @@ theorem Run.wp_proof
   ihave Hfrs := BigSepL.bigSepL_cons.1 $$ Hfrs
   icases Hfrs with ⟨Hfr0, Hfrs⟩
   icases etcdstart.memberFreshRes_verify _ _ _ $$ Hfr0 with ⟨#Hvoff, Hfr0⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ _ $$ Hfr0 with ⟨#Hpao, Hfr0⟩
   ihave Hfrs : [∗list] m ∈ members k, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn $$ [Hfr0 Hfrs]
   · rw [hms]; iapply BigSepL.bigSepL_cons.2; iframe
   -- each member with its ghost names and its premises; its restart facts
@@ -662,7 +664,7 @@ theorem Run.wp_proof
   wp_apply (wp_restartMember N z.2 γS x.Name' x.Peer' x.Client' cl lg M (iuOf (members k))
       (urlsN (members k) x) ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids) id
       { γ with reg := reg } ρ γn HwbN hvs hrule hboot (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩
+      hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k)
       (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2
       Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #

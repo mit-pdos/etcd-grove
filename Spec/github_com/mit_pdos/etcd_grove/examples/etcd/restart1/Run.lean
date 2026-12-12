@@ -7,6 +7,12 @@ data directory (`startMember`), and the check (`check`). Lean-first (no Rocq cou
 directory fresh, `ETCD_VERIFY` off), the main thread's token and `Run`'s named premises (`premises`:
 `bootstrap`'s contract for the first start and its restart contract, N1), at the bounds the server's
 specs take: no panic.
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -40,7 +46,7 @@ abbrev Run.spec : Prop :=
   N + 7 + bootWB ≤ backend.wbInit →
   apply.backendUnderQuota → storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
-      zapLoggerOk lg ∗ etcdstart.memberStartRes (GF := GF) name {} ∗ threadTok ∗
+      zapLoggerOk lg ∗ etcdstart.memberStartRes (GF := GF) name ⟨some peerAddr, none⟩ ∗ threadTok ∗
       premises N id ctxs boot }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Run)) (Val #lg))
   {{ (b : Bool), RET #b; True }}

@@ -59,10 +59,12 @@ def bootFs.memberProbe (d : GoString) : IProp GF :=
 (`cluster.go:105-119`: the logger, empty `members` and `removed` maps, `downgradeInfo`
 `&DowngradeInfo{Enabled: false}`, `maxLearners`; `be` nil, the mutex unlocked, `version` nil,
 `versionChanged` nil), `Members()` and `ValidateMaxLearnerConfig` only read it, then `SetID(id, cid)`
-(`cluster.go:238-242`) writes the local id `id` and the cluster id `cid` (the WAL metadata's). -/
+(`cluster.go:238-242`) writes the local id `id` and the cluster id `cid` (the WAL metadata's). (2026-12-11, ledger: recF) `c` not nil,
+from the constructor's `⌜c ≠ null⌝` post: what `Recover`'s owned case takes (the model's `&c.Mutex` does not
+fault on a nil `c`, `notes/perennial-changes.md`). -/
 def clusterBuiltR (c : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) :
     IProp GF :=
-  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc),
+  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc), ⌜c ≠ null⌝ ∗
     membership.rcLgAddr c ↦ lgc ∗ zapLoggerOk lgc ∗
     membership.rcLocalIDAddr c ↦ id ∗
     membership.rcCidAddr c ↦ cid ∗

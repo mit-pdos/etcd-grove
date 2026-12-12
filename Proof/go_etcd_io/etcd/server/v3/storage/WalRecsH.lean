@@ -123,6 +123,74 @@ theorem walHistH_synced0 (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     · exact Or.inl ⟨hi, d', hd, Nat.zero_le _⟩
     · exact Or.inr hlt
 
+/-- (#92 D22, local form, E 7609929119) **The WAL `h`'s history holds `o` at `pos`** (persistent): a lower bound
+of `h`'s history records whose server view has `o` there. What the loop keeps of its `Save`'s record for the
+*enter*'s unsynced case (`rnDurK_enter.law`: the record a `Save` of no entries). -/
+def walOpAt (h : WalH GF) (pos : Nat) (o : WalOp) : IProp GF :=
+  iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ ⌜(walSrvHist H0)[pos]? = some o⌝)
+
+instance walOpAt_persistent (h : WalH GF) (pos : Nat) (o : WalOp) : Persistent (walOpAt (GF := GF) h pos o) := by
+  unfold walOpAt; infer_instance
+
+instance walOpAt_timeless (h : WalH GF) (pos : Nat) (o : WalOp) : Timeless (walOpAt (GF := GF) h pos o) := by
+  unfold walOpAt; infer_instance
+
+theorem walHistH_opAt (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : Nat) (o : WalOp)
+    (hp : Hs[pos]? = some o) :
+    walHistH (GF := GF) h Hs sized ⊢ walHistH h Hs sized ∗ walOpAt h pos o := by
+  letI := h.W
+  unfold walHistH walOpAt
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  ihave #Hl := monoListLbOwn_get h.γh 1 d.H $$ Ha
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · iexists d.H; iframe Hl; ipureintro; rw [hf.2.2.2.1]; exact hp
+
+theorem walHistH_opAt_agree (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : Nat) (o : WalOp) :
+    walHistH (GF := GF) h Hs sized ∗ walOpAt h pos o ⊢ walHistH h Hs sized ∗ ⌜Hs[pos]? = some o⌝ := by
+  letI := h.W
+  unfold walHistH walOpAt
+  iintro ⟨⟨%d, Hd, Ha, #Hn, %hf⟩, ⟨%H0, #Hl, %hp⟩⟩
+  ihave %hv := mono_list_auth_lb_valid h.γh 1 d.H H0 $$ Ha Hl
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · ipureintro
+    rw [← hf.2.2.2.1]
+    have hpre : walSrvHist H0 <+: walSrvHist d.H := by
+      unfold walSrvHist; exact (hv.2.map _).map _
+    exact prefix_getElem? hpre hp
+
+/-- (4(b) steps 5-6, A3) **The history's durable state, after the handle is gone** (catch-up's case (B): after
+`Close(.shared)`, the files the store keeps closed, `walFilesK`): `walHistH`'s durable state at the handle's
+incarnation, named, with its facts; the history's authority (the handle's) is dropped. -/
+theorem walHistH_disk (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ⊢
+      (letI := h.W
+      iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ WalFs.walNamed h.dir h.γ.inc ∗
+        ⌜d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧ walSrvHist d.H = Hs ∧
+          d.cut = 0 ∧ d.pur = 0⌝)) := by
+  letI := h.W
+  unfold walHistH
+  iintro ⟨%d, Hd, -, #Hn, %hf⟩
+  iexists d
+  iframe Hd Hn
+  ipureintro; exact hf
+
+/-- (4(b) A3, run 15) **`walHistH`'s durable facts, the history kept** (`walHistH_disk` without giving the history
+up): a durable state whose server view is the history, unpurged, at the handle's metadata. -/
+theorem walHistH_facts (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ⊢ walHistH h Hs sized ∗
+      ⌜∃ d : WalDur, d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧
+        walSrvHist d.H = Hs ∧ d.cut = 0 ∧ d.pur = 0⌝ := by
+  letI := h.W
+  unfold walHistH
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  · ipureintro; exact ⟨d, hf⟩
+
 /-- **`Close`'s read of the history** (`walRecs_closeAU` with the history named, item 2): committing with
 what makes the WAL's files at the history `Hs` (`walFilesAt`) once the history is synced and the lock and
 call permission are back. -/

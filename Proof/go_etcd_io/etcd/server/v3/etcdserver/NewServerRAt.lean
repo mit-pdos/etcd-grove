@@ -67,7 +67,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
-      clusterVerLogOk L ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
       -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool
@@ -125,7 +127,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7) the backend file exists
       D ≠ ∅ ∧
@@ -293,8 +297,11 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
   · iunfold confRowW at Hcrow
-    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩)
+    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩ | %H)
     · imodintro; ipureintro; exact H
+    rotate_left
+    · -- (F12) the boot-pending case: refuted by `bootLen ≤ i`
+      iexfalso; ipureintro; have := H.1; omega
     icases confAt_committed γ.cl (uint.nat i) m $$ Hconf with ⟨%l, #Hl1, %Hl1⟩
     icases confAt_committed γ.cl (uint.nat i + 1) m' $$ Hm' with ⟨%l', #Hl2, %Hl2⟩
     imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ l (uint.nat i) m Hl1 E hC hL $$ [$Hsrl $Hl1 $Hconf] with %Hm
@@ -393,7 +400,9 @@ abbrev NewServer.specRAt : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  cfg.AutoCompactionRetention' = W64 0 →
+  -- the auto-compactor's configuration against the cluster's retention (`v3compactor.bootCfg`: off, or on in
+  -- revision or periodic mode; M6b-1 step 4, 2026-12-10: until then off, retention 0)
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -446,6 +455,9 @@ abbrev NewServer.specRAt : Prop :=
       "Hlw" ∷ srvLateFresh ρ ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗

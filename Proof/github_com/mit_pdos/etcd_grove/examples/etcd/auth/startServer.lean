@@ -90,6 +90,8 @@ theorem startServer.wp_proof
   -- `NewServer(cfg)` with auth on
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases etcdstart.memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have Hcu48 : (2 : Int) ^ 48 ≤ uint.Z (W64 281474976710656) := by word
   wp_apply (wp_NewServer _ ⟨[etcdstart.httpURL go!"127.0.0.1:23926"],
         [etcdstart.httpURL go!"127.0.0.1:23916"],
@@ -130,7 +132,8 @@ theorem startServer.wp_proof
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hpm; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact fun k _ => config.urlsSorted_of_length_le_one _ (by simp)
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle
@@ -180,6 +183,8 @@ theorem startServer.wp_proof
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
   have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
+  -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
+  simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #

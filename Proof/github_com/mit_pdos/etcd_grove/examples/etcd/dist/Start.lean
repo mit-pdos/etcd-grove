@@ -1016,6 +1016,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · iframe Hmem HNs
       · iexact Ha
 
+-- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
 `boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`, from the registry and every address of the deployment
 unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client

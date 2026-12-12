@@ -309,7 +309,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (bs : bootstrappedServer)
     (sto : bootstrappedStorage) (bk : bootstrappedBackend) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
     (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64) (cs : ConfStateM)
-    (ps : List w64)
+    (ps : List w64) {U : w64 → Option (List GoString)}
     (hM : M !! bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
@@ -321,8 +321,13 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       wal.restartOk cfg id cid bw.w' σ Hs ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
-      srvMembersDir bc.cl' ps dir ∗ ⌜bc.cl' ≠ null⌝ ∗
+      -- (F12 (A3), 2026-12-10) the members of the applied boot prefix (`restModelAt`), and `Members()` their ids
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
+        U ∗
+      -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then the persistent `srvMembersDir`) the recovered
+      -- members the directory's (the cluster not nil: `bootClusterDoneR`'s)
+      ⌜membersDirOk (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
+        (ps.take (min (uint.nat i) γ.boot.length)) dir⌝ ∗
       -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
       srvClusterDir bc.cl' dir ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
@@ -336,7 +341,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     |==> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, %Hclnn, #Hrcd, Hbe, Hnew,
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, #Hrcd, Hbe, Hnew,
     Hck, Hdirs⟩
   iunfold bootRaftBuiltR at Hr
   iNamed Hr
@@ -351,7 +356,6 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   iunfold bootOkR
   iunfold bootOkRK
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, [], ps, [], cid, cil, γA, d
-  iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hrcd Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
     Hnew Hck Hlate Hpath Hbfile Hdirs

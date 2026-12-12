@@ -3,7 +3,7 @@
 restart S4-B, 2026-12-02; GitHub #34's restart plan). Lean-first. A defs module: the vocabulary of
 `bootstrappedCluster.Finalize.spec`'s restart case and lemmas of its proof.
 
-- `bootClusterDoneR c be cid mem`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
+- `bootClusterDoneR c be cid mem U`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
   cluster on a restart: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem` (the members `mem` those `Recover` read from
   the backend). Not `Hmembers` (`srvMembersDir`) nor `Hisc` (`clusterApplyRest`): at a first start
   `Finalize` takes them from the law `bootClusterRows.spec`, over the boot members; a restart's needs its
@@ -60,17 +60,22 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The cluster `c` after a restart's `Finalize`, as `bootOkR` names it** (see the file header): its
-rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, at the cluster id `cid`, on the backend at `be`, its in-memory
+rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem Hclnn`, at the cluster id `cid`, on the backend at `be`, its in-memory
 members `mem`. -/
-def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : IProp GF :=
+def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
+    (U : w64 → Option (List GoString)) : IProp GF :=
   iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
-    -- (lease 7(b), 2026-12-09) at the members' peer URLs (the lock invariant's `U`)
-    "#Hrcu" ∷ membership.isRaftClusterU c (membership.memUrls mem) ∗
+    -- (lease 7(b), 2026-12-09) at the members' peer URLs (the lock invariant's `U`); (F12 F-1, 2026-12-10,
+    -- ledger) at the restart's URL map `U` (`Finalize`'s `Ur`; until then `membership.memUrls mem`)
+    "#Hrcu" ∷ membership.isRaftClusterU c U ∗
     "#Hcid" ∷ membership.clusterCid c cid ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
     "HclBe" ∷ clusterBeOn c be ∗
-    "Hmem" ∷ membership.clusterMem c mem)
+    "Hmem" ∷ membership.clusterMem c mem ∗
+    -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then from the law `bootClusterRowsR.spec`) the cluster
+    -- not nil (`clusterBuiltR`'s, `NewCluster`'s allocation)
+    "%Hclnn" ∷ ⌜c ≠ null⌝)
 
 /-- (bootstrap restart S5, 2026-12-03, sixth session) **The constructor's post with the tracked buckets idle**
 (`backend.newPostK` with `rbOwnIn` of every bucket in place of `rbOwn`): what `Finalize` leaves (its `SetBackend`

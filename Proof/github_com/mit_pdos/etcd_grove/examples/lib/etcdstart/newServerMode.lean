@@ -54,7 +54,7 @@ theorem newServerMode.wp_proof
     newServerMode.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
+    HU Hsrt Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold bootPremise at Hboot
@@ -85,6 +85,8 @@ theorem newServerMode.wp_proof
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have wpNS : NewServer.specG (GF := GF) (hG := hG) := wp_NewServer
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
@@ -118,7 +120,8 @@ theorem newServerMode.wp_proof
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact Hsrt
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle
@@ -184,7 +187,7 @@ theorem newServerMode.wp_proofAt
     newServerMode.specAt (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn lm γl Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
+    HU Hsrt Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   wp_start as ⟨Hlslot, #Hpkg0, #Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold bootPremise at Hboot
@@ -215,6 +218,8 @@ theorem newServerMode.wp_proofAt
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have wpNS : NewServer.specGAt (GF := GF) (hG := hG) := wp_NewServer
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm γl hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
@@ -249,7 +254,8 @@ theorem newServerMode.wp_proofAt
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact Hsrt
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle
@@ -319,7 +325,7 @@ theorem newServerMode.wp_proofF
     newServerMode.specF (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn lm R ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
+    HU Hsrt Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have HrbN := ReceiptBoundLe.le (GF := GF) (N + 1)
@@ -353,6 +359,8 @@ theorem newServerMode.wp_proofF
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have wpNS : NewServer.specGAtA (GF := GF) (hG := hG) := wp_NewServer
   -- the lessor's slot and the auth names (unused with auth off), allocated here
   have hAl : ⊢ |={⊤}=> ∃ γl : GName, ⌜γl ∉ ([] : List GName)⌝ ∗
@@ -399,7 +407,8 @@ theorem newServerMode.wp_proofF
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact Hsrt
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle
@@ -467,7 +476,7 @@ theorem newServerMode.wp_proofRestart
     newServerMode.specRestart (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ γn ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf Hret Hbuq Hdbo
+    HU Hsrt Hpf Hcf Hret Hbuq Hdbo
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have HrbN := ReceiptBoundLe.le (GF := GF) (N + 1)
@@ -481,6 +490,8 @@ theorem newServerMode.wp_proofRestart
     Hnk, Hlw, #Hkvinv⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   -- the stopped member's image, at its witnesses
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberRestartRes_net _ _ _ _ _ _ $$ Hrr with ⟨#Hpao, Hrr⟩
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
   icases Himg with ⟨%S, %σ, %i, %A, %D, %mb, %Mr, Himg⟩
@@ -512,7 +523,7 @@ theorem newServerMode.wp_proofRestart
       γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr γa hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
       hau hlmr hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (by simpa using Hret) hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ (by simpa using Hret)) hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
@@ -535,7 +546,8 @@ theorem newServerMode.wp_proofRestart
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact Hsrt
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo

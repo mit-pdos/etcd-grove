@@ -204,14 +204,16 @@ theorem srvRecLawK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) (config.backendPathOf cfg.DataDir') dsn Dj c
       j cfg.UnsafeNoFsync' P W Pk gic gout hdst hNk1 hnf hc hj hlt $$ [HW Htok]
   · iframe HW Htok Hlent Hinv HI HqS Hsv Hso
-  unfold bkRecParts
+  unfold bkRecParts bkRecPartsQ
+  iintro %_
   iexists B.J
   iframe Hpath
   isplitl [Hst]
-  · iintro #Hrc
-    simp only [recClosedM]
+  · -- (T+B1) the update at the closed data; the tie unused here
+    iintro %D0 #Hrc - %_
+    simp only [recClosedAtM]
     iapply Hst
-    iexact Hrc
+    iapply recClosed_of_at γo D0 $$ Hrc
   · iexact Hkn
 
 end recPre

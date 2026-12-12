@@ -70,13 +70,13 @@ Kernel note, for the next editor: split the heap context `L` into its fields bef
 `member_crash_boot` does). With `L` a variable at `hG := ⟨G, atCtx L⟩`, the kernel's check of that update's term ran
 out of memory (342 GB on the VM, bisected); split, the file checks in about 2 seconds. -/
 theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
-    (i : Nat) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (i : Nat) (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
-    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
@@ -269,7 +269,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · -- `bootstrap`'s restart branch (`compK`'s `boot` at `.crashed w'`), from `bootRestartK.law`
       simp only [compK]
@@ -402,13 +404,13 @@ client sides is opened); the cluster outside raft's no-snapshot mode from `membe
 yet: it, like the image arm's, awaits M5's instantiation of `compPK` (SCAFFOLD.md). The kernel note above holds here too
 (`L` split before the lessor's allocation). -/
 theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
-    (i : Nat) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (i : Nat) (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
-    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
@@ -600,7 +602,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · -- `bootstrap`'s first-start branch (`compK`'s `boot` at `.fresh cs`), from `bootFirstK.law`
       simp only [compK]
@@ -726,27 +730,31 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
 /-- (P-C6) **`compPK` discharges `memBootFK.law`**: its `.fresh` arm is the law's rows one to one, at the request
 names' raft names `{C.γ with reg := r}`, with the run's keep slot from `compSWAlloc.law`. -/
 theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
+    (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
-    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
-    (hSWA : compSWAlloc.law srvK SW) :
+    (hSWA : compSWAlloc.law C id srvK SW) :
     memBootFK.law C cfg id (compPK cl walA id dd rows Bt BtF srvK SW SW') := by
   intro L N n ρ r w d hdd hnm hraft hau hpend
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc
-  imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N) with ⟨%γs, Hk, Ht, Hsw⟩
+  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hrl Hlc
+  -- (S0 reshape R4) the vacancy armed: its crash token to the slot, the armed vacancy to the custody's dir
+  imod (nodeVacant_arm (GF := etcdDistGF) C.γ.cl id (⊤ \ ↑memberRobustN)) $$ Hnv with ⟨%x, Hnv, Hct⟩
+  imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N n x) $$ Hct Hub Hhq Hrl Hlc with ⟨%γs, Hk, Ht, Hsw⟩
   imodintro
   iexists γs
   simp only [compPK, compK]
   rw [hraft]
   iframe Hk Ht
-  iframe Hrows Hnb Hnv Hsw
+  iframe Hrows Hnb Hsw
+  isplitl [Hnv]
+  · iexists x; iexact Hnv
   isplitl [Hreg]
   · unfold memStorRegAuth
     iexact Hreg
@@ -764,16 +772,16 @@ longer hypotheses: `newServerR.law` (`newServerR_of_specCaseComp`, from `hSC`, `
 deployment's facts the glues need are theorem A's own, as `I_slot_laws` takes them: `Hd`, `Hcls` (whose first
 conjunct is `I_comp_laws`' `Hauth`), `Henv` (A's `Hp`), `Hfips`, `hb` (`I_comp_laws`' `Hrb`); `memberClOk`, raft's
 boot names and `BootFacts` from `hok`. The other laws stay hypotheses, now at `compPK` (owners in `SCAFFOLD.md`). -/
-theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
-    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
-    (srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF)
+    (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc))
     (hD : dataBootR.law (compRP Wc Dc)
@@ -788,13 +796,15 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Wa
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
-    (hSWA : compSWAlloc.law srvK SW)
+    (hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) srvK SW)
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hWA : compWalA_crash.law
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
@@ -804,7 +814,20 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Wa
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hWAF : compWalA_first.law (memberCfgD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
-    (hm : compBootMarshal.law (memberClD c d boot)) :
+    (hm : compBootMarshal.law (memberClD c d boot))
+    -- (#92 item 4, E's OK #84 7576504844) `I_comp_laws`' two hypotheses for the first start's boot: `cl`'s pre-birth
+    -- class (M5 instantiates `cl.C.preCreate := bkPreImage`) and mvcc's names law (linked: `mvccApi_names_nonempty_law_holds`)
+    (hPC : compPreCreate.law (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hnn : mvcc.api.names_nonempty.law)
+    -- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5)
+    (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    -- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`)
+    (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
+    -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
+    (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+      (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
       c d boot i :=
@@ -813,9 +836,9 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Wa
       hok.2.2 Henv Hfips hb hSC hBt)
     (newServerF_of_specCaseComp c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips
       hb hSCF hBtF)
-    hS hKB hR hSB hWA hok Hd Hcls.1 hb hWAF hm
+    hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
-      Bt BtF srvK SW SW' hSWA)
+      Bt BtF srvK SW SW' hSWA) hPC hnn hKP hBF hCL
 
 end nsK
 

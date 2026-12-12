@@ -1,0 +1,170 @@
+/- Lean-first (no Rocq counterpart).
+
+**M5, #92 item 3, W5** (etcd-grove-d4, 2026-12-10, branch `robust-m5bulk/2026-12-10`): **theorem A over the component
+realization at the member custody** (`etcdBootCOff_comp`): `etcdBootCOff_R` (`ThmA.lean`, A over the member-disk facade)
+at `I := I_compD … (compPK …)`, its laws from `I_comp_lawsPK1` (`CompPKLinked.lean`). The parameters `compPK` and
+`compRP` still take (`CompPKArgs`) are free, per member, and the laws still undischarged at them are bundled as
+`CompPKLaws`, a hypothesis. **A tracked root, not a top-level statement** (coordinator-E #84 7577997767: an
+undischarged M5 law is never a premise of a top-level statement): theorem A's own statement (`etcdBootCOff_holds`)
+moves to the component realization only when every field of `CompPKLaws` is discharged at concrete arguments (M5's
+last step, with the one-`NewServer`-spec exit criterion). Owners of the fields: `SCAFFOLD.md`; status:
+`/shared/tmp/etcd-grove-d4/m5bulk/SKETCH.md`. A linking module (it applies `etcdBootCOff_R` and `I_comp_lawsPK1`).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompPKLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (WalAbs DataAbs DataN DataCl DataG)
+
+section compA
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+/-- **The member's component arguments still free at `compPK`** (M5): the restart's client sides `Wc`/`Dc`
+(`compRP`), the data client `cl`, the image rows `rows`, the `bootstrap` contracts `Bt`/`BtF` and the run's keep slot
+`srvK` with its writers `SW`/`SW'`. The WAL area is fixed (`compWalAOf`, `CompPKLinked.lean`). -/
+structure CompPKArgs where
+  Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
+  Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
+  cl : DataClF etcdDistGF
+  rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF
+  Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+    SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF
+  BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
+    SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF
+  srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF
+  SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
+  SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
+
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+/-- The member's `CompP` at the arguments `A`: `compPK` at member `i`'s id, data directory and WAL area. -/
+abbrev CompPKArgs.P (A : CompPKArgs) (d : Deployment) (i : Nat) : CompP etcdDistGF :=
+  compPK A.cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' A.rows A.Bt A.BtF
+    A.srvK A.SW A.SW'
+
+variable [π : NetProtoGS]
+
+/-- **The laws still undischarged at `compPK`** (M5; `I_comp_lawsPK1`'s hypotheses on the arguments, word for word).
+Owners in `SCAFFOLD.md`; none may become a premise of a top-level statement. -/
+structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop where
+  hW : walBootR.law (compRP A.Wc A.Dc)
+  hD : dataBootR.law (compRP A.Wc A.Dc) (A.P d i)
+  hM : memBootR.law (compRP A.Wc A.Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
+  hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
+    NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      (compK (hG := ⟨G, atCtx L⟩) cN n (A.rows L) (A.Bt L) (A.BtF L) (A.SW L) (A.SW' L)) (.crashed w)
+  hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
+    NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      (compK (hG := ⟨G, atCtx L⟩) cN n (A.rows L) (A.Bt L) (A.BtF L) (A.SW L) (A.SW' L)) (.fresh cs)
+  hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
+  hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
+  hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW
+  hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (F12 T6 (B-ii)) a born member's crash before `newRaftNode`. -/
+  hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
+  /-- (#92 item 4, E's OK #84 7576504844) the custody client's pre-birth class (M5: `cl.C.preCreate := bkPreImage`). -/
+  hPC : compPreCreate.law (A.P d i)
+  /-- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5). -/
+  hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`,
+  `Proof/go_etcd_io/raft/v3/BootFixFacts.lean`). -/
+  hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+    letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF)
+  /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
+  M5). -/
+  hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
+
+/-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
+theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (hL : CompPKLaws A c d boot i) (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
+    (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) :
+    MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
+  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
+
+end compA
+
+section bridge
+
+open Iris.ProgramLogic Robustness
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+set_option maxHeartbeats 1600000 in
+/-- **Theorem A over the component realization at the member custody** (M5 W5; a tracked root, not a top-level
+statement): `EtcdBootCAt`'s body for the first class, as `etcdBootCOff_R`, at `I := I_compD … ((A π boot c i).P d i)`
+for any per-member arguments `A` at which the remaining laws hold (`hL`), and the canonical dist `Serve` (`hServe`).
+In place of `etcdBootCOff_R`'s `hLaws`: `CompPKLaws`, the laws `I_comp_lawsPK1` still takes. -/
+theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    letI := etcdNetExtsCrashInterpD4b
+    ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
+    ∀ (A : NetProtoGS → List LogEntry → ClusterNames → Nat → CompPKArgs),
+    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
+      CompPKLaws (A π boot c i) c d boot i) →
+    (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
+      Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+      ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
+        ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
+          ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
+            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
+              m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
+          ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
+            Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
+          ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
+            ⌜L.goose_go_local_context = lctx⌝ -∗
+            ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
+            Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
+            ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
+          [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
+  intro G hb A hL hServe
+  have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
+  exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
+    (fun π boot c i => I_compD c d boot i ((A π boot c i).P d i))
+    (fun boot c i hok => I_comp_lawsPK2 _ c d boot i (hL boot c i hok) hok Hd Hcls Henv Hfips hb)
+    hServe
+
+end bridge
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
+
+end

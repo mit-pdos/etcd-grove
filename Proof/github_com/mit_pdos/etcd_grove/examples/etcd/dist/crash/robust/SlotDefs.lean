@@ -52,6 +52,19 @@ def slotProto (C : MemberCl) (id : w64) (γm : GName) : MemberDur → IProp GF
   | .fresh => slotProtoF C id γm
   | .image w => slotProtoI C id γm w.S
 
+/-- (D26 (b) S1, #92 7609291060, E 7610259402, d26b 2026-12-11) **The robust line's first-start protocol state**:
+`slotProtoF` less the snapshot map. The map's authority is the data store's (`dataIdleFresh`'s rows, beside the raw
+snapshot directory a peer's snapshot can fill before the birth, D6) and the member invariant's while booted
+(`compX.unborn`, from `dataBootF`'s outcome); `slotProtoF` keeps it for `I_slot`, whose disk has no data store. -/
+def compProtoF (C : MemberCl) (id : w64) (γm : GName) : IProp GF :=
+  iprop(raftState C.γ.cl id RaftState.init ∗ nodeVacant C.γ.cl id ∗ ghostMapAuth γm 1 (∅ : GMap Loc MemStorNamesRec))
+
+/-- (S1) The robust line's protocol state, by the abstract state's case: `compProtoF` at `.fresh`, `slotProtoI` at an
+image (as `slotProto`). -/
+def compProto (C : MemberCl) (id : w64) (γm : GName) : MemberDur → IProp GF
+  | .fresh => compProtoF C id γm
+  | .image w => slotProtoI C id γm w.S
+
 end proto
 
 section dir

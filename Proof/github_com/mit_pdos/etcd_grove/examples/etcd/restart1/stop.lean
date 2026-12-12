@@ -34,7 +34,7 @@ theorem stop.wp_proof
     (wp_HardStop : EtcdServer.HardStop.spec (GF := GF) (hG := hG)) :
     stop.spec (GF := GF) (hG := hG) := by
   intro s E Ea ρ id dd γn Hb1 Hsc
-  wp_start as ⟨#Hai, #Hdd, #Hret, Hsr, Hrds⟩
+  wp_start as ⟨#Hai, #Hdd, -, Hsr, Hrds, #Hpao⟩
   icases srvStopRight_dd s E _ ρ id dd _ $$ [$Hsr $Hdd] with ⟨%Hdd', Hsr⟩
   subst Hdd'
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -63,13 +63,11 @@ theorem stop.wp_proof
     isplitr
     · iapply srvBootApplied_of_applied ρ v Hba $$ Hv
     isplitr
-    · iexact Hret
-    isplitr
     · iexact Hdd
     iexact Hrds
   iapply HΦ
   iapply etcdstart.memberRestartRes_intro0
-  iexact Himg
+  iframe Himg Hpao
 
 end proof
 

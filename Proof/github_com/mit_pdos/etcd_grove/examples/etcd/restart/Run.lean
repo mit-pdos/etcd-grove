@@ -288,6 +288,8 @@ theorem Run.wp_proof
   icases etcdstart.memberBoot_restartFacts _ _ _ _ _ _ $$ Hmb₂ with ⟨#Hrfs₂, Hmb₂⟩
   icases etcdstart.memberBoot_restartFacts _ _ _ _ _ _ $$ Hmb₃ with ⟨#Hrfs₃, Hmb₃⟩
   icases etcdstart.memberFreshRes_verify _ _ _ $$ Hfr₂ with ⟨#Hvoff, Hfr₂⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ _ $$ Hfr₂ with ⟨#Hpao, Hfr₂⟩
   obtain ⟨hn12, hn13, hn23⟩ := etcdstart.id_ne id₁ id₂ id₃ Hbf.idLow Hbf.idLow0
   have hd₁ : go!"http://" ++ peerAddr₁ ∈ dir3 id₁ id₂ id₃ id₁ := by simp [dir3]
   have hd₂ : go!"http://" ++ peerAddr₂ ∈ dir3 id₁ id₂ id₃ id₂ := by simp [dir3, hn12.symm]
@@ -312,7 +314,7 @@ theorem Run.wp_proof
       (urlsOk peerAddr₁ clientAddr₁) ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id₁
       { γ with reg := reg₁ } ρ₁ E₁ Φs γn HwbN hvs hrule hboot hblen hγn1 hγn2
       (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₁ (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf)
-      (hUok _ _) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₁ Hfr₁] as %s₁ %err Hr
+      (hUok _ _) (fun k _ => config.urlsSorted_of_length_le_one _ (by unfold initURLs3; (repeat' split) <;> simp)) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₁ Hfr₁] as %s₁ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₁, #Hdd₁, #Hret₁⟩)
   · cases err with
@@ -326,7 +328,7 @@ theorem Run.wp_proof
       (urlsOk peerAddr₂ clientAddr₂) ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id₂
       { γ with reg := reg₂ } ρ₂ E₂ Φs γn HwbN hvs hrule hboot hblen hγn1 hγn2
       (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₂ (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf)
-      (hUok _ _) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₂ Hfr₂] as %s₂ %err Hr
+      (hUok _ _) (fun k _ => config.urlsSorted_of_length_le_one _ (by unfold initURLs3; (repeat' split) <;> simp)) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₂ Hfr₂] as %s₂ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₂, #Hdd₂, #Hret₂⟩)
   · cases err with
@@ -340,7 +342,7 @@ theorem Run.wp_proof
       (urlsOk peerAddr₃ clientAddr₃) ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id₃
       { γ with reg := reg₃ } ρ₃ E₃ Φs γn HwbN hvs hrule hboot hblen hγn1 hγn2
       (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₃ (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf)
-      (hUok _ _) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₃ Hfr₃] as %s₃ %err Hr
+      (hUok _ _) (fun k _ => config.urlsSorted_of_length_le_one _ (by unfold initURLs3; (repeat' split) <;> simp)) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₃ Hfr₃] as %s₃ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₃, #Hdd₃, #Hret₃⟩)
   · cases err with
@@ -525,7 +527,7 @@ theorem Run.wp_proof
   wp_apply (wp_restartMember N mm γS name peerAddr client pm lg M initURLs3 (urlsOk peerAddr client) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id { γ with reg := reg } ρ γn HwbN hvs hrule
       hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd
-      (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU hpf hcf Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
+      (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU (fun k _ => config.urlsSorted_of_length_le_one _ (by unfold initURLs3; (repeat' split) <;> simp)) hpf hcf Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR⟩)
   · cases err with

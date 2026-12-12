@@ -693,7 +693,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod ghost_map_alloc_empty (K := Nat) (V := GName × GName × Nat) with ⟨%gregm, Hregm⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
   -- (G1 (β)) the mode tag, with the crash record's token's name
-  imod dghostVar_alloc (GF := GF) false with ⟨%gkt, Hgkt⟩
+  imod dghostVar_alloc (GF := GF) (none : Option Data) with ⟨%gkt, Hgkt⟩
   imod dghostVar_alloc ((md.tagOf, gkt, md.gicOr gkt, md.goutOr gkt) : Option Fs.Ino × GName × GName × GName) with ⟨%gtag, Hgtag⟩
   imod dghostVar_persist gtag 1 ((md.tagOf, gkt, md.gicOr gkt, md.goutOr gkt) : Option Fs.Ino × GName × GName × GName) $$ Hgtag
     with #Hgtag

@@ -56,7 +56,8 @@ removed member (a static cluster: `rcLockInv`'s empty `removed`), a cluster vers
 `MustDetectDowngrade` accepts for this server's version (not above it: `MustDetectDowngrade` has
 no lower bound, `downgrade.go:42-54`) and no downgrade record; so nothing panics, and the
 new members map (fresh `*Member`s, owned) and removed map re-establish `rcLockInv c` (B6′: `mem'` has
-`mem`'s ids, so `c.localID`, which the lock's `rcLocalIn` puts among `mem`'s, is among the loaded ones,
+`mem`'s ids, so `c.localID`, which the lock's `rcLocalIn` puts among `mem`'s or (F12 F-1) among its URL map's
+never removed, stays so,
 and the map's size is the old one's); `c.members` now holds the members the buckets decode to, `mem'`
 (`clusterMem c mem'`). `buildMembershipMetric` and the logs read the members under the lock; `onSet
 = api.UpdateCapability` takes its own global mutex and updates the capability map (never panics: a

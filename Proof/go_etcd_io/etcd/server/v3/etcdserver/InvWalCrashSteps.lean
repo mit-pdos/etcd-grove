@@ -167,11 +167,28 @@ theorem rnRestartWal_snapDurTriv (cl : Cluster) (sl : Option GName) (h : WalH GF
     · ipureintro; exact hsn
     imodintro; itrivial
 
+/-- (C10) **The history's last read's snapshot record is certified** (`walHistCertsK_snapCert` at the whole history),
+for the slot's `walReadOk` of a new read. -/
+theorem walHistCertsK_readsDur (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat)
+    (hn : n ≤ Hs.length) :
+    walHistCertsK (GF := GF) cl sl sd Hs n ⊢ □ ∀ σ, ⌜walRead Hs = some σ⌝ -∗ walSnapDur sd σ := by
+  iintro #Hk
+  imodintro
+  iintro %σ %hr
+  ihave ⟨-, #Hd⟩ := walHistCertsK_snapCert cl sl sd Hs n Hs.length σ hn (Nat.le_refl _)
+    (by rw [List.take_length]; exact hr) $$ Hk
+  iexact Hd
+
 /-- **The loop's `Save`** (`rnDurK_save.law`). -/
 theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
   intro γn id νk h v v' hs es γb nd st st' ms q Hst Hda Hidx Hcl Hcmono
   obtain ⟨Hpn, Hpfx, Hstep⟩ := Hst
-  iintro #Hinv Hvw #Hl' #Hdc #Hsp Hrec
+  iintro #Hinv Hvw #Hl' #Hdc #Hsp Hrec Hsy0
+  ihave #Hsy1 : ⌜v.pend = none⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) $$ [Hsy0]
+  · cases hp : v.pend with
+    | none => ileft; ipureintro; rfl
+    | some m => iright; iapply Hsy0 $$ %m %rfl
+  try iclear Hsy0
   iunfold rnWalViewK at Hvw
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨%fl, Hv, Hok⟩
@@ -190,7 +207,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
-  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, Hslot⟩
   icombine Hv Hv0 gives %Hag
   have Hvv : (v, none) = vk := (Prod.mk.inj Hag.2).1
   have Hff : fl = fv := (Prod.mk.inj Hag.2).2
@@ -206,10 +223,10 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
   isplit
   · iintro Hr
     imod Hmask with -
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists (v, none), σ, Hs, n, fl
-      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft
+      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft Hslot
       ipureintro; exact ⟨Hview, fun _ _ _ hp => by simp at hp, Hho, Hrk⟩
     imodintro
     iframe Hv Hok Hrec
@@ -225,20 +242,61 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
     have hcl' := storageHolds_commit_le_last Hh' Hcl
     have Hrk' := histReads_save Hrk Hview Hpn Hsok Hview' hcl' (by rw [hlast]; exact Hcmono)
     obtain ⟨hrd', hcle'⟩ := histReadsK_read Hrk' Hview'
-    have Hho' : HistOkK vk' (Hs ++ [WalOpG.save hs es]) n :=
-      histOk_save Hho hrd' hcle' Hh' Hidx (by rw [hlast]; exact Hcmono)
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hrec] with -
-    · inext; ileft; iunfold rnDurBodyK
-      ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.save hs es)
+    obtain ⟨n', hnn, hn', hpn, hsel⟩ : ∃ n', n ≤ n' ∧ n' ≤ Hs.length + 1 ∧ (n' = 0 → v.pend = none) ∧
+        (n' = n ∨ (n' = 1 ∧ ∃ m, v.pend = some m)) := by
+      have := Hho.1.1
+      cases hp : v.pend with
+      | none => exact ⟨n, Nat.le_refl _, by omega, fun _ => rfl, Or.inl rfl⟩
+      | some m =>
+        refine ⟨max n 1, by omega, by omega, fun h => by omega, ?_⟩
+        by_cases hn0 : n = 0
+        · exact Or.inr ⟨by omega, m, rfl⟩
+        · exact Or.inl (by omega)
+    ihave #Hsy' : ▷ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n') $$ []
+    · rcases hsel with e | ⟨e, m, hm⟩
+      · rw [e]; iexact Hsy
+      · rw [e]; icases Hsy1 with (%hn0 | #H1)
+        · rw [hn0] at hm; cases hm
+        · inext; iexact H1
+    have Hho' : HistOkK vk' (Hs ++ [WalOpG.save hs es]) n' :=
+      histOk_save Hho hnn hn' hpn hrd' hcle' Hh' Hidx (by rw [hlast]; exact Hcmono)
+    ihave Hrop := walHistH_opAt h (Hs ++ [WalOpG.save hs es]) true Hs.length (WalOpG.save hs es) (by simp) $$ Hr
+    icases Hrop with ⟨Hr, #Hop⟩
+    imod (walSlotK_update _ γn.cl νk Hs (Hs ++ [WalOpG.save hs es]) n n' (fun _ => by simp)) $$ Hslot [] with Hslot
+    · inext
+      iintro #Hw
+      ihave #Hhc0 := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.save hs es)
           (by rw [walLastHS_snoc_saveP, hlast]; exact Hcmono) (by intro h hm; simp at hm) $$ [Hhc]
       · iframe Hhc
         isplit
         · simp only [walOpCert]; itrivial
         · simp only [walRecvSavedOp]; itrivial
+      ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd _ n n' hnn $$ Hhc0
+      iapply walReadsCommitted_snoc $$ Hw
+      imodintro
+      iintro %σ1 %hr1
+      ihave #Hd1 := (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ n' (by simp; omega)) $$ Hhc'
+      ihave #Hd2 := Hd1 $$ %σ1 %hr1
+      rw [hrd'] at hr1
+      cases hr1
+      iunfold walReadOk
+      iframe Hd2
+      iunfold durCommitted at Hdc
+      icases Hdc with ⟨%fp, %hfp, #Hl⟩
+      iexists _; iframe Hl; ipureintro; exact ReadCmt.of_holds Hh' hfp.1 hfp.2
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hrec Hslot] with -
+    · inext; ileft; iunfold rnDurBodyK
+      ihave #Hhc0 := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.save hs es)
+          (by rw [walLastHS_snoc_saveP, hlast]; exact Hcmono) (by intro h hm; simp at hm) $$ [Hhc]
+      · iframe Hhc
+        isplit
+        · simp only [walOpCert]; itrivial
+        · simp only [walRecvSavedOp]; itrivial
+      ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd _ n n' hnn $$ Hhc0
       ihave #Hbr' := rnBaseRowK_save (γn.snapLoc id) v v' σ hs es Hpfx Hpn $$ Hbr
-      iexists vk', walSave (recsOf v σ) hs es, Hs ++ [WalOpG.save hs es], n, false
+      iexists vk', walSave (recsOf v σ) hs es, Hs ++ [WalOpG.save hs es], n', false
       rw [hr', walSnapCert_save]
-      iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc' Hbr'
+      iframe Hv0 Hcm Htn Hr Hsc Hsy' Hhc' Hbr' Hslot
       isplitr
       · ipureintro; intro h; cases h
       isplitr
@@ -265,6 +323,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
       iframe Hv Hok
     isplitr
     · iunfold walCommitLb; iexact Hcl'
+    iframe Hop
     ipureintro
     exact ⟨⟨_, hrd'⟩, hlast⟩
 
@@ -289,15 +348,15 @@ theorem rnDurK_viewOk (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
-  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, Hslot⟩
   icombine Hv Hv0 gives %Hag
   have Hvv : (v, none) = vk := (Prod.mk.inj Hag.2).1
   have Hff : fl = fv := (Prod.mk.inj Hag.2).2
   subst Hvv Hff
-  imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+  imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists (v, none), σ, Hs, n, fl
-    iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft
+    iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft Hslot
     ipureintro; exact Hp
   imodintro
   isplitl [Hv Hok]
@@ -328,7 +387,7 @@ theorem rnDurK_read_au (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
-  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, Hslot⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -337,19 +396,19 @@ theorem rnDurK_read_au (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
   isplit
   · iintro Hr
     imod Hmask with -
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists vk, σ, Hs, n, fv
-      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft
+      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft Hslot
       ipureintro; exact Hp
     imodintro
     iframe Ha
   · iintro Hr
     imod Hmask with -
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists vk, σ, Hs, n, fv
-      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft
+      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft Hslot
       ipureintro; exact Hp
     imodintro
     iframe Ha
@@ -380,7 +439,7 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
-  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, Hslot⟩
   icombine Hv Hv0 gives %Hag
   have Hvv : (v, none) = vk := (Prod.mk.inj Hag.2).1
   have Hff : fl = fv := (Prod.mk.inj Hag.2).2
@@ -395,10 +454,10 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
   isplit
   · iintro Hr
     imod Hmask with -
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists (v, none), σ, Hs, n, fl
-      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft
+      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft Hslot
       ipureintro; exact ⟨Hview, fun _ _ _ hp => by simp at hp, Hho, Hrk⟩
     imodintro
     iframe Hv Hok
@@ -414,9 +473,22 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
       simp only [StorContents.commit] at h1
       rw [histReadsK_hs Hrk]; exact h1
     have Hho' : HistOkK (v2, none) (Hs ++ [WalOpG.snap m al]) n :=
-      histOk_snapAbove Hho hab rfl rfl Hm61
+      histOk_snapAbove Hho hab rfl rfl Hm61 Hpn rfl
     have Hrk' : HistReadsK v2 σ (Hs ++ [WalOpG.snap m al]) := histReads_snapAbove Hrk Hpn
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+    imod (walSlotK_update _ γn.cl νk Hs (Hs ++ [WalOpG.snap m al]) n n (fun _ => by simp)) $$ Hslot [] with Hslot
+    · inext
+      iintro #Hw
+      ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap m al)
+          (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) (by intro h hm; simp at hm) $$ [Hhc]
+      · iframe Hhc
+        isplit
+        · simp only [walOpCert]; iframe Hsv Hsd
+        · simp only [walRecvSavedOp]; iintro !> %_; iexact Hss
+      iapply (walReadsCommitted_snoc_map γn.cl νk.sd 0 Hs (WalOpG.snap m al) (Nat.zero_le _) (fun σ => σ)
+        (fun σ1 hr1 => ⟨σ1, by rw [walRead_snoc_snap, if_neg (by omega)] at hr1; exact hr1, rfl⟩)
+        (fun _ _ _ h => h)) $$ Hw
+      iapply (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ n (by have := Hho.1.1; simp; omega)) $$ Hhc'
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap m al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) (by intro h hm; simp at hm) $$ [Hhc]
@@ -434,7 +506,7 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
       simp only [hr2]
       have hl2 : rnLogLbsK (GF := GF) γn.cl (v2, none) = rnLogLbsK γn.cl (v, none) := rfl
       rw [hl2]
-      iframe Hv0 Hcm Htn Hr Hsc' Hsy Hhc' Hlb Hbr'
+      iframe Hv0 Hcm Htn Hr Hsc' Hsy Hhc' Hlb Hbr' Hslot
       isplitr
       · ipureintro; intro h; cases h
       isplitr
@@ -480,7 +552,7 @@ theorem walOwnSnapStepK (v : WalView) (σ : StorContents) (md : SnapshotMetadata
 /-- **The apply thread's own `SaveSnap`** (`rnDurK_ownSnap.law`). -/
 theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
   intro γn id νk h md l e al Hpos He Ht Hm61
-  iintro #Hinv Ha #Hlbc #Hsv #Hsd
+  iintro #Hinv Ha #Hlbc #Hsv #Hsd #Hsy1
   iauintro
   unfold atomic_acc
   iunfold rnDurInvK at Hinv
@@ -496,7 +568,7 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
   imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
-  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, Hslot⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   iunfold walCommitLb at Hlbc
   ihave %Hpv := mono_list_auth_lb_valid νk.ν.cm 1 vk.1.l l $$ Hcm Hlbc
@@ -509,10 +581,10 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
   isplit
   · iintro Hr
     imod Hmask with -
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft] with -
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists vk, σ, Hs, n, fv
-      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft
+      iframe Hv0 Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hraft Hslot
       ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     imodintro
     iframe Ha
@@ -528,8 +600,13 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
       have := Hview.2.2.2.1
       simp only [StorContents.commit] at this
       omega
-    have Hho' : HistOkK vk (Hs ++ [WalOpG.snap md al]) n :=
-      histOk_ownSnap Hho hc Hview.2.2.2.2.1 Hpos He' Ht Hm61
+    have Hho' : HistOkK vk (Hs ++ [WalOpG.snap md al]) (max n 1) :=
+      histOk_ownSnap Hho (Nat.le_max_left _ _) (Nat.le_max_right _ _) (by have := Hho.1.1; omega)
+        hc Hview.2.2.2.2.1 Hpos He' Ht Hm61
+    ihave #Hsy' : ▷ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n 1)) $$ []
+    · rcases Nat.le_total n 1 with hle | hle
+      · rw [Nat.max_eq_right hle]; inext; iexact Hsy1
+      · rw [Nat.max_eq_left hle]; iexact Hsy
     have Hrk' : HistReadsK vk.1 (walSaveSnap σ md) (Hs ++ [WalOpG.snap md al]) :=
       histReads_ownSnap Hrk Hview hc
     -- (hF0e S3b) the fresh flag is `false`: at `true` the view is `rnViewK0`, whose handed log `[]` has no index
@@ -543,7 +620,25 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
         have : l.length = 0 := by simpa using hlen
         omega
     subst hfv
-    imod Hclose $$ [Hv0 Hcm Htn Hr Hraft] with -
+    imod (walSlotK_update _ γn.cl νk Hs (Hs ++ [WalOpG.snap md al]) n (max n 1) (fun _ => by simp)) $$ Hslot [] with Hslot
+    · inext
+      iintro #Hw
+      ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap md al)
+          (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) (by intro h hm; simp at hm) $$ [Hhc]
+      · iframe Hhc
+        isplit
+        · simp only [walOpCert]; iframe Hsv Hsd
+        · simp only [walRecvSavedOp]; iintro !> %hlt; exfalso; omega
+      ihave #Hhc'' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd _ n (max n 1) (Nat.le_max_left _ _) $$ Hhc'
+      iapply (walReadsCommitted_snoc_map γn.cl νk.sd 0 Hs (WalOpG.snap md al) (Nat.zero_le _) (walSaveSnap · md)
+        (fun σ1 hr1 => by
+          rw [walRead_snoc_snap, if_pos hc] at hr1
+          obtain ⟨τ, hτ, e⟩ := Option.map_eq_some_iff.1 hr1
+          exact ⟨τ, hτ, e.symm⟩)
+        (fun τ _ hτ h => ReadCmt.saveSnap md (by
+          simp only [StorContents.commit]; rw [walRead_hs hτ]; exact hc) h)) $$ Hw
+      iapply (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ (max n 1) (by have := Hho.1.1; simp; omega)) $$ Hhc''
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap md al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) (by intro h hm; simp at hm) $$ [Hhc]
@@ -551,12 +646,13 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
         isplit
         · simp only [walOpCert]; iframe Hsv Hsd
         · simp only [walRecvSavedOp]; iintro !> %hlt; exfalso; omega
+      ihave #Hhc'' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd _ n (max n 1) (Nat.le_max_left _ _) $$ Hhc'
       ihave #Hsc' := walSnapCert_saveSnap γn.cl _ md $$ [Hsc]
       · iframe Hsc Hsv
       ihave #Hbr' := rnBaseRowK_ownSnap (γn.snapLoc id) vk.1 σ md (by omega) $$ Hbr
-      iexists vk, walSaveSnap σ md, Hs ++ [WalOpG.snap md al], n, false
+      iexists vk, walSaveSnap σ md, Hs ++ [WalOpG.snap md al], max n 1, false
       rw [Hσ']
-      iframe Hv0 Hcm Htn Hr Hsc' Hsy Hhc' Hlb Hbr' Hraft
+      iframe Hv0 Hcm Htn Hr Hsc' Hsy' Hhc'' Hlb Hbr' Hraft Hslot
       isplitr
       · ipureintro; intro h; cases h
       ipureintro; exact ⟨Hok1, Hpo, Hho', Hrk'⟩
@@ -579,7 +675,7 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hok Hok'
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, Hslot⟩
   icombine Hv Hv0 gives %Hag
   have Hvv : (v', some (v, γb, pos)) = vk := (Prod.mk.inj Hag.2).1
   have Hff : fl = fv := (Prod.mk.inj Hag.2).2
@@ -617,13 +713,15 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
   ihave HrS : raftState γn.cl id v'.S $$ [HrS]
   · rw [← Hst2]; iexact HrS
   imod (ghostVar_update_halves ((((v', none) : WalViewK), fl) : WalViewK × Bool) νk.ν.view _ _) $$ Hv Hv0 with ⟨Hv, Hv0⟩
-  icases Hsync with (#Hsy' | %Himp)
+  icases Hsync with (#Hsy' | ⟨⟨%hs0, #Hop⟩, %Himp⟩)
   · have Hho' : HistOkK (v', none) Hs (max n (pos + 1)) := histOk_enter Hho hlast (Or.inl rfl)
     ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd Hs n (max n (pos + 1)) (Nat.le_max_left _ _) $$ Hhc
-    imod Hclose $$ [Hv0 Hcm Htn Hr HrS] with -
+    imod (walSlotK_update _ γn.cl νk Hs Hs n (max n (pos + 1)) (fun h => h)) $$ Hslot [] with Hslot
+    · inext; iintro H; iexact H
+    imod Hclose $$ [Hv0 Hcm Htn Hr HrS Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists (v', none), σ, Hs, max n (pos + 1), fl
-      iframe Hv0 Hcm Htn Hr Hsc Hhc' Hbr
+      iframe Hv0 Hcm Htn Hr Hsc Hhc' Hbr Hslot
       isplitr
       · ipureintro; exact Hhh'
       isplitr
@@ -640,13 +738,20 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
       rw [rnPendK_none]; itrivial
     imodintro
     iframe Hnc Hdrv Hmsgs Hrun
-    iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
-    iframe Hv Hok
-  · have Hho' : HistOkK (v', none) Hs n := histOk_enter Hho hlast (Or.inr ⟨rfl, Himp⟩)
-    imod Hclose $$ [Hv0 Hcm Htn Hr HrS] with -
+    isplitl [Hv Hok]
+    · iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
+      iframe Hv Hok
+    iright
+    ihave H1 := WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc (pos + 1) 1 (by omega) $$ Hsy'
+    iexact H1
+  · ihave Hra : walHistH h Hs true ∗ ⌜Hs[pos]? = some (WalOpG.save hs0 [])⌝ $$ [Hr]
+    · iapply walHistH_opAt_agree; iframe Hr Hop
+    icases Hra with ⟨Hr, %hop⟩
+    have Hho' : HistOkK (v', none) Hs n := histOk_enter Hho hlast (Or.inr ⟨rfl, ⟨hs0, hop⟩, Himp⟩)
+    imod Hclose $$ [Hv0 Hcm Htn Hr HrS Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists (v', none), σ, Hs, n, fl
-      iframe Hv0 Hcm Htn Hr Hsc Hhc Hsy Hbr
+      iframe Hv0 Hcm Htn Hr Hsc Hhc Hsy Hbr Hslot
       isplitr
       · ipureintro; exact Hhh'
       isplitr
@@ -659,8 +764,14 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
       rw [rnPendK_none]; itrivial
     imodintro
     iframe Hnc Hdrv Hmsgs Hrun
-    iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
-    iframe Hv Hok
+    isplitl [Hv Hok]
+    · iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
+      iframe Hv Hok
+    by_cases hn0 : n = 0
+    · ileft; ipureintro; subst hn0; exact histOk_idle_nil Hho' Hview Hrk
+    · iright
+      ihave H1 := WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc n 1 (by omega) $$ Hsy
+      iexact H1
 
 /-- **The stop's take** (`rnDurK_take.law`). -/
 theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
@@ -677,12 +788,12 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hst Hst'
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, -, Htn, Hr, -, #Hsc, -, #Hhc, -, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, -, Htn, Hr, -, #Hsc, -, #Hhc, -, #Hbr, %Hp, Hraft, -⟩
   icombine Hv Hv0 gives %Hag
   have Hvv : (v, none) = vk := (Prod.mk.inj Hag.2).1
   have Hff : fl = fv := (Prod.mk.inj Hag.2).2
   subst Hvv Hff
-  obtain ⟨Hview, -, Hhok, Hrk⟩ := Hp
+  obtain ⟨Hview, -, ⟨Hhok, -⟩, Hrk⟩ := Hp
   -- (item 3, 2026-11-28) the history's dangling snapshot records valid, for the stop image
   ihave #Hdg := walHistCertsK_dangling_all γn.cl (γn.snapLoc id) νk.sd Hs n Hhok.1 $$ Hhc
   icases Hraft with (⟨HrS, -⟩ | ⟨Hcr, -⟩)
@@ -734,12 +845,14 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
   imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
   imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
   imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
+  -- (C11) the WAL slot, unhanded
+  imod (dghostVar_alloc (GF := GF) (none : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), f) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
-  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd⟩
+  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu⟩
   have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
   imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨
       (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
-    $$ [Hv1 Hca Ht Hr HrS] with #Hinv
+    $$ [Hv1 Hca Ht Hr HrS Hu] with #Hinv
   · inext
     ileft
     iunfold rnDurBodyK
@@ -754,11 +867,13 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
     · iapply rnBaseRowK_none (γn.snapLoc id) v σ Hbl Hpn
     isplitr
     · ipureintro; exact ⟨Hv, fun _ _ _ hp => by simp at hp, Hho, histReadsK_of_none Hpn Hrd⟩
-    ileft
-    simp only [durOf]
     isplitl [HrS]
-    · iexact HrS
-    · iunfold rnPendK; itrivial
+    · ileft
+      simp only [durOf]
+      isplitl [HrS]
+      · iexact HrS
+      · iunfold rnPendK; itrivial
+    · iunfold walSlotK; ileft; iexact Hu
   imodintro
   iexists νk
   isplitr
@@ -796,6 +911,64 @@ theorem rnDurK_alloc_law_holds : rnDurK_alloc.law (GF := GF) := by
   iframe Hinv Hst Hap Hlb Htk
   isplitr; · ipureintro; exact Hx
   iunfold rnWalViewK; iexists false; iexact Hv
+
+/-- (C9) **The allocation at a restart, the slot handed** (`rnDurK_allocH.law`): `rnDurK_allocFE`'s allocation at
+the flag `false`, the slot's name allocated at the handed pair and discarded, the WAL's abstract state and its reads'
+facts put in the slot. -/
+theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
+  intro γn id x sd h σ Hs n v γw md Hv Hbl Hpn Hda Hho Hrd
+  iintro Hr #Hsc #Hsy #Hhc #Hl HrS #Hrc Hg
+  imod (ghostVar_alloc (GF := GF) ((((v, none) : WalViewK), false) : WalViewK × Bool)) with ⟨%γv, Hvw⟩
+  imod (mono_list_own_alloc (GF := GF) v.l) with ⟨%γc, Hca, #Hcl⟩
+  imod (token_alloc (GF := GF)) with ⟨%γo, Ho⟩
+  imod (token_alloc (GF := GF)) with ⟨%γs, Hs'⟩
+  imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
+  imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
+  imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
+  -- the WAL slot, handed at `(γw, md)`
+  imod (dghostVar_alloc (GF := GF) (some (γw, md) : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
+  imod (dghostVar_persist γu 1 _) $$ Hu with #Hu
+  icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
+  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu⟩
+  have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
+  imod (inv_alloc rnDurKN ⊤ iprop(rnDurBodyK γn id νk h ∨
+      (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
+    $$ [Hv1 Hca Ht Hr HrS Hg] with #Hinv
+  · inext
+    ileft
+    iunfold rnDurBodyK
+    iexists (v, none), σ, Hs, n, false
+    rw [hr]
+    iframe Hv1 Hca Ht Hr Hsc Hsy Hhc
+    isplitr
+    · ipureintro; exact fun h => by cases h
+    isplitr
+    · iunfold rnLogLbsK; iframe Hl
+    isplitr
+    · iapply rnBaseRowK_none (γn.snapLoc id) v σ Hbl Hpn
+    isplitr
+    · ipureintro; exact ⟨Hv, fun _ _ _ hp => by simp at hp, Hho, histReadsK_of_none Hpn Hrd⟩
+    isplitl [HrS]
+    · ileft
+      simp only [durOf]
+      isplitl [HrS]
+      · iexact HrS
+      · iunfold rnPendK; itrivial
+    · iunfold walSlotK; iright; iright; iexists γw, md
+      iunfold walHandedK; iframe Hu Hg Hrc
+  imodintro
+  iexists νk
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  iunfold rnDurInvK
+  iframe Hinv Hs' Ha Hk
+  isplitr
+  · ipureintro; rfl
+  isplitl [Hv2 Ho]
+  · iunfold rnWalViewK; iexists false; iunfold rnWalViewKF; iframe Hv2 Ho
+  isplitr
+  · iunfold walCommitLb; iexact Hcl
+  iunfold walHandedK; iexact Hu
 
 /-- (P5) **The crash-aware durability's allocation at a first start** (`rnDurK_alloc.law` at `walFresh`,
 the empty history, `walView0`): the invariant over the fresh records, raft's state at `RaftState.init`. -/
@@ -982,6 +1155,74 @@ theorem walSaveH_law_holds : walSaveH.law (GF := GF) :=
 /-- `walSaveSnapH.law` is the contract's `SaveSnap` (`walSaveSnapHist_spec`). -/
 theorem walSaveSnapH_law_holds : walSaveSnapH.law (GF := GF) :=
   fun st h ss si hst sized q sn mp dq m al Q => walSaveSnapHist_spec st h ss si hst q sn mp dq m al Q sized
+
+/-- (C11) **The handover at `Start`** (`rnDurK_handover.law`): at the fresh flag the history is empty; an unhanded
+slot takes the WAL's abstract state (moved to the body's synced bound) and its mark is discarded at `γw`, `md`; a
+handed one gives the state back. -/
+theorem rnDurK_handover_law_holds : rnDurK_handover.law (GF := GF) := by
+  intro γn id νk h vk γw md E hE
+  iintro #Hinv Hvw Hg
+  iunfold rnWalViewKF at Hvw
+  icases Hvw with ⟨Hv, Hok⟩
+  iunfold rnDurInvK at Hinv
+  icases Hinv with ⟨-, #Hinv⟩
+  imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
+  icases Hi with (Hb | ⟨>Hs', >Ha', >Hok', >Htn'⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Hok Hok'
+  iunfold rnDurBodyK at Hb
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%vk0, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%σ, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >%Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, Hslot⟩
+  icombine Hv Hv0 gives %Hag
+  have Hff : true = fv := (Prod.mk.inj Hag.2).2
+  subst Hff
+  obtain ⟨hnil, -⟩ := Hhh rfl
+  subst hnil
+  iunfold walSlotK at Hslot
+  icases Hslot with (>Hu | ⟨>%hne, -⟩ | Hh)
+  rotate_left 2
+  · imod (later_exists_except0 (PROP := IProp GF)) $$ Hh with ⟨%γw', Hh⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hh with ⟨%md', Hh⟩
+    icases Hh with ⟨>#Hh, Hg', Hrc⟩
+    -- handed already: the state given back
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hg' Hrc] with -
+    · inext; ileft; iunfold rnDurBodyK
+      iexists vk0, σ, [], n, true
+      iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr Hraft
+      isplitr
+      · ipureintro; exact fun _ => ⟨rfl, (Hhh rfl).2⟩
+      isplitr
+      · ipureintro; exact Hp
+      iunfold walSlotK; iright; iright; iexists γw', md'
+      iframe Hh Hg' Hrc
+    imodintro
+    iunfold rnWalViewKF
+    iframe Hv Hok
+    iright; iexists γw', md'; iframe Hh Hg
+  · -- unhanded: the state goes into the slot, the mark discarded at `γw`, `md`
+    imod (dghostVar_update (some (γw, md)) νk.γu _) $$ Hu with Hu
+    imod (dghostVar_persist νk.γu 1 _) $$ Hu with #Hu
+    imod (ghostVar_update (Robust.walAbsOfHist md [] n) γw _) $$ Hg with Hg
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hg] with -
+    · inext; ileft; iunfold rnDurBodyK
+      iexists vk0, σ, [], n, true
+      iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr Hraft
+      isplitr
+      · ipureintro; exact fun _ => ⟨rfl, (Hhh rfl).2⟩
+      isplitr
+      · ipureintro; exact Hp
+      iunfold walSlotK; iright; iright; iexists γw, md
+      iunfold walHandedK; iframe Hu Hg
+      iapply walReadsCommitted_nil
+    imodintro
+    iunfold rnWalViewKF
+    iframe Hv Hok
+    ileft; iunfold walHandedK; iexact Hu
+  · exact absurd rfl hne
 
 end defs
 

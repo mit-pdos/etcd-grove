@@ -229,7 +229,7 @@ theorem walInvBody_sync (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
       iapply Htlc $$ %lay %g0 %F [] [Hv']
       · ipureintro
         exact ⟨hg, hZB.1, hZB.2, fun _ _ _ _ _ _ => rfl, fun i hi =>
-          if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩⟩
+          if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩, rfl⟩
       · rw [← htg]; iexact Hv'
     isplitr
     · ipureintro; exact Hab
@@ -245,7 +245,7 @@ theorem walInvBody_sync (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
   have hZ : TailZeros lay := hZB.1
   have hmH : d.m ≤ d.H.length := habs.synced.1
   -- the synced layout: `syncLay`, or `syncLayW` in a resize window
-  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK, -⟩ :=
+  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK, -, hLpre⟩ :=
     syncLay_any hC HW hd hl hs htail hZ hzf Hdko habs
   -- the ghost state at the synced state
   iunfold walGhost at Hg
@@ -297,7 +297,7 @@ theorem walInvBody_sync (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
       · ipureintro
         exact ⟨by rw [hLs]; simp, hLZ,
           TailBound.congr (d := { d with m := d.H.length }) rfl rfl hLB,
-          fun _ _ _ _ _ _ => rfl, fun i hi => if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩⟩
+          fun _ _ _ _ _ _ => rfl, fun i hi => if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩, hLpre⟩
       · have e : tailG d Lw (syncTail g0).ino (F !! (syncTail g0).ino) = tg := by
           rw [htg]; unfold tailG; rw [hLc, hLw]; rfl
         rw [e]; iexact Hv'

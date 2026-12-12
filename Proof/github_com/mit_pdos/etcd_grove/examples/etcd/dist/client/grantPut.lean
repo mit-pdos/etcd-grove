@@ -68,7 +68,7 @@ theorem grantPut.wp_proof
   · iframe #
   ihave #Hlu' := Hlu
   iunfold leaseUserAt at Hlu'
-  icases Hlu' with ⟨#Hlc, -, %Htok⟩
+  icases Hlu' with ⟨#Hlc, -, %Htok, -⟩
   iunfold view.leaseClientAt at Hlc
   icases Hlc with ⟨-, -, #Hlf, -⟩
   ihave #Huc' := Huc

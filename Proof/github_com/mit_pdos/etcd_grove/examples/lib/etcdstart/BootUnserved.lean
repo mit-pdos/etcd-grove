@@ -72,6 +72,7 @@ abbrev addrsFree (addrs : List GoString) : IProp GF := iprop([∗list] a ∈ add
 theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     [MemStorReg GF]
     (hb : _root_.Perennial.EtcdGrove.bootstrap.specUnserved (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (addrs : List GoString) (hsh : shapeUnserved U cfg.Name' addrs)
     (hlit : ∀ a ∈ addrs, netAddrLit a = true)
@@ -93,7 +94,7 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
   obtain ⟨h1, hpeer, hcl, hhosts⟩ := hsh
-  iapply (hb cfg U γ N Lk Ir addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
+  iapply (hb hC cfg U γ N Lk Ir addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
   iunfold addrsFree at HR
   iframe HR
   isplitr
@@ -108,6 +109,7 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
 every URLs `U` the example admits the axiom's shape at the addresses `addrs`; the frame `addrsFree addrs`. -/
 theorem bootPremiseF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specUnserved (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64)
     (addrs : List GoString) (hlit : ∀ a ∈ addrs, netAddrLit a = true)
@@ -135,7 +137,7 @@ theorem bootPremiseF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe
   have hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' := by
     rw [hbl0]; exact memBoot_bootLog U _ bl hplain hnp hbl
   iapply (letI : MemStorReg GF := ⟨γ.reg⟩
-    bootstrapContractF_of_specUnserved hb cfg U γ N addrs hsh hlit (by unfold bootGo.idRaftOk; exact hidr) hune
+    bootstrapContractF_of_specUnserved hb hC cfg U γ N addrs hsh hlit (by unfold bootGo.idRaftOk; exact hidr) hune
       hplain hfips hiok hvs ⟨bl, hbl, hbl0⟩ hmem)
   iexact Hpkg
 

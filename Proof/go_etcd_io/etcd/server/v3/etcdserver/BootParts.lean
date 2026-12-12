@@ -295,6 +295,18 @@ theorem memUrls_memMap_dir [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps 
     rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
     exact h.symm
 
+/-- (rows (C), 2026-12-11) **The boot members are the directory's** (pure; the developer invariant I-M at a first start): of distinct
+peers, `NewClusterFromURLsMap`'s members map `memMap` has the keys `ps` (ascending, `mergeSort` by
+id), each member under its own id (`c.members[m.ID] = m`), its peer URLs the directory's (`dir`, the
+`find?` of the one member with that id). -/
+theorem membersDirOk_memMap [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps U t).Nodup) :
+    membersDirOk (memMap U t) (ps U t) (dir U t) := by
+  refine ⟨ps_lt U t hnd, fun k => (memMap_isSome U t k).symm, fun k mm h => ?_⟩
+  obtain ⟨hmem, hid⟩ := memMap_some U t k mm h
+  refine ⟨hid, ?_⟩
+  unfold dir
+  rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
+
 /-- (#84 (ii), 2026-12-05) **The members of a new cluster are voters** (`memberOf`'s `IsLearner` is
 `false`): what the cluster's lock invariant (`rcLockInv_boot`'s `allVoters`) takes at `Finalize`. -/
 theorem memMap_voters [GooseExts] (U : BootURLs) (t : GoString) :
@@ -442,10 +454,12 @@ for `nil`; empty `members` and `removed` maps; `downgradeInfo` `&DowngradeInfo{E
 `versionChanged` nil), then one member per entry under its id (`NewMember(name, urls, token, nil)`:
 `bootGo.memberOf`, so the map is `bootGo.memMap`, each member owned with its peer URLs' slice and a
 nil client URLs' slice), then `genID()` sets `cid` (`bootGo.cid`). `MemberByName` and
-`isMemberBootstrapped` only read it. -/
+`isMemberBootstrapped` only read it. (2026-12-11, ledger: recF) `c` not nil,
+from the constructor's `⌜c ≠ null⌝` post: what `Recover`'s owned case takes (the model's `&c.Mutex` does not
+fault on a nil `c`, `notes/perennial-changes.md`). -/
 def clusterBuilt (c : Loc) (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
-  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc),
+  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc), ⌜c ≠ null⌝ ∗
     membership.rcLgAddr c ↦ lgc ∗ zapLoggerOk lgc ∗
     membership.rcLocalIDAddr c ↦ (W64 0 : w64) ∗
     membership.rcCidAddr c ↦ bootGo.cid U cfg.InitialClusterToken' ∗
@@ -476,8 +490,8 @@ def bootClusterDone (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.Serve
     "#Hcid" ∷ membership.clusterCid c (bootGo.cid U cfg.InitialClusterToken') ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
-    "#Hmembers" ∷ srvMembersDir c (bootGo.ps U cfg.InitialClusterToken')
-      (bootGo.dir U cfg.InitialClusterToken') ∗
+    "#Hmembers" ∷ ⌜membersDirOk (bootGo.memMap U cfg.InitialClusterToken') (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.dir U cfg.InitialClusterToken')⌝ ∗
     "%Hclnn" ∷ ⌜c ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOn c be ∗
     "Hmem" ∷ membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken'))
@@ -726,7 +740,6 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
   · rw [claimOfP_congr (bootGo.withMemBkts_dget_meta D _), claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
   rw [hmem]
-  iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hsdo Hsfree Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
     Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hck Hlate Hpath Hbfile Hsmeta HrDirs
