@@ -41471,3 +41471,39 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   and `hdrop : Pt → walRowDrop …`, both used only after a successful `ReadAll`; `wp_filesLentG` keeps its statement
   as a corollary. `bootstrapWALFromSnapshot.wp_tornLentG` (`Pt = False`) takes `P` with `hPm` (commit monotone) and
   no drop lens. `walTRows_drop` is deleted.
+
+## 2026-12-12 — AMENDMENT 4 to the prov entry (7eba5dbb8d; corrects amendment 3's G4 polarity, 417e3883d6): the fresh path's crash relations keep no provenance (branch `kveq-data/2026-12-11`; found while coding G4; coordinator OK to write, posted to E #92) — PROPOSED
+
+- **Spec:** the facade's `dataCrashP` and `dataCrashPU` (`skel/FacadeFresh.lean:171`, `:186`), which are the posts of
+  `FreshSpecs.crashU`/`crashR`/`crashRS` (fields of theorem A's premise) and the premises of `IF_crashU.law`/`IF_crashR.law`
+  (`FreshSpecs.ifCrashU`/`ifCrashR`); M1's concrete `dataCrashC`/`dataCrashCU` and `dataAbsOkU` (`m1/DataUBase.lean:300`,
+  `:311`, `m1/DataU.lean:433`).
+- **Defect:** amendment 3's G4 adds `WDOk (K.αw w) (K.αd d)` to `SkelK.armU` and calls it neutral: "consumed and produced
+  inside A's proof". That is wrong. `armU` is also the premise and conclusion of the fresh path's realization laws, and two
+  of them cannot be proved with it:
+  - `IF_crashU.law` (`armU Cl w d → walAbsCrash w w' → dataCrashPU K d d' → armU Cl w' d'`): `dataCrashPU` says nothing
+    of `(K.αd d').prov`.
+  - `IF_crashR.law` (`MOk Cl (αd d) A → dataCrashP K d d' → armU Cl (.made md [] 0) d'`): at sync mark 0 `walSyncedPos`
+    is false, so `WDOk` needs `prov d' = none` or `some 0`; neither `MOk` nor `dataCrashP` gives it.
+  The other `armU` laws go through: `ifFirst` (`DA.fresh.prov = none`), `IF_open`/`IF_discard` (no backend, so no
+  provenance by `WDOk`), `IF_removed` (`DA.removed` sets `prov := none`), `IF_createMOk`.
+- **New:**
+  - `dataCrashP K d d'` and `dataCrashPU K d d'` gain the conjunct `(K.αd d').prov = .none`.
+  - M1's `dataCrashC d d'` and `dataCrashCU d d'` gain `d'.prov = .none`. `dataAbsOkU d` gains `d.prov = .none` (M1 is
+    boot-only: nothing renames; `DA.fresh` and `DA.removed` have `prov = none`; a payload commit sets none).
+  - `IF_crashU`/`IF_crashR` at `skelK`/`skelKR` then prove `WDOk` of the successor (no provenance, no rename).
+  - Considered and rejected: `prov d' = none ∨ (prov d' = prov d ∧ db d' = db d)`. It is enough for `crashU` (through
+    `armU`'s `WDOk`), but not for `crashR`, whose premise is only `MOk`.
+- **Go:** the fresh path runs before any `Save`. Neither rename can have run on it: D13 (`bootstrap.go:513-554`) needs a
+  saved snapshot record, and D14 (`server.go:1068`) needs `Start`. K1's renames are at `j ≥ 1` (D13: `D.ci < σ.snapIdx`;
+  D14: `j > appliedi`). A real fresh-path realization keeps `prov = none` in its own invariant.
+- **Polarity (per field):**
+  - `FreshSpecs.crashU`/`crashR`/`crashRS`: the posts are stronger, so the realization's obligation is harder. A's
+    premise is stronger and A claims less. M1 discharges them from `dataAbsOkU`; nothing is assumed.
+  - `FreshSpecs.ifCrashU`/`ifCrashR`: the premise is stronger and the conclusion `armU` too (G4). Proved at the
+    realization.
+  - `SkelK.armU` (G4): its use in `diskFresh_of_armU`/`nodeInv_fresh_armU` is unchanged from amendment 3. Its neutrality
+    claim holds only for those two uses, not for the fresh path's laws above.
+  - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
+- **Decision:** proposed. The coordinator posted the finding to E (#92). The FreshSpecs statements are edited only after
+  E's OK.
