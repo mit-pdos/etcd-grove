@@ -40737,3 +40737,40 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Trust base:** no axiom states `RestDB`/`RestDR`/`dataRunB` (checked by `tcb --check`, expected no rows);
   theorem A's facade takes `RestDU` (unchanged).
 - **Decision:** coordinator 2026-12-11 ("r as a parameter is the right design … goes the R1 route").
+
+## 2026-12-11 — the facade's data state `DA` carries the provenance `prov` (the meeting point of K1's `∃ r'` and the Iris `r`) (branch `kveq-data/2026-12-11`; coordinator's ruling (A), #92) — PROPOSED
+
+- **Spec:** skel `MemberU`'s `DA` (theorem A's facade type: `ImgR.RestD : L → DA → IProp`, reached by
+  `etcdBootCOff_img`), a new field `prov : Option Nat := none`; `αd`/`dataAOfR` unchanged (they forget it); m1's
+  realization: `RestD L d := RestDR c img eqD d.prov L d` (born arm), `codeDR` (ImgR.CodeD) at `d.prov`; the store's
+  crash law picks `d'.prov`.
+- **Old:** `DA = ⟨db, pend, snaps, ren⟩`; the Iris provenance `r` of `dbCert`'s raft-term row (`RestDB`/`dataRunB`'s
+  parameter, entry above) had no counterpart in the facade, so a realization could only hide it (`∃ r`), losing the
+  tie to K1's `WDOk` (`∃ r'` in its crash statements).
+- **Defect:** C12's `catchUpWithBackend` (`bootstrap.go:782-842` at `8b012706e4ed`), under `dsRt`'s third arm
+  `⌜r = some (metaIdx D)⌝`, needs `walDurCommitGe (αw w) (metaIdx D)`, which K1 gives only through `WDOk (αw w) (αd d) r`
+  for the same `r`. Two existentials never meet.
+- **New:**
+  ```
+  structure DA [GooseExts] where
+    db : Option backend.Data
+    pend : Option backend.Data
+    snaps : GMap Nat backend.Data
+    ren : Option Nat
+    /-- (I-S) the provenance of `db`: `some j` when it is the snapshot `j` renamed into place (D13/D14), `none`
+    otherwise; K1's `WDOk`'s `r` (ledger "the facade's data state `DA` carries the provenance") -/
+    prov : Option Nat := none
+  ```
+  with `αd` forgetting `prov`. The I-S tie, a lemma of the realization (not only used): at every crash the store's
+  crash law sets `d'.prov` to the witness of `WDOk_crash`/`WDOk_renameDone`/`WDOk_payload` (`some j` at a rename's
+  completion, `none` at a commit point, unchanged otherwise), and states
+  `WDOk (αw w) (αd d) d.prov → … → WDOk (αw w') (αd d') d'.prov` (`provOk_crash`, `provOk_renameDone`,
+  `provOk_payload`, from Slices.lean's `WDOk_*`).
+- **What raftcrash supplies (routed by the coordinator):** at the restart, C12 reads `WDOk (αw w) (αd d) d.prov` at the
+  same `d` that `dataOpen` gets (`ImgR.dataOpen`'s `w d`): either `dataOpen`/`walOpen` take it as a premise beside
+  `MOk`/`WOk`, or K1's `NodeInv` carries `WDOk (hist-side w) (αd d) d.prov` and the boot law passes it.
+- **Trust base / closure:** no axiom states `DA`; the closure of `etcdBootCOff_img`'s type is checked at the base
+  and after (expected: reaches `DA`; the change adds a field with a default, so every premise over `DA` quantifies over
+  more states: per-field polarity reported with the sha).
+- **Decision:** ruling (A) by the coordinator 2026-12-11 ("provenance as a field of the realization's DA, with αd
+  forgetting it"); text proposed for confirmation.
