@@ -108,8 +108,10 @@ theorem dgProtoOk_raft (Rh : RaftHttp GF) : dgProtoOk (raftProto Rh) := by
       intro h; subst h; simp at hst
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp at hst
-    show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+    refine raftProto_resp_intro Rh R γk st w (fun h => ?_) ?_
+    · have h2 := h.2.1
+      rw [hp] at h2
+      revert h2; unfold dgPath; decide
     iintro
     isplitr
     · ipureintro

@@ -197,7 +197,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   ihave #Hh' := leasehttp.leaseHandlerOk_mono _ rp _ h $$ Hconv Hh
   isplitl
   · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inl rfl) rp hP) $$ Hpkgl Hh'
-  · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inr rfl) rp hP) $$ Hpkgl Hh
+  · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inr rfl) rp hP) $$ Hpkgl Hh'
 
 end proof
 

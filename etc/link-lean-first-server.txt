@@ -510,7 +510,6 @@ EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
-leasehttp_RenewHTTP:
 # (T5(b), 2026-12-05) `TimeToLiveHTTP` proved at its host's protocol (`notes/ttlhttp-plan.md`), over `ClientDo`
 # and `bytes.NewReader` (trust boundary) and `readResponse`: an exported result until `leaseTimeToLive`'s
 # follower arm uses it
@@ -518,6 +517,9 @@ bytes_NewReader:
 leasehttp_ClientDo:
 leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClose_ok httputil_GracefulClose =_root_.Perennial.io.wp_ReadAll fmt_ErrorfPlain
 leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
+# (#90 R2, 2026-12-12) `RenewHTTP` proved at its host's protocol with the renewal promise (texts 3+4's
+# hookup): the axiom retired
+leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseKeepAliveReqC_codecOk_linked =pbLeaseKeepAliveRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
 # (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{waitch, renew, timeToLive}`.
 leasehttp_NewHandler:
 # (lease timing S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP` (one `sorry`: a nil

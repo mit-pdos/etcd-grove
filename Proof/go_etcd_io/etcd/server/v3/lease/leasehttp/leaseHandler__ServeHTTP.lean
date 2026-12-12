@@ -304,7 +304,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
                   EtcdPb.leaseKeepAliveRespEnc ⟨none, qv.ID', ttl, []⟩ from rfl]
                 iapply Hfin $$ %(⟨none, qv.ID', ttl, []⟩ : EtcdPb.LeaseKeepAliveRespC)
                 · ipureintro
-                  exact ⟨Hufv, lt_trans (leasehttp.keepAliveResp_size _ _) (by decide)⟩
+                  exact ⟨Hufv, Nat.lt_trans (leasehttp.keepAliveResp_size _ _) (by decide)⟩
                 · iexact Hprm
               simp only [http.hdrsReady]
               iexists _; iframe; ipureintro

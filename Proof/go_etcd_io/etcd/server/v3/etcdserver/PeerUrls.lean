@@ -136,10 +136,11 @@ theorem srvPeerUrlsOk_plain (γ : SrvRaft) (cl : Loc) :
 
 /-- **Each leader URL, a raft host** (lease 7(b) Phase B, R2's requirement, coordinator-E's relay 2026-12-11): one
 network `γn` with the server's payload, and every URL of the list `http://` followed by a host `h` that is a valid URL host
-(`http.urlHostOk`: `RenewHTTP`'s `urlOf h …` premise) and answers the raft protocol of `γn` (`http.httpProtoAt`). -/
+(`http.urlHostOk`: `RenewHTTP`'s `urlOf h …` premise) and answers the raft protocol of `γn` (`http.httpProtoAt`); and
+(#90 R2) the network's renewal registry (`peerAddrsOk_reg`), which `RenewHTTP.specProto` takes. -/
 theorem srvLeaderUrls_hosts (γ : SrvRaft) (urls : List GoString) :
     srvLeaderUrls (GF := GF) γ urls ⊢
-      ∃ γn : NetNames GF, ⌜γn.N = srvNet γ⌝ ∗
+      ∃ γn : NetNames GF, ⌜γn.N = srvNet γ⌝ ∗ leasehttp.renewRegInv γn.rnw ∗
         □ ∀ u : GoString, ⌜u ∈ urls⌝ -∗ ∃ h : GoString, ⌜u = go!"http://" ++ h ∧ http.urlHostOk h⌝ ∗
           http.httpProtoAt h (raftProto (netRh γn)) := by
   iunfold srvLeaderUrls
@@ -148,6 +149,8 @@ theorem srvLeaderUrls_hosts (γ : SrvRaft) (urls : List GoString) :
   iexists γn
   isplitr
   · ipureintro; exact HN
+  isplitr
+  · iapply peerAddrsOk_reg γn $$ Hp
   iintro !> %u %hu
   have hpl : types.plainPeerURL u := Hd.2.2 k u hu
   obtain ⟨hpre, hhp⟩ := hpl

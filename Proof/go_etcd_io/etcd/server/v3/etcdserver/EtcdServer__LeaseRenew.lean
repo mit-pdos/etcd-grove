@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseRenewAsPrimary
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FeatureEnabled
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
@@ -278,6 +279,10 @@ local macro "renew_forward" : tactic => `(tactic| (
     · renew_err Hle
     · exact absurd rfl Hne
   subst Hln
+  -- (#90 R2) the leader's network: each URL `http://` and a raft host, and the network's renewal registry
+  ihave ⟨%γn, -, #Hreg, #Hhosts⟩ := srvLeaderUrls_hosts _ _ $$ Hlurls
+  ihave #Hτf : lease.realTimeLbX (GF := GF) none $$ []
+  · iunfold lease.realTimeLbX; itrivial
   (try wp_auto)
   -- `if err := s.checkLeaseRenew(ctx, id); err != nil { return 0, err }`
   wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
@@ -315,16 +320,16 @@ local macro "renew_forward" : tactic => `(tactic| (
     icases ownSlice_elem_acc (sint.Z j) u _ DFrac.discard urls Hj.1 Hu $$ Hurls with ⟨#Hue, -⟩
     (try wp_auto)
     -- `ttl, err := leasehttp.RenewHTTP(cctx, id, lurl, s.peerRt)`
-    wp_apply hHttp cctx _ id _ rt $$ [] as %ttl %herr Hh
-    · iframe #; isplitl []
-      · iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
-      isplitr
-      · ipureintro; exact Hrt
-      -- (lease 7(b)) the leader's peer URL, plain (`waitLeader`), and `/leases`
-      ipureintro; exact ⟨u, rfl, Hplain u (List.mem_of_getElem? Hu)⟩
+    -- (#90 R2) `RenewHTTP` at the leader's host `h` and raft's protocol there (`RenewHTTP.spec`), no send time (`none`)
+    ihave ⟨%h, %Hhu, #Hpa⟩ := Hhosts $$ %u %(List.mem_of_getElem? Hu)
+    wp_apply (hHttp cctx _ id (u ++ go!"/leases") h rt (raftProto (netRh γn)) γn.rnw lease.realTimeLbX
+        γn.N.renewP none (by rw [Hhu.1, List.append_assoc]) Hhu.2 (leasehttp.raftProto_renewProtoOk (netRh γn)))
+        $$ [] as %ttl %herr Hh
+    · iframe #
+      iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
     (try wp_auto)
     -- `if err == nil || errorspkg.Is(err, lease.ErrLeaseNotFound) { return ttl, err }`
-    icases Hh with (%Hhn | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
+    icases Hh with (⟨%Hhn, -⟩ | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
     · subst Hhn
       (try wp_auto)
       wp_for_post
@@ -515,6 +520,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
   iunfold srvPeerRt at Hprt
   icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
+  ihave #HrtOk := Hrt
   iunfold transport.peerRtOk at Hrt
   icases Hrt with ⟨%Hrt, -⟩
   wp_auto

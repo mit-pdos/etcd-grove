@@ -38791,6 +38791,31 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `c`, `leaseKeepAliveRespDecodeC_enc`, which `raftProto.resp`'s `∀ c` clause needs; the handler's response is
   below `2^48`). New lemmas: `raftProto_req_renew`/`_req_of_renew`/`_resp_renew`/`_resp_of_renew` (Stream),
   `raftProto_renewProtoOk` (RenewProto), `renewPromiseK_congr`, `srvNet_renewP_elim`/`_intro` (RenewForward).
+- **Session 19 (2026-12-12): `NewPeerHandler_dist.spec`'s pre premise (trusted text, approved).** The proved route
+  (`NewPeerHandlerDistProof.lean`, the lease route) must turn the server's promise `renewPromiseK ρ.kv` into the
+  network's `γn.N.renewP` (`srvNet_renewP_intro` at the tie `srvKvTie ρ.raft.raft ρ.kv`, `isServerReqM_kvTie`), which
+  needs `γn.N = srvNet ρ.raft.raft`; nothing in the pre equated `srvNetMember`'s `γ.node` with `ρ.raft.raft`.
+  **Change:** `NewPeerHandler_dist.spec`'s premises gain `γn.N = srvNet ρ.raft.raft →` (pure, pre side: the axiom
+  claims less). **Decision:** coordinator-E, #84 7648678642 (part of R2's item for Frans; the session's two internal
+  departures, `renewFnOk`/`leaseHandlerOk`/`leaseProtoOk` over an abstract `rp`, accepted). **Not applied to the
+  axiom's text (finding):** its callers cannot discharge it as they stand. `MainLogger.wp_runC`/`wp_runB` (and the
+  crash runs ThmA, MemberCrashBoot through `wp_runB`) hold `γn.N = srvNet γ` for the run's `γ` (from `memberNet`), and
+  pass `NewPeerHandler_dist` the started member's `ρr` (`memberUpLK_req`, `{ρ with wait := γw}` for the `NewServer`
+  step's `ρ`); `nsStepB`/`nsStepC`'s post states only `kvCongr ρ.rd.kv Γ.kv`, and nothing (`srvNetMember`'s
+  `srvProcOk`, `isServerReqM`, `memberUpLK`) equates `γ` (or `srvProcOk`'s `γ'.node`) with `ρ.raft.raft`. The
+  concrete step (`MainLogger.lean`, `NewServer.specG_dist` at `ρ.rd.raft = ⟨γ, [], 0⟩`) knows it, but carrying it out
+  means `nsStepB`/`nsStepC` gaining `ρ.rd.raft.raft = γ`, which ripples into the crash-side laws that state them
+  (`NewServerFacade`, `RestartLaws`, `CompLaws`, `RestartComp`, `SlotNewServer{C,F}`, `skel/Specs/{FacadeRun,
+  NewServerFresh}`, `BootOnlyRobust`): not done, for E. Meanwhile the unlinked proof's statement
+  `NewPeerHandler_dist.specG` carries the premise (the file's pattern for premises the axiom lacks), so the lease route
+  is proved with no `sorry`, and the axiom's text is unchanged.
+- **Session 19: text 7 deferred (finding, not applied).** `LeaseRenew.spec`'s nil arm at `ρ.kv` from the leader path
+  needs `leaseRenewAsPrimary.spec`'s arm, which is at `γr.kv`; `ρ` and `γr` are independent binders with no agreement
+  lemma (the `lease-timing-ka/2026-12-12` ledger's check (i), which adds `⌜ρ.rd = γr⌝` to the pre, E #84 7640300307).
+  Text 7 as approved here does not take that premise, so it must differ: not applied. The hookup retires the axiom
+  without it: `LeaseRenew.wp_proof` calls `RenewHTTP.specProto` at `oτ0 := none` (`realTimeLbX none` is `True`) and
+  drops the `nil` arm's promise; `LeaseRenew.spec` is unchanged. Text 7 lands with the ka branch's `LeaseRenew.spec`
+  (which has the premise), whose forwarded-arm `sorry` this hookup can then fill.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

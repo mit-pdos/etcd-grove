@@ -917,6 +917,30 @@ theorem raftProto_resp_of (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
     ⊢ (raftProto Rh).resp R γk st w :=
   raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2 hp)
 
+/-- (#90 R2 text 3) **A member's response other than a `200` to a `POST /leases`**: in its protocol when its pure
+clauses and its stream clause hold (the renewal clause is vacuous). -/
+theorem raftProto_resp_intro (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (hn : ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200))
+    (H : ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))) :
+    ⊢ (raftProto Rh).resp R γk st w := by
+  refine BIBase.Entails.trans H ?_
+  show iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+  iintro ⟨%h, Hs⟩
+  isplitr
+  · ipureintro; exact h
+  isplitl [Hs]
+  · iexact Hs
+  · iintro %h'
+    exact absurd h' hn
+
 /-- **What a client learns of a `GET /members` answer** (#84 O-2; the law `bootstrap`'s client proof uses, #85): a
 response of any status (#85 T4, 2026-12-04: until then of a status the server stack does not make itself) has a body
 that does not decode as a members list with a `null` element (`membersBodyOk`), so

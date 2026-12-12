@@ -1434,6 +1434,10 @@ theorem membership.RaftCluster.wp_Member :
     membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
 
+theorem bytes.wp_NewReader :
+    bytes.NewReader.spec (GF := GF) (hG := hG) :=
+  bytes.NewReader.wp_proof
+
 theorem LeaseRevokeRequest.wp_GetID :
     LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG) :=
   LeaseRevokeRequest.GetID.wp_proof
@@ -2242,10 +2246,6 @@ theorem membership.wp_ValidateMaxLearnerConfig :
     membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG) :=
   membership.ValidateMaxLearnerConfig.wp_proof
 
-theorem bytes.wp_NewReader :
-    bytes.NewReader.spec (GF := GF) (hG := hG) :=
-  bytes.NewReader.wp_proof
-
 theorem config.ServerConfig.wp_BootstrapTimeoutEffective :
     config.ServerConfig.BootstrapTimeoutEffective.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.BootstrapTimeoutEffective.wp_proof
@@ -2961,9 +2961,21 @@ theorem EtcdServer.wp_checkLeaseRenew :
     EtcdServer.checkLeaseRenew.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseRenew.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore lease.lessor.wp_Lookup lease.Lease.wp_Keys
 
+theorem leasehttp.wp_ClientDo :
+    leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
+  leasehttp.ClientDo.wp_proof
+
+theorem httputil.wp_GracefulClose :
+    httputil.GracefulClose.spec (GF := GF) (hG := hG) :=
+  httputil.GracefulClose.wp_proof
+
+theorem leasehttp.wp_readResponse :
+    leasehttp.readResponse.spec (GF := GF) (hG := hG) :=
+  leasehttp.readResponse.wp_proof http.respRead_ok http.respReadAny_of_ok http.RespClose_ok httputil.wp_GracefulClose _root_.Perennial.io.wp_ReadAll fmt.wp_ErrorfPlain
+
 theorem leasehttp.wp_RenewHTTP :
     leasehttp.RenewHTTP.spec (GF := GF) (hG := hG) :=
-  leasehttp.RenewHTTP.wp_proof
+  leasehttp.RenewHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.HeaderSetPtr_ok http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
 
 theorem EtcdServer.wp_isLeader :
     EtcdServer.isLeader.spec (GF := GF) (hG := hG) :=
@@ -3584,10 +3596,6 @@ theorem rafthttp.wp_startStreamWriter [ExtSemantics clockExt] [ClockSemOk] [HasE
 theorem rafthttp.wp_checkStreamSupport :
     rafthttp.checkStreamSupport.spec (GF := GF) (hG := hG) :=
   rafthttp.checkStreamSupport.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String
-
-theorem httputil.wp_GracefulClose :
-    httputil.GracefulClose.spec (GF := GF) (hG := hG) :=
-  httputil.GracefulClose.wp_proof
 
 theorem rafthttp.streamReader.wp_dial [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.dial.spec (GF := GF) (hG := hG) :=
@@ -4245,7 +4253,7 @@ theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.Now.wp_proof _root_.Perennial.time.wp_Now
 
-theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem clockwork.realClock.wp_After :
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
@@ -4512,14 +4520,6 @@ theorem lease.lessor.wp_ExpiredLeasesC :
 theorem lease.lessor.wp_Promote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
   lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_gapLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.wp_promoteDelay lease.wp_addDurationSat lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
-
-theorem leasehttp.wp_ClientDo :
-    leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
-  leasehttp.ClientDo.wp_proof
-
-theorem leasehttp.wp_readResponse :
-    leasehttp.readResponse.spec (GF := GF) (hG := hG) :=
-  leasehttp.readResponse.wp_proof http.respRead_ok http.respReadAny_of_ok http.RespClose_ok httputil.wp_GracefulClose _root_.Perennial.io.wp_ReadAll fmt.wp_ErrorfPlain
 
 theorem leasehttp.wp_TimeToLiveHTTP :
     leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
