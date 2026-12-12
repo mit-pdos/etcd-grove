@@ -43898,3 +43898,10 @@ the last read from the existing definitions. A positive durable term at the same
 member excludes a blank read and a history of only blank reads. Proving that
 evidence reaches every incoming snapshot destination is a separate G10 obligation.
 No change to the trusted statement, definition of recovery, or existing contract.
+
+### W80 follow-up, I-W and I-R
+
+Record the writer obligation as one pure prefix invariant. Every saved snapshot
+requires a nonempty earlier hard state in that member's WAL. Check the exact
+extension condition, closure under crashes, and the result for readable cuts.
+It is a derived obligation for G10, with no new premise on any existing theorem.
