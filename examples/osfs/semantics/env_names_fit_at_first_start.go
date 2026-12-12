@@ -33,12 +33,16 @@ import (
 // it claims less (an adequacy statement over FsInit covers fewer starts).
 //
 // Why: documented and measured.
-//   - Documented: on ext4 with the filetype feature (mkfs.ext4's default, and
-//     a feature of C: notes/axiom-review/fs-config/check.sh requires it), a
-//     directory entry is struct ext4_dir_entry_2, whose name_len is a __u8
-//     (fs/ext4/ext4.h; also EXT4_NAME_LEN, 255): the on-disk format cannot
-//     hold a longer name, whoever wrote the image. Without filetype the
-//     length is 16 bits (struct ext4_dir_entry), which is why C requires it.
+//   - Documented (Linux v7.0 source): ext4 reads every directory entry it
+//     returns or looks up as struct ext4_dir_entry_2 (fs/ext4/dir.c,
+//     ext4_readdir; fs/ext4/namei.c, search_dir and ext4_match), whose
+//     name_len is a __u8 (fs/ext4/ext4.h:2421-2424, with EXT4_NAME_LEN 255
+//     at :2391; the comment above it: "the name_len field could never be
+//     bigger than 255 chars"), whatever the image's features (the older
+//     struct ext4_dir_entry, with a 16-bit name_len, is used only for the
+//     htree root and the checksum tail, not for names). So no name the
+//     program can read or name has more than 255 bytes, whoever wrote the
+//     image.
 //   - Measured on C (TestNamesFitAtFirstStart, in
 //     env_names_fit_at_first_start_test.go): every system call that adds a
 //     name (open O_CREAT, openat, mkdir, mkdirat, mknod (a fifo), symlink,

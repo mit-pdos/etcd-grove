@@ -10,8 +10,7 @@ import (
 // semantics claims to describe.
 //
 // Decision: Linux 7.0 on x86-64 with 4 KiB pages and no swap; one local ext4
-// filesystem made by mkfs.ext4 with its defaults (4 KiB blocks, extents,
-// filetype (names of at most 255 bytes on disk: env_names_fit_at_first_start.go), a
+// filesystem made by mkfs.ext4 with its defaults (4 KiB blocks, extents, a
 // journal; no bigalloc, fast_commit, casefold, inline_data), mounted with
 // ext4's default options (data=ordered, delalloc, dioread_nolock, barriers;
 // any commit= interval); the process's RLIMIT_FSIZE unlimited; Go 1.27.3.
