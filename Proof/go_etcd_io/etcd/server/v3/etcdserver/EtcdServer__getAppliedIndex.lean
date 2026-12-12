@@ -40,7 +40,7 @@ theorem EtcdServer.getAppliedIndex.wp_proof :
   iintro Hmask
   inext
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%v0, %a0, %L0, %M, %p, Hv, Hauth, HM, Hp, %HMk, #HL0, #Hc0, #Hkl⟩
+  icases Hi with ⟨%v0, %a0, %L0, %M, %p, Hv, Hauth, HM, Hp, %HMk, #HL0, #Hc0, #Hkl, Hfl⟩
   iexists v0
   iframe Hv
   iintro Hv
@@ -48,8 +48,8 @@ theorem EtcdServer.getAppliedIndex.wp_proof :
   ihave #Hlb := monoNatLbOwn_get γr.applied _ _ $$ Hauth
   -- (D22 J5) the atomic at most the ghost index: a lower bound of it
   ihave #Hlb' := monoNatLbOwn_le (uint.nat v0) (by have := HMk.1; word) $$ Hlb
-  imod Hclose $$ [Hv Hauth HM Hp] with -
-  · inext; iunfold srvAppliedBodyM; iexists v0, a0, L0, M, p; iframe Hv Hauth HM Hp HL0 Hc0 Hkl
+  imod Hclose $$ [Hv Hauth HM Hp Hfl] with -
+  · inext; iunfold srvAppliedBodyM; iexists v0, a0, L0, M, p; iframe Hv Hauth HM Hp HL0 Hc0 Hkl Hfl
     ipureintro; exact HMk
   imodintro
   wp_auto

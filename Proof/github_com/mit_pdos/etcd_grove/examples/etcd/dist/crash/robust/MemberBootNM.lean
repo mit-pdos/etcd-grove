@@ -36,7 +36,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- (S1) `memberBoot` but the snapshot map (see the file header). -/
 def memberBootNM (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (m : lease.Mode := .none) : IProp GF :=
+    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
@@ -50,9 +50,14 @@ def memberBootNM (γ : SrvRaft) (ctxs : List (List w8))
       lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
       -- (no-mode N3 m5a) the deployment's auth setting off (the server runs at auth on, `NewServer.specG`;
       -- its store stays disabled, the KV invariant's `au = false → noAuthEnable`)
-      ρ.rd.kv.au = false⌝ ∗
+      ρ.rd.kv.au = false ∧
+      -- (#90, the promise ghost's S3b, pg3) the KV names' lease timing constants `lt`'s (`memberBoot`'s)
+      memberLtOk ρ lt⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`cluster_alloc`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
+    -- (#90, the promise ghost's S6-b (1), pg12) in the revocable mode the member's registration right as
+    -- the claims' spender (`memberBoot`'s)
+    (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
     -- (2026-10-27, the server port) the node API's boot token of the member and the server's raft
     -- invariant (until then raft's ghost state, its committed bootstrap log and the term budget)
     (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -102,7 +107,9 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode
-    (Hns : ¬ clusterNoSnap γ.cl) (n : Nat) :
+    (Hns : ¬ clusterNoSnap γ.cl) (n : Nat)
+    -- (#90 pg3) the cluster's lease timing constants `lt`'s
+    (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt) :
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
@@ -116,13 +123,15 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       srvApi.newServerStoreFreshA γs -∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) -∗
       -- (etcd-dist D7) its prefix's generators' facts, on its machine
-      idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
+      idPfxInv gen (idPfxOf (W16 (uint.Z id))) -∗
+      -- (#90 pg12, S6-b (1)) in the revocable mode its registration right as the claims' spender
+      (⌜lm = .revocable⌝ -∗ spRight γk id) ==∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
         memberBootNM { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
-          lm := by
+          lm lt := by
   subst Hx
-  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
   ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
   -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
   ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
@@ -140,6 +149,15 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hrl', hcr', hklg', hwn', hfs', hinc',
     hgen', hcg, hau'⟩ := Hρ
   icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
+  -- (#90 pg12) the registration right at the member's KV names (the cluster's lease timing names, `kvCongr`)
+  ihave Hsp : ⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id $$ [Hsp]
+  · iintro %h
+    have hsp : spRight (GF := GF) ρ.rd.kv id = spRight γk id := by
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt'⟩ := hcg
+      unfold spRight; rw [hlt']
+    rw [hsp]
+    iapply Hsp
+    ipureintro; rw [← Hklg, ← hklg']; exact h
   imodintro
   iexists ρ
   isplitr
@@ -155,12 +173,12 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       nodeVacant γ.cl id $$ [Hnb]
   · rw [Hvs]; iexact Hnb
   rw [hcok]
-  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hreg
+  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hreg Hsp
   isplitr
   · ipureintro
     refine ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
       hpfx, ?_, trivial,
-      (by rw [hklg', Hklg]; exact hrun), by rw [hau', Hau]⟩
+      (by rw [hklg', Hklg]; exact hrun), by rw [hau', Hau], memberLtOk_of_kvCongr hcg Hlt⟩
     rw [hpfx]; exact HΦ
   isplitr
   · ipureintro; exact Hns

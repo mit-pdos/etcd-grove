@@ -203,6 +203,35 @@ theorem discoveryZero_len :
     (zero_val go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.DiscoveryConfig).ConfigSpec'.Endpoints'.len =
       W64 0 := rfl
 
+/-- **A member's lease timing constants** (#90, the promise ghost's S3b, pg3): its KV names' handover bound
+`D` and minimum lease TTL `mt` are `lt`'s, the cluster's (the boot forms' last pure conjunct, what the member's
+configuration's tie `lease.minTTLCfg` reads). The ghost names of `lt` are not stated: members agree on them by
+`kvCongr`, and the allocation picks them. -/
+def memberLtOk (ρ : ReqNames) (lt : LeaseTimeNames) : Prop :=
+  ρ.rd.kv.lt.D = lt.D ∧ ρ.rd.kv.lt.mt = lt.mt
+
+/-- `memberLtOk` reads only `lt`'s constants. -/
+theorem memberLtOk_congr {ρ : ReqNames} {lt lt' : LeaseTimeNames} (hD : lt.D = lt'.D) (hmt : lt.mt = lt'.mt)
+    (h : memberLtOk ρ lt) : memberLtOk ρ lt' := ⟨h.1.trans hD, h.2.trans hmt⟩
+
+/-- `memberLtOk` at the names' own constants. -/
+theorem memberLtOk_self (ρ : ReqNames) : memberLtOk ρ ρ.rd.kv.lt := ⟨rfl, rfl⟩
+
+/-- **The cluster's lease timing constants are `lt`'s** (#90 pg3): the cluster's KV names `γk` at `lt`'s `D`
+and `mt`, what a producer of the boot forms takes (from the allocation's post, `kvLtOk_of_eq`; #90 S4: the allocation's names are fresh, its constants `lt`'s). -/
+def kvLtOk (γk : KVNames) (lt : LeaseTimeNames) : Prop :=
+  γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt
+
+theorem kvLtOk_of_eq {γk : KVNames} {lt : LeaseTimeNames} (h : γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt) :
+    kvLtOk γk lt :=
+  h
+
+/-- A member's names `kvCongr` to the cluster's `γk` are at the cluster's constants. -/
+theorem memberLtOk_of_kvCongr {ρ : ReqNames} {γk : KVNames} {lt : LeaseTimeNames} (h : kvCongr ρ.rd.kv γk)
+    (hl : kvLtOk γk lt) : memberLtOk ρ lt := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h
+  exact ⟨by rw [ht]; exact hl.1, by rw [ht]; exact hl.2⟩
+
 end pure
 
 section defs
@@ -315,7 +344,7 @@ lease-expiry plan's X2, 2026-11-04, the user's (a)) the member's lease mode `m` 
 mode of its lease subsystem's sealed premise (`lease.runCfg`), which each example picks. -/
 def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (m : lease.Mode := .none) : IProp GF :=
+    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
@@ -329,9 +358,16 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
       lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
       -- (no-mode N3 m5a) the deployment's auth setting off (the server runs at auth on, `NewServer.specG`;
       -- its store stays disabled, the KV invariant's `au = false → noAuthEnable`)
-      ρ.rd.kv.au = false⌝ ∗
+      ρ.rd.kv.au = false ∧
+      -- (#90, the promise ghost's S3b, pg3) the KV names' lease timing constants `lt`'s (the cluster's, by
+      -- default every deployment's): what the member's configuration's tie reads (`lease.minTTLCfg`); the
+      -- names themselves agree between members by `kvCongr`
+      memberLtOk ρ lt⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`cluster_alloc`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
+    -- (#90, the promise ghost's S6-b (1), pg12) in the revocable mode the member's registration right as
+    -- the claims' spender (`NewServer.specG`'s `Hsp`), from the cluster's allocation
+    (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
     -- (2026-10-27, the server port) the node API's boot token of the member and the server's raft
     -- invariant (until then raft's ghost state, its committed bootstrap log and the term budget)
     (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -621,7 +657,7 @@ enabled and the KV invariant in the mode `on` from the auth store's start state 
 `srvAuthSt0`). -/
 def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (m : lease.Mode := .none) : IProp GF :=
+    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
@@ -638,7 +674,11 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       -- auth row (auth-lease S3c): with auth on, in the revocable mode no lease expires
       (m = .revocable → lease.leasesNoExpiry) ∧
       -- (no-mode N3 m5a) an auth-on deployment (`KVNames.au`)
-      ρ.rd.kv.au = true⌝ ∗
+      ρ.rd.kv.au = true ∧
+      -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)
+      memberLtOk ρ lt⌝ ∗
+    -- (#90 pg12) the spender's registration right (`memberBoot`'s)
+    (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
     (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
       nodeVacant γ.cl id) ∗ srvRaftLogInv ρ.rd.raft ∗
     idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
@@ -656,6 +696,64 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
     ghostMapAuth γ.reg 1 (∅ : GMap Loc MemStorNamesRec) ∗
     ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
+
+/-- **The boot forms read only the lease timing's constants** (#90 pg3): `memberBoot` at two bundles with
+the same `D` and `mt` is the same (a producer states it at the cluster's `γk.lt`, a consumer at the default). -/
+theorem memberBoot_lt_congr (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (m : lease.Mode) {lt lt' : LeaseTimeNames}
+    (hD : lt.D = lt'.D) (hmt : lt.mt = lt'.mt) :
+    memberBoot γ ctxs ρ E₀ Φs id m lt = memberBoot γ ctxs ρ E₀ Φs id m lt' := by
+  unfold memberBoot memberLtOk; rw [hD, hmt]
+
+/-- `memberBootOn` reads only the lease timing's constants (`memberBoot_lt_congr`'s). -/
+theorem memberBootOn_lt_congr (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (m : lease.Mode) {lt lt' : LeaseTimeNames}
+    (hD : lt.D = lt'.D) (hmt : lt.mt = lt'.mt) :
+    memberBootOn γ ctxs ρ E₀ Φs id m lt = memberBootOn γ ctxs ρ E₀ Φs id m lt' := by
+  unfold memberBootOn memberLtOk; rw [hD, hmt]
+
+/-- (#90 pg13) **The spender's registration right reads only the lease timing's names**: at two `kvCongr` KV
+names it is the same (a member's from the cluster's, `memberBoot`'s carried right). -/
+theorem spRight_of_kvCongr {γk γk' : KVNames} (id : w64) (h : kvCongr γk γk') :
+    spRight (GF := GF) γk id = spRight γk' id := by
+  unfold spRight; rw [h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+
+/-- (#90 pg13) **`memberBoot`'s carried right from the cluster's** (`memberBoot`'s, `memberBootOn`'s wand). -/
+theorem spWand_of_kvCongr {γk γk' : KVNames} (id : w64) (h : kvCongr γk γk') :
+    spRight (GF := GF) γk' id ⊢ (⌜γk.lm = .revocable⌝ -∗ spRight γk id) := by
+  iintro Hs %_
+  rw [spRight_of_kvCongr id h]
+  iexact Hs
+
+/-- (#90 pg13) **`memberBoot`'s carried right at a member's names, from the cluster's** (the producers'
+`memberBoot_ofK`, `memberBootOn_ofMC`: the caller's wand at the cluster's mode `P`). -/
+theorem spWand_congr {γk γk' : KVNames} {P : Prop} (id : w64) (h : kvCongr γk γk')
+    (hP : γk.lm = .revocable → P) :
+    (⌜P⌝ -∗ spRight (GF := GF) γk' id) ⊢ (⌜γk.lm = .revocable⌝ -∗ spRight γk id) := by
+  iintro Hs %hr
+  rw [spRight_of_kvCongr id h]
+  iapply Hs
+  ipureintro; exact hP hr
+
+/-- (#90 pg13) **`memberBoot`'s carried right at the cluster's names**, from the right itself. -/
+theorem spWand_intro {γk : KVNames} (id : w64) (P : Prop) :
+    spRight (GF := GF) γk id ⊢ (⌜P⌝ -∗ spRight γk id) := by
+  iintro Hs %_
+  iexact Hs
+
+/-- (#90 pg13) **`memberBoot`'s carried right, vacuous outside the revocable mode** (the crash first starts at
+`.none`, the members that grant no lease). -/
+theorem spWand_of_ne {γk : KVNames} (id : w64) (h : γk.lm ≠ .revocable) :
+    ⊢ (⌜γk.lm = .revocable⌝ -∗ spRight (GF := GF) γk id) := by
+  iintro %h'
+  exact absurd h' h
+
+/-- (#90 pg13) `spWand_of_ne` at a mode given apart from the names (`memberBoot_of_sliceK`'s premise at
+`lm := .none`). -/
+theorem spWand_vac {γk : KVNames} (id : w64) (P : Prop) (h : ¬ P) :
+    ⊢ (⌜P⌝ -∗ spRight (GF := GF) γk id) := by
+  iintro %h'
+  exact absurd h' h
 
 /-- **A member started with auth on** (the auth plan's E3zb, 2026-10-28; `memberUp`'s, from
 `NewServer.specM true` and `Start.spec` at `.on γa`): at an apply environment in the mode `.on γa`, the

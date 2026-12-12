@@ -128,14 +128,14 @@ theorem appliedPubM_zero (E : apply.AEnv GF) (γr : ReadNames)
 
 /-- **The applied index's invariant's body in the mode `on`** (`srvAppliedBody` at `false`): its
 applied logs the mode's KV models and, with auth on, the auth state at the current one published
-(`kvLogsPubM`, E3u). -/
+(`kvLogsPubM`, E3u); (#90 S7b, pg34) T3′'s claim floor (`appliedFloor`, which names its writers). -/
 def srvAppliedBodyM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(∃ (v a : w64) (L : mvcc.Log) (M : GMap w64 mvcc.Log) (p : Bool),
     sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) v ∗
     monoNatAuthOwn γr.applied (1 : Qp).half (uint.nat a) ∗
     ghostMapAuth γr.logs 1 M ∗ ghostVar γr.pend (1 : Qp).half p ∗
     ⌜uint.Z v ≤ uint.Z a ∧ appliedKeysOk M a p ∧ appliedMonoMap M⌝ ∗
-    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsPubM E γr M a)
+    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsPubM E γr M a ∗ appliedFloor E γr a p)
 
 /-- **The applied index's invariant in the mode `on`** (`srvAppliedInv` at `false`). -/
 def srvAppliedInvM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
@@ -172,15 +172,15 @@ theorem appliedLogAt_kvLogAtM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   ihave %Hm1 : iprop(⌜M.lookup i = some L1⌝) $$ [HM]
   · iunfold appliedLogAt at H1
     iapply ghost_map_lookup $$ HM H1
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
     iexists vat, v, L, M, p
-    iframe Hat Hauth HM Hp HL Hc Hkl
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   imodintro
   ihave #Hkl := kvLogsPubM_ok E γr M v $$ Hkl
@@ -321,6 +321,28 @@ theorem srvUberOn_adm {γA : ApplyNames} {lw : GName} (s : Loc) (E : apply.AEnv 
   iapply Had $$ %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
 
 end uber
+
+section lpCtx
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
+`LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
+(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
+(`srvLpFix`); (#90 S7b, pg34, coordinator-E #84 7600057239) an applied index's invariant over `E` (`ApplyLeasePrimary`
+raises T3′'s floor in it, `appliedFloor`). -/
+def srvLpCtx (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
+    ⌜E.f ≠ func.nil ∧ srvLpFix s γk E⌝ ∗ ∃ γr : ReadNames, srvAppliedInvM s E γr)
+
+instance srvLpCtx_persistent (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
+    Persistent (srvLpCtx (GF := GF) s γk γ ci cl E) := by
+  unfold srvLpCtx; infer_instance
+
+end lpCtx
 
 end EtcdGrove
 end Perennial

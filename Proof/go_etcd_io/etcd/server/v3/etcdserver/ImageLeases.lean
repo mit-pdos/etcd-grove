@@ -47,10 +47,12 @@ id of the log's lease table (`appliedTable γr A'`, i.e. `kvTableOf γr.kv.c0 γ
 the record `Grant` writes (`leaseEnc id t 0`), its TTL `f id` for some `f` (TTLs differ per
 member: `minLeaseTTL`; at least the table's, the grant's request: the lease-expiry plan's S2–S4,
 Q-S6 (A-ii)), and no other record. Stated as `restLeasesWith`'s bucket over the rest
-model's (empty) one, as `bkRestAtL` and `srvRest`'s leased arm state theirs. -/
+model's (empty) one, as `bkRestAtL` and `srvRest`'s leased arm state theirs. (#90 pg54, approved #84 7606839405) Each
+TTL the one a lessor of the cluster's minimum `γr.kv.lt.mt` gives its request (`leaseTTLsMt`). -/
 def imageLeasesAt [GooseExts] (γr : ReadNames) (P : BParams) (D : Data) (A' : List EntryModel) :
     Prop :=
-  ∃ f : w64 → w64, leaseTTLsGeReq (appliedTable γr A') f ∧ ((rbData P D).lookup go!"lease").getD ∅ =
+  ∃ f : w64 → w64, (leaseTTLsGeReq (appliedTable γr A') f ∧ leaseTTLsMt γr.kv.lt.mt (appliedTable γr A') f) ∧
+    ((rbData P D).lookup go!"lease").getD ∅ =
     ((apply.restLeasesWith f (appliedTable γr A').ids
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup go!"lease").getD ∅
 
@@ -58,7 +60,7 @@ def imageLeasesAt [GooseExts] (γr : ReadNames) (P : BParams) (D : Data) (A' : L
 `imageLeasesAtM` in `ApplyRDefs`). -/
 def imageLeasesAtT [GooseExts] (γr : ReadNames) (T : LeaseTable) (P : BParams) (D : Data)
     (A' : List EntryModel) : Prop :=
-  ∃ f : w64 → w64, leaseTTLsGeReq T f ∧ ((rbData P D).lookup go!"lease").getD ∅ =
+  ∃ f : w64 → w64, (leaseTTLsGeReq T f ∧ leaseTTLsMt γr.kv.lt.mt T f) ∧ ((rbData P D).lookup go!"lease").getD ∅ =
     ((apply.restLeasesWith f T.ids
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup go!"lease").getD ∅
 
@@ -91,7 +93,7 @@ none (review r1 F2). -/
 theorem imageLeasesAt_of_nil [GooseExts] {γr : ReadNames} {P : BParams} {D : Data}
     {A' : List EntryModel} (hn : (appliedTable γr A').ids = [])
     (h : ((rbData P D).lookup go!"lease").getD ∅ = ∅) : imageLeasesAt γr P D A' := by
-  refine ⟨fun _ => W64 0, leaseTTLsGeReq_of_ids_nil hn _, ?_⟩
+  refine ⟨fun _ => W64 0, ⟨leaseTTLsGeReq_of_ids_nil hn _, leaseTTLsMt_of_ids_nil hn _⟩, ?_⟩
   rw [h, hn, apply.restLeasesWith_nil]
   have := restModel_lease γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')
   exact ((congrArg (fun o => Option.getD o ∅) this).trans rfl).symm
@@ -327,7 +329,8 @@ permutation (review r1 F15: `Recover`'s `Lr.Perm`; the bucket's keys are distinc
 table's ids, `leaseGrantOk`), each with remaining TTL `0`, each record's TTL at least its table
 entry's (the grant's request: `Recover`'s `reqOf` premise, Q-S6 (A-ii)), and (2026-12-09, coordinator-E
 #84 7553499780, the lease-timing floor's shape #84 7558616059) each record's TTL at most `maxLeaseTTL`
-(`leaseTTLsGeReq`'s upper side). -/
+(`leaseTTLsGeReq`'s upper side); (#90 pg54) and each record's TTL its table entry's `grantTTL` at the cluster's
+minimum `γr.kv.lt.mt` (`leaseTTLsMt`). -/
 theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D : Data}
     {A' : List EntryModel} (hTn : T.ids.Nodup) (h : imageLeasesAtT γr T P D A') :
     ∃ recs : List (w64 × w64 × w64),
@@ -335,8 +338,9 @@ theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D 
       (recs.map (·.1)).Perm T.ids ∧
       (∀ x ∈ recs, x.2.2 = W64 0) ∧
       (∀ x ∈ recs, ∀ p ∈ T, p.1 = x.1 → sint.Z p.2 ≤ sint.Z x.2.1) ∧
-      ∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL := by
-  obtain ⟨f, hf, hb⟩ := h
+      (∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL) ∧
+      ∀ x ∈ recs, ∀ p ∈ T, p.1 = x.1 → x.2.1 = lease.grantTTL γr.kv.lt.mt p.2 := by
+  obtain ⟨f, ⟨hf, hfm⟩, hb⟩ := h
   generalize hr0 : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') = r0 at hb
   have hr0l : (r0.bk.lookup mvcc.leaseName) = some ∅ := by
     rw [← hr0]; exact restModel_lease _ _ _
@@ -413,7 +417,7 @@ theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D 
       · exact hx
       · exact hP y hy
   obtain ⟨recs, hrecs, hP⟩ := hchoose (bktEnts bk) hent
-  refine ⟨recs, hrecs, ?_, fun x hx => (hP x hx).2.2, ?_, ?_⟩
+  refine ⟨recs, hrecs, ?_, fun x hx => (hP x hx).2.2, ?_, ?_, ?_⟩
   · have hn1 := lease.leaseRecs_nodup bk recs hrecs
     refine (List.perm_ext_iff_of_nodup hn1 hTn).2 (fun id => ⟨fun h => ?_, fun h => ?_⟩)
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 h
@@ -437,6 +441,9 @@ theorem imageLeasesAtT_recs {γr : ReadNames} {T : LeaseTable} {P : BParams} {D 
     obtain ⟨p, hp, hpx⟩ := List.mem_map.1 (hP x hx).1
     rw [(hP x hx).2.1, ← hpx]
     exact (hf p hp).2
+  · intro x hx p hp hpx
+    rw [(hP x hx).2.1, ← hpx]
+    exact hfm p hp
 
 theorem imageLeasesAt_recs {γr : ReadNames} {P : BParams} {D : Data}
     {A' : List EntryModel} (h : imageLeasesAt γr P D A') :
@@ -445,7 +452,8 @@ theorem imageLeasesAt_recs {γr : ReadNames} {P : BParams} {D : Data}
       (recs.map (·.1)).Perm (appliedTable γr A').ids ∧
       (∀ x ∈ recs, x.2.2 = W64 0) ∧
       (∀ x ∈ recs, ∀ p ∈ appliedTable γr A', p.1 = x.1 → sint.Z p.2 ≤ sint.Z x.2.1) ∧
-      ∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL :=
+      (∀ x ∈ recs, sint.Z x.2.1 ≤ maxLeaseTTL) ∧
+      ∀ x ∈ recs, ∀ p ∈ appliedTable γr A', p.1 = x.1 → x.2.1 = lease.grantTTL γr.kv.lt.mt p.2 :=
   imageLeasesAtT_recs (appliedTable_nodup γr A') (by rw [← imageLeasesAt_eq_T]; exact h)
 
 /-- **S2, the monotone mode: every live lease of the applied log is live at the snapshot's**: along

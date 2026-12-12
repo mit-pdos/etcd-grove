@@ -451,7 +451,7 @@ theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) (A : List EntryModel) (cm : C
 
 /-- **The replay arm opened** (`srvRestB_open`'s form at an image `r`). -/
 theorem srvRestRpB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
+    srvRestRpB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
@@ -469,7 +469,7 @@ theorem srvRestRpB_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
 
 /-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
 theorem srvRestRpB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
+    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
@@ -531,7 +531,7 @@ theorem srvRestRpMB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
 
 /-- (auth-lease S3a, the mode's table) **The replay arm opened** (`srvRestB_open`'s form at an image `r`). -/
 theorem srvRestRpMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpMB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
+    srvRestRpMB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
@@ -544,7 +544,7 @@ theorem srvRestRpMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
 
 /-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
 theorem srvRestRpMB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
+    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢

@@ -100,7 +100,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
     netDirOk dir →
     peerURLsDir dir id U.peer →
     etcdURLsFit U.peer → etcdURLsFit U.client →
-    raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
+    raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
     bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
@@ -137,6 +137,8 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
         "Hids" ∷ idShare ρ.ids ∗
         "Hwtok" ∷ idWaitTok ρ.ids ∗
+        -- (pg14) the registration right (`NewServer.specGAtA`'s `"Hsp"`; registered at step 4)
+        "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
         "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
         "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗

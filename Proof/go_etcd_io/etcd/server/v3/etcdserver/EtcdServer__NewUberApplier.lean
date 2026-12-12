@@ -35,11 +35,11 @@ lease-primary resource, the server's (`srvLpCtx`'s `srvLpFix`: `srvLR`). -/
 theorem srv_lpOk
     (hALP : EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG))
     (hLCC : EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG))
-    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    srvLpCtx s γ ci cl E ⊢ apply.lpOk E (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) := by
+    (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
+    srvLpCtx s γk γ ci cl E ⊢ apply.lpOk E (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) := by
   iintro #Hctx
   iunfold srvLpCtx at Hctx
-  icases Hctx with ⟨#Hpkg, #Hbh, %Hf⟩
+  icases Hctx with ⟨#Hpkg, #Hbh, %Hf, %γr, #Hainv⟩
   obtain ⟨hfnn, hfix⟩ := Hf
   ihave #Hbh' := Hbh
   iunfold srvBeHooked at Hbh'
@@ -61,10 +61,12 @@ theorem srv_lpOk
     icases Hlf' with ⟨%l, %id, %lon, #Hci, -⟩
     ihave Hch := (apply.claimHalf_split _ _).1 $$ Hch
     icases Hch with ⟨Hch, Hck, Hok, Hle⟩
-    iapply (hLCC s E.γcl claim (some cl')) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok Hle]
-    · iframe Hpkg Hci; iunfold claimHalfOpt; iexact Hch
+    iapply (hLCC s E.γcl _ claim (some cl') E γr [] rfl) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok Hle]
+    · iframe Hpkg Hci Hainv; isplitl [Hch]
+      · iunfold claimHalfOpt; iexact Hch
+      · iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True))); ipureintro; trivial
     inext
-    iintro %b ⟨%Hb, Hch⟩
+    iintro %b ⟨%Hb, -, Hch⟩
     iapply HΦ'
     isplitr
     · ipureintro; exact Hb
@@ -76,7 +78,7 @@ theorem srv_lpOk
     rw [hfix.lr]
     iunfold srvLR
     iframe Hlf Hbr Htt Hkey
-  · iintro !> %member %cl' %B %Pre %Q %Post %Φ' !> ⟨%Hnw, Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩ HΦ'
+  · iintro !> %member %cl' %B %Pre %Q %Post %q %L %T %Φ' !> ⟨%Hnw, Hch, Hlr, Htie, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, Hev, %HLT⟩ HΦ'
     iunfold apply.lrOwn at Hlr
     icases Hlr with ⟨%B', Htie', HLR⟩
     rw [hfix.lr]
@@ -92,18 +94,24 @@ theorem srv_lpOk
     iunfold apply.claimHalf at Hch
     icases Hch with ⟨Hch, Hck, Hpk, Hok, Hle⟩
     -- (ruling 1) the apply thread's epoch half, the server's (`srvLpFix`)
-    ihave Hle : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) cl' $$ [Hle]
+    ihave Hle : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) cl' $$ [Hle]
     · rw [← hfix.le]; iexact Hle
-    iapply (hALP s γ ci cl E member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post)
-      $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs] [HΦ']
-    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs %Hnw
+    -- (S5c, ledger 2026-12-10 pg19) the claim's evidence, the server's (`srvLpFix`), at the lent share's list
+    ihave #Hev : srvLPEv (GF := GF) γk E.lg member (cl' + W64 1) L $$ [Hev]
+    · iapply srvLPEv_to γk E.lg member (cl' + W64 1) T L
+      isplitl [Hev]
+      · rw [← hfix.lpev]; iexact Hev
+      ipureintro; exact HLT
+    iapply (hALP s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
+      $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL Hev] [HΦ']
+    · iframe Hpkg Hbh Hlf Hainv Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL Hev %Hnw
       isplitr
       · ipureintro; exact hfnn
       first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)
     inext
-    iintro ⟨HPost, Hch, Hck, Hpk, Hok, Hbr, Htt, Hle, Hkey, Hrt⟩
+    iintro ⟨HPost, Hch, Hck, Hpk, Hok, Hbr, Htt, Hle, Hkey, Hrt, HLL⟩
     iapply HΦ'
-    iframe HPost Hrt
+    iframe HPost Hrt HLL
     isplitl [Hch Hck Hpk Hok Hle]
     · iunfold apply.claimHalf; iframe Hch Hck Hpk Hok; rw [hfix.le]; iexact Hle
     isplitl [Hbr Htt Hkey]
@@ -151,8 +159,8 @@ theorem EtcdServer.NewUberApplier.wp_proof
   · ipureintro; exact Hua
   isplitr [Hown]
   rotate_left
-  · iintro %E %Ch %γ %cix %clu Hbo #Hctx
-    ihave #Hlp := srv_lpOk hALP hLCC s γ cix clu E $$ Hctx
+  · iintro %E %Ch %γk %γ %cix %clu Hbo #Hctx
+    ihave #Hlp := srv_lpOk hALP hLCC s γk γ cix clu E $$ Hctx
     iapply Hown $$ %E %Ch Hbo
     iexact Hlp
   all_goals (try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩))

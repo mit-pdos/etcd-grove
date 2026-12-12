@@ -34,7 +34,7 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
   -- `lean`'s proof (the grant triple) with `mPreW`/`mPostW` and `threadTok`
   wp_start as ⟨#Hq, #Hin, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, #Hsp, HU, HUf, HLE⟩
+  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, #Hsp, HU, HUf, HLE, Hgev⟩
   iunfold apply.quotaIs at Hq
   icases Hq with ⟨#Hf, %q, #Hqf, #Hqc⟩
   iunfold apply.isQuota at Hqc
@@ -52,11 +52,11 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proof :
     iright; iright; ipureintro; rfl
   subst Hok
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
-  wp_apply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE]
+  wp_apply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE Hgev]
     as %resp %err ⟨Htt, %o, Hpost⟩
   · iframe Htt
     iunfold apply.grantPre
-    iframe HltT HRO Hr Hgr Hsp HU HUf HLE
+    iframe HltT HRO Hr Hgr Hsp HU HUf HLE Hgev
     isplitr
     · ipureintro; exact Hrq
     iapply apply.mPreW_of_rest

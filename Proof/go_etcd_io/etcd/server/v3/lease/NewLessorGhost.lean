@@ -302,22 +302,31 @@ theorem recSnap_reqOk (mt : w64) (xs : List ((w64 × w64 × w64) × Loc)) (rq : 
     exact Int.le_trans (hrq p hp) (grantTTL_ge mt p.1.2.1)
   · exact recSnap_histCover mt xs id (hQ id r hr).1
 
-/-- **The recovered snapshot's TTLs are its leases' `ttl` fields.** -/
-theorem recSnap_ttlTie (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
+/-- **The recovered snapshot's TTLs are its leases' `ttl` fields**, with (#90 pg53 (B)) their TTL records. -/
+theorem recSnap_ttlTie (γl : GName) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
     (hnd : (xs.map (·.1.1)).Nodup) :
-    ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ⊢ ttlTie (GF := GF) (recSnap mt xs) := by
-  iintro #Httls
+    ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
+      ([∗list] p ∈ xs, ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) ⊢
+      ttlTie (GF := GF) γl (recSnap mt xs) := by
+  iintro ⟨#Httls, #HRs⟩
+  ihave #Hb : iprop([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1 ∗
+      ttlRec (GF := GF) γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) $$ []
+  · iapply (BigSepL.bigSepL_sep_eqv (PROP := IProp GF)).2
+    isplitr
+    · iexact Httls
+    · iexact HRs
   iunfold ttlTie
   isplitr
   · ipureintro; intro id
     show ((recTTLs mt (xs.map Prod.fst)).lookup id).isSome ↔ ((recMap xs).lookup id).isSome
     rw [recTTLs_isSome, recMap_isSome, List.map_map]; exact Iff.rfl
   iapply (recMap_bigSepM (fun id l => iprop(∃ t : w64,
-    ⌜(recTTLs mt (xs.map Prod.fst)).lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t)) xs hnd).2
-  iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Httls
-  iintro !> %k %p %hk #Ht
+    ⌜(recTTLs mt (xs.map Prod.fst)).lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t)))
+    xs hnd).2
+  iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hb
+  iintro !> %k %p %hk ⟨#Ht, #Hr⟩
   iexists grantTTL mt p.1.2.1
-  iframe Ht
+  iframe Ht Hr
   ipureintro
   exact recTTLs_lookup mt _ p.1 (List.mem_map_of_mem (List.mem_of_getElem? hk))
     (by rw [List.map_map]; exact hnd)
@@ -326,7 +335,7 @@ theorem recSnap_ttlTie (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
 the history `[recSnap]`, half of the item sets' map (the recovered leases at the empty set), half of
 the ids it ever had (the records'), the requests' authority (each record's id at `rq`), half of the
 windows' list (empty), the snapshot's TTLs tied, every lease's `ID` read-only. -/
-theorem recSnap_rdBody (γr : LessorRdNames) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
+theorem recSnap_rdBody (γl : GName) (γr : LessorRdNames) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
     (Sm : GMap Loc (GMap LeaseItem Unit)) (Q : GMap w64 w64) (rq : w64 → w64)
     (hnd : (xs.map (·.1.1)).Nodup) (hnd2 : (xs.map (·.2)).Nodup)
     (hSm : ∀ (l : Loc) (S : GMap LeaseItem Unit), Sm.lookup l = some S → l ∈ xs.map (·.2) ∧ S = ∅)
@@ -337,11 +346,12 @@ theorem recSnap_rdBody (γr : LessorRdNames) (mt : w64) (xs : List ((w64 × w64 
       ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
       dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) (xs.map (·.1.1)) ∗
       ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
+      ([∗list] p ∈ xs, ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) ∗
       ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 (1 : Qp).half ([] : List LWinRec) ∗
       ghostMapAuth γr.2.2.2.2.1 (1 : Qp) Q ⊢
-    lessorRdBody γr := by
-  iintro ⟨Ha, HS, HU, #Httls, #Hids, Hw, HQ⟩
+    lessorRdBody γl γr := by
+  iintro ⟨Ha, HS, HU, #Httls, #HRs, #Hids, Hw, HQ⟩
   iunfold lessorRdBody
   iexists [recSnap mt xs], Sm
   iframe Ha HS Hids
@@ -356,7 +366,7 @@ theorem recSnap_rdBody (γr : LessorRdNames) (mt : w64) (xs : List ((w64 × w64 
     exact ⟨single_histOnce _, recSnap_histIn mt xs, recSnap_histCover mt xs⟩
   isplitr
   · iapply (BigSepL.bigSepL_singleton (PROP := IProp GF)).2
-    iapply recSnap_ttlTie mt xs hnd $$ Httls
+    iapply recSnap_ttlTie γl mt xs hnd $$ [$Httls $HRs]
   isplitl [Hw]
   · iunfold lessorWinBody
     iexists []
@@ -388,7 +398,8 @@ ghost variable at `nil` (half in its invariant `demoteOuter`, half for `le.mu`),
 (idle: half the field, the notifier, `γk` whole; the shares' variable `γx` whole for `le.mu`, the
 loop's token `γy`), the mode `mono`; (lease-timing, 2026-12-08) the reader pool's loan count at `0` (`lrnPool`) and its stock flag at
 `false` (`lrnStock`); and the
-readers' invariant; (lease timing stage B, 2026-12-08) the time names `γt`, which the caller allocated, as
+readers' invariant, allocated by the caller (#90 pg76) once its name `γl` pins the names and the recovered leases'
+TTL records are made (`ttlTie γl`); (lease timing stage B, 2026-12-08) the time names `γt`, which the caller allocated, as
 the names' last component. -/
 theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc)) (mono : Bool)
     (rq : w64 → w64) (γS : GName) (Sm : GMap Loc (GMap LeaseItem Unit)) (γt : LessorTimeNames)
@@ -400,7 +411,8 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
       □ ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       lF go!"leaseExpiredNotifier" lp ↦{DFrac.own (1 : Qp).half} np ∗ notifierAt np 1 ⊢
     |={⊤}=> ∃ γr : LessorRdNames, ⌜γr.2.1 = γS ∧ γr.2.2.1 = mono ∧ lrnTime γr = γt⌝ ∗
-      inv lessorRdN (lessorRdBody γr) ∗ notifInv lp γr ∗
+      (∀ (γl : GName) (E : CoPset), □ ([∗list] p ∈ xs, ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) -∗
+        |={E}=> inv lessorRdN (lessorRdBody γl γr)) ∗ notifInv lp γr ∗
       inv demoteOuterN (demoteOuter γr.2.2.2.2.2.2.1) ∗
       monoListAuthOwn γr.1 (1 : Qp).half [recSnap mt xs] ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half [recSnap mt xs] ∗
@@ -472,23 +484,25 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   -- (lease-timing) the lessor's reader pool's loan count, its name pinned with the others
   imod ownTokAuth_alloc (GF := GF) with ⟨%γlp, Hlp⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γls, Hls⟩
-  -- the readers' invariant
-  imod (inv_alloc lessorRdN ⊤ (lessorRdBody (GF := GF) (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)))
-    $$ [Hh3 HSa2 HU2 Hw1 HQ] with #Hrinv
-  · inext
-    iapply recSnap_rdBody (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt) mt xs Sm Q rq hnd hnd2 hSm hSm2
-      (fun id r h => by
-        rcases HQ1 id r h with h | ⟨-, h1, h2⟩
-        · simp at h
-        · exact ⟨h1, h2⟩) hrq
-    rw [← hqq]
-    iframe Hh3 HSa2 HU2 Httls Hids Hw1 HQ
   imodintro
   iexists (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  iframe Hrinv Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls
-  iexact HQe
+  iframe Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls HQe
+  -- the readers' invariant, at the caller's name
+  iintro %γl %E #HRs
+  imod (inv_alloc lessorRdN E (lessorRdBody (GF := GF) γl (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)))
+    $$ [Hh3 HSa2 HU2 Hw1 HQ] with #Hrinv
+  · inext
+    iapply recSnap_rdBody γl (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt) mt xs Sm Q rq hnd hnd2 hSm
+      hSm2 (fun id r h => by
+        rcases HQ1 id r h with h | ⟨-, h1, h2⟩
+        · simp at h
+        · exact ⟨h1, h2⟩) hrq
+    rw [← hqq]
+    iframe Hh3 HSa2 HU2 Httls HRs Hids Hw1 HQ
+  imodintro
+  iexact Hrinv
 
 end lemmas
 

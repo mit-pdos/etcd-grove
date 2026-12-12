@@ -201,7 +201,7 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   subst H1
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #>Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Ha
   obtain ⟨-, rfl⟩ := Hh
   ihave %HSm := ghostMapAuth_agree γr.2.1 _ _ Sm Sm0 $$ HSo HS
@@ -447,7 +447,7 @@ theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (hwstep : ∀ τ : LSnap, hs.getLast? = some τ → winStep w τ.2.1 σ'.2.1) (hlive : itemsLive σ') :
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
-      ttlTie σ' ∗ (⌜∀ id : w64, ¬ snapHas σ' id⌝ ∨ leaseEver γl U) ∗
+      ttlTie γl σ' ∗ (⌜∀ id : w64, ¬ snapHas σ' id⌝ ∨ leaseEver γl U) ∗
       □ ([∗list] id ∈ Un, ⌜id ∉ U⌝ ∨ leaseReqIs γl id (rq id)) ∗ winOwn γr w ⊢
     |={E}=> winOwn γr w ∗ monoListAuthOwn γr.1 (1 : Qp).half (hs ++ [σ']) ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half (hs ++ [σ']) ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
@@ -459,7 +459,7 @@ theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   subst H1
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #>Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
   icases HU with ⟨%U0, HU, %HUi⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Ha
   obtain ⟨-, rfl⟩ := Hh
@@ -548,7 +548,7 @@ theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   · iexists Q'; iframe HQa; ipureintro; exact HQok'
   ihave %HSm := ghostMapAuth_agree γr.2.1 _ _ Sm Sm0 $$ HSo HS
   subst HSm
-  ihave #Htie' := ties_snoc hs σ' $$ [$Htie $Hσ']
+  ihave #Htie' := (sep_mono_right later_intro).trans (ties_snoc γl hs σ') $$ [$Htie $Hσ']
   ihave Hfull := (hist_full γr.1 hs).2 $$ [$Ho $Hl $Ha]
   imod monoListAuthOwn_update_app [σ'] $$ Hfull with ⟨Hfull, -⟩
   icases (hist_full γr.1 _).1 $$ Hfull with ⟨Ho, Hl, Ha⟩
@@ -674,6 +674,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       lF go!"itemMap" lp ↦{DFrac.own (1 : Qp).half} im ∗
       im ↦${DFrac.own (1 : Qp).half} (∅ : GMap LeaseItem w64) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), leaseGranted γl id) ∗
+      □ (∀ p : (w64 × w64 × w64) × Loc, ⌜p ∈ xs⌝ -∗ ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) ∗
       ([∗list] p ∈ xs, recLease mt p.1 p.2) ⊢
     |={E}=> lessorAuth γl 1 lp (xs.map (·.1.1)) (recMap xs) ∗
       leaseFrag γl (1 : Qp).half (xs.map (·.1.1)) ∗ leaseOwn γl (xs.map (·.1.1)) ∅ ∗
@@ -687,7 +688,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       ∃ i : Nat, lessorAt γl i (recSnap mt xs) := by
   iintro ⟨#Hrd, #Hmode, HUo, #Hrq, Ha, Hg1, Hg2, #Hp, Hcs, ⟨%γr, %hs, %Sm, #Hpr, Ho, %Hlast, HSo, Hwo⟩,
-    ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, Hrvk, Him, HI, #Hgr, Hrec⟩
+    ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, Hrvk, Him, HI, #Hgr, #HttlRs, Hrec⟩
   obtain ⟨T, Hlast⟩ := Hlast
   obtain ⟨T', Hlastl⟩ := Hlastl
   ihave %Hr := lessorPinR_agree γl γr γrl $$ [$Hpr $Hprl]
@@ -746,18 +747,20 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   · iunfold recDone at Hd; iexact Hd
   icases (BigSepL.bigSepL_sep_eqv (PROP := IProp GF)).1 $$ Hd with ⟨#Httls, Hd⟩
   -- the recovered snapshot's TTLs are its leases' `ttl` fields
-  ihave #Htie : ttlTie (GF := GF) (recSnap mt xs) $$ []
+  ihave #Htie : ttlTie (GF := GF) γl (recSnap mt xs) $$ []
   · iunfold ttlTie
     isplitr
     · ipureintro; intro id
       show ((recTTLs mt (xs.map Prod.fst)).lookup id).isSome ↔ ((recMap xs).lookup id).isSome
       rw [recTTLs_isSome, recMap_isSome, List.map_map]; exact Iff.rfl
     iapply (recMap_bigSepM (fun id l => iprop(∃ t : w64,
-      ⌜(recTTLs mt (xs.map Prod.fst)).lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t)) xs hnd).2
+      ⌜(recTTLs mt (xs.map Prod.fst)).lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t ∗
+        ttlRec γl id (sint.Z t))) xs hnd).2
     iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Httls
     iintro !> %k %p %hk #Ht
+    ihave #Hr := HttlRs $$ %p %(List.mem_of_getElem? hk)
     iexists grantTTL mt p.1.2.1
-    iframe Ht
+    iframe Ht Hr
     ipureintro
     exact recTTLs_lookup mt _ p.1 (List.mem_map_of_mem (List.mem_of_getElem? hk))
       (by rw [List.map_map]; exact hnd)

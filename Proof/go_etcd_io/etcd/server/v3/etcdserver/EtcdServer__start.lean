@@ -324,11 +324,14 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   imod Hmask with _
   imodintro
   imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ pc : Loc,
-      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk pc))
+      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk γr.kv pc))
     $$ [Hconf Htok] with #Hcinv
   · inext; iexists «$a0_ptr»; iframe Hconf
-    iunfold confPtrOk; iright; iexists _, γt; iframe Hp Htok; iexact Hrecv
-  ihave #Hlcf : srvLeaseConfInv (GF := GF) s $$ []
+    iunfold confPtrOk; iright; iexists _, γt; iframe Hp Htok Hrecv
+    -- (#90 S7b, pg40) the start's confirmation is of claim `0`: no stamp to carry
+    iintro %_ %hc
+    exact absurd rfl hc
+  ihave #Hlcf : srvLeaseConfInv (GF := GF) γr.kv s $$ []
   · iunfold srvLeaseConfInv
     iframe Hcinv
     iexists kc, γk
@@ -487,8 +490,8 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
       icases Hfv2 with ⟨#F1, #F2, %F5, %F5o, #F6, #F7, #F8, #F9, #F10, #F11, #F12, #F13,
         #F14, #F15, #F16, #F17, #F18, #F19, #F20⟩
       iunfold srvFieldsAtM
-      have hau : ({ ρ with wait := γw } : ReqNames).kv.au = γr.kv.au := by subst Hρrd; rfl
-      rw [hau]
+      have hk : ({ ρ with wait := γw } : ReqNames).kv = γr.kv := by subst Hρrd; rfl
+      rw [hk]
       iframe F20 F19 F18 F17 F16 F15 F14 F13 F12 F11 F10 F9 F8 F7 F6 F1 Hw
       isplitr
       · iexact F2
@@ -597,7 +600,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
       · isplitl
         · iapply acRead_bound (GF := GF) C γa rfl s E $$ [$HaR $Hrdy]
         · ipureintro; rw [hm]; rfl
-      · ipureintro; subst Hρrd; rfl
+      · ipureintro; subst Hρrd; exact ⟨rfl, srvEnvOk_mt HenvF⟩
     iexists { vq with w := w, done := dch }
     iunfold srvReqFieldsAtM
     iframe Q18 Q16 Q15 Q14 Q13 Q12 Q11' Q10 Q9 Q8 Q7 Q6 Q5 Q4 Q3 Q2 Q1 Hdone Hw

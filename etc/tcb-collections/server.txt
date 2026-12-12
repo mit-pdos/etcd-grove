@@ -24,10 +24,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 2365337662398872856
-axiom EtcdServer.monitorClusterVersions.wp_proof 5419882542425327357
-axiom EtcdServer.monitorStorageVersion.wp_proof 4873278498493070573
-axiom EtcdServer.rangeStream.wp_proof 17617204118772209276
+axiom EtcdServer.leaseTimeToLive.wp_proof 4041375030438417184
+axiom EtcdServer.monitorClusterVersions.wp_proof 96884574259105213
+axiom EtcdServer.monitorStorageVersion.wp_proof 10787613355850790054
+axiom EtcdServer.rangeStream.wp_proof 5686974175590701000
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 5935360363120597731
 axiom RangeRequest.String.wp_proof 1657697191162851352
@@ -142,7 +142,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

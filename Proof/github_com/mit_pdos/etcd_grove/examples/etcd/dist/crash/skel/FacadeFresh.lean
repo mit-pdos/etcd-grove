@@ -529,7 +529,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 WK tokW DS tokD hWKp hDSp hW hD
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd) WK tokW DS tokD hWKp hDSp hW hD
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2
@@ -569,15 +569,16 @@ at `EtcdServer.Start` since 2026-12-11) **The WAL's handover at `Start`** (`serv
 `:601`, starts the raft loop that `Save`s, `raft.go:182`, `:269-276`; the WAL was created in `bootstrapNewWAL`,
 `bootstrap.go:892-894`, and has had no `Save`): the created WAL's handle, the code's half of its abstract state (from `Create`'s commit,
 `memberU_createUpd`) and the store's pre-handover part give the WAL's live keep (`walLiveInv` with `walAbsU γw 1`: the
-store's own half leaves its unborn invariant, which keeps the mark) with its crash law, and the code's live handle.
+store's own half leaves its unborn invariant, which keeps the mark) with its crash law at the member's data
+directory's certificates `SD L γd` (I-S, C10's ruling (B); until then it also took the records' receipts, which the
+crash law no longer gives back), and the code's live handle.
 `walOpen`'s statement at a first start: the same keep and crash law, the same code handle. -/
 abbrev ImgR.walHandover.spec : Prop :=
-  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γa : GName) (h : Loc) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
+  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd : GName) (h : Loc) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
     R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C -∗
-      rcpts (snapAvailR (GF := GF) γa) A ={E}=∗
-      ∃ WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K γa WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗ WK ∗ tokW ∗
+    ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
+      ∃ WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K (R.SD L γd) WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
@@ -590,7 +591,8 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗ R.CodeDF L γd bk
+      ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗
+        R.CodeDF L γd bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
@@ -639,12 +641,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   imod HPw
   imod HPd
-  ihave #Hr0 : rcpts (snapAvailR (GF := GF) γa) [0] $$ []
-  · iunfold rcpts; iintro !> %j %hj
-    have hj0 : j = 0 := by simpa using hj
-    subst hj0
-    iexact H0
-  imod hWh L (E \ ↑freshCellN) γw γa h w C [0] hne hW $$ Hwh Hw HPw HC Hr0 with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
+  imod hWh L (E \ ↑freshCellN) γw γd h w C [0] hne hW $$ Hwh Hw HPw HC with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
   imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD⟩
   imod Hclose $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth

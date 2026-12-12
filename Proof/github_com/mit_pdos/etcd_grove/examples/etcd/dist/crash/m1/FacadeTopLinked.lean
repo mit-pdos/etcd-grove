@@ -60,6 +60,7 @@ def m1Extra : MemberExtra etcdDistGF where
   CodeR := fun _ _ => iprop(False)
   CodeWF := fun _ _ _ => iprop(False)
   CodeDF := fun _ _ _ => iprop(False)
+  SD := fun _ _ _ => iprop(False)
 
 /-- **Member `i`'s parts** (see the module's docstring). -/
 def m1Parts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)

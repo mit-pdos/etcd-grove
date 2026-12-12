@@ -264,12 +264,14 @@ theorem isApplyLessor_of_lessorInv
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
     (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
-    (lp : Loc) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
+    (lp : Loc) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       revokeLens lp BT RO ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lease.lessorInv lp (mvccLeases γ) ∗ lease.lessorCfg lp ∗
+      -- (#90 pg57 (2)) the lessor's minimum TTL `mt` (`Grant`'s TTL is `grantTTL mt`)
+      lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
           (backend.rbPart B.γB (· = mvcc.leaseName))) ∗
@@ -277,8 +279,8 @@ theorem isApplyLessor_of_lessorInv
         ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
           (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
             lease.lessorBeOn lp B.be -∗ backend.rbPart B.γB (· = mvcc.leaseName) r' -∗ RW)) ⊢
-      isApplyLessor (lease.lessorIface lp) γ Pk f BT RO RW := by
-  iintro ⟨#Hmpkg, #Hlens, #Hpkg, #Hinv, #Hcfg, #Hbe0, #HRW⟩
+      isApplyLessor (lease.lessorIface lp) γ mt Pk f BT RO RW := by
+  iintro ⟨#Hmpkg, #Hlens, #Hpkg, #Hinv, #Hcfg, #Hmtc, #Hbe0, #HRW⟩
   iunfold isApplyLessor
   isplitl []
   · iapply lease.isTxnLessor_of_lessorInv hGL hAt hDt hSRD hLk lp (mvccLeases γ) $$ [$Hpkg $Hinv]
@@ -286,17 +288,25 @@ theorem isApplyLessor_of_lessorInv
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
-      HRO, HU, HUf, Heh, Hwg⟩ HΦ
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
+      HRO, HU, HUf, Heh, #Hrb, Hwg, #HttlA⟩ HΦ
+    -- (#90 S8c, (B′)) the TTL wand at the lessor's cell (`Grant.spec`'s), from the triple's at `mt`
+    ihave #HttlW : iprop(□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt' : w64,
+        lease.lF go!"minLeaseTTL" lp ↦□ mt' -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt' ttl)))) $$ []
+    · iintro !> %hok %mt' #Hmt'
+      ihave %Hmteq := typedPointsto_agree_wand _ _ _ _ _ $$ Hmtc Hmt'
+      subst Hmteq
+      iapply HttlA
+      ipureintro; exact hok
     iunfold revokeLens at Hlens
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) rs.bk
-      Pre Q Post U w ε) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
+      Pre Q Post U w ε τ0) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
     iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
-      ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mt, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
+      ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
     · iapply HΦ
       iframe Hrt HBT Heh
       isplitr
@@ -320,6 +330,8 @@ theorem isApplyLessor_of_lessorInv
       icases Hcfg' with ⟨%mt0, %cpp0, %cl0, %ci0, %lg0, %rr0, #Hmt0, %Hmtb, -⟩
       ihave %Hmteq := typedPointsto_agree_wand _ _ _ _ _ $$ Hmt0 Hmt
       subst Hmteq
+      ihave %Hmteq' := typedPointsto_agree_wand _ _ _ _ _ $$ Hmtc Hmt0
+      subst Hmteq'
       iapply HΦ
       iframe Hrt HBT Heh
       isplitr
@@ -335,18 +347,18 @@ theorem isApplyLessor_of_lessorInv
         · ipureintro; exact Hln
         iintro !> %Φ' !> - HΦ'
         iapply (hTTL l _ DFrac.discard) $$ [$Hpkg $Ht]
-        iintro !> -
-        iapply HΦ'; itrivial
-      iexists (lease.grantTTL mt0 ttl)
+        iintro !> Ht'
+        iapply HΦ'; iexact Ht'
+      iexists (lease.grantTTL mt ttl)
       iframe Ht
       isplitr
       · ipureintro
-        refine ⟨lease.grantTTL_ge mt0 ttl, ?_⟩
+        refine ⟨lease.grantTTL_ge mt ttl, ?_, rfl⟩
         unfold lease.grantTTL maxLeaseTTL
         split <;> omega
-      rw [show restGrantT id (lease.grantTTL mt0 ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0))) } from rfl]
+      rw [show restGrantT id (lease.grantTTL mt ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0))) } from rfl]
       iapply Hcl $$ %(mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse
-          (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0)))
+          (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0)))
         %(fun n hn => by unfold mvcc.rbSet; rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])
         %(fun _ => by simp [mvcc.rbSet]) [$Hrb $Hbe]
   isplitr

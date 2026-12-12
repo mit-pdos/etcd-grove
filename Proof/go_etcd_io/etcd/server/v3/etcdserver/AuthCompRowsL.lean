@@ -57,7 +57,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -236,7 +236,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable {lw : GName} {γr0 : SrvRaft}
+variable {lw : GName} {γr0 : SrvRaft} {γk : KVNames}
 
 /-- `srvBuiltRestartR_first` at the mode: a first start's construction conjuncts, the snapshot rows `srvSnapBootL`. -/
 theorem srvBuiltRestartRL_first (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
@@ -317,7 +317,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   ihave HBr := srvBuiltRestartRL_first (some L) (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4a h3.2.2
     (by have := h3.1; have := h3.2.2; subst ai₀; word) h4b $$ [Hsnap Hloop Happly Happ Hsnapb]
   · iframe Hsnap Hloop Happly Happ Hsnapb
-  ihave #Hfb2 : (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) $$ []
+  ihave #Hfb2 : (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) $$ []
   · unfold srvFieldsBuiltNA
     iexists v
     unfold srvFieldsBuilt
@@ -422,7 +422,7 @@ theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) 
 
 /-- `srvBuiltRestartR_verApp` at the mode. -/
 theorem srvBuiltRestartRL_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γ ci E cl γr0 lw) (lent : Option (SrvLent GF)) (C : AuthC) (b : GoInterface)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (lent : Option (SrvLent GF)) (C : AuthC) (b : GoInterface)
     (γr : ReadNames) (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) :
     srvBuiltRestartRL lent C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw ⊢ membership.rcVerApp cl ∗
       (membership.rcVerApp cl -∗ srvBuiltRestartRL lent C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw) := by

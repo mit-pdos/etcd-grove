@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthWhy
 public import Proof.context.LibKeys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
 
 @[expose] public section
 
@@ -75,11 +76,15 @@ state no older than `n`, or a principal bound to the context).
 (every server runs its auth store, at `.on γa`); at `au = false` the spec also takes that the store
 never reads enabled (an `enabledVerdictFrom … true` is refuted), which `requireAuthInfo` needs of a
 disabled store and which the request view alone cannot give (it has no tie to the auth history; the
-read view has, and `revokeExpiredLeases` takes it from there). -/
+read view has, and `revokeExpiredLeases` takes it from there).
+(#90 S8c, ledger pg53, approved #84 7606540027) In the revocable mode a success also answers the lease's promise: the
+response's id and TTL, the lease's grant-once token (`grantedOnceK`) and, for a caller that sent the request at real
+time `τ0` or later (`oτ0 = some τ0`, `realTimeLbKO`), the lease valid until `promiseUntilK τ0 t` under the grant's
+claim `c`. -/
 abbrev EtcdServer.LeaseGrant.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (r : Loc) (ttl id0 : w64) (Q : w64 → KVState → IProp GF) (n : Nat),
+    (tok : Option GoString) (r : Loc) (ttl id0 : w64) (Q : w64 → KVState → IProp GF) (n : Nat) (oτ0 : Option Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜srvGrantsLeases E ρ ∧ (ρ.rd.kv.lm = .revocable → id0 = W64 0)⌝ ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvAuthAt s E ∗ auth.authPubLbM E.authMode n ∗
@@ -89,14 +94,18 @@ abbrev EtcdServer.LeaseGrant.spec : Prop :=
       □ (⌜ρ.kv.au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗
       trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
       leaseGrantReqOwn r ttl id0 ∗
-      leaseGrantPermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) ttl Q }}
+      leaseGrantPermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) ttl Q ∗ realTimeLbKO ρ.kv oτ0 }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseGrant"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ leaseGrantedResp E resp ttl ∗
           authedOutB s E.authMode tok GoInterface.nil ∗
           authedFrom s E.authMode n tok ∗
-          leaseGrantResM ρ.kv.au s E ρ tok ttl resp Q) ∨
+          leaseGrantResM ρ.kv.au s E ρ tok ttl resp Q ∗
+          (⌜ρ.kv.lm = .revocable⌝ -∗ ∃ (gid t c : w64),
+            structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ gid ∗
+            structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ t ∗ grantedOnceK ρ.kv gid ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ validUntilUnderK ρ.kv gid c (promiseUntilK ((τ0 : Nat) : Rat) t)))) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
 
 end spec

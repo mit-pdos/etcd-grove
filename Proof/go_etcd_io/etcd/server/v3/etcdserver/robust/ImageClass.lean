@@ -51,7 +51,7 @@ def imageRestAtG (γk : KVNames) (bootLog : List EntryM) (i : w64) (L : List Ent
       go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt (kvAuth γk L) D
+    bkRestAtNAL γk.lt.mt (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt (kvAuth γk L) D
 
 /-- **The two restart images agree where the auth state is the start's.** -/
 theorem imageRestAt_iff_G {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
@@ -72,7 +72,8 @@ theorem imageRestAtG_authAt {γk : KVNames} {bootLog : List EntryM} {i : w64} {L
 /-- The general image's rest buckets but the auth ones (as `imageRestAt_rest`). -/
 theorem imageRestAtG_rest {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : backend.Data} (h : imageRestAtG γk bootLog i L D) :
-    ∃ f : w64 → w64, leaseTTLsGeReq (kvLeases γk L) f ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
+    ∃ f : w64 → w64, (leaseTTLsGeReq (kvLeases γk L) f ∧ leaseTTLsMt γk.lt.mt (kvLeases γk L) f) ∧
+      ∀ n ∈ restBuckets, ¬ auth.authBkts n →
       D.lookup n = (apply.restLeasesWith f (kvLeases γk L).ids (restModel γk.c0 bootLog L)).bk.lookup n :=
   h.2.2.1
 
