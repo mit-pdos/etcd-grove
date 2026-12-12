@@ -1222,7 +1222,7 @@ theorem lk_put (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := h
   · iframe Hn; ipureintro; exact rb_auth d _ hbi
   ihave Hhk := hkPut_of_not_HK (hG := hG) d.γB d.P bi.name kb bs.S (hk_auth d _ kb hbi)
   ihave Hfk := fkPut_other (hG := hG) d.γB bi.name kb (fk_auth _ kb hbi)
-  wp_apply (@hUP d.γB d.P W Pk d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
+  wp_apply (@hUP d.γB d.P W Pk (fun _ => iprop(True)) d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
       (fun h => absurd h (by rw [sb_auth d _ hbi]; decide)) (fun h => absurd h (fk_auth _ kb hbi))
       (hv_auth d _ kb vb hbi) true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval $Hhk $Hrbp $Hfk] as ⟨Hl, -, Hrbp, -⟩
@@ -1273,7 +1273,7 @@ theorem lk_putA (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := 
   · iframe Hn; ipureintro; exact rb_auth d _ hbi
   ihave Hhk := hkPut_of_not_HK (hG := hG) d.γB d.P bi.name kb bs.S (hk_auth d _ kb hbi)
   ihave Hfk := fkPut_other (hG := hG) d.γB bi.name kb (fk_auth _ kb hbi)
-  wp_apply (@hUP d.γB d.P W Pk d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
+  wp_apply (@hUP d.γB d.P W Pk (fun _ => iprop(True)) d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
       (fun h => absurd h (by rw [sb_auth d _ hbi]; decide)) (fun h => absurd h (fk_auth _ kb hbi))
       (hv_auth d _ kb vb hbi) true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval $Hhk $Hrbp $Hfk] as ⟨Hl, -, Hrbp, -⟩
@@ -1324,7 +1324,7 @@ theorem lk_del (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG 
   ihave Hdl := dlPut_other (hG := hG) d.γB d.P bi.name (sb_auth d _ hbi)
   ihave Hkey : (if true then key ↦*{DFrac.own 1} kb else txBytes bs.tx d.γB.db key kb : IProp GF) $$ [Hkey]
   · simp only [↓reduceIte]; iexact Hkey
-  wp_apply (@hDel d.γB d.P W Pk d.be t bs bk bi key kb (DFrac.own 1) true hhas hpend
+  wp_apply (@hDel d.γB d.P W Pk (fun _ => iprop(True)) d.be t bs bk bi key kb (DFrac.own 1) true hhas hpend
       (hkb_auth d _ kb hbi) (fk_auth _ kb hbi) (fun h => absurd h (by rw [sb_auth d _ hbi]; decide))
       true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrbp $Hdl] as ⟨Hl, -, Hrbp, -⟩
@@ -1450,7 +1450,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
     simp only [mvcc.api.hookRun, ↓reduceIte]
     iapply wp_fupd
     wp_apply (hLI d.γB d.P W Pk (fun _ => iprop(True)) d.be t q0 dq func.nil Pre iprop(|={⊤}=> Q))
-      $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, Hq, Hpl⟩
+      $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, -, Hq, Hpl⟩
     · ileft
       isplitr
       · ipureintro; rfl
@@ -1468,7 +1468,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
   · simp only [mvcc.api.hookRun, hf, ↓reduceIte]
     iapply wp_fupd
     wp_apply (hLI d.γB d.P W Pk (fun _ => iprop(True)) d.be t q0 dq f Pre Q)
-      $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, Hq, Hpl⟩
+      $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, -, Hq, Hpl⟩
     · iright
       isplitr
       · ipureintro; exact hf
@@ -1566,7 +1566,8 @@ theorem lk_commit (hCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := h
   iunfold unRr' at HRr'
   icases HRr' with ⟨Hx, Hlq, %hl⟩
   iapply wp_fupd
-  wp_apply (hCm d.γB d.P W Pk d.be t q0 iprop(True) (fun _ => iprop(True))) $$ [$Hb $Ht $Hq $Hw] as ⟨Hq, -⟩
+  icases backend.isBackend_S d.γB d.P W Pk d.be $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+  wp_apply (hCm d.γB d.P W Pk Pkh Sv (fun _ => iprop(True)) d.be t q0 iprop(True) (fun _ => iprop(True))) $$ [$HbS $Ht $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
     iapply commitReqD_true
@@ -1991,7 +1992,8 @@ theorem real_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG 
   iintro ⟨#Hpkg, #Hb, #Hinv⟩ !> %Φ ⟨⟨HT, HHk⟩, Hw⟩ HΦ
   imod real_borrow γ d s0 q0 $$ [$Hinv $HT] with ⟨%cs, %hs, %rc, %w, %st, Hlq, Hro, Hbt, Hsw, Hq, %Hbr⟩
   iapply wp_fupd
-  wp_apply (hFC d.γB d.P W Pk d.be q0 iprop(True) (fun _ => iprop(True))) $$ [$Hb $Hq $Hw] as ⟨Hq, -⟩
+  icases backend.isBackend_S d.γB d.P W Pk d.be $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+  wp_apply (hFC d.γB d.P W Pk Pkh Sv (fun _ => iprop(True)) d.be q0 iprop(True) (fun _ => iprop(True))) $$ [$HbS $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
     iapply commitReqD_true
@@ -2521,7 +2523,7 @@ theorem lk_create (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := 
   icases (rbPartR_pick d.γB bi.name hbi _).1 $$ Hrp with ⟨Hn, Hrest⟩
   ihave Hrbp := (rbPut_true d.γB d.P bi.name bs.S).2 $$ [Hn]
   · iframe Hn; ipureintro; exact rb_auth d _ hbi
-  wp_apply (@hCB d.γB d.P W Pk d.be t bs bk bi hhas hn0 hn1 hpend true true (by decide))
+  wp_apply (@hCB d.γB d.P W Pk (fun _ => iprop(True)) d.be t bs bk bi hhas hn0 hn1 hpend true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hrbp] as ⟨Hl, Hrbp⟩
   icases (rbPut_true d.γB d.P bi.name _).1 $$ Hrbp with ⟨-, Hn⟩
   ihave Hn := rbPartR_congr d.γB (fun m => m = bi.name)

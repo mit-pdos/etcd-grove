@@ -232,7 +232,7 @@ theorem restorePreA_of_au (Hp : persistent.law (GF := GF)) (kv : GoInterface) (�
   isplitr
   · ipureintro; exact ⟨hre, hpe⟩
   isplitr
-  · iapply (backend.commitReq_true (GF := GF) B'.γB B'.P Pk' B'.be)
+  · ileft; iintro !> -; itrivial
   ipureintro; exact hit
 
 /-- **The Restore builder, proved** (`restoreArgs.law`): `au_restore` at the raft witness

@@ -254,20 +254,18 @@ theorem recClosedM_of_at (γ : BNames) (t : Option Fs.Ino) (D : Data) :
 hidden. A client that only closes the backend (the snapshot path's old backend) keeps this; one that
 needs what `Close` gives back (`bStopView`) keeps its own `W`, `Pk`. -/
 def isStopChansE (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF), isBackend γ P W Pk b Pr ∗
-    isStopChans γ P W Pk b Pr)
+  iprop(∃ W Pk : IProp GF, isBackend γ P W Pk b ∗ isStopChans γ P W Pk b)
 
 instance isStopChansE_persistent (γ : BNames) (P : BParams) (b : Loc) :
     Persistent (isStopChansE (GF := GF) γ P b) := by
   unfold isStopChansE; infer_instance
 
 /-- `isStopChansE` from a backend and its stop channels. -/
-theorem isStopChansE_intro (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
-    isBackend (GF := GF) γ P W Pk b Pr ∗ isStopChans γ P W Pk b Pr ⊢ isStopChansE γ P b := by
+theorem isStopChansE_intro (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
+    isBackend (GF := GF) γ P W Pk b ∗ isStopChans γ P W Pk b ⊢ isStopChansE γ P b := by
   unfold isStopChansE
   iintro ⟨#Hb, #Hs⟩
-  iexists W, Pk, Pr
+  iexists W, Pk
   iframe #
 
 /-- (2026-11-04, R2b-3c part 2) **What `Close` hands back of the stopped batch lock, at the file's data

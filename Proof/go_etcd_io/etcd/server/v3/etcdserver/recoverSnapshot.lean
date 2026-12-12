@@ -784,7 +784,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HnRd with ⟨HnRd, HrdM⟩
     ihave Hsl : metaSlot (GF := GF) γB Pn b $$ [HrdM HoM]
     · iunfold metaSlot; iframe HrdM HoM
-    ihave HmB := HmetaN $$ HnB Hsl
+    ihave #HnBi := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HnB
+    ihave HmB := HmetaN $$ HnBi Hsl
     cases beExist
     · -- no backend file: no load
       try wp_auto
@@ -1007,10 +1008,12 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         Qc Qo Qr Ir Qm ⊢
       recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir Qm := by
   unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreMQ
-  iintro ⟨⟨#HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, -, -⟩, Hmt, Hwr, #Hsp, HKr⟩
+  iintro ⟨⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, -, -⟩, Hmt, Hwr, #Hsp, HKr⟩
   ihave Hheld := (snapHeldQ_one _ _ _).1 $$ [Hheld]
   · iexists js; iexact Hheld
-  iframe HB HSC Hopen HX Hreq Hheld Hmt Hwr Hsp HKr
+  iframe Hmt Hwr Hsp HKr
+  iexists Pkh0, Sv0
+  iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hpath]
   · iapply (bPath_bPathQ _ _).2
     iexists J

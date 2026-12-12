@@ -952,8 +952,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     -- (G1 (β)) with the mode `md`, its commit invariant and its tag (framed by `iframe #`)
     iframe #
     ipureintro; exact hP
-  ihave #Hb : isBackend γ P (W γ) (Pk γ) b $$ []
-  · iapply isBackend_of_hooks γ P (W γ) (Pk γ) b h
+  ihave #Hb : isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b $$ []
+  · iapply isBackendS_of_hooks γ P (W γ) (Pk γ) b h
     iframe #
     iintro !> Hb' %t' #Ht'
     iunfold hooksOk at Hhk

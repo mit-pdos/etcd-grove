@@ -75,6 +75,7 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (md : SnapshotMetadataM) (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (IC0 : Data → Data → IProp GF)
     (Out0 : Data → IProp GF) (gic0 gout0 : GName) (P : BParams) (Ds : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
     (gic gout : GName) (dsn : GoString) (c : w64)
+    {Pkh0 Sv0 : IProp GF}
     (hdst : config.backendPathOf cfg.DataDir' = child dsn go!"db")
     (hNk1 : (↑Nk : CoPset) ⊆
       (((⊤ : CoPset) \ ↑(dbNs (config.backendPathOf cfg.DataDir'))) \ ↑osN) \ ↑osShN)
@@ -86,8 +87,9 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       □ bkImgAny γ B.ρo Ds ∗ monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ Wt ⟨w, .stopped⟩ ∗ token B.γt1 ∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => srvICF γ B.ρo B.γr1 B.γq B.Dn p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (fun D : Data => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) ∗
-      isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo (some B.i0) ∗ bOpen γo 1 ∗ X ∗
-      commitReq γo P0 Pk0 bo X Y ∗
+      -- (D11 (b) layer 2) the old backend at the stop request's held resources `Pkh0 Sv0` (`rsbRecPreM`'s)
+      isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗ isStopChansM γo P0 W0 Pk0 bo (some B.i0) ∗ bOpen γo 1 ∗ X ∗
+      commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
       snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') Ds R' ∗
       tagIno γd (some B.i0) ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J) ∗
       (∀ is : Fs.Ino, openPre cfg
@@ -105,6 +107,7 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       md.Index' cfg.UnsafeNoFsync' P W Pk gic gout hdst hNk1 hnf hc hj hlt $$ [HW Htok]
   · iframe HW Htok Hlent Hinv HI HqS Hsv Hso
   unfold rsbRecPreM
+  iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hheld Hopre
   iexists B.J
   iframe Hpath
@@ -129,6 +132,7 @@ theorem srvRecBundleK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (md : SnapshotMetadataM) (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (X Y : IProp GF)
     (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) (P : BParams) (Ds : Data) (W Pk K : BNames → IProp GF) (R' : IProp GF)
     (gic gout : GName) (dsn : GoString) (c : w64) (nf : Bool) (E : CoPset) (hE : (↑Nk : CoPset) ⊆ E)
+    {Pkh0 Sv0 : IProp GF}
     (hdst : config.backendPathOf cfg.DataDir' = child dsn go!"db")
     (hNk1 : (↑Nk : CoPset) ⊆
       (((⊤ : CoPset) \ ↑(dbNs (config.backendPathOf cfg.DataDir'))) \ ↑osN) \ ↑osShN)
@@ -142,8 +146,10 @@ theorem srvRecBundleK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       tagIno γo.db (some B.i0) ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       □ bkImgAny γ B.ρo Ds ∗ monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ token B.γt1 ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => srvICF γ B.ρo B.γr1 B.γq B.Dn p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (fun D : Data => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) ∗
-      isBackend γo P0 (W0 γo) (Pk0 γo) bo ∗ isStopChansM γo P0 (W0 γo) (Pk0 γo) bo (some B.i0) ∗ bOpen γo 1 ∗ X ∗
-      commitReq γo P0 (Pk0 γo) bo X Y ∗
+      -- (D11 (b) layer 2) the old backend at the stop request's held resources `Pkh0 Sv0` (`rsbRecPreM`'s)
+      isBackendS γo P0 (W0 γo) (Pk0 γo) Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+      isStopChansM γo P0 (W0 γo) (Pk0 γo) bo (some B.i0) ∗ bOpen γo 1 ∗ X ∗
+      commitReq γo P0 (Pk0 γo) Pkh0 Sv0 bo X Y ∗
       snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') Ds R' ∗
       (∀ is : Fs.Ino, openPre cfg
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)

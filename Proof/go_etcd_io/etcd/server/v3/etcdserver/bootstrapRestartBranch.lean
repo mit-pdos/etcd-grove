@@ -476,7 +476,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -526,7 +527,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold bootNewPostIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -980,7 +982,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -1025,7 +1028,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold bootNewPostIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk

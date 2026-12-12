@@ -462,7 +462,7 @@ theorem runner.restore.wp_proof
     -- `newbe.SetTxPostLockInsideApplyHook(f.hook)`, the hook frozen
     icases ownToks_add_1 1 ((sint.Z cfg.Ops').toNat) γB.wb $$ Hntoks with ⟨Hntoks, Hw1⟩
     rw [etcdStorage_hook] at *
-    wp_apply (wp_SetHook γB (mvccfull.rcP (limOf cfg)) (mvccW gx) iprop(True) bnb (1 : Qp).half
+    wp_apply (wp_SetHook γB (mvccfull.rcP (limOf cfg)) (mvccW gx) iprop(True) (fun _ => iprop(True)) bnb (1 : Qp).half
         func.nil f1) $$ [Hnoh Hplh Hw1] as ⟨Hnoh, Hplh⟩
     · iframe #; iframe; iapply (backend.wbTok_toks γB).2; iexact Hw1
     imod backend.plHook_persist γB f1 $$ Hplh with #HhkRO
@@ -473,9 +473,10 @@ theorem runner.restore.wp_proof
     icases (apply.bkRT_eq _).1 $$ HoRT with ⟨-, Hoor⟩
     iunfold bkCensus at Hocen
     imod Hocen $$ Hoor Hooh Hrest0 with Hone
-    ihave #Horeq : backend.commitReq v1.bk.γB v1.bk.P iprop(True) v1.bk.be iprop(True) iprop(True) $$ []
+    icases backend.isBackend_S v1.bk.γB v1.bk.P (mvccW v1.bk.gx) iprop(True) v1.bk.be $$ Hoisb with ⟨%Pkh, %Sv, #HobS⟩
+    ihave #Horeq : backend.commitReq v1.bk.γB v1.bk.P iprop(True) Pkh Sv v1.bk.be iprop(True) iprop(True) $$ []
     · iapply backend.commitReq_true
-    wp_apply (wp_bClose v1.bk.γB v1.bk.P (mvccW v1.bk.gx) iprop(True) v1.bk.be iprop(True)
+    wp_apply (wp_bClose v1.bk.γB v1.bk.P (mvccW v1.bk.gx) iprop(True) Pkh Sv (fun _ => iprop(True)) v1.bk.be iprop(True)
         iprop(True)) $$ [Hone] as %oerr ⟨-, %Do, -, Hocl⟩
     · iframe #; iframe
     icases Hocl with (⟨%Herr, -⟩ | %Hbad)

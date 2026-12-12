@@ -391,7 +391,10 @@ def restorePreA (kv : GoInterface) (γ : MvccName) (B B' : mvcc.KBReal) (Pk Pk' 
   iprop(isMvcc kv γ ∗ mvccOpen γ ∗ mvccBackend γ 1 B Pk ∗
     mvccStorageFor B' Pk' σ'.log σ'.crev u ∗ ⌜MvccReachable σ' ∧ σ'.pending = none⌝ ∗
     backend.plHookAt B'.γB dq f ∗ Pre ∗ mvcc.api.hookRun Pk' f Pre Q' ∗ (Q' ={⊤}=∗ Pk' ∗ Post) ∗
-    X ∗ backend.commitReq B'.γB B'.P Pk' B'.be X Y ∗
+    -- (D11 (b) layer 2, ledger 2026-12-11) the request as the storage takes it (`mvcc.api.etcdStorage_req`): trivial,
+    -- or served at a backend whose held resources `Pkh Sv` it names
+    X ∗ iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+      backend.isBackendS B'.γB B'.P W Pk' Pkh Sv B'.be Pr ∗ backend.commitReq B'.γB B'.P Pk' Pkh Sv B'.be X Y) ∗
     lease.leaseOwn (mvccLeases γ) L ∅ ∗
     ⌜∀ it lid, (mvcc.pendItems σ'.log []).lookup it = some lid →
       lid ∈ L ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗

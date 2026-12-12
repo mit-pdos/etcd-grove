@@ -342,7 +342,8 @@ theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d 
   iunfold bootBackendNewM at Hn
   icases Hn with ⟨Hn, Hck⟩
   iunfold backend.newPostKM at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  icases Hn with ⟨#HBS, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
   iunfold bootLeft at HK
   icases HK with ⟨Hwb, HO⟩
   icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
@@ -536,7 +537,8 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
           cs.Learners' ↦* (keys.filter (membership.learnerOfBk (backend.rbData d.P D))) }} := by
   iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn, #HnNC⟩ HΦ
   iunfold bootNewPostIn at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  icases Hn with ⟨#HBS, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
   icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
     with ⟨HRm, HRo⟩
   iapply wp_fupd
@@ -568,7 +570,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   · iExactEq Hcs
     rfl
   iunfold bootNewPoolM
-  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
+  iframe HBS HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
   iunfold bootLeft
   iframe Hwb HO
 
@@ -1142,7 +1144,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iunfold bootBackendNewM at Hnew
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -1190,7 +1193,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold bootNewPostIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -1794,7 +1798,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     iunfold bootBackendNewM at Hnew
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -1839,7 +1844,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold bootNewPostIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk

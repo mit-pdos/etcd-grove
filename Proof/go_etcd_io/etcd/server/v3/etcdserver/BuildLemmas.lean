@@ -61,8 +61,8 @@ theorem isBackend_withCm (d : mvcc.KBReal) (c : Bool) (Pk : IProp GF) :
 at the instance in either compaction mode. (The `lean` merge, 2026-11-06: at the store's write
 invariant of mvcc's API, `mvcc.api.mvccW d.gx`, in place of `lean`'s `lateWB`/`lateWD_boot`.) -/
 theorem srvStopChans_boot (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) (c : Bool) :
-    backend.isBackend (GF := GF) d.γB d.P (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be ∗
+    backend.isBackendS (GF := GF) d.γB d.P (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
       backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx)
         (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be ⊢
       srvStopChans cl γA ({ d with cm := c } : mvcc.KBReal) := by

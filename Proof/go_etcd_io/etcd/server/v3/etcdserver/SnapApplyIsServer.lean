@@ -41,8 +41,10 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗ hookSpec (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ρ.lw #g ∗
       -- (2026-11-02, branch `snap-window`) the new backend's hooks, the server's `s.beHooks`
       backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
-      backend.isBackend d'.γB d'.P (mvcc.api.mvccW d'.gx)
-        (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) d'.be ⊢
+      -- (D11 (b) layer 2) at its hooks' held resources (`srvBeHooked`'s)
+      backend.isBackendS d'.γB d'.P (mvcc.api.mvccW d'.gx)
+        (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P))
+        (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) iprop(True) d'.be ⊢
     isServerM s (snapγ γ π0 d'.γB) ci (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) ρ γr := by
   subst hP

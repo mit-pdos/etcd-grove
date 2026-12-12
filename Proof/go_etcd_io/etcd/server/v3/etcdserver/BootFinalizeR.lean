@@ -83,7 +83,8 @@ and `Recover` hand the idle part back), so that a restart's `bootstrap` can read
 reads). (hNS H7, N7) At the backend's mode tag `tg` (`newPostKM`'s; the plain constructor's `none`). -/
 def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
     (D : backend.Data) (tg : Option Fs.Ino) : IProp GF :=
-  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b tg ∗ K γ ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s)
+  iprop(backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b tg ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
     ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗

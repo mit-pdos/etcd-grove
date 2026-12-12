@@ -1018,7 +1018,10 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
       lgh ∗
     backend.hooksAt B.be (storage.hooksIface bh) ∗
-    backend.isBackend B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be ∗
+    -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
+    -- commit requests the hooks serve (`commitReq_freeze`)
+    backend.isBackendS B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P))
+      (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) iprop(True) B.be ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)

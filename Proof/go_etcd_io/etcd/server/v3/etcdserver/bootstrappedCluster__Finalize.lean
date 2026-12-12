@@ -137,7 +137,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    icases Hnew with ⟨#HBS, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
@@ -244,7 +245,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
-      · iexact HB
+      · iexact HBS
       isplitr
       · iexact HSC
       isplitl [Htoks Ho]
@@ -367,7 +368,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    icases Hnew with ⟨#HBS, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
@@ -509,7 +511,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
-      · iexact HB
+      · iexact HBS
       isplitr
       · iexact HSC
       isplitl [Htoks Ho]

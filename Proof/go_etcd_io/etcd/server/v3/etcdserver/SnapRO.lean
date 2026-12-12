@@ -594,7 +594,9 @@ keepfix (c): at the server's cluster `cl`, the resource `srvBeHooked` names; unt
 what `NewServer` and the snapshot walk open it with. `Cleanup`'s `backend.Close` gives the stopped
 lock's view at them (`bStopView`), which the apply thread's halves observe (the stop image). -/
 def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
-  iprop(backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be ∗
+  -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request
+  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
     backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be)
 
 instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :

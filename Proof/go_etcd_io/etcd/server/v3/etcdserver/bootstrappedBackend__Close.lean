@@ -39,7 +39,8 @@ theorem bootstrappedBackend.Close.wp_proof
   wp_auto
   rw [Hbe]
   wp_auto
-  wp_apply hClose γ P W Pk be iprop(True) iprop(True) t $$ [Hopen] as %err -
+  icases backend.isBackend_S γ P W Pk be $$ HB with ⟨%Pkh, %Sv, #HbS⟩
+  wp_apply hClose γ P W Pk Pkh Sv (fun _ => iprop(True)) be iprop(True) iprop(True) t $$ [Hopen] as %err -
   · iframe Hopen; iframe #
     isplitr
     · itrivial

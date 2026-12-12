@@ -80,16 +80,22 @@ theorem hooksReq_backendHooks
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackendHooks bh ix lg ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗
       saveReq γ P Pk b t ix X Y ⊢
-      hooksReq γ P Pk b t (hooksIface bh) X Y := by
+      -- (D11 (b) layer 2) the hooks hand the lock's resource back whole: held `Pk`, give-back `True`
+      hooksReq γ P Pk Pk iprop(True) b t (hooksIface bh) X Y := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hh, #Hb, #Ht, #Hsv⟩
   unfold hooksReq
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
   · ipureintro; rfl
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, %Hpre, Hpay⟩ HΦ
-  iapply (hOn γ P W Pk b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay] HΦ
-  iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX Hpay
-  ipureintro; exact Hpre
+  iapply (hOn γ P W Pk b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay]
+  · iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX Hpay
+    ipureintro; exact Hpre
+  iintro !> ⟨%st', Hl, HPk, HY, Hpay, %Hst⟩
+  iapply HΦ
+  iexists st'
+  iframe Hl HPk HY Hpay
+  ipureintro; exact Hst
 
 end proof
 

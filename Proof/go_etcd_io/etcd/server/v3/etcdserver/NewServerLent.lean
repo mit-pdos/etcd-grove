@@ -834,9 +834,10 @@ theorem NewServer.wp_proofLent
     · imodintro; iExactEq Hsz; rfl
     iexact HγbW
   -- (the instance's names and parameters are `d`'s)
-  ihave #HB : backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
-      d.be $$ [HB]
+  ihave #HBS : backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) iprop(True) d.be $$ [HB]
   · iExactEq HB; rfl
+  ihave #HB := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HBS
   ihave #HSC : backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be (some i0) $$ [HSC]
   · iExactEq HSC; rfl
@@ -2185,7 +2186,7 @@ theorem NewServer.wp_proofLent
     ihave #HSCE : srvStopChansM (some i0) γ.cl γA ({ d with cm := true } : mvcc.KBReal) $$ []
     · iunfold srvStopChansM
       isplitr
-      · iExactEq HB; rfl
+      · iExactEq HBS; rfl
       iExactEq HSC; rfl
     -- (d4-hsc core) code's share of the path claim (`bootOkK`'s crash-mode `Hpath`)
     ihave Hpath : srvBkPathM (some i0) ({ d with cm := true } : mvcc.KBReal).γB.db
@@ -2521,7 +2522,7 @@ theorem NewServer.wp_proofLent
     isplitr
     · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2, rfl, rfl⟩
     isplitl
-    · iExactEq HB; rfl
+    · iExactEq HBS; rfl
     · iintro !> %D -
       inext
       itrivial

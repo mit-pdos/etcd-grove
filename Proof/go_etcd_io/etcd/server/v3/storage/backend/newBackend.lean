@@ -354,7 +354,8 @@ theorem backend.newBackend.wp_core
     iframe #
   -- (G1 (β)) `run` at the mode's tag
   iunfold newPostKM at Hpost
-  icases Hpost with ⟨#Hb, Hpost⟩
+  icases Hpost with ⟨#HbS, Hpost⟩
+  ihave #Hb := isBackendS_isBackend γ P (W γ) (Pk γ) (Pk γ) iprop(True) «$r0_ptr» $$ HbS
   -- `go b.run()`
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the creator; `run`
   -- exits with one (`CommitAndStop`'s)
@@ -372,7 +373,7 @@ theorem backend.newBackend.wp_core
   · ipureintro; rfl
   isplitl [Hpost]
   · unfold newPostKM
-    iframe Hb
+    iframe HbS
     iexact Hpost
   iframe Hbfile Htok Hcmt
   isplitr [HY]

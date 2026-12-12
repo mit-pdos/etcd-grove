@@ -211,13 +211,13 @@ theorem runner.open.wp_proof
         · iapply (api.hookRun_nil _ _ _).2; iintro _; imodintro; itrivial
         ihave Hwd : (iprop(True) ={⊤}=∗ (iprop(True) ∗ iprop(True) : IProp GF)) $$ []
         · iintro -; imodintro; isplit <;> itrivial
-        ihave Hcq : backend.commitReq (GF := GF) γB (mvccfull.rcP (limOf cfg)) iprop(True) bnb
-            iprop(True) iprop(True) $$ []
-        · iapply backend.commitReq_true
         rw [etcdStorage_hook, etcdStorage_req]
         simp only [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
         iframe
-        ipureintro; simp
+        -- (D11 (b) layer 2) the trivial request: the storage's plain disjunct
+        isplitr
+        · first | itrivial | (ileft; itrivial)
+        first | (ipureintro; simp) | (isplitr <;> first | itrivial | (ipureintro; simp))
     ihave Hplh : backend.plHook γB func.nil $$ [Hpl1 Hhkp]
     · cases u <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · iexact Hpl1
@@ -226,7 +226,7 @@ theorem runner.open.wp_proof
     rw [etcdStorage_val, mvccfull.rcKB_be]
     (try wp_auto)
     -- `m.be.SetTxPostLockInsideApplyHook(m.hook)`, the hook frozen
-    wp_apply (wp_SetHook γB (mvccfull.rcP (limOf cfg)) (mvccW gx) iprop(True) bnb (1 : Qp).half
+    wp_apply (wp_SetHook γB (mvccfull.rcP (limOf cfg)) (mvccW gx) iprop(True) (fun _ => iprop(True)) bnb (1 : Qp).half
         func.nil f) $$ [Hnoh Hplh Hwb2] as ⟨Hnoh, Hplh⟩
     · iframe #; iframe
     imod backend.plHook_persist γB f $$ Hplh with #HhkRO

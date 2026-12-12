@@ -86,6 +86,40 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
   iapply cmtInvMH_Pk
   iexact Hc
 
+/-- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain", the constructor-chain amendment) **`isBackend_of_hooks`
+at its named held resources**: a backend made by Löb from its hooks' contract hands the lock's resource back whole,
+held `Pk` and give-back `True` (`isBackendS … Pk iprop(True)`). It formalizes the developer's invariant that the
+pre-commit hook (`OnPreCommitUnsafe`) runs inside the committer's lock session and returns what the lock holds. -/
+theorem isBackendS_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (h : GoInterface) :
+    isBackendNH γ P W Pk b h ∗
+      □ (▷ isBackend γ P W Pk b -∗ ∀ t : Loc, bF go!"batchTx" b ↦□ t -∗ hooksSpec γ P Pk b t h) ⊢
+      isBackendS γ P W Pk Pk iprop(True) b := by
+  iintro ⟨#Hnh, #Hhs⟩
+  iloeb as IH
+  iunfold isBackendNH at Hnh
+  icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #Htm, #Hm,
+    #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hcmt⟩
+  ihave #IH' : ▷ isBackend γ P W Pk b $$ []
+  · inext
+    iapply isBackendS_isBackend γ P W Pk Pk iprop(True) b
+    iexact IH
+  ihave #Hs := Hhs $$ IH' %t Ht
+  ihave #HsH := hooksSpecH_of_hooksSpec γ P Pk b t h $$ Hs
+  icases Hcmt with ⟨%md, #Hc, #Htg⟩
+  iunfold isBackendS
+  iintro !>
+  iexists t, rt, tm, db, lg, h
+  iframe Ht Hrt Hl Hlg Hlgn Hh Hbe Htm HsH Hm Hrm Htmg Hcm Hci Hmi Hmu Hdb Hdbf Hv
+  isplitr
+  · iintro !> - HPk; iexact HPk
+  isplitr
+  · ipureintro; exact HP
+  iexists md
+  iframe Htg
+  iapply cmtInvMH_Pk
+  iexact Hc
+
 end defs
 
 end backend

@@ -116,7 +116,8 @@ theorem bootBackend_of_bootLeft
     (hD : mvcc.keyView (backend.vData P (D, ⟨∅, W64 0⟩)) ∅) (hnc : mvcc.noCmpData D)
     (hkv : ∀ n k v, P.SB n = true → backend.dget D n k = some v → P.KV k) :
     backend.newPostK γ P W Pk (bootLeft N) b D ⊢ |={E}=>
-      backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗ backend.plHook γ func.nil ∗
+      backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗
+      backend.plHook γ func.nil ∗
       backend.bOpen γ (1 : Qp).half ∗ mvcc.bkView γ 1 (∅ : mvcc.Bucket) ∗
       ownToks γ.wb (N + 7) ∗ backend.rbOwn γ (backend.rbData P D) ∗
       ([∗list] _x ∈ List.replicate backend.rdStockN (),
@@ -163,7 +164,8 @@ having built the pool itself for `buildConfStateFromV3store`'s read (`bootstrap.
 def bootNewPoolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
     (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (t : Option Fs.Ino) :
     IProp GF :=
-  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s)
+  iprop(backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗

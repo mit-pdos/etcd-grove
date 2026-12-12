@@ -149,7 +149,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   subst HdB
   obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
-  · rw [hPkd]; iexact HBe
+  · rw [hPkd]; iapply backend.isBackendS_isBackend; iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -357,8 +357,9 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     rw [hbe2]
     (try wp_auto)
     iunfold apply.bkWT at Hwt2
-    wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be backend.rdOpen iprop(True) (fun _ => iprop(True)))
-        $$ [$Pbe $HBd $Ho $Hwt2] as ⟨Ho, -⟩
+    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%Pkh, %Sv, #HbS⟩
+    wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) Pkh Sv (fun _ => iprop(True)) d.be backend.rdOpen iprop(True)
+        (fun _ => iprop(True))) $$ [$Pbe $HbS $Ho $Hwt2] as ⟨Ho, -⟩
     · isplitr
       · itrivial
       iunfold backend.commitReqD

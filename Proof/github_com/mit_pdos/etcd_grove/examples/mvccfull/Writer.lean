@@ -604,6 +604,7 @@ theorem inc_open_backend [ThreadBoundLe GF (2 ^ 28)] (hopen : etcdStorage_open.l
   ihave #Hks := mvcc.keySized_all (GF := GF)
   icases backend.newPostK_named γB (mvccfull.rcP lim) (fun _ => mvccW gx) (fun _ => iprop(True))
     backend.bFresh be D $$ Hnew with ⟨#Hb, #Hsc, Hk, Hv, Hh, Hrb, Hrd, Hdl, Hfk, Hsr, -⟩
+  ihave #HbI := backend.isBackendS_isBackend _ _ _ _ _ _ be $$ Hb
   icases (backend.bFresh_eq γB).1 $$ Hk with ⟨Hwb, Ho⟩
   icases (backend.bOpen_one_pool γB).1 $$ Ho with ⟨Hoh, Hpl, Hos⟩
   imod backend.rdToks_pool hT ⊤ γB (mvccfull.rcP lim) be $$ Hrd with ⟨#Hpool, Hrs⟩

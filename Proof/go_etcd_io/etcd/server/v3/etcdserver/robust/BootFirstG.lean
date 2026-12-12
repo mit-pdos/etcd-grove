@@ -638,7 +638,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       iunfold bootBackendNewM at Hnew
       icases Hnew with ⟨Hnew, -⟩
       iunfold backend.newPostKM at Hnew
-      icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+      icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+      ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
       iunfold bootLeft at Hleft
       icases Hleft with ⟨-, Hopen⟩
       ipersist Hbk
@@ -687,7 +688,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         | ok fi => exact ⟨fi, rfl⟩
       wp_auto
       iunfold backend.newPostKM at Hnew
-      icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+      icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+      ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
       iunfold bootLeft at Hleft
       icases Hleft with ⟨-, Hopen⟩
       ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
@@ -817,7 +819,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iunfold bootBackendNewM at Hnew
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
@@ -866,7 +869,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]

@@ -513,7 +513,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the opener's `K` (the announcement's pieces) out of the post; the rest is the store's, at
   -- `K := True` (`etcdStorage_open.law`'s `newPostKP`)
   iunfold backend.newPostKP at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRT, HnDl, HnFk, HnSr⟩
+  icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRT, HnDl, HnFk, HnSr⟩
+  ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HnBS
   -- (the backend-model predicate stage, part 2) the new backend's hook values' bit, `true`: the
   -- snapshot's data holds the protocol's meta keys (`hmeta`)
   icases HnSr with ⟨HnFc, HnSr⟩
@@ -522,7 +523,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (fun _ => iprop(True))
       d'.be D $$ [HnV HnH HnRB HnRT HnDl HnFk HnFc HnSr]
   · iunfold backend.newPostKP
-    iframe HnB HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnFc HnSr
+    iframe HnBS HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnFc HnSr
   ihave #HhkAtN : backend.hooksAt d'.be (storage.hooksIface hk) $$ []
   · iexact HhkAt
   iunfold snapOpenK at HnK
@@ -1280,6 +1281,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- (R2b-3c part 2) the old backend with its stop channels, at their client resources
     iunfold srvStopChans at HoSC
     icases HoSC with ⟨#HbC, #HsC⟩
+    ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be $$ HbC
     -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
     icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
       d.be $$ HbC with ⟨%Pkh, %Sv, #HbS⟩
@@ -1518,9 +1520,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iframe Hrcv HthT Hboot Hrtm Hclh Hle
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
-  ihave #HnB2 : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
-  · rw [hP']; iexact HnB
+  ihave #HnB2 : backend.isBackendS (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) iprop(True)
+      d'.be $$ []
+  · rw [hP']; iexact HnBS
   ihave #HnSz2 : mvcc.keySized (GF := GF) d'.γB d'.P d'.be $$ []
   · iapply HkSz'
   -- (R2b-3d) the new backend's file at the backend path (`OpenSnapshotBackend`'s)

@@ -164,8 +164,8 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
     iunfold rsbRecPreMQ at Hpre
-    icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, Hst, Hkn⟩
-    wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
+    icases Hpre with ⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, Hst, Hkn⟩
+    wp_apply hClose γo P0 W0 Pk0 Pkh0 Sv0 (fun _ => iprop(True)) bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #
     -- (T1, 2026-12-05) `Close`'s commit witness to the caller's update (`Close` succeeds: `dbCloseOk` holds)
     icases Hstop with ⟨%D0, Hsv, Hc⟩

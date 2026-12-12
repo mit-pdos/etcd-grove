@@ -62,8 +62,11 @@ file's data `D`, with the hooks `hk`. -/
 def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) : IProp GF :=
-  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 bo X Y ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
+  -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
+  iprop(∃ Pkh0 Sv0 : IProp GF, isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+    isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     bPath γd (config.backendPathOf cfg.DataDir') ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
@@ -91,8 +94,11 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
-  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 bo X Y ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
+  -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
+  iprop(∃ Pkh0 Sv0 : IProp GF, isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+    isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
@@ -120,8 +126,11 @@ def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
     IProp GF :=
-  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 bo X Y ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
+  -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
+  iprop(∃ Pkh0 Sv0 : IProp GF, isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+    isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
     ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗
@@ -143,8 +152,9 @@ theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
       rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D))
         c2 s2 bm Qc Qo Qr Tie := by
   unfold rsbRecPreM rsbRecPreMQ
-  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hupd, Hcont⟩
+  iintro ⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hupd, Hcont⟩
   icases (snapHeldQ_one _ _ _).2 $$ Hheld with ⟨%js, Hheld⟩
+  iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hopre
   iexists js
   iframe Hheld
@@ -163,7 +173,8 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
       rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
   unfold rsbRecPre rsbRecPreM
-  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+  iintro ⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+  iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hopre]
   · iintro %_

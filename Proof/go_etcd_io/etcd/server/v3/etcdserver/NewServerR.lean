@@ -958,9 +958,10 @@ theorem NewServer.wp_proofRG
     · imodintro; iExactEq Hsz; rfl
     iexact HγbW
   -- (the instance's names and parameters are `d`'s)
-  ihave #HB : backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
-      d.be $$ [HB]
+  ihave #HBS : backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) iprop(True) d.be $$ [HB]
   · iExactEq HB; rfl
+  ihave #HB := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HBS
   ihave #HSC : backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be $$ [HSC]
   · iExactEq HSC; rfl
@@ -2381,7 +2382,7 @@ theorem NewServer.wp_proofRG
     ihave #HSCE : srvStopChans γ.cl γA ({ d with cm := true } : mvcc.KBReal) $$ []
     · iunfold srvStopChans
       isplitr
-      · iExactEq HB; rfl
+      · iExactEq HBS; rfl
       iExactEq HSC; rfl
     iframe Hopen alarmStore DataDirS Hpath
     isplitr
@@ -2688,7 +2689,7 @@ theorem NewServer.wp_proofRG
     isplitr
     · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2, rfl, rfl⟩
     isplitl
-    · iExactEq HB; rfl
+    · iExactEq HBS; rfl
     · iintro !> %D -
       inext
       itrivial

@@ -2385,6 +2385,19 @@ instance kbIcLawR_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr :
     Persistent (kbIcLawR γ P W Pk Pr KB IC) := by
   unfold kbIcLawR; infer_instance
 
+/-- (D11 (b) layer 2) **At the trivial `Pr` the law is `kbIcLaw`** (`kbIcLawR_of`'s converse there). -/
+theorem kbIcLaw_of_R_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) :
+    kbIcLawR (GF := GF) γ P W Pk (fun _ => iprop(True)) KB IC ⊢ kbIcLaw γ P W Pk KB IC := by
+  iintro #Hl
+  iunfold kbIcLawR at Hl
+  iunfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  imod Hl $$ %Dl %Dn %S %X HK Ho [] with ⟨HK, Ho, -, #Hic⟩
+  · itrivial
+  imodintro
+  iframe HK Ho Hic
+
 /-- A law that does not read `Pr` is one at every `Pr`. -/
 theorem kbIcLawR_of (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) :
@@ -2558,6 +2571,18 @@ theorem cmtInvKcH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap Go
   iapply kbIcLawR_of
   iexact Hl
 
+/-- (D11 (b) layer 2) `cmtInvKcH_Pk`'s converse at the trivial `Pr` (`kbIcLaw_of_R_true`). -/
+theorem cmtInvKc_of_H_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) :
+    cmtInvKcH (GF := GF) γ P W Pk Pk (fun _ => iprop(True)) i0 KB IC Out gic gout γt ⊢
+      cmtInvKc γ P W Pk i0 KB IC Out gic gout γt := by
+  unfold cmtInvKc cmtInvKcH
+  iintro ⟨#H1, #H2, #Hl, #H4⟩
+  iframe H1 H2 H4
+  iapply kbIcLaw_of_R_true
+  iexact Hl
+
 /-- (D11 probe, F1) **The commit invariant in the mode `md`, the law at `Pkh`**. -/
 def cmtInvMH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) :
     BMode hlc GF → IProp GF
@@ -2575,6 +2600,14 @@ theorem cmtInvMH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoS
   cases md with
   | plain => exact .rfl
   | crash i0 KB IC Out gic gout γt _ _ => exact cmtInvKcH_Pk γ P W Pk Pr i0 KB IC Out gic gout γt
+
+/-- (D11 (b) layer 2) **The commit invariant held at `Pkh := Pk` and the trivial `Pr` is the plain one**
+(`cmtInvMH_Pk`'s converse there: `kbIcLaw_of_R_true`). -/
+theorem cmtInvM_of_MH_true (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) :
+    cmtInvMH (GF := GF) γ P W Pk Pk (fun _ => iprop(True)) md ⊢ cmtInvM γ P W Pk md := by
+  cases md with
+  | plain => exact .rfl
+  | crash i0 KB IC Out gic gout γt _ _ => exact cmtInvKc_of_H_true γ P W Pk i0 KB IC Out gic gout γt
 
 /-- (G1 (β)) **The mode's tag**: `none` plain, the file `i0` in crash mode. -/
 def BMode.tagOf : BMode hlc GF → Option Fs.Ino

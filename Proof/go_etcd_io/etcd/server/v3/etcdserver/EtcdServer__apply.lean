@@ -836,7 +836,7 @@ theorem EtcdServer.apply.wp_proofOn
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be $$ []
-        · rw [HPkB]; iexact HisBh
+        · rw [HPkB]; iapply backend.isBackendS_isBackend; iexact HisBh
         icases srvApplyKVOn_ua_rt_poolL s E ρ.wait xj saj $$ HKV with
           ⟨%ua, %dP, %HdP, Hua, #Happlier, Hrt, HplP, #HbeRO, HlhB, HubB, HKVk⟩
         -- (2026-11-02, the backend-auth-split stage) the current backend's reader pool, for

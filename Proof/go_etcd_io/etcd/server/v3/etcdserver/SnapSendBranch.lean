@@ -126,11 +126,14 @@ theorem commitReq_freeze
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
           #ci⟩ lgh ∗
       backend.isBackendNH γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b (storage.hooksIface bh) ∗
-      backend.isBackend γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b ∗
+      backend.isBackendS γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b ∗
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
-      backend.commitReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) b (applyThread γA s)
-        (freezeY γA s) := by
-  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #Hb, #Hci, #Htp, #Hinv⟩
+      -- (D11 (b) layer 2) at the server's hooks' held resources (`hooksReq_backendHooks`)
+      backend.commitReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b (applyThread γA s) (freezeY γA s) := by
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #HbS, #Hci, #Htp, #Hinv⟩
+  ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b $$ HbS
   iunfold backend.isBackendNH at Hnh
   icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, -, -, -, -, #Hhk, -⟩
   unfold backend.commitReq
@@ -166,18 +169,21 @@ theorem commitReqD_freeze
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
           #ci⟩ lgh ∗
       backend.isBackendNH γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b (storage.hooksIface bh) ∗
-      backend.isBackend γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b ∗
+      backend.isBackendS γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b ∗
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
-      backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) b (applyThread γA s)
+      backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b (applyThread γA s)
         (fun D => iprop(freezeY γA s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) := by
-  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #Hb, #Hci, #Htp, #Hinv⟩
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #HbS, #Hci, #Htp, #Hinv⟩
+  ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b $$ HbS
   iunfold backend.isBackendNH at Hnh
   icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, -, -, -, -, #Hhk, -⟩
   unfold backend.commitReqD
   iright
   iexists t, storage.hooksIface bh
   iframe Ht Hhk
-  iapply backend.hooksReqD_of_hooksReq γ P _ b t _ _ (freezeY γA s) _ (fun st => by
+  iapply backend.hooksReqD_of_hooksReq γ P _ _ _ b t _ _ (freezeY γA s) _ (fun st => by
     iintro ⟨Hl, Hpk, Hfz⟩
     iunfold batchLockInv at Hpk
     icases Hpk with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
@@ -334,9 +340,26 @@ theorem snapObsA (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : ba
 backend's contract and its `hooks` field (`backend.hooksAt`, the creation specs'). -/
 theorem isBackendNH_of_hooksAt (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF)
     (b : Loc) (h : GoInterface) :
-    backend.isBackend (GF := GF) γ P W Pk b ∗ backend.hooksAt b h ⊢
+    backend.isBackendS (GF := GF) γ P W Pk Pk iprop(True) b ∗ backend.hooksAt b h ⊢
       backend.isBackendNH γ P W Pk b h := by
-  sorry -- D11 probe
+  -- (D11 (b) layer 2) the backend at the hooks' held resource `Pk` and the trivial `Pr`: its commit invariant is the
+  -- plain one (`cmtInvM_of_MH_true`)
+  iintro ⟨#Hb, #Hh⟩
+  iunfold backend.isBackendS at Hb
+  iunfold backend.hooksAt at Hh
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h', #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, -, -, #H11, #H12,
+    #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, ⟨%md, #Hc, #Htg⟩⟩
+  iunfold backend.isBackendNH
+  iintro !>
+  iexists t, rt, tm, db, lg
+  ihave #Hc' := backend.cmtInvM_of_MH_true γ P W Pk md $$ Hc
+  iframe H1 H2 H3 H4 H5 Hh H7 H8 H11 H12 H13 H14 H15 H16 H17 H18 H20
+  isplitr
+  · ipureintro; exact H19
+  isplitr
+  · ipureintro; exact H21
+  iexists md
+  iframe Hc' Htg
 
 
 
@@ -818,8 +841,12 @@ theorem mergedCreate_window_replay
     iframe #
   isplitl [Hmr HmB Hst]
   · iframe Hmr HmB Hst
-    rw [mvcc.api.etcdStorage_req, hPkd]
-    iframe Hreq
+    rw [hPkd]
+    -- (D11 (b) layer 2) the request at the server's backend (`srvBeHooked`'s, at its hooks' held resources)
+    isplitl []
+    · iapply mvcc.api.storageReq_of_commitReq
+      iframe HB Hreq
+    itrivial
   isplitl [Hbe]
   · iexact Hbe
   isplitr
