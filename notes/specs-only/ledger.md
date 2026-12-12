@@ -40629,7 +40629,8 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   is imported only by `BootRestartWalk.lean`, `robust/WalLastReadEq.lean` and `restart/CatchUpC12.lean`, nothing
   imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
   move.
-- **Decision:** pending (asked the coordinator 2026-12-12).
+- **Decision:** approved by the coordinator (2026-12-12). restartwalk makes the edit (C12's pre, `walFromSnapR_wp`,
+  `walCatchUp.spec`, D1's post); walcu merges its sha.
 
 ### 2026-12-12 — C12 arm B: `SaveSnapshot` freezes the conf state the reopened record shares (G6) (branch `walcu/2026-12-11`; pending)
 
@@ -40667,4 +40668,6 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   and its marshal callees must read at a fraction. `cu.snap.law` changes the same way (the realizer, raftcrash, uses
   the new WAL spec). The WAL's specs are reached by linked results (the server's `Link`); no axiom changes, but the
   WAL's `wp_proof`s are re-proved. To be measured with `tcb --check` when made.
-- **Decision:** pending (asked the coordinator 2026-12-12).
+- **Decision:** option (a) approved by the coordinator (2026-12-12). A generalization of proved specs (a fraction in
+  place of `□`, the fraction returned: a stronger spec), so no claim moves. walcu makes it on its branch, after
+  checking that raftcrash-real does not touch the same WAL files; full checks at C12's milestone.
