@@ -94,6 +94,21 @@ def bootWin (D : backend.Data) : Prop :=
   (∀ n ∈ mvcc.restBuckets, bootBkOk n (D.lookup n)) ∧
   (D.lookup mvcc.keyName = none ∨ D.lookup mvcc.keyName = some ∅)
 
+/-- (ledger 2026-12-12, "At rest, the data directory is indexed by the WAL", a2f99606a30) **No `Save` of the WAL `w`
+wrote a record** (I-F; K1's class of `w`: absent or blank, `Unsaved`'s answer, `unsaved.go:36-94`): recovery from `w`
+discards the backend (`bootstrap.go:89-94`). -/
+def noRecord (w : Perennial.EtcdGrove.Robust.WalAbs) : Prop := Skel.Model.hist (walOf w) = []
+
+/-- A crash keeps no record that did not exist (`walAbsCrash`: a prefix survives). -/
+theorem noRecord_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
+    (h : noRecord w) : noRecord w' := by
+  unfold noRecord at h ⊢
+  rw [walOf_hist_nil] at h ⊢
+  rcases h with rfl | ⟨md, m, rfl⟩
+  · cases hc; exact .inl rfl
+  · obtain ⟨j, -, hj, rfl⟩ := hc
+    exact .inr ⟨md, j, by simp⟩
+
 end pin
 
 section defs
@@ -195,6 +210,42 @@ theorem srvImageOn_at (γ : SrvRaft) (γk' : KVNames) (hp : kvPin γ γk') (i : 
   refine ⟨by have : uint.Z (W64 0) = 0 := rfl; simp only at hi; omega, (kvPin_imageRestAtOn hk' hp _ _ _ _ _).1 (by simpa using hr), hs, ?_⟩
   rw [← kvPin_claim hk' hp]; simpa using hc
 
+/-- (ledger 2026-12-12, a2f99606a30) **The image row of a backend beside the WAL `w`** (I-B, I-F, I-S): the data is an
+image of what recovery from `w` rebuilds: the network's image certificate at its stored index, or, while no `Save` of
+`w` wrote a record, a state of the first start's boot window (recovery then discards it; every creator force-commits
+before `s.start`, `server.go:358-402`, `alarms.go:121`, whose raft loop writes the first record); with the membership
+and raft-term rows. `dbCert` and `dbCertS` are its instances (`dbCertAt_noRecord`, `dbCertAt_saved`). -/
+def dbCertAt (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalAbs) (r : Option Nat) (D : backend.Data) : IProp GF :=
+  iprop((srvImageOn γ (metaIdx D) D ∨ ⌜noRecord w ∧ bootWin D⌝) ∗
+    (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
+    dsRt γ.cl r D)
+
+instance dbCertAt_persistent (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalAbs) (r : Option Nat) (D : backend.Data) :
+    Persistent (dbCertAt (GF := GF) γ w r D) := by
+  haveI : ∀ m, Persistent (confRowW (GF := GF) γ.cl (metaIdx D) D m) := fun m => by
+    unfold confRowW; infer_instance
+  unfold dbCertAt; infer_instance
+
+/-- Beside a WAL with a record, the image row is the strict certificate. -/
+theorem dbCertAt_saved (γ : SrvRaft) {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : ¬ noRecord w) (r : Option Nat)
+    (D : backend.Data) : dbCertAt (GF := GF) γ w r D ⊣⊢ dbCertS γ r D := by
+  unfold dbCertAt dbCertS
+  refine ⟨sep_mono (or_elim .rfl (pure_elim' fun h => absurd h.1 hw)) .rfl, sep_mono or_intro_l .rfl⟩
+
+/-- Beside a WAL without a record, the image row is the commit point's certificate. -/
+theorem dbCertAt_noRecord (γ : SrvRaft) {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : noRecord w) (r : Option Nat)
+    (D : backend.Data) : dbCertAt (GF := GF) γ w r D ⊣⊢ dbCert γ r D := by
+  unfold dbCertAt dbCert
+  refine ⟨sep_mono (or_mono .rfl (pure_mono fun h => h.2)) .rfl,
+    sep_mono (or_mono .rfl (pure_mono fun h => ⟨hw, h⟩)) .rfl⟩
+
+/-- The image row crosses the WAL's crash. -/
+theorem dbCertAt_crash (γ : SrvRaft) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (r : Option Nat) (D : backend.Data) :
+    dbCertAt (GF := GF) γ w r D ⊢ dbCertAt γ w' r D := by
+  unfold dbCertAt
+  exact sep_mono (or_mono .rfl (pure_mono fun h => ⟨noRecord_crash hc h.1, h.2⟩)) .rfl
+
 end defs
 
 section gen
@@ -221,6 +272,14 @@ theorem dbCertS_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
       dbCertS (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ r D := by
   unfold dbCertS
   exact sep_mono (srvImageM_gen G L L' γ (metaIdx D) D) .rfl
+
+/-- `dbCertAt` likewise. -/
+theorem dbCertAt_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
+    (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalAbs) (r : Option Nat) (D : backend.Data) :
+    dbCertAt (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ w r D ⊢
+      dbCertAt (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ w r D := by
+  unfold dbCertAt
+  exact sep_mono (or_mono (srvImageM_gen G L L' γ (metaIdx D) D) .rfl) .rfl
 
 end gen
 
