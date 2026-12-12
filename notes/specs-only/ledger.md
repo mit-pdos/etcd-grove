@@ -40360,7 +40360,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     the empty hard state and no entries; `bootstrapRaftFromWAL` → `RestartNode` (`:675`) on an empty log, the ConfState
     from the backend (`:140-147`). A sound restart; it contradicts the fresh walk, whose `walU.openHard.spec` has post
     `False`.
-  - Test (not committed): `/shared/tmp/zeldovich-proving-3/raftcrash/etcd-8b01/server/storage/wal/snap_before_save_test.go`,
+  - Test: `notes/crash-dev/k1-snap-before-save/zz_snap_before_save_test.go` (copy into `server/storage/wal` at the pin),
     `TestSnapRecordBeforeFirstSave`: `Create`, `SaveSnapshot(5, 2)`, close; `Unsaved` = false; `ValidSnapshotEntries`
     has only index 0; `Open` at `{0,0}` and `ReadAll` succeed with the empty state. Passes at the pin.
 - **Change (old → new), keeping `WalAbs`'s type:**
@@ -40374,9 +40374,20 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `¬ allBlank` premises and the partners' text are unchanged; `RS.blank` deleted). `recover`, `IF`, `NodeInv`, the
     steps and `armU` read it as before option 4 (`H = []`); `ProtoRel`'s `walFresh` disjunct goes.
   - Why this is Go's rule: `Unsaved` is `true` iff every record is blank, i.e. there is no record but `Create`'s
-    (headers, `hdrDs`) and snapshot records at index 0. With **one** history fact, *no `SaveSnapshot` at index 0* (the raft
-    loop saves only a non-empty snapshot, `raft.go:267` `!raft.IsEmptySnap`, which is index ≠ 0; the catch-up's at
-    `ci > commit ≥ 0`; the apply loop's at its applied index, to check), that is `walNzH Hs = []`, i.e. `H = []`.
+    (headers, `hdrDs`) and snapshot records at index 0. With **one** history fact, *no `SaveSnapshot` at index 0*
+    (`SnapPos Hs`: every `.snap m _ ∈ Hs` has `0 < m.Index'`), that is `walNzH Hs = []`, i.e. `H = []`.
+  - Where `SnapPos` comes from (proved, not assumed): it is a new conjunct of the raft durability invariant's history
+    row (`HistOkK`, `InvWalCrash.lean`), so every law that appends to the history proves it of the new history, and the
+    keep carries it at rest (the crash keeps a prefix; `SnapPos` is prefix-closed). The three appenders of a snapshot
+    record, each from a proved caller's precondition: (1) the raft loop's received snapshot (`rnDurK_saveSnap.law` gains
+    the premise `0 < uint.nat m.Index'`, which its caller, the raft loop's proof, discharges from the branch
+    `!raft.IsEmptySnap(raftSnap)`, `server/etcdserver/raft.go:267`, and raft's `IsEmptySnap` is `Index == 0`,
+    `node.go:127-128`); (2) the apply thread's own snapshot (`rnDurK_ownSnap.law` already takes `0 < uint.nat
+    md.Index'`; Go: `server.go:2169`, `CreateSnapshot(ep.appliedi, …)`, refuses `i ≤` the memory storage's snapshot index,
+    raft `storage.go:246-247`, which is `≥ 0`, so `appliedi ≥ 1`); (3) walcu's catch-up record (`bootstrap.go:826`,
+    reached only past `ci <= wal.st.GetCommit()` returning at `:785`, so `ci ≥ 1`), which enters the history before
+    the allocation (`rnDurK_allocH.law` gains `SnapPos Hs` through `HistOkK`; walcu's spec gives it). Drop records
+    and `Save`s add no snapshot record.
   - Option 4's other two store facts go: a drop record writes a record (an entry of `H`, not blank for K1 or Go), and
     the reads below the synced mark are **moot** for this test (it looks at no read). (Reads below the mark in `H` are
     what they were before option 4; whatever `WOk` needs of them is unchanged by this entry.)
