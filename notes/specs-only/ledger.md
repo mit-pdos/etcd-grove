@@ -44904,3 +44904,37 @@ Follows G4. No `SpecPlan/` counterpart.
   (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
 - **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
   claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — v6 §2.2 step 4: the restart store's open handle holds the generic owner's handle, not the history (raftcrash lead 19; I-W, I-R, I-CU; supersedes e94cceb856f item 5's `storeR_acc`)
+
+- **Defect (of e94cceb856f item 5 as written, against the access law as built in de7961be73d/858d5eef0b2):**
+  `walHistAccK`'s crash and take clauses open their owner at a fixed namespace: they assume only `↑walHistKN ⊆ E`
+  (`InvWalCrash.lean`, `walHistAccK`, clauses 3-4). The restart store's invariant `storeInvR` is at `walStoreRN`
+  (`restart/Ops.lean`, fixed by the restart laws' masks, ledger `7a924ef013f`). So `storeR_acc : storeInvR … ⊢
+  walHistAccK h γs …` is unprovable as stated: those two clauses cannot open `walStoreRN`. The store would also need a
+  taken arm of its own (clause 4 hands `walHistH` to the stop's `Close`), i.e. a second copy of `walHistInvK`.
+- **Evidence:** `walHistInvK_acc` (`InvWalCrash.lean`) proves the four clauses for `walHistInvK h γs ab` at
+  `walHistKN`, for every `ab` with `walAbPairOk ab` and timeless `ab`, in particular `walAbsPartK γw md`
+  (`walAbPairOk_part`). The crash is in place: `walHistH_crashK` returns `walHistH` (`WalKeepImg.lean:94`,
+  `WalBornCrash.lean:131`), so the owner needs no crashed arm; the crash clause gives its caller the history to crash.
+- **Change (decided, lead 19; rules of 2026-12-12):**
+  1. The open WAL's owner is the generic owner in every path. `storeR_handleStep` (the open's step 3, where the store
+     closes at the handle) allocates `walHistInvK h γs (walAbsPartK γw md)` with `walHistH h (walRestartHist Hs0) true`,
+     the owner's half of a fresh share `γs` and the store core's half of the abstract state (the companion).
+  2. `walRepRS`'s handle arm holds the persistent handle `walHistInvK h γs (walAbsPartK γw h.md)` and the store's synced
+     bound `walSyncedLb … m`, in place of `walHistH h H true`. Its at-rest arm is unchanged. `γs` is recorded in the
+     store's record `histRecR` (fixed at the handle step).
+  3. `storeRaftR`'s left side gains the client half `walHistShK γs ½ H` and `keepTie cl S0 H m` (e94 item 5, unchanged:
+     different facts per side). `storeLentR` and its disjunct are deleted.
+  4. The store's crash before the handoff runs the owner's crash clause with the left side's half
+     (`walRepRS_crashR`: a fancy update at a mask holding `walHistKN`); after it, the member's crash goes through
+     `rnDurK_crash.law`, whose callback opens `storeInvR` for the store's synced bound and crashes at `max n m`
+     (`walKeep_crashK`'s shape). The two cases are `storeRaftR`'s existing disjunction (whether `newRaftNode` ran).
+  5. The handoff (`storeR_handoff`) gives `rnRestartAllocK.law` the left side's half, the code's abstract half and
+     `□ walHistAccK` from `walHistInvK_acc`; it shoots `allocPendR` and closes the store at the receipt.
+  6. C12's writes (step 5) and the loop's `Save`s both reach the history through the same access law: before the
+     handoff the client update is over the store's half (in `WOw`), after it over the durability's.
+- **Polarity:** untrusted; `storeInvR`/`walRepRS`/`storeRaftR` are realization-side, outside theorem A's closure
+  (ClosureChk18). No definition in theorem A's closure, no axiom, `sorry` or trusted text moves.
+- **Decision:** lead 19's record (rules of 2026-12-12): one owner shape (`walHistInvK`) in every path; no new proof of
+  the access law.
