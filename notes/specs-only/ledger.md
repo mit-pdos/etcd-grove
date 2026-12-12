@@ -41639,3 +41639,50 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** as in `5a7264a25f`. The new law is proved. `WLb`'s instance, in the realization, gains a disjunct, so
   it is weaker as a hypothesis the keep consumes, and the keep proves both arms.
 - **Decision:** pending (coordinator; E for dataOpen's premise).
+
+## 2026-12-12 — AS-BUILT: G5's bound held by the keep (`5a7264a25f` + amendment `d772f26b3d`), code `d4d36b4f20`
+
+- **Built as approved**, with these details:
+  - `WalNamesK.γc`. `rnDurBodyK`'s tail is `walSlotK … ∗ walCommitK νk Hs n`, where `walCommitK := ∃ c,
+    ⌜CommitBndK Hs n c⌝ ∗ (monoNatAuthOwn γc 1 c ∨ (rnCommitFrozen γc c ∗ crashed))` (I-W).
+  - `CommitBndK Hs n c := c = 0 ∨ ∃ σ, walRead (Hs.take n) = some σ ∧ c ≤ σ.commit`. It is kept by every body step
+    (`commitBndK_step`).
+  - `rnDurK_commitLb.law` takes the loop's view half `rnWalViewK νk vk`, whose token refutes the stop's taken state, and
+    returns it. This is a framed resource beyond the amendment's text. It raises the mark with `histOk_raise`, which
+    is pure: every crash fact holds from the mark on.
+  - `rnDurK_crashW.law`'s callback receives `∃ c, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧
+    n ≤ |Hs| ∧ reads defined from n⌝`. `rnDurK_crash.law` drops it.
+  - `rnDurK_allocH.law` takes `c0` with `CommitBndK Hs n c0` and returns `rnCommitLb νk.γc c0`. `rnDurK_alloc.law` is
+    unchanged and allocates at 0.
+  - Local MonoNat discard (`rnCommit_freeze`, marked), recorded in `notes/perennial-changes.md`.
+- **Keep's crash:** `walKeep_crashK(_born,_img)` take `WLb` with `∀ j, WLb j ⊢ rnCommitLb νk.γc j` and prove the new
+  post from the frozen bound by `Skel.walDurCommitGe_of_bnd` (WalCommitBridge). The boot-pin disjunct waits for kveq's
+  `walBootPin`.
+- **Facade:**
+  - `ImgR.WLb L γf j` and `ImgR.WB L γf w` are new fields, also in `ImgR.Parts` and `MemberExtra`. `realExtra` takes them
+    as parameters; `m1Extra` sets both to False, which is never an obligation (bootOnly's dataOpen/walOpen are refuted
+    by allBlank, its CrD is False, its ProtoX is False).
+  - `ImgR.walCrash` takes `R.WLb L γf`. `dataOpen`'s post gains `□ R.WB L γf w`; `walOpen` takes `R.WB L γf w`.
+  - `member_crash` keeps the wand (`#Hwlb`) for kveq. `imgR_runCrash`/`runCrash.law` take `WLb`.
+- **`rnSnapSent1 h γc i`** adds `rnCommitLb γc (uint.nat i)` and keeps `Skel.walCommitLb`. It is minted in
+  `raftNode.start`'s snapshot branch after *enter*, before the :296 send. That is the only send of `rnSnapSent1`; the
+  type checker requires it.
+- **Lemmas moved down**, unchanged: `walCommitMono_take`, `walCommitMono_take_succ`, `walCommitMono_take_le` and
+  `walLastHS_snoc_snapP/saveP` move from `InvWalCrashPure` into `InvWalCrash`.
+- **Checks:**
+  - Full build green.
+  - The m1 theorem's axioms are identical to the M1 baseline.
+  - Tier: no new violation (only the untracked check files).
+  - Theorem A's type (`etcdBootCOff_img`) reaches `rnSnapSent1`/`rnCommitLb` through `ImgR.Hyps → MemberDiskI.start.law →
+    EtcdServer.Start.spec → isServerBuiltCL → isRaftNode → isRNApplyc → rnApP → rnApSnap`.
+  - It reaches `walCommitK`/`rnCommitFrozen`/`CommitBndK` through `isRaftNode → rnDurInvK → rnDurBodyK`.
+  - It reaches `walKeep_crash.spec`, `ImgR.WLb` and `ImgR.WB` through `ImgR.Specs` (walOpen/dataOpen/walCrash), and
+    `keepImg`/`freshCell` through `ImgR.IB`.
+  - It does not reach the three laws or `runCrash.law`.
+  - tcb --check: see the report.
+- **Polarity:**
+  - `Start.spec`'s post (through `isRaftNode`): the payload and the body are stronger, so A's premise is stronger and A
+    claims less. It is discharged by the proved `Start`.
+  - `ImgR.Specs.walOpen`/`dataOpen`/`walCrash`: stronger obligations on the realization (dataOpen gives more, walCrash
+    gives more). `walOpen` takes `R.WB` as an extra premise, which is weaker, but it is paired with `dataOpen` giving it
+    in the same update (E 7648772446). A claims less.
