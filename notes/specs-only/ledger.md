@@ -40253,3 +40253,38 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - the K1/facade edits land as one early commit, whose sha goes to the coordinator for walcu, kveq and the
     restart walk;
   - robust's R9 stays with its owner.
+
+## 2026-12-11 — M9: the code's families carry the data store's floor `γf` (branch `raftcrash-real/2026-12-11`; coordinator ruling R2/M9)
+
+- **Spec:** `ImgR`'s `CodeW`, `CodeD`, `CodeWF`, `CodeDF` (`skel/FacadeImage.lean`); `codeImg`; `ImgR.Specs.walOpen`,
+  `dataOpen`; `ImgR.walHandover.spec`, `ImgR.dataHandover.spec`, `fresh_handover` (`skel/FacadeFresh.lean`).
+- **Defect:**
+  - The data store allocates its durable-index floor `γf` at each open (`dataOpen`, `dataHandover`). The WAL's
+    certificates `SD L γd γf` and both crash laws are stated at it.
+  - The code's families drop it: `codeImg (.image x)` is `∃ γw γd, CodeW L γw ∗ CodeD L γd ∗ CodeR …`, and
+    `fresh_handover` gives `CodeWF L γw h ∗ CodeDF L γd bk`, so nothing the code holds names `γf`.
+  - The restart walk's data operations cannot state their tie to the certificates without it. These are
+    `RecoverSnapshotBackend`'s rename at a record's `SD` (D13, the only op that moves the floor) and `dbCert`, the
+    image the open store serves (kveq's draft `CodeD-ops-draft.md`, D9-D13). Nor can `walR.ValidSnapshotEntries`
+    hand its records' `SD L γd γf` to them (`crash/restart/Ops.lean`, restartwalk `a89c40d7f6`).
+- **Evidence:**
+  - `FacadeImage.lean`: `codeImg`, `walOpen`/`dataOpen`, and `keepImg`, which keeps `γf` only on the keep's side;
+  - `FacadeFresh.lean`: `walHandover`/`dataHandover`/`fresh_handover`;
+  - the restart walk's piece 1 (`RestartText.dRecover`, `dCi`, "over `CodeD L γd γf` once raftcrash adds the floor").
+- **Change (old → new):**
+  - `CodeW : GooseLocalGS GF → GName → IProp GF` becomes `… → GName → GName → IProp GF` (`CodeW L γw γf`), and the
+    same for `CodeD L γd γf`, `CodeWF L γw γf h` and `CodeDF L γd γf bk`. The new argument is the floor at which the
+    handle's certificates are.
+  - `codeImg (.image x)`: `∃ γw γd γf, CodeW L γw γf ∗ CodeD L γd γf ∗ CodeR L (.image x)`.
+  - `walOpen`'s post `R.CodeW L γw` becomes `R.CodeW L γw γf`, at its argument `γf`. `dataOpen`'s post `R.CodeD L γd`
+    becomes `R.CodeD L γd γf`, at the `γf` it returns.
+  - `walHandover`'s post `R.CodeWF L γw h` becomes `R.CodeWF L γw γf h`, at its argument. `dataHandover`'s post
+    `R.CodeDF L γd bk` becomes `R.CodeDF L γd γf bk`, at the `γf` it returns.
+  - `fresh_handover`'s post `R.CodeWF L γw h ∗ R.CodeDF L γd bk` becomes
+    `∃ γf, R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk`.
+  - The boot-only realization (`FacadeBootOnly`: `False`) and m1's realizations ignore the new argument.
+  - A variant, left to the ruling: `CodeW`/`CodeWF` could also take `γd`. The WAL's certificates are `SD L γd γf`, and
+    with `γd` in `CodeW`, the restart walk's persistent `sdAt γw γd γf` would be implied by the handle. Under the
+    agreed shape (`γf` only), `sdAt` stays separate and is realized from the WAL keep's own tie.
+- **Decision:** ruled by the coordinator (R2/M9, 2026-12-11) as "`γf` in `CodeW`/`CodeD`/`CodeWF`/`CodeDF`". The
+  `CodeD` side is agreed with kveq through the coordinator. The `γd` variant is open.
