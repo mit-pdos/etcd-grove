@@ -18,6 +18,16 @@ whatever exists, including nothing. How to get there is up to you.
   user's critiques to the spec after them. They are the ground truth; open the ones whose kind or
   principles match your target (and those the principles you rely on point to), not all of them.
 
+**Invariant first.** For every invariant, predicate or ghost protocol the spec introduces or
+relies on (an object's representation, a lock's or a store's invariant, a handover between owners),
+write first the one fact that is true in every phase of the object, then prove each step preserves
+it. A design that reads "the object is in one of N states" and makes every client case-split on the
+states is the wrong shape: the states usually record where an exclusive resource sits, not
+different facts. Keep exclusive resources in one fixed owner, give code persistent handles and the
+owner's laws, and justify any state that survives by the fact it alone makes true (`PRINCIPLES.md`, "Invariant first").
+This applies to designs on paper as much as to Lean: a plan or a ledger entry proposing a cell with
+arms is reviewed against it before any edit.
+
 **A second opinion.** The author misses what it wrote (a vacuous disjunct the author had written
 itself survived the author's own review). For an outside reading, spawn the `spec-reviewer` agent
 (read-only) on the target, its Go code and its callers, without your conclusions. After a repair,

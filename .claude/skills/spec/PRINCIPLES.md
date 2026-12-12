@@ -407,6 +407,17 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
 
 ## Preferences: resources
 
+- **Invariant first: one invariant true in every phase, not "one of N arms".** State what is true
+  about the object or protocol as a single invariant that holds in every phase, and prove that each
+  step preserves it. Do not write it as a disjunction of phases (a handover cell with arms
+  pre-node | deposited | live | crashed, a store's closed | dropped | open, a phase `Bool`), which
+  every consumer must then case-split on. Arms usually record *where an exclusive resource sits*,
+  not a fact that differs. Keep each exclusive resource in one fixed place, the owner's invariant,
+  and give code persistent handles (and the owner's laws), so nothing moves between arms. A crash
+  arm is the framework's generic pattern, handled once. An arm survives only with a stated reason:
+  a fact true in it and false in the others, that a consumer needs. When a design has N arms,
+  first write the fact common to all of them, then ask what is left. (The user, 2026-12-12, on
+  the S3 restart handover's four-arm `imgCell`, and then: "do this EVERYWHERE".)
 - **An exclusive resource the code needs is covered by a token every caller can supply**: a contract
   with no resource over an implementation that needs one (a reader slot) cannot be met
   (`pilot-review-1.md`). A thread token is one such token (it bounds the live goroutines, as reader
