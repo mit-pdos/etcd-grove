@@ -858,9 +858,9 @@ theorem NewServer.wp_proofGAtA_keeps
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       [] (fun _ => W64 0) [] γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
-    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin⟩
+    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, -⟩
   · iframe HB Hclok
     -- (2026-11-02, the backend-auth-split stage) at every bucket: `rbOwn` is `rbPart ⊤`, and the
     -- lessor gives the boot its tracked buckets idle (`rbOwnIn ⊤`)
@@ -872,6 +872,9 @@ theorem NewServer.wp_proofGAtA_keeps
     · imodintro; rw [List.map_nil]; iapply BigSepL.bigSepL_nil.2; itrivial
     isplitr
     · imodintro; iintro %_ %_ %_ %hm; simp at hm
+    -- (#90 LT) the first anchor's certificate: no lease at the start index (`ltPsi_start`)
+    isplitr
+    · imodintro; rw [List.map_nil]; iapply (ltPsi_start (GF := GF) ρ.rd)
     isplitr
     · ipureintro; exact Nat.le_trans Hbnd (by decide)
     iexact Hlslot

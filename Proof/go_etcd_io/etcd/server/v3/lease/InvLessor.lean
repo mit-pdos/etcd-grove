@@ -1095,6 +1095,48 @@ instance lessorStartPin_persistent (γl : GName) (Ws : GName → Nat → IProp G
     Persistent (lessorStartPin (GF := GF) γl Ws) := by
   unfold lessorStartPin; infer_instance
 
+/-! ### LT, the lease-map tie (#90 keepAliveOnce chain; coordinator-E #84 7644658959; `/shared/tmp/lease-lt-design.md`)
+
+Its names are the time names' `an`/`ψ` (pinned by `lessorPinT`). Not yet in `lessorMu`: the conjunct lands with the
+domain-changing appenders' anchors (`Grant`, `Revoke`, `Recover`; ledger "2026-12-12 keepAliveOnce chain", Session 12). -/
+
+/-- An anchor `(j, a, D)`: the lessor's snapshot `j`, the raft index `a`, the lease domain `D`. -/
+abbrev LtAnc := Nat × Nat × List w64
+
+/-- The last anchor at or before snapshot `j`. -/
+def ltLastAt (ans : List LtAnc) (j : Nat) : Option LtAnc := (ans.filter (fun x => decide (x.1 ≤ j))).getLast?
+
+/-- **The pure tie**: anchors nonempty, `j` and `a` strictly increasing, every `j < |hs|`; every snapshot from the
+first anchor on has the domain of the last anchor at or before it. -/
+def ltOk (hs : List LSnap) (ans : List LtAnc) : Prop :=
+  ans ≠ [] ∧ ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1) ∧ (∀ x ∈ ans, x.1 < hs.length) ∧
+  ∀ j σ, hs[j]? = some σ → ∀ x, ltLastAt ans j = some x → ∀ id, (σ.1.lookup id).isSome ↔ id ∈ x.2.2
+
+/-- **An anchor's certificate** (persistent): the creator's saved predicate (`NewLessor`'s `Ψ`) holds of `(a, D)`. -/
+def ltCert (γl : GName) (x : LtAnc) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (Ψ : Nat × List w64 → IProp GF), lessorPinT γl γt ∗
+    savedPredOwn γt.ψ DFrac.discard Ψ ∗ □ Ψ (x.2.1, x.2.2))
+
+instance ltCert_persistent (γl : GName) (x : LtAnc) : Persistent (ltCert (GF := GF) γl x) := by
+  unfold ltCert; infer_instance
+
+/-- **LT's lessor half** (in the lock predicate, over its history `hs`): the anchors `ans` at `q/2` (the apply thread
+holds the other half, `ltOwn`), the pure tie, and each anchor's certificate. -/
+def lessorLtMu (γl : GName) (q : Qp) (hs : List LSnap) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (ans : List LtAnc), lessorPinT γl γt ∗ monoListAuthOwn γt.an q.half ans ∗
+    ⌜ltOk hs ans⌝ ∗ [∗list] x ∈ ans, ltCert γl x)
+
+/-- **LT's apply-thread half**: the anchors' other half. -/
+def ltOwn (γl : GName) (ans : List LtAnc) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoListAuthOwn γt.an (1 : Qp).half ans)
+
+/-- **A lower bound of the anchors** (persistent). -/
+def ltAncLb (γl : GName) (ans : List LtAnc) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoListLbOwn γt.an ans)
+
+instance ltAncLb_persistent (γl : GName) (ans : List LtAnc) : Persistent (ltAncLb (GF := GF) γl ans) := by
+  unfold ltAncLb; infer_instance
+
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
 (as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading
 `y` of the boot bounds the entry's `E` (`entry_reach_le`: `x.E ≤ max τ_a τ_y`, whichever came first). -/

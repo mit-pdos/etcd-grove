@@ -1847,6 +1847,49 @@ theorem kvInvOn_keysLive (γ : ServerRaftNames) (γk : KVNames) (B : List EntryM
   imodintro; ipureintro
   exact keysLeasesLive_kvRaftOfOn _ _ _ B h0
 
+/-- (#90 keepAliveOnce LT, coordinator-E #84 7644658959; `/shared/tmp/lease-lt-design.md`) **The server's certificate
+of a lease-map anchor** `(a, D)` (the saved predicate `NewServer`/`NewServerR` give `lease.NewLessor`): every committed
+prefix after the start through the raft index `a` has the lease domain `D` (`kvLeases`, `kvInv`'s table). -/
+def ltPsi (γr : ReadNames) (aD : Nat × List w64) : IProp GF :=
+  iprop(□ ∀ P : List EntryModel, srvRLogLb γr.raft P -∗ ⌜uint.nat γr.raft.ai0 + P.length = aD.1⌝ -∗
+    ⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ aD.2⌝)
+
+instance ltPsi_persistent (γr : ReadNames) (aD : Nat × List w64) : Persistent (ltPsi (GF := GF) γr aD) := by
+  unfold ltPsi; infer_instance
+
+/-- (LT, ledger Session 12) **A first start's anchor**: at the start index, no lease (`kvFold`'s empty table). -/
+theorem ltPsi_start (γr : ReadNames) : ⊢ ltPsi (GF := GF) γr (uint.nat γr.raft.ai0, []) := by
+  iunfold ltPsi
+  imodintro
+  iintro %P - %hl
+  ipureintro
+  have hP : P = [] := List.eq_nil_of_length_eq_zero (by dsimp only at hl; omega)
+  subst hP
+  intro id
+  rw [show kvLeases γr.kv [] = [] from rfl]
+  exact Iff.rfl
+
+/-- (LT, ledger Session 12) **A restart's anchor**: at the image's index `ai0 + |A|`, the image's leases (ids `D`, those
+of the committed `A`'s table: the stopped incarnation's `kvInv` goes on, `pre = []`). -/
+theorem ltPsi_restart (γr : ReadNames) (A : List EntryModel) (D : List w64) (hpre : γr.raft.pre = [])
+    (hperm : D.Perm (kvLeases γr.kv (γr.raft.pre ++ A)).ids) :
+    srvRLogLb (GF := GF) γr.raft A ⊢ ltPsi γr (uint.nat γr.raft.ai0 + A.length, D) := by
+  iintro #HA
+  iunfold ltPsi
+  imodintro
+  iintro %P #HP %hl
+  ihave %Hpf := srvRLogLb_prefix γr.raft P A $$ [$HP $HA]
+  ipureintro
+  have hlen : P.length = A.length := by dsimp only at hl; omega
+  have hPA : P = A := by
+    rcases Hpf with h | h
+    · exact h.eq_of_length hlen
+    · exact (h.eq_of_length hlen.symm).symm
+  subst hPA
+  rw [hpre, List.nil_append] at hperm
+  intro id
+  exact (hperm.mem_iff).symm
+
 end lemmas
 
 end EtcdGrove

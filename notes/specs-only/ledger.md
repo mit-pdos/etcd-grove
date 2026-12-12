@@ -39948,3 +39948,25 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `hist_append_set` (`Attach`/`Detach`: domain kept, pure), `grant_hist` (`Grant`: pre `+ ltOwn ∗` the certificate of
   `id :: D`), `hist_append` (`Revoke`: `D.erase id`), `Recover`'s (the snapshot's ids at its index); the apply thread's
   `LeaseGrant`/`LeaseRevoke` arms and `applySnapshot`. No approved text changed.
+- **Session 12 (2026-12-12): the restart's initial anchor, settled (no approved text changed).** How the existing
+  treatment sees a restart's leases: the restarted member keeps the stopped incarnation's `kvInv` (the same raft names
+  up to `restartNames`, whose `c0`/`ch0`/`log0`/`lm` agree, so `kvLeases` agrees: `restartNames_bkRestAtNAL`) with
+  `γ.pre = []` (`HρRaft`); `kvInv`'s `L` is the log after `pre` (`srvRLog γ L`), and `kvFold`'s empty start table is the
+  cluster's (`LogNoLease γk.log0`), so there is no image prefix and no base table: the image is the committed prefix `A`
+  through its index `i` (`uint.Z i = ai0 + |A|`, `InvRestart`), and its lease bucket's records `recs` have the ids of
+  `appliedTableM ρ.rd A = kvLeases ρ.rd.kv (pre ++ A) = kvLeases ρ.rd.kv A` (`hperm`, `NewServerR.lean:1014`, from
+  `imageLeasesOn_recs`). `gsInvK`/`kvLeases_revoked_gone`/`leaseLiveFrom` need nothing more: they are over the same `L`.
+  **Decision:** `ltPsi` stays as written (Session 11); `NewLessor.spec`'s pre is `□ Ψ (a0, recs.map (·.1))` (the
+  records' ids, the domain of `recMap (recs.zip ls)`, the first snapshot's map), not `□ Ψ (a0, [])`; the post `+ ltOwn
+  γl [(0, a0, recs.map (·.1))]`. First start (`NewServer`, `NewServerLent`): `recs = []`, `a0 = ai0`; `ltPsi` at `P` of
+  length `0` is `kvLeases γr.kv [] = []`. Restart (`NewServerR`): `a0 = ai0 + |A|`; a committed `P` of that length is
+  `A` (`srvRLogLb_prefix`, equal lengths), and `hperm` gives the ids. This only fills Session 11's open slot (`D0`).
+  **E's ruling (#84 7644871107):** `ltMark` goes in `srvAppliedBodyM` beside `appliedFloor`, on one condition: the walk
+  after the mark is built checks every axiom reaching `srvAppliedBodyM`/`ltMark`; one reached only through
+  `isServerReqM`/`isServerReadM` in its pre is fine, one whose POST gives the server invariant or `srvN` (the bootstrap
+  posts, `NewServer`'s arms) is flagged for Frans. The restart's anchor as above (the image's leases as `kvInv` sees
+  them). **Scope found:** `lessorLtMu` cannot enter `lessorMu` alone: `Grant`/`Revoke`/`Recover` change the map's domain
+  and must then add an anchor (their `ltOwn` and certificate, steps 3-5), so the conjunct lands with them. This session:
+  the names (`LessorTimeNames.an`, `.ψ`, pinned by `lessorPinT`, in place of a separate `LessorLtNames`/`lessorPinA`),
+  the definitions, and `NewLessor`'s `Ψ`/`a0` with its callers at `ltPsi`; the lock's half allocated and dropped until
+  the conjunct lands.

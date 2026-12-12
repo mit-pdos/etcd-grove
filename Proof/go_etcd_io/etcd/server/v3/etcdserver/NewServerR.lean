@@ -1019,6 +1019,10 @@ theorem NewServer.wp_proofRG
   -- (#90 pg65, S8c's (B)) the records' TTLs at the server's TTL pin (`leaseTTLsMt`, `grantTTL_idem`)
   imod restart_ttlPin ρ.rd A (by rw [HρRaft]) minTTLsecs Hmteq recs hperm hrecT $$ HkvI Hsrl [] with #HWt
   · rw [HρRaft]; iexact HA0
+  -- (#90 LT, ledger Session 12) the first anchor's certificate: the image's leases at its index (`ltPsi_restart`)
+  ihave #HltΨ := ltPsi_restart (GF := GF) ρ.rd A (recs.map (·.1)) (by rw [HρRaft])
+      (by rw [← appliedTableM_true]; exact hperm) $$ []
+  · rw [HρRaft]; iexact HA0
   have hGA : ρ.rd.kv.lg = true ∨ recs.map (·.1) = [] := by
     cases hlg : ρ.rd.kv.lg
     · right; exact List.Perm.eq_nil (by rw [← Hng hlg]; exact hperm)
@@ -1026,11 +1030,11 @@ theorem NewServer.wp_proofRG
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) trivial HlP hrecs hreq
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0 + A.length) trivial HlP hrecs hreq
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, -⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩
@@ -1047,6 +1051,7 @@ theorem NewServer.wp_proofRG
         iempintro
       · rw [hn]; iapply BigSepL.bigSepL_nil.2; itrivial
     isplitr; · iexact HWt
+    isplitr; · iexact HltΨ
     ipureintro; exact Nat.le_trans Hbnd (by decide)
   -- (restart) the boot's buckets: the image's lease bucket put back (`D`'s)
   ihave Hrbo : backend.rbOwnIn d.γB (fun _ => True)

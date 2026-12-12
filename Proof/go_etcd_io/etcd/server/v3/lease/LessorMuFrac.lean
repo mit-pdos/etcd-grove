@@ -728,6 +728,33 @@ instance lessorMu_fractional (lp : Loc) (γl : GName) : Fractional (lessorMu (GF
       · iapply (hhl γr.1 hs).2; iframe
       ipureintro; exact Hhs
 
+/-- (LT) **The lock's anchors' share is fractional** at a fixed history (what `lessorMu`'s split needs once the
+conjunct lands). -/
+instance lessorLtMu_fractional (γl : GName) (hs : List LSnap) :
+    Fractional (fun q => lessorLtMu (GF := GF) γl q hs) where
+  fractional q1 q2 := by
+    unfold lessorLtMu
+    have hh : ∀ (γ : GName) (ans : List LtAnc), (monoListAuthOwn γ (q1 + q2).half ans : IProp GF) ⊣⊢
+        monoListAuthOwn γ q1.half ans ∗ monoListAuthOwn γ q2.half ans := fun γ ans => by
+      rw [Qp_half_add]
+      exact (monoListAuthOwn_fractional (GF := GF) γ ans).fractional _ _
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%γt, %ans, #Hp, Ha, %Hok, #Hc⟩
+      icases (hh γt.an ans).1 $$ Ha with ⟨Ha1, Ha2⟩
+      isplitl [Ha1]
+      · iexists γt, ans; iframe Hp Ha1 Hc; ipureintro; exact Hok
+      · iexists γt, ans; iframe Hp Ha2 Hc; ipureintro; exact Hok
+    · iintro ⟨⟨%γt, %ans, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', %ans', #Hp', Ha', -, -⟩⟩
+      ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+      subst E
+      icases monoListAuthOwn_agree_k γt.an _ _ ans ans' $$ [$Ha $Ha'] with ⟨%E2, Ha, Ha'⟩
+      subst E2
+      iexists γt, ans
+      iframe Hp Hc
+      isplitl [Ha Ha']
+      · iapply (hh γt.an ans).2; iframe
+      ipureintro; exact Hok
+
 end frac
 
 end lease
