@@ -13,6 +13,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUOps
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
 
 @[expose] public section
 
@@ -57,6 +58,31 @@ theorem walNzH_ne_of_saved [GooseExts] {d : WalDur} {Hs : WalHist} {c : StorCont
     unfold walReadsOf Robust.walReadsOfOps; rw [h1]; rfl
   rw [this] at hr; cases hr
 
+/-- **A saved WAL whose snapshot records are above index 0 is not blank** (I-W; `unsaved.go:60-96`): a history that wrote
+a record (`walNzH ≠ []`) has an operation that is not a `Save` of nothing; with `SnapPos` it is not a `SaveSnapshot` at
+index 0 either, and a drop record is never blank, so `Unsaved`'s `true` arm (`walBlank`) is refuted. -/
+theorem not_walBlank_of_nz [GooseExts] {H : List (WalOpG WalEnt)} (hnz : WalFs.walNzH H ≠ [])
+    (hsp : SnapPos (walSrvHist H)) : ¬ WalFs.walBlank (H.map WalOpG.toM) := by
+  intro hb
+  apply hnz
+  unfold WalFs.walNzH
+  rw [List.filter_eq_nil_iff]
+  intro o ho
+  have hbo := hb _ (List.mem_map_of_mem ho)
+  cases o with
+  | save h es =>
+    simp only [WalOpG.toM, WalFs.walOpBlank, List.map_eq_nil_iff] at hbo
+    simp [WalFs.walZeroB, hbo.1, hbo.2]
+  | snap m al =>
+    simp only [WalOpG.toM, WalFs.walOpBlank] at hbo
+    have hm : WalOpG.snap m al ∈ walSrvHist H := by
+      unfold walSrvHist
+      exact List.mem_map.2 ⟨WalOpG.snap m al, List.mem_map_of_mem ho, rfl⟩
+    have := hsp m al hm
+    rw [hbo] at this
+    simp at this
+  | drop h => simp only [WalOpG.toM, WalFs.walOpBlank] at hbo
+
 /-! ## The code's closed handle and the read's update -/
 
 section code
@@ -81,11 +107,11 @@ theorem walStoreRN_sub_walAuMask : (↑walStoreRN : CoPset) ⊆ WalFs.walAuMask 
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
     fun hn => h3 p ⟨hp, hn⟩⟩
 
-/-- **The closed files' view** (I-W): the durable state at the pinned incarnation, not blank, and the files back
-from the same view. -/
+/-- **The closed files' view** (I-W): the durable state at the pinned incarnation, not blank, its snapshot records above
+index 0 (`walFilesFactsC`'s `SnapPos`), and the files back from the same view. -/
 theorem walRestRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     walRestRepAt a i w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ []⌝ ∗
+      iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
         (WalFs.walDirIsI a.dir i (some d) -∗ walRestRepAt a i w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -99,7 +125,8 @@ theorem walRestRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
     iexists d
     iframe Hd
     isplitr
-    · ipureintro; exact walNzH_ne_of_saved hf.1.1 hr.2.2
+    · ipureintro
+      exact ⟨walNzH_ne_of_saved hf.1.1 hr.2.2, by rw [hf.1.1]; exact hf.1.2.2.2.2.2.2.2.2⟩
     iintro Hd
     iexists σ, id, cid, Hs
     isplitl [Hd]
@@ -110,10 +137,11 @@ theorem walRestRepAt_view (a : WalA GF) (i : Nat) (w : WalAbs) :
       ipureintro; exact hf
     ipureintro; exact hr
 
-/-- What a closed read's update gives back: the pin's half, and the view a saved WAL's (present, not blank). -/
+/-- What a closed read's update gives back: the pin's half, and the view a saved WAL's (present, not blank, its
+snapshot records above index 0). -/
 def viewQR (γw : GName) (i : Nat) (o : Option WalDur) : IProp GF :=
   iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
-    ⌜∃ d, o = some d ∧ WalFs.walNzH d.H ≠ []⌝)
+    ⌜∃ d, o = some d ∧ WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝)
 
 /-- **A read's update served by the closed store** (I-W; the crash-aware shape of `wal.Exist.spec`'s and
 `wal.Unsaved.spec`'s update): at the pinned incarnation `i`, the view is the closed files', unchanged. The store's
@@ -220,7 +248,7 @@ theorem walKeepR_exist
   · iframe; iframe #
   iunfold viewQR at HQ
   icases HQ with ⟨Hpin, %ho⟩
-  obtain ⟨d, rfl, hnz⟩ := ho
+  obtain ⟨d, rfl, hnz, -⟩ := ho
   have hbt : b = true := by
     cases b with
     | true => rfl
@@ -229,6 +257,55 @@ theorem walKeepR_exist
       · cases h
       · cases h; exact absurd hz hnz
   subst hbt
+  iapply HΦ
+  isplitr
+  · ipureintro; rfl
+  iunfold walCodeRC
+  iexists a
+  iframe Hsi Hak Hpin
+  iunfold walAreaFreshAK
+  iframe Hpath Hres Hcp Htok Hao Hdd
+  ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+
+/-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` at the closed restart store** (I-W; `bootstrap.go:89`, `unsaved.go`;
+`walR.Unsaved.spec`'s step, `cl := false`): a read at the pinned incarnation. The WAL is saved and its snapshot records
+are above index 0, so its history is not blank (`not_walBlank_of_nz`) and `Unsaved` does not answer `true` (its
+`true` arm needs a blank history); its error, if any, is left to the caller. The code's handle back. -/
+theorem walKeepR_unsaved
+    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Unsaved.spec (GF := GF) walSrvMr)
+    (ℓ : WalU.WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (lg : Loc) (γw : GName) (cl : Cluster)
+    (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walCodeRC ℓ γw cl sd i }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #dir))
+    {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); ⌜b = false⌝ ∗ walCodeRC ℓ γw cl sd i }} := by
+  subst hdir
+  iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
+  iunfold walCodeRC at Hc
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iunfold walAreaFreshAK at Haf
+  icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
+  obtain ⟨hdir, hia, hca, hsp⟩ := hpa
+  rw [← hdir]
+  ihave Hau := storeR_viewAU a γw cl sd i $$ Hsi Hpin
+  wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQR γw i) i false hia WalU.nameOk_wal hca a.fits)
+    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hbt, -, -, -⟩
+  · iframe; iframe #
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iempintro
+  iunfold viewQR at HQ
+  icases HQ with ⟨Hpin, %ho⟩
+  obtain ⟨d, rfl, hnz, hsnap⟩ := ho
+  have hbf : b = false := by
+    cases b with
+    | false => rfl
+    | true =>
+      obtain ⟨-, d', h, hbl⟩ := hbt rfl
+      cases h
+      exact absurd hbl (not_walBlank_of_nz hnz hsnap)
+  subst hbf
   iapply HΦ
   isplitr
   · ipureintro; rfl
