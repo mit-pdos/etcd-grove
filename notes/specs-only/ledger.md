@@ -43562,8 +43562,8 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `sessWf`, inside the backend's proofs). `UnsafePut.spec`/`UnsafeSeqPut.spec` gain a premise: claim less, each of its
   ~30 caller proofs discharges it (`P.hk = false`, or `hookPre`). Moves theorem A's closure (`sessWf`): needs E's OK
   before the edit. No axiom or trust-base row moves (both specs are proved).
-- **Decision:** pending (coordinator; E for the move of A's closure). The law's name and approval stand; its scope (non-ok
-  hook keys) and the put premise are new.
+- **Decision:** approved by the coordinator, 2026-12-12 (#92 7658340491): `hkWS` in `sessWf`, `hkSC` on the non-ok
+  hook keys with the put premise. Checked first: `commitSt` resets `hw` at the same step as `C := S` (its `cnt'` has `hw = false`; the commit arms of `batchTxBuffered__unsafeCommit` pass `C' = st'.S`, or `C' = st'.C` with nothing pending, where `sessWf_pendC` gives `S = C`), so `hkSC` holds after every commit. (Since later on 2026-12-12, the user: no approvals for untrusted changes; this entry is a record.)
 
 ## 2026-12-12 — I-L step 2: folding `ilLk`'s counter half into `srvLink`'s live part (D11 G3, "½ in srvLink") (branch `backend-il/2026-12-12`, lead 4) — PROPOSED, before any edit of `SrvLink.lean`
 
@@ -43594,7 +43594,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** `srvLink`'s live part claims more (positive for `consInv`'s readers; its producers, `bootstrap`'s callers
   and every `lkStep_srvLink_*` caller, owe more: the skip steps owe `ilIdRow`, the rest model's identity row, beside
   `idRow`, from the k0 identity law). Moves theorem A's closure: needs E's OK. No axiom moves.
-- **Decision:** pending (coordinator; E; the snapshot-swap design for `bePub`).
+- **Decision:** approved by the coordinator, 2026-12-12 (#92 7658340491): option (a), `ilLk` folded into `srvLink` with one counter per backend incarnation outside the `ixLinkAt ∨ lentAt` disjunction; `srvLink` takes the counter name and `k0`; the restore relinks to the new backend's counter and the retired lock keeps its frozen `srvPr`; the skip steps owe `ilIdRow`; `ixLinkOk` becomes `ilBound` with the fold.
 ### 2026-12-12 — C12's pre carries `cfg.UnsafeNoFsync = false` (G9) (branch `walcu/2026-12-11`; proposed)
 
 - **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean`, restartwalk's), C12's pre (`∀ cfg`).
