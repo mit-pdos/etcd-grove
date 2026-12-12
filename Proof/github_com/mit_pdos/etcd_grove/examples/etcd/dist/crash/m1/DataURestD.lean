@@ -6,8 +6,8 @@
 * `RestDB c img L d` (I-B, I-S, I-F; a **born** member's data directory at rest in generation `L`): no pending data
   and no rename in flight; the data root's rights (`dataRootU`), the durable spine `dd/member/snap` with the first
   start's probes (`dataLeftNamesU`: only `.touch` besides the spine is ever written there, `fileutil.go:36-45`,
-  `bootstrap.go:63-69`), the name `db` at a settled bolt file holding `d.db` (`bbolt.fileHoldsMDurS`, what a crash of a
-  committed backend leaves, `tx.go:615-624`), the snapshot directory raw (`snapCrash.snapDirRawM`) whose **durably
+  `bootstrap.go:63-69`), the name `db` at a settled bolt file holding `d.db` (`bbolt.fileHoldsMDurC`: what a crash leaves of a
+  committed backend, closed or open, `tx.go:615-624`, `backend.dbCrash`), the snapshot directory raw (`snapCrash.snapDirRawM`) whose **durably
   named** files are exactly the received images `d.snaps` (I-S; a file linked but not yet synced, `snap/db.go:60-80`,
   may be left beside them, an image too: `fileOldG`'s certificate `img`), and the request-id prefix's invariant
   (`idPfxInv`, decision R1).
@@ -62,7 +62,7 @@ def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
-      osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ bbolt.fileHoldsMDurS i D ∗
+      osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ bbolt.fileHoldsMDurC i D ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (fun _ => iprop(True)) M E ∗
       dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
