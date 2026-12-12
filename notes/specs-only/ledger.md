@@ -44213,3 +44213,23 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   definitions in any axiom's statement or the final statement (the axioms reach only `InvApplier`'s field addresses,
   `envWitOk`, `ciLoadSup`). Raft's new law is a theorem (API addition).
 - **Decision:** coordinator (zeldovich-proving-3), member-start lead 11's brief: implement lead 10's proposed invariant.
+
+## 2026-12-12 — member-start lead 12: the generation's boot members `k0` in the raft node's names; the view row staged beside the old one (branch `member-start/2026-12-12`)
+
+- **Spec:** `RNNames` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRaftNode.lean`); `newRaftNode.spec`,
+  `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`); `NodeStartSpec`, `NodeStartSpecR`
+  (`NodeStart.lean`), `NodeStartSpecRK` (`.../dist/crash/restart/NewServerRestartCoreDefs.lean`).
+- **Defect:** the raft loop's view row (lead 11's `srvCfgOkN`) is stated at the generation's recovered boot members `k0`,
+  which the raft node's names do not carry (the loop has no `k0`; lead 11's design note (3)).
+- **Change (old → new), invariant I-N:** new field `RNNames.k0 : Nat` (a label, like `a0`/`commit0`). `newRaftNode.spec`
+  and `bootstrappedRaft.newRaftNode.spec` take `k0` and return `γ.k0 = k0`; `NodeStartSpec` (first start) returns
+  `γw.k0 = γr.boot.length`; `NodeStartSpecR`/`NodeStartSpecRK` take `k0` and return `γw.k0 = k0` (their callers pass
+  `γ.boot.length` until step D sets `min i bootLen`). Next (step B2, staged): `srvCfgView` carries the new row
+  `srvCfgOkN (W64 0) boot k0` BESIDE `srvCfgOk` (a conjunction during the migration, not an arm), the loop keeping both;
+  the snapshot `Advance`'s new row from `bootLen ≤ max k0 commit0` (`rnRestartOk`: fresh arm `k0 = bootLen`, restart arm
+  `bootLen ≤ commit0`, the snapshot above `commit0`); the boot-pending `Advance` (once the old row goes) from the row and
+  the committed log's boot prefix (members ⊇ the first `min |D| bootLen` boot ids, so a boot-pending view has `|D| ≤
+  applied`). B3 moves the apply side to the new row; E deletes the old.
+- **Polarity / reach:** labels and posts on theorem A's premise side; no axiom or trusted text; lead 11's trust check
+  covers these modules.
+- **Decision:** member-start lead 12 (no approval needed: untrusted).
