@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestW
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestDCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
 
 @[expose] public section
 
@@ -184,18 +185,18 @@ and the removal row along the persistent wand. As `restDB_crash`: the file syste
 directory's length bound (`hdf`) are the deployment's. `restDBw_crash` is it beside the WAL's crash. -/
 theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    {o o' : Prop} (ho : o → o') (Rm Rm' : w64 → IProp GF) (d : DA) (R : Roots)
+    {o o' : Prop} (ho : o → o') (W W' : Prop) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ RestDBwP c img eqD o Rm L d -∗
-      dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ □ (∀ k, Rm' k -∗ Rmr k) -∗
+      RestDBwP c img eqD o W Rm L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDBwP c img eqD o' Rm' L' d := by
+      RestDBwP c img eqD o' W' Rm' L' d ∨ (⌜W ∧ d.db ≠ none⌝ ∗ RestDBwP c img eqD o' W' Rmr L' d.removed) := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  iintro #Himg #HRm HR Hin Hic
+  iintro #Himg #HRm #HRr HR Hin Hic
   iunfold RestDBwP at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %hd, %om, %os, %M, %E, ⟨%hrd, %hmo, %hne, %hsn1, %hsn2⟩, Hl0, Hl1, Hos, Hroot⟩,
     #Hid⟩
@@ -235,6 +236,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       (Robust.namesOf_except_cur' V' jd _) (by rw [eD]; exact htp) (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr
       with ⟨%D1, -, Ht1, -⟩
     imodintro
+    ileft
     iunfold RestDBwP
     isplitr; · ipureintro; exact hpr
     iframe Hid'
@@ -302,6 +304,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         · exact file_ne_of_ne hw (hD1 i h) (.inl hjmd.symm)
         · exact hD jd hrd i h jm _ tDm) $$ Hr with ⟨%D2, -, Ht2, -⟩
     imodintro
+    ileft
     iunfold RestDBwP
     isplitr; · ipureintro; exact hpr
     iframe Hid'
@@ -334,7 +337,23 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   isimp only [orow_some] at Hos
   isimp only [orow_some, lvlRow_some] at Hl1
   icases Hl1 with ⟨⟨%ssm, %hn1⟩, Hcm, Htm, #Hsm⟩
-  icases Hos with ⟨%sss, #Hsp, -, Hdbn, Hdbr, Hraw⟩
+  icases Hos with ⟨%u, %nl, ⟨%huW, %sss⟩, #Hcl0, #Hsp, -, Hwin, Hdbr, Hraw⟩
+  -- (Data/K1 step 4) the claim's commit bound, and the claim on `db` the store holds: whole, or half in the window
+  ihave #Hlbn : osCommitLb (L := atCtxD L) nl $$ []
+  · iunfold commitLbOr at Hcl0
+    icases Hcl0 with (%h0 | #H)
+    · subst h0; iexact Hlb
+    · iexact H
+  ihave Hwc : ∃ (hwc : NamesH) (dq : DFrac), ⌜rmWinH js hs hwc ∧ (W ∨ hwc = hs)⌝ ∗
+      osNames (L := atCtxD L) js (.only [go!"db"]) dq hwc $$ [Hwin]
+  · iunfold rmWinRow at Hwin
+    rcases u with _ | hu
+    · isimp only [orow_none] at Hwin
+      iexists hs, DFrac.own 1; iframe Hwin; ipureintro; exact ⟨rmWinH_refl js hs, .inr rfl⟩
+    · isimp only [orow_some] at Hwin
+      icases Hwin with ⟨%hr, Hwin⟩
+      iexists hu, DFrac.own (1 : Qp).half; iframe Hwin; ipureintro; exact ⟨hr, .inl (huW (by simp))⟩
+  icases Hwc with ⟨%hwc, %dqw, %hwin, Hdbn⟩
   have hln : dataLeftNamesU jd jm hd hm := fun K => ⟨hn0 K, hn1 K⟩
   -- the spine at the crashed tree
   imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') Dc true V' R0 ⊤ (by simp) [go!"member", go!"snap"] jd js
@@ -352,7 +371,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   ihave %htd0 := touchLeft_kind L hd $$ Htd
   ihave %htm0 := touchLeft_kind L hm $$ Htm
   ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), DFrac.own 1),
-      ((jm, NameSet.except [go!"snap"], hm), DFrac.own 1), ((js, NameSet.only [go!"db"], hs), DFrac.own 1)]
+      ((jm, NameSet.except [go!"snap"], hm), DFrac.own 1), ((js, NameSet.only [go!"db"], hwc), dqw)]
       $$ [Hcd Hcm Hdbn]
   · iunfold osClaims
     iapply BigSepL.bigSepL_cons.2
@@ -362,15 +381,23 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hdbn]; · iexact Hdbn
     iapply BigSepL.bigSepL_nil.2; iempintro
-  imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
+  imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ nl ⊤ (by simp) $$ Hsi Hr Hcl Hlbn
     with ⟨%hRC, Hr, -⟩
-  obtain ⟨K, -, -, hK3⟩ := hRC
+  obtain ⟨K, -, hK2, hK3⟩ := hRC
   have eD : V'.now.entry jd go!".touch" = hd.cur !! go!".touch" :=
     (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember).trans (ssd K _)
   have eM : V'.now.entry jm go!".touch" = hm.cur !! go!".touch" :=
     (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap).trans (ssm K _)
-  have eDb : V'.now.entry js go!"db" = hs.cur !! go!"db" :=
-    (hK3 (js, NameSet.only [go!"db"], hs) (by simp) go!"db" (by simp [NameSet.Mem])).trans (sss K go!"db")
+  -- (Data/K1 step 4) `db` as the settled claim has it, or, in the removal window, gone
+  have eDb : V'.now.entry js go!"db" = hs.cur !! go!"db" ∨ (V'.now.entry js go!"db" = none ∧ W) := by
+    have e1 := hK3 (js, NameSet.only [go!"db"], hwc) (by simp) go!"db" (by simp [NameSet.Mem])
+    have e0 : hs.valAfter js K go!"db" = hs.cur !! go!"db" :=
+      sss K (fun y e E hm hy => hK2 ((js, NameSet.only [go!"db"], hwc)) (by simp) y e E (hwin.1.1 _ hm) hy) go!"db"
+    rcases hwin.2 with hW | rfl
+    · rcases hwin.1.2 K with h | h
+      · exact .inl (e1.trans (h.trans e0))
+      · exact .inr ⟨e1.trans h, hW⟩
+    · exact .inl (e1.trans e0)
   have htd : touchP (V'.now.entry jd) := by
     simp only [touchP]; rw [eD]; exact htd0
   have htm : touchP (V'.now.entry jm) := by
@@ -381,7 +408,8 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   -- the rows at `L'`, the `db` row and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
       (dbRowP c o L hs d)
-      (dbRowP c o' L' (namesOf V' js (.only [go!"db"])) d)
+      iprop(dbRowP c o' L' (namesOf V' js (.only [go!"db"])) d ∨
+        (⌜W ∧ d.db ≠ none⌝ ∗ dbRowP c o' L' (namesOf V' js (.only [go!"db"])) d.removed))
       iprop(∃ M' : GMap w64 backend.Data, ⌜∀ k, M' !! k = snapCrash.keepM V' js E M k⌝ ∗
         snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
           Rm' M' E)
@@ -391,10 +419,8 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     with ⟨%D', HP, Hdbr', #Hsp', #Hsm', #Hsdm', Hjd', Ht1, Hjm', Ht2, Hcall', HdbN, Hr⟩
   · iintro %Dx %hDx Hr Hdb
     iunfold dbRowP at Hdb
-    iunfold dbRowP
     rcases hX : d.db with _ | D
     · isimp only [orow_none] at Hdb
-      isimp only [orow_none]
       icases Hdb with %hn
       imodintro
       iexists []
@@ -402,10 +428,27 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       iframe Hr
       isplitr
       · ipureintro; intro x hx; exact ⟨fun k => hDx x hx _, hDx x hx _⟩
-      ipureintro; rw [memberCrash.namesOf_only_cur, eDb]; exact hn
-    isimp only [orow_some] at Hdb
-    isimp only [orow_some]
+      ileft
+      iunfold dbRowP
+      rw [hX, orow_none]
+      ipureintro; rw [memberCrash.namesOf_only_cur]
+      rcases eDb with e | ⟨e, -⟩ <;> rw [e] <;> first | exact hn | rfl
+    isimp only [hX, orow_some] at Hdb
     icases Hdb with ⟨%i, %hi, Hf, #Hdc⟩
+    rcases eDb with eDb | ⟨eDb, hW⟩
+    rotate_left
+    · -- (Data/K1 step 4) the removal window's unlink survived: no `db`, the data at `d.removed`
+      imodintro
+      iexists []
+      simp only [List.nil_append]
+      iframe Hr
+      isplitr
+      · ipureintro; intro x hx; exact ⟨fun k => hDx x hx _, hDx x hx _⟩
+      iright
+      isplitr; · ipureintro; exact ⟨hW, by simp [hX]⟩
+      iunfold dbRowP
+      simp only [DA.removed, orow_none]
+      ipureintro; rw [memberCrash.namesOf_only_cur]; exact eDb
     have hdbV : V'.now.entry js go!"db" = some (.file i) := by rw [eDb]; exact hi
     have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
     icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx true V' i hiD ⟨js, go!"db", hdbV⟩ D $$ Hr Hf
@@ -423,6 +466,9 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       · exact ⟨fun k => file_ne_of_ne hw hdbV (.inr (Robust.snapDBName_ne_db k).symm),
           file_ne_of_ne hw hdbV (.inr (by decide))⟩
       · exact ⟨fun k => hDx x h _, hDx x h _⟩
+    ileft
+    iunfold dbRowP
+    rw [hX, orow_some]
     iexists i
     iframe Hf Hdc''
     ipureintro; rw [memberCrash.namesOf_only_cur]; exact hdbV
@@ -439,9 +485,28 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     iframe Hraw'
     ipureintro; exact hM'
   icases HP with ⟨%M', %hM', Hraw'⟩
-  imodintro
+  -- (Data/K1 step 4) the crash's data: `d`, or `d.removed` when the removal window's unlink survived
+  ihave Hx : ∃ (dx : DA) (Rmx : w64 → IProp GF), ⌜(dx = d ∧ Rmx = Rm') ∨ (W ∧ d.db ≠ none ∧ dx = d.removed ∧ Rmx = Rmr)⌝ ∗
+      dbRowP c o' L' (namesOf V' js (.only [go!"db"])) dx ∗
+      snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rmx M' E $$ [Hdbr' Hraw']
+  · icases Hdbr' with (Hdbr' | ⟨%hWr, Hdbr'⟩)
+    · iexists d, Rm'; iframe Hdbr' Hraw'; ipureintro; exact .inl ⟨rfl, rfl⟩
+    · iexists d.removed, Rmr; iframe Hdbr'
+      isplitr; · ipureintro; exact .inr ⟨hWr.1, hWr.2, rfl, rfl⟩
+      iapply (snapCrash.snapDirRawM_monoRm (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm' Rmr M' E) $$ HRr Hraw'
+  icases Hx with ⟨%dx, %Rmx, %hdx, Hdbr', Hraw'⟩
+  have hpx : dx.pend = .none ∧ dx.ren = .none ∧ dx.snaps = d.snaps := by
+    rcases hdx with ⟨rfl, -⟩ | ⟨-, -, rfl, -⟩
+    · exact ⟨hpr.1, hpr.2, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+  ihave HRx : RestDBwP c img eqD o' W' Rmx L' dx $$ [Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hdbr' Hraw' Hpath]
+  rotate_left
+  · imodintro
+    rcases hdx with ⟨rfl, rfl⟩ | ⟨hW, hdb, rfl, rfl⟩
+    · ileft; iexact HRx
+    · iright; iframe HRx; ipureintro; exact ⟨hW, hdb⟩
   iunfold RestDBwP
-  isplitr; · ipureintro; exact hpr
+  isplitr; · ipureintro; exact ⟨hpx.1, hpx.2.1⟩
   iframe Hid'
   iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [go!"snap"])),
     some (js, namesOf V' js (.only [go!"db"])), M', E
@@ -450,10 +515,12 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   · ipureintro
     refine ⟨hrd, fun hn => by simp at hn, fun _ => by simp, ?_, ?_⟩
     · intro j D' hj
+      rw [hpx.2.2] at hj
       obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn1 j D' hj
       exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
     · intro k hE hMk
       rw [hM' k, keepM_of_E hE] at hMk
+      rw [hpx.2.2]
       exact hsn2 k hE hMk
   rw [lvlRow_some]
   isplitl [Hjd' Ht1]
@@ -465,8 +532,11 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     ipureintro; exact ⟨namesOf_nil_settled V' hV2 jm _, fun K b => (hln' K).2 b⟩
   isplitl [Hcall' HdbN Hdbr' Hraw']
   · rw [orow_some]
-    iframe Hsp' Hcall' HdbN Hdbr' Hraw'
-    ipureintro; exact namesOf_nil_settled V' hV2 js _
+    iexists none, 0
+    iframe Hsp' Hcall' Hdbr' Hraw'
+    isplitr; · ipureintro; exact ⟨fun h => absurd rfl h, settledLb_of_settled (namesOf_nil_settled V' hV2 js _) 0⟩
+    isplitr; · iunfold commitLbOr; ileft; ipureintro; rfl
+    iunfold rmWinRow; rw [orow_none]; iexact HdbN
   iapply dataRootW_of L' c R0 hRok jd hrd (some (js, namesOf V' js (.only [go!"db"]))) $$ Hos' Hab Hsi' Hpath
   rw [orow_some]; iexact Hsp'
 
@@ -483,9 +553,14 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iintro #Himg HR Hin Hic
   iunfold RestDBw at HR
   iunfold RestDBw
-  iapply restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) (rmLawW w d) (rmLawW w' d) d R hfs hdf $$ Himg [] HR Hin Hic
-  iintro !> %k H
-  iapply rmLawW_crash hc; iexact H
+  imod restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) False False (rmLawW w d) (rmLawW w' d)
+    (rmLawW w' d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
+  · iintro !> %k H
+    iapply rmLawW_crash hc; iexact H
+  · iintro !> %k H
+    iapply rmLawW_mono w' d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
+  · imodintro; iexact H
+  · exact hF.1.elim
 
 /-- A path that is a root names the root's directory (a copy of `E/SrvKeepFlipE.lean`'s `osPathS_rootIno`, to keep that
 module out of this cone). -/
@@ -515,8 +590,8 @@ theorem osPathS_rootInoW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) (dq :
 /-- (I-F, I-B; 42423a0f48c) **The full-depth form is an instance of the one formula**: `RestDBR` at the data's
 provenance (the strict certificate `dbCertS`) is `RestDBwP` at any guard `o` and the same removal row, at depth 2. -/
 theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
-    RestDBR c img eqD d.prov Rm L d ⊢ RestDBwP c img eqD o Rm L d := by
+    (eqD : backend.Data → backend.Data → Prop) (o W : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    RestDBR c img eqD d.prov Rm L d ⊢ RestDBwP c img eqD o W Rm L d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro H
   iunfold RestDBR at H
@@ -540,8 +615,11 @@ theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; ipureintro; exact ⟨s2, fun K b => (hln K).2 b⟩
   isplitl [Hsc Hdbn Hfile Hraw]
   · rw [orow_some]
-    iframe H3 Hsc Hdbn Hraw
-    isplitr; · ipureintro; exact s3
+    iexists none, 0
+    iframe H3 Hsc Hraw
+    isplitr; · ipureintro; exact ⟨fun h => absurd rfl h, settledLb_of_settled s3 0⟩
+    isplitr; · iunfold commitLbOr; ileft; ipureintro; rfl
+    isplitl [Hdbn]; · iunfold rmWinRow; rw [orow_none]; iexact Hdbn
     iunfold dbRowP
     rw [hdb, orow_some]
     iexists i
@@ -560,7 +638,7 @@ theorem restDB_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
     RestDB c img eqD d.prov w L d ⊢ RestDBw c img eqD w L d := by
   unfold RestDB RestDBw
-  exact restDBR_P c img eqD (noRecord w) (rmLawW w d) L d
+  exact restDBR_P c img eqD (noRecord w) False (rmLawW w d) L d
 
 end crash
 

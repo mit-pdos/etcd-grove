@@ -271,6 +271,45 @@ def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : 
     osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (DFrac.own 1) h ∗ touchLeft h ∗
     orow o (fun x => osSpineDur j [child] x.1) iprop(emp))
 
+/-- (I-F; Data/K1 step 4) **A claim's names settled below the commit bound `n`**: a crash keeping every entry below
+`n` leaves each name as it is now (`namesSettled` at `n = 0`; M1's `settledBelowU`, restated here). The snapshot
+directory's claim on `db` after a durable removal is settled only below the fsync's bound. -/
+def settledLb (j : Ino) (h : NamesH) (n : Nat) : Prop :=
+  ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h.ents → y < n → K y) → ∀ b, h.valAfter j K b = h.cur !! b
+
+theorem settledLb_of_settled {j : Ino} {h : NamesH} (hs : namesSettled j h) (n : Nat) : settledLb j h n :=
+  fun K _ b => hs K b
+
+theorem settledLb_zero {j : Ino} {h : NamesH} (hs : settledLb j h 0) : namesSettled j h :=
+  fun K b => hs K (fun _ _ _ _ hy => absurd hy (Nat.not_lt_zero _)) b
+
+/-- (I-F; Data/K1 step 4) **`removeBackendDurably`'s window on the claim of `db`**: the claim `hw` the unlink's outcome
+left (M1's `rmOutHoU js i hs0 o`: `rmWinH_rmOut`) keeps the entries of the claim `hs0` before it, and every crash of it
+finds `db` as a crash of `hs0` does, or gone. -/
+def rmWinH (js : Ino) (hs0 hw : NamesH) : Prop :=
+  (∀ xe ∈ hs0.ents, xe ∈ hw.ents) ∧
+    ∀ K : Nat → Prop, hw.valAfter js K go!"db" = hs0.valAfter js K go!"db" ∨ hw.valAfter js K go!"db" = none
+
+theorem rmWinH_refl (js : Ino) (hs0 : NamesH) : rmWinH js hs0 hs0 :=
+  ⟨fun _ h => h, fun _ => .inl rfl⟩
+
+/-- (I-F; Data/K1 step 4; the value, not an arm) **The claim on the snapshot directory's `db` in the rest arm, at the
+window value `u`**: the whole claim at `hs0` (`u = none`), or, while `removeBackendDurably` runs (`u = some hw`), the
+half the store kept, at the claim `hw` the unlink's outcome left (`rmWinH`; code holds the other half, lent at the call
+and given back with the fsync's bound). -/
+def rmWinRow (L : GooseLocalGS GF) (js : Ino) (hs0 : NamesH) (u : Option NamesH) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  orow u (fun hw => iprop(⌜rmWinH js hs0 hw⌝ ∗ osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hw))
+    (osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs0)
+
+/-- (I-F; Data/K1 step 4) **The commit bound a settled-below claim is read at**: `0`, or a commit lower bound. -/
+def commitLbOr (L : GooseLocalGS GF) (n : Nat) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(⌜n = 0⌝ ∨ osCommitLb (L := Robust.atCtxD L) n)
+
+instance commitLbOr_persistent (L : GooseLocalGS GF) (n : Nat) : Persistent (commitLbOr L n) := by
+  unfold commitLbOr; infer_instance
+
 /-- (I-B, I-F; ledger a2f99606a30 item 3, 42423a0f48c) **The snapshot directory's `db` at the data's `db`, its image row
 at the boot-window guard `o`**: no file at `d.db = none`, else a settled bolt file (what a crash leaves of a backend,
 `fileHoldsMDurCI`) with the image row `dbCertP c.γ o d.prov` (`o` is `noRecord w` at rest beside the WAL `w`,
@@ -297,13 +336,16 @@ def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino �
         (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1))
 
 /-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
-directory in generation `L`, at the image row's boot-window guard `o` and the removal row `Rm`** (`RestDBw`: at rest
-beside the WAL `w`, `o = noRecord w`, `Rm = rmLawW w d`; the born store's `rest` arm: the data's bit open, the removal
-law's live form). The spine's depth is the pair of values `om` (the member directory) and
+directory in generation `L`, at the image row's boot-window guard `o`, the removal window's guard `W` and the removal
+row `Rm`** (`RestDBw`: at rest beside the WAL `w`, `o = noRecord w`, no window (`W = False`), `Rm = rmLawW w d`; the
+born store's `rest` arm: the data's stage in the window, the removal window only at the boot rest, the removal law's
+live form). (Data/K1 step 4) The claim on `db` is settled below a commit bound (`settledLb`, `commitLbOr`: a durable
+removal leaves its unlink logged and committed) and, while `removeBackendDurably` runs, half lent at the window value
+`u` (`rmWinRow`). The spine's depth is the pair of values `om` (the member directory) and
 `os` (the snapshot directory), with `os` only below an existing `om` and existing whenever `d` holds a backend or a
 received image (I-F: every backend and image lives in `member/snap`). -/
 def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    (eqD : backend.Data → backend.Data → Prop) (o W : Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -315,9 +357,10 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
         (∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none)⌝ ∗
       lvlRow L jd hd go!"member" om ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
-      orow os (fun s => iprop(⌜namesSettled s.1 s.2⌝ ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
+      orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜(u ≠ none → W) ∧ settledLb s.1 s.2 n⌝ ∗
+          commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
-          osNames (L := Robust.atCtxD L) s.1 (.only [go!"db"]) (DFrac.own 1) s.2 ∗ dbRowP c o L s.2 d ∗
+          rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
       dataRootW c L R os) ∗
@@ -328,7 +371,7 @@ beside the WAL `w`**: `RestDBwP` at the guard `noRecord w` and the removal law `
 def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
-  RestDBwP c img eqD (noRecord w) (rmLawW w d) L d
+  RestDBwP c img eqD (noRecord w) False (rmLawW w d) L d
 
 /-- (I-F) **Without a snapshot directory, the data holds no backend and no image.** -/
 theorem RestDBw_noSnap (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
