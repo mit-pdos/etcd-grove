@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProofMode
 namespace leasehttp
 
 /-- The renewal registry's invariant namespace. -/
-def renewRegN : Namespace := nroot .@ "leasehttp" .@ "renewReg"
+def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
 
 /-- **The request `RenewHTTP` sends**, of body `bs`: `POST host/leases`, its one header
 `Content-Type: application/protobuf`. -/
