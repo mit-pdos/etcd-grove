@@ -1787,35 +1787,35 @@ theorem hooksSpecH_of_hooksSpec (γ : BNames) (P : BParams) (Pk : IProp GF) (b t
 (`hooksSpec`) with a frame the hook transforms: given the committer's `X` besides the hooks'
 resource, `OnPreCommitUnsafe(t)` makes a hook step and gives back `Y`. For the server's hooks,
 the apply thread's state traded for the stored index's window at the consistent index's save. -/
-def hooksReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+def hooksReq (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h : GoInterface)
     (X Y : IProp GF) : IProp GF :=
   iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ batchLocked γ P b st ∗ Pk ∗ X ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
           (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))
-      {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ payIn γ st stop m u ∗
+      {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pkh ∗ Sv ∗ Y ∗ payIn γ st stop m u ∗
           ⌜hookStep P st st'⌝ }})
 
-instance hooksReq_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
-    (h : GoInterface) (X Y : IProp GF) : Persistent (hooksReq γ P Pk b t h X Y) := by
+instance hooksReq_persistent (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc)
+    (h : GoInterface) (X Y : IProp GF) : Persistent (hooksReq γ P Pk Pkh Sv b t h X Y) := by
   unfold hooksReq; infer_instance
 
 /-- **A commit's request** `X ⇒ Y` (D22 the stored-index window, 2026-10-23): a plain wand (the
 commit only passes `X` along), or a request the backend's hooks serve (`hooksReq`; a commit runs
 its hook exactly once, `batchTxBuffered.unsafeCommit`). -/
-def commitReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X Y : IProp GF) :
+def commitReq (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc) (X Y : IProp GF) :
     IProp GF :=
   iprop(□ (X -∗ Y) ∨ ∃ (t : Loc) (h : GoInterface), bF go!"batchTx" b ↦□ t ∗
-    bF go!"hooks" b ↦□ h ∗ hooksReq γ P Pk b t h X Y)
+    bF go!"hooks" b ↦□ h ∗ hooksReq γ P Pk Pkh Sv b t h X Y)
 
-instance commitReq_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc)
-    (X Y : IProp GF) : Persistent (commitReq γ P Pk b X Y) := by
+instance commitReq_persistent (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc)
+    (X Y : IProp GF) : Persistent (commitReq γ P Pk Pkh Sv b X Y) := by
   unfold commitReq; infer_instance
 
 /-- No request. -/
-theorem commitReq_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
-    ⊢ commitReq (GF := GF) γ P Pk b iprop(True) iprop(True) := by
+theorem commitReq_true (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc) :
+    ⊢ commitReq (GF := GF) γ P Pk Pkh Sv b iprop(True) iprop(True) := by
   unfold commitReq
   ileft
   iintro !> -
@@ -1823,37 +1823,37 @@ theorem commitReq_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
 
 /-- (d6 (3b), 2026-12-07) **A committer's request served by the hooks, relational**: `hooksReq` whose post names the
 data the hook leaves, the data the commit then commits (`batchTxBuffered.unsafeCommit`). -/
-def hooksReqD (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+def hooksReqD (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h : GoInterface)
     (X : IProp GF) (Y : Data → IProp GF) : IProp GF :=
   iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ batchLocked γ P b st ∗ Pk ∗ X ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
           (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))
-      {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y st'.S ∗ payIn γ st stop m u ∗
+      {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pkh ∗ Sv ∗ Y st'.S ∗ payIn γ st stop m u ∗
           ⌜hookStep P st st'⌝ }})
 
-instance hooksReqD_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
-    (h : GoInterface) (X : IProp GF) (Y : Data → IProp GF) : Persistent (hooksReqD γ P Pk b t h X Y) := by
+instance hooksReqD_persistent (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc)
+    (h : GoInterface) (X : IProp GF) (Y : Data → IProp GF) : Persistent (hooksReqD γ P Pk Pkh Sv b t h X Y) := by
   unfold hooksReqD; infer_instance
 
 /-- (d6 (3b), 2026-12-07) **A commit's relational request** `X ⇒ Y D` at the data `D` it commits: a plain wand at
 every data, or the hooks'. -/
-def commitReqD (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X : IProp GF) (Y : Data → IProp GF) :
+def commitReqD (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc) (X : IProp GF) (Y : Data → IProp GF) :
     IProp GF :=
   iprop(□ (X -∗ ∀ D : Data, Y D) ∨ ∃ (t : Loc) (h : GoInterface), bF go!"batchTx" b ↦□ t ∗
-    bF go!"hooks" b ↦□ h ∗ hooksReqD γ P Pk b t h X Y)
+    bF go!"hooks" b ↦□ h ∗ hooksReqD γ P Pk Pkh Sv b t h X Y)
 
-instance commitReqD_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc)
-    (X : IProp GF) (Y : Data → IProp GF) : Persistent (commitReqD γ P Pk b X Y) := by
+instance commitReqD_persistent (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc)
+    (X : IProp GF) (Y : Data → IProp GF) : Persistent (commitReqD γ P Pk Pkh Sv b X Y) := by
   unfold commitReqD; infer_instance
 
 /-- (d6 (3b)) **The hooks' request in its relational form**, its post at the hook's data by a ghost step `hY` under
 the batch lock. -/
-theorem hooksReqD_of_hooksReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+theorem hooksReqD_of_hooksReq (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h : GoInterface)
     (X Y0 : IProp GF) (Y : Data → IProp GF)
-    (hY : ∀ st : BSess, batchLocked (GF := GF) γ P b st ∗ Pk ∗ Y0 ⊢ |={⊤}=> batchLocked γ P b st ∗ Pk ∗ Y st.S) :
-    hooksReq (GF := GF) γ P Pk b t h X Y0 ⊢ hooksReqD γ P Pk b t h X Y := by
+    (hY : ∀ st : BSess, batchLocked (GF := GF) γ P b st ∗ Pkh ∗ Y0 ⊢ |={⊤}=> batchLocked γ P b st ∗ Pkh ∗ Y st.S) :
+    hooksReq (GF := GF) γ P Pk Pkh Sv b t h X Y0 ⊢ hooksReqD γ P Pk Pkh Sv b t h X Y := by
   unfold hooksReq hooksReqD
   iintro ⟨%ho, %Hho, #Hs⟩
   iexists ho
@@ -1863,17 +1863,17 @@ theorem hooksReqD_of_hooksReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b t :
   iapply wp_fupd
   iapply Hs $$ %st %stop %m %u Hpre
   inext
-  iintro ⟨%st', Hl, HPk, HY0, Hpay, %Hstep⟩
+  iintro ⟨%st', Hl, HPk, HSv, HY0, Hpay, %Hstep⟩
   imod (hY st') $$ [$Hl $HPk $HY0] with ⟨Hl, HPk, HY⟩
   imodintro
   iapply HΦ
   iexists st'
-  iframe Hl HPk HY Hpay
+  iframe Hl HPk HSv HY Hpay
   ipureintro; exact Hstep
 
 /-- (d6 (3b)) **A request is a relational one** at the constant post. -/
-theorem commitReqD_of_commitReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X Y : IProp GF) :
-    commitReq (GF := GF) γ P Pk b X Y ⊢ commitReqD γ P Pk b X (fun _ => Y) := by
+theorem commitReqD_of_commitReq (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc) (X Y : IProp GF) :
+    commitReq (GF := GF) γ P Pk Pkh Sv b X Y ⊢ commitReqD γ P Pk Pkh Sv b X (fun _ => Y) := by
   unfold commitReq commitReqD
   iintro (#Hw | ⟨%t, %h, #Ht, #Hh, #Hr⟩)
   · ileft
@@ -1882,12 +1882,12 @@ theorem commitReqD_of_commitReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b :
   · iright
     iexists t, h
     iframe Ht Hh
-    iapply hooksReqD_of_hooksReq γ P Pk b t h X Y (fun _ => Y) (fun st => by
+    iapply hooksReqD_of_hooksReq γ P Pk Pkh Sv b t h X Y (fun _ => Y) (fun st => by
       iintro H; imodintro; iexact H) $$ Hr
 
 /-- No request, relational. -/
-theorem commitReqD_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
-    ⊢ commitReqD (GF := GF) γ P Pk b iprop(True) (fun _ => iprop(True)) := by
+theorem commitReqD_true (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b : Loc) :
+    ⊢ commitReqD (GF := GF) γ P Pk Pkh Sv b iprop(True) (fun _ => iprop(True)) := by
   iapply commitReqD_of_commitReq
   iapply commitReq_true
 
@@ -2790,6 +2790,63 @@ instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b :
     Persistent (isBackend γ P W Pk b Pr) := by
   unfold isBackend isBackendXH; infer_instance
 
+/-- (D11 (b) layer 2, fix S; ledger 2026-12-11, "the backend's commit chain") **`isBackend` at named held resources**
+`Pkh Sv`: `isBackend`'s text with its hooks' held resource and give-back resource fixed instead of existential. A
+commit's request served by the hooks (`commitReqD … Pkh Sv`) names them, so the specs that take a request take
+the backend at them (`isBackendS_isBackend`, `isBackend_S`). -/
+def isBackendS (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(□ ∃ (t rt tm db lg : Loc) (h : GoInterface),
+    bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
+    bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
+    rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpecH γ P Pk Pkh Sv b t h ∗ □ (Sv -∗ Pkh -∗ Pk) ∗
+    sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗
+    sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
+    sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
+    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
+    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+    (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md ∗ bModeTag γ md.tagOf))
+
+instance isBackendS_persistent (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) : Persistent (isBackendS γ P W Pk Pkh Sv b Pr) := by
+  unfold isBackendS; infer_instance
+
+/-- The backend at named held resources is a backend. -/
+theorem isBackendS_isBackend (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackendS (hlc := hlc) (GF := GF) γ P W Pk Pkh Sv b Pr ⊢ isBackend γ P W Pk b Pr := by
+  iintro #Hb
+  unfold isBackendS at *
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12,
+    #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #H22⟩
+  iintro !>
+  iexists t, rt, tm, db, lg, h, Pkh, Sv
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H20 H22
+  isplitr
+  · ipureintro; exact H19
+  ipureintro; exact H21
+
+/-- A backend is one at some named held resources. -/
+theorem isBackend_S (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend (hlc := hlc) (GF := GF) γ P W Pk b Pr ⊢ ∃ Pkh Sv : IProp GF, isBackendS γ P W Pk Pkh Sv b Pr := by
+  iintro #Hb
+  unfold isBackend isBackendXH at *
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11,
+    #H12, #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #H22⟩
+  iexists Pkh, Sv
+  unfold isBackendS
+  iintro !>
+  iexists t, rt, tm, db, lg, h
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H20 H22
+  isplitr
+  · ipureintro; exact H19
+  ipureintro; exact H21
+
 instance isBackend0_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
     Persistent (isBackend0 γ P W Pk b) := by
   unfold isBackend0 isBackendX; infer_instance
@@ -2862,6 +2919,27 @@ theorem isBackend_cmtInvE (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc
   isplitr
   · iexists Pkh
     iexact Hc
+  iexists path
+  unfold dbFile
+  iexact Hf
+
+/-- (D11 (b) layer 2) **What a commit reads of the backend at named held resources**: the hooks' contract at
+`Pkh Sv`, the give-back, the commit invariant at `Pkh` and `Pr` in its mode with the tag, and the database's
+namespace. -/
+theorem isBackendS_cmt (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b t : Loc)
+    (Pr : GMap GoString BktData → IProp GF) :
+    isBackendS (hlc := hlc) (GF := GF) γ P W Pk Pkh Sv b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
+      ∃ h : GoInterface, bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h ∗ □ (Sv -∗ Pkh -∗ Pk) ∗
+        (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md ∗ bModeTag γ md.tagOf) ∗
+        ∃ path : GoString, ⌜γ.db.ns = dbNs path⌝ := by
+  iintro ⟨#Hb, #Ht⟩
+  unfold isBackendS
+  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', -, -, -, -, #Hh, -, -, #Hhs, #Hgb, -, -, -, -, -, -, -, -, -,
+    ⟨%path, -, #Hf⟩, -, #Hc⟩
+  icombine Ht Ht' gives %Heq
+  subst Heq
+  iexists h
+  iframe Hh Hhs Hgb Hc
   iexists path
   unfold dbFile
   iexact Hf
