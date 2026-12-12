@@ -42210,3 +42210,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   at the server level, proved by `authRecoverOn_glue`) is `∀ G`, its pre's and post's `authApplyResB … RD G` at the same
   gate: the install rebuilds the row from `authInstallPre … G`, so the gate it is given it keeps; the snapshot apply
   (`SnapApplyAuthM`, `snapAuthRowM`) passes `E.adminGate`. A new universal binder of a proved spec, no axiom.
+- **Also (before code): an exported result moves.** `srv_uberAuthStepsL_on` (`etcdserver/UberOn.lean`) and its linked
+  restatement `server_uber_auth_steps_on` (`etcdserver/Results.lean:1540`, an exported result) give the uber-applier's
+  admin triples from `srvAuthApplyResB`; with the row's steps at `E.adminGate` they give `apply.uberAuthStepsL … E.adminGate`
+  (the triples' pure premise `ar ≠ Authenticate → E.adminGate`) instead of at `True`. Weaker (positive position of an
+  exported result): the writing admin triples now need the server's gate, which is `γr.kv.au = true` by `srvKVInvs`' tie
+  (at `au = false` they are vacuous; lemma (i) shows no such entry is applied). Not in theorem A's closure. Listed in slice
+  5's table beside `uberApplier.dispatch.adminSpec`'s `∀ AG`.
