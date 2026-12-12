@@ -418,14 +418,22 @@ abbrev cu.split.law (C : CatchUpWI GF) (WOc : GName → bootstrappedWAL → Robu
   ∀ (γw : GName) (v : bootstrappedWAL) (w : Robust.WalAbs) (S : RaftState),
     WOc γw v w S ⊣⊢ ∃ σ : StorContents, C.WOw γw v.w' w S σ ∗ walRecRowsC σ v ∗ ⌜σ = walLastRead w⌝
 
-/-- **Raft's commit below the backend's index off the log** (I-R; ghost, reads the keep's `raftState S`; raft's
-`raftState_bootFixCommit`): the boot law's case-(B) premise. -/
-abbrev cu.commitLt.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
+/-- **Raft's view at the catch-up** (I-R; ghost, one opening of the keep's `raftState S`; raft's
+`raftState_bootFixCommit` and `raftState_bootFixLog`): given the committed entry `e` at the backend's index `ci`
+and raft's commit certificate at the saved raft term, (a) raft's commit is below `ci` when its log does not hold
+`e` there (the boot law's case-(B) premise), and (b) when it does, raft's durable log is committed through `ci`
+(arm A's read certificate, E8-CU). -/
+abbrev cu.raftView.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
   ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (l : List LogEntry)
-    (ci : Nat) (e : LogEntry) (E : CoPset),
-  0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
-  C.WOw γw wl w S σ ∗ isCommittedLogLb cl l ⊢ |={E}=>
-    C.WOw γw wl w S σ ∗ ⌜plogTermAt S.base S.ents (W64 ci) ≠ some e.term → uint.nat S.commit < ci⌝
+    (ci : Nat) (e : LogEntry) (rt c : w64) (E : CoPset),
+  ↑srvClusterN ⊆ E → 0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
+  ci ≤ uint.nat c → rt ≠ W64 0 →
+  C.WOw γw wl w S σ ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c ⊢
+    |={E}=> C.WOw γw wl w S σ ∗
+      ⌜plogTermAt S.base S.ents (W64 ci) ≠ some e.term → uint.nat S.commit < ci⌝ ∗
+      (⌜plogTermAt S.base S.ents (W64 ci) = some e.term⌝ -∗
+        ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ ci ≤ (fp ++ S.ents).length⌝ ∗
+          isCommittedLogLb cl (strip ((fp ++ S.ents).take ci)))
 
 /-- **Arm A's `Save(st, nil)`** (I-W, I-CU; `bootstrap.go:815-817`): `st` raises the commit above the last read's;
 the history gains the read `{σ with hs := st}`, tied by the boot law (`keepTie_save_raise`). `nil` by etcdSQ. -/
@@ -510,7 +518,7 @@ abbrev cu.reopen.law (C : CatchUpWI GF) (cfg : go_etcd_io.etcd.server.v3.config.
 structure CatchUpLaws (C : CatchUpWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop where
   split : cu.split.law C WOc
-  commitLt : cu.commitLt.law C cl
+  raftView : cu.raftView.law C cl
   saveRaise : cu.saveRaise.law C cl
   snap : cu.snap.law C
   saveSnap : cu.saveSnap.law C cl

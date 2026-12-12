@@ -309,7 +309,7 @@ theorem NewServer.wp_proofRCore
     (hNSK : ∀ K : RestartSeam GF, NodeStartSpecRK (GF := GF) (hG := hG) K.Pr K.Qo) :
     NewServer.specRCore (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m A₀ D₀ γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb HTk
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -389,8 +389,8 @@ theorem NewServer.wp_proofRCore
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   -- the restarted image, at its witnesses (`i A D mb u`), the WAL `h` and the backend's inode `i0`
-  icases Hb with ⟨%i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hb, HQb⟩
-  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hpurl, Hrel, HclD⟩ := Hpk
+  icases Hb with ⟨%i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
+  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hpurl, HclD⟩ := Hpk
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
@@ -488,7 +488,21 @@ theorem NewServer.wp_proofRCore
     unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; omega
   have Hcfg20 : GMap.size γ.cfg ≤ 2 ^ 20 := by
     unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; exact Hdirps.2
-  have Hcsv : confStateIs cs (Membership.simple γ.cfg) := by rw [← Hmb]; exact Hcsm cs Hcs
+  -- (ledger 2026-12-11 change 2) the backend's stored members' row (`confRowW`): `i`'s membership (arm 1), one conf
+  -- change ahead (arm 2, reduced to arm 1 by `confRowW_arm2_refute`), or the boot prefix inside the boot batch (arm 3,
+  -- excluded here by `bootLen ≤ i`)
+  ihave Hcsm : |={⊤}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs (Membership.simple γ.cfg)⌝ $$ [HcrW]
+  · iunfold confRowW at HcrW
+    icases HcrW with (%H1 | H2 | %H3)
+    · imodintro; ipureintro; rw [← Hmb]; exact H1
+    · iapply (confRowW_arm2_refute ⟨γ, [], W64 0⟩ i D ⊤ (by simp) (by simp))
+      iframe Hsrl0 H2
+    · exfalso; have := H3.1; omega
+  imod Hcsm with %Hcsm
+  have Hcsv : confStateIs cs (Membership.simple γ.cfg) := Hcsm cs Hcs
+  -- raft's view at `|A|` (`NodeStartSpecRK`'s `confView`): the cluster's membership there
+  ihave #HcView : confView γ.cl A.length (Membership.simple γ.cfg) $$ []
+  · iunfold confView; ileft; rw [← Hmb]; iexact HconfA
   ihave #Hclu : isCluster γ.cl srvClusterN $$ []
   · iunfold srvRaftLogInv at Hsrl0
     icases Hsrl0 with ⟨-, Hco, -⟩
@@ -533,7 +547,7 @@ theorem NewServer.wp_proofRCore
       imodintro; itrivial
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S mb A (fun _ => iprop(True)) (fun _ => iprop(True)))
+      σ cs S (Membership.simple γ.cfg) A (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
       Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp, HQo⟩
@@ -2459,7 +2473,7 @@ theorem NewServer.wp_proofRCore
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface), γk,
     (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D, i0, hw
   isplitr
-  · icases HM with %HM; ipureintro; exact ⟨hγs, HM.2.1 trivial, Hrel, Hγl, Hrnν⟩
+  · icases HM with %HM; ipureintro; exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν⟩
   iframe HQo Hwstop HQs
   isplitl [HsvStk]
   · iexact HsvStk

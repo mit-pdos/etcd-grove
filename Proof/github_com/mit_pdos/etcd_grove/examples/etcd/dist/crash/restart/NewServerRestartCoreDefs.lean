@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 
 @[expose] public section
 
@@ -89,13 +90,12 @@ def restartView (γ : SrvRaft) (S : RaftState) (σ : StorContents) (A : List Ent
 
 /-- **`bootstrap`'s contract at a crash-aware restart** (I-W, I-B, I-R, I-CU; persistent): with the link and row `Lk`,
 `Ir` the caller's (`NewServer` passes `srvLink γ ρ.lw`), the seam's `Pb`, the thread token taken and given back; on
-success the restarted image at its witnesses `i A D mb u` (the image `(A₀, D₀)`'s, or after the `.snap.db` recovery a
-longer committed log), its facts, and the record at the backend's crash tag `some i0` and the open WAL `h`, beside the
+success the restarted image at its witnesses `i A D mb u` (whatever the crash left: ledger 2026-12-11 change 3, no
+stopped image), its facts, the membership at `i` with the backend's members row `confRowW`, and the record at the backend's crash tag `some i0` and the open WAL `h`, beside the
 seam's `Qb`; on an error the seam's `Eb`. `ρo` are the stopped incarnation's request names (the image's KV names). The
 restart walk (pieces 2-4) proves it from `RestartHyps`. -/
 def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
-    (A₀ : List EntryModel) (D₀ : backend.Data) : IProp GF :=
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
       ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
@@ -111,24 +111,24 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
               ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
                 uint.nat i = A.length ∧ imageRestAt ρo.rd.kv γ.boot i A D ∧
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-                (∀ cs, v3ConfStateIs D cs → confStateIs cs mb) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-                ((A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length)) ∧
                 -- the image's claim key's number the claim of its log (`dbImage`'s; claim tie step 4, A3)
                 claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
                   go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
               (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
-              confAt γ.cl (uint.nat i) mb ∗
+              -- (ledger 2026-12-11 change 2) the membership at `i` and the backend's stored members' row (`confRowW`:
+              -- `i`'s, one conf change ahead, or inside the boot batch the boot prefix's)
+              confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
               bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
               K.Qb i0 h σ Hs i A D) }}))
 
 instance bootContractRC_persistent (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
-    (dir : w64 → List GoString) (ρo : ReqNames) (A₀ : List EntryModel) (D₀ : backend.Data) :
-    Persistent (bootContractRC (GF := GF) K R cfg U γ id N dir ρo A₀ D₀) := by
+    (dir : w64 → List GoString) (ρo : ReqNames) :
+    Persistent (bootContractRC (GF := GF) K R cfg U γ id N dir ρo) := by
   unfold bootContractRC; infer_instance
 
 /-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;
@@ -187,7 +187,7 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
           receiptBound GF + γr.boot.length ≤ 2 ^ 61 ∧ W64 0 ∉ γr.cfg ∧ GMap.size γr.cfg < 2 ^ 62 ∧
           σ.b ≤ A₀.length ∧ A₀.length ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧ StorageHoldsHF S σ ∧
           (∀ m' : SnapshotMetadataM, σ.snap = some (SnapshotM.mk [] m') → m'.Term' = σ.base.term') ∧
-          confStateIs cs (Membership.simple γr.cfg) ∧
+          confStateIs cs m ∧
           (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
             cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
@@ -211,7 +211,9 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
         -- (restart walk piece 5) raft's state input, abstract (`NodeStartSpecR`'s vacancy and `raftState` here, its
         -- WAL handover `Hwrec`)
         "Hpr" ∷ Pr hw σ S ∗
-        "#Hconf" ∷ confAt γr.cl A₀.length m ∗
+        -- (ledger 2026-12-11 change 2) raft's view at `A₀`: the backend's conf state `cs` is `m`'s, a membership raft's
+        -- restart admits there (`confView`: the cluster's at `A₀`, or boot-pending)
+        "#Hconf" ∷ confView γr.cl A₀.length m ∗
         "#Hlinv" ∷ srvRaftLogInv ⟨γr, [], W64 0⟩ ∗ "#HA0" ∷ srvRLogLb ⟨γr, [], W64 0⟩ A₀ ∗
         "#Hcert" ∷ walSnapCert γr.cl σ ∗
         -- the names-only contracts
@@ -263,6 +265,22 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
           rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
           -- (restart walk piece 5) and the seam's extra output
           Qo γw }}
+
+/-- (ledger 2026-12-11, arm 2 resolved; I-R) **`confRowW`'s second arm is its first in the server's cluster**: a
+membership one conf change ahead of `i` is recorded over a committed log reaching `i + 1` (`confAt_committed`), and
+every committed index's membership is the boot one (`srv_confAt_eq_simple`: the server commits no conf change past
+the boot log's), so the backend's stored conf state is the boot membership's, as arm 1 states at `i`. -/
+theorem confRowW_arm2_refute (γ : ServerRaftNames) (i : w64) (D : backend.Data) (E : CoPset)
+    (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E) :
+    srvRaftLogInv (GF := GF) γ ∗
+      (∃ m' : Membership, confAt γ.raft.cl (uint.nat i + 1) m' ∗
+        ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m'⌝) ⊢
+      |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs (Membership.simple γ.raft.cfg)⌝ := by
+  iintro ⟨#Hinv, %m', #Hm, %Hcs⟩
+  ihave Hc := confAt_committed γ.raft.cl (uint.nat i + 1) m' $$ Hm
+  icases Hc with ⟨%l, #Hl, %Hk⟩
+  imod srv_confAt_eq_simple γ l (uint.nat i + 1) m' Hk E hC hL $$ [$Hinv $Hl $Hm] with %H
+  imodintro; ipureintro; rw [← H]; exact Hcs
 
 end defs
 

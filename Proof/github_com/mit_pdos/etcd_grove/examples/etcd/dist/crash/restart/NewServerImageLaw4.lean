@@ -93,12 +93,11 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     R.cfgOk cfg →
-    codeImg R L (.image x) ⊢ |==> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (A₀ : List EntryModel) (D₀ : backend.Data)
-        (Rf : IProp etcdDistGF),
+    codeImg R L (.image x) ⊢ |==> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
       ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ SrvLent.TkMono (KS L γw γd γf).mode⌝ ∗
       etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo A₀ D₀ ∗
+      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo ∗
       Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
 
 set_option maxHeartbeats 3200000 in
@@ -166,7 +165,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   subst Hcfgeq
   -- the walk's conclusion at the member's configuration
   imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ rfl h3 hCfgOk)
-    $$ Hcode with ⟨%γw, %γd, %γf, %r, %ρo, %A₀, %D₀, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
+    $$ Hcode with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
   obtain ⟨hcgo, hgeno, hTk⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
@@ -236,7 +235,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   iapply (hCore ⟨fl, lctx, nh, gs, th, cr⟩
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := r } (memberIdD d i)
-      ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none A₀ D₀ γl γa Rf
+      ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none γl γa Rf
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch' hau'
       (by rw [hlmρ]; exact fun h => nomatch h) hlog'
@@ -298,7 +297,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   iunfold builtRF
   iexists (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)), γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h
   isplitr
-  · ipureintro; exact ⟨rfl, HE.1, HE.2.1, HE.2.2.2.1, HE.2.2.2.2⟩
+  · ipureintro; exact ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2⟩
   iframe Hauth
   iframe
 
