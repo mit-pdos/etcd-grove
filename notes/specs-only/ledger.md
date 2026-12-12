@@ -40263,3 +40263,27 @@ From the same proposal (G4). No `SpecPlan/` counterpart.
 G3 (the apply's auth rejection, E's option (b) on `modelOutM false`) needs no entry: since 2026-12-08 (#90
 7510790394) `modelOutM false` is `authTie`, which ties `.rejected .auth` to `¬ kvGrantedL st …`, and
 `kvGrantedL_of_disabled` refutes it at a disabled model auth state. The kvNR proof uses that.
+
+## 2026-12-12 — hServe G3′: a KV write's apply error keeps the auth tie at an auth-off member (`kvApplyErrAt`) (branch `rpc-serve/2026-12-12`; RPC lead 3)
+
+Corrects the G3 note above: `modelOutM false` is `authTie`, but only `raftRequest`'s post has it
+(`appliedErrM ρ.kv.au`); `Put`, `DeleteRange` and `Txn` forget it to `appliedErr` (`resultIs`, no committed prefix,
+no model state), so a user of their posts cannot refute the auth layer's rejection (`.rejected .auth`, whose
+errors `ErrUserEmpty`, `ErrAuthOldRevision` are refusals). No `SpecPlan/` counterpart.
+
+- **Spec.** The applied-error arms of `EtcdServer.Put.spec`, `EtcdServer.DeleteRange.spec` and `ReqOn.txnErrOkM`
+  (`EtcdServer.Txn.spec`'s writing failure).
+- **Defect.** Too weak for a user: `txnWriteNR.law`, `kvNR_put.gap`, `kvNR_delete.gap` need that at
+  `ρ.kv.au = false` the apply's error is one of `kvApplyErrIs` (no auth store's); the posts keep only `appliedErr`.
+- **Evidence.** With auth disabled the auth applier passes every request (`apply/auth.go:244-274`: `IsPutPermitted`
+  &c. return nil when `!as.IsAuthEnabled()`, `auth/store.go`); in the model, `authTie` at the fold's auth state of
+  the committed prefix, which `kvInv` keeps disabled at `au = false` (`noAdminAbove`), and `kvGrantedL_of_disabled`.
+  Go: `examples/premisefix/hservechecks` (`TestFailedWriteTxn`).
+- **Change.** New `kvApplyErrAt (au) (err) := □ (⌜au = false⌝ → kvApplyErrIs err)` (ReqOn, beside `txnErrOkM`); the
+  three applied-error arms gain `∗ kvApplyErrAt ρ.kv.au err`, proved from `raftRequest`'s `appliedErrM` and the
+  proposer view's `kvInv` (`appliedErrM_kvApplyErrAt`). Polarity: the posts claim more (proofs harder, callers
+  easier); no axiom states them (checked by the closure walk and `tcb --check` at the edit). Expected not in
+  `Skel.etcdBootCOff_img`'s type closure (lead 2's walk: `txnErrOkM`, `putErr`, `deleteErr` not reached; to recheck
+  with the three specs).
+- **Decision.** Within G3's approved option (b) (coordinator-E #92 7587749982): the tie G3 uses, carried to the posts
+  that drop it. Reported to the coordinator with the sha.
