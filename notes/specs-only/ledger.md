@@ -44728,3 +44728,11 @@ Refines step (1) of 2e9bc49fa34 after reading the backend's commit and read path
   untrusted. No axiom, no trusted text.
 - **Order.** 1b (ghost, law, readers' law; one atomic change: the commit cannot move the readers' half without the
   law), then 1c, then step 2 (protocol half), step 3 (the law). Each with a full build and a ClosureChk.
+- **Addendum (lead 11, after codex-1's hook interface, #92 "Hook interface for backend and data", coordinator).** The
+  grown certificate (`dbCertP γ (n < 3) none S` plus B-pre) reads the key and meta buckets and the conf row of the
+  actual post-hook data, so it is not a function of `rbData` and the index, and no `Hk` is kept by an arbitrary
+  `confState` put. So `OnPreCommitUnsafe.spec` drops the closure premise and its post gives the save's certificate at
+  the save's own data with the hook's actual last step: `∃ st1, □ Hk st1.S ∗ ⌜st' = st1 ∨ ∃ vb, st' = st1.put Meta
+  confStateKey vb false⌝`; the server's hooks producer discharges the final certificate at `st'.S` with the actual
+  conf write. `saveSpec`/`saveReq`'s `□ Hk st'.S` stays (the save's data is its own). The certificate law's `IC`
+  (`kbIcLaw`'s `□ IC`) should become a consumed, stage-specific result at CommitK (coordinator): not in this change.
