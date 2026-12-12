@@ -1,0 +1,149 @@
+/- Lean-first (no Rocq counterpart).
+
+**D10's payload: the data store's current data, as the backend's crash-mode payload** (K3 row D10; I-B, I-L, I-S;
+shape S2 of the skeleton: the data directory's abstract state `d0` frozen at the backend's open, the current data in
+the backend's payload, `skel/MemberCrash.lean`'s `dataStoreR_crash.spec`). Over the real image (`skelPB`,
+`dataAOfR confOf`, `skel/MapsR.lean`):
+
+* `daCur d0 Dl Dn`: the directory with the backend's crash record `(Dl, Dn)` (bbolt's `boltCrashRec`: a crash leaves
+  `Dl` or `Dn`) as its durable and pending data, the received images and the rename `d0`'s;
+* `dsKB`: the payload `KB Dl Dn` (`cmtInvKc`'s client payload): at some committed bound `C` (`skelClb`, I-R), K1's
+  slice `MOk C` of `daCur d0 Dl Dn` at the open's records `A`;
+* `dsIC`: the certificate `IC Dn S` a commit point owes for its new data `S` (`kbIcLaw`'s, which D11's I-L per session
+  discharges): `S` is an image of a committed bound (`Img`) and its stored index is at least `Dn`'s (the consistent
+  index only grows between installs, `RunInv.dle`);
+* `dsKB_step`, `dsKB_sync`: the payload's client laws `kbStepI dsKB dsIC`, `kbSyncI dsKB (fun _ => True)`, from K1's
+  `MOk_commitSync`/`MOk_commitWrite` and B10 (two bounds are comparable).
+
+Defs tier: definitions and lemmas, no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLawsR
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI go_etcd_io.raft.v3
+open Perennial.EtcdGrove.Skel.Model (Img MOk)
+
+section pure
+variable [GooseExts]
+
+open Classical in
+/-- **The directory at the backend's crash record `(Dl, Dn)`** (I-B; `tx.go:615-624`): `Dl` durable, `Dn` pending
+unless it is `Dl`; the received images and the rename the frozen `d0`'s. -/
+def daCur (d0 : DA) (Dl Dn : backend.Data) : DA :=
+  { d0 with db := some Dl, pend := if Dn = Dl then none else some Dn }
+
+theorem daCur_same (d0 : DA) (D : backend.Data) : daCur d0 D D = { d0 with db := some D, pend := none } := by
+  simp [daCur]
+
+theorem daCur_ne (d0 : DA) {Dl Dn : backend.Data} (h : Dn ≠ Dl) :
+    daCur d0 Dl Dn = { d0 with db := some Dl, pend := some Dn } := by
+  simp [daCur, h]
+
+end pure
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable {Conf : Type} {confAt : List LogEntry → Conf}
+
+set_option warn.classDefReducibility false in
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **D10's payload** (I-B, I-S; see the module docstring). -/
+def dsKB (cl : Cluster) (confOf : backend.Data → Conf) (d0 : DA) (A : List Nat) (Dl Dn : backend.Data) :
+    IProp GF :=
+  iprop(∃ C : List LogEntry, skelClb cl C ∗
+    ⌜MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daCur d0 Dl Dn)) A⌝)
+
+/-- **D10's certificate** (I-L's consequence I-B at a commit point; see the module docstring). -/
+def dsIC (cl : Cluster) (confOf : backend.Data → Conf) (Dn S : backend.Data) : IProp GF :=
+  iprop(∃ C : List LogEntry, skelClb cl C ∗
+    ⌜Img (skelPB Conf confAt) C (dataOfR confOf S) ∧ uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)⌝)
+
+instance dsIC_persistent (cl : Cluster) (confOf : backend.Data → Conf) (Dn S : backend.Data) :
+    Persistent (dsIC (GF := GF) (confAt := confAt) cl confOf Dn S) := by
+  unfold dsIC; infer_instance
+
+variable (cl : Cluster) (confOf : backend.Data → Conf)
+
+/-- **The resync** (`kbSyncI`; `tx.go:615-624`, the commit's data durable): `MOk_commitSync`. -/
+theorem dsKB_sync (d0 : DA) (A : List Nat) :
+    ⊢ backend.kbSyncI (dsKB (GF := GF) (confAt := confAt) cl confOf d0 A) (fun _ => iprop(True)) := by
+  iunfold backend.kbSyncI
+  iintro !> %Dl %Dn HK
+  iunfold dsKB at HK
+  icases HK with ⟨%C, Hc, %hM⟩
+  imodintro
+  iunfold dsKB
+  isplitl [Hc]
+  · iexists C; iframe Hc; ipureintro
+    rw [daCur_same]
+    by_cases h : Dn = Dl
+    · subst h; rw [daCur_same] at hM; exact hM
+    · rw [daCur_ne d0 h] at hM
+      exact Skel.Model.MOk_commitSync hM (by simp)
+  · iintro !>; ipureintro; trivial
+
+/-- **A commit** (`kbStepI`; `tx.go:615-624`, `batch_tx.go:111-129`): the pending data becomes durable
+(`MOk_commitSync`), the new data `S`, an image whose index is at least the durable one's, pending
+(`MOk_commitWrite`), at the longer of the two committed bounds (B10, `MOk_prefix`, `Img_prefix`). -/
+theorem dsKB_step (d0 : DA) (A : List Nat) :
+    ⊢ backend.kbStepI (dsKB (GF := GF) (confAt := confAt) cl confOf d0 A)
+      (dsIC (confAt := confAt) cl confOf) := by
+  iunfold backend.kbStepI
+  iintro !> %Dl %Dn %S HK #Hic
+  iunfold dsKB at HK
+  icases HK with ⟨%C, Hc, %hM⟩
+  iunfold dsIC at Hic
+  icases Hic with ⟨%C', #Hc', %hI, %hle⟩
+  ihave #Hc := Hc
+  have hlaw : ⊢ skelClb (GF := GF) cl C -∗ skelClb cl C' -∗ ⌜C <+: C' ∨ C' <+: C⌝ :=
+    skelKR_Clb_cmp (GF := GF) (confAt := confAt) cl confOf C C'
+  icases hlaw $$ Hc Hc' with %hcmp
+  imodintro
+  iunfold dsKB
+  by_cases hS : S = Dn
+  · subst hS
+    rw [if_pos rfl]
+    iexists C; iframe Hc; ipureintro; exact hM
+  · rw [if_neg hS]
+    -- the durable data is `Dn` once the pending one synced
+    have hM1 : MOk (P := skelPB Conf confAt) C (dataAOfR confOf { d0 with db := some Dn, pend := none }) A := by
+      by_cases h : Dn = Dl
+      · subst h; rw [daCur_same] at hM; exact hM
+      · rw [daCur_ne d0 h] at hM
+        exact Skel.Model.MOk_commitSync hM (by simp)
+    rcases hcmp with hp | hp
+    · iexists C'; iframe Hc'; ipureintro
+      have hM2 := Skel.Model.MOk_prefix hp hM1
+      rw [daCur_ne d0 hS]
+      exact Skel.Model.MOk_commitWrite hM2 hI (fun D hD => by
+        rcases hD with h | h
+        · simp at h; subst h; simpa [dataOfR] using hle
+        · simp at h)
+    · iexists C; iframe Hc; ipureintro
+      rw [daCur_ne d0 hS]
+      exact Skel.Model.MOk_commitWrite hM1 (Skel.Model.Img_prefix hp hI) (fun D hD => by
+        rcases hD with h | h
+        · simp at h; subst h; simpa [dataOfR] using hle
+        · simp at h)
+
+end defs
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
