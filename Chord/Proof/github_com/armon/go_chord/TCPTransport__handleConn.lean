@@ -172,7 +172,7 @@ theorem TCPTransport.handleConn.wp_proof
   ihave HrL := recvTok_L (Gg := hG.goose_globalGS) _ _ _ _ $$ Hrecv
   (try rw [if_pos (by simp)])
   (try wp_auto)
-  wp_apply wp_readFrame _ cn true a (reqProto ok) (frames (qs.map encReq)) _ _ $$ [HrL]
+  wp_apply (lc := 1) wp_readFrame _ cn true a (reqProto ok) (frames (qs.map encReq)) _ _ $$ [HrL]
     as %b %rerr ⟨%got, HrL, #Hrok, Hres⟩
   · iframe Hconn Heof Hed HrL
   icases Hres with (%Hne | ⟨%bd, %Hbd, Hb⟩)
@@ -223,7 +223,78 @@ theorem TCPTransport.handleConn.wp_proof
     (try wp_auto)
     wp_for_post
     defer_tac
-  sorry
+  -- a frame `bd`: the next request the dialer wrote
+  obtain ⟨rfl, rfl, hbdl⟩ := Hbd
+  ihave Hrecv := recvTokL_later $$ HrL
+  imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)) $$ Hlc1 Hrecv with Hrecv
+  icases server_read ok cn qs bd hqb hbdl $$ Hrecv with ⟨Hrecv, %q, %Hq, #Hlb⟩
+  obtain ⟨rfl, hqok, hql⟩ := Hq
+  ipersist Hb
+  (try wp_auto)
+  wp_apply wp_newDecoder b (encReq q) as %d Hd
+  · iframe Hb
+  rw [encReq_tag_args]
+  wp_apply wp_getInt d q.tag q.args $$ [Hd] as Hd
+  · iframe Hd
+  (try wp_auto)
+  -- the switch: a reply to `q` in `resp`, or (a `tcpNotifyReq` to nil) a return
+  wp_bind (If _ _ _)
+  iapply (wp_wand (Φ := fun v => iprop(
+      (⌜v = executeVal⌝ ∗ threadTok ∗ ∃ (sl : GoSlice) (r : Rep), resp_ptr ↦ sl ∗
+        sl ↦* encRep r ∗ ⌜repFor ok q r⌝) ∨
+      (⌜v = returnVal #()⌝ ∗ threadTok)))) $$ [Htok resp d Hd]
+  · sorry
+  iintro %v Hv
+  icases Hv with (⟨%hv, Htok, %sl, %r, resp, Hsl, %hr⟩ | ⟨%hv, Htok⟩)
+  · subst hv
+    (try wp_auto)
+    have hqb' : ∀ x ∈ qs ++ [q], (encReq x).length ≤ frameMax := by
+      intro x hx
+      rcases List.mem_append.1 hx with hx | hx
+      · exact hqb x hx
+      · simp only [List.mem_singleton] at hx; subst hx; exact hql
+    wp_apply wp_writeFrame _ cn true a (repProto (Gg := hG.goose_globalGS) ok) (frames (rs.map encRep))
+        sl (encRep r) (DFrac.own 1) _ $$ [Hsl Hsend] as %werr ⟨%w, -, Hsend, #Hwok, %Hw⟩
+    · iframe Hconn Hsl Hed Hsend
+      iapply server_reply ok cn qs q rs r hF hr hqb' hrb $$ Hlb
+    obtain ⟨-, hwn⟩ := Hw
+    cases werr with
+    | ok e =>
+      -- the write failed: log it and return
+      (try wp_auto)
+      wp_apply wp_slice_literal (V := GoInterface) [GoInterface.ok e]
+      isplitr
+      · ipureintro; rfl
+      iintro %esl ⟨Hesl, -⟩
+      wp_apply (wp_Printf _ _ [GoInterface.ok e] (DFrac.own 1)) $$ [Hesl] as -
+      · iframe Hesl
+        iapply (errOk_argsOk_s_method _ (by decide) _) $$ Hwok
+      (try wp_auto)
+      wp_for_post
+      defer_tac
+    | nil =>
+      obtain ⟨rfl, hfm⟩ := hwn rfl
+      (try wp_auto)
+      wp_for_post
+      iframe
+      iexists qs ++ [q], rs ++ [r]
+      rw [← encReq_tag_args]
+      have e1 : frames ((qs ++ [q]).map encReq) = frames (qs.map encReq) ++ frame (encReq q) := by
+        simp [frames_append, frames_cons, frames_nil]
+      have e2 : frames ((rs ++ [r]).map encRep) = frames (rs.map encRep) ++ frame (encRep r) := by
+        simp [frames_append, frames_cons, frames_nil]
+      rw [e1, e2]
+      iframe Hsend Hrecv Htok defer
+      ipureintro
+      refine ⟨List.Forall₂.append hF (List.Forall₂.cons hr List.Forall₂.nil), hqb', ?_⟩
+      intro x hx
+      rcases List.mem_append.1 hx with hx | hx
+      · exact hrb x hx
+      · simp only [List.mem_singleton] at hx; subst hx; exact hfm
+  · subst hv
+    (try wp_auto)
+    wp_for_post
+    defer_tac
 
 end proof
 
