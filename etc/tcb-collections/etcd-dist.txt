@@ -37,7 +37,7 @@ axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proof_dist 4335009974634301009
+axiom bootstrap.wp_proof_dist 11209526328772906174
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom etcd_dist.NewPeerHandler_dist.wp_proof 9541983036079144933
 axiom etcd_dist.RequestProgress_dist.wp_proof 13779056979056939446
