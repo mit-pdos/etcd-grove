@@ -15,9 +15,9 @@ two local states of one context, by `rfl`). So the start's fact names them at ev
 (`peerAddrG`: `∀ L`), and a member takes its own (`peerAddrG_member`, by `rfl`). The start proves it by cases on
 whether a local state exists at all (`peerAddrG_set`): if one does, `http_set_proto` at it; if none does, the fact
 is vacuous. No axiom, no premise.
-* `peerRegInv gr`: the cluster's stream registry (`streamRegInv`'s invariant at `gr`), allocated once by the start
-  (`peerRegInv_alloc`), the `γn.reg` of every member's `γn`;
-* `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr, dir, gr⟩` (the slots' name unused by
+* `peerRegInv gr`: the cluster's stream registry (`streamRegInv`'s invariant at `gr.1`), allocated once by the start
+  (`peerRegInv_alloc`), the `γn.reg` of every member's `γn` (`gr.2`: the renewal registry's name, R2 text 1);
+* `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr.1, dir, gr.1⟩` (the slots' name unused by
   `netHttpOk`);
 * `noProxyEnv`: the member's process has no HTTP proxy variable set (four `Fs.fsEnv k = ""`), which the program checks
   first (`examples/etcd/dist/server`'s `proxyEnvSet`); `noProxyEnv_http`: it is net/http's `http.noProxyEnv`;
@@ -54,31 +54,31 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The cluster's network names at the local state `L`** (of the context `lctx`): the server's payload `srvNet γ`,
 the directory `dir`, and the stream registry `gr` (also the slots' name, which `netHttpOk` does not read). -/
-def clusterNetAt (L : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF :=
-  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr, dir, gr⟩
+def clusterNetAt (L : GooseLocalGS GF) (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF :=
+  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr.1, dir, gr.1⟩
 
 /-- **The peer addresses' HTTP protocol, at the local state `L`**: the cluster's raft protocol `raftProto (netRh γn)`
 of its network names `clusterNetAt L gr dir γ`. The same at every `L` (`peerProtoAt_indep`). -/
-def peerProtoAt (L : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : http.Proto GF :=
+def peerProtoAt (L : GooseLocalGS GF) (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) : http.Proto GF :=
   raftProto (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) (netRh (clusterNetAt L gr dir γ))
 
 /-- `peerProtoAt` reads no local state (S2, `GlobalProto.lean`). -/
-theorem peerProtoAt_indep (L L' : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+theorem peerProtoAt_indep (L L' : GooseLocalGS GF) (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) :
     peerProtoAt (Gg := Gg) L gr dir γ = peerProtoAt L' gr dir γ := rfl
 
 /-- **The peer address `a` serves the cluster's raft protocol** (persistent, global): `a`'s HTTP protocol is
 `raftProto (netRh γn)` of the cluster's network names (`httpProtoAtG`), at every local state of the context. -/
-def peerAddrG (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) : IProp GF :=
+def peerAddrG (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) : IProp GF :=
   iprop(∀ L : GooseLocalGS GF, http.httpProtoAtG (Gg := Gg) a (peerProtoAt L gr dir γ))
 
-instance peerAddrG_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) :
+instance peerAddrG_persistent (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) :
     Persistent (peerAddrG (Gg := Gg) gr dir γ a) := by
   unfold peerAddrG; infer_instance
 
 /-- **The start law**: the deployment's start sets an unset address (`addrUnset a`, spent) to the cluster's raft
 protocol (`http.http_set_proto`). By cases on whether the context has a local state: if it has one, `L₀`, the
 protocol at `L₀` is the protocol at every `L` (`peerProtoAt_indep`); if it has none, `peerAddrG` is vacuous. -/
-theorem peerAddrG_set [go.Semantics] [HasExt netExt] [π : NetProtoGS] (E : CoPset) (gr : GName) (dir : w64 → List GoString)
+theorem peerAddrG_set [go.Semantics] [HasExt netExt] [π : NetProtoGS] (E : CoPset) (gr : GName × GName) (dir : w64 → List GoString)
     (γ : SrvRaft) (a : GoString) :
     ⊢ regCtx (Gg := Gg) -∗ addrUnset (Gg := Gg) a ={E}=∗ peerAddrG (Gg := Gg) gr dir γ a := by
   iintro #Hreg Hu
@@ -97,20 +97,20 @@ theorem peerAddrG_set [go.Semantics] [HasExt netExt] [π : NetProtoGS] (E : CoPs
     iintro %L
     exact absurd ⟨L⟩ hL
 
-/-- **The cluster's stream registry** (an invariant; `streamRegInv`'s at the registry name `gr`). -/
-def peerRegInv (gr : GName) : IProp GF :=
-  iprop(inv streamRegN (∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m))
+/-- **The cluster's stream registry** (an invariant; `streamRegInv`'s at the registry name `gr.1`). -/
+def peerRegInv (gr : GName × GName) : IProp GF :=
+  iprop(inv streamRegN (∃ m : GMap GName StreamKey, ghostMapAuth gr.1 1 m))
 
-instance peerRegInv_persistent (gr : GName) : Persistent (peerRegInv (Gg := Gg) gr) := by
+instance peerRegInv_persistent (gr : GName × GName) : Persistent (peerRegInv (Gg := Gg) gr) := by
   unfold peerRegInv; infer_instance
 
 /-- **The cluster's stream registry, allocated** (empty; `netNames_alloc`'s registry part, which needs no payload). -/
-theorem peerRegInv_alloc (E : CoPset) : ⊢ |={E}=> ∃ gr : GName, peerRegInv (Gg := Gg) gr := by
+theorem peerRegInv_alloc (E : CoPset) : ⊢ |={E}=> ∃ gr : GName × GName, peerRegInv (Gg := Gg) gr := by
   imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := StreamKey) with ⟨%gr, Hr⟩
   imod (inv_alloc streamRegN E iprop(∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m)) $$ [Hr] with #Hi
   · iexists _; iexact Hr
   imodintro
-  iexists gr
+  iexists (gr, 0)
   iunfold peerRegInv
   iexact Hi
 
@@ -122,23 +122,23 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **A member's network names** (of the cluster's registry `gr`, its directory `dir` and raft names `γ`): what the
 member's `NewServer` takes (`netHttpOk`'s `γn`). -/
-def memberNet (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr, dir, gr⟩
+def memberNet (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr.1, dir, gr.1⟩
 
-theorem memberNet_N (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (r : GName) :
+theorem memberNet_N (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) (r : GName) :
     (memberNet (hG := hG) gr dir γ).N = srvNet { γ with reg := r } := rfl
 
-theorem memberNet_dir (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+theorem memberNet_dir (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) :
     (memberNet (hG := hG) gr dir γ).dir = dir := rfl
 
-theorem memberNet_reg (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
-    (memberNet (hG := hG) gr dir γ).reg = gr := rfl
+theorem memberNet_reg (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+    (memberNet (hG := hG) gr dir γ).reg = gr.1 := rfl
 
 /-- The peer protocol at the member's own local state is its network's raft protocol. -/
-theorem peerProtoAt_member (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+theorem peerProtoAt_member (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) :
     peerProtoAt (Gg := hG.goose_globalGS) hG.goose_localGS gr dir γ = raftProto (netRh (memberNet gr dir γ)) := rfl
 
 /-- **A member reads the start's peer address fact at its own network names.** -/
-theorem peerAddrG_member (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) :
+theorem peerAddrG_member (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) :
     peerAddrG (Gg := hG.goose_globalGS) gr dir γ a ⊢
       http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet gr dir γ))) := by
   iintro H

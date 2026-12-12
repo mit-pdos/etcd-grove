@@ -38736,6 +38736,11 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (via `memberUpL`), `etcd_noRefusal`);
   the other 12 do not reach it. The lease-timing collection fails on `leaseTimeToLive` only, as before. No approved
   text changed.
+- **Session 14 (2026-12-12): text 1 begun (plumbing, no approved text changed).** (a) The dist's cluster registry name
+  `gr` is a pair (`etcd_dist.ClusterNames.net : GName × GName`; `.1` the stream registry, `.2` the renewal registry's
+  name, `r26-plan.md`): `memberNet gr dir γ := ⟨srvNet γ, gr.1, dir, gr.1⟩`, `clusterNetAt` the same, `peerRegInv` at
+  `gr.1`, `peerRegInv_alloc` returns `(g, 0)` until (b)/(c) allocate the renewal registry; the starts that allocate
+  none pass `(0, 0)`. Neutral by design (no axiom reaches these names, `r25-walk.py`): expected rows unchanged.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

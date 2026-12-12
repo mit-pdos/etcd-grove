@@ -190,7 +190,7 @@ theorem bigSepL_mem_any {A : Type _} (Φ : A → IProp GF) (l : List A) (x : A) 
 
 /-- **A peer address fact of the start, at the member's network names**: every host `a` of the directory (at any
 `pid`) serves the raft protocol of `memberNet gr (dirD d) γ`. -/
-theorem peerFactAt (gr : GName) (γ : SrvRaft) (d : Deployment) (pid : w64) (a : GoString)
+theorem peerFactAt (gr : GName × GName) (γ : SrvRaft) (d : Deployment) (pid : w64) (a : GoString)
     (h : go!"http://" ++ a ∈ dirD d pid) :
     peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ⊢
       http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet gr (dirD d) γ))) := by
@@ -206,7 +206,7 @@ theorem peerFactAt (gr : GName) (γ : SrvRaft) (d : Deployment) (pid : w64) (a :
 /-- **The member's network's HTTP side from the start's peer facts** (`netHttpOk`, `NewServer`'s `#Hnet`): the
 cluster's stream registry and every other member's host registered with the raft protocol (`netHttpOk_of_dir`), each
 address dialed directly (`noProxyEnv`). -/
-theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w64) (hd0 : dirD d 0 = []) :
+theorem netHttpOk_of_facts (gr : GName × GName) (γ : SrvRaft) (d : Deployment) (lid : w64) (hd0 : dirD d 0 = []) :
     peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
       netHttpOk (memberNet gr (dirD d) γ) lid := by
   iintro ⟨#Hpf, #Hnp⟩
@@ -228,7 +228,7 @@ theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w
 /-- **Every listed member's peer URL answers the raft protocol, from the start's peer facts** (`peerAddrsOk`, the
 member's `rafthttp.memberNet`, M1 2026-12-06): `netHttpOk_of_facts`'s per-host step at every member, the member's own
 included, each address dialed directly (`noProxyEnv`). -/
-theorem peerAddrsOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) :
+theorem peerAddrsOk_of_facts (gr : GName × GName) (γ : SrvRaft) (d : Deployment) :
     peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
       peerAddrsOk (memberNet gr (dirD d) γ) := by
   iintro ⟨#Hpf, #Hnp⟩

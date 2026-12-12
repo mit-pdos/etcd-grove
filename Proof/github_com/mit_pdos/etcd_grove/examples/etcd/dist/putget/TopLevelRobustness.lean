@@ -134,7 +134,7 @@ include the client's exactly when its check passes, and then `etcdAddr_set` spen
 the peer's exactly when the member's check passes, and then `peerAddrG_set` spends its `addrUnset` (nothing listens
 there; the member may dial it, a lease renewal forwarded to itself). -/
 theorem putget_addr [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
-    (peer client : GoString) (Γ : etcd_dist.DistView) (id : w64) (gr : GName)
+    (peer client : GoString) (Γ : etcd_dist.DistView) (id : w64) (gr : GName × GName)
     (dir : w64 → List GoString) (γ : SrvRaft) :
     ⊢ regCtx -∗ ([∗list] a ∈ startAddrs peer client, addrUnset a) ={⊤}=∗
       □ (⌜Net.addrOk client = true⌝ -∗ etcd_dist.etcdAddrAt (GF := putgetGF) client Γ id) ∗
@@ -215,11 +215,11 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcd_dist.peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hgr⟩
   imod (putget_addr peer client
       (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id })
+        fun _ => γa, (0, 0)⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id })
     $$ Hreg Hs with ⟨#Ha', #Hpg'⟩
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩
+        fun _ => γa, (0, 0)⟩
   iunfold memberShareIf
   iunfold clientShareIf
   isplitl [Hsl Hspr Hl Ha]
@@ -249,7 +249,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     · ipureintro; rfl
     iexists γf
     rw [show (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩).kv = γk
+        fun _ => γa, (0, 0)⟩).kv = γk
       from rfl]
     iexact Hinv
 
