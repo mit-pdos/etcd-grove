@@ -1465,7 +1465,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         exact membersCov_step mps _ L L _ px Hpx Hcov (fun _ h => h) (fun h => absurd rfl h)
       · have Hpid : px.2 ≠ idm := by simpa using Hif
         obtain ⟨Hne, Hpl, Hown, Hpm⟩ :=
-          addPeer_dir γn dir hdir hdok ps hps px.2 Hpxps mpus Hmok.2
+          addPeer_dir γn dir hdir hdok ps hps px.2 Hpxps mpus Hmok
         wp_apply (hAP γn t c L px.2 mpu (DFrac.own 1) mpus Hne Hpl Hown
             (by rw [hlid]; exact fun h => Hpid h.symm) Hpm) $$ [Htlive Hmpus]
           as ⟨Htlive, Hmpus⟩

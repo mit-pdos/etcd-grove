@@ -179,7 +179,6 @@ opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

@@ -172,7 +172,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt

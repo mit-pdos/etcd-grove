@@ -139,7 +139,6 @@ opaque http.srvHandedRaw
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque prometheus.vecLabels
 opaque snap.dirReadOk

@@ -84,12 +84,9 @@ instance membership.clusterCid_persistent (c : Loc) (cid : w64) :
     Persistent (membership.clusterCid (GF := GF) c cid) := by
   unfold membership.clusterCid; infer_instance
 
-/-- **Peer URLs that parse** (opaque; unit N4, D14e, 2026-10-17): `types.NewURLs(us)` returns no
-error (each string a URL with a scheme and a host, no path). The transport's `AddRemote`/`AddPeer`
-panic otherwise; a cluster's members' URLs were parsed when they were added (the initial cluster
-by `NewURLsMap`, later members by the client's `MemberAdd`), which the model of the cluster
-records (`memberIs`) as a premise from bootstrap. -/
-opaque membership.peerURLsOk (us : List GoString) : Prop
+-- (2026-12-11, `notes/specs-only/ledger.md`, "`membership.peerURLsOk` …") the opaque `membership.peerURLsOk`
+-- (unit N4, D14e, 2026-10-17: "`types.NewURLs(us)` returns no error") deleted: false for a host without a port,
+-- which `bootGo.bootURLsPlain` admits (`NewURLs(["http://a"])` fails: `URL address does not have the form "host:port"`, go1.27.3), and used by no proof.
 
 /-- The member `m`, owned, with the id `id` (its fields, and its URL slices' elements; until D43
 M5e, 2026-10-26, also its peer URLs parsing, `peerURLsOk`, which no reader of the cluster used:
