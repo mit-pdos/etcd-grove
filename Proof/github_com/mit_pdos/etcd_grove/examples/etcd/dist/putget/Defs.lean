@@ -70,7 +70,8 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 (`clusterAllocN`'s, `ClusterOk` at the peers `[id]`, lease mode `none`, no compaction), the cluster's
 facts, the member's slice, its client address set to serve etcd's table for `id` at the view `c.view`, and (F7
 step 2) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`: the member's lessor is made at the
-view's `c.view.ls id`). -/
+view's `c.view.ls id`), and its peer address `peer` set to the cluster's raft protocol (`peerAddrG`, at the start's
+stream registry `gr`). -/
 def memberShare (peer ep : GoString) (c : ClusterNames) (ctxs : List (List w8)) (boot : List LogEntry)
     (id : w64) : IProp GF :=
   iprop(⌜ClusterOk c [id] boot .none 0 [id]⌝ ∗ clusterFactsOf c ∗

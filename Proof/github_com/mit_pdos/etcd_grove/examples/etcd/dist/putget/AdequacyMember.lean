@@ -136,7 +136,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   · ipureintro; exact etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
   -- no HTTP proxy variable set (`noProxyEnv`): the statement's `HProxy`
   ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
-  · ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
+  · iunfold etcd_dist.noProxyEnv; ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
