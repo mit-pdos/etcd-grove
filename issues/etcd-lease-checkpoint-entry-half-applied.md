@@ -66,3 +66,9 @@ applied (it is the only applied entry found whose rest writes span two lock sect
 
 Persist all of an entry's checkpoints in one lock section (a `lessor.CheckpointBatch` taking the
 whole request, one `LockInsideApply` around the puts).
+
+## Notes
+
+- Duplicate, older record: `nonissues/etcd-apply-lease-checkpoint-sections.md` (2026-11-01; a unit test through
+  `newApplierV3Backend` with the post-lock hook and a batch limit of 1, and a fix branch
+  `fix/etcd-apply-lease-checkpoint-sections`, upamanyus/etcd, never filed), superseded by this file.
