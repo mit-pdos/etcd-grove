@@ -82,7 +82,7 @@ def restartView (γ : SrvRaft) (S : RaftState) (σ : StorContents) (A : List Ent
   ⟨S, σ.hs, none, srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)⟩
 
 /-- **`bootstrap`'s contract at a crash-aware restart** (I-W, I-B, I-R, I-CU; persistent): with the link and row `Lk`,
-`Ir` the caller's (`NewServer` passes `srvLink γ ρ.lw`), the seam's `Pb`, the thread token lent and given back; on
+`Ir` the caller's (`NewServer` passes `srvLink γ ρ.lw`), the seam's `Pb`, the thread token taken and given back; on
 success the restarted image at its witnesses `i A D mb u` (the image `(A₀, D₀)`'s, or after the `.snap.db` recovery a
 longer committed log), its facts, and the record at the backend's crash tag `some i0` and the open WAL `h`, beside the
 seam's `Qb`; on an error the seam's `Eb`. `ρo` are the stopped incarnation's request names (the image's KV names). The
@@ -108,7 +108,10 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
                 (∀ cs, v3ConfStateIs D cs → confStateIs cs mb) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-                ((A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length))⌝ ∗
+                ((A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length)) ∧
+                -- the image's claim key's number the claim of its log (`dbImage`'s; claim tie step 4, A3)
+                claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
               (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -131,7 +134,7 @@ credits, an update to:
   facts, `S`'s commit certified at its term (`committedAtTerm`);
 - raft's restart input `K.Pr h σ S` (the WAL keep's open, pre-raft arm at the open WAL `h`);
 - the snapshot install's ticket at the backend's inode and code's directory, at the applied index `i`;
-- the member's snapshot directory at the member's images and removal counter `γt`, its authority at most `i + 1`;
+- the member's snapshot directory at the member's images and the start mode's removal facts `K.Rm`;
 - the stop image's directory row `K.RD` and the rest `K.Qs i0 h`. -/
 def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (id : w64) : IProp GF :=
@@ -148,8 +151,8 @@ def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config
       committedAtTerm γ.cl srvClusterN S.term S.commit ∗
       K.Pr h σ S ∗
       backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ K.Tk i0 J i ∗
-      (∃ (γd γt : GName) (ct : Nat), ⌜γ.snapLoc id = some γd ∧ ct ≤ uint.nat i + 1⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) (snapRmM γt) ∗ monoNatAuthOwn γt 1 ct) ∗
+      (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm) ∗
       K.RD ∗ K.Qs i0 h)
 
 /-- **`newRaftNode` at a restart, raft's state input abstract** (I-R, I-W, I-CU; restart walk piece 5, 2026-12-11):
