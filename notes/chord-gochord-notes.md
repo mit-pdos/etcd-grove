@@ -133,9 +133,15 @@ write lock; `listen` adds to `inbound`, `handleConn`'s defer deletes.
   (to move to Perennial): `New` (proved, over `Reset`), `digest.Size` (proved), `digest.Sum`
   (stated; its proof is a `sorry`: `checkSum` on the copy, `boring.Unreachable`, the array sliced
   and appended). `Create`/`Join` use `New`/`Size`, `Lookup` `New`/`Write`/`Sum`.
+- `errors.New`: Perennial's `wp_New` gives no `fmt.argOk`; `Chord/Spec/errors/NewOk.lean` (proved over
+  Perennial's code) states `errors.New` with `fmt.argOk (.ok err)` (the decoder's `getError`).
+- The clock: `time.Now` (`getConn`, `returnConn`), `time.After` (`call`) are specs over the clock
+  extension; `chordnet/Link.lean`'s section has no clock instances, so the transport's linked results
+  reach the cross-package ones through a marked `sorry` (`wp_TCPTransport_call`, H3).
 - `encoding/binary.Write` of a `uint16` into a `hash.Hash` (`genId`): no spec.
 - `net.TCPListener.AcceptTCP`: no spec in `Net/Spec/net/` (the listener goroutine).
-- `getConn`'s `out.sock.Read(nil)` probe: `Conn.Read.spec` covers it (`n = 0`); fine.
+- `getConn`'s `out.sock.Read(nil)` probe: `Conn.Read.specLc` covers it (`n = 0`, no byte read; its
+  credit strips the receive token's later).
 
 ## 4. Internal statement changes, unfolds
 
@@ -178,3 +184,36 @@ Design points the proofs fixed:
   successors are all nil: `eq_replicate_null`), then sets the flag (`ghostVar_update_halves`); the
   successors are then `succFill news (len news)`, in `succShape` (`succFill_shape`).
 - `Lookup`'s answer: `FindSuccessors` returns non-nils then nils; the trim keeps the non-nils.
+
+## 6. The transport (2026-12-12, second session)
+
+Proved, each over its callees' specs: the codec (`putInt`, `putBytes`, `putString`, `putVnode` over
+`marshal`'s writes; `newDecoder` and the decoder's `getInt`, `getBytes`, `getString`, `getBool`,
+`getVnode`, `getVnodes`, `getError`, `done`), the frames (`readFull`, `readFrame`, `writeFrame`, after
+`lib/remote`'s, over net's `Read`/`Write`), the pool (`getConn`, `returnConn`, `setupConn`), `call`,
+`callVnodes`, the RPC clients `FindSuccessors` and `ListVnodes`, and `InitTCPTransport` (over `listen`
+and `reapOld`, still `sorry`). `NetErr.lean` (defs): the errors the transport returns are `errOk`
+(`errDecode`, `io.EOF`, net's `*OpError`s, a failed dial's, `fmt.Errorf`'s); `close_true`,
+`sockopt_true`, `dial_chord` (the net updates, outcomes dropped).
+
+Design points:
+- `pooledConn ok host o`: the connection's tokens at a request boundary, as many replies read as
+  requests written (`qs`, `rs`, each fitting a frame). `call`'s goroutine owns it: `writeFrame` (its
+  premise `□ (⌜len ≤ frameMax⌝ -∗ P cn (W0 ++ frame bd))`: `reqProto` holds of `qs ++ [rq]`, the
+  bound from `writeFrame`'s own check), `readFrame` (`recvTokL`; a credit makes it `recvTok`),
+  `reply_pairs` (the frame read answers `rq`), `returnConn` with `qs ++ [rq]`, `rs ++ [r]`. On an error
+  the goroutine closes the connection and drops its tokens.
+- `call`'s two channels are Perennial futures (one promise each: the reply's contract is
+  `∃ r, sl ↦* encRep r ∗ ⌜repFor ok rq r ∧ ...⌝`, the error's `⌜e ≠ nil⌝ ∗ errOk e`); the `select`'s
+  clauses share the three credits (a conjunction). The goroutine outlives a timeout harmlessly.
+- `writeFrame` refuses a body over `maxFrame` itself (`errDecode`), so `call`'s callers need no bound
+  on the request (the premise `(encReq rq).length ≤ frameMax` was dropped from `call`/`callVnodes`).
+- H2: the encoders need the `ok` vnodes small (`okSmall`, in `isTCPOut`), a marked `sorry`
+  (`okSmall_H2`) until the frozen statement carries it.
+
+Left on the goal path (2026-12-12, build of `chordnet.TopLevelRobustness` and `go_chord.Link`):
+`digest.Sum` (library), `okSmall_H2` (H2), `rwReaderTok_H1` (H1), `wp_TCPTransport_call` (H3: proved
+as `wp_TCPTransport_call_clock`), `TCPTransport.listen` (the acceptor: `repProto`'s writer side) and
+`reapOld`, the ring's internals (`Ring.init`, `setLocalSuccessors`, `schedule`, `nearestVnode`,
+`stopVnodes`, `stopDelegate`), `localVnode.FindSuccessors`, `stabilize`, `leave`, `mergeErrors`,
+`nearestVnodeToKey`; `chordnet`'s `Node.lean` (not go-chord's).
