@@ -100,7 +100,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (d : DA)
     (Cl : List LogEntry) (A : List Nat) (WLb : GName → Nat → IProp GF) (w : Robust.WalAbs)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
-    (hImg : ∀ D, d.db = some D → Img (skelPB c.Conf c.confAt) Cl (dataOfR (confAt := c.confAt) c.confOf D))
+    (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j ∈ A, (∀ D, d.db = some D → j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RestDB c img eqD d.prov L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
@@ -231,7 +231,7 @@ theorem dataOpenB_boot (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (d : DA)
     (Cl : List LogEntry) (A : List Nat) (WLb : GName → Nat → IProp GF) (w : Robust.WalAbs) (Pw : Nat → Prop)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
-    (hImg : ∀ D, d.db = some D → Img (skelPB c.Conf c.confAt) Cl (dataOfR (confAt := c.confAt) c.confOf D))
+    (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j ∈ A, (∀ D, d.db = some D → j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hboot : ∀ γf j, Pw j → ⊢ walBootPin (GF := GF) γf w -∗ WLb γf j) (hp : ∀ j, d.prov = some j → Pw j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
@@ -251,7 +251,7 @@ example (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (d : DA)
     (Cl : List LogEntry) (A : List Nat) (w : Robust.WalAbs) (j : Nat) (hprov : d.prov = some j)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
-    (hImg : ∀ D, d.db = some D → Img (skelPB c.Conf c.confAt) Cl (dataOfR (confAt := c.confAt) c.confOf D))
+    (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j ∈ A, (∀ D, d.db = some D → j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RestDB c img eqD d.prov L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗

@@ -41,13 +41,13 @@ open Perennial.EtcdGrove.Skel.Model (Img MOk)
 /-! ## The slice at the crash (pure) -/
 
 section pure
-variable [GooseExts] {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+variable [GooseExts]
 
 /-- **A record below the durable data's index is safe at the crash record** (I-S, `dbOK`'s first case): the stored
 index only grows from the durable to the pending data. -/
 theorem dbOK_daCur_of_le (d : DA) {Dl Dn : backend.Data} {j : Nat}
     (hln : uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn)) (hj : j ≤ uint.nat (metaIdx Dl)) :
-    Skel.Model.dbOK (skelPB Conf confAt) (dataAOfR confOf (daCur d Dl Dn)) j := by
+    Skel.Model.dbOK skelP (dataAOf (daCur d Dl Dn)) j := by
   left
   intro D hD
   rcases hD with h | h
@@ -59,32 +59,32 @@ theorem dbOK_daCur_of_le (d : DA) {Dl Dn : backend.Data} {j : Nat}
 /-- A received image held by `d` is held at the crash record. -/
 theorem dbOK_daCur_of_snap (d : DA) (Dl Dn : backend.Data) {j : Nat} {D : backend.Data}
     (hj : d.snaps.lookup j = some D) :
-    Skel.Model.dbOK (skelPB Conf confAt) (dataAOfR confOf (daCur d Dl Dn)) j :=
-  .inr ⟨dataOfR confOf D, by simp [daCur, hj]⟩
+    Skel.Model.dbOK skelP (dataAOf (daCur d Dl Dn)) j :=
+  .inr ⟨dataOf D, by simp [daCur, hj]⟩
 
 /-- **`MOk` at the crash record of an open backend** (D10's reassembly, `MOk_of_backendHalf`; the `ropen` and `run`
 arms, and `rest` at `Dl = Dn = D0`): from the frozen state's slice at `C` (no pending data, no rename, `db = D0`), a
 longer committed bound `C'` of which both data are images, the stored index not decreasing from `D0` through `Dl` to
 `Dn`, and each new record `j ∈ A2` below `Dl`'s index or a received image. -/
 theorem MOk_bornKeep (d : DA) {C C' : List LogEntry} {A A2 : List Nat} {D0 Dl Dn : backend.Data}
-    (hM : MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hren : d.ren = none) (hdb : d.db = some D0) (hCC : C <+: C')
-    (hl : Img (skelPB Conf confAt) C' (dataOfR confOf Dl)) (hn : Img (skelPB Conf confAt) C' (dataOfR confOf Dn))
+    (hl : Img skelP C' (dataOf Dl)) (hn : Img skelP C' (dataOf Dn))
     (h0l : uint.nat (metaIdx D0) ≤ uint.nat (metaIdx Dl)) (hln : uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn))
     (h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx Dl) ∨ ∃ D, d.snaps.lookup j = some D) :
-    MOk (P := skelPB Conf confAt) C' (dataAOfR confOf (daCur d Dl Dn)) (A ++ A2) := by
+    MOk (P := skelP) C' (dataAOf (daCur d Dl Dn)) (A ++ A2) := by
   obtain ⟨⟨-, hBs⟩, hc, -, hS, -⟩ := hM
-  refine MOk_of_backendHalf confOf d C' (A ++ A2) hl hn (fun j D h => ?_) (fun j hj => ?_) (fun k hk => ?_)
-  · have h' : (dataAOfR (confAt := confAt) confOf d).snaps j = some D := by simpa [daCur] using h
+  refine MOk_of_backendHalf d C' (A ++ A2) hl hn (fun j D h => ?_) (fun j hj => ?_) (fun k hk => ?_)
+  · have h' : (dataAOf d).snaps j = some D := by simpa [daCur] using h
     exact ⟨Skel.Model.Img_prefix hCC (hBs j D h'), hc j D h'⟩
   · rcases List.mem_append.1 hj with hA | hA2
     · rcases hS j hA with hall | ⟨D, hD⟩
-      · have := hall (dataOfR confOf D0) (.inl (by simp [hdb]))
-        exact dbOK_daCur_of_le confOf d hln (by simp only [dataOfR] at this; omega)
+      · have := hall (dataOf D0) (.inl (by simp [hdb]))
+        exact dbOK_daCur_of_le d hln (by simp only [dataOf] at this; omega)
       · exact .inr ⟨D, by simpa [daCur] using hD⟩
     · rcases h2 j hA2 with h | ⟨D, hD⟩
-      · exact dbOK_daCur_of_le confOf d hln h
-      · exact dbOK_daCur_of_snap confOf d Dl Dn hD
+      · exact dbOK_daCur_of_le d hln h
+      · exact dbOK_daCur_of_snap d Dl Dn hD
   · simp [daCur, hren] at hk
 
 /-- `daCur` at one data that is already `db` with nothing pending is the state itself. -/
@@ -95,11 +95,11 @@ theorem daCur_self {d : DA} {D : backend.Data} (hdb : d.db = some D) (hp : d.pen
 record `j' ∈ A2` below the durable data's index or a received image, and at most the rename's index or received
 (`MOk`'s rename clause). -/
 theorem MOk_bornRen (d : DA) {C C' : List LogEntry} {A A2 : List Nat} {Dn : backend.Data} {j : Nat}
-    (hM : MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hp : d.pend = none) (hren : d.ren = some j) (hdb : d.db = some Dn) (hCC : C <+: C')
     (h2 : ∀ j' ∈ A2, (j' ≤ uint.nat (metaIdx Dn) ∨ ∃ D, d.snaps.lookup j' = some D) ∧
       (j' ≤ j ∨ ∃ D, d.snaps.lookup j' = some D)) :
-    MOk (P := skelPB Conf confAt) C' (dataAOfR confOf d) (A ++ A2) := by
+    MOk (P := skelP) C' (dataAOf d) (A ++ A2) := by
   obtain ⟨hB, hc, hne, hS, hR⟩ := Skel.Model.MOk_prefix hCC hM
   refine ⟨hB, hc, hne, fun j' hj => ?_, fun k hk => ⟨(hR k hk).1, fun j' hj => ?_⟩⟩
   · rcases List.mem_append.1 hj with hA | hA2
@@ -110,32 +110,32 @@ theorem MOk_bornRen (d : DA) {C C' : List LogEntry} {A A2 : List Nat} {Dn : back
         rcases hD with h' | h'
         · simp [hdb] at h'; subst h'; exact h
         · simp [hp] at h'
-      · exact .inr ⟨dataOfR confOf D, by simp [hD]⟩
+      · exact .inr ⟨dataOf D, by simp [hD]⟩
   · rcases List.mem_append.1 hj with hA | hA2
     · exact (hR k hk).2 j' hA
     · have hk' : k = j := by simp [hren] at hk; exact hk.symm
       subst hk'
       rcases (h2 j' hA2).2 with h | ⟨D, hD⟩
       · exact .inl h
-      · exact .inr ⟨dataOfR confOf D, by simp [hD]⟩
+      · exact .inr ⟨dataOf D, by simp [hD]⟩
 
 /-- **A crash at rest is K1's first case** (no pending data, no rename): `d` itself. -/
 theorem dataAbsCrash_rest {d : DA} (hp : d.pend = none) (hr : d.ren = none) :
-    Skel.Model.dataAbsCrash (skelPB Conf confAt) (dataAOfR confOf d) (dataAOfR confOf d) := by
-  left; simp [dataAOfR, hp, hr]
+    Skel.Model.dataAbsCrash skelP (dataAOf d) (dataAOf d) := by
+  left; simp [dataAOf, hp, hr]
 
 /-- **A crash that loses the rename is K1's first case**: `d` without the rename. -/
 theorem dataAbsCrash_renLost {d : DA} (hp : d.pend = none) :
-    Skel.Model.dataAbsCrash (skelPB Conf confAt) (dataAOfR confOf d) (dataAOfR confOf { d with ren := none }) := by
-  left; simp [dataAOfR, hp]
+    Skel.Model.dataAbsCrash skelP (dataAOf d) (dataAOf { d with ren := none }) := by
+  left; simp [dataAOf, hp]
 
 /-- **`MOk` at rest** (the `rest` arm; `dcur = d`): the frozen slice, with each new record `j ∈ A2` below the stored
 data's index or a received image. -/
 theorem MOk_bornRest (d : DA) {C : List LogEntry} {A A2 : List Nat} {D0 : backend.Data}
-    (hM : MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hp : d.pend = none) (hren : d.ren = none) (hdb : d.db = some D0)
     (h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx D0) ∨ ∃ D, d.snaps.lookup j = some D) :
-    MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) (A ++ A2) := by
+    MOk (P := skelP) C (dataAOf d) (A ++ A2) := by
   obtain ⟨hB, hc, hne, hS, hR⟩ := hM
   refine ⟨hB, hc, hne, fun j' hj => ?_, fun k hk => by simp [hren] at hk⟩
   rcases List.mem_append.1 hj with hA | hA2
@@ -146,7 +146,7 @@ theorem MOk_bornRest (d : DA) {C : List LogEntry} {A A2 : List Nat} {D0 : backen
       rcases hD with h' | h'
       · simp [hdb] at h'; subst h'; exact h
       · simp [hp] at h'
-    · exact .inr ⟨dataOfR confOf D, by simp [hD]⟩
+    · exact .inr ⟨dataOf D, by simp [hD]⟩
 
 end pure
 
@@ -308,13 +308,13 @@ theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (d : DA) (R : Roots) (C : List LogEntry) (A A2 : List Nat) (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
-    (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ dataHandB c img L γf g -∗ dataBodyB c eqD L γf g d .rest -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      ⌜MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) (A ++ A2) ∧
-        Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf d) (dataAOfR c.confOf d)⌝ ∗
+      ⌜MOk (P := skelP) C (dataAOf d) (A ++ A2) ∧
+        Skel.Model.dataAbsCrash skelP (dataAOf d) (dataAOf d)⌝ ∗
       RestDB c img eqD d.prov L' d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hh Hb #HSD Hin Hic
@@ -332,7 +332,7 @@ theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     imodintro
     iframe HR
     ipureintro
-    exact ⟨MOk_bornRest c.confOf d hM hpr.1 hpr.2 hdb h2, dataAbsCrash_rest c.confOf hpr.1 hpr.2⟩
+    exact ⟨MOk_bornRest d hM hpr.1 hpr.2 hdb h2, dataAbsCrash_rest hpr.1 hpr.2⟩
   obtain ⟨j, hj, hc⟩ : ∃ j, j ∈ A2 ∧ ¬(j ≤ uint.nat (metaIdx D) ∨ ∃ D', d.snaps.lookup j = some D') :=
     Classical.byContradiction fun hn => h2 fun j hj => Classical.byContradiction fun hc => hn ⟨j, hj, hc⟩
   obtain ⟨hjD, hjs⟩ := not_or.1 hc
@@ -424,7 +424,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (d : DA) (R : Roots) (C : List LogEntry) (A A2 : List Nat) (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
@@ -433,9 +433,9 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ (Dl Dn D' : backend.Data) (C' : List LogEntry), skelClb c.γ.cl C' ∗
-        ⌜C <+: C' ∧ MOk (P := skelPB c.Conf c.confAt) C' (dataAOfR c.confOf (daCur d Dl Dn)) (A ++ A2) ∧
-          Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf (daCur d Dl Dn))
-            (dataAOfR c.confOf (daRest d Dl D'))⌝ ∗
+        ⌜C <+: C' ∧ MOk (P := skelP) C' (dataAOf (daCur d Dl Dn)) (A ++ A2) ∧
+          Skel.Model.dataAbsCrash skelP (dataAOf (daCur d Dl Dn))
+            (dataAOf (daRest d Dl D'))⌝ ∗
         RestDB c img eqD (daRest d Dl D').prov L' (daRest d Dl D') := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #Hc0 #Hcr #Hh Hb #HSD Hin Hic
@@ -462,7 +462,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   ihave #Hl0 := Hlb $$ %D0 %hdb
   ihave %h0 := monoNatLbOwn_valid γf 1 f (uint.nat (metaIdx D0)) $$ Ha Hl0
   have hcmp : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C1 -∗ ⌜C <+: C1 ∨ C1 <+: C⌝ :=
-    skelKR_Clb_cmp (GF := GF) (confAt := c.confAt) c.γ.cl c.confOf C C1
+    skelK_Clb_cmp (GF := GF) c.γ.cl C C1
   ihave %hc := hcmp $$ Hc0 Hc1
   -- the new records
   by_cases h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx Dl) ∨ ∃ D'', d.snaps.lookup j = some D''
@@ -483,12 +483,12 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       exact hjs ⟨D'', hD''⟩
   -- the committed bound: the longer of the slice's and the payload's
   obtain ⟨C', hCe, hC', hIl, hIn⟩ : ∃ C', (C' = C1 ∨ C' = C) ∧ C <+: C' ∧
-      Img (skelPB c.Conf c.confAt) C' (dataOfR c.confOf Dl) ∧ Img (skelPB c.Conf c.confAt) C' (dataOfR c.confOf Dn) := by
+      Img skelP C' (dataOf Dl) ∧ Img skelP C' (dataOf Dn) := by
     rcases hc with h | h
     · exact ⟨C1, .inl rfl, h, hI.1, hI.2.1⟩
     · exact ⟨C, .inr rfl, List.prefix_refl C, Skel.Model.Img_prefix h hI.1, Skel.Model.Img_prefix h hI.2.1⟩
-  have hmok := MOk_bornKeep c.confOf d hM hpr.2 hdb hC' hIl hIn (by omega) hI.2.2 h2
-  have hac := dataAbsCrash_keep (confAt := c.confAt) c.confOf d hD'
+  have hmok := MOk_bornKeep d hM hpr.2 hdb hC' hIl hIn (by omega) hI.2.2 h2
+  have hac := dataAbsCrash_keep d hD'
   ihave #HC' : skelClb c.γ.cl C' $$ []
   · rcases hCe with rfl | rfl
     · iexact Hc1
@@ -828,7 +828,7 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (d : DA) (R : Roots) (C : List LogEntry) (A A2 : List Nat) (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
@@ -836,9 +836,9 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ (Dl Dn D' : backend.Data) (C' : List LogEntry), skelClb c.γ.cl C' ∗
-        ⌜C <+: C' ∧ MOk (P := skelPB c.Conf c.confAt) C' (dataAOfR c.confOf (daCur d Dl Dn)) (A ++ A2) ∧
-          Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf (daCur d Dl Dn))
-            (dataAOfR c.confOf (daRest d Dl D'))⌝ ∗
+        ⌜C <+: C' ∧ MOk (P := skelP) C' (dataAOf (daCur d Dl Dn)) (A ++ A2) ∧
+          Skel.Model.dataAbsCrash skelP (dataAOf (daCur d Dl Dn))
+            (dataAOf (daRest d Dl D'))⌝ ∗
         RestDB c img eqD (daRest d Dl D').prov L' (daRest d Dl D') := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
@@ -893,7 +893,7 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   ihave #Hl0 := Hlb $$ %D %hdb
   ihave %h0 := monoNatLbOwn_valid γf 1 f (uint.nat (metaIdx D)) $$ Ha Hl0
   have hcmp : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C1 -∗ ⌜C <+: C1 ∨ C1 <+: C⌝ :=
-    skelKR_Clb_cmp (GF := GF) (confAt := c.confAt) c.γ.cl c.confOf C C1
+    skelK_Clb_cmp (GF := GF) c.γ.cl C C1
   ihave %hc := hcmp $$ Hc0 Hc1
   -- the new records
   by_cases h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx Dl) ∨ ∃ D'', d.snaps.lookup j = some D''
@@ -916,12 +916,12 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
         exact hjs ⟨D'', hD''⟩
   -- the committed bound: the longer of the slice's and the payload's
   obtain ⟨C', hCe, hC', hIl, hIn⟩ : ∃ C', (C' = C1 ∨ C' = C) ∧ C <+: C' ∧
-      Img (skelPB c.Conf c.confAt) C' (dataOfR c.confOf Dl) ∧ Img (skelPB c.Conf c.confAt) C' (dataOfR c.confOf Dn) := by
+      Img skelP C' (dataOf Dl) ∧ Img skelP C' (dataOf Dn) := by
     rcases hc with h | h
     · exact ⟨C1, .inl rfl, h, hI.1, hI.2.1⟩
     · exact ⟨C, .inr rfl, List.prefix_refl C, Skel.Model.Img_prefix h hI.1, Skel.Model.Img_prefix h hI.2.1⟩
-  have hmok := MOk_bornKeep c.confOf d hM hpr.2 hdb hC' hIl hIn (by omega) hI.2.2 h2
-  have hac := dataAbsCrash_keep (confAt := c.confAt) c.confOf d hD'
+  have hmok := MOk_bornKeep d hM hpr.2 hdb hC' hIl hIn (by omega) hI.2.2 h2
+  have hac := dataAbsCrash_keep d hD'
   ihave #HC' : skelClb c.γ.cl C' $$ []
   · rcases hCe with rfl | rfl
     · iexact Hc1
@@ -1026,15 +1026,15 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (γf : GName) (g : DataGB) (d : DA) (j : Nat) (R : Roots) (C : List LogEntry) (A A2 : List Nat)
     (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
-    (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A)
+    (hM : MOk (P := skelP) C (dataAOf d) A)
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       dataHandB c img L γf g -∗ dataBodyB c eqD L γf g d (.ren j) -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      ∃ d' : DA, ⌜MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) (A ++ A2) ∧
-          Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf d) (dataAOfR c.confOf d')⌝ ∗
+      ∃ d' : DA, ⌜MOk (P := skelP) C (dataAOf d) (A ++ A2) ∧
+          Skel.Model.dataAbsCrash skelP (dataAOf d) (dataAOf d')⌝ ∗
         RestDB c img eqD d'.prov L' d' := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
@@ -1055,7 +1055,7 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Ha, %hfl⟩
   icases bornRen_h2 c img L γf d R0 A2 SD j Dn M E f hdb hfl.2 hle2 hconv hSD $$ HSD Ha Hraw with ⟨Hraw, %h2⟩
-  have hmok := MOk_bornRen c.confOf d hM hp hr hdb (List.prefix_refl C) h2
+  have hmok := MOk_bornRen d hM hp hr hdb (List.prefix_refl C) h2
   -- the image's certificate at `L'`, and its agreement with itself
   ihave #Hik' := Himg $$ Hik
   ihave %hDs := Hdet $$ %k %Ds %Ds Hik' Hik'
@@ -1200,7 +1200,7 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     obtain ⟨e1, e2, e3⟩ := hko0 rfl
     subst is Ds r'
     iexists daRestRen d j Df
-    isplitr; · ipureintro; exact ⟨hmok, dataAbsCrash_ren c.confOf d hr hsj⟩
+    isplitr; · ipureintro; exact ⟨hmok, dataAbsCrash_ren d hr hsj⟩
     iunfold RestDB
     isplitr; · ipureintro; simp [daRestRen]
     iframe Hid'
@@ -1247,7 +1247,7 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       iunfold bornRmD
       iexact Hi
     iexists { d with ren := none }
-    isplitr; · ipureintro; exact ⟨hmok, dataAbsCrash_renLost c.confOf hp⟩
+    isplitr; · ipureintro; exact ⟨hmok, dataAbsCrash_renLost hp⟩
     iunfold RestDB
     isplitr; · ipureintro; exact ⟨hp, rfl⟩
     iframe Hid'
@@ -1292,7 +1292,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝))
     (d : DA) (C : List LogEntry) (A A2 : List Nat)
-    (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A) :
+    (hM : MOk (P := skelP) C (dataAOf d) A) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ skelClb c.γ.cl C -∗ dataStoreB c img eqD L g γd γf WLb -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataTokB L g -∗
@@ -1300,8 +1300,8 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L'))) -∗
       crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
-        ⌜C <+: C' ∧ MOk (P := skelPB c.Conf c.confAt) C' (dataAOfR c.confOf dcur) (A ++ A2) ∧
-          Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf dcur) (dataAOfR c.confOf d')⌝ ∗
+        ⌜C <+: C' ∧ MOk (P := skelP) C' (dataAOf dcur) (A ++ A2) ∧
+          Skel.Model.dataAbsCrash skelP (dataAOf dcur) (dataAOf d')⌝ ∗
         (□ ∀ j, ⌜dcur.ren = some j ∨ dcur.prov = some j⌝ -∗ WLb j) ∗
         RestDB c img eqD d'.prov L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -1383,7 +1383,7 @@ theorem dataStoreB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataStoreA_crash.spec (skelKR (confAt := c.confAt) c.γ.cl c.confOf) γd SD WLb (dataStoreB c img eqD L g γd γf WLb)
+    dataStoreA_crash.spec (skelK c.γ.cl) γd SD WLb (dataStoreB c img eqD L g γd γf WLb)
       (dataTokB L g)
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
@@ -1399,7 +1399,7 @@ theorem dataStoreB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalG
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataStoreR_crash.spec (skelKR (confAt := c.confAt) c.γ.cl c.confOf) γd SD WLb (dataStoreB c img eqD L g γd γf WLb)
+    dataStoreR_crash.spec (skelK c.γ.cl) γd SD WLb (dataStoreB c img eqD L g γd γf WLb)
       (dataTokB L g)
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))

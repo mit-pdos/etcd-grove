@@ -148,7 +148,7 @@ instance bornFloor_timeless (γf : GName) (Dl Dn : backend.Data) : Timeless (bor
 /-- **The born store's payload** (I-L, I-S): D10's `dsKB` (the data images of a committed bound, the stored index not
 decreasing, their certificates at the provenance `r`) with the floor `γf` (see the module docstring). -/
 def dsKBF (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ r c.confOf Dl Dn ∗ bornFloor γf Dl Dn)
+  iprop(dsKB c.γ r Dl Dn ∗ bornFloor γf Dl Dn)
 
 /-- **The payload's data are past the first start's boot window** (I-L; `dataRunB`'s law, ledger 2026-12-12
 c8397ab880): both data's certificates strict (`dbCertS`), and (ledger 2026-12-12, kveq-c's issue 6) a pending data
@@ -203,7 +203,7 @@ instance dbCert_timeless (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : Ti
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
 instance dsKB_timeless (c : DataNU) (r : Option Nat) (Dl Dn : backend.Data) :
-    Timeless (dsKB (GF := GF) (Conf := c.Conf) (confAt := c.confAt) c.γ r c.confOf Dl Dn) := by
+    Timeless (dsKB (GF := GF) c.γ r Dl Dn) := by
   unfold dsKB; infer_instance
 
 instance dsKBF_timeless (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : backend.Data) :
@@ -522,7 +522,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           Robust.dataRenName js i0 is xr er ∗ bornRenSrc c L j js is xr er ∗
           bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
           dsKBF c γf d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
-          dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ (some j) c.confOf Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
+          dsKB c.γ (some j) Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
           imgPinB g k Ds ∗ £ 1 ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (bornRmD d) M E ∗
           dataRootCB c L R))
@@ -724,7 +724,7 @@ def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       Robust.dataRenName js i0 is xr er ∗ bornRenSrc c L j js is xr er ∗
       bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       dsKBF c γf d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
-      dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ (some j) c.confOf Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
+      dsKB c.γ (some j) Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
       (∃ k : w64, ⌜uint.nat k = j⌝ ∗ □ img L k Ds) ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d) M E ∗
       dataRootU c L R) ∗

@@ -9,19 +9,16 @@
   `bootstrap.go:63-69`), the name `db` at a settled bolt file holding `d.db` (`bbolt.fileHoldsMDurCI`: what a crash leaves of a
   backend, closed or open, `tx.go:615-624`, `backend.dbCrash`; what the crash-mode `Open` takes), the snapshot directory raw (`snapCrash.snapDirRawM`) whose **durably
   named** files include the received images `d.snaps`, each up to `eqD` (I-S; the store's `eqD` is K1's
-  `dataOfR` equality, ledger 2026-12-11 "D10 Q2"; a file linked but not yet synced, `snap/db.go:60-80`,
+  `dataOf` equality, ledger 2026-12-11 "D10 Q2" and 2026-12-12 "R1 (B1/B8 amendment)"; a file linked but not yet synced, `snap/db.go:60-80`,
   may be left beside them, an image too: `fileOldG`'s certificate `img`; an index saved whose file is gone at most the
   stored index, `bornRmD`), and the request-id prefix's invariant
   (`idPfxInv`, decision R1).
 * **`eqD` must be determined by the image certificate** (I-S, I-B; coordinator 2026-12-12, for the born store's
   crash law, `dataStoreB_crashCore`'s `hDet` in `m1/DataBornCrash.lean`): two data certified by `img L k` at one index
-  `k` are `eqD`. For `eqD` the `dataOfR` equality (`MapsR.lean`), field by field: `metaIdx` agrees (the certificate's
-  `consistent_index` is `k`); `bkPreImageU` is false of both (the meta bucket holds the index); `kvOfData` agrees,
-  since two `srvRLogLb` of the same length are one list (`srvRLogLb_prefix`, `mono_list_lb_valid`) and the image's
-  other names are pinned by `srvImage(On)`, then `kvImgIn_det`; and `confOf`. **Caveat (Conf):** `confOf` agrees only
-  because `Conf` is `Unit` (`memberDataNU`). Once `Conf` is real, `confOf D` must be read off the image's rest
-  buckets, the membership the certificate pins, or `hDet` is false (two images of one index with different
-  `confOf`).
+  `k` are `eqD`. For `eqD` the `dataOf` equality (R1: K1's structural view, `skelP`): `metaIdx` agrees (the
+  certificate's `consistent_index` is `k`) and `bkPreImageU` is false of both (the `auth` bucket holds the revision
+  key): `srvImageM_dataOf_det` (`skel/DataStoreKB.lean`), at every `k`, with no claim on the bytes. What a restart
+  reads of the file beyond them (members, removed ids, version, key-value) is the certificate's, applied at recovery.
 * `RestDR c img L d := RestDU c img L d ∨ RestDB c img L d`: theorem A's `RestD`. The first arm is milestone 1's
   (`DataURest.lean`, a member not born: no received image, every backend a boot stage), unchanged.
 * `RestDR_of_U`: milestone 1's `RestD` is the extended one's first arm. **At boot-only the extended `RestD` reduces to
