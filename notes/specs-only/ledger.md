@@ -41505,5 +41505,6 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - `SkelK.armU` (G4): its use in `diskFresh_of_armU`/`nodeInv_fresh_armU` is unchanged from amendment 3. Its neutrality
     claim holds only for those two uses, not for the fresh path's laws above.
   - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
-- **Decision:** proposed. The coordinator posted the finding to E (#92). The FreshSpecs statements are edited only after
-  E's OK.
+- **Decision:** APPROVED by E (#92, reply to 7648965385, relayed by the coordinator 2026-12-12): `dataCrashP`/`dataCrashPU`
+  and M1's concrete crash posts gain `prov = .none`. Coded alone, before the `NodeInv` slice (G4's `armU` conjunct comes with
+  the slice).
