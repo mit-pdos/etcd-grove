@@ -217,7 +217,8 @@ theorem runner.open.wp_proof
         -- (D11 (b) layer 2) the trivial request: the storage's plain disjunct
         isplitr
         · first | itrivial | (ileft; itrivial)
-        first | (ipureintro; simp) | (isplitr <;> first | itrivial | (ipureintro; simp))
+        first | (ipureintro; simp) |
+          (isplitr <;> first | itrivial | (ipureintro; simp) | (ileft; iintro !> -; itrivial))
     ihave Hplh : backend.plHook γB func.nil $$ [Hpl1 Hhkp]
     · cases u <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · iexact Hpl1

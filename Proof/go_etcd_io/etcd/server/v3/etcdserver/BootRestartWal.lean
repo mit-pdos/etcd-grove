@@ -111,7 +111,7 @@ theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d :
   · iexact Hck
   iunfold backend.newPostK
   iunfold backend.newPostKM
-  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl HOk
+  iframe HBS HSC HV HH HRB HRd HDl HFk HSr HCl HOk
   iunfold bootLeft
   iframe Hwb HO
 
