@@ -95,11 +95,13 @@ representation `RestD d'`. Sources: `R/DataCrash.lean`'s `dataBody_crash` with t
 (2026-12-11, ruling (A), the data side's R1; kveq's ledger entry "dataStoreR_crash.spec takes the crash's data share"):
 the crash's input `CD`, generic here (the facade's: what the WAL area's crash hands back, `CrD`, with the issuer's crash
 rest, `CrI`). An open backend's surviving data, a rename in flight and a linked but unsynced snapshot are decided by
-the file system's crash, so `d'` is read off it, and `RestD d'` is the next generation's directly. -/
+the file system's crash, so `d'` is read off it, and `RestD d'` is the next generation's directly. (2026-12-12, ledger "`dataStoreR_crash.spec`
+takes the committed bound `K.Clb C` of its slice", approved: the slice's bound `C` is an input, the member invariant's
+`Clb C`; the store's payload knows only its own bound, which the post's `C'` must extend.) -/
 abbrev dataStoreR_crash.spec (γd : GName) (SD : Nat → IProp GF) (DS tokD CD : IProp GF) (RestD : DA → IProp GF) :
     Prop :=
   ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
-    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+    ⊢ K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
         ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
@@ -159,7 +161,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Hmk with %hmk
   imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP, HCD⟩
   obtain ⟨hne, hwok, hwc⟩ := hw
-  imod hD d C0 A.domList A2 hmk $$ Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
+  imod hD d C0 A.domList A2 hmk $$ Hc0 Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
   · iframe HCD HCI
   obtain ⟨hC01, hm1, hdc⟩ := hd
   ihave %hcmp12 := hcmp C1 C2 $$ Hc1 Hc2

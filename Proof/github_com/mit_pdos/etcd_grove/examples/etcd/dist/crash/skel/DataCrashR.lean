@@ -99,11 +99,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 `dataStoreR_crash.spec` as raftcrash's edit has it (`raftcrash-real` @ c2339d7c8c, `skel/MemberCrash.lean:100`), kept
 local until kveq-data merges that branch: the crash's data share `CD` generic (at the real parts
 `(∃ Rd, WalU.dataIn (atCtx L) (atCtx L') Q Rd dd V') ∗ idIssueCrashStart L L'`), the WAL's certificates `SD` of the
-records `A2`, and the **new** generation's at-rest representation `RestD d'`. -/
+records `A2`, and the **new** generation's at-rest representation `RestD d'`; (2026-12-12, approved ledger entry
+"`dataStoreR_crash.spec` takes the committed bound `K.Clb C` of its slice") the slice's bound `K.Clb C`. -/
 abbrev dataStoreA_crash.spec (K : SkelK GF) (γd : GName) (SD : Nat → IProp GF) (DS tokD CD : IProp GF)
     (RestD : DA → IProp GF) : Prop :=
   ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
-    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+    ⊢ K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
         ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
