@@ -41990,6 +41990,30 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
        certificates (the realization's `sd = srvSnapSd γd γf`, with `γd γf` the ones `sdAtR` records).
   - **Theorem A:** unchanged. `WalKeepR` is realization-side (to confirm with `ClosureChk` at the build, as for
     `b00ee0c4cf9`).
+  - **Decision:** accepted (coordinator, 2026-12-12), on conditions (1) and (2), met below.
+  - **Invariants and soundness (coordinator's conditions on accepting amendment 2, 2026-12-12):**
+    - **The pin tie supports I-W.** The open WAL `h` the code holds (`openWALFromSnapshot`'s `walReopened`) is the one
+      whose history `walHistH h Hs true` the store's open arm holds, and after `RestartNode` the one whose `walLentAt`
+      the lent arm keeps. It is a plain ghost agreement (`ghostVar (auxOf γw).2.1`, store ½ and code ½, `HandV`), with
+      no lent or overlay mode (crash-dev v2). Both halves are needed to set it (the open step); `ghostVar_agree` reads it.
+    - **`sdAtR` supports I-S.** The store's records are certified at the data store's names `γd γf` that `dataOpen`
+      allocated (`R.SD L γd γf`). `RestartWI.sdAt`'s persistent fact pins them, so `ValidSnapshotEntries`'s step can
+      return `SD L γd γf` from the store's `storeCertR` (`sdAtR_agree`).
+    - **Fixing WH's bit is sound: no consumer reads its value in the restart realization** (grep of `R.WH`/`walHandedU`
+      over Proof/ and Spec/, 2026-12-12):
+      - produced only by `ImgR.Specs.walOpen`'s post (`skel/FacadeImage.lean:476`);
+      - deposited into `memberInvU` by `memberR_alloc_restartA` (:716), and carried by `member_crash`
+        (:556/566/611), whose post drops it (`skel/MemberCrash.lean:151`). All three are generic in an `IProp`
+        parameter `WH`, so none can inspect the bit;
+      - every value-reading user is on m1's fresh store (`storeInv`, γw from `walU_alloc`) and none is reached with a
+        restart γw: `memberU_createUpd`, `BootFreshWalk(G)`, `BootFreshStorage`, `FacadeFresh.whEq`,
+        `m1/FacadeInst:242/288`, `m1/WalDataCrash`.
+      If a restart consumer ever needs the bit's value, it must move to the pin slot with a new ledger entry.
+    - **The pin also carries the WAL's incarnation** (found starting step 2): `wal.Exist/Unsaved/ValidSnapshotEntries`'s
+      specs take the incarnation `ic` up front (`walDirIsI dir ic o`). So the pin is `Nat × HandV`: `(i, none)` closed
+      (`walRestRep`'s saved arm at incarnation `i`) and `(h.γ.inc, some (h.γ.inc, h.γh, h.md))` open or lent. It is
+      still one ghost agreement, store ½ and code ½. `storeCoreR` is timeless when `sd` is (`srvSnapSd` is own-based),
+      so the steps open the store without a later.
 ## 2026-12-11 — the restart contract at a backend below the boot log, at a boot-pending raft view, without the stopped image (restartwalk G3; branch `restartwalk/2026-12-11`)
 
 - **Spec:** `bootContractRC`, `NodeStartSpecRK` (`dist/crash/restart/NewServerRestartCoreDefs.lean`), `NewServer.specRCore`'s
