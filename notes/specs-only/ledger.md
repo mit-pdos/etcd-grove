@@ -38725,6 +38725,17 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   the restart allocation moves it along `restartNames`. No text approved or trusted changes beyond `isServerReqM`'s.
   Left: `srvClusterBootOn_alloc` allocates no pin (default `kvp := 0`), so the auth-on producers (`memberBootOn_of*`,
   `auth/MainAlloc`) cannot give the tie yet (handoff "Session 11").
+- **Sessions 12-13 (2026-12-12): the tie done, green.** `srvClusterBootOn_alloc` allocates the pin as `_allocG` does
+  and returns `srvKvPin γ γk` after `kvInv`; the auth-on producers (`memberBootOn_of*`, `alloc3OnHttp`,
+  `memberBootsOn_ofM`, `allocNOnM`, `memberBootOn_of_slice`, `auth/MainAlloc`) and the boot-only skeleton
+  (`NewServerFreshLaw4`, from `clusterFacts`' pin) give the tie; the restart tie is stated at `ρ.rd.raft.raft`.
+  `etcdserver/Results.lean`'s restatement drops the pin: the exported statement is unchanged. **Full VM build green**
+  at `d0b026a665`. TCB rows against session 10's: the same 20 (19 CHANGED axioms and `leasetiming.Node`'s sorry, no
+  NEW row, no GONE), identical without fingerprints; the fingerprints move on 7 axioms, exactly the 7 that reach
+  `srvKvTie` (all through `isServerReqM`: `leaseTimeToLive`, `monitorClusterVersions` (via `srvMonitorPermitM`),
+  `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (via `memberUpL`), `etcd_noRefusal`);
+  the other 12 do not reach it. The lease-timing collection fails on `leaseTimeToLive` only, as before. No approved
+  text changed.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
