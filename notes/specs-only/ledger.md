@@ -40824,3 +40824,27 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **No interference with (A)** (raftcrash): `WDOk` reads the durable commit, which blank Saves do not change; overlap only
   in `born`/`renBoot`'s text and `NodeInv`'s field order (coordinated with raftcrash's (A) branch).
 - **Decision:** proposed; the coordinator takes it to E before any code.
+
+## 2026-12-11 — AMENDMENT 2 to the prov entry (7eba5dbb8d): the rename starts' premises (branch `kveq-data/2026-12-11`; coordinator, #92) — PROPOSED, for E
+
+- **Spec:** K1 `skel/Model/Node.lean`'s `Step.installStart` (D14) and `Step.bootRecoverSnap` (D13).
+- **Defect:** the slice `WDOk n.w n.d` needs, once `ren = some j` (and then `prov = some j`), `walDurCommitGe n.w j`
+  and a synced record; neither step's premises give it (saves keep `m`, only `walSync` moves it; `startFresh` allows
+  `m = 0`; `bootRecoverSnap` has no `1 ≤ m` and nothing ties `σ.snapIdx` to the durable commit).
+- **New:** `installStart` gains `(hwd : walDurCommitGe n.w j) (hsy : walSyncedPos n.w)`; `bootRecoverSnap` gains
+  `(hm : 1 ≤ m) (hc : walDurCommitGe n.w σ.snapIdx)`.
+- **Go (fork pin `8b012706e4ed`):** D14: `server/etcdserver/raft.go:284-296`: for a Ready with a snapshot, after
+  `SaveSnap` (:269) and `Save(rd.HardState, rd.Entries)` (:276), `r.storage.Sync()` (:291, "Force WAL to fsync its hard
+  state before Release()…", etcd#10219) runs before `notifyc <- struct{}{}` (:296); `server.go:1022` waits on
+  `<-apply.notifyc` before the install's rename. `Save` alone would not do (its `MustSync` is false for a hard state
+  whose only change is `Commit`); the explicit `Sync` makes every record written so far durable, including the
+  Ready's hard state, whose `Commit` is the snapshot's index (raft's `restore` sets `committed := s.Metadata.Index`).
+  D13: the restart reads the WAL with `wal.Open`/`ReadAll` (durable records only: `1 ≤ m` once a record is read) and
+  renames the newest of `wal.ValidSnapshotEntries` (`bootstrap.go:527`), which keeps only `Index <= state.Commit` of
+  the last durable hard state (`wal.go:1122-1130`; `:1098-1104` for a snapshot-drop record's commit).
+- **Polarity:** in K1 alone, fewer `Step`s: K1's claims over all executions claim less. In theorem A, `Step` sits inside
+  `ImgR.Hyps` (the realization shows its actions are `Step`s), so the obligation is harder: A's premise is stronger,
+  A claims less; the new premises are discharged by the realization, not assumed: D14's `hwd`/`hsy` at the install's
+  rename from the apply thread's `notifyc` fact (the raft node's `Sync` before `notifyc`, raftcrash/D11's raftNode
+  spec); D13's `hm`/`hc` from `walR.ValidSnapshotEntries`' post (raftcrash to confirm `hc`'s source in their walR spec).
+- **Decision:** proposed; the coordinator takes it to E with 7eba5dbb8d.
