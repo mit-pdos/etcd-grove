@@ -227,13 +227,21 @@ def vnLockInv (ok : VnodeV → Prop) (lv : Loc) (γ : GName) : IProp GF :=
     ([∗list] p ∈ succs, optVnodePtr ok p) ∗ ([∗list] p ∈ fings, optVnodePtr ok p) ∗
     optVnodePtr ok pred)
 
-/-- **A local vnode of the ring `r`**, its own part (persistent): its embedded `Vnode` is an `ok`
-vnode (`&lv.Vnode`, what it registers and hands out), its `ring` field is `r` for good, and its
-lock `mu` has the invariant `vnLockInv` with the ghost flag `γ`. -/
-def vnLocal (ok : VnodeV → Prop) (r lv : Loc) : IProp GF :=
-  iprop(∃ γ : GName, vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗
+/-- **A local vnode of the ring `r`**, its own part, with its ghost flag `γ` (persistent): its
+embedded `Vnode` is an `ok` vnode (`&lv.Vnode`, what it registers and hands out), its `ring` field
+is `r` for good, and its lock `mu` has the invariant `vnLockInv` with the ghost flag `γ`. -/
+def vnLocalG (ok : VnodeV → Prop) (r lv : Loc) (γ : GName) : IProp GF :=
+  iprop(vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗
     lv.[localVnode, go!"ring"] ↦□ r ∗
     sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ))
+
+instance vnLocalG_persistent (ok : VnodeV → Prop) (r lv : Loc) (γ : GName) :
+    Persistent (vnLocalG (GF := GF) ok r lv γ) := by
+  unfold vnLocalG; infer_instance
+
+/-- **A local vnode of the ring `r`**, its own part (persistent): `vnLocalG` with some flag. -/
+def vnLocal (ok : VnodeV → Prop) (r lv : Loc) : IProp GF :=
+  iprop(∃ γ : GName, vnLocalG ok r lv γ)
 
 instance vnLocal_persistent (ok : VnodeV → Prop) (r lv : Loc) :
     Persistent (vnLocal (GF := GF) ok r lv) := by

@@ -12,6 +12,23 @@ public import Chord.Proof.github_com.armon.go_chord.Create
 public import Chord.Proof.github_com.armon.go_chord.Join
 public import Chord.Proof.github_com.armon.go_chord.Ring__Lookup
 public import Chord.Proof.github_com.armon.go_chord.Ring__Leave
+public import Chord.Proof.github_com.armon.go_chord.Ring__init
+public import Chord.Proof.github_com.armon.go_chord.Ring__setLocalSuccessors
+public import Chord.Proof.github_com.armon.go_chord.Ring__schedule
+public import Chord.Proof.github_com.armon.go_chord.Ring__nearestVnode
+public import Chord.Proof.github_com.armon.go_chord.Ring__stopVnodes
+public import Chord.Proof.github_com.armon.go_chord.Ring__stopDelegate
+public import Chord.Proof.github_com.armon.go_chord.localVnode__FindSuccessors
+public import Chord.Proof.github_com.armon.go_chord.localVnode__stabilize
+public import Chord.Proof.github_com.armon.go_chord.localVnode__leave
+public import Chord.Proof.github_com.armon.go_chord.mergeErrors
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__ListVnodes
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__FindSuccessors
+public import Chord.Proof.github_com.armon.go_chord.nearestVnodeToKey
+public import Chord.Proof.crypto.sha1.New
+public import Chord.Proof.crypto.sha1.digest__Size
+public import Chord.Proof.crypto.sha1.digest__Sum
+public import Perennial.Proof.crypto.sha1.Link
 
 @[expose] public section
 
@@ -34,10 +51,35 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : Net.NetProtoGS]
 
+-- the library gaps (`notes/chord-gochord-notes.md`, §3)
+theorem wp_sha1_New : crypto.sha1.New.spec (GF := GF) (hG := hG) :=
+  crypto.sha1.New.wp_proof crypto.sha1.digest.wp_Reset
+theorem wp_sha1_digest_Size : crypto.sha1.digest.Size.spec (GF := GF) (hG := hG) :=
+  crypto.sha1.digest.Size.wp_proof
+theorem wp_sha1_digest_Sum : crypto.sha1.digest.Sum.spec (GF := GF) (hG := hG) :=
+  crypto.sha1.digest.Sum.wp_proof crypto.sha1.digest.wp_checkSum
+
+-- go-chord's internal functions
+theorem wp_Ring_init : Ring.init.spec (GF := GF) (hG := hG) := Ring.init.wp_proof
+theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) := Ring.setLocalSuccessors.wp_proof
+theorem wp_Ring_schedule : Ring.schedule.spec (GF := GF) (hG := hG) := Ring.schedule.wp_proof
+theorem wp_Ring_nearestVnode : Ring.nearestVnode.spec (GF := GF) (hG := hG) := Ring.nearestVnode.wp_proof
+theorem wp_Ring_stopVnodes : Ring.stopVnodes.spec (GF := GF) (hG := hG) := Ring.stopVnodes.wp_proof
+theorem wp_Ring_stopDelegate : Ring.stopDelegate.spec (GF := GF) (hG := hG) := Ring.stopDelegate.wp_proof
+theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) := localVnode.FindSuccessors.wp_proof
+theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := localVnode.stabilize.wp_proof
+theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) := localVnode.leave.wp_proof
+theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof
+theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) := TCPTransport.ListVnodes.wp_proof
+theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) := TCPTransport.FindSuccessors.wp_proof
+theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := nearestVnodeToKey.wp_proof
+
 theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultConfig.wp_proof
 theorem wp_InitTCPTransport : InitTCPTransport.spec (GF := GF) (hG := hG) :=
   InitTCPTransport.wp_proof
-theorem wp_Create : Create.spec (GF := GF) (hG := hG) := Create.wp_proof
+theorem wp_Create : Create.spec (GF := GF) (hG := hG) :=
+  Create.wp_proof wp_sha1_New wp_sha1_digest_Size wp_Ring_init wp_Ring_setLocalSuccessors
+    wp_Ring_schedule
 theorem wp_Join : Join.spec (GF := GF) (hG := hG) := Join.wp_proof
 theorem wp_Ring_Lookup : Ring.Lookup.spec (GF := GF) (hG := hG) := Ring.Lookup.wp_proof
 theorem wp_Ring_Leave : Ring.Leave.spec (GF := GF) (hG := hG) := Ring.Leave.wp_proof
