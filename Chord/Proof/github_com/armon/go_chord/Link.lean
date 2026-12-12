@@ -25,6 +25,15 @@ public import Chord.Proof.github_com.armon.go_chord.localVnode__leave
 public import Chord.Proof.github_com.armon.go_chord.mergeErrors
 public import Chord.Proof.github_com.armon.go_chord.min
 public import Chord.Proof.github_com.armon.go_chord.localVnode__schedule
+public import Chord.Proof.github_com.armon.go_chord.Ring__shutdownCh
+public import Chord.Proof.github_com.armon.go_chord.randStabilize
+public import Chord.Proof.github_com.armon.go_chord.localVnode__checkNewSuccessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__notifySuccessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__fixFingerTable
+public import Chord.Proof.github_com.armon.go_chord.localVnode__checkPredecessor
+public import Chord.Proof.time.AfterFuncTok
+public import Chord.Proof.log.PrintfOk
+public import Perennial.Proof.log.Link
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__ListVnodes
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__FindSuccessors
 public import Chord.Proof.github_com.armon.go_chord.nearestVnodeToKey
@@ -162,8 +171,28 @@ theorem wp_Ring_init : Ring.init.spec (GF := GF) (hG := hG) := Ring.init.wp_proo
 theorem wp_min : min.spec (GF := GF) (hG := hG) := min.wp_proof
 theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) :=
   Ring.setLocalSuccessors.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_min
+theorem wp_time_AfterFuncTok : time.AfterFunc.specTok (GF := GF) (hG := hG) :=
+  time.AfterFunc.wp_proofTok time.wp_when time.wp_newTimer
+theorem wp_log_PrintfOk : log.PrintfOk.spec (GF := GF) (hG := hG) := log.PrintfOk.wp_proof
+theorem wp_randStabilize : randStabilize.spec (GF := GF) (hG := hG) := randStabilize.wp_proof
+theorem wp_Ring_shutdownCh : Ring.shutdownCh.spec (GF := GF) (hG := hG) :=
+  Ring.shutdownCh.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+theorem wp_localVnode_checkNewSuccessor : localVnode.checkNewSuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.checkNewSuccessor.wp_proof
+theorem wp_localVnode_notifySuccessor : localVnode.notifySuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.notifySuccessor.wp_proof
+theorem wp_localVnode_fixFingerTable : localVnode.fixFingerTable.spec (GF := GF) (hG := hG) :=
+  localVnode.fixFingerTable.wp_proof
+theorem wp_localVnode_checkPredecessor : localVnode.checkPredecessor.spec (GF := GF) (hG := hG) :=
+  localVnode.checkPredecessor.wp_proof
+/-- `stabilize` from `schedule`, a later away (the half of the Löb induction `schedule`'s proof uses). -/
+theorem wp_localVnode_stabilizeL : localVnode.stabilize.specL (GF := GF) (hG := hG) :=
+  localVnode.stabilize.wp_proofL sync.Mutex.wp_Lock sync.Mutex.wp_Unlock time.wp_Now wp_log_PrintfOk
+    wp_Ring_shutdownCh wp_localVnode_checkNewSuccessor wp_localVnode_notifySuccessor
+    wp_localVnode_fixFingerTable wp_localVnode_checkPredecessor
 theorem wp_localVnode_schedule : localVnode.schedule.spec (GF := GF) (hG := hG) :=
-  localVnode.schedule.wp_proof
+  localVnode.schedule.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_randStabilize
+    wp_time_AfterFuncTok wp_localVnode_stabilizeL
 theorem wp_Ring_schedule : Ring.schedule.spec (GF := GF) (hG := hG) :=
   Ring.schedule.wp_proof wp_localVnode_schedule
 theorem wp_Ring_nearestVnode : Ring.nearestVnode.spec (GF := GF) (hG := hG) := Ring.nearestVnode.wp_proof
@@ -172,7 +201,15 @@ theorem wp_Ring_stopVnodes : Ring.stopVnodes.spec (GF := GF) (hG := hG) := Ring.
   sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 theorem wp_Ring_stopDelegate : Ring.stopDelegate.spec (GF := GF) (hG := hG) := Ring.stopDelegate.wp_proof
 theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) := localVnode.FindSuccessors.wp_proof
-theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := localVnode.stabilize.wp_proof
+/-- `stabilize`'s spec, from `wp_localVnode_stabilizeL` and `schedule`'s (Löb induction, closed). -/
+theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := by
+  intro ok lv
+  iintro %Φ Hpre HΦ
+  ihave #H := wp_localVnode_stabilizeL ok lv $$ []
+  · inext
+    iapply (localVnode.scheduleI_holds sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_randStabilize
+      wp_time_AfterFuncTok wp_localVnode_stabilizeL ok)
+  iapply H $$ Hpre HΦ
 theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) := localVnode.leave.wp_proof
 theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof fmt.wp_Errorf
 theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) :=

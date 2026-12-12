@@ -14,6 +14,7 @@ module
 
 public import Chord.Proof.github_com.armon.go_chord.Api
 public import Perennial.Proof.fmt.Args
+public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
 @[expose] public section
 
@@ -47,6 +48,25 @@ theorem errOk_nil : ⊢ errOk (GF := GF) interface.nil := by
 (`fmt.Errorf("... %s", err)`). -/
 theorem errOk_argsOk_s (F : GoString) (hF : fmt.fmtDirectives F = some [⟨W8 115, false⟩])
     (e : GoInterface) : errOk (GF := GF) e ⊢ fmt.argsOk fmt.errorfVerbs F [e] := by
+  iintro #He
+  iapply fmt.argsOk_intro hF
+  unfold fmt.argsOkAt fmt.argsOkAt
+  isplitl
+  · cases e with
+    | nil => unfold fmt.argOkAt; itrivial
+    | ok ii =>
+      unfold fmt.argOkAt
+      iright; iright; ileft
+      isplitr
+      · ipureintro
+        refine ⟨by decide, rfl, ?_⟩
+        intro h; exact absurd h (by decide)
+      · iunfold errOk at He; iexact He
+  · itrivial
+
+/-- `errOk_argsOk_s` at `fmt`'s method verbs (`log.Printf("... %s", err)`). -/
+theorem errOk_argsOk_s_method (F : GoString) (hF : fmt.fmtDirectives F = some [⟨W8 115, false⟩])
+    (e : GoInterface) : errOk (GF := GF) e ⊢ fmt.argsOk fmt.methodVerbs F [e] := by
   iintro #He
   iapply fmt.argsOk_intro hF
   unfold fmt.argsOkAt fmt.argsOkAt
@@ -319,6 +339,24 @@ instance tcpLockP_fractional (ok : VnodeV → Prop) (lm im : Loc) :
       · iapply ((ownMap_fractional im iv1).fractional p q).2; iframe
 
 end laws
+
+section bag
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [π : NetProtoGS]
+
+/-- `shutChOk` is a bag of no content. -/
+theorem shutChOk_bag (sd : Loc) :
+    shutChOk (GF := GF) sd ⊣⊢ ∃ γ, isChanBag γ sd (fun _ : Bool => iprop(True : IProp GF)) := by
+  rw [isChanBag_unseal]
+  unfold shutChOk isChanBagDef chanBagInv
+  apply BIBase.BiEntails.of_eq
+  congr 1; funext γ; congr 2; congr 1; funext s
+  congr 1
+  rcases s with (_ | ⟨_, _⟩) | _ | _ | _ | _ | _ | _ <;> rfl
+
+end bag
 
 /-! ### The dialer's pairing of a reply with its request -/
 

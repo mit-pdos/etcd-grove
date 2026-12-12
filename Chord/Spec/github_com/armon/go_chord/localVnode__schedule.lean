@@ -36,6 +36,21 @@ abbrev localVnode.schedule.spec : Prop :=
       go!"schedule")) (Val #()))
   {{ RET #(); True }}
 
+/-- `localVnode.schedule.spec`, for one `ok`, as a (persistent) proposition: the hypothesis of
+`localVnode.stabilize.specL`, which `schedule`'s proof gets by Löb induction (`stabilize`
+reschedules itself through `defer vn.schedule()`, and `schedule` arms a timer that runs
+`stabilize`). -/
+def localVnode.scheduleI (ok : VnodeV → Prop) : IProp GF :=
+  iprop(∀ lv : Loc,
+    {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv }}
+      (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
+        go!"schedule")) (Val #()))
+    {{ RET #(); True }})
+
+instance localVnode.scheduleI_persistent (ok : VnodeV → Prop) :
+    Persistent (localVnode.scheduleI (GF := GF) (hG := hG) ok) := by
+  unfold localVnode.scheduleI; infer_instance
+
 end spec
 
 end github_com.armon.go_chord

@@ -9,7 +9,7 @@ module
 public import Chord.Spec.github_com.armon.go_chord.Ring__stopVnodes
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
-public import Perennial.Golang.Theory.Chan.Idioms.Bag
+public import Chord.Proof.github_com.armon.go_chord.Defs
 
 @[expose] public section
 
@@ -29,16 +29,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
-
-/-- `shutChOk` is a bag of no content. -/
-theorem shutChOk_bag (sd : Loc) :
-    shutChOk (GF := GF) sd ⊣⊢ ∃ γ, isChanBag γ sd (fun _ : Bool => iprop(True : IProp GF)) := by
-  rw [isChanBag_unseal]
-  unfold shutChOk isChanBagDef chanBagInv
-  apply BIBase.BiEntails.of_eq
-  congr 1; funext γ; congr 2; congr 1; funext s
-  congr 1
-  rcases s with (_ | ⟨_, _⟩) | _ | _ | _ | _ | _ | _ <;> rfl
 
 theorem Ring.stopVnodes.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))

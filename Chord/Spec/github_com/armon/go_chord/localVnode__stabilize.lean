@@ -6,7 +6,7 @@ locks (H1).
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.Api
+public import Chord.Spec.github_com.armon.go_chord.localVnode__schedule
 
 @[expose] public section
 
@@ -36,6 +36,16 @@ abbrev localVnode.stabilize.spec : Prop :=
     (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"stabilize")) (Val #()))
   {{ RET #(); threadTok }}
+
+/-- **`localVnode.stabilize.spec` from `schedule`'s, a later away** (what `schedule`'s Löb induction
+uses, `notes/chord-gochord-notes.md`): `stabilize` calls `schedule` (deferred) only after a step. -/
+abbrev localVnode.stabilize.specL : Prop :=
+  ∀ (ok : VnodeV → Prop) (lv : Loc),
+  ⊢ ▷ localVnode.scheduleI (GF := GF) (hG := hG) ok -∗
+    iprop({{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ threadTok }}
+      (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
+        go!"stabilize")) (Val #()))
+    {{ RET #(); threadTok }})
 
 end spec
 
