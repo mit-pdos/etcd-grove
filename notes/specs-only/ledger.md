@@ -40714,3 +40714,26 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   certified at `none` (`WDOk_payload`), which holds at any `r` (`dbCert_none`). With `WDOk w d (some j)`,
   `walDurCommitGe w j` is what C12's `catchUpWithBackend` needs to return at `bootstrap.go:785` under the third arm.
 - **Decision:** the wiring's text, reported to the coordinator with the sha.
+
+## 2026-12-11 — `RestDB`/`RestDR`/`dataRunB` take the provenance `r : Option Nat` (the I-S tie of `dbCert`'s raft-term row to K1's `WDOk`) (branch `kveq-data/2026-12-11`; coordinator, #92, R1 route)
+
+- **Spec:** m1 `DataURestD`'s `RestDB`, `RestDR` (theorem A's `RestD` for a born member, not yet in the facade, which
+  takes `RestDU`), `DataURunBCrash`'s `dataRunB`, and the lemmas over them (`restDB_crash`, `restDB_crashR`,
+  `restTransferD_split`, `runB_crash`); `DataNU`'s field `cl : Cluster` becomes `γ : SrvRaft` (entry "D10/D11 image
+  row widened: `dbCert`", approved), `cl` kept as `DataNU.cl c := c.γ.cl`.
+- **Old:** `RestDB c img eqD L d` holds the `db` file as `bbolt.fileHoldsMDurCI i D`, no certificate; `dataRunB c img L d
+  KB Rm U`.
+- **Defect:** the restart contract reads the stored data's rows (`dbCert`, entries above) and C12's
+  `catchUpWithBackend` (`bootstrap.go:782-842` at `8b012706e4ed`) needs, under `dsRt`'s third arm, that the WAL's durable
+  commit is at least the stored index: K1's `WDOk w d r` gives it (`r = some j → walDurCommitGe w j ∧ D.ci = j`) only
+  for the `r` K1's crash statement picks (`∃ r'`). The Iris row must name the same `r`.
+- **New:** `RestDB c img eqD (r : Option Nat) L d`'s `db` row gains `∗ dbCert c.γ r D`; `RestDR c img eqD r L d :=
+  RestDU c img L d ∨ RestDB c img eqD r L d`; `dataRunB c img r L d KB Rm U` (its payload `KB` is the store's
+  `dsKB c.γ r c.confOf`, so the file the crash leaves has its `dbCert` at `r`). The crash lemmas keep `r` (the running
+  store: a commit point's data is certified at `none`, which holds at any `r`, `dbCert_none`; K1's `WDOk_payload`
+  moves `r` to `none` only in the model, whose `∃ r'` the Iris side instantiates with the session's `r`, I-S).
+- **Why not `∃ r` inside `RestDB`:** C12 must apply `WDOk`'s `r = some j → walDurCommitGe w j` to the `r` of the
+  certificate it reads; an existential inside the row loses the equation between the two, and arm 3 would say nothing.
+- **Trust base:** no axiom states `RestDB`/`RestDR`/`dataRunB` (checked by `tcb --check`, expected no rows);
+  theorem A's facade takes `RestDU` (unchanged).
+- **Decision:** coordinator 2026-12-11 ("r as a parameter is the right design … goes the R1 route").
