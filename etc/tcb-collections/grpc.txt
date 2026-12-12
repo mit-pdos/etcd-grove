@@ -128,7 +128,7 @@ axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom transport.NewTimeoutTransport.wp_proof 3086871238691025806
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.codec_proto 13193384207791623123
-axiom v3rpc.logUnaryRequestStats.wp_proof 6153546252268882052
+axiom v3rpc.logUnaryRequestStats.wp_proof 14040409040801309066
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom withVersion.wp_proof 2222335334449578799
