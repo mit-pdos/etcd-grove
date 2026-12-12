@@ -44195,3 +44195,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** none of these names reaches theorem A's closure (to be checked, ClosureL8). No axiom, no trusted text,
   no new ghost name (the view's value type grows).
 - **Decision:** record (premise-side rule: no approval needed).
+- **Addendum (same day, lead 8):** the window guard also holds where there is no snapshot directory
+  (`RestDBwP`/`restCB`'s `os = none` row gains `∀ js, W js none`; `bornWin (some _) n js none` is false), so an open
+  window (the view at `some`) names a snapshot directory: the unlink's AU, which cannot see code's call permission
+  (framed in the callee's spec), finds the claim there.
