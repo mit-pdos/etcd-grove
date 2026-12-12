@@ -40915,3 +40915,4 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Decision:** G1-G4 OK in principle (coordinator 2026-12-12); G5 routed to raftcrash, proposal kept with the `0 < j`
   guard and the Sync-issued lower bound (raftcrash 2026-12-12). Final text for E. The parts of 7eba5dbb8d that do not
   touch `NodeInv` go ahead; the `NodeInv` slice and G5 wait for (A), then D14.
+- **Decision (E):** APPROVED as written (#92, reply to 7645033024); order: after (A), the `Unsaved` entry and D14.
