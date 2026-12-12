@@ -44263,3 +44263,57 @@ Follows G4. No `SpecPlan/` counterpart.
   (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
 - **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
   claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — D67/L04 `bootstrapBackend.metaSnap.law`: the committed hook-key view, one invariant (branch `z4-t3-boot/2026-12-12`; zeldovich-4 T3 lead; RECORD, no edit yet)
+
+Rows D67 (`bootstrapBackend.metaSnap.law`) and L04 (its production application, `bootstrapBackendMetaSnap.spec`);
+v6.1 item 4 ("derive a committed reader view from D88 under timer interleavings"). Consumes D88 (`hkWS`/`hkSC` in
+`backend.sessWf`, backend-il `8ceede27b18`) and backend lead 2's ghost prototype (`MetaSnapProto.lean`, backend-il
+`ec57d7ce22c`/`7cf75fffd09`: `hkC_read`, `hkC_commit`, `meta_commit_win`, `metaSnap_timer_read`). No `SpecPlan/`
+counterpart.
+
+- **Spec.** `bootstrapBackend.metaSnap.law` (`etcdserver/BootBackendLaws.lean`), a `?` law of the server Link and of
+  `robust/BootFirstHardPathLinked`; through `bootstrapBackend.spec` it is reached by both of etcd_robust's data
+  paths (fresh: `dataU.bootstrapBackend_holds`'s `hspec`; restart: D61's realization from
+  `bootstrapBackend.wp_proofRestartAt`). Not in theorem A's type closure (integ `clos-r2-step5.txt`: `bootView`,
+  `isMetaBackend`, `metaReadTx` are; `metaSnap.law`, `bootMetaAt` are not).
+- **Defect.** Unprovable as stated: its conclusion `bootMetaAt` says every read of the meta keys at a boot-window state
+  returns `π.m0`, but nothing ties what the real `readTx` reads of a hook bucket to any ghost state: the backend
+  tracks the readers' view only off the hook's buckets (`bView`, `vData`), and `consInv` keeps bounds of the stored
+  index, not the committed pair.
+- **The invariant (decided; I-L for the protocol half, I-B for the backend half).** One ghost variable per backend
+  incarnation, the committed data's hook keys `dc = hkData P st.C`, with two fixed owners and no arm:
+  * the backend's invariant holds one half, with `hkRd P st` (the readers' view of every non-open-value hook key is
+    `C`'s) in the session state: kept by a commit (`hkRd_commitSt`: the read buffer is reset), by a write-back
+    (`hkRd_writeback` from `hkWC`, which is `hkWS ∧ hkSC` out of the hook's window, D88), and by nothing else (only
+    those two change `C` or `R`); a commit (`C := S`, under the batch lock and `readTx`'s write lock) moves the half;
+  * the apply protocol's invariant holds the other half wherever it holds the backend's stored-index half `π.mt`
+    (`consInvAt` for the current backend; `consFrozen`/`retiredInv` for a retired one, so a detached timer's commit
+    finds it), with the one fact `metaWinOk γ s dc := bootWinSt γ s → metaOfHk dc = γ.m0`;
+  * readers (`ReadTx` under `RLock`: `C` and `R` are fixed while it is held, a commit takes `readTx.Lock`; the unlocked
+    `UnsafeConsistentIndex` read under the batch lock: no commit or write-back runs) read `viewOf P (C, R)`, which on
+    the meta keys is `C`'s by `hkRd`: at the read's linearization point the reader's `readAU … (bootView γ)` lends the
+    protocol's state, whose half agrees with the backend's, and `metaWinOk` gives `γ.m0` (`hkC_read`, `bootView_hkCv`);
+  * a commit's hook stores the writer's pair; the commit point (`commit_save_au`, which already opens `consInv` for the
+    stored index) moves both halves, and `metaWinOk` is kept: in the window the stored index is `γ.m0.1` and the stored
+    term agrees by `srvCIPair_agree` of `metaTMR`'s certificate against the opened pair's (`m0Cert`, carried in
+    `metaTMR`: true at the open, where `metaTMR`'s stored pair is `m0`); out of the window it says nothing.
+- **Changes, in order (each with its own build and ClosureChk):** (1) backend: `BNames.hkc` (the name), the half and
+  `hkRd` in the backend's state invariant, the client's half in `New`'s post beside `bFresh`; the two read rules give
+  the committed hook-key value at the linearization point; the commit spec moves both halves (generic: the client half
+  passed through the commit's atomic update, as `Hk`/`Pr` are). (2) protocol: `ApplyPhys.hkc` (`= γB.hkc`, as `bwb`,
+  `bopn`), `consInvAt`/`consFrozen`/`retiredInv` gain the half and `metaWinOk`, `consInvAt` gains `w = true → mi ≠ 0`,
+  `metaTMR` gains `m0Cert`; the opens and swaps (`consInv_allocR`, `ci_swap_au`, `consLk_move_swap`) deposit the half
+  `New` returned. (3) the law: premise `π.hkc = γB.hkc` beside `π.bwb = γB.wb ∧ π.bopn = γB.opn`; proved, then
+  linked in place of the `?` hypothesis (server Link, `BootFirstHardPathLinked`).
+- **Polarity.** The law's new premise narrows what it claims (callers, `bootstrapBackend`'s proofs, must supply the
+  name tie; they allocate `π` at the opened backend's names already). The backend's new half and `New`'s extra post claim
+  more (producer burden). `consInv`, `bootView` and `isMetaBackend` are in theorem A's type closure: steps (1)-(2) move
+  it (adds `hkc`, `metaWinOk`, `hkRd`); report at each step. No axiom, no trusted text.
+- **Sequencing.** Steps (1)-(2) edit files the backend lead (backend-il) is editing now (`InvApply`'s `consLk`,
+  `CindexBackend`'s `metaTMR`, `backend.sessWf`), and D88 is on backend-il, not on robust-int. Implementation starts
+  on a branch off backend-il's head once its in-flight step (boot disjunct, server hook at `Hk`) lands there, or after
+  the integrator merges backend-il into robust-int.
+- **Decision.** Decided by the T3 lead (no approval needed: untrusted). D61 (`dataR.bootstrapBackend.spec`) is realized
+  from `bootstrapBackend.wp_proofRestartAt` with this law, and also needs T2's `ImgR.CodeD` (D19) and the data lead's
+  restart mode `RestartDM` at the born store.
