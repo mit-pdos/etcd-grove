@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 `writeFrame(c, body)`: writes `body`'s frame on the end `s` of `cn`, for a writer that has written
-`W0` and may write the frame after it (`sendTok`, the protocol `P` of `W0 ++ frame bd`). `nil` only with
+`W0` and may write the frame after it (`sendTok`, the protocol `P` of `W0 ++ frame bd` for a body
+that fits a frame; a longer one is refused, nothing written). `nil` only with
 the whole frame written; whatever it returns, the writer has written a prefix of it.
 -/
 module
@@ -38,11 +39,12 @@ abbrev writeFrame.spec : Prop :=
     (body : GoSlice) (bd : List w8) (dq : DFrac) (ed : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg ∗ net.isConn (GF := GF) c cn s a ∗ body ↦*{dq} bd ∗
       globalAddr internal.poll.ErrDeadlineExceeded ↦□ ed ∗
-      sendTok (Gg := hG.goose_globalGS) cn s P W0 ∗ □ P cn (W0 ++ frame bd) }}
+      sendTok (Gg := hG.goose_globalGS) cn s P W0 ∗
+      □ (⌜bd.length ≤ frameMax⌝ -∗ P cn (W0 ++ frame bd)) }}
     (App (App (Val (@! github_com.armon.go_chord.writeFrame)) (Val #c)) (Val #body))
   {{ (err : GoInterface), RET #err; ∃ w, body ↦*{dq} bd ∗
       sendTok (Gg := hG.goose_globalGS) cn s P (W0 ++ w) ∗ errOk err ∗
-      ⌜w <+: frame bd ∧ (err = interface.nil → w = frame bd)⌝ }}
+      ⌜w <+: frame bd ∧ (err = interface.nil → w = frame bd ∧ bd.length ≤ frameMax)⌝ }}
 
 end spec
 

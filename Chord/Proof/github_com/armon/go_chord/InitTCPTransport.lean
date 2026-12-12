@@ -94,6 +94,7 @@ theorem InitTCPTransport.wp_proof
     · iunfold isTCPOut
       iexists sk, tmo, _
       iframe sock timeout maxIdle Hsh Hpl Hnet
+      ipureintro; exact okSmall_H2 ok
     ihave #Hin : isTCPIn ok «$r0_ptr» $$ []
     · iunfold isTCPIn
       iexists lm, im

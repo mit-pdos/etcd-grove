@@ -301,6 +301,18 @@ def poolInv (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
     [∗map] host ↦ sl ∈ mv, ∃ cs : List Loc, sl ↦* cs ∗ ownSliceCap Loc sl (DFrac.own 1) ∗
       [∗list] o ∈ cs, pooledConn ok host o)
 
+/-- **The `ok` vnodes are small** (H2, `notes/hub-requests.md`): their ids and hosts at most `2^20`
+bytes, so that a request naming them fits the encoder's bounds (`marshal`'s writes take a buffer
+below `2^62` bytes). -/
+def okSmall (ok : VnodeV → Prop) : Prop :=
+  ∀ v, ok v → v.id.length ≤ 2 ^ 20 ∧ v.host.length ≤ 2 ^ 20
+
+/-- **H2 (`notes/hub-requests.md`), a marked gap**: the frozen specs do not bound the `ok` vnodes
+(the deployment's are: `chordId`'s are 20 bytes, a valid address at most 21). The one place the
+proofs take `okSmall` from (`InitTCPTransport`, into `isTCPOut`). -/
+theorem okSmall_H2 (ok : VnodeV → Prop) : okSmall ok := by
+  sorry
+
 /-- The namespace of the TCP transport's `shutdown` word. -/
 def tcpShutN : Namespace := nroot.@"chord_tcp_shutdown"
 
@@ -313,7 +325,7 @@ wire. What `call` and the RPCs need; they never read `local`. -/
     t.[TCPTransport, go!"maxIdle"] ↦□ maxIdle ∗
     inv tcpShutN iprop(∃ x : w32, t.[TCPTransport, go!"shutdown"] ↦ x) ∗
     sync.isMutex (t.[TCPTransport, go!"poolLock"]) (poolInv ok t) ∗
-    chordNet (Gg := hG.goose_globalGS) ok)
+    chordNet (Gg := hG.goose_globalGS) ok ∗ ⌜okSmall ok⌝)
 
 instance isTCPOut_persistent (ok : VnodeV → Prop) (t : Loc) :
     Persistent (isTCPOut (GF := GF) ok t) := by

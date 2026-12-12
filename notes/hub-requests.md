@@ -37,3 +37,24 @@ go-chord changes) and `rwReaderTok_H1` goes.
 **Alternative:** `chord_robust` takes `threads ≤ 2^30`; `Node.spec`, `Join.spec`, `Ring.Lookup.spec`,
 `Ring.Leave.spec` take and give back `threadTok`; and a Perennial change gives `time.AfterFunc`'s
 goroutine a thread token (`wp_fork_tok_body`). Three frozen-statement changes and a Perennial change.
+
+## H2 (go-chord prover, 2026-12-12): the `ok` vnodes are not bounded
+
+**Touches:** the frozen specs (`InitTCPTransport.spec`, or `chordNet`'s body).
+
+**The problem.** The client side of every RPC encodes the vnodes it names (`putVnode`: the id's and
+the host's bytes) with `marshal`'s writers, whose Perennial specs take the buffer written so far
+below `2^62` bytes. A vnode pointer (`vnodePtr ok p`) bounds its id and host only by their slices
+(`< 2^63`), and nothing in the frozen statement bounds the `ok` vnodes. The deployment's are small:
+`isDeplVnode d v` gives `v.id = chordId ...` (SHA-1, 20 bytes) and a valid address (`addrOk`, at most
+21 bytes).
+
+**Callers that need it:** `TCPTransport.FindSuccessors` (and every RPC client: `Ping`, `Notify`,
+`GetPredecessor`, `ClearPredecessor`, `SkipSuccessor`), through `isTCPOut`'s `⌜okSmall ok⌝`.
+
+**Meanwhile:** `okSmall ok` (`∀ v, ok v → v.id.length ≤ 2^20 ∧ v.host.length ≤ 2^20`, Api.lean) is
+taken from one marked `sorry` (`okSmall_H2`), in `InitTCPTransport`'s proof only.
+
+**Proposal:** `InitTCPTransport.spec` (and so `chordnet`'s `Node.spec` proof, which has the
+deployment) takes `⌜okSmall ok⌝`; or `chordNet ok`'s body carries it. Provable from
+`isDeplVnode` (`chordId`'s length, and a length bound of `addrOk` strings or the 2^20 slack).

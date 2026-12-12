@@ -31,6 +31,28 @@ public import Net.Proof.net.Listen
 public import Chord.Proof.crypto.sha1.New
 public import Chord.Proof.crypto.sha1.digest__Size
 public import Chord.Proof.crypto.sha1.digest__Sum
+public import Chord.Proof.github_com.armon.go_chord.putInt
+public import Chord.Proof.github_com.armon.go_chord.putBytes
+public import Chord.Proof.github_com.armon.go_chord.putString
+public import Chord.Proof.github_com.armon.go_chord.putVnode
+public import Chord.Proof.github_com.armon.go_chord.newDecoder
+public import Chord.Proof.github_com.armon.go_chord.decoder__getInt
+public import Chord.Proof.github_com.armon.go_chord.decoder__getBytes
+public import Chord.Proof.github_com.armon.go_chord.decoder__getString
+public import Chord.Proof.github_com.armon.go_chord.decoder__getBool
+public import Chord.Proof.github_com.armon.go_chord.decoder__getVnode
+public import Chord.Proof.github_com.armon.go_chord.decoder__getVnodes
+public import Chord.Proof.github_com.armon.go_chord.decoder__getError
+public import Chord.Proof.github_com.armon.go_chord.decoder__done
+public import Chord.Proof.github_com.armon.go_chord.readFull
+public import Chord.Proof.github_com.armon.go_chord.readFrame
+public import Chord.Proof.github_com.armon.go_chord.writeFrame
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__getConn
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__returnConn
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__call
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
+public import Chord.Proof.errors.NewOk
+public import Perennial.Proof.github_com.tchajed.marshal.Link
 public import Perennial.Proof.crypto.sha1.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.sync.Link
@@ -64,6 +86,45 @@ theorem wp_sha1_digest_Size : crypto.sha1.digest.Size.spec (GF := GF) (hG := hG)
 theorem wp_sha1_digest_Sum : crypto.sha1.digest.Sum.spec (GF := GF) (hG := hG) :=
   crypto.sha1.digest.Sum.wp_proof crypto.sha1.digest.wp_checkSum
 
+theorem wp_errors_NewOk : errors.NewOk.spec (GF := GF) (hG := hG) := errors.NewOk.wp_proof
+
+-- the codec and the transport
+theorem wp_putInt : putInt.spec (GF := GF) (hG := hG) := putInt.wp_proof github_com.tchajed.marshal.wp_WriteInt
+theorem wp_putBytes : putBytes.spec (GF := GF) (hG := hG) :=
+  putBytes.wp_proof github_com.tchajed.marshal.wp_WriteLenPrefixedBytes
+theorem wp_putString : putString.spec (GF := GF) (hG := hG) :=
+  putString.wp_proof github_com.tchajed.marshal.wp_WriteLenPrefixedBytes
+theorem wp_putVnode : putVnode.spec (GF := GF) (hG := hG) :=
+  putVnode.wp_proof wp_putInt wp_putBytes wp_putString
+theorem wp_newDecoder : newDecoder.spec (GF := GF) (hG := hG) := newDecoder.wp_proof
+theorem wp_decoder_getInt : decoder.getInt.spec (GF := GF) (hG := hG) :=
+  decoder.getInt.wp_proof github_com.tchajed.marshal.wp_ReadInt
+theorem wp_decoder_getBytes : decoder.getBytes.spec (GF := GF) (hG := hG) :=
+  decoder.getBytes.wp_proof github_com.tchajed.marshal.wp_ReadBytesCopy wp_decoder_getInt
+theorem wp_decoder_getString : decoder.getString.spec (GF := GF) (hG := hG) :=
+  decoder.getString.wp_proof wp_decoder_getBytes
+theorem wp_decoder_getBool : decoder.getBool.spec (GF := GF) (hG := hG) :=
+  decoder.getBool.wp_proof wp_decoder_getInt
+theorem wp_decoder_getVnode : decoder.getVnode.spec (GF := GF) (hG := hG) :=
+  decoder.getVnode.wp_proof wp_decoder_getBool wp_decoder_getBytes wp_decoder_getString
+theorem wp_decoder_getVnodes : decoder.getVnodes.spec (GF := GF) (hG := hG) :=
+  decoder.getVnodes.wp_proof wp_decoder_getInt wp_decoder_getVnode
+theorem wp_decoder_getError : decoder.getError.spec (GF := GF) (hG := hG) :=
+  decoder.getError.wp_proof wp_errors_NewOk wp_decoder_getBool wp_decoder_getString
+theorem wp_decoder_done : decoder.done.spec (GF := GF) (hG := hG) := decoder.done.wp_proof
+theorem wp_readFull : readFull.spec (GF := GF) (hG := hG) := readFull.wp_proof
+theorem wp_readFrame : readFrame.spec (GF := GF) (hG := hG) := readFrame.wp_proof
+theorem wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG) := writeFrame.wp_proof
+theorem wp_TCPTransport_getConn : TCPTransport.getConn.spec (GF := GF) (hG := hG) :=
+  TCPTransport.getConn.wp_proof
+theorem wp_TCPTransport_returnConn : TCPTransport.returnConn.spec (GF := GF) (hG := hG) :=
+  TCPTransport.returnConn.wp_proof
+theorem wp_TCPTransport_call : TCPTransport.call.spec (GF := GF) (hG := hG) :=
+  TCPTransport.call.wp_proof
+theorem wp_TCPTransport_callVnodes : TCPTransport.callVnodes.spec (GF := GF) (hG := hG) :=
+  TCPTransport.callVnodes.wp_proof wp_TCPTransport_call wp_newDecoder wp_decoder_getVnodes
+    wp_decoder_getError wp_decoder_done
+
 -- go-chord's internal functions
 theorem wp_Ring_init : Ring.init.spec (GF := GF) (hG := hG) := Ring.init.wp_proof
 theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) := Ring.setLocalSuccessors.wp_proof
@@ -75,8 +136,10 @@ theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF)
 theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := localVnode.stabilize.wp_proof
 theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) := localVnode.leave.wp_proof
 theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof
-theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) := TCPTransport.ListVnodes.wp_proof
-theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) := TCPTransport.FindSuccessors.wp_proof
+theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) :=
+  TCPTransport.ListVnodes.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putString
+theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
+  TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
 theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := nearestVnodeToKey.wp_proof
 
 theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultConfig.wp_proof

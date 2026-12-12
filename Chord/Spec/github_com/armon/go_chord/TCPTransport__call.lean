@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 `t.call(host, req)`: sends the request body `req` (the encoding of `rq`, naming only `ok` vnodes and
-fitting a frame) to `host` and returns a reply to it (`repFor`), or an error (a timeout among them: the
+a body longer than a frame fails) to `host` and returns a reply to it (`repFor`), or an error (a timeout among them: the
 exchange's goroutine then goes on alone, with the connection).
 -/
 module
@@ -33,7 +33,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev TCPTransport.call.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (t : Loc) (host : GoString) (req : GoSlice) (rq : Req),
-  reqOk ok rq → (encReq rq).length ≤ frameMax →
+  reqOk ok rq →
   {{ isPkgInit (PROP := IProp GF) pkg ∗ isTCPOut ok t ∗ chordAddr (Gg := hG.goose_globalGS) ok host ∗
       req ↦*□ encReq rq }}
     (App (App (Val (t @!! go.GoType.PointerType github_com.armon.go_chord.TCPTransport.ty @!!

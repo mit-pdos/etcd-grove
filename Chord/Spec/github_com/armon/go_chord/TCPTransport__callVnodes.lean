@@ -32,7 +32,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev TCPTransport.callVnodes.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (t : Loc) (host : GoString) (req : GoSlice) (rq : Req),
-  reqOk ok rq → (encReq rq).length ≤ frameMax →
+  reqOk ok rq →
   (∀ r, repFor ok rq r → ∃ vs e, r = .vnodes vs e) →
   {{ isPkgInit (PROP := IProp GF) pkg ∗ isTCPOut ok t ∗ chordAddr (Gg := hG.goose_globalGS) ok host ∗
       req ↦*□ encReq rq }}

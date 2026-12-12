@@ -227,6 +227,40 @@ theorem succFill_opt (ok : VnodeV → Prop) (news : List Loc) (j : Nat) :
 to propose there.) -/
 instance intoValInj_unit : go.IntoValInj Unit := ⟨fun a b _ => by cases a; cases b; rfl⟩
 
+/-- A decoded non-nil `ok` vnode is an `ok` vnode pointer. -/
+theorem vnodeIs_ptr (ok : VnodeV → Prop) (o : Option VnodeV) (p : Loc) (h : someOk ok o) :
+    vnodeIs (GF := GF) o p ⊢ vnodePtr ok p := by
+  cases o with
+  | none => exact absurd h (by simp [someOk])
+  | some v =>
+    unfold vnodeIs vnodePtr
+    iintro ⟨%vv, %hv, #Hp, #Hid⟩
+    obtain ⟨hn, hh⟩ := hv
+    iexists vv, v.id
+    iframe Hp Hid
+    ipureintro
+    refine ⟨hn, ?_⟩
+    rw [hh]; exact h
+
+theorem vnodeIs_ptrs (ok : VnodeV → Prop) (ps : List Loc) (vs : List (Option VnodeV))
+    (h : ∀ o ∈ vs, someOk ok o) :
+    ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ⊢ [∗list] p ∈ ps, vnodePtr ok p := by
+  induction ps generalizing vs with
+  | nil => iintro -; iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons p ps ih =>
+    cases vs with
+    | nil =>
+      iintro H
+      ihave %Hl := BigSepL2.bigSepL2_length $$ H
+      simp at Hl
+    | cons o vs =>
+      iintro H
+      icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hp, Hr⟩
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hp]
+      · iapply vnodeIs_ptr ok o p (h o (by simp)) $$ Hp
+      · iapply ih vs (fun x hx => h x (by simp [hx])) $$ Hr
+
 /-- The TCP transport's lock resource is fractional (its maps' shares agree). -/
 instance tcpLockP_fractional (ok : VnodeV → Prop) (lm im : Loc) :
     Fractional (tcpLockP (GF := GF) ok lm im) where
