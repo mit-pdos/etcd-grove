@@ -43609,6 +43609,421 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `walHistH h (walRestartHist Hs0) true`. Nothing after it reads the record.
 - **Theorem A:** no statement change (realization-side; `walR.*` statements and `RestartWI` unchanged).
 - **Decision:** approved (coordinator, 2026-12-12).
+
+## 2026-12-12 — piece 4 amendment 6: the restart store's record of its torn status at rest, `tornAtR` (raftcrash lead 10; I-W; coordinator's ruling 2026-12-12)
+
+- **Amends:** amendment 5 (`histAtR`), `storeR_alloc`, `walCodeRC` (`real/WalKeepR.lean`, `real/WalKeepROps.lean`).
+- **Defect:** `walR.open.spec`'s realization (`openWALFromSnapshot.wp_storeR`) needs `□ (⌜newest⌝ ∨ walTornI a.dir i)`
+  at the code's area `a` (`walCodeRC`'s `∃ a`) and incarnation `i`, but `RestartWI.tornR : GName → IProp` sees only
+  `γw`, and nothing persistent ties `γw` to `a`. The pin, `walAbsU`, `histAtR` and `sdAtR` record no part of `a`.
+  `walTornI` reads `a.dir` (which `ℓ` fixes) and also `a.W`'s torn map with `a.W`'s `AllG` instance, which nothing
+  fixes. Two `storeInvR a γw …` invariants at `walStoreRN` cannot be opened together to compare them. A pure record
+  does not do (the coordinator's condition 1): the torn map's value for `(a.dir, i)` is minted lazily (`Unsaved`,
+  `ValidSnapshotEntries`), so the store does not know it at allocation, and the map's name alone cannot transport
+  `walTornI` across two `AllG` instances.
+- **Change (I-W):**
+  - The record in the fifth slot becomes `(Hs, γt)`: `histAtR γw Hs := ∃ γt, dghostVar … .discard (Hs, γt)`. Its
+    signature and agreement on `Hs` are unchanged.
+  - `γt` names a discarded saved proposition, allocated by `storeR_alloc` at the store's own area and incarnation:
+    `savedPropOwn γt .discard (walTornI a.dir i)`.
+  - `tornAtR γw a i` is the slot's record together with that saved proposition. It is persistent, and `walCodeRC`
+    carries it at its `a` and `i` (`storeR_alloc` returns it).
+  - It is the store's own record of which torn fact its area means. It is fixed at allocation, as `histAtR` and
+    `sdAtR` are. It is not an overlay ghost and not a lent mode: it records no state that changes.
+  - `RestartWI.tornR γw := ∃ Hs γt P, dghostVar … (Hs, γt) ∗ savedPropOwn γt .discard P ∗ □ P`. VSE's realization
+    builds it from `walTornI a.dir i` at the code's `a`. The open gets `▷ (P ≡ walTornI a.dir i)` from saved-prop
+    agreement, then `◇ walTornI a.dir i` because `walTornI` is timeless. It strips the `◇` inside the WP before the
+    first call, with no later credit, so the S3 budget is untouched.
+- **Theorem A:** no statement change (realization-side: `walR.*` statements and `RestartWI` unchanged, Skel interface
+  unchanged).
+- **Decision:** approved (coordinator, 2026-12-12, T5 with conditions 1-3; condition 1 checked: no pure record fits).
+
+## 2026-12-12 — piece 4 amendment 7: the restart store's representation as one shared fact, `walRestOkR` (raftcrash lead 10; I-W; coordinator's ruling 2026-12-12, "Invariant first")
+
+- **Amends:** amendments 4-5 (`walRepRS`'s closed, open and dropped arms; `real/WalKeepR.lean`).
+- **Defect:** the open arm records `1 ≤ m0 ∧ m0 ≤ |Hs| ∧ walOkFrom m0 Hs ∧ w = walAbsOfHist h.md Hs m0` but not that
+  the history wrote a record by the synced mark. A crash may then keep a prefix with no write, whose successor at rest
+  is `walRestRep`'s `.made md [] 0` arm. That arm needs blank, clean files, which the open WAL cannot give, so the
+  open arm's crash is unprovable. Separately, the three arms state the same abstract fact three ways, and every
+  consumer case-splits on them (the user's rule, 2026-12-12: one invariant true in every phase).
+- **Change (I-W):**
+  - `walRestOkR Hs0 md H m w : Prop := w = walAbsOfHist md H m ∧ walOkFrom m H ∧ walNz (H.take m) ≠ [] ∧ m ≤ |H| ∧
+    Hs0 <+: H ∧ |Hs0| ≤ m`. The store's abstract state is the history `H`'s at the synced mark `m`, with a write by
+    `m` and every prefix from `m` on well formed, and the history at rest `Hs0` (`histAtR`'s) is a synced prefix of
+    `H`. It is true in every phase. The last two conjuncts are what lets the WAL's commit lower bound `WLb` (R2) be
+    read off the record at rest, `histAtR`: no new ghost.
+  - `walRepRS a p Hs0 w` is `walRestOkR` plus where the files live. Two arms remain, because these are two different
+    resources:
+    - **at rest** (`p = (i, none)`): `∃ σ id cid dr, ⌜walRestOkR Hs0 (walMetaEnc id cid) (if dr then walRestartHist Hs0
+      else Hs0) |Hs0| w ∧ (dr → walNeedsDrop Hs0)⌝ ∗ walFilesK a id cid i σ Hs0 dr`. This merges the closed arm
+      (`dr = false`) and the dropped arm (`dr = true`): the same files, `dr` being data (whether the drop record is
+      committed), not a location.
+    - **at the handle** (`p` is `h`'s tie): `∃ h Hs m0, ⌜h.toWalA = a ∧ walRestOkR Hs0 h.md Hs m0 w⌝ ∗ walHistH h Hs
+      true ∗ walSyncedLb h.dir h.γ.inc m0`. An open handle exists and owns the history authority, the lock and the
+      tail.
+  - The crash is proved once, from `walRestOkR` and a crash prefix (`walRestRep_ofPrefix`). Each arm supplies only its
+    resource half: `walFilesK_crash` at rest, `walHistH_crashK` at the handle.
+  - The open's handle step establishes the new conjunct at `m0 = |Hs0|`: `(walRestartHist Hs0).take |Hs0| = Hs0`, and
+    `walNz Hs0 ≠ []` holds at rest. C12's writes keep it, since they only extend `Hs` and raise `m0`, and
+    `walNz (Hs.take m0)` only grows (`walNz_take_mono`). They also keep `Hs0` a prefix synced by `m0`.
+- **Theorem A:** no statement change (realization-side: `walR.*` statements, `RestartWI` and Skel unchanged). To be
+  confirmed by ClosureChk at the push.
+- **Decision:** approved (coordinator, 2026-12-12, the "better still" form).
+- **Also (R2, coordinator 2026-12-12):** `WLb`'s realization shape at the restart store, `walLbR γw j := ∃ Hs0,
+  histAtR γw Hs0 ∗ ⌜j ≤ (walRead Hs0).commit ∧ (0 < j → walNz Hs0 ≠ [])⌝`. It is persistent and read off the record
+  at rest, so it needs no new ghost. Its two crash laws, `walDurCommitGe` and `walSyncedPos` from `walRestOkR`, are
+  stated as hypotheses (`abbrev … .law`), not yet proved; the next lead proves them. A live raise (`rnCommitLb` after
+  `RestartNode`) is not in it yet.
+
+## 2026-12-12 — piece 4 amendment 8: `walRepRS`'s shared fact stated once, and the handle arm's metadata (raftcrash lead 11; I-W)
+
+- **Amends:** amendment 7 (`walRepRS`, `real/WalKeepR.lean`).
+- **Defect:** amendment 7's handle arm ties the open WAL's metadata `h.md` to nothing but `walRestOkR`. The handle's
+  crash, `walHistH_crashK`, needs `h.md = walMetaEnc id cid` to give the files at rest as `walFilesK … id cid …`
+  (`walHistH` records only `d.metadata = h.md`, and `walMetaEnc` is not onto), so the handle arm's crash is unprovable
+  as stated. The handle step has the fact (`storeR_handleStep`: `md = walMetaEnc id cid`, `h.md = md`).
+- **Change (I-W):** the shared fact is stated once, outside the split on where the files live, at `md = walMetaEnc id
+  cid`:
+  `walRepRS a p Hs0 w := ∃ id cid H m, ⌜walRestOkR Hs0 (walMetaEnc id cid) H m w⌝ ∗ (atRest ∨ atHandle)`, with
+  - `atRest := ∃ σ dr, ⌜p.2 = none ∧ m = |Hs0| ∧ H = (if dr then walRestartHist Hs0 else Hs0) ∧ (dr → walNeedsDrop
+    Hs0)⌝ ∗ walFilesK a id cid p.1 σ Hs0 dr` (amendment 7's at-rest arm, the same meaning);
+  - `atHandle := ∃ h, ⌜p = (h.γ.inc, some (h.γ.inc, h.γh, h.md)) ∧ h.toWalA = a ∧ h.md = walMetaEnc id cid⌝ ∗
+    walHistH h H true ∗ walSyncedLb h.dir h.γ.inc m` (amendment 7's handle arm, plus the metadata).
+  The crash (`walRepRS_crash`) reads the shared fact once and applies `walRestRep_ofPrefix` once; each arm gives only
+  the files' continuation (`walFilesK_crash` at rest, `walHistH_crashK` at the handle).
+- **Theorem A:** no statement change (realization-side: `walR.*`, `RestartWI` and Skel unchanged; nothing of A imports
+  `WalKeepR`).
+- **Decision:** confirmed by the coordinator, 2026-12-12 (lead 11's change: a missing conjunct of the kind amendment 7
+  added, `walNz`).
+
+## 2026-12-12 — piece 4 amendment 9: `openWALFromSnapshot.wp_storeR` exports the opened pair as the history's newest (raftcrash lead 12; I-W, I-R; coordinator's ruling 2026-12-12, lead 11's route 1)
+
+- **Spec:** `openWALFromSnapshot.wp_storeR` (`real/WalKeepROpenBody.lean`, namespace `Skel.WalKeepR`), the restart
+  store's realization lemma of `walR.open.spec`.
+- **Defect:** `walR.toC.law` needs the read-back (`RestartWI.readR γw w hp esl mp`, no pair argument) to be at the pair
+  the open WAL `WO γw w p` was opened at. Nothing in `wp_storeR`'s post records the pair: `wal.restartOkL` has no field
+  for it, and `ReadAll`'s fact `walReadAllOk … p σr` is about the read, not the history's newest pair.
+- **Evidence:** `wal.restartOkL` (`WalApi.lean:943`): `h.w`, `walOpen`, `walRead Hs = some σ`, `walMetaIs`, dir,
+  purge, `syncedLb |RH Hs|`, `walReadFacts`; no pair. The pre's newest-or-torn fact is not a post fact.
+- **Change (I-W, I-R):** `ReadAll` is called through `wal.WAL.ReadAll.wp_filesLentT` (`RestartWalOpenLent.lean:336`)
+  with `Pt := ∀ d, storeFactsR md Hs0 false d → some p = walNewestPair (walValidSnaps (d.H.map toM) d.cut)` and the
+  pre's newest-or-torn fact for both persistent premises (R1: a torn incarnation never reads successfully). The post
+  gains one conjunct, `⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps Hs0 0)⌝` (from `Pt` at the
+  read's `d`: `walSrvHist d.H = Hs0`, `d.cut = 0`, `walValidSnaps_map`). The pre is unchanged.
+  The realization's families then both carry the store's record: `WO γw w p` and `readR γw w hp esl mp` each hold
+  `histAtR γw Hs0` with `some p = walNewestPair (walValidSnaps Hs0 0)` (readR at its own read's pair `p'`), so
+  `walR.toC.law` gets `p' = p` from `histAtR_agree`. No change to `RestartWI` (no pair argument on `readR`) or Skel.
+- **Theorem A:** no statement change (realization-side; nothing of A imports `WalKeepROpenBody`).
+- **Decision:** coordinator, 2026-12-12 (route 1 approved).
+
+## 2026-12-12 — piece 4 amendment 10: the code's handle on the closed restart store holds its half of the abstract state at the history at rest (raftcrash lead 12; I-W)
+
+- **Spec:** `walCodeRC` (`real/WalKeepROps.lean`, the realization of `ImgR.CodeW` at a restart) and `storeR_alloc`'s
+  post (`real/WalKeepR.lean`).
+- **Defect:** `walCodeRC` holds the code's half of the store's abstract state as `∃ w, walAbsU γw ½ w`, and its
+  record of the history at rest `∃ Hs0, □ histAtR γw Hs0` separately. `openWALFromSnapshot.wp_storeR` needs the
+  half at the closed phase, `walAbsU γw ½ (wOfR md Hs0 false)`. Agreement with the store does not give it: since
+  amendment 7 the at-rest arm carries the drop flag `dr` as data, and a store at rest with the drop record committed
+  (`dr = true`, a drop pending) is at `wOfR md Hs0 true ≠ wOfR md Hs0 false`, with the code's pin still `(i, none)`.
+  Nothing the code holds excludes it (lead 11's plan assumed the old closed arm, which fixed `dr = false`).
+- **Change (I-W):** the two conjuncts become one, `∃ (Hs0 : WalHist) (md : Robust.WalMeta), walAbsU γw ½
+  (walAbsOfHist md Hs0 |Hs0|) ∗ □ histAtR γw Hs0` (`walAbsOfHist md Hs0 |Hs0|` is `wOfR md Hs0 false`). The probes
+  (`Exist`, `Unsaved`, `IsDirWriteable`) frame it unchanged. `storeR_alloc`'s post gains `⌜∃ md, w = walAbsOfHist md
+  Hs |Hs|⌝` beside `histAtR γw Hs` (from `walRestRepAt`: `w = .made md (walReadsOf Hs) |walNz Hs|`), so that its
+  caller builds the new `walCodeRC`.
+- **Theorem A:** no statement change (realization-side; nothing of A imports `WalKeepR*`).
+- **Decision:** lead 12, a missing fact of the code's handle (no new arm, cell or loan); reported to the coordinator.
+
+## 2026-12-12 — `WAL.Close.spec`'s `.shared` arm takes a crash-aware update (raftcrash lead 12; I-W; coordinator's ruling 2026-12-12, option (b), pending E)
+
+- **Spec:** `go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/
+  WAL__Close.lean`), its `.shared γ` arm only; with it the law its proof fires, `WalFs.WalCloseLaw`
+  (`Proof/.../wal/CloseHandle.lean`, proved in `CloseLaw.lean`).
+- **Defect:** the `.shared` arm's client update is plain, `AU <{ ∃∃ d, walDiskAtI dir γ.inc d }> @ walAuMask, ∅ <{ …,
+  COMM Q d }>`. A client whose WAL state rests in a crash-aware invariant (an arm `crashed ∗ token`, as the restart
+  store `storeInvR`, `real/WalKeepR.lean`) cannot build it: opening the invariant inside the update needs
+  `notCrashed` to refute the crashed arm. `Exist`, `Open`, `ReadAll`, `Repair` and `RecordSnapshotDrop` take the
+  crash-aware shape for this reason (R4 item A, 2026-12-05); `Close` was left plain. It blocks `walR.close.spec`'s
+  realization (`RestartWI`, the catch-up's error path, `bootstrap.go:707`), whose `WO` is the restart store open at
+  the handle (`walWOR`).
+- **Evidence:** `WalCloseLaw` already holds `notCrashed` where it fires the update (`⊢ walInv -∗ notCrashed -∗ … -∗ AU
+  … ={⊤}=∗ notCrashed ∗ …`): the proof has the token at the commit, the spec does not pass it on.
+- **Change (I-W):** the `.shared` arm's update becomes `notCrashed -∗ AU <{ ∃∃ d, walDiskAtI dir γ.inc d }> @
+  walAuMask, ∅ <{ walDiskAtI dir γ.inc d, COMM notCrashed ∗ Q d }>` (Exist's `ncAU` shape); the post is unchanged.
+  `WalCloseLaw` takes the same update (it hands its `notCrashed` to the update and gets it back from the commit).
+  A plain client passes its update through a `WAL.Close.au_nc` (`au_frameR` at `R := notCrashed`, as
+  `wal.Exist.au_nc`). The other arms (`failed`, `opening`, `unnamed`) are unchanged.
+- **Implication (step 1 of the ruling):** the crash-aware form implies the current one. Every plain update gives a
+  crash-aware one (`au_frameR`, proved, `Spec/.../wal/Exist.lean:95`), so every existing caller keeps its proof by
+  one `au_nc` step. The spec's precondition is weaker, its post the same: a strengthening of the callee.
+- **Polarity:**
+
+  | Row | Side | Claims |
+  |---|---|---|
+  | `WAL.Close.spec` (`.shared`) | callee spec, proved (`WAL.Close.wp_proof`, not an axiom; not in `etc/tcb-baseline.txt`) | more (weaker pre, same post): its proof is harder, its callers easier |
+  | `WalFs.WalCloseLaw` | internal law of the proof, proved (`CloseLaw.lean`) | more, the same way |
+  | theorem A | conclusion and premises unchanged; no axiom or `sorry` moves | the same |
+
+- **Callers** (`etc/importers.py --uses WAL.Close.spec` plus a grep of every tree; only `.shared` users change):
+  - `storage.storage.Close.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/storage/storage__Close.lean`): passes its
+    plain update; adds `au_nc`. `storage.storage.Close.spec` is unchanged.
+  - `WalTester/.../examples/etcd/wal/member__close.lean`: passes `tInv_walAu`'s plain update; adds `au_nc`.
+  - the proof: `WAL.Close.wp_shared` (`Proof/.../wal/WAL__Close.lean`), `WalCloseLaw` and its proof (`CloseLaw.lean`).
+  - hypotheses only, at the `.failed` arm (unchanged): `openWALFromSnapshot`, `RestartWalBootLent`, `OpenWalLinked`,
+    `robust/{WalRestartBoot,WalRestartBootOps,BootRestartG}`, `crash/robust/BtFWalOps`, `real/WalKeepROpen{Body,R}`,
+    `wal/{Open,CloseFailedRepair,WAL__cleanupWAL,…}`, `WalTester/.../restartRead`. `Link.lean` passes `wp_proof`
+    unchanged.
+- **Theorem A:** no statement change; its closure rebuilds (`WAL.Close.spec` is below `storage.Close`).
+- **Decision:** coordinator (option (b), 2026-12-12); approved by the coordinator as part of the v6 §2.2 entry (#92 7658340491, 2026-12-12).
+
+## 2026-12-12 — piece 4 amendment 11 (PROPOSED): the restart store owns raft's durable state from `walOpen` to the restart allocation (raftcrash lead 12; I-W, I-R; coordinator's question from the Start lead, `member-start/q-raftcrash-window.md`, option (1))
+
+- **Spec:** `storeCoreR`/`walRepRS` and the store's record `histRecR` (`real/WalKeepR.lean`), `storeR_alloc`, and on the
+  facade side `realCodeR` (`real/WalExtra.lean`, `ImgR.CodeR` at an image: loses `raftState`).
+- **Defect:** from `walOpen` until the restart allocation (`rnRestartAllocK.law`, in `newRaftNode` at `RestartNode`,
+  after the handle step and C12), `realCodeR` gives `raftState cl id x.S` to the code. A crash in that window
+  (v6 §2.1's test: after `wal.Open`, before the node) finds no `raftState` for the crashed protocol state
+  (`raftProtoX`'s `raftDurAt`).
+- **Change (I-W, I-R), one fact and no arm:**
+  - The store's record fixes raft's state: `histRecR γw Hs S0 γt` (the history at rest, raft's restart state `S0`, the
+    torn name), with `S0 = x.S` at `storeR_alloc`. Raft's state does not move from `walOpen` to `RestartNode`
+    (C12's handle laws keep `S` fixed: `cu.saveRaise`/`snap`/`saveSnap`/`sync`/`close`/`reopen`), so a persistent
+    record is exact. `WOw`'s `S` is `S0` by the record's agreement; no fractional copy of `S`.
+  - The shared fact gains, beside `walRestOkR`, `□ ∀ j σ', ⌜m ≤ j ≤ |H| ∧ walRead (H.take j) = some σ'⌝ → wal.crashImageR
+    cl S0 σ'`: every cut a crash may keep holds `S0`. This keeps both cuts of an unsynced write until the sync, as
+    `walOkFrom` does. At `walOpen` every cut reads `walRead Hs0` (the drop record reads back the last state,
+    `walRead_restartHist`), so `walOpen`'s `crashImageR cl x.S x.σ` gives it. C12's writes give it at the new cut
+    through `bootFixOf cl S σ'` (their premise).
+  - `storeCoreR` gains `raftState cl id S0` (one conjunct, in the core only). `storeLentR` does not hold it: the
+    allocation moves it.
+- **(i) Fits `walRestOkR` and the crash proof with no new arm:** yes. `walRepRS_crash` already picks the cut `j ≥ m`
+  once and returns `walAbsCrash w w'` at the read `σ'` of `H.take j`. The new conjunct gives `crashImageR cl S0 σ'` at
+  that `j`, and `raftState cl id S0` comes from the core, so the store's crash returns `raftState S0 ∗ crashImageR cl
+  S0 σ'` with the image. `nodeVacant` is not the store's (it stays with raft's mark, `nodeVacantA`/`nodeCrashTok`).
+- **(ii) Handed out without lending:** yes, but at the **allocation**, not at the handle step. `rnRestartAllocK.law`
+  needs `rnRestartWal … h σ` at the post-C12 read `σ`, so it runs in `newRaftNode`, after C12. One ghost step there,
+  at a program step (`notCrashed`): open `storeInvR` (core), take `raftState cl id S0` and the history out, close in
+  `storeLentR` (whose lent marker exists for this), then run the law at `⊤` with them. It leaves the store for good,
+  into `rnDurInvK`. Before that the store keeps it, through the handle step and C12 (`cu.raftView.law` reads it there).
+- **(iii) A `RestartNode`-style update from `storeInvR`:** yes, in probe 4's shape (`durOwn_restartAU`): crash-aware,
+  `notCrashed -∗ AU <{ ∃∃ S, ▷ raftState cl id S ∗ ⌜StorageHolds S σ⌝ }> @ ⊤ \ srvClusterN, ∅ <{ raftState cl id S,
+  COMM notCrashed ∗ … }>`. `walStoreRN` is disjoint from `srvClusterN`, and `notCrashed` refutes the crashed arm.
+  Caveat: every ghost law that reads `raftState` from the store (`cu.raftView.law` is a plain `|={E}=>` today) must
+  run where `notCrashed` is held (a program step), or its statement takes `notCrashed`. Otherwise it cannot refute
+  `storeInvR`'s crashed arm (the same gap as `WAL.Close`'s, entry above).
+- **Theorem A:** realization-side for the store. `realCodeR` is the facade's `CodeR` realization (the Start lead's).
+  The coordinator decides whether A's closure moves.
+- **Decision:** pending (the coordinator, then edits).
+
+## 2026-12-12 — piece 4 amendment 11, revised (approved with conditions): the handoff at `newRaftNode` is one-way, with a persistent receipt; no `storeLentR` (raftcrash lead 12; I-W, I-R; coordinator 2026-12-12)
+
+- **Amends:** amendment 11 (entry above), its point (ii) and its use of `storeLentR`. Points (i) and (iii) and the
+  record of `S0` are unchanged.
+- **Change (I-W, I-R):** v6 removes the store's lending state, so nothing closes the store into `storeLentR`. `storeCoreR`'s
+  `raftState` conjunct becomes one conjunct, `(raftState cl id S0 ∗ allocPendR γw) ∨ □ allocatedR γw`, where:
+  - `allocPendR γw` is an exclusive one-shot token (pending), allocated at `storeR_alloc`, its name recorded in the
+    store's persistent record (`histRecR γw Hs S0 γt γa`);
+  - `allocatedR γw` is the same one-shot, shot (persistent): the receipt "raft's state `S0` now belongs to the
+    durability owner allocated for this incarnation". Only the pending token makes it, so it is unforgeable.
+  - **Stated reason for the disjunction:** whether `newRaftNode` has run is a real program fact; the receipt is
+    persistent and the move is one-way (no arm moves back, no loan).
+  - At `newRaftNode` (a program step, with `notCrashed`), one step opens `storeInvR`, takes `raftState cl id S0` out,
+    shoots the token, closes the store with the receipt, and runs `rnRestartAllocK.law` at `⊤`.
+- **Crash:** the store's crash returns `raftState cl id S0 ∗ crashImageR …` on the left side. On the right, the
+  durability owner returns it (`durOwn_crash`/`rnDurK_crash.law`). If the member's crash eliminator can take
+  `raftState` from whichever owner holds it through one lemma (the receipt telling which), it will, and the
+  disjunction stays local to the store's invariant. Otherwise each side's law is applied once.
+- **Decision:** coordinator, 2026-12-12 (amendment 11 approved in substance; this revision is its condition 1).
+
+## 2026-12-12 — `cu.raftView.law` takes the generation's `notCrashed` (raftcrash lead 12; I-R, I-W; coordinator 2026-12-12, batched with `WAL.Close` for E)
+
+- **Spec:** `cu.raftView.law` (`restart/Ops.lean`, `CatchUpWI`'s ghost law reading raft's state at the catch-up).
+- **Defect:** under amendment 11, `raftState cl id S0` lives in the restart store's invariant `storeInvR`, whose third
+  arm is `crashed ∗ token`. A plain ghost update `C.WOw … ∗ … ⊢ |={E}=> …` cannot open it: without `notCrashed` the
+  crashed arm cannot be refuted.
+- **Change (I-R):** the law takes and returns `notCrashed`, as the crash-aware updates of `Exist`/`Open`/`ReadAll`/
+  `Repair`/`RecordSnapshotDrop` (and `WAL.Close`, entry above) do:
+  `C.WOw γw wl w S σ ∗ notCrashed ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN
+  rt c ⊢ |={E}=> notCrashed ∗ C.WOw γw wl w S σ ∗ ⌜…⌝ ∗ (…)` (the post otherwise unchanged), with `↑walStoreRN ⊆ E`
+  added to its premises beside `↑srvClusterN ⊆ E`.
+- **Polarity:** the law is a hypothesis of the restart walk (`RestartHyps.raftView`) that its realization proves.
+  Its premise grows (the caller supplies `notCrashed`, a larger mask), so it is weaker to prove and asks more of the
+  caller. The caller, the walk's C12 step (`walCatchUpCU.spec`'s proof), runs it at a program step, where
+  `wp_notCrashed_acc` gives `notCrashed`. Theorem A's statement is unchanged; its closure moves if the walk is in it.
+- **Callers:** the C12 catch-up walk (`restart/CatchUpC12.lean`); `RestartHyps` (`restart/Ops.lean:572`).
+- **Decision:** approved by the coordinator as part of the v6 §2.2 entry (#92 7658340491, 2026-12-12).
+
+## 2026-12-12 — piece 4 amendment 12 (correction to amendment 11): the per-cut fact is `keepTie`, the pending one-shot is split with the code, the raft conjunct stays under the later; `storeLentR` stays until the allocation stops taking `walHistH` (raftcrash lead 13; I-W, I-R, I-CU)
+
+- **Amends:** amendment 11 and its revision (entries above), on four points. Its other text is unchanged.
+- **(a) The shared fact's per-cut image (defect, forced).** Amendment 11 states `□ ∀ j σ', m ≤ j ≤ |H| ∧ walRead
+  (H.take j) = some σ' → wal.crashImageR cl S0 σ'`, with C12's writes giving it "through `bootFixOf cl S σ'`". But
+  `bootFixOf cl S σ'` is `crashImageR cl (raftBootFix S ci e.term rt) σ'` (`robust/BootFixTie.lean:42`), not
+  `crashImageR cl S σ'`. A crash after C12's raised `Save` (arm A, `bootstrap.go:815`) or after arm B's `Save` following
+  `SaveSnapshot` (`bootstrap.go:829`), before the `Sync`, keeps a cut whose records hold raft's state moved by the boot
+  law, not `S0`. So the stated fact is false at those cuts. **Change:** the per-cut fact is the existing `keepTie cl S0 H
+  m` (`BootFixTie.lean:70`: every cut from the mark reads `σ'` with `crashImageR cl S0 σ' ∨ bootFixOf cl S0 σ'`), held in
+  `walRepRS` beside `walRestOkR` (one fact; the disjunct is the cut's own state, `S0` or `S0` moved by the boot law, a
+  genuinely different fact, not a location). The store's crash returns `raftState cl id S0` with that disjunct at the
+  kept cut; the member's crash applies `bootFixOf_crash` (`raftBootFixC.law`) once. At `walOpen` the only cut is `|Hs0|`
+  and its left disjunct is `walOpen`'s `crashImageR cl x.S x.σ`; the drop record's cuts read the same state
+  (`walRead_restartHist`); C12's writes use `keepTie_save_raise`/`_snap_above`/`_snap_save`/`_raise`.
+- **(b) The pending token's split.** The handoff at `newRaftNode` must refute the store's `□ allocatedR γw` side, and only an
+  exclusive piece the caller holds can. `allocPendR γw q` is the pending one-shot at fraction `q`
+  (`dghostVar γa (own q) false`; `allocatedR γw` is `dghostVar γa discard true`; `γa` in `histRecR`). The store's left
+  side holds `allocPendR γw ½`; `storeR_alloc` returns the other `½` to the code (with the pin's half), the one-use right
+  to hand off, consumed by the shot and never returned. It is not a loan: nothing moves back.
+- **(c) The later on raft's state.** `raftState` is sealed and not `Timeless` (its body holds an `inv`), so `storeCoreR` is
+  no longer `Timeless`. Its openers strip the later from the timeless conjuncts and keep `▷` on the raft disjunct
+  (`storeBody_elim`), closing it back unchanged. This does not change any statement's meaning.
+- **(d) `storeLentR` cannot go yet.** `rnRestartAllocK.law` takes `rnRestartWal …` (`InvWalCrash.lean:1173`), which holds
+  `walHistH h Hs true`. So the handoff moves the WAL's history into `rnDurInvK`, and the store's core (`walRepRS` at the
+  handle holds that `walHistH`) cannot be closed again after it. The revised amendment's "no `storeLentR`" needs v6 §2.2
+  first (the history stays with the WAL; `rnDurBodyK` and the restart allocation stop holding `walHistH`). Until then,
+  `storeLentR` stays as it is, and the handoff step is not written. **Options for the coordinator:** (1) the handoff
+  closes the store into `storeLentR`, which then gains `□ allocatedR γw`, and the core's right side is unused until §2.2;
+  (2) the handoff waits for §2.2's change to the allocation. Recommendation: (2) if §2.2 is near, else (1).
+- **Theorem A:** none. Only scratch files import the `WalKeepR*` modules.
+- **Decision:** (a) and (c) are forced (lead 13, applied). (b) and (d) are pending the coordinator. (b) is applied
+  provisionally, realization-side only.
+
+## 2026-12-12 — v6 §2.2, the WAL part: the WAL's history stays with its owner; raft's durability holds an agreement share and reads the history through the owner's crash-aware access law (raftcrash lead 14; I-W, I-R, I-CU; coordinator's ruling on amendment 12 (d), option (2); PROPOSED, for E before any edit)
+
+- **Supersedes:** amendment 12 (d)'s "`storeLentR` cannot go yet". With this change `storeLentR` is deleted and the
+  restart store keeps the open WAL's history authority `walHistH h H true`, the pin's half and the area's crash token
+  permanently (v6 §1's `storeInvR` row: "the sole physical history … no lending state"). Amendment 12 (a)-(c) stand,
+  but (a)'s `keepTie` moves, below (item 5).
+- **Defect.** `rnDurBodyK` (`InvWalCrash.lean:908`) holds `walHistH h Hs true`, so every allocation of raft's
+  durability takes the history away from whoever owned it. `rnRestartAllocK.law` takes it through `rnRestartWal`
+  (`:1173`); the fresh allocations take it directly (`rnDurK_alloc.law`, `rnDurK_allocH.law`), and m1's fresh store
+  lends it (`rnFreshLendK`). After the restart handoff the store's core cannot be closed, which is why `storeLentR`
+  exists. That is the loan v6 §2.2 removes.
+- **Evidence.**
+  - The WAL contract's history updates are fired inside the WAL's own steps: `walSaveH.law`/`walSaveSnapH.law`
+    (`InvWalCrash.lean:959,983`), packaged in `isWalStorage` (`WalApi.lean:88`). Their client opens `rnDurInvK` there.
+    An owner with a crashed arm (`storeInvR`) can be opened there only with `notCrashed`, as for `WAL.Close`
+    (4efe40cb947).
+  - The WAL's step already holds `notCrashed` at the commit. `walTail_append` (`storage/wal/Append.lean:266`, which
+    `WAL.Save` and `WAL.SaveSnapshot` both use) takes `notCrashed -∗ AU <…> <…, COMM notCrashed ∗ Q d>`. The specs
+    above it turn the client's plain update into that (`au_frameR`), and `notCrashed` is not passed on.
+  - C12's catch-up writes (`cu.saveRaise`/`cu.snap`/`cu.saveSnap`, `restart/Ops.lean:488-531`) call `WAL.Save` and
+    `WAL.SaveSnapshot` on the store's open handle. So their realization (item 2 of this track) meets the same wall,
+    before any handoff.
+- **Change.**
+  1. **The history share (I-W).** `walHistShK γs q Hs := ghostVar γs q Hs`. The WAL's owner holds `walHistH h Hs
+     true ∗ walHistShK γs ½ Hs`; raft's durability holds the other `½`. Its name is a new field `νk.γs`, given to the
+     allocation. These are v6 §1's "paired shares": both halves change at one atomic step (item 2), and neither is a
+     copy of a state that moves on its own. Each side keeps its own synced lower bound: `walSyncedLb` is persistent
+     physical evidence, so no agreement on the mark is needed. The crash takes the larger one (item 4).
+  2. **The owner's access law (a persistent handle; v6 §1).**
+     `walHistAccK h γs := □ ∀ o Q, (notCrashed -∗ AU <{ ∃∃ Hs, walHistShK γs ½ Hs }> @ walAuMask ∖ ↑ownerN, ∅
+     <{ walHistShK γs ½ (Hs ++ [o]), COMM notCrashed ∗ walAppendOkK γn.cl sd (Hs ++ [o]) ∗ Q Hs }>) -∗ (notCrashed -∗
+     AU <{ ∃∃ Hs, walHistH h Hs true }> @ walAuMask, ∅ <{ walHistH h (Hs ++ [o]) true, COMM notCrashed ∗ Q Hs }>)`.
+     `walAppendOkK` is what the owner needs to keep its own facts at the longer history: the pure facts
+     `walRestOkR_snoc` takes, and `walReadOk` of the new read for `storeCertR`'s `WOk`. Raft's durability already has
+     these at each of its steps (`HistOkK`, `walReadsCommitted_snoc`). Mask check: `walStoreRN ⊆ walAuMask`
+     (`WalKeepROps.lean:113`) and `walStoreRN ## rnDurKN`.
+  3. **The durability's laws over the share.**
+     - `rnDurBodyK`: `walHistH h Hs true` becomes `walHistShK νk.γs ½ Hs`. Every other row (the view, the pending
+       batch, `HistOkK`, `walHistCertsK`, `walSlotK`, `walCommitK`) is unchanged and stays stated at that `Hs` and `n`.
+     - `rnDurK_save`/`saveSnap`/`ownSnap.law`: their update is over the share instead of `walHistH`, and becomes
+       crash-aware. Their `COMM` adds `walAppendOkK`.
+     - The raft loop composes this with `walHistAccK` and `isWalStorage`'s law.
+     - `walSaveH.law`/`walSaveSnapH.law`, `isWalStorage`'s two laws, `storage.Save.spec`/`SaveSnap.spec` and
+       `WAL.Save.spec`/`WAL.SaveSnapshot.spec` take the crash-aware form (the `WAL.Close` shape; post unchanged).
+       Plain callers add `au_nc` (WalTester's `member__save`/`member__saveSnap`).
+  4. **The crash, factored against the agreed history.**
+     - `rnDurK_crash.law`'s callback now receives `walHistShK νk.γs ½ Hs`, the body's synced bound and `SnapLoneK`'s
+       premise, where it used to receive `walHistH h Hs true`. It returns them with the cut `j`. The rest of its post
+       is unchanged.
+     - The caller (the member's crash) opens the owner in the callback, agrees on the shares, and runs the owner's
+       crash at `max n m`:
+       - the restart store: `walRepRS_crash`, at `walHistH_crash`;
+       - the generic owner (item 6): `walHistH_crash`.
+     - `RaftProto.rnDurK_crash_raftDurAt` follows the same change.
+     - `rnDurK_take.law` returns the share with the same facts. The stop gets the files from the owner's close law
+       (`WAL.Close`'s crash-aware `.shared` arm, 4efe40cb947, pending E).
+     - `raftNode__onStop.spec` (`Spec/…/raftNode__onStop.lean`), which names the take law, follows.
+  5. **The restart allocation, without `walHistH` (the coordinator's ask).**
+     - `rnRestartWal cl sl h γs σ := ∃ Hs, walHistShK γs ½ Hs ∗ walSyncedLb h.dir h.γ.inc |Hs| ∗ ⌜(the same six pure
+       facts)⌝ ∗ walDanglingValid cl sl Hs`. It adds the share's name and replaces `walHistH` by the share; nothing
+       else changes.
+     - `rnRestartAllocK.law` takes it with `□ walHistAccK h γs` and returns `⌜νk.γs = γs⌝`. Its proof
+       (`InvWalCrashSteps.lean:1203`) runs `rnDurK_allocF` at the share.
+     - The store side (`WalKeepR`):
+       - `walRepRS` gains `walHistShK γs ½ H` in its shared part, in both phases (`γs` recorded in `histRecR`, fixed
+         at `storeR_alloc`).
+       - `storeRaftR`'s left side gains the other `½` and `keepTie cl S0 H m`: `(raftState cl id S0 ∗ allocPendR γw ½
+         ∗ walHistShK γs ½ H ∗ keepTie cl S0 H m) ∨ □ allocatedR γw`.
+       - Stated reason for moving `keepTie` there: before the handoff the store vouches that every cut holds `S0` (or
+         `S0` moved by the boot law). After it, raft's durability vouches for every cut (`CrashReadsHold`), and the
+         loop's `Save`s make the store's `keepTie` false. It is a different fact per side, not a token's location.
+       - The handoff (`storeR_handoff`) takes the left side with the code's `allocPendR ½` and shoots. It gives the
+         caller `raftState` and the share `½` for `rnRestartAllocK.law`, and closes the store's core at the same
+         handle with the receipt.
+       - `storeLentR` and its disjunct in `storeInvR` are deleted.
+       - The store proves `walHistAccK h γs` from `storeInvR` and the pin (`storeR_acc`), using
+         `walRestOkR_snoc` and `walReadOk` for `storeCertR`.
+  6. **The fresh and no-store paths (same `rnDurBodyK`).**
+     - `rnDurK_alloc.law`/`rnDurK_allocH.law` keep their input `walHistH h Hs true`. They also allocate a **generic
+       owner** `walHistInvK h γs := inv walHistKN (∃ Hs, walHistH h Hs true ∗ walHistShK γs ½ Hs) ∨ (crashed ∗
+       token)`, and their post adds `□ walHistAccK h νk.γs` and the owner's crash token.
+     - So the first start (`rnBootWal none .fresh`), non-dist users and m1's fresh lend keep their proofs. The fresh
+       lend (`rnFreshLendK`) still lends `walHistH`, now into the generic owner instead of into `rnDurInvK`: this
+       retargets the existing loan and adds none. Retiring it is v6 §2.2's fresh row, a later entry.
+     - `isRaftNode` gains `□ walHistAccK γ.wal.h γ.walK.γs`, its access to the history.
+  7. **The abstract state's half (open, depends on cu.raftView, d629b015a68).** After the handoff the store's
+     `walAbsU γw ½ w` moves with each loop `Save`, so its partner must move with it. Today the code's `½` sits in
+     `walWOR`, and the restart allocation allocates the slot unhanded.
+     - **Option (i), recommended:** the code passes its `½` to `rnRestartAllocK.law`, which allocates `walSlotK`
+       handed at `γw`, and `walSlotK`'s handed arm holds `½` instead of `1`. `walHistAccK` then updates both halves at
+       the append, the store's beside `walHistH`. The fresh path's `rnDurK_allocH.law` keeps the other `½` in the
+       generic owner. So in every path the owner holds `walHistH`, the share and the abstract half, and the
+       durability holds the share and the other half.
+     - **Option (ii):** the code's `½` goes into the store's receipt side. That is a token whose location says which
+       side it is on, against "Invariant first".
+- **Polarity** (`ClosureChk16`/`17`, scratch, at `e6a87c26423`: the type closure of `etcdBootCOff_img`, 65334
+  constants):
+
+  | Row | Side | In theorem A's closure | Claims |
+  |---|---|---|---|
+  | `rnDurBodyK`, `rnDurInvK` | definitions | **yes**: `isRaftNode ← srvBuiltRC ← isServerBuiltC ← memberBuiltLK ← MemberDiskI.built ← MemberDiskI.newServer.law ← ImgR.Hyps` (a premise) | different: the built server's durability holds a share and not `walHistH`. `newServer.law`'s producer gives less to it and more to the owner. |
+  | `isRaftNode` (+ `□ walHistAccK`) | definition | **yes**, same path | more: the built post also has the access handle |
+  | `isWalStorage` (crash-aware laws) | definition | **yes** (`walHistH ← isWalStorage ← isRaftNode …`) | more: weaker precondition, same post; `RnNewStorage` proves it |
+  | `walSlotK` (handed `½`, option (i)) | definition | **yes**, via `rnDurBodyK` | different: half of the abstract state, its partner at the owner |
+  | `walHistH` | definition | yes | unchanged |
+  | `WAL.Save.spec`, `WAL.SaveSnapshot.spec`, `storage.Save.spec`, `storage.SaveSnap.spec` | callee specs, proved (not axioms, not in `etc/tcb-baseline.txt`) | no | more (weaker precondition, same post) |
+  | `walSaveH.law`, `walSaveSnapH.law`, `rnDurK_save`/`saveSnap`/`ownSnap`/`take`/`crash.law` | internal laws, proved | no | the same facts over the share |
+  | `rnRestartWal`, `rnRestartAllocK.law` | internal, proved | no | the share instead of `walHistH` |
+  | `rnDurK_alloc.law`, `rnDurK_allocH.law` | internal, proved | no | more post (the owner and its handle) |
+  | `storeInvR` (`storeLentR` deleted), `walRepRS`, `storeRaftR` | definitions; scratch-imported only | no | one arm fewer |
+  | axioms, `sorry`s | — | — | none move |
+
+- **What moves, with importers** (`etc/importers.py`, scratch `ClosureChk*`/`AxChk*` excluded):
+  - `InvWalCrash.lean` is imported by 3084 modules.
+  - Modules that name each statement: `rnDurInvK` 32, `rnDurBodyK` 8, `walSlotK` 2, `rnRestartWal` 7,
+    `rnRestartAllocK.law` 6, `rnDurK_crash.law` 15, `rnDurK_take.law` 5, `rnDurK_save`/`saveSnap`/`ownSnap.law` 3
+    each, `rnDurK_alloc.law` 3, `rnDurK_allocH.law` 4, `walSaveH.law`/`walSaveSnapH.law` 2 each, `isWalStorage` 17.
+  - `Spec/…/wal/WAL__Save.lean` is imported by 3148 modules and `storage__Save.lean` by 190. `WAL.Save.spec` is
+    named in 6 files and `WAL.SaveSnapshot.spec` in 20, most of them as hypotheses at unchanged arms.
+  - `storeLentR` is named in `WalKeepR`, `WalKeepROps` and `WalKeepROpen` (14 modules import `WalKeepR`, all scratch
+    or `WalKeepR*`).
+- **Order** (each step builds green alone):
+  1. the WAL specs' crash-aware form, with `au_nc` at the plain callers;
+  2. `walHistShK`/`walHistAccK`/the generic owner, and `rnDurBodyK` with its laws and proofs;
+  3. `isRaftNode` and its producers;
+  4. the store (`storeR_acc`, `storeR_handoff`, `storeLentR` deleted);
+  5. C12's `Save`/`SaveSnapshot` realizations over the crash-aware specs.
+  A ClosureChk of `etcdBootCOff_img` follows every step.
+- **Theorem A:** its statement text is unchanged. The definitions its premise `ImgR.Hyps` (`newServer.law`'s built
+  post) unfolds to change: `rnDurBodyK`, `isRaftNode`, `isWalStorage`, `walSlotK`. This needs E's OK, through the
+  coordinator.
+- **Not covered:** the `[snap m]` allBlank caveat stays open. The fresh store's lend is retargeted, not retired. The
+  partner of the abstract state's half is item 7's open choice.
+- **Decision:** APPROVED by the coordinator in full (#92 7658340491, 2026-12-12): items 1-6, and item 7 option (i)
+  (the code hands its `½` to the allocation; `walSlotK`'s handed arm at `½`). `WAL.Close` (4efe40cb947) and
+  `cu.raftView` (d629b015a68) are approved with it.
+
 ## 2026-12-12 — G5 at the born store: I-DLb, the born law's `Timeless (WLb j)` premise, `dataOpenB`'s provenance bound (branch `kveq-c/2026-12-12`; kveq-c helper 2; realizes the amendment-5 data post, 52f19be10f8; coordinator OK)
 
 - **Spec:** the born store's definitions and laws (`m1/DataBorn.lean`, `m1/DataBornOpen.lean`, `m1/DataBornCrash.lean`):
@@ -44141,6 +44556,232 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
 
+## 2026-12-12 — v6 §2.2 step 2 as it will be built: the access law's shape, the abstract half's lagging mark, `WalNamesK`'s new fields (raftcrash lead 15; I-W, I-R; amends e94cceb856f items 2, 6, 7; a record, no approval needed since 2026-12-12)
+
+- **Supersedes** the text of e94cceb856f item 2 (`walHistAccK`'s inner AU and mask) and item 7 option (i) (the handed
+  arm at the body's mark). Items 1, 3-6 stand.
+- **Defect found (item 7 (i) as written).** `walSlotK`'s handed arm holds the abstract state at the body's synced mark
+  `n` (`walAbsOfHist md Hs n`). `rnDurK_enter`, `rnDurK_commitLb` and `rnDurK_ownSnap` raise `n` without an append
+  (`walSlotK_update _ Hs Hs n n'`, `InvWalCrashSteps.lean:631,729,1032`). With the partner `½` at the owner (the restart
+  store, at its own mark `m`, `walRestOkR`), those steps would have to update a ghost variable whose other half is in
+  another invariant: impossible. And the appends, which must move both halves, happen in the durability's step, which
+  does not hold the owner's half.
+- **Evidence that a lagging value claims nothing false.** No consumer reads the slot's value: `walKeep_crashK`
+  (`robust/WalKeepK.lean`) recomputes `w := walAbsOfHist h.md Hs n` and uses only `walHandedK` and
+  `walReadsCommitted`; `rnDurK_handover.law` and `rnDurK_allocH.law` have no users outside `InvWalCrash*`.
+- **Change (I-W).**
+  1. `WalNamesK` gains `γs : GName` (the share), `ab : WalHist → IProp GF` (the owner's companion of the share, fixed
+     at allocation) and `bc : IProp GF` (the data track's boot-bit guard, coordinator 2026-12-12: `rnDurBodyK` gains
+     `⌜Robust.walNz Hs ≠ []⌝ → □ νk.bc`; `rnDurK_save.law`/`rnDurK_saveSnap.law` take `□ νk.bc`; the crash callback
+     hands it on). Allocations take `ab` and `bc` as arguments; the current users pass `fun _ => True` and `True`.
+  2. `walHistAccK h γs ab := □ ∀ o Q, (notCrashed -∗ AU <{ ∃∃ Hs, walHistShK γs ½ Hs ∗ ab Hs }> @ ↑rnDurKN, ∅
+     <{ walHistShK γs ½ (Hs ++ [o]) ∗ ab (Hs ++ [o]), COMM notCrashed ∗ Q Hs }>) -∗ (notCrashed -∗ AU <{ ∃∃ Hs,
+     walHistH h Hs true }> @ walAuMask, ∅ <{ walHistH h (Hs ++ [o]) true, COMM notCrashed ∗ Q Hs }>)`. The inner mask is
+     the durability's own namespace (`rnDurKN ⊆ walAuMask`, disjoint from every owner's), so no owner namespace is named
+     in the server tree. What the owner needs at the longer history (e94's `walAppendOkK`) is in `ab (Hs ++ [o])`.
+  3. The owner's companion:
+     - generic owner (fresh path, item 6) and an unhanded slot: `ab := fun _ => True`;
+     - restart store: `ab := walAbsPartR γw md cl sd := fun Hs => (∃ k, ⌜k ≤ Hs.length⌝ ∗ ghostVar γw ½
+       (walAbsOfHist md Hs k)) ∗ ⌜(walRead Hs).isSome ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ walIdxLe (2^61-1) Hs ∧
+       SnapPos Hs⌝ ∗ walReadsCommitted cl sd 0 Hs` (the facts `walRestOkR_snoc` and `storeCertR` take).
+  4. `walSlotK`'s handed arm: `∃ γw md, walHandedK νk γw md ∗ ⌜νk.ab = walAbsPartR γw md cl νk.sd⌝ ∗ walReadsCommitted
+     cl νk.sd 0 Hs ∗ ∃ k, ⌜k ≤ n⌝ ∗ ghostVar γw ½ (walAbsOfHist md Hs k)`. `enter`/`commitLb`/`ownSnap`'s raises keep
+     `k`. An append agrees the two halves (equal values; `k, m ≤ |Hs|`, so the value after `Hs ++ [o]` is the same at
+     both marks) and moves both, inside the access law. The unhanded arms carry `⌜νk.ab = fun _ => True⌝`.
+  5. `rnDurK_handover.law` (unhanded → handed at a first start; no caller) cannot keep `ab` fixed: deleted with its
+     proof, not restated. A later first-start handover is a new entry.
+- **Polarity:** as e94cceb856f's table, with `walSlotK` (in theorem A's closure via `rnDurBodyK`) holding `½` at a
+  lagging mark: it claims less of the slot (a value no consumer reads); `isRaftNode` gains `□ walHistAccK γ.wal.h
+  γ.walK.γs γ.walK.ab`. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 15's record (rules of 2026-12-12: no approval for untrusted changes). Built in step 2.
+
+## 2026-12-12 — amendment to the step-2 record (de7961be73d): the companion carries the abstract synced count through the append (raftcrash lead 15; v6.1 test 1, coordinator)
+
+- **Defect:** with `ab : WalHist → IProp` holding `∃ k, ghostVar γw ½ (walAbsOfHist md Hs k)`, the append's post gives
+  the owner its half back at an existential mark: the owner cannot conclude it is at its own mark `m`
+  (`walRestOkR_snoc`'s `walAbsOfHist md (H ++ [o]) m`), so the owner's bound over the extended history is lost.
+- **Change:** `ab : WalHist → Nat → IProp GF`, and the access law's atomic state is `∃∃ Hs c, walHistShK γs ½ Hs ∗ ab Hs c`
+  with post `walHistShK γs ½ (Hs ++ [o]) ∗ ab (Hs ++ [o]) c`: the normalized synced count `c` (the abstract state's
+  third component, `(walNz (Hs.take k)).length`) is the same on both sides and unchanged by an append. The slot's handed
+  arm holds its half at some `c ≤ (walNz (Hs.take n)).length`; `enter`/`commitLb`/`ownSnap` (no append, `n` rises) keep
+  `c`. Generic owner: `ab := fun _ _ => True`.
+- **Checks asked by v6.1 (reported in the raftcrash HANDOFF when built):** the no-append steps keep `c`; an append keeps
+  the same `c` on both halves and equals the owner's `walAbsOfHist md (H ++ [o]) m` (normalization by `walNz`, including
+  a `Save` that writes nothing); the crash callback composes with the owner's crash at `max n m`; the first record write
+  (`rnDurK_save.law`, `rnDurK_saveSnap.law`, separately) cannot be discharged with `bootOpened` (LB 1) alone when `bc` is
+  `bootClosed` (LB 2).
+
+## 2026-12-12 — step 2 phase 1 as built: deviations from the step-2 record (de7961be73d, 2587ed1e96a) (raftcrash leads 15-16; I-W, I-R; a record, no approval needed since 2026-12-12)
+
+What the build of `InvWalCrash{,Steps,Laws}.lean` changed from the two records above, each forced by a proof unless
+said otherwise. Polarity per row at the end.
+1. **The share is a mono-list authority**: `walHistShK γs q Hs := monoListAuthOwn γs q Hs` (not a `ghostVar`), with
+   lower bounds `walHistShLbK γs Hp := monoListLbOwn γs Hp` and `monoListIdxOwn γs pos o`. Why: the *enter*'s unsynced
+   case and `rnDurK_commitLb.law` check a lower bound against the body's history, and the body no longer holds
+   `walHistH`; they take share lower bounds (in place of `walOpAt h`/`walHistLb h`), which `rnDurK_save.law`'s COMM gives.
+2. **The companion is only the exchanged abstract half**: `walAbsPartK γw md Hs c := ghostVar γw ½ (.made md
+   (walReadsOf Hs) c) ∗ ⌜c ≤ |walNz Hs|⌝` (generic: `fun _ _ => True`). The longer history's facts the owner keeps
+   travel in the inner COMM as `walAppendOkK cl sd (Hs ++ [o]) := ⌜walAppendOkP (Hs ++ [o])⌝ ∗ ▷ walReadsCommitted cl
+   sd 0 (Hs ++ [o])` (the `▷`: `sd` need not be timeless; the body's row sits under the invariant's later). So the
+   access law is `walHistAccK h γs ab cl sd`.
+3. **The inner AU and the durability laws' AUs are plain** (no `notCrashed`): the outer crash-aware AU keeps
+   `notCrashed` in its abort frame and cannot also hand it in; the owner refutes its crashed arm with the outer one.
+4. **The outer COMM also gives `walHistLb h (Hs ++ [o])`**: the loop's `Skel.walCommitLb_of_lb`
+   (`raftNode__start`) needs the physical lower bound.
+5. **A read clause**: `walHistAccK` is the pair (append clause) ∗ `□ ∀ Q, Q -∗ notCrashed -∗ AU <{∃∃ Hs s, walHistH h
+   Hs s}> @ walAuMask, ∅ <{walHistH h Hs s, COMM notCrashed ∗ Q}>`. `rnDurK_read_au` is that clause (it takes the
+   access law, `Q`, `notCrashed`; no longer `rnDurInvK` and the app token). `walRelease_spec` and its three callers
+   become crash-aware in phase 2 (a separate record).
+6. **The generic owner** is `walHistInvK h γs γt ab := inv walHistKN ((∃ Hs c, walHistH h Hs true ∗ walHistShK γs ½ Hs
+   ∗ ab Hs c) ∨ (crashed ∗ token γt))`; `walHistInvK_acc` proves the access law for any timeless `ab` with the pair
+   law `walAbPairOk ab := ∀ Hs c c' o, ab Hs c -∗ ab Hs c' ==∗ ab (Hs++[o]) c ∗ ab (Hs++[o]) c'` (each half keeps its
+   count: a `⌜c = c'⌝` form is unprovable for `True`; for `walAbsPartK` the agreement forces it); `walHistInvK_crash`
+   gives `walHistH` back to the token's holder.
+7. **Body rows**: `rnDurBodyK` gains `walReadsCommitted cl sd 0 Hs` (persistent; the handed slot arm no longer holds
+   the reads; `walSlotK_facts` → `walSlotFacts_of`) and `walBcK bc Hs := ⌜walNz Hs = []⌝ ∨ □ bc`.
+   `rnDurK_ownSnap.law` takes `□ νk.bc` too (it appends a writing record), besides save and saveSnap.
+8. **Slot steps**: `walSlotK_update` → `walSlotK_lend` (an append; needs `n ≤ |Hs|`) and `walSlotK_raise` (`n ≤ n'` at
+   a fixed history).
+9. **Allocations**: `rnDurK_allocFE`/`allocF`/`alloc_fresh(E)` take `bc` and the inputs `walReadsCommitted`,
+   `walBcK`, and return the access law and `∃ γt, walHistInvK ∗ token γt` (with `νk.ab = True`, `νk.bc = bc`).
+10. **The restart handover**: `rnRestartWal cl sl h γs ab sd σ` holds the share and `ab Hs c`, not `walHistH`;
+    `wal.restartOk_startRK` returns the files-level handover (`∃ Hs', walHistH h Hs' true ∗ synced ∗ facts ∗
+    walDanglingValid`), which the restart store (step 4) splits into owner and share. `rnRestartAllocK.law` allocates
+    the slot handed at the handover's `walAbsPartK γw md Hs c`, commit bound 0; its `walHistAccK` premise is not used by
+    its proof (kept: step 4's store passes it on).
+11. **`rnDurK_handover.law` deleted** (as the step-2 record says); `Link.lean`'s `rnDurK_handover_law_holds` goes when
+    it is regenerated.
+- **Polarity**: the share's representation (1), the rows (7) and the `▷` (2) are inside `rnDurBodyK`/`walHistAccK`,
+  premise side of theorem A (`isRaftNode` via `rnDurInvK`), produced by the allocations above; `bc` is `True` at every
+  current allocation, and `bootClosed` (LB 2) is not implied by `bootOpened` (LB 1) (`mono_nat_lb_valid`). The plain
+  inner AU (3) asks less of the durability's client; the outer COMM's `walHistLb` (4) gives more to it, proved by the
+  owner. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 16's record of lead 15's build (rules of 2026-12-12).
+
+## 2026-12-12 — crash-aware `Release`: `WAL.ReleaseLockTo.spec(R)`, `storage.Release.spec`, `isWalStorage`'s `Release` law and `walRelease_spec` take `notCrashed -∗ AU … COMM notCrashed ∗ Q` (raftcrash lead 16; I-W; step 2 phase 2, the read clause's client; follows e94cceb856f item 3's shape)
+
+- **Defect:** step 2 moved `walHistH` out of the durability's body into the owner (`walHistAccK`), whose read clause is
+  crash-aware (`notCrashed -∗ AU <{∃∃ Hs s, walHistH h Hs s}> … COMM notCrashed ∗ Q`): the owner's invariant has a
+  crashed arm, refuted only with `notCrashed`. The apply thread's `Release` (`walRelease_spec`, at `SnapApplyWalk`,
+  `SnapApplyWalkCrash`, `EtcdServer__snapshot`) takes a plain AU, which the read clause cannot give: `notCrashed` is not
+  persistent and cannot be held across the call.
+- **Evidence the WAL can give it:** `ReleaseLockTo`'s commit (`walInv_unlAU`, `ReleaseAu.lean`) already holds the
+  generation's `notCrashed` (it opens `walInv` with it), as `Save`'s `walTail_append` and `Close`'s `walCloseLaw` did in
+  step 1.
+- **Change:** the client update of `WAL.ReleaseLockTo.spec` and `.specR`, `walInv_unlAU`, `storage.Release.spec`,
+  `isWalStorage`'s `Release` law and `walRelease_spec` becomes `notCrashed -∗ AU <{…}> @ walAuMask, ∅ <{…, COMM
+  notCrashed ∗ Q …}>` (the WAL hands the step's `notCrashed` in and gets it back). `WAL.ReleaseLockTo.au_nc` (by
+  `au_frameComm`) converts a plain update, for the plain clients (the WAL tester's `member.opOwnSnap`).
+- **Polarity:** `isWalStorage` (in theorem A's closure via `isRaftNode`): a weaker precondition, the same post: claims
+  more of its producer (`RnNewStorage`, which proves it from the WAL's proof), nothing more of a client. The WAL's
+  specs are not in the closure. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 16's record (rules of 2026-12-12).
+
+## 2026-12-12 — the WAL's generic owner `walHistInvK`: a taken arm (the full share) in place of the crashed arm and crash token; `walHistAccK` gains a crash clause (use in place) and a take clause; its read clause takes the share by an identity update (raftcrash lead 17; I-W; step 2 phase 2)
+
+- **Defect:** the graceful stop (`raftNode.onStop`) closes the WAL with `walClose_spec`, which consumes `walHistH` and gives
+  the closed files `walFilesAt` the stop image holds (`rnWalClosedW`, read by `StopCrash`, `StopShutdown`). Since step 2
+  phase 1 `walHistH` is the owner's (`walHistInvK h γs γt ab`), whose only other arm is `crashed ∗ token γt`: a graceful
+  stop is not crashed, so nothing can take the history out at a stop, and `rnDurK_take.law`'s share alone does not
+  close the WAL (`walCloseK_spec`, the read clause's form, gives no files). Phase 1's crash token `γt` also had to be
+  routed to every crash caller (rnBootKeep, a lent start's Qa, MemberCrash, WalBornCrash).
+- **Change:**
+  - `walHistInvK h γs ab := inv walHistKN ((∃ Hs c, walHistH h Hs true ∗ walHistShK γs ½ Hs ∗ ab Hs c) ∨ ∃ Hs,
+    walHistShK γs 1 Hs)`: live, or taken (both halves of the share deposited). The crash token `γt` and the `crashed`
+    arm are gone. Same number of arms; the taken arm is a different fact (the history left the WAL at its close).
+  - `walHistAccK` gains (iii) a crash clause, `walHistShK γs ½ Hs -∗ (walHistH h Hs true ={E∖walHistKN}=∗ walHistH h
+    Hs true ∗ R) ={E}=∗ walHistShK γs ½ Hs ∗ R` (the crash reads the history in place: walHistH stays at the WAL, v6.1
+    §2), and (iv) a take clause, `walHistShK γs ½ Hs ={E}=∗ walHistH h Hs true` (the generation's end: the stop's
+    `Close`). Both refute the taken arm with the given half.
+  - The read clause takes an identity update over the share (`AU <{∃∃ Hs, walHistShK γs ½ Hs}> @ rnDurKN …`), with
+    which it refutes the taken arm; the append clause refutes it by peeking at its inner update (aborted).
+    `rnDurK_read_au` takes `token νk.ν.app` for its peek (the taken durability holds it).
+  - `rnDurK_take.law` returns `walHistH h Hs true` (by the take clause), and `rnDurK_crash.law`'s callback gets
+    `walHistH h Hs true` (by the crash clause, at `E ∖ rnDurKN ∖ walHistKN`) and the guard row `walBcK`: both as
+    before phase 1, but for the guard row and the mask.
+  - The allocations no longer return `∃ γt, walHistInvK ∗ token γt`; `walHistInvK_crash` is deleted.
+- **What the taken arm makes true, and who enters it:** the generation has ended by a graceful stop: the WAL was
+  handed to `Close` (its closed files are the stop image's). Only the stop enters it: clause (iv) needs the durability's
+  half of the share outside the durability's body, which only `rnDurK_take.law` has (it consumes the body; the crash
+  clause (iii) and the append/read clauses return the half). After it, no client can update or read (each would hold or
+  peek a half), so the arm needs no further case in any consumer.
+- **Alternative considered (coordinator, 2026-12-12): the owner keeps the physical WAL as open handle or closed files
+  (walRepRS's pattern), Close in place through the crash clause, the stop image reading the files through the owner.**
+  Not taken: `WAL.Close.spec`'s shared arm is an identity update over `walDiskAtI`; the closed files (`walFilesAt`:
+  disk, names, unlock token, call permission) appear only in its post, after the WAL invariant dissolves, so an in-place
+  Close needs a new Close law in the WAL contract (`isWalStorage`, in theorem A's closure; storage.Close and RnNewStorage
+  re-proved); the files are consumed linearly by the stop image's consumers (`srvStopImgL`/`srvStopLeft`: EtcdServer__start,
+  EtcdServer__run, SnapOwnL, StopCrash, StopShutdown) and the graceful restart's reopen, all of which would go through the
+  owner; and the owner is per generation (a fresh `γs` per allocation), so one owner across stop and restart restructures
+  the restart allocation (rnRestartAllocK, the store). Revisit if the graceful restart is ported onto the store.
+- **Polarity:** all untrusted, on the premise side of theorem A: `walHistAccK` (in `rnDurInvK`, in `isRaftNode`) claims
+  more of its producers (the allocations, proved from `walHistInvK`), and gives its clients two more clauses; the read
+  clause asks its client one more input (the share's identity update, which `rnDurK_read_au` builds). No axiom,
+  `sorry` or trusted text moves.
+- **Decision:** lead 17's record (rules of 2026-12-12); reported to the coordinator.
+
+## 2026-12-12 — the body's reads row from a mark: `walReadsCommitted cl sd k Hs` with `k = νk.rk` (new `WalNamesK.rk`), in `rnRestartWal`, `walSlotFacts`, `walAppendOkK`/`walHistAccK` (raftcrash lead 17; I-W; coordinator's option (b), #92 2026-12-12)
+
+- **Defect:** step 2 phase 1 (item 8) put `walReadsCommitted cl sd 0 Hs` (every prefix's read committed) in the body and in
+  the restart handover `rnRestartWal`. The solo restart (`NewServer.wp_proofRG`, `NewServerR.lean`: `wal.restartOk` from
+  the stop image's files) has no such fact: the stop image carries a committed log reaching the records' base only, and
+  the files' facts (`walCommitLe/Mono`, `walNoDangling`) say nothing of truncations below a prefix's commit. So
+  `NodeStartSpecR`'s `Hwrec` cannot be produced there; NewServerR (linked by etcdstart, authwork, txnwork, partition, the
+  dist client) does not build.
+- **Check (coordinator's condition):** the restart's own read is committed: `ReadCmt.of_holds` (InvWalCrash.lean) gives
+  `ReadCmt σ (strip ((fp ++ S.ents).take S.commit))` from `StorageHoldsHF S σ` and `raftState_logViewE`'s facts, and
+  NewServerR holds `raftState γ.cl id S` and the cluster (`raftState_logViewE` gives the committed log). Not from the stop
+  image's `∃ l'` (it exposes `σ.b ≤ |l'|` and term agreement only), but from raft's state the restart holds; so
+  `walReadsCommitted cl sd |Hs| Hs` holds (its only read is the whole history's), with `walSnapDur (fun _ => True) σ`
+  (`walRead_snapSrc`). Fallback (a) is not needed.
+- **Change:** `WalNamesK` gains `rk : Nat`, the reads' mark; the body's row is `walReadsCommitted γn.cl νk.sd νk.rk Hs`;
+  `walSlotFacts`, `walAppendOkK` (the owner's inner COMM) and `walHistAccK` read from the mark (a parameter `k`);
+  `rnRestartWal … k` and `rnRestartAllocK.law` take `k` (post `νk.rk = k`). Allocations: fresh and `rnDurK_allocH` at
+  `rk = 0`; the dist restart at `k = 0` (`walReadsCommitted_of_WOk`); the solo restart at `k = |Hs|`.
+- **Consumers that need `k = 0`:** the dist crash's slot facts (`WalKeepK`, `walSlotFacts_of` in `rnDurK_crashW`) and the
+  restart store's append (step 4): each holds a durability allocated at `rk = 0` (fresh: `rnDurK_alloc_fresh(E)`;
+  handed: `rnDurK_allocH`; dist restart: `NewServerRestartCore`, `k := 0`), and states `νk.rk = 0` where it uses it.
+- **Polarity:** untrusted, premise side of theorem A: `rnRestartWal` and the body claim less (reads from the mark on),
+  the allocations' posts say which mark. No axiom, `sorry` or trusted text moves.
+- **Decision:** coordinator, option (b) (#92, 2026-12-12; fallback (a) if the check failed: it did not).
+
+## 2026-12-12 — option (b) as built: the mark within the history, the keep's crash at mark 0 (raftcrash lead 18; I-W; amends the record above)
+
+- **Defect found while building:** a snapshot record's new read is the last read's image (`walReadsCommitted_snoc_map`),
+  which needs the last read committed, i.e. the mark at or below the history's length. With the mark a free parameter
+  the body could not keep it.
+- **Change:** `walReadsCommitted cl sd k Hs` carries `⌜k ≤ |Hs|⌝` (an append keeps it); `walReadsCommitted_nil` is at
+  mark `0` only; `walReadsCommitted_last`/`_snoc_map` lose their `k ≤ |Hs|` premise. The keep's crash law at raft's
+  representation (`walKeep_crashK`, its instances `walKeep_crashK_born`/`_img`) takes `⌜νk.rk = 0⌝` beside the handed
+  slot in its `WK` (it uses every read, `walReads_bound`/`walReads_sd`). The solo restart's handover is built by a new
+  lemma `rnRestartWal_allocRK` (share, abstract state at `md` and the history's writing count, generic owner, reads from
+  `|Hs|`), from raft's state's committed log (`raftState_logView`, `ReadCmt.of_holds`) and `walSnapDurTriv_of_read`.
+- **Polarity:** untrusted. `walReadsCommitted` claims more (the mark's bound), its producers prove it; `walKeep_crashK`'s
+  `WK` claims more of its (not yet written) producer, which allocates at mark 0. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 18's record (rules of 2026-12-12).
+## 2026-12-12 — W63, the C12 read of the restart state (I-W, I-R, I-CU)
+
+On raftcrash-real de7961be73d, implement the approved crash-aware cu.raftView law
+above. Require the restart store namespace in the mask, take and return notCrashed,
+and take one credit for the later on storeRaftR (amendment 12). The producer's
+claim is weaker. The two C12 call sites supply these resources at a program step.
+Record allocatedR alongside storeLentR's existing facts. This strengthens the
+post-allocation representation. Handoff consumes the pending halves and produces
+that persistent receipt. No new ownership or mode. Before allocation the receipt
+contradicts the open code's pending half. No changes to a trust boundary.
+
+Give WOw and WOc for the restart store. W63 handles read-only access and the split
+independently of the snapshot suffix and closed families. The handle is specialized
+at the member's real cluster and configuration. The enclosing walk will need to
+instantiate CatchUpLaws at these names, not universally for every other cluster.
+## 2026-12-12 — W54, ValidSnapshotEntries at the restart store (#92 7660311706)
+
+I-W and I-S. Combine the existing WAL read contract over the actual restart
+store with its pinned history and data certificates. Recover the exact record
+slice and certificate for the newest valid base from the closed store. Preserve
+the raw torn suffix evidence when it changes the selected index. In particular
+a surviving read's nonempty state says nothing about a suffix lost at a crash.
+No change to existing contracts, restart ownership, or trusted statements.
 
 ## 2026-12-12 — W68: `BR` borrow/return seam in `BootRestartWalk`/`Ops`, non-leaking `RT = BR` in `mrReadTx.law`, and pre-`SetRaftTerm` `bootMetaAtRT0` (branch `agy1-snap/2026-12-12`; #92 7658789004, 7658801554, 7658817361, 7658845732)
 
@@ -44316,3 +44957,36 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   plugs them into X04). The producers W45/D59 must now build exactly these rows (a definite obligation where there
   was none).
 - **Decision.** Lead's call (untrusted); reported on #92 with the sha.
+## 2026-12-12 — v6 §2.2 step 4: the restart store's open handle holds the generic owner's handle, not the history (raftcrash lead 19; I-W, I-R, I-CU; supersedes e94cceb856f item 5's `storeR_acc`)
+
+- **Defect (of e94cceb856f item 5 as written, against the access law as built in de7961be73d/858d5eef0b2):**
+  `walHistAccK`'s crash and take clauses open their owner at a fixed namespace: they assume only `↑walHistKN ⊆ E`
+  (`InvWalCrash.lean`, `walHistAccK`, clauses 3-4). The restart store's invariant `storeInvR` is at `walStoreRN`
+  (`restart/Ops.lean`, fixed by the restart laws' masks, ledger `7a924ef013f`). So `storeR_acc : storeInvR … ⊢
+  walHistAccK h γs …` is unprovable as stated: those two clauses cannot open `walStoreRN`. The store would also need a
+  taken arm of its own (clause 4 hands `walHistH` to the stop's `Close`), i.e. a second copy of `walHistInvK`.
+- **Evidence:** `walHistInvK_acc` (`InvWalCrash.lean`) proves the four clauses for `walHistInvK h γs ab` at
+  `walHistKN`, for every `ab` with `walAbPairOk ab` and timeless `ab`, in particular `walAbsPartK γw md`
+  (`walAbPairOk_part`). The crash is in place: `walHistH_crashK` returns `walHistH` (`WalKeepImg.lean:94`,
+  `WalBornCrash.lean:131`), so the owner needs no crashed arm; the crash clause gives its caller the history to crash.
+- **Change (decided, lead 19; rules of 2026-12-12):**
+  1. The open WAL's owner is the generic owner in every path. `storeR_handleStep` (the open's step 3, where the store
+     closes at the handle) allocates `walHistInvK h γs (walAbsPartK γw md)` with `walHistH h (walRestartHist Hs0) true`,
+     the owner's half of a fresh share `γs` and the store core's half of the abstract state (the companion).
+  2. `walRepRS`'s handle arm holds the persistent handle `walHistInvK h γs (walAbsPartK γw h.md)` and the store's synced
+     bound `walSyncedLb … m`, in place of `walHistH h H true`. Its at-rest arm is unchanged. `γs` is recorded in the
+     store's record `histRecR` (fixed at the handle step).
+  3. `storeRaftR`'s left side gains the client half `walHistShK γs ½ H` and `keepTie cl S0 H m` (e94 item 5, unchanged:
+     different facts per side). `storeLentR` and its disjunct are deleted.
+  4. The store's crash before the handoff runs the owner's crash clause with the left side's half
+     (`walRepRS_crashR`: a fancy update at a mask holding `walHistKN`); after it, the member's crash goes through
+     `rnDurK_crash.law`, whose callback opens `storeInvR` for the store's synced bound and crashes at `max n m`
+     (`walKeep_crashK`'s shape). The two cases are `storeRaftR`'s existing disjunction (whether `newRaftNode` ran).
+  5. The handoff (`storeR_handoff`) gives `rnRestartAllocK.law` the left side's half, the code's abstract half and
+     `□ walHistAccK` from `walHistInvK_acc`; it shoots `allocPendR` and closes the store at the receipt.
+  6. C12's writes (step 5) and the loop's `Save`s both reach the history through the same access law: before the
+     handoff the client update is over the store's half (in `WOw`), after it over the durability's.
+- **Polarity:** untrusted; `storeInvR`/`walRepRS`/`storeRaftR` are realization-side, outside theorem A's closure
+  (ClosureChk18). No definition in theorem A's closure, no axiom, `sorry` or trusted text moves.
+- **Decision:** lead 19's record (rules of 2026-12-12): one owner shape (`walHistInvK`) in every path; no new proof of
+  the access law.

@@ -611,7 +611,7 @@ theorem NewServer.wp_proofGAtA_keeps
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
     (fun _ => iprop(True)) (fun _ => iprop(True)) none)
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
-    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, Hwapp, Hown⟩
+    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, #Hbcw, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
     iframe #
     -- the pure premises: `bootOk`'s `Hraft` (`rnStartCfg`, its peers' facts), the heartbeat
@@ -1449,7 +1449,7 @@ theorem NewServer.wp_proofGAtA_keeps
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
     iframe Hrd2 Hsws
-    iframe Hwapp Hdur
+    iframe Hwapp Hdur Hbcw
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
@@ -1457,7 +1457,7 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (CS-6) the loop's share without the stop's token (`rnWalTokLK`): the token goes to the keep row
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwpurge Hrd1]
   · iunfold rnWalTokLK
-    iframe Hwtl
+    iframe Hwtl Hbcw
     iunfold rnFixed at Hfix
     iNamed Hfix
     iexists rvr.raftNodeConfig'.storage', _

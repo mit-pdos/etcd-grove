@@ -32,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CloseLeft
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import GooseLang.Ext.Fs.FilteredSem
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 /-- **`w.Close()`** (see the file header for each state `m`). *`shared`*: closes the file pipeline, syncs the
 tail (every record of the history: `walSyncedLb`), closes every lock's file and the directory's; the purge
 right is consumed (`walPurgeW`: `Close` unlocks every file, so the purge must have stopped). The update
-commits after the sync, the state unchanged (the synced mark a lower bound); then the WAL's files go back to
+(crash-aware, as `Exist`'s: `WAL.Close.au_nc`; 2026-12-12) commits after the sync, the state unchanged (the synced mark a lower bound); then the WAL's files go back to
 the WAL invariant and the generation's lock token comes back (`walUnlockedTok`), with the half of the call
 permission the handle held (the client holds the other half while the WAL is open: ledger 2026-11-14).
 `nil` when `Sio` covers every inode; otherwise the sync may fail (`Close` returns before it unlocks,
@@ -73,8 +74,9 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (P : WalPbIn GF) (Mr
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗
       match m with
       | .shared γ => iprop(walOpenWS Sio P Mr w dir γ 1 ∗ WalFs.walPurgeW w dir ∗
-          AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
-            <{ WalFs.walDiskAtI dir γ.inc d, COMM Q d }>)
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
+              <{ WalFs.walDiskAtI dir γ.inc d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>))
       | .failed => iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
           walReadFailedF Mr w dir)
       | .opening s => iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
@@ -101,6 +103,19 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (P : WalPbIn GF) (Mr
             WalFs.walNamesFrag (some dir) ∗
             ∃ (fd : w64) (nmf : GoString) (d : OsFd),
               os.ownFile tf fd nmf (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ fdLocks fd d)) }}
+
+open Iris.ProofMode in
+/-- **A plain update is `WAL.Close.spec`'s crash-aware one** (`.shared` arm; `au_frameComm` at `R := notCrashed`,
+as `wal.Exist.au_nc`): what a plain client passes (2026-12-12, `notes/specs-only/ledger.md`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.au_nc (dir : GoString) (i : Nat) (Q : WalDur → IProp GF) :
+    (AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i d, COMM Q d }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir i d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) := by
+  iintro Hau
+  iapply au_frameComm
+  iexact Hau
 
 end spec
 

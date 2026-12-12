@@ -550,7 +550,7 @@ theorem NewServer.wp_proofRCore
       σ cs S (Membership.simple γ.cfg) A (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp, HQo⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwstop, Hwapp, HQo⟩
   · iframe Hbv Hc Hrest Hpeers Hpr
     iframe #
     ipureintro
@@ -1441,7 +1441,7 @@ theorem NewServer.wp_proofRCore
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
     iframe Hrd2 Hsws
-    iframe Hwapp Hdur
+    iframe Hwapp Hdur Hbcw
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
@@ -1449,7 +1449,7 @@ theorem NewServer.wp_proofRCore
   -- (P-NSR) the loop's share without the stop's token (`rnWalTokLK`): the token is the lender's
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokLK
-    iframe Hwtl
+    iframe Hwtl Hbcw
     iunfold rnFixed at Hfix
     iNamed Hfix
     iexists rvr.raftNodeConfig'.storage', _

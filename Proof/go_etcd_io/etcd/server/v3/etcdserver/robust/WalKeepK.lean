@@ -138,6 +138,7 @@ theorem walReads_bound (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) :
           rw [hrd] at hkτ
           simp only [Option.getD_some] at hkτ
           iunfold walReadsCommitted at H
+          icases H with ⟨-, #H⟩
           ihave Hσ := H $$ %k %σ []
           · ipureintro; exact ⟨Nat.zero_le _, hk2, hrd⟩
           iunfold walReadOk at Hσ
@@ -183,6 +184,7 @@ theorem walReads_sd (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
     simp only [Option.getD_some] at hkτ
     subst hkτ
     iunfold walReadsCommitted at H
+    icases H with ⟨-, #H⟩
     ihave Hσ := H $$ %k %σ []
     · ipureintro; exact ⟨Nat.zero_le _, hk2, hrd⟩
     iunfold walReadOk at Hσ
@@ -209,6 +211,8 @@ theorem walReadsCommitted_of_WOk (cl : Cluster) (sd : w64 → IProp GF) (md : Wa
       walReadsCommitted cl sd 0 Hs := by
   iintro #HC #HA #H0
   iunfold walReadsCommitted
+  isplitr
+  · ipureintro; exact Nat.zero_le _
   imodintro
   iintro %j %σ %hj
   obtain ⟨-, hjl, hr⟩ := hj
@@ -251,7 +255,7 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     (hRest : letI := srvStor (GF := GF) γn;
       ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
         ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
-        ={⊤ \ ↑rnDurKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+        ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
             RestW (walAbsOfHist h.md (Hs.take j) j))
@@ -261,11 +265,11 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
         walSnapCert γn.cl σ -∗ isCommittedLogLb γn.cl l -∗ Proto (walAbsOfHist h.md Hc Hc.length)) :
     letI := srvStor (GF := GF) γn;
     etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
-      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
+      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD
       RestW Proto := by
   letI := srvStor (GF := GF) γn
-  iintro ⟨#Hinv, #Hcl, %γw, %md, #Hh⟩ ⟨Hlc, Htk, Hct, Hst, HWS⟩ HCW #Hcr
+  iintro ⟨#Hinv, #Hcl, %γw, %md, #Hh, %hrk⟩ ⟨Hlc, Htk, Hct, Hst, HWS⟩ HCW #Hcr
   imod hRest $$ HWS HCW Hcr with ⟨HCD, Hcb⟩
   let Φ : WalHist → StorContents → IProp GF := fun Hc _ =>
     iprop(∃ (Hs : WalHist) (n j : Nat), ⌜Hc = Hs.take j ∧ n ≤ j ∧ j ≤ Hs.length⌝ ∗
@@ -273,12 +277,14 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
       -- (I-W; G5) the keep's commit bound, frozen, with its facts
       ∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
         ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝)
-  imod (rnDurK_crashW_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN) $$
+  imod (rnDurK_crashW_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN
+      walHistKN_sub_top_rnDurKN) $$
       Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
-  · iintro %Hs %n %hz #Hf #Hfz Hr Hsy
+  · iintro %Hs %n %hz #Hf #Hfz - Hr Hsy
     iunfold walSlotFacts at Hf
-    ihave #Hrc := Hf $$ %γw %md Hh
+    ihave #Hrc : walReadsCommitted γn.cl νk.sd 0 Hs $$ []
+    · rw [← hrk]; iapply Hf $$ %γw %md Hh
     imod Hcb $$ %Hs %n %hz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
     imodintro
     iframe Hr

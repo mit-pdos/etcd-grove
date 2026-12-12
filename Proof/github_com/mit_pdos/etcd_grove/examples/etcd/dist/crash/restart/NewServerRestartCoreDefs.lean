@@ -277,8 +277,9 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
           -- (which `run`'s `Snapshot()` answers: `restart_snapOnceR`)
           memSnapNone γs (walSnapCS σ cs) ∗
           rnStopClaim γw ∗
-          -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
+          -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens; (I-W; v6 §2.2 step 2 phase
+          -- 2) with the boot-bit guard, as `NodeStartSpecR`'s
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ □ γw.walK.bc ∗ token γw.wal.stop ∗ token γw.wal.app ∗
           -- (restart walk piece 5) and the seam's extra output
           Qo γw }}
 

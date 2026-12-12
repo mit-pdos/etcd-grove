@@ -199,6 +199,7 @@ macro "save_main" : tactic => `(tactic| (
       ipureintro; trivial
     ihave Hau := tInv_saveAu W e γ o c d h es hok hes ht hsim $$ [Hwo Ho]
     · iframe; iframe #
+    ihave Hau := go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.au_nc _ _ _ _ _ $$ Hau
     -- the member's handle, shared for the call (the tester assumes nothing of I/O errors: `ioNone`) and
     -- taken back after it
     iapply fupd_wp

@@ -120,9 +120,10 @@ theorem walSave_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : Bo
       {{ storage.walOpen h q ∗
           walStorRd (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) #p) h ∗
           hsOptC hp hs ∗ sl ↦*□ esL ∗ ([∗list] l; c ∈ esL; cs, entRoC l c) ∗ ⌜∀ c ∈ cs, walSaveEntOk sized c⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"Save" #p))
           (Val #hp)) (Val #sl))
       {{ (err : GoInterface), RET #err;
@@ -134,9 +135,10 @@ theorem walSave_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : Bo
           (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗
             storage.walOpen h q ∗
             walStorRd (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) #p) h ∗
-            AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+            (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
               @ WalFs.walAuMask, ∅
-              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }>) }} := by
+              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>)) }} := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat; haveI := h.satL
   obtain ⟨hSave, -, -, -, -⟩ := hS
   iintro ⟨#Hpkg, #Hover⟩
@@ -168,7 +170,7 @@ theorem walSave_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : Bo
     exact (hc c hcm).2.2.1
   by_cases hfit : saveBatchBytes walSrvMr (cs.map walEntW) ≤ maxSaveBatch
   · -- the batch fits: the update passed down, the refusal impossible
-    ihave HAU := walHistH_saveAU h sized hs cs Q
+    ihave HAU := walHistH_saveAU_nc h sized hs cs Q
       (fun c hcm => ⟨(hc c hcm).1, by have := (hc c hcm).2.2.1; omega, (hc c hcm).2.2.2.1⟩) $$ HAU
     wp_apply (hSave p' ss h.R h.jr h.r h.w h.dir h.γ q hp hs sl esL (cs.map walEntW) true
         (fun d => Q (walSrvHist d.H)))
@@ -257,9 +259,10 @@ theorem walSaveSnap_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized 
           ⌜m.index.isSome ∧ m.term.isSome ∧ storage.metaWalC m = walSnapCanon m.model al⌝ ∗
           ⌜m.model.Index' = W64 0 ∨ m.confState.isSome = true⌝ ∗
           ⌜uint.nat m.model.Index' < 2 ^ 64 - 1 ∧ (walSrvMr.encSnap m.model al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"SaveSnap" #p))
           (Val #sn))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗
@@ -279,7 +282,7 @@ theorem walSaveSnap_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized 
     have := ((interface_mkOk_inj _ _ _ _).1 Hp').2
     exact (go.intoVal_inj this).symm
   subst hp'
-  ihave HAU := walHistH_saveSnapAU h sized m.model al Q $$ HAU
+  ihave HAU := walHistH_saveSnapAU_nc h sized m.model al Q $$ HAU
   wp_apply (hSnap p' ss h.R h.jr h.r h.w h.dir h.γ q sn mp dq m al true
       (fun d => iprop(Q (walSrvHist d.H) ∗ monoListLbOwn h.γh (d.H ++ [WalOpG.snap m.model al]))))
     $$ [Hrd Hws HAU Hsn] as %err ⟨Hrd, Hsn, Hpost⟩
@@ -332,8 +335,9 @@ theorem walRelease_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp)
           snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm ∗
           □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
           walSnapRec h i m ∗
-          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-            <{ walHistH h Hs s, COMM Q }> }}
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+              <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) }}
         (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"Release" #p))
           (Val #sn))
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗
@@ -342,7 +346,7 @@ theorem walRelease_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp)
           ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }} := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat; haveI := h.satL
   obtain ⟨-, -, -, -, hRel⟩ := hS
-  have hau := walHistH_releaseAU h i m Q
+  have hau := walHistH_releaseAU_nc h i m Q
   rw [hm] at hau
   iintro ⟨#Hpkg, #Hover⟩
   iintro !> %Φ ⟨Ho, Hrd, Hsn, Hsm, #Hss, #Hinv, #HRm, #Hw, HAU⟩ HΦ
