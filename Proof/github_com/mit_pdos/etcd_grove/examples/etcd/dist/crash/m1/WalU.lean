@@ -481,6 +481,9 @@ def FW (ℓ : WalLoc) (L : GooseLocalGS GF) : WalUI GF :=
       walHandleHoU ℓ γw w
     walHandedU := walHandedU
     walHistLendU := walHistLendU ℓ
+    -- (ledger 2026-12-11) no torn first `Save` in M1: no `Save` runs
+    walHardU := fun _ => iprop(False)
+    walHardBU := fun _ _ => iprop(False)
     M := WalFs.walAuMask \ ↑walStoreUN }
 
 /-- **`ImgR.RestW`** (C1). -/

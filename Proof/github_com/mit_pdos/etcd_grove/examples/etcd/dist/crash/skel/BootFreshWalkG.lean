@@ -84,6 +84,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     (W : WalUI GF) (D : DataUI GF)
     (hEx : walU.Exist.spec W cfg) (hUn : walU.Unsaved.spec W cfg) (hDis : walU.Discard.spec W cfg)
     (hCr : walU.Create.spec W cfg)
+    (hBH : walU.backendHard.spec W D cfg) (hDWH : walU.dirWHard.spec W cfg) (hOH : walU.openHard.spec W cfg)
     (hRm : dataU.removeBackendDurably.spec D cfg) (hBB : dataU.bootstrapBackend.spec D cfg)
     (hSn : dataU.bootstrapSnapshot.spec D cfg)
     (hTD : dataU.touchData.spec D cfg) (hTM : dataU.touchMember.spec D cfg)
@@ -246,7 +247,10 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   wp_join (Q := fun v => iprop(
       (⌜v = executeVal⌝ ∗ ∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreUS γd ∗
         D.snapU γd ss ∗ bootPreU γd γc d1 ∗ (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0) ∨
-      (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e)))
+      (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e) ∨
+      -- a torn first `Save` (ledger 2026-12-11): `Unsaved` not `(true, nil)`, Go keeps the WAL, `haveWAL` stays true
+      (⌜v = executeVal⌝ ∗ haveWAL_ptr ↦ true ∗ W.walHardU γw ∗ D.isDataStoreUS γd ∗
+        (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0)))
     with [haveWAL Hds Hb Hex Hsnap b err]
   · icases Hex with (⟨%Hb0, Hws⟩ | ⟨%Hb1, Hseen⟩)
     · ileft
@@ -260,8 +264,40 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     try subst Hb1
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
     · iframe DedicatedWALDirF
-    wp_apply (hUn γw) $$ [Hseen] as %ub %uerr ⟨%Hu, Hseen⟩
+    wp_apply (hUn γw) $$ [Hseen] as %ub %uerr Hu
     · iframe Hseen; try iframe #
+    icases Hu with (⟨%Hu, Hseen⟩ | ⟨%Hu, Hhard⟩)
+    rotate_left
+    · -- a torn first `Save` (ledger 2026-12-11): `(false, nil)` or an error; Go keeps the WAL (`bootstrap.go:89-101`)
+      cases uerr with
+      | nil =>
+        obtain rfl : ub = false := by
+          cases ub
+          · rfl
+          · exact absurd ⟨rfl, rfl⟩ Hu
+        wp_auto
+        iright; iright
+        isplitr
+        · ipureintro; rfl
+        iframe
+      | ok ue =>
+        wp_auto
+        wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWDw
+        · iframe DedicatedWALDirF
+        wp_apply hC.hStr as %f1 -
+        wp_apply hC.hErr as %f2 -
+        wp_apply wp_slice_literal
+        isplitr
+        · ipureintro; rfl
+        iintro %fsl -
+        wp_auto
+        wp_apply hC.hWarn
+        · iexact Hzlg
+        try wp_auto
+        iright; iright
+        isplitr
+        · ipureintro; rfl
+        iframe
     obtain ⟨rfl, rfl⟩ := Hu
     wp_auto
     wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (FU := D.preFinU γd) (cl := cl) (id := id)
@@ -295,7 +331,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
         $$ [$Hasl $Hde] as %e0 -
       try wp_auto
-      iright
+      iright; ileft
       isplitr
       · ipureintro; rfl
       iexists _
@@ -317,7 +353,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
         $$ [$Hasl $Hde] as %e0 -
       try wp_auto
-      iright
+      iright; ileft
       isplitr
       · ipureintro; rfl
       iexists _
@@ -331,11 +367,53 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     iexists d0.removed
     iframe
   iintro HQ
-  icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb, ⟨%b0, b⟩, %e0, err⟩ | ⟨%Hv, %e, %He, b, err⟩)
+  icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb, ⟨%b0, b⟩, %e0, err⟩ | ⟨%Hv, %e, %He, b, err⟩ |
+    ⟨%Hv, haveWAL, Hhard, Hds, ⟨%b0, b⟩, %e0, err⟩)
   rotate_left
   · subst Hv
     wp_auto
     iapply HΦ; iframe Htt; ileft; ipureintro; exact He
+  · -- the `haveWAL` path at a torn first `Save`: an error, or `Fatal` (`walU.openHard.spec`)
+    subst Hv
+    wp_auto
+    wp_apply (hBH γw γd) $$ [Hhard Hds] as %bkl %berr Hbk
+    · iframe Hhard Hds; try iframe #
+    icases Hbk with (%Hne | ⟨%Heq, HFh1⟩)
+    · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
+        cases berr with
+        | nil => exact absurd rfl Hne
+        | ok bi => exact ⟨bi, rfl⟩
+      wp_auto
+      iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
+    subst Heq
+    wp_auto
+    wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWDh
+    · iframe DedicatedWALDirF
+    wp_apply (hDWH γw bkl) $$ [HFh1] as %werr ⟨#Hwe, HFh2⟩
+    · iframe HFh1; try iframe #
+    cases werr with
+    | ok wi =>
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %asl ⟨Hasl, -⟩
+      wp_auto
+      ihave #Hwe' := fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hwe
+      rw [show (go!"cannot write to WAL directory: %w" : GoString) =
+        go!"cannot write to WAL directory: " ++ go!"%w" from rfl]
+      wp_apply (hC.hWrap go!"cannot write to WAL directory: " _ wi (DFrac.own 1) (by decide))
+        $$ [Hasl] as %e0 -
+      · iframe Hasl Hwe'
+      iapply HΦ; iframe Htt
+      ileft; ipureintro; exact fun h => nomatch h
+    | nil =>
+      wp_auto
+      wp_apply hC.hInfo
+      · iexact Hzlg
+      wp_apply (hOH γw bkl) $$ [HFh2] as %bw %e Hf
+      · iframe HFh2; try iframe #
+      iexfalso; iexact Hf
   subst Hv
   wp_pure_lc Hl1
   wp_pure_lc Hl2
@@ -465,6 +543,10 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   un : ∀ cfg, R.cfgOk cfg → walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
   dis : ∀ cfg, R.cfgOk cfg → walU.Discard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
   cr : ∀ cfg, R.cfgOk cfg → walU.Create.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  /-- the `haveWAL` path at a torn first `Save` (ledger 2026-12-11) -/
+  bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
+  dwh : ∀ cfg, R.cfgOk cfg → walU.dirWHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
   rm : ∀ cfg, R.cfgOk cfg → dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
@@ -497,7 +579,8 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
   exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
-    γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg) (h.rm cfg hcfg)
+    γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
+    (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
 

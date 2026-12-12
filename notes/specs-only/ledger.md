@@ -40127,3 +40127,50 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - Boot-only: `CrI := True`. m1 parts: `CrI` comes from `MemberExtra`; m1's `m1Extra` sets `True`, and the real `realExtra` sets `idIssueCrashStart`.
 - **Decision:** ruling (A), coordinator 2026-12-11. `CD`/`CI` are generic in skel. Checks: `#print axioms etcd_bootonly_robust_m1` unchanged and `tcb --check` clean.
 - **Amendment (2026-12-11, kveq's amendment to (A), recorded in kveq's ledger entry on `kveq-data/2026-12-11`):** `ImgR.dataCrash` also quantifies over bbolt's crash premise `∀ st st', Q st st' → bbolt.BoltCrashDb st st'`, next to W1. An open backend's crash (`backend.dbCrash`) needs it. `imgR_crash` takes it as `hB`. Its callers pass the first conjunct of `etcdCQ`: `ThmAImageLinked` passes `fun _ _ h => h.1`, as does `imgR_freshCrash`'s handover arm. The facade change was requested by the coordinator. The checks are the same as above.
+
+## 2026-12-11 — the fresh walk's torn first `Save`: `walU.Unsaved.spec` gains a hard arm (branch `raftcrash-real/2026-12-11`)
+
+- **Spec:** `walU.Unsaved.spec`, `WalUI` (`skel/Specs/BootOps.lean`); the fresh walk `bootstrap.wp_freshWalk` and
+  `walkF.hyps` (`skel/BootFreshWalkG.lean`).
+- **Defect:**
+  - `walU.Unsaved.spec`'s post is `(true, nil) ∗ walSeenU`, unconditionally. Its reason is "in M1 no `Save` runs, so
+    every WAL is blank".
+  - At M2, a crash can tear the member's first `Save`. The WAL left behind has a durable history `[]` but is not known
+    clean (robust case (D), `walAreaTornA`).
+  - The fork's `Unsaved` (`unsaved.go:36`, etcd `8b012706e`) then answers:
+    - `(false, nil)` at a `Type`-0 record after an entry record (WT-1);
+    - an error at a cut inside a sector (a `proto` or CRC error that `isTornEntry` does not flag).
+  - Either way `bootstrap` keeps the WAL (`bootstrap.go:89-101`), and its `haveWAL` path then ends in
+    `openWALFromSnapshot`'s `Fatal` or in a returned error (robust `bootFirstG.haveWAL_hard`).
+  - So no realization of the store's torn arm (raftcrash (a')) can prove the post, and the walk's claim that the
+    `haveWAL` branches never run (`BootFreshWalkG.lean:243`) does not hold at M2.
+- **Evidence:**
+  - `nonissues/etcd-wal-torn-type-byte-unbootable.md` (WT-1);
+  - `nonissues/etcd-wal-torn-tail-mid-sector.md` (the first `Save`, `TestTornFirstSaveMidSector`);
+  - `nonissues/etcd-fork-unsaved-type0-after-entries.md`: `TestUnsavedType0RecordAfterEntries` and the sweep
+    `TestTornFirstSaveSweep`. Every one-byte and prefix tear of a first `Save` gives `(true, nil)`, `(false, nil)`
+    (a `Type` byte after an entry) or an error.
+  - Go: bootstrap.go:89-113 (no `Unsaved` true, so `haveWAL` true; then `bootstrapBackend(cfg, true)`,
+    `IsDirWriteable`, `bootstrapWALFromSnapshot`) and :861-869 (`ReadAll`'s error: `Fatal`).
+- **Change (old → new):**
+  - `WalUI` gains `walHardU : GName → IProp GF` (the store at a WAL whose first `Save` a crash tore, after `Unsaved`
+    answered other than `(true, nil)`) and `walHardBU : GName → Loc → IProp GF` (the same after `bootstrapBackend`
+    returned the record `bkl`).
+  - `walU.Unsaved.spec`'s post `⌜b = true ∧ err = nil⌝ ∗ walSeenU γw` becomes
+    `⌜b = true ∧ err = nil⌝ ∗ walSeenU γw ∨ ⌜¬ (b = true ∧ err = nil)⌝ ∗ walHardU γw`.
+  - Three new specs, mirroring `bootFirstG.haveBackend.law`, `haveDirW.law` and `haveTorn.law`:
+    - `walU.backendHard.spec W D cfg`: `bootstrapBackend(cfg, true)` on `walHardU γw ∗ D.isDataStoreUS γd`: an error,
+      or `walHardBU γw bkl`;
+    - `walU.dirWHard.spec W cfg`: `fileutil.IsDirWriteable(cfg.WALDir())` on `walHardBU γw bkl`:
+      `fmtErrorOkOrNil err ∗ walHardBU γw bkl`;
+    - `walU.openHard.spec W cfg`: `bootstrapWALFromSnapshot(cfg, bkl)` on `walHardBU γw bkl` does not return (post
+      `False`, as `haveTorn.law`'s; proved at the realization from `openWALFromSnapshot`'s `Fatal`, which is
+      `AngelicExit`).
+  - The walk takes them (`walkF.hyps` gains `bh`, `dwh`, `oh`) and adds the `haveWAL = true` branch. It ends in
+    `bootstrap`'s error return or does not return, so `bootstrap.specFresh`'s post is unchanged.
+  - m1: `walHardU := False`, `walHardBU := False`. m1's `Unsaved` gives the left arm, and the three specs hold
+    vacuously.
+- **Decision:** approved by the coordinator 2026-12-11, three-op shape. Conditions:
+  - this entry is committed alone;
+  - check that theorem A's statement does not read these texts (its closure), and `tcb --check` has no moved rows;
+  - `#print axioms etcd_bootonly_robust_m1` unchanged.

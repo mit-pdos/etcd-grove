@@ -59,7 +59,40 @@ theorem walU_unsaved_spec
     walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
   intro γw
-  exact walU_unsaved (hG := ⟨G, atCtx L1⟩) (hUn L1) ℓ cfg.DedicatedWALDir' hdir cfg.Logger' γw
+  simp only [FW]
+  iintro %Φ Hpre HΦ
+  iapply (walU_unsaved (hG := ⟨G, atCtx L1⟩) (hUn L1) ℓ cfg.DedicatedWALDir' hdir cfg.Logger' γw) $$ %Φ Hpre
+  inext
+  iintro %b %err H
+  iapply HΦ
+  ileft; iexact H
+
+/-- (ledger 2026-12-11) The `haveWAL` path at a torn first `Save`: vacuous in M1 (`walHardU := False`). -/
+theorem walU_backendHard_spec (ℓ : WalLoc) (L : GooseLocalGS GF) (D : DataUI GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) D cfg := by
+  intro γw γd
+  simp only [FW]
+  iintro %Φ ⟨-, -, Hf, -⟩ -
+  iexfalso; iexact Hf
+
+/-- (ledger 2026-12-11) Vacuous in M1 (`walHardBU := False`). -/
+theorem walU_dirWHard_spec (ℓ : WalLoc) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    walU.dirWHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
+  intro γw bkl
+  simp only [FW]
+  iintro %Φ ⟨-, Hf⟩ -
+  iexfalso; iexact Hf
+
+/-- (ledger 2026-12-11) Vacuous in M1 (`walHardBU := False`). -/
+theorem walU_openHard_spec (ℓ : WalLoc) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    walU.openHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
+  intro γw bkl
+  simp only [FW]
+  iintro %Φ ⟨-, -, Hf⟩ -
+  iexfalso; iexact Hf
 
 /-- C4 at the skeleton's statement. -/
 theorem walU_discard_spec
