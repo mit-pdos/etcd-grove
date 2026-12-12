@@ -40166,3 +40166,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     (C) A return field (`AEnv.LtBack`) for a non-persistent server instance of the evidence: two exclusive channels,
     more fields than (A).
     (A) is the smallest. Nothing in `Spec/`/`Proof/` changed this session; build state as Part 2.
+- **Session 19 (2026-12-12): option (A) approved (coordinator-E, #84 7646756038 and 7646882252); B8 started.**
+  - **Ruling (recorded first, as asked).** Option (A) of Session 18: `AEnv.GrantTtlEv` gains the live set `T`
+    (`w64 → w64 → List w64 → IProp GF`, default `True`); new `AEnv.RevokeEv : w64 → List w64 → IProp GF` (default
+    `True`); new `AEnv.ix : Nat` (default `0`), the entry's raft index, set by the server's per-entry environment beside
+    `win`; `ltHalf E T` carries the apply thread's anchors (`∃ ans x, lease.ltOwn (mvccLeases E.γ) ans ∗
+    ⌜ans.getLast? = some x ∧ (∀ id, id ∈ x.2.2 ↔ id ∈ T) ∧ x.2.1 ≤ E.ix⌝` in the lease-granting arm); the chain's
+    triples state `last < E.ix` and return the extended anchors through `ltHalf`. The same 14 rows as Session 18: 12
+    pre side (the binder), 2 neutral post-side existentials (`Lease_RevokeOn_dist`, `WatchOn_dist`: `∃ R : WSrv`,
+    `authMode` only; `ix`, `RevokeEv` unconstrained there).
+  - **Reading of "`ltHalf E T` carries the anchors" (implementation, no new meaning).** `γlt`'s halves have two
+    holders: the apply thread's live set `T` (the chain's triples, `revokeRes`, `grantPre`/`grantPost`, the rest image
+    `srvRestB`) and the KV resources' `leasesLive` (`kvOwnAt`). The anchors are exclusive (`ltOwn` is the apply
+    thread's half of `monoListAuthOwn`), so only one holder can carry them: the first, the one the ruling names. The
+    second keeps the bare ghost half under its own name (`ltHalfK E L`, `ltHalf`'s text before this session), with
+    the lemmas `ltHalf_agree`/`ltHalf_update` taking one of each.
