@@ -146,6 +146,13 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     - Today's server paths keep `bootLen ≤ i` (F12 (A1)'s graceful copies, `NewServerR.lean:430,566`). There, the apply thread's `E.RO (restModel … (pre ++ A))` (`srvRestTB`, `InvRest.lean:1076`) gives `Pr` at an `Unlock` directly.
     - When (A5) moves the apply thread to `restModelAt … k0` for a restart inside the batch, one lemma bridges to `Pr`'s text, unchanged: `restModelAt_bk_committed` (new, layer 3, pure), the two cases above.
     - `restModelAt_catch` is stated at `c0 = W64 0`; `restEntry` reads `c0` (`v3 := c0 < index`). Layer 3 proves the `.bk` form at any `c0` (the boot entries are conf changes, `ccRest`), or records why not before going on.
+    - (Settled 2026-12-11, before any code: **the buckets-only catch is false at an arbitrary `c0`**.)
+      - Why: `ccRest v3 cc r = r` when `v3 = false` (`InvRest.lean:329-339`), so a boot entry at an index `≤ c0` changes neither `.bk` nor `.mem`.
+      - Counterexample: take `uint.nat c0 ≥ bootLen`, `k < bootLen`, and `R` holding a normal entry above `c0` that updates the attributes of a boot member past `k`. No boot entry re-inserts that member, so `restModelAt`'s `.mem` lacks it while `restModel`'s has it. `restUpdateAttrs` reads `.mem` and writes `members`, so the two `.bk`s differ.
+      - What holds: the catch, `.bk` and `.mem` both, at `uint.nat c0 ≤ k`. Boot entry `j` is at index `j+1`, so every boot entry past `k` is above `c0` and re-applied; this is `bootFold_at`'s argument with `v3 = true` on that suffix. At `k ≥ bootLen`, `restModelAt_full` holds at any `c0`.
+      - Every deployment fixes `c0 = W64 0`: `ClusterStart.lean:109`, `robust/BootRestartComp.lean:183,266`, `robust/CompRealize.lean:199,217`, `robust/SlotRealize.lean:78`, `crash/MemberCrash.lean:838`, `crash/CrashImageKRF.lean:105`.
+      - Proposed: `Pr`'s text unchanged. `restModelAt_bk_committed` takes `uint.nat c0 ≤ k`, which (A5)'s restart discharges from `c0 = W64 0`. Today's server paths (`bootLen ≤ i`) need no bridge.
+      - Not coded: per the coordinator's "stop if it fails", this waits for a ruling.
     - The first start (`pre = []`, `A` within the boot log during the batch) is the same statement: no case split in `Pr`.
   - **Moves.** None expected beyond the 16 rows (`Pr` is the server's instance, inside `srvBeHooked`). A 17th row: stop and report.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
