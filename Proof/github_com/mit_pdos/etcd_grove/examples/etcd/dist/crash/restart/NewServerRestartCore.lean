@@ -46,7 +46,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseCla
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalViewKF
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 
