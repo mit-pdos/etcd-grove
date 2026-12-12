@@ -1152,6 +1152,7 @@ theorem newRaft.wp_proof
       (XfOk.nil (ht := fun h => absurd h (by simp only [s2]; decide)) (h0 := by
           simp only [s2]; first | exact Ht0 | (unfold raisedTerm at Ht0 ⊢; split at Ht0 <;> split <;> omega))
         (h1 := fun h => absurd h (by simp only [s2]; decide))) (LqOk.nil _ _) (HldOk.not_leader (by simp only [s2]; decide))
+      (PrActOk.not_leader (by simp only [s2]; decide))
       $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0 Hf20
     try wp_auto
     -- `r.becomeFollower(r.Term, None)`
@@ -1606,6 +1607,7 @@ theorem newRaft.wp_proof
             have : uint.Z (W64 0) = 0 := rfl; omega
           rw [raisedTerm_noop _ _ HlT0] at Ht0; simp only [s2]; exact Ht0)
         (h1 := fun h => absurd h (by simp only [s2]; decide))) (LqOk.nil _ _) (HldOk.not_leader (by simp only [s2]; decide))
+      (PrActOk.not_leader (by simp only [s2]; decide))
       $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0 Hf20
     try wp_auto
     -- `r.becomeFollower(r.Term, None)`

@@ -1336,6 +1336,84 @@ theorem HldOk.of_fields {id : w64} {s s' : NState} (H : HldOk id s) (hr : s'.rol
 theorem HldOk.not_leader {id : w64} {s : NState} (h : s.role ≠ .leader) : HldOk id s :=
   fun hl => absurd hl h
 
+/-- (2026-12-12, snapk, ledger "snapk") **One peer's `RecentActive` accounted for**: at a leader stepping as
+one, a peer `v` other than the node whose `Progress` has `active = a` set was heard from at the term
+(`NGhost.hd`) or added fresh while the node led (`NGhost.fr`). -/
+def ActOk (id : w64) (s : NState) (v : w64) (a : Bool) : Prop :=
+  s.role = .leader → s.stepfn = stepFuncOf .leader → v ≠ id → a = true →
+    (s.gh.hd !! (v, s.term)).isSome ∨ (s.gh.fr !! v).isSome
+
+/-- (2026-12-12, snapk, ledger "snapk") **`RecentActive` accounted for**: every peer's `ActOk`. A pure
+conjunct of `ownRaftPhys` (`InvRaftPhys.lean`, `"%Hact"`). With it `maybeSendSnapshot`'s gate (`raft.go:686`:
+no `MsgSnap` to a peer not recently active) gives the snapshot's receiver a witness (`MsgF3Q`): heard
+from at the term (`hdW`) or fresh (`frW`). `reset` clears every flag (vacuous until the role is stored),
+`becomeLeader` sets the node's own (exempt), `MsgCheckQuorum` clears the others', and only a response
+recorded in `hd` or a peer recorded in `fr` sets one at a leader. -/
+def PrActOk (id : w64) (s : NState) : Prop :=
+  ∀ v p, s.prvals !! v = some p → ActOk id s v p.active
+
+/-- `ActOk` depends on `role`, `stepfn`, `term`, `hd` and `fr` only. -/
+theorem ActOk.of_fields {id : w64} {s s' : NState} {v : w64} {a : Bool} (H : ActOk id s v a)
+    (hr : s'.role = s.role) (hf : s'.stepfn = s.stepfn) (ht : s'.term = s.term)
+    (hh : s'.gh.hd = s.gh.hd) (hfr : s'.gh.fr = s.gh.fr) : ActOk id s' v a := by
+  unfold ActOk at *; rw [hr, hf, ht, hh, hfr]; exact H
+
+/-- An inactive peer, or the node itself, needs nothing. -/
+theorem ActOk.of_false {id : w64} {s : NState} {v : w64} : ActOk id s v false :=
+  fun _ _ _ h => absurd h (by decide)
+
+theorem ActOk.self {id : w64} {s : NState} {a : Bool} : ActOk id s id a :=
+  fun _ _ h => absurd rfl h
+
+/-- `PrActOk` depends on `role`, `stepfn`, `term`, `prvals`, `hd` and `fr` only. -/
+theorem PrActOk.of_fields {id : w64} {s s' : NState} (H : PrActOk id s) (hr : s'.role = s.role)
+    (hf : s'.stepfn = s.stepfn) (ht : s'.term = s.term) (hp : s'.prvals = s.prvals)
+    (hh : s'.gh.hd = s.gh.hd := by first | rfl | assumption)
+    (hfr : s'.gh.fr = s.gh.fr := by first | rfl | assumption) : PrActOk id s' := by
+  intro v p hv; rw [hp] at hv; exact (H v p hv).of_fields hr hf ht hh hfr
+
+theorem PrActOk.vacuous {id : w64} {s : NState}
+    (h : s.role = .leader → s.stepfn = stepFuncOf .leader → False) : PrActOk id s :=
+  fun _ _ _ hl hf => (h hl hf).elim
+
+theorem PrActOk.not_leader {id : w64} {s : NState} (h : s.role ≠ .leader) : PrActOk id s :=
+  PrActOk.vacuous fun hl _ => h hl
+
+/-- New `Progress` values, each peer's flag set only where it was (`MsgCheckQuorum`, the tracker's
+methods). -/
+theorem PrActOk.act_le {id : w64} {s : NState} {pvs : GMap w64 Progress} (H : PrActOk id s)
+    (h : ∀ v p', pvs !! v = some p' → p'.active = true →
+      ∃ p, s.prvals !! v = some p ∧ p.active = true) :
+    PrActOk id { s with prvals := pvs } := by
+  intro v p' hv hl hf hne ha
+  obtain ⟨p, hp, hpa⟩ := h v p' hv ha
+  exact H v p hp hl hf hne hpa
+
+/-- One peer's `Progress` written, its `ActOk` given. -/
+theorem PrActOk.insert {id : w64} {s : NState} {k : w64} {p' : Progress} (H : PrActOk id s)
+    (Hp : ActOk id s k p'.active) : PrActOk id { s with prvals := <[k := p']> s.prvals } := by
+  intro v p hv
+  by_cases hk : k = v
+  · subst hk; rw [GMap.lookup_insert_eq] at hv; cases hv; exact Hp
+  · rw [GMap.lookup_insert_ne _ _ hk] at hv; exact H v p hv
+
+/-- The records grow: `ActOk` is kept. -/
+theorem ActOk.mono {id : w64} {s s' : NState} {v : w64} {a : Bool} (H : ActOk id s v a)
+    (hr : s'.role = s.role) (hf : s'.stepfn = s.stepfn) (ht : s'.term = s.term)
+    (hh : ∀ k, (s.gh.hd !! k).isSome → (s'.gh.hd !! k).isSome)
+    (hfr : ∀ k, (s.gh.fr !! k).isSome → (s'.gh.fr !! k).isSome) : ActOk id s' v a := by
+  intro hl hfn hne ha
+  rw [hr] at hl; rw [hf] at hfn
+  rcases H hl hfn hne ha with h | h
+  · left; rw [ht]; exact hh _ h
+  · right; exact hfr _ h
+
+theorem PrActOk.mono {id : w64} {s s' : NState} (H : PrActOk id s) (hp : s'.prvals = s.prvals)
+    (hr : s'.role = s.role) (hf : s'.stepfn = s.stepfn) (ht : s'.term = s.term)
+    (hh : ∀ k, (s.gh.hd !! k).isSome → (s'.gh.hd !! k).isSome)
+    (hfr : ∀ k, (s.gh.fr !! k).isSome → (s'.gh.fr !! k).isSome) : PrActOk id s' := by
+  intro v p hv; rw [hp] at hv; exact (H v p hv).mono hr hf ht hh hfr
+
 end step_func
 
 section step_func_ne
@@ -1685,7 +1763,9 @@ pr.Match = lastIndex }`): `Next = lastIndex + 1`, `Match = 0` (`lastIndex` for t
 no pending snapshot, `StateProbe` (the zero `Progress`'s state). -/
 def ResetPr (id li v : w64) (p : Progress) : Prop :=
   p.next = li + W64 1 ∧ p.matched = (if v = id then li else W64 0) ∧
-  p.pendingSnapshot = W64 0 ∧ p.state = .probe
+  p.pendingSnapshot = W64 0 ∧ p.state = .probe ∧
+  -- (2026-12-12, snapk) `RecentActive` cleared (the literal, raft.go:828-837)
+  p.active = false
 
 /-- `PrOk` of a value `reset`'s closure writes: `Next = lastIndex + 1`, `Match` `0` or `lastIndex`,
 no pending snapshot. -/
@@ -1785,7 +1865,7 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 nothing from `Next` on: `PrAk` holds at any floor. -/
 theorem ResetPr.prAk {c : Int} {s : NState} {id v : w64} {p : Progress}
     (H : ResetPr id (logLast s.logst) v p) (Hnw : LogNoWrap s.logst) : PrAk c s v p := by
-  obtain ⟨hn, -, -, hst⟩ := H
+  obtain ⟨hn, -, -, hst, -⟩ := H
   have h1 := Hnw.logLast
   have h2 : uint.Z (logLast s.logst) < uint.Z p.next := by rw [hn]; word
   refine .inr ⟨TermFromL.past Hnw (by omega), ?_, ?_⟩

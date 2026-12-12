@@ -135,6 +135,9 @@ abbrev raft.switchToConfig.spec : Prop :=
   (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c.voters) →
   (s.role = .leader → ∀ v p, pvs !! v = some p → PrOkN s.gh.ns s.logst p) →
+  -- (2026-12-12, snapk) every recently active new `Progress` of a leader stepping as one, but the node's
+  -- own, heard from at the term or added fresh (`PrActOk`: `initProgress` sets `RecentActive`)
+  PrActOk id { s with progress := prs, prvals := pvs } →
   -- (step 5) in place of step 4's traced premise: at a traced node, a follower
   (s.gh.tr ≠ none → s.role = .follower) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -145,6 +148,7 @@ abbrev raft.switchToConfig.spec : Prop :=
            ⌜PrvalsOk { s with progress := prs', prvals := pvs' }⌝ -∗
            -- (2026-12-01, #66 tier 2, T2 (A): F2) and `prAkW` of the new values
            prAkW { s with progress := prs', prvals := pvs' } -∗
+           ⌜PrActOk id { s with progress := prs', prvals := pvs' }⌝ -∗
            ownRaftPhysCV c (c.voters ∪ {[id]}) r id { s with progress := prs', prvals := pvs' }) ∗
       -- (2026-12-01, #66 tier 2, T2 (A): F2) at a leader stepping as one, every new `Progress` but the
       -- node's own (`s.lead` there) recorded or within a storage-backed floor (`prAkW`): an unrecorded

@@ -43,13 +43,15 @@ private theorem wp_store_state_leader (c : CfgM) (r : Loc) (id : w64) (s : NStat
     (Hcfg : id ∈ c.voters) (Hpr : ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p)
     (Ht : s.term ≠ W64 0) (Ht0 : uint.Z s.gh.sn.t0 < uint.Z s.term)
     (Hhs : s.stepfn = stepFuncOf .leader → s.lead = id)
-    (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk 0 s v p) :
+    (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk 0 s v p)
+    (Hpact : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ id → p.active = false) :
     {{ ownRaftPhysCV (GF := GF) c c.voters r id s }}
       (App (Val (GoInstruction (GoStore StateType.ty)))
         (Val (PairV #(r.[raft, go!"state"]) go_etcd_io.raft.v3.StateLeader)))
     {{ RET #(); ownRaftPhysCV c c.voters r id { s with role := .leader } }} :=
   raft.wp_store_stateC c r id s .leader (fun _ _ => Hcfg) (Hpr := fun _ => Hpr)
     (Hrt := fun _ => Ht) (Hrt0 := fun _ => Ht0) (Hhs := fun _ => Hhs) (Hpa := fun _ => Hpa)
+    (Hpact := fun _ => Hpact)
 
 theorem raft.becomeLeader.wp_proof
     (wp_raft_reset : raft.reset.spec (GF := GF) (hG := hG))
@@ -94,7 +96,8 @@ theorem raft.becomeLeader.wp_proof
       { resetTo { s with stepfn := functions stepLeader [] } s.term with
           prvals := pvs, ticking := true, lead := id }
       Hcfg (fun v p hv => (Hrp v p hv).prOkN Hnw Hli1) Hnz Hlt0 (fun _ => rfl)
-      (by intro _ v p hv _; exact ResetPr.prAk (Hrp v p hv) Hnw) $$ Hphys as Hphys
+      (by intro _ v p hv _; exact ResetPr.prAk (Hrp v p hv) Hnw)
+      (by intro _ v p hv _; exact (Hrp v p hv).2.2.2.2) $$ Hphys as Hphys
   -- the state is now `becomeLeaderPre` up to the order of the record updates
   ihave Hphys : ownRaftPhysCV c c.voters r id { becomeLeaderPre id s with prvals := pvs } $$ [Hphys]
   · iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys
@@ -104,7 +107,7 @@ theorem raft.becomeLeader.wp_proof
   -- lookup is on the tracker object
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
   icases ownRaftPhysC_prvals_ok c r id s1 $$ Hphys with ⟨%Hok1, %Hnw1, Hphys⟩
-  icases ownRaftPhysC_tracker_prvals c r id _ $$ Hphys with ⟨%tv, Htrkf, Htrk, #Hf2, Hback⟩
+  icases ownRaftPhysC_tracker_prvals c r id _ $$ Hphys with ⟨%tv, Htrkf, Htrk, #Hf2, %Hact1, Hback⟩
   wp_auto
   wp_apply wp_trackerC_progress_lookup c tv _ id ((GMap.elem_of_subseteq _ _).1 (voters_sub_ids c) _ Hcfg) $$ [$Htrk]
     as %pr ⟨-, %p0, %Hpv0, Hpr, Hprback⟩
@@ -136,6 +139,7 @@ theorem raft.becomeLeader.wp_proof
         obtain ⟨-, hm, -, -⟩ := Hrp id p0 Hp0
         rw [hm, if_pos rfl]
         exact Hli1 (by rw [← hs1] at hns; exact hns)))) Hf2'
+    %(Hact1.insert ActOk.self)
   -- `r.pendingConfIndex = r.raftLog.lastIndex()`
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id _ $$ Hphys with ⟨Hlog, Hback⟩

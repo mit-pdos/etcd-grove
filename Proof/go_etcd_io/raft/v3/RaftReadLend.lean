@@ -152,10 +152,13 @@ theorem ownRaftPhysCV_reconfigCore (c c' : CfgM) (V V' : GSet w64) (r : Loc) (id
         ownTrackerC c tv ⟨s.votes, s.progress, s.prvals⟩ ∗ ownRaftCore r id s ∗
         -- (2026-12-01, T2 (A)) F2 of the old state, to derive the new one's
         prAkW s ∗
+        -- (2026-12-12, snapk) and `PrActOk`
+        ⌜PrActOk id s⌝ ∗
         (∀ tv' prs' pvs', ownRaftCore r id s -∗ r.[raft, go!"trk"] ↦ tv' -∗
            ownTrackerC c' tv' ⟨s.votes, prs', pvs'⟩ -∗
            ⌜PrvalsOk { s with progress := prs', prvals := pvs' }⌝ -∗
            prAkW { s with progress := prs', prvals := pvs' } -∗
+           ⌜PrActOk id { s with progress := prs', prvals := pvs' }⌝ -∗
            ownRaftPhysCV c' V' r id { s with progress := prs', prvals := pvs' }) := by
   iintro H
   iNamed_physC' H
@@ -163,11 +166,13 @@ theorem ownRaftPhysCV_reconfigCore (c c' : CfgM) (V V' : GSet w64) (r : Loc) (id
   icases raft_split_trk_core r rv $$ Hr with ⟨Hf, HfT, HfV, HfS, HfL, Hback⟩
   iexists rv.trk'
   iframe Hf Htrk Hf2
+  isplitr
+  · ipureintro; exact Hact
   isplitl [HfT HfV HfS HfL Hlog]
   · unfold ownRaftCore
     rw [← Hid, ← Hterm, ← Hvote, ← Hstate, ← Hlogp]
     iframe HfT HfV HfS HfL Hlog Hfid
-  iintro %tv' %prs' %pvs' Hcore Hf Htrk %Hok #Hf2
+  iintro %tv' %prs' %pvs' Hcore Hf Htrk %Hok #Hf2 %Hact
   unfold ownRaftCore
   icases Hcore with ⟨-, HfT, HfV, HfS, HfL, Hlog⟩
   ihave HfT : r.[raft, go!"Term"] ↦ rv.Term' $$ [HfT]
@@ -185,7 +190,7 @@ theorem ownRaftPhysCV_reconfigCore (c c' : CfgM) (V V' : GSet w64) (r : Loc) (id
       { rv with trk' := tv' } msgs msgsAA lok
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out Hgh_unst Hv
-    Hok Hnsl Hxf Hlq Hhld
+    Hok Hnsl Hxf Hlq Hhld Hact
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- The trace logger, shared, with its contract at the node's mode (the nil logger untraced), in
@@ -204,7 +209,7 @@ theorem ownRaftPhysC_traceLoggerG (c : CfgM) (V : GSet w64) (r : Loc) (id : w64)
   iapply ownRaftPhysCV_intro c V _ _ s _ msgs msgsAA lok
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out
-    Hgh_unst Hvoter Hprok Hnsl Hxf Hlq Hhld
+    Hgh_unst Hvoter Hprok Hnsl Hxf Hlq Hhld Hact
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- The configuration's maps out of the tracker, given back. -/

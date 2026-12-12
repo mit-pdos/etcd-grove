@@ -84,6 +84,17 @@ theorem PrvalsEqA.match_eq {a b : GMap w64 Progress} (H : PrvalsEqA a b) :
     show some p.matched = some q.matched
     rw [h']
 
+/-- (2026-12-12, snapk) `b`'s flags set only where `a`'s are. -/
+def ActLe (b a : GMap w64 Progress) : Prop :=
+  ∀ v p', b !! v = some p' → p'.active = true → ∃ p, a !! v = some p ∧ p.active = true
+
+theorem ActLe.insert_clr {b a : GMap w64 Progress} (H : ActLe b a) {i : w64} {p : Progress} :
+    ActLe (<[i := { p with active := false }]> b) a := by
+  intro v p' hv ha
+  by_cases hk : i = v
+  · subst hk; rw [GMap.lookup_insert_eq] at hv; cases hv; cases ha
+  · rw [GMap.lookup_insert_ne _ _ hk] at hv; exact H v p' hv ha
+
 /-- `PrvalsOk` reads no `active`. -/
 theorem PrvalsOk.eqA {s : NState} {pvs : GMap w64 Progress} (H : PrvalsOk s)
     (He : PrvalsEqA pvs s.prvals) : PrvalsOk { s with prvals := pvs } := by
@@ -173,13 +184,13 @@ theorem wp_stepLeader_checkQuorum
   -- `r.trk.Visit(...)`: the closure clears every other peer's `RecentActive` (`active`)
   icases ownRaftPhysC_shared c r id s1 $$ Hphys with ⟨%lok, #Hfid, -, -, Hphys⟩
   icases ownRaftPhysC_prvals_ok c r id s1 $$ Hphys with ⟨%Hok1, -, Hphys⟩
-  icases ownRaftPhysC_tracker_prvals c r id s1 $$ Hphys with ⟨%tv1, Htrkf, Htrk, #Hf2, Hback⟩
+  icases ownRaftPhysC_tracker_prvals c r id s1 $$ Hphys with ⟨%tv1, Htrkf, Htrk, #Hf2, %Hact1, Hback⟩
   wp_apply wp_Visit c _ tv1 ⟨s1.votes, s1.progress, s1.prvals⟩ _
-      (fun _ pvsx => iprop(r_ptr ↦ r ∗ ⌜PrvalsEqA pvsx s1.prvals⌝))
+      (fun _ pvsx => iprop(r_ptr ↦ r ∗ ⌜PrvalsEqA pvsx s1.prvals ∧ ActLe pvsx s1.prvals⌝))
     $$ [$Htrkf $Htrk $r]
-    as ⟨%tvfin, %pvsfin, Htrkf, Htrk, r, %Hpvs⟩
+    as ⟨%tvfin, %pvsfin, Htrkf, Htrk, r, %Hpvs2⟩
   · isplitr
-    · ipureintro; intro k; rfl
+    · ipureintro; exact ⟨fun k => rfl, fun v p hv ha => ⟨p, hv, ha⟩⟩
     imodintro
     unfold visitClosureC
     iintro %i %pr %tv0 %pvs0 %p %D
@@ -207,9 +218,10 @@ theorem wp_stepLeader_checkQuorum
       iexists tv0, _
       iframe Htrkf Htrk r
       ipureintro
-      exact Hpvs0.insert_clr Hpvi
+      exact ⟨Hpvs0.1.insert_clr Hpvi, Hpvs0.2.insert_clr⟩
+  obtain ⟨Hpvs, Hpvsa⟩ := Hpvs2
   ihave Hf2' := prAkW_eqA Hpvs $$ Hf2
-  ihave Hphys := Hback $$ Htrkf Htrk %(Hok1.eqA Hpvs) Hf2'
+  ihave Hphys := Hback $$ Htrkf Htrk %(Hok1.eqA Hpvs) Hf2' %(Hact1.act_le Hpvsa)
   have Hpvm := Hpvs.match_eq
   icases HGs with (⟨%Hs1, HG⟩ | ⟨%Hs1, HG⟩)
   · subst Hs1
