@@ -155,6 +155,300 @@ def repFor (ok : VnodeV → Prop) : Req → Rep → Prop
   | .skipSuc _ _, .none _ => True
   | _, _ => False
 
+/-! ## Parsing (the go-chord prover's; `repProto`'s pairing rests on these)
+
+A frame's header and every length word inside a body are 8-byte words, which wrap at `2^64`: the
+laws take their messages bounded (a frame's body at most `frameMax`, a body's total length below
+`2^64`), as `reqProto`, `repProto` and `readFrame` have them. -/
+
+section parse
+variable [GooseExts]
+
+set_option linter.unusedSectionVars false
+
+set_option hygiene false in
+/-- Length arithmetic over the encoders' pieces. -/
+local macro "len_tac" : tactic =>
+  `(tactic| (simp (config := { failIfUnchanged := false }) only
+    [List.length_append, u64Le_length, lp_length, List.length_nil, List.append_nil] at *; omega))
+
+theorem W64_nat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
+    (h : W64 (a : Int) = W64 (b : Int)) : a = b := by
+  have h2 := congrArg BitVec.toNat h
+  simp at h2
+  omega
+
+theorem frameMax_lt : frameMax < 2 ^ 64 := by unfold frameMax; decide
+
+/-- Splitting at a leading word. -/
+theorem word_app_inj {a b : w64} {x y : List w8} (h : u64Le a ++ x = u64Le b ++ y) :
+    a = b ∧ x = y := by
+  obtain ⟨h1, h2⟩ := List.append_inj h (by simp [u64Le_length])
+  exact ⟨u64Le_inj h1, h2⟩
+
+theorem lp_length (a : List w8) : (lp a).length = 8 + a.length := by
+  simp [lp, u64Le_length]
+
+/-- Splitting at a leading length-prefixed string. -/
+theorem lp_app_inj {a b x y : List w8} (h : lp a ++ x = lp b ++ y)
+    (hl : (lp a ++ x).length < 2 ^ 64) : a = b ∧ x = y := by
+  have hl' : (lp b ++ y).length < 2 ^ 64 := h ▸ hl
+  simp only [List.length_append, lp_length] at hl hl'
+  unfold lp at h
+  simp only [List.append_assoc] at h
+  obtain ⟨hw, h⟩ := word_app_inj h
+  have hlen : a.length = b.length := W64_nat_inj (by omega) (by omega) hw
+  exact List.append_inj h hlen
+
+theorem W64_0_ne_1 : W64 0 ≠ W64 1 := by decide
+
+theorem encVnode_length_ge (o : Option VnodeV) : 8 ≤ (encVnode o).length := by
+  cases o <;> simp [encVnode, u64Le_length]
+
+/-- Splitting at a leading vnode. -/
+theorem encVnode_app_inj {o o' : Option VnodeV} {x y : List w8}
+    (h : encVnode o ++ x = encVnode o' ++ y) (hl : (encVnode o ++ x).length < 2 ^ 64) :
+    o = o' ∧ x = y := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => exact ⟨rfl, (word_app_inj h).2⟩
+    | some v' =>
+      simp only [encVnode, List.append_assoc] at h
+      exact absurd (word_app_inj h).1 W64_0_ne_1
+  | some v =>
+    cases o' with
+    | none =>
+      simp only [encVnode, List.append_assoc] at h
+      exact absurd (word_app_inj h).1 (Ne.symm W64_0_ne_1)
+    | some v' =>
+      simp only [encVnode, List.append_assoc] at h hl
+      obtain ⟨-, h1⟩ := word_app_inj h
+      obtain ⟨hid, h2⟩ := lp_app_inj h1 (by len_tac)
+      obtain ⟨hh, h3⟩ := lp_app_inj h2 (by len_tac)
+      refine ⟨?_, h3⟩
+      cases v; cases v'
+      simp only at hid hh
+      rw [hid, hh]
+
+theorem encVnodes_flat_length_ge (vs : List (Option VnodeV)) :
+    vs.length ≤ (vs.map encVnode).flatten.length := by
+  induction vs with
+  | nil => simp
+  | cons o vs ih =>
+    have := encVnode_length_ge o
+    simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_cons]
+    omega
+
+theorem vnodesFlat_app_inj {vs vs' : List (Option VnodeV)} {x y : List w8}
+    (hn : vs.length = vs'.length)
+    (h : (vs.map encVnode).flatten ++ x = (vs'.map encVnode).flatten ++ y)
+    (hl : ((vs.map encVnode).flatten ++ x).length < 2 ^ 64) : vs = vs' ∧ x = y := by
+  induction vs generalizing vs' with
+  | nil =>
+    cases vs' with
+    | nil => exact ⟨rfl, by simpa using h⟩
+    | cons => simp at hn
+  | cons o vs ih =>
+    cases vs' with
+    | nil => simp at hn
+    | cons o' vs' =>
+      simp only [List.map_cons, List.flatten_cons, List.append_assoc] at h hl
+      obtain ⟨ho, h⟩ := encVnode_app_inj h hl
+      obtain ⟨hvs, hxy⟩ := ih (by simpa using hn) h (by len_tac)
+      exact ⟨by rw [ho, hvs], hxy⟩
+
+/-- Splitting at a leading list of vnodes. -/
+theorem encVnodes_app_inj {vs vs' : List (Option VnodeV)} {x y : List w8}
+    (h : encVnodes vs ++ x = encVnodes vs' ++ y) (hl : (encVnodes vs ++ x).length < 2 ^ 64) :
+    vs = vs' ∧ x = y := by
+  have hl' : (encVnodes vs' ++ y).length < 2 ^ 64 := h ▸ hl
+  have h1 := encVnodes_flat_length_ge vs
+  have h2 := encVnodes_flat_length_ge vs'
+  simp only [encVnodes, List.append_assoc] at h hl hl'
+  obtain ⟨hw, h⟩ := word_app_inj h
+  simp only [List.length_append, u64Le_length] at hl hl'
+  have hn : vs.length = vs'.length := W64_nat_inj (by omega) (by omega) hw
+  exact vnodesFlat_app_inj hn h (by len_tac)
+
+/-- Splitting at a leading error. -/
+theorem encErr_app_inj {e e' : Option GoString} {x y : List w8}
+    (h : encErr e ++ x = encErr e' ++ y) (hl : (encErr e ++ x).length < 2 ^ 64) :
+    e = e' ∧ x = y := by
+  cases e with
+  | none =>
+    cases e' with
+    | none => exact ⟨rfl, (word_app_inj h).2⟩
+    | some m' =>
+      simp only [encErr, List.append_assoc] at h
+      exact absurd (word_app_inj h).1 W64_0_ne_1
+  | some m =>
+    cases e' with
+    | none =>
+      simp only [encErr, List.append_assoc] at h
+      exact absurd (word_app_inj h).1 (Ne.symm W64_0_ne_1)
+    | some m' =>
+      simp only [encErr, List.append_assoc] at h hl
+      obtain ⟨-, h1⟩ := word_app_inj h
+      obtain ⟨hm, h2⟩ := lp_app_inj h1 (by len_tac)
+      exact ⟨by rw [hm], h2⟩
+
+/-- Splitting at a leading request. -/
+theorem encReq_app_inj {q q' : Req} {x y : List w8} (h : encReq q ++ x = encReq q' ++ y)
+    (hl : (encReq q ++ x).length < 2 ^ 64) : q = q' ∧ x = y := by
+  cases q <;> cases q' <;> simp only [encReq, List.append_assoc] at h hl <;>
+    obtain ⟨htag, h⟩ := word_app_inj h <;>
+    first
+    | exact absurd htag (by decide)
+    | skip
+  · obtain ⟨h1, h2⟩ := encVnode_app_inj h (by len_tac)
+    exact ⟨by rw [h1], h2⟩
+  · obtain ⟨h1, h2⟩ := lp_app_inj h (by len_tac)
+    exact ⟨by rw [h1], h2⟩
+  · obtain ⟨h1, h2⟩ := encVnode_app_inj h (by len_tac)
+    exact ⟨by rw [h1], h2⟩
+  · rename_i t s t' s'
+    obtain ⟨h1, h2⟩ := encVnode_app_inj h (by len_tac)
+    obtain ⟨h3, h4⟩ := encVnode_app_inj h2 (by len_tac)
+    exact ⟨by rw [h1, h3], h4⟩
+  · rename_i t n k t' n' k'
+    obtain ⟨h1, h2⟩ := encVnode_app_inj h (by len_tac)
+    obtain ⟨h3, h4⟩ := word_app_inj h2
+    obtain ⟨h5, h6⟩ := lp_app_inj h4 (by len_tac)
+    exact ⟨by rw [h1, h3, h5], h6⟩
+  · rename_i t s t' s'
+    obtain ⟨h1, h2⟩ := encVnode_app_inj h (by len_tac)
+    obtain ⟨h3, h4⟩ := encVnode_app_inj h2 (by len_tac)
+    exact ⟨by rw [h1, h3], h4⟩
+  · rename_i t s t' s'
+    obtain ⟨h1, h2⟩ := encVnode_app_inj h (by len_tac)
+    obtain ⟨h3, h4⟩ := encVnode_app_inj h2 (by len_tac)
+    exact ⟨by rw [h1, h3], h4⟩
+
+/-- **`encReq` is injective on bounded requests** (`repProto`'s pairing: the requests the acceptor
+answered are the dialer's own). -/
+theorem encReq_inj {q q' : Req} (h : encReq q = encReq q') (hl : (encReq q).length < 2 ^ 64) :
+    q = q' := by
+  have := encReq_app_inj (x := []) (y := []) (by simpa using h) (by simpa using hl)
+  exact this.1
+
+/-- The kind of a reply (`Rep`'s constructor): the bodies of two kinds can agree byte for byte
+(`.none (some "")` and `.bool true none`), so a reply is read at the kind of its request. -/
+def Rep.kind : Rep → Nat
+  | .bool _ _ => 0
+  | .vnode _ _ => 1
+  | .vnodes _ _ => 2
+  | .none _ => 3
+
+/-- **`encRep` is injective on bounded replies of one kind** (across kinds it is not: see
+`Rep.kind`). -/
+theorem encRep_inj {r r' : Rep} (hk : r.kind = r'.kind) (h : encRep r = encRep r')
+    (hl : (encRep r).length < 2 ^ 64) : r = r' := by
+  cases r <;> cases r' <;> simp only [Rep.kind] at hk <;> try omega
+  all_goals simp only [encRep] at h hl
+  · rename_i b e b' e'
+    obtain ⟨hb, h1⟩ := word_app_inj h
+    obtain ⟨he, -⟩ := encErr_app_inj (x := []) (y := []) (by simpa using h1) (by len_tac)
+    have : b = b' := by
+      cases b <;> cases b' <;> first | rfl | exact absurd hb (by decide)
+    rw [this, he]
+  · rename_i v e v' e'
+    obtain ⟨hv, h⟩ := encVnode_app_inj h hl
+    obtain ⟨he, -⟩ := encErr_app_inj (x := []) (y := []) (by simpa using h)
+      (by have := encVnode_length_ge v; len_tac)
+    rw [hv, he]
+  · rename_i vs e vs' e'
+    obtain ⟨hv, h⟩ := encVnodes_app_inj h hl
+    obtain ⟨he, -⟩ := encErr_app_inj (x := []) (y := []) (by simpa using h) (by len_tac)
+    rw [hv, he]
+  · rename_i e e'
+    obtain ⟨he, -⟩ := encErr_app_inj (x := []) (y := []) (by simpa using h) (by simpa using hl)
+    rw [he]
+
+theorem frame_length (b : List w8) : (frame b).length = 8 + b.length := by
+  simp [frame, u64Le_length]
+
+theorem frames_append (A B : List (List w8)) : frames (A ++ B) = frames A ++ frames B := by
+  simp [frames]
+
+theorem frames_cons (b : List w8) (B : List (List w8)) : frames (b :: B) = frame b ++ frames B := by
+  simp [frames]
+
+theorem frames_nil : frames [] = [] := by simp [frames]
+
+/-- A frame's header and body, against another frame's, both bodies below `2^64`. -/
+theorem frame_app_prefix {a b x y : List w8} (ha : a.length < 2 ^ 64) (hb : b.length < 2 ^ 64)
+    (h : frame a ++ x <+: frame b ++ y) : a = b ∧ x <+: y := by
+  obtain ⟨t, ht⟩ := h
+  unfold frame at ht
+  simp only [List.append_assoc] at ht
+  obtain ⟨hw, ht⟩ := word_app_inj ht
+  have hlen : a.length = b.length := W64_nat_inj ha hb hw
+  obtain ⟨he, ht⟩ := List.append_inj ht hlen
+  exact ⟨he, ⟨t, by rw [ht]⟩⟩
+
+/-- **A prefix of frames of bounded bodies is frames of a prefix of the bodies.** -/
+theorem frames_prefix_inv {A B : List (List w8)} (hA : ∀ a ∈ A, a.length ≤ frameMax)
+    (hB : ∀ b ∈ B, b.length ≤ frameMax) (h : frames A <+: frames B) : A <+: B := by
+  have hM := frameMax_lt
+  induction A generalizing B with
+  | nil => exact List.nil_prefix
+  | cons a A ih =>
+    cases B with
+    | nil =>
+      have := h.length_le
+      simp [frames_cons, frames_nil, frame_length] at this
+    | cons b B =>
+      rw [frames_cons, frames_cons] at h
+      obtain ⟨rfl, h'⟩ := frame_app_prefix (by have := hA a (by simp); omega)
+        (by have := hB b (by simp); omega) h
+      have := ih (fun x hx => hA x (by simp [hx])) (fun x hx => hB x (by simp [hx])) h'
+      exact List.cons_prefix_cons.2 ⟨rfl, this⟩
+
+/-- A whole frame of `body` (below `2^64`) after whole frames of `A`, a prefix of frames of `B`
+(all bounded): `body` is the next of `B`. -/
+theorem frames_frame_prefix {A B : List (List w8)} {body x : List w8}
+    (hA : ∀ a ∈ A, a.length ≤ frameMax) (hB : ∀ b ∈ B, b.length ≤ frameMax)
+    (hbl : body.length < 2 ^ 64) (h : frames A ++ (frame body ++ x) <+: frames B) :
+    A ++ [body] <+: B := by
+  have hM := frameMax_lt
+  induction A generalizing B with
+  | nil =>
+    cases B with
+    | nil =>
+      have := h.length_le
+      simp [frames_nil, frame_length] at this
+    | cons b B =>
+      rw [frames_nil, List.nil_append, frames_cons] at h
+      obtain ⟨rfl, -⟩ := frame_app_prefix hbl (by have := hB b (by simp); omega) h
+      simp
+  | cons a A ih =>
+    cases B with
+    | nil =>
+      have := h.length_le
+      simp [frames_cons, frames_nil, frame_length] at this
+    | cons b B =>
+      rw [frames_cons, frames_cons, List.append_assoc] at h
+      obtain ⟨rfl, h'⟩ := frame_app_prefix (by have := hA a (by simp); omega)
+        (by have := hB b (by simp); omega) h
+      have := ih (fun x hx => hA x (by simp [hx])) (fun x hx => hB x (by simp [hx])) h'
+      exact List.cons_prefix_cons.2 ⟨rfl, this⟩
+
+/-- **A reader's view**: whole frames of the bodies `A` then one more frame (an 8-byte length `n`
+then `n` bytes), a prefix of frames of the bounded bodies `B`, is frames of a prefix of `B` that
+ends with that body. -/
+theorem frames_snoc_prefix_inv {A B : List (List w8)} {n : w64} {body : List w8}
+    (hA : ∀ a ∈ A, a.length ≤ frameMax) (hB : ∀ b ∈ B, b.length ≤ frameMax)
+    (hn : uint.nat n = body.length) (h : frames A ++ (u64Le n ++ body) <+: frames B) :
+    A ++ [body] <+: B := by
+  have hbl : body.length < 2 ^ 64 := by rw [← hn]; exact BitVec.isLt n
+  have hn' : n = W64 (body.length : Int) := by word
+  have hf : u64Le n ++ body = frame body ++ [] := by rw [frame, hn', List.append_nil]
+  rw [hf] at h
+  exact frames_frame_prefix hA hB hbl h
+
+end parse
+
 end github_com.armon.go_chord
 
 end Perennial

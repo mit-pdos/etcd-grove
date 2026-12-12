@@ -54,14 +54,18 @@ theorem VnodeId.wp_proof
   wp_apply (wp_Write dg v1 host _ (DFrac.own 1) _ hfips Hv1) $$ [Hdg Hbs] as ⟨%v2, Hdg, %Hv2, -⟩
   · iframe
   try wp_auto
-  wp_apply (wp_Sum dg v2 _ hfips Hv2) $$ [Hdg] as %s ⟨-, Hs⟩
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hcap := ownSliceCap_nil (V := w8) (GF := GF)
+  wp_apply (wp_Sum dg v2 _ slice.nil [] hfips Hv2) $$ [Hdg] as %s ⟨-, Hs, -⟩
   · iframe
+    iframe #
   try wp_auto
   have hb1 : W8 (uint.Z (idx >>> W64 8)) = W8 ((uint.nat idx / 256 : Nat) : Int) := by word
   have hb2 : W8 (uint.Z idx) = W8 ((uint.nat idx % 256 : Nat) : Int) := by word
   iapply HΦ
   unfold chordId
   rw [← hb1, ← hb2]
+  simp only [List.nil_append]
   iexact Hs
 
 end proof

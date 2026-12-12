@@ -1,13 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
-`crypto/sha1`'s `(*digest).Sum(nil)` spec, which Perennial lacks (`notes/chord-chordnet-notes.md`,
-library gaps): the SHA-1 digest of what the digest has absorbed, in a new slice the caller owns; the
-digest is unchanged. Only `Sum(nil)` (what `chordnet.VnodeId` calls). SHA-1 must not panic: the
-`fips140` GODEBUG setting is unset or `off`.
+`crypto/sha1.(*digest).Sum`'s spec (a library gap; `notes/chord-gochord-notes.md`, §3): `b` with the
+SHA-1 hash of what `d` absorbed appended; `d` unchanged.
 -/
 module
 
 public import Perennial.Proof.crypto.sha1.Base
+public import Perennial.TrustedCode.crypto.fips140
 
 @[expose] public section
 
@@ -26,12 +25,14 @@ variable [package_sem : crypto.sha1.Assumptions]
 
 /-- See the file header. -/
 abbrev crypto.sha1.digest.Sum.spec : Prop :=
-  ∀ (d : Loc) (v : crypto.sha1.digest) (m : List w8),
+  ∀ (d : Loc) (v : crypto.sha1.digest) (m : List w8) (b : GoSlice) (bs : List w8),
     crypto.fips140.GodebugFips140Off →
     crypto.sha1.absorbed v m →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.crypto.sha1 ∗ d ↦ v }}
-      (App (Val (d @!! go.GoType.PointerType crypto.sha1.digest.ty @!! go!"Sum")) (Val #slice.nil))
-    {{ (s : GoSlice), RET #s; d ↦ v ∗ s ↦* crypto.sha1.sha1 m }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.crypto.sha1 ∗ d ↦ v ∗ b ↦* bs ∗
+        ownSliceCap w8 b (DFrac.own 1) }}
+      (App (Val (d @!! go.GoType.PointerType crypto.sha1.digest.ty @!! go!"Sum")) (Val #b))
+    {{ (s : GoSlice), RET #s; d ↦ v ∗ s ↦* (bs ++ crypto.sha1.sha1 m) ∗
+        ownSliceCap w8 s (DFrac.own 1) }}
 
 end spec
 

@@ -28,8 +28,8 @@ theorem crypto.sha1.digest.Sum.wp_proof
     (wp_Unreachable : crypto.internal.boring.Unreachable.spec (GF := GF) (hG := hG))
     (wp_checkSum : crypto.sha1.digest.checkSum.spec (GF := GF) (hG := hG)) :
     crypto.sha1.digest.Sum.spec (GF := GF) (hG := hG) := by
-  intro d v m hfips hv
-  wp_start as Hd
+  intro d v m b bs hfips hv
+  wp_start as ⟨Hd, Hb, Hbcap⟩
   wp_auto
   wp_apply wp_Unreachable
   try wp_auto
@@ -41,12 +41,9 @@ theorem crypto.sha1.digest.Sum.wp_proof
   rw [e0, e20]
   ihave Hsl := crypto.sha1.slice_of_array hash_ptr 20 (by omega) (crypto.sha1.sha1 m) (DFrac.own 1)
     (W64 ((20 : Nat) : Int)) (Int.le_refl _) $$ hash
-  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
-  ihave Hcap := ownSliceCap_nil (V := w8) (GF := GF)
-  wp_apply (wp_slice_append (V := w8) (t := go.byte) slice.nil [] _ (crypto.sha1.sha1 m) (DFrac.own 1))
-    $$ [Hsl] as %s' ⟨Hs', -, -⟩
+  wp_apply (wp_slice_append (V := w8) (t := go.byte) b bs _ (crypto.sha1.sha1 m) (DFrac.own 1))
+    $$ [Hsl Hb Hbcap] as %s' ⟨Hs', Hs'cap, -⟩
   · iframe
-    iframe #
   iapply HΦ
   iframe
 

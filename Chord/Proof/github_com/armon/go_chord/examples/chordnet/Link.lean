@@ -46,6 +46,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.examples.chordnet.Assumptions]
 variable [π : Net.NetProtoGS]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 theorem wp_sha1_New : crypto.sha1.New.spec (GF := GF) (hG := hG) :=
   crypto.sha1.New.wp_proof crypto.sha1.digest.wp_Reset

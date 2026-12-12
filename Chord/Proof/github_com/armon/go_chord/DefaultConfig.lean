@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `DefaultConfig.spec` (`Chord/Spec/github_com/armon/go_chord/DefaultConfig.lean`): not written yet (phase 3,
-`notes/chord-plain-plan.md` §6). Its callees' specs become hypotheses of `wp_proof` as it is written.
+The proof of `DefaultConfig.spec` (`Chord/Spec/github_com/armon/go_chord/DefaultConfig.lean`): the
+composite literal, read off.
 -/
 module
 
@@ -26,8 +26,15 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : Net.NetProtoGS]
 
-theorem DefaultConfig.wp_proof : DefaultConfig.spec (GF := GF) (hG := hG) := by
-  sorry
+theorem DefaultConfig.wp_proof : DefaultConfig.spec (GF := GF) (hG := hG) := fun host => by
+  wp_start
+  wp_auto
+  iapply HΦ
+  iexists _
+  iframe
+  ipureintro
+  refine ⟨rfl, ?_⟩
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 end proof
 

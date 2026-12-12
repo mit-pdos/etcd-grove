@@ -1,0 +1,81 @@
+# Chord: requests to the hub (interface changes and fork changes the provers need)
+
+Each request: who asks, the statement or code it touches, the caller that needs it, the proposal.
+The main session decides and logs accepted interface changes in `notes/chord-plain-plan.md` §7.
+
+## H1 (go-chord prover, 2026-12-12): `RWMutex` read locks have no reader tokens
+
+**Touches:** the fork's code (`examples/dsverify/chord/transport.go`, `net.go`), or else the frozen
+statement and specs.
+
+**The problem.** `LocalTransport.lock` and `TCPTransport.lock` are `sync.RWMutex`es. Their `RLock`
+callers are unboundedly many threads: every stabilization timer's goroutine (`time.AfterFunc`), one
+handler goroutine per inbound connection (`handleConn` dispatches through `TCPTransport.get` and its
+`tcpListReq` branch), and the main thread (`Ring.Lookup`, `Join`'s fast stabilization, `Ring.Leave`,
+all through `LocalTransport.get`). Perennial's `RLock` takes a reader token (`sync.ownRWMutex`), of
+which a lock has `2^30 - 1` (Go's `rwmutexMaxReaders`: past it real Go's reader count breaks, and
+`Unlock` can `fatal`). Thread tokens pay for reader tokens (`threadPool`) only under
+`threadBound GF ≤ 2^30`, with a `threadTok` held by every reader. None of these is available:
+`chord_robust` has no thread bound (every `threads`), `time.AfterFunc.spec` gives the timer's
+goroutine no thread token, and `Node.spec`, `Join.spec`, `Ring.Lookup.spec`, `Ring.Leave.spec` take
+no `threadTok`. So no proof of the frozen specs over the current code can justify an `RLock`.
+
+**Callers that need it:** every vnode method that calls its ring's transport (`checkNewSuccessor`,
+`notifySuccessor`, `fixFingerTable` through `FindSuccessors`, `checkPredecessor`, `FindSuccessors`,
+`leave`), hence `Ring.Lookup.wp_proof`, `Join.wp_proof`, `Ring.Leave.wp_proof`; and `handleConn`
+(the server side of every RPC, hence the stabilization timers' and `InitTCPTransport`'s listener).
+
+**Meanwhile:** the proofs take a reader token from one marked `sorry`
+(`Chord/Proof/github_com/armon/go_chord/Api.lean`, `rwReaderTok_H1`), nowhere else.
+
+**Proposal (recommended), a fork change:** `LocalTransport.lock` and `TCPTransport.lock` become
+`sync.Mutex` (each `RLock`/`RUnlock` becomes `Lock`/`Unlock`; nothing is held across an RPC or a
+nested lock, so no deadlock is added). Behaviour-preserving but for contention; no frozen statement
+changes; the slot bodies switch from `isRWMutexGuard` to `isMutex` (sealed, so nothing outside
+go-chord changes) and `rwReaderTok_H1` goes.
+
+**Alternative:** `chord_robust` takes `threads ≤ 2^30`; `Node.spec`, `Join.spec`, `Ring.Lookup.spec`,
+`Ring.Leave.spec` take and give back `threadTok`; and a Perennial change gives `time.AfterFunc`'s
+goroutine a thread token (`wp_fork_tok_body`). Three frozen-statement changes and a Perennial change.
+
+## H2 (go-chord prover, 2026-12-12): the `ok` vnodes are not bounded
+
+**Touches:** the frozen specs (`InitTCPTransport.spec`, or `chordNet`'s body).
+
+**The problem.** The client side of every RPC encodes the vnodes it names (`putVnode`: the id's and
+the host's bytes) with `marshal`'s writers, whose Perennial specs take the buffer written so far
+below `2^62` bytes. A vnode pointer (`vnodePtr ok p`) bounds its id and host only by their slices
+(`< 2^63`), and nothing in the frozen statement bounds the `ok` vnodes. The deployment's are small:
+`isDeplVnode d v` gives `v.id = chordId ...` (SHA-1, 20 bytes) and a valid address (`addrOk`, at most
+21 bytes).
+
+**Callers that need it:** `TCPTransport.FindSuccessors` (and every RPC client: `Ping`, `Notify`,
+`GetPredecessor`, `ClearPredecessor`, `SkipSuccessor`), through `isTCPOut`'s `⌜okSmall ok⌝`.
+
+**Meanwhile:** `okSmall ok` (`∀ v, ok v → v.id.length ≤ 2^20 ∧ v.host.length ≤ 2^20`, Api.lean) is
+taken from one marked `sorry` (`okSmall_H2`), in `InitTCPTransport`'s proof only.
+
+**Proposal:** `InitTCPTransport.spec` (and so `chordnet`'s `Node.spec` proof, which has the
+deployment) takes `⌜okSmall ok⌝`; or `chordNet ok`'s body carries it. Provable from
+`isDeplVnode` (`chordId`'s length, and a length bound of `addrOk` strings or the 2^20 slack).
+
+## H3 (go-chord prover, 2026-12-12): `chordnet/Link.lean`'s section needs the clock extension
+
+**Decision (main session, 2026-12-12): applied** at the merge of `chord-p3-gochord` (a link's variables,
+no statement): both `Link` sections take the clock instances, `wp_TCPTransport_call` is the proved `_clock`
+link.
+
+**Touches:** `Chord/Proof/github_com/armon/go_chord/examples/chordnet/Link.lean` (the hub's link; one
+`variable` line, no statement).
+
+**The problem.** go-chord's transport reads the clock (`returnConn`'s and `getConn`'s `time.Now()`,
+`call`'s `time.After`, the ring's `time.AfterFunc`), whose Perennial specs are over the clock extension
+(`[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`). So `EtcdGrove.chord.wp_Join` (and the
+others, once their transports are linked) take these instances, and `wp_Node`'s section has none.
+`TopLevelRobustness`, `BootLinked` and `ProgsLinked` already have them.
+
+**Callers that need it:** `EtcdGrove.chord.wp_TCPTransport_returnConn` (proved, linked standalone
+meanwhile), then `call` and everything above it.
+
+**Proposal:** add `variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` to `chordnet/Link.lean`'s
+`section link` (as in `ProgsLinked.lean`'s `wp_nodeProg`).

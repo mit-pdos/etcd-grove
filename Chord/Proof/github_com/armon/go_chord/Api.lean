@@ -64,6 +64,7 @@ module
 
 public import Chord.Proof.github_com.armon.go_chord.Wire
 public import GooseLang.Ext.Net.Proto
+public import Perennial.Proof.sync.RWMutexGuard
 
 @[expose] public section
 
@@ -179,27 +180,248 @@ instance vnodePtr_persistent (ok : VnodeV → Prop) (p : Loc) :
     Persistent (vnodePtr (GF := GF) ok p) := by
   unfold vnodePtr; infer_instance
 
+/-- The `Transport` interface value of the `*TCPTransport` `t` (how `chordnet` passes it). -/
+def tcpTransportVal (t : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType github_com.armon.go_chord.TCPTransport.ty) #t
+
+/-! ### The slots' bodies (the go-chord prover's; `notes/chord-gochord-notes.md`, §1)
+
+Layered so that no definition is recursive: a vnode's own part (`vnLocal`) names its ring but not
+the ring's predicate; the ring's shared part (`isRingShared`) holds its `LocalTransport`, whose
+entries are `vnLocal`s of the same ring; a vnode core (`isVnodeCore`) is a `vnLocal` with its ring's
+shared part. The TCP transport's outbound part (`isTCPOut`: the pool) names no vnode; its dispatch
+part (`isTCPIn`) holds vnode cores. -/
+
+/-- A pointer field's value: nil, or an `ok` vnode (persistent). -/
+def optVnodePtr (ok : VnodeV → Prop) (p : Loc) : IProp GF :=
+  iprop(⌜p = null⌝ ∨ vnodePtr ok p)
+
+instance optVnodePtr_persistent (ok : VnodeV → Prop) (p : Loc) :
+    Persistent (optVnodePtr (GF := GF) ok p) := by
+  unfold optVnodePtr; infer_instance
+
+/-- **The successors' shape**: the first is nil, or the list is non-nils then nils. A nil first
+successor is absorbing (no writer but the creator makes the first one non-nil), and with a non-nil
+first one this is what makes `FindSuccessors`' answers free of nil once their trailing nils are
+trimmed. -/
+def succShape (ps : List Loc) : Prop :=
+  ps.head? = some null ∨ ∃ a b, ps = a ++ b ∧ (∀ p ∈ a, p ≠ null) ∧ (∀ p ∈ b, p = null)
+
+/-- **A local vnode's lock invariant** (`lv.mu`): its successors (8, each nil or `ok`, in the shape
+`succShape`), its fingers (160, each nil or `ok`), `last_finger` (below 160: `fixFingerTable`
+indexes `finger` with it), its predecessor (nil or `ok`), `stabilized` and `timer`; and half of
+the ghost flag `γ` (`started`), the other half the creator's: before the creator's first write of
+the successors, every one is nil. -/
+def vnLockInv (ok : VnodeV → Prop) (lv : Loc) (γ : GName) : IProp GF :=
+  iprop(∃ (succS fingS : GoSlice) (succs fings : List Loc) (lastf : w64) (pred : Loc)
+      (stab : time.Time) (tmr : Loc) (started : Bool),
+    lv.[localVnode, go!"successors"] ↦ succS ∗ succS ↦* succs ∗
+    lv.[localVnode, go!"finger"] ↦ fingS ∗ fingS ↦* fings ∗
+    lv.[localVnode, go!"last_finger"] ↦ lastf ∗
+    lv.[localVnode, go!"predecessor"] ↦ pred ∗
+    lv.[localVnode, go!"stabilized"] ↦ stab ∗
+    lv.[localVnode, go!"timer"] ↦ tmr ∗
+    ghostVar γ ((1 : Qp).half) started ∗
+    ⌜succs.length = 8 ∧ fings.length = 160 ∧ 0 ≤ sint.Z lastf ∧ sint.Z lastf < 160 ∧
+      succShape succs ∧ (started = false → ∀ p ∈ succs, p = null)⌝ ∗
+    ([∗list] p ∈ succs, optVnodePtr ok p) ∗ ([∗list] p ∈ fings, optVnodePtr ok p) ∗
+    optVnodePtr ok pred)
+
+/-- **A local vnode of the ring `r`**, its own part, with its ghost flag `γ` (persistent): its
+embedded `Vnode` is an `ok` vnode (`&lv.Vnode`, what it registers and hands out), its `ring` field
+is `r` for good, and its lock `mu` has the invariant `vnLockInv` with the ghost flag `γ`. -/
+def vnLocalG (ok : VnodeV → Prop) (r lv : Loc) (γ : GName) : IProp GF :=
+  iprop(vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗
+    lv.[localVnode, go!"ring"] ↦□ r ∗
+    sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ))
+
+instance vnLocalG_persistent (ok : VnodeV → Prop) (r lv : Loc) (γ : GName) :
+    Persistent (vnLocalG (GF := GF) ok r lv γ) := by
+  unfold vnLocalG; infer_instance
+
+/-- **A local vnode of the ring `r`**, its own part (persistent): `vnLocalG` with some flag. -/
+def vnLocal (ok : VnodeV → Prop) (r lv : Loc) : IProp GF :=
+  iprop(∃ γ : GName, vnLocalG ok r lv γ)
+
+instance vnLocal_persistent (ok : VnodeV → Prop) (r lv : Loc) :
+    Persistent (vnLocal (GF := GF) ok r lv) := by
+  unfold vnLocal; infer_instance
+
+/-- The `VnodeRPC` interface value of the local vnode `lv` (what `init` registers). -/
+def vnodeRPCVal (lv : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType localVnode.ty) #lv
+
+/-- A registered `*localRPC` (read-only for good): the vnode `&lv.Vnode` and the object `lv`,
+which satisfies `P`. -/
+def rpcEntry (P : Loc → IProp GF) (rpc : Loc) : IProp GF :=
+  iprop(∃ lv : Loc, rpc ↦□ localRPC.mk (lv.[localVnode, go!"Vnode"]) (vnodeRPCVal lv) ∗ P lv)
+
+instance rpcEntry_persistent (P : Loc → IProp GF) [∀ lv, Persistent (P lv)] (rpc : Loc) :
+    Persistent (rpcEntry (GF := GF) P rpc) := by
+  unfold rpcEntry; infer_instance
+
+/-- The bag-of-booleans channel `sd` (no content; never closed): what `stopVnodes` makes and the
+stabilizations send on. (`isChanBag γ sd (fun _ => True)`'s body, at any `HasLC`.) -/
+def shutChOk (sd : Loc) : IProp GF :=
+  iprop(∃ γ : ChanNames, isChan sd γ Bool ∗
+    inv nroot iprop(∃ (s : ChanState Bool), "Hch" ∷ ownChan γ Bool s ∗
+      (match s with
+       | .Idle => iprop(True)
+       | .SndPending _ => iprop(True)
+       | .SndCommit _ => iprop(True)
+       | .Buffered vs => iprop([∗list] _v ∈ vs, True)
+       | .Closed _ => iprop(False)
+       | _ => iprop(True))))
+
+instance shutChOk_persistent (sd : Loc) : Persistent (shutChOk (GF := GF) sd) := by
+  unfold shutChOk; infer_instance
+
+/-- **`ring.mu`'s invariant**: `shutdown` is nil, or `stopVnodes`' channel. -/
+def ringMuInv (r : Loc) : IProp GF :=
+  iprop(∃ sd : Loc, r.[Ring, go!"shutdown"] ↦ sd ∗ (⌜sd = null⌝ ∨ shutChOk sd))
+
+/-- A pooled connection to `host` at a request boundary: the `*tcpOutConn` `o` (owned), its socket
+the dialer's end of a connection `cn` dialed to `host`, with its send token (it wrote the frames of
+the requests `qs`, each `reqOk` and fitting a frame) and its receive token (it read the frames of
+the replies `rs`, each fitting a frame), as many replies read as requests written. -/
+def pooledConn (ok : VnodeV → Prop) (host : GoString) (o : Loc) : IProp GF :=
+  iprop(∃ (sock : Loc) (used : time.Time) (cn : Nat) (la ra : GoInterface) (qs : List Req)
+      (rs : List Rep),
+    o ↦ tcpOutConn.mk host sock used ∗ net.connAt sock cn false host la ra ∗
+    sendTok (Gg := hG.goose_globalGS) cn false (reqProto ok) (frames (qs.map encReq)) ∗
+    recvTok (Gg := hG.goose_globalGS) cn false (repProto ok) (frames (rs.map encRep)) ∗
+    ⌜qs.length = rs.length ∧ (∀ q ∈ qs, reqOk ok q ∧ (encReq q).length ≤ frameMax) ∧
+      ∀ r ∈ rs, (encRep r).length ≤ frameMax⌝)
+
+/-- **`poolLock`'s invariant**: the `pool` field and its map, each host's slice (with its
+capacity: `getConn` pops, `returnConn` appends) of pooled connections to that host. -/
+def poolInv (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
+  iprop(∃ (pm : Loc) (mv : GMap GoString GoSlice),
+    t.[TCPTransport, go!"pool"] ↦ pm ∗ pm ↦$ mv ∗
+    [∗map] host ↦ sl ∈ mv, ∃ cs : List Loc, sl ↦* cs ∗ ownSliceCap Loc sl (DFrac.own 1) ∗
+      [∗list] o ∈ cs, pooledConn ok host o)
+
+/-- **The `ok` vnodes are small** (H2, `notes/hub-requests.md`): their ids and hosts at most `2^20`
+bytes, so that a request naming them fits the encoder's bounds (`marshal`'s writes take a buffer
+below `2^62` bytes). -/
+def okSmall (ok : VnodeV → Prop) : Prop :=
+  ∀ v, ok v → v.id.length ≤ 2 ^ 20 ∧ v.host.length ≤ 2 ^ 20
+
+/-- **H2 (`notes/hub-requests.md`), a marked gap**: the frozen specs do not bound the `ok` vnodes
+(the deployment's are: `chordId`'s are 20 bytes, a valid address at most 21). The one place the
+proofs take `okSmall` from (`InitTCPTransport`, into `isTCPOut`). -/
+theorem okSmall_H2 (ok : VnodeV → Prop) : okSmall ok := by
+  sorry
+
+/-- The namespace of the TCP transport's `shutdown` word. -/
+def tcpShutN : Namespace := nroot.@"chord_tcp_shutdown"
+
+/-- **`t`'s outbound part** (persistent): its fields read-only but `shutdown` (atomic, in an
+invariant) and `pool` (under `poolLock`); `poolLock`'s invariant; every `ok` vnode's host speaks the
+wire. What `call` and the RPCs need; they never read `local`. -/
+@[no_expose] def isTCPOut (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
+  iprop(∃ (sock : Loc) (tmo maxIdle : time.Duration),
+    t.[TCPTransport, go!"sock"] ↦□ sock ∗ t.[TCPTransport, go!"timeout"] ↦□ tmo ∗
+    t.[TCPTransport, go!"maxIdle"] ↦□ maxIdle ∗
+    inv tcpShutN iprop(∃ x : w32, t.[TCPTransport, go!"shutdown"] ↦ x) ∗
+    sync.isMutex (t.[TCPTransport, go!"poolLock"]) (poolInv ok t) ∗
+    chordNet (Gg := hG.goose_globalGS) ok ∗ ⌜okSmall ok⌝)
+
+instance isTCPOut_persistent (ok : VnodeV → Prop) (t : Loc) :
+    Persistent (isTCPOut (GF := GF) ok t) := by
+  unfold isTCPOut; infer_instance
+
+/-- **The ring `r`'s `LocalTransport` `lt`'s lock resource** (fractional): `host`, the map
+`local` (`lm`), every entry a registered vnode of `r`. -/
+def ltLockP (ok : VnodeV → Prop) (r lt lm : Loc) (q : Qp) : IProp GF :=
+  iprop(∃ (host : GoString) (mv : GMap GoString Loc),
+    lt.[LocalTransport, go!"host"] ↦{DFrac.own q} host ∗ lm ↦${DFrac.own q} mv ∗
+    [∗map] _k ↦ rpc ∈ mv, rpcEntry (vnLocal ok r) rpc)
+
+/-- **The ring `r`'s `LocalTransport` `lt` over the TCP transport `t`** (persistent): `remote`
+(`t`, its outbound part) and `local` read-only, `lock` guarding `ltLockP`. -/
+def isLocalTr (ok : VnodeV → Prop) (r lt t : Loc) : IProp GF :=
+  iprop(∃ lm : Loc, lt.[LocalTransport, go!"remote"] ↦□ tcpTransportVal t ∗
+    lt.[LocalTransport, go!"local"] ↦□ lm ∗ isTCPOut ok t ∗
+    sync.isRWMutexGuard (lt.[LocalTransport, go!"lock"]) (ltLockP ok r lt lm))
+
+instance isLocalTr_persistent (ok : VnodeV → Prop) (r lt t : Loc) :
+    Persistent (isLocalTr (GF := GF) ok r lt t) := by
+  unfold isLocalTr; infer_instance
+
+/-- **What a vnode's methods read through `vn.ring`** (persistent), with its `LocalTransport`
+`lt` over the TCP transport `t`: `config` (`cfgOk`, `hashBits` 160), `transport`, `ring.mu`. -/
+def isRingSharedAt (ok : VnodeV → Prop) (r lt t : Loc) : IProp GF :=
+  iprop(∃ (cfg : Loc) (cv : github_com.armon.go_chord.Config),
+    r.[Ring, go!"config"] ↦□ cfg ∗ cfg ↦□ cv ∗ ⌜cfgOk cv ∧ cv.hashBits' = W64 160⌝ ∗
+    r.[Ring, go!"transport"] ↦□ interface.mkOk (go.GoType.PointerType LocalTransport.ty) #lt ∗
+    sync.isMutex (r.[Ring, go!"mu"]) (ringMuInv r) ∗ isLocalTr ok r lt t)
+
+instance isRingSharedAt_persistent (ok : VnodeV → Prop) (r lt t : Loc) :
+    Persistent (isRingSharedAt (GF := GF) ok r lt t) := by
+  unfold isRingSharedAt; infer_instance
+
+/-- **The ring `r`'s shared part** (persistent; sealed). -/
+@[no_expose] def isRingShared (ok : VnodeV → Prop) (r : Loc) : IProp GF :=
+  iprop(∃ lt t : Loc, isRingSharedAt ok r lt t)
+
+instance isRingShared_persistent (ok : VnodeV → Prop) (r : Loc) :
+    Persistent (isRingShared (GF := GF) ok r) := by
+  unfold isRingShared; infer_instance
+
+/-- **A vnode core** (persistent; sealed): a local vnode of some ring, with the ring's shared part. -/
+@[no_expose] def isVnodeCore (ok : VnodeV → Prop) (lv : Loc) : IProp GF :=
+  iprop(∃ r : Loc, vnLocal ok r lv ∗ isRingShared ok r)
+
+instance isVnodeCore_persistent (ok : VnodeV → Prop) (lv : Loc) :
+    Persistent (isVnodeCore (GF := GF) ok lv) := by
+  unfold isVnodeCore; infer_instance
+
+/-- **The TCP transport's dispatch lock resource** (fractional): the maps `local` (`lm`: every entry
+a registered vnode core) and `inbound` (`im`: the inbound connections, no content). -/
+def tcpLockP (ok : VnodeV → Prop) (lm im : Loc) (q : Qp) : IProp GF :=
+  iprop(∃ (mv : GMap GoString Loc) (iv : GMap Loc Unit),
+    lm ↦${DFrac.own q} mv ∗ im ↦${DFrac.own q} iv ∗ [∗map] _k ↦ rpc ∈ mv, rpcEntry (isVnodeCore ok) rpc)
+
+/-- **`t`'s dispatch part** (persistent): `local` and `inbound` read-only, `lock` guarding them. -/
+def isTCPIn (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
+  iprop(∃ lm im : Loc, t.[TCPTransport, go!"local"] ↦□ lm ∗ t.[TCPTransport, go!"inbound"] ↦□ im ∗
+    sync.isRWMutexGuard (t.[TCPTransport, go!"lock"]) (tcpLockP ok lm im))
+
+instance isTCPIn_persistent (ok : VnodeV → Prop) (t : Loc) :
+    Persistent (isTCPIn (GF := GF) ok t) := by
+  unfold isTCPIn; infer_instance
+
+/-- **H1 (`notes/hub-requests.md`), a marked gap**: a reader token of an `RWMutex` from its guard.
+False in general (`2^30 - 1` tokens, unboundedly many readers); the one place the proofs take an
+`RLock`'s token from. It goes when the fork's `LocalTransport.lock` and `TCPTransport.lock` become
+`sync.Mutex`es (or when the statement bounds the threads and the specs carry thread tokens). -/
+theorem rwReaderTok_H1 (rw : Loc) (P : Qp → IProp GF) :
+    sync.isRWMutexGuard rw P ⊢ |==> sync.ownRWMutex rw P := by
+  sorry
+
 /-! ### The sealed slots -/
 
-/-- **`t` is go-chord's TCP transport over the vnodes `ok`** (sealed; see the file header for its
-intended body, the go-chord prover's). -/
-@[no_expose] def isTCP (ok : VnodeV → Prop) (_t : Loc) : IProp GF :=
-  iprop(chordNet (Gg := hG.goose_globalGS) ok)
+/-- **`t` is go-chord's TCP transport over the vnodes `ok`** (sealed): its outbound part (the pool)
+and its dispatch part (the registered vnode cores). -/
+@[no_expose] def isTCP (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
+  iprop(isTCPOut ok t ∗ isTCPIn ok t)
 
 instance isTCP_persistent (ok : VnodeV → Prop) (t : Loc) : Persistent (isTCP (GF := GF) ok t) := by
   unfold isTCP; infer_instance
 
-/-- **`r` is a ring whose vnodes are `ok`** (sealed; see the file header for its intended body,
-the go-chord prover's). -/
-@[no_expose] def isRing (ok : VnodeV → Prop) (_r : Loc) : IProp GF :=
-  iprop(chordNet (Gg := hG.goose_globalGS) ok)
+/-- **`r` is a ring whose vnodes are `ok`** (sealed): its shared part (with its `LocalTransport` over
+the TCP transport `t`), its 8 vnodes read-only (`vnodes`, sorted by `init`) each a local vnode of
+`r`, and `t`'s dispatch part. -/
+@[no_expose] def isRing (ok : VnodeV → Prop) (r : Loc) : IProp GF :=
+  iprop(∃ (lt t : Loc) (vsl : GoSlice) (lvs : List Loc),
+    isRingSharedAt ok r lt t ∗ isTCPIn ok t ∗
+    r.[Ring, go!"vnodes"] ↦□ vsl ∗ vsl ↦*□ lvs ∗ ⌜lvs.length = 8⌝ ∗
+    [∗list] lv ∈ lvs, vnLocal ok r lv)
 
 instance isRing_persistent (ok : VnodeV → Prop) (r : Loc) : Persistent (isRing (GF := GF) ok r) := by
   unfold isRing; infer_instance
 
-/-- The `Transport` interface value of the `*TCPTransport` `t` (how `chordnet` passes it). -/
-def tcpTransportVal (t : Loc) : GoInterface :=
-  interface.mkOk (go.GoType.PointerType github_com.armon.go_chord.TCPTransport.ty) #t
 
 end vocab
 
