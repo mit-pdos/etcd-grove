@@ -1,0 +1,242 @@
+/- Lean-first (no Rocq counterpart).
+
+**The restart's WAL store** (raftcrash piece 4, v3; ledger 2de0ebc413a and its amendment dc289cfaa8d; I-W). This is the
+sibling of m1's fresh-path store (`m1/WalU.lean`, which is unchanged). It holds the WAL of a member booted at an image
+from `walOpen` (the WAL found at rest with a `Save`) until raft's `RestartNode` (`bootstrap.go:675`) takes the history.
+It shares m1's definitions where they mean the same thing:
+- the auxiliary names: the `Aux` layout of `γw`. The handed bit is fixed at allocation, and its quarter is the facade's
+  `WH = walHandedU γw`, minted at `walOpen` before the WAL is opened. The open WAL's tie is the pin slot
+  `(auxOf γw).2.1` at type `HandV`, and the record slot holds `sdAtR` (ledger amendment 2);
+- the at-rest WAL: `walRestRep`'s saved arm is the closed arm, and `walRestW` is the crash's output;
+- the lent marker `walLentAt` (`walLentImgK`, piece 3).
+
+Its representation (`walRepRS`) is one of:
+- **closed**: `walRestRep`'s saved arm, the files at rest, before `wal.Open` (`bootstrap.go:848`);
+- **open at restart**: the WAL open as `h` from `openWALFromSnapshot` (`walReopened`, as a history) until `RestartNode`:
+  its history authority `walHistH h Hs true`, synced to `m0`, with the abstract state recomputed from the history
+  (`walAbsOfHist h.md Hs m0`; crash-dev v2: no second copy). C12's catch-up writes are the store's steps
+  (ledger 2de0ebc413a, item 4).
+
+After `RestartNode` the store is **lent** (`storeLentR`): raft's durable invariant `rnDurInvK` holds the history and the
+abstract state's ghost variable whole (`rnDurK_allocH.law`). The store keeps the lent marker `walLentAt` and the
+area's crash token, which is what the lent crash `walKeep_crashK_img` needs (`walLentImgK`).
+
+Defs tier: definitions only.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepImg
+public import Perennial.Ghost.DGhostVar
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+namespace WalKeepR
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist walLentAt walOkFrom)
+open WalU (auxOf HandV walRestRep)
+
+section reps
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **Whether the WAL has a `Save` that wrote something** (an image's WAL: `walOpen`'s premise `¬ allBlank`): the
+abstract state is made, with a non-empty history. -/
+def walSavedAbs : WalAbs → Prop
+  | .made _ (_ :: _) _ => True
+  | _ => False
+
+/-- `walOpen`'s premise (`¬ allBlank (hist (αw w))`, an image's WAL) gives a saved `w`: the closed arm's fact. -/
+theorem walSavedAbs_of_notBlank {w : WalAbs}
+    (h : ¬ Perennial.EtcdGrove.Skel.Model.allBlank skelP (Perennial.EtcdGrove.Skel.Model.hist (walOf w))) :
+    walSavedAbs w := by
+  unfold Perennial.EtcdGrove.Skel.Model.allBlank at h
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · exact (h (walOf_hist_nil.2 (.inl rfl))).elim
+  · exact (h (walOf_hist_nil.2 (.inr ⟨md, m, rfl⟩))).elim
+  · trivial
+
+/-- **The restart store's representation** (I-W; see the module's docstring), at the handle pin `p` (ledger
+amendment 2: the pin slot `(auxOf γw).2.1`, at type `HandV`):
+- closed (`p = none`): `walRestRep a w`, the files at rest, at a saved `w`;
+- open at restart (`p` names the open WAL `h`): the history authority `walHistH h Hs true`, synced to `m0 ≥ 1`, each
+  prefix from `m0` on a crash may keep well formed (`walOkFrom`), and `w` the state recomputed from it. -/
+def walRepRS (a : WalA GF) (p : HandV) (w : WalAbs) : IProp GF :=
+  iprop((⌜p = none ∧ walSavedAbs w⌝ ∗ walRestRep a w) ∨
+    (∃ (h : WalH GF) (Hs : WalHist) (m0 : Nat),
+      ⌜p = some (h.γ.inc, h.γh, h.md) ∧ h.toWalA = a ∧ 1 ≤ m0 ∧ m0 ≤ Hs.length ∧ walOkFrom m0 Hs ∧
+        w = walAbsOfHist h.md Hs m0⌝ ∗
+      walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc m0)))
+
+/-- **The keep's facts at the store's state `w`** (I-W, I-S; ledger amendment 2; what `walKeep_crash.spec`'s post gives
+of the state before the crash): a committed bound `C` of cluster `cl`, K1's WAL slice `WOk C (αw w) A`, and the
+certificates `sd` of the records `A`. `walOpen` gives them at the at-rest `w`; C12's write steps re-establish them. -/
+def storeCertR (cl : Cluster) (sd : w64 → IProp GF) (w : WalAbs) : IProp GF :=
+  iprop(∃ (C : List LogEntry) (A : List Nat), skelClb cl C ∗
+    ⌜Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A⌝ ∗
+    □ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j)
+
+instance storeCertR_persistent (cl : Cluster) (sd : w64 → IProp GF) (w : WalAbs) :
+    Persistent (storeCertR cl sd w) := by
+  unfold storeCertR; infer_instance
+
+/-- **The restart store's core** (I-W, I-S): the store's half of the abstract state `w`, its representation at the
+handle pin `p`, the area's crash token, the pin's half (the code's handle holds the other), and the keep's facts at
+`w`. -/
+def storeCoreR (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (w : WalAbs) (p : HandV), walAbsU (GF := GF) γw (1 : Qp).half w ∗ walRepRS a p w ∗ WalFs.walCrashTok ∗
+    ghostVar (auxOf γw).2.1 (1 : Qp).half p ∗ storeCertR cl sd w)
+
+/-- **The restart store lent to raft** (I-W, I-R; `RestartNode`, `bootstrap.go:675`): raft's durable invariant holds
+the open WAL `h`'s history, the abstract state's ghost variable whole and the reads' certificates
+(`rnDurK_allocH.law`). The store keeps the lent marker at the synced mark `m ≥ 1` (`walLentAt`, as `walLentImgK`), the
+area's crash token, and the pin's half at `h`. -/
+def storeLentR (a : WalA GF) (γw : GName) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (h : WalH GF) (m : Nat), walLentAt h h.md m ∗ WalFs.walCrashTok ∗
+    ghostVar (auxOf γw).2.1 (1 : Qp).half (some (h.γ.inc, h.γh, h.md) : HandV) ∗ ⌜h.toWalA = a ∧ 1 ≤ m⌝)
+
+/-- The restart store's namespace (disjoint from m1's `walStoreUN`, `memberUN`, `freshCellN`). -/
+abbrev walStoreRN : Namespace := nroot .@ "etcdWalStoreR"
+
+/-- **I-W at a restart: the restart store's invariant** (see the module's docstring), at the member's cluster `cl` and
+the certificates `sd` of the WAL's snapshot records. Its body is the core (closed or open at restart) or lent; after a
+crash, the crash token `(auxOf γw).1` (the keep's `tokW`). -/
+def storeInvR (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) : IProp GF :=
+  inv walStoreRN iprop(storeCoreR a γw cl sd ∨ storeLentR a γw ∨
+    crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1)
+
+instance storeInvR_persistent (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) :
+    Persistent (storeInvR a γw cl sd) := by
+  unfold storeInvR; infer_instance
+
+/-- **The keep's record** (`RestartWI.sdAt`; I-W, I-S; ledger amendment 2): the store `γw` is at the data store's
+names `γd γf` (its certificates are `srvSnapSd γd γf`'s). Persistent: the record slot `(auxOf γw).2.2.2.1`,
+discarded. -/
+def sdAtR (γw γd γf : GName) : IProp GF :=
+  dghostVar (GF := GF) (auxOf γw).2.2.2.1 .discard (γd, γf)
+
+instance sdAtR_persistent (γw γd γf : GName) : Persistent (sdAtR (GF := GF) γw γd γf) := by
+  unfold sdAtR; infer_instance
+
+/-- Two records of one store agree. -/
+theorem sdAtR_agree (γw γd γf γd' γf' : GName) :
+    ⊢ sdAtR (GF := GF) γw γd γf -∗ sdAtR γw γd' γf' -∗ ⌜γd = γd' ∧ γf = γf'⌝ := by
+  iintro H1 H2
+  iunfold sdAtR at H1 H2
+  ihave %h := dghostVar_agree (GF := GF) (auxOf γw).2.2.2.1 (γd, γf) _ (γd', γf') _ $$ H1 H2
+  ipureintro
+  exact Prod.mk.inj h
+
+end reps
+
+/-! ## The allocation at `walOpen` -/
+
+section alloc
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+omit sem wal_sem in
+/-- **The restart store's allocation from the WAL at rest** (I-W, I-S; `ImgR.Specs.walOpen`'s WAL half, ledger
+amendment 2). It runs at the ghost open, before `wal.Open` (`bootstrap.go:848`). From the at-rest WAL `walRestW ℓ w`
+at a saved `w`, with the keep's facts at `w` (`walOpen`'s `Clb C`, `WOk`, the certificates of `A`), it allocates:
+- the auxiliary names, then `γw` among the names encoding them (`walU_alloc`'s scheme, so `WH = walHandedU γw`);
+- the handed bit, fixed at `some (0, 0, [])`, whose quarter is the facade's `WH`;
+- the record `sdAtR γw γd γf`;
+- the store's invariant in its closed arm.
+It gives back the client's half of `w`, the crash token `(auxOf γw).1` (the keep's `tokW`), the area's persistent part
+and per-call rows, and the handle pin's other half at `none` (the code's, which `openWALFromSnapshot`'s step sets). -/
+theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
+    (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
+    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) :
+    ⊢ WalU.walRestW (GF := GF) ℓ w -∗ skelClb (GF := GF) cl C -∗
+      (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) ={E}=∗
+      ∃ (γw : GName) (a : WalA GF), walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
+        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗
+        walAreaFreshAK a ℓ.dir ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (none : HandV) := by
+  letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
+  iintro Hr #HC #HA
+  iunfold WalU.walRestW at Hr
+  icases Hr with ⟨%a, Har, Hrep⟩
+  iunfold WalU.walAreaRest at Har
+  icases Har with ⟨%hp, #Hai, Hak, Hct⟩
+  icases WalU.walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
+  icases WalU.walAreaFreshAK_rb a ℓ.dir $$ Hak with ⟨%hrb, Hak⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod (ghostVar_alloc (GF := GF) (none : HandV)) with ⟨%γs, Hs⟩
+  imod (ghostVar_alloc (GF := GF) (some (0, 0, []) : HandV)) with ⟨%γc, Hc⟩
+  imod (dghostVar_alloc (GF := GF) (γd, γf)) with ⟨%γk, Hk⟩
+  imod (dghostVar_persist (GF := GF) γk 1 (γd, γf)) $$ Hk with #Hk
+  imod token_alloc (GF := GF) with ⟨%γn, -⟩
+  imod (ghostVar_alloc_strong (GF := GF) w (WalU.encodes (γt, γs, γc, γk, γn))
+      (WalU.encodes_infinite (γt, γs, γc, γk, γn))) with ⟨%γw, %hγ, Hw⟩
+  have hx := WalU.auxOf_of_encodes hγ
+  icases (ghostVar_split_half (GF := GF) γs 1 (none : HandV)).1 $$ Hs with ⟨Hs1, Hs2⟩
+  icases (ghostVar_split_half (GF := GF) γc 1 (some (0, 0, []) : HandV)).1 $$ Hc with ⟨Hc1, -⟩
+  icases (ghostVar_split_half (GF := GF) γc (1 : Qp).half (some (0, 0, []) : HandV)).1 $$ Hc1 with ⟨Hc1, -⟩
+  icases (ghostVar_split_half (GF := GF) γw 1 w).1 $$ Hw with ⟨Hw1, Hw2⟩
+  ihave Hinvu : |={E}=> storeInvR a γw cl sd $$ [Hw1 Hrep Hct Hs1]
+  · iunfold storeInvR
+    iapply inv_alloc
+    inext
+    ileft
+    iunfold storeCoreR
+    iexists w, (none : HandV)
+    rw [hx]
+    iframe Hct Hs1
+    isplitl [Hw1]
+    · iunfold walAbsU; iexact Hw1
+    isplitl [Hrep]
+    · iunfold walRepRS
+      ileft
+      iframe Hrep
+      ipureintro; exact ⟨rfl, hs⟩
+    · iunfold storeCertR
+      iexists C, A
+      iframe HC HA
+      ipureintro; exact hW
+  imod Hinvu with #Hinv
+  imodintro
+  iexists γw, a
+  isplitl [Hw2]
+  · iunfold walAbsU; iexact Hw2
+  isplitl [Hc1]
+  · iunfold WalU.walHandedU
+    rw [hx]
+    iexists ((0, 0, []) : Nat × GName × List w8)
+    iexact Hc1
+  isplitl [Ht]
+  · rw [hx]; iexact Ht
+  isplitr
+  · iunfold sdAtR; rw [hx]; iexact Hk
+  isplitr
+  · iexact Hinv
+  isplitr
+  · iunfold WalU.walAreaKeepU
+    iframe Hai
+    ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
+  isplitl [Hak]
+  · iexact Hak
+  · rw [hx]; iexact Hs2
+
+end alloc
+
+end WalKeepR
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial

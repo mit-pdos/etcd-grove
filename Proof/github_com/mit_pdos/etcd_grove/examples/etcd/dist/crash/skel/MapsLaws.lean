@@ -47,17 +47,17 @@ theorem skelK_armU_iff (cl : Cluster) (C : List LogEntry) (w : WalAbs) (d : DA) 
 /-- `dataCrashP` at `skelK`, unfolded (I-F, I-B). -/
 theorem skelK_dataCrashP_iff (cl : Cluster) (d d' : DA) :
     dataCrashP (skelK (GF := GF) cl) d d' ↔
-      ((dataAOf d').snaps = (dataAOf d).snaps ∧ (dataAOf d').ren = .none ∧
+      ((dataAOf d').snaps = (dataAOf d).snaps ∧ (dataAOf d').ren = .none ∧ (dataAOf d').prov = .none ∧
         ∀ D, durOut skelP (dataAOf d') D → bootStage skelP D ∨ durOut skelP (dataAOf d) D) := Iff.rfl
 
 /-- **`dataCrashP` from the real directories** (for the data store's crash, row D6; I-B, `tx.go:615-624`): the received
 images kept, no rename, and every backend the crash leaves at stored index 0 or held before. -/
-theorem skelK_dataCrashP_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none)
+theorem skelK_dataCrashP_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none) (hp : d'.prov = .none)
     (hb : ∀ D0, (d'.db = .some D0 ∨ d'.pend = .some D0) →
       uint.nat (metaIdx D0) = 0 ∨ d.db = .some D0 ∨ d.pend = .some D0) :
     dataCrashP (skelK (GF := GF) cl) d d' := by
   apply (skelK_dataCrashP_iff cl d d').2
-  refine ⟨by funext j; simp [hs], hr, fun D hD => ?_⟩
+  refine ⟨by funext j; simp [hs], hr, by simp [hp], fun D hD => ?_⟩
   obtain ⟨D0, hD0, rfl⟩ := durOut_dataAOf.1 hD
   rcases hb D0 hD0 with h | h
   · exact .inl (bootStage_dataOf.2 h)
@@ -66,18 +66,18 @@ theorem skelK_dataCrashP_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps)
 /-- `dataCrashPU` at `skelK`, unfolded (I-F, D3-13). -/
 theorem skelK_dataCrashPU_iff (cl : Cluster) (d d' : DA) :
     dataCrashPU (skelK (GF := GF) cl) d d' ↔
-      ((dataAOf d').snaps = (dataAOf d).snaps ∧ (dataAOf d').ren = .none ∧
+      ((dataAOf d').snaps = (dataAOf d).snaps ∧ (dataAOf d').ren = .none ∧ (dataAOf d').prov = .none ∧
         ∀ D, durOut skelP (dataAOf d') D → preCreate skelP D ∨ durOut skelP (dataAOf d) D) := Iff.rfl
 
 /-- **`dataCrashPU` from the real directories** (for the data store's crash before `Finalize`, row D6 split by the
 stage; I-F, D3-13; `tx.go:615-624`, `bootstrap.go:322-345`): the received images kept, no rename, and every backend
 the crash leaves at stored index 0 and a pre-`Create` image (`bkPreImageU`), or held before. -/
-theorem skelK_dataCrashPU_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none)
+theorem skelK_dataCrashPU_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none) (hp : d'.prov = .none)
     (hb : ∀ D0, (d'.db = .some D0 ∨ d'.pend = .some D0) →
       (uint.nat (metaIdx D0) = 0 ∧ bkPreImageU D0) ∨ d.db = .some D0 ∨ d.pend = .some D0) :
     dataCrashPU (skelK (GF := GF) cl) d d' := by
   apply (skelK_dataCrashPU_iff cl d d').2
-  refine ⟨by funext j; simp [hs], hr, fun D hD => ?_⟩
+  refine ⟨by funext j; simp [hs], hr, by simp [hp], fun D hD => ?_⟩
   obtain ⟨D0, hD0, rfl⟩ := durOut_dataAOf.1 hD
   rcases hb D0 hD0 with h | h
   · exact .inl h
@@ -118,7 +118,7 @@ theorem skelK_IF_crashU (cl : Cluster) : IF_crashU.law (skelK (GF := GF) cl) := 
   apply (skelK_armU_iff cl Cl w' d').2
   replace hd := (skelK_dataCrashPU_iff cl d d').1 hd
   obtain ⟨hw, hF, hS, hR⟩ := hU
-  obtain ⟨hsn, hren, hheld⟩ := hd
+  obtain ⟨hsn, hren, -, hheld⟩ := hd
   have hwc := walOf_crash hc
   rcases hw with h | ⟨md, H, m, h, -, hb⟩
   · rw [h] at hwc
@@ -145,7 +145,7 @@ theorem skelK_IF_crashR (cl : Cluster) : IF_crashR.law (skelK (GF := GF) cl) := 
   intro Cl A d d' md hM hd
   apply (skelK_armU_iff cl Cl (.made md [] 0) d').2
   replace hd := (skelK_dataCrashP_iff cl d d').1 hd
-  obtain ⟨hsn, hren, hheld⟩ := hd
+  obtain ⟨hsn, hren, -, hheld⟩ := hd
   have hM' : MOk (P := skelP) Cl (dataAOf d) A := hM
   have hw : walOf (.made md [] 0) = .made md [] 0 := rfl
   refine ⟨.inr ⟨md, [], 0, hw, Nat.le_refl _, Skel.Model.allBlank_nil⟩, ?_, ?_, hren⟩

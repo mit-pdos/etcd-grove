@@ -41651,6 +41651,61 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   authority at 0 (m1's `dataRestU` precedent; boot-only: no `ReleaseSnapDBs` before `Start`), while its full form
   `bornRunF` keeps `∃ Rm U`; the `ren j` arm gains a share of the snapshot directory's path (`osPathS … js`, for the lost
   rename's revival `reviveG`, kveq-c's request). `RestDB`, `dataRunB`, `restDB_crash`, `runB_crash` unchanged.
+## 2026-12-12 — G5 at the open: `dataOpen` takes `WDOk` and pins the at-rest WAL for `WLb`'s boot disjunct (branch `kveq-data/2026-12-11`; raftcrash's G5 ledger 5a7264a25f flagged it; shape (B) endorsed by the coordinator; steps 1 and 2' PROPOSED to E) — before any edit
+
+- **Spec:** `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`, a field of theorem A's premise), its caller
+  `imgR_bootImage`, and the born store's `DS` (`m1/DataBorn.lean`, inside the realization). `WLb`'s instance is
+  raftcrash's.
+- **Defect:** G5's data crash post (`dataStoreR_crash.spec`) is `∀ j, (ren or prov of αd dcur) = some j → WLb j`, with
+  `WLb j := ∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j` (5a7264a25f). It cannot be given in two cases:
+  - **The inherited provenance.** A crash in the `rest` arm, or in `ropen`/`run` before any `Sync`, has
+    `d.prov = some j` from an earlier generation's rename. Nothing in `DS` holds a `WLb j` at the new `γf`: `DS` is
+    fixed at `dataOpen`, before `walOpen` sets `walPinF`, and no step writes the keep's `rnCommitLb` back into `DS`.
+  - **D13's rename at boot.** It is a code step (`recoverSnapshot`, `bootstrap.go:525`). `dataOpen` and `walOpen` are
+    one fancy update (`imgR_bootImage`), so no crash falls between them, but the keep's `γc` exists only from the
+    handover.
+  The WAL is at rest at the open, and its durable commit `≥ j` is pure: `NodeInv`'s `WDOk (αw w) (αd d)`.
+- **Change (B):**
+  1. `dataOpen` gains the pure premise `WDOk (K.αw w) (K.αd d)`. `imgR_bootImage` passes `NodeInv`'s slice
+     (`hinv`). This is a statement change in A's premise; E's call.
+  2. `dataOpen`'s realization allocates, under `γf`, a persistent one-shot pin `walBootPin γf w` of the at-rest WAL,
+     beside the `walPinF` cell (raftcrash's).
+  2'. **The pin reaches `walOpen`.** `walOpen`'s realization must know `walBootPin γf w` at its own at-rest `w`: its
+     keep's crash law receives an arbitrary `WLb j` and needs `w0 = w` to compare `j` with `γc`'s initial bound. The
+     facade passes both opens the same `w`, but a realization cannot see that. So:
+     - `ImgR` gains a persistent family `WB : GooseLocalGS GF → GName → WalAbs → IProp GF` (instance `walBootPin`,
+       with `walBootPin_agree : walBootPin γf w1 -∗ walBootPin γf w2 -∗ ⌜w1 = w2⌝`);
+     - `dataOpen`'s post gains `R.WB L γf w`;
+     - `walOpen`'s premises gain `R.WB L γf w`;
+     - `imgR_bootImage` passes it. This is a statement change in two fields of A's premise; E's call (an addendum to
+       step 1, #92). Vacuous at boot-only.
+  3. (raftcrash's) `WLb`'s instance gains the disjunct `∃ w0, walBootPin γf w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j →
+     walSyncedPos (αw w0))⌝`. The keep's `walOpen` reads the pin (it agrees with its own at-rest `w`) and allocates
+     `γc` at `w0`'s durable commit, so its crash turns either disjunct into its post.
+  4. The data crash post is unchanged. The `rest` arm (and the arms before a code step changes `prov`) proves the boot
+     disjunct from step 1's `WDOk` at the open's `d`. A step that sets `prov`/`ren` (D13's rename, D14's install)
+     establishes `WLb` itself. D13's uses the boot disjunct, with `j`'s facts from `bootRecoverSnap`'s `hwd`/`hsy`.
+- **Polarity:** step 1 weakens the field (one more premise): A claims more, an obligation `imgR_bootImage` discharges
+  from `NodeInv`. It is vacuous at boot-only. Steps 2 and 4 are inside the realization. No Go claim: `WDOk` is K1's
+  invariant of the files.
+- **Decision:** shape endorsed by the coordinator 2026-12-12. Steps 1 and 2' have been posted to E (#92). Steps 1, 2,
+  2' and 4 are coded only after E's OK.
+
+## 2026-12-12 — `ImgR.Specs.dataOpen` takes the committed bound `R.K.Clb C` (branch `kveq-data/2026-12-11`; D1 (b) finding; APPROVED by E, #92 7648618430, relayed by the coordinator) — before any edit
+
+- **Spec:** `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`), a field of theorem A's premise, and its caller
+  `imgR_bootImage`.
+- **Defect:** the born store's `rest` arm carries the payload `dsKBF c γf d.prov D D`, which contains
+  `dsKB … D D = ∃ C, skelClb γ.cl C ∗ ⌜Img C D ∧ …⌝ ∗ …`. `Img` comes from `MOk`'s `DataOk C (αd d)` (`durOut`), and
+  `dbCert` comes from `RestDB`'s `dbCertS`. But `skelClb C` (`R.K.Clb C`) is among none of `dataOpen`'s premises
+  (`RestW`, `RestD`, `½ dataAbsU`), so a born `RestD` cannot be opened.
+- **Change:** `dataOpen` takes `R.K.Clb C -∗` after `R.RestD L d -∗`, as `walOpen` does. `imgR_bootImage` passes its
+  `#HC` (persistent: the same one it passes to `walOpen`).
+- **Polarity:** the field is weakened (it gets one more premise), so theorem A claims more: its realization's obligation
+  is easier. At boot-only (`FacadeBootOnly.lean`) the field is vacuous (no image). It claims nothing about Go: the
+  premise is the committed bound that the member invariant `diskI` already holds.
+- **Decision:** approved by E (#92, 7648618430). It goes with kveq-c's matching `K.Clb` change (2d2a1c06cd).
+
 ## 2026-12-12 — D10's payload keeps the pending data's commit-point certificate without provenance; the `ren j` arm's backend is below `j` (branch `kveq-data/2026-12-11`; kveq-c's issues 6 and 7, D1 (c); APPROVED by the coordinator 2026-12-12) — before any edit
 
 - **Spec:** `dsKB` (`skel/DataStoreKB.lean`, D10's payload, the born store's `KB`) and `dsKBStrict`
@@ -41883,6 +41938,131 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   as a corollary. `bootstrapWALFromSnapshot.wp_tornLentG` (`Pt = False`) takes `P` with `hPm` (commit monotone) and
   no drop lens. `walTRows_drop` is deleted.
 
+## 2026-12-12 — AMENDMENT 4 to the prov entry (7eba5dbb8d; corrects amendment 3's G4 polarity, 417e3883d6): the fresh path's crash relations keep no provenance (branch `kveq-data/2026-12-11`; found while coding G4; coordinator OK to write, posted to E #92) — PROPOSED
+
+- **Spec:** the facade's `dataCrashP` and `dataCrashPU` (`skel/FacadeFresh.lean:171`, `:186`), which are the posts of
+  `FreshSpecs.crashU`/`crashR`/`crashRS` (fields of theorem A's premise) and the premises of `IF_crashU.law`/`IF_crashR.law`
+  (`FreshSpecs.ifCrashU`/`ifCrashR`); M1's concrete `dataCrashC`/`dataCrashCU` and `dataAbsOkU` (`m1/DataUBase.lean:300`,
+  `:311`, `m1/DataU.lean:433`).
+- **Defect:** amendment 3's G4 adds `WDOk (K.αw w) (K.αd d)` to `SkelK.armU` and calls it neutral: "consumed and produced
+  inside A's proof". That is wrong. `armU` is also the premise and conclusion of the fresh path's realization laws, and two
+  of them cannot be proved with it:
+  - `IF_crashU.law` (`armU Cl w d → walAbsCrash w w' → dataCrashPU K d d' → armU Cl w' d'`): `dataCrashPU` says nothing
+    of `(K.αd d').prov`.
+  - `IF_crashR.law` (`MOk Cl (αd d) A → dataCrashP K d d' → armU Cl (.made md [] 0) d'`): at sync mark 0 `walSyncedPos`
+    is false, so `WDOk` needs `prov d' = none` or `some 0`; neither `MOk` nor `dataCrashP` gives it.
+  The other `armU` laws go through: `ifFirst` (`DA.fresh.prov = none`), `IF_open`/`IF_discard` (no backend, so no
+  provenance by `WDOk`), `IF_removed` (`DA.removed` sets `prov := none`), `IF_createMOk`.
+- **New:**
+  - `dataCrashP K d d'` and `dataCrashPU K d d'` gain the conjunct `(K.αd d').prov = .none`.
+  - M1's `dataCrashC d d'` and `dataCrashCU d d'` gain `d'.prov = .none`. `dataAbsOkU d` gains `d.prov = .none` (M1 is
+    boot-only: nothing renames; `DA.fresh` and `DA.removed` have `prov = none`; a payload commit sets none).
+  - `IF_crashU`/`IF_crashR` at `skelK`/`skelKR` then prove `WDOk` of the successor (no provenance, no rename).
+  - Considered and rejected: `prov d' = none ∨ (prov d' = prov d ∧ db d' = db d)`. It is enough for `crashU` (through
+    `armU`'s `WDOk`), but not for `crashR`, whose premise is only `MOk`.
+- **Go:** the fresh path runs before any `Save`. Neither rename can have run on it: D13 (`bootstrap.go:513-554`) needs a
+  saved snapshot record, and D14 (`server.go:1068`) needs `Start`. K1's renames are at `j ≥ 1` (D13: `D.ci < σ.snapIdx`;
+  D14: `j > appliedi`). A real fresh-path realization keeps `prov = none` in its own invariant.
+- **Polarity (per field):**
+  - `FreshSpecs.crashU`/`crashR`/`crashRS`: the posts are stronger, so the realization's obligation is harder. A's
+    premise is stronger and A claims less. M1 discharges them from `dataAbsOkU`; nothing is assumed.
+  - `FreshSpecs.ifCrashU`/`ifCrashR`: the premise is stronger and the conclusion `armU` too (G4). Proved at the
+    realization.
+  - `SkelK.armU` (G4): its use in `diskFresh_of_armU`/`nodeInv_fresh_armU` is unchanged from amendment 3. Its neutrality
+    claim holds only for those two uses, not for the fresh path's laws above.
+  - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
+- **Decision:** APPROVED by E (#92, reply to 7648965385, relayed by the coordinator 2026-12-12): `dataCrashP`/`dataCrashPU`
+  and M1's concrete crash posts gain `prov = .none`. Coded alone, before the `NodeInv` slice (G4's `armU` conjunct comes with
+  the slice).
+
+## 2026-12-12 — G5, the data store's side: `dataStoreR_crash.spec`'s post gives `WDOk`'s data half and `WLb` for the rename and the provenance (branch `kveq-data/2026-12-11`; amendment 3's G5 data half, 417e3883d6, E-approved in shape with `ImgR.WLb`; the exact text, which 417e3883d6 did not state) — PROPOSED
+
+- **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean`) and its copy `dataStoreA_crash.spec` (`skel/DataCrashR.lean`),
+  through `ImgR.dataCrash` (`skel/FacadeImage.lean`, a field of theorem A's premise via `keepImg`/`freshCell`/`dataOpen`'s
+  post); its uses `member_crash`, `imgR_runCrash`, `ImgR.runCrash.law`; its realizations: M1's data store and the born
+  store (kveq-c).
+- **Defect:** with `WDOk` in `NodeInv`, `member_crash` must prove `WDOk (αw w) (αd dcur)` of the node before the crash
+  (then `WDOk_crash`). Amendment 3's G5 gives the data post `∀ j, (ren or prov) = some j → WLb j`, which the keep's post
+  (raftcrash, `□ ∀ j, WLb j -∗ ⌜walDurCommitGe (αw w) j ∧ (0 < j → walSyncedPos (αw w))⌝`) turns into `WDOk`'s WAL
+  facts. `WDOk` also has two data-only facts that neither post gives: the renamed image's index (`∀ D, snaps k = some D →
+  D.ci = k` at `ren = some k`) and the provenance's backend (`∃ D, db = some D ∧ D.ci = j` at `prov = some j`). `MOk`
+  does not carry them.
+- **New:**
+  - K1 (`skel/Model/Node.lean`): `WDOkD d := (∀ k, d.ren = some k → ∀ D, d.snaps k = some D → D.ci = k) ∧ ∀ j, d.prov =
+    some j → ∃ D, d.db = some D ∧ D.ci = j` (the data half; `WDOk_of_halves : WDOkD d → (∀ j, d.ren = some j ∨ d.prov =
+    some j → walDurCommitGe w j ∧ (0 < j → walSyncedPos w)) → WDOk w d`; `WDOk_dataHalf : WDOk w d → WDOkD d`).
+  - `dataStoreR_crash.spec (γd) (SD WLb : Nat → IProp GF) (DS tokD CD) (RestD)` (new parameter `WLb`, after `SD`), post:
+    ```
+    ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
+      ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ dataAbsCrash K.P (K.αd dcur) (K.αd d') ∧ WDOkD (K.αd dcur)⌝ ∗
+      (□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j) ∗
+      RestD d'
+    ```
+    `dataStoreA_crash.spec` the same.
+  - `ImgR.dataCrash R L γd SD DS tokD` takes `R.WLb L γf` (so it gains `γf`, or `WLb` as an argument as
+    `ImgR.walCrash` does); `keepImg`, `freshCell`, `dataOpen`'s post pass `R.WLb L γf`.
+  - `member_crash` feeds the data's `WLb j` to the keep's wand (`#Hwlb`) and gets `WDOk (αw w) (αd dcur)` by
+    `WDOk_of_halves`, then `NodeInv_of_slices_crash` (which takes it, G5).
+- **Go:** as 417e3883d6's G5 (D13: the durable read; D14: `raft.go:291`'s `Sync` before `notifyc`). The data half:
+  the image renamed at `k` has `consistent_index = k` (the sender's certificate, `snapshot_merge.go:38-41`), and the
+  provenance is kept only with its backend (no commit since the rename).
+- **Polarity:** the post is stronger, a harder obligation for the realizations (M1: `ren = prov = none` by
+  `dataAbsOkU`, so vacuous; the born store: kveq-c's lemmas, from the arms' certificates and the boot pin), discharged,
+  not assumed. A claims less on paper. `member_crash` is proved. No axiom.
+- **Decision:** APPROVED by E (#92, re 7649087369) in its `WLb` parameter and ren/prov → `WLb` wand. Its `WDOkD` conjunct is WITHDRAWN by amendment 5 below (E, #92 re 7649214261).
+
+## 2026-12-12 — AMENDMENT 5 to the prov entry: `WDOk` carries only the WAL facts; amendment 3's G3 and the G5 data post's `WDOkD` withdrawn (branch `kveq-data/2026-12-11`; kveq-c helper 2's finding; coordinator endorsed, posted to E #92) — PROPOSED
+
+- **Spec:** K1's `WDOk` (`skel/Model/Slices.lean`, moving to `Node.lean` with `NodeInv.wdok`), `Step.installStart` and
+  `Step.bootRecoverSnap` (amendment 3's G3 `hci`, not yet in the tree), the G5 data post (cefc90390e, E-approved, not
+  yet coded: `WDOkD (K.αd dcur)` in `dataStoreR_crash.spec`/`dataStoreA_crash.spec`), and `DataStoreKB.prov_dataAOfR`.
+  It supersedes those parts of 7eba5dbb8d, 417e3883d6 (G2's third conjunct, G3) and cefc90390e (`WDOkD`).
+- **Defect:** `WDOk`'s two data-only conjuncts are not provable at the born store, and one of them is false there
+  (kveq-c helper 2, 2026-12-12):
+  - The ren half, `ren = some k → ∀ D, snaps k = some D → D.ci = k`. The ren arm has only `idx Dn ≤ idx Ds`,
+    `idx Dn ≤ j` and `dbCertS (some j) Ds`, and `dsRt`'s `r = some (idx D)` disjunct does not fix `idx Ds = j`.
+  - The prov half, `prov = some j → ∃ D, db = some D ∧ D.ci = j`. In the ropen/run arms, `daCur d Dl Dn` keeps
+    `prov = d.prov` while `Dl` advances with the open backend's commits, so after a recovery rename to `j`, `ci` passes
+    `j`. The half is false there.
+  No consumer needs either half. Every user of `WDOk`/`prov` was checked, in kveq-data, kveq-c, raftcrash, walcu,
+  restartwalk and kveq-d11:
+  - K1's `step_inv` only preserves `WDOk`. The data halves feed only `renameDone`, ren's index into prov's.
+  - `recover`/`recover_ok` and every `Step` premise ignore them.
+  - The one external consumer is walcu's restart: `robust/WalCatchUpRel.lean` `walDurCommitGe_last`, and C12's pre
+    fact `∀ n, r = some n → n ≤ (walLastRead w).commit` (restart walk's G3, ledger 3e66f56af1, `restart/CatchUpC12.lean`).
+    It reads back `D` with `dsRt`'s arm `r = some (metaIdx D)`, and the certificate itself ties `j` to `D`'s index.
+    From `WDOk` it uses only `prov = some j → walDurCommitGe w j`.
+  - `prov_dataAOfR`'s `∃ D, db = some D ∧ metaIdx D = j` has no user.
+  - walcu threads no use of K1's G3 `hci`. Its "G3" is the restart walk's piece, which needs only the WAL fact.
+- **New:**
+  ```
+  def WDOk (w : WalAbsG P.Md (RS P)) (d : DataAbs P) : Prop :=
+    (∀ k, d.ren = some k → walDurCommitGe w k ∧ (0 < k → walSyncedPos w)) ∧
+    ∀ j, d.prov = some j → walDurCommitGe w j ∧ (0 < j → walSyncedPos w)
+  ```
+  - G3 is withdrawn: `installStart` and `bootRecoverSnap` do not gain `hci`. G1's `hmono` and amendment 2's
+    `hwd`/`hsy` (`hm`/`hc`) stay.
+  - The G5 data post is the `WLb` wand alone, with the parameter `WLb` after `SD`:
+    `(□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j)`. There is no `WDOkD`.
+  - `member_crash` builds `WDOk (αw w) (αd dcur)` from that wand and the keep's
+    (`□ ∀ j, WLb j -∗ ⌜walDurCommitGe (αw w) j ∧ (0 < j → walSyncedPos (αw w))⌝`).
+  - `prov_dataAOfR` keeps its two WAL conclusions.
+  - K1 still goes through:
+    - `renameStart`/`renameDone` carry the WAL facts from ren to prov.
+    - The data steps frame them, since `db` no longer appears.
+    - `create`/`discard`: `allBlank H` is `H = []`, and `wf` gives `m = 0`. So there is no synced record and the
+      bounds are at `0`, where `walDurCommitGe` is trivial.
+    - `commitSync`/`removeBackend` set `prov := none`. `crash` is `WDOk_crash`.
+- **Polarity:**
+  - `WDOk` (in `NodeInv` and in `SkelK.armU`, G4) is weaker. As an invariant it is introduced and consumed inside A's
+    proof. In `armU`, a field of A's premise through FreshSpecs' laws, it is weaker on both sides of `IF_crashU`/
+    `IF_crashR`/`IF_open`/…, so those laws are easier.
+  - `Step` without G3: fewer premises, so the realization's obligation (`ImgR.Hyps`) is easier. Relative to the approved
+    417e3883d6, A's premise is weaker and A claims more. It is the same as before G3.
+  - `dataStoreR_crash.spec`'s post without `WDOkD` is weaker than cefc90390e, so the realization's obligation is easier.
+    `member_crash` is proved either way.
+  - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
+- **Decision:** APPROVED by E (#92, reply to 7649214261, relayed by the coordinator 2026-12-12). `WDOk` carries only the WAL facts; G3 and `WDOkD` are withdrawn. It is coded together with the G5 data post: the `WLb` parameter and the ren/prov → `WLb` wand, without `WDOkD`.
 ## 2026-12-12 — D14: the snapshot batch's `Sync` issues `walCommitLb` at the snapshot's index, in `notifyc`'s first payload (branch `raftcrash-real/2026-12-11`; for kveq amendment 2 (`5ac27cc9f5`) and G5; proposed)
 
 - **Laws and definitions:** `rnDurK_save.law` (`InvWalCrash.lean`, proved by `rnDurK_save_law_holds`, passed by the
@@ -42152,6 +42332,86 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - `ImgR.Specs.walOpen`/`dataOpen`/`walCrash`: stronger obligations on the realization (dataOpen gives more, walCrash
     gives more). `walOpen` takes `R.WB` as an extra premise, which is weaker, but it is paired with `dataOpen` giving it
     in the same update (E 7648772446). A claims less.
+
+## 2026-12-12 — piece 4 (v3): the restart keep is m1's WalU store with an open-at-restart arm; the walHistH code-lend withdrawn (raftcrash lead 3)
+
+- **Spec:** the realization's WAL store, `m1/WalU.lean` (`walRunRep`, `storeCore`, `storeLent`, `storeBody`), and the
+  restart walk's WAL families it will realize (`restart/Ops.lean`: `RestartWI`, `CatchUpWI`; walcu's `cu.*` laws).
+  No `ImgR`, K1 or facade statement moves.
+- **Defect / design gap:** the keep at an image had no v2-shaped representation.
+  - Lead 2's pin keep (`KEEP-ARM.md`) would re-prove the WAL ops.
+  - The M4 prototype restart store (`etcdserver/robust/WalRestart*.lean`, `WalStore`, `WalBornCrash`) realizes them only
+    as lent forms through the `srvFilesLent` lens (srvFilesLent in WalRestart 9×, WalRestartBoot 4×, WalRestartVse 6×).
+  - `notes/crash-dev/design.md` §6 drops "every lent or mode spec" and lists those files as "re-proved, statements new".
+- **Evidence:** the crash-dev v2 check of the prototype (coordinator, 2026-12-12). It used design.md's overlay-name grep
+  per file: WalStore 18, WalRestart 11, WalRestartOps 8, WalRestartBootOps 6, WalRestartBoot 21, WalRestartProbes 5,
+  WalRestartVse 10, WalBornCrash 4, WalStoreCrash 2.
+- **Proposed change (v3), approved by the coordinator 2026-12-12:**
+  1. **The new rep arm (I-W, with I-CU kept beside it).** `walRunRep a i p c x`'s saved arm (`.made md (c₀ :: H) m`,
+     today `False`) becomes one of two arms:
+     - **closed**: `walRestRep`'s saved arm (the at-rest files, `walFilesK … false`, synced to `|Hs|`), before `Open`;
+     - **open at restart**: `∃ h Hs m0, walHistH h Hs true ∗ walSyncedLb h.dir h.γ.inc m0`, with
+       `⌜h.toWalA = a ∧ h.γ.inc = i ∧ c = some (h.γ.inc, h.γh, h.md) ∧ 1 ≤ m0 ≤ |Hs| ∧ walOkFrom m0 Hs ∧
+       .made md (c₀ :: H) m = walAbsOfHist h.md Hs m0⌝`. This is `openWALFromSnapshot`'s `walReopened` as a history,
+       from `Open` until `RestartNode`.
+     `storeCore`'s fact `c = some v → w = .made md [] 0` is weakened to `w` made. `storeLent` gains the saved case: the
+     lent marker `walLentAt h md m` at `RestartNode`, as `walLentImgK`. The abstract state stays a function of the
+     history (`walAbsOfHist`), with no second copy, so crash-dev v2's "recovered abstract state per node" holds: a crash of
+     either new arm is `walRestRep` at the kept prefix `j ≥ m0` (`walHistH_crashK`), recomputed.
+  2. **The walR ops** (`walR.Exist/Unsaved/ValidSnapshotEntries/dirW/open/close/handover`, `walR.toC/rows`) and C12's
+     writes (`cu.saveRaise/snap/saveSnap/sync/close/reopen`) are the store's AU steps over `walAbsU`. They are proved from
+     the plain callee specs (`wal.Exist/Unsaved/ValidSnapshotEntries.spec`, `IsDirWriteable.spec`,
+     `openWALFromSnapshot.spec`, `WAL.Save/SaveSnapshot/Sync/Close.spec`) with the store opened inside the step: m1's
+     `WalUOps` pattern, no lens, no lent mode.
+     The prototype contributes only file-level lemmas: `walClosedK`/`walClosedC_split`, the body of
+     `walRepR_closed_crash`, `walBornC`/`walRepC_ofK`, `walRestartHist`, `walAbsDrop`. None of its lent forms is reused.
+  3. **The raft half (I-R, I-CU)** is a separate invariant beside the store:
+     `raftState S ∗ nodeCrashTok x ∗ keepTie cl S Hs m0` before `RestartNode`, lent after, or `crashed ∗ token`. It is
+     tied to the store's `Hs m0` inside each write step. It is not the store's content because `raftState` is not
+     timeless (`inv budgetN`).
+  4. **Withdrawn:** the hand-off of `walHistH h` to the code during catch-up (ruling (2) of 2026-12-12, before the v2
+     check). The store keeps the history until `RestartNode`, and walcu's `CatchUpWI.WOw` is realized in the store form
+     (the code's handle rows and its `walAbsU` witness). The `cu.*` statements are unchanged (walcu lead told).
+  5. **R4 dropped** (coordinator 2026-12-12). `realE_protoRestS` proves `ImgR.Specs.protoRest` for any `L0`, and
+     `raftProtoP` is generation-free.
+- **Theorem A:** no statement change. To confirm with `ClosureChk` at the first build: `etcdBootCOff_img`'s closure
+  does not move. The m1 store's definitions are realization-side. If one is reached, polarity table to E before
+  building on it.
+- **Decision:** approved (coordinator, 2026-12-12; v3, the withdrawal, R4).
+- **Amendment (2026-12-12, coordinator OK): a sibling store, M1 untouched.** `m1/WalU.lean` is not edited. Its
+  fresh-path proofs (WalUOps, WalUCreate, WalURows, WalULend) refute the saved arm by `False`, and `storeCore`'s
+  handed fact stays. The restart store is a sibling definition, `storeInvR a γw` in `dist/crash/real/WalKeepR.lean`
+  (I-W). Its body is one of:
+  - **closed**: `walRestRep`'s saved arm;
+  - **open-at-restart**: `walHistH h Hs true ∗ walSyncedLb … m0`, with `w = walAbsOfHist h.md Hs m0`;
+  - **lent**: `walLentAt` at `RestartNode`;
+  - **crashed**: `crashed ∗ token`.
+  It shares m1's definitions where they mean the same thing, without copying them: the `Aux` layout, so `WH =
+  walHandedU γw`; `walAreaRest`/`walAreaKeepU`; `walRestRep`; `walRestW`, the crash's single at-rest output; and
+  `walLentAt`. Items 2-5 above are unchanged. M1's statement, axioms and `M1Left` fields are unchanged by
+  construction; this is checked at the first build against `ax_m9`.
+- **Amendment 2 (2026-12-12, raftcrash lead 4; realization-side, no `ImgR`/K1/facade/skeleton statement moves):
+  the restart store's handed bit, its handle pin, and its keep facts.**
+  - **Defect (in `b00ee0c4cf9`'s `WalKeepR`, which has no users):** the closed arm required the handed bit `c =
+    none`, and the open arm tied it to the open WAL `h`. But `ImgR.Specs.walOpen` gives `R.WH L γw` (`WH =
+    walHandedU γw = ∃ v, (auxOf γw).2.2.1 ↦{¼} some v`) at the ghost open, before the code opens the WAL. The bit cannot
+    be `none` then, and it cannot be updated at the open: its quarter is inside `memberInvU`. So `walOpen` could not
+    be realized over `b00ee0c4cf9`'s store.
+  - **Change:**
+    1. The handed bit is fixed at allocation (`some (0, 0, [])`). Its quarter is `WH`, and the rest is dropped. In the
+       restart realization `WH` is inert: no crash law of arm `R` reads it (`walKeep_crash.spec` does not take it).
+    2. The open WAL's tie moves to the pin slot `(auxOf γw).2.1`, at type `HandV`, halves store/code. It is `none`
+       when closed and `some (h.γ.inc, h.γh, h.md)` when open or lent. (m1 uses that slot for its own pin. A restart
+       `γw` is freshly allocated, so the slot is the restart store's.)
+    3. **sdAt** (`RestartWI.sdAt`): the record slot `(auxOf γw).2.2.2.1 ↦□ (γd, γf)` (`dghostVar`, discarded), as
+       `sdAtR γw γd γf`.
+    4. **Keep facts (I-W, I-S; `walKeep_crash.spec`'s post):** the store's core holds `storeCertR cl sd w := ∃ C A,
+       skelClb cl C ∗ ⌜WOk C (walOf w) A⌝ ∗ □ ∀ j ∈ A, SDK sd j` at its current `w`. `walOpen` gives these at the
+       at-rest `w`, and C12's write steps re-establish them. `storeInvR a γw cl sd` takes the cluster and the
+       certificates (the realization's `sd = srvSnapSd γd γf`, with `γd γf` the ones `sdAtR` records).
+  - **Theorem A:** unchanged. `WalKeepR` is realization-side (to confirm with `ClosureChk` at the build, as for
+    `b00ee0c4cf9`).
+## 2026-12-11 — the restart contract at a backend below the boot log, at a boot-pending raft view, without the stopped image (restartwalk G3; branch `restartwalk/2026-12-11`)
 
 ### 2026-12-12 — C12 arm B (G6), route O: `cu.snap.law` takes the catch-up's snapshot owned and gives it back; supersedes `625dc2d6f2`'s option (a) (branch `walcu/2026-12-11`; the user's route O, relayed by the coordinator 2026-12-12)
 

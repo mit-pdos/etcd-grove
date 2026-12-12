@@ -46,8 +46,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] 
 
 /-- `openStep` keeps the facts of the store's abstract state (I-B, I-F): the new backend is `∅`, a boot stage. -/
 theorem dataAbsOkU_openStep {d : DA} (h : dataAbsOkU d) : dataAbsOkU (openStep d) := by
-  obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun D hD => ?_, ?_, ?_⟩
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨fun D hD => ?_, ?_, ?_, ?_⟩
   · rcases hdb : d.db with _ | D'
     · simp only [openStep, hdb, DA.dbOut] at hD
       rcases hD with hD | hD
@@ -55,6 +55,7 @@ theorem dataAbsOkU_openStep {d : DA} (h : dataAbsOkU d) : dataAbsOkU (openStep d
       · exact h1 D (.inr hD)
     · simp only [openStep, hdb] at hD
       exact h1 D hD
+  · unfold openStep; split <;> simpa
   · unfold openStep; split <;> simpa
   · unfold openStep; split <;> simpa
 

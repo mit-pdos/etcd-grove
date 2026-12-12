@@ -45,7 +45,7 @@ theorem DA.crashTo_db [GooseExts] (d : DA) (X : Option backend.Data) : (d.crashT
 theorem dataCrashC_crashTo [GooseExts] {d : DA} {X : Option backend.Data} (hok : dataAbsOkU d)
     (hX : ∀ D, X = some D → bootStageB D ∨ d.dbOut D) :
     dataCrashC d (d.crashTo X) ∧ (d.crashTo X).pend = none := by
-  refine ⟨⟨rfl, hok.2.2, fun D hD => ?_⟩, rfl⟩
+  refine ⟨⟨rfl, hok.2.2.1, hok.2.2.2, fun D hD => ?_⟩, rfl⟩
   rcases hD with h | h
   · exact hX D h
   · cases h
@@ -55,7 +55,7 @@ and a pre-`Create` image. -/
 theorem dataCrashCU_crashTo [GooseExts] {d : DA} {X : Option backend.Data} (hok : dataAbsOkU d)
     (hX : ∀ D, X = some D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D) :
     dataCrashCU d (d.crashTo X) ∧ (d.crashTo X).pend = none := by
-  refine ⟨⟨rfl, hok.2.2, fun D hD => ?_⟩, rfl⟩
+  refine ⟨⟨rfl, hok.2.2.1, hok.2.2.2, fun D hD => ?_⟩, rfl⟩
   rcases hD with h | h
   · exact hX D h
   · cases h
@@ -1772,9 +1772,9 @@ theorem dataU_crashCoreB (b : Bool) (Q : OsState → OsState → Prop) (hQ : ∀
   iunfold RestDUi
   isplitr
   · ipureintro
-    obtain ⟨hs, hr, hb⟩ := hcr
+    obtain ⟨hs, hr, hp, hb⟩ := hcr
     obtain ⟨hbo, hs0, -⟩ := hok
-    refine ⟨hpend, by rw [hs]; exact hs0, hr, fun D0 hD0 => ?_⟩
+    refine ⟨hpend, by rw [hs]; exact hs0, hr, hp, fun D0 hD0 => ?_⟩
     rcases hb D0 (.inl hD0) with h | h
     · exact h
     · exact hbo D0 h
