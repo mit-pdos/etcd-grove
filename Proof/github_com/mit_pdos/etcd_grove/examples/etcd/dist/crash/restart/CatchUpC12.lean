@@ -391,14 +391,14 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   · iPkgInit
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
-  wp_auto
+  wp_auto_lc 1
   ihave ⟨HBR, %Hbi⟩ := hRT.1 γd be D $$ HBR
   obtain ⟨bi, rfl⟩ := Hbi
   dsimp only
   wp_apply (hRT.2 γd bi D) $$ [HBR HMR] as %rt ⟨HBR, HMR, %E, %View, %RT, %ViewR, #HmR, HRT, #Hv, #HvR⟩
   · iframe HBR HMR
   (try wp_auto)
-  wp_apply_core (hRCI rt E View RT) $$ [HRT] [HΦ Hbw HWO HBR HMR wal be cfg lg «$res0»]
+  wp_apply_core (hRCI rt E View RT) $$ [HRT] [Hlc1 HΦ Hbw HWO HBR HMR wal be cfg lg «$res0»]
   · iframe Hsch HRT
     iapply Robust.metaReadTx_of_R $$ HmR
   iapply readCIAU_pinned
@@ -472,7 +472,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   wp_apply (hRT.2 γd bi D) $$ [HBR HMR] as %rt2 ⟨HBR, HMR, %E2, %View2, %RT2, %ViewR2, #HmR2, HRT2, -, #HvR2⟩
   · iframe HBR HMR
   (try wp_auto)
-  wp_apply_core (hRCIRT rt2 E2 View2 RT2 ViewR2) $$ [HRT2] [HΦ Hbw HWw Hsnap HBR HMR «$res0» wal be cfg lg ci ciTerm]
+  wp_apply_core (hRCIRT rt2 E2 View2 RT2 ViewR2) $$ [HRT2] [Hlc1 HΦ Hbw HWw Hsnap HBR HMR «$res0» wal be cfg lg ci ciTerm]
   · iframe Hsch HRT2 HmR2
   iintro %x Hx HRT2
   ihave %Hx := HvR2 $$ Hx
@@ -654,9 +654,14 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     have hSH : StorageHoldsHF S σ := by rw [Hσ]; exact hSH0
     have hSb : uint.Z S.base.index' < (uint.nat (metaIdx D) : Int) := by
       have h1 := hSH.1; have h2 := hbci; word
-    imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt cc ⊤ CoPset.subseteq_top
-        (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hclu Hl Hcat] with ⟨HWw, %hclv, -⟩
-    · iframe HWw Hclu Hl Hcat
+    iapply wp_notCrashed_acc _ _ rfl
+    iintro Hnc
+    imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt cc ⊤ CoPset.subseteq_top CoPset.subseteq_top
+        (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hnc Hlc1 Hclu Hl Hcat] with ⟨Hnc, HWw, %hclv, -⟩
+    · iframe HWw Hnc Hlc1 Hclu Hl Hcat
+    imodintro
+    isplitl [Hnc]
+    · iexact Hnc
     imod (Robust.catchUp_snapValid γ (metaIdx D) (metaTermOf D) D c (by rw [← Hσ] at hBootLen; omega) Hc.1)
       $$ [Hsrl Hpair Hconf] with #Hsv
     · iframe Hsrl Hpair Hconf
@@ -862,9 +867,14 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   have hSH : StorageHoldsHF S σ := by rw [Hσ]; exact hSH0
   have hSb : uint.Z S.base.index' < (uint.nat (metaIdx D) : Int) := by
     have h1 := hSH.1; have h2 := hbci; word
-  imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt c ⊤ CoPset.subseteq_top
-      (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hclu Hl Hcat] with ⟨HWw, -, Hlbw⟩
-  · iframe HWw Hclu Hl Hcat
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt c ⊤ CoPset.subseteq_top CoPset.subseteq_top
+      (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hnc Hlc1 Hclu Hl Hcat] with ⟨Hnc, HWw, -, Hlbw⟩
+  · iframe HWw Hnc Hlc1 Hclu Hl Hcat
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
   have hp : plogTermAt S.base S.ents (W64 (uint.nat (metaIdx D) : Int)) = some e.term := by
     rw [hW, ← Robust.plogTermAt_entsFrom S σ.base (metaIdx D) hSH.1 hbci, ← hSH.2.2.1, het]; exact hin
   ispecialize Hlbw $$ %hp
