@@ -40974,3 +40974,42 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     easier, now satisfiable in the window. Its consumers must handle the new arm: (1) by the pure lemma; (2) never see it
     (`RestDB`'s `dbCertS`, discharged at the handover). No reader's statement in `Spec/` changes.
 - **Decision:** proposed; nothing edited until the coordinator rules.
+- (Amended 2026-12-12, before any code edit: **`bootWin` corrected by the Go, two clauses**. The approved shape is
+  unchanged; this narrows the arm to states the Go actually commits, and widens one bucket's options.)
+  - **An auth bucket can be committed empty.** `NewAuthStore` (`auth/store.go:977-1004`) creates `auth`, `authUsers`
+    and `authRoles` in `CreateAuthBuckets`' own session (`schema/auth.go:50-57`, `LockOutsideApply` ... `Unlock`).
+    It then writes the revision `1` in a second session (`commitRevision`, `:997`). The batch timer can commit
+    between the two. So `auth` is durable as `∅` (no revision key), which is neither absent nor `bootRestView`'s
+    `authBoot`. The same holds of D11's `restImg` `A = []` arm: `Pr` at `CreateAuthBuckets`' `Unlock` has `auth = ∅`.
+    - New per-bucket form, shared by both arms:
+      `bootBkOk n v := v = none ∨ v = some ∅ ∨ v = bootRestView.lookup n`
+      (`∅` is already `bootRestView`'s value for every bucket but `auth`).
+    - Defined beside `bootRestView` in `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootWin.lean`.
+  - **`Meta` in the window.** Every commit runs the backend hooks (`storage/hooks.go:45-54`).
+    - They write `consistent_index = 0`, `term = 0` and the raft-term key (`cindex.go:140-150`).
+    - `confState` is written only once dirty (`SetConfState`, at apply). The claim key is written only by
+      `lease_primary.go:86` (apply). The compaction keys are written only by compaction (`mvcc/store.go:47,59`). The
+      storage version is written only by the version monitor after start (`adapters.go:84`).
+    - So the window's `Meta` has neither the claim key nor the compaction keys. This is what reader (1) needs:
+      `kvImgIn`'s `claim` and `mvccImageOk_fresh`.
+  - **Revised text:**
+    ```
+    def bootWin (D : backend.Data) : Prop :=
+      metaIdx D = W64 0 ∧
+      backend.dget D schema.metaName schema.leasePrimaryClaimKeyBytes = none ∧
+      backend.dget D schema.metaName go!"scheduledCompactRev" = none ∧
+      backend.dget D schema.metaName go!"finishedCompactRev" = none ∧
+      (∀ n ∈ mvcc.restBuckets, bootBkOk n (D.lookup n)) ∧
+      (D.lookup schema.keyName = none ∨ D.lookup schema.keyName = some ∅)
+    ```
+  - **Reader (1), restated:** `bootWin D → kvOfData D = kvStart`, in two cases.
+    - `auth` is `authBoot`: then `kvImgIn D kvStart` (`authBucketsAt_after`'s decoding, `mvccImageOk_fresh`, no lease
+      key, claim `0`).
+    - Otherwise the revision key is absent and `authBucketsAre` fails, so no state decodes and `kvOfData`'s fallback
+      gives `kvStart`.
+    - So a window commit point's `dataOfR` is a K1 `bootStage`. Without this, `dsIC`'s own `Img` conjunct, which is
+      not the image row, would be unprovable in the window.
+  - **Polarity:** unchanged from the entry (`dbCert` is outside theorem A's closure). Inside the realization, `bootWin`
+    is stronger in `Meta` (its producers, the window's commit points, meet it by the Go above) and weaker in `auth`
+    (its only reader, (1), handles `∅`). For D11: `restImg`'s `A = []` arm gains `auth = ∅`, which is weaker, so `Pr`
+    is easier to produce. Its readers are `srvPr_at_save` and `dbCert` at index 0, which reads it through `bootWin`.
