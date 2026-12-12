@@ -82,6 +82,19 @@ structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   WO : GName → Loc → w64 × w64 → IProp GF
   readR : GName → Loc → Loc → GoSlice → Loc → IProp GF
   WOh : GName → Loc → IProp GF
+  /-- (I-W; G1's amendment, ledger `d78495886e`/`3e233edf7e`) **the WAL's valid snapshot pairs are exactly `l`**, the
+  `ValidSnapshotEntries` slice's records' `(GetIndex, GetTerm)` in slice order (raftcrash: pure in content, `l =
+  walValidSnaps B.Hs 0` at the realization's fixed history). -/
+  snapsR : GName → List (w64 × w64) → IProp GF
+  /-- (I-W) **`pair` is the newest valid pair** (`recoverSnapshot`'s `newestSnapshotEntry`, `bootstrap.go:513-538`;
+  the zero pair when there is none): what `openWALFromSnapshot` is called at. -/
+  newestR : GName → w64 × w64 → IProp GF
+  /-- (I-W) **the WAL met a torn record** (`walTornI` at the realization's incarnation): the open `Fatal`s. -/
+  tornR : GName → IProp GF
+  /-- `newestR` from `snapsR` at Go's choice (D1's discharge, kveq). -/
+  newestR_of_snaps : ∀ (γw : GName) (l : List (w64 × w64)) (pair : w64 × w64),
+    (l ≠ [] ∧ some pair = walNewestPair l) ∨ (l = [] ∧ pair = (W64 0, W64 0)) →
+    snapsR γw l ⊢ newestR γw pair
 
 /-- **C12's handle families at a restart** (I-W, I-R, I-CU; raftcrash's to realize over the keep's open pre-raft
 and closed arms, `KEEP-ARM.md`, with walcu's `keepTie` lemmas):
@@ -182,7 +195,8 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
       (⌜err ≠ GoInterface.nil⌝ ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
-          [∗list] p ∈ ps, ∃ i t : w64, W.recR γw p i t ∗ R.SD hG.goose_localGS γd γf (uint.nat i)) }}
+          ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
+          [∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2 ∗ R.SD hG.goose_localGS γd γf (uint.nat it.1)) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/
@@ -205,8 +219,7 @@ abbrev walR.open.spec (R : ImgR GF) (W : RestartWI GF)
   cfg.UnsafeNoFsync' = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       snapOptCC sp dq so ∗ R.CodeW hG.goose_localGS γw γf ∗
-      (⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝ ∨
-        ∃ p : Loc, W.recR γw p (snapPairOf (so.map SnapC.model)).1 (snapPairOf (so.map SnapC.model)).2) }}
+      □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) }}
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
   {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
       RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
@@ -309,8 +322,7 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = metaIdx Dn⌝ ∗
           -- the snapshot argument `walR.open.spec` takes
           snapOptCC bk.snapshot' (DFrac.own 1) so ∗
-          (⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝ ∨
-            ∃ p : Loc, W.recR γw p (snapPairOf (so.map SnapC.model)).1 (snapPairOf (so.map SnapC.model)).2) ∗
+          □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
           ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)⌝ ∗
           -- the record's backend rows at the crash tag `some i`, its path row taken
           backend.wbTok d.γB ∗

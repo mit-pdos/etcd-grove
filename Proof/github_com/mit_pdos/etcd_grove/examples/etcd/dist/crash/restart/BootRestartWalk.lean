@@ -204,8 +204,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
     (hso : uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ snapOptCC bk.snapshot' (DFrac.own 1) so ∗
-        (⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝ ∨
-          ∃ p : Loc, W.recR γw p (snapPairOf (so.map SnapC.model)).1 (snapPairOf (so.map SnapC.model)).2) ∗
+        □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
         R.CodeW hG.goose_localGS γw γf ∗
         bootBackendRowsRX cfg bk γA cil d γ.cl Hp Lk ∗
         BR γd bk.be' Dn ∗ MR γd bk.be' Dn ∗ □ RestartTmp.dbCert γ r Dn ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
