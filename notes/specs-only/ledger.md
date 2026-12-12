@@ -42065,3 +42065,45 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Open.** Whether the store's admin specs go generic in `RbA` (stage (3)) depends on `isAuthStepsX`: the server builds
   its admin steps over its own store (`AuthSrv.lean`, `isAuthStepsX_of_authInvTB`), which (2) moves to the realization
   instance. Decision pending with the coordinator; recorded here when made.
+
+## 2026-12-12: D11 (b), the admin steps gated on S-AU's flag (β′) (branch `kveq-d11probe/2026-12-11`; approved by E, #92 7652279701; before code)
+
+- **Specs.** `apply.isAuthStepsX` (`etcdserver/apply/AuthStepsX.lean`) and its constructors `isAuthStepsX_of_authInvT(B)`;
+  the store's `Authenticate.spec(TB)`; D11's server instance of `Pr`.
+- **Defect.** The server's apply thread runs in mode `on` always (`isServerM`, `AppliedOn.lean:293/299`; theorem A's
+  `d.cfg.auth = false` is the enabled flag, not `AuthMode.off`), and `applyEntryNormal.wp_proofOn`'s admin branch
+  (`:1143` replay, `:2758`, `:2850`) applies admin entries through the uber path (`adminEntryOn`, `Apply.adminSpecL`,
+  `applierAdmin_uberX`, `X.wp_stepX`) to the store whose backend D11 moves to `isBackend … srvPr` (stage (2)). The
+  store's admin specs are stated at `RbA = True`; under the realization's `RbA_Pr` they no longer apply, and per-write
+  rights cannot meet `restImg`'s arm 1 inside a multi-write admin session (the buckets decode to neither `A`'s nor
+  `A ++ [e]`'s state between writes). `adminAdmitted` (the #89 1d.0 gate, the earlier (β)) does not help: it gates only
+  the chain path, and the admin branch has no `adminAdmitted` to give.
+- **Change (β′).**
+  - `isAuthStepsX` takes a pure gate `G : Prop`. Its 11 writing entries (`AuthEnable`, `AuthDisable`, `UserAdd`,
+    `UserDelete`, `UserChangePassword`, `UserGrantRole`, `UserRevokeRole`, `RoleAdd`, `RoleDelete`,
+    `RoleGrantPermission`, `RoleRevokePermission`) take `⌜G⌝` in their pre. `Authenticate`'s entry is not gated: the
+    store's `Authenticate` writes no auth bucket (`authStore__Authenticate.lean:36`), and its spec becomes generic in
+    `RbA` (a binder; no rights).
+  - `isAuthStepsX_of_authInvT(B)` prove it at any `RbA` from `□ (⌜G⌝ -∗ ∀ w, RbA w)`. Every caller but the server
+    takes `G := True` at `RbA = True` and keeps its content (unlike (β), which would have emptied
+    `Results.lean:1331`'s admin entries).
+  - The server takes `G := (γr.kv.au = true)`, and D11's `Pr := if γk.au then True else srvPr` (`γk = γr.kv`): at
+    `au = true` the store stays at `RbA = True` and the admin specs at the default; at `au = false` (theorem A's class)
+    the store is at `RbA_Pr` and the gated entries are vacuous.
+  - **Lemma (i)**, beside `kv_log_plain_on` (`KVAuthModel.lean`), from the same `kvInv` opening and the same
+    `srv_entry_transfer`: `γk.au = false → ∀ m ∈ B, m.typ = 0 → m.data ≠ [] → ∀ rq, irrDecode m.data = some rq →
+    adminDispatchKind (dispatchKind rq) = false` (`kvInv`'s `γk.au = false → noAdminAbove γk.c0 L`, every entry of
+    `L` above `c0` by `srvIdxOkW γ.ai0 L ∧ c0 ≤ ai0`). At the three admin sites, `au = false` refutes `hadm` with
+    `needAdminPermission rq = true` (`adminDispatchKind_of_adminKindOk`); the rest is `Authenticate`, which needs no
+    `G`; `au = true` gives `G`.
+- **Coverage (E's condition), checked.** The uber admin path is reached only from the three sites; both the replay
+  (`srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝`) and the fresh apply (`srvRLogLb γr.raft (A ++ [m])`) apply entries of the server's
+  ghost log, which `kvInv`'s fact covers in full. The one admitted admin kind outside `adminDispatchKind` is
+  `Authenticate` (no auth-bucket write).
+- **Scope.** The `au = true` class makes no crash claim at `Pr = True`; b2 (lifting S-AU) needs the session-level
+  right (a1: the state-indexed update at `Unlock` in arm 1; or a2: an in-session disjunct in `restImg`), estimated
+  1500-2500 lines (`notes/crash-dev/kveq-auth-row.md`).
+- **Polarity.** `⌜G⌝` is a new premise of 11 entries of a record the server constructs (negative for the entries'
+  callers, who must supply `G`); at `G := True` unchanged. Listed in slice 5's table.
+- **Decision.** Approved by E (#92 7652279701), recommended by the coordinator; before any code. Supersedes the stage-(3)
+  question of the as-built note above.
