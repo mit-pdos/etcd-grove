@@ -45158,3 +45158,13 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   generation checks and the backend's immediate consumption remain separate work.
 - **Scope.** Untrusted theorem additions and a proof refactor only. No change to existing statements,
   definitions, trusted code or the final theorem's closure.
+
+## 2026-12-12 — Data/K1, a saved pre-Finalize certificate rules out closing the stage (#92) — before the edit
+
+- **Defect and evidence.** The replay restriction in `eece3ca33ca` applies to every `S` certified by the
+  boxed `kbStageIC` before Finalize. At `n < 2` it supplies `preCreateB S`. At `m ≥ 3` the same saved law
+  gives `srvImageOn` by `kbStageIC_replay`. The latter requires an auth revision, excluded by
+  `bkPreImageU S` (`srvImageM_meta_not_pre`). This argument does not require the pair to retain `S`.
+- **Decision.** Include the checked implication `kbStageIC_before_finalize` (I-B, I-F) in
+  `m1/DataHookStage.lean` as evidence for using the current observation within the commit update.
+  The original proof obligations and definitions stay unchanged. No caller port or trusted change.
