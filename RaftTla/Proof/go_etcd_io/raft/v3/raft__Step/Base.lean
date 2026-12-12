@@ -879,7 +879,7 @@ theorem ghost_step_static0 (γ : RaftNames) (c : CfgM) (id : w64) (m : MessageM)
   isplitr
   · simp only [ghostRestM]; ipureintro; exact HC
   rw [show certLink (GF := GF) γ s'.gh.sn = certLink γ s.gh.sn by rw [Hng.1],
-    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1]]
+    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW snW hdW frW; rw [Hng.1]]
   iframe Hcl Hw' Hx
 
 /-- (2026-10-28, stage U0) `ghost_step_static0` to another static configuration `c'` (a snapshot's
@@ -1013,7 +1013,7 @@ theorem ghost_step_snapack (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64
     · isplitr
       · ipureintro; exact ⟨HD, HI'⟩
       iframe Hfr' HM
-    rw [show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1], Hps, Hng.1]
+    rw [show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW snW hdW frW; rw [Hng.1], Hps, Hng.1]
     iexact Hcl
 
 /-- A branch's postcondition, delivered: the ghost step, then `Φ`. -/

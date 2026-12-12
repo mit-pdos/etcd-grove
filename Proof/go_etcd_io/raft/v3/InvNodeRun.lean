@@ -1731,7 +1731,7 @@ theorem wp_applyConf_dyn
     · iapply leadW_applyCC γ Hok $$ Hlw
     · iunfold xfW at Hxw
       iunfold xfW
-      unfold xtW akW
+      unfold xtW akW snW hdW frW
       rw [Hok.gh]; iexact Hxw
   ihave Hghost : ownStepGhost γ (({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && b' } : RNState).mode.toG
       ⟨({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && b' } : RNState).capplied,
@@ -1876,7 +1876,7 @@ theorem rawNode_applyCC_reseal (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
   -- (raft-final phase 2) the witnesses across the change (`leadW_applyCC`; `xw` kept)
   ihave #Hlw' := leadW_applyCC γ Hok $$ Hlw
   ihave #Hxw' : xfW (GF := GF) γ s' $$ []
-  · iunfold xfW at Hxw; iunfold xfW; unfold xtW akW; rw [Hgh]; iexact Hxw
+  · iunfold xfW at Hxw; iunfold xfW; unfold xtW akW snW hdW frW; rw [Hgh]; iexact Hxw
   ihave #Hcl' : certLink (GF := GF) γ s'.gh.sn $$ []
   · rw [Hgh]; iexact Hcl
   rw [← Hrel.1] at *

@@ -1730,7 +1730,7 @@ theorem RawNode.Advance.tracedSpec_proof
     have Hsd0 : s0.logst.sdt = [] := by rw [← Hs0]; rfl
     ihave Hghost := ownStepGhost_congr γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id (s := s) (s' := s0)
       (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl)
-      (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (hxt := by rw [← Hs0]) (hak := by rw [← Hs0])
+      (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (hxt := by rw [← Hs0]) (hak := by rw [← Hs0]) (hhd := by rw [← Hs0]) (hfr := by rw [← Hs0])
       (by rw [← Hs0]) $$ Hghost
     have Hwf0 : NStateWf s0 := by rw [← Hs0]; exact Hwf
     have Hstok0 : StepsOk s0 rs.steps :=

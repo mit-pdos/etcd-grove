@@ -212,7 +212,7 @@ theorem ownRawNodeReadyS_xcerts (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
   ihave #Hxw : xfW (GF := GF) γ s $$ []
   · cases h
     · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hxw0
-    · simp only [↓reduceIte]; unfold xfW xtW akW; iexact Hxw0
+    · simp only [↓reduceIte]; unfold xfW xtW akW snW hdW frW; iexact Hxw0
   imodintro
   iapply (BigSepL.bigSepL_intro (P := iprop(□ xfW (GF := GF) γ s))
     (Φ := fun _ (q : QMsg) => iprop(⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg (GF := GF) γ id q.st))

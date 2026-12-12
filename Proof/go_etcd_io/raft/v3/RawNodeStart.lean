@@ -920,9 +920,14 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     · rw [show s1.gh.sn = sn from Hgsn]; iexact Hlink
     isplitr
     · iapply leadW_none γ.raft cv.ID' _ (by rw [HtoP1]; rfl)
-    unfold xfW xtW akW
+    unfold xfW xtW akW snW hdW frW
     rw [show s1.gh.xw = ∅ by show s.gh.xw = ∅; rw [Hgh], show s1.gh.xt = ∅ by show s.gh.xt = ∅; rw [Hgh],
-      show s1.gh.ak = ∅ by show s.gh.ak = ∅; rw [Hgh]]
+      show s1.gh.ak = ∅ by show s.gh.ak = ∅; rw [Hgh], show s1.gh.hd = ∅ by show s.gh.hd = ∅; rw [Hgh],
+      show s1.gh.fr = ∅ by show s.gh.fr = ∅; rw [Hgh]]
+    isplitl []
+    · iapply BigSepM.bigSepM_empty.2; iempintro
+    isplitl []
+    · iapply BigSepM.bigSepM_empty.2; iempintro
     isplitl []
     · iapply BigSepM.bigSepM_empty.2; iempintro
     isplitl []

@@ -854,7 +854,7 @@ theorem msgF3_of_q (γ : RaftNames) (s : NState) (st : MsgSt) (a : Msg) (Hq : Ms
     intro h
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
     unfold xfW akW
-    iintro ⟨-, -, #Ha⟩
+    iintro ⟨-, -, #Ha, -⟩
     iapply (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ackFrag (GF := GF) γ p.1 p.2 i))
       (i := (st.msg.To', st.msg.Term')) hu) $$ Ha
