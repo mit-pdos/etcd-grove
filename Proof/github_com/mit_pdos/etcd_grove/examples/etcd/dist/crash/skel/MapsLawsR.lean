@@ -78,6 +78,17 @@ def skelKR (cl : Cluster) (confOf : backend.Data → Conf) : SkelK GF where
 
 variable (cl : Cluster) (confOf : backend.Data → Conf)
 
+/-- **B9 at `skelKR`**: the empty committed log is a lower bound (`isCommittedLogLb_nil`; milestone 1's `skelClb`,
+unchanged: `skelPB`'s entries are `LogEntry`). -/
+theorem skelKR_Clb_nil : ⊢ (skelKR (GF := GF) (confAt := confAt) cl confOf).Clb [] := by
+  show ⊢ skelClb cl []
+  unfold skelClb; exact isCommittedLogLb_nil cl
+
+/-- **B10 at `skelKR`: two lower bounds are comparable** (`Clb_cmp.law`; raft's `isCommittedLogLb_agree`). -/
+theorem skelKR_Clb_cmp :
+    Clb_cmp.law (skelKR (GF := GF) (confAt := confAt) cl confOf).P (skelKR (GF := GF) (confAt := confAt) cl confOf).Clb :=
+  skelK_Clb_cmp (GF := GF) cl
+
 /-- Arm `U`'s pure part at `skelKR`, unfolded (I-F). -/
 theorem skelKR_armU_iff (C : List LogEntry) (w : WalAbs) (d : DA) :
     (skelKR (GF := GF) (confAt := confAt) cl confOf).armU C w d ↔
