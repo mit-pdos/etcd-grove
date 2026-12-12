@@ -31,6 +31,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.WritebackLemmas
 
 @[expose] public section
 
@@ -59,6 +60,32 @@ theorem hkRd_commitSt (P : BParams) (st : BSess) (C' : Data) (tx' : Loc) (cnt' :
   intro n k _
   have h := vOf_resetC P C' st.R
   exact congrFun (congrFun h n) k
+
+/-- (I-L, the open risk of lead 2's handoff) **The write buffer's hook keys hold committed values**: every entry of a
+hook key in the write buffer (outside the hook's window: the last commit's hook's leftovers, `freeOk`) holds the
+committed data's value. Model2's `agreeOff` relates the writer and the view off the hook's buckets only, so this is a
+fact the model does not track today: it holds because the hook writes each value into bbolt and the buffer at once and
+the commit then makes bbolt's contents the committed data, and no other session writes a hook key (`hkOwn`). -/
+def hkWC (P : BParams) (st : BSess) : Prop :=
+  ∀ n k, P.hk n k = true → ∀ i, P.BT.lookup n = some i → ∀ v, lastVal (bkOf st.W.bks i) k = some v →
+    dget st.C n k = some v
+
+/-- **A write-back keeps the readers at the committed hook keys**, given the write buffer's hook keys committed
+(`hkWC`): the write-back puts the write buffer over the readers' view (`vOf_writeback`). -/
+theorem hkRd_writeback {P : BParams} {st : BSess} (h : hkRd P st) (hw : hkWC P st) : hkRd P (wbSt P st) := by
+  intro n k hk
+  have hV : viewOf P (wbSt P st) = ovB P.BT st.W.bks (viewOf P st) := vOf_writeback P st.C st.W st.R
+  rw [hV]
+  have hC : (wbSt P st).C = st.C := rfl
+  rw [hC]
+  unfold ovB
+  cases hb : P.BT.lookup n with
+  | none => simp only [Option.bind_none, Option.none_or]; exact h n k hk
+  | some i =>
+    simp only [Option.bind_some]
+    cases hl : lastVal (bkOf st.W.bks i) k with
+    | none => simp only [Option.none_or]; exact h n k hk
+    | some v => simp only [Option.some_or]; exact (hw n k hk i hb v hl).symm
 
 /-- **What a reader reads of the meta keys**: the committed pair's encoding. -/
 theorem hkRd_meta {P : BParams} {st : BSess} {m : MetaCI} (hP : ciKeys P) (h : hkRd P st)
