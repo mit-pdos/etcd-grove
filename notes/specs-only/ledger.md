@@ -40397,3 +40397,24 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
     `∃ U` one true (`U = memUrls` of the recovered members); `:1133` is outside this change.
 - **Change:** none to the specs; the four `etc/tcb-baseline.txt` fingerprints move (on the coordinator's OK, `--check --update`).
 - **Decision:** for the coordinator, E and Frans (claim-more positions); the coordinator asked for this entry, 2026-12-12.
+
+## 2026-12-12 — rulings on the four bootstrap rows of the (a′) correction (b2a910d0157) (branch `k0/2026-12-12`)
+- **Rows** (fresh `tcb --check` on b2a910d0157's tree, the only deviations; cause k0's f30fddfa128, not the lean merge;
+  position: each axiom's success post, `bootOkK`/`bootOkRK`'s `HclBe`; direction: claims more, the lock's URL map pinned
+  to `memUrls (memBoot γ.boot)`):
+  - `bootstrap.wp_proofOne` 3727621176973606274 → 998836195159540443
+  - `bootstrap.wp_proofUnserved` 8890827623944281961 → 1861199899663004944
+  - `bootstrap.wp_proof_dist` 11209526328772906174 → 16485677793624959007
+  - `bootstrap.wp_proofRestart` 13209347858117822000 → 4631106794268140816
+- **Machine checks:** `wp_proofOne`'s post follows from the proved `bootstrap.spec` (`specOne_of_spec`).
+  `wp_proofUnserved` and `wp_proof_dist` have no `_of_spec`: `bootstrap.spec`'s precondition asks for what theirs does not
+  give (`srvTermPos γ.cl` and `bootNetOk` for Unserved; `wal.bootRes` where Dist has the wider `wal.bootResLeftD`); their
+  posts are `bootstrap.spec`'s word for word, true by the same Go facts (the table of b2a910d0157).
+  `wp_proofRestart`'s statement is proved as `wp_bootstrapRestartContract`, the pin true under `InvRestart.lean:1133`.
+- **Decision:**
+  - E (#92 7652314250): the three first-start pins stay, to Frans for review (etcd-grove-03 relays).
+  - E (#92 7652405139), option (C): `wp_proofRestart` stays pinned (its statement proved; the pin follows from `:1133`).
+    The alternative (A), for when `:1133` is relaxed, is recorded in `notes/crash-dev/design.md` §5.
+  - E (#92 7652437238): the packet's `A`-field moves (`E.RO`'s literal in `Start.law`'s precondition re-pinned,
+    `clusterApplyOk` at `∀ U`) OK.
+  - Pending: Frans on the four rows; no `--update` of `etc/tcb-baseline.txt` until he OKs. k0 lands after.
