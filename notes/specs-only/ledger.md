@@ -44258,3 +44258,15 @@ Follows G4. No `SpecPlan/` counterpart.
   (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
 - **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
   claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — W61, the member-indexed restart call (#92 7660311706)
+
+I-R, I-W and I-CU. The placeholder RestartText.codeRRestart is an arbitrary Prop.
+NewServer.wp_proofRCore currently asks for NodeStartSpecRK on every RestartSeam,
+so its input need not provide the member's state and its output can require any
+resource. At the real call the member and WAL are fixed. The caller derives the
+simple membership with confAt and the plain node-start rule consumes those facts.
+Derive a separate codeR_restart.law at that member and WAL. Transfer the keep's
+remaining row on the actual input handle to the resulting node's equal handle.
+Leave all existing contracts and the trusted statement unchanged. Integration
+must produce the vacancy, raft state and rnRestartWal at that same member.
