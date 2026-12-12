@@ -183,6 +183,14 @@ same restriction, same place.
 in `plainLogOn`'s disjunction; the fork's `fix.patch` would remove the need (E's ruling pending, #92; B1 names it
 a premise nowhere; E ruled for the fix, below).
 
+**S-AU, the deployment never commits admin (auth) requests** (a scope limit to lift later; E, #92, 2026-12-11).
+Theorem A's class is auth off (`d.cfg.auth = false`); the m5a off permits propose only plain requests, compactions,
+grants and revocations, and `kvInv` carries `γk.au = false → noAdminAbove γk.c0 L`, so no user, role or `AuthEnable`
+entry commits and the auth buckets stay at the start state (`kvAuth_noAdmin`). It is why the crash image's auth row is
+`authBucketsAt srvAuthSt0`. Real etcd accepts `UserAdd`/`RoleAdd` with auth disabled (how `root` is set up before
+`AuthEnable`), so this restricts the clients, not etcd. Lifting it: b1 (the image's auth row tracks `kvAuth γk L`)
+after M1; b2 (an auth-on theorem A) its own milestone after M2 (`notes/crash-dev/kveq-auth-row.md`).
+
 ## B8 (2026-12-11): `αd` over the real image (`skel/MapsR.lean`)
 
 K1's datum is `KVD := KVImg × Prop`: the log-derived state and the pre-`Create` flag (`bkPreImageU`, I-F/D3-13, which
@@ -239,7 +247,7 @@ Not merged here, to keep the two branches landing independently.
   decode to the same `KVImg`. Known looseness, harmless for theorem A: `adminKindOk`'s `.authUserChangePassword` arm
   is `True` (`apply/Chain.lean:484`), weaker than the verified proposer (`v3_server.go:916-924` hashes and clears
   `Password`); its `UserAdd` arm does carry `pwSure`.
-- **S-R0, S-CH (and raftcrash's S-DG, `notes/crash-dev/scope-S-DG.md`): scope limits to lift later** (not
+- **S-R0, S-CH, S-AU (and raftcrash's S-DG, `notes/crash-dev/scope-S-DG.md`): scope limits to lift later** (not
   permanent), stated in theorem A's header prose (`crash/EtcdBootCOff.lean`) as what the deployment's clients do.
 - **Injectivity of `kvEncode`, `userEncode`, `roleEncode`: trust-boundary axioms** beside the opaque encodings (none
   follows from the existing round-trip specs: see the axioms' docstrings and `notes/axiom-review/encode-injective.md`);
