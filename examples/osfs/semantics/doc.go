@@ -24,6 +24,9 @@
 //	env_device_no_garbage.go      a device write leaves old or new   CrashFile (candidates only)
 //	env_no_failed_writeback.go    no failed writeback (F1)           Fsync (failure: no change), ReadSees
 //	env_durable_at_first_start.go durable at first start (F2)        FsInit (fs_semantics.initLocal, fsSemWithS.initLocal)
+//	env_names_fit_at_first_start.go  every name fits NAME_MAX at     NamesFit, FsInit; FsTreeWf.fits (untrusted)
+//	                              first start (2026-12-12, #92 2a′;
+//	                              measured; pending review)
 //	env_fresh_process.go          a first start has nothing open      FsInit (proc = ProcState.empty), fs_semantics.initLocal, fsSemWithS.initLocal
 //	env_restarts.go               restarts are machine crashes       OsCrash := MachineCrash
 //	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.env = st.env), osLocalCrashStart

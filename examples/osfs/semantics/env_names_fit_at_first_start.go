@@ -1,0 +1,65 @@
+//go:build linux
+
+package semantics
+
+import (
+	"os"
+)
+
+// Every name in the roots' trees fits NAME_MAX at first start (environment
+// assumption; 2026-12-12, #92, option 2a′ of the os-model gap 2(2), pending
+// review by Upamanyu and E).
+//
+// Decision: when the program first starts, every entry of the roots' trees
+// has a name of at most 255 bytes (NAME_MAX). The steps keep it so: every step
+// that adds an entry (Open with O_CREAT, Mkdir, Rename) already has no success
+// unless its path fits (PathFits, meta_path_too_long.go), and the new entry's
+// name is that path's last component; the calls relative to a directory fd
+// (Unlinkat, Rmdirat, Openat, meta_at_calls.go) add no entry. So every name a
+// directory read returns (DirReadNext) fits, at every crash prefix too.
+//
+// Lean: GooseLang/Ext/Fs/Impl.lean: NamesFit (every entry's name fits),
+// FsInit (its new conjunct NamesFit st.fs.treeDur), the semantics' initial
+// local state (fs_semantics.initLocal). Untrusted consequences:
+// GooseLang/Ext/Fs/Ghost.lean: FsTreeWf's field `fits` (NamesFit of the
+// durable tree and OpNamesFit of every logged operation, so NamesFit of
+// every replayed prefix), preserved by every step; the directory read's spec
+// then gives PathFits of the name it returns, which IoCovers needs to cover
+// os.RemoveAll's Unlinkat/Rmdirat/Openat of it (os.RemoveAll.specSubSNE).
+//
+// Excluded (under the assumption): a first start whose tree holds a name of
+// 256 bytes or more. Allowed: every tree an ext4 file system of C holds.
+// The model's steps are unchanged: this only narrows the initial states, so
+// it claims less (an adequacy statement over FsInit covers fewer starts).
+//
+// Why: documented and measured.
+//   - Documented: on ext4 with the filetype feature (mkfs.ext4's default, and
+//     a feature of C: notes/axiom-review/fs-config/check.sh requires it), a
+//     directory entry is struct ext4_dir_entry_2, whose name_len is a __u8
+//     (fs/ext4/ext4.h; also EXT4_NAME_LEN, 255): the on-disk format cannot
+//     hold a longer name, whoever wrote the image. Without filetype the
+//     length is 16 bits (struct ext4_dir_entry), which is why C requires it.
+//   - Measured on C (TestNamesFitAtFirstStart, in
+//     env_names_fit_at_first_start_test.go): every system call that adds a
+//     name (open O_CREAT, openat, mkdir, mkdirat, mknod (a fifo), symlink,
+//     link, linkat, rename, renameat2 with RENAME_NOREPLACE) fails with
+//     ENAMETOOLONG on a 256-byte name and succeeds on a 255-byte one, and
+//     getdents returns the 255-byte names whole. Run by
+//     run-models-on-c.sh -run '^TestNamesFitAtFirstStart$'.
+//
+// Client: os.RemoveAll.specSubSNE (Proof/os/RemoveAllSubNE.lean), which
+// wal.Create.specNE takes for the RemoveAll of a leftover dir.tmp (nested,
+// after a crash in an earlier Create or a Discard); bootstrapNewWAL panics on
+// Create's error (server/etcdserver/bootstrap.go:894-897).
+func NamesFitAtFirstStart(dir string) {
+	// Before the program starts, dir.tmp holds entries the program did not
+	// create (or a previous run did, before a crash).
+	err := os.RemoveAll(dir + "/x.tmp")
+	// Linux on C: every name under x.tmp has at most 255 bytes, so every
+	// unlinkat/openat/rmdir of RemoveAll names one that fits, and with no
+	// I/O error (NoIoErr) RemoveAll returns nil.
+	// model: FsInit's NamesFit gives the same; without it, a name of 256
+	// bytes or more under x.tmp would make NoIoErr cover none of its calls,
+	// and RemoveAll might fail.
+	_ = err
+}

@@ -27,7 +27,7 @@ H=$(sudo dumpe2fs -h "$SRC" 2>/dev/null)
 BS=$(echo "$H" | awk -F: '/^Block size/ {gsub(/ /, "", $2); print $2}')
 [ "$BS" = 4096 ] || say blocksize "block size $BS, not 4096"
 FEAT=" $(echo "$H" | awk -F: '/^Filesystem features/ {print $2}') "
-for f in has_journal extent; do case "$FEAT" in *" $f "*) ;; *) say "$f" "feature $f missing" ;; esac; done
+for f in has_journal extent filetype; do case "$FEAT" in *" $f "*) ;; *) say "$f" "feature $f missing" ;; esac; done
 for f in bigalloc fast_commit casefold inline_data; do case "$FEAT" in *" $f "*) say "$f" "feature $f set" ;; esac; done
 [ $bad = 0 ] && echo "check: $M is C (kernel $(uname -r), ext4, block size $BS, options${KOPT%,})"
 exit $bad
