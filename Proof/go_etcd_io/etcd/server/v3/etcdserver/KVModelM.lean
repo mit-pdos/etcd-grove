@@ -117,7 +117,7 @@ theorem srvRestMB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A : List Entry
 def srvRestRpMB (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
   if E.lg then iprop(srvRestAt E (appliedTableM γr A₀) r ∗ srvEver E A₀ ∗ srvLtAt E γr A₀ (appliedTableM γr A₀).ids)
-  else E.RO r
+  else iprop(E.RO r ∗ srvLtOff E γr A₀)
 
 /-- **At an empty raft prefix, before any entry, the mode does not matter** (both tables empty): a
 fresh start's `srvRestB` is `srvRestMB`'s. -/
@@ -147,10 +147,18 @@ theorem srvRestTB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (
         E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
       unfold srvRestAt; rw [h]; rfl
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [hat]
+    rw [hat, srvLtAt_false E γr A _ h]
     constructor
-    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
-    · iintro ⟨H, -⟩; iexact H
+    · iintro ⟨H, HL⟩
+      isplitl [H]
+      · iexact H
+      isplitr
+      · iapply srvEver_false E A h
+      · iexact HL
+    · iintro ⟨H, -, HL⟩
+      isplitl [H]
+      · iexact H
+      · iexact HL
   · simp only [↓reduceIte]
     exact .rfl
 

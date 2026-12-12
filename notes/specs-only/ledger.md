@@ -40330,3 +40330,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `NewLessor` pin at `ltPsi ρ.rd`, the fix by `rfl`); `start` hands it to `srvFieldsAtM` (at `Hρrd`). Walk (Session
      17): `srvFieldsBuilt`, `srvFieldsAtM`, `srvLtFix` reach 0 axioms. `NewServerR`'s `ltLaw` comes from its own
      `NewLessor` call's pin (`Ψ := ltPsi ρ.rd`, already passed), as `NewServer`'s.
+- **Session 28 (2026-12-12): step 5 found a gap: in a cluster that grants none the apply thread holds no anchors; internal.**
+  1. **Found.** `lessor.Recover.spec` asks `ltOwn γl ans ∗ ltCertAt γl (a, ids) ∗ ⌜last ans < a⌝` at every mode, and
+     `applySnapshot` calls `Recover` at every mode, but the server's `srvLtAt` is `apply.ltAnc`, `True` at `E.lg = false`
+     (the `srvRestB` family's `else` branch is `E.RO` alone): `NewServer*` drop `NewLessor`'s `ltOwn` there
+     (`srvLtAt_init`/`srvLtAt_restart`), so the walks cannot call `Recover` at `E.lg = false`.
+  2. **Decision (internal: `srvLtAt`, `srvRestB`, `srvRestTB`, `srvRestRpB`, `srvRestRpMB` reach 0 axioms, walked on the
+     ka14 `tcb.json`, `tmp/lt19-walk1.sh`).** The anchors are the apply thread's at every mode: `srvLtOff E γr A`
+     (`∃ ans x, ltOwn ans ∗ ⌜last ans = x ∧ x.2.1 ≤ ai0 + |A|⌝`, no domain) is `srvLtAt`'s `else` branch, and the
+     `srvRestB` family's `else` branch carries it (`E.RO M ∗ srvLtOff E γr A`). The chain's `apply.ltAnc` is unchanged
+     (`True` at `E.lg = false`): the per-entry conversions keep the server's part aside (`srvLtKeep E γr A`, `True` at
+     `E.lg = true`): `srvLtHalfPre` gives it beside `ltHalfPre`, `srvLtHalf_post`/`srvLtHalfPre_back` take it back. At
+     `Recover` both modes give `ltOwn` with its last anchor at most `ai0 + |A| < ai0 + |A'|`; its post's `ltOwn (ans ++
+     [(j, a, ids)])` gives `srvLtAt E γr A' L` at either mode. Rejected: holding the `E.lg = false` anchors in
+     `srvRestRpM`/`srvRestM` (more unfold sites, two families of definitions), and changing `apply.ltAnc` (read by the 4
+     known axioms' pre side).

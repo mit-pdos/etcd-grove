@@ -595,10 +595,15 @@ open Iris.ProofMode in
 theorem srvLtAt_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (ids L : List w64) (k : Nat)
     (hL : ∀ id, id ∈ ids ↔ id ∈ L) :
     lease.ltOwn (mvcc.api.mvccLeases E.γ) [(k, uint.nat γr.raft.ai0 + A.length, ids)] ⊢ srvLtAt E γr A L := by
-  unfold srvLtAt apply.ltAnc
+  unfold srvLtAt srvLtOff apply.ltAnc
   dsimp only
   cases E.lg
-  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro H
+    iexists _, (k, uint.nat γr.raft.ai0 + A.length, ids)
+    iframe H
+    ipureintro
+    exact ⟨rfl, Nat.le_refl _⟩
   · simp only [↓reduceIte, Bool.false_eq_true]
     iintro H
     iexists _, (k, uint.nat γr.raft.ai0 + A.length, ids)

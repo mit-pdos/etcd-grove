@@ -1057,14 +1057,104 @@ the live set `L`: `apply.ltAnc` (non-strict) at the environment whose entry inde
 the last anchor's index is at most it (Session 16's `srvLtAt`; its domain is the table `srvRestAt` holds the ghost half
 at, so that the two assemble into `apply.ltHalfPre` at the next entry, `srvLtHalfPre`). `True` in a cluster that grants
 none. -/
+def srvLtOff (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+  iprop(∃ (ans : List lease.LtAnc) (x : lease.LtAnc), lease.ltOwn (mvcc.api.mvccLeases E.γ) ans ∗
+    ⌜ans.getLast? = some x ∧ x.2.1 ≤ uint.nat γr.raft.ai0 + A.length⌝)
+
 def srvLtAt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) : IProp GF :=
-  apply.ltAnc false { E with ix := uint.nat γr.raft.ai0 + A.length } L
+  if E.lg then apply.ltAnc false { E with ix := uint.nat γr.raft.ai0 + A.length } L else srvLtOff E γr A
+
+/-- (#90 LT, ledger Session 28) **The server's part of the anchors the chain does not carry** (`apply.ltAnc` is `True`
+in a cluster that grants none): `srvLtOff` there, `True` in a cluster that grants leases. Kept aside over an entry
+(`srvLtHalfPre`, `srvLtHalf_post`). -/
+def srvLtKeep (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+  if E.lg then iprop(True) else srvLtOff E γr A
 
 theorem srvLtAt_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64)
-    (h : E.lg = false) : srvLtAt E γr A L = iprop(True) := by
-  unfold srvLtAt apply.ltAnc
-  dsimp only
+    (h : E.lg = false) : srvLtAt E γr A L = srvLtOff E γr A := by
+  unfold srvLtAt
   rw [h]; rfl
+
+open Iris.ProofMode in
+/-- (ledger Session 28) In a cluster that grants none, the anchors are `srvLtOff`'s. -/
+theorem srvLtAt_off (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64)
+    (h : E.lg = false) : srvLtAt E γr A L ⊢ srvLtOff E γr A := by
+  rw [srvLtAt_false E γr A L h]; try (iintro H; iexact H)
+
+open Iris.ProofMode in
+/-- (ledger Session 28) The converse of `srvLtAt_off`. -/
+theorem srvLtAt_of_off (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64)
+    (h : E.lg = false) : srvLtOff E γr A ⊢ srvLtAt E γr A L := by
+  rw [srvLtAt_false E γr A L h]; try (iintro H; iexact H)
+
+open Iris.ProofMode in
+/-- (ledger Session 28) **The apply thread's anchors as the lessor's** (`Recover`'s pre): at either mode, `ltOwn` with
+its last anchor at most the applied index. -/
+theorem srvLtAt_own (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) :
+    srvLtAt E γr A L ⊢ srvLtOff E γr A := by
+  unfold srvLtAt srvLtOff apply.ltAnc
+  dsimp only
+  cases E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro ⟨%ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    exact ⟨h.1, h.2.2⟩
+
+open Iris.ProofMode in
+/-- (ledger Session 28) **The anchors after a lessor call that anchored at the applied index** (`Recover`'s post):
+the new last anchor `(j, ai0 + |A|, ids)`, `ids` the live set's members. -/
+theorem srvLtAt_snoc (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (ans : List lease.LtAnc)
+    (ids L : List w64) (j : Nat) (hL : ∀ id, id ∈ ids ↔ id ∈ L) :
+    lease.ltOwn (mvcc.api.mvccLeases E.γ) (ans ++ [(j, uint.nat γr.raft.ai0 + A.length, ids)]) ⊢
+      srvLtAt E γr A L := by
+  unfold srvLtAt srvLtOff apply.ltAnc
+  dsimp only
+  cases E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro H
+    iexists _, (j, uint.nat γr.raft.ai0 + A.length, ids)
+    iframe H
+    ipureintro
+    exact ⟨by simp, Nat.le_refl _⟩
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro H
+    iexists _, (j, uint.nat γr.raft.ai0 + A.length, ids)
+    iframe H
+    ipureintro
+    exact ⟨by simp, hL, Nat.le_refl _⟩
+
+open Iris.ProofMode in
+/-- (ledger Session 28) **The anchors at an environment `E'`, with the server's part kept aside** (`srvLtAt_at`'s, the
+part the chain does not carry given back). -/
+theorem srvLtAt_atK (E E' : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L L' : List w64) (strict : Bool)
+    (n : Nat) (hlg : E'.lg = E.lg) (hγ : E'.γ = E.γ) (hix : E'.ix = n)
+    (hn : if strict then uint.nat γr.raft.ai0 + A.length < n else uint.nat γr.raft.ai0 + A.length ≤ n)
+    (hL : ∀ k, k ∈ L ↔ k ∈ L') :
+    srvLtAt E γr A L ⊢ apply.ltAnc strict E' L' ∗ srvLtKeep E γr A := by
+  unfold srvLtAt srvLtKeep apply.ltAnc
+  dsimp only
+  rw [hlg, hγ, hix]
+  cases hE : E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro H
+    isplitr
+    · itrivial
+    · iexact H
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro ⟨%ans, %x, H, %h⟩
+    isplitl
+    · iexists ans, x
+      iframe H
+      ipureintro
+      refine ⟨h.1, fun k => (h.2.1 k).trans (hL k), ?_⟩
+      have h2 := h.2.2
+      cases strict
+      · simp only [Bool.false_eq_true, ↓reduceIte] at hn ⊢; omega
+      · simp only [↓reduceIte] at hn ⊢; omega
+    · itrivial
 
 open Iris.ProofMode in
 /-- **The anchors at an environment `E'`** of `E`'s lease names whose entry index is `n`, from the applied log's, at
@@ -1093,17 +1183,22 @@ theorem srvLtAt_at (E E' : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
 open Iris.ProofMode in
 /-- **The applied log's anchors from an environment `E'`'s** (a chain triple's post at the entry's index, the applied
 log's length after it). -/
-theorem srvLtAt_of (E E' : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L L' : List w64)
+theorem srvLtAt_of (E E' : apply.AEnv GF) (γr : ReadNames) (A₀ A : List EntryModel) (L L' : List w64)
     (hlg : E'.lg = E.lg) (hγ : E'.γ = E.γ) (hix : E'.ix ≤ uint.nat γr.raft.ai0 + A.length)
-    (hL : ∀ k, k ∈ L ↔ k ∈ L') :
-    apply.ltAnc false E' L ⊢ srvLtAt E γr A L' := by
-  unfold srvLtAt apply.ltAnc
+    (hA : A₀.length ≤ A.length) (hL : ∀ k, k ∈ L ↔ k ∈ L') :
+    apply.ltAnc false E' L ∗ srvLtKeep E γr A₀ ⊢ srvLtAt E γr A L' := by
+  unfold srvLtAt srvLtKeep srvLtOff apply.ltAnc
   dsimp only
   rw [hlg, hγ]
   cases hE : E.lg
-  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨-, %ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    exact ⟨h.1, by have := h.2; omega⟩
   · simp only [↓reduceIte, Bool.false_eq_true]
-    iintro ⟨%ans, %x, H, %h⟩
+    iintro ⟨⟨%ans, %x, H, %h⟩, -⟩
     iexists ans, x
     iframe H
     ipureintro
@@ -1112,9 +1207,22 @@ theorem srvLtAt_of (E E' : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
 /-- **The anchors kept** by a longer applied log at the same live set (an entry that changes no lease id). -/
 theorem srvLtAt_mono (E : apply.AEnv GF) (γr : ReadNames) (A A' : List EntryModel) (L L' : List w64)
     (hA : A.length ≤ A'.length) (hL : ∀ k, k ∈ L ↔ k ∈ L') :
-    srvLtAt E γr A L ⊢ srvLtAt E γr A' L' :=
-  (srvLtAt_at E { E with ix := uint.nat γr.raft.ai0 + A'.length } γr A L L' false _ rfl rfl rfl
-    (by simp only [Bool.false_eq_true, ↓reduceIte]; omega) hL)
+    srvLtAt E γr A L ⊢ srvLtAt E γr A' L' := by
+  unfold srvLtAt srvLtOff apply.ltAnc
+  dsimp only
+  cases E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨%ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    exact ⟨h.1, by have := h.2; omega⟩
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro ⟨%ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    exact ⟨h.1, fun k => (h.2.1 k).trans (hL k), by have := h.2.2; omega⟩
 
 open Iris.ProofMode in
 /-- **The anchors at the start** (`NewServer*`): `NewLessor`'s anchors `[(0, ai0, ids)]`, at the applied log `A`
@@ -1123,10 +1231,15 @@ theorem srvLtAt_init (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (hA : A = []) (hL : ∀ id, id ∈ ids ↔ id ∈ L) :
     lease.ltOwn (mvcc.api.mvccLeases E.γ) [(k, uint.nat γr.raft.ai0, ids)] ⊢ srvLtAt E γr A L := by
   subst hA
-  unfold srvLtAt apply.ltAnc
+  unfold srvLtAt srvLtOff apply.ltAnc
   dsimp only
   cases E.lg
-  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro H
+    iexists _, (k, uint.nat γr.raft.ai0, ids)
+    iframe H
+    ipureintro
+    exact ⟨rfl, by simp⟩
   · simp only [↓reduceIte, Bool.false_eq_true]
     iintro H
     iexists _, (k, uint.nat γr.raft.ai0, ids)
@@ -1147,47 +1260,53 @@ anchors make `apply.ltHalfPre` at the next entry's index `ai0 + |A| + 1`. -/
 theorem srvLtHalfPre (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (T L : List w64)
     (hL : ∀ k, k ∈ L ↔ k ∈ T) :
     apply.ltHalfK E T ∗ srvLtAt E γr A L ⊢
-      apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T := by
+      apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ∗ srvLtKeep E γr A := by
   unfold apply.ltHalfPre
   iintro ⟨H1, H2⟩
-  isplitl [H1]
-  · iapply (ltHalfK_ix_ent E (uint.nat γr.raft.ai0 + A.length + 1) T)
-    iexact H1
-  iapply (srvLtAt_at E { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } γr A L T true (uint.nat γr.raft.ai0 + A.length + 1) rfl rfl rfl
-    (by simp only [↓reduceIte]; omega) hL)
-  iexact H2
+  ihave ⟨H2, H3⟩ := (srvLtAt_atK E { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } γr A L T true
+    (uint.nat γr.raft.ai0 + A.length + 1) rfl rfl rfl (by simp only [↓reduceIte]; omega) hL) $$ H2
+  isplitl [H1 H2]
+  · isplitl [H1]
+    · iapply (ltHalfK_ix_ent E (uint.nat γr.raft.ai0 + A.length + 1) T)
+      iexact H1
+    · iexact H2
+  · iexact H3
 
 open Iris.ProofMode in
 /-- **The per-entry post's half split back** (`applyEntryNormal`): `apply.ltHalf` at the entry's index gives the
 ghost half at the base environment and the anchors of the applied log one entry longer. -/
 theorem srvLtHalf_post (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (T L : List w64) (hL : ∀ k, k ∈ T ↔ k ∈ L) :
-    apply.ltHalf { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ⊢
+    apply.ltHalf { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ∗ srvLtKeep E γr A ⊢
       apply.ltHalfK E T ∗ srvLtAt E γr (A ++ [m]) L := by
   unfold apply.ltHalf
-  iintro ⟨H1, H2⟩
+  iintro ⟨⟨H1, H2⟩, H3⟩
   rw [ltHalfK_ix]
   iframe H1
-  iapply (srvLtAt_of E { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } γr (A ++ [m]) T L rfl rfl
-    (by simp only [List.length_append, List.length_singleton]; omega) hL)
-  iexact H2
+  iapply (srvLtAt_of E { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } γr A (A ++ [m]) T L rfl rfl
+    (by simp only [List.length_append, List.length_singleton]; omega) (by simp) hL)
+  isplitl [H2]
+  · iexact H2
+  · iexact H3
 
 open Iris.ProofMode in
 /-- (#90 LT, ledger Session 23) **The replay's pre given back** (`applyEntryNormal`'s `v3 = false` arm: `Apply`
 gives back `ltHalfPre` at the next entry's index unchanged): the ghost half and the anchors at the same applied log. -/
 theorem srvLtHalfPre_back (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (T L : List w64)
     (hL : ∀ k, k ∈ T ↔ k ∈ L) :
-    apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ⊢
+    apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ∗ srvLtKeep E γr A ⊢
       apply.ltHalfK E T ∗ srvLtAt E γr A L := by
-  unfold apply.ltHalfPre srvLtAt apply.ltAnc
+  unfold apply.ltHalfPre srvLtAt srvLtKeep apply.ltAnc
   dsimp only
   rw [ltHalfK_ix]
   cases hE : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    iintro ⟨H1, -⟩
-    iframe H1
+    iintro ⟨⟨H1, -⟩, H3⟩
+    isplitl [H1]
+    · iexact H1
+    · iexact H3
   · simp only [↓reduceIte, Bool.false_eq_true]
-    iintro ⟨H1, %ans, %x, H, %h⟩
+    iintro ⟨⟨H1, %ans, %x, H, %h⟩, -⟩
     iframe H1
     iexists ans, x
     iframe H
@@ -1206,11 +1325,11 @@ def srvRestB (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp
   if E.lg then
     iprop(srvRestAt E (appliedTable γr A) (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗
       srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids)
-  else E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
+  else iprop(E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvLtOff E γr A)
 
-/-- In a cluster that grants none, what it was. -/
+/-- In a cluster that grants none, what it was, with the anchors (ledger Session 28). -/
 theorem srvRestB_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (h : E.lg = false) :
-    srvRestB E γr A = E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
+    srvRestB E γr A = iprop(E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvLtOff E γr A) := by
   unfold srvRestB; rw [h]; rfl
 
 /-- **`srvRestB` at a given lease table `T`** (auth-lease S3a, Draft rev 5 §4, form decided by
@@ -1220,7 +1339,7 @@ def srvRestTB (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A : List E
   if E.lg then
     iprop(srvRestAt E T (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A ∗
       srvLtAt E γr A T.ids)
-  else E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
+  else iprop(E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvLtOff E γr A)
 
 theorem srvRestB_eq_T (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestB E γr A = srvRestTB E γr (appliedTable γr A) A := rfl
@@ -1262,7 +1381,7 @@ theorem srvRestB_revocable [go_etcd_io.etcd.server.v3.lease.Assumptions] (E : ap
   | none =>
     have h : E.lg = false := by simpa using hlg
     rw [srvRestB_false E γr A h]
-    iintro ⟨-, -, H⟩; iframe H; ipureintro; exact h
+    iintro ⟨-, -, H, -⟩; iframe H; ipureintro; exact h
   | mono =>
     iintro ⟨#Hm, #Hrv, -⟩
     ihave %Hab := lease.lessorModeIs_agree (mvcc.api.mvccLeases E.γ) false (decide (lease.Mode.mono = .mono))
@@ -1294,10 +1413,18 @@ theorem srvRestB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
         E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
       unfold srvRestAt; rw [h]; rfl
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [hat]
+    rw [hat, srvLtAt_false E γr A _ h]
     constructor
-    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
-    · iintro ⟨H, -⟩; iexact H
+    · iintro ⟨H, HL⟩
+      isplitl [H]
+      · iexact H
+      isplitr
+      · iapply srvEver_false E A h
+      · iexact HL
+    · iintro ⟨H, -, HL⟩
+      isplitl [H]
+      · iexact H
+      · iexact HL
   · simp only [↓reduceIte]
     exact .rfl
 
@@ -1689,7 +1816,10 @@ theorem srvRestB_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     rw [srvRestB_false E γr _ hlg, hre]
     simp only [srvIds, hlg, Bool.false_eq_true, ↓reduceIte, apply.restLeasesWith_nil,
       apply.grantRestA_nonGrant _ _ _ _ _ hk]
-    iexact HR
+    ihave HLa := srvLtAt_off E γr _ _ hlg $$ HLa
+    isplitl [HR]
+    · iexact HR
+    · iexact HLa
   · have hgk : apply.dispatchKind rq = .leaseGrant → apply.grantKindOk rq := fun hk => (hg hk).2
     simp only [srvIds, hlg, ↓reduceIte] at Hgo
     simp only [srvIds, hlg, ↓reduceIte]

@@ -498,7 +498,10 @@ theorem srvRestT_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     rw [hlg, hre]
     simp only [srvIds, hlg, Bool.false_eq_true, ↓reduceIte, apply.restLeasesWith_nil,
       apply.grantRestA_nonGrant _ _ _ _ _ hk]
-    iexact HR
+    ihave HLa := srvLtAt_off E γr _ _ hlg $$ HLa
+    isplitl [HR]
+    · iexact HR
+    · iexact HLa
   · have hgk : apply.dispatchKind rq = .leaseGrant → apply.grantKindOk rq := fun hk => (hg hk).2
     simp only [srvIds, hlg, ↓reduceIte] at Hgo
     simp only [srvIds, hlg, ↓reduceIte]

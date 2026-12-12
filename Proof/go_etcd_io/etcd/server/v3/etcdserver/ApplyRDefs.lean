@@ -62,7 +62,7 @@ at the pin `673da07c8`, `UpdateAttributes(…, false)`). -/
 def srvRestRpB (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
   if E.lg then iprop(srvRestAt E (appliedTable γr A₀) r ∗ srvEver E A₀ ∗ srvLtAt E γr A₀ (appliedTable γr A₀).ids)
-  else E.RO r
+  else iprop(E.RO r ∗ srvLtOff E γr A₀)
 
 theorem srvRestRpMB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
     (r : apply.RestM) (h : E.lg = false) : srvRestRpMB (GF := GF) E γr A₀ r = srvRestRpB E γr A₀ r := by
@@ -191,10 +191,18 @@ theorem srvRestRpB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
   · have hat : srvRestAt (GF := GF) E (appliedTable γr A) r = E.RO r := by
       unfold srvRestAt; rw [h]; rfl
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [hat]
+    rw [hat, srvLtAt_false E γr A _ h]
     constructor
-    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
-    · iintro ⟨H, -⟩; iexact H
+    · iintro ⟨H, HL⟩
+      isplitl [H]
+      · iexact H
+      isplitr
+      · iapply srvEver_false E A h
+      · iexact HL
+    · iintro ⟨H, -, HL⟩
+      isplitl [H]
+      · iexact H
+      · iexact HL
   · simp only [↓reduceIte]
     exact .rfl
 
@@ -207,12 +215,15 @@ theorem srvRestRpB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
   unfold srvRestRpB
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    iintro H
+    iintro ⟨H, HL⟩
     iexists r
     iframe H
     isplitr
     · ipureintro; rfl
-    iintro H; iexact H
+    iintro H
+    isplitl [H]
+    · iexact H
+    · iexact HL
   · simp only [↓reduceIte]
     iintro ⟨H, HU, HLa⟩
     ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
@@ -409,9 +420,9 @@ theorem srvRestRpB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   iframe H1 H2 H3 H4 HU HLa
   ipureintro; exact Hf
 
-/-- In a cluster that grants none, the image's `E.RO`. -/
+/-- In a cluster that grants none, the image's `E.RO`, with the anchors (ledger Session 28). -/
 theorem srvRestRpB_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM)
-    (h : E.lg = false) : srvRestRpB E γr A r = E.RO r := by
+    (h : E.lg = false) : srvRestRpB E γr A r = iprop(E.RO r ∗ srvLtOff E γr A) := by
   unfold srvRestRpB; rw [h]; rfl
 
 /-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
@@ -441,10 +452,18 @@ theorem srvRestRpMB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryM
   · have hat : srvRestAt (GF := GF) E (appliedTableM γr A) r = E.RO r := by
       unfold srvRestAt; rw [h]; rfl
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [hat]
+    rw [hat, srvLtAt_false E γr A _ h]
     constructor
-    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
-    · iintro ⟨H, -⟩; iexact H
+    · iintro ⟨H, HL⟩
+      isplitl [H]
+      · iexact H
+      isplitr
+      · iapply srvEver_false E A h
+      · iexact HL
+    · iintro ⟨H, -, HL⟩
+      isplitl [H]
+      · iexact H
+      · iexact HL
   · simp only [↓reduceIte]
     exact .rfl
 
@@ -457,12 +476,15 @@ theorem srvRestRpMB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
   unfold srvRestRpMB
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    iintro H
+    iintro ⟨H, HL⟩
     iexists r
     iframe H
     isplitr
     · ipureintro; rfl
-    iintro H; iexact H
+    iintro H
+    isplitl [H]
+    · iexact H
+    · iexact HL
   · simp only [↓reduceIte]
     iintro ⟨H, HU, HLa⟩
     ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
