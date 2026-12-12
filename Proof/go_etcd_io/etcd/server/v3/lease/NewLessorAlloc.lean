@@ -95,7 +95,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending ∗
       epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg ∗ lessorTtlPin γl Wt ∗ lessorStartPin γl Ws ∗
-      ltOwn γl [(0, a0, recs.map (·.1))] := by
+      ltOwn γl [(0, a0, recs.map (·.1))] ∗ ltPsiPin γl Ψ := by
   iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
     #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA, #Hsn, #Hmt, #HWt, #HΨ⟩
   -- the recovered leases, as `xs`
@@ -141,7 +141,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod (saved_pred_alloc (GF := GF) (fun a : GName × Nat => Ws a.1 a.2) DFrac.discard trivial)
     with ⟨%γws, #HwsP⟩
   -- (#90 keepAliveOnce LT) the lease-map tie: the certificate predicate `Ψ` saved, the anchors at the first
-  -- snapshot's `[(0, a0, D0)]`; the caller's half (`ltOwn`); the lock's half dropped until `lessorLtMu` enters `lessorMu`
+  -- snapshot's `[(0, a0, D0)]`; the caller's half (`ltOwn`) and `Ψ`'s handle (`ltPsiPin`); the lock's half dropped until `lessorLtMu` enters `lessorMu`
   imod (saved_pred_alloc (GF := GF) Ψ DFrac.discard trivial) with ⟨%γψ, #HψP⟩
   imod (mono_list_own_alloc (GF := GF) ([(0, a0, recs.map (·.1))] : List LtAnc)) with ⟨%γan, Han, -⟩
   icases ((monoListAuthOwn_fractional (GF := GF) γan ([(0, a0, recs.map (·.1))] : List LtAnc)).fractional
@@ -468,7 +468,9 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · iexact HtPin
   isplitr
   · iunfold lessorStartPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HwsP
-  iunfold ltOwn; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HltA
+  isplitl [HltA]
+  · iunfold ltOwn; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HltA
+  iunfold ltPsiPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HψP
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
 fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
@@ -508,7 +510,7 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
       lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending ∗
       epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg ∗ lessorTtlPin γl Wt ∗ lessorStartPin γl Ws ∗
-      ltOwn γl [(0, a0, recs.map (·.1))] := by
+      ltOwn γl [(0, a0, recs.map (·.1))] ∗ ltPsiPin γl Ψ := by
   iintro H
   imod (lessorSlot_alloc (GF := GF) ⊤ []) with ⟨%γl, -, Ha1, #Hslot⟩
   imod (newLessor_alloc_at γl lp lm im np h hx b mt ec sc dc γec γsc γdc GA mono recs ls reqOf Lr

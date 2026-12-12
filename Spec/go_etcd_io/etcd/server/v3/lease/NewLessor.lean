@@ -276,7 +276,8 @@ Why it is true of the Go code (`newLessor`, `initAndRecover`, `runLoop`, at the 
   lease-map tie's first anchor**: the caller's certificate predicate `Ψ` (over `(a, D)`, a raft index and a lease
   domain) and its index `a0`, with `□ Ψ (a0, D0)` at the first snapshot's domain `D0 = recs.map (·.1)` (the records'
   ids, those of `recMap (recs.zip ls)`). Ghost state only: the anchors' mono-list is allocated at `[(0, a0, D0)]` and
-  `Ψ` saved (pinned beside the time names); the caller gets the anchors' half (`ltOwn`). The server fixes `Ψ` to its
+  `Ψ` saved (pinned beside the time names); the caller gets the anchors' half (`ltOwn`) and `Ψ`'s handle
+  (`ltPsiPin`, to make certificates). The server fixes `Ψ` to its
   `ltPsi` (`dom = (kvLeases P).ids` at the committed prefix through `a`): `D0 = []` at a first start, the image's
   leases at a restart. -/
 abbrev lease.NewLessor.spec : Prop :=
@@ -324,7 +325,7 @@ abbrev lease.NewLessor.spec : Prop :=
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
       lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws ∗
-      lease.ltOwn γl [(0, a0, recs.map (·.1))] }}
+      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ }}
 
 /-- **`NewLessor(lg, b, cl, cfg)` at the caller's lessor name `γl`** (F2's P-L1, 2026-11-26): `NewLessor.spec`
 with the lessor's ghost name chosen by the caller, from half of `γl`'s ghost map's authority at `∅` and the
@@ -377,7 +378,7 @@ abbrev lease.NewLessor.specAt : Prop :=
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
       lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws ∗
-      lease.ltOwn γl [(0, a0, recs.map (·.1))] }}
+      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ }}
 
 end spec
 

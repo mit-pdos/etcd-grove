@@ -39980,3 +39980,35 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `ltCert` or `ltOk`. Steps 3–5 sized (handoff "Session 13"): `Recover` appends ONE snapshot (`recover_hist`, once),
   so its anchor is as `Grant`'s; the certificates go through the apply env's lent resource (`leLend`/`srvLessorEpoch`,
   lease stage B's route for `lessorWg`), not a new thread through the appliers.
+- **Session 14 (2026-12-12): LT A1's standalone parts; A5–A7's spec changes written here (no approved text
+  changed).** **Scope found:** the conjunct `lessorLtMu γl q hs` cannot enter `lessorMu` green before B8. Once it is
+  there, `Grant`/`Revoke`/`Recover` change the map's domain and must append an anchor, which needs the full authority
+  (`ltOwn`, the apply thread's half) and a certificate from the caller. Their callers outside the lease package (the
+  appliers through `apply/LessorDerive`/`Contracts`, `applySnapshot` and its crash variant, `NewServer*`, mvccfull's
+  `Writer`/`runner.apply`/`runner.restore`, the leasegrant example) have no `ltOwn` to pass: `NewServer*` and mvccfull's
+  `runner.open` drop it. Threading it through is B8 itself (`srvLessorEpoch`/`leLend`), and making the lessor keep the
+  whole authority until then would change the approved split. A1–A7 and B8 therefore land as ONE branch step (red in
+  between, as the Session 13 plan said). This session lands what is green alone:
+  - `ltCert` split: `ltCertAt γl (a, D) := ∃ γt Ψ, lessorPinT γl γt ∗ savedPredOwn γt.ψ □ Ψ ∗ □ Ψ (a, D)`,
+    `ltCert γl x := ltCertAt γl x.2` (the same proposition as before). There is also the persistent handle
+    `ltPsiPin γl Ψ := ∃ γt, lessorPinT γl γt ∗ savedPredOwn γt.ψ □ Ψ`, with `ltPsiPin_cert : ltPsiPin γl Ψ ∗ □ Ψ (a, D)
+    ⊢ ltCertAt γl (a, D)`.
+  - `NewLessor.spec`/`specAt` and `newLessor.spec`/`specAt`: the post gains `ltPsiPin γl Ψ`, beside `ltOwn` (the
+    caller's handle for making certificates; B8 uses it). The callers ignore it for now.
+  - The pure lemmas `ltOk_init` (`ltOk [σ0] [(0, a0, D0)]` when `σ0`'s domain is `D0`) and `ltOk_snoc_new` (a new
+    snapshot `σ` with domain `D` and a new anchor `(|hs|, a, D)`, where `a` is above the last anchor's index, keep
+    the tie).
+
+  **A5–A7's spec changes** (to apply with the conjunct, unchanged from the Session 13 plan; proved specs, so recorded
+  here first):
+  - `lessor.Grant.spec` (and `specAt`): binders `(a : Nat) (ans : List LtAnc)`. Pre `+ ltOwn γl ans ∗ □ (∀ x D,
+    ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗ ltCertAt γl (a, id :: D)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝`.
+    Post, success arm: `ltOwn γl (ans ++ [(|hs|, a, id :: D)])`, as `∃ ans', ⌜ans <+: ans'⌝ ∗ ltOwn γl ans'`, since
+    `hs` is the lock's. Refused arm: `ltOwn γl ans`.
+  - `lessor.Revoke.spec`: the same binders, pre with `D.erase id` in place of `id :: D`; found arm `ltOwn γl (ans ++
+    [(|hs|, a, D.erase id)])` (as `∃ ans'`); not-found arm `ltOwn γl ans`.
+  - `lessor.Recover.spec`: binders `(a : Nat) (ans : List LtAnc)`; pre `+ ltOwn γl ans ∗ ltCertAt γl (a, recs.map
+    (·.1)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝`; post `ltOwn γl (ans ++ [(|hs|, a, recs.map (·.1))])` (as
+    `∃ ans'`). This is the domain of `recMap (recs.zip ls)`, by `recMap_isSome`.
+  - `lessorMu`'s last conjunct: `∃ γr hs, lessorPinR γl γr ∗ monoListAuthOwn γr.1 q/4 hs ∗ ⌜last⌝ ∗ lessorLtMu γl q hs`
+    (pre side only: the lock predicate, beside `lessorExtra`'s `ttlInv`). `NewLessor`'s alloc then keeps the lock's half.

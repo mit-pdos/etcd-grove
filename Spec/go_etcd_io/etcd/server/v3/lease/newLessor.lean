@@ -75,7 +75,7 @@ abbrev lease.newLessor.spec : Prop :=
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
       lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws ∗
-      lease.ltOwn γl [(0, a0, recs.map (·.1))] }}
+      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ }}
 
 /-- **`newLessor(lg, b, cl, cfg)` at the caller's lessor name `γl`** (F2's P-L1, 2026-11-26): `newLessor.spec`
 with the lessor's ghost name chosen by the caller (a distributed start, one per member), from half of `γl`'s
@@ -126,7 +126,7 @@ abbrev lease.newLessor.specAt : Prop :=
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
       lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws ∗
-      lease.ltOwn γl [(0, a0, recs.map (·.1))] }}
+      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ }}
 
 end spec
 

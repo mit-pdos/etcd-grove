@@ -1098,7 +1098,8 @@ instance lessorStartPin_persistent (γl : GName) (Ws : GName → Nat → IProp G
 /-! ### LT, the lease-map tie (#90 keepAliveOnce chain; coordinator-E #84 7644658959; `/shared/tmp/lease-lt-design.md`)
 
 Its names are the time names' `an`/`ψ` (pinned by `lessorPinT`). Not yet in `lessorMu`: the conjunct lands with the
-domain-changing appenders' anchors (`Grant`, `Revoke`, `Recover`; ledger "2026-12-12 keepAliveOnce chain", Session 12). -/
+domain-changing appenders' anchors (`Grant`, `Revoke`, `Recover`) and their callers' `ltOwn` (B8), as one branch step
+(ledger "2026-12-12 keepAliveOnce chain", Sessions 12 and 14). -/
 
 /-- An anchor `(j, a, D)`: the lessor's snapshot `j`, the raft index `a`, the lease domain `D`. -/
 abbrev LtAnc := Nat × Nat × List w64
@@ -1112,13 +1113,36 @@ def ltOk (hs : List LSnap) (ans : List LtAnc) : Prop :=
   ans ≠ [] ∧ ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1) ∧ (∀ x ∈ ans, x.1 < hs.length) ∧
   ∀ j σ, hs[j]? = some σ → ∀ x, ltLastAt ans j = some x → ∀ id, (σ.1.lookup id).isSome ↔ id ∈ x.2.2
 
-/-- **An anchor's certificate** (persistent): the creator's saved predicate (`NewLessor`'s `Ψ`) holds of `(a, D)`. -/
-def ltCert (γl : GName) (x : LtAnc) : IProp GF :=
+/-- **A certificate at `(a, D)`** (persistent; LT A1, ledger Session 14): the creator's saved predicate (`NewLessor`'s
+`Ψ`) holds of `(a, D)`, a raft index and a lease domain. -/
+def ltCertAt (γl : GName) (aD : Nat × List w64) : IProp GF :=
   iprop(∃ (γt : LessorTimeNames) (Ψ : Nat × List w64 → IProp GF), lessorPinT γl γt ∗
-    savedPredOwn γt.ψ DFrac.discard Ψ ∗ □ Ψ (x.2.1, x.2.2))
+    savedPredOwn γt.ψ DFrac.discard Ψ ∗ □ Ψ aD)
+
+instance ltCertAt_persistent (γl : GName) (aD : Nat × List w64) : Persistent (ltCertAt (GF := GF) γl aD) := by
+  unfold ltCertAt; infer_instance
+
+/-- **An anchor's certificate** (persistent): `ltCertAt` at the anchor's `(a, D)`. -/
+def ltCert (γl : GName) (x : LtAnc) : IProp GF := ltCertAt γl x.2
 
 instance ltCert_persistent (γl : GName) (x : LtAnc) : Persistent (ltCert (GF := GF) γl x) := by
   unfold ltCert; infer_instance
+
+/-- **The certificate predicate's handle** (persistent; `NewLessor`'s post): the lessor `γl`'s saved `Ψ`, with which
+its holder makes certificates (`ltPsiPin_cert`). -/
+def ltPsiPin (γl : GName) (Ψ : Nat × List w64 → IProp GF) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ savedPredOwn γt.ψ DFrac.discard Ψ)
+
+instance ltPsiPin_persistent (γl : GName) (Ψ : Nat × List w64 → IProp GF) :
+    Persistent (ltPsiPin (GF := GF) γl Ψ) := by
+  unfold ltPsiPin; infer_instance
+
+/-- **A certificate from the handle**: `Ψ` at `(a, D)` certifies it. -/
+theorem ltPsiPin_cert (γl : GName) (Ψ : Nat × List w64 → IProp GF) (aD : Nat × List w64) :
+    ltPsiPin (GF := GF) γl Ψ ∗ □ Ψ aD ⊢ ltCertAt γl aD := by
+  unfold ltPsiPin ltCertAt
+  iintro ⟨⟨%γt, #Hp, #Hs⟩, #HΨ⟩
+  iexists γt, Ψ; iframe Hp Hs HΨ
 
 /-- **LT's lessor half** (in the lock predicate, over its history `hs`): the anchors `ans` at `q/2` (the apply thread
 holds the other half, `ltOwn`), the pure tie, and each anchor's certificate. -/
@@ -1163,6 +1187,68 @@ theorem ltOk_snoc_same {hs : List LSnap} {ans : List LtAnc} {τ σ : LSnap} (h :
       apply List.filter_congr
       intro y hy; have := hlt y hy; simp only [decide_eq_decide]; omega
     rw [hdom]; exact htie _ τ hτ x hx' id
+
+/-- (LT A1) **The first anchor's tie**: one snapshot `σ0` with domain `D0`, one anchor `(0, a0, D0)`. -/
+theorem ltOk_init {σ0 : LSnap} {a0 : Nat} {D0 : List w64}
+    (hdom : ∀ id : w64, (σ0.1.lookup id).isSome ↔ id ∈ D0) : ltOk [σ0] [(0, a0, D0)] := by
+  refine ⟨List.cons_ne_nil _ _, List.pairwise_singleton _ _, fun x hx => ?_, fun j σ hj x hx id => ?_⟩
+  · rw [List.mem_singleton] at hx; subst hx; exact Nat.zero_lt_one
+  · have hj0 : j = 0 := by
+      have := (List.getElem?_eq_some_iff.mp hj).1; simp only [List.length_singleton] at this; omega
+    subst hj0
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
+    subst hj
+    have hyes : decide (0 ≤ 0) = true := decide_eq_true (Nat.le_refl _)
+    unfold ltLastAt at hx
+    simp only [List.filter_cons, List.filter_nil, hyes, ↓reduceIte, List.getLast?_singleton,
+      Option.some.injEq] at hx
+    subst hx; exact hdom id
+
+/-- (LT A1, the domain-changing appenders `Grant`/`Revoke`/`Recover`) **A new snapshot with a new anchor keeps the
+tie**: the snapshot `σ` has domain `D`, the anchor `(|hs|, a, D)`, `a` above the last anchor's index. -/
+theorem ltOk_snoc_new {hs : List LSnap} {ans : List LtAnc} {σ : LSnap} {a : Nat} {D : List w64}
+    (h : ltOk hs ans) (ha : ∀ x, ans.getLast? = some x → x.2.1 < a)
+    (hdom : ∀ id : w64, (σ.1.lookup id).isSome ↔ id ∈ D) :
+    ltOk (hs ++ [σ]) (ans ++ [(hs.length, a, D)]) := by
+  obtain ⟨hne, hpw, hlt, htie⟩ := h
+  have hall : ∀ x ∈ ans, x.1 < hs.length ∧ x.2.1 < a := by
+    intro x hx
+    refine ⟨hlt x hx, ?_⟩
+    have hal := ha (ans.getLast hne) (List.getLast?_eq_some_getLast hne)
+    have heq : ans.dropLast ++ [ans.getLast hne] = ans := List.dropLast_concat_getLast hne
+    generalize ans.getLast hne = l at hal heq
+    rw [← heq] at hpw hx
+    rcases List.mem_append.mp hx with hx | hx
+    · have := (List.pairwise_append.mp hpw).2.2 x hx l (List.mem_singleton_self l)
+      omega
+    · rw [List.mem_singleton] at hx; subst hx; exact hal
+  refine ⟨by simp, List.pairwise_append.mpr ⟨hpw, List.pairwise_singleton _ _, fun x hx y hy => ?_⟩,
+    fun x hx => ?_, ?_⟩
+  · rw [List.mem_singleton] at hy; subst hy; exact hall x hx
+  · rcases List.mem_append.mp hx with hx | hx
+    · have := hlt x hx; simp only [List.length_append, List.length_singleton]; omega
+    · rw [List.mem_singleton] at hx; subst hx; dsimp only
+      simp only [List.length_append, List.length_singleton]; omega
+  intro j σ' hj x hx id
+  rcases Nat.lt_or_ge j hs.length with hjl | hjl
+  · rw [List.getElem?_append_left hjl] at hj
+    have hnot : decide (hs.length ≤ j) = false := decide_eq_false (by omega)
+    unfold ltLastAt at hx
+    simp only [List.filter_append, List.filter_cons, List.filter_nil, hnot, Bool.false_eq_true, ↓reduceIte,
+      List.append_nil] at hx
+    exact htie j σ' hj x hx id
+  · have hjeq : j = hs.length := by
+      have := (List.getElem?_eq_some_iff.mp hj).1
+      simp only [List.length_append, List.length_singleton] at this; omega
+    subst hjeq
+    rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self] at hj
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
+    subst hj
+    have hyes : decide (hs.length ≤ hs.length) = true := decide_eq_true (Nat.le_refl _)
+    unfold ltLastAt at hx
+    simp only [List.filter_append, List.filter_cons, List.filter_nil, hyes, ↓reduceIte, List.getLast?_concat,
+      Option.some.injEq] at hx
+    subst hx; exact hdom id
 
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
 (as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading

@@ -110,7 +110,7 @@ theorem lease.newLessor.wp_proofAt
     $$ [$Hhalf $Hslot $mu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
       $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0 $minLeaseTTL $HWt $HΨ]
     with ⟨#Hinv, #Hmode, #Hexp, #Hguard, Hrds, Hown, Hwt, Hever, Hrvk, Hrdo, Hbh, Hstop, #Hstr,
-      #Hreq, #Hat, Hntok, Hlpa, Hdone, Hep, #Hee0, #Hpins, #HtPin, #HsPin, HltO⟩
+      #Hreq, #Hat, Hntok, Hlpa, Hdone, Hep, #Hee0, #Hpins, #HtPin, #HsPin, HltO, #HψPin⟩
   ihave #Hcfg : lessorCfg (GF := GF) lp $$ [Hlg]
   · iunfold lessorCfg
     iexists cfg.MinLeaseTTL', cfg.CheckpointPersist', cl, ci, lg, rr
@@ -164,7 +164,7 @@ theorem lease.newLessor.wp_proofAt
   isplitl [Hrb]
   · rw [show (go!"lease" : GoString) = mvcc.leaseName from rfl]; iexact Hrb
   iframe Hinv Hmode Hcfg minLeaseTTL Hexp Hguard Hrds Hlpa Hown Hwt Hever Hrvk Hrdo Happly Hstop Hreq
-    Hep Hee0 Hpins HtPin HsPin HltO
+    Hep Hee0 Hpins HtPin HsPin HltO HψPin
   isplitl [Hbh]
   · iunfold lessorBeOn; iexact Hbh
   iexists ls
