@@ -113,20 +113,20 @@ theorem raft.becomeLeader.wp_proof
   -- alone.
   iNamed Hpr
   wp_auto
-  ihave Hpr : ownProgress pr (progressBecomeReplicate p0)
+  ihave Hpr : ownProgress pr { progressBecomeReplicate p0 with active := true }
       $$ [Hpv Hinfl]
   · iapply ownProgress_intro pr _ _ $$ Hpv [Hinfl]
     · iexact Hinfl
     ipureintro
-    obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9⟩ := (progressAbs_Some _ _ _).1 Habs
-    exact (progressAbs_Some _ _ _).2 ⟨h1, h2, h3, h4, h5, h6, h8, h9⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, -⟩ := (progressAbs_Some _ _ _).1 Habs
+    exact (progressAbs_Some _ _ _).2 ⟨h1, h2, h3, h4, h5, h6, h8, h9, rfl⟩
   ihave Htrk := Hprback $$ %_ Hpr %rfl
   -- (T2 stage 2: F2) the node's own `Progress` is exempt: `r.lead` is the node
   ihave #Hvac : □ (⌜s1.role = .leader ∧ s1.stepfn = stepFuncOf .leader ∧ id ≠ s1.lead⌝ -∗
-      prAkV (GF := GF) s1 id (progressBecomeReplicate p0)) $$ []
+      prAkV (GF := GF) s1 id { progressBecomeReplicate p0 with active := true }) $$ []
   · iintro !> %Hg
     exact absurd (by rw [← hs1]; first | rfl | simp [becomeLeaderPre, resetTo, resetTo0]) Hg.2.2
-  ihave #Hf2' := prAkW_insert s1 id (progressBecomeReplicate p0) $$ Hf2 Hvac
+  ihave #Hf2' := prAkW_insert s1 id { progressBecomeReplicate p0 with active := true } $$ Hf2 Hvac
   ihave Hphys := Hback $$ %_ %_ Htrkf Htrk
     %(PrvalsOk.insert (pvs := s1.prvals) Hok1 (fun Hl => (Hok1.lookup Hl Hpv0).becomeReplicate Hnw1
       (fun hns => by
@@ -150,7 +150,7 @@ theorem raft.becomeLeader.wp_proof
   -- (Q8 stage 1, slice 6) the `BecomeLeader` line, either mode: the caller's gate, raft's state under
   -- `trOwn`, at the state named
   let s2 : NState :=
-    { s1 with prvals := <[id := progressBecomeReplicate p0]> s1.prvals, pci := logLast s.logst }
+    { s1 with prvals := <[id := { progressBecomeReplicate p0 with active := true }]> s1.prvals, pci := logLast s.logst }
   ihave Hphys : ownRaftPhysCV c c.voters r id s2 $$ [Hphys]
   · iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys
     rfl
@@ -226,7 +226,7 @@ theorem raft.becomeLeader.wp_proof
   -- `appendEntry` appended the stamped empty entry: that is `becomeLeader` (`Defs.lean`)
   ihave Hphys : ownRaftPhysCV c c.voters r id
       { becomeLeader id s with
-        prvals := <[id := progressBecomeReplicate p0]> pvs }
+        prvals := <[id := { progressBecomeReplicate p0 with active := true }]> pvs }
       $$ [Hphys]
   · iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys
     subst hs1
@@ -239,7 +239,7 @@ theorem raft.becomeLeader.wp_proof
   ipureintro
   subst hs1
   dsimp only at Hpv0 ⊢
-  rw [prvalsMatch_insert_same _ _ p0 (progressBecomeReplicate p0)
+  rw [prvalsMatch_insert_same _ _ p0 { progressBecomeReplicate p0 with active := true }
     Hpv0 rfl]
   exact Hmr
 

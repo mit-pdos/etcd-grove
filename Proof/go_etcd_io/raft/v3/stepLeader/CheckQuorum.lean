@@ -14,10 +14,11 @@ counterpart):
       })
       return nil
 
-`QuorumActive`'s answer is not tied to the abstract state (`RecentActive` is in no `Progress`
-record), so both arms are covered: the leader stays, or steps down at its term (the model's
-`Step.stepDown`). The `Visit` closure writes `RecentActive` only, which leaves every record as
-it was: the closure's invariant is that the `Progress` values are the state's.
+`QuorumActive`'s answer is not tied to the abstract state, so both arms are covered: the leader
+stays, or steps down at its term (the model's `Step.stepDown`). The `Visit` closure writes
+`RecentActive` only (`Progress.active`, since 2026-12-12, snapk): the closure's invariant is that
+the `Progress` values are the state's but for `active` (`PrvalsEqA`), which neither `PrvalsOk` nor
+`prAkW` reads.
 -/
 module
 
@@ -45,6 +46,64 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 variable (c : CfgM)
 
+/-- (2026-12-12, snapk) A `Progress` with `RecentActive` cleared: what `MsgCheckQuorum`'s `Visit`
+keeps of every record. -/
+def Progress.clrA (p : Progress) : Progress := { p with active := false }
+
+/-- (2026-12-12, snapk) Two `Progress` maps agreeing but for `active`. -/
+def PrvalsEqA (a b : GMap w64 Progress) : Prop :=
+  ∀ k, Option.map Progress.clrA (a !! k) = Option.map Progress.clrA (b !! k)
+
+theorem PrvalsEqA.lookup {a b : GMap w64 Progress} (H : PrvalsEqA a b) {k : w64} {p' : Progress}
+    (Hk : a !! k = some p') : ∃ p, b !! k = some p ∧ p'.clrA = p.clrA := by
+  have h := H k
+  rw [Hk] at h
+  cases hb : b !! k with
+  | none => rw [hb] at h; cases h
+  | some p => rw [hb] at h; exact ⟨p, rfl, Option.some.inj h⟩
+
+theorem PrvalsEqA.insert_clr {a b : GMap w64 Progress} (H : PrvalsEqA a b) {i : w64} {p : Progress}
+    (Hi : a !! i = some p) : PrvalsEqA (<[i := { p with active := false }]> a) b := by
+  intro k
+  by_cases hk : i = k
+  · subst hk; rw [GMap.lookup_insert_eq, ← H i, Hi]; rfl
+  · rw [GMap.lookup_insert_ne _ _ hk]; exact H k
+
+theorem PrvalsEqA.match_eq {a b : GMap w64 Progress} (H : PrvalsEqA a b) :
+    prvalsMatch a = prvalsMatch b := by
+  apply GMap.map_eq; intro k
+  simp only [prvalsMatch, GMap.fmap_eq, GMap.lookup_fmap]
+  have h := H k
+  cases ha : a !! k <;> cases hb : b !! k <;> rw [ha, hb] at h <;>
+    try (first | rfl | (exfalso; cases h))
+  · rename_i p q
+    change some p.clrA = some q.clrA at h
+    have hh : p.clrA = q.clrA := Option.some.inj h
+    have h' := congrArg Progress.matched hh
+    simp only [Progress.clrA] at h'
+    show some p.matched = some q.matched
+    rw [h']
+
+/-- `PrvalsOk` reads no `active`. -/
+theorem PrvalsOk.eqA {s : NState} {pvs : GMap w64 Progress} (H : PrvalsOk s)
+    (He : PrvalsEqA pvs s.prvals) : PrvalsOk { s with prvals := pvs } := by
+  intro Hl v p' Hv
+  obtain ⟨p, Hp, Hc⟩ := He.lookup Hv
+  have h : PrOkN s.gh.ns s.logst p.clrA := H Hl v p Hp
+  rw [← Hc] at h
+  exact h
+
+/-- `prAkW` reads no `active`. -/
+theorem prAkW_eqA {s : NState} {pvs : GMap w64 Progress} (He : PrvalsEqA pvs s.prvals) :
+    prAkW (GF := GF) s ⊢ prAkW { s with prvals := pvs } := by
+  apply prAkW_transfer
+  intro v p' h1 h2 hv hl
+  obtain ⟨p, Hp, Hc⟩ := He.lookup hv
+  refine ⟨rfl, p, h1, h2, Hp, hl, fun c H => ?_⟩
+  have h : PrAk c s v p.clrA := H
+  rw [← Hc] at h
+  exact h
+
 set_option maxHeartbeats 1600000 in
 /-- **`MsgCheckQuorum`** -/
 theorem wp_stepLeader_checkQuorum
@@ -65,8 +124,10 @@ theorem wp_stepLeader_checkQuorum
     {{ (err : GoInterface) (s' : NState), RET #err;
         ownRaftPhysCV c c.voters r id s' ∗ ⌜err = interface.nil⌝ ∗
         ⌜LeaderNonpropResultC c id s m ents ctx s'⌝ ∗
-        -- `G` if the quorum is active (the state is `s`), `G'` after the step-down
-        ((⌜s' = s⌝ ∗ G) ∨ (⌜∃ pvs : GMap w64 Progress,
+        -- `G` if the quorum is active (the state is `s` but for the `Progress` values, of the same
+        -- `Match`: `RecentActive` cleared, 2026-12-12 snapk), `G'` after the step-down
+        ((⌜∃ pvs : GMap w64 Progress, prvalsMatch pvs = prvalsMatch s.prvals ∧
+            s' = { s with prvals := pvs }⌝ ∗ G) ∨ (⌜∃ pvs : GMap w64 Progress,
             s' = { becomeFollower s s.term (W64 0) with prvals := pvs }⌝ ∗ G')) }} := by
   wp_start as ⟨Hphys, Hm, HG, Hgate⟩
   wp_auto
@@ -109,15 +170,16 @@ theorem wp_stepLeader_checkQuorum
       rfl
   iNamed HR
   try wp_auto
-  -- `r.trk.Visit(...)`: the closure clears `RecentActive`, which no record holds
+  -- `r.trk.Visit(...)`: the closure clears every other peer's `RecentActive` (`active`)
   icases ownRaftPhysC_shared c r id s1 $$ Hphys with ⟨%lok, #Hfid, -, -, Hphys⟩
-  icases ownRaftPhysC_tracker_same c r id s1 $$ Hphys with ⟨%tv1, Htrkf, Htrk, Hback⟩
+  icases ownRaftPhysC_prvals_ok c r id s1 $$ Hphys with ⟨%Hok1, -, Hphys⟩
+  icases ownRaftPhysC_tracker_prvals c r id s1 $$ Hphys with ⟨%tv1, Htrkf, Htrk, #Hf2, Hback⟩
   wp_apply wp_Visit c _ tv1 ⟨s1.votes, s1.progress, s1.prvals⟩ _
-      (fun _ pvsx => iprop(r_ptr ↦ r ∗ ⌜pvsx = s1.prvals⌝))
+      (fun _ pvsx => iprop(r_ptr ↦ r ∗ ⌜PrvalsEqA pvsx s1.prvals⌝))
     $$ [$Htrkf $Htrk $r]
     as ⟨%tvfin, %pvsfin, Htrkf, Htrk, r, %Hpvs⟩
   · isplitr
-    · ipureintro; rfl
+    · ipureintro; intro k; rfl
     imodintro
     unfold visitClosureC
     iintro %i %pr %tv0 %pvs0 %p %D
@@ -136,44 +198,46 @@ theorem wp_stepLeader_checkQuorum
       icases Hpr with ⟨%pv, Hpr⟩
       iNamed Hpr
       wp_auto
-      ihave Htrk := Hprback $$ %p [Hpv Hinfl] %rfl
-      · iapply ownProgress_intro pr _ p $$ Hpv Hinfl
+      ihave Htrk := Hprback $$ %{ p with active := false } [Hpv Hinfl] %rfl
+      · iapply ownProgress_intro pr _ { p with active := false } $$ Hpv Hinfl
         ipureintro
-        exact Habs
-      rw [GMap.insert_id _ _ _ Hpvi]
+        obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, -⟩ := (progressAbs_Some _ _ _).1 Habs
+        exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, H7, H8, rfl⟩
       iapply HΦ
-      iexists tv0, pvs0
+      iexists tv0, _
       iframe Htrkf Htrk r
-      ipureintro; exact Hpvs0
-  subst Hpvs
-  ihave Hphys := Hback $$ Htrkf Htrk
+      ipureintro
+      exact Hpvs0.insert_clr Hpvi
+  ihave Hf2' := prAkW_eqA Hpvs $$ Hf2
+  ihave Hphys := Hback $$ Htrkf Htrk %(Hok1.eqA Hpvs) Hf2'
+  have Hpvm := Hpvs.match_eq
   icases HGs with (⟨%Hs1, HG⟩ | ⟨%Hs1, HG⟩)
-  · iapply HΦ
+  · subst Hs1
+    iapply HΦ
     iframe Hphys
     isplitr [HG]
     · ipureintro; rfl
     isplitr [HG]
     · ipureintro
       refine (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨Hty, ?_⟩))))))
-      subst Hs1
-      exact ⟨_, .inl ⟨rfl, rfl⟩⟩
+      exact ⟨pvsfin, .inl ⟨Hpvm, rfl⟩⟩
     ileft
     iframe HG
     ipureintro
-    exact Hs1
-  · iapply HΦ
+    exact ⟨pvsfin, Hpvm, rfl⟩
+  · obtain ⟨pvs, rfl⟩ := Hs1
+    iapply HΦ
     iframe Hphys
     isplitr [HG]
     · ipureintro; rfl
     isplitr [HG]
     · ipureintro
       refine (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨Hty, ?_⟩))))))
-      obtain ⟨pvs, rfl⟩ := Hs1
-      exact ⟨pvs, .inr rfl⟩
+      exact ⟨pvsfin, .inr rfl⟩
     iright
     iframe HG
     ipureintro
-    exact Hs1
+    exact ⟨pvsfin, rfl⟩
 
 end proof
 

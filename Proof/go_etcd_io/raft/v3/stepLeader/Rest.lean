@@ -519,8 +519,8 @@ theorem wp_stepLeader_report
       · wp_auto
         ihave Hpa := ownProgress_intro pr _ { p with pendingSnapshot := W64 0 } $$ Hpv Hinfl
           %(by
-            obtain ⟨H1, H2, H3, H4, H5, -, H7, H8⟩ := Habs'
-            exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, rfl, H7, H8⟩)
+            obtain ⟨H1, H2, H3, H4, H5, -, H7, H8, H9⟩ := Habs'
+            exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, rfl, H7, H8, H9⟩)
         wp_apply wp_Progress_BecomeProbe $$ [$Hpa] as Hpa
         ihave Hphys := Hpback $$ %(progressBecomeProbe { p with pendingSnapshot := W64 0 }) Hpa %(by first | rfl | simp)
           %(fun Hl => (Hok Hl).clearSnap.becomeProbe Hnw (fun hns => absurd Hsn ((Hok Hl).2 hns).2.2))
@@ -543,8 +543,8 @@ theorem wp_stepLeader_report
     ihave Hphys := Hpback $$ %{ p' with paused := true } [Hpv Hinfl] %(by first | rfl | simp) %(by prok) %(by prak)
     · iapply ownProgress_intro pr _ { p' with paused := true } $$ Hpv Hinfl
       ipureintro
-      obtain ⟨H1, H2, H3, H4, H5, H6, -, H8⟩ := Habs2
-      exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, rfl, H8⟩
+      obtain ⟨H1, H2, H3, H4, H5, H6, -, H8, H9⟩ := Habs2
+      exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, rfl, H8, H9⟩
     iapply HΦ $$ %interface.nil %_
     rw [rest_prvals s]
     iframe Hphys
@@ -954,16 +954,16 @@ theorem wp_stepLeader_hbresp
   wp_apply wp_GetType.1 ml _ _ _ _ $$ [$Hm] as Hm
   simp only [Hty, MsgHeartbeatResp]
   wp_auto
-  -- `pr.RecentActive = true; pr.MsgAppFlowPaused = false` (`RecentActive` is in no record)
+  -- `pr.RecentActive = true; pr.MsgAppFlowPaused = false` (2026-12-12, snapk: `active`)
   have Habs' := (progressAbs_Some _ _ _).1 Habs
-  ihave Hphys := Hpback $$ %{ p with paused := false } [Hpv Hinfl] %(by first | rfl | simp) %(by prok) %(by prak)
-  · iapply ownProgress_intro pr _ { p with paused := false } $$ Hpv Hinfl
+  ihave Hphys := Hpback $$ %{ p with paused := false, active := true } [Hpv Hinfl] %(by first | rfl | simp) %(by prok) %(by prak)
+  · iapply ownProgress_intro pr _ { p with paused := false, active := true } $$ Hpv Hinfl
     ipureintro
-    obtain ⟨H1, H2, H3, H4, H5, H6, -, -⟩ := Habs'
-    exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, rfl, rfl⟩
-  have Hmm1 : prvalsMatch (<[m.From' := { p with paused := false }]> s.prvals)
+    obtain ⟨H1, H2, H3, H4, H5, H6, -, -, -⟩ := Habs'
+    exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, rfl, rfl, rfl⟩
+  have Hmm1 : prvalsMatch (<[m.From' := { p with paused := false, active := true }]> s.prvals)
       = prvalsMatch s.prvals := prvalsMatch_insert_same _ _ p _ Hpvs rfl
-  generalize Hp1 : ({ p with paused := false } : Progress) = p1 at *
+  generalize Hp1 : ({ p with paused := false, active := true } : Progress) = p1 at *
   generalize Hpvs1 : (<[m.From' := p1]> s.prvals : GMap w64 Progress) = pvs1 at *
   have Hpvs1' : pvs1 !! m.From' = some p1 := by rw [← Hpvs1]; exact GMap.lookup_insert_eq _ _ _
   -- `if pr.Match < r.raftLog.lastIndex() || pr.State == StateProbe { r.sendAppend(m.From) }`,
@@ -1527,17 +1527,25 @@ theorem wp_stepLeader_appresp
   wp_apply wp_GetType.1 ml _ _ _ _ $$ [$Hm] as Hm
   simp only [Hty, MsgAppResp]
   wp_auto
-  -- `pr.RecentActive = true`: the record is unchanged (`RecentActive` is in none)
+  -- `pr.RecentActive = true` (2026-12-12, snapk: `active`)
   have Habs' := (progressAbs_Some _ _ _).1 Habs
-  ihave Hphys := Hpback $$ %p [Hpv Hinfl] %(by first | rfl | simp) %(by prok) %(by prak)
-  · iapply ownProgress_intro pr _ p $$ Hpv Hinfl
+  ihave Hphys := Hpback $$ %{ p with active := true } [Hpv Hinfl] %(by first | rfl | simp) %(by prok) %(by prak)
+  · iapply ownProgress_intro pr _ { p with active := true } $$ Hpv Hinfl
     ipureintro
-    obtain ⟨H1, H2, H3, H4, H5, H6, H8, -⟩ := Habs'
-    exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, H8, rfl⟩
-  have Hmm1 : prvalsMatch (<[m.From' := p]> s.prvals)
+    obtain ⟨H1, H2, H3, H4, H5, H6, H8, -, -⟩ := Habs'
+    exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, H8, rfl, rfl⟩
+  have Hmm1 : prvalsMatch (<[m.From' := { p with active := true }]> s.prvals)
       = prvalsMatch s.prvals := prvalsMatch_insert_same _ _ p _ Hpvs rfl
-  generalize Hpvs1 : (<[m.From' := p]> s.prvals : GMap w64 Progress) = pvs1 at *
-  have Hpvs1' : pvs1 !! m.From' = some p := by rw [← Hpvs1]; exact GMap.lookup_insert_eq _ _ _
+  generalize Hpvs1 : (<[m.From' := { p with active := true }]> s.prvals : GMap w64 Progress) = pvs1 at *
+  have Hpvs1' : pvs1 !! m.From' = some { p with active := true } := by
+    rw [← Hpvs1]; exact GMap.lookup_insert_eq _ _ _
+  -- from here on `p` is the record with `active` set (what `pvs1` holds); it has the old one's
+  -- other fields
+  generalize Hp0 : p = p0 at *
+  obtain ⟨p, Hpa1⟩ : ∃ p' : Progress, p' = { p0 with active := true } := ⟨_, rfl⟩
+  rw [← Hpa1] at Hpvs1'
+  have Hpm : p.matched = p0.matched := by subst Hpa1; rfl
+  have Hrc : ∀ idx, RanCond p idx ↔ RanCond p0 idx := by subst Hpa1; intro _; exact Iff.rfl
   wp_apply wp_GetReject.1 ml _ _ _ _ $$ [$Hm] as Hm
   cases Hrej : m.Reject'
   · -- accepted
@@ -1625,7 +1633,7 @@ theorem wp_stepLeader_appresp
       %(by intro Hl; exact (Hok Hl).maybeUpdate Hnw (Hidx Hrej))
       %(fun Hl Hf Hne => prAk_maybeUpdate (Hak Hl Hf Hne) (fun h => HrecA Hne (.inr h)))
     have Hx : prvalsMatch s.prvals !! m.From' = some p.matched := by
-      simp only [prvalsMatch, GMap.fmap_eq, GMap.lookup_fmap, Hpvs]; rfl
+      simp only [prvalsMatch, GMap.fmap_eq, GMap.lookup_fmap, Hpvs]; rw [Hpm]; rfl
     have Hmm2 : prvalsMatch (<[m.From' := progressMaybeUpdate p m.Index']> pvs1) =
         <[m.From' := if uint.Z p.matched < uint.Z m.Index' then m.Index' else p.matched]>
           (prvalsMatch s.prvals) := by
@@ -1647,17 +1655,17 @@ theorem wp_stepLeader_appresp
       isplitl [HG]
       · iright; isplitr
         · ipureintro
-          exact fun hr => absurd (Hcb2.2 ((appRespRan_of_ranCond s _ _ p Hpvs).1 hr.2)) (by decide)
+          exact fun hr => absurd (Hcb2.2 (((appRespRan_of_ranCond s _ _ p0 Hpvs).trans (Hrc _).symm).1 hr.2)) (by decide)
         iidx HG
       ipureintro
       refine ⟨rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨Hty, Or.inr (Or.inr ⟨Hfdom, Hrej,
         p.matched, pvs2, s.logst.committed, [], [], Hx, Hmm2, Or.inl rfl,
-        fun hr => absurd (Hcb2.2 ((appRespRan_of_ranCond s _ _ p Hpvs).1 hr)) (by decide), fun _ => rfl,
+        fun hr => absurd (Hcb2.2 (((appRespRan_of_ranCond s _ _ p0 Hpvs).trans (Hrc _).symm).1 hr)) (by decide), fun _ => rfl,
         fun _ h => absurd h List.not_mem_nil, ?_⟩)⟩))))⟩
       simp only [↓reduceIte, _root_.true_and]
       cases s; simp [sendMsgs]
     -- (slice 28c) `maybeCommit` runs: the run condition, and a later credit for `"Hgcommit"`
-    have Hran : AppRespRan s m.From' m.Index' := (appRespRan_of_ranCond s _ _ p Hpvs).2 (Hcb2.1 rfl)
+    have Hran : AppRespRan s m.From' m.Index' := ((appRespRan_of_ranCond s _ _ p0 Hpvs).trans (Hrc _).symm).2 (Hcb2.1 rfl)
     wp_pure_lc Hlc
     wp_auto
     -- the `switch` on `pr.State`, joined: `Match` does not move
@@ -1707,8 +1715,8 @@ theorem wp_stepLeader_appresp
         wp_apply wp_GetIndex.1 ml _ _ _ _ $$ [$Hm] as Hm
         wp_apply wp_Inflights_FreeLE $$ [$Hinfl] as %i' ⟨Hinfl, -⟩
         have Habs3 : progressAbs pv i' = some { p2 with infl := i' } := by
-          obtain ⟨A1, A2, A3, A4, A5, A6, A8, -⟩ := Habs2
-          exact (progressAbs_Some _ _ _).2 ⟨A1, A2, A3, A4, A5, A6, A8, rfl⟩
+          obtain ⟨A1, A2, A3, A4, A5, A6, A8, -, A9⟩ := Habs2
+          exact (progressAbs_Some _ _ _).2 ⟨A1, A2, A3, A4, A5, A6, A8, rfl, A9⟩
         ihave Hpa := ownProgress_intro pr pv { p2 with infl := i' } $$ Hpv Hinfl %Habs3
         ihave Hphys := Hpback $$ %{ p2 with infl := i' } Hpa %(by first | rfl | simp) %(by prok) %(by prak)
         wp_join_done

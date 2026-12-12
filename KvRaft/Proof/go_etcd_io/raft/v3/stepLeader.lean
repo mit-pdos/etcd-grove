@@ -182,7 +182,7 @@ theorem stepLeader.wp_proof
     isplitr [HR]
     · ipureintro; exact Hres
     icases HR with (⟨%Hs, HG⟩ | ⟨%Hs, HG⟩)
-    · subst Hs
+    · obtain ⟨pvs, -, rfl⟩ := Hs
       iright; iright
       iframe HG
       ipureintro

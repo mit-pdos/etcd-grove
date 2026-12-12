@@ -463,9 +463,10 @@ inductive PRState where
 /-- A `Progress`, with the state an inductive. `learner` is `IsLearner` (since 2026-10-13,
 reconfiguration stage L; until then the abstraction function below was undefined on a
 learner). `paused` is
-`MsgAppFlowPaused`; `infl` is the window `Inflights` points at. `RecentActive` is not in
-it: no spec states it (checkQuorum, which reads it, is out of scope; `maybeSendSnapshot`
-reads the Go field and case-splits on it). Until 2026-10-08 it was a field. -/
+`MsgAppFlowPaused`; `infl` is the window `Inflights` points at. `active` is `RecentActive`
+(out of it from 2026-10-08 to 2026-12-12, when no spec stated it; back for snapk: what
+`maybeSendSnapshot`'s gate reads, raft.go:686, and `PrActOk` ties to the "heard from" and fresh
+records `NGhost.hd`/`fr`). -/
 structure Progress where
   matched : w64
   next : w64
@@ -475,6 +476,11 @@ structure Progress where
   paused : Bool
   infl : Inflights
   learner : Bool
+  /-- (2026-12-12, snapk) `RecentActive`: `false` by `reset` (raft.go:828-837) and by
+  `MsgCheckQuorum` but for the leader itself (:1337-1341); `true` for the leader itself by
+  `becomeLeader` (:988), by a `MsgAppResp` (:1429) or `MsgHeartbeatResp` (:1626), and by
+  `initProgress` (confchange.go:269). -/
+  active : Bool := false
 
 /-- The tracker, as `ownTracker` is indexed by it: the vote tally, the progress map (id
 to `*Progress` -- physical state, like `NState.log`, because callers hold a raw
@@ -531,7 +537,7 @@ out. (Until 2026-10-13 also `none` on a learner.) -/
 def progressAbs (pv : tracker.Progress) (i : Inflights) : Option Progress :=
   (prstateOfW64 pv.State').map fun st =>
     ⟨pv.Match', pv.Next', pv.sentCommit', st, pv.PendingSnapshot', pv.MsgAppFlowPaused', i,
-      pv.IsLearner'⟩
+      pv.IsLearner', pv.RecentActive'⟩
 
 /-- What `progressAbs pv i = some p` says, field by field. -/
 theorem progressAbs_Some (pv : tracker.Progress) (i : Inflights) (p : Progress) :
@@ -543,19 +549,20 @@ theorem progressAbs_Some (pv : tracker.Progress) (i : Inflights) (p : Progress) 
     pv.sentCommit' = p.sentCommit ∧
     pv.PendingSnapshot' = p.pendingSnapshot ∧
     pv.MsgAppFlowPaused' = p.paused ∧
-    i = p.infl := by
+    i = p.infl ∧
+    pv.RecentActive' = p.active := by
   unfold progressAbs
-  obtain ⟨m, n, sc, st, ps, pa, inf, l⟩ := p
+  obtain ⟨m, n, sc, st, ps, pa, inf, l, a⟩ := p
   rw [← prstateOfW64_Some]
   cases hs : prstateOfW64 pv.State' with
   | none => simp
   | some st' =>
     simp only [Option.map_some, Option.some.injEq, Progress.mk.injEq]
     constructor
-    · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
-      exact ⟨h8, h4 ▸ rfl, h1, h2, h3, h5, h6, h7⟩
-    · rintro ⟨h8, h4, h1, h2, h3, h5, h6, h7⟩
-      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+    · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+      exact ⟨h8, h4 ▸ rfl, h1, h2, h3, h5, h6, h7, h9⟩
+    · rintro ⟨h8, h4, h1, h2, h3, h5, h6, h7, h9⟩
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
 end abs
 
