@@ -25,6 +25,40 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: the backend's batch lock (`InvBackend.lean`: `isBackend`, `batchFree`, `obsInX`; the `Lock*`/`Unlock` specs of `Spec/go_etcd_io/etcd/server/v3/storage/backend/`) and the rest-bucket writers' `Unlock` contracts -- a foreign committer cannot tie the rest buckets to the log (D11 (b), R-bk)
+
+- **Spec.** `backend.isBackend γ P W Pk b` (InvBackend.lean). `batchFree γ P W Pk b t` (:1550). `obsInX γ P W Pk S X` (:2338), read by `kbIcLaw`.
+  - The specs that take the lock or give it back: `batchTxBuffered.{Lock,LockInsideApply,LockOutsideApply,Unlock}`, `batchTx.{Lock,LockInsideApply,LockOutsideApply,Unlock}`, `backend.{LockForSafeRangeDelete,UnlockForSafeRangeDelete}`.
+  - The rest-bucket writers' contracts that re-establish the lock's client invariant at `Unlock`: mvcc's `csContractA`/`hookRun`, used by `membershipBackend.{MustSaveMemberToBackend,MustDeleteMemberFromBackend,MustSaveClusterVersionToBackend,MustSaveDowngradeToBackend}`, `alarmBackend.{MustPutAlarm,MustDeleteAlarm}`, the lessor's `Revoke`/`Grant`, the auth realization's writers, and their callers.
+  - No `SpecPlan/` counterpart.
+- **Defect.** The commit certificate's law `kbIcLaw` must give, at every commit (D10's `dsIC`: `Img C (dataOfR confOf S)`, through `kvImgIn`), that the committed rest buckets (auth, `lease`, the claim, `members`) are the log's at the stored index.
+  - At a commit made by a thread other than the apply thread, the law has only `obsInX`. That is the lock side's quarter of the rest buckets at `rbData P S` and the client's `Pk`, which does not depend on the view.
+  - The other piece, the client's quarter (`rbPart`), is with the apply thread (`E.RO`, `srvRestOwn`, InvRest.lean:681) or with the auth store's realization. Its tie to the log (`srvRestMB`: `E.RO (restModel (pre ++ A))`) is thread-local knowledge.
+  - Foreign commits are real: the backend's timer, the storage-version monitor's `Unlock` (batch_tx.go:355-357), `Snapshot`. So no text of today's `Pk` can carry the tie.
+  - **Why R-share (a share invariant for the client quarter, lent to writers) failed.** The writers take the quarter in their precondition, before their own `LockInsideApply`, and give it back after their `Unlock`. For example `MustSaveMemberToBackend.spec` takes `rbPart d.γB S bk` and returns `rbOwnIn d.γB S …`. So in both windows a foreign committer would find the share lent, and a lent arm cannot give agreement.
+  - A writer's own `Unlock` may commit, and its pre-commit hook runs inside `Unlock`. The part is then in `Unlock`'s frame, which is what makes it idle, not in the share.
+  - **Why a physical mirror alone cannot carry the link.** The lock side's buffered view of the rest buckets is the commit's `S`, which `obsInX` already has. What is missing is a client invariant that depends on the view, so that the client can state the view's relation to the log where a foreign committer reads it.
+- **Evidence.** Go at the fork pin ffcd2bf6 (D11 packet section 8). With the `LeaseCheckpoint` gate off (etcd_features.go:104; dist `serverConfig` and etcdstart leave it unset) and no downgrade (`rqOk`), every entry writes its non-`Key` buckets in at most one `LockInsideApply` session:
+  - kvstore_txn.go:177 (txns; `lessor.Revoke` deletes the lease record in the same txn);
+  - lease.go:58 (`persistTo`, from `Grant` only);
+  - schema/auth.go:109;
+  - schema/membership.go:59/78/149/163;
+  - schema/alarm.go:54/70;
+  - mvcc/store.go:39/51.
+  - Each writer's session runs between its own `LockInsideApply` and `Unlock` (the membership backend: membership.go:59-60).
+- **Proposed change (R-bk, the `Pr`-parameter form).** `RestView := GMap GoString BktData` (the lock side's `rbData P st.S`).
+  - `isBackend γ P W Pk b (Pr : RestView → IProp GF := fun _ => iprop(True))`. Every non-server client keeps the default.
+  - `batchFree … := (∃ st db, … ∗ W ∗ Pk ∗ Pr (rbData P st.S)) ∨ bStopped γ`. Old: `… ∗ W ∗ Pk) ∨ bStopped γ`.
+  - `obsInX … S X := … ∗ Pr (rbData P S)`. Old: no `Pr`.
+  - The `Lock*` posts also give `Pr (rbData P st.S)` at the session's start.
+  - The `Unlock` pre's `W ∗ Pk` disjuncts take `Pr (rbData P st.S)` at the session's end. A new backend law gives the caller agreement between the parts it holds and `rbData P st.S` on their buckets: the view outside them is the one at `Lock`.
+  - The rest writers' contracts carry it: `csContractA P f Pre Q Post`'s `Q ={⊤}=∗ P ∗ Post` becomes indexed by the view written.
+  - The server's `Pr v := ∃ A, srvRLogLb A ∗ ⌜rest v = restModel (pre ++ A)⌝`, with `|A|`, the apply thread's last session's entry, left a parameter. Link (a), relating `|A|` to the apply protocol's `eff`, is held for E (#92).
+  - Moves:
+    - the 16 trust-base rows already moving with F1 (`isBackend` in their text). A 17th row means stop and report.
+    - the backend's API (`etc/api/backend.txt`, `etc/api-check.py`; its interface regenerated if committed).
+- **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a) pending E (#92). R-share rejected, for the reasons above.
+
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
 
 - **Spec.** New trust-boundary axioms `mvcc.kvEncode_injective` (`storage/mvcc/Model.lean`), `auth.userEncode_inj`
