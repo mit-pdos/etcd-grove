@@ -42418,3 +42418,47 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
   move.
 - **Decision:** pending (asked the coordinator 2026-12-12).
+
+## 2026-12-12 — SnapPos carried at rest by `walFilesFactsC` (route (i); piece 4's Unsaved step; raftcrash lead 4; PENDING E: A's type reaches it)
+
+- **Spec:** `walFilesFactsC id cid σ Hs d` (`OpenWalDefs.lean:76`) gains a conjunct `SnapPos Hs`, where
+  `SnapPos Hs := ∀ m al, .snap m al ∈ Hs → 0 < uint.nat m.Index'`. It is the same predicate as the approved SnapPos
+  entry's (`HistOkK`'s new conjunct). `m1/WalU.lean` is untouched: its `walRestRep` reaches the at-rest files through
+  `walFilesK` → `walFilesFactsC`.
+- **Why (the coordinator's ruling (i) on piece 4's Unsaved):** the restart store's closed arm must refute `Unsaved`'s
+  `(true, nil)`. That needs `¬ walBlank (d.H.map toM)`, which follows from `walNzH d.H ≠ []` together with `SnapPos`.
+  The closed arm gets its history from `R.RestW = WalU.walRestW` (`walRestRep` → `walFilesK` → `walFilesFactsC`).
+- **Create's record is excluded:** `wal.Create`'s `walpb.Snapshot{}` at index 0 is a header record
+  (`hdrDs`, `WalEncRecs.lean:71`; records = `chainRecs (hdrDs M md ++ H.flatMap (opDs M))`, `:83`), not an
+  operation of `d.H`, so not of `Hs = walSrvHist d.H`.
+- **Establishment (every producer carries it from `HistOkK`; SnapPos holds of every prefix):**
+  - Every crash law that produces at-rest files (`walFilesK_crash`, `walHistH_crashK`'s users, `walRestRep_crash`,
+    `walKeep_crashK(_img/_born)`) keeps a prefix of `Hs`, and SnapPos holds of a prefix.
+  - Every write keeps it. A `Save` appends no snapshot record. The three `SaveSnapshot` appenders have a positive
+    index (the SnapPos entry's checks):
+    - the received snapshot, by raft's strict `readySnap_bootLen`;
+    - the server's own snapshot, by `Hai1` at `EtcdServer__snapshotIfNeededAndCompactRaftLog.lean:81`;
+    - the catch-up record, by walcu's `ci ≥ 1`.
+  - The clean stop's close (`walFilesRT` at `Close`) gives it from the open WAL's history row.
+  - `Create` gives `Hs = []`.
+- **Remaining raft obligation:** `rnDurK_saveSnap.law`'s new premise `0 < uint.nat m.Index'`, discharged in
+  `raftNode__start.lean:680` by raft's strict `readySnap_bootLen` (`raft/v3/InvNode.lean:1375`, `bootLen < Index`). The
+  server's `rnReadySnap_bootLen` (`InvRaftNode.lean:918`) gives only `≤`, so it needs a strict variant
+  (`rnReadySnap_pos`) or `0 < bootLen` from `srvClusterOk`.
+- **Theorem A (ClosureChk11/12, untracked):** `etcdBootCOff_img`'s type closure (65325) reaches `walFilesFactsC`.
+  Every `M1Left` field's closure reaches it too, and also `walFilesK`, `walRestRep` and `walRestW`.
+  - **A's path (the only user reached):** `Serve_dist.specCanonOffNone` (A's premise `hServe`, `EtcdBootCOff.lean:117`)
+    → `memberUpLK` → `srvStopRight` → the done channel's payload `srvDoneInv` → `srvDiskImage` → `srvDiskImageAt`
+    → `srvFilesRTA` → `walFilesRT` → `walFilesFactsC`.
+  - **Polarity table:**
+
+    | where | position | effect |
+    |---|---|---|
+    | `hServe : Serve_dist.specCanonOffNone` | A's premise | A assumes Serve's spec. Its discharge, `specCanonOffNone_of_kvNR` (`ServeDistOffLinked.lean:55`), is a proof: it re-proves with SnapPos carried from `HistOkK` at the stop's close. No axiom is expected to move. |
+    | `srvDoneInv`'s `srvDiskImage` (the clean-stop image the done broadcast hands out) | payload of a channel protocol inside `hServe`'s pre (mixed) | the producer (the stop path's close) owes more: a stronger obligation, discharged as above. The receiver (a restart after a clean stop) gets more. A claims no less except where it assumes a stopped image is well formed, which is now a stronger, still-proved premise. |
+    | `M1Left` fields (through `walRestW`) | the M1 realization's at-rest WAL | its producers (crash laws, `walU_alloc`'s rest) owe SnapPos. Its consumers (`walRestRep_crash`, the fresh path) get it unused. |
+  - Per field: `M1Left.adv`, `.metaSnap`, `.csStr` (and the others, same set) all reach `walFilesFactsC` through
+    `walRestW`.
+- **Size:** 31 files, 125 uses of `walFilesFactsC`. Most destructure it positionally (`hf.1`, `hf.2.1`, …), so the
+  conjunct goes **last**, to leave those projections unchanged.
+- **Decision:** the coordinator's route (i) (2026-12-12). PENDING E's OK on the polarity table before the edit.
