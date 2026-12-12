@@ -157,13 +157,26 @@ One entry per defect, newest first, in this format:
      (`newServer_law_image`) add `srvMonitorsOff srv`, derived there as `MainLogger.lean:400` and `RestartGlue.lean:345`
      do (the deployment's `cfg` fields by `rfl`, the feature gate's `featureIs … "CompactHashCheck" false` from
      the main's pre). `specRCore` does not change for G2.
+- **Amendment (2026-12-12, member-start lead 4; coordinator's ruling on lead 3's report).** The row needs two further
+  facts this entry did not name:
+  1. **`ρ.rd.kv.au = false`**, a premise of `specRCore` (its auth-off restart), which `memberBuiltLK` carries too. The
+     image arm's start law (`startB_builtRFc`, `StartImageRow.lean`) uses it; `builtRF` drops it, so the row
+     (`builtRFc`, same file) carries it as a pure conjunct beside G1, discharged by `newServer_law_image` from
+     `specRCore`'s premise.
+  2. **G1's discharge also owes `srvLentIC.law`** (`ApplyAllSnapCrashDefs.lean`: `kbIcLaw` of the store's client at
+     the apply lock, at every `γ π γB gx P`) from the data owner. The crash-mode `applyAll` proof
+     (`EtcdServer.applyAll.wp_proofSnapCrash`) takes `hLA : ∀ s γr nid c0, L.Mem s γr nid c0 → ∃ S, SrvLentAt L.Tk
+     L.Rm s γr nid c0 S ∧ srvLentIC.law S γr.raft.raft.cl`, and `applySnapshot.specSnapM (some L)`'s crash arm takes
+     the IC law as its row (a). So `DM.memOk` (proposed change 1) gives the four stable conjuncts **and**
+     `srvLentIC.law S γr.raft.raft.cl`; the latter is an open obligation of the data owner (kveq-data), not discharged
+     anywhere today.
 - **Reach / polarity.**
 
   | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
   |---|---|---|---|
-  | `builtRF` (defs) | no (`ImgR.BuiltR` is abstract in A; `builtRF` is reached only by `NewServerImageLaw4`, `KSwalk`) | post gains G1, G2; `cfg` a parameter | its producer (`newServer_law_image`) proves more; its consumer (the image arm of `start`) assumes more |
+  | `builtRF` (defs) | no (`ImgR.BuiltR` is abstract in A; `builtRF` is reached only by `NewServerImageLaw4`, `KSwalk`) | post gains G1, G2, `ρ.rd.kv.au = false`; `cfg` a parameter | its producer (`newServer_law_image`) proves more; its consumer (the image arm of `start`) assumes more |
   | `NewServer.specRCore` (defs) | no | mode at `K.modeAt srv γrn.commit0`; `TkMono` premise `∀ s c0` | post at a finer mode (same rows); premise claims more of `K` |
-  | `RestartSeam`, `RestartDM` (defs) | no | `Tk`, `Mem` take `s c0`; `DM` gains `memOk` | the data owner's realization owes one more law |
+  | `RestartSeam`, `RestartDM` (defs) | no | `Tk`, `Mem` take `s c0`; `DM` gains `memOk` (with `srvLentIC.law`) | the data owner's realization owes one more law, which includes the IC law |
   | `ImgR` fields, `builtI` | yes | none | none |
   | axioms | -- | none expected | tcb `--check` with the edit |
 
