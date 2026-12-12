@@ -2,6 +2,7 @@
 This file is outside the library. Its named holes list integration work. The result
 must never be used as a proof or imported by any production module. -/
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 import Lean
 
 set_option linter.unusedSectionVars false
@@ -29,20 +30,24 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 namespace Pending
 
-/-- I-M, I-W, I-B. W18 concrete interpretation at this member. -/
-def W18_codeWF (G : GooseGlobalGS .hasLC etcdDistGF)
-    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF := by sorry
-
-/-- I-M, I-W, I-B. D19 concrete interpretation at this member. -/
-def D19_codeDF (G : GooseGlobalGS .hasLC etcdDistGF)
-    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF := by sorry
-
 /-- I-M, I-W, I-B. W24 concrete interpretation at this member. -/
 def W24_lb (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
     GooseLocalGS etcdDistGF → GName → Nat → IProp etcdDistGF := by sorry
+
+/-- I-W. W18 (filled, T2 `skel/ImgRCode.lean`): the fresh WAL handle at the member's WAL location, cluster and
+snapshot names, the same as `X04.codeW`. -/
+def W18_codeWF (G : GooseGlobalGS .hasLC etcdDistGF)
+    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
+    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
+  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberDataNU c d bl i).γsd
+
+/-- I-B. D19 (filled, T2 `skel/ImgRCode.lean`): the fresh data handle at `X04.extra`'s data names, image and
+eqD, at the member's lower bound (W24). -/
+def D19_codeDF (G : GooseGlobalGS .hasLC etcdDistGF)
+    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
+    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
+  codeDFM (memberDataNU c d bl i) (X04.image c d bl) X04.sameImage (W24_lb G π bl c d i)
 
 /-- I-M, I-W, I-B. W27 concrete interpretation at this member. -/
 def W27_seams (G : GooseGlobalGS .hasLC etcdDistGF)
