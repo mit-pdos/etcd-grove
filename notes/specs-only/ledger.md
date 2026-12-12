@@ -38743,6 +38743,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   none pass `(0, 0)`. Neutral by design (no axiom reaches these names, `r25-walk.py`). **Full VM build green** at
   `3a682492b7`; TCB rows identical to session 13's, fingerprints included (20 rows). (b) written, unbuilt, on
   `lease-timing-renew-wip/2026-12-12` (`91c3245631`); (c) not started.
+- **Session 15 (2026-12-12): text 1 (b) green; (c) walked, not started.** (b) (`NetNames.rnw`; `leasehttp.renewRegN`
+  moved to `rafthttp/Net.lean`; `netNames_alloc` allocates the renewal registry, its six callers take `#Hrnw`;
+  `memberNet`/`clusterNetAt` put `gr.2` in `rnw`) cherry-picked as `3d89d93ea9` (its subject still says "NOT BUILT":
+  it is built). **Full VM build green**; TCB rows against session 13's: the same 20, identical without fingerprints
+  (no NEW, no GONE); the fingerprints move on 8 axioms, exactly the 8 that reach `NetNames` (its new field, under
+  binders): the 7 that reach `srvKvTie` (through `isServerReqM`'s `srvPeerUrlsOk`) and `bootstrap.wp_proof_dist`
+  (through `etcd_dist.bootRTOk`). No approved text changed.
+  - **(c) walk (fresh graph):** `peerAddrsOk` is reached by 7 axioms, all through `isServerReqM`/`srvPeerUrlsOk`
+    (`leaseTimeToLive`, `monitorClusterVersions` via `srvMonitorPermitM`, `monitorStorageVersion`, `rangeStream`,
+    `NewPeerHandler_dist`, `Serve_dist` via `memberUpL`, `etcd_noRefusal`), and in each on the **pre side** (the
+    specs' preconditions; `etcd_noRefusal`'s left of `⊢`); no axiom's post gives it. `renewRegInv`, `renewRegN`,
+    `netNames_alloc`: 0 axioms. `restart/stop.lean:44`, `restart1/stop.lean:43`, `restartN/stop.lean:46` (posts
+    stating `peerAddrsOk γn`) are proved specs (`stop.wp_proof` theorems, no `sorry`; 0 axioms reach them). So (c)
+    (`peerAddrsOk γn := renewRegInv γn.rnw ∗ □ ∀ …`) makes the 7 axioms assume more (pre side), no new row expected.
+    Not started this session (budget: ~28 files, `r26-plan.md` step 3-4).
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
