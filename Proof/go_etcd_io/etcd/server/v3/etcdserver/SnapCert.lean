@@ -47,6 +47,47 @@ theorem srv_snapListsOk (γ : SrvRaft) (cs : ConfStateM) (t i : w64)
     simp [Membership.ids, Membership.simple, GMap.elem_of_union, GMap.not_elem_of_empty]
   rw [this]; exact hsz
 
+/-- **A snapshot at `ai` of term `at'` of a committed log, certified** (walcu, 2026-12-12; factored out of
+`srv_snap_cert` for C12's arm B, whose snapshot is at the backend's consistent index): a committed log `l`, `ai` long,
+ending at `at'`, at the conf state `c` of the voters, is registered in the cluster's registry (a fancy update). -/
+theorem srv_snap_cert_lb (γ : ServerRaftNames) (l : List LogEntry) (ai at' : w64) (c : ConfStateM)
+    (h61 : uint.Z ai < 2 ^ 61) (hsz : GMap.size γ.raft.cfg < 2 ^ 61)
+    (hl : l.length = uint.nat ai) (hlt : Option.map LogEntry.term l.getLast? = some at')
+    (hcs : confStateIs c (Membership.simple γ.raft.cfg)) :
+    letI := srvStor (GF := GF) γ.raft
+    srvRaftLogInv (GF := GF) γ ∗ isCommittedLogLb γ.raft.cl l ⊢
+      |={⊤}=> snapshotCert γ.raft.cl srvClusterN
+          (snapTrip (memSnapMade ai at' c []) (memSnapMade ai at' c []).Metadata'.ConfState'.lists) := by
+  letI := srvStor (GF := GF) γ.raft
+  iintro ⟨#Hinv, #Hl⟩
+  ihave #Hinv' := Hinv
+  iunfold srvRaftLogInv at Hinv'
+  icases Hinv' with ⟨-, #Hcl, -, -, -, -⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨#Hc, -, -, -, -, #Hreg, -⟩
+  imod (srv_confAt_simple γ l l.length (Nat.le_refl _) ⊤ (by simp) (by simp)) $$ [Hinv Hl] with #Ha
+  · iframe Hinv Hl
+  ihave %Hv := confAt_valid γ.raft.cl _ _ $$ Ha
+  ihave %Hr := confAt_restorable γ.raft.cl _ _ $$ Ha
+  have Hok := srv_snapListsOk γ.raft c at' ai Hv Hr hcs hsz h61
+  -- registered in the cluster's registry
+  iinv Hreg with >Hb Hclose
+  all_goals first | exact (fun _ _ => CoPset.mem_full) | skip
+  ihave Hb := srvSnapsReg_elim _ $$ Hb
+  icases Hb with ⟨%S, Hown, %HSd⟩
+  imod snapshotCert_make γ.raft.cl srvClusterN (⊤ \ ↑srvSnapsN) l ai at' []
+      (Membership.simple γ.raft.cfg) c S srvClusterN_snapsN hl hlt Hok hcs
+    $$ Hc Hl Ha Hown with ⟨Hown, #Hcert⟩
+  imod Hclose $$ [Hown] with -
+  · inext
+    iapply srvSnapsReg_insert _ S ⟨l.length, Membership.simple γ.raft.cfg, []⟩ HSd rfl
+    iexact Hown
+  imodintro
+  simp only [snapTrip, snapId, memSnapMade]
+  have hal : c.AutoLeave' = (Membership.simple γ.raft.cfg).autoLeave := hcs.2.2.2.2
+  rw [hal]
+  iexact Hcert
+
 /-- **The server's snapshot at the applied index `ai` of term `at'`, certified** (see the file
 header): of the applied prefix `A` (committed, `ai` long, ending at `at'`), at the conf state `c`
 of the voters: registered in the cluster's registry (a fancy update), with the committed log it is
@@ -67,9 +108,7 @@ theorem srv_snap_cert (γr : ReadNames) (A : List EntryModel) (ai at' : w64) (c 
   iintro ⟨#Hinv, #Hlb⟩
   ihave #Hinv' := Hinv
   iunfold srvRaftLogInv at Hinv'
-  icases Hinv' with ⟨-, #Hcl, -, -, %Hpre, -⟩
-  iunfold srvClusterOk at Hcl
-  icases Hcl with ⟨#Hc, -, -, -, -, #Hreg, -⟩
+  icases Hinv' with ⟨-, -, -, -, %Hpre, -⟩
   iunfold srvRLogLb at Hlb
   icases Hlb with ⟨#Hl, -⟩
   -- the committed prefix, `ai` long, its last term `at'`
@@ -85,32 +124,10 @@ theorem srv_snap_cert (γr : ReadNames) (A : List EntryModel) (ai at' : w64) (c 
     simp only [srvLE, Hpre, List.nil_append, List.getLast?_map, Option.map_map]
     rw [← h]
     rfl
-  imod (srv_confAt_simple γr.raft (srvLE γr.raft A) (srvLE γr.raft A).length (Nat.le_refl _) ⊤
-    (by simp) (by simp)) $$ [Hinv Hl] with #Ha
+  imod (srv_snap_cert_lb γr.raft (srvLE γr.raft A) ai at' c h61 hsz hl hlt hcs) $$ [Hinv Hl] with #Hcert
   · iframe Hinv Hl
-  ihave %Hv := confAt_valid γr.raft.raft.cl _ _ $$ Ha
-  ihave %Hr := confAt_restorable γr.raft.raft.cl _ _ $$ Ha
-  have Hok := srv_snapListsOk γr.raft.raft c at' ai Hv Hr hcs hsz h61
-  -- registered in the cluster's registry
-  iinv Hreg with >Hb Hclose
-  all_goals first | exact (fun _ _ => CoPset.mem_full) | skip
-  ihave Hb := srvSnapsReg_elim _ $$ Hb
-  icases Hb with ⟨%S, Hown, %HSd⟩
-  imod snapshotCert_make γr.raft.raft.cl srvClusterN (⊤ \ ↑srvSnapsN) (srvLE γr.raft A) ai at' []
-      (Membership.simple γr.raft.raft.cfg) c S srvClusterN_snapsN hl hlt Hok hcs
-    $$ Hc Hl Ha Hown with ⟨Hown, #Hcert⟩
-  imod Hclose $$ [Hown] with -
-  · inext
-    iapply srvSnapsReg_insert _ S ⟨(srvLE γr.raft A).length, Membership.simple γr.raft.raft.cfg, []⟩
-      HSd rfl
-    iexact Hown
   imodintro
-  iframe Hl
-  isplitl
-  · simp only [snapTrip, snapId, memSnapMade]
-    have hal : c.AutoLeave' = (Membership.simple γr.raft.raft.cfg).autoLeave := hcs.2.2.2.2
-    rw [hal]
-    iexact Hcert
+  iframe Hcert Hl
   ipureintro; exact ⟨hl, hlt⟩
 
 /-- **The server's snapshot at the applied index `ai` of term `at'`, valid** (see the file
