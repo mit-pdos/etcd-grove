@@ -43796,3 +43796,95 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `Model2.lean`, `InvBackend.lean`, `InvServer.lean`, `CindexBackend.lean`, or theorem A's statement.
 - **Decision:** recorded per untrusted-change rule (#92 7658801554, 7658845732).
   *(Addendum, same session)*: `Ops.lean` defines `bootBackendNewIn` (`bootNewPostIn ∗ rbClaimToks memberBkts ∗ dghostVar ck`, keeping `rbOwnIn` from `NewAlloc.lean:840` before `bootBackendNewIn_to_M` weakens it to `bootBackendNewM` for `hClose`/`Finalize`), `dataR.bootstrapBackend.spec` outputs `bootBackendNewIn` + `bootMetaAtRT0`, and `walFromSnapR_wp` / `bootstrap.wp_restartWalk` instantiate polymorphic `hCU` directly with `C12ReadTxReal.{realBRAt, realMRAt, mrReadTx_realAt, bcsBuild_realAt, borrowBR_realAt}` (discharging W68 inside the walk itself).
+## 2026-12-12 — hServe G2: a proposal's auth failure keeps its reason (`propFailIs` takes the auth mode) (branch `rpc-serve/2026-12-12`; approved, coordinator-E #92 7587749982)
+
+From etcd-grove-d4's kvnr proposal (`/shared/tmp/etcd-grove-d4/hserve/kvnr/PROPOSAL-1.md`, G2), unchanged; deferred
+until lease-s4lease landed, which it has (all its branches are on lean `3831441281`). No `SpecPlan/` counterpart.
+
+- **Spec.** `propFailIs` (`InvProposer.lean:634`) and through it the failure arms of
+  `EtcdServer.processInternalRaftRequestOnce.spec`, `raftRequest`, `Put`, `DeleteRange`, `ReqOn.txnErrOkM`, and
+  `v3rpc` `putErr`/`deleteErr`, `InvRead.txnErrOk`.
+- **Defect.** Too weak for a user: the auth disjunct (`authErrVarIs err`) does not say that the error needs auth
+  enabled, so `Serve_dist.kvNR.law`'s write conjuncts (`kvNR_put.gap`, `kvNR_delete.gap`, `txnWriteNR.law`) cannot
+  exclude a refusal at an auth-off member.
+- **Evidence.** `processInternalRaftRequestOnce` returns `AuthInfoFromCtx`'s error (`v3_server.go:1106-1108`), which
+  errs only with auth enabled (`auth/store.go:1072-1075`; the TLS fallback never errs, `v3_server.go:1239-1249`);
+  `EtcdServer.AuthInfoFromCtx.spec` already gives the reason, the post drops it. Go:
+  `examples/premisefix/hservechecks` (`TestFailedWriteTxn`: every failed write Txn's description at an auth-off
+  member is none of `refusalDescs`).
+- **Change.** `propFailIs (M : auth.AuthMode) (err)`: the auth disjunct becomes
+  `authErrVarIs err ∗ □ (⌜M.isOn = true⌝ → ∃ n, auth.enabledVerdictFrom M n true)`; every use passes `E.authMode`.
+  Polarity: every post that states it claims more; no axiom mentions `propFailIs` (to confirm by the walk at the edit).
+- **Decision.** Approved, coordinator-E #92 7587749982 (G2).
+
+## 2026-12-12 — hServe G4: a failed compaction's error keeps its identity (`cmpErrIs`) (branch `rpc-serve/2026-12-12`; approved, coordinator-E #92 7587749982)
+
+From the same proposal (G4). No `SpecPlan/` counterpart.
+
+- **Spec.** `compactOutIs` (`Spec/.../EtcdServer__Compact.lean:38`), `v3rpc.compactOk` and `v3rpc.compactOutC`
+  (`InvAuthAdmin.lean`), the posts of `EtcdServer.Compact.spec` and `v3rpc.kvServer.Compact.spec`.
+- **Defect.** Too weak for a user: the error arms keep only `applyErrIs err` / `srvErrIs err`, so
+  `kvNR_compact.gap` cannot show that a failed `Compact` is no refusal.
+- **Evidence.** `EtcdServer.Compact` (`v3_server.go:383-...`) returns the proposal's error (`propFailIs`) or the
+  apply's: mvcc's `ErrCompacted`/`ErrFutureRev` (`store.Compact`) or the corrupt applier's `ErrCorrupt`; a compaction is
+  not auth-checked (`apply/auth.go:244-274`). Go: `examples/premisefix/hservechecks` (`TestCompactedBoundaries`:
+  `Compact` at or below the compaction revision answers `ErrGRPCCompacted`, above the current one `ErrGRPCFutureRev`,
+  neither a refusal).
+- **Change.** New `cmpErrIs M err := propFailIs M err ∨ errVarIs mvcc.ErrCompacted err ∨ errVarIs mvcc.ErrFutureRev
+  err ∨ errVarIs errors.ErrCorrupt err`; `compactOutIs`'s error arm gains `∗ cmpErrIs E.authMode err`, `compactOk`'s
+  `∗ cmpErrIs E.authMode err`, `compactOutC`'s `Q null` arm `∗ ∃ e0, ⌜e0 ≠ nil⌝ ∗ cmpErrIs E.authMode e0 ∗
+  grpcErrOut (fun _ => True) e0 err`. Posts claim more.
+- **Decision.** Approved, coordinator-E #92 7587749982 (G4).
+
+G3 (the apply's auth rejection, E's option (b) on `modelOutM false`) needs no entry: since 2026-12-08 (#90
+7510790394) `modelOutM false` is `authTie`, which ties `.rejected .auth` to `¬ kvGrantedL st …`, and
+`kvGrantedL_of_disabled` refutes it at a disabled model auth state. The kvNR proof uses that.
+
+## 2026-12-12 — hServe G3′: a KV write's apply error keeps the auth tie at an auth-off member (`kvApplyErrAt`) (branch `rpc-serve/2026-12-12`; RPC lead 3)
+
+Corrects the G3 note above: `modelOutM false` is `authTie`, but only `raftRequest`'s post has it
+(`appliedErrM ρ.kv.au`); `Put`, `DeleteRange` and `Txn` forget it to `appliedErr` (`resultIs`, no committed prefix,
+no model state), so a user of their posts cannot refute the auth layer's rejection (`.rejected .auth`, whose
+errors `ErrUserEmpty`, `ErrAuthOldRevision` are refusals). No `SpecPlan/` counterpart.
+
+- **Spec.** The applied-error arms of `EtcdServer.Put.spec`, `EtcdServer.DeleteRange.spec` and `ReqOn.txnErrOkM`
+  (`EtcdServer.Txn.spec`'s writing failure).
+- **Defect.** Too weak for a user: `txnWriteNR.law`, `kvNR_put.gap`, `kvNR_delete.gap` need that at
+  `ρ.kv.au = false` the apply's error is one of `kvApplyErrIs` (no auth store's); the posts keep only `appliedErr`.
+- **Evidence.** With auth disabled the auth applier passes every request (`apply/auth.go:244-274`: `IsPutPermitted`
+  &c. return nil when `!as.IsAuthEnabled()`, `auth/store.go`); in the model, `authTie` at the fold's auth state of
+  the committed prefix, which `kvInv` keeps disabled at `au = false` (`noAdminAbove`), and `kvGrantedL_of_disabled`.
+  Go: `examples/premisefix/hservechecks` (`TestFailedWriteTxn`).
+- **Change.** New `kvApplyErrAt (au) (err) := □ (⌜au = false⌝ → kvApplyErrIs err)` (ReqOn, beside `txnErrOkM`); the
+  three applied-error arms gain `∗ kvApplyErrAt ρ.kv.au err`, proved from `raftRequest`'s `appliedErrM` and the
+  proposer view's `kvInv` (`appliedErrM_kvApplyErrAt`). Polarity: the posts claim more (proofs harder, callers
+  easier); no axiom states them (checked by the closure walk and `tcb --check` at the edit). Expected not in
+  `Skel.etcdBootCOff_img`'s type closure (lead 2's walk: `txnErrOkM`, `putErr`, `deleteErr` not reached; to recheck
+  with the three specs).
+- **Decision.** Within G3's approved option (b) (coordinator-E #92 7587749982): the tie G3 uses, carried to the posts
+  that drop it. Reported to the coordinator with the sha.
+
+## 2026-12-12 — hServe G4′: a failed compaction's gRPC error carries no refusal description (`compactOutC`'s server arm) (branch `rpc-serve/2026-12-12`; approved, coordinator ruling to RPC lead 5, 2026-12-12)
+
+Follows G4. No `SpecPlan/` counterpart.
+
+- **Spec.** `v3rpc.compactOutC` (`InvAuthAdmin.lean`), the post of `v3rpc.kvServer.Compact.spec`: the server arm's
+  `grpcErrOut (fun _ => True) e0 err`.
+- **Defect.** Too weak for a user: G4's `cmpErrIs M e0` identifies the server's error, but `grpcErrOut` at `P := True`,
+  `L := False` loses it again in two arms: the fallback (an `e0` not in the map, a proposal's marshal error, answered
+  with some description `m` of which only `True` is known) and the pass-through of a marshal error (`ctxPassed` says
+  nothing of a non-leaf, and `nrErrL` needs `¬ L`). So `kvNR_compact.gap` (`Serve_dist.kvNRim_law_of`'s `hC`) cannot show
+  that a failed `Compact` is no refusal. Put and Txn avoid both through their rows (`srvKVAnsM.errP`,
+  `passL := marshalErrIs`); Compact's spec has no row.
+- **Evidence.** `kvServer.Compact` (`api/v3rpc/key.go`) answers `togRPCError(err)` for the server's error; the errors it
+  can get (G4's `cmpErrIs`: the proposal's, mvcc's `ErrCompacted`/`ErrFutureRev`, `ErrCorrupt`) have messages in
+  neither `kvRefusalDescs` nor `refusalDescs` (the auth texts `"auth: ..."` included: decided), and a marshal error is
+  no context error (`notCtxTree`). Go: `examples/premisefix/hservechecks` (`TestCompactedBoundaries`).
+- **Change.** `compactOutC`'s server arm: `grpcErrOut (fun m => m ∉ kvRefusalDescs ∧ m ∉ refusalDescs) e0 err
+  (proto.marshalErrIs e0)`; the proof of `kvServer.Compact` gives `togRPCError`'s spec `errMsgUnlisted e0 P ∗
+  □(⌜marshal⌝ -∗ notCtxTree e0)` from a new mode-free lemma `cmpErrIs M e ⊢ errMsgUnlisted e P ∗ □(marshal → notCtxTree e)`.
+  The guard arm (`Pin`, `adminWhy`) is unchanged. Polarity: `kvServer.Compact.spec`'s post claims MORE (proof harder,
+  callers easier: `etcd_compactHandlerOk` drops it). No axiom states it; outside `Skel.etcdBootCOff_img`'s type closure
+  (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
+- **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
+  claims more on a proved spec, outside theorem A's closure).

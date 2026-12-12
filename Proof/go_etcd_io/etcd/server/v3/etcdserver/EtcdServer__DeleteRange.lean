@@ -14,6 +14,7 @@ public import Spec.go_opentelemetry_io.otel.trace.WithAttributes
 public import Spec.go_opentelemetry_io.otel.«attribute».String
 public import Spec.context.WithValue
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyErrOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WrapLemmas
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 
@@ -239,6 +240,21 @@ theorem EtcdServer.DeleteRange.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · (try wp_auto)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hfail)
+        · subst Hwire
+          imod appliedErrM_kvApplyErrAt _ s E ρ (irrDeleteRange op) hm F _ _ (Or.inr (Or.inl ⟨op, rfl⟩))
+              (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
+          wp_apply HEnd
+          (try wp_auto)
+          iapply HΦ
+          iframe Hrd Hard
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, Hne⟩
+          iframe HaE
+          ihave Herr := appliedErr_of_M _ _ _ _ _ _ (by rfl) $$ Herr
+          ileft; iexists hm, _; iframe Herr Hhb HkA
+          try (ipureintro; rfl)
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
@@ -247,11 +263,8 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, HpF0, Hdep, -⟩)
-        · ihave Herr := appliedErr_of_M _ _ _ rq' _ _ (by subst Hwire; rfl) $$ Herr
-          ileft; iexists hm, rq'; iframe Herr Hhb
-          ipureintro; exact Hwire
-        · iright; iframe HpF0 Hdep
+        icases Hfail with ⟨-, HpF0, Hdep, -⟩
+        iright; iframe HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok1 : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
@@ -331,6 +344,21 @@ theorem EtcdServer.DeleteRange.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · (try wp_auto)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hfail)
+        · subst Hwire
+          imod appliedErrM_kvApplyErrAt _ s E ρ (irrDeleteRange op) hm F _ _ (Or.inr (Or.inl ⟨op, rfl⟩))
+              (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
+          wp_apply HEnd
+          (try wp_auto)
+          iapply HΦ
+          iframe Hrd Hard
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, Hne⟩
+          iframe HaE
+          ihave Herr := appliedErr_of_M _ _ _ _ _ _ (by rfl) $$ Herr
+          ileft; iexists hm, _; iframe Herr Hhb HkA
+          try (ipureintro; rfl)
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
@@ -339,13 +367,8 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, HpF0, Hdep, -⟩)
-        · ihave Herr := appliedErr_of_M _ _ _ rq' _ _ (by subst Hwire; rfl) $$ Herr
-          ileft; iexists hm, rq'; iframe Herr
-          isplitr
-          · ipureintro; exact Hwire
-          iexact Hhb
-        · iright; iframe HpF0 Hdep
+        icases Hfail with ⟨-, HpF0, Hdep, -⟩
+        iright; iframe HpF0 Hdep
       · exact absurd rfl Hne
 
 end proof
