@@ -43171,3 +43171,45 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   caller builds the new `walCodeRC`.
 - **Theorem A:** no statement change (realization-side; nothing of A imports `WalKeepR*`).
 - **Decision:** lead 12, a missing fact of the code's handle (no new arm, cell or loan); reported to the coordinator.
+
+## 2026-12-12 — `WAL.Close.spec`'s `.shared` arm takes a crash-aware update (raftcrash lead 12; I-W; coordinator's ruling 2026-12-12, option (b), pending E)
+
+- **Spec:** `go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/
+  WAL__Close.lean`), its `.shared γ` arm only; with it the law its proof fires, `WalFs.WalCloseLaw`
+  (`Proof/.../wal/CloseHandle.lean`, proved in `CloseLaw.lean`).
+- **Defect:** the `.shared` arm's client update is plain, `AU <{ ∃∃ d, walDiskAtI dir γ.inc d }> @ walAuMask, ∅ <{ …,
+  COMM Q d }>`. A client whose WAL state rests in a crash-aware invariant (an arm `crashed ∗ token`, as the restart
+  store `storeInvR`, `real/WalKeepR.lean`) cannot build it: opening the invariant inside the update needs
+  `notCrashed` to refute the crashed arm. `Exist`, `Open`, `ReadAll`, `Repair` and `RecordSnapshotDrop` take the
+  crash-aware shape for this reason (R4 item A, 2026-12-05); `Close` was left plain. It blocks `walR.close.spec`'s
+  realization (`RestartWI`, the catch-up's error path, `bootstrap.go:707`), whose `WO` is the restart store open at
+  the handle (`walWOR`).
+- **Evidence:** `WalCloseLaw` already holds `notCrashed` where it fires the update (`⊢ walInv -∗ notCrashed -∗ … -∗ AU
+  … ={⊤}=∗ notCrashed ∗ …`): the proof has the token at the commit, the spec does not pass it on.
+- **Change (I-W):** the `.shared` arm's update becomes `notCrashed -∗ AU <{ ∃∃ d, walDiskAtI dir γ.inc d }> @
+  walAuMask, ∅ <{ walDiskAtI dir γ.inc d, COMM notCrashed ∗ Q d }>` (Exist's `ncAU` shape); the post is unchanged.
+  `WalCloseLaw` takes the same update (it hands its `notCrashed` to the update and gets it back from the commit).
+  A plain client passes its update through a `WAL.Close.au_nc` (`au_frameR` at `R := notCrashed`, as
+  `wal.Exist.au_nc`). The other arms (`failed`, `opening`, `unnamed`) are unchanged.
+- **Implication (step 1 of the ruling):** the crash-aware form implies the current one. Every plain update gives a
+  crash-aware one (`au_frameR`, proved, `Spec/.../wal/Exist.lean:95`), so every existing caller keeps its proof by
+  one `au_nc` step. The spec's precondition is weaker, its post the same: a strengthening of the callee.
+- **Polarity:**
+
+  | Row | Side | Claims |
+  |---|---|---|
+  | `WAL.Close.spec` (`.shared`) | callee spec, proved (`WAL.Close.wp_proof`, not an axiom; not in `etc/tcb-baseline.txt`) | more (weaker pre, same post): its proof is harder, its callers easier |
+  | `WalFs.WalCloseLaw` | internal law of the proof, proved (`CloseLaw.lean`) | more, the same way |
+  | theorem A | conclusion and premises unchanged; no axiom or `sorry` moves | the same |
+
+- **Callers** (`etc/importers.py --uses WAL.Close.spec` plus a grep of every tree; only `.shared` users change):
+  - `storage.storage.Close.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/storage/storage__Close.lean`): passes its
+    plain update; adds `au_nc`. `storage.storage.Close.spec` is unchanged.
+  - `WalTester/.../examples/etcd/wal/member__close.lean`: passes `tInv_walAu`'s plain update; adds `au_nc`.
+  - the proof: `WAL.Close.wp_shared` (`Proof/.../wal/WAL__Close.lean`), `WalCloseLaw` and its proof (`CloseLaw.lean`).
+  - hypotheses only, at the `.failed` arm (unchanged): `openWALFromSnapshot`, `RestartWalBootLent`, `OpenWalLinked`,
+    `robust/{WalRestartBoot,WalRestartBootOps,BootRestartG}`, `crash/robust/BtFWalOps`, `real/WalKeepROpen{Body,R}`,
+    `wal/{Open,CloseFailedRepair,WAL__cleanupWAL,…}`, `WalTester/.../restartRead`. `Link.lean` passes `wp_proof`
+    unchanged.
+- **Theorem A:** no statement change; its closure rebuilds (`WAL.Close.spec` is below `storage.Close`).
+- **Decision:** coordinator (option (b), 2026-12-12); E's OK pending, before any edit.
