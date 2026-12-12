@@ -18,6 +18,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__M
 public import Spec.go_etcd_io.etcd.server.v3.storage.BackendHooks__SetConfState
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentApplyingIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__RemovePeer
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__AddPeer
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfChange__GetType
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfChange__GetNodeId
 public import Spec.encoding.json.Unmarshal
@@ -114,6 +115,85 @@ theorem ownConfChange_nodeId_acc (p : Loc) (m : ConfChangeM) :
   iframe
   iframe #
 
+/-- (2026-12-12, ledger 4d3ef33b1ec) **The lock's URL map from the cluster's backend field** (`clusterBeOnU`'s
+version clause): the cluster at `U` in the static instance, the clause kept. -/
+theorem clusterVa_staticGU (c : Loc) (U : w64 → Option (List GoString)) :
+    (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV (GF := GF) c γcv U ∗ ghostVar γcv (1 : Qp).half b) ⊢
+      (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b) ∗
+        membership.isRaftClusterGU c (membership.rcStatic U) U := by
+  iintro ⟨%γcv, %b, #H, Hg⟩
+  isplitl [Hg]
+  · iexists γcv, b; iframe H Hg
+  · rw [← (membership.isRaftClusterU_static c U).to_eq]
+    unfold membership.isRaftClusterU
+    iexists γcv; iexact H
+
+/-- (2026-12-12, ledger 4d3ef33b1ec) **A boot member's peer URLs, from the directory** (`ccDirOk`): a voter `k`
+whose boot URLs are `ss` has the directory's URLs `ss`, which `AddPeer` takes. -/
+theorem ccDirOk_addPeer {γs : ServerRaftNames} {γn : NetNames GF} {ps : List w64} (h : ccDirOk γs γn.dir ps)
+    (k : w64) (hk : k ∈ γs.raft.cfg) (ss : List GoString)
+    (hb : ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs = some ss) :
+    γn.dir k = ss ∧ ss ≠ [] ∧ (∀ s ∈ ss, types.plainPeerURL s) ∧
+      (∀ hh, go!"http://" ++ hh ∈ ss → (netRh γn).owner hh = k) ∧ (netRh γn).member k := by
+  have hne := h.cfg k hk
+  have hd : γn.dir k = ss := by
+    have e := h.urls k hne
+    rw [hb] at e
+    exact (Option.some.inj e).symm
+  refine ⟨hd, hd ▸ hne, fun s hs => h.net.2.2 k s (hd ▸ hs), fun hh hm => ?_, (netRh_member γn k).2 hne⟩
+  rw [netRh_owner]
+  exact netOwner_of_mem γn.dir h.net.2.1 k hh (hd ▸ hm)
+
+/-- (2026-12-12, ledger 4d3ef33b1ec) **A present voter's URLs** (`ccDirOk`'s coupling, `membersDirOk`): a voter is a
+member, at the directory's URLs, the boot ones. -/
+theorem ccDirOk_present {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
+    {mem : GMap w64 apply.MemberM} (h : ccDirOk γs dir ps) (hmd : membersDirOk mem ps dir)
+    (k : w64) (hk : k ∈ γs.raft.cfg) (ss : List GoString)
+    (hb : ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs = some ss) :
+    (mem !! k).map apply.MemberM.peerURLs = some ss := by
+  have hne := h.cfg k hk
+  obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.mp ((hmd.2.1 k).1 ((h.iff k).1 hne))
+  have e := h.urls k hne
+  rw [hb] at e
+  rw [hmm, Option.map_some, (hmd.2.2 k mm hmm).2, Option.some.inj e]
+
+/-- (2026-12-12, ledger 4d3ef33b1ec) **`AddPeer` of an `AddNode`'s node**: a known peer returns at once
+(`AddPeer_known`), a new one is added (`AddPeer.spec`); the peers after are `ccPeersAfter`'s. -/
+theorem addPeer_cc (hAddPeer : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (prs : trIds) (lid : w64) (m : ConfChangeM)
+    (bk : GMap GoString backend.BktData) (us : GoSlice) (dq : DFrac) (ss : List GoString)
+    (hcl : c.lid = lid) (hlid : m.nodeId ≠ lid) (hty : m.type = W32 0)
+    (hv : membership.ccValidOn bk m = true)
+    (hss : ss ≠ [] ∧ (∀ s ∈ ss, types.plainPeerURL s) ∧
+      (∀ hh, go!"http://" ++ hh ∈ ss → (netRh γn).owner hh = m.nodeId) ∧ (netRh γn).member m.nodeId) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
+        trLive γn t c prs ∗ us ↦*{dq} ss }}
+      (App (App (Val (t @!! go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty @!! go!"AddPeer")) (Val #m.nodeId))
+        (Val #us))
+    {{ RET #(); trLive γn t c (ccPeersAfter true lid m bk prs) ∗ us ↦*{dq} ss }} := by
+  wp_start_folded as ⟨Hl, Hus⟩
+  have hne1 : ¬ (m.type = W32 1 ∧ (true = false ∨ membership.ccValidOn bk m = true)) := by
+    rw [hty]; rintro ⟨h, -⟩; exact absurd h (by simp)
+  by_cases hp : m.nodeId ∈ prs
+  · have e : ccPeersAfter true lid m bk prs = prs := by
+      unfold ccPeersAfter
+      rw [if_neg hne1, if_neg (fun h => h.2.2.2.2 hp)]
+    rw [e]
+    wp_apply (rafthttp.Transport.AddPeer_known γn t c prs m.nodeId us hp) $$ [Hl] as Hl
+    · iframe #; iframe
+    iapply HΦ
+    iframe
+  · have e : ccPeersAfter true lid m bk prs = prs ++ [m.nodeId] := by
+      unfold ccPeersAfter
+      rw [if_neg hne1, if_pos ⟨hty, rfl, hv, hlid, hp⟩]
+    rw [e]
+    wp_apply (hAddPeer γn t c prs m.nodeId us dq ss hss.1 hss.2.1 hss.2.2.1 (by rw [hcl]; exact Ne.symm hlid)
+      hss.2.2.2) $$ [Hl Hus] as ⟨Hl, Hus⟩
+    · iframe #; iframe
+    iapply HΦ
+    iframe
+
 /-- The members' buckets and `cluster` are disjoint (2026-11-02, the backend-auth-split stage). -/
 private theorem memberBkts_not_cluster :
     ∀ n, membership.memberBkts n → n = go!"cluster" → False := by
@@ -191,12 +271,9 @@ local macro "fail_tail" : tactic => `(tactic| (
   wp_auto
   have hcr : ccRest true m rs = rs := by
     unfold ccRest; rw [ite_eq_right (fun h => hv h.2)]
-  have hpa : ccPeersAfter true m rs.bk prs = prs := by
+  have hpa : ccPeersAfter true lid m rs.bk prs = prs := by
     unfold ccPeersAfter
-    refine ite_eq_right (fun h => ?_)
-    rcases h.2 with h2 | h2
-    · cases h2
-    · exact absurd h2 hv
+    rw [if_neg (fun h => hv (h.2.resolve_left (by simp))), if_neg (fun h => hv h.2.2.1)]
   rw [hcr, hpa]
   iapply HΦ
   isplitr
@@ -305,19 +382,20 @@ local macro "succ_tail" : tactic => `(tactic| (
     iframe
   simp only [ccMembRes]
   icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl, Hlive, %Hmd, %Hdk⟩
-  ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
+  icases clusterVa_staticGU cl U $$ Hva with ⟨Hva, #HrcGU⟩
+  have hU := HUrlc rfl hty0 hv
   ihave Hrb := (clusterBkts_split d.γB rs.bk).2 $$ [Hmb Hcv]
   · isplitl [Hmb]
     · iexact Hmb
     iexact Hcv
   ihave Hrb := backend.rbOwnIn_part (GF := GF) _ _ _ $$ Hrb
-  wp_apply (hAdd cl (membership.rcStatic Uc) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) true lgc cid
+  wp_apply (hAdd cl (membership.rcStatic U) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) true lgc cid
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
     iprop(Pre ∗ (Q ={⊤}=∗ E.Pk d ∗ Post) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB membership.clusterBkts rs.bk)
     iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
       (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
-    (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => HUrlc rfl hty0 hv))
+    U (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => hU.2))
     $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
     as ⟨Hbef, Hpost⟩
   · iframe #; iframe
@@ -357,10 +435,10 @@ local macro "succ_tail" : tactic => `(tactic| (
     have hcr : ccRest true m rs = ⟨apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId)
         (apply.memberEnc (membership.ccMemberAt m)), rs.mem.insert m.nodeId (membership.ccMemberAt m)⟩ := by
       unfold ccRest; rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_left hty0]; rfl
-    have hpa : ccPeersAfter true m rs.bk prs = prs := by
+    have hpa : ccPeersAfter true lid m rs.bk prs = prs := by
       unfold ccPeersAfter
-      refine ite_eq_right (fun h => ?_)
-      rw [hty0] at h; exact absurd h.1 (by simp)
+      rw [if_neg (fun h => by rw [hty0] at h; exact absurd h.1 (by simp)),
+        if_neg (fun h => h.2.2.2.1 hlid)]
     rw [hcr, hpa]
     iapply HΦ
     isplitr
@@ -411,7 +489,8 @@ local macro "succ_tail" : tactic => `(tactic| (
     iframe Hlive
     ipureintro
     refine ⟨Hcl, ?_, Hdk⟩
-    have hmd := membersDirOk_ccRest true m rs hty0 (fun _ hv' => HUrlc rfl hty0 hv') ps γn.dir Hmd
+    have hmd := membersDirOk_ccRest true m rs hty0
+      (fun _ _ => ccDirOk_present Hdk Hmd m.nodeId Hok.2.1 _ hU.1) ps γn.dir Hmd
     first | exact hmd | (rw [hcr] at hmd; exact hmd)
   · wsteps
     rw [decide_eq_false hlid]
@@ -420,8 +499,9 @@ local macro "succ_tail" : tactic => `(tactic| (
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
     · iPkgInit
     wsteps
-    wp_apply (rafthttp.Transport.AddPeer_known γn tl c prs m.nodeId pu (Hpeer hty0 hlid))
-      $$ [Hlive] as Hlive
+    have hss := ccDirOk_addPeer Hdk m.nodeId Hok.2.1 _ hU.1
+    wp_apply (addPeer_cc hAddPeer γn tl c prs lid m rs.bk pu _ _ Hcl hlid hty0 hv hss.2) $$ [Hlive Hpus]
+      as ⟨Hlive, Hpus⟩
     · iframe #; iframe
     wsteps
     ihave Hmh : membership.memberAt («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (1 : Qp).half (membership.ccMemberAt m) $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus]
@@ -440,11 +520,7 @@ local macro "succ_tail" : tactic => `(tactic| (
     have hcr : ccRest true m rs = ⟨apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId)
         (apply.memberEnc (membership.ccMemberAt m)), rs.mem.insert m.nodeId (membership.ccMemberAt m)⟩ := by
       unfold ccRest; rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_left hty0]; rfl
-    have hpa : ccPeersAfter true m rs.bk prs = prs := by
-      unfold ccPeersAfter
-      refine ite_eq_right (fun h => ?_)
-      rw [hty0] at h; exact absurd h.1 (by simp)
-    rw [hcr, hpa]
+    rw [hcr]
     iapply HΦ
     isplitr
     · ipureintro; rfl
@@ -494,7 +570,8 @@ local macro "succ_tail" : tactic => `(tactic| (
     iframe Hlive
     ipureintro
     refine ⟨Hcl, ?_, Hdk⟩
-    have hmd := membersDirOk_ccRest true m rs hty0 (fun _ hv' => HUrlc rfl hty0 hv') ps γn.dir Hmd
+    have hmd := membersDirOk_ccRest true m rs hty0
+      (fun _ _ => ccDirOk_present Hdk Hmd m.nodeId Hok.2.1 _ hU.1) ps γn.dir Hmd
     first | exact hmd | (rw [hcr] at hmd; exact hmd)))
 
 set_option maxHeartbeats 4000000 in
@@ -511,6 +588,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hSetCS : storage.BackendHooks.SetConfState.spec (GF := GF) (hG := hG))
     (hCAI : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
     (hRemovePeer : rafthttp.Transport.RemovePeer.spec (GF := GF) (hG := hG))
+    (hAddPeer : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
     (hGetType : raftpb.ConfChange.GetType.spec (GF := GF) (hG := hG))
     (hGetNodeId : raftpb.ConfChange.GetNodeId.spec (GF := GF) (hG := hG))
     (hUnmarshal : encoding.json.Unmarshal.spec (GF := GF) (hG := hG))
@@ -646,11 +724,11 @@ theorem EtcdServer.applyConfChange.wp_proof
       iframe
     simp only [ccMembRes]
     icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, %Hmd, %Hdk⟩
-    ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
+    ihave ⟨%Uc, #HrcG⟩ := (membership.isRaftCluster_static cl).1 $$ Hrc
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
     wp_apply (hAdd cl (membership.rcStatic Uc) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
       cid ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-      iprop(True) iprop(True) (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
+      iprop(True) iprop(True) Uc (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
       (fun h => absurd h Bool.false_ne_true)) $$ [Hcm Hm Hbef]
       as ⟨Hbef, Hpost⟩
     · iframe #; iframe
@@ -695,7 +773,8 @@ theorem EtcdServer.applyConfChange.wp_proof
           pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
       · iPkgInit
       wsteps
-      wp_apply (rafthttp.Transport.AddPeer_known γn tl c prs m.nodeId _ (Hpeer hty0 hlid))
+      wp_apply (rafthttp.Transport.AddPeer_known γn tl c prs m.nodeId _
+        ((Hpeer hty0 hlid).resolve_right (fun h => Bool.false_ne_true h.1)))
         $$ [Hlive] as Hlive
       · iframe #; iframe
       wsteps

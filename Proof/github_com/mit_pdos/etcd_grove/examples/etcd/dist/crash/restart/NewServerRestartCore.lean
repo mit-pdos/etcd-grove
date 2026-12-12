@@ -3096,7 +3096,11 @@ theorem NewServer.wp_proofRCore
           ipureintro
           rw [Hc0, hpre, List.nil_append, restModelAt_full _ _ _ _ (Nat.le_refl _)]; exact HmdB
         ipureintro
-        refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
+        -- (2026-12-12, ledger d8152dcf9a/4d3ef33b1ec) the directory at the boot members' URLs (`ccDirOk`), the
+        -- recovered members' (`restart_peerURLs`)
+        refine ccDirOk_of_mem _ _ _ _ HmdB Hdirok Hdirps.1 ?_
+          (fun k => by first | exact Hpurl k | (rw [hργ]; exact Hpurl k) | (rw [HρRaft]; exact Hpurl k) | (simp only [hργ, HρRaft] at Hpurl ⊢; exact Hpurl k))
+        intro f hf
         try rw [hργ] at hf
         unfold SrvRaft.cfg at hf
         rw [Hrvs, GMap.elem_of_list_to_set] at hf

@@ -229,11 +229,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         have := (Hmd'.2.1 k).1 h
         rw [hk] at this; cases this
       have hdir : γN.dir k = [] :=
-        Classical.byContradiction fun hne => hnps ((Hdk.2.1 k).1 hne)
+        Classical.byContradiction fun hne => hnps ((Hdk.iff k).1 hne)
       cases hb : (memBoot γr.raft.raft.boot) !! k with
       | none => rfl
       | some mb =>
-        exact absurd hdir (Hdk.2.2 k (HbC k (by rw [hb]; rfl)))
+        exact absurd hdir (Hdk.cfg k (HbC k (by rw [hb]; rfl)))
   -- (2026-12-11) the image's members the directory's: the applied log's (`ccMembRes`), by id and peer URLs, each under
   -- its id (`restModel_memIdOk'`)
   have hmdI : membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ps' γN.dir :=
@@ -278,7 +278,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk.net Hdk.iff Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
@@ -425,7 +425,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     exact srvMemOk_append _ _ A B Hpc.2
       (fun e he => Hcc e (by rw [← hB]; exact List.mem_append_right _ he))
   have hcov : srvPeersCover γr.raft nid A' L := fun f hf hne =>
-    hL f ((netRh_member γN f).2 (Hdk.2.2 f hf)) hne
+    hL f ((netRh_member γN f).2 (Hdk.cfg f hf)) hne
   ihave HAR' : srvApRes s γr k0 A' $$ [Htlive]
   · iunfold srvApRes
     iexists bh, ix, lgh', tl, nid, cl, lgc, cid, L

@@ -15,8 +15,10 @@ transport's peers. What it needs beyond the apply environment:
   transport, with no pool (`c.L = []`: no remote is ever started, so `RemovePeer` needs no
   no-remote token; M8's dynamic `NewServer` is to restate it), the cluster's dynamic instance and
   the removed map's writer half (`rcRemovedOwn`).
-* `ccPeersAfter v3 m bk rs`: the peers' ids after the change: a `RemoveNode` that passes the
-  validation (`ccValidOn`, or no `v3`) removes its node (`transport.RemovePeer`).
+* `ccPeersAfter v3 lid m bk rs`: the peers' ids after the change: a `RemoveNode` that passes the
+  validation (`ccValidOn`, or no `v3`) removes its node (`transport.RemovePeer`); (2026-12-12, ledger
+  4d3ef33b1ec) a validated `AddNode` with `v3` of a node neither the local member `lid` nor a peer adds it
+  (`transport.AddPeer` of a new id: the boot batch's replay at a restart inside it).
 -/
 module
 
@@ -58,11 +60,22 @@ section pure
 variable [GooseExts]
 
 /-- **The transport's peers after a conf change** (see the file header). -/
-def ccPeersAfter (v3 : Bool) (m : ConfChangeM) (bk : GMap GoString backend.BktData) (rs : trIds) :
+def ccPeersAfter (v3 : Bool) (lid : w64) (m : ConfChangeM) (bk : GMap GoString backend.BktData) (rs : trIds) :
     trIds :=
   if m.type = W32 1 ∧ (v3 = false ∨ membership.ccValidOn bk m = true) then
     rs.filter (· != m.nodeId)
+  else if m.type = W32 0 ∧ v3 = true ∧ membership.ccValidOn bk m = true ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs then
+    rs ++ [m.nodeId]
   else rs
+
+/-- (2026-12-12) Outside a `RemoveNode`, the peers after a change include the peers before. -/
+theorem ccPeersAfter_sup (v3 : Bool) (lid : w64) (m : ConfChangeM) (bk : GMap GoString backend.BktData)
+    (rs : trIds) (h : m.type ≠ W32 1) (f : w64) (hf : f ∈ rs) : f ∈ ccPeersAfter v3 lid m bk rs := by
+  unfold ccPeersAfter
+  rw [if_neg (fun h' => h h'.1)]
+  split
+  · exact List.mem_append_left _ hf
+  · exact hf
 
 /-- **The transport's peers cover the other boot members** (D43 M5d/M5e; 2026-10-30, the repair,
 D3: static membership after boot, so for good; until then, in the dynamic mode, until the boot
@@ -460,6 +473,40 @@ theorem membersDirOk_ccRest (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
   · rw [if_neg hc]; exact h
 
 
+/-- **The network's directory, for the apply thread's members** (invariant **I-R**, ledgers `d8152dcf9a`, 2026-12-12,
+and `4d3ef33b1ec`): well formed (`netDirOk`), every voter and every member id `ps` in it, its URLs the boot members'
+(`memBoot`: the directory is the deployment's, every boot peer's), and the member ids `ps` covering it. -/
+def ccDirOk (γs : ServerRaftNames) (dir : w64 → List GoString) (ps : List w64) : Prop :=
+  netDirOk dir ∧ (∀ f, f ∈ γs.raft.cfg → dir f ≠ []) ∧ (∀ f, f ∈ ps → dir f ≠ []) ∧
+    (∀ f, dir f ≠ [] → ((memBoot γs.raft.boot) !! f).map apply.MemberM.peerURLs = some (dir f)) ∧
+    (∀ f, dir f ≠ [] → f ∈ ps)
+
+theorem ccDirOk.net {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
+    (h : ccDirOk γs dir ps) : netDirOk dir := h.1
+
+theorem ccDirOk.cfg {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
+    (h : ccDirOk γs dir ps) : ∀ f, f ∈ γs.raft.cfg → dir f ≠ [] := h.2.1
+
+theorem ccDirOk.urls {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
+    (h : ccDirOk γs dir ps) :
+    ∀ f, dir f ≠ [] → ((memBoot γs.raft.boot) !! f).map apply.MemberM.peerURLs = some (dir f) := h.2.2.2.1
+
+/-- The directory's ids are the member ids `ps`. -/
+theorem ccDirOk.iff {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
+    (h : ccDirOk γs dir ps) : ∀ f, dir f ≠ [] ↔ f ∈ ps :=
+  fun f => ⟨h.2.2.2.2 f, h.2.2.1 f⟩
+
+/-- `ccDirOk` from members `mem` at the boot members' URLs (a start's: the boot members, or a restart's recovered
+ones, `restart_peerURLs`), `ps` their ids, the directory's ids, at their URLs. -/
+theorem ccDirOk_of_mem (γs : ServerRaftNames) (dir : w64 → List GoString) (ps : List w64)
+    (mem : GMap w64 apply.MemberM) (hmd : membersDirOk mem ps dir) (hnet : netDirOk dir)
+    (hiff : ∀ f, dir f ≠ [] ↔ f ∈ ps) (hcfg : ∀ f, f ∈ γs.raft.cfg → dir f ≠ [])
+    (hu : ∀ k, (mem !! k).map apply.MemberM.peerURLs = ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs) :
+    ccDirOk γs dir ps := by
+  refine ⟨hnet, hcfg, fun f hf => (hiff f).2 hf, fun f hf => ?_, fun f hf => (hiff f).1 hf⟩
+  obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.mp ((hmd.2.1 f).1 ((hiff f).1 hf))
+  rw [← hu f, hmm, Option.map_some, (hmd.2.2 f mm hmm).2]
+
 end pure
 
 section defs
@@ -483,8 +530,7 @@ def ccMembRes (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
   -- "`bootClusterRows.spec` …") of the members `mem` the apply thread holds (`clusterMem`, in `E.RO`), the
   -- pure `membersDirOk` (until then the persistent `srvMembersDir`, false once the members change)
   iprop(membership.isRaftCluster cl ∗ ∃ (γn : NetNames GF) (c : TrN GF) (ps : List w64),
-      ⌜c.lid = lid⌝ ∗ trLive γn t c rs ∗ ⌜membersDirOk mem ps γn.dir⌝ ∗
-      ⌜netDirOk γn.dir ∧ (∀ f, γn.dir f ≠ [] ↔ f ∈ ps) ∧ ∀ f, f ∈ γs.raft.cfg → γn.dir f ≠ []⌝)
+      ⌜c.lid = lid⌝ ∗ trLive γn t c rs ∗ ⌜membersDirOk mem ps γn.dir⌝ ∗ ⌜ccDirOk γs γn.dir ps⌝)
 
 /-- **The local member a voter** (persistent; 2026-10-30, the repair, T1d: D3's static membership
 needs no positional policy, the server's conf entries being the boot log's `ccPolOk`; until then,
@@ -609,7 +655,7 @@ theorem ccMembRes_cfg_mem (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs :
     exact ⟨Hc, Hd, Hk⟩
   · ipureintro
     intro f hf
-    exact (Hd.2.1 f).1 ((Hk.2.1 f).1 (Hk.2.2 f hf))
+    exact (Hd.2.1 f).1 ((Hk.iff f).1 (Hk.cfg f hf))
 
 /-- **A normal entry keeps the resource** (the peers and the members as they are). -/
 theorem srvApRes_normal (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
@@ -853,7 +899,7 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
           (cm.type = W32 0 → GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm)
             (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem) ≤ 2 ^ 62) ∧
           lid ∈ γr.raft.raft.cfg⌝ ∗
-        (∀ v3 : Bool, ccMembRes γs cl tl lid (ccPeersAfter v3 cm
+        (∀ v3 : Bool, ccMembRes γs cl tl lid (ccPeersAfter v3 lid cm
             (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk prs)
             (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem -∗
           srvApRes s γr k0 (A ++ [m])) := by
@@ -879,11 +925,9 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
             · rw [GMap.lookup_insert_ne _ _ hkk] at hk; exact Hp.2.1 k hk)
         _ ≤ 2 ^ 62 := by have := Hp.2.2.1; omega
   iintro %v3 Hmr
-  have hpa : ∀ bk, ccPeersAfter v3 cm bk prs = prs := by
-    intro bk; unfold ccPeersAfter
-    rw [if_neg]; rintro ⟨h1, -⟩; rw [h0] at h1; exact absurd h1 (by simp)
-  rw [hpa]
-  iexists bh, ix, lgh, tl, lid, cl, lgc, cid, prs
+  have hne1 : cm.type ≠ W32 1 := fun h1 => by rw [h0] at h1; exact absurd h1 (by simp)
+  iexists bh, ix, lgh, tl, lid, cl, lgc, cid,
+    ccPeersAfter v3 lid cm (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk prs
   have hmem : srvMemOk γr.raft γr.kv.c0 k0 (A ++ [m]) := by
     refine ⟨?_, Hp.2.2.1, fun k hk => ?_⟩
     rotate_left
@@ -896,7 +940,7 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
   iframe #
   iunfold srvDynLog
   ipureintro
-  exact ⟨⟨Hp.1, hmem⟩, Hl⟩
+  exact ⟨⟨fun f hf hne => ccPeersAfter_sup _ _ _ _ _ hne1 f (Hp.1 f hf hne), hmem⟩, Hl⟩
 
 end lemmas
 

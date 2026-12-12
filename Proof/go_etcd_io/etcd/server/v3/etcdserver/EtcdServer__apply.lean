@@ -281,7 +281,7 @@ theorem EtcdServer.apply.wp_proofOn
       (hcfg : GMap.size γs.raft.cfg ≤ 2 ^ 20) =>
     hACC s cc ep m cs false null GoInterface.nil E apply.KChan.triv γs iprop(True) iprop(True) iprop(True)
       iprop(True) (W64 0) (W64 0) γB cl rs d al st lp none [] ⟨0, Membership.empty⟩ 0 Membership.empty e lg bh ix
-      lgh tl lid prs lgc cid (U := U) hok (fun h => absurd h Bool.false_ne_true) hro (fun _ => hp)
+      lgh tl lid prs lgc cid (U := U) hok (fun h => absurd h Bool.false_ne_true) hro (fun _ h => Or.inl (hp h))
       (fun h => absurd (hok.1.symm.trans h) (by decide : ¬ (W32 0 : w32) = W32 1)) (fun _ => hsz)
       (fun h => absurd h Bool.false_ne_true) hcfg (fun h => absurd h Bool.false_ne_true)
   simp only [Bool.false_eq_true, ↓reduceIte] at hACCR
@@ -930,7 +930,7 @@ theorem EtcdServer.apply.wp_proofOn
           sv.lg bh ix lgh tl lid prs lgc cid
           (Hcb cm Hdec)
           (fun _ hp => by rw [ccValidOn_restLeasesWith, hbkJ]; exact Hnpv cm (Hcb cm Hdec).1 hp)
-          HROeq Hpeer Hloc (by rw [apply.restLeasesWith_mem]; exact Hsz)
+          HROeq (fun h1 h2 => Or.inl (Hpeer h1 h2)) Hloc (by rw [apply.restLeasesWith_mem]; exact Hsz)
           (fun _ hty hval => by
             -- (T4) a validated `AddNode` re-adds a member with its peer URLs (`committed_peerURLs_eq`)
             obtain ⟨γn, hγ⟩ : ∃ γn, dv = some γn := by
@@ -951,17 +951,11 @@ theorem EtcdServer.apply.wp_proofOn
               rw [if_pos ⟨rfl, hval⟩, if_pos hty, apply.RestM.putIn_mem]
               simp
             rw [Hpb ⟨γn, hγ⟩ cm.nodeId] at hR
-            have hin : cm.nodeId ∈ γr.raft.raft.cfg :=
-              HbCJ cm.nodeId (by
-                cases hb : (memBoot γr.raft.raft.boot) !! cm.nodeId with
-                | none => rw [hb] at hR; simp at hR
-                | some _ => rfl)
-            -- a voter, so an applied member (`ccMembRes`), with the boot's peer URLs
-            rw [apply.restLeasesWith_mem]
-            obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.mp (HcfgM cm.nodeId (by rw [hρr]; exact hin))
-            have hu := HuJ cm.nodeId mm hmm
-            simp only [membership.memUrls] at hu
-            rw [hmm, Option.map_some, ← hu, hR])
+            -- (2026-12-12, ledger 4d3ef33b1ec) the boot member's URLs, which the lock's URL map gives it
+            refine ⟨?_, ?_⟩
+            · first | exact hR | (rw [hρr]; exact hR)
+            · simp only [membership.memUrls]
+              first | exact hR | (rw [hρr]; exact hR))
           (by first | exact hsz20 | (rw [hρr]; exact hsz20) | (rw [← hρr]; exact hsz20))
           (fun _ => ⟨hkbB, hgbB, fun h => hdv.1 h m hmem h1,
             fun γn h => (by
@@ -1039,7 +1033,7 @@ theorem EtcdServer.apply.wp_proofOn
           iframe Hst Happ Hrtm Hbe HcpT HlhB HubB
           ipureintro; exact hpre
         have hpa : ∀ (g : w64 → w64) (T : List w64) (r : apply.RestM),
-            ccPeersAfter true cm (apply.restLeasesWith g T r).bk prs = ccPeersAfter true cm r.bk prs :=
+            ccPeersAfter true lid cm (apply.restLeasesWith g T r).bk prs = ccPeersAfter true lid cm r.bk prs :=
           fun g T r => by unfold ccPeersAfter; rw [ccValidOn_restLeasesWith]
         rw [hpa]
         -- (2026-12-11) the members after the change: the rest model's after the entry

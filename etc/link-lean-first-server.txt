@@ -229,6 +229,7 @@ pbutil_MustUnmarshalMessage: proto_UnmarshalConfChange proto_UnmarshalIRR
 # (#37 IRR step 2a-ii, 2026-12-05) the `InternalRaftRequest` case, over the instance's linked decoder
 proto_UnmarshalIRR: proto_modelOfTyped =InternalRaftRequest.wp_PbModelUnmarshalDec
 proto_modelOfTyped: @
+# (2026-12-12, ledger 4d3ef33b1ec) `applyConfChange` also calls `AddPeer` of a new peer (the boot batch's replay at a restart inside it)
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).
@@ -245,7 +246,7 @@ snapshotmeta_ReadMembers: readTx__UnsafeForEach snapshotmeta_MustParseMemberID j
 schema_UnsafeReadMembers: snapshotmeta_ReadMembers schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_membershipBackend__readMembersFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeForEach schema_UnsafeReadMembers schema_mustParseMemberIDFromBytes schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_membershipBackend__MustReadMembersFromBackend: schema_membershipBackend__readMembersFromBackend
-EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
+EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer rafthttp_Transport__AddPeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
 # The apply thread's small callees, with bodies (proved): the server's leader test and
 # logger (server.go), the notifier (pkg/notify), the election timeout (server/config), the
 # alarm store's Get (api/v3alarm).
