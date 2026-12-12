@@ -42513,3 +42513,16 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   state record after every non-empty batch, so trailing entries come only from a torn `Save`, which is not an
   operation of `d.H`.
 - **Error:** `err` is unconstrained. On `(false, err)` the caller (`bootstrap.go:89`) keeps the WAL.
+
+## 2026-12-12 — S5: `realSD` at the member's snapshot names (raftcrash lead 5; audit #92 7653609944, S5)
+
+- **Defect:** `realExtra`'s `SD := realSD` (`real/WalExtra.lean`) certifies the WAL's snapshot records by
+  `SDK (srvSnapSd γd γf)` at the generation's `γd` (`ImgR.SD L γd γf`'s argument). The data side emits
+  `srvSnapSd c.γsd γf` at the member's snapshot directory names `(memberDataNU c d bl i).γsd`
+  (`m1/DataBornOpen.lean:103`), so no certificate the data side gives would match.
+- **Change:** `realExtra`'s `SD := fun L _ γf j => realSD L (memberDataNU c d bl i).γsd γf j`. The certificates are
+  at the member's `γsd`, and the generation's `γd` argument is unused. `realSD` itself is unchanged. `sdAtR γw γd γf`
+  (`WalKeepR.lean:175`) still records `(γd, γf)`, but its `γd` now names nothing the certificates depend on. The store's
+  certificates are the `sd` that `storeR_alloc` takes, which `walOpen` sets to `R.SD L γd γf`, now the member's.
+  Shrinking the record to `γf` is left to the `walOpen` realization (RestartWI.sdAt's signature is shared).
+- **Reach:** `real/` only (a leaf; theorem A's closure reaches no `real/` constant, ClosureChk13/14).
