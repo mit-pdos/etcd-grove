@@ -40333,3 +40333,59 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   checked: full build, `tcb --check` (expected no row), `#print axioms etcd_bootonly_robust_m1` diff, per-field closure of
   theorem A and `M1Left`.
 - **Decision:** K1 approved in principle by the coordinator (2026-12-11); this entry is the R1-route text, pending.
+
+## 2026-12-11 — option 4 amended (A): K1's fresh test is "no record written", over the WAL's writing operations (branch `raftcrash-real/2026-12-11`; amends the option 4 entry, commits 199a777417 and 3f63fdc469; proposed)
+
+- **Spec:** K1's `allBlank`/`RS.blank` (`skel/Model/Base.lean`) and their users from option 4 (`recover`, `IF`,
+  `NodeInv.born`/`renBoot`, `removeBackend`/`discard`, `SkelK.armU`, `ProtoRel`, the `walOpen`/`dataOpen` premise);
+  the real WAL's abstraction `Robust.walAbsOfHist`/`walReadsOf` (`etcdserver/robust/WalReads.lean`). The type
+  `Robust.WalAbs` does not change.
+- **Defect (ours, in K1; Go is right):** option 4 tests "all blank" on the **reads** of the history's prefixes; Go's
+  `Unsaved` tests the **records** (`unsaved.go:60-92` at the fork pin `8b012706e`: a snapshot record of index ≠ 0 is not
+  blank). A history that starts with a `SaveSnapshot` at index `k > 0` before any `Save` reads `walFresh` (`walRead`
+  keeps a snapshot record only at index ≤ the saved commit, `walKeep`, `WalHist.lean:120`, here 0), so K1 recovers it
+  `.fresh`, while Go keeps the WAL and restarts:
+  - reachable: `raftNode` saves a received snapshot's record before the `Save` of its hard state
+    (`server/etcdserver/raft.go:265-276`: `r.storage.SaveSnap(raftSnap)`, then `r.storage.Save(rd.HardState,
+    rd.Entries)`); `storage.SaveSnap` is the WAL record alone (`server/storage/storage.go:59-70`; the `.snap.db` is
+    received earlier by rafthttp) and `WAL.SaveSnapshot` syncs (`wal.go:1552-1589`). A crash between the two calls on a
+    member with no `Save` leaves the synced history `[snap k]`. Deterministically so on a join (`bootstrap.go:608`,
+    `!haveWAL && !NewCluster`, then `newRaftNode`'s `RestartNode`, `:673-675`, whose first `Ready` may carry the leader's
+    snapshot). On a first start it needs a `MsgSnap` stepped before the bootstrap `Ready` is taken (`raft.restore`
+    accepts it above the bootstrap commit): plausible, not demonstrated.
+  - Go on `[snap k]`: `Exist` true (`bootstrap.go:76`), `Unsaved` `(false, nil)` (`:89`, so `haveWAL` stays true);
+    `bootstrapBackend(cfg, true)` (`:102`); `recoverSnapshot`'s `ValidSnapshotEntries` (`:527`) finds only `Create`'s
+    index-0 record (the record at `k` is above the saved commit 0); `RecoverSnapshotBackend` at index 0; the catch-up is
+    a no-op (`:785`, `ci ≤ 0`); `openWALFromSnapshot` (`:847-889`) opens at `{0, 0}` and `ReadAll` (`:861`) succeeds with
+    the empty hard state and no entries; `bootstrapRaftFromWAL` → `RestartNode` (`:675`) on an empty log, the ConfState
+    from the backend (`:140-147`). A sound restart; it contradicts the fresh walk, whose `walU.openHard.spec` has post
+    `False`.
+  - Test (not committed): `/shared/tmp/zeldovich-proving-3/raftcrash/etcd-8b01/server/storage/wal/snap_before_save_test.go`,
+    `TestSnapRecordBeforeFirstSave`: `Create`, `SaveSnapshot(5, 2)`, close; `Unsaved` = false; `ValidSnapshotEntries`
+    has only index 0; `Open` at `{0,0}` and `ReadAll` succeed with the empty state. Passes at the pin.
+- **Change (old → new), keeping `WalAbs`'s type:**
+  - `walAbsOfHist md Hs n` (old `.made md (walReadsOf Hs) n`) becomes
+    `.made md (walReadsOf (walNzH Hs)) (walNzH (Hs.take n)).length`: one entry per operation that **writes a record**
+    (`walZeroB` false, `wal/Abs.lean:412`: every operation but a `Save` of no entries and the empty state), each still
+    what a restart reads there (new lemma: `walRead (walNzH I) = walRead I`, a zero-write `Save` folds to the same
+    records). A crash's kept prefix `Hs.take j`, `j ≥ n`, maps to a prefix of the new list at least the new mark, so
+    `walAbsCrash` is kept.
+  - K1: the fresh test becomes "no record written": `allBlank P H := H = []` (the name kept, so the facade's
+    `¬ allBlank` premises and the partners' text are unchanged; `RS.blank` deleted). `recover`, `IF`, `NodeInv`, the
+    steps and `armU` read it as before option 4 (`H = []`); `ProtoRel`'s `walFresh` disjunct goes.
+  - Why this is Go's rule: `Unsaved` is `true` iff every record is blank, i.e. there is no record but `Create`'s
+    (headers, `hdrDs`) and snapshot records at index 0. With **one** history fact, *no `SaveSnapshot` at index 0* (the raft
+    loop saves only a non-empty snapshot, `raft.go:267` `!raft.IsEmptySnap`, which is index ≠ 0; the catch-up's at
+    `ci > commit ≥ 0`; the apply loop's at its applied index, to check), that is `walNzH Hs = []`, i.e. `H = []`.
+  - Option 4's other two store facts go: a drop record writes a record (an entry of `H`, not blank for K1 or Go), and
+    the reads below the synced mark are **moot** for this test (it looks at no read). (Reads below the mark in `H` are
+    what they were before option 4; whatever `WOk` needs of them is unchanged by this entry.)
+- **Theorem A's statement closure** (`etcdBootCOff_img`'s type, ClosureChk at d2bc6488a1): it reaches `ImgR.Specs`,
+  `recover`, `allBlank`, `RS.blank`, `IF`, `NodeInv`, `SkelK.armU` (through `ImgR.Hyps.specs`) and `walAbsOfHist`,
+  `walReadsOf` (through `ImgR.Hyps.start` → `EtcdServer.Start.spec` → `rnDurInvK` → `walSlotK`), and `WalAbs`'s countable
+  instance (through `FreshSpecs` → `walAbsU`). All are under `ImgR.Hyps`, a premise of A on the realization: this entry
+  changes their meaning, not their types; `WalAbs` is unchanged.
+- **Estimate:** 650-1350 lines: the abstraction's lemmas (`walReadsOf_snoc` split on `walZeroB`, `walAbsOfHist_crash`,
+  `_contents`, the bridge, `WalKeepImg`, the slot's update in the `rnDurK` save laws) 400-800; K1's rule back to `H = []`
+  (the pre-option-4 proofs, `441f16378a^`) 150-300; the index-0 fact 100-250.
+- **Decision:** pending (coordinator, then E with K1).
