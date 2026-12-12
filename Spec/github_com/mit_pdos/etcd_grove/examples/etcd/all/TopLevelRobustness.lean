@@ -18,14 +18,6 @@ the check passes and the part runs at `k₅ = 3`, and `TestParamsOk` that `Param
 assumption around its bounds. restartN's own theorem claimed `k ≤ 1000`; here it runs on at most 300
 members (the user's decision N2: with the tokens searched for `Hlow`).
 
-**Until 2026-11-27** the program also ran the KV part (txnlinfaultsN, partition's watches, compactwatch,
-compacted, cache), the Auth part (authN, authlease) and the Lease part (leaseN, leasecatchup), and
-`etcd_leaseexpiryN_robust_single_process` was a theorem of its own; their workloads run in the
-multi-machine deployments of `etcd_safe_nocrash` (`Spec/.../examples/etcd/dist/`), which replaced them
-(rule 41; `notes/STATUS.md`, 2026-11-27). The restart part stays until `etcd_safe` with crashes is proved:
-`Robust []` has no crash or restart, and this is the only proof that a stopped and restarted member keeps
-acknowledged writes.
-
 **The single-process theorem** (2026-11-23, etcd-grove#28, `notes/single-process-restore.md`): retired at
 the net swap (2026-11-22) as `etcd_robust`, whose name the distributed theorem took
 (`Spec/.../examples/etcd/dist/`), and restored under this name. Since the swap `net` is the net extension's
@@ -87,7 +79,7 @@ one constant, so the same condition on every machine). Under `1`, net/http's `Se
 1.21's rules and redirects with `301` (`notes/axiom-review/http-handlefunc.md`), which the models of
 the members' peer mux (`http.mux_handlerOk_spec`) do not describe.
 
-**restart1's peer address** (lease 7(b) Phase B (A), 2026-12-11): the program's addresses (`etcdProgAddrs`, the
+**restart1's peer address**: the program's addresses (`etcdProgAddrs`, the
 free-address condition `HAs`) include restart1's peer address `127.0.0.1:23811`, though the program never listens
 there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
 URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the

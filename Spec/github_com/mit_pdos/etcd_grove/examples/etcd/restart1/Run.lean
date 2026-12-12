@@ -8,7 +8,7 @@ directory fresh, `ETCD_VERIFY` off), the main thread's token and `Run`'s named p
 `bootstrap`'s contract for the first start and its restart contract, N1), at the bounds the server's
 specs take: no panic.
 
-**The member's peer address** (lease 7(b) Phase B (A), 2026-12-11): the member's start bundle holds its peer
+**The member's peer address**: the member's start bundle holds its peer
 address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
 there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
 URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the

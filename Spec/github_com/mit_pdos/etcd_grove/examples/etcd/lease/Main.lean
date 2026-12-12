@@ -28,7 +28,7 @@ allocates the storage registry (D19r (B)); it is stated under the cache package'
 which the server's and the client's lemmas take (their files' section variables) although
 `leasekv` does not import the cache.
 
-**The member's peer address** (lease 7(b) Phase B (A), 2026-12-11): the member's start bundle holds its peer
+**The member's peer address**: the member's start bundle holds its peer
 address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
 there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
 URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
