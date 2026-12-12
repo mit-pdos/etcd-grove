@@ -41309,3 +41309,26 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Reach / polarity (as posted by the coordinator):** equivalent outside the batch (members = voters); inside it weaker
   than the original (unguarded voters) and stronger than the guarded form. No axiom row expected.
 - **Decision:** pending E (#92, posted by the coordinator 2026-12-12). No edit before E's answer.
+
+### 2026-12-12 — `RestartHyps.dBoot` at the walk's cluster names `γ` (D1 `dataR.bootstrapBackend.spec` takes `γ` as a parameter, not under its `∀`) (branch `restartwalk/2026-12-11`; audit zeldovich-codex-1, #92 7653374664 (3); coordinator: ledger first)
+
+- **Spec:** `dataR.bootstrapBackend.spec` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/Ops.lean:307`)
+  and its field `RestartHyps.dBoot` (`:605`); the one caller `BootRestartWalk.lean:599` (`H.dBoot γ ρo …`).
+- **Defect:** `RestartHyps R W T DM BR MR WOc CU cfg γ id` fixes the cluster names `γ` (its WAL fields `wToC`/`wRows` are
+  at `γ.cl`), but `dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg` quantifies over a fresh `γ : SrvRaft` inside the
+  triple. Its handles (`R.CodeD`/`R.CodeW` at `γd γf γw`, `W.sdAt`) come from the fixed `R`/`W` and are not tied to that
+  `γ` by its pre (`srvTermPos γ.cl` and `kvPin γ ρo.rd.kv` do not identify the cluster), while its success arm owes
+  `dbCert γ r Dn` (`confAt γ.cl`, `:136-139`), `srvRLogLb ⟨γ, [], 0⟩ A`, `srvCIPair γ.cl`, `confAt`/`confRowW` at `γ.cl` and
+  the image's members over `γ.boot`. So the field asks the data store's realization for a certificate in the ghost state
+  of every cluster at once, which no proof for the actual cluster supplies: an over-strong hypothesis (it would make the
+  restart hypotheses unrealizable), not a Go bug.
+- **Change (old → new):** `dataR.bootstrapBackend.spec R W DM BR MR cfg := ∀ (γ : SrvRaft) (ρo …) …` →
+  `dataR.bootstrapBackend.spec R W DM BR MR cfg (γ : SrvRaft) := ∀ (ρo …) …` (body unchanged); `dBoot :
+  dataR.bootstrapBackend.spec R W DM BR MR cfg γ`; the caller `H.dBoot ρo N …`. Invariant **I-B**: the restarted
+  member's data store certifies its image in its own cluster's ghost state.
+- **`ρo` (checked):** it stays universal. The post names `ρo` only through `ρo.rd.kv`'s pure model functions
+  (`kvModel`, `crevOf`, `kvClaim`, `kvLeases` read `c0`, `ch0`, `log0`; `imageRestAtOn` also `lt.mt`), all pinned by
+  the pre's `kvPin γ ρo.rd.kv` (`c0 = 0`, `ch0`, `log0`, `lt.mt = γ.mt`); no ghost resource at `ρo`'s names.
+- **Reach / polarity:** `RestartHyps` asks less (one cluster instead of all); internal to the restart walk's hypotheses
+  unless the closure of `etcdBootCOff_img` says otherwise (to confirm by `.x/closh.lean`). No axiom row.
+- **Decision:** the coordinator's instruction (#92 7653374664 (3)); edit after this entry.
