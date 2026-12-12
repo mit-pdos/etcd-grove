@@ -13,6 +13,15 @@
   may be left beside them, an image too: `fileOldG`'s certificate `img`; an index saved whose file is gone at most the
   stored index, `bornRmD`), and the request-id prefix's invariant
   (`idPfxInv`, decision R1).
+* **`eqD` must be determined by the image certificate** (I-S, I-B; coordinator 2026-12-12, for the born store's
+  crash law, `dataStoreB_crashCore`'s `hDet` in `m1/DataBornCrash.lean`): two data certified by `img L k` at one index
+  `k` are `eqD`. For `eqD` the `dataOfR` equality (`MapsR.lean`), field by field: `metaIdx` agrees (the certificate's
+  `consistent_index` is `k`); `bkPreImageU` is false of both (the meta bucket holds the index); `kvOfData` agrees,
+  since two `srvRLogLb` of the same length are one list (`srvRLogLb_prefix`, `mono_list_lb_valid`) and the image's
+  other names are pinned by `srvImage(On)`, then `kvImgIn_det`; and `confOf`. **Caveat (Conf):** `confOf` agrees only
+  because `Conf` is `Unit` (`memberDataNU`). Once `Conf` is real, `confOf D` must be read off the image's rest
+  buckets, the membership the certificate pins, or `hDet` is false (two images of one index with different
+  `confOf`).
 * `RestDR c img L d := RestDU c img L d ∨ RestDB c img L d`: theorem A's `RestD`. The first arm is milestone 1's
   (`DataURest.lean`, a member not born: no received image, every backend a boot stage), unchanged.
 * `RestDR_of_U`: milestone 1's `RestD` is the extended one's first arm. **At boot-only the extended `RestD` reduces to
