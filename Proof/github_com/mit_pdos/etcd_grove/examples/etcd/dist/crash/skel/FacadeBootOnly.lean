@@ -72,7 +72,7 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
       | .image _ => iprop(False)
     CodeWF := fun _ _ _ => iprop(False)
     CodeDF := fun _ _ _ => iprop(False)
-    SD := fun _ _ _ => iprop(False) }
+    SD := fun _ _ _ _ => iprop(False) }
 
 /-- The boot-only realization's `RecRel` at `.fresh` is K1's `fresh` (`FreshSpecs.relFresh`, discharged). -/
 theorem bootOnly_relFresh (R : ImgR GF) (m : Skel.Model.MemberDur R.K.P) :
@@ -131,14 +131,14 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
       iintro HP -
       iexfalso; iexact HP
   dataOpen := by
-    intro L E γd w d hne
+    intro L E γd w d C A hne hM
     dsimp only [ImgR.bootOnly]
     iintro ⟨%hh, -⟩ - -
     exact absurd hh hne
   walOpen := by
-    intro L E γd w C A hne hW
+    intro L E γd γf w C A hne hW
     dsimp only [ImgR.bootOnly]
-    iintro ⟨%hh, -⟩ -
+    iintro ⟨%hh, -⟩ - -
     exact absurd hh hne
   raftOpen := by
     intro L E x γw
@@ -174,7 +174,7 @@ theorem bootOnly_crash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
   rotate_left
   · iapply hFr L L' V' γm hL hL' $$ Hk Hlc Hcr Hfs Hid Hos
   iunfold keepImg at Hk
-  icases Hk with ⟨%γw, %γd, %γc, %γt, %γa, %γr, %k, %WK, %tokW, %DS, %tokD, %hsp, -, -, HWK, -, -, HtW, -⟩
+  icases Hk with ⟨%γw, %γd, %γf, %γc, %γt, %γa, %γr, %k, %WK, %tokW, %DS, %tokD, %hsp, -, -, HWK, -, -, HtW, -⟩
   obtain ⟨-, -, hW, -⟩ := hsp
   imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
   iexfalso
@@ -187,8 +187,9 @@ end real
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

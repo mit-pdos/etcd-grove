@@ -139,6 +139,9 @@ abbrev NewServer.specC : Prop :=
       "Hlw" ∷ srvLateFresh ρ ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗

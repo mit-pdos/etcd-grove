@@ -314,6 +314,9 @@ abbrev NewServer.specG : Prop :=
       -- (D21 M2, 2026-10-19) the raft network, whose payload is the server's (`srvNet`) and
       -- directory `bootstrap`'s (until then the named premise `transportEffectsOk`); (2026-10-24,
       -- rafthttp stage 6d) its HTTP side ready (until then the member's slot, `netSlot γn id`)
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
       -- cluster gives the member (raft's `RaftNames.reSnapLoc` until 2026-10-27; until then `NewServer` allocated it,
@@ -469,6 +472,9 @@ abbrev NewServer.specGAt : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       "Hlw" ∷ srvLateFresh ρ ∗
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
@@ -579,6 +585,9 @@ abbrev NewServer.specGAtA : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       "Hlw" ∷ srvLateFresh ρ ∗
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗

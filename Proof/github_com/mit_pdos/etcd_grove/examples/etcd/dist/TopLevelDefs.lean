@@ -315,7 +315,7 @@ def etcdSteps : Nat := 2 ^ 48
 
 /-! ## The ghost state the statements' Iris premise is stated at -/
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasClock
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std in
 /-- **The functors** the proofs' ghost state is over (until 2026-11-25 also the statements' Iris premise
@@ -348,7 +348,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std in
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std in
 /-- The ghost state of GooseLang over `etcdNetExts` (each extension's at the universal camera). -/
-instance etcdDistGF_gooseGpreS : GooseGpreS etcdDistGF where
+instance etcdDistGF_gooseGpreS [ExtSemantics clockExt] : GooseGpreS etcdDistGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩

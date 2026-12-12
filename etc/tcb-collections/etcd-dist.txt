@@ -18,8 +18,8 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustnes
 # M1 `etcd_kv_safe_nocrash` (etcd_safe_nocrash at kv-only, auth-off deployments; notes/etcd-dist-plan.md §21):
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/TopLevelRobustness\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 96884574259105213
-axiom EtcdServer.monitorStorageVersion.wp_proof 10787613355850790054
+axiom EtcdServer.monitorClusterVersions.wp_proof 17187383000670004382
+axiom EtcdServer.monitorStorageVersion.wp_proof 10905141995058194237
 axiom NewRaftLoggerZap.wp_proof 5935360363120597731
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
@@ -39,9 +39,9 @@ axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom bootstrap.wp_proof_dist 11209526328772906174
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 9541983036079144933
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 557530269511148295
 axiom etcd_dist.RequestProgress_dist.wp_proof 13779056979056939446
-axiom etcd_dist.Serve_dist.wp_proof 11231396614089159018
+axiom etcd_dist.Serve_dist.wp_proof 16483165451640863203
 axiom etcd_dist.Watch_dist.wp_proof 206919671163744560
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17271006205296498576
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 7327212278094538430

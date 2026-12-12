@@ -27,6 +27,12 @@ evidence, since `u` reads only inside `[a, b)`), and every write of the history 
 The premises are watchkv's for the server's start, stated before the proof, which needed no other
 (2026-10-31); the member's start with auth on is `startServer`'s spec, whose proof takes D22's
 `authSchemaSrv` (`Results.lean`'s `authkv_startServer`; the closed theorem `etcd_auth_safe`).
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -70,7 +76,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address (`netAddrFree`, which program start gives once: D19d)
-      etcdstart.memberStartRes (GF := GF) go!"authkv" ⟨none, some go!"127.0.0.1:23916"⟩ ∗
+      etcdstart.memberStartRes (GF := GF) go!"authkv" ⟨some go!"127.0.0.1:23926", some go!"127.0.0.1:23916"⟩ ∗
       threadTok ∗ premises N id ctxs boot }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.auth.Main)) (Val #()))
   {{ (r : w64), RET #r; ⌜r = W64 0 ∨ r = W64 1 ∨ r = W64 2⌝ }}

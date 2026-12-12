@@ -128,7 +128,7 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
   /-- The certificates of the WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)). -/
-  SD : GooseLocalGS GF → GName → Nat → IProp GF
+  SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -170,8 +170,9 @@ end parts
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

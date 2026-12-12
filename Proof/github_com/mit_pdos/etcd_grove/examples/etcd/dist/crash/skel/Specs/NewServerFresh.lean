@@ -145,7 +145,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
-        "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
+        "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
