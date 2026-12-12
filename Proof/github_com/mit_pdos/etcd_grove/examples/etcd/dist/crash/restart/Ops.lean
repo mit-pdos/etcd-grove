@@ -38,6 +38,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvRowsFromImage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendR
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshot
@@ -423,10 +424,24 @@ def walRecRowsC (σ : StorContents) (v : bootstrappedWAL) : IProp GF :=
       ownSnapCC v.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
     hsOpt v.st' σ.hs ∗ entsPtsZ true v.ents' DFrac.discard σ.ents)
 
-/-- **A frozen `walpb.Snapshot` at `sp` of metadata `md`** with index, term and conf state set (what
-`catchUpWithBackend` builds, `bootstrap.go:826`; the realization derives the WAL's `walSnapAt` from it). -/
-def walSnapIn (sp : Loc) (md : SnapshotMetadataM) : IProp GF :=
-  iprop(∃ c : WalEnc.WalSnapC, walSnapRoC sp c ∗
+/-- **An owned `walpb.Snapshot` at `sp` of metadata `md`, its `ConfState` field at `pc`** (I-W: the catch-up's
+snapshot argument, owned by the calling thread, its conf state `csOwnP pc` included; route O with the pointer pinned,
+ledger `76f746ec006` and `d04457605bc` (G8)). Written field for field as pinsnap's `snapOwnPin sp c sc csc pc`
+(pbfrac-2, `/shared/tmp/zeldovich-proving-3/pinsnap/spec-text.md`): once that lands this is
+`∃ c, snapOwnAnyAt pc sp c ∗ ⌜…⌝`, and the realization of `cu.snap.law` is `SaveSnapshot.specOwnedAt` at `pc`
+(`walSnapOwnAtP Mr pc`, adding `snapEnc c = Mr.encSnap md al`, as the frozen `walSnapAt` has it). -/
+def walSnapOwnInP (sp pc : Loc) (md : SnapshotMetadataM) : IProp GF :=
+  iprop(∃ (c : WalEnc.WalSnapC) (sc csc : w32)
+      (st : google_golang_org.protobuf.internal.impl.MessageState) (pi pt : Loc) (us : GoSlice),
+    ⌜sp ≠ null⌝ ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"state"] ↦ st ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Index"] ↦ pi ∗ recCell pi c.index ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Term"] ↦ pt ∗ recCell pt c.term ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"ConfState"] ↦ pc ∗
+      walCsOwnOpt pc c.confState csc ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
+    ⌜ufWire WalEnc.walSnapSchema c.uf⌝ ∗
     ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term = some md.Term' ∧ c.confState.isSome⌝)
 
 /-- **The open WAL's split** (I-W, I-R; ghost): `WOc` is the handle and the record's rows at the last read. -/
@@ -472,16 +487,18 @@ abbrev cu.saveRaise.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
         ⌜∀ md H m, w = .made md H m → w' = .made md (H ++ [{ σ with hs := st }]) m⌝ }}
 
 /-- **Arm B's `SaveSnapshot`** (I-W, I-CU; `bootstrap.go:826`): a snapshot record above the commit; the read is
-unchanged (`keepTie_snap_above`); `SaveSnapshot` syncs itself. -/
+unchanged (`keepTie_snap_above`); `SaveSnapshot` syncs itself. The snapshot is owned, its conf state at `pc`, and given
+back at the same `pc` (route O, ledger `76f746ec006`; G8, `d04457605bc`): the catch-up then hands `&cs` to raft's
+`EnsureConfState` through `sn`. Realized by the WAL's pinned owned `SaveSnapshot` (pbfrac-2). -/
 abbrev cu.snap.law (C : CatchUpWI GF) : Prop :=
-  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp : Loc)
+  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
     (md : SnapshotMetadataM),
   σ.commit < uint.nat md.Index' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
-      walSnapIn sp md }}
+      walSnapOwnInP sp pc md }}
     (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
       (Val #sp))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walSnapOwnInP sp pc md ∗
       ∃ w' : Robust.WalAbs, C.WOs γw wl w' S σ md ∗
         ⌜∀ md' H m, w = .made md' H m → w' = .made md' (H ++ [σ]) (H ++ [σ]).length⌝ }}
 
