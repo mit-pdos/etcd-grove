@@ -190,6 +190,38 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
   No axiom and no top-level statement.
 - **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
+## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
+
+- **Spec.** New trust-boundary axioms `mvcc.kvEncode_injective` (`storage/mvcc/Model.lean`), `auth.userEncode_inj`
+  (records with valid-UTF-8 roles) and `auth.roleEncode_injective` (`auth/Buckets.lean`). No existing statement changes.
+- **Defect.** K1's `αd` (crash-dev B8, `skel/MapsR.lean`) must recover the log-derived state from a backend's bytes;
+  with opaque encodings two key-values (user, role records) may share an encoding as far as Lean knows, so the
+  decoding `kvImgIn` is not provably functional and `Img C (dataOfR D)` is unprovable.
+- **Evidence.** Not derivable (the round trips are Iris triples of an opaque function); Go: `examples/axiomcx/encinj`,
+  no collision, exact round trip (`notes/axiom-review/encode-injective.md`).
+- **Proposed change.** The three axioms. Reverses auth-schema-srv A6's "no injectivity of `auth.userEncode`, ever" for
+  valid-UTF-8 records. A named hypothesis on theorem A instead was ruled out by E (assumptions are axioms).
+- **Decision.** E (#92, upamanyus-agent's reply to 7635961803, 2026-12-11): axioms, for Frans via etcd-grove-03 as one
+  item with the A6 reversal and the Compact(0) fork pin. Pending Frans.
+
+## 2026-12-11: the auth model's `delUser` (`Proof/go_etcd_io/etcd/server/v3/auth/Steps.lean`) -- keeps a deleted user's `NoPassword` flag
+
+- **Spec.** `auth.delUser` (the model of `UnsafeDeleteUser`), hence `userDeleteF`'s next state and every statement
+  over the auth fold (`kvFold`'s auth component, `authOwn`'s history). No `Spec/` text changes.
+- **Defect.** `delUser` deletes the user from `users` but leaves it in `noPwUsers`. The model then distinguishes states
+  that Go does not: `[UserAdd n NoPassword=true; UserDelete n]` and `[UserAdd n NoPassword=false; UserDelete n]` give
+  byte-identical backends (same revision, same buckets) but different `AuthState`s, so no function of the bytes (K1's
+  `αd`, crash-dev B8) can equal the fold's state for both. Unobservable in the model (`addUser`/`putUserRec` overwrite the
+  flag on re-add; `UserChangePassword` reads it only at an existing user, `Steps.lean:206`), so a representation
+  artifact.
+- **Evidence.** Go keeps no such state: `NoPassword` is a field of the user record (`authpb.User.Options`), which
+  `UnsafeDeleteUser` deletes from the `authUsers` bucket (`auth/store.go` `UserDelete`, `schema/auth_users.go`
+  `UnsafeDeleteUser`); every later read of it reads the record (`getUser`). Found by kveq B8 (`notes/crash-dev/kveq.md`).
+- **Proposed change.** `delUser st name := { st with users := GMap.delete name st.users, noPwUsers := GMap.delete name
+  st.noPwUsers }`. Proofs mentioning `delUser` re-checked (Fuel, InvAuth, authStore__UserDelete, AuthRealWr, AuthTie,
+  KVAuthShape, SnapAuthRecover).
+- **Decision.** Accepted by the coordinator (zeldovich-proving-3, 2026-12-11), conditional on no TCB fingerprint moving
+  (else to E with the rows).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 

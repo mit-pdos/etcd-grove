@@ -24,11 +24,18 @@ namespace Perennial.EtcdGrove.Skel.Model
 /-- **The parameters of the abstract model.** Every field is a fact of the Go code's key-value model or of
 raft, used by the invariants I-B/I-L (design §2, "Img"); each law's docstring says what it is.
 
-- `Ent`, `KV`, `Conf`, `Md`: raft entries, the backend's data as the key-value model sees it (the Key, lease,
-  auth, alarm, membership buckets; **not** the meta bucket: design §2 I-L, "ignoring the meta keys"), raft
-  ConfStates, the WAL's metadata (`wal.Create`'s bytes).
+- `Ent`, `KV`, `Conf`, `Md`: raft entries, the backend's key-value state as apply sees it, raft ConfStates, the
+  WAL's metadata (`wal.Create`'s bytes). `KV` is **log-derived** and **compaction-free** (kveq, 2026-12-11,
+  `notes/crash-dev/kveq.md`, option (A), approved by the coordinator): what the apply of the next entry depends on and
+  what it changes (the current key-value state and revision, the leases, auth, the lease-primary claim) and the
+  **compaction revision** (the meta bucket's `scheduledCompactRev`/`finishedCompactRev`, which apply reads:
+  `txn/range.go` `checkRange`, `kvstore.go:197-208`); not the history below it, nor the rest of the meta bucket
+  (consistent index, term, ConfState: `Data`'s other fields).
 - `applyE`: the effect of applying one committed entry (`server.go:1935-1991` → `apply.Apply`), in full.
-- `kvEq`: the image equivalence ≈ of design §2 "Img" (a): compaction freedom (`kvstore_compaction.go:50-96`).
+- `kvEq`: the image equivalence ≈ of design §2 "Img" (a). Compaction freedom (`kvstore_compaction.go:50-96`) is in
+  the abstraction of a backend to `KV` (how far the compaction goroutine got is not part of `KV`), so the realization
+  takes ≈ to be the equality (`Model/EqKV.lean`'s `Params.ofEq`). An ≈ blind to the compaction revision is not a
+  congruence for apply (`notes/crash-dev/kveq.md`, counterexample 1).
 - `confAt A`: raft's ConfState after the prefix `A` (what `SetConfState(ep.confState)` stores, `server.go:2068`;
   I-M).
 - `sessions e`: the number of batch-lock sessions applying `e` takes (I-L, `batch_tx.go:111-121`): 0 for an entry that
@@ -49,16 +56,18 @@ structure Params where
   kvEq_symm : ∀ a b, kvEq a b → kvEq b a
   kvEq_trans : ∀ a b c, kvEq a b → kvEq b c → kvEq a c
   /-- **≈ is a congruence for apply** (I-B is read by replay, `server.go:1945-1952`): an entry applied to two
-  images that differ by compaction freedom gives images that differ by it. True of etcd's mvcc because an applied
-  txn reads at the current revision and a compaction at or below the scheduled revision is invisible to it; this is
-  an assumption of the skeleton (K3 obligation: `mvccImage`'s `c`/`u` freedom is preserved by the apply). -/
+  ≈ images gives ≈ images (with ≈ the equality, `congrArg`; the content is the realization's: the real apply on a
+  backend abstracted to `kv` gives one abstracted to `applyE kv e`, which needs the compaction revision in `KV`: a `Range` at a revision below it fails the whole txn,
+  `notes/crash-dev/kveq.md`). Faithful after a restart only if no committed `Compaction` is at revision 0, or with the
+  fork's `issues/etcd-restore-scheduled-compact-zero/fix.patch` (pending E's ruling, #92). -/
   kvEq_apply : ∀ a b e, kvEq a b → kvEq (applyE a e) (applyE b e)
   confAt : List Ent → Conf
   sessions : Ent → Nat
   /-- An entry that takes no lock session writes nothing (`server.go:1985-1991`: the no-op CI move). -/
   sessions_zero : ∀ kv e, sessions e = 0 → kvEq (applyE kv e) kv
   compactStep : KV → KV → Prop
-  /-- E1 (design §2 I-L): a compaction batch stays inside ≈ by compaction freedom (a). -/
+  /-- E1 (design §2 I-L): a compaction batch stays inside ≈ by compaction freedom (a): it changes how far the
+  compaction got, which `KV` does not record. -/
   compactStep_eq : ∀ a b, compactStep a b → kvEq b a
   createMeta : KV → KV
   /-- E2 (design §2 I-L): `CreateMetaBucket` writes only the meta bucket, which ≈ ignores
