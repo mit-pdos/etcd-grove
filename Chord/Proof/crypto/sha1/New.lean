@@ -26,7 +26,16 @@ variable [package_sem : crypto.sha1.Assumptions]
 theorem crypto.sha1.New.wp_proof
     (wp_Reset : crypto.sha1.digest.Reset.spec (GF := GF) (hG := hG)) :
     crypto.sha1.New.spec (GF := GF) (hG := hG) := by
-  sorry
+  wp_start
+  wp_auto
+  wp_apply wp_Reset $$ [«$r0»] as ⟨%v1, Hd, %Hv1⟩
+  · iframe
+  wp_auto
+  iapply HΦ
+  iexists v1
+  iframe
+  ipureintro
+  exact Hv1.1
 
 end proof
 
