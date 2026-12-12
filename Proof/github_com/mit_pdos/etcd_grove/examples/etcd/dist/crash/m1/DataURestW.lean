@@ -1,0 +1,206 @@
+/- Lean-first (no Rocq counterpart).
+
+**The data directory at rest beside the WAL it will be recovered with: `RestDBw`** (I-F, I-B, I-S; ledger 2026-12-12
+a2f99606a30 as corrected by e3d5bc7d338; coordinator 2026-12-12: option A, missing directories as values, the spine
+depth a physical value). One representation for every member, born or not, at every WAL class:
+
+* the spine `dd/member/snap` to the depth that exists, as one formula over its levels (`lvlRow`): each present level's
+  claim (without the child's name when the child exists, which the durable link `osSpineDur` holds), its probe
+  leftover `.touch`, its leftover names (only `.touch` and the child are ever written there, `fileutil.go:36-45`,
+  `bootstrap.go:63-69`); a missing level is the value `none` of the level above's child (`orow`), not an arm;
+* at the snapshot directory, when it exists: the name `db`, holding `d.db` (`dbRowW`: no file at `d.db = none`, else a
+  settled bolt file with the image row `dbCertAt c.γ w d.prov`), and the raw snapshot directory (`snapDirRawM`) whose
+  durably named files include `d.snaps` up to `eqD`, with the removal law `rmLawW w d` for an index saved whose file is
+  gone; when it does not, the snapshot map's authority at `∅`, `d.db = none` and `d.snaps = ∅`;
+* the data root's rights (`dataRootW`: the root's whole call permission before the snapshot directory exists, its
+  durable spine after), and the request-id prefix's invariant (`idPfxInv`).
+
+`RestDB` (the born store at rest, `DataURestD.lean`) is this at a saved WAL and full depth with `bornRmD` for the
+removal law; M1's `RestDU` is NOT an instance (no image row: ledger e3d5bc7d338) and stays frozen with M1.
+
+Defs tier: definitions and lemmas; no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Node
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Fs backend
+
+/-! ## The removal law (ledger a2f99606a30 item 4, e3d5bc7d338) -/
+
+section law
+variable {P : Skel.Model.Params}
+
+/-- (ledger e3d5bc7d338; I-W, I-S) **The WAL has a synced record**: made, with a sync mark `m` at least 1 and within
+its history (`walSyncedPos` with the well-formedness `m ≤ |H|` carried, since `WalAbs` does not carry it). -/
+def walSyncedIn (w : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)) : Prop :=
+  ∃ md H m, w = .made md H m ∧ 1 ≤ m ∧ m ≤ H.length
+
+theorem walSyncedIn_pos {w : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)} (h : walSyncedIn w) :
+    Skel.Model.walSyncedPos w := by
+  obtain ⟨md, H, m, rfl, h1, -⟩ := h; exact ⟨md, H, m, rfl, h1⟩
+
+/-- A WAL with no record has no synced record. -/
+theorem not_walSyncedIn_of_nil {w : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)} (hH : Skel.Model.hist w = []) :
+    ¬ walSyncedIn w := by
+  rintro ⟨md, H, m, rfl, h1, h2⟩
+  simp [Skel.Model.hist] at hH; subst hH; simp at h2; omega
+
+/-- A crash keeps a synced record, and the surviving WAL is well formed (`walAbsCrashG`: the kept prefix's length is
+the new mark). -/
+theorem walSyncedIn_crash {w w' : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)} (h : walSyncedIn w)
+    (hw : Skel.Model.walAbsCrashG w w') : walSyncedIn w' := by
+  obtain ⟨md, H, m, rfl, h1, h2⟩ := h
+  obtain ⟨j, hmj, hj, rfl⟩ := hw
+  exact ⟨md, _, j, rfl, by omega, by simp; omega⟩
+
+/-- **The live form becomes the rest form at a crash**: a synced record (`walSyncedPos`, what the `WLb` wand gives)
+before the crash is a well-formed synced record after it. -/
+theorem walSyncedIn_of_pos_crash {w w' : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)} (h : Skel.Model.walSyncedPos w)
+    (hw : Skel.Model.walAbsCrashG w w') : walSyncedIn w' := by
+  obtain ⟨md, H, m, rfl, h1⟩ := h
+  obtain ⟨j, hmj, hj, rfl⟩ := hw
+  exact ⟨md, _, j, rfl, by omega, by simp; omega⟩
+
+end law
+
+section rmlaw
+variable [GooseExts] {GF : BundledGFunctors}
+
+/-- (ledger a2f99606a30 item 4, e3d5bc7d338; I-S, I-W) **The removal law at rest beside the WAL `w`**: a `.snap.db`
+index `k` saved whose file is gone is positive, the WAL holds a well-formed synced record whose durable commit covers
+`k`, and the held `db` reaches `k` (`ReleaseSnapDBs` removes `<k>.snap.db` only below a snapshot index the durable `db`
+reached and after `SaveSnap`'s sync or cut, `storage.go:75-81`, `snapshotter.go:62`, `wal.go:1241, 1587-1590`). -/
+def rmLawW (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) : IProp GF :=
+  iprop(⌜0 < uint.nat k ∧ walSyncedIn (walOf w) ∧ Skel.Model.walDurCommitGe (walOf w) (uint.nat k) ∧
+    ∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)
+
+instance rmLawW_persistent (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) :
+    Persistent (rmLawW (GF := GF) w d k) := by
+  unfold rmLawW; infer_instance
+
+/-- Beside a WAL with no record, nothing was removed. -/
+theorem rmLawW_noRecord {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : noRecord w) (d : DA) (k : w64) :
+    rmLawW (GF := GF) w d k ⊢ False := by
+  unfold rmLawW
+  exact pure_elim' fun h => absurd h.2.1 (not_walSyncedIn_of_nil hw)
+
+/-- The removal law crosses the WAL's crash (the data's `db` unchanged). -/
+theorem rmLawW_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
+    (d : DA) (k : w64) : rmLawW (GF := GF) w d k ⊢ rmLawW w' d k := by
+  have hc' := walOf_crash hc
+  unfold rmLawW
+  exact pure_mono fun ⟨h0, hs, hd, hf⟩ =>
+    ⟨h0, walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc', hf⟩
+
+end rmlaw
+
+/-! ## The representation -/
+
+/-- **A row present or not, by a value** (`o = some x`: the row `p x`; `o = none`: the row `q`): what makes a missing
+file or directory a value of the state, not an arm. -/
+def orow {GF : BundledGFunctors} {α : Type} (o : Option α) (p : α → IProp GF) (q : IProp GF) : IProp GF :=
+  match o with
+  | some x => p x
+  | none => q
+
+@[simp] theorem orow_some {GF : BundledGFunctors} {α : Type} (x : α) (p : α → IProp GF) (q : IProp GF) :
+    orow (some x) p q = p x := rfl
+@[simp] theorem orow_none {GF : BundledGFunctors} {α : Type} (p : α → IProp GF) (q : IProp GF) :
+    orow none p q = q := rfl
+
+instance orow_persistent {GF : BundledGFunctors} {α : Type} (o : Option α) (p : α → IProp GF) (q : IProp GF)
+    [∀ x, Persistent (p x)] [Persistent q] : Persistent (orow o p q) := by
+  cases o <;> simp only [orow] <;> infer_instance
+
+section rest
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (I-F; coordinator 2026-12-12, option (ii)) **One level of the data directory's spine at rest**: the directory `j`
+with its whole claim `h` but the child's name when the child `o` exists (the durable link to it, `osSpineDur j [child]`,
+holds that name), settled, its probe leftover, only `.touch` and `child` ever named in it, and the child absent when
+`o = none`. The spine's depth is the value `o` (the child's directory and claim, or none): a level exists exactly when
+the level above names it. -/
+def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH)) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(⌜namesSettled j h ∧ (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) ∧
+      (o = none → h.cur !! child = none)⌝ ∗
+    osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (DFrac.own 1) h ∗ touchLeft h ∗
+    orow o (fun x => osSpineDur j [child] x.1) iprop(emp))
+
+/-- (I-B, I-F; ledger a2f99606a30 item 3) **The snapshot directory's `db` at rest, at the data's `db`**: no file at
+`d.db = none`, else a settled bolt file (what a crash leaves of a backend, `fileHoldsMDurCI`) with the image row
+beside the WAL `w` (`dbCertAt`) at the provenance `d.prov`. -/
+def dbRowW (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (hs : NamesH) (d : DA) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  orow d.db (fun D => iprop(∃ i : Ino, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ bbolt.fileHoldsMDurCI i D ∗
+      dbCertAt c.γ w d.prov D))
+    iprop(⌜hs.cur !! go!"db" = none⌝)
+
+/-- (I-F) **The data root's rights at rest at the snapshot directory `os`**: `dataRootU`'s, the root's whole call
+permission before the snapshot directory exists, its durable spine after. -/
+def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗
+    ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
+      orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1)
+        (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1))
+
+/-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at
+rest in generation `L`, beside the WAL `w`**. The spine's depth is the pair of values `om` (the member directory) and
+`os` (the snapshot directory), with `os` only below an existing `om` and existing whenever `d` holds a backend or a
+received image (I-F: every backend and image lives in `member/snap`). -/
+def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
+    (∃ (R : Roots) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) (M : GMap w64 backend.Data)
+        (E : GMap w64 Unit),
+      ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
+        (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+        (∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none)⌝ ∗
+      lvlRow L jd hd go!"member" om ∗
+      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
+      orow os (fun s => iprop(osSpineDur jd [go!"member", go!"snap"] s.1 ∗ Robust.dataSnapCall L (c.toN R) ∗
+          osNames (L := Robust.atCtxD L) s.1 (.only [go!"db"]) (DFrac.own 1) s.2 ∗ dbRowW c w L s.2 d ∗
+          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLawW w d) M E))
+        iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+      dataRootW c L R os) ∗
+    idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
+
+/-- (I-F) **Without a snapshot directory, the data holds no backend and no image.** -/
+theorem RestDBw_noSnap (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA)
+    (os : Option (Ino × NamesH)) (hos : os = none) (h : (d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) :
+    d.db = none ∧ d.snaps = ∅ := by
+  by_cases h1 : d.db = none
+  · by_cases h2 : d.snaps = ∅
+    · exact ⟨h1, h2⟩
+    · exact absurd hos (h (.inr h2))
+  · exact absurd hos (h (.inl h1))
+
+end rest
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
