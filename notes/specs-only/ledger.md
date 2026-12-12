@@ -41739,3 +41739,32 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   and `hdrop : Pt → walRowDrop …`, both used only after a successful `ReadAll`; `wp_filesLentG` keeps its statement
   as a corollary. `bootstrapWALFromSnapshot.wp_tornLentG` (`Pt = False`) takes `P` with `hPm` (commit monotone) and
   no drop lens. `walTRows_drop` is deleted.
+
+## 2026-12-12 — D11 (b) slice 4 as built: the lessor's put right and the Lease bucket's creation (branch `kveq-d11probe/2026-12-11`; follows the slice 3/4 notes above; for E's review)
+
+- **Specs:** the lessor's backend contract (`lease/LessorBackend.lean`: `leaseBatchTx`, `leaseBackend`, `lessorBackend`),
+  `Lease.persistTo`, `lessor.Grant`, `lessor.Checkpoint`, `lessor.initAndRecover`, `newLessor`, `NewLessor`,
+  `lessor.Recover`, and the server's `lessorApplyOk` (`etcdserver/SnapRO.lean`).
+- **What slice 4 needed beyond the approved `rbUpdS` form:** the lessor writes the `Lease` bucket through its own
+  contract (`leaseBatchTx`), not through a backend writer spec, and the record's key and value are known only at the
+  put. So the update cannot be a conjunct of one writer's pre, as for schema's writers. As built:
+  - `leaseBatchTx`'s put takes an optional put right `RbP r kb vb` (default `True`) next to `Rb r`, and threads it
+    through `leaseBackend`/`lessorBackend`. `persistTo` takes `RbP rb (id's key) (leaseEnc id t r)`.
+  - `Grant` takes it as `⌜grant succeeds⌝ -∗ ∀ mt, minLeaseTTL ↦□ mt -∗ RbP rb key (leaseEnc id (grantTTL mt ttl) 0)`,
+    the same shape as its TTL wand.
+  - `Checkpoint` takes it as `∀ t, RbP rb key (leaseEnc id t rem)`. The record's TTL is the lease's, and the spec does
+    not name it, so the caller's right is for any TTL. This is stronger than strictly needed. Slice 5's apply thread
+    owes it at `srvPr` only if a checkpoint can reach the apply thread. The deployments have no checkpointer (ledger
+    2026-12-09 r34, H4). If slice 5 cannot give it, the fix is to name the TTL in `Checkpoint`'s spec.
+  - `lessorApplyOk` is now `∀ Pr`, with `isBackend … Pr` and `RbP := rbUpdS Pr (· = lease) r (rbSet r lease kb vb)`.
+    In `lessorBackend_real`, `lessorLk` holds `Pr` at the session's current view, the update is spent at the put
+    (under the batch lock, before `Unlock`), and `Unlock.bareR` takes `Pr` at the end view. This is the same
+    writer-supplied, spent-before-its-own-`Unlock` form E confirmed (#92, re 7651347288). The only difference is that
+    the update is spent at the session's one put rather than just before `Unlock`; nothing between them changes the
+    view.
+  - The bucket creation (`initAndRecover`, and `newLessor`/`NewLessor`/`Recover` passing it up) takes
+    `rbUpdS Pr S r (r.insert lease (r[lease] or ∅))` in the approved form.
+- **Polarity:** each is a new premise, i.e. a negative position: the callee assumes more. All callers so far are at
+  `Pr := True` / `RbP := True` (`rbUpdS_true`, `lessorBackend_RbP_mono`), so no statement above the lessor changes in
+  meaning. The tcb `--check` rows and the per-position table follow slice 5.
+- **Decision:** as built, for E's review, together with slice 5's table.
