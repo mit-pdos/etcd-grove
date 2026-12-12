@@ -31,7 +31,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev TCPTransport.get.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (t vn : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isTCPIn ok t ∗ vnodePtr ok vn ∗ threadTok }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ ⌜okSmall ok⌝ ∗ isTCPIn ok t ∗ vnodePtr ok vn ∗ threadTok }}
     (App (Val (t @!! go.GoType.PointerType github_com.armon.go_chord.TCPTransport.ty @!!
       go!"get")) (Val #vn))
   {{ (obj : GoInterface) (b : Bool), RET (PairV #obj #b); threadTok ∗

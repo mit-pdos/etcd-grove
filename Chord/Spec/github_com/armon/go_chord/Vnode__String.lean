@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`Vnode.String`'s spec: `fmt.Sprintf("%x", vn.Id)` of a read-only vnode; nothing is promised of the
+`Vnode.String`'s spec: `fmt.Sprintf("%x", vn.Id)` of a read-only vnode (an id of fewer than `2^62` bytes: `fmt`'s `%x`); nothing is promised of the
 string (the transports' map keys: safety never rests on them).
 -/
 module
@@ -31,6 +31,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev Vnode.String.spec : Prop :=
   ∀ (p : Loc) (v : github_com.armon.go_chord.Vnode) (id : List w8),
+  id.length < 2 ^ 62 →
   {{ isPkgInit (PROP := IProp GF) pkg ∗ p ↦□ v ∗ v.Id' ↦*□ id }}
     (App (Val (p @!! go.GoType.PointerType github_com.armon.go_chord.Vnode.ty @!! go!"String"))
       (Val #()))

@@ -30,7 +30,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev notFound.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (vn : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ optVnodePtr ok vn }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ ⌜okSmall ok⌝ ∗ optVnodePtr ok vn }}
     (App (Val (@! github_com.armon.go_chord.notFound)) (Val #vn))
   {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ errOk err }}
 
