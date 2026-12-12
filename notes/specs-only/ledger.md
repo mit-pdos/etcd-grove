@@ -44301,3 +44301,46 @@ said otherwise. Polarity per row at the end.
   more of its producer (`RnNewStorage`, which proves it from the WAL's proof), nothing more of a client. The WAL's
   specs are not in the closure. No axiom, `sorry` or trusted text moves.
 - **Decision:** lead 16's record (rules of 2026-12-12).
+
+## 2026-12-12 — the WAL's generic owner `walHistInvK`: a taken arm (the full share) in place of the crashed arm and crash token; `walHistAccK` gains a crash clause (use in place) and a take clause; its read clause takes the share by an identity update (raftcrash lead 17; I-W; step 2 phase 2)
+
+- **Defect:** the graceful stop (`raftNode.onStop`) closes the WAL with `walClose_spec`, which consumes `walHistH` and gives
+  the closed files `walFilesAt` the stop image holds (`rnWalClosedW`, read by `StopCrash`, `StopShutdown`). Since step 2
+  phase 1 `walHistH` is the owner's (`walHistInvK h γs γt ab`), whose only other arm is `crashed ∗ token γt`: a graceful
+  stop is not crashed, so nothing can take the history out at a stop, and `rnDurK_take.law`'s share alone does not
+  close the WAL (`walCloseK_spec`, the read clause's form, gives no files). Phase 1's crash token `γt` also had to be
+  routed to every crash caller (rnBootKeep, a lent start's Qa, MemberCrash, WalBornCrash).
+- **Change:**
+  - `walHistInvK h γs ab := inv walHistKN ((∃ Hs c, walHistH h Hs true ∗ walHistShK γs ½ Hs ∗ ab Hs c) ∨ ∃ Hs,
+    walHistShK γs 1 Hs)`: live, or taken (both halves of the share deposited). The crash token `γt` and the `crashed`
+    arm are gone. Same number of arms; the taken arm is a different fact (the history left the WAL at its close).
+  - `walHistAccK` gains (iii) a crash clause, `walHistShK γs ½ Hs -∗ (walHistH h Hs true ={E∖walHistKN}=∗ walHistH h
+    Hs true ∗ R) ={E}=∗ walHistShK γs ½ Hs ∗ R` (the crash reads the history in place: walHistH stays at the WAL, v6.1
+    §2), and (iv) a take clause, `walHistShK γs ½ Hs ={E}=∗ walHistH h Hs true` (the generation's end: the stop's
+    `Close`). Both refute the taken arm with the given half.
+  - The read clause takes an identity update over the share (`AU <{∃∃ Hs, walHistShK γs ½ Hs}> @ rnDurKN …`), with
+    which it refutes the taken arm; the append clause refutes it by peeking at its inner update (aborted).
+    `rnDurK_read_au` takes `token νk.ν.app` for its peek (the taken durability holds it).
+  - `rnDurK_take.law` returns `walHistH h Hs true` (by the take clause), and `rnDurK_crash.law`'s callback gets
+    `walHistH h Hs true` (by the crash clause, at `E ∖ rnDurKN ∖ walHistKN`) and the guard row `walBcK`: both as
+    before phase 1, but for the guard row and the mask.
+  - The allocations no longer return `∃ γt, walHistInvK ∗ token γt`; `walHistInvK_crash` is deleted.
+- **What the taken arm makes true, and who enters it:** the generation has ended by a graceful stop: the WAL was
+  handed to `Close` (its closed files are the stop image's). Only the stop enters it: clause (iv) needs the durability's
+  half of the share outside the durability's body, which only `rnDurK_take.law` has (it consumes the body; the crash
+  clause (iii) and the append/read clauses return the half). After it, no client can update or read (each would hold or
+  peek a half), so the arm needs no further case in any consumer.
+- **Alternative considered (coordinator, 2026-12-12): the owner keeps the physical WAL as open handle or closed files
+  (walRepRS's pattern), Close in place through the crash clause, the stop image reading the files through the owner.**
+  Not taken: `WAL.Close.spec`'s shared arm is an identity update over `walDiskAtI`; the closed files (`walFilesAt`:
+  disk, names, unlock token, call permission) appear only in its post, after the WAL invariant dissolves, so an in-place
+  Close needs a new Close law in the WAL contract (`isWalStorage`, in theorem A's closure; storage.Close and RnNewStorage
+  re-proved); the files are consumed linearly by the stop image's consumers (`srvStopImgL`/`srvStopLeft`: EtcdServer__start,
+  EtcdServer__run, SnapOwnL, StopCrash, StopShutdown) and the graceful restart's reopen, all of which would go through the
+  owner; and the owner is per generation (a fresh `γs` per allocation), so one owner across stop and restart restructures
+  the restart allocation (rnRestartAllocK, the store). Revisit if the graceful restart is ported onto the store.
+- **Polarity:** all untrusted, on the premise side of theorem A: `walHistAccK` (in `rnDurInvK`, in `isRaftNode`) claims
+  more of its producers (the allocations, proved from `walHistInvK`), and gives its clients two more clauses; the read
+  clause asks its client one more input (the share's identity update, which `rnDurK_read_au` builds). No axiom,
+  `sorry` or trusted text moves.
+- **Decision:** lead 17's record (rules of 2026-12-12); reported to the coordinator.
