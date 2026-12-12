@@ -13,6 +13,7 @@ As raft's `SnapshotMetadata`'s. Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotEnc
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 public import Net.Proof.models_lab.pbcodec.SliceKeep
 
 @[expose] public section
@@ -44,6 +45,21 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec :
       (⌜err = GoInterface.nil⌝ ∗ b' ↦* (bs ++ snapEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
           sliceKeep w8 b b') ∨
         ⌜cached = true ∧ fr = false ∧ err ≠ GoInterface.nil⌝ }}
+
+/-- **On an owned snapshot** (`snapOwnP`, its conf state owned too; 2026-12-12, pbfrac): uncached, or cached
+with both caches fresh (`snapCachesFresh`), the encoding, never a size mismatch (uncached, the conf state's
+size is recomputed; cached, its cache is its size). The snapshot comes back, its own cache untouched, its conf
+state's unchanged when cached. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwned : Prop :=
+  ∀ (l : Loc) (c : WalSnapC) (sc csc : w32) (b : GoSlice) (bs : List w8) (cached : Bool),
+  walSnapSize c < 2 ^ 63 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ snapOwnP (GF := GF) l c sc csc ∗
+      ⌜cached = true → snapCachesFresh c sc csc⌝ ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+      @!! go!"PbModelAppend")) (Val #b)) (Val #cached))
+  {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
+      (∃ csc' : w32, snapOwnP l c sc csc' ∗ ⌜cached = true → csc' = csc⌝) ∗
+      b' ↦* (bs ++ snapEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
 end spec
 
