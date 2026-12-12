@@ -45138,3 +45138,39 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Decision.** (a) and (b): Data/K1 lead 13 (untrusted; LEAD-RULES 2026-12-12). The defect: reported to the coordinator
   with this proposal; the edit spans the WAL hook (`srvSnapSd`, `BackendKeep.lean`), the snapshot track's receive and the
   born store's `run`/rest arms, so it waits for the WAL and snapshot leads' agreement on the receipt's owner.
+
+## 2026-12-12 — the store's recorded-receipt map (coordinator's decision on ledger 47573c823ab's defect; Data/K1 lead 14, branch `kveq-data/2026-12-11`) — before the edit
+
+- **Decision (coordinator, 12-12, adopting lead 13's proposal).** One invariant with fixed owners. The born data store
+  owns a map of the indices it has recorded, `g.γrc` (I-S; a new name of `DataGB`, a `ghostMapAuth γrc 1 rc` of
+  `GMap w64 Unit`, persistent fragments `ghostMapElem γrc k DFrac.discard ()` the receipts). Its one row lives in
+  `dataRepB` beside the body, at every sub-state: `recRowB g.γrc γf WLb d := ∃ rc, ghostMapAuth g.γrc 1 rc ∗
+  □ (∀ k, ⌜rc !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ rmLiveB γf WLb k)`: a recorded index is held or
+  removed. An orphan saved file (saved by `SaveDBFrom`, e.g. in `ServeHTTP` before `Process`, never recorded) carries
+  no claim.
+- **The WAL's snapshot hook** (`BackendKeep.srvSnapSd`, the receipt of every WAL snapshot record): `srvSnapSd γd γf j
+  := (snapRecF γf j ∗ snapSaved γd j) ∨ monoNatLbOwn γf (uint.nat j)`, "recorded by the store (and saved), or below
+  the floor", with `snapRecF γf j := ∃ γrc, ⌜rcAtF γf γrc⌝ ∗ ghostMapElem γrc j DFrac.discard ()` and `rcAtF γf γrc :=
+  ∃ b c k, γf = gnEnc (gnPair b (gnPair γrc c)) k` (`skel/WalBootPin.lean`: the map's name is the second slot of the
+  code `γf` carries; `DataGB.code := gnPair γB (gnPair γrc ⟨the rest⟩)`, so `gnAtB g γf → rcAtF γf g.γrc` and two
+  `rcAtF` at one `γf` agree). The signature is unchanged (`ImgR.SD` passes `γf` only). `snapSaved` stays in the
+  first disjunct: `memberBackend_phase2`'s `snapRowB2`, `ImageOk`, `DataRestart`, `CrashImageKRF` read it.
+- **The rows keyed to the saved set go.** The `run` arm's (and `dataRunB`'s) `□ ∀ k, snapSaved c.γsd k -∗ ⌜d.snaps
+  ≠ none⌝ ∨ rmRunB …` and the rest representation's `E ∩ M` converse (`restCB`, `RestDBR`/`RestDBwP`/`RestDBX`,
+  the `ropen` and `ren` arms) are deleted: each is false after an orphan save (in `run`) or the crash that keeps one
+  (at rest). Their consumers, the new records at a crash (`bornRun_crash`'s `A2`, `bornRest_crash`, `bornROpen_crash`,
+  `bornRen_h2`), read the record's receipt through `recRowB` instead (`snapRecF` at `γf`, `rcAtF_agree` with
+  `gnAtB g γf`).
+- **Producers.** `dataOpenB` allocates `γrc` with `rc := E.filter (d.snaps has the index)`, so its row holds and each
+  held image's record gets its receipt (`dataOpenB`'s `SDK` of `A`). A receive at an already-released index records
+  nothing; its receipt is the floor's (`rmRunB`'s `monoNatLbOwn γf k`). The receive step (the snapshot track's, after
+  `SaveDBFrom`) records `k` and puts it in `d.snaps`; a rename's completion (`OpenSnapshotBackend`, `ren j` → done)
+  owes `rmLiveB γf WLb j` for the recorded `j` (`optLb WLb d.ren`, the floor at the renamed db): named obligations,
+  no producer yet.
+- **Owners.** The receipt and the map: the data store (`dataRepB`). The snapshot directory (`SnapDirKeepEL`, agy1-snap
+  79e8c901583): saved/linked files only. The WAL hook (`BackendKeep.lean`): WAL lead 20's file; changed here
+  (raftcrash-s2 had not touched it).
+- **Polarity.** Untrusted throughout. Weakens the rest/`run` rows (orphans allowed); strengthens the WAL hook's
+  receipt (the snapshot-record producers owe the store's record before `SaveSnap`). Nothing in a `tcb --check` row
+  is expected to move (`srvSnapSd` and the rows are premise-side of theorem A).
+- **Decision.** Coordinator (12-12); shape: Data/K1 lead 14 (untrusted; LEAD-RULES 2026-12-12).
