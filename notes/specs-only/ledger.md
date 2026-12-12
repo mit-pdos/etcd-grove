@@ -40483,3 +40483,58 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   2026-12-12, at `653bd723ff`). The trust base and theorem A's statement do not move.
 - **Decision:** approved by the coordinator (2026-12-12). restartwalk makes the edit. It replaces the snapMade half of
   C12's named hypothesis (ii).
+
+### 2026-12-12 — C12's pre carries the last read's base bound (G1) and its read certificate (G2) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp` (`crash/restart/BootRestartWalk.lean`, restartwalk) and
+  `walR.toC.law` (`crash/restart/Ops.lean`, a `RestartWI` law; restartwalk's text, realized by raftcrash). All are
+  drafts.
+- **Defect.** Throughout, σ = `walLastRead w` and i = `metaIdx D`.
+  - (G1) C12's post `CU w' i` (`catchUpCommitGe`) needs `σ.b ≤ i`. It is needed in the no-op arm (`w' = w`) and in
+    arm A, because `raftBootFix` case (A) keeps the base. Arm B sets the base to `ci`. The pre does not give it:
+    `wal.crashImageR` dropped `σ.b ≤ i` at T10, and the image keeps the fact in `snapRowB2`. `snapRowB2`'s second
+    arm allows `i < σ.b`, a received snapshot, which the restart repairs by recovering the backend.
+  - (G2) C12's post disjunct needs `walReadOk … σ0` at the last read, in arms A and B. Arm A also needs it as an
+    input: `walReadOk_armA` (`robust/CatchUpReads.lean`) takes `walReadOk σ`, because the new read keeps σ's
+    snapshot record (`walSnapDur`) and σ's committed entries. `crashImageR` gives `walSnapCert`, not
+    `walSnapDur sd`, and gives no `ReadCmt` (σ.commit ≤ |l|). Nothing in `Ops.lean` provides `walReadOk`.
+- **Evidence (G1: the Go that makes it true; fork `goose-lean`, `server/etcdserver/bootstrap.go`,
+  `server/storage/backend.go`).** In this fork no `.snap` file is involved: `storage.SaveSnap` (`storage.go:59-70`)
+  writes only the WAL snapshot record, and a received snapshot's `.snap.db` is saved before its record (the image's
+  `snapRowB2` arm 2: `snapSaved γd j`).
+  - `recoverSnapshot` (`bootstrap.go:525-582`) takes `wal.ValidSnapshotEntries` (records at or below a later
+    commit) and picks the one of highest index (`newestSnapshotEntry`, `:515-523`). Call it `so`.
+  - `RecoverSnapshotBackend` (`backend.go:113-125`) keeps the backend when `so.Index ≤ ci`. Otherwise it renames
+    `so`'s `.snap.db` over the backend (`OpenSnapshotBackend`, `:66-79`; a missing file is a `Panic`, an exit arm),
+    whose image pins its stored index to `j = so.Index` (`srvImageM γ j Ds`, `imageRestAtOn`'s
+    `dget … ciKeyBytes = encMeta j`).
+  - The `kvindex < so.Index` check (`bootstrap.go:564-577`) then errors, except at `kvindex = 0`, where it only
+    warns. That is reached only if the recovered `.snap.db` stores index 0, which its image excludes for `j > 0`.
+  - So after recovery `so.Index ≤ metaIdx Dn`. The WAL is opened at `so` (`bootstrapWALFromSnapshot`, `:695-696`,
+    `openWALFromSnapshot`), so its read's base is `so.Index`.
+  - Caveat, not papered over: σ's base is `so.Index` only if `ReadAll` from `so` takes no later snapshot record of a
+    higher index as the base. Later records above `so` are invalid (above every later commit), and the restart drops
+    them (`RecordSnapshotDrop`, `wal.SnapDropType`). A later record of lower index (the apply loop's own snapshot,
+    saved after a received one, `bootstrap.go:534-537`) can only lower the base, so `σ.b ≤ so.Index` holds either
+    way. restartwalk must check this against `walR.open.spec`'s read (the open at `so`'s pair) when it discharges
+    G1. If the open's spec does not pin the base to at most `so`'s index, G1 is not yet provable there.
+- **Evidence (G2):** `walReadOk` (`InvWalCrash.lean:536`) is C11's per-read fact. The WAL keep holds it for every
+  read of a prefix at or past the mark (`InvWalCrash.lean:543-`, C10/C11). At the open, the last read is such a read.
+- **Change (old → new):**
+  - (G1) `walCatchUpCU.spec`'s pre gains `⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝`. Provider: the walk
+    (restartwalk), after `recoverSnapshot`, from D1's `dataR.bootstrapBackend.spec` post or the open at `so`.
+    `walFromSnapR_wp` passes it to C12.
+  - (G2) `walR.toC.law`'s post gains `□ walReadOk cl (fun i => R.SD … γd γf (uint.nat i)) (walLastRead wa)`. The
+    law gains the SD names `γd γf` (or the `sd` function) as parameters. Provider: the WAL keep (raftcrash), as with
+    `□ wal.crashImageR`. `walCatchUpCU.spec`'s pre gains the same fact at `w`, and `walFromSnapR_wp` passes it on.
+  - Posts of C12 and of the walk are unchanged.
+- **Polarity / reach (ClosureChk):**
+  - Both are stronger pres on C12 and the walk, so weaker specs, which their callers discharge.
+  - `walR.toC.law`'s post becomes stronger, so the law is stronger, and its realization (raftcrash) owes more.
+  - Reach: `Ops.lean` (`RestartWI`, `RestartHyps`, `walR.toC.law`, `CatchUpLaws`) is imported only by
+    `BootRestartWalk.lean` and `robust/WalLastReadEq.lean`. Nothing imports `BootRestartWalk.lean`.
+    `NewServerRestartCoreDefs.lean` names `RestartHyps` only in a docstring. So none of them reaches an
+    `ImgR.Hyps` field's type or any result (grep of `Proof/` at `03f9cd7c56`, 2026-12-12). Theorem A's statement
+    and the trust base do not move.
+- **Decision:** approved in shape by the coordinator (2026-12-12). G1 goes to restartwalk; G2 goes to raftcrash's
+  keep, pending raftcrash's confirmation that the keep gives `walReadOk` at the open.
