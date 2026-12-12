@@ -40427,3 +40427,29 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   every module that mentions it: no `axiom`); confirmed with `tcb-report --check` at the build.
 - **Estimate:** 300-600 lines (WAL package 200-400, the store's arm and consumers 100-200), on top of (A)'s.
 - **Decision:** coordinator, option 1 (2026-12-11): do it here, this entry first.
+
+## 2026-12-12 — `wal.Exist.spec`'s `ExistFalseOk` and the server's `walNoSaveD` at a history that wrote nothing (branch `raftcrash-real/2026-12-11`; for option 4 amended (A), after the `Unsaved` entry above; proposed)
+
+- **Spec and definition:** `wal.ExistFalseOk` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean:37`, the post of
+  `wal.Exist.spec`/`specFree`, read by `Create.lean`/`CreateSrv.lean`'s premises), and the server's `walNoSaveD`
+  (`Proof/.../etcdserver/SrvKeep.lean:73`, a defs-tier predicate of the WAL store's rows: `walRepC .none`, `walNoneT`,
+  `walFreshPin`, `walRestNC`, the fresh phase's views; and M1's `WalU*`).
+- **Defect (ours; Go is right):** found while carrying the `Unsaved` entry's store arm through the fresh phase. Area D's
+  files (`walRepC`'s `made md [] 0` arm 2) are now at a history `Hs` with `walNz Hs = []`, possibly non-empty (`Save`s
+  of nothing, `wal.go:1501-1504`). The fresh phase discards them (`WalFreshDiscardDirty`: `Discard` renames the WAL
+  aside, `walPhC_win`), and its rows state the WAL there with `walNoSaveD d` (`d.H = []`) and `ExistFalseOk` (`d.H = []
+  ∧ ¬ named`). Both are false of such a WAL, so the discard path cannot be followed. Go's `Exist` (`util.go:36-42`)
+  reads `.wal` names in `dir` and is blind to the history, and such a WAL's files are byte for byte `Create`'s
+  (`UnsavedFresh.fresh_files`, now at `walNzH d.H = []`).
+- **Change (old → new):** `ExistFalseOk o := o = none ∨ ∃ d, o = some d ∧ d.H = [] ∧ d.named = false` → the same with
+  `walNzH d.H = []`. It is a weaker post (`Exist` claims less). The WAL's proof is unchanged: it gives only `o = none`
+  (`existFalseOk_of_le`). `walNoSaveD d`'s `d.H = []` → `walNzH d.H = []`, other conjuncts kept. Producers (`Create`'s
+  `walDurFresh`, `H = []`) discharge it by `rfl`. Consumers that read `d.H = []` off either one read `walNzH d.H = []`
+  and use the `walNz` lemmas instead (`walRead_walNz`, `histM_zero`); `Unsaved`'s clauses already take that form (entry
+  above).
+- **Trust base and closure:** no axiom names `wal.Exist.spec`, `ExistFalseOk` or `walNoSaveD` (grep of every `axiom`
+  with its statement: none); confirmed with `tcb-report --check` at the build. Whether `walNoSaveD` reaches
+  `etcdBootCOff_img`'s type is checked with ClosureChk at the build and reported in the polarity table: it is under
+  `ImgR.Hyps` (a premise) if it does at all.
+- **Estimate:** 150-400 lines, on top of the `Unsaved` entry's.
+- **Decision:** pending (coordinator).
