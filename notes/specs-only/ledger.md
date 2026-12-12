@@ -40192,3 +40192,47 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Reach / polarity:** as the amended entry: `newServer`/`start` of `ImgR.Hyps` (at the build that lands it: `tcb
   --check` and `etcdBootCOff_img`'s closure, per-field note in STATUS).
 - **Decision:** forced by the approved entry (coordinator, 2026-12-12); listed for E with the landing.
+
+## 2026-12-12 — `Recover` on a shared cluster without B6′, and the apply thread's knowledge of the lock's URL map (k0's snapshot path; branch `k0/2026-12-12`; coordinator OK, option (a))
+- **Spec:** `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`, **proved**:
+  `Recover.wp_proof`, no axiom; its docstring's "Still an axiom" was stale) and `Recover.specFolded`'s shared arm;
+  `EtcdServer.applySnapshot.specSnapM` (both arms, its `hpeer`); `snapRecv_imageOnR` (ApplyAllSnapLemmas);
+  `ccMembRes` (InvApRes); `bootClusterDone` (BootParts), `bootOk` (InvBoot), `bootOkR` (InvRestart), `bootRestart.okR`.
+  SpecPlan: none.
+- **Defect:** `Recover.spec`'s B6′ (`∀ k, (mem' !! k).map peerURLs = (mem !! k).map peerURLs`: the loaded members the
+  in-memory ones, by id and peer URLs) is false at `applySnapshot` once the apply thread's members are
+  `restModelAt c0 boot k0 (pre ++ A)` (ledger entry "the apply thread's rest model from the recovered members"): at a
+  restart inside the bootstrap batch (`k0 < bootLen`) with fewer than `bootLen` entries applied, the snapshot's image
+  holds every boot member, the in-memory map only the first ones. Go never needs it.
+- **Evidence (Go, fork pin `8b012706e`):** `server/etcdserver/server.go:1171-1208` (`applySnapshot`:
+  `s.cluster.SetBackend(…newbe)`, `s.cluster.Recover(api.UpdateCapability)`, then `s.r.transport.RemoveAllPeers()` and
+  `AddPeer(m.ID, m.PeerURLs)` for every `m` of `s.cluster.Members()`: the peers rebuilt from the recovered members);
+  `api/membership/cluster.go:256-302` (`Recover` → `UnsafeLoad`: `c.members, c.removed = c.be.MustReadMembersFromBackend()`,
+  overwriting the old map; nothing reads the old members). B6′ was used only by the proof, to re-establish the lock
+  invariant `rcLockInv c γcv U`: `memSzOk U ms' mem'` (`size ≤ 2^62`, `memUrlsOk U mem'`), `rcLocalIn`, `allVoters`.
+- **Change (before → after):**
+  - `Recover.spec`: binder `(U : w64 → Option (List GoString))` after `mem'`; B6′ → `membership.memUrlsOk U mem' →
+    GMap.size mem' ≤ 2 ^ 62 →`; the precondition's `membership.isRaftCluster c` → `membership.isRaftClusterU c U`. Why
+    true: the lock is at `U`; the new map's URL clause and size are the premises; `allVoters` as before; `rcLocalIn`:
+    the local id was in the old map (then `U lid ≠ none` by the old `memUrlsOk U mem`) or a boot member of `U`, and the
+    new removed map is empty, so `localIn U lid ms' ∅` either way.
+  - `Recover.specFolded`: binder `U`; shared arm's premise `memUrlsOk U mem' ∧ GMap.size mem' ≤ 2^62 ∧ allVoters mem'`
+    and `isRaftClusterU c U` in its precondition. The owned arm unchanged.
+  - **Union with D11's `cc18b3d357`** (`∀ Pr`, not landed): `∀ (c) (d) (W Pk) (Pr : GMap GoString backend.BktData →
+    IProp GF) (r) (mem mem') (U), clusterImageOk r mem' → memUrlsOk U mem' → GMap.size mem' ≤ 2^62 → allVoters mem' →
+    … {{ … isRaftClusterU c U ∗ … ∗ backend.isBackend d.γB d.P W Pk d.be Pr ∗ … }}`; whichever lands second takes it.
+  - `applySnapshot.specSnapM` (both arms): `hpeer` (image's members `r0`'s by id and URLs) → binder `U`,
+    `(hurl : memUrlsOk U memI) (hmsz : GMap.size memI ≤ 2^62)`; precondition `isRaftCluster cl` → `isRaftClusterU cl U`.
+  - `snapRecv_imageOnR`: its `hpeers` at `restModelAt … k0 (pre ++ A)` (what `applyAll.specSnapM`'s premise gives);
+    its post's `restModel (pre ++ A')`-vs-`r0` peer equality → `restModel (pre ++ A')`'s peer URLs the boot members'
+    (`committed_peerURLs`).
+  - `ccMembRes γs cl t lid rs mem`: its `membership.isRaftCluster cl` → `srvClusterBootU γs cl := ∃ U,
+    isRaftClusterU cl U ∗ ⌜memUrlsOk U (memBoot γs.raft.boot)⌝` (persistent; `⊢ isRaftCluster cl`).
+  - `bootClusterDone` gains `"#Hrcu" ∷ isRaftClusterU c (memUrls (bootGo.memMap U tok))` (Finalize's own witness);
+    `bootOk` and `bootOkR` gain `"#Hrcb" ∷ ∃ U, isRaftClusterU bc.cl' U ∗ ⌜memUrlsOk U (memBoot γ.boot)⌝`;
+    `bootRestart.okR` takes `memUrlsOk U (memBoot γ.boot)` (callers: `memUrlsOk_self` at `memUrls (memBoot γ.boot)`).
+- **Reach / polarity:** `Recover.spec`: no axiom row (proved). `bootOk`/`bootOkR`: a new row in bootstrap's posts
+  (claims more, true: Finalize's lock). `ccMembRes` (inside `srvApRes`): reaches `ImgR.Hyps`' `newServer`/`start`
+  through `srvBuiltRC`; the per-field closure and polarity at the build that lands it (STATUS), for E.
+- **Decision:** (a) approved by the coordinator 2026-12-12 (code on the branch); the `ccMembRes`/`bootOk` rows go to E
+  with the closure before landing.
