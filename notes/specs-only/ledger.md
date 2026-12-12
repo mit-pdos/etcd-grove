@@ -40477,6 +40477,10 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Change (old → new):** `walCatchUpCU.spec`'s pre gains `□ srvRaftLogInv ⟨γ, [], W64 0⟩`. `walFromSnapR_wp`'s pre
   gains the same, and passes it to C12. Posts are unchanged. No new ghost state: the fact is persistent, and the
   restart core already has it where it calls the walk.
+- (Amendment, 2026-12-12, restartwalk; coordinator's OK of that date) `bootstrap.wp_restartWalk`'s pre gains the same
+  `□ srvRaftLogInv ⟨γ, [], W64 0⟩` (the walk has nothing to derive it from); its caller (KSwalk / `imgRestart.law`)
+  supplies it from the restart core's `#Hsrl` or `Rf`'s `memberRestartFacts`. Nothing imports `BootRestartWalk.lean`:
+  no `ImgR.Hyps` field or result is reached.
 - **Polarity / reach (ClosureChk):** a stronger pre gives a weaker spec, which its caller discharges from `#Hsrl`.
   `walCatchUpCU.spec` reaches no `ImgR.Hyps` field's type, and no result: it is only the hypothesis `hCU` of
   `walFromSnapR_wp` and `bootstrap.wp_restartWalk`. No module imports `BootRestartWalk.lean` (grep of `Proof/`,
@@ -40524,6 +40528,29 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - (G1) `walCatchUpCU.spec`'s pre gains `⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝`. Provider: the walk
     (restartwalk), after `recoverSnapshot`, from D1's `dataR.bootstrapBackend.spec` post or the open at `so`.
     `walFromSnapR_wp` passes it to C12.
+    - (Amendment, 2026-12-12, restartwalk; coordinator's OK of that date) `walR.open.spec`'s post does not bound the
+      read's base (the open's pair is inside the opaque `W.WO`), so `walR.toC.law`'s post gains
+      `⌜(walLastRead wa).b ≤ uint.nat (snapPairOf (so.map SnapC.model)).1⌝`. Realizer: raftcrash's keep (`wal.Open` at
+      `so` reads from that snapshot; `RecordSnapshotDrop` drops higher records). The walk discharges G1 by transitivity
+      with D1's `uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)` (`Ops.lean:314`). A stronger
+      law post: its realization owes more; reach as below (no `ImgR.Hyps` field, no result).
+      - Its source (raftcrash): the open at the **newest** valid pair (`openWALFromSnapshot.wp_filesLentG`'s pre,
+        `some (snapPairOf so) = walNewestPair (walValidSnaps …)`) and a pure lemma `walRead I = some σ →
+        σ.b ≤ (walNewestPair (walValidSnaps I c)).1` (raftcrash writes it). Go at the fork pin `8b012706e4ed`: the
+        newest pair is what etcd opens at. `recoverSnapshot` (`server/etcdserver/bootstrap.go:525-554`) takes
+        `wal.ValidSnapshotEntries` (`:527`) and the record `newestSnapshotEntry(walSnaps)` (`:538`, `:513-523`: the
+        highest index, the last among equals); no `snapshotter.LoadNewestAvailable` (upstream's, which can fall back
+        to an older `.snap` and would make G1 false) is called; `storage.SaveSnap` writes only the WAL record
+        (`server/storage/storage.go:59-70`).
+      - **Not yet discharged** (restartwalk, 2026-12-12): the walk does not carry the newest-pair fact. `walR.open.spec`'s
+        pre is only `W.recR γw p i t` (a valid record, not the newest) or the zero pair; `walR.ValidSnapshotEntries.spec`'s
+        post lists `recR` records without saying they are all of them; D1's post gives `so` with `recR` and
+        `so.index ≤ metaIdx Dn` only. So raftcrash's realization of `walR.open.spec` cannot reach `wp_filesLentG`'s pre.
+        Proposed (statement changes, owners raftcrash and kveq, each its own line before it is coded):
+        `walR.ValidSnapshotEntries.spec`'s post gains a persistent `W.snapsR γw l` (the WAL's valid pairs are exactly
+        `l`, in order, the `recR` records' pairs); D1's post (it runs `recoverSnapshot`) gains
+        `W.newestR γw (snapPairOf (so.map SnapC.model))` (`some pair = walNewestPair l`, or `l = []` and the zero pair);
+        `walR.open.spec`'s pre takes `W.newestR` in place of the `recR` disjunction. No premise: the walk threads it.
   - (G2) `walR.toC.law`'s post gains `□ walReadOk cl (fun i => R.SD … γd γf (uint.nat i)) (walLastRead wa)`. The
     law gains the SD names `γd γf` (or the `sd` function) as parameters. Provider: the WAL keep (raftcrash), as with
     `□ wal.crashImageR`. `walCatchUpCU.spec`'s pre gains the same fact at `w`, and `walFromSnapR_wp` passes it on.
