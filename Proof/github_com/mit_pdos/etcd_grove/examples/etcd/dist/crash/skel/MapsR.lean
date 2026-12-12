@@ -294,6 +294,92 @@ theorem kvImgIn_of {D : backend.Data} {s : OnState} {c : Int} {u : Bool} {cl : w
     kvImgIn D (kvImgOf s c cl) :=
   ⟨ha, ⟨s.2.1, u, hm, rfl, rfl⟩, hl, hc⟩
 
+/-! ### The auth state the buckets hold (B8/D10: `kvImgIn`'s auth row is functional) -/
+
+/-- **Every user marked password-less is a user** (I-B: the buckets store `NoPassword` only inside a user's record,
+so a mark on a name with no user is invisible to them; `delUser` drops the mark with the user, `auth/Steps.lean`).
+The canonical form `kvImgIn` asks of its auth state, so the buckets determine it (`authBucketsAt_det`). -/
+def noPwSub (st : auth.AuthState) : Prop := ∀ n, (st.noPwUsers.lookup n).isSome → (st.users.lookup n).isSome
+
+theorem noPwSub_srvAuthSt0 : noPwSub srvAuthSt0 := by
+  intro n h; simp [srvAuthSt0, auth.bump, auth.bootState] at h
+
+/-- **The auth buckets determine a canonical auth state** (I-B; the injectivity of `userEncode` on valid-UTF-8 roles
+and of `roleEncode`, the trust-boundary axioms of E's ruling on #92; the revision a `uint64`, `authBucketsAt`'s
+second conjunct). -/
+theorem authBucketsAt_det {st st' : auth.AuthState} {D : backend.Data} (h : authBucketsAt st D)
+    (h' : authBucketsAt st' D) (hn : noPwSub st) (hn' : noPwSub st') : st = st' := by
+  obtain ⟨⟨-, hen, hrev, hU1, hU2, hR1, hR2⟩, hb⟩ := h
+  obtain ⟨⟨-, hen', hrev', hU1', hU2', hR1', hR2'⟩, hb'⟩ := h'
+  have hE : st.enabled = st'.enabled := hen.symm.trans hen'
+  have hRv : st.revision = st'.revision := by
+    rw [hrev] at hrev'
+    have e := congrArg beToU64 (Option.some.inj hrev')
+    rw [beToU64_u64Be, beToU64_u64Be] at e
+    have nat_of : ∀ j : Nat, j < 2 ^ 64 → uint.nat (W64 (j : Int)) = j := by
+      intro j hj
+      show BitVec.toNat (BitVec.ofInt 64 (j : Int)) = j
+      rw [BitVec.toNat_ofInt]
+      have : (j : Int) < 2 ^ 64 := by exact_mod_cast hj
+      omega
+    have := congrArg (fun x : w64 => uint.nat x) e
+    rw [nat_of _ hb, nat_of _ hb'] at this
+    exact this
+  -- one user's record, from either state
+  have hUs : ∀ n, st.users.lookup n = st'.users.lookup n ∧ st.noPw n = st'.noPw n ∨
+      ((st.users.lookup n).isSome = false ∧ (st'.users.lookup n).isSome = false) := by
+    intro n
+    cases hv : (authDataOf D).users.lookup n with
+    | none =>
+      right
+      have a := hU1 n; have b := hU1' n; rw [hv] at a b
+      simp at a b
+      exact ⟨by simpa using a, by simpa using b⟩
+    | some v =>
+      left
+      obtain ⟨ur, rfl, -, hs, -, hp, hv8⟩ := hU2 n _ hv
+      obtain ⟨ur', he, -, hs', -, hp', hv8'⟩ := hU2' n _ hv
+      have := auth.userEncode_inj ur ur' hv8 hv8' he
+      subst this
+      exact ⟨hs.trans hs'.symm, hp.symm.trans hp'⟩
+  have hUsers : st.users = st'.users := by
+    apply GMap.ext; intro n
+    rcases hUs n with ⟨e, -⟩ | ⟨a, b⟩
+    · exact e
+    · simp at a b; rw [a, b]
+  have hNo : st.noPwUsers = st'.noPwUsers := by
+    apply GMap.ext; intro n
+    have key : (st.noPwUsers.lookup n).isSome = (st'.noPwUsers.lookup n).isSome := by
+      rcases hUs n with ⟨-, e⟩ | ⟨a, b⟩
+      · exact e
+      · have x : (st.noPwUsers.lookup n).isSome = false := by
+          cases c : (st.noPwUsers.lookup n).isSome
+          · rfl
+          · have := hn n c; rw [a] at this; cases this
+        have y : (st'.noPwUsers.lookup n).isSome = false := by
+          cases c : (st'.noPwUsers.lookup n).isSome
+          · rfl
+          · have := hn' n c; rw [b] at this; cases this
+        rw [x, y]
+    cases c1 : st.noPwUsers.lookup n <;> cases c2 : st'.noPwUsers.lookup n <;> simp_all
+  have hRoles : st.roles = st'.roles := by
+    apply GMap.ext; intro n
+    cases hv : (authDataOf D).roles.lookup n with
+    | none =>
+      have a := hR1 n; have b := hR1' n; rw [hv] at a b
+      simp at a b
+      rw [show st.roles.lookup n = none by simpa using a, show st'.roles.lookup n = none by simpa using b]
+    | some v =>
+      obtain ⟨rr, rfl, -, ps, hs, hps, -⟩ := hR2 n _ hv
+      obtain ⟨rr', he, -, ps', hs', hps', -⟩ := hR2' n _ hv
+      have := auth.roleEncode_injective he
+      subst this
+      rw [hs, hs', ← hps, ← hps']
+  cases st; cases st'
+  simp only at hE hRv hUsers hNo hRoles
+  subst hE hRv hUsers hNo hRoles
+  rfl
+
 /-- **(Risk 5, the index-0 boot data) A backend with the start's auth buckets, no key, no compaction record, no lease
 record and no lease-primary claim holds the start state** (`kvStart`): what `NewServer`'s constructors leave at index
 0 (the auth store's buckets at `bump bootState`, `authBucketsAt_after`; `mvcc.New`'s empty `Key` bucket; the
