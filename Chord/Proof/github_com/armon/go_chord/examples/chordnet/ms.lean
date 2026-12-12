@@ -33,7 +33,13 @@ set_option goose.wp.extras true
 theorem ms.wp_proof
     (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG)) :
     ms.spec (GF := GF) (hG := hG) := by
-  sorry
+  intro mx hmx
+  wp_start
+  wp_auto
+  wp_apply wp_Intn as %x %Hx
+  · ipureintro; word
+  iapply HΦ
+  itrivial
 
 end proof
 

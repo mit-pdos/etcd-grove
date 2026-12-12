@@ -32,7 +32,18 @@ set_option goose.wp.extras true
 
 theorem digit.wp_proof :
     digit.spec (GF := GF) (hG := hG) := by
-  sorry
+  intro n
+  wp_start
+  wp_auto
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %sl ⟨Hsl, -⟩
+  try wp_auto
+  wp_apply (wp_bytes_to_string _ _ _) $$ [Hsl] as Hsl
+  · iexact Hsl
+  iapply HΦ
+  itrivial
 
 end proof
 

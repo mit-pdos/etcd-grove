@@ -33,7 +33,27 @@ set_option goose.wp.extras true
 theorem Config.wp_proof
     (wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG)) :
     Config.spec (GF := GF) (hG := hG) := by
-  sorry
+  intro v d i a ha
+  wp_start as #Hd
+  ihave #Hd' := Hd
+  iunfold chord_dist.deployRepr at Hd'
+  ihave %Hls := ownSlice_len _ _ _ $$ Hd'
+  have hi : uint.nat i < d.nodes.length := by
+    obtain ⟨h, -⟩ := List.getElem?_eq_some_iff.1 ha
+    exact h
+  wp_auto
+  have h0 : 0 ≤ sint.Z i := by word
+  have hc : sint.Z i < sint.Z v.Nodes'.len := by word
+  simp only [h0, hc, _root_.and_self, ↓reduceIte]
+  have hsk : (sint.Z i).toNat = uint.nat i := by word
+  wp_apply (wp_load_slice_index v.Nodes' (sint.Z i) d.nodes DFrac.discard a h0) $$ [] as -
+  · iframe #; ipureintro; rw [hsk]; exact ha
+  wp_apply wp_DefaultConfig a as %c ⟨%cv, Hc, %Hcv⟩
+  iapply HΦ
+  iexists _
+  iframe
+  ipureintro
+  exact Hcv
 
 end proof
 

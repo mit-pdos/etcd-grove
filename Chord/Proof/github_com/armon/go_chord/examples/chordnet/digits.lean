@@ -33,7 +33,27 @@ set_option goose.wp.extras true
 theorem digits.wp_proof
     (wp_digit : digit.spec (GF := GF) (hG := hG)) :
     digits.spec (GF := GF) (hG := hG) := by
-  sorry
+  have key : ∀ (k : Nat) (n : w64), uint.nat n < k →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.armon.go_chord.examples.chordnet }}
+        (App (Val (@! github_com.armon.go_chord.examples.chordnet.digits)) (Val #n))
+      {{ (s : GoString), RET #s; True }} := by
+    intro k
+    induction k with
+    | zero => intro n hn; omega
+    | succ k ih =>
+      intro n hn
+      wp_start
+      wp_auto
+      wp_if_destruct
+      · wp_apply wp_digit as %s -
+        iapply HΦ
+        itrivial
+      · wp_apply (ih (n / W64 10) (by word)) as %s1 -
+        wp_apply wp_digit as %s2 -
+        iapply HΦ
+        itrivial
+  intro n
+  exact key (uint.nat n + 1) n (by omega)
 
 end proof
 
