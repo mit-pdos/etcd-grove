@@ -49,7 +49,7 @@ axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
 axiom bridge.bridge.Unblackhole.wp_proof 5271156722091986411
 axiom bridge.bridgeAt 8078017878415512143
-axiom etcd_noRefusal 17238490039545685941
+axiom etcd_noRefusal 10400006282462655744
 axiom grpc.ClientConn.Close.wp_proof 1199645818948012516
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
@@ -116,8 +116,8 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 12247192514994455738
-axiom pbTxnResponseT_reg 16181741790156947692
+axiom pbTxnRequestT_reg 1569223044503364265
+axiom pbTxnResponseT_reg 14150910273829371675
 axiom probing.NewHandler.wp_proof 327428440631568413
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom promSrvMetrics 10664051920430689768

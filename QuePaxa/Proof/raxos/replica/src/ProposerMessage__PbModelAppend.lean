@@ -17,6 +17,7 @@ public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -244,7 +245,7 @@ theorem QpxProposerMessage.PbModelAppend.wp_proof
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
        all_goals first
-         | (exfalso; word)
+         | (exfalso; (clear_props_except [Hwf, Hsl, Hll, Hk1, hk1, hbk, hlen, Hb2l, Hb3l, Hif]; word))
          | (try wp_auto))
   -- `S`
   all_goals wp_if_destruct
@@ -492,7 +493,7 @@ theorem QpxProposerMessage.PbModelAppend.wp_proofFail
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
        all_goals first
-         | (exfalso; word)
+         | (exfalso; (clear_props_except [Hwf, Hsl, Hll, Hk1, hk1, hbk, hlen, Hb2l, Hb3l, Hif]; word))
          | (try wp_auto))
   -- `S`
   all_goals wp_if_destruct

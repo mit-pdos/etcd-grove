@@ -35,27 +35,6 @@ variable [GooseExts]
 `WRITE` (`1`) a write (`permTypOk`). -/
 def permOp (pt : authpb.Permission_Type) : PermType := if pt = W32 0 then .read else .write
 
-theorem goStringLt_nil_of_ne {k : GoString} (hk : k ≠ []) : go.GoStringLt [] k := by
-  cases k with
-  | nil => exact absurd rfl hk
-  | cons x xs => exact go.goStringLt_nil_cons x xs
-
-/-- `k < key ++ "\x00"` is `k ≤ key`. -/
-theorem goStringLt_succ_iff (k key : GoString) :
-    go.GoStringLt k (key ++ [W8 0]) ↔ k = key ∨ go.GoStringLt k key := by
-  constructor
-  · intro h
-    by_cases hlt : go.GoStringLt key k
-    · rcases adt.strLt_succ_le hlt with heq | hlt'
-      · exact absurd (heq ▸ h) (go.goStringLt_irrefl _)
-      · exact absurd (go.goStringLt_trans h hlt') (go.goStringLt_irrefl _)
-    · by_cases h2 : go.GoStringLt k key
-      · exact Or.inr h2
-      · exact Or.inl (go.goStringLt_eq_of_not_lt h2 hlt)
-  · rintro (rfl | h)
-    · exact adt.strLt_append k [W8 0] (by simp)
-    · exact go.goStringLt_trans h (adt.strLt_append key [W8 0] (by simp))
-
 /-- **A permission's interval holds a key exactly when its range does**, for a non-empty key
 (the affine order's `""` is the top, the model's the least key). -/
 theorem inIvl_permIvl (p : Perm) (hk : p.key ≠ []) (k : GoString) :
@@ -91,12 +70,12 @@ theorem inIvl_permIvl (p : Perm) (hk : p.key ≠ []) (k : GoString) :
     · rintro ⟨h1, hk', h2⟩
       rcases h2 with h2 | h2
       · exact absurd h2 hne
-      · rcases (goStringLt_succ_iff k p.key).1 h2 with h2 | h2
+      · rcases (go.goStringLt_succ_iff k p.key).1 h2 with h2 | h2
         · exact h2
         · exact absurd ⟨hk', Or.inr h2⟩ h1
     · rintro rfl
       refine ⟨(hge hk).2 (Or.inl rfl), hk, Or.inr ?_⟩
-      exact (goStringLt_succ_iff _ _).2 (Or.inl rfl)
+      exact (go.goStringLt_succ_iff _ _).2 (go.goStringLe_refl _)
   · by_cases ho : isOpenEnded p.rangeEnd
     · simp only [he, ho, ↓reduceIte]
       constructor
