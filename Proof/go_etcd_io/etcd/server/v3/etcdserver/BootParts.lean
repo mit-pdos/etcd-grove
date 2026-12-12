@@ -493,7 +493,7 @@ def bootClusterDone (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.Serve
     "#Hmembers" ∷ ⌜membersDirOk (bootGo.memMap U cfg.InitialClusterToken') (bootGo.ps U cfg.InitialClusterToken')
       (bootGo.dir U cfg.InitialClusterToken')⌝ ∗
     "%Hclnn" ∷ ⌜c ≠ null⌝ ∗
-    "HclBe" ∷ clusterBeOn c be ∗
+    "HclBe" ∷ clusterBeOnU c be (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) ∗
     "Hmem" ∷ membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken'))
 
 /-! ### The backend -/

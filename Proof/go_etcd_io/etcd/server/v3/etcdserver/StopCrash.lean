@@ -119,7 +119,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     stopCleanupImage.specCrash (GF := GF) (hG := hG) := by
-  intro L K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
+  intro L K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- the keep's cleanup rows: `Cleanup`'s and the census's parts, the registry, the WAL's directory and area, `L.RD`

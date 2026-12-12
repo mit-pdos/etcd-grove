@@ -113,11 +113,11 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   ProtoX : GooseLocalGS GF → WalAbs → IProp GF
   RecRel : MemberDur → Skel.Model.MemberDur skelP → Prop
   RH : GooseLocalGS GF → GName → GName → IProp GF
-  CodeW : GooseLocalGS GF → GName → IProp GF
-  CodeD : GooseLocalGS GF → GName → IProp GF
+  CodeW : GooseLocalGS GF → GName → GName → IProp GF
+  CodeD : GooseLocalGS GF → GName → GName → IProp GF
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
-  CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
-  CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
+  CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   FW : GooseLocalGS GF → WalUI GF
   FD : GooseLocalGS GF → DataUI GF
   PreW : GooseLocalGS GF → GName → IProp GF
@@ -125,10 +125,18 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   PreR : GooseLocalGS GF → GName → IProp GF
   U : GooseLocalGS GF → GName → IProp GF
   BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
+  /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
+  BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
   /-- The certificates of the WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)). -/
   SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
+  /-- The crash's input to the running WAL's crash law, and the data directory's share it hands back (`ImgR.CrW`,
+  `ImgR.CrD`; R1). -/
+  CrW : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
+  CrD : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
+  /-- The issuer's share of the crash (`ImgR.CrI`; ruling (A)). -/
+  CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -158,9 +166,13 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   PreR := Q.PreR
   U := Q.U
   BuiltC := Q.BuiltC
+  BuiltR := Q.BuiltR
   cfgOk := Q.cfgOk
   dataNamesOk := Q.dataNamesOk
   SD := Q.SD
+  CrW := Q.CrW
+  CrD := Q.CrD
+  CrI := Q.CrI
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 
@@ -436,7 +448,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).WH L γw -∗
-        dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs -∗ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ £ 4 -∗
+        dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs -∗ token (GF := etcdDistGF) γs -∗ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗

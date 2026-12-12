@@ -40,7 +40,8 @@ theorem dataAOf_fresh : dataAOf DA.fresh = Skel.Model.DataAbs.empty skelP := rfl
 /-- Arm `U`'s pure part at `skelK`, unfolded (I-F). -/
 theorem skelK_armU_iff (cl : Cluster) (C : List LogEntry) (w : WalAbs) (d : DA) :
     (skelK (GF := GF) cl).armU C w d ↔
-      ((walOf w = .none ∨ ∃ md, walOf w = .made md [] 0) ∧ IF skelP C (walOf w) (dataAOf d) ∧
+      ((walOf w = .none ∨ ∃ md H m, walOf w = .made md H m ∧ m ≤ H.length ∧ Skel.Model.allBlank skelP H) ∧
+        IF skelP C (walOf w) (dataAOf d) ∧
         (∀ j D, (dataAOf d).snaps j = .some D → Img skelP C D ∧ j ≤ D.ci) ∧ (dataAOf d).ren = .none) := Iff.rfl
 
 /-- `dataCrashP` at `skelK`, unfolded (I-F, I-B). -/
@@ -92,20 +93,21 @@ theorem skelK_ifFirst (cl : Cluster) : (skelK (GF := GF) cl).armU [] .none DA.fr
 
 /-- I-F at an unborn `walOf w` from a pre-`Create` backend or a backend I-F already covers (I-F, D3-13). -/
 theorem IF_unborn_of {C : List LogEntry} {w : WalAbs} {d d' : DA}
-    (hw : walOf w = .none ∨ ∃ md, walOf w = .made md [] 0) (hF : IF skelP C (walOf w) (dataAOf d))
+    (hw : walOf w = .none ∨ ∃ md H m, walOf w = .made md H m ∧ m ≤ H.length ∧ Skel.Model.allBlank skelP H)
+    (hF : IF skelP C (walOf w) (dataAOf d))
     (hb : ∀ D, durOut skelP (dataAOf d') D → preCreate skelP D ∨ durOut skelP (dataAOf d) D) :
     IF skelP C (walOf w) (dataAOf d') := by
-  rcases hw with h | ⟨md, h⟩
+  rcases hw with h | ⟨md, H, m, h, -, -⟩
   · rw [h] at hF ⊢
     intro D hD
     rcases hb D hD with hb | ho
     · exact hb
     · exact hF D ho
   · rw [h] at hF ⊢
-    intro D hD
+    intro hbl D hD
     rcases hb D hD with hb | ho
     · exact bootStage_img C (preCreate_bootStage hb)
-    · exact hF D ho
+    · exact hF hbl D ho
 
 /-- **A2, `IF_crashU.law`** (I-F, I-B; `wal.go:1368`, `tx.go:615-624`): arm `U`'s pure part survives an unborn WAL's
 crash (which is the identity on an unborn WAL: `walOf_crash`, `walAbsCrashG`) beside the data's crash before `Finalize`
@@ -118,16 +120,24 @@ theorem skelK_IF_crashU (cl : Cluster) : IF_crashU.law (skelK (GF := GF) cl) := 
   obtain ⟨hw, hF, hS, hR⟩ := hU
   obtain ⟨hsn, hren, hheld⟩ := hd
   have hwc := walOf_crash hc
-  have hw' : walOf w' = walOf w := by
-    rcases hw with h | ⟨md, h⟩
-    · rw [h] at hwc ⊢; exact hwc
-    · rw [h] at hwc ⊢
-      obtain ⟨j, -, hj, he⟩ := hwc
-      have hj0 : j = 0 := by simpa using hj
-      subst hj0; simpa using he
-  rw [hw']
-  refine ⟨hw, IF_unborn_of hw hF hheld, ?_, hren⟩
-  rw [hsn]; exact hS
+  rcases hw with h | ⟨md, H, m, h, -, hb⟩
+  · rw [h] at hwc
+    have h' : walOf w' = .none := hwc
+    refine ⟨.inl h', ?_, by rw [hsn]; exact hS, hren⟩
+    rw [h']; rw [h] at hF
+    intro D hD
+    rcases hheld D hD with hp | ho
+    · exact hp
+    · exact hF D ho
+  · rw [h] at hwc
+    obtain ⟨j, -, hj, he⟩ := hwc
+    refine ⟨.inr ⟨md, H.take j, j, he, by simp only [List.length_take]; omega, Skel.Model.allBlank_take hb j⟩, ?_,
+      by rw [hsn]; exact hS, hren⟩
+    rw [he]; rw [h] at hF
+    intro _ D hD
+    rcases hheld D hD with hp | ho
+    · exact bootStage_img Cl (preCreate_bootStage hp)
+    · exact hF hb D ho
 
 /-- **A3, `IF_crashR.law`** (I-F, I-B; `wal.go:131-287`: a created WAL with no `Save` crashes to itself): K1's slice
 predicate and a boot-stage data crash give arm `U`'s pure part at `made md [] 0`. -/
@@ -138,9 +148,9 @@ theorem skelK_IF_crashR (cl : Cluster) : IF_crashR.law (skelK (GF := GF) cl) := 
   obtain ⟨hsn, hren, hheld⟩ := hd
   have hM' : MOk (P := skelP) Cl (dataAOf d) A := hM
   have hw : walOf (.made md [] 0) = .made md [] 0 := rfl
-  refine ⟨.inr ⟨md, hw⟩, ?_, ?_, hren⟩
+  refine ⟨.inr ⟨md, [], 0, hw, Nat.le_refl _, Skel.Model.allBlank_nil⟩, ?_, ?_, hren⟩
   · rw [hw]
-    intro D hD
+    intro _ D hD
     rcases hheld D hD with hb | ho
     · exact bootStage_img Cl hb
     · exact hM'.1.1 D ho
@@ -154,9 +164,9 @@ theorem skelK_IF_createMOk (cl : Cluster) : IF_createMOk.law (skelK (GF := GF) c
   obtain ⟨hw, hF, hS, hR⟩ := hU
   show MOk (P := skelP) C (dataAOf d) [0]
   refine ⟨⟨?_, fun j D h => (hS j D h).1⟩, fun j D h => (hS j D h).2, ?_, ?_, ?_⟩
-  · rcases hw with h | ⟨md, h⟩
+  · rcases hw with h | ⟨md, H, m, h, -, hb⟩
     · rw [h] at hF; intro D hD; exact bootStage_img C (preCreate_bootStage (hF D hD))
-    · rw [h] at hF; exact hF
+    · rw [h] at hF; exact hF hb
   · intro h; apply hdb; simpa using h
   · intro j hj; simp at hj; subst hj; exact Skel.Model.dbOK_zero _
   · intro k hk; rw [hR] at hk; cases hk

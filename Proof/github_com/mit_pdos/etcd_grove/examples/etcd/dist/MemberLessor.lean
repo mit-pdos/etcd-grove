@@ -128,7 +128,11 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
+    -- (restart walk G5, ledger 2026-12-11) at `K = true` the stop right at some escrow `Img`: a crash-mode `Start`
+    -- escrows the stop's leftovers (`stopCleanupImage.specCrash`), not the stopped member's image
+    (∃ (dd : GoString) (w : GName),
+      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
+      else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- At `K = false`, `memberUpLK` is `memberUpL`. -/

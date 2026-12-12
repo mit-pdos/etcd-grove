@@ -182,13 +182,13 @@ private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64}
     rw [hd]
     rfl
 
-/-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
-are the peers** a committed log of the bootstrap log's length adds. -/
-theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+/-- (2026-12-11, restartwalk) **A committed log of the bootstrap log's length is the bootstrap log**,
+stripped of its indices: what `bootVoters_ids` and `bootConf_of_types` read off it. -/
+private theorem strip_reBoot_of_lb (γ : Cluster) (N : Namespace) (E : CoPset)
     (boot : List LogEntry) (HE : ↑N ⊆ E) :
-    BootIds ps boot → boot.length = γ.bootLen →
-    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
-  intro hB hlen
+    boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜strip γ.raft.reBoot = boot⌝ := by
+  intro hlen
   unfold Cluster.bootLen at hlen
   unfold isCluster ApiImpl.isClusterU isCommittedLogLb
   haveI := ApiImpl.clusterInv_persistent (GF := GF) γ N
@@ -197,7 +197,6 @@ theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w6
   ihave Hc := ApiImpl.api_committed_cert γ N E HE boot $$ Hci Hlb
   imod Hc with (%Hnil | ⟨%P, %HP, -, Hj⟩)
   · imodintro; ipureintro
-    apply bootVoters_of_strip γ hB
     subst Hnil
     have h0 : γ.raft.reBoot = [] := by
       cases h : γ.raft.reBoot with
@@ -206,13 +205,11 @@ theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w6
     rw [h0]; rfl
   · icases Hj with (%Hb | ⟨%t, %n, %G, %ldr, #Hcq, %HG, -⟩)
     · imodintro; ipureintro
-      apply bootVoters_of_strip γ hB
       obtain ⟨Hpre, -⟩ := HP
       rw [Hb.1] at Hpre
       exact (Hpre.eq_of_length (by rw [ApiImpl.strip_length]; exact hlen)).symm
     · ihave %Hbt := cq_boot γ.raft t n G $$ Hcq
       imodintro; ipureintro
-      apply bootVoters_of_strip γ hB
       obtain ⟨Hpre, -⟩ := HP
       subst HG
       have hle := Hpre.length_le
@@ -225,6 +222,40 @@ theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w6
       have h4 : strip γ.raft.reBoot <+: boot :=
         List.prefix_of_prefix_length_le h3 Hpre (by rw [ApiImpl.strip_length]; omega)
       exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
+
+
+/-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
+are the peers** a committed log of the bootstrap log's length adds. -/
+theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+    (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    BootIds ps boot → boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
+  intro hB hlen
+  iintro Hc Hlb
+  ihave Hs := strip_reBoot_of_lb γ N E boot HE hlen $$ Hc Hlb
+  imod Hs with %hs
+  imodintro; ipureintro
+  exact bootVoters_of_strip γ hB hs
+
+/-- (2026-12-11, restartwalk; ledger entry "the restart contract at a backend below the boot log")
+**The bootstrap log is conf entries** (`Cluster.bootConf`, sealed) when a committed log of its length
+has only `EntryConfChange` entries: the etcd server's bootstrap log (`srvBootLogOk`, `Type' = 1`).
+What a client needs to state `bootPend` of its restart view. -/
+theorem bootConf_of_types (γ : Cluster) (N : Namespace) (E : CoPset)
+    (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    (∀ e ∈ boot, e.type = W32 1) → boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootConf⌝ := by
+  intro hT hlen
+  iintro Hc Hlb
+  ihave Hs := strip_reBoot_of_lb γ N E boot HE hlen $$ Hc Hlb
+  imod Hs with %hs
+  imodintro; ipureintro
+  unfold Cluster.bootConf
+  intro e he
+  left
+  have hm : LogEntry.ofEntryM e ∈ boot := by
+    rw [← hs]; unfold strip; exact List.mem_map_of_mem he
+  exact hT _ hm
 
 theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (HE : ↑N ⊆ E) :

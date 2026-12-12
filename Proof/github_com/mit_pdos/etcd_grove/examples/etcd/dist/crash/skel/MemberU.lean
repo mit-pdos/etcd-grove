@@ -108,11 +108,12 @@ def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K
   ∀ j D, (K.αd d).snaps j = some D → Skel.Model.Img K.P C D ∧ j ≤ D.ci
 
 /-- **I-F in arm `U`** (I-F, I-W, I-S; design §2's table; exactly the premises of K1's `armU_nodeInv`, through the
-maps): an unborn WAL (none, or created with nothing saved and sync mark 0: design §3's unborn representation,
-`wal.go:102-283`), K1's `IF` at `C`, I-B of the received images, and no rename in flight (`OpenSnapshotBackend`,
-`backend.go:66-79`, never runs before `Create`; a crash clears one, K1's `crash_rest`). -/
+maps): an unborn WAL (none, or created with every read-back state blank, its sync mark within the history: design §3's
+unborn representation, `wal.go:102-283`, and blank `Save`s, which write nothing; ledger 2026-12-11, "K1 reads an
+all-blank WAL history as fresh"), K1's `IF` at `C`, I-B of the received images, and no rename in flight
+(`OpenSnapshotBackend`, `backend.go:66-79`, never runs before `Create`; a crash clears one, K1's `crash_rest`). -/
 def SkelK.armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (w : WalAbs) (d : DA) : Prop :=
-  (K.αw w = .none ∨ ∃ md, K.αw w = .made md [] 0) ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d ∧
+  (K.αw w = .none ∨ ∃ md H m, K.αw w = .made md H m ∧ m ≤ H.length ∧ Skel.Model.allBlank K.P H) ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d ∧
     (K.αd d).ren = .none
 
 /-! ## The abstract states' ghost variables -/

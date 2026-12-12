@@ -99,7 +99,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     iintro Hcode
     iexfalso
     simp only [ImgR.IB, ImgR.I, codeI, codeImg, ImgR.bootOnly]
-    icases Hcode with ⟨%_, %_, HF, -, -⟩
+    icases Hcode with ⟨%_, %_, %_, HF, -, -⟩
     iexact HF
   | fresh =>
   have γmv : mvcc.api.MvccName := Classical.choice hnn.1
