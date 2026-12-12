@@ -44553,3 +44553,24 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   invariant, stronger certificate); the producers listed above owe the pin. Reached by A's closure only if these
   definitions are (`consInv` is): no axiom, no trusted text.
 - **Decision.** Recorded; implementing.
+
+## 2026-12-12 — I-L step 5b, the server hook's chain carries the lock's `Pr` and a certificate `Hk` (branch `backend-il/2026-12-12`, lead 11) — RECORD
+
+- **Spec.** `storage.BackendHooks.OnPreCommitUnsafe.spec` (proved, not a trust boundary) gains the hook's lent lock
+  resource and certificate: pre `Pr (rbData P st.S)`, post `Pr (rbData P st'.S) ∗ □ Hk st'.S`, at a `Hk` the
+  `confState` put keeps (premise `∀ st vb, Hk st.S ⊢ Hk (st.put Meta confStateKey vb false).S`; `Pr` needs none:
+  `hookStep` keeps `rbData`). `storage.saveSpec`/`saveReq` take the same `Pr Hk` (defaults `True`). In
+  `CindexBackend`, the consistent index's save (`ci_hook_backend_run`, `ci_saveSpec`) runs `commit_save_auL` instead
+  of `commit_save_au`, given the lock's resource `Pr v` and a persistent wand `lkCertW γA Lk Pr Hc` (`Pr v` makes the
+  link wand `commitLkW … (Pr v ∗ □ Hc v ·)`), and returns `□ Hk st'.S` through a bridge premise
+  `∀ S m, metaIs S m → (Hc (rbData P S) m.1 ∨ applyRetired γA) ⊢ Hk S`. `commit_save_auL` takes the lent `X` and
+  `X -∗ commitLkW …`, giving back `X` with the persistent `applyRetired γ` (the backend's registry index is below the
+  current one's) in the retired case. The old statements are the new ones at `Pr`, `Hc`, `Hk` trivial (wrappers).
+- **Finding (to codex-1 / data).** On a retired backend's commit (old `Close`, a detached timer after
+  `applySnapshot`'s swap) the hook stores the *current* consistent index `s.k` into the old backend, whose rest view
+  is the old one: `ilCert (rbData P S) (metaIdx S)` is false there. So the server's `Hk` must carry a retired
+  disjunct (`srvHk … ∨ applyRetired γA`), or the consumer of the certificate law must exclude retired generations.
+  The chain gives `Hc ∨ applyRetired`.
+- **Polarity.** Untrusted. At the defaults every statement is the old one. At a server `Hk` the hook's contract
+  claims more (its producers owe the certificate). No axiom, no trusted text.
+- **Decision.** Recorded; implementing.
