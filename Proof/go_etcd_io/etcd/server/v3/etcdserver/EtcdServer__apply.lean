@@ -292,7 +292,7 @@ theorem EtcdServer.apply.wp_proofOn
   have hGI := wp_entryAt_GetIndex hGI
   have hGT := wp_entryAt_GetTerm hGT
   have hGTy := wp_entryAt_GetType hGTy
-  intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 rp A γp dv w g sa rt hP hRB hne hfrom
+  intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 kv rp A γp dv w g sa rt hP hRB hne hfrom
     hok hciF hEok hEpk hdv hrt0
   obtain ⟨γa, hM⟩ := hP
   have hAuthOn : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
@@ -377,11 +377,11 @@ theorem EtcdServer.apply.wp_proofOn
       "Hka" ∷ kvAppliedOn γr.raft γr.kv Γ xj saj (kvLeases γr.kv Γ) ∗
       "HRS" ∷ srvRestRM E γr k0 rp (A ++ ms.take (sint.nat j)) ∗
       "HAR" ∷ srvApRes s γr k0 Γ ∗
-      "Hdv" ∷ dvView ρ.raft dv Γ ∗
+      "Hdv" ∷ dvView ρ.raft kv dv Γ ∗
       "Hrun" ∷ srvRunH ρ.raft dv ∗
       "%Hxs" ∷ ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (ms.take (sint.nat j)) x xj⌝ ∗
       "Hphi" ∷ (∀ (appliedt appliedi : w64) (shouldStop : Bool),
-        srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft dv (ghostOf rp (A ++ ms)) ∗ srvRunH ρ.raft dv ∗
+        srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft kv dv (ghostOf rp (A ++ ms)) ∗ srvRunH ρ.raft dv ∗
         srvApRes s γr k0 (ghostOf rp (A ++ ms)) ∗
         (∃ (st' : ApplyState) (a' at' : w64) (csl : Loc) (g' : w64),
           applyThread γ st' ∗ srvTokRights E (ciEff γ st'.k) ∗ applyBackend γ ci b ∗
@@ -711,7 +711,7 @@ theorem EtcdServer.apply.wp_proofOn
         wp_apply hGT $$ [He] as -
         · iframe He
         (try wp_auto)
-        ihave Hdv := dvView_normal ρ.raft dv _ m h0 $$ Hdv
+        ihave Hdv := dvView_normal ρ.raft kv dv _ m h0 $$ Hdv
         -- (2026-12-12, ledger ae1048086e) a normal entry comes after the boot log
         ihave %HGn := srvBootPast_normal_inv γr.raft k0 (A ++ ms.take (sint.nat j)) m h0 $$ [Hrli HlbJ]
         · iframe Hrli HlbJ
@@ -895,7 +895,7 @@ theorem EtcdServer.apply.wp_proofOn
         ihave %Hcleq := typedPointsto_agree_wand _ _ _ _ _ $$ Hcl' Hcl
         subst Hcleq
         obtain ⟨Hloc, Hsz, Hlid⟩ := Hprem
-        icases dvView_ccR s ρ.raft dv γr.kv.c0 lid (A ++ ms.take (sint.nat j)) (ms.drop (sint.nat j + 1))
+        icases dvView_ccR s ρ.raft kv dv γr.kv.c0 lid (A ++ ms.take (sint.nat j)) (ms.drop (sint.nat j + 1))
           m cm h1 Hdec (fun γn h => by
             obtain ⟨-, -, hpre, hai, -⟩ := hdv.2 γn h
             refine ⟨Hcb cm Hdec, by rw [hρr]; exact Hlid, ?_, by rw [hρr]; exact Hnr⟩
@@ -1458,7 +1458,7 @@ theorem EtcdServer.apply.wp_proof
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG)) :
     EtcdServer.apply.spec (GF := GF) (hG := hG) := by
   have hOn := EtcdServer.apply.wp_proofOn hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach
-  intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 rp A γp dv w g sa rt hany
+  intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 kv rp A γp dv w g sa rt hany
   cases hm : E.authMode with
   | any => exact absurd hm hany
   | offN γo =>
@@ -1467,7 +1467,7 @@ theorem EtcdServer.apply.wp_proof
     intro _ _ _ _ _ _ _ _ _
     iintro %Φ ⟨-, -, #Hsrv, -⟩ -
     iapply (isServerM_off s γ ci TM E ρ γr _ hio) $$ Hsrv
-  | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 rp A γp dv w g sa rt ⟨γa, hm⟩
+  | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 kv rp A γp dv w g sa rt ⟨γa, hm⟩
 
 end proof
 

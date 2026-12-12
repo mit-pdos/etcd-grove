@@ -61,21 +61,21 @@ theorem srvRunH_applyAll_spec (γs : ServerRaftNames) (dv : Option NodeH) :
   cases dv <;> rfl
 
 /-- `dvView_cc` over `srvRunH`. -/
-theorem dvView_ccR (s : Loc) (γs : ServerRaftNames) (dv : Option NodeH) (kc0 lid : w64)
+theorem dvView_ccR (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option NodeH) (kc0 lid : w64)
     (L rest : List EntryModel) (m : EntryModel) (cm : ConfChangeM)
     (Hty : m.typ = W32 1) (Hdec : ccDecodeV1 m.data = some cm)
     (Hdyn : ∀ n, dv = some n → ccApplyOkR γs.raft cm ∧ lid ∈ γs.raft.cfg ∧
       withIdx ((γs.pre ++ L).map EntryModel.toLE) = γs.pre ++ L ∧
       (∀ x, ¬ RemovedIn (γs.pre ++ L) x)) :
-    dvView (GF := GF) γs dv L ∗ dvRes s γs dv (L ++ m :: rest) ∗ srvRunH γs dv ⊢
+    dvView (GF := GF) γs k0 dv L ∗ dvRes s γs dv (L ++ m :: rest) ∗ srvRunH γs dv ⊢
       ∃ (v : ConfigView) (m' : Membership),
         dvCCPre s γs dv v (srvLE γs (L ++ m :: rest)) ∗
         ⌜∀ n, dv = some n →
           srvCCPre (srvRule kc0 γs.raft.boot) (srvLE γs (L ++ m :: rest)) v
             (.v1 (membership.ccRaftEff (restModel kc0 γs.raft.boot (γs.pre ++ L)).bk cm))
             (γs.pre ++ L).length m.toLE m'⌝ ∗
-        (dvCCPost γs dv (γs.pre ++ L).length m' -∗ dvView γs dv (L ++ [m]) ∗ srvRunH γs dv) := by
-  have h := dvView_cc (GF := GF) s γs dv kc0 lid L rest m cm Hty Hdec Hdyn
+        (dvCCPost γs dv (γs.pre ++ L).length m' -∗ dvView γs k0 dv (L ++ [m]) ∗ srvRunH γs dv) := by
+  have h := dvView_cc (GF := GF) s γs k0 dv kc0 lid L rest m cm Hty Hdec Hdyn
   cases dv <;> exact h
 
 end run

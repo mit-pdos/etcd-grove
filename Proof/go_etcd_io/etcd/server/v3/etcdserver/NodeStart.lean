@@ -211,7 +211,9 @@ facts: `NodeStartSpec`'s post at a lent start (`rnStartOwn`). -/
 def rnLoopTokPreK (γ : RNNames GF) : IProp GF :=
   letI := srvStor (GF := GF) γ.node
   iprop(⌜γ.pre = [] ∧ γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0 ∧
-      srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩⌝ ∗
+      srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩ ∧
+      -- (I-N; member-start lead 13) the view's membership row: the voters the applied members' ids
+      srvCfgOkN (W64 0) γ.node.boot γ.k0 [] ⟨0, Membership.simple γ.node.cfg⟩⌝ ∗
     nodeDriver γ.nl γ.node.cl srvClusterN (NodeDriverState.init (memStorIface γ.ms) γ.key) ∗
     nodeConfig γ.nl γ.node.cl srvClusterN ⟨0, Membership.simple γ.node.cfg⟩ ∗
     nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
@@ -225,7 +227,7 @@ theorem rnLoopTok_of_preK (γ : RNNames GF) :
   iintro ⟨Hpre, Hwv⟩
   iunfold rnLoopTokPreK at Hpre
   icases Hpre with ⟨%Hf, Hdrv, Hcfg, Hrun, Hprod, Hcum⟩
-  obtain ⟨hpre, ha, ht, hc0, hs0, hcfg⟩ := Hf
+  obtain ⟨hpre, ha, ht, hc0, hs0, hcfg, hcfgN⟩ := Hf
   -- (S1) the log handed out (none) committed, from the driver's delivered log
   ihave ⟨Hdrv, #Hdl⟩ := nodeDriver_deliveredLogLb γ.nl γ.node.cl srvClusterN _ $$ Hdrv
   ihave #HcL0 : isCommittedLogLb γ.node.cl (srvLE γ.srv []) $$ []
@@ -253,7 +255,7 @@ theorem rnLoopTok_of_preK (γ : RNNames GF) :
     iframe Hcfg
     ipureintro
     simp only [RNNames.srv, hpre, List.append_nil]
-    exact hcfg
+    exact ⟨hcfg, hcfgN⟩
   isplitr
   · ipureintro; intro h; cases h
   isplitl [Hwv]
@@ -296,7 +298,8 @@ driver at the storage's key `γ.key`, and the node's durable state at `RaftState
 into the loop's token beside the driver.) -/
 theorem rnToks_of_start (γ : RNNames GF) (hpre : γ.pre = []) (ha : γ.a0 = []) (ht : γ.t0 = W64 0)
     (hc0 : γ.commit0 = 0) (hs0 : γ.snap0 = 0)
-    (hcfg : srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩) :
+    (hcfg : srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩)
+    (hcfgN : srvCfgOkN (W64 0) γ.node.boot γ.k0 [] ⟨0, Membership.simple γ.node.cfg⟩) :
     (letI := srvStor (GF := GF) γ.node;
       iprop(nodeDriver γ.nl γ.node.cl srvClusterN
           (NodeDriverState.init (memStorIface γ.ms) γ.key) ∗
@@ -315,7 +318,7 @@ theorem rnToks_of_start (γ : RNNames GF) (hpre : γ.pre = []) (ha : γ.a0 = [])
     iframe Hwv
     iunfold rnLoopTokPreK
     iframe Hdrv Hcfg Hrun Hprod Hcum
-    ipureintro; exact ⟨hpre, ha, ht, hc0, hs0, hcfg⟩
+    ipureintro; exact ⟨hpre, ha, ht, hc0, hs0, hcfg, hcfgN⟩
   · iapply rnApplyTok_of_start γ
     iframe Hcons Hcum0
 
@@ -331,6 +334,8 @@ theorem rnToks_of_restart (γ : RNNames GF) (P : List EntryModel) (p : HardState
     (v : ConfigView) (hpre : γ.pre = []) (hidx : srvIdxOkW (W64 0) P)
     (hc0 : γ.commit0 ≤ uint.nat p.Commit') (hs0 : γ.snap0 ≤ (rnLogOf γ P).length)
     (hcfg : srvCfgOk γ.node.cfg (rnGhost γ P) v)
+    -- (I-N; member-start lead 13) the view's membership row at the ghost log
+    (hcfgN : srvCfgOkN (W64 0) γ.node.boot γ.k0 (rnGhost γ P) v)
     -- (keepfix (c) step 1, T1) the restored hard state's term is the names' `t0`
     (ht : p.Term' = γ.t0) :
     (letI := srvStor (GF := GF) γ.node;
@@ -370,7 +375,7 @@ theorem rnToks_of_restart (γ : RNNames GF) (P : List EntryModel) (p : HardState
       iframe Hcfg
       ipureintro
       simp only [List.nil_append]
-      exact hcfg
+      exact ⟨hcfg, hcfgN⟩
     isplitr
     · ipureintro; intro h; cases h
     isplitl [Hwv]
@@ -816,7 +821,10 @@ abbrev NodeStartSpec : Prop :=
           ps.Nodup ∧ W64 0 ∉ ps ∧ (ps.length : Int) < 2 ^ 62 ∧ γr.vs = ps ∧
           wal = hw.w ∧ receiptBound GF + γr.boot.length ≤ 2 ^ 61 ∧
           -- (2026-11-09, Q8 stage 0) the cluster untraced (`srvClusterOk`'s)
-          Cluster.trace γr.cl = none⌝ ∗
+          Cluster.trace γr.cl = none ∧
+          -- (I-N; member-start lead 13) the boot log's members are the voters (`srvMemIds_boot_cfg`): the first
+          -- view's membership row
+          srvMemIds (W64 0) γr.boot γr.boot.length [] = γr.cfg⌝ ∗
         -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s)
         "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗
         -- (premise-fixes-6) the wrapper's logger a zap logger (`newRaftNode` logs through it)
@@ -952,7 +960,10 @@ abbrev NodeStartSpecR : Prop :=
           (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
             cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
-          ¬ clusterNoSnap γr.cl⌝ ∗
+          ¬ clusterNoSnap γr.cl ∧
+          -- (I-N; member-start lead 13) the boot log within the recovered members or the backend's log: the
+          -- restart view's membership row is the voters' (`srvMemIds_cfg_inv`)
+          γr.boot.length ≤ max k0 A₀.length⌝ ∗
         -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
         -- snapshot durable at it (`rnBootWal`'s)
         "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗

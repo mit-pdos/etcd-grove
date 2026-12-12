@@ -779,7 +779,7 @@ theorem NewServer.wp_proofRG
     ipureintro
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, Hγsz, Hwvok⟩
+      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, Nat.le_max_left _ _⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)
   -- the configuration, field by field from here on

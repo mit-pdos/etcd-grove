@@ -493,6 +493,25 @@ theorem srvMemIds_cfg_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel
         rw [List.length_map] at h1
         exact (hpb.eq_of_length (by rw [List.length_map]; omega)).symm
 
+/-- (I-N; member-start lead 13) **At the empty log, from all the boot members, the applied members' ids are the
+voters** (`srvMemIds_eq_cfg` at `D = []`, from the cluster's boot log, `srvClusterOk`): the view's membership row at
+a first start. -/
+theorem srvMemIds_boot_cfg (γ : ServerRaftNames) (k0 : Nat) (hk : γ.raft.boot.length ≤ k0) :
+    srvRaftLogInv (GF := GF) γ ⊢ ⌜srvMemIds (W64 0) γ.raft.boot k0 [] = γ.raft.cfg⌝ := by
+  iintro #Hinv
+  iunfold srvRaftLogInv at Hinv
+  icases Hinv with ⟨-, #Hcl, -, -, -, -, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ipureintro
+  obtain ⟨-, hnd, hbo, -⟩ := Hok
+  exact srvMemIds_eq_cfg γ.raft.vs γ.raft.boot k0 [] hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)
+    (fun m hm => by simp at hm) (Or.inl hk)
+
+/-- (I-N; member-start lead 13) `srvMemIds_cfg_inv` as the law `srvMemIds_cfg.law` (`InvCfgView.lean`). -/
+theorem srvMemIds_cfg_law_holds : srvMemIds_cfg.law (GF := GF) :=
+  fun γ k0 L E hL hbl => srvMemIds_cfg_inv γ k0 L E hL hbl
+
 /-- (2026-12-12, restartwalk; ledger `ae1048086e`) **A normal entry comes after the boot log**: every boot entry is a
 conf change (`srvBootLogOk`: `Type' = 1`), so a committed log `A ++ [m]` with `m` normal holds the whole boot log in
 `A` (`srvBootPast`, at any `k0`). -/

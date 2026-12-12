@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTermsFromStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridgeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 
 @[expose] public section
 
@@ -69,7 +70,7 @@ theorem raftNode_of_StartNode
   letI := srvStor (GF := GF) γr
   iintro %Φ Hpre HΦ
   iNamed Hpre
-  obtain ⟨Hcfg, Hhb, Hnodup, H0, Hpslen, Hvs, Hwal, Hfit, HtrC⟩ := Hraft
+  obtain ⟨Hcfg, Hhb, Hnodup, H0, Hpslen, Hvs, Hwal, Hfit, HtrC, Hids0⟩ := Hraft
   imod (dghostVar_alloc (GF := GF) (A := GName) default) with ⟨%pin, HpinW⟩
   ihave Hbs := srvMem_bootStorage wp_InitialState wp_Snapshot wp_LastIndex wp_FirstIndex wp_Term
       wp_Entries γr bv.storage' γs E.γr.cursor pin
@@ -155,12 +156,18 @@ theorem raftNode_of_StartNode
     refine srvCfgOk_nil _ (fun h0 => H0 ((GMap.elem_of_list_to_set _ _).1 h0)) ?_
     rw [GMap.size_list_to_set ps Hnodup]
     omega
+  -- (I-N; member-start lead 13) the view's membership row: the boot log's members, the voters
+  have hcfgN0 : srvCfgOkN (W64 0) γw.node.boot γw.k0 [] ⟨0, Membership.simple γw.node.cfg⟩ := by
+    refine ⟨by simp, ?_⟩
+    rw [Hwk0, Hwnode]
+    show _ = Membership.simple (srvMemIds (W64 0) γr.boot γr.boot.length [])
+    rw [Hids0]
   ihave Happly := rnApplyTok_of_start γw $$ [Hcons Hcum0]
   · iframe Hcons Hcum0
   ihave Hpre : rnLoopTokPreK γw $$ [Hdrv Hncfg Hrun1 Hprod Hcum]
   · iunfold rnLoopTokPreK
     isplitr
-    · ipureintro; exact ⟨Hwpre, Hwa0, Hwt0, Hwc0, Hws0, hcfg0⟩
+    · ipureintro; exact ⟨Hwpre, Hwa0, Hwt0, Hwc0, Hws0, hcfg0, hcfgN0⟩
     rw [Hwnode, Hwnl, Hwms]
     iframe Hdrv Hrun1 Hprod Hcum
     unfold SrvRaft.cfg
@@ -314,7 +321,7 @@ theorem raftNode_of_RestartNode
   letI := srvStor (GF := GF) γr
   iintro %Φ Hpre HΦ
   iNamed Hpre
-  obtain ⟨Hcfg, Hhb, Hwal, Hfit, H0, Hsz, Hba, Hac, Hboot, Hhold, Hterm, Hcs, Hcsb, Hnsm⟩ := Hraft
+  obtain ⟨Hcfg, Hhb, Hwal, Hfit, H0, Hsz, Hba, Hac, Hboot, Hhold, Hterm, Hcs, Hcsb, Hnsm, Hk0b⟩ := Hraft
   have Hbc : σ.b ≤ σ.commit := Hhold.2.2.2.2.2.1
   -- (2026-11-24, d6 step 3; raft's option D) raft's configuration point, at or below the stored
   -- commit (`RestartNode.spec`'s): the backend's consistent index, or the stored commit if the WAL's
@@ -471,9 +478,19 @@ theorem raftNode_of_RestartNode
     rw [hghost, Hwnode]
     exact ⟨Nat.min_le_left _ _, rfl,
       ⟨γr.cfg, rfl, fun _ h => h, fun _ h1 h2 => absurd h1 h2, H0, Hsz⟩⟩
+  -- (I-N; member-start lead 13) the view's membership row: the applied members' ids at `A₀` are the voters
+  imod srvMemIds_cfg_inv ⟨γr, [], W64 0⟩ k0 A₀ ⊤ (by simp) (by simpa using Hk0b) $$ [Hlinv HA0] with %HidsA
+  · iframe Hlinv HA0
+  simp only [List.nil_append] at HidsA
+  have hcfgvN : srvCfgOkN (W64 0) γw.node.boot γw.k0 (rnGhost γw (A₀.take σ.b))
+      ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ := by
+    rw [hghost, Hwnode, Hwk0]
+    refine ⟨Nat.min_le_left _ _, ?_⟩
+    show _ = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀)
+    rw [HidsA]
   ihave ⟨Hloop, Happly⟩ := rnToks_of_restart γw (A₀.take σ.b) σ.hs S
       ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ Hwpre hidx (by rw [Hwc0]; exact Nat.le_refl _)
-      (by simp [rnLogOf, Hwpre, Hws0, Nat.min_eq_left Hba]) hcfgv (by rw [Hwt0])
+      (by simp [rnLogOf, Hwpre, Hws0, Nat.min_eq_left Hba]) hcfgv hcfgvN (by rw [Hwt0])
     $$ [Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hwview]
   · rw [Hsrv, Hwnode, Hwnl, Hwms, Hwγs]
     ihave Hwview' : rnWalViewK γw.walK ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) $$ [Hwview]

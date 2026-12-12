@@ -651,6 +651,10 @@ theorem NewServer.wp_proofFreshCore
     iunfold srvClusterOk at Hcl0
     icases Hcl0 with ⟨-, -, -, -, -, -, -, -, -, -, %H⟩
     ipureintro; simpa [HρRaft] using H.1
+  -- (I-N; member-start lead 13) the boot log's members are the voters (`NodeStartSpec`'s premise)
+  ihave %Hids0 : ⌜srvMemIds (W64 0) γ.boot γ.boot.length [] = γ.cfg⌝ $$ []
+  · ihave %H := srvMemIds_boot_cfg _ _ (Nat.le_refl _) $$ Hsrl
+    ipureintro; simpa [HρRaft] using H
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
   ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
   · iintro !> %j -; itrivial
@@ -668,7 +672,7 @@ theorem NewServer.wp_proofFreshCore
     -- (`raftNode.bootCfg`), the directory's bound, the WAL read and the receipt bound
     ipureintro
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, Hrnodup, Hr0,
-      Hrpslen, Hrvs, by rw [Hhw], by omega, HtrC⟩, Hγsz⟩
+      Hrpslen, Hrvs, by rw [Hhw], by omega, HtrC, Hids0⟩, Hγsz⟩
   clear Hrcfg
   -- (hNS H4) the solo start's loop token, stop and crash tokens (`rnStartOwn` at `none`)
   iunfold rnStartOwn at Hown

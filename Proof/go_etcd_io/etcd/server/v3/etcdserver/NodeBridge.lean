@@ -564,7 +564,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     -- `Advance` moves the view; (2026-12-04, apply-viewrow) the view's membership row
     -- (the view's own index beyond the log handed out: `Advance`'s `confAt` there is the view's,
     -- `nodeConfig_confAt`; raft-bootpend: `confView`, `nodeConfig_confView`)
-    have Hrow : v.membership = Membership.simple γ.node.cfg := Hok.2.1
+    have Hrow : v.membership = Membership.simple γ.node.cfg := Hok.1.2.1
     imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
     have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
     ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt_notPend γ.nl γ.node.cl srvClusterN v Hnb' $$ Hcfg
@@ -605,9 +605,10 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         iexists ⟨max v.applied (srvLE γ.srv (d ++ ce)).length, v.membership⟩
         iframe Hcfg
         ipureintro
-        obtain ⟨Ho1, Ho2, Ho3⟩ := Hok
-        refine ⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho2, Ho3⟩
-        simp only [List.nil_append] at Hlen ⊢; omega
+        -- (I-N) the new row: the log and the membership unchanged
+        obtain ⟨⟨Ho1, Ho2, Ho3⟩, ⟨Hn1, Hn2⟩⟩ := Hok
+        refine ⟨⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho2, Ho3⟩, ⟨Nat.max_le.2 ⟨Hn1, ?_⟩, Hn2⟩⟩ <;>
+          (simp only [List.nil_append] at Hlen ⊢; omega)
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by simp [srvLE]) $$ Hal
     · iexfalso
       iapply nodeRunning_stopped γ.nl γ.node.cl srvClusterN _ $$ [Hrun Hst]
@@ -618,7 +619,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iintro !> %d %A' %es %p %l %S %r %Φ !> ⟨Hbusy, Hrc, #Hcert, Hrun⟩ HΦ
     iunfold rnBusyS at Hbusy
     icases Hbusy with ⟨Hdrv, Hcv, %Hsn⟩
-    obtain ⟨hA', hd, hdl, hpos, h61, hwa, -⟩ := Hsn
+    obtain ⟨hA', hd, hdl, hpos, h61, hwa, -, Hids⟩ := Hsn
     iunfold rnCfgAt at Hcv
     -- (R2d'a A6) at a restart, the snapshot at or above the backend's log (R2d'a's A8,
     -- derived since S1, `rnRestartOk_winAbove`, recorded at the receive: `rnBusyS`'s pure, R2d'a task 4)
@@ -627,7 +628,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iunfold rnView at Hcv
     iunfold srvCfgView at Hcv
     icases Hcv with ⟨%v, Hcfg, %Hok⟩
-    obtain ⟨hva, Hrow0, W, hW, -, -, hW0, hWs⟩ := Hok
+    obtain ⟨⟨hva, Hrow0, W, hW, -, -, hW0, hWs⟩, -⟩ := Hok
     have Hrow : v.membership = Membership.simple γ.node.cfg := Hrow0
     imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
     have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
@@ -703,8 +704,11 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         rw [List.nil_append]
         have hm : m = Membership.simple γ.node.cfg := Hm'.trans Hms
         subst hm
-        exact ⟨by have := hlA; simp only [List.length_append] at this ⊢; omega, rfl, γ.node.cfg, rfl, fun _ h => h,
-          fun _ h1 h2 => absurd h1 h2, hW0, hWs⟩
+        have hlen' : uint.nat l.snap.Metadata'.Index' ≤ (γ.pre ++ A').length := by
+          have := hlA; simp only [List.length_append] at this ⊢; omega
+        -- (I-N) the new row: the applied members' ids at the snapshot are the voters (`rnBusyS`'s)
+        exact ⟨⟨hlen', rfl, γ.node.cfg, rfl, fun _ h => h,
+          fun _ h1 h2 => absurd h1 h2, hW0, hWs⟩, hlen', congrArg Membership.simple Hids.symm⟩
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by
         simp only [srvLE, List.length_map]; omega) $$ Hal
     · iexfalso
