@@ -44235,3 +44235,50 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   a `Save` that writes nothing); the crash callback composes with the owner's crash at `max n m`; the first record write
   (`rnDurK_save.law`, `rnDurK_saveSnap.law`, separately) cannot be discharged with `bootOpened` (LB 1) alone when `bc` is
   `bootClosed` (LB 2).
+
+## 2026-12-12 — step 2 phase 1 as built: deviations from the step-2 record (de7961be73d, 2587ed1e96a) (raftcrash leads 15-16; I-W, I-R; a record, no approval needed since 2026-12-12)
+
+What the build of `InvWalCrash{,Steps,Laws}.lean` changed from the two records above, each forced by a proof unless
+said otherwise. Polarity per row at the end.
+1. **The share is a mono-list authority**: `walHistShK γs q Hs := monoListAuthOwn γs q Hs` (not a `ghostVar`), with
+   lower bounds `walHistShLbK γs Hp := monoListLbOwn γs Hp` and `monoListIdxOwn γs pos o`. Why: the *enter*'s unsynced
+   case and `rnDurK_commitLb.law` check a lower bound against the body's history, and the body no longer holds
+   `walHistH`; they take share lower bounds (in place of `walOpAt h`/`walHistLb h`), which `rnDurK_save.law`'s COMM gives.
+2. **The companion is only the exchanged abstract half**: `walAbsPartK γw md Hs c := ghostVar γw ½ (.made md
+   (walReadsOf Hs) c) ∗ ⌜c ≤ |walNz Hs|⌝` (generic: `fun _ _ => True`). The longer history's facts the owner keeps
+   travel in the inner COMM as `walAppendOkK cl sd (Hs ++ [o]) := ⌜walAppendOkP (Hs ++ [o])⌝ ∗ ▷ walReadsCommitted cl
+   sd 0 (Hs ++ [o])` (the `▷`: `sd` need not be timeless; the body's row sits under the invariant's later). So the
+   access law is `walHistAccK h γs ab cl sd`.
+3. **The inner AU and the durability laws' AUs are plain** (no `notCrashed`): the outer crash-aware AU keeps
+   `notCrashed` in its abort frame and cannot also hand it in; the owner refutes its crashed arm with the outer one.
+4. **The outer COMM also gives `walHistLb h (Hs ++ [o])`**: the loop's `Skel.walCommitLb_of_lb`
+   (`raftNode__start`) needs the physical lower bound.
+5. **A read clause**: `walHistAccK` is the pair (append clause) ∗ `□ ∀ Q, Q -∗ notCrashed -∗ AU <{∃∃ Hs s, walHistH h
+   Hs s}> @ walAuMask, ∅ <{walHistH h Hs s, COMM notCrashed ∗ Q}>`. `rnDurK_read_au` is that clause (it takes the
+   access law, `Q`, `notCrashed`; no longer `rnDurInvK` and the app token). `walRelease_spec` and its three callers
+   become crash-aware in phase 2 (a separate record).
+6. **The generic owner** is `walHistInvK h γs γt ab := inv walHistKN ((∃ Hs c, walHistH h Hs true ∗ walHistShK γs ½ Hs
+   ∗ ab Hs c) ∨ (crashed ∗ token γt))`; `walHistInvK_acc` proves the access law for any timeless `ab` with the pair
+   law `walAbPairOk ab := ∀ Hs c c' o, ab Hs c -∗ ab Hs c' ==∗ ab (Hs++[o]) c ∗ ab (Hs++[o]) c'` (each half keeps its
+   count: a `⌜c = c'⌝` form is unprovable for `True`; for `walAbsPartK` the agreement forces it); `walHistInvK_crash`
+   gives `walHistH` back to the token's holder.
+7. **Body rows**: `rnDurBodyK` gains `walReadsCommitted cl sd 0 Hs` (persistent; the handed slot arm no longer holds
+   the reads; `walSlotK_facts` → `walSlotFacts_of`) and `walBcK bc Hs := ⌜walNz Hs = []⌝ ∨ □ bc`.
+   `rnDurK_ownSnap.law` takes `□ νk.bc` too (it appends a writing record), besides save and saveSnap.
+8. **Slot steps**: `walSlotK_update` → `walSlotK_lend` (an append; needs `n ≤ |Hs|`) and `walSlotK_raise` (`n ≤ n'` at
+   a fixed history).
+9. **Allocations**: `rnDurK_allocFE`/`allocF`/`alloc_fresh(E)` take `bc` and the inputs `walReadsCommitted`,
+   `walBcK`, and return the access law and `∃ γt, walHistInvK ∗ token γt` (with `νk.ab = True`, `νk.bc = bc`).
+10. **The restart handover**: `rnRestartWal cl sl h γs ab sd σ` holds the share and `ab Hs c`, not `walHistH`;
+    `wal.restartOk_startRK` returns the files-level handover (`∃ Hs', walHistH h Hs' true ∗ synced ∗ facts ∗
+    walDanglingValid`), which the restart store (step 4) splits into owner and share. `rnRestartAllocK.law` allocates
+    the slot handed at the handover's `walAbsPartK γw md Hs c`, commit bound 0; its `walHistAccK` premise is not used by
+    its proof (kept: step 4's store passes it on).
+11. **`rnDurK_handover.law` deleted** (as the step-2 record says); `Link.lean`'s `rnDurK_handover_law_holds` goes when
+    it is regenerated.
+- **Polarity**: the share's representation (1), the rows (7) and the `▷` (2) are inside `rnDurBodyK`/`walHistAccK`,
+  premise side of theorem A (`isRaftNode` via `rnDurInvK`), produced by the allocations above; `bc` is `True` at every
+  current allocation, and `bootClosed` (LB 2) is not implied by `bootOpened` (LB 1) (`mono_nat_lb_valid`). The plain
+  inner AU (3) asks less of the durability's client; the outer COMM's `walHistLb` (4) gives more to it, proved by the
+  owner. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 16's record of lead 15's build (rules of 2026-12-12).
