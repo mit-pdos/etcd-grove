@@ -1,0 +1,261 @@
+/- Lean-first (no Rocq counterpart).
+
+**`NewServer` at a crash-aware restart: the seams** (theorem A M2, restart walk G3 piece 5, zeldovich-proving-3,
+2026-12-11; branch `restartwalk/2026-12-11`). The vocabulary `NewServer.wp_proofRCore` (`NewServerRestartCore.lean`)
+is stated in: the plain restart proof `NewServer.wp_proofRG` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean`)
+with what a crash-aware restart changes taken as hypotheses over an abstract seam record, after the port of d4-hsc
+P-NSR's `NewServer.wp_proofRLent` (branch `d4-hsc-nsr/2026-12-11`) with its lend replaced (crash-dev v2, coordinator
+2026-12-11: no lend; raft's durability is allocated at `RestartNode` from the WAL keep's open, pre-raft arm):
+
+* `RestartSeam`: the abstract parameters (what the walk's code holds before `bootstrap`, `bootstrap`'s extra post, what
+  raft's restart takes and gives, the crash-aware start mode's rows, what is left);
+* `bootContractRC`: `bootstrap`'s contract at a crash-aware restart (the record at the backend's crash tag `some i0` and
+  the open WAL `h`, beside the seam's `Qb`), which the restart walk (pieces 2-4) proves from `RestartHyps`;
+* `restartFactsLaw`: what code makes of `bootstrap`'s extra post: the facts of raft's state the plain restart read off
+  the stopped image, raft's restart input `Pr`, the snapshot install's ticket, the snapshot directory, the stop's
+  directory row and the rest;
+* `NodeStartSpecRK`: `newRaftNode` at a restart (`NodeStartSpecR`, `NodeStart.lean`) with raft's state input abstract
+  (`Pr`, in place of the vacancy, `raftState` and the WAL's handover) and an extra output `Qo`; raftcrash's
+  `codeR_restart.law` instantiates it at the WAL keep's handed-off open WAL and its pre-raft arm.
+
+Defs tier: definitions only. -/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **What a crash-aware restart's `NewServer` is generic in** (I-R, I-W, I-B, I-S, I-CU). At the member (piece 6):
+- `Pb`: what the walk's code holds beyond the rows every restart's contract takes (the code's handles `CodeW`,
+  `CodeD`, `CodeR` at an image: I-W, I-B, I-R);
+- `Qb i0 h σ Hs i A D`: `bootstrap`'s success post beside `bootOkRK … (some i0) (hw := some h)`, at the restarted
+  records `σ`, history `Hs`, backend index `i`, log `A` and data `D` (the handed-off open WAL `WOh`, the open data
+  store's rows: I-W, I-B, I-CU); `Eb`: its error post;
+- `Pr h σ S`: raft's restart input at the open WAL `h`, its records `σ` and the raft state `S` (the WAL keep's open,
+  pre-raft arm: `raftState` with the I-CU tie, the vacancy, the open WAL; I-R, I-W, I-CU), what `NodeStartSpecRK`'s
+  allocation of raft's durability consumes;
+- `Qo γrn`: what `NodeStartSpecRK` gives beyond the plain restart's (the keep's names tied to the durability's; I-R);
+- `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`, the shared start-mode record of
+  `srvBuiltRCL`/`srvStop.keepL`: the stop image's directory row, the snapshot install's ticket, the member's facts
+  of the mode, the snapshot directory's removal facts; I-B, I-S);
+- `Qs i0 h`: what `restartFactsLaw` leaves, in the post. -/
+structure RestartSeam (GF : BundledGFunctors) where
+  Pb : IProp GF
+  Qb : Fs.Ino → WalH GF → StorContents → WalHist → w64 → List EntryModel → backend.Data → IProp GF
+  Eb : IProp GF
+  Pr : WalH GF → StorContents → RaftState → IProp GF
+  Qo : RNNames GF → IProp GF
+  RD : IProp GF
+  Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
+  Mem : Loc → ReadNames → w64 → Nat → Prop
+  Rm : w64 → IProp GF
+  Qs : Fs.Ino → WalH GF → IProp GF
+
+/-- The crash-aware start mode of a restart's post (`srvBuiltRCL`, `srvStop.keepL`; I-B, I-S): the seam's rows. -/
+def RestartSeam.mode (K : RestartSeam GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Mem, K.Rm⟩
+
+/-- **The WAL view raft's restart is at** (I-R, I-W; `NodeStartSpecR`'s): the durable state `S`, the records' hard
+state, no snapshot in progress, the committed log up to the records' base. -/
+def restartView (γ : SrvRaft) (S : RaftState) (σ : StorContents) (A : List EntryModel) : WalView :=
+  ⟨S, σ.hs, none, srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)⟩
+
+/-- **`bootstrap`'s contract at a crash-aware restart** (I-W, I-B, I-R, I-CU; persistent): with the link and row `Lk`,
+`Ir` the caller's (`NewServer` passes `srvLink γ ρ.lw`), the seam's `Pb`, the thread token lent and given back; on
+success the restarted image at its witnesses `i A D mb u` (the image `(A₀, D₀)`'s, or after the `.snap.db` recovery a
+longer committed log), its facts, and the record at the backend's crash tag `some i0` and the open WAL `h`, beside the
+seam's `Qb`; on an error the seam's `Eb`. `ρo` are the stopped incarnation's request names (the image's KV names). The
+restart walk (pieces 2-4) proves it from `RestartHyps`. -/
+def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (A₀ : List EntryModel) (D₀ : backend.Data) : IProp GF :=
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
+          (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+          ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+          bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
+          Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+        (App (Val (@! bootstrap)) (Val #cfg))
+      {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+          R ∗ threadTok ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗
+            ∃ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
+              (D : backend.Data) (mb : Membership) (u : Bool),
+              ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+                uint.nat i = A.length ∧ imageRestAt ρo.rd.kv γ.boot i A D ∧
+                imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+                (∀ cs, v3ConfStateIs D cs → confStateIs cs mb) ∧
+                (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+                  ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+                ((A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length))⌝ ∗
+              srvRLogLb ⟨γ, [], W64 0⟩ A ∗
+              mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+              (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+              confAt γ.cl (uint.nat i) mb ∗
+              bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+              K.Qb i0 h σ Hs i A D) }}))
+
+instance bootContractRC_persistent (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
+    (dir : w64 → List GoString) (ρo : ReqNames) (A₀ : List EntryModel) (D₀ : backend.Data) :
+    Persistent (bootContractRC (GF := GF) K R cfg U γ id N dir ρo A₀ D₀) := by
+  unfold bootContractRC; infer_instance
+
+/-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;
+`NewServer.specRCore`'s pre row `Hfacts`): at the restarted witnesses, from the seam's `Qb`, the data directories
+`bootOkRK`'s `HrDirs` hands back, code's share of the backend path (`bootOkRK`'s crash-mode `Hpath`, returned) and four
+credits, an update to:
+- raft's state `S` and the facts the plain restart read off the stopped image: the WAL's slot `wal.stopImage` (the
+  records holding `S`, the index within them, their snapshot's certificate), the view's facts and the replay's seed
+  facts, `S`'s commit certified at its term (`committedAtTerm`);
+- raft's restart input `K.Pr h σ S` (the WAL keep's open, pre-raft arm at the open WAL `h`);
+- the snapshot install's ticket at the backend's inode and code's directory, at the applied index `i`;
+- the member's snapshot directory at the member's images and removal counter `γt`, its authority at most `i + 1`;
+- the stop image's directory row `K.RD` and the rest `K.Qs i0 h`. -/
+def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
+    (id : w64) : IProp GF :=
+  iprop(∀ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
+      (D : backend.Data) (db : backend.DBNames) (J : Fs.Ino),
+    K.Qb i0 h σ Hs i A D -∗ srvRestartDirs cfg.DataDir' -∗
+    backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J -∗ £ 4 ={⊤}=∗
+    ∃ S : RaftState,
+      wal.stopImage γ.cl S σ i ∗
+      ⌜ViewOkB (restartView γ S σ A) σ ∧
+        (σ.ents.map EntryModel.ofM).Pairwise
+          (fun a b => uint.nat a.term ≤ uint.nat b.term ∧ uint.nat a.index < uint.nat b.index) ∧
+        PlogWf S.base S.ents ∧ DurAgrees S (A.map EntryModel.toLE)⌝ ∗
+      committedAtTerm γ.cl srvClusterN S.term S.commit ∗
+      K.Pr h σ S ∗
+      backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ K.Tk i0 J i ∗
+      (∃ (γd γt : GName) (ct : Nat), ⌜γ.snapLoc id = some γd ∧ ct ≤ uint.nat i + 1⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) (snapRmM γt) ∗ monoNatAuthOwn γt 1 ct) ∗
+      K.RD ∗ K.Qs i0 h)
+
+/-- **`newRaftNode` at a restart, raft's state input abstract** (I-R, I-W, I-CU; restart walk piece 5, 2026-12-11):
+`NodeStartSpecR` (`NodeStart.lean`) with its rows of raft's state (the vacancy, `raftState`, the WAL's handover
+`rnRestartWal`) replaced by `Pr hw σ S`, and its post extended by `Qo γw`. raftcrash's `codeR_restart.law` instantiates
+it at the WAL keep's handed-off open WAL and its open, pre-raft arm (`raftState` with the I-CU tie, the vacancy), from
+which `RestartNode`'s allocation of raft's durability takes its inputs (coordinator 2026-12-11: no lend). `NodeStartSpecR`
+is its instance at `Pr := vacancy ∗ raftState ∗ rnRestartWal`, `Qo := True`. -/
+abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF)
+    (Qo : RNNames GF → IProp GF) : Prop :=
+  ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
+    (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
+    (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
+    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
+    -- (d6 (3b) step 2) the WAL durability's snapshot hook and the server's own-snapshot evidence
+    (sdK sdO : w64 → IProp GF),
+    letI : MemStorReg GF := ⟨γr.reg⟩
+    letI := srvStor (GF := GF) γr
+    {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        -- the pure premises: the restart's configuration (`rnRestartCfg`), a positive heartbeat, the
+        -- WAL read, the receipts' bound (`rnLogFits`), the voters within raft's bounds (the view's
+        -- `srvCfgOk`), the backend's consistent index between the records' base and commit, the
+        -- bootstrap log within the commit, the records holding `S`, the snapshot record's term the
+        -- base's, the backend's conf state the voters' (D4, S6's) within raft's bounds
+        "%Hraft" ∷ ⌜rnRestartCfg bv cv lok pv ∧ 0 < sint.Z bv.heartbeat' ∧ wal = hw.w ∧
+          receiptBound GF + γr.boot.length ≤ 2 ^ 61 ∧ W64 0 ∉ γr.cfg ∧ GMap.size γr.cfg < 2 ^ 62 ∧
+          σ.b ≤ A₀.length ∧ A₀.length ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧ StorageHoldsHF S σ ∧
+          (∀ m' : SnapshotMetadataM, σ.snap = some (SnapshotM.mk [] m') → m'.Term' = σ.base.term') ∧
+          confStateIs cs (Membership.simple γr.cfg) ∧
+          (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
+            cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
+          -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
+          ¬ clusterNoSnap γr.cl⌝ ∗
+        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
+        -- snapshot durable at it (`rnBootWal`'s)
+        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
+        "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
+        "Hb" ∷ b ↦{dq} bv ∗ "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
+        -- the registered `MemoryStorage` as `bootstrappedWAL.MemoryStorage` rebuilds it
+        "#Hreg" ∷ memStorReg bv.storage' γs ∗ "#Hlock" ∷ memStorLock bv.storage' γs ∗
+        "Hrest" ∷ memStorRestarted bv.storage' γs σ cs ∗
+        -- (out_size C3, 2026-11-12) sized (`bootOkR`'s `Hγsz`): the storage rebuilt from sized WAL
+        -- files (`srvFiles`)
+        "%Hγsz" ∷ ⌜γs.sz = true⌝ ∗
+        "Hpeers" ∷ bv.peers' ↦*{dq} pv ∗ "#Hctx" ∷ peersCtx pv ctxs ∗
+        -- the restart image's: the cluster, its receipts' bound, the id vacant, the durable state,
+        -- the configuration at the backend's index, the server's raft-log invariant, the backend's
+        -- log committed, the records' snapshot certificate
+        "#Hclu" ∷ isCluster γr.cl srvClusterN ∗ "#Hrf" ∷ readyFits γr.cl srvClusterN ∗
+        -- (restart walk piece 5) raft's state input, abstract (`NodeStartSpecR`'s vacancy and `raftState` here, its
+        -- WAL handover `Hwrec`)
+        "Hpr" ∷ Pr hw σ S ∗
+        "#Hconf" ∷ confAt γr.cl A₀.length m ∗
+        "#Hlinv" ∷ srvRaftLogInv ⟨γr, [], W64 0⟩ ∗ "#HA0" ∷ srvRLogLb ⟨γr, [], W64 0⟩ A₀ ∗
+        "#Hcert" ∷ walSnapCert γr.cl σ ∗
+        -- the names-only contracts
+        -- (premises to axioms, 2026-11-24: `rnLoggerZapOk`, `rnTimeoutDetectorOk` gone, now `newRaftNode`'s callees' trust-boundary specs)
+        "#Hrs" ∷ rnRaftStatusOk ∗
+        "#Hcl" ∷ rnClusterOk cl ∗
+        -- (wal-link L3) the snapshotter (`NewStorage`'s precondition)
+        "#Hssi" ∷ snap.isSnapshotter ss sd ∗
+        -- the records within the restart's view `⟨S, σ.hs, none, P⟩` and `P` committed: raft's durability is
+        -- allocated in `bootstrappedRaft.newRaftNode` from `Pr`
+        "%Hwvok" ∷ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
+        "#HP" ∷ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) }}
+      (App (App (App (Val (b @!! go.GoType.PointerType bootstrappedRaft.ty @!! go!"newRaftNode"))
+        (Val #ss)) (Val #wal)) (Val #cl))
+    {{ (r : Loc), RET #r;
+        ∃ (γw : RNNames GF) (rv : raftNode),
+          ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.pre = [] ∧ γw.ms = bv.storage' ∧ γw.γs = γs ∧
+            γw.wal.h = hw ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = A₀ ∧ γw.t0 = σ.hs.Term' ∧ γw.commit0 = σ.commit ∧
+            γw.snap0 = σ.b ∧
+            rv.lg' = bv.lg' ∧ rv.raftNodeConfig'.raftStorage' = bv.storage' ∧
+            rv.raftNodeConfig'.heartbeat' = bv.heartbeat' ∧
+            rv.raftNodeConfig'.transport' = GoInterface.nil ∧
+            rv.raftNodeConfig'.Node' = rnNodeIface γw⌝ ∗
+          isWalStorage rv.raftNodeConfig'.storage' γw.wal.h γw.ss ∗
+          walStorRd rv.raftNodeConfig'.storage' γw.wal.h ∗ walStorRd rv.raftNodeConfig'.storage' γw.wal.h ∗
+          r ↦ rv ∗ rv.tickMu' ↦ (zero_val sync.RWMutex) ∗
+          rnStepIfc γw (rnNodeIface γw) ∗
+          -- the tokens at `P` (Q34 (a))
+          rnLoopTok γw (A₀.take σ.b) ∗ rnApplyTok γw (A₀.take σ.b) ∗
+          (letI := srvStor (GF := GF) γw.node; nodeRunning γw.nl γw.node.cl srvClusterN (1 : Qp).half) ∗
+          -- the installer
+          (∀ (a s : Loc) (tr : GoInterface), rnEnvOk E γw -∗ srvCommittedInv s E.γr -∗
+            srvRdCtxInv E.γr.raft issued -∗
+            rnFixed a rv -∗ rnTransportAddr a ↦□ tr -∗ rnLatestTickTsAddr a ↦ rv.latestTickTs' -∗
+            rnReplayTermsAddr a ↦ rv.raftNodeConfig'.initialReplayTerms' -∗
+            isRNTransport E tr -∗ rv.tickMu' ↦ (zero_val sync.RWMutex) -∗
+            -- (srvloops2, 2026-11-21) the bound `tickMu`'s pool of reader slots needs
+            ⌜threadBound GF ≤ 2 ^ 29⌝ ={⊤}=∗
+            isRaftNode E γw a ∗ rnWorkerStartTok γw a ∗
+            rnNodeAddr a ↦□ rnNodeIface γw ∗ raftPropose E.γr.raft (rnNodeIface γw) ∗
+            rnTransportAddr a ↦□ tr) ∗
+          b ↦{dq} bv ∗ bv.peers' ↦*{dq} pv ∗
+          srvAttachedMem bv.storage' γs γr.cl γw.key E.γr.cursor γw.nl γw.snap0 ∗ memStorMeta bv.storage' γs σ.hs ∗
+          -- (restart S6 B2, 2026-11-14) the storage's snapshot not yet opened for writes, the WAL's
+          -- (which `run`'s `Snapshot()` answers: `restart_snapOnceR`)
+          memSnapNone γs (walSnapCS σ cs) ∗
+          rnStopClaim γw ∗
+          -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
+          -- (restart walk piece 5) and the seam's extra output
+          Qo γw }}
+
+end defs
+
+end EtcdGrove
+end Perennial
