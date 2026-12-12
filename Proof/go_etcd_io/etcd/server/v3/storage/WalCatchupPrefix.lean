@@ -94,6 +94,46 @@ theorem walRead_snoc_snap_save (H : WalHist) (m : SnapshotMetadataM) (al : Bool)
   · simp only [phsNext, if_neg hne]
   · rw [if_neg (by omega)]
 
+/-- **Prefix A: catch-up's hard state alone, its commit raised** (C12 arm A, etcd fork `8b012706e4ed`,
+`bootstrap.go:815-823`: `Save(st, nil)` with `st.Commit = ci` above the old commit, `ci`'s entry in the log): the
+read is the old one with the hard state `st` (Go: no entry record, so `ReadAll`'s entries are the old ones; the new
+commit keeps no more snapshot records, `wal.go:1122-1130`, since none above the old commit is live, `hlive`,
+`walNoDangling H`). -/
+theorem walRead_snoc_save_raise (H : WalHist) (st : HardStateM) (σ : StorContents) (hr : walRead H = some σ)
+    (hm : uint.nat (walLastHS H).Commit' < uint.nat st.Commit')
+    (hlive : ∀ m' al', WalOpG.snap m' al' ∈ walLive H → uint.nat m'.Index' ≤ uint.nat (walLastHS H).Commit') :
+    walRead (H ++ [.save st []]) = some { σ with hs := st } := by
+  have hne : ¬ (st.Term' = W64 0 ∧ st.Vote' = W64 0 ∧ st.Commit' = W64 0) := by
+    rintro ⟨-, -, h0⟩
+    rw [h0] at hm; simp at hm
+  have hlast : walLastHS (H ++ [.save st []]) = st := by
+    rw [walLastHS_eq, List.foldl_append, ← walLastHS_eq]
+    simp only [List.foldl_cons, List.foldl_nil, walHsStep, phsNext, if_neg hne]
+  have hσhs : σ.hs = walLastHS H := walReadCut_hs (k := 0) (by rw [walReadCut_zero]; exact hr)
+  have hlive2 : walLive (H ++ [.save st []]) = walLive H ++ [.save st []] :=
+    walLive_append_noDrop H (by intro h' hm'; simp at hm')
+  have hfilt : (walLive H).filter (walKeep (uint.nat st.Commit')) =
+      (walLive H).filter (walKeep (uint.nat (walLastHS H).Commit')) := by
+    apply List.filter_congr
+    intro o ho
+    cases o with
+    | snap m' al' =>
+      have := hlive m' al' ho
+      simp only [walKeep]
+      rw [decide_eq_true (by omega), decide_eq_true this]
+    | save _ _ => rfl
+    | drop _ => rfl
+  unfold walRead at hr ⊢
+  rw [hlast, hlive2, List.filter_append, hfilt]
+  obtain ⟨d', hD⟩ := walFoldChkD_of_from hr
+  rw [walFoldChkFrom_append, hD, Option.bind_some]
+  have hkeep : [WalOpG.save st ([] : List EntryM)].filter (walKeep (uint.nat st.Commit')) = [.save st []] := by
+    simp [walKeep]
+  rw [hkeep]
+  simp only [walFoldChkFrom, List.foldlM_nil, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
+  rw [hσhs]
+  simp only [phsNext, if_neg hne]
+
 end
 
 end EtcdGrove
