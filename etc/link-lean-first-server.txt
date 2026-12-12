@@ -1327,7 +1327,8 @@ etcdserver_bootstrapWALFromSnapshot+Torn: etcdserver_openWALFromSnapshot
 # probe of a WAL's directory, the WAL unlocked, the WAL invariant lending the probe's steps: `Proof/.../storage/wal/
 # TouchLend.lean`, hNS H7 N2-os item 5 rev. 9), the WAL Link's result at every instance, an `=` term
 etcdserver_bootstrapWalDirWriteable: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
-etcdserver_bootClusterRowsR: ?
+# (link-holes, 2026-12-12; ledger "rowsR: …") proved over `memIdsOk`, which its callers have of the rest model's members
+etcdserver_bootClusterRowsR:
 # (F12, 2026-12-10, coordinator-E #84 7579604207) `bootClusterImageR` retired: it was false as stated (ledger
 # "`bootClusterImageR.spec` ties no log to the boot log"); the restart branch derives the image tie itself
 # (`image_clusterImageOk`) from the crash/restart contracts' premise (the rest model's own image, `restart_clusterImageOk`)
