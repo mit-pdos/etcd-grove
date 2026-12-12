@@ -6,8 +6,9 @@ named, D10) and the callees' specs.
 
 SKELETON (does not land): `walCatchUpCUG.spec` is `walCatchUpCU.spec` (restartwalk `a2ab98b257`: srvRaftLogInv, G1,
 G2 in the pre) with G3's pre fact (ledger `3e66f56af1`, deferred: D14 and kveq's DbCert merge) as one more
-conjunct, the named premise, and arm B's `hBootLenB` (the backend's index past the boot batch when it is ahead of
-the WAL; `confRowW`'s boot-prefix arm otherwise), a second named pre conjunct.
+conjunct, the named premise, and G10's `bootLen ≤ (walLastRead w).commit` (ledger `1fbc4855870`: the open read holds
+the first `Ready`'s `Save`; `walR.open`'s post, from raftcrash's `walKeepR_unsaved`), which gives arm B the backend's
+index past the boot batch when it is ahead of the WAL.
 
 Defs tier: every callee spec and law is a hypothesis. -/
 module
@@ -76,7 +77,7 @@ abbrev walCatchUpCUG.spec (R : ImgR GF)
       □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
       □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) ∗ ⌜cfg.UnsafeNoFsync' = false⌝ ∗
       ⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝ ∗
-      ⌜(walLastRead w).commit < uint.nat (metaIdx D) → γ.cl.bootLen ≤ uint.nat (metaIdx D)⌝ }}
+      ⌜γ.cl.bootLen ≤ (walLastRead w).commit⌝ }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ BR γd be D ∗
@@ -385,7 +386,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     walCatchUpCUG.spec R WOc BR catchUpRelR MR (fun w i => catchUpCommitGe w (uint.nat i)) := by
   intro cfg bw v γ γw γd γf w S be D r
-  wp_start as ⟨#Hlg, Hbw, HWO, ⟨%mid, %mcid, #Hmeta⟩, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hns, %hG3, %hBootLenB⟩
+  wp_start as ⟨#Hlg, Hbw, HWO, ⟨%mid, %mcid, #Hmeta⟩, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hns, %hG3, %hBootLen⟩
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -656,7 +657,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt cc ⊤ CoPset.subseteq_top
         (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hclu Hl Hcat] with ⟨HWw, %hclv, -⟩
     · iframe HWw Hclu Hl Hcat
-    imod (Robust.catchUp_snapValid γ (metaIdx D) (metaTermOf D) D c (hBootLenB (by rw [← Hσ]; exact hcl)) Hc.1)
+    imod (Robust.catchUp_snapValid γ (metaIdx D) (metaTermOf D) D c (by rw [← Hσ] at hBootLen; omega) Hc.1)
       $$ [Hsrl Hpair Hconf] with #Hsv
     · iframe Hsrl Hpair Hconf
     have hB := Robust.bootFixOf_armB (GF := GF) γ.cl S σ (uint.nat (metaIdx D)) (metaTermOf D) rtt
