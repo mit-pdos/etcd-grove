@@ -405,7 +405,8 @@ def ImgR.IB [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   `w` and data `d` (`recover`; risk 3 of `notes/crash-dev/obligations.md`: `m` is not free);
 - `protoRest` (I-R): the protocol state crosses a crash at rest;
 - `dataOpen` (I-B, I-L; the ghost open of the boot law, before the code runs, R6): at an image (the WAL at rest has a `Save` that wrote something, `¬ allBlank (mhist (αw w))`; its
-  representation is handed back), the data store over the member's other half, with its crash law, and the
+  representation is handed back), at the member's committed bound `C` (`K.Clb C`, the born store's payload's: ledger
+  2026-12-12, E #92), the data store over the member's other half, with its crash law, and the
   certificates `SD L γd γf` (at the floor `γf` it allocates) of the records `A` its K1 slice `MOk C (αd d) A` keeps (`dbOK`: the `.snap.db` files and the
   backend on disk, which the opened store certifies; C9, ledger 2026-12-11 "skeleton restart side of ruling (B)"). The
   code's own steps are not in it: `bootstrapBackend` at a restart (`bootstrap.go:322`) opens the backend and
@@ -452,7 +453,7 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
       (A : List Nat),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) → MOk C (R.K.αd d) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L d -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
+    ⊢ R.RestW L w -∗ R.RestD L d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf
   walOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
@@ -684,7 +685,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iunfold dataAbsU; iexact Hd1g
   ihave Hd2 : dataAbsU (GF := GF) γd (1 : Qp).half d $$ [Hd2g]
   · iunfold dataAbsU; iexact Hd2g
-  imod hS.dataOpen L E γd w d C L0 hne hM $$ HRw HRd Hd1 with ⟨HRw, %γf, #HSD, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hS.dataOpen L E γd w d C L0 hne hM $$ HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
   -- the receipts' authority
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []

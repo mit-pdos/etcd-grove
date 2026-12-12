@@ -41215,6 +41215,61 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   authority at 0 (m1's `dataRestU` precedent; boot-only: no `ReleaseSnapDBs` before `Start`), while its full form
   `bornRunF` keeps `∃ Rm U`; the `ren j` arm gains a share of the snapshot directory's path (`osPathS … js`, for the lost
   rename's revival `reviveG`, kveq-c's request). `RestDB`, `dataRunB`, `restDB_crash`, `runB_crash` unchanged.
+## 2026-12-12 — G5 at the open: `dataOpen` takes `WDOk` and pins the at-rest WAL for `WLb`'s boot disjunct (branch `kveq-data/2026-12-11`; raftcrash's G5 ledger 5a7264a25f flagged it; shape (B) endorsed by the coordinator; steps 1 and 2' PROPOSED to E) — before any edit
+
+- **Spec:** `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`, a field of theorem A's premise), its caller
+  `imgR_bootImage`, and the born store's `DS` (`m1/DataBorn.lean`, inside the realization). `WLb`'s instance is
+  raftcrash's.
+- **Defect:** G5's data crash post (`dataStoreR_crash.spec`) is `∀ j, (ren or prov of αd dcur) = some j → WLb j`, with
+  `WLb j := ∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j` (5a7264a25f). It cannot be given in two cases:
+  - **The inherited provenance.** A crash in the `rest` arm, or in `ropen`/`run` before any `Sync`, has
+    `d.prov = some j` from an earlier generation's rename. Nothing in `DS` holds a `WLb j` at the new `γf`: `DS` is
+    fixed at `dataOpen`, before `walOpen` sets `walPinF`, and no step writes the keep's `rnCommitLb` back into `DS`.
+  - **D13's rename at boot.** It is a code step (`recoverSnapshot`, `bootstrap.go:525`). `dataOpen` and `walOpen` are
+    one fancy update (`imgR_bootImage`), so no crash falls between them, but the keep's `γc` exists only from the
+    handover.
+  The WAL is at rest at the open, and its durable commit `≥ j` is pure: `NodeInv`'s `WDOk (αw w) (αd d)`.
+- **Change (B):**
+  1. `dataOpen` gains the pure premise `WDOk (K.αw w) (K.αd d)`. `imgR_bootImage` passes `NodeInv`'s slice
+     (`hinv`). This is a statement change in A's premise; E's call.
+  2. `dataOpen`'s realization allocates, under `γf`, a persistent one-shot pin `walBootPin γf w` of the at-rest WAL,
+     beside the `walPinF` cell (raftcrash's).
+  2'. **The pin reaches `walOpen`.** `walOpen`'s realization must know `walBootPin γf w` at its own at-rest `w`: its
+     keep's crash law receives an arbitrary `WLb j` and needs `w0 = w` to compare `j` with `γc`'s initial bound. The
+     facade passes both opens the same `w`, but a realization cannot see that. So:
+     - `ImgR` gains a persistent family `WB : GooseLocalGS GF → GName → WalAbs → IProp GF` (instance `walBootPin`,
+       with `walBootPin_agree : walBootPin γf w1 -∗ walBootPin γf w2 -∗ ⌜w1 = w2⌝`);
+     - `dataOpen`'s post gains `R.WB L γf w`;
+     - `walOpen`'s premises gain `R.WB L γf w`;
+     - `imgR_bootImage` passes it. This is a statement change in two fields of A's premise; E's call (an addendum to
+       step 1, #92). Vacuous at boot-only.
+  3. (raftcrash's) `WLb`'s instance gains the disjunct `∃ w0, walBootPin γf w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j →
+     walSyncedPos (αw w0))⌝`. The keep's `walOpen` reads the pin (it agrees with its own at-rest `w`) and allocates
+     `γc` at `w0`'s durable commit, so its crash turns either disjunct into its post.
+  4. The data crash post is unchanged. The `rest` arm (and the arms before a code step changes `prov`) proves the boot
+     disjunct from step 1's `WDOk` at the open's `d`. A step that sets `prov`/`ren` (D13's rename, D14's install)
+     establishes `WLb` itself. D13's uses the boot disjunct, with `j`'s facts from `bootRecoverSnap`'s `hwd`/`hsy`.
+- **Polarity:** step 1 weakens the field (one more premise): A claims more, an obligation `imgR_bootImage` discharges
+  from `NodeInv`. It is vacuous at boot-only. Steps 2 and 4 are inside the realization. No Go claim: `WDOk` is K1's
+  invariant of the files.
+- **Decision:** shape endorsed by the coordinator 2026-12-12. Steps 1 and 2' have been posted to E (#92). Steps 1, 2,
+  2' and 4 are coded only after E's OK.
+
+## 2026-12-12 — `ImgR.Specs.dataOpen` takes the committed bound `R.K.Clb C` (branch `kveq-data/2026-12-11`; D1 (b) finding; APPROVED by E, #92 7648618430, relayed by the coordinator) — before any edit
+
+- **Spec:** `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`), a field of theorem A's premise, and its caller
+  `imgR_bootImage`.
+- **Defect:** the born store's `rest` arm carries the payload `dsKBF c γf d.prov D D`, which contains
+  `dsKB … D D = ∃ C, skelClb γ.cl C ∗ ⌜Img C D ∧ …⌝ ∗ …`. `Img` comes from `MOk`'s `DataOk C (αd d)` (`durOut`), and
+  `dbCert` comes from `RestDB`'s `dbCertS`. But `skelClb C` (`R.K.Clb C`) is among none of `dataOpen`'s premises
+  (`RestW`, `RestD`, `½ dataAbsU`), so a born `RestD` cannot be opened.
+- **Change:** `dataOpen` takes `R.K.Clb C -∗` after `R.RestD L d -∗`, as `walOpen` does. `imgR_bootImage` passes its
+  `#HC` (persistent: the same one it passes to `walOpen`).
+- **Polarity:** the field is weakened (it gets one more premise), so theorem A claims more: its realization's obligation
+  is easier. At boot-only (`FacadeBootOnly.lean`) the field is vacuous (no image). It claims nothing about Go: the
+  premise is the committed bound that the member invariant `diskI` already holds.
+- **Decision:** approved by E (#92, 7648618430). It goes with kveq-c's matching `K.Clb` change (2d2a1c06cd).
+
 ## 2026-12-12 — D10's payload keeps the pending data's commit-point certificate without provenance; the `ren j` arm's backend is below `j` (branch `kveq-data/2026-12-11`; kveq-c's issues 6 and 7, D1 (c); APPROVED by the coordinator 2026-12-12) — before any edit
 
 - **Spec:** `dsKB` (`skel/DataStoreKB.lean`, D10's payload, the born store's `KB`) and `dsKBStrict`
