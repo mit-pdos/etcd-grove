@@ -33,6 +33,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ImageReach
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendImage
 
 @[expose] public section
 
@@ -292,7 +294,109 @@ theorem kvImgIn_of {D : backend.Data} {s : OnState} {c : Int} {u : Bool} {cl : w
     kvImgIn D (kvImgOf s c cl) :=
   ⟨ha, ⟨s.2.1, u, hm, rfl, rfl⟩, hl, hc⟩
 
+/-! ### The lease row (B8 step 2): a leased rest image's `lease` bucket holds exactly the table's ids -/
+
+/-- `leaseKey` is injective (`u64Le_inj`): a lease record's key names one id. -/
+theorem leaseKey_inj {a b : w64} (h : apply.leaseKey a = apply.leaseKey b) : a = b :=
+  u64Le_inj (List.reverse_inj.mp h)
+
+/-- A bucket read through `dget`'s `bind` is the bucket (absent: empty) read. -/
+theorem bind_lookup_getD (x : Option backend.BktData) (k : GoString) :
+    x.bind (fun m => m.lookup k) = (x.getD ∅).lookup k := by
+  cases x <;> rfl
+
+/-- **The records `restLeasesWith` puts**: a record at `leaseKey i` after it is one of the ids', or was
+there before. -/
+theorem restLeasesWith_leaseKey (f : w64 → w64) (ids : List w64) (r : apply.RestM) (i : w64) :
+    ((((apply.restLeasesWith f ids r).bk.lookup mvcc.leaseName).getD ∅).lookup (apply.leaseKey i) ≠ none) ↔
+      i ∈ ids ∨ (((r.bk.lookup mvcc.leaseName).getD ∅).lookup (apply.leaseKey i) ≠ none) := by
+  induction ids generalizing r with
+  | nil => simp [apply.restLeasesWith]
+  | cons id ids ih =>
+    have e : apply.restLeasesWith f (id :: ids) r =
+        apply.restLeasesWith f ids (apply.restGrantT id (f id) r) := rfl
+    rw [e, ih]
+    simp only [apply.restGrantT, apply.RestM.putIn, GMap.lookup_insert_eq_iff, ↓reduceIte,
+      Option.getD_some]
+    by_cases hk : apply.leaseKey id = apply.leaseKey i
+    · have := leaseKey_inj hk; subst this; simp
+    · have hne : id ≠ i := fun h => hk (h ▸ rfl)
+      simp [hk, Ne.symm hne]
+
+/-- **The lease row of a leased rest image** (`bkRestAtNAL`, the `lease` bucket a rest bucket outside the
+auth ones): `D` holds a record at `leaseKey i` iff `i` is one of the table's ids (the rest model's own
+`lease` bucket is empty, `restModel_lease`). -/
+theorem dget_lease_of_restAtNAL {T : LeaseTable} {c0 : w64} {b : List EntryM} {L : List EntryModel}
+    {D : backend.Data} (h : bkRestAtNAL T c0 b L D) (i : w64) :
+    backend.dget D mvcc.leaseName (apply.leaseKey i) ≠ none ↔ i ∈ T.ids := by
+  obtain ⟨f, -, hD⟩ := h
+  have hl := hD mvcc.leaseName (by decide) (by simp [auth.authBkts, mvcc.leaseName,
+    go_etcd_io.etcd.server.v3.storage.schema.leaseName])
+  unfold backend.dget
+  rw [hl, bind_lookup_getD, restLeasesWith_leaseKey, restModel_lease]
+  simp
+
+/-- The `alarm` bucket is none of the auth ones nor the `lease` one, so adding it (`bkImg`'s index-0 arm) changes
+neither the auth state the data holds nor its lease records. -/
+theorem authBucketsAt_insert_alarm {st : auth.AuthState} {D : backend.Data}
+    (h : authBucketsAt st (D.insert go!"alarm" ∅)) : authBucketsAt st D := by
+  have e : authDataOf (D.insert go!"alarm" ∅) = authDataOf D := by
+    unfold authDataOf
+    simp only [GMap.lookup_insert_eq_iff]
+    rfl
+  unfold authBucketsAt at h ⊢
+  rw [← e]; exact h
+
+theorem dget_lease_insert_alarm (D : backend.Data) (k : GoString) :
+    backend.dget (D.insert go!"alarm" ∅) mvcc.leaseName k = backend.dget D mvcc.leaseName k := by
+  unfold backend.dget
+  rw [GMap.lookup_insert_ne _ _ (by decide)]
+
+/-- **(B8 step 2) The KV state a backend image holds** (`bkImg`'s pure rows: its rest row, in either arm, the
+mvcc image's facts of the model of `A`, and the claim row): `D` holds the image of the start's auth state
+`srvAuthSt0` (the rest row's auth buckets: equal to `kvAuth γk A` only below the first admin entry,
+`noAdminAbove`), the model of `A`, the lease table and the claim of `pre ++ A`. -/
+theorem kvImgIn_of_rest {γk : KVNames} {bl : List EntryM} {i : w64} {pre A : List EntryModel}
+    {D : backend.Data} {c : Int} {u : Bool}
+    (hr : imageRestAt γk bl i (pre ++ A) D ∨
+      (i = W64 0 ∧ D.lookup go!"alarm" = none ∧ imageRestAt γk bl i (pre ++ A) (D.insert go!"alarm" ∅)))
+    (hm : mvcc.snap.imageOk D (kvModel γk A) c u)
+    (hc : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk (pre ++ A)) :
+    kvImgIn D (kvImgOf (srvAuthSt0, kvModel γk A, kvLeases γk (pre ++ A)) c (kvClaim γk (pre ++ A))) := by
+  have hal : authBucketsAt srvAuthSt0 D ∧
+      ∀ i, i ∈ (kvLeases γk (pre ++ A)).ids ↔ backend.dget D mvcc.leaseName (apply.leaseKey i) ≠ none := by
+    rcases hr with ⟨-, -, hL, ha⟩ | ⟨-, -, -, -, hL, ha⟩
+    · exact ⟨ha, fun i => (dget_lease_of_restAtNAL hL i).symm⟩
+    · refine ⟨authBucketsAt_insert_alarm ha, fun i => ?_⟩
+      rw [← dget_lease_insert_alarm]; exact (dget_lease_of_restAtNAL hL i).symm
+  exact kvImgIn_of hm hal.1 hal.2 hc.symm
+
 end pure
+
+section img
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **(B8 step 2) A backend image holds a KV state** (`bkImg`'s rows through `kvImgIn_of_rest`, the mvcc image's
+facts by `mvccImage_ok`): the start's auth state, the model of `A`, the lease table and claim of `pre ++ A`, at the
+image's compaction revision. -/
+theorem bkImg_kvImgIn (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (m : Membership) :
+    bkImage.bkImg (GF := GF) γ ρ i A D m ⊢
+      ⌜kvImgIn D (kvImgOf (srvAuthSt0, kvModel ρ.rd.kv A, kvLeases ρ.rd.kv (ρ.rd.raft.pre ++ A))
+        (crevOf ρ.rd.kv A) (kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)))⌝ := by
+  unfold bkImage.bkImg
+  iintro ⟨-, %h, ⟨%u, Hm⟩, -, -⟩
+  ihave %hm := mvcc.api.mvccImage_ok _ _ _ _ $$ Hm
+  ipureintro
+  obtain ⟨-, hr, -, hc, -⟩ := h
+  exact kvImgIn_of_rest hr hm hc
+
+end img
 
 end Skel
 end etcd_dist

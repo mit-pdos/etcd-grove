@@ -202,6 +202,14 @@ Left (assumed nowhere): `kvImgIn` functional (needed for `Img C (dataOfR D)` fro
 must determine the auth state), and `kvImgIn D (kvImgOf (kvFold γk A) …)` from `bkImg`'s rows (`mvccImage`,
 `imageRestAt`, the claim row). MapsLaws' A1-A8 over `skelPR` (a `skelK` with `P := skelPB`) not yet ported.
 
+B8 step 2 (2026-12-11): `bkImg_kvImgIn`: a backend image `bkImg γ ρ i A D m` gives `kvImgIn D (kvImgOf (srvAuthSt0,
+kvModel A, kvLeases (pre ++ A)) (crevOf A) (kvClaim (pre ++ A)))`. The lease row through `dget_lease_of_restAtNAL`
+(`restModel_lease`, `restLeasesWith_leaseKey`, `leaseKey_inj` from `u64Le_inj`), both arms of the rest row (the index-0
+arm's extra `alarm` bucket touches neither auth nor lease); the mvcc row through mvcc's new law `mvccImage_ok`
+(`Api/ImageReach.lean`, the predicate's pure part). Two gaps to `kvFold γk A`'s image, for step 3: the auth state is
+`srvAuthSt0` (`kvAuth γk A` only under `noAdminAbove`: bkImg's auth row is the start's), and the lease table and claim are
+`pre ++ A`'s while the KV model is `A`'s (equal to `kvFold`'s only when `pre`'s fold is the start's).
+
 B8's ConfState (2026-12-11): `skelPB Conf confAt` and `dataOfR confOf` take the ConfState as parameters, so raftcrash's
 `skel/MemConf.lean` (`raftcrash/2026-12-11` @ d581619c4a) plugs in unchanged once both land: `skelPB MemConf
 (memConfAt boot)` and `dataOfR memConfOf` (`confAt` = the membership `cl.Recover` reads back after the prefix).
