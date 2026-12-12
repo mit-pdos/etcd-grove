@@ -42904,5 +42904,5 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     `tmpEnt`: absent is `wp_proofNE`'s path; a leftover regular file goes through `specTruncSNE`, then the remove.
 - **Then:** `walR.dirW.spec` is realized over the restart store from `walTouch_pin`, a `⌜o ≠ none⌝ ∗ viewQR` variant
   of `storeR_viewAU`, `specNET`, and `FsNoErr` from the area. `walR.dirW.spec`'s statement is unchanged.
-- **Reach:** new specs only, and leaves. `walR.dirW.spec` is internal (not in theorem A's type closure, ClosureChkL6).
-  No axiom. Survives R1/R2.
+- **Reach:** new specs only, and leaves. `walR.dirW.spec`'s statement is unchanged, so nothing moves in theorem A's
+  type closure. No axiom. Survives R1/R2.
