@@ -408,7 +408,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       simpa only [Option.isSome_map] using this
     refine ⟨fun k hk => HbC k (by rw [← hks]; exact hk), Hpc.2.2.1, fun _ k hk => ?_⟩
     rw [hks]; exact Hdk0.boot k (Hdk0.cfg k hk)
-  have hcov : srvPeersCover γr.raft nid A' L := fun f hf hne =>
+  have hcov : srvPeersCover γr.raft γr.kv.c0 nid k0 A' L := srvPeersCover_of_cfg _ _ _ _ _ _ hmo fun f hf hne =>
     hL f ((netRh_member γN f).2 (Hdk0.cfg f hf)) hne
   ihave HAR' : srvApRes s γr k0 A' $$ [Htlive]
   · iunfold srvApRes

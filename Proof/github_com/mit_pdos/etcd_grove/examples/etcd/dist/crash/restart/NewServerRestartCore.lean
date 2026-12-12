@@ -3111,7 +3111,8 @@ theorem NewServer.wp_proofRCore
         rw [Hrvs, GMap.elem_of_list_to_set] at hf
         exact (Hdirps.1 f).2 hf
       ipureintro
-      refine ⟨⟨fun f hf hne => ?_, ?_⟩, ?_⟩
+      -- (2026-12-12, member-start lead 10) the cover over the members, from the voters' (members ⊆ voters)
+      refine ⟨srvPeersCover_and_of_cfg _ _ _ _ _ _ (fun f hf hne => ?_) ?_, ?_⟩
       · apply Hcov f _ (by rw [Hid] at hne; exact hne)
         rw [netRh_member, Hγn.2]
         rw [hργ] at hf

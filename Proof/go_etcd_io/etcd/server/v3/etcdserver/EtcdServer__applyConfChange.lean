@@ -151,7 +151,7 @@ theorem addPeer_cc (hAddPeer : rafthttp.Transport.AddPeer.spec (GF := GF) (hG :=
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (prs : trIds) (lid : w64) (m : ConfChangeM)
     (bk : GMap GoString backend.BktData) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (hcl : c.lid = lid) (hlid : m.nodeId ≠ lid) (hty : m.type = W32 0)
-    (hv : membership.ccValidOn bk m = true)
+    (hv : membership.ccValidOn bk m = true) (hnp : membership.ccIsPromote m.context = false)
     (hss : ss ≠ [] ∧ (∀ s ∈ ss, types.plainPeerURL s) ∧
       (∀ hh, go!"http://" ++ hh ∈ ss → (netRh γn).owner hh = m.nodeId) ∧ (netRh γn).member m.nodeId) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
@@ -174,7 +174,7 @@ theorem addPeer_cc (hAddPeer : rafthttp.Transport.AddPeer.spec (GF := GF) (hG :=
     iframe
   · have e : ccPeersAfter true lid m bk prs = prs ++ [m.nodeId] := by
       unfold ccPeersAfter
-      rw [if_neg hne1, if_pos ⟨hty, rfl, hv, hlid, hp⟩]
+      rw [if_neg hne1, if_pos ⟨hty, Or.inr hv, hnp, hlid, hp⟩]
     rw [e]
     wp_apply (hAddPeer γn t c prs m.nodeId us dq ss hss.1 hss.2.1 hss.2.2.1 (by rw [hcl]; exact Ne.symm hlid)
       hss.2.2.2) $$ [Hl Hus] as ⟨Hl, Hus⟩
@@ -261,7 +261,7 @@ local macro "fail_tail" : tactic => `(tactic| (
     unfold ccRest; rw [ite_eq_right (fun h => hv h.2)]
   have hpa : ccPeersAfter true lid m rs.bk prs = prs := by
     unfold ccPeersAfter
-    rw [if_neg (fun h => hv (h.2.resolve_left (by simp))), if_neg (fun h => hv h.2.2.1)]
+    rw [if_neg (fun h => hv (h.2.resolve_left (by simp))), if_neg (fun h => hv (h.2.1.resolve_left (by simp)))]
   rw [hcr, hpa]
   iapply HΦ
   isplitr
@@ -488,7 +488,8 @@ local macro "succ_tail" : tactic => `(tactic| (
     · iPkgInit
     wsteps
     have hss := ccDirOk_addPeer Hdk m.nodeId Hok.2.1 _ hU.1
-    wp_apply (addPeer_cc hAddPeer γn tl c prs lid m rs.bk pu _ _ Hcl hlid hty0 hv hss.2) $$ [Hlive Hpus]
+    wp_apply (addPeer_cc hAddPeer γn tl c prs lid m rs.bk pu _ _ Hcl hlid hty0 hv
+      (membership.ccIsPromote_of _ _ _ hctx) hss.2) $$ [Hlive Hpus]
       as ⟨Hlive, Hpus⟩
     · iframe #; iframe
     wsteps
@@ -762,7 +763,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iPkgInit
       wsteps
       wp_apply (rafthttp.Transport.AddPeer_known γn tl c prs m.nodeId _
-        ((Hpeer hty0 hlid).resolve_right (fun h => Bool.false_ne_true h.1)))
+        (Hpeer rfl hty0 hlid))
         $$ [Hlive] as Hlive
       · iframe #; iframe
       wsteps
