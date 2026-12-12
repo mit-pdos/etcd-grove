@@ -91,7 +91,8 @@ theorem walReadsOf_restartHist {Hs : WalHist} {σ : StorContents} (hne : Hs ≠ 
 read history's length on are the read history and the dropped one. -/
 theorem walOkFrom_restartHist {Hs : WalHist}
     (hr : (walRead (walRestartHist Hs)).isSome) (hcl : walCommitLe (walRestartHist Hs))
-    (hmo : walCommitMono (walRestartHist Hs)) (hix : walIdxLe (2 ^ 61 - 1) (walRestartHist Hs)) :
+    (hmo : walCommitMono (walRestartHist Hs)) (hix : walIdxLe (2 ^ 61 - 1) (walRestartHist Hs))
+    (hsp : SnapPos (walRestartHist Hs)) :
     walOkFrom Hs.length (walRestartHist Hs) := by
   intro j h1 h2
   rcases Nat.lt_or_ge j (walRestartHist Hs).length with hj | hj
@@ -99,10 +100,12 @@ theorem walOkFrom_restartHist {Hs : WalHist}
     subst hjj
     have hmo' := walCommitMono_take hmo Hs.length
     rw [walRestartHist_take] at hmo' ⊢
+    have hsp' := SnapPos_take Hs.length hsp
+    rw [walRestartHist_take] at hsp'
     rw [walRead_restartHist] at hr
-    exact ⟨hr, (walCommitLe_restartHist Hs).1 hcl, hmo', walIdxLe_restartHist.1 hix⟩
+    exact ⟨hr, (walCommitLe_restartHist Hs).1 hcl, hmo', walIdxLe_restartHist.1 hix, hsp'⟩
   · rw [List.take_of_length_le hj]
-    exact ⟨hr, hcl, hmo, hix⟩
+    exact ⟨hr, hcl, hmo, hix, hsp⟩
 
 /-- (#92 d4 M′, finding 8) **The restart's open reads what the files read, at every prefix a crash may keep**: the opened
 history (`walRestartHist Hs` after `RecordSnapshotDrop`, `Hs` before it) from the read history's length on reads
@@ -1587,7 +1590,7 @@ theorem walClosedRows_drop (a : WalA GF) (o : WalRPh) (hdr : o.dr = false) :
         walReadsOf (walRestartHist Hs) := by
       rw [hab]; exact (walReadsOf_restartHist hne hfc.2.1).symm
     have hfc' := walFilesFactsC_restartHist hfc (walSrvHist_dropOps hfc.1) (d' := { d with H := d.H ++ walDropOps (walPendDrop Hs) })
-      rfl hfc.2.2.2.2.2.2.1 (walEntsSized_dropOps hfc.2.2.2.2.2.2.2 _)
+      rfl hfc.2.2.2.2.2.2.1 (walEntsSized_dropOps hfc.2.2.2.2.2.2.2.1 _)
     cases hb : walNeedsDrop Hs <;>
       simp only [hb, Bool.false_eq_true, ↓reduceIte, List.cons_append] at hab' ⊢ <;>
       iexists { d with H := d.H ++ walDropOps (walPendDrop Hs) }, σ <;>

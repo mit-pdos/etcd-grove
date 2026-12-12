@@ -803,7 +803,7 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   have Hvv : (v, none) = vk := (Prod.mk.inj Hag.2).1
   have Hff : fl = fv := (Prod.mk.inj Hag.2).2
   subst Hvv Hff
-  obtain ⟨Hview, -, ⟨Hhok, -⟩, Hrk⟩ := Hp
+  obtain ⟨Hview, -, ⟨Hhok, -, Hsp⟩, Hrk⟩ := Hp
   -- (item 3, 2026-11-28) the history's dangling snapshot records valid, for the stop image
   ihave #Hdg := walHistCertsK_dangling_all γn.cl (γn.snapLoc id) νk.sd Hs n Hhok.1 $$ Hhc
   icases Hraft with (⟨HrS, -⟩ | ⟨Hcr, -⟩)
@@ -826,7 +826,7 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   iframe Hsc Hr Hdg Hbi
   isplitr
   · ipureintro
-    refine ⟨histReadsK_fold Hrk Hpn, histReadsK_commitLe Hrk, Hhok.2.2.2.1.1, ?_, Hhok.2.2.2.2.2⟩
+    refine ⟨histReadsK_fold Hrk Hpn, histReadsK_commitLe Hrk, Hhok.2.2.2.1.1, ?_, Hhok.2.2.2.2.2, Hsp⟩
     -- (R3-31) the reader's commit-le of the whole history: `HistReadOk` at `j = |Hs|`
     have h := Hhok.2.2.2.1.2 Hs.length Hhok.1 (Nat.le_refl _)
     rwa [List.take_length] at h
@@ -1146,7 +1146,7 @@ log of the stop image agreeing with it), the image's WAL slot given back, and wh
 theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (σ : StorContents) (Hs : WalHist) (cl : Cluster) (sl : Option GName) (S : RaftState) (i : w64)
     (l₀ : List LogEntry) (hl : l₀.length = σ.b) (hidx : walIdxLe (2 ^ 61 - 1) Hs)
-    (hcle : walCommitLe Hs) (hmono : walCommitMono Hs) :
+    (hcle : walCommitLe Hs) (hmono : walCommitMono Hs) (hsp : SnapPos Hs) :
     wal.restartOk (GF := GF) cfg id cid w σ Hs ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ∗
       walDanglingValid cl sl Hs ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal cl sl h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
@@ -1189,7 +1189,7 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     iframe Hr Hsy Hdg'
     ipureintro
     exact ⟨walIdxLe_restartHist.2 hidx, hrd, (walCommitLe_restartHist Hs).2 hcle,
-      walCommitMono_restartHist hmono, walNoDangling_restartHist hmono⟩
+      walCommitMono_restartHist hmono, walNoDangling_restartHist hmono, SnapPos_restartHist hsp⟩
   isplitr
   · ipureintro; exact hv
   iframe Hsi2 Ho Hm Hpg Ha
@@ -1205,12 +1205,12 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   iintro Hw #Hc #Hd #Hl HrS
   iunfold rnRestartWal at Hw
   icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
-  obtain ⟨hidx, hrd0, hcl, hcm, hnd⟩ := Hp
+  obtain ⟨hidx, hrd0, hcl, hcm, hnd, hsp⟩ := Hp
   -- (R3-38, item 3 closed) no dangling live snapshot record: the restart's drop record dropped them
   -- (`walNoDangling_restartHist`, in the handover)
   have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
   have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
-    histOk_restart hrd0 hcl hidx hcm hv.1.1
+    histOk_restart hrd0 hcl hidx hcm hv.1.1 hsp
   ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
   · iframe Hc Hd Hdg
   imod rnDurK_allocF γn id x sd h σ Hs Hs.length ⟨S, σ.hs, none, l₀⟩ false (fun h => by cases h) hv.1 hv.2 rfl

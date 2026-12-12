@@ -72,14 +72,12 @@ def walFilesFacts (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × 
     some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)
 
 /-- **The facts of a restart's files**, without the newest pair (`walFilesC`'s, with the entries sized;
-`walFilesFacts` is these and the newest pair). -/
+`walFilesFacts` is these and the newest pair). (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`",
+E #92 7652978697) And every snapshot record above index 0 (`SnapPos`, the last conjunct): what the restart store's
+closed arm needs to refute `Unsaved`'s `(true, nil)`. -/
 def walFilesFactsC (id cid : w64) (σ : StorContents) (Hs : WalHist) (d : WalDur) : Prop :=
   walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
-    walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H
-
-theorem walFilesFacts.toC {id cid : w64} {σ : StorContents} {Hs : WalHist} {s : w64 × w64} {d : WalDur}
-    (h : walFilesFacts id cid σ Hs s d) : walFilesFactsC id cid σ Hs d :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
+    walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H ∧ SnapPos Hs
 
 /-- **Monotone commits do not see the entries** (`walCommitMono` reads only the hard states). -/
 theorem walCommitMono_of_mapE (f : EntryM → EntryM) {I : WalHist}
@@ -185,7 +183,7 @@ theorem walFilesSnapT_cases (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
     iexists i, d
     iframe Hd Hn Hu Hc
     ipureintro
-    obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+    obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩, -⟩ := hf
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs⟩
   · iright
     iexists i, d
@@ -223,7 +221,7 @@ theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
 /-- (bootstrap restart S5, 2026-12-03, etcd-grove-03's and coordinator-E's correction) **A crash restart's
@@ -289,14 +287,14 @@ theorem walFilesRT_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (H
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
 /-- (AR-10 graceful rows, 2026-12-03) **A closed WAL's files are a restart's files, nothing purged** (`walFilesRT`;
 as `walFilesAt_walFilesC`, under its premises, at `sized = true`): `walFilesAt`'s `d.cut = 0` (`walHistH`'s, kept by
 `Close`), its synced mark forgotten. What the graceful image's files row is made of. -/
 theorem walFilesAt_walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
-    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) (hmono : walCommitMono Hs) :
+    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) (hmono : walCommitMono Hs) (hsp : SnapPos Hs) :
     walFilesAt (GF := GF) a id cid σ Hs true ⊢ walFilesRT a id cid σ Hs := by
   unfold walFilesAt walFilesRT
   iintro ⟨%i, %d, Hd, -, Hn, Hu, Hc, %hf⟩
@@ -304,7 +302,7 @@ theorem walFilesAt_walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (
   iframe Hd Hn Hu Hc
   ipureintro
   obtain ⟨h1, h2, h3, h4, h5, -, h7⟩ := hf
-  exact ⟨⟨h1, h2, hcl, hmono, hidx, h3, h4, h5 rfl⟩, h7⟩
+  exact ⟨⟨h1, h2, hcl, hmono, hidx, h3, h4, h5 rfl, hsp⟩, h7⟩
 
 /-- (B4-R gap 3(a), (A), 2026-12-05, etcd-grove-03 #50 7435169240) **The WAL's files after a crash, nothing purged**
 (`walFilesC_crash` at `walFilesRT`): when nothing was purged before the crash (`d.pur = 0`, what the server's rows
@@ -321,7 +319,7 @@ theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalD
       WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
         WalFs.walSyncedLb (W := W') a.dir 0 j ∗ ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
             walCommitLe ((walSrvHist d.H).take j) ∧ walCommitMono ((walSrvHist d.H).take j) ∧
-            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
+            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) ∧ SnapPos ((walSrvHist d.H).take j)⌝ -∗
           walFilesRT { a with W := W' } id cid σ ((walSrvHist d.H).take j) := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hs, #Hn, Hu, Hc⟩
@@ -337,7 +335,7 @@ theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalD
   isplitr
   · have e : (d.H.take j).length = j := by rw [List.length_take]; exact Nat.min_eq_left hj2
     irevert Hs'; rw [e]; iintro #Hs'; iexact Hs'
-  iintro %σ ⟨%hr, %hcl, %hmono, %hidx⟩
+  iintro %σ ⟨%hr, %hcl, %hmono, %hidx, %hsp⟩
   unfold walFilesRT
   let d' : WalDur := { d with
     H := d.H.take j
@@ -347,7 +345,7 @@ theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalD
   iexists 0, d'
   iframe Hd' Hn' Hu Hc
   ipureintro
-  refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j⟩, rfl, ?_⟩
+  refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j, hsp⟩, rfl, ?_⟩
   show min d.pur (d.H.take j).length = 0
   rw [hpur]; exact Nat.zero_min _
 
@@ -361,7 +359,7 @@ theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n :
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
         WalFs.walSyncedLb (W := W') h.dir 0 j ∗ ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
-            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
           walFilesRT { h.toWalA with W := W' } id cid σ' (Hs.take j) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH

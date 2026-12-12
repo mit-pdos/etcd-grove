@@ -115,7 +115,7 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
-                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
               walBornC h W' md m (Hs.take j) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨Hcs, Hl, Hu, Hc⟩ %Hs %n HH #Hn
@@ -211,10 +211,11 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
       have hj : j = Hs.length := by omega
       subst hj
       rw [List.take_of_length_le (Nat.le_refl _)]
-      exact ⟨by rw [hfc'.2.1]; rfl, hfc'.2.2.1, hfc'.2.2.2.1, hfc'.2.2.2.2.1⟩
+      exact ⟨by rw [hfc'.2.1]; rfl, hfc'.2.2.1, hfc'.2.2.2.1, hfc'.2.2.2.2.1, hfc'.2.2.2.2.2.2.2.2⟩
     · have hfc' : walFilesFactsC ic.1 ic.2 σ (walRestartHist Hs) d := hfc
       show walOkFrom Hs.length (walRestartHist Hs)
       exact walOkFrom_restartHist (by rw [hfc'.2.1]; rfl) hfc'.2.2.1 hfc'.2.2.2.1 hfc'.2.2.2.2.1
+        hfc'.2.2.2.2.2.2.2.2
   have htk : (if dr then walRestartHist Hs else Hs).take Hs.length = Hs := by
     cases dr
     · exact List.take_of_length_le (Nat.le_refl _)
@@ -222,7 +223,7 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
   generalize (if dr then walRestartHist Hs else Hs) = Hd at hfc hok hab htk
   have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
   icases walFilesK_crash a W' iw d Hs.length ic.1 ic.2 hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
-    hfc.2.2.2.2.2.2.2 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
+    hfc.2.2.2.2.2.2.2.1 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
   · iframe Hcs Hd Hsy Hn
   rw [← hfc.1] at hok hab htk
   obtain ⟨hrs, hkk⟩ := hok j hj.1 (by rw [hdl]; exact hj.2)

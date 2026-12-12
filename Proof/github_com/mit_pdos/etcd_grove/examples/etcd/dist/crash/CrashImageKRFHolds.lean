@@ -62,7 +62,7 @@ theorem walFilesK_crashK (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw 
   iintro ⟨Hcs, Hk⟩
   iunfold walFilesK at Hk
   icases Hk with ⟨%d, Hd, Hn, #Hsy, %hf⟩
-  obtain ⟨⟨hH, hr, hcl, hmono, hidx, hmd, hsz, hes⟩, -, hpur⟩ := hf
+  obtain ⟨⟨hH, hr, hcl, hmono, hidx, hmd, hsz, hes, hsp⟩, -, hpur⟩ := hf
   icases walFilesK_crash a W' iw d Hs.length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
   · iframe Hcs Hd Hsy Hn
   have hH' : walSrvHist d.H = Hs ∨ walSrvHist d.H = walRestartHist Hs := by
@@ -70,6 +70,7 @@ theorem walFilesK_crashK (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw 
   have hlen : j ≤ (walSrvHist d.H).length := by simpa [walSrvHist] using hj.2
   have hmono' : walCommitMono ((walSrvHist d.H).take j) := walCommitMono_take (hH ▸ hmono) j
   have hidx' : walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) := walIdxLe_take (hH ▸ hidx) j
+  have hsp' : SnapPos ((walSrvHist d.H).take j) := SnapPos_take j (hH ▸ hsp)
   have hrd : walRead Hs = some σ ∧ walCommitLe Hs := by
     cases dr
     · simp only [Bool.false_eq_true, ite_false] at hr hcl; exact ⟨hr, hcl⟩
@@ -80,11 +81,11 @@ theorem walFilesK_crashK (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw 
   · isplitr; · ipureintro; rw [ht]; exact .inl rfl
     iapply Hw
     ipureintro
-    exact ⟨by rw [ht]; exact hrd.1, by rw [ht]; exact hrd.2, hmono', hidx'⟩
+    exact ⟨by rw [ht]; exact hrd.1, by rw [ht]; exact hrd.2, hmono', hidx', hsp'⟩
   · isplitr; · ipureintro; rw [ht]; exact hH'
     iapply Hw
     ipureintro
-    exact ⟨by rw [ht, hH]; exact hr, by rw [ht, hH]; exact hcl, hmono', hidx'⟩
+    exact ⟨by rw [ht, hH]; exact hr, by rw [ht, hH]; exact hcl, hmono', hidx', hsp'⟩
 
 /-- **The open WAL's history across a crash** (the `.handle` phase): the open WAL at the files' incarnation `iw`
 (`wal.Open` keeps it), its history `walRestartHist Hs` synced to its end and reading to `σ` (the row's facts, ledger
@@ -97,11 +98,11 @@ theorem walHandleK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw 
         walHistH h (walRestartHist Hs) true) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        WalFs.walSyncedLb a.dir iw (walRestartHist Hs).length) ∗
-      ⌜walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ walIdxLe (2 ^ 61 - 1) Hs⌝ ⊢
+      ⌜walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧ SnapPos Hs⌝ ⊢
       ∃ Hs' : WalHist, ⌜Hs' = Hs ∨ Hs' = walRestartHist Hs⌝ ∗
         walFilesK { a with W := W' } id cid 0 σ Hs' false := by
   iintro ⟨Hcs, ⟨%h, ⟨%ha, %hinc, %hmd⟩, Hh⟩, #Hsy, %hf⟩
-  obtain ⟨hr, hcl, hmono, hidx⟩ := hf
+  obtain ⟨hr, hcl, hmono, hidx, hsp⟩ := hf
   rcases h with ⟨a', inj, w, γ, md, γh⟩
   simp only at ha hinc hmd
   subst ha hinc hmd
@@ -120,7 +121,7 @@ theorem walHandleK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw 
   ipureintro
   rw [ht]
   exact ⟨by rw [walRead_restartHist]; exact hr, (walCommitLe_restartHist Hs).2 hcl,
-    walCommitMono_restartHist hmono, walIdxLe_restartHist.2 hidx⟩
+    walCommitMono_restartHist hmono, walIdxLe_restartHist.2 hidx, SnapPos_restartHist hsp⟩
 
 /-- **The WAL row across a crash** (both phases): its crash token now (`treeSplitKW` takes it), and, given the WAL's
 new generation `W'` (`walCrashWal`), the kept files at `W'`'s first incarnation, at `Hs` or its restart form. -/

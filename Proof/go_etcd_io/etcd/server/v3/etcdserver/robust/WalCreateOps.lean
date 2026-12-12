@@ -246,7 +246,7 @@ theorem walOkFrom_nil : walOkFrom 0 [] := by
   subst this
   exact ⟨by simp [walRead_nil],
     show walCommitLe [] by rw [walCommitLe_eq_at]; exact (histReads_fresh _ (Nat.le_refl _)).2,
-    walCommitMono_nil, walIdxLe_nil _⟩
+    walCommitMono_nil, walIdxLe_nil _, SnapPos_take _ SnapPos_nil⟩
 
 /-- **`wal.Create`'s end, served from the store** (the end update's `AU` of `wal.Create.specSrv` at code's `i` and `h`,
 with `Q2 h := walCreatedF γw γhw h md`): from code's renamed witness, the store's fresh arm lends the fresh WAL's disk

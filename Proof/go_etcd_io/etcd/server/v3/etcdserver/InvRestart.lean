@@ -228,6 +228,17 @@ theorem srvFilesRTA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorConten
     iapply srvFilesRTA_CHA $$ H
   exact persistent_entails_left h1
 
+/-- (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") **Every snapshot record of the kept files'
+history is above index 0** (`walFilesRT`'s `walFilesFactsC`). -/
+theorem srvFilesRTA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a ∗ ⌜SnapPos Hs⌝ := by
+  have h1 : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ ⌜SnapPos Hs⌝ := by
+    unfold srvFilesRTA walFilesRT
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iintro ⟨⟨%cid, -, %i, %d, -, -, -, -, %hf⟩, -⟩
+    ipureintro; exact hf.1.2.2.2.2.2.2.2.2
+  exact persistent_entails_left h1
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
