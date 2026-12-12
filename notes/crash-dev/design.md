@@ -184,6 +184,25 @@ Premises, not axioms, that change or are recorded:
 
 **The I-L statement change in `InvBackend`/`InvApply` (4d's work) moves the fingerprints of every axiom that names `isBackend`:** at least `bootstrap.wp_proof_dist`, `Serve_dist.wp_proof` and `NewBackendQuota`. List them with `etc/tcb-report.py --check` before the change.
 
+**The cluster lock's URL map in `bootstrap`'s posts (k0, 2026-12-12; ledger entries b2a910d0157 and the rulings after it).**
+`bootOkK`/`bootOkRK`'s `HclBe` is `clusterBeOnU bc.cl' d.be (memUrls (memBoot γ.boot))`: the lock's ghost URL map
+pinned to the boot members'. This moves `bootstrap.wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist` (first start:
+the members `NewClusterFromURLsMap` builds, exactly) and `wp_proofRestart` (restart: true only under the static-cluster
+premise `InvRestart.lean:1133`, every member of the image's committed log with its boot peer URLs). E ruled (C): the
+restart stays pinned while `:1133` holds; the three first-start rows go to Frans.
+
+When `:1133` is relaxed (a cluster whose members' URLs change after boot: `MemberAdd`, `MemberUpdate`), the pin becomes
+false at a restart, and the form to use is (A):
+- `bootOkRK`'s `HclBe` := `∃ U, clusterBeOnU bc.cl' d.be U ∗ ⌜membership.memUrlsOk U memR⌝`, with `memR` the post's
+  recovered members (`Hmem`'s `restModelAt … L`): the lock's map covers the members it holds. True in Go without `:1133`:
+  `Finalize` (proved) takes any `Ur` with `memUrlsOk Ur mem'`, e.g. `memUrls mem'`.
+- `srvEnvOk`'s `E.RO` (in theorem A's type: `Start.law`'s precondition) := `∃ U, H = srvObjsOn al st lp cl be U ∧`
+  `U` agrees with the members the server may later hold, in place of the pin; for the snapshot path,
+  `applySnapshot.specSnapM`'s `hurl : memUrlsOk U memI` at that `U`, and every `memUrls (memBoot …)` site of the
+  snapshot walk (about 178, in 28 files) at that `U`. Plain `∃ U` (no agreement) is not enough: nothing outside the lock
+  ties the ghost `U` to any members, and Perennial has no agreement of two `isMutex` at one address, so a consumer
+  cannot recover a pin from the image's premises.
+
 ## 6. Reuse, corrected, and size
 
 Overlay-name counts are by my grep, which differs from CHECK's (`KBc0|KBrekey|Rk0|KBexcl|KBown|KBnone|γco|γuk|SrvKeep|SrvLent|kbRun|walLentAt|walPendLent|Lent`); the direction agrees.
