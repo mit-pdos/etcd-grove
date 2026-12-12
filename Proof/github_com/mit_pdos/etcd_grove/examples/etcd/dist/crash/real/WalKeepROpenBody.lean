@@ -73,7 +73,7 @@ theorem openWALFromSnapshot.wp_storeR
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
-    [inj : go.BasicIntoValInj] (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF)
+    [inj : go.BasicIntoValInj] (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
     [∀ x, Timeless (sd x)] (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac) (so : Option SnapC) (qp : Qp)
     (hnf : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir') (hdne : a.dir ≠ [])
@@ -84,7 +84,7 @@ theorem openWALFromSnapshot.wp_storeR
          iprop(□ (⌜∀ d : WalDur, storeFactsR md Hs0 false d →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir i))) ∗
-        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl sd ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
+        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
@@ -106,7 +106,7 @@ theorem openWALFromSnapshot.wp_storeR
   haveI := a.sat
   have hrow := storeRowsTR_unl a i md Hs0 false
   wp_start as ⟨#Hzap, Hsnap, Hfh, #Hor, Hw, #Hsi, #Hhr, Harea⟩
-  ihave #Hlent := storeR_filesLent a γw cl sd i md Hs0 $$ Hsi Hhr
+  ihave #Hlent := storeR_filesLent a γw cl nid sd i md Hs0 $$ Hsi Hhr
   iunfold walFilesH at Hfh
   icases Hfh with ⟨Htok, Hcp1⟩
   iunfold walAreaHeld at Harea
@@ -405,7 +405,7 @@ theorem openWALFromSnapshot.wp_storeR
   -- the handle step (`.files true → .handle`), at the next program step
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod storeR_handleStep hStep a γw cl sd i md Hs0 cfg w qp ⊤ CoPset.subseteq_top hdir
+  imod storeR_handleStep hStep a γw cl nid sd i md Hs0 cfg w qp ⊤ CoPset.subseteq_top hdir
     $$ [Hw Hnc Hwfi Hpurge Hlen Hcp Hpath Hres] with ⟨Hnc, Hh, Hcp, Hpath, Hres⟩
   · iframe Hsi Hhr Hw Hnc Hwfi Hpurge Hsy Hlen Harea Hcp Hpath Hres
   imodintro

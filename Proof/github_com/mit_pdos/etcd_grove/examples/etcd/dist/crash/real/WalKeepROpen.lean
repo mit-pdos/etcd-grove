@@ -131,13 +131,16 @@ theorem walFilesK_phase_eq (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorCont
 /-- **The store at rest at the phase's state lends the phase's files** (I-W), and its history wrote a record. The
 handle arm is refuted by the pin; files at rest at the other phase are the same files when the two phases read the
 same (`walFilesK_phase_eq`). -/
-theorem walRepRS_toRows (a : WalA GF) (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) (dr : Bool) :
-    walRepRS a ((i, none) : PinR) Hs0 (wOfR md Hs0 dr) ⊢
-      iprop(⌜walNz Hs0 ≠ []⌝ ∗ storeRowsTR a i md Hs0 dr) := by
+theorem walRepRS_toRows (a : WalA GF) (cl : Cluster) (S0 : RaftState) (i : Nat) (md : Robust.WalMeta)
+    (Hs0 : WalHist) (dr : Bool) :
+    walRepRS a cl S0 ((i, none) : PinR) Hs0 (wOfR md Hs0 dr) ⊢
+      iprop(⌜walNz Hs0 ≠ []⌝ ∗ Perennial.EtcdGrove.etcd_dist.Robust.keepTie cl S0 Hs0 Hs0.length ∗
+        storeRowsTR a i md Hs0 dr) := by
   iintro Hrep
   iunfold walRepRS at Hrep
-  icases Hrep with ⟨%id, %cid, %H, %m, %hok, (⟨%σ, %dr', %hp, Hf⟩ | ⟨%h, %hh, -, -⟩)⟩
+  icases Hrep with ⟨%id, %cid, %H, %m, %hok, #Ht, (⟨%σ, %dr', %hp, Hf⟩ | ⟨%h, %hh, -, -⟩)⟩
   · obtain ⟨-, rfl, rfl, -⟩ := hp
+    ihave #Ht0 := (keepTie_restart cl S0 Hs0 dr').2 $$ Ht
     obtain ⟨hw, -, hnz', -⟩ := hok
     have hnz : walNz Hs0 ≠ [] := by
       cases dr'
@@ -147,6 +150,8 @@ theorem walRepRS_toRows (a : WalA GF) (i : Nat) (md : Robust.WalMeta) (Hs0 : Wal
     injection hw with hmd hR _
     isplitr
     · ipureintro; exact hnz
+    isplitr
+    · iexact Ht0
     iunfold storeRowsTR
     iexists σ, id, cid
     isplitr
@@ -158,10 +163,11 @@ theorem walRepRS_toRows (a : WalA GF) (i : Nat) (md : Robust.WalMeta) (Hs0 : Wal
 /-- **The phase's files put back are the store at rest at the phase's state** (I-W): with the drop record committed
 when the phase has it and a drop was pending, without it otherwise (the same files, `walFilesK_noDrop`); the shared
 fact from the files' facts (`walFilesK_restOk`). -/
-theorem walRepRS_ofRows (a : WalA GF) (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) (dr : Bool)
-    (hnz : walNz Hs0 ≠ []) :
-    storeRowsTR a i md Hs0 dr ⊢ walRepRS a ((i, none) : PinR) Hs0 (wOfR md Hs0 dr) := by
-  iintro HT
+theorem walRepRS_ofRows (a : WalA GF) (cl : Cluster) (S0 : RaftState) (i : Nat) (md : Robust.WalMeta)
+    (Hs0 : WalHist) (dr : Bool) (hnz : walNz Hs0 ≠ []) :
+    Perennial.EtcdGrove.etcd_dist.Robust.keepTie cl S0 Hs0 Hs0.length ∗ storeRowsTR a i md Hs0 dr ⊢
+      walRepRS a cl S0 ((i, none) : PinR) Hs0 (wOfR md Hs0 dr) := by
+  iintro ⟨#Ht, HT⟩
   iunfold storeRowsTR at HT
   icases HT with ⟨%σ, %id, %cid, %hmd, Hf⟩
   subst hmd
@@ -183,6 +189,8 @@ theorem walRepRS_ofRows (a : WalA GF) (i : Nat) (md : Robust.WalMeta) (Hs0 : Wal
   isplitr
   · ipureintro
     unfold wOfR; rw [hH]; exact hok
+  isplitr
+  · iapply (keepTie_restart cl S0 Hs0 dr').1; iexact Ht
   ileft
   iexists σ, dr'
   iframe Hf
@@ -227,9 +235,9 @@ arms refuted by the pin and `notCrashed`), finds the store at rest at the histor
 the phase's state (the code's half), and lends its files; the put-back at a phase no earlier moves both halves of the
 abstract state to the new phase's state (the keep's facts with it, `storeCertR_wOfR`) and closes the store at rest at
 that phase (`walRepRS_ofRows`). -/
-theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
+theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) :
-    storeInvR a γw cl sd -∗ histAtR γw Hs0 -∗
+    storeInvR a γw cl nid sd -∗ histAtR γw Hs0 -∗
       srvFilesLent walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) := by
   letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
   iintro #Hsi #Hh
@@ -240,7 +248,7 @@ theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 �
   icases Hw with ⟨Hpin, Hwc⟩
   iunfold storeInvR at Hsi
   imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  imod Hi with (Hb | Hl | ⟨#Hcr, -⟩)
+  imod (storeBody_elim a γw cl nid sd) $$ Hi with (Hb | Hl | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso
     iunfold storeLentR at Hl
@@ -250,29 +258,36 @@ theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 �
     simp at he
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iunfold storeCoreR at Hb
-  icases Hb with ⟨%w, %p, %Hs1, Hws, Hrep, #Hh1, Hct, Hs, #Hcert⟩
+  icases Hb with ⟨%w, %p, %Hs1, %S0, Hb, HR⟩
+  iunfold storeCoreTR at Hb
+  icases Hb with ⟨Hws, Hrep, #Hh1, Hct, Hs, #Hcert⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
   subst he
-  icases histAtR_agree γw _ _ $$ Hh Hh1 with %hh
+  ihave #Hh1' := histSR_histAtR γw Hs1 S0 $$ Hh1
+  icases histAtR_agree γw _ _ $$ Hh Hh1' with %hh
   subst hh
   icases walAbsU_agree γw _ _ _ _ $$ Hwc Hws with %hw
   subst hw
-  icases walRepRS_toRows a i md Hs0 o $$ Hrep with ⟨%hnz, HT⟩
+  icases walRepRS_toRows a cl S0 i md Hs0 o $$ Hrep with ⟨%hnz, #Ht, HT⟩
   imodintro
   iframe Hnc HT
   isplitr
   · inext; imodintro; ipureintro; trivial
   iintro %o' %hoo HT -
-  ihave Hrep := walRepRS_ofRows a i md Hs0 o' hnz $$ HT
+  ihave Hrep := walRepRS_ofRows a cl S0 i md Hs0 o' hnz $$ [HT]
+  · isplitl []
+    · iexact Ht
+    · iexact HT
   ihave #Hcert' := storeCertR_wOfR cl sd md Hs0 o o' hoo hnz $$ Hcert
   iunfold walAbsU at Hwc Hws
   imod (ghostVar_update_halves (GF := GF) (wOfR md Hs0 o') γw _ _) $$ Hwc Hws with ⟨Hwc, Hws⟩
-  imod Hclose $$ [Hws Hrep Hct Hs] with -
+  imod Hclose $$ [Hws Hrep Hct Hs HR] with -
   · inext; ileft
     iunfold storeCoreR
-    iexists (wOfR md Hs0 o'), ((i, none) : PinR), Hs0
-    iframe Hrep Hct Hs Hh Hcert'
+    iexists (wOfR md Hs0 o'), ((i, none) : PinR), Hs0, S0
+    iframe HR
+    iunfold storeCoreTR
+    iframe Hrep Hct Hs Hh1 Hcert'
     iunfold walAbsU; iexact Hws
   imodintro
   iunfold storeWtR
@@ -383,10 +398,10 @@ makes the handle `h` (`bootstrap.walHandleStepK.law`) and closes the store at th
 |Hs0|`), and both halves of the pin set to `h`'s tie. The code gets its half of the pin at the tie, its half of the
 abstract state back, `wal.restartOkL` at the files' read, and the area's pieces. -/
 theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG)) [inj : go.BasicIntoValInj]
-    (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat)
+    (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat)
     (md : Robust.WalMeta) (Hs0 : WalHist) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (w : Loc) (qp : Qp)
     (E : CoPset) (hE : (↑walStoreRN : CoPset) ⊆ E) (hdir : a.dir = cfg.DedicatedWALDir') :
-    storeInvR a γw cl sd ∗ histAtR γw Hs0 ∗ storeWtR γw i md Hs0 true ∗
+    storeInvR a γw cl nid sd ∗ histAtR γw Hs0 ∗ storeWtR γw i md Hs0 true ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(WalFs.walOpenWFI walSrvP walSrvMr w a.dir i ∗ WalFs.walPurgeW w a.dir ∗
@@ -407,7 +422,7 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   icases Hw with ⟨Hpin, Hwc⟩
   iunfold storeInvR at Hsi
   imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  imod Hi with (Hb | Hl | ⟨#Hcr, -⟩)
+  imod (storeBody_elim a γw cl nid sd) $$ Hi with (Hb | Hl | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso
     iunfold storeLentR at Hl
@@ -418,15 +433,17 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   icases Hcode with ⟨Hwfi, Hpw, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
-  iunfold storeCoreR at Hb
-  icases Hb with ⟨%wa, %p, %Hs1, Hws, Hrep, #Hh1, Hct, Hs, #Hcert⟩
+  icases Hb with ⟨%wa, %p, %Hs1, %S0, Hb, HR⟩
+  iunfold storeCoreTR at Hb
+  icases Hb with ⟨Hws, Hrep, #Hh1, Hct, Hs, #Hcert⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
   subst he
-  icases histAtR_agree γw _ _ $$ Hh Hh1 with %hh
+  ihave #Hh1' := histSR_histAtR γw Hs1 S0 $$ Hh1
+  icases histAtR_agree γw _ _ $$ Hh Hh1' with %hh
   subst hh
   icases walAbsU_agree γw _ _ _ _ $$ Hwc Hws with %hw
   subst hw
-  icases walRepRS_toRows a i md Hs0 true $$ Hrep with ⟨%hnz, HT⟩
+  icases walRepRS_toRows a cl S0 i md Hs0 true $$ Hrep with ⟨%hnz, #Ht, HT⟩
   iunfold storeRowsTR at HT
   icases HT with ⟨%σ, %id, %cid, %hmd, Hf⟩
   -- the files' facts and synced mark, kept before the law takes them
@@ -453,11 +470,13 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   -- the pin set to the handle's tie, both halves
   imod (ghostVar_update_halves (GF := GF) ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) (auxOf γw).2.1 _ _)
     $$ Hpin Hs with ⟨Hpin, Hs⟩
-  imod Hclose $$ [Hws Hhist Hct Hs] with -
+  imod Hclose $$ [Hws Hhist Hct Hs HR] with -
   · inext; ileft
     iunfold storeCoreR
-    iexists (wOfR md Hs0 true), ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR), Hs0
-    iframe Hws Hct Hs Hh Hcert
+    iexists (wOfR md Hs0 true), ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR), Hs0, S0
+    iframe HR
+    iunfold storeCoreTR
+    iframe Hws Hct Hs Hh1 Hcert
     iunfold walRepRS
     iexists id, cid, (walRestartHist Hs0), Hs0.length
     isplitr
@@ -465,6 +484,10 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
       refine ⟨?_, hok, ?_, h2, List.prefix_iff_eq_take.2 (Robust.walRestartHist_take Hs0).symm, Nat.le_refl _⟩
       · unfold wOfR; simp only [↓reduceIte]; rw [hmd]
       · rw [Robust.walRestartHist_take]; exact hnz
+    isplitr
+    · have e := keepTie_restart (GF := GF) cl S0 Hs0 true
+      simp only [↓reduceIte] at e
+      iapply e.1; iexact Ht
     iright
     iexists h
     isplitr

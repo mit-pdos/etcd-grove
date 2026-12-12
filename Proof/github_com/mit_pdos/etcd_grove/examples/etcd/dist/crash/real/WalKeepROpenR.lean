@@ -44,8 +44,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The code's handle on the restart store** (`ImgR.CodeW`'s realization at a restart; I-W): `walCodeRC` at the
 WAL's incarnation. -/
-def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) (γw : GName) : IProp GF :=
-  iprop(∃ i : Nat, walCodeRC ℓ γw cl sd i)
+def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (γw : GName) : IProp GF :=
+  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd i)
 
 /-- **`RestartWI.newestR`'s realization: `pair` is the newest valid pair of the store's history at rest** (I-W;
 `recoverSnapshot`'s `newestSnapshotEntry`): read off the store's record `histAtR`. Persistent. -/
@@ -99,11 +99,11 @@ result, `bootstrap.go:848-889`), opened at the pair `p`, the newest valid pair o
 (amendment 9): the store's invariant and area, its record `histAtR`, the code's halves of the pin (at the handle's
 tie) and of the abstract state (with the drop record, `wOfR … true`), the handle's `wal.restartOkL` at the member's
 configuration `cfg`, and the area's share `walAreaHeld`. -/
-def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF)
+def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (w : Loc) (p : w64 × w64) : IProp GF :=
   iprop(∃ (a : WalA GF) (h : WalH GF) (σ : StorContents) (id cid : w64) (Hs0 : WalHist) (qp : Qp),
     ⌜h.toWalA = a ∧ h.md = walMetaEnc id cid ∧ some p = walNewestPair (walValidSnaps Hs0 0)⌝ ∗
-    storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
+    storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     walAbsU (GF := GF) γw (1 : Qp).half (wOfR h.md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
     walAreaHeld a qp)
@@ -162,16 +162,16 @@ theorem walKeepR_open
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
-    [inj : go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
+    [inj : go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hℓ : ℓ.dir = cfg.DedicatedWALDir')
     (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (hnf : cfg.UnsafeNoFsync' = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        snapOptCC sp dq so ∗ walCodeR ℓ cl sd γw ∗
+        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd γw ∗
         □ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw) }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ walWOR ℓ cl sd cfg γw w (snapPairOf (so.map SnapC.model)) ∗
+        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ walWOR ℓ cl nid sd cfg γw w (snapPairOf (so.map SnapC.model)) ∗
         readRR γw w hp esl mp }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, Hc, #Hor⟩ HΦ
   iunfold walCodeR at Hc
@@ -219,7 +219,7 @@ theorem walKeepR_open
   icases WalFs.osCallPerm_halfSplit _ 1 $$ Hcp with ⟨Hcp1, Hcp2⟩
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
   wp_apply (openWALFromSnapshot.wp_storeR hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH
-      hDrop hUnm hStep a γw cl sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf)
+      hDrop hUnm hStep a γw cl nid sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf)
     $$ [Hsnap Htok Hcp1 Hpin Hwc Hpath Hres Hcp2]
     as %w %hp %esl %sp' %mp ⟨%hsp', Hsnap, %hpair, ⟨Hcp, Hpath, Hres⟩, %id, %cid, %hmd, Hmp, %σr, %esL, Hhs,
       #Hsl, Hents, %hrd, ⟨%h, %σ, %id', %cid', %hh, Hpin, Hwc, Hok⟩⟩
