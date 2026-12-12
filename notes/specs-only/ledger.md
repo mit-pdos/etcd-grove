@@ -42,7 +42,17 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   - `batchTx.commit`: `cmtInvMH γ P W Pk Pkh Pr md` and `cmtCertR γ P W Pkh Pr F st.C st.S md` in place of `cmtInvM`/`cmtCert` (`∀ Pkh`); `CommitK`'s commit points at `cmtInvKcH`/`certKR`.
   - mvcc: `bkReq`'s served disjunct `∃ W Pk Pkh Sv Pr, isBackendS … ∗ commitReqD … Pkh Sv`; `storageReqD` likewise.
   - Moves: the 16 trust-base rows of the R-bk entry only (a 17th: stop and report).
-- **Decision.** Accepted (kveq lead a70a79cc, relaying the coordinator, 2026-12-11). Progress: in work on `kveq-d11probe/2026-12-11`.
+  - (Amended 2026-12-11, before the edit: the stop path, ruling (b) of the coordinator) **`CommitAndStop`'s request reaches it from `Close`'s caller through the stop invariant, which cannot name the backend's `Pkh Sv`.**
+    - Defect: `stopReq γ P Pk b` (`InvStop.lean`) is `∃ X Y, X ∗ commitReq γ P Pk b X Y ∗ savedPropOwn γ.rq …`, inside `stopInv γ P Pk b sc γsc`. At the new arity the request is `commitReq … Pkh Sv`, and `run`, which serves it with `CommitAndStop`, holds only `isBackend` (`Pkh Sv` hidden): nothing ties the request's `Pkh Sv` to the backend's. `stopInv` has no `W`/`Pr`, so it cannot carry `isBackendS` either.
+    - Change: the request carries its backend, as the request chain's users carry theirs (mvcc's `bkReq`).
+      - `stopReq γ P W Pk b Pr := ∃ Pkh Sv X Y, X ∗ commitReq γ P Pk Pkh Sv b X Y ∗ isBackendS γ P W Pk Pkh Sv b Pr ∗ savedPropOwn γ.rq (½) Y`.
+      - `stopInv γ P W Pk b sc γsc Pr` (was `stopInv γ P Pk b sc γsc`); its lemmas (`stop_take`, `stop_get`, `bDoneEscX_take`, `bDoneEsc_take`) likewise.
+      - `isStopChansAt`, `isStopChansAtM`, `isStopChansM`, `isStopChans` take `Pr` as their last argument, default `fun _ => iprop(True)`; `isStopChansE γ P b := ∃ W Pk Pr, isBackend … b Pr ∗ isStopChans … Pr`. Clients at the default are textually unchanged.
+      - `backend.Close.spec`: `∀ Pkh Sv`, `isBackendS γ P W Pk Pkh Sv b Pr` in place of `isBackend … b Pr`, `isStopChansM … t Pr`, `commitReq γ P Pk Pkh Sv b X Y`; post unchanged.
+      - `backend.run.spec`: `isStopChansAtM … tg Pr`.
+      - `CommitAndStop.spec`: `∀ Pkh Sv`, `isBackendS`, `commitReq … Pkh Sv` (as above). Its `commit(true)` reads the lock's `Pr`; its `Unlock` takes the stopped disjunct and drops `Pr` (packet section 10.2: nothing commits after the stop, `t.tx` is nil, batch_tx.go:281-307).
+    - Moves: the stop predicates are named by no axiom of this repository's text; expected inside the 16 rows (the bootstrap rows, whose posts carry `isStopChans` beside `isBackend`). A 17th: stop and report.
+- **Decision.** Accepted (kveq lead a70a79cc, relaying the coordinator, 2026-12-11). Progress: in work on `kveq-d11probe/2026-12-11`. Stop-path amendment: ruling (b), approved by the coordinator 2026-12-11.
 
 ## 2026-12-11: the backend's batch lock (`InvBackend.lean`: `isBackend`, `batchFree`, `obsInX`; the `Lock*`/`Unlock` specs of `Spec/go_etcd_io/etcd/server/v3/storage/backend/`) and the rest-bucket writers' `Unlock` contracts -- a foreign committer cannot tie the rest buckets to the log (D11 (b), R-bk)
 
