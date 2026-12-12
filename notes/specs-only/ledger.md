@@ -39929,3 +39929,38 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Evidence:** the api-check run of 2026-12-11; CLAUDE.md "Package APIs" (a fact of a sealed predicate is a law in the
   API module).
 - **Decision:** approved by the coordinator (2026-12-11: "one law in an importable mvcc API module").
+
+## 2026-12-11 — D10/D9 image row F3+F4: the durable image's raft-term key, certified (branch `kveq-data/2026-12-11`; coordinator, #92; consumers C12 walcu, the restart walk)
+
+- **Spec:** skel `DataStoreKB`: the store's payload `dsKB` and its commit certificate `dsIC` (I-L), their laws
+  `dsKB_step`/`dsKB_sync`; the commit-path certificate at the server's hook (D11 (b), `certKR`), which discharges it.
+- **Old:** `dsKB cl confOf Dl Dn := ∃ C, skelClb cl C ∗ ⌜Img C (dataOfR confOf Dl) ∧ Img C (dataOfR confOf Dn) ∧
+  metaIdx Dl ≤ metaIdx Dn⌝`; `dsIC cl confOf Dn S := ∃ C, skelClb cl C ∗ ⌜Img C (dataOfR confOf S) ∧ metaIdx Dn ≤
+  metaIdx S⌝`. No raft-term row at the durable level: `metaTMR` (`CindexBackend.lean:418-426`) has the tagged
+  raft-term key only while running (second arm), `srvCITriple`'s `srvRtCert` only in `ciPairInv`; `srvImage(On)`,
+  `imageRestAt(On)`, `RestDB`, `dataRunB` have none.
+- **Defect:** the restart (C12 walcu, the restart walk) reads the raft-term key of the backend a crash left and needs
+  (F3) `ci ≠ 0 → metaRaftTermOf D = some (ci, rt)` with `rt ≠ 0` and (F4) `srvRtCert cl ci rt` of it. Only the
+  payload crosses the crash for whichever file is left (`bkKc_crash` returns `KB Dl Dn`), so the row is the payload's.
+- **New (the row's exact text, for C12 and the walk):**
+  ```
+  /-- (F3+F4) I-L's raft-term row of a backend's data: a non-zero stored index is tagged in the raft-term key with
+  a non-zero raft term certified for it (`cindex.go` `UpdateConsistentIndex`/`unsafeUpdateConsistentIndex` save
+  `(ci, rt)` with the term; `srvRtCert`: raft committed through some `c ≥ ci` at a term `≤ rt`). -/
+  def dsRt (cl : Cluster) (D : backend.Data) : IProp GF :=
+    iprop(⌜metaIdx D = W64 0⌝ ∨
+      ∃ rt : w64, ⌜rt ≠ W64 0 ∧ metaRaftTermOf D = some (metaIdx D, rt)⌝ ∗ □ srvRtCert cl (metaIdx D) rt)
+  ```
+  persistent; `dsKB cl confOf Dl Dn` gains `∗ dsRt cl Dl ∗ dsRt cl Dn`, `dsIC cl confOf Dn S` gains `∗ dsRt cl S`
+  (`dsKB_step`/`dsKB_sync` restated: the step's new pair takes `S`'s row from `dsIC`, the sync keeps the pair's).
+  `metaIdx` is skel `Maps.lean:154`'s (the `consistent_index` key), `metaRaftTermOf` `CindexBackend.lean:77`'s.
+- **Discharge:** at the commit point (D11 (b)'s server layer, `certKR` at the hook): F3 from `metaTMR`'s arms (tagged:
+  as is; untagged, stored index the opened one: the opened image's `dsRt`, held by the payload at the open); F4 from
+  `ciPairInv`'s `□ srvCITriple k t rt` (P's third conjunct), the hook having saved the cindex's `(k, rt)` into the
+  keys. Not from `metaTMR` step 2 (the certified tagged arm, `CindexBackend.lean:414`): unowned and in no current
+  plan, so this does not wait on it. At the restart's open: the durable image's `dsRt`, from the payload the crash
+  returned. Received images (D14): `srvImage(On)` gains no row; D14 discharges at use or extends the certificate
+  under the B12/D14 rule (abd0e6d9ab).
+- **Evidence:** the coordinator's request (C12 walcu, the restart walk, 2026-12-11); `CindexBackend.lean:405-426`,
+  `CIPair.lean:45-66`, `InvCindex.lean:163-165`.
+- **Decision:** approved by the coordinator (2026-12-11: "F3+F4 as one image row in dsKB/dsIC").
