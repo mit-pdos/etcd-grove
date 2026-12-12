@@ -99,9 +99,8 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
   unfold rdTok
   icases Htok with ⟨%rt, #Hrt, Hmu, Hcr, Hbm⟩
   ihave #Hb' := Hb
-  unfold isBackend isBackendX
-  icases Hb' with ⟨%t, %rt2, %tm, %db, %lg, %h, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, #Hg,
-    #Hcm, #Hci, -, -, -, %HPwf, -⟩
+  unfold isBackend isBackendXH
+  icases Hb' with ⟨%t, %rt2, %tm, %db, %lg, %h, %Pkh, %Sv, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, -, #Hg, #Hcm, #Hci, -, -, -, %HPwf, -⟩
   icombine Hrt Hrt2 gives %Heq
   subst Heq
   wp_auto

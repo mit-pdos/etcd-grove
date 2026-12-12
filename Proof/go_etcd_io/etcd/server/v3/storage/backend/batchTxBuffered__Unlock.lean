@@ -218,7 +218,7 @@ private theorem unlock_coreC
   intro γ P W Pk b t st Q Sc Rr Rr' E Sp rp rc hE Hhw Hroom Hnd HcwS HScRB
   wp_start as ⟨#Hb, #Ht, Hl, Htok, HRr, #Hacc, Hcf, Hrb, Hrc, Hcase⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db0, %lg, %h, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #Hm, #Hdb0, %HP⟩
+    ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t2, %rt, %db1, %lg2, #-, #Hrt, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %-⟩

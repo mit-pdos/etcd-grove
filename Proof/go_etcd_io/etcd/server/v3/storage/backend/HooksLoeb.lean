@@ -70,12 +70,20 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
   icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #Htm, #Hm,
     #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hcmt⟩
   ihave #Hs := Hhs $$ IH %t Ht
+  ihave #HsH := hooksSpecH_of_hooksSpec γ P Pk b t h $$ Hs
+  icases Hcmt with ⟨%md, #Hc, #Htg⟩
   iunfold isBackend
-  iunfold isBackendX
+  iunfold isBackendXH
   iintro !>
-  iexists t, rt, tm, db, lg, h
-  iframe #
-  ipureintro; exact HP
+  iexists t, rt, tm, db, lg, h, Pk, iprop(True)
+  iframe Ht Hrt Hl Hlg Hlgn Hh Hbe Htm HsH Hm Hrm Htmg Hcm Hci Hmi Hmu Hdb Hdbf Hv
+  isplitr
+  · iintro !> - HPk; iexact HPk
+  isplitr
+  · ipureintro; exact HP
+  iexists md
+  rw [cmtInvMH_Pk]
+  iframe Hc Htg
 
 end defs
 

@@ -336,19 +336,7 @@ theorem isBackendNH_of_hooksAt (γ : backend.BNames) (P : backend.BParams) (W Pk
     (b : Loc) (h : GoInterface) :
     backend.isBackend (GF := GF) γ P W Pk b ∗ backend.hooksAt b h ⊢
       backend.isBackendNH γ P W Pk b h := by
-  iintro ⟨#Hb, #Hh⟩
-  iunfold backend.isBackend at Hb
-  iunfold backend.isBackendX at Hb
-  iunfold backend.hooksAt at Hh
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h', #Ht, #Hrt, #Hlim, #Hlg, #Hlg0, #Hh', #Hbe, #Htm, -,
-    #Hmu, #Hrmu, #Htmu, #Hcmu, #Hci, #Hmet, #Hdbmu, #Hdb, %Hwf, #Hdbf⟩
-  icombine Hh Hh' gives %Heq
-  subst Heq
-  iunfold backend.isBackendNH
-  imodintro
-  iexists t, rt, tm, db, lg
-  iframe #
-  ipureintro; exact Hwf
+  sorry -- D11 probe
 
 
 

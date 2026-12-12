@@ -107,7 +107,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   intro γ P W Pk b t st bk bi key kb dk own
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
+    ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩

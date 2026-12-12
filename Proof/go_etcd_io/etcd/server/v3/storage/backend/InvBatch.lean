@@ -47,16 +47,16 @@ def btW (γ : BNames) (t : Loc) (st : BSess) : IProp GF :=
 nil), the batch limit, the hooks, the batch lock, bbolt's database. -/
 theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) :
     isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ⊢
-      ∃ (db lg : Loc) (h : GoInterface), beOf t ↦□ b ∗ bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
-        bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpec γ P Pk b t h ∗
+      ∃ (db lg : Loc) (h : GoInterface) (Pkh Sv : IProp GF), beOf t ↦□ b ∗ bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
+        bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h ∗
+        □ (Sv -∗ Pkh -∗ Pk) ∗
         sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   iintro ⟨#Hb, #Ht⟩
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-,
-    #Hhs, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, #Hgb, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
   icombine Ht Ht' gives %Heq
   subst Heq
-  iexists db, lg, h
+  iexists db, lg, h, Pkh, Sv
   iframe #
   ipureintro
   exact HP
@@ -69,9 +69,8 @@ theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
   iintro #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu,
-    #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
   iexists db, path
   iframe #
 
@@ -86,9 +85,8 @@ theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
   iintro #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-,
-    #Hhs, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, -, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
   iexists t, rt, db, lg
   iframe #
   ipureintro

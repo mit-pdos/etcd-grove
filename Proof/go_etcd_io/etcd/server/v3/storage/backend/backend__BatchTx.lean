@@ -27,8 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.backend.BatchTx.wp_proof : backend.backend.BatchTx.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b
   wp_start as #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #Ht, -⟩
   wp_auto
   iapply HΦ
   iexact Ht

@@ -483,7 +483,7 @@ theorem backend.batchTx.commit.wp_proof
   icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩
   replace hCommit := bbolt.kvGlue_Tx__Commit_kvM hCommit md
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db0, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
+    ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   icases isBackend_b γ P W Pk b $$ Hb with ⟨%t', %rt, %db1, %lg', #-, #-, #-, #-, #Hmi, #-⟩
   ihave #Hbc := isBackend_beginCtx γ P W Pk b $$ Hb

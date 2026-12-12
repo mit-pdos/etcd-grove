@@ -36,7 +36,7 @@ theorem backend.batchTxBuffered.commit.wp_proof
   intro γ P W Pk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
   wp_start as ⟨#Hb, #Ht, #Hrt, Hl, HWR, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db0, %lg, %h, #Hbe, #-⟩
+    ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #-⟩
   · iframe #
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t', %rt', %db1, %lg', #-, #Hrt', #-, #-, #-, #-, #-, #Hrg, #-⟩

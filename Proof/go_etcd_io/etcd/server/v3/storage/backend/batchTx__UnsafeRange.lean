@@ -105,7 +105,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
   intro γ P W Pk b t st bk bi key endKey kb eb dk de limit
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, HendKey⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
+    ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩

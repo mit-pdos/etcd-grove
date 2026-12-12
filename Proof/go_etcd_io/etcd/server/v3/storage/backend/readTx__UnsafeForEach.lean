@@ -37,9 +37,8 @@ theorem backend.readTx.UnsafeForEach.wp_proof
   subst Heq
   obtain ⟨Hrtx, Hnn⟩ := Hrtx
   subst Hrtx
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt2, %tm, %db, %lg, %h, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, #Hg, -, -, -,
-    -, -, %HPwf, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt2, %tm, %db, %lg, %h, %Pkh, %Sv, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, -, #Hg, -, -, -, -, -, %HPwf, -⟩
   icombine Hrt Hrt2 gives %Heq
   subst Heq
   unfold crTok
