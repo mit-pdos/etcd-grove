@@ -190,7 +190,7 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   -- (#90 pg81, ledger pg78 (A)) the own claim's tie: the server's lessor (the field's, by agreement) at the tie's
   -- name `γlT`, its reader pool, its epoch at least the claim, and the server's pins (`srvWPins γr.kv γlT`)
   iunfold claimMineTie at Htie
-  icases Htie with (%Hz | ⟨%lpT, %γlT, #HlT, #Hinv, #Hpool, #HcLb, #Hpins⟩)
+  icases Htie with (%Hz | ⟨%lpT, %γlT, #HlT, #Hinv, #Hpool, #HcLb, #Hpins, -⟩)
   · exact absurd Hz Hclaim0
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ Hlf HlT
   have hlpT : lp = lpT := by

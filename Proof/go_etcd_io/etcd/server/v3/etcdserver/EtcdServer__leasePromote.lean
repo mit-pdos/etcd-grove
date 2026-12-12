@@ -97,7 +97,7 @@ theorem EtcdServer.leasePromote.wp_proof
   imod Hsp with ⟨%X, #HX, Hsp, #HWl, #HPr⟩
   -- (5d) `Promote`'s payload: `Wp` of each live id at the claim, through the server's pins (`lessorEpoch`'s)
   iunfold lessorEpoch at Hep
-  icases Hep with ⟨%lp0, %Hlp0, #Hinv0, Heh0, #Hpins0⟩
+  icases Hep with ⟨%lp0, %Hlp0, #Hinv0, Heh0, #Hpins0, #Hlnx0⟩
   ihave #HWp : iprop([∗list] id ∈ L, □ lease.lessorWp (GF := GF) γl id (uint.nat index)) $$ []
   · iapply (srvWPins_wpL γk γl (uint.nat index) L)
     isplitr
@@ -109,7 +109,7 @@ theorem EtcdServer.leasePromote.wp_proof
   ihave Hep : iprop(lessorEpoch (GF := GF) γk l γl ε) $$ [Heh0]
   · iunfold lessorEpoch
     iexists lp0
-    iframe Hinv0 Heh0 Hpins0
+    iframe Hinv0 Heh0 Hpins0 Hlnx0
     ipureintro; exact Hlp0
   -- (#90 r47) the promotion is to the claim itself
   have Hn : ε < uint.nat index ∧ uint.nat index ≤ uint.nat index := ⟨Hn0, Nat.le_refl _⟩
@@ -142,7 +142,7 @@ theorem EtcdServer.leasePromote.wp_proof
   (try wp_auto)
   -- (#90 r46) the claim stored is tied to the lessor's epoch: `Promote` raised it to `index`
   iunfold lessorEpoch at Hep
-  icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
+  icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins, #Hlnx⟩
   ihave ⟨Heh, #Hlb⟩ := lease.epochHalf_lb γl (uint.nat index) (uint.nat index) Hn.2 $$ Heh
   ihave #Htie : claimMineTie (GF := GF) γk s index $$ []
   · iunfold claimMineTie
@@ -150,7 +150,7 @@ theorem EtcdServer.leasePromote.wp_proof
     iexists lp, γl
     rw [← Hlp]
     -- (#90 pg80, ledger pg78 (A)) with the server's pins, `lessorEpoch`'s
-    iframe Hlf Hinv Hpool Hlb Hpins
+    iframe Hlf Hinv Hpool Hlb Hpins Hlnx
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #
   (try wp_auto)
@@ -164,7 +164,7 @@ theorem EtcdServer.leasePromote.wp_proof
   isplitl [Heh]
   · iunfold lessorEpoch
     iexists lp
-    iframe Hinv Heh Hpins
+    iframe Hinv Heh Hpins Hlnx
     ipureintro; exact Hlp
   iintro %hlm
   ihave ⟨Hr, #He, #Hpr⟩ := Hsp $$ %hlm

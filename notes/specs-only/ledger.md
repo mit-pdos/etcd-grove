@@ -38030,6 +38030,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `b = true → nx = false`).
   - INTERIM, not a spec: `NewLessorAlloc` allocates the bit `false` (`γws, false⟩`), until `NewLessor`'s `nx` is threaded
     (`newLessor_alloc(_at)`, `newLessor.spec(At)`, `NewLessor.spec(At)`, post `lessorNx γl nx`, then the server).
+- **Session 3 (2026-12-11): texts as written, where they differ from the plan above.**
+  - `lease.NewLessor.spec(At)`, `lease.newLessor.spec(At)`: a binder `(nx : Bool)` after `Ws`, post `… ∗ lease.lessorNx γl nx`,
+    and NO premise (`nx = true → leasesNoExpiry` is not needed by the lessor's construction; the plan's premise dropped:
+    a weaker pre). `newLessor_alloc(_at)` take `(nx : Bool)` (the interim `false` gone).
+  - `lease.nxOf (m : Mode) (on : Bool) : Bool` (`InvLessor.lean`, after `Mode`): `none ↦ false`, `mono ↦ true`,
+    `revocable ↦ on`. `NewServer`, `NewServerR`, `NewServerLent` call `NewLessor` at `nxOf ρ.rd.kv.lm ρ.rd.kv.au`.
+  - Definitions (fingerprints only): `lessorEpoch γk l γl ε` gains `∗ lease.lessorNx γl (lease.nxOf γk.lm γk.au)` after
+    `srvWPins γk γl`; `claimMineTie γk s m`'s right arm likewise; `srvLessorEpoch_intro` takes it. `lessorOk`'s
+    `Promote` post and `srvLessorEpoch`'s guard: `⌜xS3⌝ -∗ lessorNx γl false -∗ …`; `EtcdServer.leasePromote.spec`'s
+    post the same (was `⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗`).
+  - `revokeExpiredLease`: `Expired` at the tie's bit `nxOf ρ.kv.lm ρ.kv.au`, `false` by its pre (`srvRevokesLeases ∧
+    au = false`), so the premise is vacuous; `promisesPast_of_seal` takes `(nx) (hnx : nx = false)` and
+    `lessorNx γl nx` for `¬ leasesNoExpiry`. No server module now proves or uses `leasesNoExpiry` for the lessor's bit
+    (`bootCfg`'s text unchanged; no `bootCfg_nx` was needed).
+  - `leaseTimeToLiveAsPrimary`: `Remaining` at `nx = false`.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

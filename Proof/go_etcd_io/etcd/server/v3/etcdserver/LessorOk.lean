@@ -95,7 +95,7 @@ theorem lessorOk_of_lessorInv
   · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
     iintro !> %d %γe %ε %n %q %L %X %Φ !> ⟨Htt, Hep, %Hεn, %Hd0, HLL, #HWp, #HX, #HWs⟩ HΦ
     iunfold lessorEpoch at Hep
-    icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
+    icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins, #Hlnx⟩
     have hlp : lp' = lp := by
       simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Hl'
       exact (go.intoVal_inj Hl'.2).symm
@@ -112,7 +112,7 @@ theorem lessorOk_of_lessorInv
       iframe
     iunfold lessorEpoch
     iexists lp'
-    iframe Hinv' Heh Hpins
+    iframe Hinv' Heh Hpins Hlnx
     ipureintro; rfl
   isplitr
   · -- (#90 r36) with the apply thread's epoch half (`some`): `Demote` at its name, the epoch ended
@@ -130,7 +130,7 @@ theorem lessorOk_of_lessorInv
       obtain ⟨γe, ε⟩ := p
       simp only [lessorEpochO]
       iunfold lessorEpoch at Hep
-      icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
+      icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins, #Hlnx⟩
       have hlp : lp' = lp := by
         simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Hl'
         exact (go.intoVal_inj Hl'.2).symm
@@ -142,7 +142,7 @@ theorem lessorOk_of_lessorInv
       isplitl [Heh]
       · iunfold lessorEpoch
         iexists lp'
-        iframe Hinv' Heh Hpins
+        iframe Hinv' Heh Hpins Hlnx
         ipureintro; rfl
       iintro %γl' %ε' %Hs
       simp only [Option.some.injEq, Prod.mk.injEq] at Hs

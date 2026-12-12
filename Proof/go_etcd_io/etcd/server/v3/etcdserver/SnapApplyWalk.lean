@@ -742,7 +742,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HepE : lessorEpoch (GF := GF) ρ.kv (lease.lessorIface lp) (mvcc.api.mvccLeases E.γ) εE $$ [HepE]
   · iExactEq HepE; rfl
   iunfold lessorEpoch at HepE
-  icases HepE with ⟨%lpE, %HlpE, #HinvE, HehE, #HpinsE⟩
+  icases HepE with ⟨%lpE, %HlpE, #HinvE, HehE, #HpinsE, #HlnxE⟩
   (try wp_auto)
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
   ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
@@ -854,7 +854,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitl [HehE]
     · iunfold lessorEpoch
       iexists lpE
-      iframe HinvE HehE HpinsE
+      iframe HinvE HehE HpinsE HlnxE
       ipureintro; exact HlpE
     isplitr
     · ipureintro; omega

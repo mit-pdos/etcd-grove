@@ -111,7 +111,8 @@ location to one name), so a reader of the claim (`revokeExpiredLease`) takes the
 def claimMineTie (γk : KVNames) (s : Loc) (m : w64) : IProp GF :=
   iprop(⌜m = W64 0⌝ ∨ ∃ (lp : Loc) (γl : GName),
     structFieldRef EtcdServer go!"lessor" s ↦□ lease.lessorIface lp ∗ lease.lessorInv lp γl ∗
-      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl)
+      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl ∗
+      lease.lessorNx γl (lease.nxOf γk.lm γk.au))
 
 instance claimMineTie_persistent (γk : KVNames) (s : Loc) (m : w64) :
     Persistent (claimMineTie (GF := GF) γk s m) := by

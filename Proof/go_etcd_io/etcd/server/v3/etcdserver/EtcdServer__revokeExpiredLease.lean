@@ -77,7 +77,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- (#90 r46, ledger 2026-12-09 r46) the own claim's tie: the server's lessor (`lessorOk`'s, by the field), at the
   -- tie's name `γl`, with its reader pool, its epoch at least the claim
   iunfold claimMineTie at Htie
-  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb, #Hpins⟩)
+  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb, #Hpins, #Hlnx⟩)
   · exact absurd Hz Hclaim0
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ Hla HlT
   have hlpT : lp = lpT := by
@@ -106,8 +106,13 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
   -- (#90 r46) `Expired`'s epoch bound: the claim (the tie's `epochLb`)
-  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, %Hnle, Hpost⟩
-  · iframe Hinv Hmlb HcLb
+  -- (nx, D1) at the lessor's no-expiry bit (the tie's), `false` in a revocable deployment with auth off
+  have hNxF : lease.nxOf ρ.kv.lm ρ.kv.au = false := by
+    have h1 : ρ.kv.lm = .revocable := Hpre.1
+    (rw [h1, Hpre.2]) <;> rfl
+  wp_apply (hExp (lease.nxOf ρ.kv.lm ρ.kv.au) (fun h => by rw [hNxF] at h; cases h) lp γl lid m (uint.nat claim))
+    $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, -, Hpost⟩
+  · iframe Hinv Hmlb HcLb Hlnx
     ipureintro; exact Hbound
   -- the slot back, for the level token
   iapply fupd_wp
@@ -234,8 +239,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
       iapply (lease.renewTok_other_seg_false γl lid ε (lease.segIdx h ε) n' h x x' _
         lessorTimeN_sub_promise hxs (Ne.symm hn'))
       iframe Hrdi Hlb Htok
-    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 (Hnle rfl) hcε hE) $$
-      Hkv Hpins Hrdi Hlc4 Hlc5 HτK Hsl Hlb Htr Hinc Hx0 with #Hpp
+    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 _ hNxF hcε hE) $$
+      Hkv Hpins Hlnx Hrdi Hlc4 Hlc5 HτK Hsl Hlb Htr Hinc Hx0 with #Hpp
     imodintro
     iintro -
     iexact Hpp

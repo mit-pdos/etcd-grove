@@ -45,7 +45,7 @@ evidence (`srvLPEv`) and, in a revocable deployment, the member's spender row be
 (`claimSpend`): the row at the claim and the claim's promote record, owned by `γl`.
 (S7c of the promise ghost, #90, design `notes/lease-promise-ghost-s78.md` §1.2, rulings #84 7602833783 and 7603320159;
 ledger 2026-12-11 pg41, pg42) And, in a revocable deployment, the claim's promote record (`promoRecK`, its time `τp`)
-and, in the class `xS3 ∧ ¬ leasesNoExpiry`, the new epoch's start recorded at or after `τp` (`lease.epochRec`): the
+and, in the class `xS3` at the no-expiry bit `false` (`lease.lessorNx γl false`; nx, D1, until 2026-12-11 `xS3 ∧ ¬ leasesNoExpiry`), the new epoch's start recorded at or after `τp` (`lease.epochRec`): the
 promotion's start is a reading made after the record. -/
 abbrev EtcdServer.leasePromote.spec : Prop :=
   ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat)
@@ -62,7 +62,7 @@ abbrev EtcdServer.leasePromote.spec : Prop :=
       (⌜γk.lm = .revocable⌝ -∗ spRow γk mid γa (uint.nat index) ∗
         uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗
         ∃ τp : Rat, promoRecK γk index τp γl ∗
-          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+          (⌜lease.xS3⌝ -∗ lease.lessorNx γl false -∗
             ∃ (τs : Rat) (ms D : Int), lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝)) }}
 
 end spec

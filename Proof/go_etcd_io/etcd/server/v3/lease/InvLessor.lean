@@ -74,6 +74,16 @@ inductive Mode
   | revocable
   deriving DecidableEq
 
+/-- (nx, D1, coordinator-E #84 7637478512) **A deployment's no-expiry bit** at the lease mode `m` and the auth
+mode `on`: `true` in the monotone mode and in the revocable mode with auth on, the deployments whose boot premise
+(`lease.bootCfg`) says no lease expires during the run; what `NewServer` gives its lessor (`NewLessor`'s `nx`,
+`lessorNx`). -/
+def nxOf (m : Mode) (on : Bool) : Bool :=
+  match m with
+  | .none => false
+  | .mono => true
+  | .revocable => on
+
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease
 
