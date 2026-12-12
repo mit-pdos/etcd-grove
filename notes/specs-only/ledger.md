@@ -44221,3 +44221,17 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   checked, ClosureL10). `dataStoreR_crash.spec` is generic in `RestD`; the born store's instance stays `RestDBw … w'`.
   No axiom, no trusted text, no new ghost name.
 - **Decision:** record (premise-side rule: no approval needed).
+
+## 2026-12-12 — R1 retirement: the deletions approved with cac5886e1ce (branch `kveq-data/2026-12-11`, Data/K1 lead 10) — before the edit
+
+- **Deleted:** `skel/MapsR.lean`, `skel/MapsLawsR.lean`, `skel/KVImg.lean`, `skel/MemConf.lean`,
+  `skel/DataStoreKBR.lean`, `skel/Model/EqKV.lean` (`Params.ofEq`/`ofProj`; KVImg its only importer),
+  `mvcc/ImageDet.lean` (whole), `mvcc.api.mvccImageOk_det` (`Spec/.../mvcc/EtcdBackend.lean`, its only consumers
+  MapsR and DataStoreKBR), and the three trust-boundary axioms `mvcc.kvEncode_injective` (`mvcc/Model.lean`),
+  `auth.userEncode_inj`, `auth.roleEncode_injective` (`auth/Buckets.lean`), whose only consumers were MapsR and
+  ImageDet. None of the modules had an importer outside the set (grep, 2026-12-12).
+- **Why:** R1 (B1/B8) replaced them (`0a32a91ba8f`); the coordinator ordered the retirement (approved: proved axioms
+  going away only shrink the trust base).
+- **Polarity:** the trust base shrinks (three axioms fewer; no result used them: no tcb row should move). Theorem A's
+  closure: unchanged expected (ClosureL10).
+- **Decision:** record.
