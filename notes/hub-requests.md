@@ -85,3 +85,21 @@ meanwhile), then `call` and everything above it.
 
 **Proposal:** add `variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` to `chordnet/Link.lean`'s
 `section link` (as in `ProgsLinked.lean`'s `wp_nodeProg`).
+
+## H4 (go-chord prover, 2026-12-12): the TCP transport's registered vnodes are not counted
+
+**Touches:** `tcpLockP` (Api.lean, the TCP transport's dispatch lock resource), and so whoever
+registers into it (`TCPTransport.Register`).
+
+**The problem.** `handleConn`'s `tcpListReq` answers with every locally registered vnode:
+`putError(putVnodes(nil, trimSlice(res)), nil)`. `putVnodes` (over `marshal`'s writers) takes the
+encoding written so far below `2^62` bytes, so the proof needs the number of entries of `local`
+bounded (each entry encodes to at most `24 + 2^21` bytes under `okSmall`: about `2^41` entries
+would do). `tcpLockP` holds the map with one `rpcEntry` per key and no bound on its size.
+
+**Callers that need it:** `TCPTransport.handleConn`'s `tcpListReq` case (the only `sorry` left in
+it), and so `TCPTransport.listen`.
+
+**Proposal:** `tcpLockP` carries `⌜mv.size ≤ 2^32⌝` (or any bound below `2^41`), and
+`TCPTransport.Register` takes the count of vnodes it has registered (the ring registers
+`NumVnodes` of them, a constant of the configuration; `cfgOk` could bound it).

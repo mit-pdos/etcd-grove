@@ -305,7 +305,10 @@ theorem TCPTransport.handleConn.wp_proof
       ileft
       iframe
       isplit <;> ipureintro <;> simp [repFor]
-    | list h => sorry
+    | list h =>
+      -- `tcpListReq`: blocked on hub request H4 (`tcpLockP` bounds no count of registered vnodes,
+      -- which `putVnodes`' `2^62` premise needs)
+      sorry
     | getPred vn =>
       have hvn : optOk ok vn := hqok vn (by simp [Req.vnodes])
       ihave Hd : decAt d (encVnode vn ++ []) $$ [Hd]
