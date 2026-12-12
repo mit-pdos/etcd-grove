@@ -44434,3 +44434,32 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** internal lemmas claim less (one premise, met by an existing spec premise); `UnsafePut.spec` as approved.
   No axiom or trust-base row moves.
 - **Decision:** within the approved change (#92 7658340491); recorded, not a request.
+
+## 2026-12-12 — I-L step 2, the fold (a)+(b): the counter in `ApplyPhys.ls`, the link's boot part holds it, the live part indexed by the current backend (branch `backend-il/2026-12-12`, lead 7) — RECORD (no approvals needed for untrusted changes, the user, 2026-12-12; the coordinator's decisions on lead 6's points, 2026-12-12)
+
+- **Spec:** `ApplyPhys` (new field `ls`), `TLink.IL : ApplyPhys → ApplyState → IProp` (was `ApplyState → IProp`),
+  `consLk`, `consInv`, `ci_swap_auG`/`auR`/`auRL`/`bootR`, `wp_ci_swapR`/`BootR`/`swap`/`swapBoot`/`swapRL`
+  (`InvApply.lean`, `SnapApplyOpen.lean`, `SnapApplyWalk.lean`), `recSnapPre`/`recSnapPreM`
+  (`Spec/.../recoverSnapshot.lean`), `srvLink_lend`/`srvLink_lendU`, `il_commitW`/`ilCommitR`/`ilTLink`.
+- **The design as decided (coordinator, 2026-12-12: "the counter belongs to the backend incarnation"; B π :=
+  dghostVar γw ½ none ∗ monoNatAuthOwn π.ls ½ π.m0.1):** one invariant, "each backend's counter is allocated, both
+  halves, at its opened stored index" (`lsOwn π := monoNatAuthOwn π.ls ½ (uint.nat π.m0.1)`, `lsOwn_alloc`). The
+  boot part is `consLk`'s own, not the link's: `consLk γ Lk s := (Lk.B ∗ lsOwn γ.ph) ∨ (bootEnded γ ∗ Lk.IL γ.ph s)`, so
+  the coordinator's `B π` is `Lk.B ∗ lsOwn π` for every link, `TLink.B` stays backend-independent and **no bootstrap spec
+  changes** (they take `Lk.B` as before). `consInv` keeps `consLk (γ.withPh π)` at its current `π`; the apply thread's
+  `γ` (with `γ.ph` current) reads it unchanged, so `lkStep`/`lkMove`/`lkMoveK` keep their statements.
+- **Who allocates:** every `ApplyPhys` literal (`consInv_allocR`'s placeholder; `bootstrapBackend`'s `π0`, `πN`, `πJ`,
+  fresh `π0`; `SnapApplyWalk`'s and `SnapApplyWalkCrash`'s `π0`). The swap brings the new backend's `lsOwn π'` in
+  (`ci_swap_auG` takes it in both kinds: in the boot, `consLk_move_swap` puts it in the boot part and drops the old one;
+  out of the boot, the caller's wand takes it, `lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X`). The
+  batch lock's half is dropped at each allocation until step 5 instantiates the lock at it (`srvPr` at `π.ls`).
+- **`recSnapPre`/`recSnapPreM`** (the recovery's bundle, built by `recoverSnapshot`'s caller where it allocates `π0`)
+  carry `lsOwn π0` beside `π0`'s mirror and write-flag halves, for the boot swap.
+- **`consLk_triv`** is now `bootEnded γ ⊢ consLk γ TLink.triv s` (the boot part needs the counter); the trivial link's
+  steps keep the part they are given (`consLk_triv_move`).
+- **`il_commitW`** (side module `CommitSaveL`, not yet used): at the current backend's counter `γ.ph.ls`; its boot
+  alternative gives `restImg` of the committed prefix of the opened length (was: the empty prefix, at a counter at `0`).
+- **Polarity:** `recSnapPre(M)` claims more of its producer (one more resource, allocated by every producer); `ci_swap_*`
+  take one more resource (allocated where `π'` is); the link's boot part holds more. No statement of theorem A's
+  conclusion moves; no axiom or trust-base row moves (all proved).
+- **Decision:** recorded, not a request.
