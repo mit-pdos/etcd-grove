@@ -249,6 +249,7 @@ axiom proto.UnmarshalRole.wp_proof 3821186275132093329
 axiom proto.UnmarshalUser.wp_proof 12511623003473811315
 axiom rafthttp.addPeerToProber.wp_proof 959709930424254042
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
+axiom raftpb.ConfState.String.wp_proof 15528667810129333933
 axiom rand.Float64.wp_proof 770583207606792883
 axiom rand.Int63n.wp_proof 6826114086289734999
 axiom reflect.Append.wp_proof 822369718521616350
