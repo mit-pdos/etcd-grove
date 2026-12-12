@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyKVCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTake
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvSnapSend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRmSup
 
 @[expose] public section
 
@@ -48,17 +49,20 @@ the apply thread's state as the old `spec` said; the storage's stored snapshot p
   (`srvFrozenTerm`), `ai` positive, fewer than `2^61` voters;
 * `verifyConsistentIndexIsLatest`'s check: the consistent index at least `ai`;
 * with `toDisk`, the disk's storage (`srvSnapDisk`: `SaveSnap`) with the applied index at least
-  `ai`, `Release`'s directory (`srvSnapDir`, restart S6a: at the member's removal counter `γm`, at
-  least `ai`, which gives the removal facts below `ai`; until then a part of `srvSnapDisk`, the facts
-  from the applied index), and `Release` not failing (`storage.releaseOk`, as `applySnapshot`'s
-  `snapOpensOk`).
+  `ai`, `Release`'s directory at its removal facts `Rm` (`srvSnapDirR`; restart S6a: until then a part
+  of `srvSnapDisk`, the facts from the applied index), the facts below `ai` from a supply consumed
+  after the commit (`srvRmSup`, its witness the commit's synced data at a consistent index at least
+  `ai`, the caller's resource `Rt` given back; d4-hSC lentstart, 2026-12-11, ledger: until then the
+  server's removal counter past `ai` at entry, `srvSnapDir s γm ∗ monoNatLbOwn γm ai`, which a lent
+  start's store gives only after the commit), and `Release` not failing (`storage.releaseOk`, as
+  `applySnapshot`'s `snapOpensOk`).
 The applier row is `spec`'s, `srvApplyKVCore` (E3p; merged onto lean 2026-10-27). -/
 abbrev EtcdServer.snapshot.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (sl : w64) (γp : WTNames) (ua : GoInterface) (q : Qp)
-    (γn : RNNames GF) (γm : GName) (rt : w64),
+    (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
   -- (wal-link L3, 2026-11-19: until then `storage.releaseOk`) the snapshot directory's reads not failing
   -- (`snapOpensOk`, whose `dirReadOk` covers `Release`)
   loopOk γ st ai → uint.Z ai ≤ uint.Z (ciEff γ st.k) → storage.snapOpensOk →
@@ -76,8 +80,9 @@ abbrev EtcdServer.snapshot.spec : Prop :=
       isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗
       srvSnapState s ep ms γs ai sl ∗ srvSnapFrozen γs (uint.nat ai) ∗ (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
-      -- (restart S6a) `Release`'s directory, its removal counter at least `ai`
-      srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai) ∗
+      -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
+      -- supplied after the commit, the supply's resource `Rt`
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
       -- (2026-10-31) `ep.confState` the voters', the entry at `ai` frozen at `at'`
       epCsCfg γr cs ∗ srvFrozenTerm γs ai at' ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗
@@ -94,7 +99,7 @@ abbrev EtcdServer.snapshot.spec : Prop :=
       ciLoadSup γr.raft.raft.cl γ st }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshot")) (Val #ep))
       (Val #toDisk))
-  {{ RET #(); ciRaftTerm γ.ci rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
+  {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua ∗
       rnWalTokA γn (srvRAddr s) q ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗

@@ -1194,7 +1194,7 @@ abbrev rnRestartAllocK.law : Prop :=
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ token νk.tk
 
 /-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise). -/
 theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (A : WalHist → Nat → IProp GF) :

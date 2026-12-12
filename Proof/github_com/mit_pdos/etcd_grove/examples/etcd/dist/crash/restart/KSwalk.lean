@@ -75,6 +75,7 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
       Qo := Qo L γw
       RD := DM.RD γd γf
       Tk := DM.Tk γd γf
+      TkS := DM.TkS γd γf
       Mem := DM.Mem γd γf
       Rm := DM.Rm γd γf
       Qs := Qs L γw γd γf }

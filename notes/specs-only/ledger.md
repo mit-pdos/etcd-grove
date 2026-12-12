@@ -8,6 +8,274 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12 (copied from d4-hSC's ledger, 2026-12-11; ported to `lean` by member-start lead 5): d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
+
+- **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
+  `snapshot.wp_proof`), `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+  (`.../EtcdServer__snapshotIfNeededAndCompactRaftLog.lean`, theorem `wp_proofBatch`). SpecPlan: its
+  `snapshotIfNeededAndCompactRaftLog` names no removal facts (no divergence).
+- **Defect.** Both take `srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai)` at entry: `Release`'s removal facts below `ai`
+  from a counter the caller raised before the call. At a plain start the server owns that counter (`snapRm_raise` in
+  `applyAll`). At a lent (crash-mode) start the facts are the data store's `dataRmG` (`L.Rm`, P17), whose counter `γrm`
+  stays at most the durable floor plus one (`dataFloorT`: `n ≤ x + 1`, `x ≤ x0 ≤ max c0 ai`): before the snapshot's own
+  commit nothing bounds the durable index by `ai`, so `applyAll.specBatch (some L)` cannot meet the premise once
+  `ai > c0 + 1`. A spec/proof gap, not an etcd bug: Go commits first (`server.go:2144` `s.KV().Commit()`, "guarantees
+  that Backend's consistent_index is >= index of last snapshot") and releases after (`:2165` `storage.Release`).
+- **Evidence.** `server.go` at the fork `ffcd2bf6`, `snapshot` (:2121-2173); `robust/DataRep.lean` `dataFloorT`,
+  `dataRmG`; #92 7615831282 (the gap), 7615873257 (E's ruling).
+- **Change (before → after).** In both specs `(γm : GName)` becomes `(Rm : w64 → IProp GF) (Rt : IProp GF)` and the
+  premise `srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai)` becomes `srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt`, the
+  post gaining `Rt` (`SnapRmSup.lean`): `srvSnapDirR` is `srvSnapDir` with the removal facts `Rm` exposed;
+  `srvRmSup E ai Rm Rt := □ (srvKVSyncedAt E ai -∗ Rt ={⊤}=∗ Rt ∗ □ ∀ j, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm j)`, the
+  witness `srvKVSyncedAt E ai` the commit's synced data `D` of the current backend `B` (`bSynced B.γB D`, `E.BkTie =
+  srvBkTie B`) storing a consistent index at least `ai` (`metaIs D (k, t)`, `ai ≤ k`; the commit's request is the
+  stored-index window's, `commitReqD_freeze`, closed at once by `unfreeze`). A premise weakened (the callee's
+  obligation grows: `snapshot.wp_proof` uses the supply between `Commit` and `Release`; it takes the hooks' specs and
+  `srvTermPos_of_cluster.law` as new callees). The plain caller (`applyAll.wp_proofBatch`) supplies it from its own
+  counter at `Rt := True` (`srvSnapDir_sup`); the lent one (`applyAll.wp_proofBatchL`) at `Rt` its ticket, from the
+  store's floor raise at the durable commit (P15 2+3 batch, a named hypothesis until it lands). No axiom reaches either
+  spec.
+- **Decision:** approved, coordinator-E #92 7615873257 (option (a)); the witness form fitted to the store's draft law
+  (`dataFloorDur.law`: `□ cl.Out D ∗ ⌜ai ≤ cl.idx D⌝`, design helper of the P15 batch).
+- **Port (member-start lead 5, 2026-12-12).** Applied on `member-start/2026-12-12` by a cherry-pick of `6de2b56832f`
+  (the version before rmopt's `SrvLent.Sv`: `SrvLent.rmOpt (some L)` over lean's four-field `SrvLent`), for the image arm
+  of `start` (ledger 2026-12-12 (b)): the linked `EtcdServer.wp_StartL` (`StartLentLinked.lean`) takes the mode's facts
+  `SrvLent.startOk L` (ticket monotone, the floor raise `rmOpt`, and `applyAll.wp_proofSnapCrash`'s `hLA` with
+  `srvLentIC.law`), which the member's realization owes (`DM`'s laws: kveq-data). `rmOpt (some L)` is a named
+  obligation of the data owner (P15 2+3's floor raise), as `srvLentIC.law` is.
+
+
+## 2026-12-12: `realCodeR` (`ImgR.CodeR` at an image) -- hands the code raft's durable state and the armed vacancy, so a crash before `newRaftNode` cannot recover raft's state; the durability owner `durOwnR` holds them instead (v6 §2.1, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `realCodeR` (`Proof/.../crash/real/WalExtra.lean:73`), the real realization's `ImgR.CodeR L (.image x)`:
+  `∃ xc, raftState cl id x.S ∗ nodeVacantA cl id xc ∗ crashImageR cl x.S x.σ`, held by the code from `raftOpen`
+  until `newRaftNode`'s `RestartNode` (whose client update reads `raftState`) and `rnRestartAllocK.law` (which moves it
+  into `rnDurInvK`'s body). No `SpecPlan/` counterpart.
+- **Defect.** Between `walOpen` and `newRaftNode` raft's durable state is only in the code's hands: a crash there
+  loses it (the crash owner has no copy, and `raftState_excl_top` forbids a second one). v6 §2.1: "keep the unique
+  crash right at the owner … supply a one-use registration … test a crash before registration, after it".
+- **Evidence** (`Proof/.../etcdserver/DurOwnR.lean`, `.x/V6RestartAU.lean`; kernel-checked, standard axioms only):
+  `durOwnR γn id νk h γreg := rnDurInvK ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ inv durOwnRegN (nodeVacantA γn.cl
+  id νk.x ∨ token γreg)`; `durOwn_alloc` (from the allocation, entry (c), and raft's arm), `durOwn_register` (the
+  code's one-use token buys the vacancy once), `durOwn_crash` (`rnDurK_crash.law` at the owner's tokens; it reads
+  nothing of registration, so a crash before and after registration is the same lemma: raft's `nodeCrash` returns the
+  vacancy either way, `InvNodeRule.lean:995`); and `durOwn_restartAU` (`.x/V6RestartAU.lean`, compiled 2026-12-12: axioms `propext`/`Classical.choice`/`Quot.sound`): `RestartNode.spec`'s client
+  update served from `rnDurInvK` at `⊤ \ srvClusterN` (`rnDurKN` disjoint), the crashed arm refuted by `notCrashed`,
+  the taken arm by the code's `token νk.ν.ok`, `S = durOf vk` by the code's half of the view; no later credit.
+- **Proposed change.**
+  1. The member's durability owner (`memberRH`'s restart content, v6 §1's row) holds `durOwnR`; `realCodeR` gives the
+     code the persistent `rnDurInvK`, the loop's half `rnWalViewKF νk (⟨x.S, σ.hs, none, l₀⟩, none) false`, its
+     tokens (`stop`, `app`), `crashImageR` and the one-use registration right. `RestartNode`'s update is
+     `durOwn_restartAU`; `rnRestartAllocK.law` is called before `newRaftNode` (at the owner's allocation), not inside
+     it.
+  2. **Invariant first:** the registration cell `nodeVacantA ∨ token γreg` is a two-arm cell whose arms differ only by
+     where a token sits. Recommended instead: **no cell**; the code receives `nodeVacantA γn.cl id νk.x` itself (a
+     one-use right, as a linear continuation), and `durOwnR := rnDurInvK ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x`
+     (one fact, no arms). The crash never needs the vacancy back (`durOwn_crash` drops the cell), so nothing is lost;
+     `durOwn_register` and `durOwnRegN` are then deleted. The cell form is kept in `DurOwnR.lean` only until this is
+     decided.
+  3. **Open prerequisite:** the allocation needs `rnRestartWal` (the WAL's restart handover), which exists only after
+     `bootstrap`'s drop record. From `walOpen` to the drop record raft's state needs another owner: the WAL track's
+     (raftcrash; v6 §3 pending drop), asked through the coordinator. Until it is covered this entry cannot be
+     applied.
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `ImgR.CodeR` (field) | yes | none (its realization changes) | none |
+  | `realCodeR` | realization (`realExtra`) | `raftState`, `nodeVacantA` → `rnDurInvK` (persistent), view half, tokens, vacancy | code gets less exclusive state; the owner more |
+  | `memberRH` (facade, restart arm) | yes | holds `durOwnR` | the member's crash law reads the owner (`durOwn_crash`) instead of the code's copy |
+  | `newRaftNode`'s restart pre (`rnBootPre … .restart`) | yes | `raftState` read through `durOwn_restartAU`; allocation moved out | its pre asks the update, not the state |
+  | `rnRestartAllocK.law` | yes | entry (c) | -- |
+  | axioms | -- | none | none |
+
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed), as amended below (no registration cell). (Was: pending (coordinator → E), and the cell question to the coordinator first (invariant first). Facade
+  signatures (`memberRH`, `ImgR` realization) through the integrator as patches.)
+- **Amendment (coordinator's ruling, 2026-12-12): no registration cell.** Item 2's recommendation is adopted: the code
+  receives `nodeVacantA γn.cl id νk.x` itself (its uniqueness is raft's own `nodeVacant` fact; the owner never needs it
+  back for the crash), and `durOwnR γn id νk h := rnDurInvK γn id νk h ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x`,
+  one fact with no arms. `DurOwnR.lean` updated (`durOwnRegN`, `durOwn_register` and the parameter `γreg` deleted;
+  `durOwn_alloc` is now the fold, no update). Item 3's window is routed to raftcrash with the ruling that the WAL
+  store's restart invariant (`storeInvR`) holds `raftState` until the handle step. The polarity table is unchanged
+  (the cell was not in any statement A reaches).
+
+## 2026-12-12: `rnRestartAllocK.law` -- drops the invariant's crash token `token νk.tk`, which the owner of the restart's durability needs for the crash (v6 §2.1, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `rnRestartAllocK.law` (`Proof/.../etcdserver/InvWalCrash.lean:968`), the restart's allocation of the
+  crash-aware durability invariant `rnDurInvK`, a callee of `bootstrappedRaft.newRaftNode.wp_proof`
+  (`hRestartAlloc`), proved by `rnRestartAllocK_law_holds` (`InvWalCrashSteps.lean:1128`). No `SpecPlan/`
+  counterpart.
+- **Defect.** Its proof gets `token νk.tk` from `rnDurK_allocF` and drops it (the `-` on the allocation's last
+  output). `rnDurK_crash.law` takes that token (with `nodeCrashTok … νk.x`) to run the crash at `rnDurKN`; without it no
+  one can eliminate the restart's invariant at a crash, so the restart's crash recovers raft's state only through the
+  code-held copy, which a crash between `walOpen` and `newRaftNode` loses (v6 §2.1's test). Ledger 2026-12-11
+  (restart walk, the kit `rnDurInvK ∗ token νk.tk ∗ …`) already proposed "`rnRestartAllocK.law`'s post gains
+  `token νk.tk` (its proof already has it)"; this entry is that change alone.
+- **Evidence.** `rnRestartAllocKT_law_holds` (`Proof/.../etcdserver/DurOwnR.lean`): the same proof, the token kept;
+  kernel-checked, axioms `propext`/`Classical.choice`/`Quot.sound`.
+- **Proposed change.** `rnRestartAllocK.law`'s post gains `∗ token νk.tk` (the text of `rnRestartAllocKT.law`), and
+  `rnRestartAllocKT` is deleted. `newRaftNode`'s proof passes the token to `Qa`/the post (`rnBootKeep .restart`, today
+  `emp`, `InvNodeStart.lean:424`, then holds it until the owner of entry (d) takes it).
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `rnRestartAllocK.law` | yes, as a proved callee (`Link.lean:4226`) | post gains `token νk.tk` | the law claims more; proved (same proof) |
+  | `newRaftNode`'s spec at a restart (`rnBootKeep .restart`) | yes | `emp` → `token νk.tk` (with entry (d)) | the post gives more |
+  | axioms | -- | none | none |
+
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed).
+
+## 2026-12-12: `Robust.MemberDiskI.start.law` -- hands the image arm `EtcdServer.Start.spec` at the plain mode only, but a crash-aware restart's built row needs `Start` at the member's crash mode (facade; v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `MemberDiskI.start.law` (`Proof/.../crash/robust/NewServerFacade.lean:196`), law (6) of the facade, a
+  field of `MemberDiskI.Laws` that theorem A's realization proves. No `SpecPlan/` counterpart.
+- **Defect.** The law's hypothesis is `EtcdServer.Start.spec` at its defaults (`lent := none`, `IL := srvImgNone`).
+  At `ds = .image x`, `I.built` is `R.BuiltR`, realized by `builtRF K` (`builtRE`), whose built row is
+  `srvBuiltRCL (some K.mode) …` with the stop's keep at `K.RD` (`srvStop.keepL`): `Start` at `none` does not apply to
+  it (`isServerBuiltCL none` is the plain row). `EtcdServer.Start.wp_proof` is generic in `lent` and `IL`, so
+  `Start.spec (some ℓ) srvStopLeft` is the right callee (`start_of_builtRF`, `StartReplayRow.lean`, uses it at
+  `some K.mode`), and the image arm cannot be proved from today's hypothesis. The mode `K.mode` sits inside the
+  built row's existential (the names `γw γd γf`, and after ledger 2026-12-12 (G1) the server and commit), so the law
+  must hand `Start` at every crash mode, not at one.
+- **Evidence.** `NewServerFacade.lean:207` (the hypothesis), `Spec/.../EtcdServer__Start.lean:46` (`lent`, `IL`),
+  `Proof/.../EtcdServer__Start.lean:53` (generic proof), `StopCrash.lean:73-99` (`srvStopLeft`,
+  `stopCleanupImage.specCrash`: the stop's callee at every `some L`, proved), `NewServerRestartBuilt.lean:41`.
+- **Proposed change.** `start.law`'s hypotheses become `EtcdServer.Start.spec` (as today, for `.fresh` while its row
+  is the plain one) **and** `∀ ℓ : SrvLent etcdDistGF, EtcdServer.Start.spec (some ℓ) srvStopLeft`. `start_of_none`
+  ignores the new hypothesis. When the fresh row becomes the restart row at `a0 = []` (v6 §2.3's one built row),
+  the first hypothesis goes.
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `MemberDiskI.start.law` (facade) | yes (`MemberDiskI.Laws.start`) | one more hypothesis | the law claims less (the realization proves it from more) |
+  | its consumer (theorem A's linking, which passes `EtcdServer.wp_Start`) | yes | must also pass `∀ ℓ, Start.spec (some ℓ) srvStopLeft` | A's proof owes the crash-mode `Start`, whose callees at `some ℓ` are not all proved: `applyAll.specSnapM (some ℓ)` has no proof (`ApplyAllSnap.lean:46` proves `none` only), `applyAll.specBatch (some ℓ)`, `run` at `some ℓ` |
+  | `EtcdServer.Start.spec` | yes | none | none |
+  | axioms | -- | none | no new axiom: the crash-mode callees are proved, or A stays unlinked at the image arm |
+
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed). Facade signature: through the integrator (`robust-int/2026-12-12`) as a
+  patch.
+- **As applied (member-start lead 5, 2026-12-12), with its non-refutability notes.** The hypothesis is the linkable
+  form `∀ ℓ, SrvLent.startOk ℓ → EtcdServer.Start.spec (some ℓ) srvStopLeft` (`SrvLentOk.lean`: `startOk L := L.TkMono ∧
+  SrvLent.rmOpt (some L) ∧ L.memOk`, `memOk` being `applyAll.wp_proofSnapCrash`'s `hLA`), not `∀ ℓ` unconditionally:
+  `Start` at a mode whose `Mem` says nothing of the store cannot be linked (`hLA` fails). Notes, one per new premise:
+  1. `start.law`'s new hypothesis: discharged where A is linked (`ThmA.lean`, `EtcdServer.wp_StartL`, linked in
+     `StartLentLinked.lean` from `Start.wp_proof`/`start.wp_proof`/`run.wp_proofG (some L)`, `applyAll.wp_proofBatch
+     (some L)` (the lentstart port above), `applyAll.wp_proofSnapCrash`, `applySnapshot.wp_proof_snapCrash`,
+     `stop_cleanup_crash`); not an open premise of A. The law claims less.
+  2. `wp_StartL`'s premise `startOk ℓ`: satisfiable (the mode `⟨True, fun _ _ _ => True, fun _ _ _ _ => False, fun _ => True⟩`
+     has it: `TkMono` by reflexivity, `memOk` vacuous, `rmOpt` since `srvRmSup E ai (fun _ => True) Rt` holds of any `Rt`).
+     At the member's real mode it is the data owner's obligation (below), not assumed.
+  3. `builtREc`'s pure conjuncts (`StartImageRow.lean`; `R.BuiltR`'s realization at the row of (a)): `startCfgOk cfg`
+     (tracer nil, watch-progress 0, `MaxTxnOps` 128, client certs off) is true of the deployment's configuration
+     (the plain restart row carries the same facts, `etcdstart/Restart.lean:65`, `Served.lean`); `SrvLent.startOk` of
+     the seam's mode is owed by the producer (`newServer_law_image`, from `DM`'s laws: `TkMono` (specRCore's premise
+     today), `rmOpt` (P15 2+3's floor raise, kveq-data), `memOk` (G1 with `srvLentIC.law`)). **Open, flagged:** with
+     `srvLentIC.law` at its present form (`∀ γ π γB gx P`) `memOk` is unprovable of a store whose `IC` has the order
+     half (kveq-data's entry `3ea472fa927`); `memOk` moves to the restated law (fixed names, the lock at `srvLockQ`)
+     when the backend and data leads deliver it, and `wp_proofSnapCrash`'s `hLA` with it. And `memOk` at the real
+     `srv` needs (a)'s change 1 (the mode indexed by the server and commit: `RestartDM`, in `restart/Ops.lean`, the
+     restart-laws lead's file).
+
+
+## 2026-12-12: `builtRF` (`NewServer.specRCore`'s success rows at a restart) -- `Start` at the seam's mode needs two facts it drops: the member's guarantee `K.Mem` at raft's restart commit (G1) and the monitors-off rows (G2) (v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `builtRF K srv ρ E₀ lg γn idm lm γl` (`Proof/.../crash/restart/NewServerRestartBuilt.lean`), the
+  realization of `ImgR.BuiltR` (`builtR.law`), built from `NewServer.specRCore`'s post
+  (`NewServerRestartCoreSpec.lean`). No `SpecPlan/` counterpart. Statements only; nothing is edited by this entry.
+- **Finding (the zero obstacle is not one).** `ai₀` in every built/run row is the KV model's origin (`kvRunAtOn`:
+  `γr.raft.ai0 = ai₀`, `γr.kv.c0 = c₀`), not the generation's applied index; the restart point is `γrn.a0`, `γrn.t0`,
+  `γrn.commit0`. `replay_row_facts` (`StartReplayRow.lean`) shows `srvBuiltRCL` constrains only the origin, and
+  `start_of_builtRF` (same file, kernel-checked, axioms `propext`/`Classical.choice`/`Quot.sound`) shows
+  `EtcdServer.Start.spec (some K.mode) IL` consumes `builtRF K` at any `a0`, `at₀`, `commit0`, given two inputs
+  `builtRF` does not carry:
+  - **G1** `K.Mem srv ρ.rd γrn.id γrn.commit0` (`srvStop.slot_introL`; `run` reads it off the slot,
+    `srvStop.slotL_mem`, for `applyAll.specSnapM (some L)`). `γrn` is existential in `builtRF`, so the fact must sit
+    inside it.
+  - **G2** `srvMonitorsOff srv`. `builtRF` keeps `srvMonitorCfg srv cfg` at an existential `cfg`, losing the tie to
+    `NewServer`'s argument (which `specRCore`'s post has: its `srvMonitorCfg srv cfg` is at the input `cfg`).
+- **G1's source (the defect).** Nothing discharges `K.Mem` today: `RestartSeam.Mem` is `KSwalk`'s `DM.Mem γd γf`, an
+  abstract family of `RestartDM` with no realization. Its intended content is the data store's `SrvLentAt Tk Rm s γr
+  nid c0 S` (`SnapLiveDefs.lean:137`): four conjuncts are stable facts of the data store and the cluster's names
+  (`Rm = dataRmG …`, `γr.raft.raft.snapLoc nid = some S.c.γd`, the image certificate and the index reader): the data
+  owner's (kveq-data), with `snapLoc` from `ksSnapDir` in the walk's `Pb`. The fifth, `∀ i J a, Tk i J a =
+  srvLiveTkS s S c0 i J a`, equates the seam's ticket family (fixed per `L γw γd γf`, before `NewServer` runs) with one
+  that names the server location `s` (`srvCfgFieldAddr s "DataDir" ↦□ _`, allocated by `NewServer` after
+  `bootstrap`) and raft's restart commit `c0` (`γrn.commit0`, fixed at `RestartNode`). For a fresh `s` that equation
+  cannot hold: G1 is unprovable at any realization of `DM` as the seam is shaped.
+- **Proposed change.**
+  1. (G1) Index the seam's start mode by the server and raft's restart commit: `RestartDM.Tk`/`RestartSeam.Tk` (and
+     `Mem`) take `(s : Loc) (c0 : Nat)`; `RestartSeam.modeAt K s c0 : SrvLent GF`; `specRCore`'s post and `builtRF`'s
+     row at `srvBuiltRCL (some (K.modeAt srv γrn.commit0))`, and `builtRF` gains `⌜K.Mem srv ρ.rd γrn.id
+     γrn.commit0⌝`, discharged from a new data-owner law `DM.memOk` (the four stable conjuncts; the fifth by `rfl` once
+     `Tk` is `srvLiveTkS s S c0`). `SrvLent.TkMono` premise of `specRCore` becomes `∀ s c0, TkMono (K.modeAt s c0)`.
+     (Rejected: weakening `SrvLentAt`'s equation to an entailment under a ghost agreement on `s`, `c0`: it moves the
+     crash snapshot specs' vocabulary, `applySnapshot.specSnapM (some L)`, for no gain.)
+  2. (G2) `builtRF` takes NewServer's `cfg` as a parameter (no `∃ cfg`), and `builtRE`/the image arm of law (4)
+     (`newServer_law_image`) add `srvMonitorsOff srv`, derived there as `MainLogger.lean:400` and `RestartGlue.lean:345`
+     do (the deployment's `cfg` fields by `rfl`, the feature gate's `featureIs … "CompactHashCheck" false` from
+     the main's pre). `specRCore` does not change for G2.
+- **Amendment (2026-12-12, member-start lead 4; coordinator's ruling on lead 3's report).** The row needs two further
+  facts this entry did not name:
+  1. **`ρ.rd.kv.au = false`**, a premise of `specRCore` (its auth-off restart), which `memberBuiltLK` carries too. The
+     image arm's start law (`startB_builtRFc`, `StartImageRow.lean`) uses it; `builtRF` drops it, so the row
+     (`builtRFc`, same file) carries it as a pure conjunct beside G1, discharged by `newServer_law_image` from
+     `specRCore`'s premise.
+  2. **G1's discharge also owes `srvLentIC.law`** (`ApplyAllSnapCrashDefs.lean`: `kbIcLaw` of the store's client at
+     the apply lock, at every `γ π γB gx P`) from the data owner. The crash-mode `applyAll` proof
+     (`EtcdServer.applyAll.wp_proofSnapCrash`) takes `hLA : ∀ s γr nid c0, L.Mem s γr nid c0 → ∃ S, SrvLentAt L.Tk
+     L.Rm s γr nid c0 S ∧ srvLentIC.law S γr.raft.raft.cl`, and `applySnapshot.specSnapM (some L)`'s crash arm takes
+     the IC law as its row (a). So `DM.memOk` (proposed change 1) gives the four stable conjuncts **and**
+     `srvLentIC.law S γr.raft.raft.cl`; the latter is an open obligation of the data owner (kveq-data), not discharged
+     anywhere today.
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `builtRF` (defs) | no (`ImgR.BuiltR` is abstract in A; `builtRF` is reached only by `NewServerImageLaw4`, `KSwalk`) | post gains G1, G2, `ρ.rd.kv.au = false`; `cfg` a parameter | its producer (`newServer_law_image`) proves more; its consumer (the image arm of `start`) assumes more |
+  | `NewServer.specRCore` (defs) | no | mode at `K.modeAt srv γrn.commit0`; `TkMono` premise `∀ s c0` | post at a finer mode (same rows); premise claims more of `K` |
+  | `RestartSeam`, `RestartDM` (defs) | no | `Tk`, `Mem` take `s c0`; `DM` gains `memOk` (with `srvLentIC.law`) | the data owner's realization owes one more law, which includes the IC law |
+  | `ImgR` fields, `builtI` | yes | none | none |
+  | axioms | -- | none expected | tcb `--check` with the edit |
+
+- **Test.** `start_of_builtRF` re-checked at the edited `builtRF` with `hMem` dropped (it then comes from the row).
+- **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed), with the amendment above (91ecb94b7af: `ρ.rd.kv.au = false`; G1's discharge
+  owes `srvLentIC.law`), and with `srvLentIC.law` at its restated form (kveq-data's ledger entry 3ea472fa927: the lock at
+  `srvLockQ` with fixed names `γ P γq ρ γk`; the backend lead builds the lock side, the data lead proves the law), also
+  approved (#92 7658340491). `srvLentIC.law` stays a named open obligation of `DM.memOk` until they deliver. Statement
+  edits: `newServer_law_image` and `KSwalk` belong to the restart walk, the facade to the integrator.
+
+- **As applied (2026-12-12, member-start lead 6; change 1 and the row, after merging restart-laws c560423f818).**
+  1. **The ticket, not the guarantee, is re-indexed.** `RestartSeam`/`RestartDM` keep `Tk` (the ticket as the facts law
+     hands it, before `NewServer` allocates the server) and gain `TkS s c0` (the mode's ticket at the server and raft's
+     restart commit; at the member `srvLiveTkS s S c0`). `Mem` already takes `(s, γr, nid, c0)`. The mode is
+     `RestartSeam.modeAt K s c0 := ⟨RD, TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', Rm⟩`:
+     its guarantee holds only at its own server and commit, so `SrvLent.memOk (modeAt s c0)` can equate the ticket
+     with the store's (with an unindexed `Mem`, `∀ s c0, memOk (modeAt s c0)` would be refutable).
+  2. **The bind law** (the coordinator's "law turning the pre-server ticket into `srvLiveTkS srv S c0`"):
+     `RestartSeam.bind.law K dd := ∀ s c0 i J a, srvCfgFieldAddr s "DataDir" ↦□ dd ∗ K.Tk i J a ⊢ |==> K.TkS s c0 i J a`.
+     `NewServer.specRCore` takes it (in place of the unused `SrvLent.TkMono K.mode`) and binds the ticket once `s`
+     exists; its post is at `srvBuiltRCL (some (K.modeAt srv γrn.commit0))` and gains `γrn.id = id`.
+  3. **`builtRF K cfg …` is lead 3's `builtRFc`** at `modeAt srv γrn.commit0` (cfg a parameter; G1 `K.Mem srv ρ.rd
+     γrn.id γrn.commit0`, `ρ.rd.kv.au = false`, G2 `srvMonitorsOff srv`); `startCfgOk` moves beside it;
+     `builtR.law`/`builtRE` carry `⌜startCfgOk cfg ∧ ∀ s c0, SrvLent.startOk (modeAt s c0)⌝`. `builtRFc`, `builtREc`
+     and `StartReplayRow.start_of_builtRF` (superseded) are deleted; `startB_builtRF(_of)`, `start_image_of_E`.
+  4. **Where the obligations sit:** `imgRestart.law` (the walk's conclusion, a hypothesis of `newServer_law_image`)
+     gives `∀ s c0, startOk (modeAt s c0)`, the bind law at `cfg.DataDir'`, and the guarantee producer `∀ s γr c0,
+     γr.raft.raft = {c.γ with reg := r} → K.Mem s γr (memberIdD d i) c0`; `newServer_law_image` discharges G1 from it
+     (`γrn.id = id` from the core, `ρ.rd.raft` from `memberRestartBoot`), G2 from the deployment's configuration (as
+     `MainLogger`'s first start), `au` from `memberRestartBoot`. The walk owes them from `DM`'s laws (data owner:
+     the bind, `TkMono`, `rmOpt`, `memOk` with `srvLentIC.law`; open, named).
+  - **Non-refutability.** bind: at the member `Tk` is the store's ticket with ceiling `x0 ≤ a ≤ max c0 a` and
+    `TkS s c0 := srvLiveTkS s S c0` needs only the data directory field the hypothesis gives. Guarantee producer: at
+    the member `Mem s γr nid c0 := ∃ S, SrvLentAt (TkS s c0) Rm s γr nid c0 S ∧ srvLentIC.law …`; its conjuncts are
+    the store's definitions (rfl) and the cluster's snapshot location pin for the member. `startOk (modeAt s c0)`:
+    `memOk` is that `Mem` unfolded (consistent by 1.); `TkMono` holds of `srvLiveTkS`; `rmOpt` the data owner's.
+  - **Reach.** None of these statements is in `etcdBootCOff_img`'s type closure (`builtRF`, `specRCore`,
+    `RestartSeam`, `imgRestart.law` are reached only by `NewServerImageLaw4`/`KSwalk`/`StartImageRow`; checked by
+    ClosureChk at the commit).
+
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
 - **Spec.** `skel/FacadeImage.lean`'s `builtI` (the `.image` arm of `ImgR.IB`'s built row: what law (4) `newServer`
@@ -43751,6 +44019,105 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `etcdBootCOff_img`'s closure (checked at the guard step); `imgRestart.law` is a hypothesis of `newServer_law_image`, to
   confirm by `.x/closh.lean` with the edit. No axiom row.
 - **Decision:** pending E (#92, via the coordinator). No edit before E's OK.
+
+### 2026-12-12 — S3, the restart half: a handover cell for `keepImg` (`imgCell`), the crash right out of `memberRH`, the deposit at the shared `newRaftNode`, the extraction at `Start` (branch `restartwalk/2026-12-11`; v5 "S3 on both paths"; audit #92 7653609944 S3, #92 7654715851/7654725057; DESIGN ONLY, pending E; facade signatures are the integrator's on `robust-int/2026-12-12`)
+
+- **Spec (all at `robust-int` 38314412816 unless said):** `keepImg`, `codeImg`, `builtI`'s `.image` arm,
+  `ImgR.Specs.walOpen`/`raftOpen` (`skel/FacadeImage.lean:198, 268-276, 363-371, 462-478`), `imgR_bootImage` (`:578`),
+  `imgR_runCrash` (`:483`), `memberRH` (`m1/FacadeInst.lean:92`; raftcrash's second arm, `real/WalExtra.lean:221`
+  `realE_raftOpenS`), `realCodeR` (`real/WalExtra.lean:73`), `rnRestartAllocK.law` (`etcdserver/InvWalCrash.lean:968`),
+  `rnBootPre`'s `some _, .restart` arm (`InvNodeStart.lean:322-360`), `bootstrappedRaft.newRaftNode.spec`.
+- **Defect (the restart path, read in Lean; nothing compiled):**
+  1. `keepImg` takes `WK ∗ tokW` from `walOpen` at boot, but the real restart keep (`walKeep_crashK_img`,
+     raftcrash `real/WalKeepImg.lean`) needs raft's crash kit at the `νk` that `newRaftNode` allocates later
+     (`rnDurInvK γn id νk h`, `token νk.tk`, `token νk.ν.stop`, `nodeCrashTok cl id νk.x`): `tokW` is unproducible at
+     `walOpen`.
+  2. `realE_raftOpenS` puts `nodeCrashTok cl id xc` in `memberRH`'s second arm, inside arm `R` of `memberInvU`; the
+     crash reaches it only through `protoCrash`, after `walKeep_crash` already ran (`member_crash`).
+  3. `realCodeR` hands raft's durable state `raftState cl id S` and the armed vacancy to the code. A crash between
+     `walOpen` and `newRaftNode`'s allocation then has no `raftState` and no vacancy for `ProtoX`: the restart's
+     pre-node crash is unprovable as stated.
+  4. `rnRestartAllocK.law`'s post drops `token νk.tk` (`rnRestartAllocK_law_holds` discards `rnDurK_allocF`'s last
+     component, `InvWalCrashSteps.lean:1146` `-`), and `rnBootPre (some _) (.restart ..) = False`: the restart's
+     allocation cannot be lent to a lender, so nothing crash-reachable receives the kit.
+  5. `builtI (.image _)` is `memberBuiltLK …` only: no Start kit, so `Start` at an image cannot switch anything live.
+- **Change (old → new; one transition, the restart's mirror of v3/v5's fresh deposit):**
+  - **The cell.** New `imgCell R L γw γd γf γa γh γk γs γl : IProp GF := inv imgCellN (…)`,
+    `imgCellN := nroot .@ "etcdImgCell"` (disjoint from `memberUN`, `freshCellN`, `memberRobustN`, `walStoreRN`,
+    `srvClusterN`, `raftLendN`). Invariant **I-R, I-W, I-B, I-S**. Arms:
+    - (P) pre-node (`bootstrap` and `NewServer` up to `newRaftNode`'s allocation): the WAL store's restart ticket
+      `R.TkW L γw` (timeless; what `walOpen` now leaves in place of `WK ∗ tokW`), the data store's `DS ∗ tokD` (from
+      `dataOpen`, unchanged: the data crash needs no raft part), the node's crash right `nodeCrashTok cl id x`, and
+      the one-shot deposit token `token γk`. Raft's durable state stays crash-reachable: either in the WAL store's
+      restart invariant (raftcrash's `storeInvR`, where `cu.raftView.law` already reads it) or, if raftcrash prefers,
+      in this arm as `raftState cl id S`; one of the two, never the code (defect 3);
+    - (D) deposited (from `newRaftNode`'s allocation to `Start`): `R.TkW L γw`, `DS ∗ tokD`, and the kit
+      `∃ νk h, ⌜νk.x = x⌝ ∗ rnDurInvK γn id νk h ∗ token νk.tk ∗ token νk.ν.stop ∗ nodeCrashTok cl id x`
+      with `depositedR γs` (persistent: the one-shot completion, minted by consuming `token γk`);
+    - (L) live (from `Start`): `WK ∗ tokW` (raftcrash's `walKeep_crashK_img`, the kit inside `tokW`), `DS ∗ tokD`,
+      `snapAvailR γa k`, `token γh`;
+    - (X) crashed: `crashed ∗ token γl`.
+  - **`keepImg`** keeps `memberInvU R.K (R.RH L γw γr) …` (with `RH := rows`, persistent, both paths:
+    `RaftProtoR.rh`), `token γt`, `imgCell …`, `token γl`. It no longer holds `WK`/`tokW`/`DS`/`tokD` directly.
+  - **`memberRH`** loses its second arm: no `nodeCrashTok` in arm `R` (it lives in the cell). Arm `R`'s
+    `memberRaftU` disjunct is refuted at a live crash by the cell's (L) arm, whose kit holds `rnDurInvK` (raft's
+    state is the invariant's), and in (P)/(D) by the cell's crash law below: no second copy anywhere.
+  - **`raftOpen`** (`ImgR.Specs.raftOpen`): arms the vacancy (`nodeVacant_arm`), gives `nodeCrashTok x` to the cell
+    (arm (P)), `nodeVacantA x` and the records' facts to the code (`CodeR`), raft's state to the WAL store's restart
+    invariant (or arm (P)); the code gets a lend-shaped handle as at a first start (`rnFreshLendK`'s shape at a
+    restart: its read returns `S` for `RestartNode`'s update, its allocation takes `S` into `rnDurInvK`).
+  - **The deposit at the shared `newRaftNode`.** `rnBootPre (some l) (.restart σ cs S a m A₀)` becomes the restart's
+    lent pre (today `False`): `RestartNode.spec`'s pre with the durable state lent (`rnRestartLendK`, the restart
+    form of `rnFreshLendK`: the read at `RestartNode`'s update hands `S` and returns it; the allocation's `Qa νk`
+    receives `rnDurInvK ∗ tk ∗ stop` at `⌜νk.x = l.x⌝`). `rnRestartAllocK.law`'s post gains `token νk.tk` (its proof
+    already has it). The restart instance of `Qa` opens `imgCell`, consumes `token γk`, moves (P) to (D) and mints
+    `depositedR γs`. One code path, both boots (`bootstrapRaft → newRaftNode`); the fresh instance is v5's.
+  - **`builtI (.image _)`** gains the restart Start kit (alongside `memberBuiltLK …`): `imgCell …`, `token γh`,
+    `depositedR γs`, the WAL handle's restart handover part and the matching names `νk.x = x`.
+  - **The extraction at `Start`** (`img_handover`, the image analogue of `fresh_handover`), at a real `Start` WP step
+    with its later (no minted credit): `token γh`, `notCrashed` and `depositedR γs` refute (L), (X) and (P); from (D)
+    the kit and `R.TkW L γw` go to a new `ImgR.walHandoverR.spec` (raftcrash: the restart store's lent arm plus the kit
+    give `walKeep_crashK_img`'s `WK ∗ tokW`); the cell becomes (L) before `go s.run()` (`server.go:601`), so before
+    the first `Ready`.
+  - **The crash before `Start`** (new `ImgR.Specs.crashRSI`, the image analogue of `FreshSpecs.crashRS`; one crash
+    owner consumes the kit): (P) — the store's restart crash (ticket) gives `RestW w'` and, with raft's state in the
+    store, `ProtoX w'`; `nodeCrash` with `nodeCrashTok x` gives the vacancy; (D) — `rnDurK_crash_raftDurAt` with the
+    kit. **Never back to `RaftState.init`:** both arms recover at the crashed prefix's image.
+- **Credits (`crashCredits = 5`):** live path: 1 cell, 1 WAL durability (`rnDurInvK`'s later), 1 protocol transfer,
+  2 spare if the data body and the ticket are timeless (the ticket is, by construction). Pre-`Start`: 1 cell + 4
+  (as the fresh pre-handover budget). Option (B) (raftcrash `013b3456183`, `walKeep_crash.spec` takes `▷ RX`, 1+3+1)
+  only as the fallback for a failed restart extraction.
+- **Masks:** `img_handover` and `crashRSI` at `E ⊇ ↑imgCellN ∪ ↑walStoreRN ∪ ↑srvClusterN`, called at
+  `⊤ \ ↑memberRobustN` (as `imgR_bootImage`); `rnDurInvK`'s namespace inside it. To compile against S4's masks.
+- **Owners:** cell, `keepImg`/`codeImg`/`builtI`, `raftOpen`, `crashRSI`/`img_handover` statements: the integrator
+  (`robust-int`), proposals from this track; `R.TkW`, the store's restart crash with raft's state, `walHandoverR`:
+  raftcrash (walKeep); `rnRestartLendK`, `rnBootPre`, `rnRestartAllocK.law` (+`tk`): this track with raftcrash.
+- **Reach / polarity:** `keepImg`, `ImgR.Specs` and `walKeep_crash.spec` are in `etcdBootCOff_img`'s type closure
+  (raftcrash lead 6, `ClosureChkL6`): `ImgR.Specs` gains `crashRSI` and `walHandoverR` (A assumes more of the
+  realization, which then proves them), `walOpen`'s post gives less (a ticket) and `raftOpen`'s gives the crash right to
+  the cell; `rnRestartAllocK.law` gives more (`tk`; proved, `rnRestartAllocK_law_holds`). No axiom row expected; tcb
+  `--check` and a ClosureChk with the edit.
+- **Test cases to compile before freezing:** crash in (P) before and after C12's raised `Save`; crash in (D) between the
+  allocation and `Start`; crash right after `Start` before the first `Ready`; a second restart after each.
+- **Decision:** design only (coordinator, 2026-12-12). No edit before E's OK, and facade signatures only through the
+  integrator.
+
+### 2026-12-11 #92 (H): `srvSnapRO`/`srvSnapROL` carry the configuration's fsync on (branch `d4-hsc-aasnap/2026-12-11`, commit `1a29868da0b`; ported to `lean` on `member-start/2026-12-12`, 2026-12-12)
+
+- Specs: `srvSnapRO` (`SnapRO.lean`) and `srvSnapROL` (`SnapROL.lean`, the same text at any removal facts). Defect:
+  `applySnapshot.specSnapM (some _)`'s crash arm takes `hnf : cfg.UnsafeNoFsync' = false` (the crash-mode open of
+  `OpenSnapshotBackend`, which copies `s.Cfg`, server.go:1080 at the fork's `94728676f`, and opens the backend with the
+  config's `UnsafeNoFsync`, backend.go:78), at the configuration the bundle's rebuild row gives
+  (`srvCfgAddr s ↦□ {cfg with …}`). Nothing in `applyAll.specSnapM (some L)`'s pre fixes that field: the bundle's `cfg`
+  is existential under `□`, so no pure premise of the proof can name it (a pure `∀ cfg, …` is false). Evidence: the
+  rows of `isServerM`/`srvFieldsAtM`, `isServerApplyAll`, `srvSnapROL`, `srvLiveTkS`, `SrvLentAt`, none naming
+  `UnsafeNoFsync`. Change (A): the bundle's pure part gains `cfg.UnsafeNoFsync' = false` (last conjunct), discharged
+  by its three producers (`NewServer`, `NewServerR`, `NewServerLent`) from their `bootCfgOk` (InvBoot.lean:345, last
+  conjunct). Internal predicate; no trusted spec or axiom changed. Classification: spec gap, not an etcd bug.
+- **Decision:** coordinator-E #92 7615873257 (option (A)), relayed by the d4-hSC lead.
+- **Port (2026-12-12, member-start lead 4).** Copied from `d4-hsc-aasnap/2026-12-11` (never landed) with the narrow port
+  of `EtcdServer.applyAll.wp_proofSnapCrash` (coordinator's ruling); the same conjunct, discharged by every producer of
+  the bundle on `lean` from its `bootCfgOk`. Decision unchanged: E #92 7615873257; coordinator's go-ahead 2026-12-12.
 ## 2026-12-12 — rowsR: `bootClusterRowsR.spec` is unprovable over an arbitrary `mem`; it takes `membership.memIdsOk mem` (branch `link-holes/2026-12-12`; #92 v5 Link inventory, row 1330)
 
 - **Spec:** `bootClusterRowsR.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRowsR.lean`), a `?` law of the server Link (`etcdserver_bootClusterRowsR: ?`), a hypothesis of `bootRestart.okR` (`BootRestartCore.lean`) and `bootRestartG.okRK` (`robust/BootRestartG.lean`), and of the restart walk (`walkR.callees.hRows`, branch `restartwalk/2026-12-11`).
