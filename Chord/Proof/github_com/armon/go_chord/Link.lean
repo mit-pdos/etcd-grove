@@ -162,6 +162,7 @@ theorem wp_Ring_schedule : Ring.schedule.spec (GF := GF) (hG := hG) := Ring.sche
 theorem wp_Ring_nearestVnode : Ring.nearestVnode.spec (GF := GF) (hG := hG) := Ring.nearestVnode.wp_proof
   bytes.wp_Compare
 theorem wp_Ring_stopVnodes : Ring.stopVnodes.spec (GF := GF) (hG := hG) := Ring.stopVnodes.wp_proof
+  sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 theorem wp_Ring_stopDelegate : Ring.stopDelegate.spec (GF := GF) (hG := hG) := Ring.stopDelegate.wp_proof
 theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) := localVnode.FindSuccessors.wp_proof
 theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := localVnode.stabilize.wp_proof
