@@ -25,6 +25,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: the backend's commit chain (`batchTxBuffered.{unsafeCommit,commit,Commit,CommitAndStop}`, `backend.ForceCommit`, `batchTx.commit`; `hooksReqD`/`commitReqD`; mvcc's `bkReq`/`storageReqD`) -- the commit point cannot apply the law at `Pkh`/`Pr` (D11 (b) layer 2, fix S with `Pr`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/backend/{batchTxBuffered__unsafeCommit,batchTxBuffered__commit,batchTxBuffered__Commit,batchTxBuffered__CommitAndStop,backend__ForceCommit,batchTx__commit}.lean`; `InvBackend.lean`'s `hooksReqD`, `commitReqD`; mvcc's sealed `bkReq` (`InvStore.lean`) and `storageReqD`. No `SpecPlan/` counterpart.
+- **Defect.** With F1 (`isBackend`'s hooks contract `hooksSpecH … Pkh Sv` and the law `kbIcLawR` at `Pkh`/`Pr`, both under `isBackend`'s existential) the commit point must build `obsInX` at `Pkh` and hold `Pr (rbData P S)`.
+  - `batchTx.commit` takes `cmtInvM … md` and `cmtCert … Pk`: the law at `Pk`, not `Pkh`/`Pr`.
+  - A request served by the hooks (`hooksReqD`) gives `Pk ∗ Y` after the hook, not `Pkh ∗ Sv`; and its `Pkh` must be the backend's, which `isBackend` hides.
+  - `unsafeCommit`/`commit` do not carry `Pr`, so a commit made by the backend's timer, the storage-version monitor's `Unlock` or `CommitAndStop` cannot read it (R-bk entry below).
+  - The probe sorried `unsafeCommit`, `Snapshot`, `Close` on this.
+- **Evidence.** `batchTxBuffered__unsafeCommit.lean` at `04d4cc68e7` (sorry); `CommitK.lean`'s `cmtK_commitAU` reads `certK … Pk` through `cmtInvKc`'s `kbIcLaw … Pk`.
+- **Proposed change (fix S of packet §2.2 with `Pr`, approved by the kveq lead a70a79cc, 2026-12-11).**
+  - New `isBackendS γ P W Pk Pkh Sv b Pr`: `isBackend`'s body at fixed `Pkh Sv`; laws `isBackendS ⊢ isBackend` and `isBackend ⊢ ∃ Pkh Sv, isBackendS`.
+  - `hooksReqD γ P Pk Pkh Sv b t h X Y`: post `Pkh ∗ Sv ∗ Y st'.S` (was `Pk ∗ Y st'.S`). `commitReqD γ P Pk Pkh Sv b X Y` likewise (its plain disjunct unchanged).
+  - `unsafeCommit`, `commit`: `∀ Pkh Sv`, `isBackendS … Pkh Sv b Pr` in place of `isBackend … b Pr`, `commitReqD … Pkh Sv`, and `Pr (rbData P st.S)` in the pre, given back in the post (the hook keeps `rbData`, `hookStep`).
+  - `Commit`(`specCnt`), `CommitAndStop`, `ForceCommit`: `∀ Pkh Sv`, `isBackendS`, `commitReqD … Pkh Sv`. Their `Pr` comes from the lock; `CommitAndStop`'s `commit(true)` reads it, its `Unlock` drops it (accepted by the coordinator, packet §10.2: nothing commits after the stop).
+  - `batchTx.commit`: `cmtInvMH γ P W Pk Pkh Pr md` and `cmtCertR γ P W Pkh Pr F st.C st.S md` in place of `cmtInvM`/`cmtCert` (`∀ Pkh`); `CommitK`'s commit points at `cmtInvKcH`/`certKR`.
+  - mvcc: `bkReq`'s served disjunct `∃ W Pk Pkh Sv Pr, isBackendS … ∗ commitReqD … Pkh Sv`; `storageReqD` likewise.
+  - Moves: the 16 trust-base rows of the R-bk entry only (a 17th: stop and report).
+- **Decision.** Accepted (kveq lead a70a79cc, relaying the coordinator, 2026-12-11). Progress: in work on `kveq-d11probe/2026-12-11`.
+
 ## 2026-12-11: the backend's batch lock (`InvBackend.lean`: `isBackend`, `batchFree`, `obsInX`; the `Lock*`/`Unlock` specs of `Spec/go_etcd_io/etcd/server/v3/storage/backend/`) and the rest-bucket writers' `Unlock` contracts -- a foreign committer cannot tie the rest buckets to the log (D11 (b), R-bk)
 
 - **Spec.** `backend.isBackend γ P W Pk b` (InvBackend.lean). `batchFree γ P W Pk b t` (:1550). `obsInX γ P W Pk S X` (:2338), read by `kbIcLaw`.
