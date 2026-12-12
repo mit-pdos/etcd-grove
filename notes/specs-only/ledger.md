@@ -42150,3 +42150,40 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   (`isAuthStepsX`'s gate is monotone); stage (2) then needs the gate. `srvKVInvs`'s new tie is a positive fact the server
   establishes. It changes the text of theorem A's fields that unfold to `srvKVInvs`; they are listed, with polarity, in slice 5's
   table, after the `etcdBootCOff_img` closure check.
+
+### Stage (2) (2026-12-12): the realization at `RbA_Pr` (before code; the (A′) entry's realization text, made precise; lead 5)
+
+- **Specs.** The realization's write side, all at a backend `isBackend … Pr` for any `Pr` (an optional trailing argument,
+  default `fun _ => True`, so every caller outside keeps its text): `etcdserver/AuthRealWr.lean` (`lkR`/`lkT`/`lkI`,
+  `lk_put`/`lk_putA`/`lk_del`/`lk_create`/`lk_claim`/`lk_lock`/`lk_unlock`/`lk_commit`/`lk_reads`, `real_batchTxLkR`,
+  `real_getAllRoles`, `real_forceCommit`, `real_wbackendOkR`, `real_wBoot`, `real_createAuthBuckets`), and the read side
+  they call, `AuthRealRead.lean` (`heldR_point`/`heldR_forEach`/`heldR_reader`/`authBE_real`) and `AuthRealRsv.lean`
+  (`real_BER`, `real_reads3`). Readers take `Pr` only as `isBackend`'s parameter; no reader is given `Pr`.
+- **New definitions** (`AuthRealWr.lean`; invariant served: **I-L**, the backend's `Pr` kept by every unlock):
+  - `authWrRb : auth.AuthWr → GoString × GoString × Option GoString`, each write as the one key it writes, **a function
+    of the `AuthWr` value** (no encoding is inverted; `userEncode`/`roleEncode` injectivity is not used):
+    `putUser ur ↦ (authUsers, ur.name, some (userEncode ur))`, `delUser n ↦ (authUsers, n, none)`,
+    `putRole n rr ↦ (authRoles, n, some (roleEncode rr))`, `delRole n ↦ (authRoles, n, none)`,
+    `saveEnabled b ↦ (auth, authEnabledKey, some [b ? 1 : 0])`, `saveRev r ↦ (auth, authRevisionKey, some (u64Be r))`:
+    exactly the keys and values schema's `UnsafePut*`/`UnsafeDelete*`/`UnsafeSave*` specs write.
+  - `rbWr v (n, k, ov)`: the tracked view `v` with bucket `n`'s key `k` set to `ov` (`rbDel` for `none`).
+  - `RbA_Pr Pr w := ∀ v0, Pr v0 ={⊤}=∗ Pr (rbWr v0 (authWrRb w))` (one-shot; `RbA_Pr_true` at the default).
+  - `crAuth v`: the three auth buckets created in `v` (each kept, empty if absent: `UnsafeCreateBucket` on the
+    tracked view).
+- **The write contract.** `real_batchTxLkR`/`real_wbackendOkR`/`real_wBoot` give `authBatchTxLkR`/`authWBackendOkR` at
+  any `RbA` with `∀ w, RbA w ⊢ RbA_Pr Pr w` (an auto-argument, `RbA_Pr_true` at the defaults): the instance is
+  `RbA_Pr Pr`, and a caller may hand a stronger right. `lkR` holds `Pr (rbData P bs.S)` at the session's current view
+  (`Lock`'s post gives it); `lk_put`/`lk_putA`/`lk_del` spend the clause's right right there (`rbData_insert_tracked`,
+  `rbData_del`); `lk_unlock` hands `Pr` to the backend's `Unlock`. Read-only sessions (`GetAllRoles`, the reads) spend
+  nothing.
+- **`CreateAuthBuckets`** (`real_createAuthBuckets`) takes `□ (∀ v0, Pr v0 ={⊤}=∗ Pr (crAuth v0))` beside `isBackend`,
+  not `rbUpdS Pr S bk bk'` as the (A′) entry said: its caller holds no part `bk` of the auth buckets (the realization's
+  `realInv` does), so the right is a function of the view, as `RbA_Pr`; persistent because `authSchemaSrv`'s clause is
+  (`□ {{…}}`), which the boot's pure discharge (`bootBkOk` from `none` to `some ∅`) meets. The session keeps the start's
+  `Pr` and spends the right once, before its `Unlock` (no right per creation: the views between creations need not
+  satisfy `Pr`).
+- **Not in stage (2).** `authWAtHook` (`AuthBkHook.lean`) and every caller of the realization stay at `Pr = True`
+  (`real_wAtHook` proves today's `authWAtHook`); the server's `Pr := if γk.au then True else srvPr`, `Recover`'s and
+  `NewAuthStore`'s rights move with the server instance.
+- **Polarity.** No exported statement changes (defaults). Inside the realization the new rights are premises of the
+  realization's theorems (negative), met at `True` by every caller.
