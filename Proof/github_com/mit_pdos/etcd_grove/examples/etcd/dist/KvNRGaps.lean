@@ -1,5 +1,6 @@
 /-
-**`Serve_dist.kvNR.law` with the pieces kvnr has not proved named** (hServe kvnr item 3, 2026-12-10):
+**`Serve_dist.kvNR.law` with the pieces kvnr has not proved named** (hServe kvnr item 3, 2026-12-10; at lean's
+shape, `kvCongr` and `Txn` at `etcdTxnSpecVLW`, rpc-serve 2026-12-12):
 `kvNRim.law` (the law with G1d's premise on grpc-prometheus's interceptor) and the gaps its proof
 (`ServeKvNRLinked.lean`) takes as hypotheses: the `Put`, `DeleteRange` and `Compact` conjuncts, and a
 writing `Txn`'s error (`v3rpc.txnWriteNR.law`, `KVAnsNR.lean`). Defs only. Lean-first (no Rocq
@@ -32,7 +33,7 @@ the law's text with the premise G1d adds (`srvInterceptorNR im`; ledger row "G1a
 with G1d)"). Once G1d lands, `kvNR.law` is this. -/
 abbrev Serve_dist.kvNRim.law : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
-    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvSame γr.kv γk →
+    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvCongr γr.kv γk →
     receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -69,7 +70,7 @@ abbrev Serve_dist.kvNRim.law : Prop :=
         grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdTxnSpecVW (GF := GF) γk wl) ∗
+          (client.etcdTxnSpecVLW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -83,7 +84,7 @@ error for it gives no refusal at an auth-off member, which the server's rows do 
 (ledger drafts G2, G4: `propFailIs`'s auth disjunct, Compact's errors). -/
 abbrev Serve_dist.kvNR_put.gap : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
-    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvSame γr.kv γk →
+    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvCongr γr.kv γk →
     receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -116,7 +117,7 @@ error for it gives no refusal at an auth-off member, which the server's rows do 
 (ledger drafts G2, G4: `propFailIs`'s auth disjunct, Compact's errors). -/
 abbrev Serve_dist.kvNR_delete.gap : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
-    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvSame γr.kv γk →
+    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvCongr γr.kv γk →
     receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -150,7 +151,7 @@ error for it gives no refusal at an auth-off member, which the server's rows do 
 (ledger drafts G2, G4: `propFailIs`'s auth disjunct, Compact's errors). -/
 abbrev Serve_dist.kvNR_compact.gap : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
-    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvSame γr.kv γk →
+    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvCongr γr.kv γk →
     receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

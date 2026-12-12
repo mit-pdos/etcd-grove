@@ -57,11 +57,11 @@ theorem Serve_dist.kvNRim_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     #HilNR, #HimNR, #Hb, #Hrp, #Hpin⟩
   ihave #H1 := hP p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany
-  ihave #H2 := client.etcd_rangeRunNRV p q s E ρ γr wl cid mid n il im iu γk hau hk hrb HL $$ []
+  ihave #H2 := client.etcd_rangeRunNRV p q s E ρ γr wl cid mid n il im iu γk hau (client.kvSame_of_kvCongr hk) hrb HL $$ []
   · iframe #; ipureintro; exact Hany
   ihave #H3 := hD p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany
-  ihave #H4 := client.etcd_txnRunNRV hW p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
+  ihave #H4 := client.etcd_txnRunNRVL hW p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany
   ihave #H5 := hC p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany

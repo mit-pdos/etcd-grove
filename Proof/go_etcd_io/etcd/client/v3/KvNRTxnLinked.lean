@@ -803,6 +803,44 @@ theorem etcd_txnRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ _ hT)
   iexact Hm
 
+/-- **`etcd_txnRunNRM` at the wide view spec** (rpc-serve, 2026-12-12; `Serve_dist.kvNR.law`'s `Txn` conjunct, I-N):
+`etcd_txnRunNRV` at `etcdTxnSpecVLW` and names the KV invariant cannot tell apart (`kvCongr`), through
+`etcdTxnSpecVL_M`. -/
+theorem etcd_txnRunNRVL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (hW : v3rpc.txnWriteNR.law (GF := GF))
+    (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+    (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (hau : ρ.kv.au = false) (hρ : ρ.rd = γr)
+    (hk : kvCongr γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF))
+    (hn : sint.Z n = (etcdMaxTxnOps : Int)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
+        srvAuthLb s E ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
+        □ (|==> idCred ρ.ids 1) ∗
+        v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+        srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+        srvInterceptorNR im iprop(True) v3rpc.learnerReqOk ∗
+        srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+        srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
+        kvWlIsM ρ.kv.au ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      □ grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
+          [il, im, iu] (etcdTxnSpecVLW (GF := GF) γk wl) := by
+  have hT0 : ∀ md t Φ Ψe, etcdTxnSpecVL (GF := GF) γk md t Φ Ψe ⊢
+      |==> etcdTxnSpecM ρ.kv.au (srvTLSId s) E ρ γr cid mid md t Φ Ψe := by
+    rw [hau]; exact etcdTxnSpecVL_M (srvTLSId s) E ρ γr cid mid γk hρ hk hrb
+  have hT : ∀ md t Φ Ψe, etcdTxnSpecVLW (GF := GF) γk wl md t Φ Ψe ⊢
+      |==> etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid md t Φ Ψe := by
+    intro md t Φ Ψe; unfold etcdTxnSpecVLW etcdTxnSpecMWl
+    iintro ⟨%Hw, H⟩; imod (hT0 md t Φ Ψe) $$ H with H; imodintro; iframe H; ipureintro; exact Hw
+  iintro H
+  ihave #Hm := etcd_txnRunNRM hW p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
+  imodintro
+  iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ _ hT)
+  iexact Hm
+
 end proofs
 
 end client
