@@ -41115,7 +41115,8 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `newServer`'s post claims less inside the batch (now true of Go), `start`'s pre takes the same rows (asks less): mixed,
   equal outside the batch. `ModeSpecs.lean:86`'s pre gets weaker. No axiom row; a `tcb --check` and the closure at the
   build that lands it.
-- **Decision:** pending E (#92, posted by the coordinator 2026-12-12). Owner: restartwalk (k0 is frozen for Frans).
+- **Decision:** approved by E (#92 7652500032, 2026-12-12; relayed by the coordinator). Owner: restartwalk (k0 is
+  frozen for Frans); lands after k0.
 
 ### 2026-12-12 — the restart read's hard state commits the boot log: `walR.rows.law`'s post carries `bootLen ≤ σ.commit`; the walk's `hBootLen` goes (change 1 of the restart core) (branch `restartwalk/2026-12-11`; approved by the coordinator 2026-12-12)
 
