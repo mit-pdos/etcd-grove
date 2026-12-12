@@ -41768,7 +41768,31 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     the obligation is stronger and discharged by the proofs. A claims less there; no axiom is expected to move. ClosureChk,
     `tcb --check` and the per-field table come with the code.
 - **Estimate:** 150-300 lines (`histOk_*` lemmas, the three appenders, the allocation, the keep's row).
-- **Decision:** pending (coordinator, E).
+- **Decision:** approved by the coordinator, 2026-12-12: ruling (a) on piece 4's Unsaved step. SnapPos is
+  realization-internal, with no field of theorem A. Lead 4 confirmed the coordinator's two checks:
+  1. **Create's index-0 record is outside SnapPos.** `wal.Create` writes `walpb.Snapshot{}` at index 0 as the third
+     header record: `hdrDs M md = [(crcType, []), (metadataType, md), (snapshotType, M.snap0)]` (`WalEncRecs.lean:71`).
+     A WAL's records are `chainRecs C 0 (hdrDs M md ++ H.flatMap (opDs M))` (`WalEncRecs.lean:83`), so that record is
+     not an operation of `d.H`, nor of `Hs = walSrvHist d.H`. SnapPos (`∀ m al, .snap m al ∈ Hs → …`) and
+     `walBlank` (`∀ o ∈ H, walOpBlank o`) both range over operations only.
+  2. **Every `SaveSnapshot` the server issues has a positive index**, for each of the three appenders:
+     - **The received snapshot** (`raftNode__start`, `rnDurK_saveSnap_law_holds`): raft's `readySnap_bootLen`
+       (`raft/v3/InvNode.lean:1375`) gives `bootLen < Index` strictly, so `Index ≥ 1`. Obligation: the new premise of
+       `rnDurK_saveSnap.law`, discharged at `raftNode__start.lean:680` from the `Ready`'s `readySnap`. The server's
+       `rnReadySnap_bootLen` (`InvRaftNode.lean:918`) gives only `≤`, so the strict form is needed: a variant
+       `rnReadySnap_pos`, or `0 < bootLen` from `srvClusterOk`.
+     - **The server's own snapshot** (`triggerSnapshot` → `snapshot`, `server.go:2169`): already proved.
+       `EtcdServer__snapshotIfNeededAndCompactRaftLog.lean:81` (`Hai1 : 1 ≤ uint.Z ai`, "D19i part 1": the
+       trigger fires only past the snapshot index `d ≥ 0`) discharges `EtcdServer.snapshot.spec`'s `0 < uint.Z ai`.
+       That gives `rnDurK_ownSnap.law`'s `0 < md.Index'` (`EtcdServer__snapshot.lean:425`).
+     - **The catch-up record** (`bootstrap.go:826`): walcu's `ci ≥ 1` (`bootFixOf`'s `0 < ci`).
+  - **Open (carrier at rest):** the restart store's closed arm needs SnapPos of the at-rest history. That history
+    reaches `walOpen` through `R.RestW = WalU.walRestW` (m1's `walRestRep` → `walFilesK` → `walFilesFactsC`), and
+    none of those carries it. Two routes, put to the coordinator:
+    - (i) a conjunct of `walFilesFactsC`, which reaches the at-rest files without editing `m1/WalU.lean`'s text. It
+      touches 31 files (125 uses).
+    - (ii) the saved arm of `walRestRep` (an edit to m1's `WalU.lean`, against amendment 1's "M1 untouched").
+    Either way the crash laws carry it from `HistOkK` (prefix-closed).
 
 ## 2026-12-12 — G5's bound held by the keep: a monotone commit bound in `rnDurBodyK`, minted at *enter*, in the D14 payload and in `WLb`'s instance (branch `raftcrash-real/2026-12-11`; coordinator's ruling (1); amends `cd51ae7529`'s instance; proposed)
 
