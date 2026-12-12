@@ -49,7 +49,14 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Proposed change (R-bk, the `Pr`-parameter form).** `RestView := GMap GoString BktData` (the lock side's `rbData P st.S`).
   - `isBackend γ P W Pk b (Pr : RestView → IProp GF := fun _ => iprop(True))`. Every non-server client keeps the default.
   - `batchFree … := (∃ st db, … ∗ W ∗ Pk ∗ Pr (rbData P st.S)) ∨ bStopped γ`. Old: `… ∗ W ∗ Pk) ∨ bStopped γ`.
-  - `obsInX … S X := … ∗ Pr (rbData P S)`. Old: no `Pr`.
+  - (Amended 2026-12-11, before the edit) **`obsInX`'s text stays unchanged.**
+    - `Pr` goes beside it instead, in two new definitions:
+      - `kbIcLawR γ P W Pk Pr KB IC := □ ∀ Dl Dn S X, KB Dl Dn -∗ obsInX γ P W Pk S X -∗ Pr (rbData P S) -∗ |={…}=> KB Dl Dn ∗ obsInX … ∗ Pr (rbData P S) ∗ □ IC Dn S`;
+      - `certKR`, whose frame splits into `obsInX … S X ∗ Pr (rbData P S) ∗ R`.
+    - `kbIcLawR_of : kbIcLaw … ⊢ kbIcLawR … Pr` holds at any `Pr`, so every law proved over `kbIcLaw` (D10's `dsKB`/`dsIC`, `kbIcLaw_floor`) carries over.
+    - `cmtInvKcH`/`cmtInvMH` take `Pr` and hold `kbIcLawR` at `Pkh` and `Pr`.
+    - `cmtInvKcH_Pk`/`cmtInvMH_Pk` become entailments, not `rfl`.
+  - The backend's own specs that take `isBackend` (47 files under `Spec/.../storage/backend/`) quantify over `Pr` and take `isBackend … b Pr`, so a backend at the server's `Pr` can call them. Specs outside the backend and the request chain stay textually unchanged, at the default.
   - The `Lock*` posts also give `Pr (rbData P st.S)` at the session's start.
   - The `Unlock` pre's `W ∗ Pk` disjuncts take `Pr (rbData P st.S)` at the session's end. A new backend law gives the caller agreement between the parts it holds and `rbData P st.S` on their buckets: the view outside them is the one at `Lock`.
   - The rest writers' contracts carry it: `csContractA P f Pre Q Post`'s `Q ={⊤}=∗ P ∗ Post` becomes indexed by the view written.
