@@ -211,9 +211,27 @@ Design points:
 - H2: the encoders need the `ok` vnodes small (`okSmall`, in `isTCPOut`), a marked `sorry`
   (`okSmall_H2`) until the frozen statement carries it.
 
-Left on the goal path (2026-12-12, build of `chordnet.TopLevelRobustness` and `go_chord.Link`):
-`digest.Sum` (library), `okSmall_H2` (H2), `rwReaderTok_H1` (H1), `wp_TCPTransport_call` (H3: proved
-as `wp_TCPTransport_call_clock`), `TCPTransport.listen` (the acceptor: `repProto`'s writer side) and
-`reapOld`, the ring's internals (`Ring.init`, `setLocalSuccessors`, `schedule`, `nearestVnode`,
-`stopVnodes`, `stopDelegate`), `localVnode.FindSuccessors`, `stabilize`, `leave`, `mergeErrors`,
-`nearestVnodeToKey`; `chordnet`'s `Node.lean` (not go-chord's).
+Also proved (2026-12-12, later): `mergeErrors` (`errOk_argsOk_ss`: two `%s`), `nearestVnodeToKey` and
+`Ring.nearestVnode` (over `bytes.Compare`), `Ring.stopDelegate` (no delegate), `Ring.stopVnodes`
+(`shutChOk` is `isChanBag γ sd (fun _ => True)`'s body: `shutChOk_bag`), `Ring.setLocalSuccessors`
+(over a new spec `min`, the package's own `min(a, b int)`: the flag halves agree on `false`, so the
+successors are nil; the 7 others are written in ring order, `(idx+i+1) % 8` decided over `Fin 8 × Fin 7`;
+the flag turns `true`), `Ring.schedule` (over a new spec `localVnode.schedule`).
+
+Left on the goal path (2026-12-12, build of `chordnet.TopLevelRobustness` and `go_chord.Link`: 12):
+- `digest.Sum` (library: `crypto/sha1`'s digest `Sum`, `Chord/Proof/crypto/sha1/digest__Sum.lean`);
+- `rwReaderTok_H1` (H1), `okSmall_H2` (H2), `wp_TCPTransport_call` in `Link.lean` (H3: proved as
+  `wp_TCPTransport_call_clock`, waiting for clock instances in `chordnet/Link.lean`);
+- `Ring.init`: needs `InitLocalTransport`, `localVnode.init` (`genId`: `encoding/binary.Write` into a
+  `hash.Hash`, no spec; `digest.Sum`; the transport's `Register`) and `sort.Sort(r)` over the ring's
+  `Len`/`Less`/`Swap`;
+- `localVnode.schedule` and `localVnode.stabilize`: mutually recursive through the timer
+  (`schedule` arms `time.AfterFunc(..., vn.stabilize)`, `stabilize` ends with `defer vn.schedule()`):
+  prove both in one linking lemma by Löb induction (the timer's callback runs under a later), with
+  `stabilize`'s rounds (`checkNewSuccessor`, `notifySuccessor`, `fixFingerTable`,
+  `checkPredecessor`) over the transport's RPC clients;
+- `localVnode.FindSuccessors`, `localVnode.leave`;
+- `TCPTransport.listen` (accept, `setupConn`, the inbound map under `lock`, `handleConn`: the
+  server's dispatch and `repProto`'s writer side) and `reapOld` (`reapOnce`: a range over the pool map
+  that rewrites its entries, `time.Since`, `time.Sleep`);
+- `chordnet`'s `Node.lean` (not go-chord's).
