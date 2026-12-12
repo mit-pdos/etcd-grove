@@ -17,9 +17,20 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartR
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store
-public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackend
-public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustReadMembersFromBackend
+-- (robust-int round 2: the callees' specs and defs, not their proof modules; `membersRead_persist` is in a defs module)
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackend
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustReadMembersFromBackend
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBackend
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.mustParseMemberIDFromBytes
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__UnsafeForEach
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__RLock
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__RUnlock
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ReadTx
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MembersReadPersist
 
 @[expose] public section
 
