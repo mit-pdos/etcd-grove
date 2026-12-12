@@ -637,6 +637,57 @@ theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   · iexists jd'; iframe Hp; ipureintro; exact hR
   rw [orow_some]; iexact H3
 
+/-- (I-F, I-B; Data/K1 P2) **The full-depth form at a guard is an instance of the one formula**: `RestDBRP` at the
+guard `o0` and the data's provenance is `RestDBwP` at any weaker guard `o` and the same removal row, at depth 2. -/
+theorem restDBRP_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (o0 o : Prop) (ho : o0 → o) (W : Ino × NamesH → Option NamesH → Prop)
+    (hW : ∀ s, W s none) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    RestDBRP c img eqD o0 d.prov Rm L d ⊢ RestDBwP c img eqD o W Rm L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro H
+  iunfold RestDBRP at H
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #H1, #H2, #H3, Hcd, Htd,
+    Hcm, Htm, Hsc, Hdbn, Hfile, #Hcert, Hraw, Hroot⟩, #Hid⟩
+  obtain ⟨hR, s1, s2, s3, hln, hdb, hi, hsn1, hsn2⟩ := hf
+  iunfold dataRootU at Hroot
+  icases Hroot with ⟨#Hos, #Hab, #Hsi, %jd', Hp, -⟩
+  ihave ⟨%hj, Hp⟩ := osPathS_rootInoW L R c.dd (DFrac.own 1) jd' jd hR $$ Hp
+  obtain ⟨rfl, hRok⟩ := hj
+  iunfold RestDBwP
+  isplitr; · ipureintro; exact hpr
+  iframe Hid
+  iexists R, jd', hd, some (jm, hm), some (js, hs), M, E
+  isplitr
+  · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1, hsn2⟩
+  rw [lvlRow_some]
+  isplitl [Hcd Htd]
+  · iframe Hcd Htd H1; ipureintro; exact ⟨s1, fun K b => (hln K).1 b⟩
+  isplitl [Hcm Htm]
+  · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; ipureintro; exact ⟨s2, fun K b => (hln K).2 b⟩
+  isplitl [Hsc Hdbn Hfile Hraw]
+  · rw [orow_some]
+    iexists none, 0
+    iframe H3 Hsc Hraw
+    isplitr; · ipureintro; exact ⟨hW _, settledLb_of_settled s3 0⟩
+    isplitr; · iunfold commitLbOr; ileft; ipureintro; rfl
+    isplitl [Hdbn]; · iunfold rmWinRow; rw [orow_none]; iexact Hdbn
+    iunfold dbRowP
+    rw [hdb, orow_some]
+    iexists i
+    iframe Hfile
+    isplitr; · ipureintro; exact hi
+    iapply dbCertP_mono c.γ ho d.prov D $$ Hcert
+  iapply dataRootW_of L c R hRok jd' hR (some (js, hs)) $$ Hos Hab Hsi [Hp]
+  · iexists jd'; iframe Hp; ipureintro; exact hR
+  rw [orow_some]; iexact H3
+
+/-- (Data/K1 P2) **A born member's directory at its guard beside the WAL `w`** (`restDBRP_P` at `noRecord w`). -/
+theorem restDBRP_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDBRP c img eqD (noRecord w) d.prov (rmLawW w d) L d ⊢ RestDBw c img eqD w L d := by
+  unfold RestDBw
+  exact restDBRP_P c img eqD (noRecord w) (noRecord w) id noWin (fun _ => rfl) (rmLawW w d) L d
+
 /-- (I-F, I-B, I-S) **A born member's directory at rest is an instance of the one formula** (`restDBR_P` at the
 WAL's guard and removal law). -/
 theorem restDB_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

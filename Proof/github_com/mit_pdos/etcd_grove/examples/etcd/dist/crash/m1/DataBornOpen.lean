@@ -294,8 +294,8 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iapply Hwlb
     ipureintro; exact .inr hj
   ihave HI := dataReg_emptyB γI (imgHB img L) $$ HI
-  ihave HO := dataReg_emptyB γO (recHB c L γf) $$ HO
-  ihave HK := dataReg_emptyB γK (runHB c img L γf) $$ HK
+  ihave HO := dataReg_emptyB γO (recHB c L γf γb) $$ HO
+  ihave HK := dataReg_emptyB γK (runHB c img L γf γb) $$ HK
   imod inv_alloc dataHNB E (dataHBB c img L γf ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb⟩) $$ [HI HO HK] with #Hreg
   · inext
     iunfold dataHBB
@@ -315,11 +315,15 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       · simp only [optLb]; ipureintro; trivial
       · simp only [optLb]; iintro !>; iapply Hwlb; ipureintro; exact .inl rfl
     iexists n0
+    -- (P1) the stage's two halves: the representation's and, at rest, the arm's
+    have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb n0).fractional (1 : Qp).half (1 : Qp).half)
+    rw [Qp.half_add_half] at hsp
+    icases hsp.1 $$ Hbit with ⟨Hbit, Hbit2⟩
     iframe Hbit
     iexists (BornPh.rest none)
     iframe Hv1
     isimp only [dataBodyB]
-    iframe Hc Hpay
+    iframe Hc Hpay Hbit2
     -- (Data/K1 step 4, lead 8) the fresh path's guard at the pinned WAL: the stage is 0 beside a WAL with no record
     iexists w
     iframe HBf

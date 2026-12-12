@@ -370,7 +370,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
-  icases Hb with ⟨Hc, HK, %w0', #HB0', %hn⟩
+  icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
   have hn0 : n = 0 := hn (ew ▸ hw0)
   icases restCB_lend c eqD (n < 2) n hn0 (rmLiveB WLb d) L g.γR g.γM d R q $$ [Hc HpR Hq]
@@ -389,7 +389,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   iexists (BornPh.rest (some (js, hs, hs)))
   iframe Hv'
   isimp only [dataBodyB]
-  iframe Hc HK
+  iframe Hc HK Hst
   iexists w0'
   iframe HB0'
   ipureintro; exact hn

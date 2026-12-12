@@ -40,9 +40,7 @@ allocates the floor at a name that encodes them, so `DS` and `CodeD`, indexed by
 Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURunBCrash
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestW
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataStoreKB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
 
@@ -143,88 +141,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The backend's durable-index floor** (I-S; the records' certificates' second disjunct, `srvSnapSd`'s
-`monoNatLbOwn γf j`): its authority at `f`, at most the stored index of `Dl` and of `Dn`. -/
-def bornFloor (γf : GName) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdx Dl) ∧ f ≤ uint.nat (metaIdx Dn)⌝)
-
-instance bornFloor_timeless (γf : GName) (Dl Dn : backend.Data) : Timeless (bornFloor (GF := GF) γf Dl Dn) := by
-  unfold bornFloor; infer_instance
-
-/-- **The born store's payload** (I-L, I-S): D10's `dsKB` (the data images of a committed bound, the stored index not
-decreasing, their certificates at the provenance `r`) with the floor `γf` (see the module docstring). -/
-def dsKBF (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(dsKB c.γ r Dl Dn ∗ bornFloor γf Dl Dn)
-
-/-- **The payload's data are past the first start's boot window** (I-L; `dataRunB`'s law, ledger 2026-12-12
-c8397ab880): both data's certificates strict (`dbCertS`), and (ledger 2026-12-12, kveq-c's issue 6) a pending data
-distinct from the durable one's without provenance (a crash leaving it, `daRest`, needs it). -/
-def dsKBStrict (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) : IProp GF :=
-  iprop(□ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn ∗
-    (⌜Dn ≠ Dl⌝ → dbCertS c.γ none Dn)))
-
-instance dsKBStrict_persistent (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
-    Persistent (dsKBStrict (GF := GF) c KB r) := by
-  unfold dsKBStrict; infer_instance
-
-/-- The strict payload's law at the provenance `r` (`dataRunB`'s row). -/
-theorem dsKBStrict_r (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
-    dsKBStrict c KB r ⊢ □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertS c.γ r Dl ∗ dbCertS c.γ r Dn) := by
-  iintro #H
-  iunfold dsKBStrict at H
-  iintro !> %Dl %Dn HK
-  icases H $$ HK with ⟨HK, #Hl, #Hn, -⟩
-  iframe HK Hl Hn
-
-/-- The strict payload's law without provenance (kveq-c's `ropen`/`run` crash lemmas' premise). -/
-theorem dsKBStrict_none (c : DataNU) (KB : backend.Data → backend.Data → IProp GF) (r : Option Nat) :
-    dsKBStrict c KB r ⊢ □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ ⌜Dn ≠ Dl⌝ -∗ dbCertS c.γ none Dn) := by
-  iintro #H
-  iunfold dsKBStrict at H
-  iintro !> %Dl %Dn HK %hne
-  icases H $$ HK with ⟨-, -, -, #Hnn⟩
-  iapply Hnn; ipureintro; exact hne
-
-/-! ### Timelessness (β, ledger dcfe8e551e: the store's body is timeless, so a crash law with no later credit strips
-the invariant's later) -/
-
-set_option synthInstance.maxSize 4096 in
-set_option synthInstance.maxHeartbeats 1000000 in
-/-- The network's image certificate is timeless (its pieces: `srvRLogLb`, `mvccImage`, `isCommittedLogLb`, pure
-facts; as `bkImage.srvImageM_timelessW`). -/
-instance srvImageOn_timelessB (γ : SrvRaft) (i : w64) (D : backend.Data) : Timeless (srvImageOn (GF := GF) γ i D) := by
-  unfold srvImageOn dbImageOn srvCIPair; infer_instance
-
-set_option synthInstance.maxSize 4096 in
-set_option synthInstance.maxHeartbeats 1000000 in
-/-- A durable data's image certificate is timeless. -/
-instance dbCertS_timeless (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : Timeless (dbCertS (GF := GF) γ r D) := by
-  unfold dbCertS confRowW dsRt srvRtCert; infer_instance
-
-set_option synthInstance.maxSize 4096 in
-set_option synthInstance.maxHeartbeats 1000000 in
-instance dbCert_timeless (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : Timeless (dbCert (GF := GF) γ r D) := by
-  unfold dbCert confRowW dsRt srvRtCert; infer_instance
-
-set_option synthInstance.maxSize 4096 in
-set_option synthInstance.maxHeartbeats 1000000 in
-instance dbCertP_timeless (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) :
-    Timeless (dbCertP (GF := GF) γ o r D) := by
-  unfold dbCertP confRowW dsRt srvRtCert; infer_instance
-
-set_option synthInstance.maxSize 4096 in
-set_option synthInstance.maxHeartbeats 1000000 in
-instance dsKB_timeless (c : DataNU) (r : Option Nat) (Dl Dn : backend.Data) :
-    Timeless (dsKB (GF := GF) c.γ r Dl Dn) := by
-  unfold dsKB; infer_instance
-
-instance dsKBF_timeless (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : backend.Data) :
-    Timeless (dsKBF (GF := GF) c γf r Dl Dn) := by
-  unfold dsKBF; infer_instance
-
-instance dsKBStrict_timeless (c : DataNU) (γf : GName) (r : Option Nat) :
-    Timeless (dsKBStrict (GF := GF) c (dsKBF c γf r) r) := by
-  unfold dsKBStrict; infer_instance
 
 /-! ### The image pins (β) -/
 
@@ -341,34 +257,34 @@ instance imgHB_persistent (img : GooseLocalGS GF → w64 → backend.Data → IP
   unfold imgHB; infer_instance
 
 /-- (β) **A crash-mode open's record at `(i0, D)`, its token `γo`, at the payload's provenance `r`** (the open
-registry `g.γO`'s; `bkRecAt` at the payload `dsKBF c γf r`). -/
-def recHB (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (x : Ino × backend.Data × GName × Option Nat) : IProp GF :=
+registry `g.γO`'s; `bkRecAt` at the payload `kbStageB c γf γs r` with the stage `γs`, and (Data/K1 P3) the certificate
+the stage's access law `kbStageIC c γs`). -/
+def recHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : Ino × backend.Data × GName × Option Nat) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
-      (P : BParams) (W Pk : BNames → IProp GF),
-    bkRecAt x.1 x.2.1 (dsKBF c γf x.2.2.2) IC Out gic gout x.2.2.1 P W Pk)
+  iprop(∃ (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
+    bkRecAt x.1 x.2.1 (kbStageB c γf γs x.2.2.2) (kbStageIC c γs) Out gic gout x.2.2.1 P W Pk)
 
-instance recHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (x : Ino × backend.Data × GName × Option Nat) :
-    Persistent (recHB c L γf x) := by
+instance recHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
+    (x : Ino × backend.Data × GName × Option Nat) : Persistent (recHB c L γf γs x) := by
   unfold recHB; infer_instance
 
 /-- (β) **A running backend's handles at `(γt, i0, r, γrm, γk, γl, γh)`** (the run registry `g.γK`'s): its commit
-invariant at the token `γt`, the file `i0`, the payload's provenance `r` (`cmtInvKc` at `dsKBF c γf r`), and the
+invariant at the token `γt`, the file `i0`, the payload's provenance `r` (`cmtInvKc` at `kbStageB c γf γs r` and,
+Data/K1 P3, the certificate `kbStageIC c γs`), and the
 snapshot directory's invariant at its names `γk γl γh` and the removal facts `snapRmM γrm` (`snapDirKeep`'s invariant;
 its token `γk` is the body's, which also holds the counter's half authority at 0 refuting the removal facts: m1's
 `dataRestU` precedent). -/
-def runHB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (γf : GName)
+def runHB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (γf γs : GName)
     (x : GName × Ino × Option Nat × GName × GName × GName × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop((∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName),
-      cmtInvKc γb P W Pk x.2.1 (dsKBF c γf x.2.2.1) IC Out gic gout x.1) ∗
+  iprop((∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName),
+      cmtInvKc γb P W Pk x.2.1 (kbStageB c γf γs x.2.2.1) (kbStageIC c γs) Out gic gout x.1) ∗
     inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd x.2.2.2.2.1 x.2.2.2.2.2.1 x.2.2.2.2.2.2 (img L)
       (snapRmM x.2.2.2.1)))
 
 instance runHB_persistent (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF)
-    (γf : GName) (x : GName × Ino × Option Nat × GName × GName × GName × GName) :
-    Persistent (runHB c img L γf x) := by
+    (γf γs : GName) (x : GName × Ino × Option Nat × GName × GName × GName × GName) :
+    Persistent (runHB c img L γf γs x) := by
   unfold runHB; infer_instance
 
 /-- (β) **The handles' registry** (in the invariant `dataHNB`): the image certificates, the crash-mode opens' records
@@ -376,7 +292,7 @@ and the running backends' handles, a pin each (`Robust.dataReg`). -/
 def dataHBB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (γf : GName)
     (g : DataGB) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(Robust.dataReg g.γI (imgHB img L) ∗ Robust.dataReg g.γO (recHB c L γf) ∗ Robust.dataReg g.γK (runHB c img L γf))
+  iprop(Robust.dataReg g.γI (imgHB img L) ∗ Robust.dataReg g.γO (recHB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c img L γf g.γb))
 
 /-- (β) **The handles fixed at the open** (persistent): the file system's invariant and its dispenser above the roots,
 the request-id prefix's invariant, and, at the roots `R` pinned at `γR` and the snapshot files `M0` pinned at `γM`
@@ -529,6 +445,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
   | .rest v => iprop(restCB c eqD (n < 2) (bornWin v n) (rmLiveB WLb d) L g.γR g.γM d ∗
       orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov D D)
         iprop(∃ f : Nat, monoNatAuthOwn γf 1 f) ∗
+      monoNatAuthOwn g.γb (1 : Qp).half n ∗
       ∃ w0 : Robust.WalAbs, walBootPin γf w0 ∗ ⌜noRecord w0 → n = 0⌝)
   | .ropen =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -548,7 +465,6 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
           Robust.dataPinK g.γO (i0, D, γo, d.prov) ∗ token γo ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
           □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) ∗
-          dsKBStrict c (dsKBF c γf d.prov) d.prov ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB WLb d) M E ∗
           dataRootCB c L R))
   | .ren j =>
@@ -570,7 +486,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           osPathS (L := Robust.atCtxD L) R (config.snapDirOf c.dd) dq js ∗
           Robust.dataRenName js i0 is xr er ∗ bornRenSrc c L j js is xr er ∗
           bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
-          dsKBF c γf d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
+          kbStageB c γf g.γb d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
           dsKB c.γ (some j) Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
           imgPinB g k Ds ∗ £ 1 ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB WLb d) M E ∗
@@ -588,7 +504,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           snapCallCB L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
           Robust.dataPinK g.γK (γt, i0, d.prov, γrm, γk, γl, γh) ∗ token γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
-          dsKBStrict c (dsKBF c γf d.prov) d.prov ∗ monoNatAuthOwn γrm (1 : Qp).half 0 ∗
+          monoNatAuthOwn γrm (1 : Qp).half 0 ∗
           dataRootCB c L R) ∗
         ([∗map] j ↦ D' ∈ d.snaps, ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k D') ∗
         □ (∀ k : w64, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝) ∗
@@ -615,15 +531,16 @@ theorem optLb_some (WLb : Nat → IProp GF) (j : Nat) : optLb WLb (some j) ⊢ W
 
 /-- **The born store's representation** (I-B): the abstract state's half at `γd` (the member invariant holds the
 other), the view's half at the sub-state, and the body there; (G5) the commit lower bounds `WLb` at the rename and the
-provenance (`optLb`); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) the authority of the data's one-way stage counter
-`g.γb` at `n` (0: the boot rest of a fresh start, where the removal window may be open; 1: opened at boot; 2: closed at
+provenance (`optLb`); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) half the authority of the data's one-way stage
+counter `g.γb` at `n` (Data/K1 P1: the other half is the `rest` arm's, or the running backend's payload's, `kbStageB`,
+in the open's record, the commit invariant or the `ren` arm) (0: the boot rest of a fresh start, where the removal window may be open; 1: opened at boot; 2: closed at
 the narrowing at `Start`, minting `bootClosed g.γb` for the WAL's first record), the body's image row at the guard
 `n < 2` (the db may be a boot-window state). -/
 def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
     (γd γf : GName) (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗
-    ∃ n : Nat, monoNatAuthOwn g.γb 1 n ∗
+    ∃ n : Nat, monoNatAuthOwn g.γb (1 : Qp).half n ∗
     ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ dataBodyB c eqD L γf g WLb n d ph)
 
 /-- **The born store's invariant** (`ImgR.Specs.dataOpen`'s `DS`; persistent; I-B): the representation, or the crashed
@@ -759,7 +676,7 @@ def bornRestF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
 /-- (β) **The `ropen` arm's full form**: `RestDB`'s rows with the file lent to the open's record (`bkRecAt` at the
 payload, its crashed side's token, two later credits). -/
 def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (WLb : Nat → IProp GF) (d : DA) :
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf γs : GName) (WLb : Nat → IProp GF) (d : DA) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -776,9 +693,8 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
-      bkRecAt i0 D (dsKBF c γf d.prov) IC Out gic gout γo P W Pk ∗ token γo ∗ £ 1 ∗ £ 1 ∗
+      bkRecAt i0 D (kbStageB c γf γs d.prov) IC Out gic gout γo P W Pk ∗ token γo ∗ £ 1 ∗ £ 1 ∗
       □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) ∗
-      dsKBStrict c (dsKBF c γf d.prov) d.prov ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLiveB WLb d) M E ∗
       dataRootU c L R) ∗
     idPfxInv c.gen c.pfx)
@@ -787,7 +703,7 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
 pair promise on `db` and its source's record, both data's payloads, the image's certificate, and (for the lost
 rename's revival, `reviveG`) a share of the snapshot directory's path. -/
 def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (WLb : Nat → IProp GF) (d : DA)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf γs : GName) (WLb : Nat → IProp GF) (d : DA)
     (j : Nat) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (Dn Ds : backend.Data), ⌜d.pend = .none ∧ d.ren = some j ∧ d.db = some Dn ∧ d.snaps !! j = some Ds ∧
@@ -806,7 +722,7 @@ def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       (∃ dq : DFrac, osPathS (L := Robust.atCtxD L) R (config.snapDirOf c.dd) dq js) ∗
       Robust.dataRenName js i0 is xr er ∗ bornRenSrc c L j js is xr er ∗
       bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
-      dsKBF c γf d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
+      kbStageB c γf γs d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
       dsKB c.γ (some j) Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
       (∃ k : w64, ⌜uint.nat k = j⌝ ∗ □ img L k Ds) ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLiveB WLb d) M E ∗
@@ -816,9 +732,9 @@ def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
 /-- (β) **The `run` arm's full form**: `dataRunB` at the payload (its removal facts and their refutation existential,
 as before (β)), and the floor's lower bound at the open's data. -/
 def bornRunF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF)
-    (γf : GName) (d : DA) : IProp GF :=
+    (γf γs : GName) (o : Prop) (d : DA) : IProp GF :=
   iprop(∃ (Rm : w64 → IProp GF) (U : IProp GF),
-    dataRunB c img d.prov L d (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov) Rm U ∗
+    dataRunB c img o d.prov L d (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; kbStageB c γf γs d.prov) Rm U ∗
     (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       iprop(□ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))))
 
@@ -1000,7 +916,7 @@ open's record and the snapshot files' certificates). -/
 theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
     (o : Nat) (d : DA) :
-    ⊢ dataHandB c img L γf g -∗ dataBodyB c eqD L γf g WLb o d .ropen ={⊤}=∗ bornROpenF c img eqD L γf WLb d := by
+    ⊢ dataHandB c img L γf g -∗ dataBodyB c eqD L γf g WLb o d .ropen ={⊤}=∗ bornROpenF c img eqD L γf g.γb WLb d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
   iintro #Hh H
@@ -1009,14 +925,14 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %R0, %M0, #HpR0, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %hf, #HpR, #Hpins, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hpo, Htok, Hc1, Hc2, Hc3, #Hfl, #Hstr, Hraw, Hroot⟩
+    Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hpo, Htok, Hc1, Hc2, Hc3, #Hfl, Hraw, Hroot⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst eR
   iinv Hinv with Hrb Hclose
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK⟩
-  ihave ⟨HrO, #Hrec⟩ := Robust.dataReg_lookup g.γO (recHB c L γf) (i0, D, γo, d.prov) $$ [HrO]
+  ihave ⟨HrO, #Hrec⟩ := Robust.dataReg_lookup g.γO (recHB c L γf g.γb) (i0, D, γo, d.prov) $$ [HrO]
   · iframe HrO Hpo
   icases imgPinsB_read img L g M $$ [HrI Hpins] with ⟨Hrd, #Himg⟩
   · iunfold imgRdB
@@ -1039,12 +955,12 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   ihave Hroot := dataRootCB_join c L R $$ [Hroot]
   · iframe Hroot Hos Hab Hsh
   iunfold recHB at Hrec
-  icases Hrec with ⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
+  icases Hrec with ⟨%Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
   iunfold bornROpenF
   iframe Hid
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, jm, js, i0, hd, hm, hs, D, M, E, IC, Out, gic, gout, γo, P, W, Pk
-  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hrec Htok Hc1 Hc2 Hfl Hstr Hraw Hroot
+  iexists R, jd, jm, js, i0, hd, hm, hs, D, M, E, kbStageIC c g.γb, Out, gic, gout, γo, P, W, Pk
+  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hrec Htok Hc1 Hc2 Hfl Hraw Hroot
   ipureintro; exact hf
 
 /-- (β) **The `ren j` arm with the handles is its full form**: one of its later credits reads the registry (the
@@ -1052,7 +968,7 @@ snapshot files' and the image's certificates). -/
 theorem bornRen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
     (o : Nat) (d : DA) (j : Nat) :
-    ⊢ dataHandB c img L γf g -∗ dataBodyB c eqD L γf g WLb o d (.ren j) ={⊤}=∗ bornRenF c img eqD L γf WLb d j := by
+    ⊢ dataHandB c img L γf g -∗ dataBodyB c eqD L γf g WLb o d (.ren j) ={⊤}=∗ bornRenF c img eqD L γf g.γb WLb d j := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
   iintro #Hh H
@@ -1108,24 +1024,25 @@ counter's half authority at 0: one of its later credits reads the registry (the 
 directory's invariant, the records' images' certificates). -/
 theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (o : Nat) (d : DA) :
-    ⊢ dataHandB c img L γf g -∗ dataBodyB c eqD L γf g WLb o d .run ={⊤}=∗ bornRunF c img L γf d := by
+    (o : Nat) (d : DA) (w' : Robust.WalAbs) :
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
+      dataHandB c img L γf g -∗ dataBodyB c eqD L γf g WLb o d .run ={⊤}=∗ bornRunF c img L γf g.γb (noRecord w') d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
-  iintro #Hh H
+  iintro #Hgd #Hh H
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, #Hinv⟩
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %R0, %M0, #HpR0, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γrm, %γk, %γl, %γh, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hpk, Htok, Htk, Hc1, Hc2, Hc3, #Hstr, HU, Hroot⟩, #Hsn, #Hcv, #Hfl⟩
+    Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hpk, Htok, Htk, Hc1, Hc2, Hc3, HU, Hroot⟩, #Hsn, #Hcv, #Hfl⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst eR
   iinv Hinv with Hrb Hclose
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK⟩
-  ihave ⟨HrK, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c img L γf) (γt, i0, d.prov, γrm, γk, γl, γh) $$ [HrK]
+  ihave ⟨HrK, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c img L γf g.γb) (γt, i0, d.prov, γrm, γk, γl, γh) $$ [HrK]
   · iframe HrK Hpk
   icases bigSepM_frameB (imgRdB img L g)
       (fun (j : Nat) (D' : backend.Data) => iprop(∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k D'))
@@ -1152,7 +1069,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     iframe HrI HrO HrK
   imodintro
   iunfold runHB at Hrun
-  icases Hrun with ⟨⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hci⟩, #Hsdi⟩
+  icases Hrun with ⟨⟨%γb, %P, %W, %Pk, %Out, %gic, %gout, #Hci⟩, #Hsdi⟩
   ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (snapRmM γrm) $$ [Htk]
   · iunfold snapDirKeep
     iexists γk, γl, γh
@@ -1168,10 +1085,15 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iframe Hid HU
   isplitr; · ipureintro; exact hpr
   isplitl [Hcd Htd Hcm Htm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hroot]
-  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, IC, Out, gic, gout, γt
-    ihave #Hstr := dsKBStrict_r c _ d.prov $$ Hstr
-    iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hc1 Hci Htok Hstr Hc2 Hkeep Hroot
-    ipureintro; exact hf
+  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb, Out, gic, gout, γt
+    iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hc1 Hci Htok Hc2 Hkeep Hroot
+    isplitr; · ipureintro; exact hf
+    iintro !> %Dl %Dn HK
+    icases kbStageB_atLaw c γf g.γb d.prov w' $$ Hgd with #Hlaw
+    icases Hlaw $$ %Dl %Dn HK with ⟨HK, #Hl, #Hn, -⟩
+    iframe HK
+    iunfold dbCertAt at Hl Hn
+    iframe Hl Hn
   iframe Hcv
   isplitr
   · iintro !> %j %D' %hj
