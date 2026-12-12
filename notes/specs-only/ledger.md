@@ -39964,3 +39964,51 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Evidence:** the coordinator's request (C12 walcu, the restart walk, 2026-12-11); `CindexBackend.lean:405-426`,
   `CIPair.lean:45-66`, `InvCindex.lean:163-165`.
 - **Decision:** approved by the coordinator (2026-12-11: "F3+F4 as one image row in dsKB/dsIC").
+
+## 2026-12-11 — D10/D11 image row widened: `dbCert`, the durable backend's image certificate (M5 design R1/M2; folds the F3+F4 entry above, `dsRt` kept as its named part) (branch `kveq-data/2026-12-11`; coordinator, #92)
+
+- **Spec:** skel `DataStoreKB` (`dsKB`, `dsIC`, their laws); m1 `RestDB` (`db`'s row) and `dataRunB`; the store's crash
+  law's hand-back (`dataStoreR_crash.spec`'s `RestD`); `DataNU` (P3's field `cl` becomes `γ : SrvRaft`, `cl := γ.cl`);
+  D11 (b)'s commit-point certificate at the server's hook, which produces it. And two corrections of a Go claim:
+  `skel/Model/Base.lean:85-93`'s docstring (lean) and lean's ledger entry "K1's `Data` drops what the restart reads back
+  from the backend" (2026-12-11).
+- **Old:** a durable backend crosses the crash with K1's pure `Img` only (`dsKB`/`dsIC` = `∃ C, skelClb cl C ∗ ⌜Img …⌝`,
+  plus F3+F4's `dsRt` from the entry above); `RestDB` holds the `db` file as `bbolt.fileHoldsMDurCI i D` with no
+  certificate; only the `.snap.db` files carry `img`.
+- **Defect:** the restart contract reads `srvCrashImageAt`'s rows (`InvCrashImage.lean:182-207`): `srvRLogLb ρ A`, `∃ u,
+  mvccImage D (kvModel A) (crevOf A) u` (the history and its `⧖` receipt, not only `stateAfter`), `srvCIPair cl i
+  (metaTermOf D)`, `confAt`/`confRowW`, and the raft-term key. None follows from `Img` (`kvImgIn` hides the history;
+  `Img` says nothing of the stored term). Deriving them from `Img` needs history injectivity above `crev` and the
+  receipt (1.5-3k lines, risky). **The Go claim is false at the pin** (`ffcd2bf6`, checked 2026-12-11): the restart
+  branches on the consistent index's term. `bootstrap.go:782-839` `catchUpWithBackend` reads `(ci, ciTerm)` (:784),
+  refuses `ciTerm == 0` (:788), reads `ReadConsistentIndexRaftTerm` (:791), decides `inLog` by
+  `wal.ents[ci-snapi-1].GetTerm() == ciTerm` (:798), raises the hard state's term to `max(ciTerm, raftTerm)` (:802) and
+  writes the WAL snapshot record `(ci, ciTerm)` (:826). K1 may stay term-free (its `bootWalWrite` abstracts the step by
+  `walOk C σ'`), but the Iris side discharges that `walOk` only from `srvCIPair` and the raft-term row, so the fact
+  travels in Iris. Base.lean's docstring ("nothing at a restart branches on it") and the lean entry's Go claim are
+  corrected to this (the edit lands with lean merged into this branch).
+- **New (the row's exact text):**
+  ```
+  /-- (M2) **A durable backend's image certificate** (I-B, I-L, I-CU; persistent): what the restart contract reads
+  back from the backend `D` (`srvCrashImageAt`'s rows, `InvCrashImage.lean:182-207`; `bootstrap.go:782-839`):
+  the network's image certificate at its stored index (`srvImageOn`: `srvRLogLb` of a committed prefix `A`,
+  `mvccImage D (kvModel A)`, the rest buckets, the stored pair a committed entry `srvCIPair`), the membership row
+  (`confAt`/`confRowW`), and the raft-term row `dsRt` (F3+F4). -/
+  def dbCert (γ : SrvRaft) (D : backend.Data) : IProp GF :=
+    iprop(srvImageOn γ (metaIdx D) D ∗
+      (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
+      dsRt γ.cl D)
+  ```
+  with `dsRt` exactly the F3+F4 entry's (unchanged, for C12). `dsKB c.γ … Dl Dn` gains `∗ dbCert c.γ Dl ∗ dbCert c.γ Dn`
+  (replacing F3+F4's two `dsRt`s), `dsIC c.γ … Dn S` gains `∗ dbCert c.γ S`; `RestDB`'s `db` row gains `∗ dbCert c.γ D`
+  (its `.snap.db` files keep `img`); `dataRunB` and `runB_crash` carry it through the payload (`bkKc_crash` returns
+  `KB Dl Dn`, so whichever file is left has its `dbCert`); the store's crash law hands it back in `RestD`.
+- **Discharge:** at each commit point, D11 (b)'s server layer (`certKR` at the hook), from the apply thread's
+  invariant (what `srvKBWF` gave in the overlay era: `srvImageOn` from the applied prefix and the KV model; `confRowW`
+  from the membership store at the applied index, B12's tie; `dsRt` as in the F3+F4 entry, F4 from `ciPairInv`). At a
+  restart's open, from `RestDB`'s row. Received images (D14): the renamed file's `img` (`srvImageM` = `srvImageOn`)
+  gives the first conjunct; `confRowW`/`dsRt` of a received image are discharged at use (B12/D14 rule, abd0e6d9ab).
+- **Size:** 600-1500 lines (M5 design's M2), mostly D11 (b)'s commit-point certificate.
+- **Evidence:** M5 design (`/shared/tmp/zeldovich-proving-3/m5design/M5-DESIGN.md`, R1, M2); the Go lines above.
+- **Decision:** approved by the coordinator (2026-12-11: "widen the F3+F4 row into one persistent `dbCert` … keep
+  `dsRt` as a named part").
