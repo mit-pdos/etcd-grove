@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Errorf of lent bytes (2026-12-12, #90 R2 session 3)
+
+- **Gap.** No `fmt.Errorf` spec admits a `[]byte` argument: `fmt.Errorf.spec`/`fmt.ErrorfPlain.spec` take `fmt.argsOk`,
+  which has no slice case since fmtmodel (2026-11-24); Perennial lends byte contents (`fmt.Lent.bytes`, `argsOkB`,
+  `bytesOwn`) to `Sprintf`/`Fprintf` only.
+- **Needed by.** `leasehttp.RenewHTTP` (`fmt.Errorf("lease: unknown error(%s)", b)` of the reply's body, a `[]byte`;
+  and `fmt.Errorf(`lease: %w. data = "%s"`, err, b)` on a decode error, which `renewProtoOk`'s decodability law
+  makes unreachable).
+- **Workaround here.** The unknown-status branch of `leasehttp.RenewHTTP.wp_proofProto`
+  (`Proof/.../lease/leasehttp/RenewHTTPProto.lean`) is a `sorry`.
+- **Proposed change.** `fmt.Errorf`'s spec over `argsOkB`/`bytesOwn` (as `Sprintf`'s): lent byte contents under
+  `%s`/`%q`/`%x`/`%v`, the slice given back; an `*errors.errorString` when no `%w` (as `ErrorfPlain`'s post). Status:
+  not proposed yet.
+
 ### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
 
 - **Gap.** No lemma (core, Batteries, Perennial) that `(l1.map f).sum ≤ (l2.map f).sum` for duplicate-free `l1`

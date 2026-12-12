@@ -60,14 +60,18 @@ instance renewRegInv_persistent (γr : GName) : Persistent (renewRegInv (GF := G
 
 /-- **The protocol `P` carries a renewal's send time and its promise** (pure): `RenewHTTP`'s request is not
 streamed; registered at `oτ0` with the knowledge `K oτ0`, it is a request of `P`; and `P`'s `200` answer to it, a
-decodable `LeaseKeepAliveResponse` `c`, gives the promise `rp c.id τ0 c.ttl` at the registered `oτ0 = some τ0`. -/
+decodable `LeaseKeepAliveResponse` `c`, gives the promise `rp c.id τ0 c.ttl` at the registered `oτ0 = some τ0`; (session 3) and every `200` answer to it is
+such a body (as `ttlProtoOk` for `/leases/internal`): `RenewHTTP` wraps a decode error with `fmt.Errorf`'s `%w`, of
+which nothing says it is not `ErrLeaseNotFound` (`proto.Unmarshal`'s errors are unspecified). -/
 def renewProtoOk (P : http.Proto GF) (γr : GName) (K : Option Nat → IProp GF)
     (rp : w64 → Rat → w64 → IProp GF) : Prop :=
   (∀ host bs, ¬ P.streamed (renewHReq host bs)) ∧
   (∀ host bs γk oτ0, renewSent γr γk oτ0 ∗ K oτ0 ⊢ P.req (renewHReq host bs) γk) ∧
   (∀ host bs γk oτ0 (c : EtcdPb.LeaseKeepAliveRespC), EtcdPb.leaseKeepAliveRespUfValid c →
     P.resp (renewHReq host bs) γk (W64 200) (EtcdPb.leaseKeepAliveRespEnc c) ∗ renewSent γr γk oτ0 ⊢
-      ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl)
+      ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) ∧
+  (∀ host bs γk w, P.resp (renewHReq host bs) γk (W64 200) w ⊢
+    ⌜∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝)
 
 /-- **Allocate a renewal's ticket**, registered at the send time `oτ0`. -/
 theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : ↑renewRegN ⊆ E) :

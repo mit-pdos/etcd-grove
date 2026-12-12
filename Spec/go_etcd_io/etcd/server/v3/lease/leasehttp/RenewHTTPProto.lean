@@ -5,7 +5,8 @@
 protocol (`P := raftProto (netRh γn)`, `K := lease.realTimeLbX`, `rp` the server's renewal promise) and retires the
 axiom.
 
-`TimeToLiveHTTP.spec`'s form: the URL is `urlOf host "/leases"` of a valid host, the round tripper a peer one
+`TimeToLiveHTTP.spec`'s form: the URL is `"http://" ++ host ++ "/leases"` of a valid host (as `LeaseRenew` builds
+it from a peer URL; `NewRequest_spec`'s literal form, (U)), the round tripper a peer one
 (`transport.peerRtOk`), the host set to the protocol `P` (`httpProtoAt`). New: the renewal registry `γr`, the
 request knowledge `K oτ0` at the send time `oτ0`, and the law `renewProtoOk P γr K rp`; the `nil` arm gives the
 promise `rp id τ0 ttl` at `oτ0 = some τ0` (`RenewHTTP` checks the answer's `ID` against `id`). The error arms are
@@ -42,7 +43,7 @@ abbrev leasehttp.RenewHTTP.specProto : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (url host : GoString)
     (rt : GoInterface) (P : http.Proto GF) (γr : GName) (K : Option Nat → IProp GF)
     (rp : w64 → Rat → w64 → IProp GF) (oτ0 : Option Nat),
-  url = http.urlOf host go!"/leases" → http.urlHostOk host → leasehttp.renewProtoOk P γr K rp →
+  url = go!"http://" ++ host ++ go!"/leases" → http.urlHostOk host → leasehttp.renewProtoOk P γr K rp →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
       transport.peerRtOk rt ∗ http.httpProtoAt host P ∗ leasehttp.renewRegInv γr ∗ K oτ0 }}

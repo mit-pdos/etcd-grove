@@ -38497,6 +38497,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `NewRequest` of `"http://" ++ host ++ p` gives `Path = p` for any `p` starting with `/`; false by the same cases.
     Now: for `p` with `urlPathUnreserved p`. (`ClientGet_spec` was not affected: it takes `urlPathPlain` and allows an
     error.)
+  - **`RenewHTTP.wp_proofProto`** (`Proof/.../leasehttp/RenewHTTPProto.lean`, over `ClientDo`, unlinked):
+    `specProto`'s URL premise is now the literal `url = "http://" ++ host ++ "/leases"` ((U)'s form, what `LeaseRenew`
+    passes). Two findings change what texts 3 and 5 need:
+    1. **Decodability (text 3 must differ; STOPPED there).** On an undecodable `200`, `RenewHTTP` returns
+       `fmt.Errorf("lease: %w. data = \"%s\"", err, b)` of `proto.Unmarshal`'s error, of which nothing is specified
+       (`UnmarshalPb.spec`), so its `notLeaseNotFound` is not provable without a new trust-boundary law. The proof
+       takes instead a fourth law of `renewProtoOk`: every `200` to the renewal is a decodable
+       `LeaseKeepAliveResponse` (`∃ c, w = leaseKeepAliveRespEnc c ∧ leaseKeepAliveRespUfValid c`), as `ttlProtoOk`
+       for `/leases/internal`. At `raftProto` this is a pure clause of `raftRespOk` (proposed: `R.meth = "POST" ∧
+       R.path = "/leases" ∧ st = 200 → leaseKABodyOk w`, the `leaseTTLBodyOk` precedent), which approved text 3
+       ("a decodable `200` only") does not have. Alternative: a new axiom (proto's errors and their `%w` wrap are
+       not `ErrLeaseNotFound`). Either is a trusted text outside the approved design: E's ruling needed.
+    2. **`fmt.Errorf` of a `[]byte` (no spec).** On an unknown status `RenewHTTP` returns `fmt.Errorf("lease: unknown
+       error(%s)", b)` with `b` a `[]byte` (`TimeToLiveHTTP` passes `string(b)`); no `fmt.Errorf` spec admits a slice
+       argument (`notes/perennial-changes.md`, "Errorf of lent bytes"). That branch is a `sorry`: the axiom's
+       retirement would trade it for a `sorry` until Perennial's `Errorf` lends bytes (or a local trust-boundary
+       spec, E's call).
+    `leasehttp.errStr_notLeaseNotFound` moved down from `TimeToLiveHTTP.lean` to the defs module `leasehttp/ErrStr.lean`
+    (statement unchanged; a proof module imports no proof module).
 
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
