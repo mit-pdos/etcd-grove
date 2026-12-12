@@ -194,7 +194,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop) (CU : Robust.WalAbs → w64 → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γ : SrvRaft)
     (hOpen : walR.open.spec R W cfg) (hToC : walR.toC.law R W WOc γ.cl cfg id)
-    (hCU : walCatchUpCU.spec R WOc BR CR MR CU) (hRows : walR.rows.law W WOc CU cfg id)
+    (hCU : walCatchUpCU.spec R WOc BR CR MR CU) (hRows : walR.rows.law W WOc CU cfg id γ.cl)
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
@@ -220,7 +220,8 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
           bootBackendRowsRAtX cfg bk γA cil d γ.cl σ.hs.Term' Hp Lk ∗ BR γd bk.be' Dn ∗
           wal.restartOkL cfg id cid v.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows id cid σ v ∗
           ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
-            uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ ∗
+            uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+            γ.cl.bootLen ≤ σ.commit⌝ ∗
           W.WOh γw v.w' }} := by
   wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, Hrows, HBR, HMR, #Hdb, #Hsrl, HSD⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -382,9 +383,8 @@ port of `bootstrap.wp_restartKeptG` onto `RestartHyps`, see the file header). Pr
 `hC`; `RestartHyps`' calls (`H`) with C12 at its catch-up fact (`hCU`, `walCatchUpCU.spec`); the stopped
 incarnation's names pinned (`hPin`, which `imgRestart.law` supplies); the deployment's and configuration's pure
 facts (`specRestartBranchAt`'s raft names, `bootCfgOk`, no forced new cluster, fsync on, the dedicated WAL directory,
-the read pool's bound); and **`hBootLen`, pending** the ruling on the empty-log restart (raftcrash, kveq,
-2026-12-11): `bootContractRC`'s `bootLen ≤ i` is false of a backend committed inside the bootstrap batch (F12's
-`bootPfx`), so it is isolated here, over D1's facts, until the contract or the ruling settles it.
+the read pool's bound). The boot log's commit, `bootLen ≤ σ.commit`, is the WAL read's (`walR.rows.law`, ledger
+`cd060c2ad5`); the backend's index may be below it (a backend committed inside the bootstrap batch, F12's `bootPfx`).
 
 Pre: `bootContractRC`'s, with the seam's `Pb` the code's WAL and data handles and `sdAt`, the data directories, the
 snapshot directory and the memory storages' cells. Post on success: `bootContractRC`'s witnesses and facts, with
@@ -411,9 +411,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
     (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
     (Hbnd : threadBound GF ≤ backend.rdPoolN)
-    -- PENDING (the empty-log restart's ruling): the open index past the bootstrap batch
-    (hBootLen : ∀ (i : w64) (A : List EntryModel) (D : backend.Data),
-      uint.nat i = A.length → imageRestAtOn ρo.rd.kv γ.boot i A A D → γ.cl.bootLen ≤ uint.nat i) :
+    :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         R.CodeW hG.goose_localGS γw γf ∗ R.CodeD hG.goose_localGS γd γf ∗ W.sdAt γw γd γf ∗
         threadTok ∗ zapLoggerOk cfg.Logger' ∗
@@ -429,7 +427,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           ∃ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
             (D : backend.Data) (mb : Membership) (u : Bool),
-            ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+            ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
               uint.nat i = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot i A A D ∧
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
@@ -631,7 +629,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
     as %bwl ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, HBR, HrOk, Harea, HRR, %Hσ, HWOh⟩
   · iframe Hbk Hsnap Hrec Hcw Hrows HBR HMR HSD Hsrl; iframe #
   obtain ⟨Hvlg, Hvhw⟩ := Hv
-  obtain ⟨Hrf, Hb0, Hbi, Hic, Hit⟩ := Hσ
+  obtain ⟨Hrf, Hb0, Hbi, Hic, Hit, HbLc⟩ := Hσ
   icases bootBackendRowsRAtX_pure cfg bk γA cil d γ.cl σ.hs.Term' _ Lk $$ Hrows with ⟨Hrows, %Hbe⟩
   obtain ⟨Hbe1, HbeM, HbeR, HbeC⟩ := Hbe
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
@@ -822,7 +820,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
   iframe Hok HLb Hmv Hpair Hca Hrw HQd HMc Hsdo
   isplitr
   · ipureintro
-    exact ⟨Hbi, Hic, hBootLen _ A Dn HiA HI, HiA, HI, HstOk, Hrm, Hclaim⟩
+    exact ⟨Hbi, Hic, HbLc, HiA, HI, HstOk, Hrm, Hclaim⟩
   iexists v.w'; iexact HWOh
 
 end walkMain
