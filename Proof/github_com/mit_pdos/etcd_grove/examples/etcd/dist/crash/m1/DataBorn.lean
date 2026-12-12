@@ -174,14 +174,16 @@ def dataBodyB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
             (gic gout γo : GName) (P : BParams) (W Pk : BNames → IProp GF),
           ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
             d.db = some D ∧ hs.cur !! go!"db" = some (.file i0) ∧
-            ∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
-              ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ ∗
+            (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
+              ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+            ∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none⌝ ∗
           osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
           osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
           osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
           Robust.dataSnapCall L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
           bkRecAt i0 D (dsKBF c γf d.prov) IC Out gic gout γo P W Pk ∗ token γo ∗ £ 1 ∗ £ 1 ∗
+          □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) ∗
           dsKBStrict c (dsKBF c γf d.prov) d.prov ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d) M E ∗
           dataRootU c L R) ∗
@@ -194,8 +196,9 @@ def dataBodyB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
             (M : GMap w64 backend.Data) (E : GMap w64 Unit) (Dl : backend.Data),
           ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
             (∀ (k : w64), uint.nat k = j → M !! k = none) ∧
-            ∀ (j' : Nat) (D' : backend.Data), j' ≠ j → d.snaps !! j' = some D' →
-              ∃ (k : w64) (D'' : backend.Data), uint.nat k = j' ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ ∗
+            (∀ (j' : Nat) (D' : backend.Data), j' ≠ j → d.snaps !! j' = some D' →
+              ∃ (k : w64) (D'' : backend.Data), uint.nat k = j' ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+            ∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none⌝ ∗
           osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
           osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
           osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
@@ -204,11 +207,14 @@ def dataBodyB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
           bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
           dsKBF c γf d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
           dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ (some j) c.confOf Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
+          (∃ k : w64, ⌜uint.nat k = j⌝ ∗ □ img L k Ds) ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d) M E ∗
           dataRootU c L R) ∗
         idPfxInv c.gen c.pfx)
   | .run => iprop(∃ (Rm : w64 → IProp GF) (U : IProp GF),
-      dataRunB c img d.prov L d (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov) Rm U)
+      dataRunB c img d.prov L d (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBF c γf d.prov) Rm U ∗
+      (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+        iprop(□ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))))
 
 /-- **The born store's representation** (I-B): the abstract state's half at `γd` (the member invariant holds the
 other), the view's half at the sub-state, and the body there. -/

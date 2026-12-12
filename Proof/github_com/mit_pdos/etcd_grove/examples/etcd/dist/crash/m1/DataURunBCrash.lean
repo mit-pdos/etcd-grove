@@ -64,6 +64,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       dataRootU c L R) ∗
     □ (∀ (j : Nat) (D' : backend.Data), ⌜d.snaps !! j = some D'⌝ →
         ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved c.γsd k ∗ □ img L k D') ∗
+    □ (∀ k : w64, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝) ∗
     U ∗ □ (∀ k : w64, U -∗ Rm k -∗ False) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
@@ -92,7 +93,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   iunfold dataRunB at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt,
     ⟨%hrd, %ssd, %ssm, %sss, %hln, %hi⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
-    Hroot⟩, #Hsv, HU, #Hnr, #Hid⟩
+    Hroot⟩, #Hsv, #Hsc, HU, #Hnr, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
   iunfold dataInU at Hin
@@ -212,6 +213,20 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     iintro !>; iapply Himg $$ Hi
   icases snapCrash.snapDirRawM_refuteRm (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
     Rm (bornRmD { d with db := some D0 }) U M' E $$ Hnr HU Hraw' with ⟨Hraw', HU⟩
+  icases snapCrash.snapDirRawM_savedE (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
+    (bornRmD { d with db := some D0 }) M' E $$ Hraw' with ⟨Hraw', #HsE⟩
+  -- (3) a durably named index is saved, so the run's row puts it in `d.snaps`
+  ihave %hcv : iprop(⌜∀ k : w64, E !! k ≠ none → M' !! k ≠ none → d.snaps !! uint.nat k ≠ none⌝) $$ []
+  · by_cases hex : ∃ k : w64, E !! k ≠ none ∧ d.snaps !! uint.nat k = none
+    · obtain ⟨k, hE, hn⟩ := hex
+      ihave #Hk := HsE $$ %k %hE
+      ihave %hk := Hsc $$ %k [Hk]
+      · iapply (show snapSaved (hG := ⟨G, atCtxD L'⟩) c.γsd k ⊢ snapSaved (hG := ⟨G, atCtxD L⟩) c.γsd k from by
+          unfold snapSaved; exact .rfl) $$ Hk
+      iexfalso; ipureintro; exact hk hn
+    · ipureintro
+      intro k hE _ hn
+      exact hex ⟨k, hE, hn⟩
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
@@ -227,7 +242,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   isplitr
   · ipureintro
     refine ⟨hrd, namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _, namesOf_nil_settled V' hV2 js _,
-      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, rfl, ?_, hsn⟩
+      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, rfl, ?_, hsn, hcv⟩
     · rw [memberCrash.namesOf_only_cur]; exact hdbV
   iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hdc Hraw' Hroot
 
