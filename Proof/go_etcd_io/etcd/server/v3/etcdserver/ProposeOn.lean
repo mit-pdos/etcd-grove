@@ -761,10 +761,11 @@ theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
       (Or.inr fun w => entryInW_of_data w e d rq hed hdec (fun op hop => by
         unfold reqKVOp at hop; rw [hform.1.1.1] at hop; cases hop)) $$ Hw Hecl
-    ihave HG := kvGrantDepM_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
-      rw [hdec'] at h'; cases h'; rw [hform.1.1.1]; decide))
-      (by unfold kvModelSt; rw [hent, hentL]) $$ HG
-    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+    have hng : entryRevGrantId γk.lm e = none := entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
+      rw [hdec'] at h'; cases h'; rw [hform.1.1.1]; decide)
+    ihave HG := kvGrantDepM_snoc_keep γk L e hng (by unfold kvModelSt; rw [hent, hentL]) $$ HG
+    ihave #Hn := newRevokedOk_same (GF := GF) γk L e hng hentL
+    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Hn Heo with Heo
     imod Hclose $$ [HL Hσ Hh HG Heo] with -
     · inext
       iexists L ++ [e]
@@ -852,7 +853,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
         | exact plainP_nonGrant γk.lm _ hplain
         | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
-      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      ihave #Hn := newRevokedOk_au (GF := GF) γk L e hau
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Hn Heo with Heo
       imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
@@ -1000,11 +1002,12 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
             (kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e]))).leases from rfl, hst, ← Hag]
           try rfl
         icases Heo with ⟨Heo, Hgs⟩
+        ihave #Hn := newRevokedOk_au (GF := GF) γk L e hau
         imod (eoGsInvK_snocK_grant (GF := GF) γk γ L e (apply.withHeader rq₀ hm) τ0 γg _ promoN_sub_main
           Hok.2.2.2.2.2.2.2.1 (fun P Pr h => kvClaim_eqv γ γk P Pr h Hok.2.2.2.1) Hok.2.2.2.2.2.2.1 hme Hnd
           (grant_lease_in γk L e (apply.withHeader rq₀ hm) op Hok.2.2.2.2.2.1.2 hop hT hme Hnd hk0)
           (fun P x hrev hx => kvLeases_grant_fresh γk P Hok.2.2.2.2.2.1.2 hrev x hx))
-          $$ Hpr Hτ HL Heo Hgs with ⟨HL, Heo, Hgs, #Hout⟩
+          $$ Hn Hpr Hτ HL Heo Hgs with ⟨HL, Heo, Hgs, #Hout⟩
         imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
         · inext
           iexists L ++ [e]
@@ -1036,7 +1039,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
             hkv hg
         ihave HG := kvGrantDepM_snoc_on γk hau L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
         imod Hmb with -
-        imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+        ihave #Hn := newRevokedOk_au (GF := GF) γk L e hau
+        imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Hn Heo with Heo
         imod Hclose $$ [HL Hσ Hh HG Heo] with -
         · inext
           iexists L ++ [e]
@@ -1117,7 +1121,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
           | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
           | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
-        imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+        ihave #Hn := newRevokedOk_au (GF := GF) γk L e hau
+        imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Hn Heo with Heo
         imod Hclose $$ [HL Hσ Hh HG Heo] with -
         · inext
           iexists L ++ [e]
@@ -1238,7 +1243,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
             | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
             | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
           imod Hmb with -
-          imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+          ihave #Hn := newRevokedOk_au (GF := GF) γk L e hau
+          imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Hn Heo with Heo
           imod Hclose $$ [HL Hσ Hh HG Heo] with -
           · inext
             iexists L ++ [e]
@@ -1265,7 +1271,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
             | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
             | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
-          imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+          ihave #Hn := newRevokedOk_au (GF := GF) γk L e hau
+          imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Hn Heo with Heo
           imod Hclose $$ [HL Hσ Hh HG Heo] with -
           · inext
             iexists L ++ [e]

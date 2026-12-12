@@ -441,7 +441,7 @@ theorem gsInvK_stamp (γk : KVNames) (L : List EntryModel) (id : w64) (hlm : γk
     gsInvK (GF := GF) γk L ⊢ gsInvK γk L ∗ ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0 := by
   unfold gsInvK
   rw [if_pos hlm]
-  iintro ⟨%G, %O, HG, HO, %HdG, %HdO, HR, #Hl⟩
+  iintro ⟨%G, %O, HG, HO, %HdG, %HdO, HR, #Hl, #Hrv⟩
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 h
   ihave #Hs := BigSepL.bigSepL_lookup (Φ := fun (_ : Nat) (j : w64) => iprop(∃ τ0 : Rat, j ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0)) hi $$ Hl
   iframe Hs
@@ -452,7 +452,9 @@ theorem gsInvK_stamp (γk : KVNames) (L : List EntryModel) (id : w64) (hlm : γk
   isplitr
   · ipureintro; exact HdO
   iframe HR
-  iexact Hl
+  isplitl []
+  · iexact Hl
+  · iexact Hrv
 
 /-- (#90 S8c, ledger pg70 text 4′, pg74) **A revocable grant's evidence at the KV invariant** (what the server's
 `srvGrantEv` asks): for a committed entry `m` after `A` (a lower bound of raft's committed log through it) whose

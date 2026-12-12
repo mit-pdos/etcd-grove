@@ -1620,6 +1620,18 @@ def revokedK (γk : KVNames) (id : w64) : IProp GF := iprop(revokeSpentK γk id 
 instance revokedK_persistent (γk : KVNames) (id : w64) : Persistent (revokedK (GF := GF) γk id) := by
   unfold revokedK; infer_instance
 
+instance revokeTokK_timeless (γk : KVNames) (id : w64) : Timeless (revokeTokK (GF := GF) γk id) := by
+  unfold revokeTokK; infer_instance
+
+instance revokeSpentK_timeless (γk : KVNames) (id : w64) : Timeless (revokeSpentK (GF := GF) γk id) := by
+  unfold revokeSpentK; infer_instance
+
+instance expiryEvK_timeless (γk : KVNames) (id : w64) : Timeless (expiryEvK (GF := GF) γk id) := by
+  unfold expiryEvK; infer_instance
+
+instance revokedK_timeless (γk : KVNames) (id : w64) : Timeless (revokedK (GF := GF) γk id) := by
+  unfold revokedK; infer_instance
+
 /-- (#90 keepAliveOnce N) **The right handed to the server with a revocation** (persistent: grpc may resend): the
 right, until the revocation that removes `id` spends it. -/
 def revokeGiveK (γk : KVNames) (id : w64) : IProp GF :=

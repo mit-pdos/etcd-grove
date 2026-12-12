@@ -628,15 +628,20 @@ theorem logRevokedIds_new (γk : KVNames) (L : List EntryModel) (m : EntryModel)
       rw [hg]
 
 /-- (#90 keepAliveOnce N) **The evidence for the ids an entry adds to the revoked ids** (`gsInvK`'s admission, its
-commit step's premise): auth on, or the id revoked with its evidence (`revokedK`). -/
+commit step's premise): auth on, or the id revoked with its evidence (`revokedK`). Boxed: persistent. -/
 def newRevokedOk (γk : KVNames) (L : List EntryModel) (m : EntryModel) : IProp GF :=
-  iprop(∀ id : w64, ⌜id ∈ logRevokedIds γk (L ++ [m]) ∧ id ∉ logRevokedIds γk L⌝ -∗
+  iprop(□ ∀ id : w64, ⌜id ∈ logRevokedIds γk (L ++ [m]) ∧ id ∉ logRevokedIds γk L⌝ -∗
     ⌜γk.au = true⌝ ∨ revokedK γk id)
+
+instance newRevokedOk_persistent (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
+    Persistent (newRevokedOk (GF := GF) γk L m) := by
+  unfold newRevokedOk; infer_instance
 
 /-- (#90 keepAliveOnce N) Auth on: the admission's left side. -/
 theorem newRevokedOk_au (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : γk.au = true) :
     ⊢ newRevokedOk (GF := GF) γk L m := by
   unfold newRevokedOk
+  imodintro
   iintro %id %_
   ileft
   ipureintro
@@ -649,6 +654,7 @@ theorem newRevokedOk_of (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     (hl : ∀ id, id ∈ (kvLeases γk L).ids → id ∈ (kvLeases γk (L ++ [m])).ids) :
     ⊢ newRevokedOk (GF := GF) γk L m := by
   unfold newRevokedOk
+  imodintro
   iintro %id %hid
   obtain ⟨hout, h | h⟩ := logRevokedIds_new γk L m id hid.1 hid.2
   · exact absurd (hg id h) hout
@@ -660,23 +666,66 @@ theorem newRevokedOk_same (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     ⊢ newRevokedOk (GF := GF) γk L m :=
   newRevokedOk_of γk L m (fun id h => absurd (hg ▸ h) (by simp)) (fun id h => hl ▸ h)
 
+/-- (#90 keepAliveOnce N) An entry that adds at most the revoked id `x`, given `x`'s evidence. -/
+theorem newRevokedOk_one (γk : KVNames) (L : List EntryModel) (m : EntryModel) (x : w64)
+    (h : ∀ id, id ∈ logRevokedIds γk (L ++ [m]) → id ∉ logRevokedIds γk L → id = x) :
+    revokedK (GF := GF) γk x ⊢ newRevokedOk γk L m := by
+  unfold newRevokedOk
+  iintro #Hr
+  imodintro
+  iintro %id %hid
+  obtain rfl := h id hid.1 hid.2
+  iright
+  iexact Hr
+
+/-- (#90 keepAliveOnce N) **The admission carried over an entry**: the old ids' evidence, and the new ones'
+(`newRevokedOk`). -/
+theorem revokedIds_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
+    ⊢ ([∗list] id ∈ logRevokedIds γk L, ⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) -∗ newRevokedOk γk L m -∗
+      [∗list] id ∈ logRevokedIds γk (L ++ [m]), ⌜γk.au = true⌝ ∨ revokedK γk id := by
+  iintro #Hold #Hn
+  have h : ∀ (k : Nat) (x : w64), (logRevokedIds γk (L ++ [m]))[k]? = some x →
+      iprop(□ (([∗list] id ∈ logRevokedIds γk L, ⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) ∗
+        newRevokedOk γk L m)) ⊢ iprop(⌜γk.au = true⌝ ∨ revokedK γk x) := by
+    intro k x hk
+    unfold newRevokedOk
+    iintro #H
+    icases H with ⟨#Hold, #Hn⟩
+    have hx : x ∈ logRevokedIds γk (L ++ [m]) := List.mem_iff_getElem?.2 ⟨k, hk⟩
+    by_cases hin : x ∈ logRevokedIds γk L
+    · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) hin) $$ Hold
+    · iapply Hn
+      ipureintro
+      exact ⟨hx, hin⟩
+  iapply (BigSepL.bigSepL_intro (PROP := IProp GF)
+    (Φ := fun _ id => iprop(⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id)) h)
+  imodintro
+  isplitl []
+  · iexact Hold
+  · iexact Hn
+
 /-- (#90 pg53, S8c; ledger pg53, coordinator-E #84 7606540027; design `notes/lease-promise-ghost-s78.md` §2.4) **The
 grant stamps' invariant**, a conjunct of `kvMainN`'s body beside `eoInvK`, at the committed log `L`: in a revocable
 deployment the authorities of the grant stamps (`gs`, `id ↦ τ0`) and of the grant-once tokens' names (`go`, `id ↦ γt`)
 over exactly the log's revocable grant ids, and each such id's stamp (persistent); `True` otherwise. (#90 pg89, ledger
 pg88 T1, coordinator-E #84 7617283391) Each stamp with real time past it (`realTimeLbK`, the commit's bound). (#90 D3,
 coordinator-E #84 7637848599) The revoke rights' authority (`rt`, `id ↦ ()`, `revokeTokK`) over the same ids: each
-grant's commit mints its id's right, owned whole, so a consumed right stays consumed. -/
+grant's commit mints its id's right, owned whole, so a consumed right stays consumed. (#90 keepAliveOnce N,
+coordinator-E #84 7641444073) The admission: each revoked grant id of the log (`logRevokedIds`) revoked with its
+evidence (`revokedK`), or auth on. -/
 def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
   if γk.lm = .revocable then
     iprop(∃ (G : GMap w64 Rat) (O : GMap w64 GName), ghostMapAuth γk.lt.gs 1 G ∗ ghostMapAuth γk.lt.go 1 O ∗
       ⌜∀ id, G.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
       ⌜∀ id, O.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
       (∃ R : GMap w64 Unit, ghostMapAuth γk.rt 1 R ∗ ⌜∀ id, R.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝) ∗
-      [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0)
+      ([∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0) ∗
+      [∗list] id ∈ logRevokedIds γk L, ⌜γk.au = true⌝ ∨ revokedK γk id)
   else iprop(True)
 
 instance gsInvK_timeless (γk : KVNames) (L : List EntryModel) : Timeless (gsInvK (GF := GF) γk L) := by
+  haveI : Timeless (PROP := IProp GF) ([∗list] id ∈ logRevokedIds γk L, ⌜γk.au = true⌝ ∨ revokedK γk id) :=
+    BigSepL.bigSepL_timeless (fun _ => by infer_instance)
   unfold gsInvK; split <;> infer_instance
 
 /-- (S8c) **The grant stamps' invariant at a log of no grant**, from the authorities of `gs`, `go` and (D3) `rt`,
@@ -685,11 +734,12 @@ theorem gsInvK_init (γk : KVNames) (L : List EntryModel) (hL : logRevGrantIds �
     ⊢ ghostMapAuth (GF := GF) γk.lt.gs 1 (∅ : GMap w64 Rat) -∗ ghostMapAuth γk.lt.go 1 (∅ : GMap w64 GName) -∗
       ghostMapAuth γk.rt 1 (∅ : GMap w64 Unit) -∗ gsInvK γk L := by
   iintro HG HO HR
+  have hR : logRevokedIds γk L = [] := by unfold logRevokedIds; rw [hL]; rfl
   unfold gsInvK
   split
   · iexists ∅, ∅
     iframe HG HO
-    rw [hL]
+    rw [hL, hR]
     isplitr
     · ipureintro; intro id; simp
     isplitr
@@ -698,21 +748,26 @@ theorem gsInvK_init (γk : KVNames) (L : List EntryModel) (hL : logRevGrantIds �
     · iexists ∅
       iframe HR
       ipureintro; intro id; simp
-    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+    · isplitl []
+      · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+      · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
   · itrivial
 
 /-- (S8c) **The commit of an entry**: a revocable grant of an id new to the log stamps it at `τ0` and names its
 grant-once token (fresh), handed out; any other entry leaves the maps as they were (a repeated id keeps its stamp).
-(#90 pg89, ledger pg88 T1) Given real time past `τ0` at a revocable grant. -/
+(#90 pg89, ledger pg88 T1) Given real time past `τ0` at a revocable grant. (#90 keepAliveOnce N) Given the
+evidence of the ids the entry adds to the revoked ones (`newRevokedOk`). -/
 theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 : Rat) :
-    (⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none⌝ → realTimeLbK (GF := GF) γk τ0) ∗
+    newRevokedOk (GF := GF) γk L m ∗
+      (⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none⌝ → realTimeLbK (GF := GF) γk τ0) ∗
       gsInvK (GF := GF) γk L ⊢ |==> (gsInvK γk (L ++ [m]) ∗
       (∀ id : w64, ⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m = some id ∧ id ∉ logRevGrantIds γk.lm L⌝ -∗
         id ↪[γk.lt.gs]□ τ0 ∗ ∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt ∗ revokeTokK γk id)) := by
   unfold gsInvK
   split
   · rename_i hlm
-    iintro ⟨Hτ, %G, %O, HG, HO, %HdG, %HdO, ⟨%R, HR, %HdR⟩, #Hl⟩
+    iintro ⟨#Hn, Hτ, %G, %O, HG, HO, %HdG, %HdO, ⟨%R, HR, %HdR⟩, #Hl, #Hrv⟩
+    ihave #Hrv' := revokedIds_snoc (GF := GF) γk L m $$ Hrv Hn
     rw [logRevGrantIds_snoc]
     cases he : entryRevGrantId γk.lm m with
     | none =>
@@ -720,7 +775,7 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
       imodintro
       isplitl [HG HO HR]
       · iexists G, O
-        iframe HG HO Hl
+        iframe HG HO Hl Hrv'
         isplitr
         · ipureintro; exact HdG
         isplitr
@@ -753,7 +808,8 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           · iexists R
             iframe HR
             ipureintro; intro x; rw [hsame x]; exact HdR x
-          · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
+          · iframe Hrv'
+            iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
             isplitl []
             · iexact Hl
             · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) hin) $$ Hl
@@ -807,7 +863,8 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           · iexists (R.insert id ())
             iframe HR
             ipureintro; exact hdom R () HdR
-          · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
+          · iframe Hrv'
+            iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
             isplitl []
             · iexact Hl
             · iexists τ0; iframe Hs Hlb
@@ -820,7 +877,7 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           iframe Ho Ht
           iunfold revokeTokK
           iexact Hrt
-  · iintro ⟨-, -⟩
+  · iintro ⟨-, -, -⟩
     imodintro
     isplitr
     · itrivial
@@ -828,14 +885,16 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
       exact absurd hx.1 (by assumption)
 
 /-- (S8c) The commit of an entry at the KV invariant's two ghost-only conjuncts of the log (`eoInvK_snocK`,
-`gsInvK_snoc` at the stamp `0`, the token dropped: the grant's commit step on `LeaseGrant`'s path is S8c's next). -/
+`gsInvK_snoc` at the stamp `0`, the token dropped: the grant's commit step on `LeaseGrant`'s path is S8c's next).
+(#90 keepAliveOnce N) Given the evidence of the ids the entry adds to the revoked ones. -/
 theorem eoGsInvK_snocK (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : kvLogSmall γk L) :
-    eoInvK (GF := GF) γk L ∗ gsInvK γk L ⊢ |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m])) := by
-  iintro ⟨Heo, Hgs⟩
+    ⊢ newRevokedOk (GF := GF) γk L m -∗ eoInvK γk L ∗ gsInvK γk L -∗
+      |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m])) := by
+  iintro #Hn ⟨Heo, Hgs⟩
   imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
   imod (realTimeLbK_zero (GF := GF) γk) with #H0
   imod (gsInvK_snoc (GF := GF) γk L m 0) $$ [H0 Hgs] with ⟨Hgs, -⟩
-  · iframe Hgs; iintro %_; iexact H0
+  · iframe Hgs Hn; iintro %_; iexact H0
   imodintro
   iframe Heo Hgs
 

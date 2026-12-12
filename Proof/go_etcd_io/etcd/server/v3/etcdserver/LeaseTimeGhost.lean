@@ -425,7 +425,7 @@ omit package_sem in
 at most the grant's claim: `regs_le_claim`), at a TTL the apply accepts the lease's witness and TTL at the log
 through the entry (its table holds the lease, `hls`; a grant leaves the claim, `kvClaim_snoc_grant`), and the
 grant-once token and (#90 D3) the revoke right left at `γg` (`kvRes_alloc`). `grantOutK` is `True` for any other
-request. -/
+request. (#90 keepAliveOnce N) Given the evidence of the ids the entry adds to the revoked ones (`newRevokedOk`). -/
 theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (E : CoPset) (hE : ↑promoN ⊆ E)
     (h : kvLogSmall γk L) (heqv : ∀ P Pr : List EntryModel, srvEqv γ P Pr → kvClaim γk P = kvClaim γk Pr)
@@ -435,13 +435,14 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
       sint.Z g.ttl ≤ maxLeaseTTL → (id, g.ttl) ∈ kvLeases γk (L ++ [m]))
     (hfr : ∀ (P : List EntryModel) (x : w64), γk.lm = .revocable → x ∉ logRevGrantIds γk.lm P →
       x ∉ (kvLeases γk P).ids) :
-    ⊢ inv promoN (promoInvK (GF := GF) γk γ) -∗ (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗
+    ⊢ newRevokedOk (GF := GF) γk L m -∗ inv promoN (promoInvK γk γ) -∗
+      (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗
       srvRLog γ (L ++ [m]) -∗ eoInvK γk L -∗ gsInvK γk L ={E}=∗
       srvRLog γ (L ++ [m]) ∗ eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m]) ∗ grantOutK γk rq τ0 γg L := by
-  iintro #Hpr #Hτ HL Heo Hgs
+  iintro #Hn #Hpr #Hτ HL Heo Hgs
   imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
   imod (gsInvK_snoc (GF := GF) γk L m τ0) $$ [Hgs] with ⟨Hgs, Hnew⟩
-  · iframe Hgs
+  · iframe Hgs Hn
     iintro %hrv
     iapply Hτ
     ipureintro
