@@ -45072,3 +45072,31 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   contract (`hooksSpec`, `hooksSpecH`, `hooksReq(D)`, `saveSpec`/`saveReq`, `hooksOk`) also takes the lock's `Pr`
   (default `fun _ => True`), lent to the hook and returned at the same view (`hookStep` keeps `rbData`). Polarity as
   above: the trivial `Pr` gives the old statements.
+
+## 2026-12-12 — `srvLentIC.law` over the born store, at the hook certificate (Data/K1 lead 12, branch `kveq-data/2026-12-11`) — before the edit
+
+- **Spec.** `srvLentIC.law S cl` (member-start's `ApplyAllSnapCrashDefs.lean`; merged into robust-int `e8dee99bdec`, where it
+  brought 152 constants of the `robust/` overlay, `SrvData`/`DataCl`/`DataG`/`DataPh`/`DbFresh`, into theorem A's
+  closure, integrator's report).
+- **Defects.** (1) Stated at `SrvData`'s `DataCl.KBc`/`IC` (the overlay), not the v6 born store. (2) No hook
+  certificate (backend-il lead 9's `kbIcLaw … Hk`). (3) The order half (`metaIdx Dn ≤ metaIdx S`, in `dsICP`) needs
+  the lock generation's floor `γq` (`kbIcLaw_floor`: the payload keeps `monoNatLbOwn γq (idx Dn)`); the floor is per
+  lock generation (backend-il ledger f5c2ad7d540, finding 3) but the store's payload `kbStageB` is generation-free, so
+  no law at a fixed payload gets the order from the floor.
+- **New** (`m1/SrvLentICB.lean`, defs): `kbFloorB KB γq Dl Dn := KB Dl Dn ∗ lb γq (idx Dn)`, `icFloorB IC γq Dn S :=
+  IC Dn S ∗ lb γq (idx S)` (the opener of each backend instantiates the commit invariant at its own `γq`; step/sync
+  laws carry over, `kbFloorB_stepI`/`kbFloorB_syncI`);
+  `srvLentICB.law c γf γb r γr k0 := ∀ γ π γB gx γq P, ciKeys P → ⊢ kbIcLaw γB P (mvccW gx) (batchLockInv (γ.withPh π)
+  (metaTMR c.cl π γB P True (srvLockQ γq))) (kbFloorB (kbStageB c γf γb r) γq) (icFloorB (kbStageIC c γb) γq)
+  (srvHk γr k0 (uint.nat π.m0.1) P)` (γq quantified with π: `γq := π.q` once `ApplyPhys.q` lands, covered);
+  `srvLentICB.stage` (the law with the order given as a premise, `kbStageIC` the only output), and
+  `srvLentICB_of_stage : stage → law` (proved, the floor half by `kbIcLaw_floor`).
+- **Open (owed to the backend/I-L side, not provable from `srvHk` today).** `srvHk` = `ilCert` certifies the rest
+  buckets only (`restImg`). `kbStageIC`'s `dsICP` needs `srvImageOn γ (metaIdx S) S` (the key bucket's mvcc image,
+  `claimNum`, `srvCIPair`) at stage ≥ 3, `confRowW` and `dsRt` at every stage, and B-pre (`preCreateB S` below stage 2;
+  `restImg`'s boot disjunct does not say `S` is `∅`/meta-only). The hook's certificate must grow to these, or the
+  stage part takes them from mvcc's `mvccImage_commit.law` (2026-12-05 item 1) and I-L's conf/term rows.
+- **Polarity.** New definitions only; nothing reached by theorem A changes on this branch. On robust-int, replacing
+  `srvLentIC.law` by `srvLentICB.law` in `SrvLentAt`'s consumers removes the overlay's constants it brought (to measure
+  there); the consumer `applySnapshot.specSnapM` row (a) gets a law at the born store's payload, floored per open.
+- **Decision.** Data/K1 lead 12 (untrusted; LEAD-RULES 2026-12-12).
