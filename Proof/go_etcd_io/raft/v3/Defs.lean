@@ -685,6 +685,33 @@ needs (`ownTracker_lookup`). -/
     (progressMaybeDecrTo p a b).2.learner = p.learner := by
   unfold progressMaybeDecrTo; split <;> (try split) <;> rfl
 
+/-! The `Progress` methods keep `RecentActive` (2026-12-12, snapk): only the steps that
+write the field change `active` (`PrActOk`'s give-backs). -/
+
+@[simp] theorem progressSentEntries_active (p : Progress) (e b : w64) :
+    (progressSentEntries p e b).active = p.active := by
+  unfold progressSentEntries; split <;> (try split) <;> rfl
+
+@[simp] theorem progressSentCommit_active (p : Progress) (c : w64) :
+    (progressSentCommit p c).active = p.active := rfl
+
+@[simp] theorem progressBecomeSnapshot_active (p : Progress) (i : w64) :
+    (progressBecomeSnapshot p i).active = p.active := rfl
+
+@[simp] theorem progressBecomeProbe_active (p : Progress) :
+    (progressBecomeProbe p).active = p.active := rfl
+
+@[simp] theorem progressBecomeReplicate_active (p : Progress) :
+    (progressBecomeReplicate p).active = p.active := rfl
+
+@[simp] theorem progressMaybeUpdate_active (p : Progress) (n : w64) :
+    (progressMaybeUpdate p n).active = p.active := by
+  unfold progressMaybeUpdate; split <;> rfl
+
+@[simp] theorem progressMaybeDecrTo_active (p : Progress) (a b : w64) :
+    (progressMaybeDecrTo p a b).2.active = p.active := by
+  unfold progressMaybeDecrTo; split <;> (try split) <;> rfl
+
 section logstate
 variable [GooseExts]
 
@@ -1363,6 +1390,11 @@ theorem ActOk.of_false {id : w64} {s : NState} {v : w64} : ActOk id s v false :=
 
 theorem ActOk.self {id : w64} {s : NState} {a : Bool} : ActOk id s id a :=
   fun _ _ h => absurd rfl h
+
+/-- A peer heard from at the term (recorded in `hd`), at any flag. -/
+theorem ActOk.of_rec {id : w64} {s : NState} {v : w64} {a : Bool}
+    (h : v ≠ id → (s.gh.hd !! (v, s.term)).isSome) : ActOk id s v a :=
+  fun _ _ hne _ => .inl (h hne)
 
 /-- `PrActOk` depends on `role`, `stepfn`, `term`, `prvals`, `hd` and `fr` only. -/
 theorem PrActOk.of_fields {id : w64} {s s' : NState} (H : PrActOk id s) (hr : s'.role = s.role)

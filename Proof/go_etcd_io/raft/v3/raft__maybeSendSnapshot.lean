@@ -236,7 +236,7 @@ theorem raft.maybeSendSnapshot.wp_proof
           exact H.becomeSnapshot Hnw (by
             obtain ⟨⟨-, -, Hcle⟩, -⟩ := Hcmb
             rw [Hnw.logLast_Z]; omega))
-      Hak'
+      Hak' %(fun h => h)
     wp_apply raft.wp_load_idC $$ Hphys as Hphys
     wp_raft_logC
     -- `&pb.Message{To: new(to), Type: pb.MsgSnap.Enum(), Snapshot: snapshot}`: the message owns

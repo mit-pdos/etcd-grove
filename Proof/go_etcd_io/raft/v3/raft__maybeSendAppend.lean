@@ -365,7 +365,7 @@ local macro "msa_send" : tactic => `(tactic| (
   ihave Hphys := Hpback $$ %_ Hpa %(progressSentEntries_learner _ _ _)
     %(sentEntries_ok s p sl_e es_e psz Hok Hnw Hlen Hlo Hpkgpre)
     %(sentEntries_ak cf s id to p sl_e es_e psz Hok Hak Hnw Hlen Hlo Hpkgpre)
-    %(fun h => h)
+    %(fun h => by rwa [progressSentEntries_active])
   -- `pr.SentCommit(r.raftLog.committed)`: the argument first, then `pr` once more, at
   -- the value `SentEntries` left
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys

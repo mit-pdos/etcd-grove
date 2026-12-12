@@ -837,7 +837,7 @@ theorem RawNode.acceptReady.wp_proof
     %rs' %({ s.rd with states := [] } : RdState)
     Hf_Term Hf_Vote Hf_readStates HreadStates' HreadStates_cap' %(⟨rfl, rfl, rfl⟩ : _ ∧ _ ∧ _)
     Hf_raftLog Hf_state Hf_lead Hf_msgs [] [] Hf_msgsAA [] []
-    [] [] [] [] [] [] [] [] [] [] %rfl %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
+    [] [] [] [] [] [] [] [] [] [] [] %rfl %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
   · rw [List.map_nil]; iapply ownSlice_nil
   · iapply ownSliceCap_nil
   · rw [List.map_nil]; iapply ownSlice_nil
@@ -862,6 +862,8 @@ theorem RawNode.acceptReady.wp_proof
     refine ⟨TermsKept.of_eq (by rw [Haf.1, Hf_prev]) ?_ (.inl (by rw [Haf.2.1, Hf_snap])) (by rw [Haf.2.2.1, Hf_st]), rfl⟩
     rw [Haf.2.2.2.2.2.2.2.2.2.2.2.2.2, Haf.2.2.2.2.2.2.2.2.2.2.2.2.1]
     exact congr (congrArg (· ++ ·) Hf_sents) Hf_uents
+  · -- (2026-12-12, snapk) `NGhost.hd`/`fr` unchanged
+    ipureintro; intro _ _; exact ⟨rfl, rfl⟩
   · ipureintro
     exact Hxf.drain
   · rw [List.append_nil]; iapply qSrcs_nil

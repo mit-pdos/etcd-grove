@@ -472,6 +472,11 @@ abbrev stepLeader.spec : Prop :=
   -- the leader's own entries (F2); not the leader's own response (`Advance`'s), whose `Progress` sends nothing
   (m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
      (s.gh.ak !! (m.From', s.term)).isSome) →
+  -- (2026-12-12, snapk) an append or heartbeat response from another node recorded with its sender and
+  -- the node's term (`NGhost.hd`, which `raft.Step` records before the step from the response's
+  -- `isMessage`): the two arms set the sender's `RecentActive` (`PrActOk`)
+  ((m.Type' = MsgAppResp ∨ m.Type' = MsgHeartbeatResp) → m.From' ≠ id →
+     (s.gh.hd !! (m.From', s.term)).isSome) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (stage R4) the message, as `Step` received it: its entry pointers owned for a
