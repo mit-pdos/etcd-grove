@@ -85,3 +85,14 @@ meanwhile), then `call` and everything above it.
 
 **Proposal:** add `variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` to `chordnet/Link.lean`'s
 `section link` (as in `ProgsLinked.lean`'s `wp_nodeProg`).
+
+## Decisions of 2026-12-12 (main session)
+
+- **H4: approved by the user** as `okFew` in `chordNet` (plan §7 change log), not a count passed to `Register`.
+- **H5 (`TCPListener.AcceptTCP` untranslated): approved by the main session** (this repository's
+  translation config, `Net/Code/net.toml`; no frozen statement, no Go code): translate it, spec and prove
+  it beside `Listener.Accept`.
+- **`math/rand.Float64` (`randStabilize`): on hold, the user's decision.** Its Go source uses `goto`, so
+  Goose cannot translate it: the options are a trusted model in Perennial or a fork change of
+  `randStabilize` to integer randomness (`min + Int63n(max-min)`, `min` when `max == min`). Until then
+  `randStabilize` is a marked `sorry` on `chord_robust`'s path.
