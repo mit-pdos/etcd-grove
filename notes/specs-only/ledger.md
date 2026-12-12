@@ -44335,5 +44335,6 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   - The data posts claim more. Their producers (the data/kveq lead) must allocate `γp`, code it into `γf` and give `walPinPend γf`.
   - The WAL premises assume more, which is weaker for the WAL producers (WAL lead 19): they now hold the slot's right and set it (W24).
   - All four are in theorem A's premise (untrusted), so A assumes more of the data side and less of the WAL side. The final statement is unchanged.
-  - Boot-only (`FacadeBootOnly`): vacuous at an image, `PinT := True` there.
+  - Boot-only (`FacadeBootOnly`): `ImgR.bootOnly` inherits `R.PinT`. Its `walOpen` is vacuous at an image (one more premise intro). *(Corrected after the edit: the entry first said `PinT := True` there.)*
+- **As built (`5079c0a57e4`):** ClosureChk of `etcdBootCOff_img`'s type against robust-int `e8dee99bdec` (integ `clos-r2-step5`) gives 65559 → 65560: `+ImgR.PinT`, with `ImgR.mk` and `ImgR.Specs.mk` changed. Axioms are the same.
 - **Decision:** lead's call (untrusted; zeldovich-4 relaying #92 7661219774).
