@@ -608,6 +608,19 @@ instance epCsVoters_persistent (γs : ServerRaftNames) (cs : Loc) :
     Persistent (epCsVoters (GF := GF) γs cs) := by
   unfold epCsVoters; infer_instance
 
+/-- (invariant **I-N**; member-start lead 14, 2026-12-12) **`ep.confState` reports the membership `M`** (persistent): a
+read-only conf state of `M`, raft's answer to a validated conf change (`applyConfChange`): the applied members'
+(`srvCCPre`'s `m'`), a prefix of the voters inside the bootstrap batch at a restart. `epCsVoters` at the voters. -/
+def epCsIs (cs : Loc) (M : Membership) : IProp GF :=
+  iprop(∃ c : ConfStateM, csPts cs DFrac.discard c false ∗ ⌜confStateIs c M⌝)
+
+instance epCsIs_persistent (cs : Loc) (M : Membership) : Persistent (epCsIs (GF := GF) cs M) := by
+  unfold epCsIs; infer_instance
+
+/-- (I-N) `epCsVoters` is `epCsIs` at the voters' membership. -/
+theorem epCsVoters_eq (γs : ServerRaftNames) (cs : Loc) :
+    epCsVoters (GF := GF) γs cs = epCsIs cs (Membership.simple γs.raft.cfg) := rfl
+
 /-- The initial backend's configuration is available until the cursor reaches
 its log length. Installing a later snapshot clears the pointer. -/
 def epReplayCfg (ep : Loc) (γs : ServerRaftNames) (base cursor : Nat) : IProp GF :=

@@ -637,6 +637,10 @@ theorem NewServer.wp_proofLent
     iunfold srvClusterOk at Hcl0
     icases Hcl0 with ⟨-, -, -, -, -, -, -, -, -, -, %H⟩
     ipureintro; simpa [HρRaft] using H.1
+  -- (I-N; member-start lead 13) the boot log's members are the voters (`NodeStartSpec`'s premise)
+  ihave %Hids0 : ⌜srvMemIds (W64 0) γ.boot γ.boot.length [] = γ.cfg⌝ $$ []
+  · ihave %H := srvMemIds_boot_cfg _ _ (Nat.le_refl _) $$ Hsrl
+    ipureintro; simpa [HρRaft] using H
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
   ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
   · iintro !> %j -; itrivial
@@ -655,7 +659,7 @@ theorem NewServer.wp_proofLent
     -- (`raftNode.bootCfg`), the directory's bound, the WAL read and the receipt bound
     ipureintro
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, Hrnodup, Hr0,
-      Hrpslen, Hrvs, by rw [Hhw], by omega, HtrC⟩, Hγsz⟩
+      Hrpslen, Hrvs, by rw [Hhw], by omega, HtrC, Hids0⟩, Hγsz⟩
   clear Hrcfg
   -- (hNS H4) the solo start's loop token, stop and crash tokens (`rnStartOwn` at `none`)
   iunfold rnStartOwn at Hown
@@ -1447,7 +1451,7 @@ theorem NewServer.wp_proofLent
   wp_apply h37 as -
   · iframe Hcid
   (try wp_auto)
-  obtain ⟨Hrn1, Hrn5, Hrn6, Hrn7, Hrn8, Hrnν, Hrnsd, Hrnsdo, Hrnss, Hrna0, Hrnt0, HrnSnapZero, Hrn10, Hrn11, Hrn12, Hrn13, Hrn14⟩ := Hrnames
+  obtain ⟨Hrn1, Hrn5, Hrn6, Hrn7, Hrn8, Hrnν, Hrnsd, Hrnsdo, Hrnss, Hrna0, Hrnt0, HrnSnapZero, HrnK0, Hrn10, Hrn11, Hrn12, Hrn13, Hrn14⟩ := Hrnames
   -- (2026-10-27) the cluster's kind, at the wrapper's names
   ihave #Hkind : srvClusterOk γrn.srv $$ []
   · ihave #Hsrl' := Hsrl
@@ -2986,7 +2990,8 @@ theorem NewServer.wp_proofLent
         rw [Hrvs, GMap.elem_of_list_to_set] at hf
         exact (Hdirps.1 f).2 hf
       ipureintro
-      refine ⟨⟨fun f hf hne => ?_, ?_⟩, ?_⟩
+      -- (2026-12-12, member-start lead 10) the cover over the members, from the voters' (members ⊆ voters)
+      refine ⟨srvPeersCover_and_of_cfg _ _ _ _ _ _ (fun f hf hne => ?_) ?_, ?_⟩
       · apply Hcov f _ (by rw [Hid] at hne; exact hne)
         rw [netRh_member, Hγn.2]
         rw [hργ] at hf

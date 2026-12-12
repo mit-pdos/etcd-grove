@@ -45,7 +45,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
     -- restatement is pending, #50)
     (hRestartAlloc : rnRestartAllocK.law (GF := GF)) :
     bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG) := by
-  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt sdK sdO ln
+  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt k0 sdK sdO ln
   letI := srvStor (GF := GF) γr
   intro SV hPers hValid
   wp_start as Hpre
@@ -359,7 +359,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   -- `newRaftNode(cfg)`
   wp_apply (wp_newRaftNode E γr cv.ID' nn pre bv.storage' γs K νk ss
     (raftNodeConfig.mk view bv.lg' _ (interface.mkOk (go.GoType.PointerType node.ty) #nn.loc) bv.storage' st
-      bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0) $$ []
+      bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0 k0) $$ []
     as %r ⟨%γw0, %Hγw, Hbuilt⟩
   · iframe #
     ipureintro; exact ⟨Hhb, bt.P_prefix⟩
@@ -372,7 +372,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   replace Hγw : _ := (show ∀ γ : RNNames GF, γ = { γw0 with sdo := sdO } →
       (γ.node = γr ∧ γ.id = cv.ID' ∧ γ.nl = nn ∧ γ.pre = pre ∧ γ.ms = bv.storage' ∧ γ.γs = γs ∧
         γ.key = K ∧ γ.walK = νk ∧ γ.ss = ss ∧ γ.a0 = bt.a0 ∧ γ.t0 = bt.t0 ∧ γ.commit0 = bt.commit0 ∧
-        γ.snap0 = bt.snap0) ∧ γ.sdo = sdO from by
+        γ.snap0 = bt.snap0 ∧ γ.k0 = k0) ∧ γ.sdo = sdO from by
     rintro γ rfl; exact ⟨Hγw, rfl⟩) _ rfl
   generalize hγw : ({ γw0 with sdo := sdO } : RNNames GF) = γw at Hγw ⊢
   obtain ⟨Hγw, Hγsdo⟩ := Hγw

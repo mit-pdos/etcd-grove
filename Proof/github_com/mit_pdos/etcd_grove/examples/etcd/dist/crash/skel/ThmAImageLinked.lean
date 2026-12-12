@@ -53,8 +53,8 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   fr : FreshSpecs R c d bl i
   newServer : Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i
   /-- (6) `start` (K3, batch 3 L8; I-F, I-R, I-W, I-B; `etcdserver/server.go:531`): a crash-aware `EtcdServer.Start`
-  from `builtI`'s row, which at a first start runs the fresh keep's handover (`fresh_handover`) before the raft loop's
-  first `Ready`. -/
+  from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
+  the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/
   start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)

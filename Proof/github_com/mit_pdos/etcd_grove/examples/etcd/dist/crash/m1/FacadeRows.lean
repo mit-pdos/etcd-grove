@@ -124,7 +124,6 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   PreD : GooseLocalGS GF → GName → IProp GF
   PreR : GooseLocalGS GF → GName → IProp GF
   U : GooseLocalGS GF → GName → IProp GF
-  BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
   BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
@@ -168,7 +167,6 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   PreD := Q.PreD
   PreR := Q.PreR
   U := Q.U
-  BuiltC := Q.BuiltC
   BuiltR := Q.BuiltR
   cfgOk := Q.cfgOk
   dataNamesOk := Q.dataNamesOk

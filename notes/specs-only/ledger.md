@@ -45725,3 +45725,180 @@ Follows G4. No `SpecPlan/` counterpart.
   invariant, stronger certificate); the producers listed above owe the pin. Reached by A's closure only if these
   definitions are (`consInv` is): no axiom, no trusted text.
 - **Decision.** Recorded; implementing.
+## 2026-12-12 — member-start lead 8: the facade's built row is one row at every disk state (`builtI`), the Start kit removed (branch `member-start/2026-12-12`)
+
+- **Spec:** `builtI` (`Proof/.../dist/crash/skel/FacadeImage.lean`), `ImgR.IB`'s row: the text of `ImgR.Hyps`' `newServer`
+  post and `start` pre (in `etcdBootCOff_img`'s closure, on the premise side). `ImgR.BuiltC` (a field) and
+  `builtC.law` (`Specs/FacadeRun.lean`) deleted.
+- **Defect:** an arm per disk state: at `.fresh` the row was `BuiltC ∗` a Start kit (the handover cell, the code's
+  handover token, `Create`'s receipt, `Clb C`/`WOk`, the WAL handle's and backend's handover parts), so the fresh keep's
+  handover ran inside `Start` and two rows reached `Start` (against "invariant first").
+- **Evidence:** Go: the handover's inputs all exist at the end of `NewServer` (`server.go:358-402`, the boot-window
+  creators), before `Start` (`server.go:531`); every `Save` and apply runs only in the goroutine `Start` starts
+  (`raft.go:182`). `FreshBuiltRF.builtRF_of_fresh` (e43d3d5e1f3) gives the first start's built member as `builtRF` at the
+  empty applied log.
+- **Change:** `builtI R L _ds … := R.BuiltR L …` (the `.image` row, at both states); `start_image_of_E` becomes
+  `start_of_E` at every `ds`. The boot-only realization's law (4) (`NewServerFreshLaw4{,Linked}.lean`, M1, retired) is
+  deleted: its `BuiltR := False` cannot meet the one row; the fresh producer at the real realization replaces it (Start
+  lead 7's item 1). `□ bootClosed γb` (coordinator's "plus") is NOT added yet: `bootClosed` is on kveq-data only
+  (`skel/DbCert.lean`, not merged here); it belongs inside the row's realization (`builtRF`'s store), at both states.
+- **Polarity:** premise side of theorem A (`ImgR.Hyps`): `newServer`'s post at `.fresh` asks a different row, `start`'s
+  pre at `.fresh` gives less (no kit). No axiom, no trusted text.
+- **Decision:** coordinator (zeldovich-proving-3), point 1 of Start lead 7's handoff: "One facade row: yes".
+
+## 2026-12-12 — member-start lead 10: `srvPeersCover` over the applied members (as applied), `srvApRes_cc`'s peer post dropped, `applyConfChange.spec`'s peer premise for a replay only, `ccPeersAfter`'s add case as Go's (branch `member-start/2026-12-12`)
+
+- **Spec:** `srvPeersCover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean:85`, in `srvApRes`); `srvApRes_cc`'s post
+  (same file); `srvApRes_ccRep` (`ApplyRDefs.lean`); `ccPeersAfter` (`InvApRes.lean:64`); `EtcdServer.applyConfChange.spec`'s
+  peer premise (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyConfChange.lean`).
+- **Applies** the entry "amends `d8152dcf9a`: `srvPeersCover` over the members, unguarded" above (pending E there): accepted
+  by the coordinator (zeldovich-proving-3, member-start lead 10's brief, on member-start lead 9's recommendation).
+- **Change (old → new):**
+  1. `srvPeersCover γs lid A prs := ∀ f ∈ cfg, f ≠ lid → f ∈ prs` → `srvPeersCover γs c0 lid k0 A prs := ∀ f,
+     ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! f).isSome → f ≠ lid → f ∈ prs`. Invariant **I-R**: every applied
+     member other than the local one is a transport peer. Producers that prove the voters form keep it through
+     `srvPeersCover_of_cfg` (members ⊆ voters, `srvMemOk`).
+  2. `srvApRes_cc`'s post conjunct `cm.type = 0 → cm.nodeId ≠ lid → cm.nodeId ∈ prs` dropped (an `AddNode` of a boot member
+     not yet applied is not a peer yet); its continuation re-establishes the cover from `ccPeersAfter`'s add case (it takes
+     `ccIsPromote → ¬ ccValidOn`, the caller's `srv_promote_novalid`).
+  3. `applyConfChange.spec`'s premise `m.type = 0 → m.nodeId ≠ lid → m.nodeId ∈ prs ∨ (v3 = true ∧ ccValidOn rs.bk m)` →
+     `v3 = false → m.type = 0 → m.nodeId ≠ lid → m.nodeId ∈ prs` (with `v3`, an invalid change returns before `AddPeer`, a
+     valid one adds a new peer or meets a known one: the proof never used the premise there).
+  4. `ccPeersAfter`'s add case `m.type = 0 ∧ v3 = true ∧ ccValidOn bk m ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs` →
+     `m.type = 0 ∧ (v3 = false ∨ ccValidOn bk m) ∧ ccIsPromote m.context = false ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs` (Go,
+     fork `server.go:2045-2088`: without `v3` the validation passes, and `AddPeer` runs unless `IsPromote` or the local id).
+- **The replay's fact (I-R), derived, not a new conjunct:** lead 9 proposed adding "every replayed `AddNode` names an applied
+  member" to `srvMemOk`, produced by the restart core. It is a consequence of what is already held, so it is a lemma
+  (`replay_cc_member_inv`, `ApplyRDefs.lean`): `srvRaftLogInv` gives `pre = []`, `ai0 = 0`, so `c0 = 0` (`kvBatchR`'s
+  `c0 ≤ ai0`); a replayed entry sits below `|A₀|` in the committed log; if `A₀` holds the boot log every voter is a member
+  (`srvMemCover`), else `A₀` is a boot-log prefix whose members are the first `max k0 |A₀|` boot members
+  (`restModelAt_window`), among them the replayed boot entry's node. No producer obligation.
+- **Polarity / reach:** `srvApRes` is on theorem A's premise side through `srvBuiltRC`; inside the bootstrap batch at a restart
+  the new cover asks less (members ⊆ voters), outside it the same (members = voters). `applyConfChange.spec` asks less of its
+  callers. No axiom, no trusted text; `tcb --check` to confirm (peer axioms nearby).
+- **Decision:** coordinator (zeldovich-proving-3), member-start lead 10's brief: accepted.
+
+## 2026-12-12 — member-start lead 11: one membership row (invariant I-N) for raft's view, `ep.confState` and `applyConfChange` (branch `member-start/2026-12-12`)
+
+- **Spec:** `srvCfgOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCfgView.lean`, in `srvCfgView`), `raftApplyCC`
+  and `dvCCPre` (same file); `epCsAt`/`epCsVoters` (`InvApplier.lean`); `EtcdServer.applyConfChange.spec`'s `epCsVoters` post
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyConfChange.lean`); the restart core's `k0` and
+  `bootContractRC` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerRestartCoreDefs.lean`).
+- **Defect:** three places state "the voters": `srvCfgOk`'s `v.membership = Membership.simple V`, `epCsAt`'s `epCsVoters`
+  and `applyConfChange`'s post/`dvCCPre`'s row. Go (fork `bootstrap.go:107-116`, `server.go:804`): at a restart with the
+  backend's index `i` inside the bootstrap batch (`i < bootLen`) raft's tracker, `ep.confState` and the members are the
+  first `i` boot members'; the boot entries in `(i, bootLen]` are replayed through `ApplyConfChange`, each adding its
+  voter. The model refutes that state (the restart core needs `bootLen ≤ i`, which the walk does not give: lead 8's finding;
+  lead 10's analysis (b), `member-start/HANDOFF.md`).
+- **Change (old → new), invariant I-N, one statement in every phase:** raft's view membership, `ep.confState` and the
+  backend hooks' conf state at the applied log `D` are `Membership.simple (srvMemIds c0 boot k0 D)`, the ids of the rest
+  model's members (`restModelAt c0 boot k0 D`): the recovered boot prefix's inside the bootstrap batch
+  (`restModelAt_window`), the voters after it (`srvMemIds_full`, from `srvMemOk`). New: `srvMemIds`, `srvCfgOkN` (the view
+  row) with `srvCfgOkN_snoc_normal`/`srvCfgOkN_ccS` (`InvCfgView.lean`), `srvMemIds_full`/`_sub`/`_valid` (`InvApRes.lean`),
+  raft's law `Membership.applyChange_addNew` (`InvNode.lean`, from `ApiImpl.memApply_addNew`). Then, in steps: `srvCfgView`
+  states `srvCfgOkN` at the member generation's `k0` (the raft node names carry it); `epCsAt`'s second arm becomes the
+  members' row (`confRowW`'s third arm consumed, not refuted); `applyConfChange`'s post and `dvCCPre`'s row the members'
+  after/before the entry; the restart core's `k0 := min i bootLen` and `bootContractRC`'s `bootLen ≤ i` → `bootLen ≤
+  σ.commit` (the walk's). The old rows are deleted once nothing reads them.
+- **Polarity / reach:** all on theorem A's premise side or inside proofs; the trust-boundary check (member-start lead 11,
+  `.x/TrustChkL11.lean`: every axiom of `Proof`/`Spec` and `etcd_robust.spec`'s closure) finds none of the changed
+  definitions in any axiom's statement or the final statement (the axioms reach only `InvApplier`'s field addresses,
+  `envWitOk`, `ciLoadSup`). Raft's new law is a theorem (API addition).
+- **Decision:** coordinator (zeldovich-proving-3), member-start lead 11's brief: implement lead 10's proposed invariant.
+
+## 2026-12-12 — member-start lead 12: the generation's boot members `k0` in the raft node's names; the view row staged beside the old one (branch `member-start/2026-12-12`)
+
+- **Spec:** `RNNames` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRaftNode.lean`); `newRaftNode.spec`,
+  `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`); `NodeStartSpec`, `NodeStartSpecR`
+  (`NodeStart.lean`), `NodeStartSpecRK` (`.../dist/crash/restart/NewServerRestartCoreDefs.lean`).
+- **Defect:** the raft loop's view row (lead 11's `srvCfgOkN`) is stated at the generation's recovered boot members `k0`,
+  which the raft node's names do not carry (the loop has no `k0`; lead 11's design note (3)).
+- **Change (old → new), invariant I-N:** new field `RNNames.k0 : Nat` (a label, like `a0`/`commit0`). `newRaftNode.spec`
+  and `bootstrappedRaft.newRaftNode.spec` take `k0` and return `γ.k0 = k0`; `NodeStartSpec` (first start) returns
+  `γw.k0 = γr.boot.length`; `NodeStartSpecR`/`NodeStartSpecRK` take `k0` and return `γw.k0 = k0` (their callers pass
+  `γ.boot.length` until step D sets `min i bootLen`). Next (step B2, staged): `srvCfgView` carries the new row
+  `srvCfgOkN (W64 0) boot k0` BESIDE `srvCfgOk` (a conjunction during the migration, not an arm), the loop keeping both;
+  the snapshot `Advance`'s new row from `bootLen ≤ max k0 commit0` (`rnRestartOk`: fresh arm `k0 = bootLen`, restart arm
+  `bootLen ≤ commit0`, the snapshot above `commit0`); the boot-pending `Advance` (once the old row goes) from the row and
+  the committed log's boot prefix (members ⊇ the first `min |D| bootLen` boot ids, so a boot-pending view has `|D| ≤
+  applied`). B3 moves the apply side to the new row; E deletes the old.
+- **Polarity / reach:** labels and posts on theorem A's premise side; no axiom or trusted text; lead 11's trust check
+  covers these modules.
+- **Decision:** member-start lead 12 (no approval needed: untrusted).
+
+## 2026-12-12 — member-start lead 13: step B2, the view row staged in `srvCfgView`; its producers (branch `member-start/2026-12-12`)
+
+- **Spec:** `srvCfgView`, `dvView` (`InvCfgView.lean`); `rnBusyS` (`InvRaftNode.lean`); `rnLoopTokPreK`, `NodeStartSpec`,
+  `NodeStartSpecR` (`NodeStart.lean`), `NodeStartSpecRK` (`.../crash/restart/NewServerRestartCoreDefs.lean`);
+  `EtcdServer.apply.specAt`, `EtcdServer.applyEntries.specBatchAt`, `EtcdServer.applyAll.specBatch` (`Spec/.../etcdserver/`).
+- **Defect:** the view row `srvCfgOkN` (I-N) is not yet in the loop's view; its producers lack the facts it needs.
+- **Change (old → new), invariant I-N:** `srvCfgView γs k0 n pre L` (new parameter `k0`) holds
+  `srvCfgOk … ∧ srvCfgOkN (W64 0) boot k0 (pre ++ L) v` (a conjunction during the migration; step E drops the old row);
+  `rnView` at `γ.k0`; `dvView γs k0 dv L`. Producers and steps:
+  * normal entries: `srvCfgOkN_snoc_normal`; the apply side's conf entry (`dvView_cc`): the old row and the new give the
+    voters the applied ids, and an `AddNode` of a voter keeps the ids (new `srvMemIds_snoc_ccIn`, at any `c0`);
+  * `Advance` without a snapshot: unchanged log and membership;
+  * `Advance` after a snapshot: new conjunct of `rnBusyS`, `srvMemIds (W64 0) boot k0 (pre ++ A') = cfg`, produced in
+    `raftNode.start` from raft's `rnReadySnap_bootLen` (the snapshot past the boot log) and `srvMemIds_cfg_inv`. This
+    replaces lead 12's plan (two facts in `rnRestartOk`): raft already gives `bootLen ≤ snapIdx`, with no restart-only fact;
+  * first start: `NodeStartSpec` premise `srvMemIds (W64 0) boot bootLen [] = cfg` (the boot log's members are the voters),
+    discharged by the callers from `srvRaftLogInv` (new `srvMemIds_boot_cfg`); `rnLoopTokPreK`'s pure and
+    `rnToks_of_start` carry the row at `[]`;
+  * restart: `NodeStartSpecR`/`RK` premise `bootLen ≤ max k0 |A₀|` (true at every restart today: callers pass `k0 =
+    bootLen`; after step D, `k0 = min i bootLen` with `bootLen ≤ i` until step C lets the restart view be the recovered
+    prefix, when this premise goes); the row at `A₀` from `srvMemIds_cfg_inv`; `rnToks_of_restart` takes it;
+  * the apply specs: `apply`/`applyEntries` take a new `kv : Nat` (the view's recovered boot members) for `dvView`, distinct
+    from the backend's `k0`; `applyAll.specBatch` and `run` use `γn.k0`. Tying `γn.k0` to the backend's `k0` would need a
+    fact carried through every built/run predicate of fresh and restart starts (`srvBuiltRC(L)`, `srvRunRestartR(L)` and
+    the fresh chain); deferred until a consumer needs it (step C's `epCsAt` consumers, if any compare with the backend's
+    members).
+- **Polarity / reach:** premise-side and proof-internal; no axiom or trusted text. `NodeStartSpec`/`R`/`RK` gain true
+  premises discharged at their call sites.
+- **Decision:** member-start lead 13 (no approval needed: untrusted).
+## 2026-12-12 — Raft's boot-pending client laws (I-R, I-N; #92 7661622099)
+
+The restart tracker may contain a strict prefix of the distinct bootstrap voters.
+Expose the two client steps in the sealed API. If the view covers the first
+min(n, bootLen) voters, its boot-pending index is at least n. This discharges
+Advance's delivered bound and ApplyConfChange's no-skip guard at the next
+position. A legacy AddNode of the next voter gives exactly the next prefix.
+Advance after a snapshot follows its existing snapshot rule. Keep the final
+transition to confAt explicit. No changes to existing statements or trusted
+definitions. These are derived laws, with no new Raft assumptions.
+
+## 2026-12-12 — The server's boot prefix at ApplyConfChange (I-N, I-R, #92 7661849960)
+
+Derive the per-entry membership view from the committed log. After k entries and an
+initial prefix k0 the applied members are precisely the first max(k0,k) bootstrap
+voters. At Advance this gives the delivered bound. On a pending ApplyConfChange
+the current view is at k, the next voter must be the indexed bootstrap AddNode and
+the policy decision uses the full committed configuration. Keep the full
+configuration fact distinct from the view. The server supplies the effective
+change and its rule as at its actual call. New proof module only, with the method
+spec passed in as in NodeBridge. No existing statement or trusted text changes.
+
+## 2026-12-12 — B3/C1: `raftApplyCC` without the voters' row; `applyConfChange` reports `m'` (I-N; member-start lead 14)
+
+- **Specs:** `raftApplyCC` (InvCfgView), `dvCCPre`, `dvView_cc`/`dvView_ccR`, `EtcdServer.applyConfChange.spec`.
+- **Defect:** `raftApplyCC`'s premise `v.membership = Membership.simple cfg` and post `m' = Membership.simple cfg`, and
+  `dvCCPre`'s row, are false at a boot-pending view (a restart inside the bootstrap batch, raft's tracker the recovered
+  prefix); `applyConfChange`'s post `epCsVoters` likewise (raft answers the prefix's conf state).
+- **Change:** `raftApplyCC` takes `srvCCBoot r vs l v k e cm` (new, pure: the rule decides `cm` at `k` at any membership;
+  the view covers `vs.take k`; at a bootstrap position `cm` is that voter's `AddNode`) in place of the row, and its post
+  drops `m' = simple cfg` (`srvCCPre` determines `m'`). Its producer `raftApplyCC_of_isNode` splits on `bootPend`: not
+  pending, the view is the cluster's configuration (`nodeConfig_confAt_notPend`, `srv_confAt_simple`, `confAt_agree`);
+  pending, codex-1's `node.ApplyConfChange.boot_pending` (34af6f833d2), the voters raft's (`srv_bootVoters`, split out of
+  `srv_notBootPend`), the decision at the cluster's voters by `srvRuleKeeps`. `dvCCPre` drops its row. `dvView_cc` takes
+  two more `Hdyn` facts (the applied members hold `vs.take |D|`; at a boot position the change is the voter's and
+  validates), proved by codex-1's `srvMemIds_cc_inv` (BootApplyCC, boot-cc-codex1 7ff7a61de59), and returns
+  `srvCCBoot` and (staged until step C's `epCsAt`) `m' = simple cfg`. `applyConfChange.spec`: its v3 premise adds
+  `srvCCBoot … (ccRaftEff rs.bk m)` and `∃ W, m' = simple W ∧ size W ≤ 2^20` (the backend hooks' bound, in place of the
+  voters'); its post `epCsVoters γs csl` becomes `epCsIs csl m'` (new, I-N). `EtcdServer__apply` converts back to
+  `epCsVoters` through `dvView_ccR`'s `m' = simple cfg` until step C generalizes `epCsAt`.
+- **Polarity / reach:** premise-side (theorem A's), no axiom or trusted text: `raftApplyCC` and `applyConfChange.spec` are
+  proved specs; the new premises are discharged at their one caller each.
+- **Decision:** member-start lead 14 (no approval needed: untrusted).
+## 2026-12-12 — #92 I-N, I-R restart at a boot prefix (zeldovich-codex-1)
+Prove the third confRowW case from the members image at the applied prefix,
+with its confView and the snapshot configuration bound. Add standalone
+BootConfRows lemmas only. No existing statement or trusted row changes.

@@ -77,7 +77,9 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_EntryIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (wp_EntryTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
-    (wp_after : replayTerms.after.spec (GF := GF) (hG := hG)) :
+    (wp_after : replayTerms.after.spec (GF := GF) (hG := hG))
+    -- (I-N; member-start lead 13) the applied members' ids at a committed log past the boot log are the voters
+    (hMemIds : srvMemIds_cfg.law (GF := GF)) :
     raftNode.start.spec (GF := GF) (hG := hG) := by
   have wp_IsEmptySnapG := wp_IsEmptySnap
   have wp_IsEmptySnap := wp_IsEmptySnap_nil wp_IsEmptySnap
@@ -931,8 +933,18 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · iapply srvFrozenTerms_snap γ.γs (γ.pre.length + 1) A' l.snap
               (by simp only [List.length_append] at hlenA; omega) Hlast
             iframe HcpS Hdum
+          -- (I-N; member-start lead 13) the applied members' ids at the snapshot's log are the voters: the
+          -- snapshot is past the boot log (`rnReadySnap_bootLen`)
+          have hbs : γ.node.boot.length ≤ uint.nat l.snap.Metadata'.Index' := by word
+          icases rnEnvOk_logInv E γ $$ Henv with ⟨-, #HRLi⟩
+          ihave ⟨#HCl', -⟩ := HCback $$ %A' HC
+          imod hMemIds E.γr.raft γ.k0 A' ⊤ (by simp) (by
+              rw [HEn.1, HEn.2.1, hlenA]; exact Nat.le_trans hbs (Nat.le_max_right _ _))
+            $$ [HRLi HCl'] with %Hids
+          · iframe HRLi HCl'
+          rw [HEn.1, HEn.2.1] at Hids
           ihave Hbusy : rnBusyS γ L' A' es p' l S' r' $$ [Hbdrv Hbcv]
-          · iunfold rnBusyS; iframe Hbdrv Hbcv; ipureintro; exact ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa, Hbc0⟩
+          · iunfold rnBusyS; iframe Hbdrv Hbcv; ipureintro; exact ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa, Hbc0, Hids⟩
           -- the confChange scan (`confChanged` only decides an extra `notifyc` send)
           ihave %Hcelen := ownSlice_len _ _ _ $$ Hce
           ihave #Hcea' := Hcea
