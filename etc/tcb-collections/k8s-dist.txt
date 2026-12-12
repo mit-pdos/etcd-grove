@@ -40,8 +40,8 @@ axiom bootstrap.wp_proof_dist 11209526328772906174
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 9541983036079144933
-axiom etcd_dist.Serve_dist.wp_proof 11231396614089159018
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 15218220527916040137
+axiom etcd_dist.Serve_dist.wp_proof 3706895126754055350
 axiom etcd_dist.Watch_dist.wp_proof 206919671163744560
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
