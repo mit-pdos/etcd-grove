@@ -39673,3 +39673,36 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+## 2026-12-12 keepAliveOnce chain (#90 lease timing, the last client law; pending: E1-E3 need coordinator-E's OK)
+
+- **Spec:** `keepAliveOnce.law` (`dist/leasetiming/ClientLaws.lean`), the auth-off table `etcdLeaseSvc`
+  (`dist/S2Interim.lean`, a new `LeaseKeepAlive` stream entry), `KaReqM` (`etcdserverpb/LeaseKeepAliveMsg.lean`), the
+  client's new `lessor.KeepAliveOnce.spec` and `retryLeaseClient.LeaseKeepAlive.spec`, the server's `v3rpc.kaUp`/`kaDn`/
+  `renewAns`/`raftLeaseRenew` and `EtcdServer.LeaseRenew.spec`. Design: `/shared/tmp/lease-keepalive.md` (texts exact, with
+  their walk); branch `lease-timing-ka/2026-12-12`.
+- **Defect:** `keepAliveOnce.law` has no source. No table entry serves `/etcdserverpb.Lease/LeaseKeepAlive`; no client
+  spec of `KeepAliveOnce` in `Spec/` (SpecPlan's states no promise); `LeaseRenew` passes `none` to
+  `leaseRenewAsPrimary` and states nothing of the renewal; nothing carries the client's send time to the server, and no
+  server spec says anything of `ErrLeaseNotFound` (assertion 2 of `cache.renew` needs every promise past on `TTL <= 0`).
+  The law's not-found arm `grantEnded` (an extension-level bound under a wand with no update) cannot be met from the
+  KV-level evidence `expiryEvK` the server has; its success arm's promise is under `xS3`, which the law does not take.
+- **Proposed change:** (E1) `KaReqM` gains the ghost field `oτ : Option Nat` (the send time; not on the wire, as `nb`,
+  `mb`); one axiom reaches `KaReqM`: `pbLeaseKeepAliveRequestT_reg`, text unchanged, its model widened by a free ghost
+  coordinate. (E2) `etcdLeaseSvc`'s revocable-mode stream entry `⟨leaseKAReqWire, leaseKARespWire, leaseKAUpV,
+  etcdLeaseKADnV γk, etcdLeaseKASpecV γk⟩`: requests at ghost bounds `0` with `realTimeLbXG q.oτ`; response `j` names
+  request `j` (`upAt`), TTL `0` gives `leaseEndedK γk q.id := □ (revokeTokK γk q.id -∗ expiryEvK γk q.id)`, a positive TTL
+  gives `□ (⌜xS3⌝ -∗ ∀ τ0, ⌜q.oτ = some τ0⌝ -∗ validUntilK γk q.id (promiseUntilK τ0 TTL))`. Walk: `Serve_dist` claims
+  it (post); `RequestProgress_dist`, `Watch_dist`, `authd.*On_dist` take the address fact (pre, no stronger claim).
+  (E3) `keepAliveOnce.law`: premise `ClockStepSat Clock.ReadingCond`, pre `+ clockTieInv Γ.kv`, not-found arm
+  `revokeTok Γ L g -∗ expiryEvK Γ.kv L` for `grantEnded Γ L g` (`cache.renew` lowers it with `clockTieInv_lb`, as
+  `cache.put`). Without E (specs of proved functions, no axiom reaches them): (b) `lessor.KeepAliveOnce.spec` at the
+  stream registration `isGrpcStreamsMd` with the caller's `Φr` of a response's content (SpecPlan's three arms), and
+  `retryLeaseClient.LeaseKeepAlive.spec` returning the `Md`/`Spec`/`Dn` tie (`watchClient.Watch.spec`'s form); (c)
+  `kaUp + realTimeLbX q.oτ`, `kaDn` the promise and `leaseEndedK` at `γk`, `renewAns`/`raftLeaseRenew` with `oτ0`,
+  `LeaseRenew.spec` binder `oτ0`, pre `realTimeLbX oτ0`, nil arm R2 §4's promise. The forwarded arm (`RenewHTTP`) waits
+  on Phase B and R2 (its `renewP` is the same promise): until then one marked `sorry` in `LeaseRenew.wp_proof`'s
+  forwarded arm, which reaches no dist result (`Serve_dist` is an axiom). Open (to rule with E): the not-found evidence,
+  a KV law `revoked ∧ revokeTokK ⊢ expiryEvK` (does a client revocation need the right at the KV level?) and
+  `Renew`'s `ErrLeaseNotFound` arm carrying it; `Renew`'s success TTL positive.
+- **Decision:** pending (coordinator-E).
