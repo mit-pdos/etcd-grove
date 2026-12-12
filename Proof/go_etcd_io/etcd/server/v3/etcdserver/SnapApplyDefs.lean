@@ -170,7 +170,7 @@ theorem srvKVInvsM_winTie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iintro #H
   ihave #H' := srvKVInvsM_true s E γr $$ H
   iunfold srvKVInvs at H'
-  icases H' with ⟨-, -, -, -, -, %Hm, -, -, #Ht⟩
+  icases H' with ⟨-, -, -, -, -, %Hm, -, -, #Ht, -⟩
   iframe Ht
   ipureintro; exact Hm.1
 

@@ -833,14 +833,14 @@ theorem srvUberOn_kv_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) 
 /-- `srvUberOn_adm` at the apply thread's window `wn` (as `srvUberOn_kv_win`). -/
 theorem srvUberOn_adm_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) (γa : auth.AuthNames)
     (ua : GoInterface) (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa)
-    (hPk : E.Pk = fun _ => Pk) :
+    (hPk : E.Pk = fun _ => Pk) {G : Prop} :
     srvUberOn (GF := GF) s ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗
       □ (apply.bkWTFor E -∗ Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
-        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ⊢
+        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G ⊢
       apply.uberAdmC ua { E with win := wn } (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-        (auth.latestResC stl (.on γa) T) :=
+        (auth.latestResC stl (.on γa) T) G :=
   srvUberOn_adm s { E with win := wn } γa ua stl bel T Pk Wb hM hPk
 
 /-- `apply.Apply.kvSpecL` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
@@ -923,6 +923,22 @@ theorem kv_log_noAdmin_off (γ : ServerRaftNames) (γk : KVNames) (B : List Entr
   · intro m ht _ h0; rw [ht] at h0; exact absurd h0 (by decide)
   · intro m hm ht hd rq hdec
     exact hna m hm rq ht hd hdec (habove m hm)
+
+/-- **The admin gate at an admin entry** (D11 (β′), ledger amendment 2, 2026-12-12; I-L): with the environment's gate
+tied to the KV names' auth flag (`srvKVInvs`'s `E.adminGate = (γk.au = true)`), an entry of an admin kind that needs the
+admin permission passes the gate: `au = true` is the gate; `au = false` is refuted by lemma (i) (`kv_log_noAdmin_off`:
+no such entry in an auth-off deployment's committed log). -/
+theorem adminGate_of_noAdmin {E : apply.AEnv GF} {γk : KVNames} {rq : apply.IRRModel}
+    (hg : E.adminGate = (γk.au = true))
+    (hn : γk.au = false → adminDispatchKind (apply.dispatchKind rq) = false) (hadm : apply.adminKindOk rq) :
+    apply.needAdminPermission rq = true → E.adminGate := by
+  intro hna
+  rw [hg]
+  cases hau : γk.au
+  · have h1 := hn hau
+    rw [adminDispatchKind_of_adminKindOk rq hadm hna] at h1
+    cases h1
+  · rfl
 
 /-- `adminEntryOn.spec` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same). -/
@@ -1020,11 +1036,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     · iapply srvKVInvsM_true; iexact Hkvi
     ihave #Hkvi' := Hkvi
     iunfold srvKVInvs at Hkvi'
-    icases Hkvi' with ⟨#HkI, -, #HrI, #Htie0, #HsI, %Hktie, %HNx, %Hrows, -⟩
+    icases Hkvi' with ⟨#HkI, -, #HrI, #Htie0, #HsI, %Hktie, %HNx, %Hrows, -, %Hgate⟩
     have HwOk := Hktie.1
     have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
+    -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
+    imod kv_log_noAdmin_off γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hna0
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvs`'s `lm = E.lm`)
     have Hpe : plainEntryOn E.lm m := by
       obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
@@ -1175,11 +1193,12 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
       · -- an admin request: the auth row's admin steps (`adminEntryOn`), nothing applied
         icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
-        ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk $$ []
-        · iframe Huon Hb Hasf Hwbc Hsteps
+        ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
+        · iframe Huon Hb Hasf Hwbc
+          iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ (G := True) (fun _ => trivial)); iexact Hsteps
         iapply wp_fupd
         (try wp_auto)
-        wp_apply adminEntryOn_win hAd True fv.lg e m ua fv.w false E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
+        wp_apply adminEntryOn_win hAd E.adminGate fv.lg e m ua fv.w false E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
           (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none γa stl
           bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) hM hns HPk $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
           as %ar %id ⟨HRD, Htt, Hrt, #Har, -, %Hid, %x', %out, HKV, %Hstep0, -, -, -, -, HRS, HT,
@@ -1191,7 +1210,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           isplitr
           · iexact Hlgnn
           isplitr
-          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
+          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, adminGate_of_noAdmin Hgate (fun hau => Hna0 hau m HmA Htyp hdata rq hdec) hadm⟩
           isplitr
           · ipureintro; rw [Hch, hAuthOn]; rfl
           iframe Hfu Htie; ipureintro; exact Hhl
@@ -1252,7 +1271,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   · iapply srvKVInvsM_true; iexact Hkvi
   ihave #Hkvi' := Hkvi
   iunfold srvKVInvs at Hkvi'
-  icases Hkvi' with ⟨-, -, -, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie⟩
+  icases Hkvi' with ⟨#HkIg, -, #HrIg, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie, %Hgate⟩
+  -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
+  imod kv_log_noAdmin_off γr.raft γr.kv (A ++ [m]) $$ HkIg HrIg HAm with %Hna0
   have HwOk := Hktie.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
   imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
@@ -2791,10 +2812,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
           ihave Hx := apply.adminExtra_authenticate E γa rq hs _ am (ciEff γ st.k) hka ham Hcep.2 $$ [HSpA Hfr]
           · iframe HSpA Hfr
-          ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk $$ []
-          · iframe Huon Hb Hasf Hwbc Hsteps
+          ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
+          · iframe Huon Hb Hasf Hwbc
+            iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ (G := True) (fun _ => trivial)); iexact Hsteps
           (try wp_auto)
-          wp_apply adminEntryOn_win hAd True fv.lg e m ua fv.w true E wn
+          wp_apply adminEntryOn_win hAd E.adminGate fv.lg e m ua fv.w true E wn
               iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
                 ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                   uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
@@ -2819,7 +2841,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             isplitr
             · ipureintro; exact hpre
             isplitr
-            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
+            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, adminGate_of_noAdmin Hgate (fun hau => Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec) hadm⟩
             isplitr
             · ipureintro; rw [Hch, hAuthOn]; rfl
             isplitl [Hfu Htie]
@@ -2866,8 +2888,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA)
         icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
-        ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk $$ []
-        · iframe Huon Hb Hasf Hwbc Hsteps
+        ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
+        · iframe Huon Hb Hasf Hwbc
+          iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ (G := True) (fun _ => trivial)); iexact Hsteps
         -- (H5) the cap raised to the log with `m`, and the step's cap permission
         have hsaA : kvAuth γr.kv A = sa := by
           unfold kvAuth; rw [← Hxl]
@@ -2886,7 +2909,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave Hfu : auth.authOwnFu γa hs $$ [Hown Hfuel]
         · iunfold auth.authOwnFu; iframe Hown Hfuel
         (try wp_auto)
-        wp_apply adminEntryOn_win hAd True fv.lg e m ua fv.w true E wn
+        wp_apply adminEntryOn_win hAd E.adminGate fv.lg e m ua fv.w true E wn
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
@@ -2911,7 +2934,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           isplitr
           · ipureintro; exact hpre
           isplitr
-          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
+          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, adminGate_of_noAdmin Hgate (fun hau => Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec) hadm⟩
           isplitr
           · ipureintro; rw [Hch, hAuthOn]; rfl
           isplitl [Hfu Htie]

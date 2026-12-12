@@ -339,6 +339,53 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
     iframe
 
 open Iris.ProofMode in
+/-- **The admin steps at a stronger gate** (D11 (β′), ledger amendment 2, 2026-12-12): the gate is only a premise of
+the writing steps, so steps at `G` are steps at any `G'` that implies it (the server's: steps the store gives at
+`True`, until stage (2), weakened to the environment's `E.adminGate`). -/
+theorem isAuthStepsX_gate (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
+    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) {G G' : Prop} (h : G' → G) :
+    isAuthStepsX (GF := GF) st P f M X W Wb RD G ⊢ isAuthStepsX st P f M X W Wb RD G' := by
+  iunfold isAuthStepsX
+  iintro ⟨%ai, %Hai, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12⟩
+  iexists ai
+  isplitr
+  · ipureintro; exact Hai
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %hG
+    iapply H1 $$ %hs %Pre %Q %Post %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %hG
+    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %hG
+    iapply H3 $$ %hs %Pre %Q %Post %r %name %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %user %role %hG
+    iapply H4 $$ %hs %Pre %Q %Post %r %user %role %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %w %hG
+    iapply H5 $$ %hs %Pre %Q %Post %r %name %w %(h hG)
+  isplitr
+  · iexact H6
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %hG
+    iapply H7 $$ %hs %Pre %Q %Post %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %hG
+    iapply H8 $$ %hs %Pre %Q %Post %r %name %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %hG
+    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %role %hG
+    iapply H10 $$ %hs %Pre %Q %Post %r %name %role %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %role %hG
+    iapply H11 $$ %hs %Pre %Q %Post %r %role %(h hG)
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %hG
+    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %(h hG)
+
+open Iris.ProofMode in
 /-- **The admin steps at other write-back tokens** (auth-schema-fix F1, 2026-11-12): the steps only
 hand their tokens `Wb` to the store, so they hold at any `Wb'` that gives a `Wb` (the server's: the
 tie's backend's token, `bkWTFor E`, gives its backend's `backend.wbTok d.γB`). -/
