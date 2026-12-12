@@ -40345,5 +40345,10 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `bootContractRC`'s, `specRCore`'s and `imgRestart.law`'s arguments.
   (`imageRestAt` stays in `bootContractRC`: the walk derives it from D1's `imageRestAtOn` with `memberRestartFacts ρo`'s
   `kvInv` and `srvRaftLogInv`, `kvAuth_st0_of_lb`, `imageRestAt_of_on`, through `bootContractRC`'s frame.)
-- **Decision:** pending the coordinator (changes 1, 3 and change 2's `NodeStartSpecRK`/`rnStartPre` part agreed in
-  principle 2026-12-11; change 2's arm-2 restriction waits on kveq).
+- **Decision:** **approved** by the coordinator (2026-12-11), all three changes, with the `rnStartPre` `.restart` switch
+  to `confView` done on this branch (raftcrash busy with (A)); a server-link statement change: tcb `--check` and the
+  `etcdBootCOff_img` closure at the next full build, with its polarity if an axiom or theorem A's type reaches it (a
+  weaker pre for the server's restart handoff). Change 2's arm-2 restriction stays a TODO: the members-at-`ci` tie at
+  commit points arrives with D11 (b)'s layers 3-5 and link (a) (the batch lock's `Pr` slot, rest = `restModel` at the
+  stored `ci`), then kveq narrows `dbCert`'s row to arms 1 and 3; the core refutes arm 2 in exactly one lemma that takes
+  the narrowed row once it exists. No premise for it meanwhile.
