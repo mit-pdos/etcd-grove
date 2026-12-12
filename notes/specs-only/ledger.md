@@ -42291,3 +42291,33 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   exported result): the writing admin triples now need the server's gate, which is `γr.kv.au = true` by `srvKVInvs`' tie
   (at `au = false` they are vacuous; lemma (i) shows no such entry is applied). Not in theorem A's closure. Listed in slice
   5's table beside `uberApplier.dispatch.adminSpec`'s `∀ AG`.
+
+## 2026-12-12 — I-L finding 1: `restImg`'s boot-window arm at stored index 0 (branch `backend-il/2026-12-12`, lead 3) — PROPOSED, before any edit of `SrvPr.lean`
+
+- **Spec:** `restImg` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvPr.lean`, approved shape: entry "D11 (b) step (ii)",
+  0d4a8fe4b5, amended 52690ef39e), hence `srvPr`.
+- **Defect:** the second arm `A = [] ∧ bootWinOk v` does not transfer along an identity row (lead 1's finding 1):
+  with rows `(eff, p]` holding the empty prefix, the timer's commit at `m > ai0` finds `bootWinOk v` and no image of
+  the prefix ending at `m`. `il_commit` (`ILAgree.lean`) carries it as a gap disjunct `bootWinOk v ∧ B ≠ []`,
+  `il_write` as the premise `hng`. The arm admits the boot-window view at any stored index; the boot window is at
+  stored index `0` only (its commits store `0`: `schema/cindex.go:102` never saves `0`, the hook is installed after
+  the constructors, `server.go:424`).
+- **Evidence:** proved at `8e665411660` (`ILAgree.lean`, defs, imported by nothing): `restModelAt_first_bk_ne` (the
+  boot log's first entry, an `AddNode` validating against `restBootBk`'s empty `members` bucket, writes it, for every
+  start window `k`), `ilFirst` (from `srvRaftLogInv`: at `γr.kv.c0 = 0` the committed log's first entry is no identity
+  row of `ilModel`), `ilRows_first` (rows of `(eff, p]` with `eff ≤ ai0` reach no non-empty committed prefix at
+  `c0 = 0`). At `c0 ≠ 0` the first entry is applied without `v3` and is an identity row, so the gap is excluded only
+  by tying the arm to `c0 = 0`.
+- **Proposed change (exact text):**
+  `restImg γr k0 A v := (bkRestAtNALk … ∧ authBucketsAt …) ∨ (A = [] ∧ γr.raft.pre = [] ∧ γr.kv.c0 = W64 0 ∧ bootWinOk v)`.
+  `pre = []` is `srvRaftLogInv`'s today; it is in the arm so that the fact survives v6's restart generalization
+  (a start with `ai0 > 0` has no boot window). Then `il_commit` takes `□ srvRaftLogInv γr.raft` and concludes
+  `restImg γr k0 B v` (no gap disjunct); `il_write` drops `hng`; `restImg_transfer`'s gap case closes by
+  `ilRows_first`. The arm stays: it is a genuinely different fact (rest buckets absent or empty while their
+  constructors run; `CreateAuthBuckets`' `Unlock` has `auth = ∅`), not a token's location; what goes is its gap.
+- **Polarity:** `restImg`/`srvPr` claim more (stronger in positive position for their readers, `il_*`; more to
+  establish for their producer). No producer exists yet (`srvPr` is established nowhere; slices 2-5 of D11 (b) will
+  establish it at the boot window, where `c0 = 0` is the opened stored index and `pre = []` is `srvRaftLogInv`'s).
+  `SrvPr.lean` is imported by `ILAgree`/`MetaSnapProto` only; theorem A (`Skel.etcdBootCOff_img`) does not reach it.
+  No trust-base row moves.
+- **Decision:** pending (coordinator).
