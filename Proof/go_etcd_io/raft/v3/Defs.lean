@@ -1218,6 +1218,21 @@ structure NGhost [GooseExts] where
   (`raft.Step.spec`'s frames: at most `(m.From', s.term)` added), so that `stepLeader` may lower a
   peer's `Next` below the leader's own entries only for a recorded peer (F2). Only grows. -/
   ak : GMap (w64 × w64) Unit := ∅
+  /-- (2026-12-12, snapk, ledger "snapk") **The responses heard**: the sender and term `(From, Term)` of every
+  `MsgAppResp` and `MsgHeartbeatResp` from another node that a leader stepped at its term, each with what the sender
+  entered at that term (`ghostRest`'s `hdW`: `heardW`, or an async-ok cluster). It mirrors raft's "heard from"
+  bookkeeping behind `Progress.RecentActive`: the two responses are what set the flag at a leader (`raft.go:1429`,
+  `:1626` at the pin `f3888e784`), so a peer whose `RecentActive` is set and that `initProgress` did not add is
+  recorded here at the term (`PrActOk`). `raft.Step` records it before the step. Only grows. Unlike `ak` (F2), it
+  also holds heartbeat responses and accepting responses of index `0`. -/
+  hd : GMap (w64 × w64) Unit := ∅
+  /-- (2026-12-12, snapk, ledger "snapk") **The peers added fresh**: every id that `initProgress` gave a `Progress`
+  while the node led (a conf change applied at a leader, `switchToConfig`), each with the witness that the id was
+  outside a committed configuration (`ghostRest`'s `frW`: `freshW`). It mirrors `Progress.RecentActive`'s other
+  source: `initProgress` makes a new peer's `Progress` recently active (`confchange/confchange.go:269`), so such a
+  peer may be sent a snapshot before it was heard from (`PrActOk`). `RawNode.ApplyConfChange` records it before the
+  change. Only grows. -/
+  fr : GMap w64 Unit := ∅
 
 -- (D22 S-d3a) classical: `SnapTrip`'s `entryID` has no decidable equality
 noncomputable instance [GooseExts] : DecidableEq NGhost := fun a b => Classical.propDecidable (a = b)

@@ -272,6 +272,31 @@ instance cfgCommitted_persistent (γ : RaftNames) (c : CfgM) :
     Persistent (cfgCommitted (GF := GF) γ c) := by
   unfold cfgCommitted; infer_instance
 
+/-- (2026-12-12, snapk, ledger "snapk") **`v` is outside a configuration of a committed log**: dynamically, a
+voter-and-learner set `CfgAt` of a committed prefix under recorded decisions that does not hold `v`; statically,
+`CfgStatic` (every configuration the ghost state's). What a leader knows of a peer that `initProgress` added to its
+tracker (`confchange/confchange.go:247-270`, at raft's pin `f3888e784`: a fresh `Progress` is `RecentActive: true`,
+`:269`): the tracker's configuration before the change is a committed log's (`cfgCommitted_of_env`) and did not hold
+the peer. The witness of `NGhost.fr`; refuted for a boot member of a cluster whose membership never changes
+(etcd's server: `srv_confAt_eq_simple`). -/
+def freshW (γ : RaftNames) (v : w64) : IProp GF :=
+  iprop(∃ (L : List EntryM) (M : DecMap) (c : CfgM),
+    isCommitted γ L ∗ decLb γ M ∗ ⌜CfgAt γ M L c ∧ v ∉ c.voters ∪ c.learners⌝)
+
+instance freshW_persistent (γ : RaftNames) (v : w64) : Persistent (freshW (GF := GF) γ v) := by
+  unfold freshW; infer_instance
+
+/-- `freshW` from a committed configuration not holding the peer. -/
+theorem freshW_of_cfg (γ : RaftNames) (c : CfgM) (v : w64) (hd : γ.reDyn ≠ none)
+    (h : v ∉ c.voters ∪ c.learners) :
+    cfgCommitted (GF := GF) γ c ⊢ freshW γ v := by
+  unfold cfgCommitted freshW
+  iintro (%H | ⟨%L, %M, #HL, #HM, %HC⟩)
+  · exact absurd H hd
+  · iexists L, M, c
+    iframe HL HM
+    ipureintro; exact ⟨HC, h⟩
+
 theorem snapDstOk_of_cfg (γ : RaftNames) (c : CfgM) (d : w64) (h : d ∈ c.voters ∪ c.learners) :
     cfgCommitted (GF := GF) γ c ⊢ snapDstOk γ d := by
   unfold cfgCommitted snapDstOk
@@ -2889,6 +2914,27 @@ instance campFrag_persistent (γ : RaftNames) (id t : w64) (x : List EntryM × w
 instance campFrag_timeless (γ : RaftNames) (id t : w64) (x : List EntryM × w64) :
     Timeless (campFrag (GF := GF) γ id t x) := by
   unfold campFrag; infer_instance
+
+/-- (2026-12-12, snapk, ledger "snapk") **`v` entered a promise at `T`**: an acknowledgement (`ackFrag`), a
+campaign map entry (`campFrag`) or a vote (`isVote`) of term `T`, each minted only when its batch is entered, so
+each puts `v`'s durable term at or above `T` (`durPers`'s rows; `heardW_le`). What a response at `T` carries for
+the leader's "heard from" bookkeeping (`NGhost.hd`, which mirrors the responses that set raft's
+`Progress.RecentActive`, `raft.go:1429`, `:1626` at the pin `f3888e784`): a follower's or pre-candidate's trivial
+acknowledgement `(T, 0)`, a candidate's campaign entry, a leader's vote. -/
+def heardW (γ : RaftNames) (v T : w64) : IProp GF :=
+  iprop((∃ i, ackFrag γ v T i) ∨ (∃ x, campFrag γ v T x) ∨ (∃ c, isVote γ v T c))
+
+instance heardW_persistent (γ : RaftNames) (v T : w64) : Persistent (heardW (GF := GF) γ v T) := by
+  unfold heardW; infer_instance
+
+/-- (2026-12-12, snapk) **What a `MsgSnap` to `d` at `T` carries of its destination**: `d` entered a promise at
+`T` (`heardW`), or the sender added `d` to its tracker (`freshW`), or the cluster may run async nodes (whose
+responses carry no promise). From the leader's `RecentActive` gate (`maybeSendSnapshot`, `raft.go:686`). -/
+def snapW (γ : RaftNames) (d T : w64) : IProp GF :=
+  iprop(heardW γ d T ∨ freshW γ d ∨ ⌜γ.reAsyncOk = true⌝)
+
+instance snapW_persistent (γ : RaftNames) (d T : w64) : Persistent (snapW (GF := GF) γ d T) := by
+  unfold snapW; infer_instance
 
 /-- A real record's entry (not the closing value) is a campaign record. -/
 theorem campFrag_campK (γ : RaftNames) (id t : w64) (x : List EntryM × w64) :

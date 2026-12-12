@@ -838,6 +838,54 @@ theorem durShares_ackFrag (γ : RaftNames) (id t i : w64) (q : Qp) (E : DurMaps)
   · unfold durShares; iexists γv, γa', γc, γl, γe; iframe Hv Hau Hcm Hl He; ipureintro; exact Hγ
   ipureintro; rw [HE]; rfl
 
+/-- (2026-12-12, snapk, ledger "snapk") **A promise `v` entered at `T` bounds its durable term**: the entered
+maps hold it (`durShares`), and `durPers` puts every entered acknowledgement's, campaign entry's and vote's term
+at most `S`'s (`heardW`'s three cases). -/
+theorem heardW_le (γ : RaftNames) (id T : w64) (q : Qp) (E : DurMaps) (S : RaftState) :
+    ⊢ durShares (GF := GF) γ id q E -∗ durPers γ id S E -∗ heardW γ id T -∗
+      durShares γ id q E ∗ ⌜uint.Z T ≤ uint.Z S.term⌝ := by
+  iintro Hsh #Hd #Hh
+  iunfold durPers at Hd
+  icases Hd with ⟨%kd, %fp, %Hpd, -⟩
+  iunfold heardW at Hh
+  icases Hh with (⟨%i, #Ha⟩ | ⟨%x, #Hc⟩ | ⟨%c, #Hvt⟩)
+  · icases durShares_ackFrag γ id T i q E $$ Hsh Ha with ⟨Hsh, %Hin⟩
+    iframe Hsh
+    ipureintro; exact Hpd.2.1 (T, i) Hin
+  · iunfold durShares at Hsh
+    icases Hsh with ⟨%γv, %γa, %γc, %γl, %γe, %Hγ, Hv, Hau, Hcm, Hl, He⟩
+    iunfold campFrag at Hc
+    icases Hc with (#Hk | ⟨-, #Hn⟩)
+    · iunfold isCampK at Hk
+      icases Hk with ⟨%γc', %Hk, #Hf, -⟩
+      have h := Hγ.2.2.1
+      rw [Hk.1] at h
+      cases h
+      ihave %HE := ghost_map_lookup $$ Hcm Hf
+      isplitl [Hv Hau Hcm Hl He]
+      · unfold durShares; iexists γv, γa, γc, γl, γe; iframe Hv Hau Hcm Hl He; ipureintro; exact Hγ
+      ipureintro; exact Hpd.2.2.1 T (by rw [HE]; rfl)
+    · iunfold isCampNone at Hn
+      icases Hn with ⟨%γc', %Hk, #Hf⟩
+      have h := Hγ.2.2.1
+      rw [Hk] at h
+      cases h
+      ihave %HE := ghost_map_lookup $$ Hcm Hf
+      isplitl [Hv Hau Hcm Hl He]
+      · unfold durShares; iexists γv, γa, γc, γl, γe; iframe Hv Hau Hcm Hl He; ipureintro; exact Hγ
+      ipureintro; exact Hpd.2.2.1 T (by rw [HE]; rfl)
+  · iunfold durShares at Hsh
+    icases Hsh with ⟨%γv, %γa, %γc, %γl, %γe, %Hγ, Hv, Hau, Hcm, Hl, He⟩
+    iunfold isVote at Hvt
+    icases Hvt with ⟨%γv', %Hk, #Hf⟩
+    have h := Hγ.1
+    rw [Hk] at h
+    cases h
+    ihave %HE := ghost_map_lookup $$ Hv Hf
+    isplitl [Hv Hau Hcm Hl He]
+    · unfold durShares; iexists γv, γa, γc, γl, γe; iframe Hv Hau Hcm Hl He; ipureintro; exact Hγ
+    ipureintro; exact Hpd.1.1 T (by rw [HE]; rfl)
+
 /-- (2026-11-30, #66 tier 2, T2) **The divergence witness as the receive gives it** (`cutWit` before
 F1's consequence is drawn): a leader's full log `X` of a term `L'` not below `S0`'s holding the
 batch's first new entry (with a snapshot, its commit certificate there), and either `L'` is `S0`'s

@@ -415,6 +415,15 @@ structure RaftNames where
   the traced-only premises of the node API; `none` (the default) for every other cluster, which
   sees none of them (each gated on this field). Pure data, fixed at allocation. -/
   reTrace : Option GName := none
+  /-- **A cluster that may run nodes with async storage writes** (2026-12-12, snapk S6, ledger "snapk"): `true`
+  only for a cluster whose `RawNode`s may set `Config.AsyncStorageWrites` (the Antithesis harness's async mode,
+  `RawNodeStartApi`); `false` (the default) for every other, whose nodes all write synchronously (`StartNode.spec`,
+  `RestartNode.spec`: `AsyncStorageWrites' = false`). In such a cluster a `MsgHeartbeatResp` leaves only after the
+  responder's write (raft's `send`, `raft.go:533-566`, puts it in `r.msgs`, which a synchronous `Ready` hands out
+  after the write), so its fact may wait for the responder's promises (`outMsgOk`); in an async-ok cluster it is
+  handed out before the write (`RawNode.Ready.asyncForm`'s `#Hearly`) and carries no promise. Pure data, fixed at
+  allocation. -/
+  reAsyncOk : Bool := false
   /-- **Each node's slot** (2026-10-31, durability stage I-1, `notes/raft-durability-proof-plan.md`):
   `reSlot !! id = some (γv, γq, γg)` names node `id`'s ghost variable of its virtual maps (the
   entered promises with the queued batch applied, `DurMaps`: half in the slot invariant
