@@ -18,8 +18,11 @@
 * `dataAOfR`: the directory pointwise, and its laws for `DA.removed`, `openStep`, `DA.fresh`; the empty backend is
   pre-`Create` and a boot stage.
 
-Left (not assumed anywhere): that `kvImgIn` is functional (`kvImgIn D k → kvImgIn D k' → k = k'`), which the image
-law `Img C (dataOfR D)` from the image certificate needs, and the certificate's `kvImgIn` (from `bkImg`'s rows).
+Functional so far (D10, 2026-12-11): `rev`, `crev`, `live`, `claim` (`kvImgIn_det`, from the bytes) and `au`
+(`kvImgIn_au_det`: the canonical form `noPwSub` and the encodings' injectivity). Left (not assumed anywhere): `st`,
+the mvcc state (the `Key` bucket's entries, `kvEncode`'s injectivity, and that the compaction cut keeps each key's
+latest entry), which the image law `Img C (dataOfR D)` from the image certificate needs. The certificate's `kvImgIn`:
+`bkImg_kvImgIn`.
 
 Defs tier: definitions and pure lemmas. -/
 module
@@ -53,13 +56,21 @@ open Perennial.EtcdGrove.Robust (WalMeta)
 section pure
 variable [GooseExts]
 
+/-- **Every user marked password-less is a user** (I-B: the buckets store `NoPassword` only inside a user's record,
+so a mark on a name with no user is invisible to them; `delUser` drops the mark with the user, `auth/Steps.lean`).
+The canonical form `kvImgIn` asks of its auth state, so the buckets determine it (`authBucketsAt_det`). -/
+def noPwSub (st : auth.AuthState) : Prop := ∀ n, (st.noPwUsers.lookup n).isSome → (st.users.lookup n).isSome
+
+theorem noPwSub_srvAuthSt0 : noPwSub srvAuthSt0 := by
+  intro n h; simp [srvAuthSt0, auth.bump, auth.bootState] at h
+
 /-- **The server's start state in `KVImg`** (I-B; `srvImageOn`'s start: the auth state `NewAuthStore` leaves, mvcc's
 two empty revisions, no lease, no compaction, claim `0`). -/
 def kvStart : KVImg := kvImgOf (srvAuthSt0, [[], []], []) (-1) (W64 0)
 
 /-- **`D` holds the log-derived state `k`** (I-B: what a boot over `D` reads back; see the module docstring). -/
 def kvImgIn (D : backend.Data) (k : KVImg) : Prop :=
-  authBucketsAt k.au D ∧
+  (authBucketsAt k.au D ∧ noPwSub k.au) ∧
   (∃ (L : mvcc.Log) (u : Bool), mvcc.snap.imageOk D L k.crev u ∧ k.st = mvcc.stateAfter L ∧ k.rev = L.length) ∧
   (∀ i, k.live i ↔ backend.dget D mvcc.leaseName (apply.leaseKey i) ≠ none) ∧
   k.claim = claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -287,22 +298,14 @@ mvcc row at `kvModel γk A` and `crevOf γk A`; the auth row at `srvAuthSt0` onl
 kvAuth γk A` needs `noAdminAbove` (`kvAuth_noAdmin`); the lease row (`bkRestAtNAL`) and the claim row at
 `pre ++ A`, not `A`. -/
 theorem kvImgIn_of {D : backend.Data} {s : OnState} {c : Int} {u : Bool} {cl : w64}
-    (hm : mvcc.snap.imageOk D s.2.1 c u) (ha : authBucketsAt s.1 D)
+    (hm : mvcc.snap.imageOk D s.2.1 c u) (ha : authBucketsAt s.1 D) (hn : noPwSub s.1)
     (hl : ∀ i, i ∈ s.2.2.ids ↔ backend.dget D mvcc.leaseName (apply.leaseKey i) ≠ none)
     (hc : cl = claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)) :
     kvImgIn D (kvImgOf s c cl) :=
-  ⟨ha, ⟨s.2.1, u, hm, rfl, rfl⟩, hl, hc⟩
+  ⟨⟨ha, hn⟩, ⟨s.2.1, u, hm, rfl, rfl⟩, hl, hc⟩
 
 /-! ### The auth state the buckets hold (B8/D10: `kvImgIn`'s auth row is functional) -/
-
-/-- **Every user marked password-less is a user** (I-B: the buckets store `NoPassword` only inside a user's record,
-so a mark on a name with no user is invisible to them; `delUser` drops the mark with the user, `auth/Steps.lean`).
-The canonical form `kvImgIn` asks of its auth state, so the buckets determine it (`authBucketsAt_det`). -/
-def noPwSub (st : auth.AuthState) : Prop := ∀ n, (st.noPwUsers.lookup n).isSome → (st.users.lookup n).isSome
-
-theorem noPwSub_srvAuthSt0 : noPwSub srvAuthSt0 := by
-  intro n h; simp [srvAuthSt0, auth.bump, auth.bootState] at h
 
 /-- **The auth buckets determine a canonical auth state** (I-B; the injectivity of `userEncode` on valid-UTF-8 roles
 and of `roleEncode`, the trust-boundary axioms of E's ruling on #92; the revision a `uint64`, `authBucketsAt`'s
@@ -380,6 +383,10 @@ theorem authBucketsAt_det {st st' : auth.AuthState} {D : backend.Data} (h : auth
   subst hE hRv hUsers hNo hRoles
   rfl
 
+/-- **The auth state a backend holds is unique** (`authBucketsAt_det` at `kvImgIn`'s canonical form). -/
+theorem kvImgIn_au_det {D : backend.Data} {k k' : KVImg} (h : kvImgIn D k) (h' : kvImgIn D k') : k.au = k'.au :=
+  authBucketsAt_det h.1.1 h'.1.1 h.1.2 h'.1.2
+
 /-- **(Risk 5, the index-0 boot data) A backend with the start's auth buckets, no key, no compaction record, no lease
 record and no lease-primary claim holds the start state** (`kvStart`): what `NewServer`'s constructors leave at index
 0 (the auth store's buckets at `bump bootState`, `authBucketsAt_after`; `mvcc.New`'s empty `Key` bucket; the
@@ -393,7 +400,7 @@ theorem kvImgIn_start {D : backend.Data} (ha : authBucketsAt srvAuthSt0 D)
     (hc : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = none) :
     kvImgIn D kvStart :=
-  kvImgIn_of (u := false) (mvcc.snap.imageOk_fresh D hk hs hf) ha
+  kvImgIn_of (u := false) (mvcc.snap.imageOk_fresh D hk hs hf) ha noPwSub_srvAuthSt0
     (fun i => by simp [hl i, LeaseTable.ids]) (by rw [hc]; rfl)
 
 /-! ### The lease row (B8 step 2): a leased rest image's `lease` bucket holds exactly the table's ids -/
@@ -472,7 +479,7 @@ theorem kvImgIn_of_rest {γk : KVNames} {bl : List EntryM} {i : w64} {pre A : Li
     · exact ⟨ha, fun i => (dget_lease_of_restAtNAL hL i).symm⟩
     · refine ⟨authBucketsAt_insert_alarm ha, fun i => ?_⟩
       rw [← dget_lease_insert_alarm]; exact (dget_lease_of_restAtNAL hL i).symm
-  exact kvImgIn_of hm hal.1 hal.2 hc.symm
+  exact kvImgIn_of hm hal.1 noPwSub_srvAuthSt0 hal.2 hc.symm
 
 end pure
 
