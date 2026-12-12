@@ -35,7 +35,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft} 
 /-- **The rest resource lends the version share**: of the server's `E.RO` (`srvEnvOk`), at any value. -/
 theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (r : apply.RestM) :
-    E.RO r ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ E.RO r) := by
+    E.RO r ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗ (∀ b', membership.rcVerAppAt cl γcv b' -∗ E.RO r) := by
   obtain ⟨-, -, -, γB, H, hRO, -, B, al, st, lp, -, -, hH, -⟩ := hE
   rw [hRO]
   subst hH
@@ -44,30 +44,37 @@ theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl 
   icases H with ⟨Hown, Hobj⟩
   iunfold srvObjsOn at Hobj
   icases Hobj with ⟨Hal, Hau, Hle, Hcl⟩
-  iunfold clusterBeOn at Hcl
-  icases Hcl with ⟨Hf, Hva⟩
-  iframe Hva
-  iintro Hva
+  iunfold clusterBeOnU at Hcl
+  icases Hcl with ⟨Hf, %γcv, %b, #Hc, Hg⟩
+  iexists γcv, b
+  isplitl [Hg]
+  · iunfold membership.rcVerAppAt; iframe Hg; iexists _; iexact Hc
+  iintro %b' Hva
+  iunfold membership.rcVerAppAt at Hva
+  icases Hva with ⟨-, Hg⟩
   iunfold srvRestOwnH
   iframe Hown
   iunfold srvObjsOn
   iframe Hal Hau Hle
-  iunfold clusterBeOn
-  iframe Hf Hva
+  iunfold clusterBeOnU
+  iframe Hf
+  iexists γcv, b'
+  iframe Hc Hg
 
 /-- `roVerApp` through `srvRestAt`. -/
 theorem srvRestAt_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (T : LeaseTable) (r : apply.RestM) :
-    srvRestAt E T r ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestAt E T r) := by
+    srvRestAt E T r ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗ (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvRestAt E T r) := by
   cases hlg : E.lg
   · simp only [srvRestAt, hlg, Bool.false_eq_true, ↓reduceIte]
     exact roVerApp hE r
   · simp only [srvRestAt, hlg, ↓reduceIte]
     iintro ⟨⟨%f, %Hf, Hro⟩, H2, H3, H4⟩
-    ihave ⟨Hva, Hback⟩ := roVerApp hE _ $$ Hro
+    ihave ⟨%γcv, %bv, Hva, Hback⟩ := roVerApp hE _ $$ Hro
+    iexists γcv, bv
     iframe Hva
-    iintro Hva
-    ihave Hro := Hback $$ Hva
+    iintro %b' Hva
+    ihave Hro := Hback $$ %b' Hva
     iframe H2 H3 H4
     iexists f
     iframe Hro
@@ -75,54 +82,56 @@ theorem srvRestAt_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
 
 /-- `roVerApp` through `srvRestTB`. -/
 theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) :
-    srvRestTB E γr T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestTB E γr T A) := by
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) {k0 : Nat} (T : LeaseTable) (A : List EntryModel) :
+    srvRestTB E γr k0 T A ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗ (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvRestTB E γr k0 T A) := by
   cases hlg : E.lg
   · simp only [srvRestTB, hlg, Bool.false_eq_true, ↓reduceIte]
     exact roVerApp hE _
   · simp only [srvRestTB, hlg, ↓reduceIte]
     iintro ⟨Hat, Hev⟩
-    ihave ⟨Hva, Hback⟩ := srvRestAt_verApp hE _ _ $$ Hat
+    ihave ⟨%γcv, %bv, Hva, Hback⟩ := srvRestAt_verApp hE _ _ $$ Hat
+    iexists γcv, bv
     iframe Hva
-    iintro Hva
+    iintro %b' Hva
     iframe Hev
-    iapply Hback $$ Hva
+    iapply Hback $$ %b' Hva
 
 /-- `roVerApp` through `srvRestT` (the claim half kept). -/
 theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
-    srvRestT E γr T c A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr T c A) := by
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) {k0 : Nat} (T : LeaseTable) (c : w64) (A : List EntryModel) :
+    srvRestT E γr k0 T c A ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗ (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvRestT E γr k0 T c A) := by
   unfold srvRestT
   iintro ⟨H, Hc⟩
-  ihave ⟨Hva, Hback⟩ := srvRestTB_verApp hE γr T A $$ H
+  ihave ⟨%γcv, %bv, Hva, Hback⟩ := srvRestTB_verApp hE γr T A $$ H
+  iexists γcv, bv
   iframe Hva
-  iintro Hva
+  iintro %b' Hva
   iframe Hc
-  iapply Hback $$ Hva
+  iapply Hback $$ %b' Hva
 
 /-- `roVerApp` through `srvRestM`. -/
 theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) (A : List EntryModel) :
-    srvRestM E γr A ⊢
-      membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM E γr A) := by
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvRestM E γr k0 A ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗ (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvRestM E γr k0 A) := by
   cases on
   · exact srvRestT_verApp hE γr _ _ A
   · exact srvRestT_verApp hE γr _ _ A
 
 /-- `roVerApp` through `applyBuiltR`. -/
 theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (ai₀ c₀ : w64)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) {k0 : Nat} (ai₀ c₀ : w64)
     (x₀ : apply.ApplyKV) (A₀ : List EntryModel) (ai rt₀ : w64) :
-    applyBuiltR C s γ ci b E γr ai₀ c₀ x₀ A₀ ai rt₀ lw ⊢ membership.rcVerApp cl ∗
-      (membership.rcVerApp cl -∗ applyBuiltR C s γ ci b E γr ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
+    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
+      (∀ b', membership.rcVerAppAt cl γcv b' -∗ applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
   iintro H
   iunfold applyBuiltR at H
   icases H with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, H1, %H2, H3, H4, H5, H6, H7, H8, H9, H10, H11,
     H12, H13, H14, H15, Hrest, H17, H18, H19, #H20⟩
-  ihave ⟨Hva, Hback⟩ := srvRestM_verApp hE C.isOn γr A₀ $$ Hrest
+  ihave ⟨%γcv, %bv, Hva, Hback⟩ := srvRestM_verApp hE C.isOn γr A₀ $$ Hrest
+  iexists γcv, bv
   iframe Hva
-  iintro Hva
-  ihave Hrest := Hback $$ Hva
+  iintro %b' Hva
+  ihave Hrest := Hback $$ %b' Hva
   iunfold applyBuiltR
   iexists st₀, a, t, f, g₀, sa₀
   iframe H1 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hrest H17 H18 H19 H20
@@ -130,17 +139,18 @@ theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEn
 
 /-- **`start` borrows the version share from the built restart form** (`HBr`). -/
 theorem srvBuiltRestartR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (γn : RNNames GF)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) {k0 : Nat} (γn : RNNames GF)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) :
-    srvBuiltRestartR C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw ⊢ membership.rcVerApp cl ∗
-      (membership.rcVerApp cl -∗ srvBuiltRestartR C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw) := by
+    srvBuiltRestartR C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
+      (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvBuiltRestartR C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw) := by
   iintro H
   iunfold srvBuiltRestartR at H
   icases H with ⟨%P, %HP, Hms, Hloop, Happ, Happly, Hso⟩
-  ihave ⟨Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ $$ Happly
+  ihave ⟨%γcv, %bv, Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ $$ Happly
+  iexists γcv, bv
   iframe Hva
-  iintro Hva
-  ihave Happly := Hback $$ Hva
+  iintro %b' Hva
+  ihave Happly := Hback $$ %b' Hva
   iunfold srvBuiltRestartR
   iexists P
   iframe Hms Hloop Happ Happly Hso

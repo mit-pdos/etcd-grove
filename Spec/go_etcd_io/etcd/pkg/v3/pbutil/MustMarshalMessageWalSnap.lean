@@ -20,6 +20,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalEncRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DepsPkgInit
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 
 @[expose] public section
 
@@ -46,6 +47,18 @@ abbrev go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnap (Mr : WalMar
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) #sp)))
   {{ (d : GoSlice), RET #d;
       ⌜d ≠ slice.nil⌝ ∗ d ↦* Mr.encSnap sm al ∗ ownSliceCap w8 d (DFrac.own 1) }}
+
+/-- **Of an owned snapshot** (`walSnapOwnAt`; 2026-12-12, pbfrac, ledger 2026-12-12): the same encoding, the
+snapshot given back owned (its caches changed: `proto.MarshalPbOwned`). -/
+abbrev go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwned (Mr : WalMarshal) : Prop :=
+  ∀ (sp : Loc) (sm : SnapshotMetadataM) (al cs : Bool), (Mr.encSnap sm al).length < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗ walSnapOwnAt Mr sp sm al cs }}
+    (App (Val (@! go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage))
+      (Val #(interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) #sp)))
+  {{ (d : GoSlice), RET #d;
+      ⌜d ≠ slice.nil⌝ ∗ d ↦* Mr.encSnap sm al ∗ ownSliceCap w8 d (DFrac.own 1) ∗
+      walSnapOwnAt Mr sp sm al cs }}
 
 end spec
 

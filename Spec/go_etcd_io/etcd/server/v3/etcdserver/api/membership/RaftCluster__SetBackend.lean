@@ -53,12 +53,14 @@ header's Go basis): after it the readers see the writer's contents on every buck
 included. No panic: the backend is open, the buckets exist. -/
 abbrev membership.RaftCluster.SetBackend.spec : Prop :=
   ∀ (c oldbe mbl lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData),
+    (S : GoString → Prop) (r : GMap GoString backend.BktData)
+    -- (k0, ledger 2026-12-12, (a′)) at the cluster's lock's URL map `U`, kept
+    (U : w64 → Option (List GoString)),
   (∀ n, membership.clusterBkts n → S n) →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      clusterBeOn c oldbe ∗ ⌜lg ≠ null⌝ ∗
+      clusterBeOnU c oldbe U ∗ ⌜lg ≠ null⌝ ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be" mbl ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
@@ -70,7 +72,7 @@ abbrev membership.RaftCluster.SetBackend.spec : Prop :=
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"SetBackend"))
       (Val #(clusterBkIface mbl)))
-  {{ RET #(); clusterBeOn c d.be ∗ backend.bOpen d.γB qo ∗ backend.rbOwnIn d.γB S r }}
+  {{ RET #(); clusterBeOnU c d.be U ∗ backend.bOpen d.γB qo ∗ backend.rbOwnIn d.γB S r }}
 
 /-- **`c.SetBackend(mb)` on a backend whose membership buckets may be absent** (claim #34, stage 2,
 2026-11-25: `bootstrap`'s `Finalize` on a new backend): as `spec`, the part's absent membership

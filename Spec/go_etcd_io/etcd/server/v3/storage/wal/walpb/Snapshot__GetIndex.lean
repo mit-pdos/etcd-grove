@@ -7,6 +7,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 
 @[expose] public section
 
@@ -16,6 +17,7 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI
+open WalEnc
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -30,6 +32,14 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec : Prop
   {{ walSnapIdTerm (GF := GF) sp s }}
     (App (Val (sp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty @!! go!"GetIndex")) (Val #()))
   {{ RET #s.1; True }}
+
+/-- **On an owned snapshot** (`snapOwnAny`; 2026-12-12, pbfrac): its index (`0` unset), the snapshot given
+back. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwned : Prop :=
+  ∀ (sp : Loc) (c : WalSnapC),
+  {{ snapOwnAny (GF := GF) sp c }}
+    (App (Val (sp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty @!! go!"GetIndex")) (Val #()))
+  {{ RET #(c.index.getD (W64 0)); snapOwnAny sp c }}
 
 end spec
 

@@ -470,7 +470,7 @@ abbrev NewServer.specRAt : Prop :=
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
-          (A' : List EntryModel) (D' : backend.Data),
+          (A' : List EntryModel) (D' : backend.Data) (k0 : Nat),
           -- (R3-34 S2, 2026-11-29) the restarted apply state and backend data: the image's, or, after the
           -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
           -- longer committed log
@@ -479,7 +479,7 @@ abbrev NewServer.specRAt : Prop :=
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
-          srvBuiltR γa srv γA ci TM E ρ ρ.rd
+          srvBuiltR γa srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗
@@ -532,13 +532,13 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
   inext
   iintro %srv %err Hpost
   iapply HΦ
-  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq, Hrest⟩)
+  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %k0, %Hq, Hrest⟩)
   · ileft; iexact Hl
   iright
   isplitr
   · ipureintro; exact He
   iframe Htok
-  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', k0
   isplitr
   · ipureintro; exact ⟨Hq.1, Hq.2.1, Hq.2.2.1⟩
   iexact Hrest
