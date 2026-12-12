@@ -41351,3 +41351,21 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   (`.x/closh.lean` at the guard step: no `walR.*`, `RestartHyps`, `imgRestart`); no axiom row. raftcrash's realization
   (`real/WalKeepR`) proves it at its store's tie.
 - **Decision:** pending E (#92, via the coordinator). No edit before E's OK.
+
+### 2026-12-12 — `walR.toC.law`, `walR.rows.law` and `imgRestart.law` as fancy updates at a mask holding the WAL store's invariant (`|==>` → `={E}=∗`, `↑walStoreRN ⊆ E`) (branch `restartwalk/2026-12-11`; audit #92 7653609944 S4; pending E)
+
+- **Spec:** `walR.toC.law` (`restart/Ops.lean:383-392`), `walR.rows.law` (`Ops.lean:407-…`), both fields of `RestartHyps`;
+  `imgRestart.law` (`restart/NewServerImageLaw4.lean:88`, the walk's conclusion, `hImg` of `newServer_law_image`).
+- **Defect:** each concludes with a basic update `|==>`, but the WAL keep whose state they read and rewrite (`W.WO`,
+  `W.readR`, `WOc`, the keep inside `codeImg`) is, in the realization, an invariant (raftcrash-real's store,
+  `real/WalKeepR.lean:141-147`, `inv walStoreRN …`). A basic update cannot open an invariant, so the realization cannot
+  prove the laws as stated: an over-strong hypothesis, not a Go bug.
+- **Change (old → new):** `… ⊢ |==> Q` → `∀ E, ↑walStoreRN ⊆ E → … ⊢ |={E}=> Q` in the three laws (the callers are at `⊤`:
+  `walFromSnapR_wp`, the walk's `wRows` use, `newServer_law_image`'s `hImg`, which instantiate `E := ⊤`).
+  `walStoreRN := nroot .@ "etcdWalStoreR"` moves to a defs module here (`restart/Ops.lean`, same name and value as
+  raftcrash-real's `WalKeepR.lean:141`, which then drops its copy at the merge). Invariant **I-W**: the WAL keep is the
+  store invariant at `walStoreRN`.
+- **Reach / polarity:** the laws ask less (a fancy update may open the store). `RestartHyps`' fields are not in
+  `etcdBootCOff_img`'s closure (checked at the guard step); `imgRestart.law` is a hypothesis of `newServer_law_image`, to
+  confirm by `.x/closh.lean` with the edit. No axiom row.
+- **Decision:** pending E (#92, via the coordinator). No edit before E's OK.
