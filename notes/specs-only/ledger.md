@@ -44132,3 +44132,24 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Defect:** `hSnap : bootstrapSnapshot.spec` (the full spec) makes theorem A's restart path inherit the server Link's `?` row 1243: the full spec's `.restart` arm is proved only over `bootstrapSnapDirCleanOpen.spec`, the graceful restart's `?` law over the open handle `snapDirInvH`, unprovable (its header). The walk's pre offered that disjunct (`snapDirPre ∨ snapDirInvH`) though theorem A restarts only after a crash, where the crash law gives the prefix `snapDirPre` (`snapDir_crash.law`, `SnapDirRaw.lean`; the image restarts of `CrashImageKRFHolds.lean`, `SrvRowsFromImage.lean`).
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
+
+## 2026-12-12 — member-start lead 8: the facade's built row is one row at every disk state (`builtI`), the Start kit removed (branch `member-start/2026-12-12`)
+
+- **Spec:** `builtI` (`Proof/.../dist/crash/skel/FacadeImage.lean`), `ImgR.IB`'s row: the text of `ImgR.Hyps`' `newServer`
+  post and `start` pre (in `etcdBootCOff_img`'s closure, on the premise side). `ImgR.BuiltC` (a field) and
+  `builtC.law` (`Specs/FacadeRun.lean`) deleted.
+- **Defect:** an arm per disk state: at `.fresh` the row was `BuiltC ∗` a Start kit (the handover cell, the code's
+  handover token, `Create`'s receipt, `Clb C`/`WOk`, the WAL handle's and backend's handover parts), so the fresh keep's
+  handover ran inside `Start` and two rows reached `Start` (against "invariant first").
+- **Evidence:** Go: the handover's inputs all exist at the end of `NewServer` (`server.go:358-402`, the boot-window
+  creators), before `Start` (`server.go:531`); every `Save` and apply runs only in the goroutine `Start` starts
+  (`raft.go:182`). `FreshBuiltRF.builtRF_of_fresh` (e43d3d5e1f3) gives the first start's built member as `builtRF` at the
+  empty applied log.
+- **Change:** `builtI R L _ds … := R.BuiltR L …` (the `.image` row, at both states); `start_image_of_E` becomes
+  `start_of_E` at every `ds`. The boot-only realization's law (4) (`NewServerFreshLaw4{,Linked}.lean`, M1, retired) is
+  deleted: its `BuiltR := False` cannot meet the one row; the fresh producer at the real realization replaces it (Start
+  lead 7's item 1). `□ bootClosed γb` (coordinator's "plus") is NOT added yet: `bootClosed` is on kveq-data only
+  (`skel/DbCert.lean`, not merged here); it belongs inside the row's realization (`builtRF`'s store), at both states.
+- **Polarity:** premise side of theorem A (`ImgR.Hyps`): `newServer`'s post at `.fresh` asks a different row, `start`'s
+  pre at `.fresh` gives less (no kit). No axiom, no trusted text.
+- **Decision:** coordinator (zeldovich-proving-3), point 1 of Start lead 7's handoff: "One facade row: yes".
