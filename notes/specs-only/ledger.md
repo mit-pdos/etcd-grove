@@ -8,6 +8,12 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12 G10/W73. Preserve the visited set at the first broadcast (#92, 7658242303, 7658340491)
+
+- **Question.** Can the actual ProgressTracker.Visit call at raft.bcastAppend propagate the reset positions and pause each visited nonlocal probe? The current proof retains Match and the messages, which cannot recover this property.
+- **Evidence.** FounderVisit.firstVisit already handles the self and peer map updates. The Go closure has an explicit self skip and calls sendAppend at the visited key. A paused probe stays paused, and a nonempty successful probe advances the sent counters without changing the reset Next. The missing step is the actual call with the tracker temporarily split from the rest of the raft object.
+- **Decision and polarity.** Check a conditional broadcast proof with the stronger local sendAppend result. Retain the actual Go call, masks, frame and ordinary message guarantees. A subcall returning the local progress update promises more, the broadcast consumes that guarantee and returns a stronger post at the election precondition. Prove the subcall before linking. No existing spec changes, deployment assumptions or additional TCB inputs.
+
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
 - **Spec.** `skel/FacadeImage.lean`'s `builtI` (the `.image` arm of `ImgR.IB`'s built row: what law (4) `newServer`
