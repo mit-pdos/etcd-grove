@@ -116,6 +116,16 @@ theorem resErr_errOk (k : NetErr) (op : GoString) (src addr : GoInterface) (ed :
     simp only [go.methodSetLookup] at h1 h2
     exact ⟨by simpa using h1, by simpa [fmt.noArgStringSig] using h2⟩
 
+/-- `buf[:k]` and `buf[k:]` together are `buf` (as `lib/remote`'s `buf_rejoin`). -/
+theorem buf_rejoin (buf : GoSlice) (k : w64) (xs ys : List w8) (hx : xs.length = sint.nat k)
+    (hk : 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z buf.len) :
+    slice.slice buf w8 (W64 0) k ↦* xs -∗ slice.slice buf w8 k buf.len ↦* ys -∗
+      (buf ↦* (xs ++ ys) : IProp GF) := by
+  iintro H1 H2
+  iapply (ownSlice_trivial_slice buf (DFrac.own 1) (xs ++ ys)).2
+  iapply ownSlice_combine k buf (DFrac.own 1) xs ys (W64 0) buf.len
+    ⟨by rw [hx]; word, by decide, hk.1, hk.2⟩ $$ H1 H2
+
 end laws
 
 end github_com.armon.go_chord

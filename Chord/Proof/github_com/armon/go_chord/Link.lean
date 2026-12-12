@@ -52,6 +52,8 @@ public import Chord.Proof.github_com.armon.go_chord.TCPTransport__returnConn
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__call
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
 public import Chord.Proof.errors.NewOk
+public import Net.Proof.net.Conn__Read
+public import Net.Proof.net.Conn__Write
 public import Perennial.Proof.github_com.tchajed.marshal.Link
 public import Perennial.Proof.crypto.sha1.Link
 public import Perennial.Proof.fmt.Link
@@ -112,9 +114,11 @@ theorem wp_decoder_getVnodes : decoder.getVnodes.spec (GF := GF) (hG := hG) :=
 theorem wp_decoder_getError : decoder.getError.spec (GF := GF) (hG := hG) :=
   decoder.getError.wp_proof wp_errors_NewOk wp_decoder_getBool wp_decoder_getString
 theorem wp_decoder_done : decoder.done.spec (GF := GF) (hG := hG) := decoder.done.wp_proof
-theorem wp_readFull : readFull.spec (GF := GF) (hG := hG) := readFull.wp_proof
-theorem wp_readFrame : readFrame.spec (GF := GF) (hG := hG) := readFrame.wp_proof
-theorem wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG) := writeFrame.wp_proof
+theorem wp_readFull : readFull.spec (GF := GF) (hG := hG) := readFull.wp_proof net.Conn.Read.wp_proof
+theorem wp_readFrame : readFrame.spec (GF := GF) (hG := hG) :=
+  readFrame.wp_proof wp_readFull github_com.tchajed.marshal.wp_ReadInt
+theorem wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG) :=
+  writeFrame.wp_proof net.Conn.Write.wp_proof wp_putInt github_com.tchajed.marshal.wp_WriteBytes
 theorem wp_TCPTransport_getConn : TCPTransport.getConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.getConn.wp_proof
 theorem wp_TCPTransport_returnConn : TCPTransport.returnConn.spec (GF := GF) (hG := hG) :=
