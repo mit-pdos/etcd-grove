@@ -140,8 +140,16 @@ theorem wp_TCPTransport_returnConn [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     TCPTransport.returnConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.returnConn.wp_proof time.wp_Now sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
     sync.atomic.wp_LoadInt32 net.Conn.Close.wp_proof
-theorem wp_TCPTransport_call : TCPTransport.call.spec (GF := GF) (hG := hG) :=
-  TCPTransport.call.wp_proof
+/-- `call`, linked over the clock extension (`time.After`, and `getConn`/`returnConn`'s `time.Now`). -/
+theorem wp_TCPTransport_call_clock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    TCPTransport.call.spec (GF := GF) (hG := hG) :=
+  TCPTransport.call.wp_proof time.wp_After fmt.wp_Errorf net.Conn.Close.wp_proof
+    wp_TCPTransport_getConn wp_TCPTransport_returnConn wp_writeFrame wp_readFrame
+/-- **H3 (`notes/hub-requests.md`), a marked gap**: `call` for the chain to the cross-package results,
+whose link (`chordnet/Link.lean`) has no clock instances yet. Once it has them, this is
+`wp_TCPTransport_call_clock` (proved). -/
+theorem wp_TCPTransport_call : TCPTransport.call.spec (GF := GF) (hG := hG) := by
+  sorry
 theorem wp_TCPTransport_callVnodes : TCPTransport.callVnodes.spec (GF := GF) (hG := hG) :=
   TCPTransport.callVnodes.wp_proof wp_TCPTransport_call wp_newDecoder wp_decoder_getVnodes
     wp_decoder_getError wp_decoder_done
