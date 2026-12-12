@@ -77,7 +77,12 @@ theorem skip_done_srv (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNa
   iapply (skip_doneR (Rw := TRow.triv) γ s i hp hi hlt (srvLink γr.raft.raft γw)
     iprop(srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
     (lkStep_srvLink_skipId γ γr.raft.raft γw _ s i hp hi'
-      (fun nm => idRow_of_pub γw γr E A m i hlen hid nm))) $$ Hinv Hw [Hp Hlb] Hst
+      (fun nm => idRow_of_pub γw γr E A m i hlen hid nm)
+      (by
+        iintro ⟨⟨Hp, -⟩, HB⟩
+        iunfold srvLatePub at Hp
+        icases Hp with ⟨%nm, Hp, -⟩
+        iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB]))) $$ Hinv Hw [Hp Hlb] Hst
   iframe Hp Hlb
 
 

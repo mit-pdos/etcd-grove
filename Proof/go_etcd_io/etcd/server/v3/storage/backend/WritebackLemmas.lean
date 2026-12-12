@@ -112,10 +112,10 @@ the non-open-value hook keys are committed (`hkSC`, I-L) before it and so after 
 theorem sessWf_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : st.pend ≠ W64 0)
     (hhw : st.cnt.hw = false) :
     sessWf P (wbSt P st) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, -, hsc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   refine ⟨writebackW_wf _ _, writebackR_wf _ hRf, idsOk_writebackW hWi, idsOk_writebackR hWi hRi,
     hp0, hp1, hn0, hnp, ?_, ?_, safeSt_writeback hsf, fun hp => absurd hp hpn, ?_,
-    fun n k hk hok _ => hsc n k hk hok hhw⟩
+    fun n k hk hok _ => hsc n k hk hok hhw, ?_⟩
   · intro hp
     exact absurd hp hpn
   · intro hn
@@ -131,6 +131,21 @@ theorem sessWf_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : s
     intro n k _ i _ v hv
     rw [show bkOf (wbSt P st).W.bks i = [] from bkOf_writebackW st.W st.R i] at hv
     simp [lastVal] at hv
+  · -- (I-B, D67) the write buffer's non-open-value hook entries are committed out of the window (`hkWS ∧ hkSC`),
+    -- so putting it over the readers' view keeps them at the committed data
+    intro n k hk hok
+    show vOf P (st.C, writebackR st.W st.R) n k = dget st.C n k
+    rw [vOf_writeback]
+    unfold ovB
+    cases hb : P.BT.lookup n with
+    | none => simp only [Option.bind_none, Option.none_or]; exact hrd n k hk hok
+    | some i =>
+      simp only [Option.bind_some]
+      cases hl : lastVal (bkOf st.W.bks i) k with
+      | none => simp only [Option.none_or]; exact hrd n k hk hok
+      | some v =>
+        simp only [Option.some_or]
+        exact ((hsc n k hk hok hhw).symm.trans (hws n k hk i hb v hl)).symm
 
 /-- **The write-back** keeps the agreement, at the kinds `tkWb`: a bucket only put into is untouched
 now (the write buffer over the readers' view became the readers' view). -/

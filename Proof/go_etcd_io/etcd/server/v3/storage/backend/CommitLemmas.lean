@@ -208,10 +208,10 @@ end setHw_proj
 
 /-- Opening the hook's window keeps the state's facts. -/
 theorem sessWf_setHw {P : BParams} {st : BSess} (h : sessWf P st) : sessWf P (st.setHw true) := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -, h15⟩ := h
   -- (I-L) `hkSC` speaks only out of the window
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13,
-    fun _ _ _ _ hw => absurd hw (by simp [BSess.setHw])⟩
+    fun _ _ _ _ hw => absurd hw (by simp [BSess.setHw]), h15⟩
 
 theorem bgOk_setHw {P : BParams} {st : BSess} {free : Bool} {n w u : Nat} (x : Bool)
     (h : bgOk P st free n w u) : bgOk P (st.setHw x) free n w u := h
@@ -305,7 +305,9 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
         exact absurd he (by show e ∉ bkOf st'.W.bks i; rw [this]; simp)
     refine ⟨h1, RBuf.reset_wf h2, h3, idsOk_bksReset h4, by simp [commitSt], by simp [commitSt],
       by simp [commitSt], by simp [commitSt], fun _ i => bkOf_bksResetC _ i, fun _ => ?_, hsafe,
-      fun _ => hSC', hws', fun n k _ _ _ => ?_⟩
+      fun _ => hSC', hws', fun n k _ _ _ => ?_,
+      -- (I-B, D67) the read buffer is reset: the readers see the committed data
+      fun n k _ _ => by show vOf P (C', st'.R.reset) n k = dget C' n k; rw [vOf_resetC]⟩
     rotate_left
     · show dget st'.S n k = dget C' n k
       rw [hSC']

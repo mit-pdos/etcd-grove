@@ -429,9 +429,10 @@ theorem lkStep_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IPro
     (hp : uint.nat s.p ≤ uint.nat s'.p) (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e)
     (hr : ∀ j : Int, uint.Z s'.eff < j ∧ j ≤ uint.Z s'.p → uint.Z s.eff < j ∧ j ≤ uint.Z s.p)
     (hb : ∀ e : Int, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e)
-    (hpd : s.pending = false → s'.pending = false) :
+    (hpd : s.pending = false → s'.pending = false)
+    (hB : s'.p = s.p ∨ (R ∗ (srvLink (GF := GF) γ γw).B ⊢ False)) :
     lkStep γ0 (srvLink (GF := GF) γ γw) R s s' :=
-  lkStep_of_IL γ0 _ R s s' (by
+  lkStep_of_IL γ0 _ R s s' hB (by
     iintro ⟨-, HI⟩
     iapply srvLink_IL_step γ γw s s' hp h hr hb hpd
     iexact HI)
@@ -491,6 +492,7 @@ theorem lkStepR_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s 
 theorem lkStep_srvLink_advance (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
     lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { s with k := i } :=
   lkStep_srvLink γ0 γ γw _ s _ (Nat.le_refl _) (fun _ h => h) (fun _ h => h) (fun _ _ h => h) (fun h => h)
+    (Or.inl rfl)
 
 /-- The boot part of the server's link. -/
 theorem srvLink_B (γ : SrvRaft) (γw : GName) :
@@ -667,9 +669,10 @@ theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
 later close then reaches its entry from any prefix ending in `[eff, p]` (`idRows_agree`). -/
 theorem lkStep_srvLink_skipId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF) (s : ApplyState)
     (i : w64) (hp : s.pending = false) (hi : uint.Z i = uint.Z s.p + 1)
-    (h : ∀ nm : SrvLate, R ∗ latePub γw nm ⊢ idRow γ nm (uint.Z i)) :
+    (h : ∀ nm : SrvLate, R ∗ latePub γw nm ⊢ idRow γ nm (uint.Z i))
+    (hB : R ∗ (srvLink (GF := GF) γ γw).B ⊢ False) :
     lkStep γ0 (srvLink (GF := GF) γ γw) R s { s with p := i } :=
-  lkStep_of_IL γ0 _ R s _ (by
+  lkStep_of_IL γ0 _ R s _ (Or.inr hB) (by
     rw [srvLink_IL, srvLink_IL]
     unfold ixLinkAt
     iintro ⟨HR, %nm, #Hp, HL⟩

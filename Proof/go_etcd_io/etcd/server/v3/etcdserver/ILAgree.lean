@@ -238,9 +238,20 @@ instance ilLk_timeless (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplySta
 
 /-- (I-L) **The agreement as the apply protocol's link** (`consInv γ Rw (ilTLink …)`): the live part `ilLk` at the
 current backend's counter `π.ls`; the boot part is `consLk`'s own (the current backend's counter at its opened stored
-index, `lsOwn`), nothing more. -/
-def ilTLink (γr : ReadNames) (k0 : Nat) : TLink GF :=
-  ⟨iprop(True), fun π => ilLk γr k0 π.ls, by infer_instance, fun _ _ => by infer_instance⟩
+index, `lsOwn`) and the half of the install flag `γb` at `false`. (I-L, lead 10, ledger 2026-12-12 "the boot disjunct
+at the stored index") The flag's discarded `true` (the live part installed) is what a step that processes an entry
+holds, which refutes the boot part (`lkStep_of_IL`'s `hB`), as the server's published slot refutes `srvLink`'s. -/
+def ilTLink (γr : ReadNames) (k0 : Nat) (γb : GName) : TLink GF :=
+  ⟨dghostVar γb (DFrac.own (1 : Qp).half) false, fun π => ilLk γr k0 π.ls, by infer_instance,
+   fun _ _ => by infer_instance⟩
+
+/-- The install flag's `true` refutes `ilTLink`'s boot part. -/
+theorem ilTLink_B_installed (γr : ReadNames) (k0 : Nat) (γb : GName) :
+    dghostVar (GF := GF) γb DFrac.discard true ∗ (ilTLink (GF := GF) γr k0 γb).B ⊢ False := by
+  show dghostVar (GF := GF) γb DFrac.discard true ∗ dghostVar γb (DFrac.own (1 : Qp).half) false ⊢ False
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree γb true _ false _ $$ H1 H2 with %H
+  exact absurd H (by decide)
 
 /-- The link's log start is not above `eff`. -/
 theorem ilLk_ai0 (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) :
@@ -653,43 +664,48 @@ theorem il_noop_timer_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s0 : Ap
 
 /-! ### The link's steps as the protocol's (`InvApply.lean`'s `lkStep`, `lkMoveK` at `ilTLink`) -/
 
-theorem ilTLink_IL (γr : ReadNames) (k0 : Nat) (π : ApplyPhys) (s : ApplyState) :
-    (ilTLink (GF := GF) γr k0).IL π s = ilLk γr k0 π.ls s := rfl
+theorem ilTLink_IL (γr : ReadNames) (k0 : Nat) (γb : GName) (π : ApplyPhys) (s : ApplyState) :
+    (ilTLink (GF := GF) γr k0 γb).IL π s = ilLk γr k0 π.ls s := rfl
 
-/-- `skip_doneR`'s step at `ilTLink`, with the skipped entry's identity row and a committed prefix reaching it. -/
-theorem lkStep_il_skip (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (s : ApplyState) (i : w64)
+/-- `skip_doneR`'s step at `ilTLink`, with the skipped entry's identity row and a committed prefix reaching it, and the
+installed flag (the boot part refuted). -/
+theorem lkStep_il_skip (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) (s : ApplyState) (i : w64)
     (hp : s.pending = false) (hi : uint.Z i = uint.Z s.p + 1) :
-    lkStep γ (ilTLink (GF := GF) γr k0) (iprop(ilIdRow γr k0 (uint.Z i) ∗ ilReach γr (uint.Z i))) s
+    lkStep γ (ilTLink (GF := GF) γr k0 γb)
+      (iprop(dghostVar γb DFrac.discard true ∗ ilIdRow γr k0 (uint.Z i) ∗ ilReach γr (uint.Z i))) s
       { s with p := i } :=
-  lkStep_of_IL γ _ _ s _ (by
+  lkStep_of_IL γ _ _ s _ (Or.inr (by
+    iintro ⟨⟨#Hb, -⟩, HB⟩; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB])) (by
     rw [ilTLink_IL, ilTLink_IL]
-    iintro ⟨⟨#Hid, #Hr⟩, Hl⟩
+    iintro ⟨⟨-, #Hid, #Hr⟩, Hl⟩
     iapply il_skip γr k0 γ.ph.ls s { s with p := i } i hp hi rfl rfl hp $$ [$Hid $Hr $Hl])
 
 /-- `ci_advance_au`/`wp_ci_get`'s move at `ilTLink`: the link does not read the consistent index. -/
-theorem lkMoveK_il (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) :
-    lkMoveK γ (ilTLink (GF := GF) γr k0) iprop(True) :=
+theorem lkMoveK_il (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) :
+    lkMoveK γ (ilTLink (GF := GF) γr k0 γb) iprop(True) :=
   lkMoveK_of_IL γ _ (fun π s k => by rw [ilTLink_IL, ilTLink_IL]; exact il_k γr k0 π.ls s _ rfl rfl rfl)
 
 /-- `hook_set_auR`'s step at `ilTLink`. -/
-theorem lkStep_il_hook (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (s : ApplyState)
+theorem lkStep_il_hook (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) (s : ApplyState)
     (i : w64) (hp : s.pending = false) :
-    lkStep γ (ilTLink (GF := GF) γr k0) iprop(True) s { s with k := i, pending := true } :=
-  lkStep_of_IL γ _ _ s _ (by
+    lkStep γ (ilTLink (GF := GF) γr k0 γb) iprop(True) s { s with k := i, pending := true } :=
+  lkStep_of_IL γ _ _ s _ (Or.inl rfl) (by
     rw [ilTLink_IL, ilTLink_IL]
     iintro ⟨-, Hl⟩
     imodintro
     iapply il_hook γr k0 γ.ph.ls s { s with k := i, pending := true } hp rfl rfl $$ Hl)
 
 /-- `writes_doneR`'s step at `ilTLink`: the session raised the counter to the entry's end (`il_write`'s lower bound)
-and a committed prefix reaches it. -/
-theorem lkStep_il_done (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (s : ApplyState) (c : Nat)
+and a committed prefix reaches it, and the installed flag (the boot part refuted). -/
+theorem lkStep_il_done (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) (s : ApplyState) (c : Nat)
     (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
-    lkStep γ (ilTLink (GF := GF) γr k0) (iprop(monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k))) s
+    lkStep γ (ilTLink (GF := GF) γr k0 γb)
+      (iprop(dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k))) s
       { k := s.k, p := s.k, eff := s.k, pending := false } :=
-  lkStep_of_IL γ _ _ s _ (by
+  lkStep_of_IL γ _ _ s _ (Or.inr (by
+    iintro ⟨⟨#Hb, -⟩, HB⟩; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB])) (by
     rw [ilTLink_IL, ilTLink_IL]
-    iintro ⟨⟨#Hlb, #Hr⟩, Hl⟩
+    iintro ⟨⟨-, #Hlb, #Hr⟩, Hl⟩
     iapply il_done γr k0 γ.ph.ls s _ c hk hc rfl rfl $$ [$Hlb $Hr $Hl])
 
 end defs
