@@ -43888,3 +43888,13 @@ Follows G4. No `SpecPlan/` counterpart.
   (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
 - **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
   claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — W80, normalized recovery and the G10 exclusion (#92 7659949689)
+
+I-F, I-W and I-R. At d211eebf034 the definition of allBlank already tests for zero
+records. Recover's description still speaks of checking each read-back for blank
+contents. Correct the description and derive the classification and the result of
+the last read from the existing definitions. A positive durable term at the same
+member excludes a blank read and a history of only blank reads. Proving that
+evidence reaches every incoming snapshot destination is a separate G10 obligation.
+No change to the trusted statement, definition of recovery, or existing contract.
