@@ -105,6 +105,55 @@ theorem rmLawW_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.
   exact pure_mono fun ⟨h0, hs, hd, hf⟩ =>
     ⟨h0, walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc', hf⟩
 
+/-- (coordinator 2026-12-12, option (A); I-S, I-W) **The removal law's live form, inside the born store**: a `.snap.db`
+index `k` saved whose file is gone is positive, the WAL's durable commit is at least `k` as the store receives it
+(`□ WLb k`, persistent, which the WAL's crash turns into `walDurCommitGe` and, `k` positive, `walSyncedPos`), and the
+held `db` reaches `k`. One fact: made from `rmLawW` at the open (`rmLiveB_of_law`, the boot pin's `WLb`), given back as
+`rmLawW` at the crash (`rmLawW_of_live`, the WAL crash's `WLb` wand). -/
+def rmLiveB (WLb : Nat → IProp GF) (d : DA) (k : w64) : IProp GF :=
+  iprop(□ WLb (uint.nat k) ∗ ⌜0 < uint.nat k ∧ ∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)
+
+instance rmLiveB_persistent (WLb : Nat → IProp GF) (d : DA) (k : w64) :
+    Persistent (rmLiveB (GF := GF) WLb d k) := by
+  unfold rmLiveB; infer_instance
+
+instance rmLiveB_timeless (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (d : DA) (k : w64) :
+    Timeless (rmLiveB (GF := GF) WLb d k) := by
+  unfold rmLiveB; infer_instance
+
+/-- **The live form becomes the rest form at a crash**: the WAL crash's `WLb` wand (what `walKeep_crash.spec` gives)
+and the crash of the WAL `w` to `w'` give the removal law beside `w'`, at any `d'` whose `db` keeps the floor. -/
+theorem rmLawW_of_live (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (d d' : DA)
+    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
+      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      □ ∀ k, rmLiveB (GF := GF) WLb d k -∗ rmLawW w' d' k := by
+  iintro #Hw !> %k Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, %h0, %hf⟩
+  ihave %hw := Hw $$ Hk
+  unfold rmLawW
+  ipureintro
+  exact ⟨h0, walSyncedIn_of_pos_crash (hw.2 h0) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc, hfl _ hf⟩
+
+/-- **The rest form becomes the live form at the open**: the store's `WLb` at every index the at-rest WAL `w`'s
+durable commit covers (the boot pin's, `provLb_of_boot`'s `hboot`) gives the live form, at any `d'` whose `db` keeps
+the floor. -/
+theorem rmLiveB_of_law (WLb : Nat → IProp GF) (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
+    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
+      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) :
+    (□ ∀ j, ⌜Skel.Model.walDurCommitGe (walOf w) j⌝ -∗ WLb j) ⊢
+      □ ∀ k, rmLawW (GF := GF) w d k -∗ rmLiveB WLb d' k := by
+  iintro #Hb !> %k Hl
+  unfold rmLawW
+  icases Hl with %hl
+  obtain ⟨h0, -, hd, hf⟩ := hl
+  ihave #Hk := Hb $$ %(uint.nat k) %hd
+  iunfold rmLiveB
+  iframe Hk
+  ipureintro; exact ⟨h0, hfl _ hf⟩
+
 end rmlaw
 
 /-! ## The representation -/
