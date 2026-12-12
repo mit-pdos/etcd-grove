@@ -30,14 +30,14 @@ after the call's first step (`▷ isBackend`, and so the indexer's save, `▷ sa
 backend's own contract (`hooksSpec`, inside `isBackend`) is then derivable by Löb induction
 (`isBackend_of_hooks`). (I-L step 5b, ledger 2026-12-12) The batch lock's view-indexed resource `Pl` is lent to the
 hook and given back at the view it leaves (`hookStep` keeps `rbData`), and the hook returns the indexer save's
-certificate `□ Hk st'.S` of the data it leaves, for a certificate the `confState` put keeps (`hHk`). -/
+certificate `□ Hk st1.S` at the data `st1` the save left, with the hook's actual last step from it (none, or the
+`confState` put of some `vb`): the caller discharges its certificate at the final data with the actual conf write
+(ledger 2026-12-12, step 5b addendum). -/
 abbrev storage.BackendHooks.OnPreCommitUnsafe.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr Pl : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
     (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
     (st : BSess) (X Y : IProp GF) (stop : Bool) (m u : Nat),
   hooksParams P →
-  (∀ (st0 : BSess) (vb : GoString), (iprop(□ Hk st0.S) : IProp GF) ⊢
-    □ Hk (st0.put mvcc.metaBI schema.confStateKeyBytes vb false).S) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -47,7 +47,9 @@ abbrev storage.BackendHooks.OnPreCommitUnsafe.spec : Prop :=
     (App (Val (bh @!! go.GoType.PointerType BackendHooks.ty @!! go!"OnPreCommitUnsafe"))
       (Val #(interface.mkOk (go.GoType.PointerType
         go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
-  {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ Pl (rbData P st'.S) ∗ □ Hk st'.S ∗
+  {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ Pl (rbData P st'.S) ∗
+      (∃ st1 : BSess, □ Hk st1.S ∗
+        ⌜st' = st1 ∨ ∃ vb : GoString, st' = st1.put mvcc.metaBI schema.confStateKeyBytes vb false⌝) ∗
       payIn γ st stop m u ∗ ⌜hookStep P st st'⌝ }}
 
 end spec

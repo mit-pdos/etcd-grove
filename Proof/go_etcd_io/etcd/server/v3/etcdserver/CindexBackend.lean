@@ -1112,7 +1112,7 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
       (fun _ _ _ => by iintro -; imodintro; itrivial)) $$ [] [Hl Hbl]
   · iframe #
   · iframe Hl Hbl
-    repeat (isplitr; · first | itrivial | (imodintro; itrivial))
+    repeat (isplitr; · itrivial)
     ipureintro; exact Hpre
   iintro !> ⟨%st', %ui, %ut, %ur, Hl, Hbl, -, -, %Hr⟩
   iapply HΦ
@@ -1412,7 +1412,7 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
   iapply HΦ
   iexists st'
   iframe Hl Hbl HY Hpay
-  repeat (isplitr; · first | itrivial | (imodintro; itrivial))
+  repeat (isplitr; · itrivial)
   ipureintro; exact hookSaveStep_of_run hH Hr
 
 end hook

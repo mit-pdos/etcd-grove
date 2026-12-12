@@ -60,9 +60,8 @@ theorem isBackend_backendHooks
     iapply saveReq_of_saveSpec
     iapply Hsv $$ Hb Ht
   iapply (hOn γ P W Pk (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) b t bh ix lg st
-      iprop(True) iprop(True) stop m u hH (fun _ _ => .rfl)) $$ [Hl HPk Hs Hpay]
+      iprop(True) iprop(True) stop m u hH) $$ [Hl HPk Hs Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hs Hb Ht Hl HPk Hpay
-    repeat (isplitr; · itrivial)
     ipureintro; exact Hpre
   iintro !> ⟨%st', Hl, HPk, -, -, -, Hpay, %Hst⟩
   iapply HΦ
@@ -93,10 +92,8 @@ theorem hooksReq_backendHooks
   isplitr
   · ipureintro; rfl
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, -, %Hpre, Hpay⟩ HΦ
-  iapply (hOn γ P W Pk Pr (fun _ => iprop(True)) (fun _ => iprop(True)) b t bh ix lg st X Y stop m u hH
-      (fun _ _ => .rfl)) $$ [Hl HPk HX Hpay]
+  iapply (hOn γ P W Pk Pr (fun _ => iprop(True)) (fun _ => iprop(True)) b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX Hpay
-    repeat (isplitr; · itrivial)
     ipureintro; exact Hpre
   iintro !> ⟨%st', Hl, HPk, HY, -, -, Hpay, %Hst⟩
   iapply HΦ
@@ -145,10 +142,9 @@ theorem hooksOk_backendHooks
     iapply saveReq_of_saveSpec
     iexact Hs1
   iapply (hOn γ P (W γ) (Pk γ) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) b t bh ix lg st
-      iprop(True) iprop(True) stop m u hH (fun _ _ => .rfl))
+      iprop(True) iprop(True) stop m u hH)
     $$ [Hl HPk Hs Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hs Hb Ht Hl HPk Hpay
-    repeat (isplitr; · itrivial)
     ipureintro; exact Hpre
   iintro !> ⟨%st', Hl, HPk, -, -, -, Hpay, %Hst⟩
   iapply HΦ
