@@ -60,7 +60,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 - `Qo γrn`: what `NodeStartSpecRK` gives beyond the plain restart's (the keep's names tied to the durability's; I-R);
 - `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`, the shared start-mode record of
   `srvBuiltRCL`/`srvStop.keepL`: the stop image's directory row, the snapshot install's ticket, the member's facts
-  of the mode, the snapshot directory's removal facts; I-B, I-S);
+  of the mode, the snapshot directory's removal facts; I-B, I-S); `Tk i J a` is the install ticket as `bootstrap`'s
+  facts law hands it, before `NewServer` allocates the server;
+- `TkS s c0`: the mode's ticket at the server `s` and raft's restart commit `c0` (ledger 2026-12-12 (a) change 1:
+  the start mode indexed by `(s, c0)`, `modeAt`; at the member the data store's `srvLiveTkS s S c0`; I-B, I-S), which
+  `NewServer` binds `Tk` to once `s` exists (`bind.law`);
 - `Qs i0 h`: what `restartFactsLaw` leaves, in the post. -/
 structure RestartSeam (GF : BundledGFunctors) where
   Pb : IProp GF
@@ -70,6 +74,7 @@ structure RestartSeam (GF : BundledGFunctors) where
   Qo : RNNames GF → IProp GF
   RD : IProp GF
   Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
+  TkS : Loc → Nat → Fs.Ino → Fs.Ino → w64 → IProp GF
   Mem : Loc → ReadNames → w64 → Nat → Prop
   Rm : w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
@@ -80,8 +85,19 @@ names (coordinator 2026-12-11). -/
 abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
   GooseLocalGS GF → GName → GName → GName → RestartSeam GF
 
-/-- The crash-aware start mode of a restart's post (`srvBuiltRCL`, `srvStop.keepL`; I-B, I-S): the seam's rows. -/
-def RestartSeam.mode (K : RestartSeam GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Mem, K.Rm⟩
+/-- The crash-aware start mode of a restart's post at the server `s` and raft's restart commit `c0` (`srvBuiltRCL`,
+`srvStop.keepL`; I-B, I-S; ledger 2026-12-12 (a) change 1): the seam's rows, the ticket `TkS s c0`, the member's
+guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them). -/
+def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm⟩
+
+/-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
+pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at
+`dd`, the facts law's ticket `Tk i J a` is the mode's at `(s, c0)`, at every raft restart commit `c0` (at the member,
+`srvLiveTk`'s ceiling `x0 ≤ max c0 a` holds at any `c0` once it holds at `a`). A ghost step. -/
+abbrev RestartSeam.bind.law (K : RestartSeam GF) (dd : GoString) : Prop :=
+  ∀ (s : Loc) (c0 : Nat) (i J : Fs.Ino) (a : w64),
+    srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ K.Tk i J a ⊢ |==> K.TkS s c0 i J a
 
 /-- **The WAL view raft's restart is at** (I-R, I-W; `NodeStartSpecR`'s): the durable state `S`, the records' hard
 state, no snapshot in progress, the committed log up to the records' base. -/

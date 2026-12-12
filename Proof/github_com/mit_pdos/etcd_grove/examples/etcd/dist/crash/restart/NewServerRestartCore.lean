@@ -15,7 +15,7 @@ I-B, I-S, I-CU):
 * raft's node: `NodeStartSpecRK K.Pr K.Qo` (the hypothesis `hNSK`, raftcrash's `codeR_restart.law`): the plain
   restart's post, with `K.Qo`;
 * the backend: `boot_storageRM … (some i0)`, the error paths' close at the tag (`bootstrappedServer.Close.specTag`);
-* the post: `srvBuiltRCL (some K.mode)` (the snapshot rows `srvSnapOwnL`, the loop's WAL share `rnWalTokLK`),
+* the post: `srvBuiltRCL (some (K.modeAt s γrn.commit0))` (the snapshot rows `srvSnapOwnL`, the loop's WAL share `rnWalTokLK`),
   `srvStop.keepL … K.RD`, the stop's WAL token and `K.Qo`.
 -/
 module
@@ -311,7 +311,7 @@ theorem NewServer.wp_proofRCore
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb HTk
+    Hdwd Hbwb Hbind
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
@@ -2128,10 +2128,14 @@ theorem NewServer.wp_proofRCore
   ihave %Hstpe := isWalStorage_ptr _ _ _ $$ Hsws
   obtain ⟨stp, Hstp⟩ := Hstpe
   -- (restart, route (C)) at the ghost index `0 + |A|`, the image's counter `c ≤ i + 1`
-  ihave HsnapB : srvSnapOwnL (some KL.mode) s cil
+  -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server and raft's restart commit
+  ihave HTki : |==> KL.TkS s γrn.commit0 i0 J i $$ [HTki]
+  · iapply Hbind; iframe DataDirS HTki
+  imod HTki
+  ihave HsnapB : srvSnapOwnL (some (KL.modeAt s γrn.commit0)) s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF)
       ρ.rd γA (W64 0 + W64 A.length) $$ [Hopen Hpath HTki]
-  · simp only [srvSnapOwnL, RestartSeam.mode]
+  · simp only [srvSnapOwnL, RestartSeam.modeAt]
     isplitr [Hopen Hpath HTki]
     · icases Hbh with ⟨%lgh, #Hbh'⟩
       ihave #Hfix' := Hfix
@@ -2187,7 +2191,7 @@ theorem NewServer.wp_proofRCore
       isplitr
       · iExactEq HB; rfl
       iExactEq HSC; rfl
-    ihave HTki : KL.Tk i0 J (W64 0 + W64 A.length) $$ [HTki]
+    ihave HTki : KL.TkS s γrn.commit0 i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
     isplitr
@@ -2475,7 +2479,7 @@ theorem NewServer.wp_proofRCore
     (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D, i0, hw, γ.boot.length
   isplitr
   · icases HM with %HM; ipureintro
-    exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hm0.2.1]; exact (Nat.min_eq_right HbLi).symm⟩
+    exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hrn5, Hrid], by rw [Hm0.2.1]; exact (Nat.min_eq_right HbLi).symm⟩
   iframe HQo Hwstop HQs
   isplitl [HsvStk]
   · iexact HsvStk

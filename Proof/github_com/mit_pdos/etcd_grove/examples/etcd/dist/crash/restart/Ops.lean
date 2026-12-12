@@ -292,7 +292,10 @@ the coordinator): the families, fixed by the store's names `γd γf` before `boo
 post is at and that the member's seam `KS L γw γd γf` is built from:
 * `Qd γd γf i Dn`: the open data store's rows after `bootstrapBackend`, beyond `bootOkRK`'s, at the backend file's
   inode `i` and the data `Dn` now open (what the seam's `Qb` carries; I-B);
-* `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`) at the names (I-B, I-S);
+* `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`) at the names (I-B, I-S), `Tk` the ticket as
+  the facts law hands it (before `NewServer` allocates the server);
+* `TkS`: the mode's ticket at the server `s` and raft's restart commit `c0` (ledger 2026-12-12 (a) change 1: the mode
+  indexed by `(s, c0)`, `RestartSeam.modeAt`; I-B, I-S);
 * `dFacts`: the store's part of `restartFactsLaw` (I-S): from `Qd`, code's share of the backend path at `J`, the
   install ticket at `(i, J)` and the applied index, the start mode's directory row and the snapshot directory's
   invariant at the removal facts. -/
@@ -300,6 +303,7 @@ structure RestartDM [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   Qd : GName → GName → Fs.Ino → backend.Data → IProp GF
   RD : GName → GName → IProp GF
   Tk : GName → GName → Fs.Ino → Fs.Ino → w64 → IProp GF
+  TkS : GName → GName → Loc → Nat → Fs.Ino → Fs.Ino → w64 → IProp GF
   Mem : GName → GName → Loc → ReadNames → w64 → Nat → Prop
   Rm : GName → GName → w64 → IProp GF
 

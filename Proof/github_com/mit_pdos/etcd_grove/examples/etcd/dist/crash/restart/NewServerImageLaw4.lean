@@ -64,7 +64,8 @@ image gives, at any configuration `cfg` the realization accepts (`R.cfgOk`) and 
 names `ρo` (the cluster's KV names, `kvCongr`; its ids' prefixes' map) with their persistent facts, an empty storage
 registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L γw γd γf` (at the names `codeImg` binds) that are the restart's: the
 crash-aware contract of `bootstrap` with its frame `Rf`, the seam's `Pb`, the facts law, and the install ticket's
-monotonicity. A ghost step at any mask holding the WAL store's invariant (ledger `7a924ef013f`, S4: the keep inside
+crash mode's facts (ledger 2026-12-12 (a): `startOk` at every server and restart commit, the ticket's bind, the
+member's guarantee). A ghost step at any mask holding the WAL store's invariant (ledger `7a924ef013f`, S4: the keep inside
 `codeImg` is, in the realization, the invariant at `walStoreRN`). -/
 abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
@@ -77,7 +78,14 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (↑walStoreRN : CoPset) ⊆ E →
     R.cfgOk cfg →
     codeImg R L (.image x) ⊢ |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
-      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ SrvLent.TkMono (KS L γw γd γf).mode⌝ ∗
+      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧
+        -- (ledger 2026-12-12 (a)) the seam's crash mode at every server and restart commit has the facts `Start` at
+        -- it reads (the data owner's `DM` laws: the ticket monotone, the floor raise, `memOk`), the facts law's
+        -- ticket binds to the server, and the member's guarantee holds at the cluster's raft names and the member
+        (∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
+        RestartSeam.bind.law (KS L γw γd γf) cfg.DataDir' ∧
+        (∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
+          (KS L γw γd γf).Mem s γr (memberIdD d i) c0)⌝ ∗
       etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
       bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo ∗
@@ -175,7 +183,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ ⊤ rfl h3
       CoPset.subseteq_top hCfgOk)
     $$ Hcode with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
-  obtain ⟨hcgo, hgeno, hTk⟩ := Hρo
+  obtain ⟨hcgo, hgeno, hok, hbind, hmem⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
@@ -264,7 +272,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hTk)
+      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind)
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · iframe Hγa' Htok Hro Hboot HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
       Hrdn Hlw Hkvρ Hnet Hpao Hcci
@@ -307,13 +315,35 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   isplitr
   · ipureintro; exact ⟨hcg, trivial⟩
   simp only [Robust.MemberDiskI.built, builtI]
-  iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
-  iunfold builtRF
-  iexists (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)), γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
+  iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)))
   isplitr
-  · ipureintro; exact ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1⟩
-  iframe Hauth
+  · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl⟩, hok⟩
+  -- (G2) the monitors off, from the deployment's configuration (as `MainLogger`'s first start)
+  iunfold srvMonitorCfg at Hmon
+  icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
+  ihave #Hoff : srvMonitorsOff srv $$ []
+  · iunfold srvMonitorsOff
+    isplitr
+    · iExactEq Hmc; rfl
+    isplitr
+    · iExactEq Hmd; rfl
+    isplitr
+    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
+      isplitr
+      · iExactEq Hmf; rfl
+      iexact Hfgc
+    iExactEq Hmw; rfl
+  iunfold builtRF
+  iexists γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
+  isplitr
+  · ipureintro
+    refine ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, hau'⟩
+    rw [HE.2.2.2.2.1]
+    exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
+  iframe Hauth Hoff
   iframe
+  iunfold srvMonitorCfg
+  iframe Hmc Hmd Hmf Hlgm Hmw
 
 end law4
 
