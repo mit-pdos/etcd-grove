@@ -40587,3 +40587,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   move.
 - **Decision:** approved by the coordinator (2026-12-12). It goes to restartwalk with the srvRaftLogInv, G1 and G2
   pre-edits.
+
+### 2026-12-12 — C12's handle: the open WAL is made (`cu.made`, G4) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `CatchUpWI`'s laws (`crash/restart/Ops.lean`, restartwalk's file, walcu's text; `CatchUpLaws`), a draft.
+- **Defect:** arm A's post (and arm B's) needs `catchUpRelR σ0 σ' w w'`, which requires `w = .made md H m`. No
+  `CatchUpLaws` law says the open WAL's abstract state is `.made`: `cu.saveRaise`, `cu.sync`, `cu.snap` and
+  `cu.saveSnap` give only implications `w = .made … → w' = …`, so for `w = .none` nothing ties `w'`. The no-op arm does
+  not need it (`w' = w`).
+- **Evidence:** `restart/CatchUpC12.lean` (the C12 skeleton, arm A's post); `catchUpRelR`
+  (`robust/WalCatchUpRel.lean:121`). The keep's open arm holds an opened WAL, which is always `.made` (raftcrash's
+  realization of `WOw`).
+- **Change (old → new):** new law `cu.made.law (C : CatchUpWI GF) : Prop := ∀ γw wl w S σ,
+  C.WOw γw wl w S σ ⊢ ⌜∃ md H m, w = .made md H m⌝`, and a new field `made : cu.made.law C` of `CatchUpLaws`.
+  `cu.split`'s text is unchanged.
+- **Polarity / reach (ClosureChk):** a new law in `CatchUpLaws`: the hypothesis gets stronger, and the realizer
+  (raftcrash) owes more. `Ops.lean` is imported only by `BootRestartWalk.lean` and `robust/WalLastReadEq.lean`, and
+  nothing imports `BootRestartWalk.lean`. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base
+  do not move.
+- **Decision:** approved by the coordinator (2026-12-12). restartwalk adds it to `Ops.lean`, and raftcrash realizes it.
