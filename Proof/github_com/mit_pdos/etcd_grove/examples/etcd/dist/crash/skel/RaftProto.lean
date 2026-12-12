@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.raft.v3.RaftStateExcl
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RaftInitFresh
 
 @[expose] public section
 
@@ -82,6 +83,17 @@ def raftProtoX (cl : Cluster) (id : w64) (w : WalAbs) : IProp GF :=
   | none => iprop(raftState cl id RaftState.init ∗ nodeVacant cl id)
   | some σ => iprop(∃ S, raftDurAt cl id S σ)
 
+/-- **I-R at the blank records is raft's initial state** (`raftState_init_of_fresh`: durable state held by `walFresh`;
+ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"). -/
+theorem raftDurAt_fresh (cl : Cluster) (id : w64) (S : RaftState) :
+    raftDurAt (GF := GF) cl id S walFresh ⊢ raftState cl id RaftState.init ∗ nodeVacant cl id := by
+  unfold raftDurAt Perennial.EtcdGrove.wal.crashImageR
+  iintro ⟨HS, Hv, %hf, -⟩
+  ihave HS' := raftState_init_of_fresh cl id S hf.1 $$ HS
+  icases HS' with ⟨HS, %hS⟩
+  subst hS
+  iframe HS Hv
+
 /-- Both arms of `raftProtoX` hold a `raftState` of `id` (for `raftState_excl_top`). -/
 theorem raftProtoX_raftState (cl : Cluster) (id : w64) (w : WalAbs) :
     raftProtoX (GF := GF) cl id w ⊢ ∃ S, raftState cl id S ∗ True := by
@@ -102,12 +114,13 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- **`RecRel` reads K1's recovered state as the facade's** (B11, the part E3 needs; K1's `recover`, design §1): where
 the crashed WAL kept no `Save`, K1's recovered state is the facade's `.fresh`; where it kept one, read as `σ`, it is
 the facade's image at `σ`, for any raft state and some backend (K1's `recoverD`: the backend `RecoverSnapshotBackend`
-opens, `backend.go:109-125`). -/
+opens, `backend.go:109-125`), or, when `σ` is the blank `walFresh` (every `Save` kept wrote nothing; ledger 2026-12-11,
+"K1 reads an all-blank WAL history as fresh"), the facade's `.fresh`. -/
 def ProtoRel (K : SkelK GF) (RecRel : MemberDur → Skel.Model.MemberDur K.P → Prop) : Prop :=
   ∀ (w : WalAbs) (d : DA) (m : Skel.Model.MemberDur K.P), recover K.P (K.αw w) (K.αd d) = some m →
     match w.contents? with
     | none => RecRel .fresh m
-    | some σ => ∀ S, ∃ D, RecRel (.image ⟨σ, D, S⟩) m
+    | some σ => (σ = walFresh ∧ RecRel .fresh m) ∨ ∀ S, ∃ D, RecRel (.image ⟨σ, D, S⟩) m
 
 /-- **A realization whose raft side is E1's** (I-R): its protocol state and raft's crashed state are `raftProtoP` (at
 its rows) and `raftProtoX`; raft's handover mark `RH` is the member's rows (what the next generation's protocol state
@@ -195,6 +208,12 @@ theorem raftProto_protoCrash (h : RaftProtoR R) (L L' : GooseLocalGS GF) (w : Wa
     · next σ hc =>
       rw [hc] at hrel
       iintro ⟨%S, HD⟩ Hrows
+      rcases hrel with ⟨rfl, hf⟩ | hrel
+      · iexists MemberDur.fresh
+        simp only [raftProtoP]
+        icases raftDurAt_fresh R.cl R.id S $$ HD with ⟨HS, HV⟩
+        iframe HS HV Hrows
+        ipureintro; exact hf
       obtain ⟨D, hD⟩ := hrel S
       iexists MemberDur.image ⟨σ, D, S⟩
       simp only [raftProtoP]
@@ -261,21 +280,32 @@ theorem protoRel_skelK (cl : Cluster) : ProtoRel (skelK (GF := GF) cl) recRelSke
     simp only [skelK, walOf, recover] at hm
     cases hm; rfl
   | made md H n =>
+    have hm' : recover skelP (.made md (H.map rsOf) n) (dataAOf d) = some m := hm
     simp only [Robust.WalAbs.contents?]
+    by_cases hb : Skel.Model.allBlank skelP (H.map rsOf)
+    · have e := (Skel.Model.recover_made_of_blank (P := skelP) (md := md) (m := n) (d := dataAOf d) hb).symm.trans hm'
+      cases e
+      rcases hl : H.getLast? with _ | σ
+      · rfl
+      · exact .inl ⟨rsOf_blank (hb _ (List.mem_map.2 ⟨σ, List.mem_of_getLast? hl, rfl⟩)), rfl⟩
+    have e := (Skel.Model.recover_made_of_notBlank (P := skelP) (md := md) (m := n) (d := dataAOf d) hb).symm.trans hm'
+    rw [List.getLast?_map] at e
     rcases hl : H.getLast? with _ | σ
-    · simp only [skelK, walOf, recover, List.getLast?_map, hl, Option.map_none] at hm
-      cases hm; rfl
-    · intro S
-      simp only [skelK, walOf, recover, List.getLast?_map, hl, Option.map_some] at hm
-      obtain ⟨Dk, hD, rfl⟩ := Option.map_eq_some_iff.1 hm
-      unfold recoverD at hD
-      simp only [dataAOf_db, dataAOf_snaps] at hD
-      rcases hdb : d.db with _ | D0
-      · simp [hdb] at hD
-      · simp only [hdb, Option.map_some] at hD
-        split at hD
-        · cases hD; exact ⟨D0, rfl⟩
-        · obtain ⟨D1, -, rfl⟩ := Option.map_eq_some_iff.1 hD; exact ⟨D1, rfl⟩
+    · rw [hl] at e
+      cases e; rfl
+    right
+    intro S
+    rw [hl] at e
+    simp only [Option.map_some] at e
+    obtain ⟨Dk, hD, rfl⟩ := Option.map_eq_some_iff.1 e
+    unfold recoverD at hD
+    simp only [dataAOf_db, dataAOf_snaps] at hD
+    rcases hdb : d.db with _ | D0
+    · simp [hdb] at hD
+    · simp only [hdb, Option.map_some] at hD
+      split at hD
+      · cases hD; exact ⟨D0, rfl⟩
+      · obtain ⟨D1, -, rfl⟩ := Option.map_eq_some_iff.1 hD; exact ⟨D1, rfl⟩
 
 end skelRel
 

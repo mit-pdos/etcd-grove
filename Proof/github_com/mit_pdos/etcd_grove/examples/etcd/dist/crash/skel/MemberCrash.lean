@@ -45,10 +45,9 @@ variable {P : Params}
 one's is trivial. -/
 theorem IF_of_MOk {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {A : List Nat}
     (hne : w ≠ .none) (hM : MOk C d A) : IF P C w d := by
-  rcases w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
+  rcases w with _ | ⟨md, H, m⟩
   · exact absurd rfl hne
-  · exact Perennial.EtcdGrove.Skel.Model.IF_unborn md m hM.1
-  · trivial
+  · exact Perennial.EtcdGrove.Skel.Model.IF_made md H m hM.1.1
 
 /-- **Every snapshot record of a WAL history** (I-S: what `NodeInv.iS` ranges over; the receipts a restart starts
 with). -/
@@ -187,7 +186,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
 /-- **`MOk` from `NodeInv` at a stopped node** (I-B, I-S; the converse of K1's `NodeInv_of_slices`, for the records
 `A` of the WAL's history). -/
 theorem MOk_of_NodeInv {C : List K.P.Ent} {w : WalAbsG K.P.Md (RS K.P)} {d : DataAbs K.P}
-    (h : NodeInv K.P ⟨C, w, d, none⟩) (hne : Perennial.EtcdGrove.Skel.Model.hist w ≠ []) (hren : d.ren = none) :
+    (h : NodeInv K.P ⟨C, w, d, none⟩) (hne : ¬ Perennial.EtcdGrove.Skel.Model.allBlank K.P (Perennial.EtcdGrove.Skel.Model.hist w)) (hren : d.ren = none) :
     MOk C d (allRecs (Perennial.EtcdGrove.Skel.Model.hist w)) := by
   refine ⟨⟨h.iB, fun j D hD => (h.iBs j D hD).1⟩, fun j D hD => (h.iBs j D hD).2, h.born hne, fun j hj => ?_,
     fun k hk => by simp [hren] at hk⟩
