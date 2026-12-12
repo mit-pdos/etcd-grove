@@ -209,6 +209,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequest
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ElectionTimeout
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTermCC
+public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__GetMetadataCC
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetCompare
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
@@ -2075,6 +2076,10 @@ theorem membership.RaftCluster.wp_Version :
 theorem raftpb.SnapshotMetadata.wp_GetTermCC :
     raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetTerm.wp_proofCC
+
+theorem raftpb.Snapshot.wp_GetMetadataCC :
+    raftpb.Snapshot.GetMetadata.specCC (GF := GF) (hG := hG) :=
+  raftpb.Snapshot.GetMetadata.wp_proofCC
 
 theorem version.wp_jenc_Versions :
     version.jenc_Versions.spec (GF := GF) (hG := hG) :=

@@ -337,6 +337,8 @@ SnapshotMetadata__GetIndex: @
 # (bootstrap restart S4-A, 2026-12-02) at the metadata's wire content (`smOptCC`), for `OpenSnapshotBackend`'s
 # and `RecoverSnapshotBackend`'s metadata, whose conf state may carry unknown fields
 SnapshotMetadata__GetIndex+CC:
+# (walcu C12, 2026-12-12) at the snapshot's wire content (`ownSnapCC`), for `catchUpWithBackend`'s record snapshot
+Snapshot__GetMetadata+CC:
 isHardStateEqual: @
 IsEmptyHardState: @
 IsEmptySnap: @
