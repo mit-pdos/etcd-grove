@@ -84,11 +84,12 @@ def leaseGrantPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : a
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id))
 
 /-- **What `LeaseRevoke` of the lease `id` needs, in the auth mode `on`** (`leaseGrantPermitM`'s; off its
-client's update, #90, ledger 2026-12-07). -/
+client's update, #90, ledger 2026-12-07, (#90 keepAliveOnce N (2a), coordinator-E #84 7641444073) with the lease's
+revoke right handed to the server, `revokeGiveK`, which the revocation's commit spends). -/
 def leaseRevokePermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   match on with
-  | false => kvAu1 γk (kvOpStep (.leaseRevoke id)) Q
+  | false => iprop(revokeGiveK γk id ∗ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q)
   | true => iprop(∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseRevoke id)) (writeGrantG γk Gb (irrLeaseRevoke id) L₀) Q)
 
@@ -278,7 +279,8 @@ theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : app
 
 theorem leaseRevokePermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (id : w64) (Q : KVState → IProp GF) :
-    leaseRevokePermitM (GF := GF) false γ γk Gb id Q ⊣⊢ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q := by
+    leaseRevokePermitM (GF := GF) false γ γk Gb id Q ⊣⊢
+      revokeGiveK γk id ∗ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q := by
   unfold leaseRevokePermitM; exact .rfl
 
 /-- A persistent update fires once, its result persistent (`kvOpAu_one`). -/

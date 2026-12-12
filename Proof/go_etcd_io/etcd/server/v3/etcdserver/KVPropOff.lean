@@ -821,7 +821,7 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
     iapply (kv_prop_au_cmp_on γ γk d rq hdec hk id γf hid ha E hE r hr ⟨hcp, hs⟩)
       $$ Hinv Hcl Hreg Hr
   · iunfold reqPropOkL at Hgo
-    icases Hgo with (⟨%op, %Q, %γc, %γg, %τ0, %Hg, #Hτ, Hgo, Hdep, Hau⟩ | ⟨%Hx, Hev⟩)
+    icases Hgo with (⟨%op, %Q, %γc, %γg, %τ0, %Hg, #Hτ, Hgo, Hdep, Hau, #Hgv⟩ | ⟨%Hx, Hev⟩)
     · -- (#90) a client's grant or revocation
       obtain ⟨hg, hs, hop, hQ⟩ := Hg
       subst hQ

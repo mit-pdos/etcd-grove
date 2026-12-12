@@ -2412,7 +2412,9 @@ def reqPropOkL (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → I
       ⌜(grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧ rqShape γk.lm rq ∧
         reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
       (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
-      grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q) ∨
+      grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q ∗
+      -- (#90 keepAliveOnce N, ledger Session 7) a client's revocation carries its permit's right to the commit
+      (∀ i : w64, ⌜op = KVOp.leaseRevoke i⌝ → revokeGiveK γk i)) ∨
     ⌜revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∗
       revokeEvOwn γk rq)
 

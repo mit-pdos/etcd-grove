@@ -145,10 +145,12 @@ def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (Leas
 
 /-- **`LeaseRevoke` at the KV names `γk`, revocable mode, auth off, view form** (#90 D3 (2a), 2026-12-11, ledger
 "2026-12-11 D3"): the caller hands in its update of the revocation of `id` (`kvAu1`, its result `Q` its own choice),
-and the reply's continuation receives `Q` at some state. No auth (cf. `authon.etcdLeaseRevokeSpecVOn`). -/
+and the reply's continuation receives `Q` at some state. No auth (cf. `authon.etcdLeaseRevokeSpecVOn`). (#90
+keepAliveOnce N (2a), coordinator-E #84 7641444073) The caller also hands the server the lease's revoke right
+(`revokeGiveK`), which the revocation's commit spends. -/
 def etcdLeaseRevokeSpecV (γk : KVNames) : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF :=
   fun (id : w64) (Φ : LeaseRevokeRespM → IProp GF) =>
-    iprop(∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+    iprop(∃ Q : KVState → IProp GF, revokeGiveK γk id ∗ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
       ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗ Φ m)
 
 /-- **`LeaseLeases` at the lessor `γl`, revocable mode, view form**: either the member's
@@ -234,17 +236,21 @@ theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : 
 at the member's KV names `γk'`, unfolded): the update is the same at congruent names (`kvCongr`'s `st`). -/
 theorem etcdLeaseRevokeSpecV_M (γk γk' : KVNames) (hk : kvCongr γk' γk) (id : w64)
     (Φ : LeaseRevokeRespM → IProp GF) :
-    etcdLeaseRevokeSpecV γk id Φ ⊢ ∃ Q : KVState → IProp GF, kvAu1 γk' (kvOpStep (.leaseRevoke id)) Q ∗
+    etcdLeaseRevokeSpecV γk id Φ ⊢ ∃ Q : KVState → IProp GF, revokeGiveK γk' id ∗
+      kvAu1 γk' (kvOpStep (.leaseRevoke id)) Q ∗
       ∀ m : LeaseRevokeRespM, (∃ L : List EntryModel, Q (kvModelSt γk' L)) -∗ Φ m := by
   have hau : kvAu1 (GF := GF) γk' (kvOpStep (.leaseRevoke id)) = kvAu1 γk (kvOpStep (.leaseRevoke id)) := by
     obtain ⟨hst, -⟩ := hk
     funext Q
     simp only [kvAu1, etcdKV, hst]
-  rw [hau]
+  have hgv : revokeGiveK (GF := GF) γk' id = revokeGiveK γk id := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hrt, -, -⟩ := hk
+    unfold revokeGiveK revokeTokK revokeSpentK; rw [hrt]
+  rw [hau, hgv]
   unfold etcdLeaseRevokeSpecV
-  iintro ⟨%Q, HQ, Hk⟩
+  iintro ⟨%Q, #Hgv, HQ, Hk⟩
   iexists Q
-  iframe HQ
+  iframe Hgv HQ
   iintro %m ⟨%L, HL⟩
   iapply Hk
   iexists (kvModelSt γk' L)

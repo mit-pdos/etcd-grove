@@ -1305,7 +1305,8 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
   (try wp_auto)
   -- (#90, ledger 2026-12-08) the off revocation's update, vacuous: auth is on
-  ihave #Hvac : iprop(□ (⌜wu.E.authOn = false⌝ → kvAu1 ({ xu.2.ρ with wait := wu.γw }).kv
+  ihave #Hvac : iprop(□ (⌜wu.E.authOn = false⌝ → revokeGiveK ({ xu.2.ρ with wait := wu.γw }).kv lu ∗
+    kvAu1 ({ xu.2.ρ with wait := wu.γw }).kv
     (kvOpStep (.leaseRevoke lu)) (revoked γc))) $$ []
   · iintro !> %h; rw [hon₂] at h; cases h
   wp_apply (client.client_lease_revoke_on ulp uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } rctx none rcd

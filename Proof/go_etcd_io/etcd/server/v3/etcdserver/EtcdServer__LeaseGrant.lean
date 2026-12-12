@@ -336,7 +336,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
           iframe Hgo Hdo Hau
           isplitr
           rotate_left
-          · iintro %_; iexact Hrt
+          · isplitr
+            · iintro %_; iexact Hrt
+            iintro %j %hj; cases hj
           ipureintro; exact ⟨Or.inl Hgp, Hshape, hop, rfl⟩
         ipureintro; rfl
       iexists _; iexact Header

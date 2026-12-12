@@ -166,8 +166,8 @@ client's grant `g'` before its promises); at `.revocable` there is no re-grant (
 distinct, `kvGrantIds_nodup`, and a revoked lease is in no later table, `kvLeases_revoked_gone`). `nil` and the reply,
 and the update's result at the state it fired at; or an error and no reply. A client revoking a lease it did not grant
 (Go allows it; no workload of ours does) is outside what this law covers: it holds no right to give. The KV update in the
-pre is the workload's (its `release` takes it from its caller). (#90 D3) `Lease_RevokeLive_dist.spec` with the right
-dropped. -/
+pre is the workload's (its `release` takes it from its caller). (#90 D3) `Lease_RevokeLive_dist.spec`, the right its
+`revokeTokK` (#90 keepAliveOnce N (2b)). -/
 abbrev revoke.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (g : Nat) (Q : KVState → IProp GF),

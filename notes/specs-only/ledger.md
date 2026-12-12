@@ -39864,3 +39864,20 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `newRevokedOk_of`, `newRevokedOk_same` (`LeaseTimeInv.lean`); `kvLeases_out_append`, `expiryEvK_of_never`
     (`GrantFresh.lean`). Not wired yet: `gsInvK`'s conjunct, the two snoc lemmas' premise and the 14 sites need (2a)
     in the same step (the client-revoke site takes `revokeGiveK` from the permit), and (2a) needs (2b)'s right.
+- **Session 7 (2026-12-12): (2b) and (2a) as approved, and where the right travels (no approved text changed).**
+  - **(2b), (2a) as written:** `Lease_RevokeLive_dist.spec` pre `+ revokeTokK Γ.kv id` (its proof allocates
+    `revokeGiveK`, `revokeGiveK_alloc`, and hands it to every send); `etcdLeaseRevokeSpecV γk id Φ := ∃ Q,
+    revokeGiveK γk id ∗ kvAu1 … ∗ …`; `leaseRevokePermitM false … id Q := revokeGiveK γk id ∗ kvAu1 …`.
+    `revoke_law_holds` passes the law's `revokeTok Γ id g` (`= revokeTokK Γ.kv id`) to the spec.
+  - **The same right on the off revocation's other carriers** (each the off permit's source, so each must hold what
+    the permit now holds; not approved texts, the approved design's consequence): the member's contract
+    `client.etcdLeaseRevokeSpecOffW γk` (`+ revokeGiveK γk id ∗`, as `etcdLeaseRevokeSpecV`); the server model's
+    `etcdRevokeOk` (`v3rpc.etcdModelOfServer`: `⌜on = false⌝ ∗ revokeGiveK γr.kv id ∗ ∃ Q, □ kvAu1 …`; every other
+    model's is `False`, and no client holds the server model's); the auth-off premise of `client.client_lease_revoke_on`
+    and `authlease`'s `revoke_attempt`/`revoke_attempt_refuted` (`□ (⌜E.authOn = false⌝ → revokeGiveK ρ.kv id ∗
+    kvAu1 …)`, vacuous at their callers, all auth on).
+  - **The proposal carries it to the commit:** `reqPropOkL`'s client form `+ (∀ i, ⌜op = .leaseRevoke i⌝ →
+    revokeGiveK γk i)` (persistent; a grant's is vacuous), where the admission's client-revoke step
+    (`kv_prop_au_leaseC_off`) opens it. `reqPropOkL` is the proposal predicate inside `kvInv`'s and the request
+    view's statements, reached by the same 14 axioms as `gsInvK` (Session 4's walk (b)); the axioms assume it of a
+    proposal, none gives it.

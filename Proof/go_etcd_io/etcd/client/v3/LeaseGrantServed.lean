@@ -1063,10 +1063,11 @@ theorem etcd_leaseGrantPromiseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid
 /-- (#90 D3 (2c), 2026-12-11) **etcd's `LeaseRevoke` with auth off, with the client's result**: the caller hands in its
 update of the revocation of `id` (`kvAu1`, the off permit), and the reply's continuation receives the update's result
 `Q` at the state of a prefix of the committed log (`v3rpc.leaseRevokeResT false`, from `EtcdServer.LeaseRevoke.spec`'s off
-success). -/
+success). (#90 keepAliveOnce N (2a)) With the lease's revoke right handed to the server (`revokeGiveK`, the off
+permit's). -/
 def etcdLeaseRevokeSpecOffW (γk : KVNames) : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF :=
   fun (id : w64) (Φ : LeaseRevokeRespM → IProp GF) =>
-    iprop(∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+    iprop(∃ Q : KVState → IProp GF, revokeGiveK γk id ∗ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
       ∀ m : LeaseRevokeRespM, (∃ L : List EntryModel, Q (kvModelSt γk L)) -∗ Φ m)
 
 /-- `etcdLeaseRevokeSpecOffW` at the messages' models. -/
@@ -1088,16 +1089,17 @@ theorem etcd_leaseRevokeHandlerOkOff (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid 
   unfold grpcHandlerOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   iunfold etcdLeaseRevokeSpecOff, etcdLeaseRevokeSpecOffW at Hspec
-  icases Hspec with ⟨%Q, HQ, Hk⟩
+  icases Hspec with ⟨%Q, Hgv, HQ, Hk⟩
   rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
   iapply wp_fupd
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
   · iintro !> %h; cases h
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid false E ρ S ci none cd r m
-      Q 0) $$ [HS HQ]
+      Q 0) $$ [HS HQ Hgv]
   · iframe HS; iframe #
     simp only [leaseRevokePermitM]
+    iframe Hgv
     iexact HQ
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩

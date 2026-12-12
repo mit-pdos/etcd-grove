@@ -4322,7 +4322,7 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iunfold etcdLeaseRevokeSpec, etcdLeaseRevokeSpecW at Hspec
   icases Hspec with ⟨HRv, Hspec⟩
   ihave HRv' := (v3rpc.etcdModelOfServer_etcdRevokeOk E ρ.rd on m).1 $$ HRv
-  icases HRv' with ⟨%_, %Q, #HQ⟩
+  icases HRv' with ⟨%_, Hgv, %Q, #HQ⟩
   rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
   iapply wp_fupd
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
@@ -4331,9 +4331,10 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
   · iintro !> %h; cases h
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid false E ρ S ci none cd r m
-      Q 0) $$ [HS]
-  · iframe; iframe #
+      Q 0) $$ [HS Hgv]
+  · iframe HS; iframe #
     simp only [leaseRevokePermitM]
+    iframe Hgv
     iexact HQ
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩

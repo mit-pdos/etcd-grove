@@ -566,7 +566,7 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
       □ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q ∗
       -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation, told
       -- nothing (vacuous with auth on; boxed: the call may be retried)
-      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) }}
+      □ (⌜E.authOn = false⌝ → revokeGiveK ρ.kv id ∗ kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Revoke"))
       (Val #(GoInterface.ok ci))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (

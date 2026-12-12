@@ -192,6 +192,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     -- a token
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     iunfold leaseRevokePermitM at Hperm
+    icases Hperm with ⟨#Hgv, Hperm⟩
     have hop : reqKVOp rq = some (.leaseRevoke id) := by
       unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
@@ -220,7 +221,11 @@ theorem EtcdServer.LeaseRevoke.wp_proof
           · ipureintro; exact ⟨Or.inr ⟨⟨hlm, Hrk⟩, rfl⟩, Hshape, hop, rfl⟩
           isplitr
           · iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
-          iapply grantDepOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+          isplitr
+          · iapply grantDepOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+          iintro %j %hj
+          cases hj
+          iexact Hgv
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)

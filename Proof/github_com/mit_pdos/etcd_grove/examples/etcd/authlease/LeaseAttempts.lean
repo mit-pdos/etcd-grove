@@ -82,7 +82,7 @@ theorem revoke_attempt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc
           leaseCheckFrom (srvTLSId s) E (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗ Φ m) ∗
       -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation
       -- (vacuous with auth on)
-      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) ⊢
+      □ (⌜E.authOn = false⌝ → revokeGiveK ρ.kv id ∗ kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) ⊢
     □ ▷ attemptPre conn c (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) id Φ := by
   iintro ⟨#Hn, #Hau, #HΦ, #Hright⟩
   imodintro
@@ -121,7 +121,7 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
       □ clientOpAuOn (srvTLSId s) E ρ conn c (.leaseRevoke id) Q ∗
       -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation
       -- (vacuous with auth on)
-      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) ⊢
+      □ (⌜E.authOn = false⌝ → revokeGiveK ρ.kv id ∗ kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) ⊢
     □ ▷ attemptPre conn c (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) id Φ := by
   iintro ⟨#Htok, #Hn, #Hno, #Hau, #Hright⟩
   imodintro

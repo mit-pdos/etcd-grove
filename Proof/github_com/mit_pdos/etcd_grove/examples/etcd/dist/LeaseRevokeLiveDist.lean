@@ -31,11 +31,17 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`(*lessor).Revoke(ctx, id)` by a client of members' endpoints, auth-off view, revocable lease mode** (#90 D3
 (2b)): the in-process `lessor.Revoke.spec` at the entry `etcdLeaseRevokeSpecV Γ.kv`, which every admitted member's
-table has (`etcdSvc_leaseRevoke_live`). -/
+table has (`etcdSvc_leaseRevoke_live`); (#90 keepAliveOnce N (2b)) the caller's revoke right made the right handed to
+the server (`revokeGiveK`, allocated as `revokeGiveK_alloc`). -/
 theorem Lease_RevokeLive_dist.wp_proof (wp_Revoke : lessor.Revoke.spec (GF := GF) (hG := hG)) :
     Lease_RevokeLive_dist.spec (GF := GF) (hG := hG) := by
   intro π cl lp eps V Γ M ctx cd id Q hlm hauth _
-  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #HQ⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, Htk, #HQ⟩ HΦ
+  -- (#90 keepAliveOnce N (2b)) the right handed to the server, persistent: every send carries it
+  -- (`revokeGiveK_alloc`'s proof, at this file's invariant instance)
+  imod (inv_alloc ((nroot .@ "revokeGive") .@ id) ⊤
+    iprop(revokeTokK (GF := GF) Γ.kv id ∨ revokeSpentK Γ.kv id)) $$ [Htk] with #Hgv
+  · inext; ileft; iexact Htk
   icases view.lessorRemote_of_leaseClientAtL cl lp eps V Γ M $$ Hlc with ⟨%conn, #Hrem⟩
   ihave #Hlc' := Hlc
   iunfold leaseClientAtL at Hlc'
@@ -59,8 +65,9 @@ theorem Lease_RevokeLive_dist.wp_proof (wp_Revoke : lessor.Revoke.spec (GF := GF
     iintro %md -
     simp only [GrpcSpec.md]
     isplitr
-    · unfold etcdLeaseRevokeSpecV
+    · unfold etcdLeaseRevokeSpecV revokeGiveK
       iexists Q
+      iframe Hgv
       isplitr
       · iexact HQ
       · iintro %m H
