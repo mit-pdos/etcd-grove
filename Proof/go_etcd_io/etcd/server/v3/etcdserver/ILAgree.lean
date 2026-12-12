@@ -4,8 +4,9 @@
 `notes/crash-dev/design.md` §2, "I-L, restated per session"). The batch lock's side is the server's `Pr`, `srvPr γr k0
 γls v` (`SrvPr.lean`): the lock side's rest view `v` is `restImg` of a committed prefix `A`, with the lock's half of the
 counter `γls` at `|A|`. This module is the apply protocol's side, `ilLk γr k0 γls s` at the protocol's state `s`
-(`InvApply.lean`'s `ApplyState`): the counter's other half at `n`, the prefix's end `ai0 + n` inside `[eff, p]` (or one
-past `p` while an entry's writes are in flight: `ixLinkOk`, the KV mirror's relation), the **identity rows** of `(eff,
+(`InvApply.lean`'s `ApplyState`): the counter's other half at `n`, with one bound in every phase (`ilBound`:
+`ai0 ≤ eff ≤ ai0 + n ≤ p + (1 if an entry's writes are in flight)`; the KV mirror's `ixLinkOk` with `ai0 ≤ eff`, at
+`eff ≤ p`, `ilBound_iff_ixLinkOk`), the **identity rows** of `(eff,
 p]` over the image model the rest buckets are written in (`ilModel`: the lease table, the rest model from the start
 window `k0`, the auth state), and a committed prefix reaching `p` (`ilReach`).
 
@@ -22,19 +23,22 @@ the rest part of its certificate at `m` (`il_commit`), with no per-write obligat
   `p, eff := k`) keeps it (`il_done`);
 - `il_noop_timer_write` composes the whole interleaving.
 
-**The boot window's gap** (found here; reported to the coordinator): `restImg`'s second arm (the first start's boot
-window, at `A = []` only) does not transfer along an identity row: if the first entry after the window were skipped,
-the timer's commit at `m = ai0 + 1` would store `ci = 1` over a boot-window view. `restImg_transfer` and `il_commit`
-carry that case as an explicit disjunct (`ilGap`). Go excludes it: at a first start the first entry is the boot log's
-first `ConfChangeAddNode`, which `ValidateConfigurationChange` accepts against the empty `members` bucket
-(`server/etcdserver/api/membership/cluster.go:306-346` at the pin) and which writes it; the proof's obligation is to
-carry that fact to the skip step.
+**The boot window's gap** (lead 1's finding 1): `restImg`'s second arm (the first start's boot window, at `A = []`
+only) does not transfer along an identity row: if the first entry after the window were skipped, the timer's commit at
+`m = ai0 + 1` would store `ci = 1` over a boot-window view. `restImg_transfer` and `il_commit` carry that case as an
+explicit disjunct (`ilGap`). Go excludes it, and so does the model, at a start with stored index `0`: the first
+committed entry is the boot log's first `ConfChangeAddNode`, which `ValidateConfigurationChange` accepts against the
+empty `members` bucket (`server/etcdserver/api/membership/cluster.go:306-346` at the pin) and which writes it
+(`restModelAt_first_bk_ne`, `ilFirst`), so no identity rows reach past the empty prefix (`ilRows_first`). The boot
+window's commits store index `0`; once `restImg`'s second arm says so (`γr.kv.c0 = 0`; a ledger entry, not yet
+approved), the gap disjunct goes from `il_commit` and `il_write`'s `hng`.
 
 Defs tier: definitions and lemmas over ghost state, no proof of a Go function. Each definition's invariant: **I-L**. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterImageRest
 
 @[expose] public section
 
@@ -92,6 +96,52 @@ theorem restImg_transfer {γr : ReadNames} {k0 : Nat} {A B : List EntryModel} {v
 
 end pure
 
+section first
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+
+/-! ### Finding 1: the boot log's first entry writes -/
+
+/-- A conf entry's step changes the buckets as a function of the buckets. -/
+theorem restEntry_bk_congr_conf (c0 : w64) (m : EntryModel) (hm : m.typ ≠ W32 0) (r1 r2 : apply.RestM)
+    (h : r1.bk = r2.bk) : (restEntry c0 m r1).bk = (restEntry c0 m r2).bk := by
+  unfold restEntry
+  simp only [hm, ↓reduceIte]
+  cases ccDecodeV1 m.data with
+  | none => exact h
+  | some cc => exact ccRest_bk_congr _ cc r1 r2 h
+
+/-- (I-L, finding 1) **The boot log's first entry writes the `members` bucket**, whatever the start window `k`: at a
+start with stored index `0` it is applied with `v3` (its index `1` is above `0`), and it is an `AddNode` that
+validates against the empty `members` bucket of the first start's buckets (`boot_step` from `bootInv_start`), so it
+puts its member there (Go: `applyConfChange`'s `ValidateConfigurationChange` reads the `members` bucket,
+`server/etcdserver/api/membership/cluster.go:306-346`, and `AddMember` writes it, at the pin). -/
+theorem restModelAt_first_bk_ne (ps : List w64) (b : List EntryM) (k : Nat) (e : EntryM)
+    (hps : srvBootLogOk ps b)
+    (hbcc : ∀ e ∈ b, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
+    (he : b[0]? = some e) :
+    (restModelAt (W64 0) b k [EntryModel.ofM e]).bk ≠ (restModelAt (W64 0) b k []).bk := by
+  obtain ⟨-, -, hk⟩ := hps
+  obtain ⟨-, hix, hty, cc, hd, -, -⟩ := hk 0 e he
+  have hok := hbcc e (List.mem_of_getElem? he) cc hd
+  have hst := boot_step ps [] e ⟨restBootBk, ∅⟩ (bootInv_start ps) hty (by rw [hix]; omega) cc hd hok
+    (by simp [bootSaved]) (by simp [bootSaved]) (by simp [bootSaved]) (by simp [bootSaved])
+  have htyne : (EntryModel.ofM e).typ ≠ W32 0 := by simp only [EntryModel.ofM, hty]; decide
+  have h1 : (restModelAt (W64 0) b k [EntryModel.ofM e]).bk =
+      (restEntry (W64 0) (EntryModel.ofM e) ⟨restBootBk, ∅⟩).bk :=
+    restEntry_bk_congr_conf _ _ htyne _ _ rfl
+  have h2 : (restModelAt (W64 0) b k []).bk = restBootBk := rfl
+  rw [h1, h2]
+  intro heq
+  obtain ⟨-, hb, -⟩ := hst
+  have hin : membership.ccMemberAt cc ∈ bootSaved ([] ++ [e]) := by simp [bootSaved, hd]
+  have hl := (hb (apply.memberKey (membership.ccMemberAt cc).id)
+    (apply.memberEnc (membership.ccMemberAt cc))).2 ⟨_, hin, rfl, rfl⟩
+  rw [heq] at hl
+  simp [memBktOf, restBootBk, GMap.lookup_insert_eq_iff] at hl
+
+end first
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -137,13 +187,34 @@ instance ilReach_persistent (γr : ReadNames) (p : Int) : Persistent (ilReach (G
 instance ilReach_timeless (γr : ReadNames) (p : Int) : Timeless (ilReach (GF := GF) γr p) := by
   unfold ilReach; infer_instance
 
+/-- (I-L) **The link's bound, one fact in every phase**: the log's start `ai0`, then `eff`, then the counter's prefix
+end `e`, then `p`, or one past `p` while an entry's writes are in flight (`pending`: its writer raises the counter to the
+entry's end before the close moves `p`). -/
+def ilBound (ai0 : Int) (s : ApplyState) (e : Int) : Prop :=
+  ai0 ≤ uint.Z s.eff ∧ uint.Z s.eff ≤ e ∧ e ≤ uint.Z s.p + (if s.pending then 1 else 0)
+
+/-- With nothing in flight, the bound puts `e` in `[eff, p]`. -/
+theorem ilBound_closed {ai0 : Int} {s : ApplyState} {e : Int} (hp : s.pending = false) :
+    ilBound ai0 s e ↔ ai0 ≤ uint.Z s.eff ∧ uint.Z s.eff ≤ e ∧ e ≤ uint.Z s.p := by
+  simp [ilBound, hp]
+
+/-- With an entry's writes in flight, the bound puts `e` in `[eff, p + 1]`. -/
+theorem ilBound_pending {ai0 : Int} {s : ApplyState} {e : Int} (hp : s.pending = true) :
+    ilBound ai0 s e ↔ ai0 ≤ uint.Z s.eff ∧ uint.Z s.eff ≤ e ∧ e ≤ uint.Z s.p + 1 := by
+  simp [ilBound, hp]
+
+/-- The bound is the KV mirror's `ixLinkOk` and `ai0 ≤ eff`, at a state with `eff ≤ p`. -/
+theorem ilBound_iff_ixLinkOk {ai0 : Int} {s : ApplyState} {e : Int} (h : uint.Z s.eff ≤ uint.Z s.p) :
+    ilBound ai0 s e ↔ ixLinkOk s e ∧ ai0 ≤ uint.Z s.eff := by
+  unfold ilBound ixLinkOk
+  cases hp : s.pending <;> simp only [Bool.false_eq_true, ite_false, ite_true, false_and, or_false, true_and] <;> omega
+
 /-- (I-L) **The apply protocol's side of the agreement** at its state `s`: the counter `γls`'s other half (`srvPr`
-holds one) at `n`, whose prefix end `ai0 + n` is linked to `s` (`ixLinkOk`: in `[eff, p]`, or `p + 1` while the
-entry's writes are in flight), the log's start not above `eff`, the identity rows of `(eff, p]` and a committed
-prefix reaching `p`. -/
+holds one) at `n`, whose prefix end `ai0 + n` is within the link's bound (`ilBound`), the identity rows of `(eff, p]`
+and a committed prefix reaching `p`. -/
 def ilLk (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) : IProp GF :=
   iprop(∃ n : Nat, monoNatAuthOwn γls (1 : Qp).half n ∗
-    ⌜ixLinkOk s (uint.Z γr.raft.ai0 + n) ∧ uint.Z γr.raft.ai0 ≤ uint.Z s.eff⌝ ∗
+    ⌜ilBound (uint.Z γr.raft.ai0) s (uint.Z γr.raft.ai0 + n)⌝ ∗
     ilRows γr k0 (uint.Z s.eff) (uint.Z s.p) ∗ ilReach γr (uint.Z s.p))
 
 instance ilLk_timeless (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) :
@@ -160,13 +231,13 @@ theorem ilLk_ai0 (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) :
     ilLk (GF := GF) γr k0 γls s ⊢ ⌜uint.Z γr.raft.ai0 ≤ uint.Z s.eff⌝ ∗ ilLk γr k0 γls s := by
   iintro Hl
   iunfold ilLk at Hl
-  icases Hl with ⟨%n, Hn, ⟨%hok, %h0⟩, #Hrows, #Hrp⟩
+  icases Hl with ⟨%n, Hn, %hok, #Hrows, #Hrp⟩
   isplitr
-  · ipureintro; exact h0
+  · ipureintro; exact hok.1
   iunfold ilLk
   iexists n
   iframe Hn Hrows Hrp
-  ipureintro; exact ⟨hok, h0⟩
+  ipureintro; exact hok
 
 /-! ### The rows' laws -/
 
@@ -223,6 +294,71 @@ theorem ilRows_snoc (γr : ReadNames) (k0 : Nat) (eff p i : Int) (heff : eff ≤
     · ipureintro; intro h1 h2
       exact r1 (by omega) (by omega)
 
+/-- (I-L, finding 1) **At a start with stored index `0`, the committed log's first entry is no identity row of
+`ilModel`**: it is the boot log's first entry (`srvRaftLogInv`: nothing before the start, the boot log committed
+first), which writes the `members` bucket (`restModelAt_first_bk_ne`). -/
+theorem ilFirst (γr : ReadNames) (k0 : Nat) (B : List EntryModel) (hc0 : γr.kv.c0 = W64 0) (hB : B ≠ []) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft B ⊢
+      ⌜ilModel γr k0 (B.take 1) ≠ ilModel γr k0 []⌝ := by
+  unfold srvRaftLogInv
+  iintro ⟨⟨-, #Hcl, -, -, %hpre, #Hb, %Hok⟩, #HL⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, -, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) B $$ [Hb HL]
+  · iframe Hb HL
+  ipureintro
+  obtain ⟨hvs, -, hps, -⟩ := Hok
+  have hlen := hps.1
+  have hpos : 0 < γr.raft.raft.boot.length := by
+    rw [hlen]; cases h : γr.raft.raft.vs with
+    | nil => exact absurd h hvs
+    | cons _ _ => simp
+  obtain ⟨e, he⟩ : ∃ e, γr.raft.raft.boot[0]? = some e := ⟨_, List.getElem?_eq_getElem hpos⟩
+  have hhead : (γr.raft.raft.boot.map EntryModel.ofM).head? = some (EntryModel.ofM e) := by
+    rw [List.head?_map, List.head?_eq_getElem?, he]; rfl
+  obtain ⟨x, B', rfl⟩ : ∃ x B', B = x :: B' := by
+    cases B with
+    | nil => exact absurd rfl hB
+    | cons x B' => exact ⟨x, B', rfl⟩
+  have hx : x = EntryModel.ofM e := by
+    have hm : (x :: B').head? = some x := rfl
+    rcases Hp with ⟨t, ht⟩ | ⟨t, ht⟩
+    · rw [← ht, List.head?_append, hhead] at hm
+      simpa using hm.symm
+    · rw [← ht, List.head?_append, hm] at hhead
+      simpa using hhead
+  subst hx
+  have hbcc : ∀ e ∈ γr.raft.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γr.raft.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
+  have hne := restModelAt_first_bk_ne γr.raft.raft.vs γr.raft.raft.boot k0 e hps hbcc he
+  intro heq
+  apply hne
+  unfold ilModel at heq
+  simp only [Prod.mk.injEq] at heq
+  have h2 := heq.2.1
+  rw [hpre, hc0] at h2
+  simp only [List.take_succ_cons, List.take_zero, List.nil_append] at h2
+  rw [h2]
+
+/-- (I-L, finding 1) **No identity rows across the first entry at a start with stored index `0`**: rows of `(eff, p]`
+holding the empty prefix (`eff ≤ ai0`) reach no committed prefix past it. What closes `restImg_transfer`'s gap, whose
+boot-window arm is at stored index `0` (the boot window's commits store `0`). -/
+theorem ilRows_first (γr : ReadNames) (k0 : Nat) (eff p : Int) (B : List EntryModel) (hc0 : γr.kv.c0 = W64 0)
+    (heff : eff ≤ uint.Z γr.raft.ai0) (hB : uint.Z γr.raft.ai0 + B.length ≤ p) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ ilRows γr k0 eff p ∗ srvRLogLb γr.raft [] ∗ srvRLogLb γr.raft B ⊢
+      ⌜B = []⌝ := by
+  iintro ⟨#Hinv, #Hr, #H0, #HB⟩
+  by_cases hne : B = []
+  · ipureintro; exact hne
+  ihave #HB1 := srvRLogLb_mono γr.raft (B.take 1) B (List.take_prefix _ _) $$ HB
+  ihave %hf := ilFirst γr k0 B hc0 hne $$ [Hinv HB]
+  · iframe Hinv HB
+  iunfold ilRows at Hr
+  ihave %hM := Hr $$ %([] : List EntryModel) %(B.take 1) H0 HB1
+  have hl : (B.take 1).length = 1 := by
+    rw [List.length_take]; have : B.length ≠ 0 := fun h => hne (List.length_eq_zero_iff.1 h); omega
+  exact absurd (hM (by simp; omega) (by simp; omega)).symm hf
+
 /-! ### The link's steps (one per step of the apply protocol) -/
 
 /-- (`skip_doneR`) **An entry processed with no writes** (`p := i = p + 1`, not pending): its identity row and a
@@ -233,13 +369,8 @@ theorem il_skip (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
     ilIdRow (GF := GF) γr k0 (uint.Z i) ∗ ilReach γr (uint.Z i) ∗ ilLk γr k0 γls s ⊢ |==> ilLk γr k0 γls s' := by
   iintro ⟨#Hid, #Hri, Hl⟩
   iunfold ilLk at Hl
-  icases Hl with ⟨%n, Hn, ⟨%hok, %h0⟩, #Hrows, #Hrp⟩
-  unfold ixLinkOk at hok
-  rw [hp] at hok
-  have hok' : uint.Z s.eff ≤ uint.Z γr.raft.ai0 + n ∧ uint.Z γr.raft.ai0 + n ≤ uint.Z s.p := by
-    rcases hok with h | ⟨h, -⟩
-    · exact h
-    · cases h
+  icases Hl with ⟨%n, Hn, %hok, #Hrows, #Hrp⟩
+  rw [ilBound_closed hp] at hok
   iunfold ilReach at Hrp
   icases Hrp with ⟨%Bp, -, %hBp⟩
   ihave #Hrows' := ilRows_snoc γr k0 (uint.Z s.eff) (uint.Z s.p) (uint.Z i) (by omega) (by omega) hi $$ [Hrows Hid]
@@ -251,15 +382,14 @@ theorem il_skip (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
   rw [he', hp']
   iframe Hrows' Hri
   ipureintro
-  unfold ixLinkOk
-  rw [he', hp']
-  exact ⟨.inl (by omega), by omega⟩
+  rw [ilBound_closed hpd', he', hp']
+  omega
 
 /-- (`ci_advance_au`, `wp_ci_get`, any change of `ci` alone) **The link does not read the consistent index.** -/
 theorem il_k (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState)
     (he' : s'.eff = s.eff) (hp' : s'.p = s.p) (hpd' : s'.pending = s.pending) :
     ilLk (GF := GF) γr k0 γls s ⊢ ilLk γr k0 γls s' := by
-  unfold ilLk ixLinkOk
+  unfold ilLk ilBound
   rw [he', hp', hpd']
 
 /-- (`hook_set_auR`) **The post-lock hook** (`k := p + 1`, pending): the link's prefix stays in `[eff, p]`. -/
@@ -268,20 +398,17 @@ theorem il_hook (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
     ilLk (GF := GF) γr k0 γls s ⊢ ilLk γr k0 γls s' := by
   iintro Hl
   iunfold ilLk at Hl
-  icases Hl with ⟨%n, Hn, ⟨%hok, %h0⟩, #Hrows, #Hrp⟩
+  icases Hl with ⟨%n, Hn, %hok, #Hrows, #Hrp⟩
   iunfold ilLk
   iexists n
   iframe Hn
   rw [he', hp']
   iframe Hrows Hrp
   ipureintro
-  unfold ixLinkOk at hok ⊢
-  rw [hp] at hok
+  rw [ilBound_closed hp] at hok
+  unfold ilBound
   rw [he', hp']
-  refine ⟨?_, h0⟩
-  rcases hok with h | ⟨h, -⟩
-  · exact .inl h
-  · cases h
+  split <;> omega
 
 /-- (the writer's update at `Unlock`, inside the entry's session: pending, `k = p + 1`) **An entry's writes raise the
 agreement to the entry's end**: from the lock side's `srvPr` at the session-start view `v0` and the link, with the
@@ -300,16 +427,18 @@ theorem il_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (h
   iunfold srvPr at Hpr
   icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
   iunfold ilLk at Hl
-  icases Hl with ⟨%n, Hn, ⟨%hok, %h0⟩, #Hrows, #Hrp⟩
+  icases Hl with ⟨%n, Hn, %hok, #Hrows, #Hrp⟩
   icases monoNatAuthOwn_agree γls _ _ _ _ $$ Hn HnA with %hag
   have hnA := hag.2
   subst hnA
   iunfold ilReach at Hrp
   icases Hrp with ⟨%Bp, #HBp, %hBp⟩
   have lC : C.dropLast.length = C.length - 1 := List.length_dropLast
-  unfold ixLinkOk at hok
-  rcases hok with hl | ⟨-, hr⟩
+  rw [ilBound_pending hpd] at hok
+  by_cases hfirst : uint.Z γr.raft.ai0 + A.length ≤ uint.Z s.p
   · -- the session's first raise: the prefix `A` ends in `[eff, p]`, as does `C.dropLast`
+    have hl : uint.Z s.eff ≤ uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.raft.ai0 + A.length ≤ uint.Z s.p :=
+      ⟨hok.2.1, hfirst⟩
     ihave #HCd := srvRLogLb_mono γr.raft C.dropLast C (List.dropLast_prefix _) $$ HC
     ihave #Hrw := Hrows
     iunfold ilRows at Hrw
@@ -331,7 +460,7 @@ theorem il_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (h
     iexists C.length
     iframe Hn Hrows
     isplitr
-    · ipureintro; unfold ixLinkOk; exact ⟨.inr ⟨hpd, hC⟩, h0⟩
+    · ipureintro; rw [ilBound_pending hpd]; omega
     iunfold ilReach
     iexists Bp
     iframe HBp
@@ -352,7 +481,7 @@ theorem il_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (h
     iexists A.length
     iframe Hn Hrows
     isplitr
-    · ipureintro; unfold ixLinkOk; exact ⟨.inr ⟨hpd, hC⟩, h0⟩
+    · ipureintro; rw [ilBound_pending hpd]; omega
     iunfold ilReach
     iexists Bp
     iframe HBp
@@ -367,7 +496,7 @@ theorem il_done (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
     monoNatLbOwn (GF := GF) γls c ∗ ilReach γr (uint.Z s.k) ∗ ilLk γr k0 γls s ⊢ |==> ilLk γr k0 γls s' := by
   iintro ⟨#Hlb, #Hrk, Hl⟩
   iunfold ilLk at Hl
-  icases Hl with ⟨%n, Hn, ⟨%hok, %h0⟩, -, #Hrp⟩
+  icases Hl with ⟨%n, Hn, %hok, -, #Hrp⟩
   iunfold ilReach at Hrp
   icases Hrp with ⟨%Bp, -, %hBp⟩
   icases monoNatLbOwn_valid γls _ n c $$ Hn Hlb with %hcn'
@@ -380,10 +509,10 @@ theorem il_done (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
   iframe Hrk
   isplitr
   · ipureintro
-    unfold ixLinkOk at hok ⊢
+    unfold ilBound at hok ⊢
     rw [he', hp']
-    refine ⟨.inl ?_, by omega⟩
-    rcases hok with h | ⟨-, h⟩ <;> omega
+    have hpd : uint.Z γr.raft.ai0 + n ≤ uint.Z s.p + 1 := by split at hok <;> omega
+    split <;> omega
   iapply ilRows_at
 
 /-- (the timer's commit, `commit_save_auR`'s `commitOk`) **A commit storing `m ∈ [eff, p]`, nothing in flight, finds
@@ -399,17 +528,14 @@ theorem il_commit (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (
   iunfold srvPr at Hpr
   icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
   iunfold ilLk at Hl
-  icases Hl with ⟨%n, Hn, ⟨%hlk, %h0⟩, #Hrows, #Hrp⟩
+  icases Hl with ⟨%n, Hn, %hlk, #Hrows, #Hrp⟩
   icases monoNatAuthOwn_agree γls _ _ _ _ $$ Hn HnA with %hag
   have hnA := hag.2
   subst hnA
   have hlk0 := hlk
-  unfold ixLinkOk at hlk
-  rw [hpd] at hlk
-  have hl : uint.Z s.eff ≤ uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.raft.ai0 + A.length ≤ uint.Z s.p := by
-    rcases hlk with h | ⟨h, -⟩
-    · exact h
-    · cases h
+  rw [ilBound_closed hpd] at hlk
+  have hl : uint.Z s.eff ≤ uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.raft.ai0 + A.length ≤ uint.Z s.p :=
+    hlk.2
   unfold commitOk at hok
   iunfold ilReach at Hrp
   icases Hrp with ⟨%Bp, #HBp, %hBp⟩
@@ -433,7 +559,7 @@ theorem il_commit (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (
     iexists A.length
     iframe Hn Hrows
     isplitr
-    · ipureintro; exact ⟨hlk0, h0⟩
+    · ipureintro; exact hlk0
     iunfold ilReach
     iexists Bp
     iframe HBp
