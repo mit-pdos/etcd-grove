@@ -5,7 +5,8 @@ text, discharged at the D10 merge). `catchUpWithBackend` (etcd fork `8b012706e4e
 `be.ReadTx()` twice, reading the consistent index and term (`schema.ReadConsistentIndex`) and the raft-term key
 (`schema.ReadConsistentIndexRaftTerm`). The law: each call returns a reader with `metaReadTxR` (restartwalk's `MR`,
 `MetaReadR.lean`) whose views are pinned to the open backend's data `D` (the index and term `metaIdx D`,
-`metaTermOf D`; the raft-term key `metaRaftTermOf D`), and the reader's token.
+`metaTermOf D`; the raft-term key `metaRaftTermOf D`), and the reader's token. Arm B's `buildConfStateFromV3store(lg,
+be)` (`bootstrap.go:825`) is the second law, `bcsBuild.law` (coordinator 2026-12-12, discharged by D10/kveq).
 
 Defs tier: the law's statement and a lemma. -/
 module
@@ -13,6 +14,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 
 @[expose] public section
 
@@ -63,6 +65,23 @@ theorem metaReadTx_of_R (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IPr
   iapply HΦ
   iexists Tok
   iframe HTok Hr Hsv Hun
+
+/-- **`buildConfStateFromV3store(lg, be)` on the open backend** (I-B, I-CU; named law, D10/kveq; coordinator
+2026-12-12): from `BR γd be D` (given back), a fresh conf state whose voters and learners are `D`'s stored members
+(`v3ConfStateIs D`, the relation `buildConfStateFromV3store.spec` gives over the real backend: its voters and
+learners slices owned, its other fields zero). The realization is `buildConfStateFromV3store.spec` at the real
+backend's rows, which `BR` holds. -/
+abbrev bcsBuild.law (BR : GName → GoInterface → backend.Data → IProp GF) : Prop :=
+  ∀ (γd : GName) (bi : GoInterfaceOk) (D : backend.Data) (lg : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗
+      BR γd (GoInterface.ok bi) D }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store)) (Val #lg))
+      (Val #(GoInterface.ok bi)))
+  {{ (cs : go_etcd_io.raft.v3.raftpb.ConfState), RET #cs; BR γd (GoInterface.ok bi) D ∗
+      ∃ c : ConfStateM,
+        ⌜v3ConfStateIs D c ∧ cs = { (zero_val go_etcd_io.raft.v3.raftpb.ConfState) with
+          Voters' := cs.Voters', Learners' := cs.Learners' }⌝ ∗
+        cs.Voters' ↦* c.Voters' ∗ cs.Learners' ↦* c.Learners' }}
 
 end defs
 
