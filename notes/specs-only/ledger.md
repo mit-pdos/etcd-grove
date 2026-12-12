@@ -129,6 +129,25 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   - Moves:
     - the 16 trust-base rows already moving with F1 (`isBackend` in their text). A 17th row means stop and report.
     - the backend's API (`etc/api/backend.txt`, `etc/api-check.py`; its interface regenerated if committed).
+- (Amended 2026-12-11, before layer 3's edit, at the coordinator's request: **the server's `Pr` inside the bootstrap batch**, F12 (A2))
+  - **Question.** The server's `Pr` ties the lock side's rest buckets to `restModel c0 boot (pre ++ A)`. At a restart from an image at `i < bootLen` (F12 (A1)), Go's in-memory members are the first `k = min i bootLen` boot members (`restModelAt … k`, F12 (A2)), not `restModel`'s. Does `Pr` need `restModelAt` and a start window `k0`?
+  - **Choice: `Pr` states the buckets only, at `restModel`, with no `k0`.**
+    - `Pr v := ∃ A, srvRLogLb γr.raft A ∗ ⌜v ≡ (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).bk⌝ ∗ monoNatLbOwn γls |A|`.
+    - `≡` is equality on the buckets the server's rest piece covers (`membership.clusterBkts` and `restSet M`, `srvRestOwn`'s sets, `InvRest.lean:681`). In mode `on` the auth store's buckets are outside it, as in `srvRestOwn`.
+    - The ledger's `rest v = restModel (pre ++ A)` above is to be read this way: `Pr` never states the in-memory members (`.mem`). Those are `clusterMem`, the apply thread's, and not in the backend.
+  - **Why `restModel`'s buckets are right inside the batch.**
+    - Go's buckets at any committed log are the fold of the log's entries over the first start's buckets, whatever the start window was. A restart inside the batch loads members into memory (`cl.Recover`) but writes no bucket.
+    - F12 (A1) already keeps an image's buckets at `restModel`'s (`.bk`) and changes only `.mem` to `restModelAt`'s.
+    - The model agrees: `(restModelAt c0 b k L).bk = (restModel c0 b L).bk` for every committed `L` and every `k`:
+      - inside the batch, `L` is a prefix of the boot log, all conf entries: `restModelAt_bk_conf` (`InvRest.lean:452`);
+      - past it, `L` holds the boot log: `restModelAt_catch` (`ClusterImageRest.lean:630`), under the boot facts (`srvBootLogOk`, `Nodup`, `bootURLsOk`, `ccAddOk`).
+  - **Consequences.**
+    - No `k0` parameter in `Pr`, `srvBeHooked` or `ReadNames` (F-2 keeps `k0` a predicate parameter of (A5)).
+    - Today's server paths keep `bootLen ≤ i` (F12 (A1)'s graceful copies, `NewServerR.lean:430,566`). There, the apply thread's `E.RO (restModel … (pre ++ A))` (`srvRestTB`, `InvRest.lean:1076`) gives `Pr` at an `Unlock` directly.
+    - When (A5) moves the apply thread to `restModelAt … k0` for a restart inside the batch, one lemma bridges to `Pr`'s text, unchanged: `restModelAt_bk_committed` (new, layer 3, pure), the two cases above.
+    - `restModelAt_catch` is stated at `c0 = W64 0`; `restEntry` reads `c0` (`v3 := c0 < index`). Layer 3 proves the `.bk` form at any `c0` (the boot entries are conf changes, `ccRest`), or records why not before going on.
+    - The first start (`pre = []`, `A` within the boot log during the batch) is the same statement: no case split in `Pr`.
+  - **Moves.** None expected beyond the 16 rows (`Pr` is the server's instance, inside `srvBeHooked`). A 17th row: stop and report.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
