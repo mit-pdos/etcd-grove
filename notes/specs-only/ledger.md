@@ -370,6 +370,80 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   KVAuthShape, SnapAuthRecover).
 - **Decision.** Accepted by the coordinator (zeldovich-proving-3, 2026-12-11), conditional on no TCB fingerprint moving
   (else to E with the rows).
+## 2026-12-12: `wal.WAL.SaveSnapshot.specOwned` (and `specPreNEOwned`, the owned walpb/pbutil variants) -- the owned snapshot is given back with its conf state at an unknown pointer, so a caller cannot reuse its `ConfState` (pinned variants added; G8, branch `pinsnap/2026-12-12`)
+
+- **Spec.** `SaveSnapshot.specOwned`/`specPreNEOwned` (`Spec/.../wal/WAL__SaveSnapshot{,PreNE}.lean`), which are `specS`/`specPreNES`
+  at `Sv := walSnapOwnAt Mr`; `walSnapOwnAt` (`walpb/PbSnapshotOwn.lean`) is `∃ c, snapOwnAny sp c ∗ ⌜…⌝`, and
+  `snapOwnP` quantifies every field pointer, the conf state's `pc` included. The callees' owned variants
+  (`ValidateSnapshotForWrite.specOwned`, `Snapshot.GetIndex/PbModelSize/PbModelAppend.specOwned`,
+  `pbutil.MustMarshalMessage.specWalSnapOwned`) have the same shape. No `SpecPlan/` counterpart.
+- **Defect.** Too weak for the caller that route O was made for (previous entry). After the call the caller
+  holds `csOwnP pc' w csc` for an unknown `pc'`. etcd's catch-up (`bootstrap.go:825-841`, fork `goose-lean`) then
+  builds `&raftpb.Snapshot{Metadata: &…{ConfState: &cs}}` with the **original** `&cs` and passes it to raft's
+  `MemoryStorage.ApplySnapshot` -> `EnsureConfState`, which writes `cs.AutoLeave`. It needs the conf state at
+  that pointer (gap G8, walcu lead).
+- **Evidence.** `snapOwnP`'s definition (`∃ … pc …, l.ConfState ↦ pc ∗ walCsOwnOpt pc …`). The post gives
+  `snapOwnAny`/`walSnapOwnAt` back with nothing that ties the new `pc` to the old one.
+- **Proposed change.** Route (a), coordinator zeldovich-proving-3, 2026-12-12: pin the pointer, make the pinned form
+  primary, and derive the existential forms from it:
+  `snapOwnPin l c sc csc pc` (`snapOwnP`'s body with `pc` a parameter; `snapOwnP ⊣⊢ ∃ pc, snapOwnPin …`),
+  `snapOwnAnyAt pc`, `snapOwnFreshAt pc`, `walSnapOwnAtP Mr pc` (`walSnapOwnAt ⊣⊢ ∃ pc, walSnapOwnAtP Mr pc …`);
+  `SaveSnapshot.specOwnedAt := ∀ pc, specS P Mr (walSnapOwnAtP Mr pc)` (and `specPreNEOwnedAt`), from the
+  existing `Sv`-generic proofs with `WalSnapArgOk Mr (walSnapOwnAtP Mr pc)`; pinned variants (`…At`) of the
+  callees' owned specs, whose proofs are the owned ones with `pc` carried through; the existing owned proofs
+  become corollaries (`WalSnapArgOk` is closed under `∃`). Only `pc` is pinned: the Go code reuses only `&cs`.
+  Text of the existing specs unchanged.
+  **Framework question.** `PbOwnedOk`'s decoded-object law (`decC l c ⊢ |={E}=> ownC l c`) excludes a
+  `pc`-indexed `PbOwned` instance, because a decoded snapshot's conf state pointer is arbitrary. So
+  `proto.MarshalPbOwned.spec` (which takes `PbOwnedOk`) cannot marshal a pinned snapshot. Its proof uses 5 of
+  the 12 conjuncts (`ufValid`, `PbModelSize(false)`, `PbModelAppend`, `PbModelIsInit`, `PbModelIsNil`), never
+  `decC`. Proposed (F): an additive `PbOwnedMarshalOk I O` (those 5), `PbOwnedOk -> PbOwnedMarshalOk`, and
+  `proto.MarshalPbOwnedM.spec` over it, from which `MarshalPbOwned.spec` (text unchanged) is derived. The
+  alternative (W) is a walpb-local copy of the marshal proof (~135 lines).
+- **Decision.** Route (a), coordinator zeldovich-proving-3, 2026-12-12. Framework question: **(F)**, coordinator
+  zeldovich-proving-3, 2026-12-12. It is additive and framework-generic: a weaker requirement for the marshal spec,
+  `MarshalPbOwned.spec`'s text kept and derived from it, no change to the trust base.
+- **As made** (branch `pinsnap/2026-12-12`): proto `PbOwnedMarshalOk` and `PbOwnedOk.marshalOk` (`PbOwned.lean`),
+  `wp_modelMarshal_ownedM` and `wp_marshalPbOwnedM` (`PbOwnedWp.lean`; `wp_modelMarshal_owned` a corollary), the new
+  `proto.MarshalPbOwnedM.spec` (`MarshalPbOwned.wp_proof` is `wp_marshalPbOwnedM` at `marshalOk`, its binders
+  unchanged); walpb `snapOwnPin`, `snapOwnAnyAt`, `snapOwnFreshAt`, `pbSnapOAt pc`, `walSnapOwnAtP` and the
+  `_pin` equivalences (`PbSnapshotOwn.lean`), `pbSnapC_ownedMarshalOkAt pc` (`PbSnapshotOwnedOk.lean`);
+  `specOwnedAt` of `Snapshot.PbModelSize`/`PbModelAppend`/`GetIndex` and `ValidateSnapshotForWrite`,
+  `MustMarshalMessage.specWalSnapOwnedAt`, `SaveSnapshot.specOwnedAt`/`specPreNEOwnedAt` (`walSnapArgOk_ownedAt`),
+  each with the pbfrac owned proof moved to it, `pc` carried. The `specOwned` proofs are now corollaries of the
+  `…At` ones; the binders of `ValidateSnapshotForWrite.wp_proofOwned` (`GetIndex.specOwnedAt`) and of
+  `MustMarshalMessage.wp_proofWalSnapOwned` (`MarshalPbOwnedM`, the `…At` method specs) changed, the WAL `Link`
+  regenerated. `SaveSnapshot.wp_proofOwned`/`wp_proofPreNEOwned` and `walSnapArgOk_owned` unchanged. No spec's text
+  changed; no axiom.
+## 2026-12-12: `Skel.bootCert.law` at the m1 realization (`M1Left.cert`) -- refutable at `γd = 0`, so `M1LeftOpen` is false and `etcd_bootonly_robust_m1` is vacuous (milestone 1's statement retired; branch `m1retire/2026-12-12`)
+
+- **Spec.** `bootCert.law` (`Proof/.../dist/crash/skel/Specs/BootOps.lean:405`, `∀ γd, ⊢ D.openCertU γd`), as milestone
+  1 required it: the field `cert` of `M1Left` (`m1/FacadeNsLinked.lean`), `bootCert.law ((m1R c d bl i).FD L)`, which
+  `M1LeftOpen` asks at every member and `etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec` took.
+  No `SpecPlan/` counterpart.
+- **Defect.** Vacuous hypothesis. At the realization `(m1R …).FD L = FDU …` (`m1/FacadeInst.lean:118`),
+  `openCertU cl γd = ∃ g, ⌜gnAt g γd⌝ ∗ …` (`m1/DataU.lean:786`), and `gnAt g γd := ∃ k, γd = gnEnc g.code k` with
+  `gnEnc c k = 2^k * (2c+1) ≥ 1`: no `g` sits at `γd = 0`, so the law at `γd = 0` is `⊢ False`. Hence `M1Left` holds at
+  no generation whose context is `lctx`, `M1LeftOpen` is false whenever one exists (adequacy needs one), and
+  `etcd_bootonly_robust_m1` proved nothing. The obvious repair (quantify only over allocated `γd`) is not enough:
+  `bootIcLaw`'s `∀ γA π Ir'` lets `metaTMR` admit a stored index `π.m0.1 ≠ 0` (not refuted formally). Not an etcd bug:
+  the Go property (every boot-time commit stores consistent index 0) holds for the boot-only program.
+- **Evidence.** Lean, against the same `DataU`/`DataUBase` text (zeldovich-proving-3's `m1left/certcheck/CertFalseM1.lean`,
+  built clean, axioms `propext, Classical.choice, Quot.sound`): `gnAt_zero' (g : DataGU) : ¬ gnAt g 0`,
+  `m1_cert_false … : ¬ bootCert.law ((m1R c d bl i).FD L)`, `m1Left_false … : ¬ M1Left c d bl i`,
+  `m1LeftOpen_false_of_init`. Report: `m1left/cert.md` (§2 the refutation, §3 the Go argument).
+- **Proposed change (as made).** Retire milestone 1's statement instead of repairing it (the user, 2026-12-12: no more
+  special-case boot-only theorems; work that serves only the boot-only theorem stops). Delete the linking modules
+  that only assemble it: `m1/FacadeNsLinked.lean` (`M1Left`, `M1LeftOpen`, `m1Open_of_left`, `m1_ns`, `m1_walkHyps`,
+  `etcd_bootonly_robust_m1`, ...), `m1/FacadeTopLinked.lean` (`M1Open`, `M1Hyps`, `imgOpen_of_m1`, `m1_bootHyps`,
+  `etcd_bootonly_robust_m1Open`, `m1Parts`, `m1Extra`, ...), `skel/BootOnlyImgLinked.lean` (`ImgOpenLaws`,
+  `etcdBootOnly_img`, `etcd_bootonly_robust_img`). `bootCert.law` itself stays (it is a field of `walkF.hyps`, kept
+  with the fresh walk), unrepaired: a future use at `FDU` must restate it (allocated `γd`, the server's `γA`/`π`, the
+  pre-`Start` token; theorem A's phase-aware certificate is the applyOn work, `notes/crash-dev/design.md` §5).
+  Theorem A (`etcdBootCOff_img`, `skel/ThmAImageLinked.lean`) imports none of the deleted modules.
+  Note: `notes/crash-dev/m1-retired.md`.
+- **Decision.** Accepted (the user, 2026-12-12, via zeldovich-proving-3, the coordinator of #92).
+
 ## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshot.lean` (`SaveSnapshot.spec`),

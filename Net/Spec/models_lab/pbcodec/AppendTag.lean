@@ -8,7 +8,7 @@ result is `b[0:N]`, or `b`'s array is owned again; stage S3c2, what `MarshalAppe
 module
 
 public import Net.Proof.models_lab.pbcodec.WireDefs
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ abbrev AppendTag.spec : Prop :=
   {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
     (App (App (App (Val (@! models_lab.pbcodec.AppendTag)) (Val #b)) (Val #num)) (Val #typ))
   {{ (b' : GoSlice), RET #b'; b' ↦* (bs ++ EtcdGrove.Wire.tag (uint.nat num) (uint.nat typ)) ∗
-      ownSliceCap w8 b' (DFrac.own 1) ∗ EtcdGrove.sliceKeep w8 b b' }}
+      ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
 end spec
 

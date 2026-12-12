@@ -134,7 +134,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

@@ -237,6 +237,11 @@ Plus `btfCreUpd`, and the file-level lemmas of `DataSnapLend` (1907 lines, with 
 
 ## 7. Milestone 1: exact scope and the first three tasks
 
+> **Retired 2026-12-12** (`m1-retired.md`): milestone 1's statement `etcd_bootonly_robust_m1` was vacuous (its
+> hypothesis `M1Left.cert`, `bootCert.law` at the m1 realization, is refutable at `γd = 0`), and the user stopped
+> special-case boot-only theorems. Its linking modules are gone; the m1 realization stays for theorem A. This section
+> is kept as the record of the milestone's scope.
+
 **Statement.** `etcd_bootonly_robust.spec` (`Spec/.../dist/bootonly/TopLevelRobustness.lean`), with no hypotheses. It is proved over a new realization `I_dev` of `MemberDiskI.Laws`, replacing `etcdBootOnly_viaSlot`/`I_slot_laws`. `#print axioms` must show only the trust-boundary axioms of the collection; in particular **not `bootstrap.wp_proof_dist`**, since M1 proves `bootstrap`'s fresh path.
 
 **Program.** `server.MainBootOnly`: `NewServer(cfg)` and return. No `Start`, so no `Save`: every generation is unborn.

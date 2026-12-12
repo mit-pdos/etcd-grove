@@ -58,23 +58,10 @@ def leS : Int ⊕ GoString → Int ⊕ GoString → Prop
   | .inr a, .inr b => go.GoStringLe a b
   | _, _ => False
 
-theorem goStringLe_trans' {a b c : GoString} (h1 : go.GoStringLe a b) (h2 : go.GoStringLe b c) :
-    go.GoStringLe a c := by
-  rcases h1 with rfl | h1
-  · exact h2
-  · rcases h2 with rfl | h2
-    · exact Or.inr h1
-    · exact Or.inr (go.goStringLt_trans h1 h2)
-
-theorem goStringLe_antisymm' {a b : GoString} (h1 : go.GoStringLe a b) (h2 : go.GoStringLe b a) :
-    a = b := by
-  rw [goStringLe_iff_not_lt] at h1 h2
-  exact (go.goStringLt_eq_of_not_lt h2 h1)
-
 theorem leS_antisymm {x y : Int ⊕ GoString} (h1 : leS x y) (h2 : leS y x) : x = y := by
   cases x <;> cases y <;> simp only [leS] at h1 h2
   · congr 1; omega
-  · exact congrArg _ (goStringLe_antisymm' h1 h2)
+  · exact congrArg _ (go.goStringLe_antisymm h1 h2)
 
 theorem leS_refl_inr (a : GoString) : leS (.inr a) (.inr a) := Or.inl rfl
 
@@ -82,7 +69,7 @@ theorem cmpZ_isLE (x y : Int) : (cmpZ x y).isLE = true ↔ x ≤ y := by
   unfold cmpZ; split <;> (try split) <;> simp <;> omega
 
 theorem cmpS_isLE (a b : GoString) : (cmpS a b).isLE = true ↔ go.GoStringLe a b := by
-  rw [goStringLe_iff_not_lt]
+  rw [go.goStringLe_iff_not_lt]
   unfold cmpS
   by_cases h1 : go.GoStringLt a b
   · simp [h1, go.goStringLt_asymm h1]
@@ -153,18 +140,18 @@ theorem leS_trans_tv {t : w64} {a b c : KV} (h1' : leS (tvK t a) (tvK t b)) (h2'
   unfold tvK at *
   by_cases h1 : t = W64 1
   · simp only [ite_false, ↓reduceIte, ite_t h1] at h1' h2' ⊢
-    simp only [leS] at h1' h2' ⊢; first | omega | exact goStringLe_trans' h1' h2'
+    simp only [leS] at h1' h2' ⊢; first | omega | exact go.goStringLe_trans h1' h2'
   by_cases h2 : t = W64 2
   · simp only [h1, ite_false, ↓reduceIte, ite_t h2] at h1' h2' ⊢
-    simp only [leS] at h1' h2' ⊢; first | omega | exact goStringLe_trans' h1' h2'
+    simp only [leS] at h1' h2' ⊢; first | omega | exact go.goStringLe_trans h1' h2'
   by_cases h3 : t = W64 3
   · simp only [h1, h2, ite_false, ↓reduceIte, ite_t h3] at h1' h2' ⊢
-    simp only [leS] at h1' h2' ⊢; first | omega | exact goStringLe_trans' h1' h2'
+    simp only [leS] at h1' h2' ⊢; first | omega | exact go.goStringLe_trans h1' h2'
   by_cases h4 : t = W64 4
   · simp only [h1, h2, h3, ite_false, ↓reduceIte, ite_t h4] at h1' h2' ⊢
-    simp only [leS] at h1' h2' ⊢; first | omega | exact goStringLe_trans' h1' h2'
+    simp only [leS] at h1' h2' ⊢; first | omega | exact go.goStringLe_trans h1' h2'
   simp only [h1, h2, h3, h4, ite_true, ite_false, ↓reduceIte] at h1' h2' ⊢
-  simp only [leS] at h1' h2' ⊢; first | omega | exact goStringLe_trans' h1' h2'
+  simp only [leS] at h1' h2' ⊢; first | omega | exact go.goStringLe_trans h1' h2'
 
 /-- The server's order (`kvLeBy`) is the target values' of the key-values' models. -/
 theorem kvLeBy_iff (t : w64) (a b : EtcdKv) : kvLeBy t a b ↔ leS (tvK t (kvOfE a)) (tvK t (kvOfE b)) := by

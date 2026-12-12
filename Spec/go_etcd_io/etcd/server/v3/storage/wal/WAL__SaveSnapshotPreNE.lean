@@ -93,6 +93,12 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNES (Mr : W
 /-- **On an owned snapshot** (`walSnapOwnAt`, given back owned; 2026-12-12, pbfrac). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNEOwned (Mr : WalMarshal) : Prop :=
   go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNES (GF := GF) (hG := hG) Mr (walSnapOwnAt Mr)
+
+/-- **On an owned snapshot, its conf state pointer pinned at `pc`** (`walSnapOwnAtP Mr pc`; 2026-12-12, pinsnap,
+ledger 2026-12-12 G8): `specPreNEOwned` is its existential form. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNEOwnedAt (Mr : WalMarshal) : Prop :=
+  ∀ pc : Loc,
+  go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNES (GF := GF) (hG := hG) Mr (walSnapOwnAtP Mr pc)
 end spec
 
 end EtcdGrove

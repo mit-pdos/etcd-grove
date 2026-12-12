@@ -45,7 +45,7 @@ theorem mvcc.treeIndex.Insert.wp_proof
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Lock")]
   wp_call
   (try wp_auto)
-  wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
+  wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
   (try wp_auto)
   iunfold mvcc.ownTree at Htr
   icases Htr with ⟨%Hsorted, Ht, Hkis⟩
@@ -65,7 +65,7 @@ theorem mvcc.treeIndex.Insert.wp_proof
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Unlock")]
   wp_call
   (try wp_auto)
-  wp_apply (plain.wp_Unlock sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
+  wp_apply (sync.wp_RWMutex_Unlock_owned sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
   (try wp_auto)
   iapply HΦ
   iunfold mvcc.ownIdxPriv
