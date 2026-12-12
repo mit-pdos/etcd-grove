@@ -797,7 +797,75 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
       · ipureintro; exact Hsnn
       iframe sData sMeta Hsm Hpbs
       ipureintro; rfl
-    done
+    -- `openWALFromSnapshot(cfg, sn)` (`cu.reopen`): the WAL reopened at the read `σB`
+    let σB : StorContents := ⟨Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt,
+      some (SnapshotM.mk [] ⟨c, metaIdx D, metaTermOf D⟩), ⟨metaTermOf D, metaIdx D⟩, []⟩
+    have hlastB : σB = walLastRead (Robust.WalAbs.made md0 (H ++ [σ] ++ [σB]) (H ++ [σ] ++ [σB]).length) :=
+      (walLastRead_made (by simp)).symm
+    wp_apply ((hL γ.cl cfg).reopen γw _ S σB sn (DFrac.own 1)
+        (some (⟨none, some (⟨some wc.toCSC, some (metaIdx D), some (metaTermOf D), []⟩ : SnapMetaC), []⟩ : SnapC))
+        v.meta' mid mcid hns hlastB rfl)
+      $$ [Hsa HWc] as %wl %hp %esl %sp' %mp' ⟨%Hsp', Hsa, #Hmp', %w4, HWw, #Hhs4, #Hents4, %hw4⟩
+    · iframe Hsa HWc Hlg Hmeta
+      (try iPkgInit)
+    subst Hsp'
+    (try wp_auto)
+    -- the post: the record rebuilt at the reopened WAL, the catch-up write `[σ, σB]` (or `[σ, σB, σB]`)
+    have hw4' : w4 = Robust.WalAbs.made md0 (H ++ [σ] ++ [σB]) (H ++ [σ] ++ [σB]).length ∨
+        w4 = Robust.WalAbs.made md0 (H ++ [σ] ++ [σB] ++ [σB]) (H ++ [σ] ++ [σB] ++ [σB]).length := by
+      rcases hw4 with h | h
+      · exact Or.inl h
+      · exact Or.inr (h _ _ _ rfl)
+    have hrel : catchUpRelR σ σB w w4 := by
+      subst hwm
+      rcases hw4' with h | h
+      · exact ⟨md0, H, m, [σ, σB], Or.inr (Or.inl rfl), rfl, by rw [h]; simp⟩
+      · exact ⟨md0, H, m, [σ, σB, σB], Or.inr (Or.inr rfl), rfl, by rw [h]; simp⟩
+    have hlast4 : σB = walLastRead w4 := by
+      rcases hw4' with h | h <;> (rw [h]; exact (walLastRead_made (by simp)).symm)
+    have hcu : catchUpCommitGe w4 (uint.nat (metaIdx D)) := by
+      apply catchUpRelR_commitGe hrel
+      simp only [σB, StorContents.b, StorContents.commit]
+      rw [Robust.catchUpHS_commit, hW]
+      exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+    ihave Hbw : (bw ↦ ({ v with w' := wl, st' := hp, ents' := esl, snapshot' := sp', meta' := mp' } :
+        bootstrappedWAL) : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+    · iapply typedPointsto_combine _ _ _ Hbwnn
+      simp only [TypedPointsto.typedPointstoDef]
+      iframe
+    ihave HWOc : WOc γw { v with w' := wl, st' := hp, ents' := esl, snapshot' := sp', meta' := mp' } w4 S
+      $$ [HWw Hsa]
+    · iapply ((hL γ.cl cfg).split γw _ w4 S).mpr
+      iexists σB
+      iframe HWw
+      isplitl [Hsa]
+      · iunfold walRecRowsC
+        isplitl [Hsa]
+        · iexists (some wc.toCSC); iunfold snapOptCC at Hsa; iexact Hsa
+        isplitr
+        · iexact Hhs4
+        · iexact Hents4
+      · ipureintro; exact hlast4
+    iapply HΦ
+    iframe HBR
+    isplitr
+    · ipureintro; rfl
+    iexists { v with w' := wl, st' := hp, ents' := esl, snapshot' := sp', meta' := mp' }, w4
+    iframe Hbw HWOc
+    isplitr
+    · ipureintro; exact ⟨hcu, rfl, rfl⟩
+    iright
+    iexists σ, σB
+    isplitr
+    · ipureintro; exact hrel
+    iframe Hbf
+    isplitr
+    · rw [Hσ]; iexact Hrok
+    have hB := Robust.walReadOk_armB (GF := GF) γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) σ
+      (uint.nat (metaIdx D)) (metaTermOf D) rtt ⟨c, metaIdx D, metaTermOf D⟩ (by word) hW.symm
+    rw [hW] at hB
+    iapply hB
+    iframe Hpair HSD
   -- arm A: `Save(st, nil)`, `Sync()`, `wal.st = st`
   rw [decide_eq_true hin]
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
