@@ -213,11 +213,14 @@ abbrev ImgR.walCrash (L : GooseLocalGS GF) (SD : Nat → IProp GF) (WK tokW : IP
 
 /-- **The data store's crash law at the realization** (K3; ruling (A), 2026-12-11, the data side's R1; kveq's ledger
 entry): `dataStoreR_crash.spec` at generation `L`, for every crash of `L` into a generation `L'` of the deployment's Go
-context whose OS crash meets W1: it takes the data directory's share of the crash (`CrD`, what the WAL area's crash
-hands back) and the issuer's (`CrI`), and gives the next generation's at-rest data `RestD L' d'` directly. -/
+context whose OS crash meets W1 and bbolt's crash premise `BoltCrashDb` (kveq's amendment to (A), 2026-12-11: an
+open backend's crash, `backend.dbCrash`, needs it; `etcdCQ`'s first conjunct): it takes the data directory's share of
+the crash (`CrD`, what the WAL area's crash hands back) and the issuer's (`CrI`), and gives the next generation's
+at-rest data `RestD L' d'` directly. -/
 abbrev ImgR.dataCrash (L : GooseLocalGS GF) (γd : GName) (SD : Nat → IProp GF) (DS tokD : IProp GF) : Prop :=
   ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
     L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
+    (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     dataStoreR_crash.spec R.K γd SD DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')
 
@@ -587,7 +590,7 @@ theorem imgR_runCrash_law (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q :
 /-- **(3) crash** (the facade's `MemberDiskI.crash.law`; I-R … I-F): a restart's keep by `imgR_runCrash`, a fresh
 boot's by `ImgR.freshCrash.law` (`imgR_freshCrash`, which goes through `imgR_runCrash` once the cell is live). -/
 theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (hFr : ImgR.freshCrash.law R Q) :
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (hB : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (hFr : ImgR.freshCrash.law R Q) :
     Robust.MemberDiskI.crash.law (ImgR.I R) Q := by
   intro L L' V' γm hL hL'
   iintro Hk Hlc #Hcr Hfs Hid Hos
@@ -600,7 +603,7 @@ theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsS
   icases Hk with ⟨%γw, %γd, %γf, %γc, %γt, %γa, %γr, %k, %WK, %tokW, %DS, %tokD, %hsp, #Hm, #Hk, HWK, HDS, Ht, HtW, HtD⟩
   obtain ⟨hWKp, hDSp, hW, hD⟩ := hsp
   have hW := hW L' Q V' hL' hQ
-  have hD := hD L' Q V' hL' hQ
+  have hD := hD L' Q V' hL' hQ hB
   haveI := hWKp
   haveI := hDSp
   ihave Hlc1 := lc_weaken 1 (by unfold Robust.crashCredits; omega) $$ Hlc
