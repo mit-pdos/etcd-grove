@@ -64,7 +64,8 @@ def hkSavedRows (γr : ReadNames) (k0 : Nat) (S : backend.Data) : IProp GF :=
       (A = [] → restImgI γr k0 A S) ∧
       metaIs S (metaIdx S, metaTermOf S) ∧
       imageStOk (kvModel γr.kv A) (crevOf γr.kv A) ∧
-      claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
+      claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
         kvClaim γr.kv A⌝ ∗
     mvcc.api.mvccImage S (kvModel γr.kv A) (crevOf γr.kv A) u) ∗
     (⌜metaIdx S = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (metaIdx S) (metaTermOf S)))
@@ -153,7 +154,6 @@ theorem hkSaved_closed (γ : SrvRaft) (γr : ReadNames) (k0 n0 n : Nat)
   · iexact Hi
   · exact False.elim (Nat.not_lt.mpr hn hb.1)
 
-
 /-- I-L, I-F. A hidden non-meta bucket can change the pre-Create fact
 while preserving the old hook's entire input. In particular this holds
 for the key bucket under bridgeParams. -/
@@ -173,10 +173,67 @@ theorem hk_filter_gap (P : backend.BParams) (b : GoString)
     · rw [h, GMap.lookup_insert_ne _ _ (Ne.symm hne)] at hl
       cases hl
 
+/-- I-L, I-B, I-F. The exact last step of OnPreCommitUnsafe. Restart
+reads membership from the members bucket. The optional confState write
+preserves that row and the term row, but excludes a pre-Create image. -/
+theorem hkSaved_last (st st' : backend.BSess)
+    (hstep : st' = st ∨ ∃ vb : GoString, st' = st.put mvcc.metaBI schema.confStateKeyBytes vb false)
+    (cl : Cluster) (m : Membership) :
+    metaIdx st'.S = metaIdx st.S ∧
+    metaTermOf st'.S = metaTermOf st.S ∧
+    confRowW (GF := GF) cl (metaIdx st'.S) st'.S m = confRowW cl (metaIdx st.S) st.S m ∧
+    dsRt (GF := GF) cl none st'.S = dsRt cl none st.S ∧
+    (bkPreImageU st'.S ↔ st' = st ∧ bkPreImageU st.S) := by
+  rcases hstep with rfl | ⟨vb, rfl⟩
+  · simp
+  let T := (st.put mvcc.metaBI schema.confStateKeyBytes vb false).S
+  have hget (k : GoString) (hk : schema.confStateKeyBytes ≠ k) :
+      backend.dget T go_etcd_io.etcd.server.v3.storage.schema.metaName k =
+        backend.dget st.S go_etcd_io.etcd.server.v3.storage.schema.metaName k := by
+    unfold T backend.BSess.put mvcc.metaBI
+    simp only [backend.dget_put, hk, and_false, ite_false]
+  have hi : metaIdx T = metaIdx st.S := by
+    unfold metaIdx
+    rw [hget go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes (by decide)]
+  have ht : metaTermOf T = metaTermOf st.S := by
+    unfold metaTermOf
+    rw [hget go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes (by decide)]
+  have hr : metaRaftTermOf T = metaRaftTermOf st.S := by
+    unfold metaRaftTermOf
+    rw [hget go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes (by decide)]
+  have hc : v3ConfStateIs T = v3ConfStateIs st.S := by
+    have hm : T.lookup go!"members" = st.S.lookup go!"members" :=
+      GMap.lookup_insert_ne _ _ (by decide)
+    funext cs
+    unfold v3ConfStateIs
+    rw [hm]
+  have hno : ¬ bkPreImageU T := by
+    have hv : backend.dget T mvcc.metaBI.name schema.confStateKeyBytes = some vb := by
+      unfold T backend.BSess.put mvcc.metaBI
+      simp only [backend.dget_put, and_self, ↓reduceIte]
+    intro h
+    rcases h with h | h
+    · rw [h] at hv
+      cases hv
+    · rw [h] at hv
+      unfold backend.dget at hv
+      unfold mvcc.metaBI at hv
+      rw [GMap.lookup_insert] at hv
+      cases hv
+  refine ⟨hi, ht, ?_, ?_, fun h => (hno h).elim, ?_⟩
+  · unfold confRowW
+    rw [hi, hc]
+  · unfold dsRt
+    rw [hi, hr]
+  · rintro ⟨he, hp⟩
+    rw [he]
+    exact hp
+
 #print axioms hk_filter_gap
 #print axioms srvHk_rest_saved
 #print axioms hkSavedRows_image
 #print axioms hkSaved_project
 #print axioms hkSaved_closed
+#print axioms hkSaved_last
 
 end Perennial.EtcdGrove.etcd_dist.Skel
