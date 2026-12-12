@@ -136,7 +136,7 @@ abbrev walCatchUpCU.spec (R : ImgR GF)
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
     (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data) (r : Option Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v w S ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
+      bw ↦ v ∗ WOc γw v w S ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
       R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
@@ -186,8 +186,8 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop) (CU : Robust.WalAbs → w64 → Prop)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (hOpen : walR.open.spec R W cfg) (hToC : walR.toC.law W WOc cfg id)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γ : SrvRaft)
+    (hOpen : walR.open.spec R W cfg) (hToC : walR.toC.law W WOc γ.cl cfg id)
     (hCU : walCatchUpCU.spec R WOc BR CR MR CU) (hRows : walR.rows.law W WOc CU cfg id)
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
@@ -197,7 +197,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
     (hGTh : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     (hf : cfg.ForceNewCluster' = false) (hns : cfg.UnsafeNoFsync' = false)
-    (bkl : Loc) (bk : bootstrappedBackend) (so : Option SnapC) (γ : SrvRaft) (γw γd γf : GName) (r : Option Nat)
+    (bkl : Loc) (bk : bootstrappedBackend) (so : Option SnapC) (γw γd γf : GName) (r : Option Nat)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data) (Hp : IProp GF) (Lk : TLink GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ snapOptCC bk.snapshot' (DFrac.own 1) so ∗
@@ -237,14 +237,14 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
   · iframe Hlg Hsnap Hcw Hcert
   subst Hsp
   iapply wp_fupd
-  imod (hToC γw w hp esl bk.snapshot' mp so) $$ [HWO HrdR Hsnap] with ⟨%wa, %S, %cid0, HWc, #Hmp⟩
+  imod (hToC γw w hp esl bk.snapshot' mp so) $$ [HWO HrdR Hsnap] with ⟨%wa, %S, %cid0, HWc, #Hmp, #HcI⟩
   · iframe HWO HrdR Hsnap
   (try wp_auto)
   -- `bwal.catchUpWithBackend(cfg, be.be)`
   wp_apply (hCU cfg «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) γ γw γd γf wa S bk.be'
-      Dn r) $$ [«$r0» HWc HBR HMR HSD]
+      Dn r) $$ [«$r0» HWc HcI HBR HMR HSD]
     as %err ⟨%Herr, HBR, %v', %w', Hbw, HWc, %Hcu, -⟩
-  · iframe «$r0» HWc HBR HMR Hlg Hdb HSD
+  · iframe «$r0» HWc HcI HBR HMR Hlg Hdb HSD
   subst Herr
   obtain ⟨Hcu, Hvlg, Hvhw⟩ := Hcu
   simp only at Hvlg Hvhw
@@ -613,8 +613,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
   -- (16) `bootstrapWALFromSnapshot(cfg, backend)`
   wp_apply hC.hInfo
   · iexact Hzlg
-  wp_apply (walFromSnapR_wp R W WOc BR MR CR CU cfg id H.wOpen H.wToC hCU H.wRows hC.hInfo hC.hIDStrP hC.hStr
-      hC.hUint64 hC.hGCh hC.hGTh hC.hSRT Hfnc Hns bkl bk so γ γw γd γf r γA cil d Dn
+  wp_apply (walFromSnapR_wp R W WOc BR MR CR CU cfg id γ H.wOpen H.wToC hCU H.wRows hC.hInfo hC.hIDStrP hC.hStr
+      hC.hUint64 hC.hGCh hC.hGTh hC.hSRT Hfnc Hns bkl bk so γw γd γf r γA cil d Dn
       (iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) Lk)
     $$ [Hbk Hsnap Hrec Hcw Hrows HBR HMR HSD]
     as %bwl ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, HBR, HrOk, Harea, HRR, %Hσ, HWOh⟩
