@@ -189,6 +189,103 @@ theorem sdAtR_agree (γw γd γf γd' γf' : GName) :
 
 end reps
 
+/-! ## The restart's drop record (I-W): the abstract state reads its last state once more
+
+`openWALFromSnapshot`'s `RecordSnapshotDrop` (`bootstrap.go:854`) appends a drop record when the read left one pending
+(`walRestartHist`). A drop record writes a record (`walWrites`), and reads back the state before it
+(`walRead_restartHist`), so the abstract state gains a copy of its last read, the sync mark unchanged. K1's slice `WOk`
+and the keep's facts `storeCertR` hold of it from the state before (no new read; the mark within the longer history):
+the open step moves the store's state there at the drop's commit, with both halves of `walAbsU`. (Arm `U`'s `armU` is
+not involved: at a restart the member invariant is in arm `R`, which holds no `walAbsU`.) -/
+
+section drop
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **The restart's history reads its last state once more** (I-W): when a drop is pending, one more entry, the
+history's last read; otherwise the same. At a history that wrote a record (a saved WAL). -/
+theorem walReadsOf_restartHist (Hs : WalHist) (hnz : Robust.walNz Hs ≠ []) :
+    Robust.walReadsOf (walRestartHist Hs) =
+      Robust.walReadsOf Hs ++ (if walNeedsDrop Hs then (Robust.walReadsOf Hs).getLast?.toList else []) := by
+  by_cases hd : walNeedsDrop Hs
+  · have hr := walRead_restartHist Hs
+    unfold walRestartHist at hr ⊢
+    rw [if_pos hd] at hr ⊢
+    rw [if_pos hd, Robust.walReadsOf_snoc_writes Hs (o := .drop (walLastHS Hs)) rfl, hr]
+    congr 1
+    unfold Robust.walReadsOf
+    have hl : (Robust.walReadsOfOps (Robust.walNz Hs)).length = (Robust.walNz Hs).length := Robust.walReadsOfOps_length _
+    have hpos : 0 < (Robust.walNz Hs).length := List.length_pos_iff.2 hnz
+    rw [List.getLast?_eq_getElem?, hl, Robust.walReadsOfOps_getElem?, if_pos (by omega),
+      Nat.sub_add_cancel hpos, List.take_length, Robust.walRead_walNz]
+    rfl
+  · unfold walRestartHist
+    simp [hd]
+
+/-- **The open state after the drop** (I-W): the restart's history at the files' synced mark `|Hs|` is the closed
+state with its last read once more when a drop is pending. -/
+theorem walAbsOfHist_restartHist (md : Robust.WalMeta) (Hs : WalHist) (hnz : Robust.walNz Hs ≠ []) :
+    Robust.walAbsOfHist md (walRestartHist Hs) Hs.length =
+      .made md (Robust.walReadsOf Hs ++ (if walNeedsDrop Hs then (Robust.walReadsOf Hs).getLast?.toList else []))
+        (Robust.walNz Hs).length := by
+  unfold Robust.walAbsOfHist
+  rw [walReadsOf_restartHist Hs hnz]
+  have ht : (walRestartHist Hs).take Hs.length = Hs := by
+    unfold walRestartHist; split <;> simp
+  rw [ht]
+
+/-- **K1's WAL slice holds after its last read is read once more** (I-W; `Model/Slices.lean`'s `WOk`): every
+read-back state is one of before, and the mark is within the longer history. -/
+theorem WOk_dupLast {P : Perennial.EtcdGrove.Skel.Model.Params} {C : List P.Ent} {md : P.Md}
+    {H : List (Perennial.EtcdGrove.Skel.Model.RS P)} {m : Nat} {A : List Nat} (b : Bool)
+    (h : Perennial.EtcdGrove.Skel.Model.WOk C (.made md H m) A) :
+    Perennial.EtcdGrove.Skel.Model.WOk C (.made md (H ++ (if b then H.getLast?.toList else [])) m) A := by
+  obtain ⟨hm, hs⟩ := h
+  refine ⟨fun md' H' m' he => ?_, fun σ hσ => hs σ ?_⟩
+  · cases he
+    have := hm md H m rfl
+    simp only [List.length_append]; omega
+  · simp only [Perennial.EtcdGrove.Skel.Model.hist, List.mem_append] at hσ ⊢
+    rcases hσ with hσ | hσ
+    · exact hσ
+    · split at hσ
+      · exact List.mem_of_getLast? (Option.mem_toList.1 hσ)
+      · simp at hσ
+
+/-- `WOk_dupLast` at the real state, through `αw` (`walOf`). -/
+theorem WOk_walOf_dupLast {C : List LogEntry} {md : Robust.WalMeta} {H : List StorContents} {m : Nat} {A : List Nat}
+    (b : Bool) (h : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf (.made md H m)) A) :
+    Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C
+      (walOf (.made md (H ++ (if b then H.getLast?.toList else [])) m)) A := by
+  have e : (H ++ (if b then H.getLast?.toList else [])).map rsOf =
+      H.map rsOf ++ (if b then (H.map rsOf).getLast?.toList else []) := by
+    rw [List.map_append, List.getLast?_map]
+    cases b
+    · rfl
+    · cases H.getLast? <;> rfl
+  simp only [walOf_made] at h ⊢
+  rw [e]
+  exact WOk_dupLast b h
+
+end drop
+
+section dropK
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **The keep's facts hold after the last read is read once more** (I-W, I-S): the same bound, records and
+certificates (`WOk_walOf_dupLast`). -/
+theorem storeCertR_dupLast (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.WalMeta) (H : List StorContents) (m : Nat)
+    (b : Bool) :
+    storeCertR cl sd (.made md H m) ⊢ storeCertR cl sd (.made md (H ++ (if b then H.getLast?.toList else [])) m) := by
+  unfold storeCertR
+  iintro ⟨%C, %A, #HC, %hW, #HA⟩
+  iexists C, A
+  iframe HC HA
+  ipureintro; exact WOk_walOf_dupLast b hW
+
+end dropK
+
 /-! ## The allocation at `walOpen` -/
 
 section alloc
