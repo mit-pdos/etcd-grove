@@ -417,10 +417,13 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   imod (ghostVar_alloc (GF := GF) sv.Metadata'.Index') with ⟨%γmt0, Hmt0⟩
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
+  -- (I-L, the fold) the new backend's counter at its opened stored index (the snapshot's); the batch lock's half is
+  -- dropped
+  imod (lsOwn_alloc (GF := GF) (uint.nat sv.Metadata'.Index')) with ⟨%γls0, Hls0, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
   -- (claim tie step 4) the new backend's claim ghost, at the image's claim
   imod (dghostVar_alloc (GF := GF) (claimOfP d.P D)) with ⟨%γck0, Hck0⟩
-  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0⟩
+  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0, γls0⟩
   -- (keepfix (c) S5) the image's stored pair, committed (the reload's and the new lock's row)
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
@@ -578,6 +581,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   ihave #Hcipkg' : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   let π' := futPhys π0 d'.γB
+  ihave Hls' : lsOwn (GF := GF) π' $$ [Hls0]
+  · iunfold lsOwn; iexact Hls0
   let s' : ApplyState := ⟨W64 0, sv.Metadata'.Index', sv.Metadata'.Index', false⟩
   -- (d6 round (B) B2, gap (ii)) the apply thread's KV resources and the old backend's share split before the swap: the swap
   -- lends the link with the thread's lend halves (`srvLink_lendU`), which come back at the restore's relink
@@ -592,10 +597,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (srvLink γr.raft.raft ρ.lw)
       iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
         ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
-    $$ [Hst Hown Hmt0b Hwr0 Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
-  · iframe #; iframe Hst Hown Hmt0b Hwr0 Htcf Hrtm
-    iintro HL
-    imod srvLink_lendU γ γr.raft.raft ρ.lw st s' rfl $$ [$Hlh $Hub $HL] with ⟨Hub, HL, HX⟩
+    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
+  · iframe #; iframe Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm
+    iintro Hls HL
+    imod srvLink_lendU γ γr.raft.raft ρ.lw π' st s' rfl $$ [$Hlh $Hub $Hls $HL] with ⟨Hub, HL, HX⟩
     imodintro
     iframe HL Hub HX
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open

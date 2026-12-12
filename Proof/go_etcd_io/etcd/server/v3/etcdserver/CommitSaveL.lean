@@ -237,46 +237,43 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   ileft; iexact HR
 
 /-- (I-L) **I-L's certificate at a commit storing `m`**: the lock side's `srvPr` back, and either the committed prefix
-`B` ending at `m` with the view as its `restImg`, from the link's live
-part (`il_commit`), or, in the link's boot part (the counter at `0`), the view as `restImg` of the empty prefix. -/
-def ilCommitR (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString backend.BktData) (m : w64) : IProp GF :=
+`B` ending at `m` with the view as its `restImg`, from the link's live part (`il_commit`), or, in the link's boot part
+(the counter at the backend's opened stored index `n0`), the view as `restImg` of the committed prefix of length `n0`. -/
+def ilCommitR (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (v : GMap GoString backend.BktData) (m : w64) :
+    IProp GF :=
   iprop(srvPr γr k0 γls v ∗
     ((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
         ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∨
-      ⌜restImg γr k0 [] v⌝))
+      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ restImg γr k0 A v⌝)))
 
-/-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the view `v` the commit persists and the
-server's raft-log invariant (persistent). -/
-theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString backend.BktData) :
-    srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γls v ⊢
-      commitLkW γ (ilTLink γr k0 γls) (ilCommitR γr k0 γls v) := by
+/-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the current backend's counter and the view
+`v` the commit persists, and the server's raft-log invariant (persistent). -/
+theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (v : GMap GoString backend.BktData) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γ.ph.ls v ⊢
+      commitLkW γ (ilTLink γr k0) (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
   iintro ⟨#Hinv, Hpr⟩
   iunfold commitLkW
   iintro %s %m %hpd %hok HL
   iunfold consLk at HL
-  icases HL with (HB | ⟨#Hbe, Hl⟩)
-  · -- the boot part: the counter's half at `0`, so `srvPr`'s prefix is empty
-    have hB : (ilTLink (GF := GF) γr k0 γls).B = monoNatAuthOwn γls (1 : Qp).half 0 := rfl
-    rw [hB]
+  icases HL with (⟨HB, Hls⟩ | ⟨#Hbe, Hl⟩)
+  · -- the boot part: the counter's half at the opened stored index, so `srvPr`'s prefix is that long
+    iunfold lsOwn at Hls
     iunfold srvPr at Hpr
     icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
-    icases monoNatAuthOwn_agree γls _ _ _ _ $$ HB HnA with %hag
-    have hA0 : A.length = 0 := hag.2.symm
-    have hA : A = [] := List.length_eq_zero_iff.1 hA0
-    subst hA
+    icases monoNatAuthOwn_agree γ.ph.ls _ _ _ _ $$ Hls HnA with %hag
     imodintro
-    isplitl [HB]
-    · iunfold consLk; ileft; rw [hB]; iexact HB
+    isplitl [HB Hls]
+    · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iexact Hls
     iunfold ilCommitR
     isplitl [HnA]
     · iunfold srvPr
-      iexists []
+      iexists A
       iframe HA HnA
       ipureintro; exact hrA
-    iright; ipureintro; exact hrA
+    iright; iexists A; iframe HA; ipureintro; exact ⟨hag.2.symm, hrA⟩
   · -- the live part: `il_commit`
     rw [ilTLink_IL]
-    icases il_commit γr k0 γls s m hpd hok v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
+    icases il_commit γr k0 γ.ph.ls s m hpd hok v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
     imodintro
     isplitl [Hl]
     · iunfold consLk; iright; iframe Hbe; rw [ilTLink_IL]; iexact Hl

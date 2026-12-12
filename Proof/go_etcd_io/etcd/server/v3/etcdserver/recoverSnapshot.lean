@@ -588,7 +588,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
       (snapOpenK cl γA π1 Pn D1 Ir1 Qm1) γd1 R1
       -- (T+B1) the apply thread's state in the recovery's frame in both cases (the tie law lends it)
-      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
+      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗ lsOwn π1 ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
         applyThread γA s)
       iprop(Rh1 ∗ (if beExist then iprop(True) else applyThread γA s))
@@ -608,8 +608,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         · simp only [↓reduceIte]; iexact HRT
       ihave Hp := Hwand1 $$ %hlt HsB HRh
       iunfold recSnapPreM at Hp
-      icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
-      iframe Hrec Hmt Hwr HKr HstB Hsp
+      icases Hp with ⟨Hrec, Hmt, Hwr, Hls, #Hsp, HKr⟩
+      iframe Hrec Hmt Hwr Hls HKr HstB Hsp
     -- (T+B1) RecoverSnapshotBackend's tie law, from the caller's, the apply thread's state lent from the frame
     iintro !> %D0 %hlt ⟨Hsv, HK, HstK⟩
     imod Htie $$ %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' %D0 %hlt [Hsv HstK]
@@ -623,7 +623,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   · icases Hsup with (%h | #h)
     · ileft; ipureintro; intro _; exact h
     · iright; iexact h
-  icases Hr with (⟨%hsk, HRT, HRh1, HstF⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HK1⟩, Hst⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
+  icases Hr with (⟨%hsk, HRT, HRh1, HstF⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, Hls, #Hsp, HK1⟩, Hst⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
   · -- the skip: the old backend kept
     obtain ⟨hle, rfl, rfl⟩ := hsk
     have hlep : uint.Z p.1 ≤ uint.Z γA.m0.1 := by simpa [SnapMetaC.model] using hle
@@ -769,10 +769,12 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     ihave Hsv : bStopView (GF := GF) γo P0 W0 iprop(True) D0 $$ [HWv Hsv]
     · iunfold bStopView; iframe HWv Hsv
     ihave ⟨%x, Hx⟩ := HW0 $$ HPk0v
+    ihave Hls : lsOwn (GF := GF) (futPhys π1 γB) $$ [Hls]
+    · iunfold lsOwn; iunfold lsOwn at Hls; iexact Hls
     wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π1.m0.1, W64 0, false⟩ (futPhys π1 γB) jf γcf
         (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle' Lk)
-      $$ [Hst Hown Hrt Hmt Hwr Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
-    · iframe Hst Hown Hrt Hmt Hwr Htcf Htok Hx; iframe #
+      $$ [Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
+    · iframe Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx; iframe #
     -- the open token and the write-back tokens back from the futures; a reader slot borrowed for the meta reads
     iunfold futStash at Hfs'
     icases Hfs' with ⟨Hnwb, Hnop⟩
@@ -990,8 +992,8 @@ theorem recSnapPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
         1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none (fun _ => .plain)
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun i => onFs (bbolt.fileHoldsMDurS i D)) Ir Qm := by
   unfold recSnapPre recSnapPreM
-  iintro ⟨Hp, Hmt, Hwr, #Hsp, HKr⟩
-  iframe Hmt Hwr Hsp HKr
+  iintro ⟨Hp, Hmt, Hwr, Hls, #Hsp, HKr⟩
+  iframe Hmt Hwr Hls Hsp HKr
   iapply rsbRecPreM_Q
   iapply rsbRecPre_M $$ Hp
 
@@ -1008,10 +1010,10 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         Qc Qo Qr Ir Qm ⊢
       recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir Qm := by
   unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreMQ
-  iintro ⟨⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, -, -⟩, Hmt, Hwr, #Hsp, HKr⟩
+  iintro ⟨⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, -, -⟩, Hmt, Hwr, Hls, #Hsp, HKr⟩
   ihave Hheld := (snapHeldQ_one _ _ _).1 $$ [Hheld]
   · iexists js; iexact Hheld
-  iframe Hmt Hwr Hsp HKr
+  iframe Hmt Hwr Hls Hsp HKr
   iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hpath]

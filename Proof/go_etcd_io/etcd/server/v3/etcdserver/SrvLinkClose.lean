@@ -110,7 +110,7 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   iintro ⟨#Hp0, Hh, HL⟩
   iunfold consLk at HL
   icases HL with (HB | ⟨#He, HI⟩)
-  · iexfalso; iapply srvLink_B_pub γ γw nm0 $$ [$Hp0 $HB]
+  · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm0 $$ [$Hp0 $HB]
   rw [srvLink_IL]
   iunfold lendHalf at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
@@ -344,19 +344,19 @@ theorem srvBeOwn_poolL (s : Loc) (E : apply.AEnv GF) :
 /-- (d6 round (B) B2, gap (ii)) **`srvLink_lend` with the unbumped witness in place of `s.pending = false`**: the apply
 thread's γu token (`unbumpWit`, given back) refutes the link's bumped arm, so the link holds the bump witness's token,
 which goes into `lentOut`. What the snapshot's swap takes (`applySnapshot` does not know the state's `pending`). -/
-theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : ApplyState)
+theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : ApplyPhys) (s s' : ApplyState)
     (hps' : s'.pending = false) :
-    lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s ⊢
-      |==> (unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
+    lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ lsOwn π' ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (unbumpWit γw ∗ consLk (γ0.withPh π') (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
         ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
-  iintro ⟨Hh, Hu, HL⟩
+  iintro ⟨Hh, Hu, -, HL⟩
   iunfold lendHalf at Hh
   icases Hh with ⟨%nm, #Hp, Hh⟩
   iunfold unbumpWit at Hu
   icases Hu with ⟨%nmu, #Hpu, Hu⟩
   iunfold consLk at HL
   icases HL with (HB | ⟨#He, HI⟩)
-  · iexfalso; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
+  · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
   rw [srvLink_IL] at *
   icases HI with ⟨%nm', #Hp', HL⟩
   iunfold latePub at Hp Hp' Hpu
@@ -387,7 +387,8 @@ theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : Ap
   isplitl [Hf]
   · iunfold consLk
     iright
-    iframe He
+    isplitr
+    · iapply bootEnded_toPh γ0 π' $$ He
     rw [srvLink_IL]
     iexists nm
     iunfold latePub

@@ -82,7 +82,8 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 /-- **The recovery's resources** (`recoverSnapshot.spec`'s wand's conclusion): `RecoverSnapshotBackend`'s
 (`rsbRecPre` at the snapshot metadata `md`, the new backend's creation step `snapOpenK cl γA π0 Pn`, its batch
 lock's resource at the announced names), the halves of `π0`'s stored-index mirror and write flag that
-the boot swap `wp_ci_swapBoot` takes, the supply of `π0`'s pair at the raft term `rt` (bootstrap restart S4-A, 2026-12-02:
+the boot swap `wp_ci_swapBoot` takes (with (I-L, the fold, ledger 2026-12-12) the link's half of its counter at its
+opened stored index, `lsOwn`), the supply of `π0`'s pair at the raft term `rt` (bootstrap restart S4-A, 2026-12-02:
 given the boot index of `π0`'s opened index, which the recovery mints after its boot swap, `boot_mint`; until
 then the supply outright, which at `rt = 0` no caller could give), and a frame `Kr`. -/
 def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
@@ -94,7 +95,7 @@ def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
   iprop(rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB) (Qm γB)))
       (snapOpenK cl γA π0 Pn D Ir Qm) γd R' ∗
-    ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
+    ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗ lsOwn π0 ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
 /-- **The new backend after the recovery** (`recoverSnapshot.spec`'s recovery post): the constructor's post
@@ -127,7 +128,7 @@ def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
   iprop(rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB) (Qm γB)))
       (snapOpenK cl γA π0 Pn D Ir Qm) γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie ∗
-    ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
+    ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗ lsOwn π0 ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
 /-- (B4-R R4 task 4, 2026-12-05) **The new backend after the recovery, at the mode tag `tg`**: `recSnapNew`'s with

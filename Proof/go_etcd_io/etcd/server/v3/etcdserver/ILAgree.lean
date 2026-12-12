@@ -236,10 +236,11 @@ instance ilLk_timeless (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplySta
     Timeless (ilLk (GF := GF) γr k0 γls s) := by
   unfold ilLk; infer_instance
 
-/-- (I-L) **The agreement as the apply protocol's link** (`consInv γ Rw (ilTLink …)`): the boot part is the counter's
-half at the empty prefix, the live part `ilLk`. -/
-def ilTLink (γr : ReadNames) (k0 : Nat) (γls : GName) : TLink GF :=
-  ⟨monoNatAuthOwn γls (1 : Qp).half 0, ilLk γr k0 γls, by infer_instance, fun _ => by infer_instance⟩
+/-- (I-L) **The agreement as the apply protocol's link** (`consInv γ Rw (ilTLink …)`): the live part `ilLk` at the
+current backend's counter `π.ls`; the boot part is `consLk`'s own (the current backend's counter at its opened stored
+index, `lsOwn`), nothing more. -/
+def ilTLink (γr : ReadNames) (k0 : Nat) : TLink GF :=
+  ⟨iprop(True), fun π => ilLk γr k0 π.ls, by infer_instance, fun _ _ => by infer_instance⟩
 
 /-- The link's log start is not above `eff`. -/
 theorem ilLk_ai0 (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) :
@@ -652,44 +653,44 @@ theorem il_noop_timer_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s0 : Ap
 
 /-! ### The link's steps as the protocol's (`InvApply.lean`'s `lkStep`, `lkMoveK` at `ilTLink`) -/
 
-theorem ilTLink_IL (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) :
-    (ilTLink (GF := GF) γr k0 γls).IL s = ilLk γr k0 γls s := rfl
+theorem ilTLink_IL (γr : ReadNames) (k0 : Nat) (π : ApplyPhys) (s : ApplyState) :
+    (ilTLink (GF := GF) γr k0).IL π s = ilLk γr k0 π.ls s := rfl
 
 /-- `skip_doneR`'s step at `ilTLink`, with the skipped entry's identity row and a committed prefix reaching it. -/
-theorem lkStep_il_skip (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (i : w64)
+theorem lkStep_il_skip (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (s : ApplyState) (i : w64)
     (hp : s.pending = false) (hi : uint.Z i = uint.Z s.p + 1) :
-    lkStep γ (ilTLink (GF := GF) γr k0 γls) (iprop(ilIdRow γr k0 (uint.Z i) ∗ ilReach γr (uint.Z i))) s
+    lkStep γ (ilTLink (GF := GF) γr k0) (iprop(ilIdRow γr k0 (uint.Z i) ∗ ilReach γr (uint.Z i))) s
       { s with p := i } :=
   lkStep_of_IL γ _ _ s _ (by
     rw [ilTLink_IL, ilTLink_IL]
     iintro ⟨⟨#Hid, #Hr⟩, Hl⟩
-    iapply il_skip γr k0 γls s { s with p := i } i hp hi rfl rfl hp $$ [$Hid $Hr $Hl])
+    iapply il_skip γr k0 γ.ph.ls s { s with p := i } i hp hi rfl rfl hp $$ [$Hid $Hr $Hl])
 
 /-- `ci_advance_au`/`wp_ci_get`'s move at `ilTLink`: the link does not read the consistent index. -/
-theorem lkMoveK_il (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName) :
-    lkMoveK γ (ilTLink (GF := GF) γr k0 γls) iprop(True) :=
-  lkMoveK_of_IL γ _ (fun s k => by rw [ilTLink_IL, ilTLink_IL]; exact il_k γr k0 γls s _ rfl rfl rfl)
+theorem lkMoveK_il (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) :
+    lkMoveK γ (ilTLink (GF := GF) γr k0) iprop(True) :=
+  lkMoveK_of_IL γ _ (fun π s k => by rw [ilTLink_IL, ilTLink_IL]; exact il_k γr k0 π.ls s _ rfl rfl rfl)
 
 /-- `hook_set_auR`'s step at `ilTLink`. -/
-theorem lkStep_il_hook (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState)
+theorem lkStep_il_hook (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (s : ApplyState)
     (i : w64) (hp : s.pending = false) :
-    lkStep γ (ilTLink (GF := GF) γr k0 γls) iprop(True) s { s with k := i, pending := true } :=
+    lkStep γ (ilTLink (GF := GF) γr k0) iprop(True) s { s with k := i, pending := true } :=
   lkStep_of_IL γ _ _ s _ (by
     rw [ilTLink_IL, ilTLink_IL]
     iintro ⟨-, Hl⟩
     imodintro
-    iapply il_hook γr k0 γls s { s with k := i, pending := true } hp rfl rfl $$ Hl)
+    iapply il_hook γr k0 γ.ph.ls s { s with k := i, pending := true } hp rfl rfl $$ Hl)
 
 /-- `writes_doneR`'s step at `ilTLink`: the session raised the counter to the entry's end (`il_write`'s lower bound)
 and a committed prefix reaches it. -/
-theorem lkStep_il_done (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (c : Nat)
+theorem lkStep_il_done (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (s : ApplyState) (c : Nat)
     (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
-    lkStep γ (ilTLink (GF := GF) γr k0 γls) (iprop(monoNatLbOwn γls c ∗ ilReach γr (uint.Z s.k))) s
+    lkStep γ (ilTLink (GF := GF) γr k0) (iprop(monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k))) s
       { k := s.k, p := s.k, eff := s.k, pending := false } :=
   lkStep_of_IL γ _ _ s _ (by
     rw [ilTLink_IL, ilTLink_IL]
     iintro ⟨⟨#Hlb, #Hr⟩, Hl⟩
-    iapply il_done γr k0 γls s _ c hk hc rfl rfl $$ [$Hlb $Hr $Hl])
+    iapply il_done γr k0 γ.ph.ls s _ c hk hc rfl rfl $$ [$Hlb $Hr $Hl])
 
 end defs
 
