@@ -124,3 +124,12 @@ fresh thread token (`wp_fork_tok_body`).
 
 **Also stuck, a Perennial change:** `math/rand.Float64` (`randStabilize`, every vnode's
 stabilization timer) is not translated either (`notes/perennial-changes.md`, 2026-12-12).
+
+**Decision (2026-12-12, the coordinator: this repository's translation configuration, not a frozen
+statement and not Go code): approved; applied.** `"TCPListener.AcceptTCP"` added to
+`Net/Code/net.toml` (and its copy `KvRaft/Code/net.toml`, `etc/copy-part.py`); `etc/goose.py --project
+net` regenerated `Net/Code/net.lean` and `KvRaft/Code/net.lean`, each only `TCPListener.AcceptTCP.impl`
+and its `MethodUnfold` field (`ptr_AcceptTCP_unfold`) added. Spec `net.TCPListener.AcceptTCP.spec`
+(`Net/Spec/net/TCPListener__AcceptTCP.lean`, `Listener.Accept.spec` with the `*TCPConn` result) and its
+proof (`Net/Proof/net/TCPListener__AcceptTCP.lean`); `TCPTransport.listen` proved over it.
+`Float64`: on hold by the user's decision (no Perennial or fork change proposed).

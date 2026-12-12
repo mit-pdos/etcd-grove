@@ -32,6 +32,8 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   "TCPConn.CloseWrite", "TCPConn.SetKeepAlive", "TCPConn.SetKeepAlivePeriod", "TCPConn.SetNoDelay",
   "TCPConn.SetLinger",
   "TCPListener", "TCPListener.ok", "TCPListener.Accept", "TCPListener.Close", "TCPListener.Addr",
+  # go-chord's `TCPTransport.listen` calls `AcceptTCP` (H5, notes/hub-requests.md)
+  "TCPListener.AcceptTCP",
   "netFD", "ListenConfig", "KeepAliveConfig", "mptcpStatusListen",
   # (grpc-model M2, 2026-12-02) the type `Dialer` (not its methods: `DialContext` stays names only),
   # which grpc's dial path builds (`(&net.Dialer{}).DialContext`, `models/grpc/model_clientconn.go`

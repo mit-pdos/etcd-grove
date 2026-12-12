@@ -139,7 +139,8 @@ write lock; `listen` adds to `inbound`, `handleConn`'s defer deletes.
   extension; `chordnet/Link.lean`'s section has no clock instances, so the transport's linked results
   reach the cross-package ones through a marked `sorry` (`wp_TCPTransport_call`, H3).
 - `encoding/binary.Write` of a `uint16` into a `hash.Hash` (`genId`): no spec.
-- `net.TCPListener.AcceptTCP`: no spec in `Net/Spec/net/` (the listener goroutine).
+- `net.TCPListener.AcceptTCP`: no spec in `Net/Spec/net/` (the listener goroutine). Closed 2026-12-12
+  (H5 applied: translated, specified and proved in `Net/`).
 - `getConn`'s `out.sock.Read(nil)` probe: `Conn.Read.specLc` covers it (`n = 0`, no byte read; its
   credit strips the receive token's later).
 
@@ -295,3 +296,13 @@ translation, not merely unproved:
 Closed since round 2's count: `handleConn`'s `tcpListReq` (H4 applied: `tcpLockP`'s keys are `vnKey`s
 of `ok` vnodes, `okFew` bounds them), `genId` (`encoding/binary.Write`'s fast path for a `uint16`
 into the SHA-1 digest, local specs in `Chord/Spec/encoding/binary/`; `chordId_eq_sha1_be16`).
+
+**The full path's build (2026-12-12, after H5): 1 `sorry` declaration** under
+`chordnet.TopLevelRobustness` (it builds; `go_chord.Link` builds; `#print axioms chord_robust`:
+`propext`, `sorryAx`, `Classical.choice`, `Quot.sound`): `randStabilize` (`math/rand.Float64` not
+translated; on hold by the user's decision, no Perennial or fork change proposed). Closed:
+`TCPTransport.listen` (H5: `AcceptTCP` translated in `Net/`, `net.TCPListener.AcceptTCP.spec` and its
+proof; the loop keeps `netLis l a true`, each accepted connection's `connEnd` comes from `accept_au`
+over `chordAddr ok a`, `inbound` is written under the write lock, and `handleConn` runs on a fresh
+thread token, `wp_fork_tok`). A note for proofs: `wp_for H` runs `iNamed H`, which unfolds a sealed
+ghost predicate such as `netLis` past refolding; `wp_for` (the whole context) keeps it.

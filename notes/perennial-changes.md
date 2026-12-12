@@ -5829,6 +5829,8 @@ translated (`float64(r.Int63n(1<<53)) / (1<<53)` in Go's source; Goose's float c
 modeled with a spec (any value in `[0, 1)`), and `randStabilize`'s float arithmetic
 (`time.Duration(r*float64(max-min) + float64(min))`). Meanwhile: the named `sorry`
 `randStabilize.wp_proof` (`notes/chord-gochord-notes.md`).
+**On hold (2026-12-12, the user's decision, relayed by the chord coordinator):** no Perennial change
+and no fork change is proposed for it; `randStabilize.wp_proof` stays a marked `sorry`.
 
 ## `encoding/binary.Write`: no spec (chord, 2026-12-12)
 

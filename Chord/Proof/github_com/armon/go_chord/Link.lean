@@ -40,6 +40,7 @@ public import Chord.Proof.github_com.armon.go_chord.nearestVnodeToKey
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__listen
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__reapOld
 public import Net.Proof.net.Listen
+public import Net.Proof.net.TCPListener__AcceptTCP
 public import Chord.Proof.crypto.sha1.New
 public import Chord.Proof.crypto.sha1.digest__Size
 public import Chord.Proof.crypto.sha1.digest__Sum
@@ -386,7 +387,7 @@ theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := n
   bytes.wp_Compare
 
 theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultConfig.wp_proof
-/-- The server side, linked standalone: `listen` (its caller) is a `sorry` (`AcceptTCP`). -/
+/-- The server side: `handleConn`, which `listen` starts for each accepted connection. -/
 theorem wp_TCPTransport_handleConn : TCPTransport.handleConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.handleConn.wp_proof sync.atomic.wp_LoadInt32 sync.rwmutex.RWMutex.wp_Lock
     sync.rwmutex.RWMutex.wp_Unlock sync.rwmutex.RWMutex.wp_RLock sync.rwmutex.RWMutex.wp_RUnlock
@@ -396,7 +397,8 @@ theorem wp_TCPTransport_handleConn : TCPTransport.handleConn.spec (GF := GF) (hG
     wp_localVnode_Notify wp_localVnode_FindSuccessors wp_localVnode_ClearPredecessor
     wp_localVnode_SkipSuccessor
 theorem wp_TCPTransport_listen : TCPTransport.listen.spec (GF := GF) (hG := hG) :=
-  TCPTransport.listen.wp_proof
+  TCPTransport.listen.wp_proof net.TCPListener.AcceptTCP.wp_proof sync.atomic.wp_LoadInt32
+    fmt.wp_Printf wp_TCPTransport_setupConn wp_TCPTransport_handleConn
 theorem wp_TCPTransport_reapOnce : TCPTransport.reapOnce.spec (GF := GF) (hG := hG) :=
   TCPTransport.reapOnce.wp_proof time.wp_Since sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
     net.Conn.Close.wp_proof
