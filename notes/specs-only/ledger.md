@@ -45138,3 +45138,23 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Decision.** (a) and (b): Data/K1 lead 13 (untrusted; LEAD-RULES 2026-12-12). The defect: reported to the coordinator
   with this proposal; the edit spans the WAL hook (`srvSnapSd`, `BackendKeep.lean`), the snapshot track's receive and the
   born store's `run`/rest arms, so it waits for the WAL and snapshot leads' agreement on the receipt's owner.
+
+## 2026-12-12 — Data/K1, stage evidence at commit (branch `data-hook-codex1/2026-12-12`, #92) — before the edit
+
+- **Spec and defect.** `srvLentICB.stage` in `m1/SrvLentICB.lean` returns `□ kbStageIC c γb Dn S`.
+  When the boot window closes, `kbStageB_narrow` upgrades only the two images still in the payload.
+  A saved `□ kbStageIC` remains applicable to the same counter after narrowing, even if the pair
+  no longer contains `S`. A hook that provides a similarly boxed stage accessor has the same issue.
+- **Evidence.** `kbStageIC_replay` derives `srvImageOn c.γ (metaIdx S) S` from the saved accessor and a
+  stage share at any `n ≥ 3`, returning the share. A producer for a weak boot image that can never have this
+  strict row would therefore have to exclude reaching stage 3 with that share. This is a restriction on
+  the open producer obligation. The implication from a stronger hook is valid and independently checked.
+- **Proposed change and decision.** Preserve the existing interface. Extract the shared part of
+  `kbStageB_step` as `kbStageB_step_at` and add standalone lemmas in `m1/DataHookStage.lean` (I-L, I-B,
+  I-F). `dbCertP_commitStep` obtains the committed log and skeleton image from the configuration witness
+  and the index order. `savedStage_to_kbStageIC` gives the old projection. `kbStageB_step_obs` consumes
+  the observation and current share together and directly steps the payload at this stage, returning
+  the observation. No saved capability for another stage escapes this update. Hook production,
+  generation checks and the backend's immediate consumption remain separate work.
+- **Scope.** Untrusted theorem additions and a proof refactor only. No change to existing statements,
+  definitions, trusted code or the final theorem's closure.
