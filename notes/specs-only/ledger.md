@@ -42906,3 +42906,29 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   of `storeR_viewAU`, `specNET`, and `FsNoErr` from the area. `walR.dirW.spec`'s statement is unchanged.
 - **Reach:** new specs only, and leaves. `walR.dirW.spec`'s statement is unchanged, so nothing moves in theorem A's
   type closure. No axiom. Survives R1/R2.
+
+## 2026-12-12 — VSE (V1): `walR.ValidSnapshotEntries.spec` certifies only the newest pair, torn arm bounded by the opened backend's index (raftcrash lead 7; piece 4 store step; I-W, I-S; coordinator's ruling: lead 6's first form)
+
+- **Defect:** `walR.ValidSnapshotEntries.spec` (`restart/Ops.lean`) gives `R.SD γd γf i` for **every** valid snapshot
+  record `(i, t)` it returns. Its realization over the restart store cannot give that: the store holds `SD` only of
+  `WOk`'s `A`, which covers each read's base (`rsOf.recs = [σ.b]`), not every valid record (lead 5's finding). In the
+  torn case it holds no `SD` of the newest pair either: the torn law (`robust/WalRestartVse.lean`,
+  `wal.ValidSnapshotEntries.tornLawL.law`, open) gives a newest pair `s` above the base with `snapSaved γd s.1` (which
+  is `SD`'s first case) or `s.1 ≤ γA.m0.1`, the opened backend's index; turning the latter into `SD` needs the data
+  store's floor `γf`, which the WAL side does not own.
+- **Go:** `recoverSnapshot` (`bootstrap.go:525-583`, fork pin) uses only `walSnaps[newestSnapshotEntry(walSnaps)]`
+  (largest index, the last among equals: `walNewestPair`); no other record's certificate is read.
+- **Change:** the post keeps `recR` per record and `□ (W.snapsR γw l ∨ W.tornR γw)`, drops the per-record `SD`, and
+  adds, for the newest pair: `walNewestPair l = none`, or `walNewestPair l = some s` with `□ R.SD γd γf s.1` or
+  `□ W.tornR γw ∗ ⌜s.1 ≤ m⌝`. `m : w64` is a new value parameter, the opened backend's index. So that the bound is
+  realizable (for an unconstrained `m` it is false), the pre takes the backend's persistent boot-window meta reads at
+  that index, `□ ∃ γA γB P bl be, ⌜γA.m0.1 = m⌝ ∗ bootMetaAt γA γB P bl be` (what `tornLawL.law`'s and
+  `specFilesAt`'s pre already take; the backend's names, not the data store's `γf`). The data side's D1
+  (`dataR.bootstrapBackend.spec`'s realization, which holds `γf` and the opened backend's `bootMetaAt`) turns the
+  second case into `SD` with its own `γf`. The pre does not take a `γf` lower bound (coordinator: that would couple
+  the WAL spec to the data ghost).
+- **Polarity:** the spec is a field of `RestartHyps` (`wValidSnaps`), a hypothesis of the restart walk: its post gets
+  weaker (one certificate instead of all; a bounded torn case) and its pre stronger (the meta reads). No caller reads
+  the post yet (D1's realization does not exist; `dataR.bootstrapBackend.spec`'s statement is unchanged).
+- **Reach:** internal law, outside theorem A's type closure (to be confirmed by a closure check). No axiom. Survives
+  R1/R2 (no `WLb`/`WB`/`prov`, no `KVImg`/`MemConf`).
