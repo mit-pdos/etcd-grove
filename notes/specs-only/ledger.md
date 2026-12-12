@@ -44219,3 +44219,12 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   lagging mark: it claims less of the slot (a value no consumer reads); `isRaftNode` gains `□ walHistAccK γ.wal.h
   γ.walK.γs γ.walK.ab`. No axiom, `sorry` or trusted text moves.
 - **Decision:** lead 15's record (rules of 2026-12-12: no approval for untrusted changes). Built in step 2.
+
+## 2026-12-12 — W54, ValidSnapshotEntries at the restart store (#92 7660311706)
+
+I-W and I-S. Combine the existing WAL read contract over the actual restart
+store with its pinned history and data certificates. Recover the exact record
+slice and certificate for the newest valid base from the closed store. Preserve
+the raw torn suffix evidence when it changes the selected index. In particular
+a surviving read's nonempty state says nothing about a suffix lost at a crash.
+No change to existing contracts, restart ownership, or trusted statements.
