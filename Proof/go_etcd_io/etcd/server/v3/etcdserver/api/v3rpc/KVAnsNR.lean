@@ -517,6 +517,42 @@ theorem nrU_propFailIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E :
       (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
     imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
 
+/-- **A failed compaction's error at an auth-off member gives no refusal** but at the marshal hint
+(hServe G4′, 2026-12-12; `kvServer.Compact.spec`'s server arm): the proposal's (`nrU_propFailIs_off`),
+mvcc's two (`nrErr_mvccVar`), `ErrCorrupt` (`nrU_errVarIs`). -/
+theorem nrL_cmpErrIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.context -∗
+      isServerReqM false s E ρ -∗ isServerReadM false s E γr -∗
+      cmpErrIs E.authMode err ={⊤}=∗ nrErrL (proto.marshalErrIs err) err := by
+  iintro #Pr #Pa #Pe #Pm #Pc #Hsrv #Hsrd #H
+  iunfold cmpErrIs at H
+  icases H with (#H | #H | #H | #H)
+  · imod (nrU_propFailIs_off s E ρ γr err hne) $$ Pr Pa Pe Pc Hsrv Hsrd H with ⟨#Hn, -, -⟩
+    imodintro; iexact Hn
+  · iunfold txn.errVarIs at H
+    icases H with ⟨%e, #Hx, %He⟩
+    rw [He]
+    imodintro
+    iapply nrErrL_of_nrErr
+    iapply nrErr_mvccVar _ $$ Pm Pa [Hx]
+    iright; iexact Hx
+  · iunfold txn.errVarIs at H
+    icases H with ⟨%e, #Hx, %He⟩
+    rw [He]
+    imodintro
+    iapply nrErrL_of_nrErr
+    iapply nrErr_mvccVar _ $$ Pm Pa [Hx]
+    ileft; iexact Hx
+  · ihave ⟨#Hn, -, -⟩ := nrU_errVarIs _ go!"etcdserver: corrupt cluster" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+    imodintro; iapply nrErrL_of_nrErr $$ Hn
+
 /-- Which error a writing transaction failed with, at the setting `false`: the apply's, one of
 `kvApplyErrIs` (`kvApplyErrAt`), or the proposal's (`propFailIs`). -/
 theorem txnErrOkM_why_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
