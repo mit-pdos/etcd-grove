@@ -13,6 +13,7 @@ public import Net.Spec.models_lab.pbcodec.EncodeBool
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Perennial.Spec.sync.atomic.LoadInt32
 public import Perennial.Spec.sync.atomic.StoreInt32
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -259,7 +260,7 @@ theorem QpxRecorderResponse.PbModelSize.wp_proof
       intro hsz
       subst hM hrc
       have hV := qpRr_varSize_le t
-      have e0 : uint.nat nv0 = varSize t := by word
+      have e0 : uint.nat nv0 = varSize t := by (clear_props_except [Hn0, hul, Hif, hV]; word)
       rw [models_lab.pbcodec.w64OfNat nv0 _ e0]
       try clear Hif
       simp only [qpRrSize, optLenSize, Option.map, qpRrBoolSize, ↓reduceIte, Bool.false_eq_true] at hsz ⊢
@@ -519,7 +520,7 @@ theorem QpxRecorderResponse.PbModelSize.wp_proofOwned
       intro hsz
       subst hM hrc
       have hV := qpRr_varSize_le t
-      have e0 : uint.nat nv0 = varSize t := by word
+      have e0 : uint.nat nv0 = varSize t := by (clear_props_except [Hn0, hul, Hif, hV]; word)
       rw [models_lab.pbcodec.w64OfNat nv0 _ e0]
       try clear Hif
       simp only [qpRrSize, optLenSize, Option.map, qpRrBoolSize, ↓reduceIte, Bool.false_eq_true] at hsz ⊢
