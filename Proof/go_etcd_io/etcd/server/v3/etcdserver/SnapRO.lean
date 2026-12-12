@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSnapKit
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
@@ -150,12 +151,14 @@ real backend's `UnsafePut` needs the bucket in its table, `batchTxBuffered.Unsaf
 `P.has bi`, a `Fatal` otherwise): until then at any `d`, which the real backend does not meet.
 Every applier has it (`snap_isApplyLessor`'s `hlp`, the boot's facts, mvccrand's `rcP_lease`). -/
 def lessorApplyOk (lp : Loc) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
+  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
     ⌜mvcc.leaseParams d.P⌝ -∗
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
     rwLens RW (lease.lessorBeOn lp d.be) -∗
     lease.lessorBackend lp Pk #f (backend.wbTok d.γB) RW (apply.bkRT d)
-      (backend.rbPart d.γB (· = go!"lease")))
+      (backend.rbPart d.γB (· = go!"lease"))
+      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb)))
 
 instance lessorApplyOk_persistent (lp : Loc) : Persistent (lessorApplyOk (GF := GF) lp) := by
   unfold lessorApplyOk; infer_instance

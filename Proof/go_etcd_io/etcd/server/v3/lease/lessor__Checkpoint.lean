@@ -35,8 +35,8 @@ theorem lease.lessor.Checkpoint.wp_proof
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Checkpoint.spec (GF := GF) (hG := hG) := by
-  intro lp γl id rem P f T Ln R Rb rb Pre Q Post
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hcs, Hwtk, Hln, Hrtk, HRb, %Hrem0⟩
+  intro lp γl id rem P f T Ln R Rb RbP rb Pre Q Post
+  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hcs, Hwtk, Hln, Hrtk, HRb, HRbP, %Hrem0⟩
   subst Hrem0
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -90,7 +90,7 @@ theorem lease.lessor.Checkpoint.wp_proof
         ((Post ∗ ∃ t : w64,
             Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse (leaseEnc id t (W64 0)))) ∨
           (Pre ∗ Rb rb)) ∗ R ∗ Ln)
-      with [le l Hrem Hcs Hwtk Hln Hrtk HRb] as ⟨le, l, Hrem, HPP, Hrtk, Hln⟩
+      with [le l Hrem Hcs Hwtk Hln Hrtk HRb HRbP] as ⟨le, l, Hrem, HPP, Hrtk, Hln⟩
     · iunfold srvApi.csContractA at Hcs
       icases Hcs with ⟨HPre, -, -⟩
       iframe
@@ -99,9 +99,10 @@ theorem lease.lessor.Checkpoint.wp_proof
       ihave ⟨%dqb, Hb, Hln⟩ := Hlens $$ Hln
       (try wp_auto)
       ihave Hln := Hln $$ Hb
-      wp_apply (hPersist l b P f T R Rb rb Pre Q Post id t (W64 0) DFrac.discard DFrac.discard
+      ihave HRbP := HRbP $$ %t
+      wp_apply (hPersist l b P f T R Rb RbP rb Pre Q Post id t (W64 0) DFrac.discard DFrac.discard
         (DFrac.own 1))
-        $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
+        $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HRbP $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
       wp_join_done
       iframe le l Hrem Hrtk Hln
       ileft; iframe HPost; iexists t; iexact HRb
