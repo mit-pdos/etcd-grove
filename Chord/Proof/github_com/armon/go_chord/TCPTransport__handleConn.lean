@@ -243,7 +243,74 @@ theorem TCPTransport.handleConn.wp_proof
       (⌜v = executeVal⌝ ∗ threadTok ∗ ∃ (sl : GoSlice) (r : Rep), resp_ptr ↦ sl ∗
         sl ↦* encRep r ∗ ⌜repFor ok q r⌝) ∨
       (⌜v = returnVal #()⌝ ∗ threadTok)))) $$ [Htok resp d Hd]
-  · sorry
+  · ihave Hn0 : slice.nil ↦* ([] : List w8) $$ []
+    · iapply ownSlice_nil
+    ihave Hc0 : ownSliceCap w8 slice.nil (DFrac.own 1) $$ []
+    · iapply ownSliceCap_nil
+    cases q with
+    | ping vn =>
+      have hvn : optOk ok vn := hqok vn (by simp [Req.vnodes])
+      ihave Hd : decAt d (encVnode vn ++ []) $$ [Hd]
+      · simp only [Req.args, List.append_nil]; iexact Hd
+      simp only [Req.tag]
+      (try wp_auto)
+      wp_apply wp_getVnode d vn [] (by have := frameMax_lt; simp [encReq, Req.args] at hql ⊢; omega)
+        $$ [Hd] as %p ⟨Hd, #Hp⟩
+      · iframe Hd
+      (try wp_auto)
+      wp_apply wp_done d [] $$ [Hd] as Hd
+      · iframe Hd
+      (try wp_auto)
+      ihave #Hpo := vnodeIs_opt ok vn p hvn $$ Hp
+      wp_apply wp_lookup ok t p $$ [Htok] as %obj %bb ⟨Htok, Hlk⟩
+      · iframe Hin Hpo Htok
+        ipureintro; exact Hsmall
+      wp_bind (If _ _ _)
+      iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (sl : GoSlice) (e : Option GoString),
+          resp_ptr ↦ sl ∗ sl ↦* encRep (.bool bb e)))) $$ [resp Hn0 Hc0 ok vn]
+      · cases bb
+        · (try wp_auto)
+          wp_apply wp_putBool slice.nil [] false (by simp) $$ [Hn0 Hc0] as %b1 ⟨Hb1, Hc1⟩
+          · iframe Hn0 Hc0
+          wp_apply wp_notFound ok p as %err ⟨%hne, #Herr⟩
+          · iframe Hpo; ipureintro; exact Hsmall
+          wp_apply wp_putError b1 ([] ++ u64Le (W64 0)) err
+              (by simp [u64Le_length]) $$ [Hb1 Hc1 Herr]
+            as %b2 ⟨%e, Hb2, Hc2, -⟩
+          · iframe Hb1 Hc1 Herr
+          (try wp_auto)
+          iframe
+          isplitr
+          · ipureintro; rfl
+          iexists e
+          simp only [encRep, List.nil_append, Bool.false_eq_true, ↓reduceIte, if_true]
+          iexact Hb2
+        · (try wp_auto)
+          wp_apply wp_putBool slice.nil [] true (by simp) $$ [Hn0 Hc0] as %b1 ⟨Hb1, Hc1⟩
+          · iframe Hn0 Hc0
+          wp_apply wp_putError b1 ([] ++ u64Le (W64 1)) interface.nil
+              (by simp [u64Le_length]) $$ [Hb1 Hc1]
+            as %b2 ⟨%e, Hb2, Hc2, -⟩
+          · iframe Hb1 Hc1; iapply errOk_nil
+          (try wp_auto)
+          iframe
+          isplitr
+          · ipureintro; rfl
+          iexists e
+          simp only [encRep, List.nil_append, Bool.false_eq_true, ↓reduceIte, if_true]
+          iexact Hb2
+      iintro %v ⟨%hv, %sl, %e, resp, Hsl⟩
+      subst hv
+      (try wp_auto)
+      ileft
+      iframe
+      isplit <;> ipureintro <;> simp [repFor]
+    | list h => sorry
+    | getPred vn => sorry
+    | notify tg sf => sorry
+    | findSuc tg n k => sorry
+    | clearPred tg sf => sorry
+    | skipSuc tg sf => sorry
   iintro %v Hv
   icases Hv with (⟨%hv, Htok, %sl, %r, resp, Hsl, %hr⟩ | ⟨%hv, Htok⟩)
   · subst hv

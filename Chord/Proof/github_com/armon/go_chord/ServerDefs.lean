@@ -7,7 +7,7 @@ one reply to each (`List.Forall₂ (repFor ok) qs rs`).
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.Defs
+public import Chord.Proof.github_com.armon.go_chord.ClientDefs
 
 @[expose] public section
 
@@ -70,6 +70,7 @@ section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [π : NetProtoGS]
+variable [sem : go.Semantics]
 
 /-- **What the acceptor read**: after the requests `qsR`, a frame `bd` (bounded) is a request `q`
 the dialer wrote (`sentLb`), `reqOk`. -/
@@ -126,6 +127,104 @@ theorem server_reply (ok : VnodeV → Prop) (cn : Nat) (qsR : List Req) (q : Req
     rcases List.mem_append.1 hx with hx | hx
     · exact hrs x hx
     · simp at hx; subst hx; exact hl
+
+/-- The largest encoding of a small vnode (`okSmall`): two length words, a presence word and at
+most `2^20` bytes each of id and host. -/
+def vnMax : Nat := 24 + 2 ^ 21
+
+theorem encVnode_small (ok : VnodeV → Prop) (hs : okSmall ok) (o : Option VnodeV) (h : optOk ok o) :
+    (encVnode o).length ≤ vnMax := by
+  cases o with
+  | none => simp [encVnode, u64Le_length, vnMax]
+  | some v =>
+    have := hs v h
+    simp only [encVnode, lp, List.length_append, u64Le_length, vnMax]
+    omega
+
+/-- A pointer that is nil or `ok` is the decoding of a vnode, nil or `ok`. -/
+theorem optPtr_is (ok : VnodeV → Prop) (p : Loc) :
+    optVnodePtr (GF := GF) ok p ⊢ ∃ o, vnodeIs o p ∗ ⌜optOk ok o⌝ := by
+  unfold optVnodePtr
+  iintro (%hp | Hp)
+  · iexists none
+    unfold vnodeIs
+    iframe %hp
+    ipureintro; trivial
+  · icases vnodePtr_is ok p $$ Hp with ⟨%vv, %id, %Hok, -, #Hi⟩
+    iexists some ⟨id, vv.Host'⟩
+    iframe Hi
+    ipureintro; exact Hok
+
+theorem optPtrs_is (ok : VnodeV → Prop) (ps : List Loc) :
+    ([∗list] p ∈ ps, optVnodePtr (GF := GF) ok p) ⊢
+      ∃ vs, ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗ ⌜∀ o ∈ vs, optOk ok o⌝ := by
+  induction ps with
+  | nil =>
+    iintro -
+    iexists []
+    isplitl
+    · iapply BigSepL2.bigSepL2_nil.2; iempintro
+    · ipureintro; intro o h; simp at h
+  | cons p ps ih =>
+    iintro Hps
+    icases BigSepL.bigSepL_cons.1 $$ Hps with ⟨Hp, Hps⟩
+    icases optPtr_is ok p $$ Hp with ⟨%o, Ho, %ho⟩
+    icases ih $$ Hps with ⟨%vs, Hvs, %hvs⟩
+    iexists o :: vs
+    isplitl [Ho Hvs]
+    · iapply BigSepL2.bigSepL2_cons.2
+      iframe Ho Hvs
+    · ipureintro
+      intro x hx
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact ho
+      · exact hvs x hx
+
+theorem ptrs_is (ok : VnodeV → Prop) (ps : List Loc) :
+    ([∗list] p ∈ ps, vnodePtr (GF := GF) ok p) ⊢
+      ∃ vs, ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗ ⌜∀ o ∈ vs, someOk ok o⌝ := by
+  induction ps with
+  | nil =>
+    iintro -
+    iexists []
+    isplitl
+    · iapply BigSepL2.bigSepL2_nil.2; iempintro
+    · ipureintro; intro o h; simp at h
+  | cons p ps ih =>
+    iintro Hps
+    icases BigSepL.bigSepL_cons.1 $$ Hps with ⟨Hp, Hps⟩
+    icases vnodePtr_is ok p $$ Hp with ⟨%vv, %id, %Hok, -, #Hi⟩
+    icases ih $$ Hps with ⟨%vs, Hvs, %hvs⟩
+    iexists some ⟨id, vv.Host'⟩ :: vs
+    isplitl [Hi Hvs]
+    · iapply BigSepL2.bigSepL2_cons.2
+      iframe Hi Hvs
+    · ipureintro
+      intro x hx
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact Hok
+      · exact hvs x hx
+
+
+theorem someOk_optOk {ok : VnodeV → Prop} {o : Option VnodeV} (h : someOk ok o) : optOk ok o := by
+  cases o <;> simp_all [someOk, optOk]
+
+theorem encVnodes_small (ok : VnodeV → Prop) (hs : okSmall ok) (vs : List (Option VnodeV))
+    (h : ∀ o ∈ vs, optOk ok o) : (encVnodes vs).length ≤ 8 + vs.length * vnMax := by
+  unfold encVnodes
+  simp only [List.length_append, u64Le_length, List.length_flatten, List.map_map]
+  have : ∀ (l : List (Option VnodeV)), (∀ o ∈ l, optOk ok o) →
+      (l.map (List.length ∘ encVnode)).sum ≤ l.length * vnMax := by
+    intro l hl
+    induction l with
+    | nil => simp
+    | cons x l ih =>
+      simp only [List.map_cons, List.sum_cons, List.length_cons, Function.comp]
+      have h1 := encVnode_small ok hs x (hl x (by simp))
+      have h2 := ih (fun o ho => hl o (by simp [ho]))
+      rw [Nat.succ_mul]; omega
+  have := this vs h
+  omega
 
 end laws
 
