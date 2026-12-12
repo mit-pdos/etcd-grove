@@ -137,6 +137,9 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   CrD : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
   /-- The issuer's share of the crash (`ImgR.CrI`; ruling (A)). -/
   CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
+  /-- The WAL's commit lower bounds and the at-rest WAL's boot pin (`ImgR.WLb`, `ImgR.WB`; I-W, G5). -/
+  WLb : GooseLocalGS GF → GName → Nat → IProp GF
+  WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -173,6 +176,8 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   CrW := Q.CrW
   CrD := Q.CrD
   CrI := Q.CrI
+  WLb := Q.WLb
+  WB := Q.WB
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 

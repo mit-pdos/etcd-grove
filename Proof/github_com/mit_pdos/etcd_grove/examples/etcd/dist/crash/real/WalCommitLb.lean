@@ -4,7 +4,8 @@
 joint slice `WDOk`, coordinator-approved): `walCommitLb h c`, the WAL `h` has synced a prefix of its history whose read
 has commit at least `c`. Derived from what the WAL already keeps, no new ghost: a lower bound of the history's prefixes
 (`monoListLbOwn h.γh`, the authority is in the sealed `walHistH`, `WalRecsH.lean`) and the synced mark
-(`walSyncedLb`). Minted from the history (`walCommitLb_mint`): live once the `Ready` carrying a commit is synced
+(`walSyncedLb`). Minted from the history (`walCommitLb_mint`), or from a prefix lower bound (`walCommitLb_of_lb`,
+D14: the snapshot batch's `Sync`, ledger 2026-12-12): live once the `Ready` carrying a commit is synced
 (`<-apply.notifyc`, before a received image's rename), and at boot from the opened WAL, which is synced to its length.
 `walCommitLb_hist` reads it back against the history's authority: the history's synced prefix reads a commit at least
 `c`. It unfolds the sealed `walHistH` (`import all`; the storage package has no API list) and states nothing about it
@@ -14,7 +15,6 @@ Defs tier: one definition, two lemmas. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
@@ -93,6 +93,34 @@ theorem walCommitLb_hist (h : WalH GF) (Hs : WalHist) (c : Nat) :
     have e : (walSrvHist d.H).take n = (walSrvHist Hr).take n := by
       rw [← walSrvHist_take hp, List.take_take, Nat.min_eq_left hn]
     rw [e]; exact hσ
+
+/-- **Weakening** the bound. -/
+theorem walCommitLb_le (h : WalH GF) {c c' : Nat} (hc : c' ≤ c) : walCommitLb h c ⊢ walCommitLb h c' := by
+  letI := h.W
+  unfold walCommitLb
+  iintro ⟨%Hr, %n, #Hl, #Hs, %hn, %σ, %hσ, %hcσ⟩
+  iexists Hr, n
+  iframe Hl Hs
+  ipureintro
+  exact ⟨hn, σ, hσ, Nat.le_trans hc hcσ⟩
+
+/-- (D14, ledger 2026-12-12) **Minting from a prefix lower bound**: a non-empty prefix `Hp` of the history
+(`walHistLb`), synced to its length, reading `σ`: its commit is a lower bound. No authority needed (what the raft
+loop holds after a `Save`'s commit and the `Sync` that follows it). -/
+theorem walCommitLb_of_lb (h : WalH GF) (Hp : WalHist) (σ : StorContents) (hne : Hp ≠ [])
+    (hσ : walRead Hp = some σ) :
+    walHistLb h Hp ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hp.length) ⊢ walCommitLb h σ.commit := by
+  letI := h.W
+  unfold walHistLb walCommitLb
+  iintro ⟨(%h0 | ⟨%H0, #Hl, %hp⟩), #Hs⟩
+  · exact absurd h0 hne
+  iexists H0, Hp.length
+  iframe Hl Hs
+  ipureintro
+  have hlen : Hp.length ≤ H0.length := by
+    have := hp.length_le; rw [walSrvHist_length] at this; exact this
+  refine ⟨hlen, σ, ?_, Nat.le_refl _⟩
+  rw [← List.prefix_iff_eq_take.mp hp]; exact hσ
 
 end commitLb
 

@@ -431,7 +431,7 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
 /-- **The store's facts on the abstract state** (I-B, I-F; S2): every backend it holds is a boot stage; no received
 image, no rename. -/
 def dataAbsOkU [GooseExts] (d : DA) : Prop :=
-  (∀ D, d.dbOut D → bootStageB D) ∧ d.snaps = ∅ ∧ d.ren = .none
+  (∀ D, d.dbOut D → bootStageB D) ∧ d.snaps = ∅ ∧ d.ren = .none ∧ d.prov = .none
 
 /-- **The representation without the abstract state's half** (what an `os` step's resources rebuild, `dataStoreU_nest`),
 with half of the snapshot removal counter's authority at 0 (I-S: no `.snap.db` is removed before Start; code holds the

@@ -329,6 +329,9 @@ theorem NewServer.wp_proofRG
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
   icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcmono⟩
+  -- (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") every snapshot record above index 0, for the
+  -- restart's handover
+  icases srvFilesRTA_snapPos _ _ _ _ _ aw $$ Hfiles with ⟨Hfiles, %Hsp⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
@@ -676,7 +679,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨Hl'b, Hag⟩
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle Hcmono $$ [Hwal Hwsi Hl0] with
+  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle Hcmono Hsp $$ [Hwal Hwsi Hl0] with
     ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir, Hwarea⟩
   · iframe Hwal Hwsi Hl0 Hdang
   iStructNamed Hbc
@@ -3325,7 +3328,11 @@ theorem NewServer.wp_proofRG
           ipureintro
           rw [Hc0, hpre, List.nil_append]; first | exact HmdB | (rw [restModelAt_len]; exact HmdB) | (simp only [restModelAt_len]; exact HmdB) | (rw [restModelAt_eq_take, List.take_of_length_le (Nat.le_refl _)]; exact HmdB)
         ipureintro
-        refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
+        -- (2026-12-12, ledger d8152dcf9a/4d3ef33b1ec) the directory at the boot members' URLs (`ccDirOk`), the
+        -- recovered members' (`restart_peerURLs`)
+        refine ccDirOk_of_mem _ _ _ _ HmdB Hdirok Hdirps.1 ?_
+          (fun k => by first | exact Hpurl k | (rw [hργ]; exact Hpurl k) | (rw [HρRaft]; exact Hpurl k) | (simp only [hργ, HρRaft] at Hpurl ⊢; exact Hpurl k))
+        intro f hf
         try rw [hργ] at hf
         unfold SrvRaft.cfg at hf
         rw [Hrvs, GMap.elem_of_list_to_set] at hf

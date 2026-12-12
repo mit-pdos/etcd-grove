@@ -274,14 +274,15 @@ theorem EtcdServer.apply.wp_proofOn
   simp only [↓reduceIte] at hAEN
   -- (R2d'a, swap batch 1) `applyConfChange.spec`'s replay case (`v3 = false`), for the window's
   -- replayed conf changes (the binders only the `v3` case reads at placeholders)
-  have hACCR := fun s cc ep m cs E γs γB cl rs d al st lp lg bh ix lgh tl lid prs lgc cid (U : w64 → Option (List GoString))
+  have hACCR := fun s cc ep m cs E γs γB cl rs d al st lp lg bh ix lgh tl lid prs lgc cid (k0 : Nat)
+      (A : List EntryModel) (U : w64 → Option (List GoString))
       (e : LogEntry) (hok : ccApplyOkM γs m)
       (hro : E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be U)) (hp : m.nodeId ≠ lid → m.nodeId ∈ prs)
       (hsz : GMap.size (GMap.insert m.nodeId (membership.ccMemberAt m) rs.mem) ≤ 2 ^ 62)
       (hcfg : GMap.size γs.raft.cfg ≤ 2 ^ 20) =>
     hACC s cc ep m cs false null GoInterface.nil E apply.KChan.triv γs iprop(True) iprop(True) iprop(True)
       iprop(True) (W64 0) (W64 0) γB cl rs d al st lp none [] ⟨0, Membership.empty⟩ 0 Membership.empty e lg bh ix
-      lgh tl lid prs lgc cid (U := U) hok (fun h => absurd h Bool.false_ne_true) hro (fun _ => hp)
+      lgh tl lid prs lgc cid k0 A (U := U) hok (fun h => absurd h Bool.false_ne_true) hro (fun _ h => Or.inl (hp h))
       (fun h => absurd (hok.1.symm.trans h) (by decide : ¬ (W32 0 : w32) = W32 1)) (fun _ => hsz)
       (fun h => absurd h Bool.false_ne_true) hcfg (fun h => absurd h Bool.false_ne_true)
   simp only [Bool.false_eq_true, ↓reduceIte] at hACCR
@@ -711,7 +712,10 @@ theorem EtcdServer.apply.wp_proofOn
         · iframe He
         (try wp_auto)
         ihave Hdv := dvView_normal ρ.raft dv _ m h0 $$ Hdv
-        ihave HAR := srvApRes_normal s γr _ m h0 $$ HAR
+        -- (2026-12-12, ledger ae1048086e) a normal entry comes after the boot log
+        ihave %HGn := srvBootPast_normal_inv γr.raft k0 (A ++ ms.take (sint.nat j)) m h0 $$ [Hrli HlbJ]
+        · iframe Hrli HlbJ
+        ihave HAR := srvApRes_normal s γr _ m h0 HGn $$ HAR
         ihave #Hcv1 : epCsAt ρ.raft (A ++ ms.take (sint.nat j) ++ [m]) csl $$ []
         · iapply epCsAt_voters
           iapply epCsAt_ne ρ.raft (A ++ ms.take (sint.nat j)) csl
@@ -835,8 +839,11 @@ theorem EtcdServer.apply.wp_proofOn
         have hidxA : uint.Z m.index = (γr.raft.pre ++ (A ++ ms.take (sint.nat j))).length + 1 := by
           rw [hiA, Hai0]; simp
         have hρr : ρ.raft = γr.raft := by rw [← Hrd]
+        -- (2026-12-12, ledger d8152dcf9a) the entry ends the boot log only with every boot member after it
+        ihave %Hcross := restModelAt_cross_inv γr k0 (A ++ ms.take (sint.nat j)) m HkB.2.2.2.1 $$ [Hrli HlbJ]
+        · iframe Hrli HlbJ
         icases srvApRes_cc s γr (A ++ ms.take (sint.nat j)) m cm ρ.raft hρr (by rw [h1]; decide) Hdec
-          (by rw [← hρr]; exact Hcb cm Hdec) hidxA $$ [HAR HlbJ] with
+          (by rw [← hρr]; exact Hcb cm Hdec) hidxA Hcross $$ [HAR HlbJ] with
           ⟨%bh, %ix, %lgh, %tl, %lid, %cl', %lgc, %cid, %prs, #Hbh, #Hbhi, #Htr, #Hmid, #Hcl', #Hclg,
             #Hlgcnn, #Hcid, Hmr, %Hprem, HARk⟩
         · iframe HAR HlbJ
@@ -868,7 +875,6 @@ theorem EtcdServer.apply.wp_proofOn
         -- (k0, 2026-12-12) raft's voters members of the applied members (`ccMembRes_cfg_mem`), the boot members
         -- voters and the applied members' peer URLs the boot's (`restModelAt_bootUrls_inv`); with a view, the
         -- applied log's members' peer URLs the boot's (`committed_peerURLs`)
-        icases ccMembRes_cfg_mem _ _ _ _ _ _ $$ Hmr with ⟨Hmr, %HcfgM⟩
         imod restModelAt_bootUrls_inv γr k0 (A ++ ms.take (sint.nat j)) HkB.2.2.2.1 $$ Hrli HlbL with %HbU
         obtain ⟨HuJ, HbCJ, -⟩ := HbU
         ihave HpbW : iprop(|={⊤}=> ⌜(∃ γn, dv = some γn) → ∀ f,
@@ -927,10 +933,10 @@ theorem EtcdServer.apply.wp_proofOn
           dB alB stB lpB dv
           (srvLE ρ.raft ((A ++ ms.take (sint.nat j)) ++ m :: ms.drop (sint.nat j + 1))) v
           (ρ.raft.pre ++ (A ++ ms.take (sint.nat j))).length m' m.toLE
-          sv.lg bh ix lgh tl lid prs lgc cid
+          sv.lg bh ix lgh tl lid prs lgc cid k0 (A ++ ms.take (sint.nat j))
           (Hcb cm Hdec)
           (fun _ hp => by rw [ccValidOn_restLeasesWith, hbkJ]; exact Hnpv cm (Hcb cm Hdec).1 hp)
-          HROeq Hpeer Hloc (by rw [apply.restLeasesWith_mem]; exact Hsz)
+          HROeq (fun h1 h2 => Or.inl (Hpeer h1 h2)) Hloc (by rw [apply.restLeasesWith_mem]; exact Hsz)
           (fun _ hty hval => by
             -- (T4) a validated `AddNode` re-adds a member with its peer URLs (`committed_peerURLs_eq`)
             obtain ⟨γn, hγ⟩ : ∃ γn, dv = some γn := by
@@ -951,17 +957,11 @@ theorem EtcdServer.apply.wp_proofOn
               rw [if_pos ⟨rfl, hval⟩, if_pos hty, apply.RestM.putIn_mem]
               simp
             rw [Hpb ⟨γn, hγ⟩ cm.nodeId] at hR
-            have hin : cm.nodeId ∈ γr.raft.raft.cfg :=
-              HbCJ cm.nodeId (by
-                cases hb : (memBoot γr.raft.raft.boot) !! cm.nodeId with
-                | none => rw [hb] at hR; simp at hR
-                | some _ => rfl)
-            -- a voter, so an applied member (`ccMembRes`), with the boot's peer URLs
-            rw [apply.restLeasesWith_mem]
-            obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.mp (HcfgM cm.nodeId (by rw [hρr]; exact hin))
-            have hu := HuJ cm.nodeId mm hmm
-            simp only [membership.memUrls] at hu
-            rw [hmm, Option.map_some, ← hu, hR])
+            -- (2026-12-12, ledger 4d3ef33b1ec) the boot member's URLs, which the lock's URL map gives it
+            refine ⟨?_, ?_⟩
+            · first | exact hR | (rw [hρr]; exact hR)
+            · simp only [membership.memUrls]
+              first | exact hR | (rw [hρr]; exact hR))
           (by first | exact hsz20 | (rw [hρr]; exact hsz20) | (rw [← hρr]; exact hsz20))
           (fun _ => ⟨hkbB, hgbB, fun h => hdv.1 h m hmem h1,
             fun γn h => (by
@@ -1039,7 +1039,7 @@ theorem EtcdServer.apply.wp_proofOn
           iframe Hst Happ Hrtm Hbe HcpT HlhB HubB
           ipureintro; exact hpre
         have hpa : ∀ (g : w64 → w64) (T : List w64) (r : apply.RestM),
-            ccPeersAfter true cm (apply.restLeasesWith g T r).bk prs = ccPeersAfter true cm r.bk prs :=
+            ccPeersAfter true lid cm (apply.restLeasesWith g T r).bk prs = ccPeersAfter true lid cm r.bk prs :=
           fun g T r => by unfold ccPeersAfter; rw [ccValidOn_restLeasesWith]
         rw [hpa]
         -- (2026-12-11) the members after the change: the rest model's after the entry
@@ -1226,6 +1226,14 @@ theorem EtcdServer.apply.wp_proofOn
           (try simp only [h0, _root_.decide_true])
           (try wp_auto)
           icases srvApRes_cover s γr rp.A₀ $$ HAR with ⟨HAR, %Hmc⟩
+          -- (2026-12-12, ledger ae1048086e) the replayed log holds the boot log: a normal entry comes after it
+          ihave %HGr := srvBootPast_normal_inv γr.raft k0 (A ++ ms.take (sint.nat j)) m h0 $$ [Hrli HlbJ]
+          · iframe Hrli HlbJ
+          have HGA : srvBootPast γr.raft k0 rp.A₀ := by
+            have := hpA.length_le
+            unfold srvBootPast at HGr ⊢
+            simp only [List.length_append, List.length_singleton] at HGr this ⊢
+            omega
           -- (R2d'a) the chain the start's (`kvAppliedOn`'s), for an admin request's steps
           iunfold kvAppliedOn at Hka
           icases Hka with ⟨HkaL, %Hxch⟩
@@ -1240,7 +1248,7 @@ theorem EtcdServer.apply.wp_proofOn
             · ipureintro; exact hpA.subset (List.mem_append_right _ (List.mem_singleton_self m))
             ipureintro
             refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB, Hxch.1, fun k hk => ?_⟩
-            rw [restReplay_memKeys]; exact Hmc k hk
+            rw [restReplay_memKeys]; exact Hmc HGA k hk
           have hx1 : x1 = xj := entryStep_false_eq m xj x1 out1 Hstep1
           have hS : entryStep (W64 0) m false xj xj out1 := hx1 ▸ Hstep1
           ihave HKV : srvApplyKVOn s E ρ.wait γ ρ.lw xj saj $$ [HKV]
@@ -1317,7 +1325,7 @@ theorem EtcdServer.apply.wp_proofOn
           ihave Hmr := ccMembRes_mono _ _ _ _ _ _ rsR.mem (fun ps dir hd => by
             rw [HrsR]; exact (membersDirOk_restReplay γr rp _ ps dir).2 hd) $$ Hmr
           wp_apply (hACCR s cc_ptr ep cm csl E γr.raft γB sv.cluster rsR dB alB stB lpB
-              sv.lg bh ix lgh tl lid prs lgc cid _ m.toLE hokc HROeq Hpeer
+              sv.lg bh ix lgh tl lid prs lgc cid k0 rp.A₀ _ m.toLE hokc HROeq Hpeer
               (Hszk rsR.mem (fun k => by rw [HrsR]; exact restReplay_memKeys γr rp _ k)) hsz20)
               $$ [Hcc Hcs Hlr Hmr HRO]
             as %removed %err ⟨%Hrem, Hlr, ⟨%cm', Hcc, %hIdEq⟩, Hcs, Hmr, HRO⟩

@@ -2992,7 +2992,9 @@ theorem NewServer.wp_proofFreshCore
           ipureintro
           first | exact HmdB | (rw [restModelAt_eq_take, List.take_of_length_le (Nat.le_refl _)]; simp only [restModel_nil, restBoot]; exact HmdB) | (rw [restModelAt_eq_take, List.take_of_length_le (Nat.le_refl _), HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB) | (simp only [restModelAt_len, restModel_nil, restBoot]; exact HmdB) | (simp only [restModel_nil, restBoot]; exact HmdB) | (rw [HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB)
         ipureintro
-        refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
+        -- (2026-12-12, ledger d8152dcf9a/4d3ef33b1ec) the directory at the boot members' URLs (`ccDirOk`)
+        refine ccDirOk_of_mem _ _ _ _ HmdB Hdirok Hdirps.1 ?_ (fun k => by first | rfl | rw [hργ] | rw [HρRaft])
+        intro f hf
         try rw [hργ] at hf
         unfold SrvRaft.cfg at hf
         rw [Hrvs, GMap.elem_of_list_to_set] at hf

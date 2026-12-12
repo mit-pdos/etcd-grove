@@ -73,8 +73,8 @@ theorem diskFresh_of_armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF)
     {C : List K.P.Ent} {w : WalAbs} {d : DA} (hU : K.armU C w d) :
     Skel.Model.NodeInv K.P ⟨C, K.αw w, K.αd d, none⟩ ∧ (K.αd d).ren = none ∧
       ∃ m, Skel.Model.recover K.P (K.αw w) (K.αd d) = some m ∧ RecRel .fresh m := by
-  obtain ⟨hw, hF, hs, hren⟩ := hU
-  obtain ⟨hinv, hrec⟩ := Skel.Model.armU_nodeInv hw hF hs hren
+  obtain ⟨hw, hF, hs, hren, hwd⟩ := hU
+  obtain ⟨hinv, hrec⟩ := Skel.Model.armU_nodeInv hw hF hs hren hwd
   exact ⟨hinv, hren, .fresh, hrec, (hrel _).2 rfl⟩
 
 /-- **Arm `U`'s pure part from a fresh disk's** (I-F; `nodeInv_fresh_armU`, and `RecRel` at `.fresh`). -/
@@ -87,7 +87,7 @@ theorem armU_of_diskFresh [GooseExts] {GF : BundledGFunctors} (K : SkelK GF)
   have hm' : m = .fresh := (hrel m).1 hr
   subst hm'
   obtain ⟨hw, hF, hs⟩ := nodeInv_fresh_armU hinv hm
-  exact ⟨hw, hF, hs, hren⟩
+  exact ⟨hw, hF, hs, hren, hinv.wdok⟩
 
 /-! ## The member invariant's allocation and crash -/
 
@@ -166,10 +166,11 @@ def DA.fresh [GooseExts] : DA := ⟨.none, .none, ∅, .none, .none⟩
 /-- **What a crash does to the data directory at a boot stage's payload** (I-B, I-F; shape S2 before any `Save`: the
 store's abstract state `d` is frozen at the open and the backend's payload is the boot stage, by the open's certificate,
 `bootCert.law`; `tx.go:615-624`, `bootstrap.go:322-345`): the received images are kept, no rename is in flight
-(`OpenSnapshotBackend` never runs at boot), and every backend the crash leaves is a boot stage (a commit of the payload)
-or one the frozen state holds. -/
+(`OpenSnapshotBackend` never runs at boot), no backend is a renamed image (`prov = none`: neither rename runs before a
+`Save`, D13 needs a saved snapshot record and D14 `Start`; ledger amendment 4 to the prov entry), and every backend the
+crash leaves is a boot stage (a commit of the payload) or one the frozen state holds. -/
 def dataCrashP [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (d d' : DA) : Prop :=
-  (K.αd d').snaps = (K.αd d).snaps ∧ (K.αd d').ren = .none ∧
+  (K.αd d').snaps = (K.αd d).snaps ∧ (K.αd d').ren = .none ∧ (K.αd d').prov = .none ∧
     ∀ D, Skel.Model.durOut K.P (K.αd d') D → Skel.Model.bootStage K.P D ∨ Skel.Model.durOut K.P (K.αd d) D
 
 /-- **What a crash does to the data directory before `Finalize`** (I-F, D3-13, lead 2026-12-11; `dataCrashP` split by
@@ -179,7 +180,7 @@ pre-`Create` (`preCreate`), not only a boot stage. Before `Finalize` (`bootstrap
 `bootstrapBackend`'s meta bucket (`bootstrap.go:322-345`). `FreshSpecs.crashU` gives it, at arm `U`, whose `FU`
 (`DataUI.preFinU`) the data store's crash takes as evidence that `Finalize` has not run. -/
 def dataCrashPU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (d d' : DA) : Prop :=
-  (K.αd d').snaps = (K.αd d).snaps ∧ (K.αd d').ren = .none ∧
+  (K.αd d').snaps = (K.αd d).snaps ∧ (K.αd d').ren = .none ∧ (K.αd d').prov = .none ∧
     ∀ D, Skel.Model.durOut K.P (K.αd d') D → Skel.Model.preCreate K.P D ∨ Skel.Model.durOut K.P (K.αd d) D
 
 /-- (K1, through the maps) **I-F through a crash before the WAL's creation** (I-F; K1's `IF_crash` at S2's payload:
@@ -528,7 +529,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) WK tokW DS tokD hWKp hDSp
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) (R.WLb L γf) WK tokW DS tokD hWKp hDSp
       (hW L' etcdCQ V' hL' (fun _ _ h => h.2)) (hD L' etcdCQ V' hL' (fun _ _ h => h.2) (fun _ _ h => h.1))
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
@@ -578,7 +579,7 @@ abbrev ImgR.walHandover.spec : Prop :=
     R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
-      ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW⌝ ∗ WK ∗ tokW ∗
+      ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw γf h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
@@ -591,7 +592,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
+      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeDF L γd γf bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,

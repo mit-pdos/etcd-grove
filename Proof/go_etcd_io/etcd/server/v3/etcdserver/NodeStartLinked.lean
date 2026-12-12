@@ -402,6 +402,7 @@ theorem raftNode_of_RestartNode
     · iExactEq Hvac; rfl
     isplitl [HrS]
     · iExactEq HrS; rfl
+    iunfold confView; ileft
     iExactEq Hconf'; rfl
   icases Hpost with ⟨%n, %γw, %f, %st, %terms, %Hnames, #Hnode, Hrun, #Hpin, Hbpost, #Hidri, #Hsti, Hrd1, Hrd2,
     #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, Hwapp, -, Hown, ⟨#Hminv, Hmeta, Hsnone⟩⟩

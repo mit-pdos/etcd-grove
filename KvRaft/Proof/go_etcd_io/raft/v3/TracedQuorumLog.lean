@@ -626,74 +626,8 @@ theorem quorumLogF_alreadyDone (γ : RaftNames) (C : List w64) (σ σ' : Etcdraf
         (Int.le_trans (Int.min_le_left _ _) hcs) hsl hcmp
 
 
-/-- **A commit justification within a full log of a later or equal term** (`commit_in_leader_cert`'s
-three cases, for `commitJ` at a term `tm ≤ T`, without its length premise): `G'` and `es` agree on
-raft's terms up to `c` wherever `G'` reaches (bootstrap: both start with the bootstrap log; a commit
-quorum of `T`: two full logs of `T`, `leadFull_agree`; an earlier term: `lc_core`). -/
-theorem commitJ_leadFull (γ : RaftNames) (es G' : List EntryM) (c tm T : w64)
-    (hw : PlogWf base0 es) (hc : uint.Z c ≤ es.length) (htm : uint.Z tm ≤ uint.Z T) :
-    votesTbl (GF := GF) γ ∗ logRecs γ base0 es ∗ commitJ γ es c tm ∗ leadFull γ T G' ⊢
-      ⌜∀ j : w64, uint.Z j ≤ uint.Z c → uint.Z j ≤ G'.length →
-        plogTermAt base0 G' j = plogTermAt base0 es j⌝ := by
-  iintro ⟨Htbl, #Hr, #Hcj, #HL⟩
-  icases leadFull_wf γ T G' $$ HL with ⟨%HwL, #HrL⟩
-  have HlenL : plogLastIndexZ base0 G' = (G'.length : Int) := by
-    unfold plogLastIndexZ; rw [base0_index]; simp
-  unfold commitJ
-  icases Hcj with (%Hb0 | ⟨%t, %n, %G, #Hq, %Hcn⟩)
-  · icases logRecs_boot_termAt γ es hw $$ Hr with %Hbe
-    icases logRecs_boot_termAt γ G' HwL.1 $$ HrL with %HbL
-    icases leadFull_boot γ T G' $$ HL with %Hbt
-    have HbG := Hbt.1.length_le
-    ipureintro
-    intro j hj _
-    rw [← HbL j (by omega) (by omega), ← Hbe j (by omega) (by omega)]
-  obtain ⟨Hcn, Htt, HGe⟩ := Hcn
-  icases cq_base γ t n G $$ Hq with ⟨%HGn, #HGl⟩
-  icases leadFull_wf γ t G $$ HGl with ⟨%HwG, #HrG⟩
-  have Hn := (plogTermAt_some_range _ _ _ _ HGn).2
-  have HlenG : plogLastIndexZ base0 G = (G.length : Int) := by
-    unfold plogLastIndexZ; rw [base0_index]; simp
-  icases full_match γ G es c HwG.1 hw
-      (plogTermAt_in_range _ _ _ ⟨by rw [base0_index]; exact uint_Z_nonneg _, by omega⟩) HGe
-      $$ HrG Hr with %HGall
-  by_cases hT : t = T
-  · subst hT
-    -- two full logs of `t` agree where both reach: up to `k = min c |G'|`
-    by_cases hk0 : uint.Z c = 0 ∨ G'.length = 0
-    · ipureintro
-      intro j hj hjl
-      have hj0 : j = W64 0 := by word
-      subst hj0; rfl
-    have hk : (min (uint.Z c) (G'.length : Int)) < 2 ^ 64 := by
-      have := uint_Z_lt c; omega
-    have hkZ : uint.Z (W64 (min (uint.Z c) (G'.length : Int))) = min (uint.Z c) (G'.length : Int) := by
-      have := uint_Z_nonneg c; word
-    icases leadFull_agree γ t G' G (W64 (min (uint.Z c) (G'.length : Int)))
-        (plogTermAt_in_range _ _ _ ⟨by rw [base0_index]; exact uint_Z_nonneg _, by rw [HlenL, hkZ]; omega⟩)
-        (plogTermAt_in_range _ _ _ ⟨by rw [base0_index]; exact uint_Z_nonneg _, by rw [HlenG, hkZ]; omega⟩)
-        $$ HL HGl with %HLG
-    icases full_match γ G' G (W64 (min (uint.Z c) (G'.length : Int))) HwL.1 HwG.1
-        (plogTermAt_in_range _ _ _ ⟨by rw [base0_index]; exact uint_Z_nonneg _, by rw [HlenL, hkZ]; omega⟩) HLG
-        $$ HrL HrG with %HLGall
-    ipureintro
-    intro j hj hjl
-    rw [HLGall j (by rw [hkZ]; omega), HGall j hj]
-  · have Hlt : uint.Z t < uint.Z T := by
-      have : uint.Z t ≠ uint.Z T := fun h => hT (uint_Z_inj.mp h)
-      omega
-    icases leadFull_camp γ T G' $$ HL with ⟨%ldr, %F0, #Hl, #Hc0, %Hpre⟩
-    icases isCamp_ok γ ldr T F0 $$ Hc0 with %Hcok
-    have Hcl := camp_last T F0 Hcok
-    icases lc_core γ ((uint.Z T).toNat + 1) T t n G ldr F0 G'
-        (by have := uint_Z_nonneg T; omega) Hlt HwL.1
-        (by rw [plogTermAt_prefix _ F0 _ _ Hpre (by rw [Hcl]; rfl)]; exact Hcl)
-        $$ Htbl Hq Hl Hc0 HrL with %HnL
-    icases full_match γ G' G n HwL.1 HwG.1 (by rw [HnL]; rfl) (by rw [HnL, HGn])
-        $$ HrL HrG with %HLG
-    ipureintro
-    intro j hj _
-    rw [HLG j (by omega), HGall j hj]
+-- (keepfix (c) law 3, 2026-12-10) `commitJ_leadFull` moved to `Protocol/LeaderCompleteness.lean`
+-- (raft's boot law uses it), name and statement unchanged.
 
 /-- **A committed prefix and an append request of a later or equal term agree** (the receiver's facts
 of the request, raft's `isMessage`: the entries a slice of its leader's log `fp ++ l` of its term `T`,

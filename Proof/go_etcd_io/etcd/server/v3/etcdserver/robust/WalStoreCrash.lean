@@ -127,7 +127,7 @@ theorem walHistH_crashK (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : 
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ⊢
       walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
         ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
-            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
           walFilesK { h.toWalA with W := W' } id cid 0 σ' (Hs.take j) false := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
@@ -294,15 +294,16 @@ theorem walRep_crash (h : WalH GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
       replace hfc : walFilesFactsC id cid σ Hs d := by simpa using hfc
       have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
       icases walFilesK_crash h.toWalA W' i d Hs.length id cid hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
-        hfc.2.2.2.2.2.2.2 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
+        hfc.2.2.2.2.2.2.2.1 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
       · iframe Hcs Hd Hsy Hn
       have e : (walSrvHist d.H).take j = Hs := by
         rw [← hfc.1] at hj ⊢
         rw [hdl] at hj
         rw [List.take_of_length_le (by rw [hdl]; omega)]
       have hpre : walRead ((walSrvHist d.H).take j) = some σ ∧ walCommitLe ((walSrvHist d.H).take j) ∧
-          walCommitMono ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) := by
-        rw [e]; exact ⟨hfc.2.1, hfc.2.2.1, hfc.2.2.2.1, hfc.2.2.2.2.1⟩
+          walCommitMono ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) ∧
+        SnapPos ((walSrvHist d.H).take j) := by
+        rw [e]; exact ⟨hfc.2.1, hfc.2.2.1, hfc.2.2.2.1, hfc.2.2.2.2.1, hfc.2.2.2.2.2.2.2.2⟩
       ihave Hf := Hf $$ %σ %hpre
       have hlen : (c :: H).length = m := by rw [hab, walReadsOf_length, hm]
       ileft
@@ -342,15 +343,16 @@ theorem walFilesK_nil_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
   replace hfc : walFilesFactsC id cid σ Hs d := by simpa using hfc
   have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
   icases walFilesK_crash a W' i d Hs.length id cid hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
-    hfc.2.2.2.2.2.2.2 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
+    hfc.2.2.2.2.2.2.2.1 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
   · iframe Hcs Hd Hsy Hn
   have e : (walSrvHist d.H).take j = Hs := by
     rw [← hfc.1] at hj ⊢
     rw [hdl] at hj
     rw [List.take_of_length_le (by rw [hdl]; omega)]
   have hp : walRead ((walSrvHist d.H).take j) = some σ ∧ walCommitLe ((walSrvHist d.H).take j) ∧
-      walCommitMono ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) := by
-    rw [e]; exact ⟨hfc.2.1, hfc.2.2.1, hfc.2.2.2.1, hfc.2.2.2.2.1⟩
+      walCommitMono ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j) ∧
+        SnapPos ((walSrvHist d.H).take j) := by
+    rw [e]; exact ⟨hfc.2.1, hfc.2.2.1, hfc.2.2.2.1, hfc.2.2.2.2.1, hfc.2.2.2.2.2.2.2.2⟩
   ihave Hk := Hw $$ %σ %hp
   iexists 0, σ, id, cid
   isplitl [Hk]

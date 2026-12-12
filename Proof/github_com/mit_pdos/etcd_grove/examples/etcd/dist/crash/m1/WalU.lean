@@ -737,7 +737,7 @@ theorem walFilesK_rest_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.Wa
   icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
   obtain ⟨hfc, -, hpur⟩ := hf
   have hfc' : walFilesFactsC id cid σ Hs d := by simpa using hfc
-  obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes⟩ := hfc'
+  obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes, hsp⟩ := hfc'
   subst e
   icases walFilesK_crash a W' i d (walSrvHist d.H).length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn]
     with ⟨-, %j, %hj, Hf⟩
@@ -748,7 +748,7 @@ theorem walFilesK_rest_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.Wa
   rw [List.take_length]
   iapply Hf
   ipureintro
-  exact ⟨hr, hcl, hmono, hidx⟩
+  exact ⟨hr, hcl, hmono, hidx, hsp⟩
 
 /-- **The WAL at rest crosses a crash unchanged** (C8's WAL core; I-W: the representation is at rest,
 `walRestRep_rest`, so its crash image is itself, `walAbsCrash_of_rest`): with no `Save`, by `walRunRep_crash`; with

@@ -64,26 +64,9 @@ theorem walRead_hs {I : WalHist} {σ : StorContents} (h : walRead I = some σ) :
   unfold walRead at h
   rw [walFoldChkFrom_fresh_hs h, walLastHS_eq, walHsStep_filter_keep, ← walLastHS_eq, walLastHS_walLive]
 
-theorem walLastHS_snoc_snapP (I : WalHist) (m : SnapshotMetadataM) (al : Bool) :
-    walLastHS (I ++ [WalOpG.snap m al]) = walLastHS I := by
-  rw [walLastHS_eq, walLastHS_eq, List.foldl_append]; rfl
-
-theorem walLastHS_snoc_saveP (I : WalHist) (h : HardStateM) (es : List EntryM) :
-    walLastHS (I ++ [WalOpG.save h es]) = phsNext (walLastHS I) h := by
-  rw [walLastHS_eq, walLastHS_eq, List.foldl_append]; rfl
-
 /-! ## (R3-38, review F1) The saved commits monotone (`walCommitMono`) -/
 
 theorem walCommitMono_nil : walCommitMono [] := fun j hj => by simp at hj
-
-/-- `walCommitMono` is prefix-closed (a crash image's history). -/
-theorem walCommitMono_take {I : WalHist} (h : walCommitMono I) (k : Nat) : walCommitMono (I.take k) := by
-  intro j hj
-  have hjk : j < k := by simp at hj; omega
-  have hjI : j < I.length := by simp at hj; omega
-  have e2 : (I.take k).take j = I.take j := by rw [List.take_take, Nat.min_eq_left (Nat.le_of_lt hjk)]
-  rw [List.getElem_take, e2]
-  exact h j hjI
 
 /-- `walCommitMono` across an appended record that meets it. -/
 theorem walCommitMono_snoc {I : WalHist} {o : WalOp} (h : walCommitMono I)
@@ -475,41 +458,6 @@ theorem histReads_of_noDangling {σ : StorContents} {Hs : WalHist} (hrd : walRea
   refine ⟨?_, ?_⟩
   · unfold walReadAt; rw [hf]; exact hrd
   · unfold walCommitLeAt; rw [hf]; exact hcl
-
-/-- (R3-38) **A record keeps or raises the last saved commit** (`walCommitMono`). -/
-theorem walCommitMono_take_succ {I : WalHist} (h : walCommitMono I) {k : Nat} (hk : k < I.length) :
-    uint.nat (walLastHS (I.take k)).Commit' ≤ uint.nat (walLastHS (I.take (k + 1))).Commit' := by
-  have hm := h k hk
-  rw [List.take_succ_eq_append_getElem hk]
-  generalize I[k] = o at hm ⊢
-  cases o with
-  | save hs es =>
-    rw [walLastHS_snoc_saveP]
-    by_cases he : hsEmptyP hs
-    · exact Nat.le_of_eq (by rw [phsNext_empty _ _ he])
-    · have hp : phsNext (walLastHS (I.take k)) hs = hs := by unfold phsNext; exact if_neg he
-      rw [hp]
-      rcases hm with he' | hle
-      · exact absurd he' he
-      · exact hle
-  | snap m al => exact Nat.le_of_eq (by rw [walLastHS_snoc_snapP])
-  | drop hd => exact Nat.le_of_eq (by rw [walLastHS_snoc_drop])
-
-/-- (R3-38) **Every prefix's last saved commit is at most the history's** (`walCommitMono`). -/
-theorem walCommitMono_take_le {I : WalHist} (h : walCommitMono I) {j : Nat} (hj : j ≤ I.length) :
-    uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat (walLastHS I).Commit' := by
-  suffices hs : ∀ d, j + d ≤ I.length →
-      uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat (walLastHS (I.take (j + d))).Commit' by
-    have := hs (I.length - j) (by omega)
-    rwa [show j + (I.length - j) = I.length by omega, List.take_of_length_le (Nat.le_refl _)] at this
-  intro d
-  induction d with
-  | zero => intro _; exact Nat.le_refl _
-  | succ d ih =>
-    intro hd
-    exact Nat.le_trans (ih (by omega)) (by
-      have := walCommitMono_take_succ h (k := j + d) (by omega)
-      rwa [show j + d + 1 = j + (d + 1) by omega] at this)
 
 /-- (R3-38, item 3) **A restart's history has no dangling live snapshot record** (`walNoDangling`): when the
 restart writes its drop record (`walNeedsDrop`), at the last saved commit `c`, that record drops every earlier
@@ -993,8 +941,9 @@ theorem histOk_save {Hs : WalHist} {n n' : Nat} {v v' : WalView} {γb : Iris.GNa
     (hidx : ∀ e ∈ es, uint.nat e.Index' ≤ 2 ^ 61 - 1)
     (hmono : uint.nat (walLastHS Hs).Commit' ≤ uint.nat (phsNext (walLastHS Hs) hs).Commit') :
     HistOkK (v', some (v, γb, Hs.length)) (Hs ++ [WalOpG.save hs es]) n' := by
-  obtain ⟨h0, hsl⟩ := h
-  refine ⟨histOk0_raise (histOk0_save h0 hr' hcle' hok hidx hmono) hnn (by simpa using hn'), ?_⟩
+  obtain ⟨h0, hsl, hsp⟩ := h
+  refine ⟨histOk0_raise (histOk0_save h0 hr' hcle' hok hidx hmono) hnn (by simpa using hn'), ?_,
+    SnapPos_snoc_save _ _ hsp⟩
   intro hz k o hk
   have hn0 : n = 0 := by omega
   have hp := hpn hz
@@ -1019,9 +968,9 @@ theorem histOk_snapAbove {Hs : WalHist} {n : Nat} {v v2 : WalView}
     (hS : v2.S = v.S) (hl : v2.l = v.l) (hm : uint.nat m.Index' ≤ 2 ^ 61 - 1)
     (hp : v.pend = none) (hp2 : v2.pend = some m) :
     HistOkK (v2, none) (Hs ++ [WalOpG.snap m al]) n := by
-  obtain ⟨h0, hsl⟩ := h
+  obtain ⟨h0, hsl, hsp⟩ := h
   have hmo0 := h0.2.2.2.2.1
-  refine ⟨histOk0_snapAbove h0 hab hS hl hm, ?_⟩
+  refine ⟨histOk0_snapAbove h0 hab hS hl hm, ?_, SnapPos_snoc_snap m al (by omega) hsp⟩
   intro hz k o hk
   subst hz
   have hold : ∀ (k : Nat) (o : WalOp), Hs[k]? = some o → ∃ h, o = WalOpG.save h [] := by
@@ -1051,7 +1000,8 @@ theorem histOk_ownSnap {Hs : WalHist} {n n' : Nat} {vk : WalViewK}
     (hpos : 0 < uint.nat md.Index') (he : vk.1.l[uint.nat md.Index' - 1]? = some e) (ht : e.term = md.Term')
     (hm : uint.nat md.Index' ≤ 2 ^ 61 - 1) :
     HistOkK vk (Hs ++ [WalOpG.snap md al]) n' :=
-  ⟨histOk0_raise (histOk0_ownSnap h.1 hc hda hpos he ht hm) hnn (by simpa using hn'), snapLoneK_pos hn1⟩
+  ⟨histOk0_raise (histOk0_ownSnap h.1 hc hda hpos he ht hm) hnn (by simpa using hn'), snapLoneK_pos hn1,
+    SnapPos_snoc_snap md al hpos h.2.2⟩
 
 /-- **The *enter***: synced past the batch's record, or unsynced with the batch's record a `Save` of no
 entries (`¬ walMustSync`, raftNode__start's commit-only case). -/
@@ -1060,8 +1010,8 @@ theorem histOk_enter {Hs : WalHist} {n n' : Nat} {v v' : WalView} {γb : Iris.GN
     (hcase : n' = max n (pos + 1) ∨ (n' = n ∧ (∃ h0, Hs[pos]? = some (WalOpG.save h0 [])) ∧
       ∀ σ, ImgOk v.S v.l σ → σ.commit ≤ uint.nat v'.hs.Commit' → ImgOk v'.S v'.l σ)) :
     HistOkK (v', none) Hs n' := by
-  obtain ⟨h0, hsl⟩ := h
-  refine ⟨histOk0_enter h0 hlast (hcase.imp id (fun x => ⟨x.1, x.2.2⟩)), ?_⟩
+  obtain ⟨h0, hsl, hsp⟩ := h
+  refine ⟨histOk0_enter h0 hlast (hcase.imp id (fun x => ⟨x.1, x.2.2⟩)), ?_, hsp⟩
   rcases hcase with rfl | ⟨rfl, ⟨h0', hop⟩, -⟩
   · exact snapLoneK_pos (by omega)
   · intro hz k o hk
@@ -1074,13 +1024,14 @@ theorem histOk_enter {Hs : WalHist} {n n' : Nat} {v v' : WalView} {γb : Iris.GN
     · exact Or.inr (Or.inr h3)
 
 theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hrd : walRead Hs = some σ)
-    (hcl : walCommitLe Hs) (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcm : walCommitMono Hs) (hok : ImgOk v.S v.l σ) :
+    (hcl : walCommitLe Hs) (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcm : walCommitMono Hs) (hok : ImgOk v.S v.l σ)
+    (hsp : SnapPos Hs) :
     HistOkK (v, none) Hs Hs.length := by
-  refine ⟨histOk0_restart hrd hcl hidx hcm hok, fun hz k o hk => ?_⟩
+  refine ⟨histOk0_restart hrd hcl hidx hcm hok, fun hz k o hk => ?_, hsp⟩
   have := (List.getElem?_eq_some_iff.1 hk).1; omega
 
 theorem histOk_fresh {v : WalView} (hok : ImgOk v.S v.l walFresh) : HistOkK (v, none) [] 0 :=
-  ⟨histOk0_fresh hok, fun _ k o hk => by simp at hk⟩
+  ⟨histOk0_fresh hok, fun _ k o hk => by simp at hk, SnapPos_nil⟩
 
 /-- Folding `Save`s of no entries keeps the records' entries and base. -/
 theorem walFoldChkFrom_saves_nil : ∀ (L : WalHist) (σ σ' : StorContents) (d : Bool),
@@ -1114,7 +1065,7 @@ theorem histOk_idle_nil {v : WalView} {σ : StorContents} {Hs : WalHist} (h : Hi
     intro o ho
     obtain ⟨ho1, ho2⟩ := List.mem_filter.1 ho
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (walLive_sub Hs o ho1)
-    rcases h.2 rfl k o hk with h1' | ⟨-, ⟨_, _, hq⟩, -⟩ | ⟨m, al, rfl, -, hlast, hpos, hpre⟩
+    rcases h.2.1 rfl k o hk with h1' | ⟨-, ⟨_, _, hq⟩, -⟩ | ⟨m, al, rfl, -, hlast, hpos, hpre⟩
     · exact h1'
     · simp at hq
     · exfalso
@@ -1145,7 +1096,7 @@ theorem histOk_idle_nil {v : WalView} {σ : StorContents} {Hs : WalHist} (h : Hi
 /-- **A crash at mark 0 leaves a lone snapshot record at most** (the crash law's callback fact). -/
 theorem snapLone_of_histOk {vk : WalViewK} {Hs : WalHist} (h : HistOkK vk Hs 0) : snapLone Hs := by
   intro k m al hk
-  rcases h.2 rfl k _ hk with ⟨_, he⟩ | ⟨-, -, _, _, he⟩ | ⟨m', al', he, -, hlast, hpos, hpre⟩
+  rcases h.2.1 rfl k _ hk with ⟨_, he⟩ | ⟨-, -, _, _, he⟩ | ⟨m', al', he, -, hlast, hpos, hpre⟩
   · cases he
   · cases he
   · injection he with e1 e2
@@ -1155,7 +1106,7 @@ theorem snapLone_of_histOk {vk : WalViewK} {Hs : WalHist} (h : HistOkK vk Hs 0) 
     have hjk : j < k := by
       have := (List.getElem?_eq_some_iff.1 hj).1; simp at this; omega
     rw [List.getElem?_take, if_pos hjk] at hj
-    rcases h.2 rfl j o hj with ⟨h1, rfl⟩ | ⟨hl, -⟩ | ⟨-, -, -, -, hl, -⟩
+    rcases h.2.1 rfl j o hj with ⟨h1, rfl⟩ | ⟨hl, -⟩ | ⟨-, -, -, -, hl, -⟩
     · exact ⟨h1, rfl, hpre _ ho h1 [] rfl⟩
     · omega
     · omega

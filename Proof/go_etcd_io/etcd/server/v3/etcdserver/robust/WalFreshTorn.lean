@@ -234,7 +234,7 @@ theorem walFilesFactsC_noWrite {d : WalDur} (hd : walNoWriteD d) :
   have hz := srvHist_nz_of_nzH hH
   have hmem : ∀ o ∈ walSrvHist d.H, walWrites o = false := by
     unfold walNz at hz; rw [List.filter_eq_nil_iff] at hz; exact fun o ho => by simpa using hz o ho
-  refine ⟨id, cid, ⟨rfl, ?_, ?_, ?_, ?_, hm, hsz, ?_⟩, hz, hc, hp⟩
+  refine ⟨id, cid, ⟨rfl, ?_, ?_, ?_, ?_, hm, hsz, ?_, ?_⟩, hz, hc, hp⟩
   · rw [← walRead_walNz, hz]; exact walRead_nil_fresh
   · unfold walCommitLe
     rw [(walLive_zero _ hz).2]
@@ -264,14 +264,18 @@ theorem walFilesFactsC_noWrite {d : WalDur} (hd : walNoWriteD d) :
       simp_all
     | snap m al => simp [WalOpG.toM] at he'
     | drop hs0 => simp [WalOpG.toM] at he'
+  · -- a snapshot record writes (`walWrites`), and nothing in this history does
+    intro m al ho
+    have := hmem _ ho
+    simp [walWrites] at this
 
 /-- **The files' facts at other ids of the same metadata, at a history that wrote nothing** (its contents the empty
 history's, `walRead_walNz`). -/
 theorem walFilesFactsC_reid {id cid id' cid' : w64} {σ : StorContents} {Hz : WalHist} {d : WalDur}
     (h : walFilesFactsC id' cid' σ Hz d) (hz : walNz Hz = []) (he : walMetaEnc id' cid' = walMetaEnc id cid) :
     walFilesFactsC id cid EtcdGrove.walFresh Hz d := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  exact ⟨h1, by rw [← walRead_walNz, hz]; exact walRead_nil_fresh, h3, h4, h5, h6.trans he, h7, h8⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
+  exact ⟨h1, by rw [← walRead_walNz, hz]; exact walRead_nil_fresh, h3, h4, h5, h6.trans he, h7, h8, h9⟩
 
 /-- **The torn probe's rows hold its WAL** at `i`: its durable state, the files' facts (nothing in the server's
 history, nothing cut or purged) at the ids the arm pins (`walTIds`); and the rows back at any state with those facts

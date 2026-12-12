@@ -127,14 +127,14 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
   ihave Hb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m E $$ [Hcs Hl Hu Hc]
   · iframe Hcs Hl Hu Hc
   imod Hb $$ %Hs %m0 HH Hm with ⟨-, %j, %hj, Hf⟩
-  obtain ⟨hs, h1, h2, h3⟩ := hok j hj.1 hj.2
+  obtain ⟨hs, h1, h2, h3, h4⟩ := hok j hj.1 hj.2
   obtain ⟨σ, hσ⟩ := Option.isSome_iff_exists.1 hs
   imodintro
   iexists j, σ
   isplitr
   · ipureintro; exact ⟨hj.1, hj.2, hσ⟩
   have hpre : walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧
-      walIdxLe (2 ^ 61 - 1) (Hs.take j) := ⟨hσ, h1, h2, h3⟩
+      walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j) := ⟨hσ, h1, h2, h3, h4⟩
   iapply Hf $$ %σ %hpre
 
 /-- **The WAL store's open arm at a born state** (the run's handle `h` shot, arms (i)/(ii)): the history lent to raft

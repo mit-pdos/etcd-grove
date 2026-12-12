@@ -381,6 +381,88 @@ theorem restModelAt_catch_inv (γr : ReadNames) (k0 : Nat) (L : List EntryModel)
   rw [← hR]
   exact restModelAt_catch γr.raft.raft.vs γr.raft.raft.boot k0 R hbo hnd Hurl (fun e he cc hd => Hbcc0 e he cc hd)
 
+/-- (2026-12-12, restartwalk; ledger `ae1048086e`) **A normal entry comes after the boot log**: every boot entry is a
+conf change (`srvBootLogOk`: `Type' = 1`), so a committed log `A ++ [m]` with `m` normal holds the whole boot log in
+`A` (`srvBootPast`, at any `k0`). -/
+theorem srvBootPast_normal_inv (γ : ServerRaftNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ = W32 0) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ (A ++ [m]) ⊢ ⌜srvBootPast γ k0 A⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, -, -, -, %Hpre, #Hb, %Hok⟩
+  ihave %Hp := srvRLogLb_prefix γ (γ.raft.boot.map EntryModel.ofM) (A ++ [m]) $$ [Hb HA]
+  · iframe Hb HA
+  ipureintro
+  obtain ⟨-, -, hbo, -⟩ := Hok
+  unfold srvBootPast
+  rw [Hpre, List.nil_append]
+  refine Nat.le_trans ?_ (Nat.le_max_right _ _)
+  apply Classical.byContradiction
+  intro hlt
+  have hlt' : A.length < γ.raft.boot.length := by omega
+  -- the boot log's entry at `|A|` is `m`
+  have hm : (γ.raft.boot.map EntryModel.ofM)[A.length]? = some m := by
+    have hlm : A.length < (γ.raft.boot.map EntryModel.ofM).length := by rw [List.length_map]; exact hlt'
+    rcases Hp with ⟨R, hR⟩ | ⟨R, hR⟩
+    · have e : (γ.raft.boot.map EntryModel.ofM)[A.length]? =
+          (γ.raft.boot.map EntryModel.ofM ++ R)[A.length]? := (List.getElem?_append_left hlm).symm
+      rw [e, hR, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
+      simp
+    · rw [← hR, List.append_assoc, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
+      simp
+  rw [List.getElem?_map] at hm
+  cases hk : γ.raft.boot[A.length]? with
+  | none => rw [hk] at hm; cases hm
+  | some e =>
+    rw [hk] at hm
+    simp only [Option.map_some, Option.some.injEq] at hm
+    have hty1 := (hbo.2.2 A.length e hk).2.2.1
+    rw [← hm] at ht
+    simp only [EntryModel.ofM, hty1] at ht
+    exact absurd ht (by decide)
+
+/-- (2026-12-12, restartwalk; ledger `d8152dcf9a`) **The entry that ends the boot log**: at a committed log `A ++ [m]`
+holding the boot log while `A` does not (`srvBootPast`, from the first `k0` boot members), `A ++ [m]` is the boot log
+and the members after it every boot member (`restModelAt_window`). -/
+theorem restModelAt_cross_inv (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
+      ⌜srvBootPast γr.raft k0 (A ++ [m]) → srvBootPast γr.raft k0 A ∨
+        ∀ f, ((memBoot γr.raft.raft.boot) !! f).isSome = true →
+          ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem !! f).isSome = true⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv2 := Hinv
+  iunfold srvRaftLogInv at Hinv2
+  icases Hinv2 with ⟨-, #Hcl, -, %Hai, %Hpre, #Hb, %Hok⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hp := srvRLogLb_prefix γr.raft (γr.raft.raft.boot.map EntryModel.ofM) (A ++ [m]) $$ [Hb HA]
+  · iframe Hb HA
+  ipureintro
+  intro hG'
+  by_cases hG : srvBootPast γr.raft k0 A
+  · exact Or.inl hG
+  right
+  have hai0 : uint.Z γr.raft.ai0 = 0 := by rw [Hai, Hpre]; rfl
+  have hc00 : γr.kv.c0 = W64 0 := by word
+  unfold srvBootPast at hG hG'
+  rw [Hpre, List.nil_append] at hG hG'
+  rw [Hpre, List.nil_append, hc00]
+  simp only [List.length_append, List.length_singleton] at hG'
+  have hk0 : k0 < γr.raft.raft.boot.length := by omega
+  have hlen : (A ++ [m]).length = γr.raft.raft.boot.length := by simp; omega
+  have heq : A ++ [m] = (γr.raft.raft.boot.take γr.raft.raft.boot.length).map EntryModel.ofM := by
+    rw [List.take_of_length_le (Nat.le_refl _)]
+    rcases Hp with hp | hp
+    · exact (hp.eq_of_length (by rw [List.length_map, hlen])).symm
+    · exact hp.eq_of_length (by rw [List.length_map, hlen])
+  obtain ⟨-, hnd, hbo, -⟩ := Hok
+  rw [heq, restModelAt_window γr.raft.raft.vs γr.raft.raft.boot k0 _ hbo hnd Hurl
+    (fun e he cc hd => Hbcc0 e he cc hd), Nat.max_eq_right (Nat.le_of_lt hk0),
+    List.take_of_length_le (Nat.le_refl _)]
+  exact fun f hf => hf
+
 /-- (k0, ledger 2026-12-12, (a′)) **At a committed log the members of `restModelAt … k0` are boot members, at the boot
 members' peer URLs, and the boot members are raft's configuration**: inside the boot log the members are the first
 `max k0 n` boot members (`restModelAt_window`), past it the model's (`restModelAt_catch`), whose peer URLs are the boot
@@ -553,12 +635,12 @@ theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryMod
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
         srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
         membership.rcCidAddr cl ↦□ cid ∗
-        ccMembRes γr.raft cl tl lid prs (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
+        ccMembRes γr.raft cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
         ⌜(cm.nodeId ≠ lid → cm.nodeId ∈ prs) ∧
           ∀ mem : GMap w64 apply.MemberM, (∀ k, (mem !! k).isSome =
               ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).isSome) →
             GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm) mem) ≤ 2 ^ 62⌝ ∗
-        (ccMembRes γr.raft cl tl lid prs (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem -∗
+        (ccMembRes γr.raft cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem -∗
           srvApRes s γr k0 A) := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6,
