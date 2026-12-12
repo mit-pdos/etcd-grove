@@ -29,48 +29,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (link-holes, 2026-12-12) The restart arm: `bootstrapClusterWithWAL(cfg, bwal.meta)` only. -/
-theorem bootstrapCluster.wp_proofRestart
-    (hWW : bootstrapClusterWithWAL.spec (GF := GF) (hG := hG)) :
-    bootstrapCluster.specRestart (GF := GF) (hG := hG) := by
-  intro cfg w prt dq bw dqm mt hw Hhw
-  wp_start as ⟨#Hzlg, %Hcfg, Hpr, Hw, Hm⟩
-  icases typedPointsto_not_null_dup _ _ _ $$ Hw with ⟨Hw, %Hwnn⟩
-  iStructNamedPrefix Hw "W"
-  wp_auto
-  try rw [decide_eq_false Hwnn]
-  try wp_auto
-  try rw [decide_eq_false Hwnn]
-  try wp_auto
-  try rw [Hhw]
-  try wp_auto
-  try rw [decide_eq_false Hwnn]
-  try wp_auto
-  wp_apply (hWW cfg bw.meta' dqm mt) $$ [Hpr Hm] as %c %err ⟨Hm, Hres⟩
-  · iframe Hpr Hm; iframe #; ipureintro; exact Hcfg
-  ihave Hw : (w ↦{dq} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
-  · iapply typedPointsto_combine _ _ _ Hwnn
-    simp only [TypedPointsto.typedPointstoDef, Hhw]
-    iframe
-  try wp_auto
-  icases Hres with (%Hne | ⟨%Heq, Hok⟩)
-  · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
-      cases err with
-      | nil => exact absurd rfl Hne
-      | ok ei => exact ⟨ei, rfl⟩
-    try wp_auto
-    iapply HΦ
-    iframe Hw Hm
-    ileft; ipureintro; exact Hne
-  subst Heq
-  try wp_auto
-  iapply HΦ
-  iframe Hw Hm
-  iright
-  isplitr
-  · ipureintro; rfl
-  iexact Hok
-
 theorem bootstrapCluster.wp_proof
     (hNew : bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG))
     (hWW : bootstrapClusterWithWAL.spec (GF := GF) (hG := hG)) :
@@ -106,9 +64,45 @@ theorem bootstrapCluster.wp_proof
     isplitr
     · ipureintro; rfl
     iexact Hok
-  · -- a restart (`wp_proofRestart`)
+  · -- a restart
+    have Hhw := Hr hw
     simp only [hw, ↓reduceIte]
-    exact bootstrapCluster.wp_proofRestart hWW cfg w prt dq bw dqm mt hw (Hr hw)
+    wp_start as ⟨#Hzlg, %Hcfg, Hpr, Hw, Hm⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hw with ⟨Hw, %Hwnn⟩
+    iStructNamedPrefix Hw "W"
+    wp_auto
+    try rw [decide_eq_false Hwnn]
+    try wp_auto
+    try rw [decide_eq_false Hwnn]
+    try wp_auto
+    try rw [Hhw]
+    try wp_auto
+    try rw [decide_eq_false Hwnn]
+    try wp_auto
+    wp_apply (hWW cfg bw.meta' dqm mt) $$ [Hpr Hm] as %c %err ⟨Hm, Hres⟩
+    · iframe Hpr Hm; iframe #; ipureintro; exact Hcfg
+    ihave Hw : (w ↦{dq} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+    · iapply typedPointsto_combine _ _ _ Hwnn
+      simp only [TypedPointsto.typedPointstoDef, Hhw]
+      iframe
+    try wp_auto
+    icases Hres with (%Hne | ⟨%Heq, Hok⟩)
+    · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+        cases err with
+        | nil => exact absurd rfl Hne
+        | ok ei => exact ⟨ei, rfl⟩
+      try wp_auto
+      iapply HΦ
+      iframe Hw Hm
+      ileft; ipureintro; exact Hne
+    subst Heq
+    try wp_auto
+    iapply HΦ
+    iframe Hw Hm
+    iright
+    isplitr
+    · ipureintro; rfl
+    iexact Hok
 
 end proof
 

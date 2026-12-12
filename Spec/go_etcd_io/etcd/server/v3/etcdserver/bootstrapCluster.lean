@@ -89,28 +89,6 @@ abbrev bootstrapCluster.spec : Prop :=
           ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗
           clusterBuiltR bc.cl' cfg mt.nodeID' mt.clusterID') }}
 
-/-- (link-holes, 2026-12-12; ledger "restart arms: …") **`bootstrapCluster.spec` at a restart** (`bwal != nil`,
-`bwal.haveWAL`; I-B): its `else` arms, for a caller that only restarts. Proved over `bootstrapClusterWithWAL.spec`
-alone (`bootstrapCluster.wp_proofRestart`), so it does not inherit the first start's callee
-`bootstrapNewClusterNoWAL` (its `advertiseMatchesCluster`). `bootstrapCluster.wp_proof`'s restart arm is it. -/
-abbrev bootstrapCluster.specRestart : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (w : Loc) (prt : GoInterface) (dq : DFrac)
-    (bw : bootstrappedWAL) (dqm : DFrac) (mt : snapshotMetadata),
-  w ≠ null → bw.haveWAL' = true →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      zapLoggerOk cfg.Logger' ∗
-      ⌜cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' ≠ []⌝ ∗
-        bootFs.memberProbe (path.joinModel [cfg.DataDir', go!"member"]) ∗
-        w ↦{dq} bw ∗ bw.meta' ↦{dqm} mt }}
-    (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #w)) (Val #prt))
-  {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
-        w ↦{dq} bw ∗ bw.meta' ↦{dqm} mt ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        bootFs.memberProbe (path.joinModel [cfg.DataDir', go!"member"]) ∗
-        ∃ bc : bootstrappedCluster, c ↦ bc ∗
-          ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗
-          clusterBuiltR bc.cl' cfg mt.nodeID' mt.clusterID') }}
-
 /-- **The first start's case of `bootstrapCluster.spec`** (`w = nil`), in the shape `bootstrap`'s first
 start uses. -/
 theorem bootstrapCluster.spec_fresh (h : bootstrapCluster.spec (GF := GF) (hG := hG)) :
