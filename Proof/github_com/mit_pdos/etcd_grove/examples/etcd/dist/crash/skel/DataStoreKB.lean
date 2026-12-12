@@ -20,6 +20,7 @@ Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLawsR
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DbCert
 
 @[expose] public section
 
@@ -202,61 +203,66 @@ end pure
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {Conf : Type} {confAt : List LogEntry → Conf}
-
-set_option warn.classDefReducibility false in
-attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **D10's payload: I-L's backend half** (I-L, I-B; ruled 2026-12-11): at some committed bound `C` (`skelClb`, I-R),
 both data of the backend's crash record are images of `C` (`Img`) and the stored index does not decrease from the
 durable to the pending one (`RunInv.dle`). The received images and the rename are not the payload's: `dbOK` per
 record comes from the seam's floor (`SDK (srvSnapSd γd γf)`, D9), `snapsHas`/`ren` from I-S's snapshot directory, and
-`MOk` is reassembled at the crash only (`MOk_of_backendHalf`). -/
-def dsKB (cl : Cluster) (confOf : backend.Data → Conf) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(∃ C : List LogEntry, skelClb cl C ∗
+`MOk` is reassembled at the crash only (`MOk_of_backendHalf`). (M2, ledger 2026-12-11 "D10/D11 image row widened:
+`dbCert`") Both data carry their image certificate `dbCert` (`skel/DbCert.lean`), at the provenance `r` of the
+session's renamed image (`WDOk`'s; a commit point's new data holds it at any `r`, `dbCert_none`). -/
+def dsKB (γ : SrvRaft) (r : Option Nat) (confOf : backend.Data → Conf) (Dl Dn : backend.Data) : IProp GF :=
+  iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
     ⌜Img (skelPB Conf confAt) C (dataOfR confOf Dl) ∧ Img (skelPB Conf confAt) C (dataOfR confOf Dn) ∧
-      uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn)⌝)
+      uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn)⌝ ∗ dbCert γ r Dl ∗ dbCert γ r Dn)
 
-/-- **D10's certificate** (I-L's consequence I-B at a commit point; see the module docstring). -/
-def dsIC (cl : Cluster) (confOf : backend.Data → Conf) (Dn S : backend.Data) : IProp GF :=
-  iprop(∃ C : List LogEntry, skelClb cl C ∗
-    ⌜Img (skelPB Conf confAt) C (dataOfR confOf S) ∧ uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)⌝)
+/-- **D10's certificate** (I-L's consequence I-B at a commit point; see the module docstring): with (M2) the new
+data's image certificate, without provenance (`dbCert γ none S`: a commit point's data was not renamed). -/
+def dsIC (γ : SrvRaft) (confOf : backend.Data → Conf) (Dn S : backend.Data) : IProp GF :=
+  iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
+    ⌜Img (skelPB Conf confAt) C (dataOfR confOf S) ∧ uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)⌝ ∗
+    dbCert γ none S)
 
-instance dsIC_persistent (cl : Cluster) (confOf : backend.Data → Conf) (Dn S : backend.Data) :
-    Persistent (dsIC (GF := GF) (confAt := confAt) cl confOf Dn S) := by
+instance dsIC_persistent (γ : SrvRaft) (confOf : backend.Data → Conf) (Dn S : backend.Data) :
+    Persistent (dsIC (GF := GF) (confAt := confAt) γ confOf Dn S) := by
   unfold dsIC; infer_instance
 
-variable (cl : Cluster) (confOf : backend.Data → Conf)
+variable (γ : SrvRaft) (r : Option Nat) (confOf : backend.Data → Conf)
 
 /-- **The resync** (`kbSyncI`; `tx.go:615-624`, the commit's data durable). -/
 theorem dsKB_sync :
-    ⊢ backend.kbSyncI (dsKB (GF := GF) (confAt := confAt) cl confOf) (fun _ => iprop(True)) := by
+    ⊢ backend.kbSyncI (dsKB (GF := GF) (confAt := confAt) γ r confOf) (fun _ => iprop(True)) := by
   iunfold backend.kbSyncI
   iintro !> %Dl %Dn HK
   iunfold dsKB at HK
-  icases HK with ⟨%C, Hc, %hM⟩
+  icases HK with ⟨%C, Hc, %hM, -, #Hn⟩
   imodintro
   iunfold dsKB
   isplitl [Hc]
-  · iexists C; iframe Hc; ipureintro
-    exact ⟨hM.2.1, hM.2.1, Nat.le_refl _⟩
+  · iexists C; iframe Hc; isplitr
+    · ipureintro; exact ⟨hM.2.1, hM.2.1, Nat.le_refl _⟩
+    · isplitl; iexact Hn; iexact Hn
   · iintro !>; ipureintro; trivial
 
 /-- **A commit** (`kbStepI`; `tx.go:615-624`, `batch_tx.go:111-129`): the pending data becomes durable, the new data
 `S`, an image whose index is at least the pending one's, pending, at the longer of the two committed bounds (B10,
 `Img_prefix`). -/
 theorem dsKB_step :
-    ⊢ backend.kbStepI (dsKB (GF := GF) (confAt := confAt) cl confOf) (dsIC (confAt := confAt) cl confOf) := by
+    ⊢ backend.kbStepI (dsKB (GF := GF) (confAt := confAt) γ r confOf) (dsIC (confAt := confAt) γ confOf) := by
   iunfold backend.kbStepI
   iintro !> %Dl %Dn %S HK #Hic
   iunfold dsKB at HK
-  icases HK with ⟨%C, Hc, %hM⟩
+  icases HK with ⟨%C, Hc, %hM, #Hl, #Hn⟩
   iunfold dsIC at Hic
-  icases Hic with ⟨%C', #Hc', %hI, %hle⟩
+  icases Hic with ⟨%C', #Hc', ⟨%hI, %hle⟩, #HS0⟩
+  ihave #HS := (dbCert_none γ r S) $$ HS0
   ihave #Hc := Hc
-  have hlaw : ⊢ skelClb (GF := GF) cl C -∗ skelClb cl C' -∗ ⌜C <+: C' ∨ C' <+: C⌝ :=
-    skelKR_Clb_cmp (GF := GF) (confAt := confAt) cl confOf C C'
+  have hlaw : ⊢ skelClb (GF := GF) γ.cl C -∗ skelClb γ.cl C' -∗ ⌜C <+: C' ∨ C' <+: C⌝ :=
+    skelKR_Clb_cmp (GF := GF) (confAt := confAt) γ.cl confOf C C'
   icases hlaw $$ Hc Hc' with %hcmp
   imodintro
   iunfold dsKB
@@ -264,13 +270,17 @@ theorem dsKB_step :
   by_cases hS : S = Dn
   · subst hS
     rw [ite_eq_left rfl]
-    iexists C; iframe Hc; ipureintro; exact ⟨hl, hn, ho⟩
+    iexists C; iframe Hc; isplitr
+    · ipureintro; exact ⟨hl, hn, ho⟩
+    · isplitl; iexact Hl; iexact Hn
   · rw [ite_eq_right hS]
     rcases hcmp with hp | hp
-    · iexists C'; iframe Hc'; ipureintro
-      exact ⟨Skel.Model.Img_prefix hp hn, hI, hle⟩
-    · iexists C; iframe Hc; ipureintro
-      exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
+    · iexists C'; iframe Hc'; isplitr
+      · ipureintro; exact ⟨Skel.Model.Img_prefix hp hn, hI, hle⟩
+      · isplitl; iexact Hn; iexact HS
+    · iexists C; iframe Hc; isplitr
+      · ipureintro; exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
+      · isplitl; iexact Hn; iexact HS
 
 end defs
 
