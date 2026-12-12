@@ -44990,3 +44990,51 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   (ClosureChk18). No definition in theorem A's closure, no axiom, `sorry` or trusted text moves.
 - **Decision:** lead 19's record (rules of 2026-12-12): one owner shape (`walHistInvK`) in every path; no new proof of
   the access law.
+
+## 2026-12-12 — D25: `WLb`'s one-shot slot `walPinF γf κ` at the real member (branch `z4-t2-imgr/2026-12-12`; proving-3 #92 7661137202 approved the slot as fixed ownership) — before any edit
+
+- **Spec:** `ImgR.WLb` (`skel/FacadeImage.lean`) at the real member: X04's `lb` input (`notes/x04/RealCheck.lean`,
+  `Pending.W24_lb`). No field of `ImgR` and no statement of theorem A changes.
+- **Defect (ours):** `5a7264a25f`'s instance (and its amendment's) names `walPinF γf κ`, but nothing defines it, and
+  `γf` alone cannot name the WAL's keep. `sdAtR γw γd γf` does not make `γf ↦ γw` unique. The keep's crash receives
+  an arbitrary `WLb j` and must compare `j` with **its own** bound `γc`. That needs a cell at `γf` that only the
+  keep of that generation can set.
+- **Change (new definitions, `skel/WalPinF.lean`, defs tier):**
+  - `walPinF γf κ` (I-W): the shot value of a one-shot ghost variable `γp` holding `κ = (γw, γc)`, the keep's store
+    and its commit bound's names, discarded (persistent). `γf` carries `γp` the way it carries the boot pin's `γb`
+    (`γf = gnEnc (gnPair γb (gnPair γp c)) k`).
+  - `walPinPend γf` (I-W): the same variable whole at `none`, exclusive. Whoever holds it is the one setter
+    (`walPinPend_set : walPinPend γf ==∗ walPinF γf κ`).
+  - Laws: `walPinF_agree`, `walPinPend_walPinF` (a pending cell has not been shot), `walPinPend_alloc`/`_of`.
+  - `walLbF αw γf j`, the instance of `ImgR.WLb`: `(∃ κ, walPinF γf κ ∗ rnCommitLb κ.2 j) ∨ (∃ w0, walBootPin γf
+    w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j → walSyncedPos (αw w0))⌝)`. This is `5a7264a25f` amended (B), with κ
+    made concrete.
+- **Obligations this leaves (named, not done here):**
+  - **Data side** (the producers of `γf`: `dataOpen` in `m1/DataBorn.lean`; fresh `dataHandover`): allocate `γp`
+    pending (`walPinPend_alloc`) and code it into `γf`.
+  - **The channel** from the data side's open/handover to the WAL's: `walPinPend γf` is exclusive, and
+    `dataOpen`'s post gives `WB` only under `□`. The proposal is a family `R.PinT L γf`: in the posts of `dataOpen`
+    and `dataHandover`, and in the premises of `walOpen` and `walHandover`. `imgR_bootImage` and `fresh_handover`
+    pass it. This is a statement change in four fields of theorem A's premise, so it is E's call, and it is not made
+    here.
+  - **WAL side** (W24, WAL lead 19): `walOpen`/`walHandover` set the slot to the keep's `(γw, γc)`. The keep's
+    crash refutes a foreign κ with `walPinF_agree`.
+- **Polarity:** new definitions and proved laws only. Theorem A's type is unchanged.
+- **Decision:** approved (proving-3, #92 7661137202, "fixed ownership"). The channel needs E.
+
+## 2026-12-12 — D25's channel: `ImgR.PinT L γf`, the slot's pending cell from the data store's open to the WAL's (branch `z4-t2-imgr/2026-12-12`; amends `1d5934cce15`; zeldovich-4 #92 7661219774: theorem A's premises are untrusted) — before any edit
+
+- **Spec:** `ImgR` (new family) and four fields of `ImgR.Specs`/the fresh path (`skel/FacadeImage.lean`, `skel/FacadeFresh.lean`): `dataOpen`, `walOpen`, `ImgR.dataHandover.spec`, `ImgR.walHandover.spec`; their callers `imgR_bootImage` and `fresh_handover`; the restatements in `skel/RealRowsLinked.lean` and `notes/x04/RealCheck.lean`.
+- **Defect:** `1d5934cce15`'s slot `walPinF γf κ` has to be set by the generation's one WAL keep. That needs `walPinPend γf`, which is exclusive, to reach `walOpen`/`walHandover` from the producer of `γf`. Today nothing exclusive goes from the data store's open to the WAL's: `dataOpen` gives `WB` only under `□`, and `dataHandover` gives only `γf`.
+- **Change:**
+  - New family `ImgR.PinT : GooseLocalGS GF → GName → IProp GF` (I-W: the right to set `WLb`'s slot at `γf`, exclusive). Its real instance is `walPinPend γf` (`skel/WalPinF.lean`), set in `realExtra`. `MemberExtra` and `ImgR.Parts` each gain the field.
+  - `dataOpen`'s post and `dataHandover.spec`'s post gain `R.PinT L γf`.
+  - `walOpen`'s premises and `walHandover.spec`'s premises gain `R.PinT L γf`.
+  - `imgR_bootImage` and `fresh_handover` pass it from the one to the other.
+- **Polarity:**
+  - The data posts claim more. Their producers (the data/kveq lead) must allocate `γp`, code it into `γf` and give `walPinPend γf`.
+  - The WAL premises assume more, which is weaker for the WAL producers (WAL lead 19): they now hold the slot's right and set it (W24).
+  - All four are in theorem A's premise (untrusted), so A assumes more of the data side and less of the WAL side. The final statement is unchanged.
+  - Boot-only (`FacadeBootOnly`): `ImgR.bootOnly` inherits `R.PinT`. Its `walOpen` is vacuous at an image (one more premise intro). *(Corrected after the edit: the entry first said `PinT := True` there.)*
+- **As built (`5079c0a57e4`):** ClosureChk of `etcdBootCOff_img`'s type against robust-int `e8dee99bdec` (integ `clos-r2-step5`) gives 65559 → 65560: `+ImgR.PinT`, with `ImgR.mk` and `ImgR.Specs.mk` changed. Axioms are the same.
+- **Decision:** lead's call (untrusted; zeldovich-4 relaying #92 7661219774).

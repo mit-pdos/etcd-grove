@@ -85,6 +85,8 @@ structure MemberExtra (GF : BundledGFunctors) where
   /-- The WAL's commit lower bounds and the at-rest WAL's boot pin (`ImgR.WLb`, `ImgR.WB`; I-W, G5). -/
   WLb : GooseLocalGS GF → GName → Nat → IProp GF
   WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
+  /-- The right to set `WLb`'s slot (`ImgR.PinT`; I-W, D25). -/
+  PinT : GooseLocalGS GF → GName → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -147,6 +149,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   CrI := X.CrI
   WLb := X.WLb
   WB := X.WB
+  PinT := X.PinT
 
 end inst
 
