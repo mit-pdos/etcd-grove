@@ -62,21 +62,22 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_
   · iapply HΦ
     itrivial
 
-/-- **`specOwned`** (2026-12-12, pbfrac): as `wp_proof`, on the owned fields, refolded at each return. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proofOwned
-    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwned (GF := GF)
+/-- **`specOwnedAt`** (2026-12-12, pinsnap; until then `specOwned`'s proof, pbfrac): as `wp_proof`, on the owned
+fields, the conf state pointer pinned, refolded at each return. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proofOwnedAt
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwnedAt (GF := GF)
       (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwned (GF := GF) (hG := hG) := by
-  intro Mr sp sm al cs hcs
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwnedAt (GF := GF) (hG := hG) := by
+  intro Mr pc sp sm al cs hcs
   wp_start as Hs
-  iunfold walSnapOwnAt at Hs
+  iunfold walSnapOwnAtP at Hs
   icases Hs with ⟨%c, Hs, %Hc⟩
   have Hc0 := Hc
   obtain ⟨Hm, Hi, Ht, Hcs, -⟩ := Hc
-  iunfold snapOwnAny at Hs
+  iunfold snapOwnAnyAt at Hs
   icases Hs with ⟨%sc, %csc, Hs⟩
-  iunfold snapOwnP at Hs
-  icases Hs with ⟨%st, %pi, %pt, %pc, %us, %Hn, Hst, HI, #Hpi0, HT, #Hpt0, HC, Hcc, HU, HUs, Hsc, %Huf⟩
+  iunfold snapOwnPin at Hs
+  icases Hs with ⟨%st, %pi, %pt, %us, %Hn, Hst, HI, #Hpi0, HT, #Hpt0, HC, Hcc, HU, HUs, Hsc, %Huf⟩
   ihave #Hci := recCell_of_eq_some pi Hi $$ Hpi0
   ihave #Hct := recCell_of_eq_some pt Ht $$ Hpt0
   ihave %Hcn := walCsOwnOpt_null pc c.confState csc $$ Hcc
@@ -95,23 +96,39 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_
       · have h0 := Hcn.1 rfl
         rw [h0] at Hcs
         exact absurd (h.symm.trans Hcs) (by decide)
-    ihave Hown := (snapOwnP_fold sp c st _ _ _ us sc csc Hn Huf) $$ Hst HI Hpi0 HT Hpt0 HC Hcc HU HUs Hsc
-    wp_apply (wp_GetIndex sp c) $$ [Hown] as Hown
-    · iunfold snapOwnAny; iexists sc, csc; iexact Hown
+    ihave Hown := (snapOwnPin_fold sp c st _ _ _ us sc csc Hn Huf) $$ Hst HI Hpi0 HT Hpt0 HC Hcc HU HUs Hsc
+    wp_apply (wp_GetIndex _ sp c) $$ [Hown] as Hown
+    · iunfold snapOwnAnyAt; iexists sc, csc; iexact Hown
     rw [Hi, Option.getD_some, hi]
     wp_auto
     iapply HΦ
-    iunfold walSnapOwnAt
+    iunfold walSnapOwnAtP
     iexists c
     iframe Hown
     ipureintro; exact Hc0
-  · ihave Hown := (snapOwnP_fold sp c st _ _ _ us sc csc Hn Huf) $$ Hst HI Hpi0 HT Hpt0 HC Hcc HU HUs Hsc
+  · ihave Hown := (snapOwnPin_fold sp c st _ _ _ us sc csc Hn Huf) $$ Hst HI Hpi0 HT Hpt0 HC Hcc HU HUs Hsc
     iapply HΦ
-    iunfold walSnapOwnAt
+    iunfold walSnapOwnAtP
     iexists c
     isplitl
-    · iunfold snapOwnAny; iexists sc, csc; iexact Hown
+    · iunfold snapOwnAnyAt; iexists sc, csc; iexact Hown
     ipureintro; exact Hc0
+
+
+/-- **`specOwned`** (2026-12-12, pbfrac): `specOwnedAt` at the snapshot's conf state pointer (`walSnapOwnAt_pin`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proofOwned
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwnedAt (GF := GF)
+      (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwned (GF := GF) (hG := hG) := by
+  intro Mr sp sm al cs hcs
+  wp_start_folded as Hs
+  ihave ⟨%pc, Hs⟩ := (walSnapOwnAt_pin Mr sp sm al cs).1 $$ Hs
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proofOwnedAt wp_GetIndex
+    Mr pc sp sm al cs hcs) $$ [$Hs] as Hs
+  iapply HΦ
+  iapply (walSnapOwnAt_pin Mr sp sm al cs).2
+  iexists pc
+  iexact Hs
 
 end proof
 

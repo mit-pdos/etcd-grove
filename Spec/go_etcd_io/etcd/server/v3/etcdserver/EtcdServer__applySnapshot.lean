@@ -111,7 +111,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
   | none =>
       ∀
         (s ep ap sn : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-        (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai at0 dsi : w64) (nc : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss hk : Loc)
+        (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (ai at0 dsi : w64) (nc : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss hk : Loc)
         (hi : uint.Z ai < uint.Z sv.Metadata'.Index')
         -- (S1b, 2026-11-17) the snapshot's conf state of at most `storage.csIdMax` ids (its voters':
         -- `snap_csIdCount`), as `ep.confState` keeps it (`epCsOk`)
@@ -136,7 +136,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
         -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
         (r0 : apply.RestM)
-        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be))
+        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
         -- (strict M1, 2026-11-06) the image's committed log `A'` (bound below, `hAA'`), the KV at the
         -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
         -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`
@@ -172,9 +172,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
           ((backend.rbData d.P D).lookup go!"cluster").isSome)
         (memI : GMap w64 apply.MemberM)
         (himg : membership.clusterImageOk (backend.rbData d.P D) memI)
-        -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
-        -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
-        (hpeer : ∀ k, (memI !! k).map apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs)
+        -- (k0, ledger 2026-12-12, (a′); until then B6′, the image's members `r0`'s by id and peer URLs) the image's
+        -- members' peer URLs the boot members' (the cluster's lock's `U`, `srvObjsOn`'s), and at most `2^62` of them:
+        -- `RaftCluster.Recover.spec`'s premises (its named limit: static membership)
+        (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI)
+        (hmsz : GMap.size memI ≤ 2 ^ 62)
         -- (#84 (ii), 2026-12-05) the image's members voters: `RaftCluster.Recover.spec`'s premise (the image is
         -- the rest model's at a committed log, `committed_voters`)
         (hvoters : membership.allVoters memI)
@@ -200,6 +202,10 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
           go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
+        -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the apply thread's recovered members
+        -- are the model's whatever its start index (`restModelAt_catch`: `applyAll` discharges it)
+        (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
+          restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
         -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
         -- grants none) the image's lease bucket the records of its log's live leases
         (hlease : imageLeasesAtM γr d.P D A')
@@ -325,14 +331,14 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr k0 d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
   | some _ =>
     ∀ [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
         [HasExt Fs.fsExt],
       ∀
         (s ep ap sn : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-        (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai at0 dsi : w64) (nc : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss hk : Loc)
+        (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (ai at0 dsi : w64) (nc : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss hk : Loc)
         (hi : uint.Z ai < uint.Z sv.Metadata'.Index')
         -- (S1b, 2026-11-17) the snapshot's conf state of at most `storage.csIdMax` ids (its voters':
         -- `snap_csIdCount`), as `ep.confState` keeps it (`epCsOk`)
@@ -357,7 +363,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
         -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
         (r0 : apply.RestM)
-        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be))
+        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
         -- (strict M1, 2026-11-06) the image's committed log `A'` (bound below, `hAA'`), the KV at the
         -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
         -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`
@@ -401,9 +407,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
           ((backend.rbData d.P D).lookup go!"cluster").isSome)
         (memI : GMap w64 apply.MemberM)
         (himg : membership.clusterImageOk (backend.rbData d.P D) memI)
-        -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
-        -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
-        (hpeer : ∀ k, (memI !! k).map apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs)
+        -- (k0, ledger 2026-12-12, (a′); until then B6′, the image's members `r0`'s by id and peer URLs) the image's
+        -- members' peer URLs the boot members' (the cluster's lock's `U`, `srvObjsOn`'s), and at most `2^62` of them:
+        -- `RaftCluster.Recover.spec`'s premises (its named limit: static membership)
+        (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI)
+        (hmsz : GMap.size memI ≤ 2 ^ 62)
         -- (#84 (ii), 2026-12-05) the image's members voters: `RaftCluster.Recover.spec`'s premise (the image is
         -- the rest model's at a committed log, `committed_voters`)
         (hvoters : membership.allVoters memI)
@@ -429,6 +437,10 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
           go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
+        -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the apply thread's recovered members
+        -- are the model's whatever its start index (`restModelAt_catch`: `applyAll` discharges it)
+        (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
+          restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
         -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
         -- grants none) the image's lease bucket the records of its log's live leases
         (hlease : imageLeasesAtM γr d.P D A')
@@ -568,7 +580,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr d A' cfg.DataDir' S c0 γn t c idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S c0 γn t c idm lp al ast cl ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a

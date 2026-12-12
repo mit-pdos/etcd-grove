@@ -56,12 +56,14 @@ without, `PromoteMember(id, false)`, a log line under the cluster's lock, and no
 (D43 M5d, the user's decision), a `RemoveNode` of a member of the configuration other than the
 local one (`lid`; the stopping server is M6's), so it returns `removed = false`. An `AddNode`'s
 node is the local member or one of the transport's peers (`prs`: `AddPeer` of a known peer
-returns at once, `AddPeer_known`); the members map stays within its bound.
+returns at once, `AddPeer_known`) or (2026-12-12, ledger 4d3ef33b1ec), with `v3` and the change valid, a new
+peer (`AddPeer` of a new id at its boot peer URLs, `AddPeer.spec`: the boot batch's replay at a restart inside
+it); the members map stays within its bound.
 
 **Its effect on the rest buckets and the members**: `E.RO` (`srvRestOwnH γB cl H`, the cluster's
 `be` field among `H`, `clusterBeOn`) at `rs` goes to `ccRest true m rs` (the member saved and added
 or deleted and recorded removed, when the change validates, `ccValidOn rs.bk m`); the
-transport's peers to `ccPeersAfter true m rs.bk prs`; the cluster's removed map in the dynamic mode
+transport's peers to `ccPeersAfter true lid m rs.bk prs`; the cluster's removed map in the dynamic mode
 with them (`ccMembRes`), which (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …") is at
 the members the apply thread holds, `rs.mem` and then `(ccRest true m rs).mem` (its `membersDirOk` kept: a
 validated `AddNode` re-adds a present member with its peer URLs, the T4 premise).
@@ -95,21 +97,29 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
     (dv : Option NodeH) (ds : List LogEntry) (v : ConfigView) (k : Nat)
     (m' : Membership) (e : LogEntry)
     (lg bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (prs : trIds) (lgc : Loc)
-    (cid : w64),
+    (cid : w64)
+    -- (2026-12-12, ledger d8152dcf9a) the applied log and the start index `ccMembRes`'s directory guard is at (kept)
+    (k0 : Nat) (A : List EntryModel)
+    -- (k0, ledger 2026-12-12, (a′)) the cluster's lock's URL map (`srvObjsOn`'s), any
+    {U : w64 → Option (List GoString)},
   ccApplyOkM γs m →
   -- (route B, 2026-11-25) with `v3`, a promotion does not validate on the tracked buckets (its
   -- caller's rest model holds voters only, `ccValidOn_restModel_promote`), so the validated branch
   -- never reaches `PromoteMember(id, true)`
   (v3 = true → membership.ccIsPromote m.context = true → membership.ccValidOn rs.bk m = false) →
-  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be) →
-  (m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs) →
+  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be U) →
+  -- (2026-12-12, ledger 4d3ef33b1ec) or, with `v3` and the change valid, a new peer (the boot batch's replay at a
+  -- restart inside it: `AddPeer` of a new id)
+  (m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs ∨ (v3 = true ∧ membership.ccValidOn rs.bk m = true)) →
   (m.type = W32 1 → m.nodeId ≠ lid) →
   (m.type = W32 0 →
     GMap.size (GMap.insert m.nodeId (membership.ccMemberAt m) rs.mem) ≤ 2 ^ 62) →
-  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, an `AddNode` re-adds a member with its peer URLs
-  -- (a static cluster: `committed_peerURLs`), what the cluster's lock keeps (`AddMember`'s premise)
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, a validated `AddNode` adds a boot member at its boot peer
+  -- URLs, which the cluster's lock's URL map `U` gives it (`AddMember`'s premise); (2026-12-12, ledger 4d3ef33b1ec)
+  -- until then "re-adds a member already present", false inside the boot batch at a restart
   (v3 = true → m.type = W32 0 → membership.ccValidOn rs.bk m = true →
-    (rs.mem !! m.nodeId).map apply.MemberM.peerURLs = some (membership.ccMemberAt m).peerURLs) →
+    ((memBoot γs.raft.boot) !! m.nodeId).map apply.MemberM.peerURLs = some (membership.ccMemberAt m).peerURLs ∧
+    U m.nodeId = some (membership.ccMemberAt m).peerURLs) →
   -- (S1b, 2026-11-17) at most `2 ^ 20` voters (`srvMemOk`'s bound): the conf state it hands the
   -- backend hooks fits their bound (`SetConfState`'s `csOkN`)
   GMap.size γs.raft.cfg ≤ 2 ^ 20 →
@@ -130,7 +140,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗
-        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs rs.mem ∗ apply.bkRT d ∗
+        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ apply.bkRT d ∗
         ⌜membership.membersDecode rs.bk⌝ ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ srvBeRO d ∗
         apply.bkWT d ∗
         (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be) ∗
@@ -149,7 +159,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
-        ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
+        ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyConfChange"))
       (Val #cc)) (Val #ep)) (Val #v3))
   {{ (removed : Bool) (err : GoInterface), RET (PairV #removed #err);
@@ -160,11 +170,11 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
           epConfState ep csl ∗
           (epCsVoters γs csl ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
         E.RO (ccRest true m rs) ∗ (Post ∨ Adv) ∗
-        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true m rs.bk prs) (ccRest true m rs).mem ∗
+        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true lid m rs.bk prs) k0 A (ccRest true m rs).mem ∗
         apply.bkRT d ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok)
       else iprop(
         (∃ m' : ConfChangeM, ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝) ∗
-        epConfState ep cs ∗ ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
+        epConfState ep cs ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
 
 end spec
 

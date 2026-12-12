@@ -174,9 +174,10 @@ def SnapLoneK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
     (∃ m al, o = WalOpG.snap m al ∧ vk.1.pend = some m ∧ k + 1 = Hs.length ∧ 0 < uint.nat m.Index' ∧
       ∀ o' ∈ Hs.take k, ∀ h es, o' = WalOpG.save h es → uint.nat h.Commit' < uint.nat m.Index')
 
-/-- **The history's crash facts** with (#92 D22) `SnapLoneK`. -/
+/-- **The history's crash facts** with (#92 D22) `SnapLoneK`, and (2026-12-12, ledger "SnapPos in the raft
+durability invariant's history row") every snapshot record above index 0 (`SnapPos`, I-W). -/
 def HistOkK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
-  HistOkK0 vk Hs n ∧ SnapLoneK vk Hs n
+  HistOkK0 vk Hs n ∧ SnapLoneK vk Hs n ∧ SnapPos Hs
 
 /-- (P5 (b)) **What a restart reads from the history `I` were the last saved commit `c`**: the snapshot
 records above `c` dropped, the rest of the live history (`walLive`, R3-38) folded (`walRead I` is `walReadAt I` at `I`'s last saved commit). -/
@@ -326,10 +327,10 @@ theorem commitBndK_read {Hs : WalHist} {n : Nat} {σ : StorContents} (h : walRea
 row only at mark 0, which a raise from a positive mark never reaches. -/
 theorem histOk_raise {vk : WalViewK} {Hs : WalHist} {n n' : Nat} (h : HistOkK vk Hs n) (hnn : n ≤ n')
     (hn' : n' ≤ Hs.length) : HistOkK vk Hs n' := by
-  obtain ⟨⟨_, hpos, hcr, ⟨hidx, hle⟩, hcm, hmono⟩, hsl⟩ := h
+  obtain ⟨⟨_, hpos, hcr, ⟨hidx, hle⟩, hcm, hmono⟩, hsl, hsp⟩ := h
   refine ⟨⟨hn', hpos, fun j h1 h2 => hcr j (Nat.le_trans hnn h1) h2,
     ⟨hidx, fun j h1 h2 => hle j (Nat.le_trans hnn h1) h2⟩,
-    fun j h1 h2 => hcm j (Nat.le_trans hnn h1) h2, hmono⟩, fun hz => hsl (by omega)⟩
+    fun j h1 h2 => hcm j (Nat.le_trans hnn h1) h2, hmono⟩, fun hz => hsl (by omega), hsp⟩
 
 /-- `CommitBndK` across a step of the body: the history grown, the mark raised, both histories' crash facts. -/
 theorem commitBndK_step {vk vk' : WalViewK} {Hs Hs' : WalHist} {n n' : Nat} (hok : HistOkK vk Hs n)
@@ -1151,7 +1152,7 @@ abbrev rnDurK_take.law : Prop :=
       notCrashed ∗ rnTakenK νk ∗ raftState γn.cl id v.S ∗ ∃ (σ : StorContents) (Hs : WalHist),
         walHistH h Hs true ∗
         ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs) ∧
-          walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+          walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ SnapPos Hs⌝ ∗
         ⌜StorageHoldsHF v.S σ ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
           DurAgrees v.S v.l⌝ ∗ walBaseIn (γn.snapLoc id) σ v.l.length ∗ walSnapCert γn.cl σ ∗
         walDanglingValid γn.cl (γn.snapLoc id) Hs
@@ -1166,11 +1167,13 @@ its last index (`walCommitLe`). (Row 3, 2026-11-29: until then at every commit f
 (`walDanglingValid`, the image's). (R3-38, 2026-11-30) Its saved commits monotone (`walCommitMono`, the files'
 `walFilesC`'s, kept by the restart's drop record: `walCommitMono_restartHist`), for the invariant's `HistOkK`,
 and (R3-38, item 3 closed) no dangling live snapshot record (`walNoDangling`: the drop record drops every
-one, `walNoDangling_restartHist`), so the reads above the last saved commit are the read (`HistReads`). -/
+one, `walNoDangling_restartHist`), so the reads above the last saved commit are the read (`HistReads`).
+(2026-12-12, ledger "SnapPos in the raft durability invariant's history row") Every snapshot record above index 0
+(`SnapPos`, the files' `walFilesFactsC`'s, kept by the drop record: `SnapPos_restartHist`), for `HistOkK`. -/
 def rnRestartWal (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) : IProp GF :=
   iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
     ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
-      walNoDangling Hs⌝ ∗
+      walNoDangling Hs ∧ SnapPos Hs⌝ ∗
     walDanglingValid cl sl Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending
@@ -1236,7 +1239,7 @@ abbrev rnDurK_crash.law : Prop :=
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
-                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗
@@ -1337,7 +1340,7 @@ abbrev rnDurK_crashW.law : Prop :=
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
-                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗

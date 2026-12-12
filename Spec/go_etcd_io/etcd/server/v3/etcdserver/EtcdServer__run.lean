@@ -102,12 +102,12 @@ backed by it (`isServerRunC`'s `#Hrvk`). (G2 keep mode, 2026-12-02) At either st
 lacks it (`rnWalTokLM`); at `K = false`, the spec before. -/
 abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
+    (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
     (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (dd : GoString) (c : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
-      isServerRunCL lent C s γ ci TM E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
+      isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}

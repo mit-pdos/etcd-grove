@@ -408,10 +408,10 @@ theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 open Iris.ProofMode in
 /-- **An admin entry leaves the rest buckets** (`restAfter_other`: it sets no cluster field). -/
-theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq) :
-    srvRestB E γr A ⊢ srvRestB E γr (A ++ [m]) := by
+    srvRestB E γr k0 A ⊢ srvRestB E γr k0 (A ++ [m]) := by
   obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hk
   have hg : apply.dispatchKind rq ≠ .leaseGrant := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk

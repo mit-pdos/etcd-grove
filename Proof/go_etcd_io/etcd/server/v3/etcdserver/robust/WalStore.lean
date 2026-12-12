@@ -432,7 +432,7 @@ prefix a crash keeps, `m ≤ j ≤ |Hs|`): each reads, its commit is within its 
 indices within raft's room. Only from the mark on: raft's invariant guarantees no more (`CrashReadsHold`; finding B). -/
 def walOkFrom (m : Nat) (Hs : WalHist) : Prop :=
   ∀ j, m ≤ j → j ≤ Hs.length → (walRead (Hs.take j)).isSome ∧ walCommitLe (Hs.take j) ∧
-    walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)
+    walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)
 
 /-- (#92 d4 M′, thm-A review finding 8, 2026-12-10, ledger "#92 d4 M′: `hB2`'s read-stability") **The prefixes from the
 synced mark `m` on read `σ`**: what a crash keeping a prefix `m ≤ j ≤ |Hs|` reads is the store's read `σ` (`walOkFrom`

@@ -590,6 +590,8 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
     (hdir : ∀ f ∈ ps.take (min (uint.nat i) γ.boot.length),
       ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map apply.MemberM.peerURLs = some (dir f))
     {U : w64 → Option (List GoString)} (hU : ∀ k us, U k = some us → us = dir k)
+    -- (k0, ledger 2026-12-12, (a′)) the restart's URL map the boot members' (`bootOkRK`'s `HclBe` at it)
+    (hUb : U = membership.memUrls (memBoot γ.boot))
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) :
@@ -608,12 +610,13 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
       srvRestartDirs cfg.DataDir' ⊢
     |={⊤}=> bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
+  subst hUb
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hck, Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
-  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
+  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
   · iframe Hmem; iframe #
   -- (lease 7(b)) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
@@ -1266,7 +1269,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   wp_apply hC.hInfo
   · iexact Hzlg
   obtain ⟨dw, ⟨hfc, -, -⟩, hrd⟩ := Hrd
-  ihave Hez := entsPtsZ_of_walEntsIn esl esL dw.H dw.cut (basePair σ) σr σ hfc.2.2.2.2.2.2.2 hrd Hσr.2 $$ [Hesl Hents]
+  ihave Hez := entsPtsZ_of_walEntsIn esl esL dw.H dw.cut (basePair σ) σr σ hfc.2.2.2.2.2.2.2.1 hrd Hσr.2 $$ [Hesl Hents]
   · iframe Hents; iexact Hesl
   have hRaftT := hC.hRaft cfg U c bwl bc (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp)
     (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) (snapshotMetadata.mk id cid) σ cc.model (DFrac.own 1)
@@ -1303,7 +1306,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   ihave Hok := bootRestartG.okRK hC.hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps h i0
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMemAt_dir γ.boot L ps _ dir Hst Hlog Hpsnd Hdir)
-    (memBootUrls_dir ps γ.boot dir Hlog Hdir) Hbcid Hbcrm
+    (memBootUrls_dir ps γ.boot dir Hlog Hdir) rfl Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     isplitr
@@ -1915,7 +1918,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   wp_apply hC.hInfo
   · iexact Hzlg
   obtain ⟨dw, ⟨hfc, -, -⟩, hrd⟩ := Hrd
-  ihave Hez := entsPtsZ_of_walEntsIn esl esL dw.H dw.cut (basePair σ) σr σ hfc.2.2.2.2.2.2.2 hrd Hσr.2 $$ [Hesl Hents]
+  ihave Hez := entsPtsZ_of_walEntsIn esl esL dw.H dw.cut (basePair σ) σr σ hfc.2.2.2.2.2.2.2.1 hrd Hσr.2 $$ [Hesl Hents]
   · iframe Hents; iexact Hesl
   have hRaftT := hC.hRaft cfg U c bwl bc (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp)
     (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) (snapshotMetadata.mk id cid) σ cc.model (DFrac.own 1)
@@ -1966,7 +1969,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   ihave Hok := bootRestartG.okRK hC.hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps h i1
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort' hdir'
-    (memUrls_dir_of_sorted _ _ dir hsort' hdir') Hbcid Hbcrm
+    (memUrls_dir_of_sorted _ _ dir hsort' hdir') (by rw [Hmfull]; funext k; exact Hst k) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     isplitr

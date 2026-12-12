@@ -297,8 +297,8 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
   -- (R3-38) and its saved commits monotone, `HistOkK`'s of the whole history, prefix-closed
   have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧
-      walIdxLe (2 ^ 61 - 1) (Hs.take j) :=
-    ⟨hrd, Hhr.2 j hnj hjl, walCommitMono_take Hcm j, walIdxLe_take Hhr.1 j⟩
+      walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j) :=
+    ⟨hrd, Hhr.2 j hnj hjl, walCommitMono_take Hcm j, walIdxLe_take Hhr.1 j, SnapPos_take j Hho.2.2⟩
   ihave HΦ := HΦ $$ %σ'' %hrd2
   have hrf : walReadFacts σ'' :=
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)

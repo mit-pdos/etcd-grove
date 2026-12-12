@@ -228,6 +228,17 @@ theorem srvFilesRTA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorConten
     iapply srvFilesRTA_CHA $$ H
   exact persistent_entails_left h1
 
+/-- (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") **Every snapshot record of the kept files'
+history is above index 0** (`walFilesRT`'s `walFilesFactsC`). -/
+theorem srvFilesRTA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a ∗ ⌜SnapPos Hs⌝ := by
+  have h1 : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ ⌜SnapPos Hs⌝ := by
+    unfold srvFilesRTA walFilesRT
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iintro ⟨⟨%cid, -, %i, %d, -, -, -, -, %hf⟩, -⟩
+    ipureintro; exact hf.1.2.2.2.2.2.2.2.2
+  exact persistent_entails_left h1
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
@@ -874,7 +885,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
     -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
-    "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
+    "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
     -- (F12 (A3)) at the applied prefix's members (`restModelAt`; `restModel`'s at `bootLen ≤ i`, `restModelAt_full`)

@@ -51,13 +51,13 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (τ : SrvTr GF) (Er : RNEnv GF) (at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γa : auth.AuthNames),
+      (τ : SrvTr GF) (Er : RNEnv GF) (at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γa : auth.AuthNames) (k0 : Nat),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
       cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
+    isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
@@ -83,7 +83,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)), (W64 0), (W64 0),
-    bootKVOn, γa
+    bootKVOn, γa, ρ.rd.raft.raft.boot.length
   isplitr
   · ipureintro; exact HE
   isplitl [Hstk]
@@ -105,7 +105,7 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold memberBuiltLK at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %HE, Hstk, Hwb, Hsb, Hserve,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, Hwb, Hsb, Hserve,
     Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
@@ -113,7 +113,7 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
   isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr]
   · iunfold memberBuiltLK
-    iexists γA, ci, TM, E, γrn, b, cfg, τ, Er, at₀, c₀, x₀, γa
+    iexists γA, ci, TM, E, γrn, b, cfg, τ, Er, at₀, c₀, x₀, γa, k0
     isplitr
     · ipureintro; exact HE
     isplitl [Hstk]
@@ -162,12 +162,12 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
     {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %HE, Hstk, #Hwb, Hsb, Hserve,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, #Hwb, Hsb, Hserve,
     Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hγl, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
-  have h' := wp_Start K s γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+  have h' := wp_Start K s γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- the server's member id is the member's (`srvNetMember`'s)

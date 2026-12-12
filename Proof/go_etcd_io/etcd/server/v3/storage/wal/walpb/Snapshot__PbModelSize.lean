@@ -209,20 +209,21 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proo
                | exact absurd hc1 (by decide))
 
 set_option maxHeartbeats 4000000 in
-/-- **On an owned snapshot** (`specOwned`, 2026-12-12, pbfrac): the frozen proof's fields; the conf state's
+/-- **On an owned snapshot, its conf state pointer pinned** (`specOwnedAt`, 2026-12-12, pinsnap; until then
+`specOwned`'s proof, pbfrac): the frozen proof's fields; the conf state's
 size by raft's `ConfState.PbModelSize.specOwned`; both caches through their own points-tos. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proofOwned
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proofOwnedAt
     (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
     (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
     (wp_SizeCS : raftpb.ConfState.PbModelSize.specOwned (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned (GF := GF) (hG := hG) := by
-  intro l c sc csc cached
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt (GF := GF) (hG := hG) := by
+  intro l c sc csc pc cached
   obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   rcases c with ⟨ix, tm, cs, u⟩
   wp_start as ⟨Hm, %Hf⟩
-  iunfold snapOwnP at Hm
-  icases Hm with ⟨%st, %pi, %pt, %pc, %us, %Hl, Hst, HI, #HIc, HT, #HTc, HC, Hc, HU, HUs, Hsc, %Huf⟩
+  iunfold snapOwnPin at Hm
+  icases Hm with ⟨%st, %pi, %pt, %us, %Hl, Hst, HI, #HIc, HT, #HTc, HC, Hc, HU, HUs, Hsc, %Huf⟩
   cases cached
   all_goals (wp_auto; simp only [decide_eq_false Hl]; wp_auto)
   rotate_left
@@ -242,8 +243,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proo
     iapply HΦ
     iexists sc, csc
     isplitl
-    · unfold snapOwnP
-      iexists st, pi, pt, pc, us
+    · unfold snapOwnPin
+      iexists st, pi, pt, us
       iframe
       isplitr
       · ipureintro; exact Hl
@@ -342,7 +343,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proo
          · simp only [walCsOwnOpt]; iexact Hc
          iexists _, csc'
          isplitl
-         · iapply (snapOwnP_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
+         · iapply (snapOwnPin_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
          ipureintro
          intro hsz
          have hcs := Nat.lt_of_le_of_lt (walSnapSize_cs_le _ w rfl) hsz
@@ -355,13 +356,39 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proo
          · simp only [walCsOwnOpt]; ipureintro; first | rfl | trivial
          iexists _, csc
          isplitl
-         · iapply (snapOwnP_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
+         · iapply (snapOwnPin_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
          ipureintro
          intro hsz
          refine ⟨key hsz, cacheStore_of_sum M _ _
            (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz), ?_⟩
          intro w' hw'
          cases hw')
+
+
+/-- **On an owned snapshot** (`specOwned`, 2026-12-12, pbfrac): `specOwnedAt` at the snapshot's conf state
+pointer (`snapOwnP_pin`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proofOwned
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_SizeCS : raftpb.ConfState.PbModelSize.specOwned (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned (GF := GF) (hG := hG) := by
+  intro l c sc csc cached
+  wp_start_folded as ⟨Hm, %Hf⟩
+  ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  ihave ⟨%pc, Hm⟩ := (snapOwnP_pin l c sc csc).1 $$ Hm
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proofOwnedAt wp_SizeVarint
+    wp_LoadInt32 wp_StoreInt32 wp_SizeCS l c sc csc pc cached) $$ [$Hat $Hm] as %n ⟨%sc', %csc', Hm, %Hn⟩
+  · ipureintro; exact Hf
+  iapply HΦ
+  iexists sc', csc'
+  iframe
+  isplitl
+  · iapply (snapOwnP_pin l c sc' csc').2
+    iexists pc
+    iexact Hm
+  ipureintro; exact Hn
 
 end proof
 

@@ -42,7 +42,7 @@ theorem walClosed_newestPair {id cid : w64} {σ : StorContents} {Hs : WalHist} {
     (h : walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) :
     some (basePair σ) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) := by
   obtain ⟨hfc, hcut, -⟩ := h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
   cases hsn : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
   | none =>
     exfalso

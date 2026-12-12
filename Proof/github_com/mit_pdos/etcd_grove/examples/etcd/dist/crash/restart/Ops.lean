@@ -10,8 +10,8 @@ is an `abbrev … .spec : Prop` here (or, until its owner's text is agreed, a **
 
 Owners (taken as hypotheses, never proved here):
 * the WAL's calls (`walR.*`): raftcrash (I-W, I-R), as agreed through the coordinator on 2026-12-11: `Exist` answers
-  `true`; `Unsaved` answers other than `(true, nil)`; `ValidSnapshotEntries` gives persistent per-record facts
-  certified by `SD`; `IsDirWriteable` has no error arm (`Fs.FsNoErr`); the open is `openWALFromSnapshot.spec` at
+  `true`; `Unsaved` answers other than `(true, nil)`; `ValidSnapshotEntries` gives persistent per-record facts,
+  the newest pair certified by `SD` (or, torn, bounded by the opened backend's index); `IsDirWriteable` has no error arm (`Fs.FsNoErr`); the open is `openWALFromSnapshot.spec` at
   `hard = false`, from a snapshot argument that is one of the valid records or zero, its read-back a named predicate
   (`RestartWI.readR`); `Close` on the catch-up's error path; the open handle's hand-off;
 * the data store's `bootstrapBackend(cfg, true)` as one call (D1, `dataR.bootstrapBackend.spec`, kveq; re-cut of
@@ -38,6 +38,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvRowsFromImage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendR
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshot
@@ -183,20 +184,30 @@ abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.S
 
 /-- **`wal.ValidSnapshotEntries(cfg.Logger, cfg.WALDir())` at an image** (I-W, I-S; `bootstrap.go:527` in
 `recoverSnapshot`): a read; on success the slice of the WAL's valid snapshot records, each with its persistent fact
-`recR` and the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's, at the
-certificates `sdAt` names); an error is returned by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
+`recR`, and of the **newest** pair `s` (`walNewestPair`, `recoverSnapshot`'s `newestSnapshotEntry`, the only record Go
+uses) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
+certificates `sdAt` names), or, on a torn WAL, the bound `s.1 ≤ m` by the opened backend's index `m` (the data side's
+D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"). `m` is a value: the pre has the backend's
+boot-window meta reads at it (`bootMetaAt`, what the torn law reads), not the data store's ghost. An error is returned
+by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
 abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ γw γd γf : GName,
+  ∀ (γw γd γf : GName) (m : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf }}
+      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗
+      □ (∃ (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface),
+          ⌜γA.m0.1 = m⌝ ∗ bootMetaAt γA γB P bl be) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
       (⌜err ≠ GoInterface.nil⌝ ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
-          [∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2 ∗ R.SD hG.goose_localGS γd γf (uint.nat it.1)) }}
+          ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
+          (⌜walNewestPair l = none⌝ ∨
+            ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+              (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+               □ W.tornR γw ∗ ⌜uint.nat s.1 ≤ uint.nat m⌝))) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/
@@ -306,8 +317,9 @@ and the membership row `confRowW`; and the store's rows `DM.Qd γd γf i Dn`. (k
 `bootLen ≤ metaIdx Dn`, false of a backend committed inside the bootstrap batch.) On an error: an exit arm (`Panic`s are `AngelicExit`). -/
 abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γ : SrvRaft) (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) : Prop :=
+  -- (2026-12-12, audit #92 7653374664 (3)) at the walk's cluster names `γ` (`RestartHyps`'), not under the `∀`
+  ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗
@@ -404,13 +416,17 @@ snapshot record (a crash between `SaveSnapshot` and `Save`: `ReadAll` reads an e
 walk's one premise `hBootLen`. `i = 0 ∨ σ.hs.Term' ≠ 0` is the keep's (raftcrash, via the coordinator: `crashImageR`'s
 `StorageHoldsHF` and `raftState_termPos`, as `NewServerR.lean:342-353`). -/
 abbrev walR.rows.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
-    (CU : Robust.WalAbs → w64 → Prop) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) : Prop :=
+    (CU : Robust.WalAbs → w64 → Prop) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (cl : Cluster) :
+    Prop :=
   ∀ (γw : GName) (v : bootstrappedWAL) (w : Robust.WalAbs) (S : RaftState) (i : w64),
     CU w i →
     WOc γw v w S ⊢ |==> ∃ (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
       wal.restartOkL cfg id cid v.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows id cid σ v ∗
       ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧
-        (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ ∗
+        (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+        -- (ledger `cd060c2ad5`, I-W) the read's hard state commits the boot log (`Bootstrap` commits it; the first
+        -- `Ready` saves `Commit = bootLen` with the boot entries in one `Save`)
+        cl.bootLen ≤ σ.commit⌝ ∗
       W.WOh γw v.w'
 
 /-! C12's handle laws (`CatchUpWI`, walcu's text of 2026-12-12; ledger `b366ee4bed`): the open WAL `WOc` split into
@@ -423,10 +439,24 @@ def walRecRowsC (σ : StorContents) (v : bootstrappedWAL) : IProp GF :=
       ownSnapCC v.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
     hsOpt v.st' σ.hs ∗ entsPtsZ true v.ents' DFrac.discard σ.ents)
 
-/-- **A frozen `walpb.Snapshot` at `sp` of metadata `md`** with index, term and conf state set (what
-`catchUpWithBackend` builds, `bootstrap.go:826`; the realization derives the WAL's `walSnapAt` from it). -/
-def walSnapIn (sp : Loc) (md : SnapshotMetadataM) : IProp GF :=
-  iprop(∃ c : WalEnc.WalSnapC, walSnapRoC sp c ∗
+/-- **An owned `walpb.Snapshot` at `sp` of metadata `md`, its `ConfState` field at `pc`** (I-W: the catch-up's
+snapshot argument, owned by the calling thread, its conf state `csOwnP pc` included; route O with the pointer pinned,
+ledger `76f746ec006` and `d04457605bc` (G8)). Written field for field as pinsnap's `snapOwnPin sp c sc csc pc`
+(pbfrac-2, `/shared/tmp/zeldovich-proving-3/pinsnap/spec-text.md`): once that lands this is
+`∃ c, snapOwnAnyAt pc sp c ∗ ⌜…⌝`, and the realization of `cu.snap.law` is `SaveSnapshot.specOwnedAt` at `pc`
+(`walSnapOwnAtP Mr pc`, adding `snapEnc c = Mr.encSnap md al`, as the frozen `walSnapAt` has it). -/
+def walSnapOwnInP (sp pc : Loc) (md : SnapshotMetadataM) : IProp GF :=
+  iprop(∃ (c : WalEnc.WalSnapC) (sc csc : w32)
+      (st : google_golang_org.protobuf.internal.impl.MessageState) (pi pt : Loc) (us : GoSlice),
+    ⌜sp ≠ null⌝ ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"state"] ↦ st ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Index"] ↦ pi ∗ recCell pi c.index ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Term"] ↦ pt ∗ recCell pt c.term ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"ConfState"] ↦ pc ∗
+      walCsOwnOpt pc c.confState csc ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
+    ⌜ufWire WalEnc.walSnapSchema c.uf⌝ ∗
     ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term = some md.Term' ∧ c.confState.isSome⌝)
 
 /-- **The open WAL's split** (I-W, I-R; ghost): `WOc` is the handle and the record's rows at the last read. -/
@@ -472,16 +502,18 @@ abbrev cu.saveRaise.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
         ⌜∀ md H m, w = .made md H m → w' = .made md (H ++ [{ σ with hs := st }]) m⌝ }}
 
 /-- **Arm B's `SaveSnapshot`** (I-W, I-CU; `bootstrap.go:826`): a snapshot record above the commit; the read is
-unchanged (`keepTie_snap_above`); `SaveSnapshot` syncs itself. -/
+unchanged (`keepTie_snap_above`); `SaveSnapshot` syncs itself. The snapshot is owned, its conf state at `pc`, and given
+back at the same `pc` (route O, ledger `76f746ec006`; G8, `d04457605bc`): the catch-up then hands `&cs` to raft's
+`EnsureConfState` through `sn`. Realized by the WAL's pinned owned `SaveSnapshot` (pbfrac-2). -/
 abbrev cu.snap.law (C : CatchUpWI GF) : Prop :=
-  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp : Loc)
+  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
     (md : SnapshotMetadataM),
   σ.commit < uint.nat md.Index' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
-      walSnapIn sp md }}
+      walSnapOwnInP sp pc md }}
     (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
       (Val #sp))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walSnapOwnInP sp pc md ∗
       ∃ w' : Robust.WalAbs, C.WOs γw wl w' S σ md ∗
         ⌜∀ md' H m, w = .made md' H m → w' = .made md' (H ++ [σ]) (H ++ [σ]).length⌝ }}
 
@@ -597,8 +629,8 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM 
   wClose : walR.close.spec W
   wHandover : walR.handover.law W
   wToC : walR.toC.law R W WOc γ.cl cfg id
-  wRows : walR.rows.law W WOc CU cfg id
-  dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg
+  wRows : walR.rows.law W WOc CU cfg id γ.cl
+  dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg γ
   catchUp : T.catchUp hG.goose_localGS cfg
   codeRRestart : T.codeRRestart hG.goose_localGS
 

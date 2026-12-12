@@ -52,7 +52,7 @@ def kvRunAtOn (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : ap
   iprop(kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝)
 
 /-- **The apply thread's resources at the log `A` in the mode `on`** (`applyRes`'s). -/
-def applyResOn (C : ApplyCtx GF) (A : List EntryModel) : IProp GF :=
+def applyResOn (C : ApplyCtx GF) (k0 : Nat) (A : List EntryModel) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState),
     ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerM C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
@@ -60,7 +60,7 @@ def applyResOn (C : ApplyCtx GF) (A : List EntryModel) : IProp GF :=
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗ srvApplyKVOn C.s B.E C.γw B.γ C.ρ.lw x sa ∗
     srvAppliedOwn C.γr ai ∗ appliedLogAt C.γr ai x.log ∗ kvRunAtOn C.γr C.ai₀ C.c₀ A x sa ∗
-    srvRestM B.E C.γr A ∗ srvApRes C.s C.γr A ∗
+    srvRestM B.E C.γr k0 A ∗ srvApRes C.s C.γr k0 A ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ srvTokRights B.E (ciEff B.γ st.k) ∗

@@ -21,6 +21,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalSnapPos
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 

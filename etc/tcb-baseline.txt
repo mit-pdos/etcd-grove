@@ -1,7 +1,7 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 17262419144879280991
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 12344283451056965327
+axiom EtcdServer.leaseTimeToLive.wp_proof 17923533832693741302
 axiom EtcdServer.monitorClusterVersions.wp_proof 15207840358396405619
 axiom EtcdServer.monitorStorageVersion.wp_proof 8037556870047144072
 axiom EtcdServer.rangeStream.wp_proof 2808369411612643769
@@ -98,7 +98,7 @@ axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
 axiom etcd_dist.NewPeerHandler_dist.wp_proof 6426998797201170879
 axiom etcd_dist.RequestProgress_dist.wp_proof 16733838049998408846
-axiom etcd_dist.Serve_dist.wp_proof 3112095649804748115
+axiom etcd_dist.Serve_dist.wp_proof 4080441079232351444
 axiom etcd_dist.Watch_dist.wp_proof 11968017789634813704
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 1360143922637257768
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 8477351575020342658
@@ -248,6 +248,7 @@ axiom proto.UnmarshalRole.wp_proof 3821186275132093329
 axiom proto.UnmarshalUser.wp_proof 12511623003473811315
 axiom rafthttp.addPeerToProber.wp_proof 959709930424254042
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
+axiom raftpb.ConfState.String.wp_proof 15528667810129333933
 axiom rand.Float64.wp_proof 770583207606792883
 axiom rand.Int63n.wp_proof 6826114086289734999
 axiom reflect.Append.wp_proof 822369718521616350

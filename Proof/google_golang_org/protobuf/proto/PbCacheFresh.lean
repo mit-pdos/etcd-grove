@@ -84,6 +84,10 @@ only levels already refreshed, or no cache at all:
     `PbModelAppend.specOwned`): their cached path requires both levels' caches `cacheStore` of their sizes
     (`snapCachesFresh`, `csOwnP`'s cache), and both levels are owned (the conf state with its cache, held by
     the snapshot's owner): levels of no frozen root;
+  - the same over `PbOwnedMarshalOk` (pinsnap, 2026-12-12): `proto.MarshalPbOwnedM` (`wp_modelMarshal_ownedM`),
+    over the five conjuncts of `PbOwnedOk` the default marshal uses (the uncached size pass leaving `ownCFresh`,
+    the cached append on it), and `walpb.Snapshot`'s `PbModelSize`/`PbModelAppend.specOwnedAt` (`specOwned` with
+    the conf state pointer pinned): the same owned levels, the same argument;
   - the failing specs (#37, `PbMarshalFailOk`, 2026-12-04): `proto.MarshalCachedPbFail` and
     `proto.MarshalAppendCachedPbFail` require their root's `pbFailFresh` (`PbFailFresh.lean`), a witness
     produced only by `PbMarshalFailOk`'s `PbModelSize(false)` (through `proto.SizePbFail`, an uncached

@@ -12,7 +12,8 @@ they meet on their own.
 * `RecRel := recRelSkel` (B11), `CodeR` at an image `raftDurAt` (E5: what `RestartNode`'s caller takes).
 * `CrI`: the issuer's share of a running member's crash, `idIssueCrashStart` (ruling (A)).
 * `realSD`: the certificates of the WAL's snapshot records, `SDK (srvSnapSd γd γf)` at the deployment's context (C9,
-  coordinator ruling 2026-12-11: the per-open backend floor `γf`).
+  coordinator ruling 2026-12-11: the per-open backend floor `γf`); `realExtra` takes it at the member's snapshot names
+  `(memberDataNU c d bl i).γsd`, the data side's (S5, audit #92 7653609944), not `ImgR.SD`'s `γd` argument.
 * `realE_protoCrash`, `realE_protoRest`, `realE_raftOpen`: `ImgR.Specs`' `protoCrash` (E3), `protoRest` (E4), and
   the raft half of `walOpen` (E5; ledger K1, until then the field `raftOpen`) at the realization from these parts. `protoCrash` needs no credit: arm `R`'s raft part is dropped
   (raft's state is in `ProtoX`, and the next generation's protocol state is built from `ProtoX` alone).
@@ -94,7 +95,8 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   CodeWF := CodeWF
   CodeDF := CodeDF
   BuiltR := BuiltR
-  SD := realSD
+  -- (S5, audit #92 7653609944) at the member's snapshot names: the data side emits `srvSnapSd c.γsd γf`
+  SD := fun L _ γf j => realSD L (memberDataNU c d bl i).γsd γf j
   CrI := fun L L' => idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L'))
   WLb := WLb
   WB := WB

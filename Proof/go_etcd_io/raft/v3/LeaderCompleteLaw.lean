@@ -389,6 +389,23 @@ private theorem tbl_pure (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N 
   imodintro
   ipureintro; exact Hφ
 
+/-- (keepfix (c) law 3, 2026-12-10) `noLead_leader` over the cluster: its commit invariant, its log
+namespace within `E`. -/
+private theorem noLead_leader_cl (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (id T : w64) :
+    ⊢ isCluster (GF := GF) γ N -∗ noLead (ApiImpl.Cluster.raft γ) id T -∗
+      isLeader (ApiImpl.Cluster.raft γ) id T ={E}=∗ False := by
+  iintro #Hcl #Hn #Hl
+  iunfold isCluster at Hcl
+  iunfold ApiImpl.isClusterU at Hcl
+  icases Hcl with ⟨-, #Hci, -⟩
+  iunfold ApiImpl.clusterInv at Hci
+  icases Hci with ⟨%HNs, #Hcinv, -⟩
+  have Hlg : (↑(raftLogN (ApiImpl.Cluster.raft γ)) : CoPset) ⊆ E := by
+    unfold raftLogN raftN; rw [HNs]
+    intro p hp
+    exact (Iris.Std.LawfulSet.mem_diff.mp (ApiImpl.raftN_api N HE "log" p hp)).1
+  iapply noLead_leader E (ApiImpl.Cluster.raft γ) id T Hlg $$ Hcinv Hn Hl
+
 /-- L2's core over raft's names: a full log `X` with records extending the campaign log `F0` of
 `id`'s term `T > T0` agrees, up to its end, with a log `cmtBefore` covers. -/
 private theorem cmtBefore_core (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (m0 : Membership)
@@ -579,7 +596,7 @@ theorem raftState_cmtBefore_agree (γ : Cluster) (N : Namespace) (E : CoPset) (H
   iunfold campLink at Hlink
   icases Hlink with (%Hlk | #HnL)
   rotate_left
-  · iexfalso; iapply noLead_leader (ApiImpl.Cluster.raft γ) id S.term $$ HnL Hsl
+  · imod noLead_leader_cl γ N E HE id S.term $$ Hcl HnL Hsl with %Hf; exact Hf.elim
   have hF0 := Hlk F0 kw HEc
   imod cmtBefore_core γ N E HE m0 id T0 S.term l (fp ++ S.ents) F0 kw HT0 hwX hF0
     $$ Hcl Hfix Hcb Hsl HcK HrX with %Hag
@@ -636,7 +653,7 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
       iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
     iintro !> #Hsl
     iunfold snapshotLeader at Hsl
-    iexfalso; iapply noLead_leader (ApiImpl.Cluster.raft γ) id S.term $$ HnL Hsl
+    imod noLead_leader_cl γ N E HE id S.term $$ Hcl HnL Hsl with %Hf; exact Hf.elim
   ihave #HrX := logRecs_full (ApiImpl.Cluster.raft γ) S.base fp S.ents hfull $$ Hpre Hents
   have hwX := full_wf S.base fp S.ents hfull hwf
   -- the key of `S.term`: set (the term is past `T0`, so not the initial `0`)
@@ -672,7 +689,7 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
       rcases Hag with Hnil | ⟨P, hl, hP, hag⟩
       · subst Hnil; intro i e _ h; simp at h
       · exact durLogAgrees_of S fp P l hfull hl hP hag
-    · iexfalso; iapply noLead_leader (ApiImpl.Cluster.raft γ) id S.term $$ HnL Hsl
+    · imod noLead_leader_cl γ N E HE id S.term $$ Hcl HnL Hsl with %Hf; exact Hf.elim
   · -- closed: no leader of `S.term` is `id`
     iexfalso
     iapply isCampNone_campK (ApiImpl.Cluster.raft γ) id S.term F0 kw $$ Hnone HcK
