@@ -14,7 +14,7 @@ As `Snapshot`'s. Lean-first.
 module
 
 public import Proof.go_etcd_io.raft.v3.PbMsgEnc
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 

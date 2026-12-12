@@ -11,8 +11,8 @@ module
 
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbEncLoop
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbSnapEnc
+public import Perennial.Golang.Theory.Slice
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbCsOwn
-public import Net.Proof.models_lab.pbcodec.SliceKeep
 
 @[expose] public section
 
