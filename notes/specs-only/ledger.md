@@ -237,6 +237,37 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     - `Pr`'s boot arm gives what holds there: each bucket absent or as created. Either `dbCert` at index `0` gets the matching arm, or D10 shows no commit point falls in that window. To be decided with kveq.
   - The cluster-only form above is withdrawn; G2, G3, the names and the moves are unchanged.
   - Approved by the coordinator (2026-12-11, after 0d4a8fe4b5): all rest buckets through `restImg`, with the `A = []` creation arm. The index-0 boot-window question is routed to kveq.
+- (Amended 2026-12-12, step (ii) slice 1, before any step-(ii) code, by the third D11 (b) lead; plan in the D11 packet §10.15, approved in shape by the coordinator with rulings (i)-(iii). **The session-start lock token, the view-indexed `Unlock`, and `restImg` at `restModelAt … k0`.** Nothing coded.)
+  - **Why the R-bk text above is not enough.** Under it, every write inside a session must carry `Pr` from view to view.
+    - mvcc's batch-transaction contract (`isKeyBackendG`, `BackendBridge.isKeyBackendG_of_backendC`) has one lock token for all its clauses.
+    - One of those clauses is the lessor's `UnsafeDelete` from the tracked `lease` bucket (`bt_leaseDel`, then `bt_unlockD`). For a generic `Pr`, no lemma takes `Pr (rbData P S)` to `Pr (rbData P (S after the delete))`.
+    - A persistent wand premise doing that would be false at the server's `Pr`. So it was ruled out (coordinator, 2026-12-12, ruling (b)), and step (i) left mvcc's API at the default.
+  - **The lock token carries `Pr` at the session's start.**
+    - `bkLockedAt γ P b st l Pr := batchLocked γ P b st ∗ wbTok γ ∗ ⌜sessPuts P st l⌝ ∗ ∃ v0, Pr v0 ∗ ⌜rbOut P st v0⌝`.
+    - `rbOut P st v0`: `v0` and `rbData P st.S` agree on every tracked bucket the session has not written. The written set is derived from the session's puts and deletes (`sessPuts`, `bkLockedD`'s delete), not recorded a second time (ruling (ii)).
+    - Every in-session operation keeps the token: puts, creations and deletes in untracked buckets by `rbData_*_other`; the lessor's `lease` delete by adding `lease` to the written set. So `isKeyBackendG_of_backendC` and mvcc's API go `∀ Pr` with no premise.
+    - The backend's `Lock*` posts give the token at `v0 = rbData P st.S`.
+  - **The view-indexed `Unlock`.**
+    - The `Unlock` pre's `W ∗ Pk ∗ Pr (rbData P st.S)` disjunct is fed from the token plus a one-shot update the caller supplies: `Pr v0 -∗ ⌜rbOut P st v0⌝ -∗ (the caller's held rest parts) ={⊤}=∗ Pr (rbData P st.S) ∗ (the held parts)`.
+    - It is not persistent, and it is consumed at that session's `Unlock`.
+    - A new backend law, the agreement law: at `Unlock`, the caller's held `rbPart`s agree with `rbData P st.S` on their buckets. With `rbOut`, the caller therefore knows the end view on its buckets exactly and elsewhere as `v0`.
+    - mvcc's `csContractA P f Pre Q Post` (`Q ={⊤}=∗ P ∗ Post`) becomes indexed by the view written, carrying this update. For a session that writes no tracked bucket, the update is the identity (`rbOut` with an empty written set).
+  - **`restImg` and `srvPr` (supersede the G1-revised text's `restModel` arm; ruling (i)).**
+    - `restImg γr A v := (bkRestAt… at restModelAt γr.kv.c0 boot γr.kv.k0 (pre ++ A) ∧ authBucketsAt (srvImgModelOn γr A).auth v) ∨ (A = [] ∧ ∀ n ∈ restBuckets, BootWin.bootBkOk n (v.lookup n))`.
+      - Arm 1 names `restModelAt … k0` literally, in the same form as the k0 lead's `srvRestTB`; parameter order per `k0/2026-12-12`. `restModel`'s members differ from the bucket's mid-batch.
+      - Arm 2 uses kveq-data's `bootBkOk` (`BootWin.lean`, `ad9160285b`): absent, empty, or `bootRestView`'s. That includes the auth buckets committed empty between `CreateAuthBuckets` and the revision write (ledger `a673a8a6f3`).
+    - `srvPr γr γls v := ∃ A, srvRLogLb γr.raft A ∗ monoNatAuthOwn γls ½ |A| ∗ ⌜restImg γr A v⌝`.
+    - `srvPr_at_save` is as stated above, with `restImg` in place of `clusterAgree`.
+  - **The rest writers' contracts** (`∀ Pr`, through the caller's update):
+    - The apply-thread writers (membership, alarm, the lessor's `Grant`/`Revoke`, the auth writers): the apply thread's update is srvPr's raise (link (a)).
+      - Open `consInv`. The halves `½ |A|` (in `Pr`) and `½ n` (in `srvLink`) agree, so `|A| = n`.
+      - Raise both to `n + 1` with `srvRLogLb (A ++ [e])`.
+      - Get `restImg (A ++ [e])` from the pure `restImg_step` and the held parts (`srvRestTB` at `A ++ [e]`).
+    - **Obligation (ruling (iii)):** in mode on, the auth realization's writer gives `authBucketsAt` at `A ++ [e]` inside the same update, at its `Unlock`.
+    - The boot writers (`CreateAlarmBucket`, `MustCreateBackendBuckets`, `CreateAuthBuckets`, `NewLessor`'s bucket): arm 2's pure lemmas.
+    - The storage-version monitor and the compactor touch no tracked bucket, so their update is the identity.
+  - **Moves.** The same 16 rows; the step-(ii) claim-more positions and step (i)'s 3 `srvBeRO` positions go to E/Frans from one named run after the instance builds. A 17th row: stop.
+  - Waiting for: E's review of this amendment (through the coordinator) before slice 3; `k0/2026-12-12`'s parameter order before slice 2.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
