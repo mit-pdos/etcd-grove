@@ -968,8 +968,8 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         · left; have := h' D (.inl hdb); omega
         · exact .inr h'
       renBoot := fun _ k _ hb => by
-        have := (hb σ (hH ▸ List.mem_of_getLast? hσ)).1
-        omega
+        have h0 : hist n.w = [] := hb
+        rw [hH] at h0; rw [h0] at hσ; cases hσ
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | bootRenameDone j D hrun hren hD =>
     obtain ⟨hDI, hjD⟩ := h.iBs j D hD
@@ -1072,7 +1072,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iF := IF_crash hw hd h.iF h.iB (fun j D hD => (h.iBs j D hD).1)
         (fun hnw => ren_none_of_hist_nil h (run_none_of_w_none h hnw) (by rw [hnw]; rfl))
       born := fun hne => by
-        have hne0 : ¬ allBlank P (hist n.w) := fun h0 => hne fun σ hσ => h0 σ (hsub σ hσ)
+        have hne0 : ¬ allBlank P (hist n.w) := fun h0 => hne (allBlank_of_sub hsub h0)
         have hdb := h.born hne0
         obtain ⟨D0, hD0⟩ := Option.ne_none_iff_exists'.mp hdb
         rcases hd with rfl | ⟨_, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> simp [hD0]

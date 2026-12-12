@@ -28,7 +28,7 @@ namespace etcd_dist
 namespace Skel
 
 open go_etcd_io.raft.v3
-open Perennial.EtcdGrove.Robust (WalMeta walReadsOf walAbsOfHist)
+open Perennial.EtcdGrove.Robust (WalMeta walReadsOf walAbsOfHist walReadsOf_getElem?_count walNz_take_mono walNz walNz_prefix walRead_walNz)
 
 section bridge
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -59,13 +59,30 @@ theorem walDurCommitGe_of_read (md : WalMeta) {Hs : WalHist} (hm : walCommitMono
   intro md' H m' e i hi hmi
   simp only [walAbsOfHist, walOf_made] at e
   cases e
-  have hi' : i < Hs.length := by simpa using hi
-  obtain ⟨τ, hτ⟩ := Option.isSome_iff_exists.1 (hdef (i + 1) (by omega) (by omega))
+  have hi' : i < (walReadsOf Hs).length := by simpa using hi
+  obtain ⟨k, -, hk2, hcnt, hkτ⟩ := walReadsOf_getElem?_count (List.getElem?_eq_getElem hi')
+  -- the read `k` constrains is the read at `max n k`: below `n` no prefix writes past `k`'s records
+  have hkn : walRead (Hs.take (max n k)) = walRead (Hs.take k) := by
+    rcases Nat.le_total n k with h | h
+    · rw [Nat.max_eq_right h]
+    · rw [Nat.max_eq_left h]
+      have h1 := walNz_take_mono Hs h
+      have h2 := walNz_take_mono Hs hnm
+      have hp : Hs.take k <+: Hs.take n := by
+        rw [show Hs.take k = (Hs.take n).take k by rw [List.take_take, Nat.min_eq_left h]]
+        exact List.take_prefix _ _
+      have heq : walNz (Hs.take k) = walNz (Hs.take n) :=
+        (walNz_prefix hp).eq_of_length (by first | omega | (simp only [List.length_map] at hmi ⊢; omega))
+      rw [← walRead_walNz, ← heq, walRead_walNz]
+  obtain ⟨τ, hτ⟩ := Option.isSome_iff_exists.1 (hdef (max n k) (Nat.le_max_left _ _) (Nat.max_le.2 ⟨hn, hk2⟩))
   have hget : ((walReadsOf Hs).map rsOf)[i]'hi = rsOf τ := by
-    simp [walReadsOf, hτ]
+    rw [List.getElem_map]
+    congr 1
+    rw [← hkn, hτ] at hkτ
+    exact hkτ.symm
   rw [hget]
   show c ≤ τ.commit
-  exact Nat.le_trans hc (walRead_commit_mono hm (by omega) (by omega) hσ hτ)
+  exact Nat.le_trans hc (walRead_commit_mono hm (Nat.le_max_left _ _) (Nat.max_le.2 ⟨hn, hk2⟩) hσ hτ)
 
 end bridge
 

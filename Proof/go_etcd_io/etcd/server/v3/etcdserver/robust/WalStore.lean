@@ -454,15 +454,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The born WAL's history is lent to its client** (decision (c), coupling note §3.1): the open WAL `h`'s history
 `walHistH h Hs true` is not the store's but its client's (raft's durability invariant `rnDurInvK`, which holds it for
 the whole run and gives it back at a crash through `rnDurK_crash.law`'s callback, `walRepR_born_crash`). The store keeps
-only what is not exclusive: the synced mark `m` it had when it lent the history (`walSyncedLb`, persistent), and the
-metadata. This arm is the lent marker: nothing in it says what the history is now. -/
+only what is not exclusive: the synced mark it had when it lent the history (`walSyncedLb`, persistent; under (A) a raw mark `p` with a
+history prefix `walHistLb` holding at least `m` writing operations below it), and the metadata. This arm is the lent marker: nothing in it says what the history is now. -/
 def walLentAt (h : WalH GF) (md : WalMeta) (m : Nat) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m ∗ ⌜h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)
+  iprop((∃ (p : Nat) (Hp : WalHist), WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc p ∗ walHistLb h Hp ∗
+      ⌜p ≤ Hp.length ∧ m ≤ (walNz (Hp.take p)).length⌝) ∗
+    ⌜h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)
 
 instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (walLentAt h md m) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walLentAt; infer_instance
+
+/-- `walLentAt` does not depend on the generation's local state (`walHistLb_genEq`). -/
+theorem walLentAt_genEq {G : GooseGlobalGS HasLC.hasLC GF} (L L' : GooseLocalGS GF) (h : WalH GF) (md : WalMeta)
+    (m : Nat) : walLentAt (hG := ⟨G, L⟩) h md m = walLentAt (hG := ⟨G, L'⟩) h md m := by
+  unfold walLentAt walHistLb; rfl
 
 /-- **The WAL's representation over the handle `h`'s pieces.**
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
@@ -478,7 +485,7 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
     when the history was lent** (finding A): nothing updates it during the run, and a crash recomputes the next
     generation's state from the history the client gives back (`walAbsOfHist`, `walRepR_born_crash`), not from `w`;
   - closed (n4b's closed disjunct, 2026-12-09): the files `walFilesK` at an incarnation `i` (named, synced to `|Hs|`,
-    nothing purged, the files' facts at `Hs`), at rest (`m = |Hs|`). The lock token and the call permission's half are
+    nothing purged, the files' facts at `Hs`), at rest (`m = |walNz Hs|`, the operations that wrote a record). The lock token and the call permission's half are
     not here: the crash law takes the next generation's (`walRep_crash`). -/
 def walRep (h : WalH GF) : WalAbs → IProp GF
   | .none => iprop(∃ (i : Nat) (o : Option WalDur), walNoSaveF0I h false i o)
@@ -488,7 +495,7 @@ def walRep (h : WalH GF) : WalAbs → IProp GF
   | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
       iprop(walLentAt h md m ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK h.toWalA id cid i σ Hs false ∗
-          ⌜h.md = md ∧ md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝))
+          ⌜h.md = md ∧ md = walMetaEnc id cid ∧ m = (walNz Hs).length ∧ c :: H = walReadsOf Hs⌝))
 
 instance walCleanI_timeless_r (Wg : WalFs.WalGS GF) [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (dir : GoString) (i : Nat) : Timeless (WalFs.walCleanI (W := Wg) dir i) := by

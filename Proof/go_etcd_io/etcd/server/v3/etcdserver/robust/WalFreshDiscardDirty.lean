@@ -46,7 +46,7 @@ area D's files with the view raised), or (#92 tornwin stage 2) at `.none` and th
 theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (w : WalAbs)
     (h1 : ic.1 ≠ W64 1) (hw : (∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0))) :
     walPhC a (i, [t], true, ic) w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ ⌜walNoSaveD d ∧ ∀ md, w = .made md [] 0 → d.metadata = md⌝ ∗
+      iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ ⌜walNoWriteD d ∧ ∀ md, w = .made md [] 0 → d.metadata = md⌝ ∗
         (WalFs.walDiskAtI a.dir i d -∗ walPhC a (i, [t], true, ic) w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases hw with ⟨md, rfl⟩ | ⟨rfl, rfl⟩
@@ -88,7 +88,7 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
   · iexists d
     iframe Hd
     isplitr
-    · ipureintro; exact ⟨hd.1, fun md' h => by cases h; exact hd.2⟩
+    · ipureintro; exact ⟨hd.1.toW, fun md' h => by cases h; exact hd.2⟩
     iintro Hd
     isplitr
     · ipureintro; exact hm
@@ -97,12 +97,12 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
     iframe Hd Hcl
     ipureintro; exact hd
   · unfold walFilesKN
-    icases Hk with ⟨%d, Hd, #Hn, #Hs, %hf⟩
+    icases Hk with ⟨%d, %Hz, Hd, #Hn, #Hs, %hf⟩
     iexists d
     iframe Hd
     isplitr
     · ipureintro
-      exact ⟨⟨by simpa [walSrvHist] using hf.1.1, hf.2.1, ⟨id, cid, hf.1.2.2.2.2.2.1⟩, hf.1.2.2.2.2.2.2.1,
+      exact ⟨⟨walNzH_of_srvHist (by rw [hf.1.1]; exact hf.2.2.2.2), hf.2.1, ⟨id, cid, hf.1.2.2.2.2.2.1⟩, hf.1.2.2.2.2.2.2.1,
         hf.2.2.1⟩, fun md' h => by cases h; exact hf.1.2.2.2.2.2.1.trans hmd.symm⟩
     iintro Hd
     isplitr
@@ -111,7 +111,7 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
     iexists σ, id, cid
     isplitl [Hd]
     · try unfold walFilesKN
-      iexists d
+      iexists d, Hz
       iframe Hd Hn Hs
       ipureintro; exact hf
     ipureintro; exact hmd
@@ -120,7 +120,7 @@ theorem walPhC_probeView (a : WalA GF) (i : Nat) (t : WalOp) (ic : w64 × w64) (
 pin at the window's tag `(j, (2, 1))` (`walWinTag`) over the renamed WAL, unnamed (`wal.ExistFalseOk`), nothing saved,
 of the state's metadata, at a `.made` state or (#92 tornwin stage 2) at `.none`; no cleanliness asked. -/
 theorem walPhC_win (a : WalA GF) (j : Nat) (w : WalAbs) (d : WalDur)
-    (hd : walNoSaveD d ∧ ∀ md, w = .made md [] 0 → d.metadata = md) (hw : w = .none ∨ ∃ md, w = .made md [] 0) :
+    (hd : walNoWriteD d ∧ ∀ md, w = .made md [] 0 → d.metadata = md) (hw : w = .none ∨ ∃ md, w = .made md [] 0) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      WalFs.walDiskAtI a.dir j { d with named := false }) ⊢
       walPhC a (j, [], true, (W64 2, W64 1)) w := by

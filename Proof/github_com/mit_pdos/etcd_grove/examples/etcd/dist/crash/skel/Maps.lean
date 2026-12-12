@@ -107,28 +107,6 @@ def rsOf (σ : StorContents) : Skel.Model.RS skelP where
   commit := σ.commit
   ent := fun k => if σ.b < k then (σ.ents[k - σ.b - 1]?).map LogEntry.ofEntryM else .none
 
-/-- **A blank read-back state is the fresh one** (ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"): the
-records whose image is blank (no snapshot, no hard state, no entry) are `walFresh`. -/
-theorem rsOf_blank {σ : StorContents} (h : Skel.Model.RS.blank skelP (rsOf σ)) : σ = walFresh := by
-  obtain ⟨h1, h2, h3, -, h5, h6, h7, h8⟩ := h
-  have hes : σ.ents = [] := by
-    have e1 := h8 (σ.b + 1)
-    cases hc : σ.ents with
-    | nil => rfl
-    | cons e es =>
-      simp [rsOf, hc] at e1
-      exact absurd e1 (by simp [Option.map])
-  obtain ⟨⟨t, v, c⟩, sn, ⟨bt, bi⟩, es⟩ := σ
-  simp only [rsOf, StorContents.b, StorContents.commit, Option.map_eq_none_iff] at h1 h2 h3 h5 h6 h7 hes
-  subst h3 hes
-  have : t = W64 0 := by word
-  have : v = W64 0 := by word
-  have : c = W64 0 := by word
-  have : bt = W64 0 := by word
-  have : bi = W64 0 := by word
-  subst_vars
-  rfl
-
 /-- **`αw`: the WAL directory's abstract state in K1's terms** (B7; I-W; `R/Abs.lean`'s `WalAbs`, `wal.go:102-283`):
 constructor for constructor, the metadata as it is, each read-back state through `rsOf`, the sync mark as it is. -/
 def walOf : WalAbs → Skel.Model.WalAbsG skelP.Md (Skel.Model.RS skelP)
