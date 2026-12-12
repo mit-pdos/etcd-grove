@@ -217,7 +217,7 @@ def compactOk (s : Loc) (E : apply.AEnv GF) (A : KVAns GF) (Pin : IProp GF) (ctx
         ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv : w64),
             structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h ∗ hdrW h ∗
             hdrRevIn A.revR h rv ∗ Q resp) ∨
-          (⌜resp = null⌝ ∗ srvErrIs err ∗ Q null)) }})
+          (⌜resp = null⌝ ∗ srvErrIs err ∗ cmpErrIs E.authMode err ∗ Q null)) }})
 
 instance compactOk_persistent (s : Loc) (E : apply.AEnv GF) (A : KVAns GF) (Pin : IProp GF)
     (ctx : GoInterface) (r : Loc) (Q : Loc → IProp GF) :
@@ -237,20 +237,23 @@ def compactOut (A : KVAns GF) (cid mid : w64) (Pin : IProp GF) (Q : Loc → IPro
 /-- **`kvServer.Compact`'s outcome with the guard's reason** (auth-guard-completeness G3):
 `compactOut`, the guard's branch with its error `e0` (`togRPCError`'s argument) refused for the reason
 `W e0`. -/
-def compactOutC (A : KVAns GF) (cid mid : w64) (Pin : IProp GF) (Q : Loc → IProp GF)
+def compactOutC (M : auth.AuthMode) (A : KVAns GF) (cid mid : w64) (Pin : IProp GF) (Q : Loc → IProp GF)
     (W : GoInterface → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
       structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h ∗
       hdrFilled h cid mid ∗ hdrRevOut A.revR h rv rv' ∗ Q resp) ∨
-    (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ (Q null ∨ (Pin ∗
+    (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ((Q null ∗
+      -- (hServe G4, 2026-12-12, ledger of that date) the server's error, identified, and what
+      -- `togRPCError` made of it
+      ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ cmpErrIs M e0 ∗ grpcErrOut (fun _ => True) e0 err) ∨ (Pin ∗
       ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ W e0 ∗ grpcErrOut (fun _ => True) e0 err))))
 
 /-- The reason dropped. -/
-theorem compactOut_of_C (A : KVAns GF) (cid mid : w64) (Pin : IProp GF) (Q : Loc → IProp GF)
+theorem compactOut_of_C (M : auth.AuthMode) (A : KVAns GF) (cid mid : w64) (Pin : IProp GF) (Q : Loc → IProp GF)
     (W : GoInterface → IProp GF) (resp : Loc) (err : GoInterface) :
-    compactOutC A cid mid Pin Q W resp err ⊢ compactOut A cid mid Pin Q resp err := by
+    compactOutC M A cid mid Pin Q W resp err ⊢ compactOut A cid mid Pin Q resp err := by
   unfold compactOutC compactOut
-  iintro (H | ⟨%h, (HQ | ⟨HP, -⟩)⟩)
+  iintro (H | ⟨%h, (⟨HQ, -⟩ | ⟨HP, -⟩)⟩)
   · ileft; iexact H
   · iright; iframe HQ; ipureintro; exact h
   · iright; isplitr

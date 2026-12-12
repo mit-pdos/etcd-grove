@@ -644,6 +644,20 @@ def propFailIs (M : auth.AuthMode) (err : GoInterface) : IProp GF :=
 instance propFailIs_persistent (M : auth.AuthMode) (err : GoInterface) : Persistent (propFailIs (GF := GF) M err) := by
   unfold propFailIs; infer_instance
 
+/-- **A failed compaction's error, identified** (persistent; I-N, the serving path's answers; hServe G4,
+2026-12-12, ledger of that date): the proposal's failure in the auth mode `M` (`propFailIs`), mvcc's
+`ErrCompacted` or `ErrFutureRev` (`store.Compact`), or the corrupt applier's `ErrCorrupt`
+(`v3_server.go`'s `Compact`, `apply/corrupt.go`). One fact in every phase: which error variable (or
+proposal failure) it is; a compaction is not auth-checked (`apply/auth.go`), so no apply-side auth error. -/
+def cmpErrIs (M : auth.AuthMode) (err : GoInterface) : IProp GF :=
+  iprop(propFailIs M err ∨ txn.errVarIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err)
+
+instance cmpErrIs_persistent (M : auth.AuthMode) (err : GoInterface) :
+    Persistent (cmpErrIs (GF := GF) M err) := by
+  unfold cmpErrIs; infer_instance
+
 /-! The cases of `propFailIs`. -/
 
 theorem propFailIs_tmr (M : auth.AuthMode) (e : GoInterfaceOk) :

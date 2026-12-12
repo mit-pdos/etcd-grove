@@ -34,7 +34,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 (`applyErrIs`, which `errors.Is` can test: the compactor's `ErrCompacted` check). (#81 R-W D7,
 2026-12-05, ledger of that date; F1) The response's `Header` read-only and the header's five fields owned
 (the ids `apply.hdrFields`, the revision), both levels' hidden cells in protobuf's invariant (`pbMsg`,
-allocated by the applier), in place of the two whole structs owned. -/
+allocated by the applier), in place of the two whole structs owned. (hServe G4, 2026-12-12, ledger of that
+date) The error identified (`cmpErrIs`: the proposal's failure, mvcc's `ErrCompacted`/`ErrFutureRev`, or
+`ErrCorrupt`). -/
 def compactOutIs (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (log : mvcc.Log),
       structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h ∗ ⌜h ≠ null⌝ ∗
@@ -42,7 +44,7 @@ def compactOutIs (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp GF
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ W64 ((log.length : Int) - 1) ∗
       pbMsg etcdserverpb.CompactionResponse resp [] ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
       srvApi.kvLogLb E.γs log ∗ ⌜log ≠ [] ∧ 2 ≤ log.length⌝) ∨
-    (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err))
+    (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ cmpErrIs E.authMode err))
 
 /-- `s.Compact(ctx, r)` for a non-physical compaction request (the pilot's scope: the compactor never
 sets `Physical`; the physical wait, `Physc` and `ForceCommit`, is the gRPC caller's and not specified

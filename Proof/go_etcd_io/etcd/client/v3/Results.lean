@@ -1699,7 +1699,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     irevert Hsr; rw [mvcc.api.revRd_false]; iintro Hsr
     iunfold compactOutIs at Hout
-    icases Hout with (⟨%Herr, %h, %log, #Hhd, %Hhn, Hids, Revision, #Hpbr, #Hpbh, #Hlc, %Hl⟩ | ⟨%Herr, #HaE⟩)
+    icases Hout with (⟨%Herr, %h, %log, #Hhd, %Hhn, Hids, Revision, #Hpbr, #Hpbh, #Hlc, %Hl⟩ | ⟨%Herr, #HaE, #HcE⟩)
     · iunfold apply.hdrFields at Hids
       icases Hids with ⟨%c0, %m0, %t0, %l0, ClusterId, MemberId, RaftTerm, LeaderId⟩
       ipersist Revision
@@ -1752,6 +1752,8 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       isplitr
       · iapply (v3rpc.srvErrIs_applyErrIs err Herr.2)
         iexact HaE
+      isplitr
+      · iexact HcE
       simp only [Q]
       iframe
       try (ileft; ipureintro; trivial)
@@ -1771,7 +1773,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iframe
   inext
   iintro %resp %err ⟨Hrd, Hout, #HSe⟩
-  ihave Hout := v3rpc.compactOut_of_C _ _ _ _ _ _ _ _ $$ Hout
+  ihave Hout := v3rpc.compactOut_of_C _ _ _ _ _ _ _ _ _ $$ Hout
   iunfold v3rpc.compactOut at Hout
   icases Hout with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, Hro, Hlt, Hlg, Hsr, Hpbs⟩ |
     ⟨%Herr, (⟨Hlt, Hlg, Hsr, -⟩ | ⟨Hlt, Hlg, Hsr, -, -⟩)⟩)

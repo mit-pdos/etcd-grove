@@ -77,7 +77,7 @@ theorem v3rpc.kvServer.Compact.wp_proof
     ispecialize Hin $$ %ai
     wp_apply Hin $$ [$HPin $HRD] as %resp %err2 ⟨HRD, Hans⟩
     · iframe #
-    icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HQ⟩ | ⟨%Hrn, #Hse, HQ⟩)
+    icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HQ⟩ | ⟨%Hrn, #Hse, #HcE, HQ⟩)
     · obtain ⟨He, Hrn⟩ := Hok
       subst He
       (try wp_auto)
@@ -104,7 +104,7 @@ theorem v3rpc.kvServer.Compact.wp_proof
       | nil => exact absurd rfl Hen
       | ok ei =>
         (try wp_auto)
-        wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨%He, #HSe⟩
+        wp_apply (v3rpc.togRPCError_out hTog) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
         · iframe #
         (try wp_auto)
         iapply HΦ
@@ -114,7 +114,10 @@ theorem v3rpc.kvServer.Compact.wp_proof
         iright
         isplitr
         · ipureintro; exact ⟨rfl, He⟩
-        ileft; iexact HQ
+        ileft; iframe HQ
+        iexists (GoInterface.ok ei)
+        iframe HcE Hgo
+        ipureintro; intro h; cases h
 
 end proof
 
