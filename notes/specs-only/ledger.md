@@ -42336,3 +42336,23 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   (`dataOpen` takes `⌜WDOk (K.αw w) (K.αd d)⌝`, with the boot pin and `WLb`'s boot disjunct: A claims more, no axiom),
   7648795985 (`R.WB`, `dataOpen`'s post giving it, `walOpen` taking it). The coordinator confirmed the polarity and
   step 4's supersession by I-DLb (2026-12-12).
+
+## 2026-12-12 — `FreshSpecs.alloc` takes arm `U`'s pure part `R.K.armU C w dd` (branch `kveq-data/2026-12-11`; independent audit, zeldovich-codex-1, #92 7653374664, finding 1) — before the edit
+
+- **Spec:** `FreshSpecs.alloc` (`skel/FacadeFresh.lean:284`), a field of theorem A's premise (`fr`); its one caller
+  `imgR_bootFresh` (same file, `:410`); its realization M1's `facadeI_alloc` (`m1/FacadeAlloc.lean`, through
+  `facade_freshSpecs`' `hAlloc`, `m1/FacadeRows.lean:420`; M1 is retired, #92 7653160777: kept building, no new work).
+- **Defect:** the field allocates the unborn stores from `R.RestW L w ∗ R.RestD L dd` for every `w`, `dd`, including a
+  saved WAL (`RestW`'s saved arm, `m1/WalU.lean:137-144`, which `walOpen` needs). There the post is unsatisfiable: the
+  unborn store's invariant with `PreW`, `U` and the returned half `walAbsU ½ w` at a nonempty history gives `False`
+  (the audit's `saved_alloc_post_false`, checked in Lean). The field is false of any realization whose `RestW` serves
+  restarts; M1 met it only through its empty-history wrapper (`m1/FacadeAlloc.lean:131-135`). The caller has the
+  evidence that excludes the case: `hU : R.K.armU C w dd` (`armU_of_diskFresh`, `:398`), unused.
+- **New:** `alloc : ∀ L w dd E, ↑osShN ⊆ E → ∀ C, R.K.armU C w dd → ⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗ …` (post
+  unchanged). `imgR_bootFresh` passes `C hU`. M1's `hAlloc` and `facadeI_alloc`'s use take the premise unused.
+- **Go:** `bootstrap.go:52-101`: the fresh path (`haveWAL` false, or an unsaved WAL discarded) allocates only an unborn
+  member: `wal.Create` runs on no WAL (`bootstrap.go:533`); a saved WAL goes to the restart path.
+- **Polarity (per field):** `FreshSpecs.alloc` gains a premise: the realization's obligation is weaker, so A's premise is
+  weaker and A claims more. Its one use, `imgR_bootFresh`, discharges it from `diskI`'s `NodeInv` at `.fresh`
+  (`armU_of_diskFresh`, proved). No other field moves; no axiom. Checks: closure on `etcdBootCOff_img`, `tcb --check`.
+- **Decision:** proposed; polarity table sent to the coordinator before the edit.
