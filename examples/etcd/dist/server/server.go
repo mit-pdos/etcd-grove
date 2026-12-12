@@ -99,12 +99,19 @@ func MainDeploymentLogger(d deployment.Deployment, i int, lg *zap.Logger) {
 
 // MainBootOnly is member i's machine of the deployment d up to etcd's NewServer, for the boot-only
 // crash theorem (#92 M3, the member-disk facade's skeleton): the same checks as MainDeploymentLogger
-// and MainLogger (deployment.WellFormed, member i, no proxy, the member in its cluster), then
-// NewServer on member i's configuration (ConfigOf), with no logging, and it returns. On a crash the
-// machine reruns it from its files: a first start, or a restart from the WAL. The server is not
-// started and nothing is served.
+// and MainLogger (deployment.WellFormed, member i, no proxy, the member in its cluster), and the
+// theorem's deployment class (bootOnlyClass), then NewServer on member i's configuration (ConfigOf),
+// with no logging, and it returns. A deployment that fails a check makes it return at once, so that
+// the Lean statement needs no premise about the deployment. On a crash the machine reruns it from its
+// files: a first start, or a restart from the WAL. The server is not started and nothing is served.
 func MainBootOnly(d deployment.Deployment, i int) {
-	if deployment.WellFormed(d) != nil || i < 0 || i >= len(d.Members) {
+	if deployment.WellFormed(d) != nil {
+		return
+	}
+	if !bootOnlyClass(d) {
+		return
+	}
+	if i < 0 || i >= len(d.Members) {
 		return
 	}
 	c := ConfigOf(d, i)
@@ -117,6 +124,22 @@ func MainBootOnly(d deployment.Deployment, i int) {
 	if _, err := etcdserver.NewServer(serverConfig(c, zap.NewNop())); err != nil {
 		return
 	}
+}
+
+// bootOnlyClass says whether d is of the boot-only theorem's class (theorem A's): auth off, no
+// auto-compactor (Retention 0), and no workload whose cluster grants leases (authLease, leaseCatchup,
+// leaseExpiry, leaseTiming: Lean's lmOf d = .none).
+func bootOnlyClass(d deployment.Deployment) bool {
+	if d.Cfg.Auth || d.Cfg.Retention != 0 {
+		return false
+	}
+	for _, w := range d.Workloads {
+		if w.Kind == deployment.AuthLease || w.Kind == deployment.LeaseCatchup || w.Kind == deployment.LeaseExpiry ||
+			w.Kind == deployment.LeaseTiming {
+			return false
+		}
+	}
+	return true
 }
 
 // serverConfig is the member's etcd configuration: c's, with the examples' fixed values for the
