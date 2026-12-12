@@ -43476,7 +43476,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   unchanged with the code). The trust base can only shrink: the three injectivity axioms leave the tree; none is in
   `etc/tcb-baseline.txt` today (unreached by any root), so no baseline row moves. The born store's laws claim the same
   at a weaker K1 image (index + pre flag), with the content carried by the certificates it already holds.
-- **Decision:** proposed (coordinator relays to E). The port of the readers proceeds on the branch meanwhile; nothing
+- **Decision:** **APPROVED** by the coordinator under the premise-side rule (#92 7658340491, 2026-12-12; LEAD-RULES updated). Earlier text: proposed (coordinator relays to E). The port of the readers proceeds on the branch meanwhile; nothing
   is deleted before E's OK.
 
 ## 2026-12-12 — At rest, the data directory is indexed by the WAL it will recover with: `ImgR.RestD L w d`, the image row `dbCertAt w`, one removal law (branch `kveq-data/2026-12-11`; plan v5 "Data and WAL composition", "At rest" and "Removal"; Step 0 probe; coordinator 2026-12-12: invariant-first restatement, for E) — PROPOSED, before any edit
@@ -43548,7 +43548,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   Net: every old realization is a new one, so A's premise is no stronger and A claims at least as much. No axiom moves
   (`dbCert`, `RestDB` and `dataStoreR_crash.spec`'s text are reached by no axiom; checked with the code: closure on
   `etcdBootCOff_img` by name, fresh `tcb --check`).
-- **Decision:** proposed; coordinator takes it to E (it changes `RestD`'s type). The generalization of `alloc` and
+- **Decision:** **APPROVED** by the coordinator under the premise-side rule (#92 7658340491, 2026-12-12; LEAD-RULES updated). Earlier text: proposed; coordinator takes it to E (it changes `RestD`'s type). The generalization of `alloc` and
   `DataURemove` to `RestDB`'s layout proceeds on the branch meanwhile (it holds under either form).
 
 ## 2026-12-12 — Correction to a2f99606a30 (at rest, `RestD L w d`): item 5's `RestDU` instance is false; `RestDB`'s removal row changes; the removal law carries the WAL's `m ≤ |H|` (branch `kveq-data/2026-12-11`; Data/K1 lead 2; coordinator 2026-12-12) — before any edit
@@ -43590,7 +43590,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** theorem A's statement is as in a2f99606a30 (no `ImgR` field changes here); the realization's
   obligations shrink by one false lemma and change `RestDB`'s removal row, which no axiom reaches (to be checked with
   the code: closure on `etcdBootCOff_img`, fresh `tcb --check`).
-- **Decision:** coordinator 2026-12-12: option A approved (the born store is the fresh path's), no instance lemma,
+- **Decision:** **APPROVED** by the coordinator under the premise-side rule (#92 7658340491, 2026-12-12; LEAD-RULES updated). Earlier text: coordinator 2026-12-12: option A approved (the born store is the fresh path's), no instance lemma,
   missing files as values of `d` not arms; this correction goes to E with a2f99606a30.
 ## 2026-12-12 — correction to the (a′) entry (016d269a6b): its `bootOk`/`bootOkR` row moves four axiom rows (branch `k0/2026-12-12`; found by restartwalk's tcb after merging k0, vm27 at `0329b52655e`)
 - **Defect (of the entry, not of a spec):** 016d269a6b's "No axiom row expected (`Recover` proved)" is wrong. `bootOkK`'s
@@ -44142,5 +44142,5 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   | `mvccImage_commit.law` (mvcc API, new) | re-check | new law | mvcc's proof burden; no axiom |
   | axioms | -- | none expected | `tcb --check` with the edit |
 
-- **Decision.** Pending (coordinator; E for the lock rows reached by A; mvcc's API owner for its law). Not proved, and no
+- **Decision.** **APPROVED** by the coordinator under the premise-side rule (#92 7658340491, 2026-12-12; LEAD-RULES updated). Earlier text: Pending (coordinator; E for the lock rows reached by A; mvcc's API owner for its law). Not proved, and no
   statement edited.
