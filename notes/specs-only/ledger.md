@@ -40294,3 +40294,28 @@ errors `ErrUserEmpty`, `ErrAuthOldRevision` are refusals). No `SpecPlan/` counte
   with the three specs).
 - **Decision.** Within G3's approved option (b) (coordinator-E #92 7587749982): the tie G3 uses, carried to the posts
   that drop it. Reported to the coordinator with the sha.
+
+## 2026-12-12 — hServe G4′: a failed compaction's gRPC error carries no refusal description (`compactOutC`'s server arm) (branch `rpc-serve/2026-12-12`; approved, coordinator ruling to RPC lead 5, 2026-12-12)
+
+Follows G4. No `SpecPlan/` counterpart.
+
+- **Spec.** `v3rpc.compactOutC` (`InvAuthAdmin.lean`), the post of `v3rpc.kvServer.Compact.spec`: the server arm's
+  `grpcErrOut (fun _ => True) e0 err`.
+- **Defect.** Too weak for a user: G4's `cmpErrIs M e0` identifies the server's error, but `grpcErrOut` at `P := True`,
+  `L := False` loses it again in two arms: the fallback (an `e0` not in the map, a proposal's marshal error, answered
+  with some description `m` of which only `True` is known) and the pass-through of a marshal error (`ctxPassed` says
+  nothing of a non-leaf, and `nrErrL` needs `¬ L`). So `kvNR_compact.gap` (`Serve_dist.kvNRim_law_of`'s `hC`) cannot show
+  that a failed `Compact` is no refusal. Put and Txn avoid both through their rows (`srvKVAnsM.errP`,
+  `passL := marshalErrIs`); Compact's spec has no row.
+- **Evidence.** `kvServer.Compact` (`api/v3rpc/key.go`) answers `togRPCError(err)` for the server's error; the errors it
+  can get (G4's `cmpErrIs`: the proposal's, mvcc's `ErrCompacted`/`ErrFutureRev`, `ErrCorrupt`) have messages in
+  neither `kvRefusalDescs` nor `refusalDescs` (the auth texts `"auth: ..."` included: decided), and a marshal error is
+  no context error (`notCtxTree`). Go: `examples/premisefix/hservechecks` (`TestCompactedBoundaries`).
+- **Change.** `compactOutC`'s server arm: `grpcErrOut (fun m => m ∉ kvRefusalDescs ∧ m ∉ refusalDescs) e0 err
+  (proto.marshalErrIs e0)`; the proof of `kvServer.Compact` gives `togRPCError`'s spec `errMsgUnlisted e0 P ∗
+  □(⌜marshal⌝ -∗ notCtxTree e0)` from a new mode-free lemma `cmpErrIs M e ⊢ errMsgUnlisted e P ∗ □(marshal → notCtxTree e)`.
+  The guard arm (`Pin`, `adminWhy`) is unchanged. Polarity: `kvServer.Compact.spec`'s post claims MORE (proof harder,
+  callers easier: `etcd_compactHandlerOk` drops it). No axiom states it; outside `Skel.etcdBootCOff_img`'s type closure
+  (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
+- **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
+  claims more on a proved spec, outside theorem A's closure).
