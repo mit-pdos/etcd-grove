@@ -42321,3 +42321,30 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `SrvPr.lean` is imported by `ILAgree`/`MetaSnapProto` only; theorem A (`Skel.etcdBootCOff_img`) does not reach it.
   No trust-base row moves.
 - **Decision:** pending (coordinator).
+
+## 2026-12-12 — I-L finding 3: a commit that reads the apply protocol's link (`commit_save_auL`, option A) (branch `backend-il/2026-12-12`, lead 3) — PROPOSED, before any edit of `InvApply.lean`
+
+- **Spec:** `commit_save_auR` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApply.lean:1356`), the commit's update of
+  the apply protocol (every commit trigger: the batch timer, `Unlock` at the batch limit, `ForceCommit`, defrag,
+  `Close`).
+- **Defect:** its continuation runs after the protocol invariant closes and receives `□ Rw.IR` and `commitOk` only; the
+  link `consLk γ Lk s` (I-L's counter half, `ilLk`) is not seen, so a commit cannot put the stored index's committed
+  prefix against the lock side's `srvPr` (`il_commit` needs both counter halves). Lead 1's finding 3.
+- **Evidence:** prototyped at `CommitSaveL.lean` (defs, imported by nothing; builds): `commit_save_auL` is
+  `commit_save_auR` with one more argument `commitLkW γ Lk R := ∀ s m, ⌜s.pending = false⌝ -∗ ⌜commitOk s m⌝ -∗ consLk γ
+  Lk s ==∗ consLk γ Lk s ∗ R m`, applied before `Hclose` in the current and frozen cases (both have `pending = false`);
+  the continuation gets `R (if k = 0 then mm.1 else k) ∨ commitLkW γ Lk R` (the retired case returns the wand
+  unapplied). `il_commitW : srvPr γr k0 γls v ⊢ commitLkW γ (ilTLink γr k0 γls) (ilCommitR γr k0 γls v)` instantiates
+  it at I-L's link (live part: `il_commit`; boot part: counter `0`, so `restImg [] v`).
+- **Proposed change:** add `commitLkW` and `commit_save_auL` to `InvApply.lean` beside `commit_save_auR` (no existing
+  statement changes; `commit_save_auR` stays, as `commit_save_auL` at `R := fun _ => True` would be). Callers move to
+  `commit_save_auL` only where a certificate is needed (the hook's save under the batch lock). v6's audit prefers a
+  certificate sampled at the hook's save and carried in `Pk` (option B); B also needs the link read at the save, so it
+  is this lemma plus a `Pk` change: A first either way.
+- **Polarity:** a new lemma, more information given to the continuation (the provider, the protocol invariant, gives
+  more; proved, no new premise or axiom). No exported statement or trust-base row moves; theorem A does not reach it.
+  Rebuild if moved into `InvApply.lean`: 3281 modules (`etc/importers.py --count`, lead 2).
+- **Open (for the coordinator):** the caller hands its `srvPr` into the wand; in the retired case it gets the wand
+  back, not `srvPr`. A commit on a retired backend (its `Close` after a swap) holds that backend's lock; which `Pr`
+  that lock carries after the swap (the new backend's `srvPr` is a different session's) is for the snapshot-swap design.
+- **Decision:** pending (coordinator).
