@@ -40538,3 +40538,25 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     and the trust base do not move.
 - **Decision:** approved in shape by the coordinator (2026-12-12). G1 goes to restartwalk; G2 goes to raftcrash's
   keep, pending raftcrash's confirmation that the keep gives `walReadOk` at the open.
+
+### 2026-12-12 — C12's pre carries the durable commit at a renamed image's index (G3) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
+  drafts).
+- **Defect:** `dbCert`'s `dsRt` arm 3 (`r = some (uint.nat (metaIdx D))`: the backend was renamed from a received
+  image) says nothing about the WAL `w`. In that arm, if `ci > σ.commit` (σ = `walLastRead w`), the code passes the
+  no-op guard and reads the raft-term key (`bootstrap.go:791-794`). That key is not certified in arm 3, so the error
+  branch is reachable as far as C12's pre knows, and that contradicts the post's `err = nil`.
+- **Evidence:** kveq's `WDOk` (`r = some j` → the WAL's durable commit is at least `j`) and raftcrash's
+  `walDurCommitGe` (`skel/Model/WalDurCommit.lean:25`). `walDurCommitGe_last` (`robust/WalCatchUpRel.lean:97-110`)
+  turns them into `j ≤ σ.commit` for the history's last read, given `m ≤ |H|`. The no-op arm (`bootstrap.go:785-787`)
+  is then taken. Both facts are in the walk's context (the data side's `WDOk`, the open's keep), not in C12's.
+- **Change (old → new):** `walCatchUpCU.spec`'s pre gains `⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝`.
+  Provider: the walk (restartwalk), from `WDOk` and `walDurCommitGe` at the open through `walDurCommitGe_last`.
+  `walFromSnapR_wp` passes it on. Posts are unchanged.
+- **Polarity / reach (ClosureChk):** a stronger pre makes a weaker spec, discharged by the caller. Reach is as in the
+  G1/G2 entry above: `BootRestartWalk.lean` is imported by nothing, and `Ops.lean` only by it and
+  `robust/WalLastReadEq.lean`. No `ImgR.Hyps` field and no result is reached. Theorem A and the trust base do not
+  move.
+- **Decision:** approved by the coordinator (2026-12-12). It goes to restartwalk with the srvRaftLogInv, G1 and G2
+  pre-edits.
