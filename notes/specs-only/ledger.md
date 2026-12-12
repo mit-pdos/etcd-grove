@@ -44144,3 +44144,32 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 
 - **Decision.** **APPROVED** by the coordinator under the premise-side rule (#92 7658340491, 2026-12-12; LEAD-RULES updated). Earlier text: Pending (coordinator; E for the lock rows reached by A; mvcc's API owner for its law). Not proved, and no
   statement edited.
+
+## 2026-12-12 — Data/K1 step 4 (part 1): `removeBackendDurably`'s window as a value of the born store's rest arm; the data's boot bit becomes a 3-stage counter (branch `kveq-data/2026-12-11`, Data/K1 lead 7) — before the edit
+
+- **Specs/definitions:** `skel/DbCert.lean` (`bootClosed γb := monoNatLbOwn γb 2`, was 1; new `bootOpened γb :=
+  monoNatLbOwn γb 1`; `bootBit_noRecord`/`dbCertP_bit_crash` at the guard `n < 2`, was `n = 0`);
+  `m1/DataURestW.lean` (`RestDBwP c img eqD o W Rm L d` gains the window guard `W`; its snapshot-directory row holds the
+  claim on `db` settled below a commit bound (`settledLb`, `commitLbOr`) and the window value `u` (`rmWinRow`: the whole
+  claim at `u = none`, half at the unlink's outcome claim `hw` with `rmWinH js hs hw` at `u = some hw`), `u ≠ none → W`;
+  `RestDBw := RestDBwP … (noRecord w) False (rmLawW w d)`); `m1/DataBorn.lean` (`restCB` the same; `dataBodyB … n d`
+  takes the stage `n`, the rest arm at guard `n < 2` and window `n = 0`); `m1/DataURestWCrash.lean` (`restDBwP_crash`
+  posts `RestDBwP … d` or, when the window's unlink survived, `⌜W ∧ d.db ≠ none⌝ ∗ RestDBwP … d.removed`);
+  `m1/DataBornCrash.lean` (`bornRest_crash`, `dataStoreB_crashCore` take `□ bootOpened g.γb`).
+- **Why:** step 4 (v6 plan §3: "During reset remove the database, sync, then discard WAL and sync its parent. Test
+  repeated removal and both sides of each sync"). `removeBackendDurably.spec` needs code to hold a fraction of the
+  claim on `member/snap/db` across the call (unlink, then fsync); after a durable removal the claim has the unlink
+  logged and committed, which is settled only below the fsync's bound (`namesSettled` is false of it). Both are values of
+  the one rest-arm formula (no new arm, no cell). A crash in the window leaves `db` (data `d`) or not (`d.removed`).
+- **Defect found (the stage):** the arm-R crash core (`MOk`, which requires `d.db ≠ none`) cannot post `d.removed`; K1's
+  `dataAbsCrash` never removes `db`. The window must be excluded there by a data-owned fact: the removal runs only at
+  the fresh path's boot rest, before `bootstrapBackend` opens; arm R sees the store either opened (fresh path, after
+  the open) or allocated closed (restart). So the bit becomes a monotone stage: 0 boot rest (window allowed), 1 opened
+  at boot (the open's commit bumps it: owed with the open's realization), 2 closed at the narrowing at `Start`. The
+  arm-R crash core takes `□ bootOpened g.γb` (restart: from `bootClosed`, `bootOpened_of_closed`; fresh path: minted
+  at the open, owed). The window's crash (arm U) belongs to the born store's arm-U crash law (FreshSpecs.crashU's
+  `dataCrashPU` admits `d.removed`), not yet built.
+- **Polarity:** none of these names reaches theorem A's closure (ClosureL7 check); `bootClosed`'s strengthening (lb 2)
+  only matters to the WAL patch (`walside-bootClosed.patch`, WAL lead 15), whose first-record write takes it: same
+  minting point (the narrowing), the counter's top. No axiom, no trusted text.
+- **Decision:** record (premise-side rule: no approval needed).
