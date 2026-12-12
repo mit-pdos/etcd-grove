@@ -156,6 +156,28 @@ One entry per defect, newest first, in this format:
 
 - **Decision:** **approved** (coordinator, #92 7658340491, 2026-12-12; under the approvals rule the coordinator rules on premise-side changes, E informed). Facade signature: through the integrator (`robust-int/2026-12-12`) as a
   patch.
+- **As applied (member-start lead 5, 2026-12-12), with its non-refutability notes.** The hypothesis is the linkable
+  form `∀ ℓ, SrvLent.startOk ℓ → EtcdServer.Start.spec (some ℓ) srvStopLeft` (`SrvLentOk.lean`: `startOk L := L.TkMono ∧
+  SrvLent.rmOpt (some L) ∧ L.memOk`, `memOk` being `applyAll.wp_proofSnapCrash`'s `hLA`), not `∀ ℓ` unconditionally:
+  `Start` at a mode whose `Mem` says nothing of the store cannot be linked (`hLA` fails). Notes, one per new premise:
+  1. `start.law`'s new hypothesis: discharged where A is linked (`ThmA.lean`, `EtcdServer.wp_StartL`, linked in
+     `StartLentLinked.lean` from `Start.wp_proof`/`start.wp_proof`/`run.wp_proofG (some L)`, `applyAll.wp_proofBatch
+     (some L)` (the lentstart port above), `applyAll.wp_proofSnapCrash`, `applySnapshot.wp_proof_snapCrash`,
+     `stop_cleanup_crash`); not an open premise of A. The law claims less.
+  2. `wp_StartL`'s premise `startOk ℓ`: satisfiable (the mode `⟨True, fun _ _ _ => True, fun _ _ _ _ => False, fun _ => True⟩`
+     has it: `TkMono` by reflexivity, `memOk` vacuous, `rmOpt` since `srvRmSup E ai (fun _ => True) Rt` holds of any `Rt`).
+     At the member's real mode it is the data owner's obligation (below), not assumed.
+  3. `builtREc`'s pure conjuncts (`StartImageRow.lean`; `R.BuiltR`'s realization at the row of (a)): `startCfgOk cfg`
+     (tracer nil, watch-progress 0, `MaxTxnOps` 128, client certs off) is true of the deployment's configuration
+     (the plain restart row carries the same facts, `etcdstart/Restart.lean:65`, `Served.lean`); `SrvLent.startOk` of
+     the seam's mode is owed by the producer (`newServer_law_image`, from `DM`'s laws: `TkMono` (specRCore's premise
+     today), `rmOpt` (P15 2+3's floor raise, kveq-data), `memOk` (G1 with `srvLentIC.law`)). **Open, flagged:** with
+     `srvLentIC.law` at its present form (`∀ γ π γB gx P`) `memOk` is unprovable of a store whose `IC` has the order
+     half (kveq-data's entry `3ea472fa927`); `memOk` moves to the restated law (fixed names, the lock at `srvLockQ`)
+     when the backend and data leads deliver it, and `wp_proofSnapCrash`'s `hLA` with it. And `memOk` at the real
+     `srv` needs (a)'s change 1 (the mode indexed by the server and commit: `RestartDM`, in `restart/Ops.lean`, the
+     restart-laws lead's file).
+
 
 ## 2026-12-12: `builtRF` (`NewServer.specRCore`'s success rows at a restart) -- `Start` at the seam's mode needs two facts it drops: the member's guarantee `K.Mem` at raft's restart commit (G1) and the monitors-off rows (G2) (v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
 
