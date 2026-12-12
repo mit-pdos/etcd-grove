@@ -314,6 +314,25 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   - Waiting for: E's review of this amendment (through the coordinator) before slice 3; `k0/2026-12-12`'s parameter order before slice 2.
   - **Approved** by E (#92, 7648708537, relayed by the coordinator 2026-12-12) for slices 2-5: the session-start `Pr`, the `rbOut` derivation, the one view-indexed update at `Unlock` with the agreement law, `restImg`'s two arms, the writers' contracts ("complete as listed"). After slice 5: one per-position polarity table, the 16 rows and step (ii)'s new positions, to E and Frans together.
   - As built (slice 2, `f466ac36821`): `SrvPr.lean` (defs) has `bkRestAtNALk`, `bootWinOk`, `restImg γr k0 A v`, `srvPr γr k0 γls v` (`k0` after `γr`) and the pure lemmas above but `restImg_step`/`srvPr_at_save`, which need the held parts and the link's half: slice 5.
+  - As built (slice 3, `203454bff1d`; differs from B above, the coordinator told of it before this note):
+    - The lock token carries `Pr` at the **current** view, `Pr (rbData P st.S)`, not `∃ v0, Pr v0 ∗ ⌜rbOut P st v0⌝`.
+      - `bkLockedAt`/`bkLocked`/`bkLockedO`/`bkLockedC` hold it. Puts, creations and deletes in untracked buckets keep it by `rbData_*_other`.
+      - No `rbOut` and no written set.
+    - The lessor's `lease` delete is the one in-session tracked write. Its clause takes the caller's one-shot update, a new conjunct `RbU r k` of `batchTxSpecG`/`isBatchTxG`/`isKeyBackendG` (default `fun _ _ => True`).
+      - `isKeyBackendG_of_backendC` asks `RbU r k ⊢ rbUpd Pr r k`, where `rbUpd Pr r k := ∀ v0, ⌜v0[lease] = r[lease]⌝ -∗ Pr v0 ={⊤}=∗ Pr (rbDel v0 lease k)`.
+      - `bkLockedD` stores the update, and `bt_unlockD` spends it before `Unlock`, through the agreement law and `rbData_del`.
+      - So the update moves from `Unlock` to the delete: still one-shot, still the caller's, not persistent.
+    - `csContractA` is unchanged.
+    - Moves: the same 16 rows (tcb60). 11 of them change fingerprint through the lessor clause's `∗ RbU r k`.
+  - Slice 4 (planned in this form, before its statement changes): **the rest writers' update as a conjunct of their pre, not inside `csContractA`.**
+    - Each writer that takes `rbPart d.γB S bk` and returns `rbOwnIn d.γB S bk'` goes `∀ Pr`, with `isBackend … Pr` and the one-shot `backend.rbUpdS Pr S bk bk'`.
+      - `rbUpdS Pr S bk bk' := ∀ v0 v1, ⌜∀ n, S n → v0[n] = bk[n]⌝ -∗ ⌜∀ n, S n → v1[n] = bk'[n]⌝ -∗ ⌜∀ n, ¬ S n → v1[n] = v0[n]⌝ -∗ Pr v0 ={⊤}=∗ Pr v1`.
+      - The writer spends it before its `Unlock`, at `v0 = rbData P st.S` (from `Lock`'s post) and `v1 = rbData P st'.S`, given the agreement law and its own puts.
+      - The writers: membership's savers and deleter, `MustCreateBackendBuckets`, the alarm backend's put, delete and `CreateAlarmBucket`, the lessor's `Grant`/`Revoke`/bucket creation.
+    - Auth's session (`authBatchTx.Lock` … `Unlock`) takes the same update at its `Unlock`, over the auth buckets' part.
+      - **Obligation (ruling (iii)), in that contract's text:** in mode on, the apply thread's update gives `authBucketsAt` at `A ++ [e]` inside it.
+    - Callers stay at the default: `rbUpdS_true : ⊢ rbUpdS (fun _ => True) S bk bk'`.
+    - The same meaning as B's "view-indexed `csContractA`": the caller's one-shot update, consumed at that session's `Unlock`, the end view known on the caller's buckets and as `v0` elsewhere. `csContractA` and its other users (txn's `csA`) do not change.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
