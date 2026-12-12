@@ -42149,3 +42149,25 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   changes; no `tcb` row moves.
 - **Decision:** route O, the user (2026-12-12, via the coordinator); this entry records its application to
   `cu.snap.law`. The `Ops.lean` edit is restartwalk's (or walcu's, as the coordinator rules).
+
+### 2026-12-12 — C12's pre carries the record's metadata read-only (G7) (branch `walcu/2026-12-11`; coordinator 2026-12-12, option 1)
+
+- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean`, restartwalk's), C12's pre; walcu's skeleton
+  `walCatchUpCUG.spec` (`restart/CatchUpC12.lean`) follows it.
+- **Defect:** arm B's reopen (`openWALFromSnapshot(cfg, sn)`, `bootstrap.go:839`) is `cu.reopen.law`, whose pre takes
+  `mp ↦□ snapshotMetadata.mk id cid` (it gives it back at the same ids, at the new `wal.meta`). C12's pre has no
+  metadata fact: `cu.split.law`'s `walRecRowsC` leaves the metadata out by design (Q1 ruling: "meta via cu.reopen's
+  post at same id/cid"), and `walR.toC.law` returns `mp ↦□ snapshotMetadata.mk id cid` beside `WOc`, not in it. So
+  arm B cannot call `cu.reopen`. Ours; Go is right.
+- **Evidence:** `restart/CatchUpC12.lean`, arm B, the `cu.reopen` call; `Ops.lean` `cu.reopen.law`, `walRecRowsC`,
+  `walR.toC.law`.
+- **Change:** `walCatchUpCU.spec`'s pre gains `∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid` (persistent;
+  I-W / I-R: the read-back metadata of `walR.toC.law`'s post, `W.readR`'s). The post is unchanged: `cu.reopen` gives
+  `mp' ↦□` at the same ids for the new record, and the no-op arm and arm A keep `v.meta'`. The caller has it at the
+  call: `walFromSnapR_wp` (`BootRestartWalk.lean`, `imod (hToC …) … with ⟨…, #Hmp, …⟩`) holds `#Hmp : mp ↦□
+  snapshotMetadata.mk id cid0` with `v.meta' = mp`, so it adds `Hmp` to the call's frame.
+- **Polarity / reach (ClosureChk):** a stronger pre for a hypothesis (`hCU`) of `walFromSnapR_wp`, discharged at its
+  one call site from a persistent fact already in hand. `restart/BootRestartWalk` is imported only by
+  `restart/CatchUpC12` (`etc/tier-check.py --tier`, 2026-12-12), not in the cone of `skel/ThmAImageLinked.lean`:
+  `etcdBootCOff_img` does not move; no axiom, no `tcb` row.
+- **Decision:** option 1, the coordinator (2026-12-12). The edit is restartwalk's (`walCatchUpCU.spec`, the call).
