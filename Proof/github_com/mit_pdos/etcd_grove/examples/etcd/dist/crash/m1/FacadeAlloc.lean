@@ -96,8 +96,9 @@ theorem memberDataNU_paths [GooseExts] (c : ClusterNames) (d : Deployment) (bl :
 
 section alloc
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
