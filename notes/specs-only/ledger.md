@@ -41185,6 +41185,21 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   authority at 0 (m1's `dataRestU` precedent; boot-only: no `ReleaseSnapDBs` before `Start`), while its full form
   `bornRunF` keeps `∃ Rm U`; the `ren j` arm gains a share of the snapshot directory's path (`osPathS … js`, for the lost
   rename's revival `reviveG`, kveq-c's request). `RestDB`, `dataRunB`, `restDB_crash`, `runB_crash` unchanged.
+## 2026-12-12 — `ImgR.Specs.dataOpen` takes the committed bound `R.K.Clb C` (branch `kveq-data/2026-12-11`; D1 (b) finding; APPROVED by E, #92 7648618430, relayed by the coordinator) — before any edit
+
+- **Spec:** `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`), a field of theorem A's premise, and its caller
+  `imgR_bootImage`.
+- **Defect:** the born store's `rest` arm carries the payload `dsKBF c γf d.prov D D`, which contains
+  `dsKB … D D = ∃ C, skelClb γ.cl C ∗ ⌜Img C D ∧ …⌝ ∗ …`. `Img` comes from `MOk`'s `DataOk C (αd d)` (`durOut`), and
+  `dbCert` comes from `RestDB`'s `dbCertS`. But `skelClb C` (`R.K.Clb C`) is among none of `dataOpen`'s premises
+  (`RestW`, `RestD`, `½ dataAbsU`), so a born `RestD` cannot be opened.
+- **Change:** `dataOpen` takes `R.K.Clb C -∗` after `R.RestD L d -∗`, as `walOpen` does. `imgR_bootImage` passes its
+  `#HC` (persistent: the same one it passes to `walOpen`).
+- **Polarity:** the field is weakened (it gets one more premise), so theorem A claims more: its realization's obligation
+  is easier. At boot-only (`FacadeBootOnly.lean`) the field is vacuous (no image). It claims nothing about Go: the
+  premise is the committed bound that the member invariant `diskI` already holds.
+- **Decision:** approved by E (#92, 7648618430). It goes with kveq-c's matching `K.Clb` change (2d2a1c06cd).
+
 ## 2026-12-12 — D10's payload keeps the pending data's commit-point certificate without provenance; the `ren j` arm's backend is below `j` (branch `kveq-data/2026-12-11`; kveq-c's issues 6 and 7, D1 (c); APPROVED by the coordinator 2026-12-12) — before any edit
 
 - **Spec:** `dsKB` (`skel/DataStoreKB.lean`, D10's payload, the born store's `KB`) and `dsKBStrict`
