@@ -54,11 +54,30 @@ section pure
 variable [GooseExts]
 
 /-- (I-L) **The image model the rest buckets are written in**, of a committed prefix `A`: the lease table and the rest
-model of `pre ++ A` from the start window `k0`, and the auth state after `A`. `restImg`'s image arm reads nothing else
-(`restImgI_congr`). -/
-def ilModel (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : LeaseTable × apply.RestM × auth.AuthState :=
-  (kvLeases γr.kv (γr.raft.pre ++ A), restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A),
+model's buckets of `pre ++ A` from the start window `k0`, and the auth state after `A`. `restImg`'s image arm reads nothing
+else (`restImgI_congr`). Only the buckets of the rest model (`RestM.bk`), not its in-memory members (`RestM.mem`): a conf
+entry processed with no backend write changes the members (Go's `applyConfChange` at `shouldApplyV3 = false`), so an
+identity row over the whole `RestM` could be refuted (ledger 2026-12-12, "I-L step 2, the fold: design as found"). -/
+def ilModel (γr : ReadNames) (k0 : Nat) (A : List EntryModel) :
+    LeaseTable × GMap GoString backend.BktData × auth.AuthState :=
+  (kvLeases γr.kv (γr.raft.pre ++ A), (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk,
     (srvImgModelOn γr A).2.2.2.2)
+
+/-- A lease record's put changes the buckets as a function of the buckets. -/
+theorem restGrantT_bk_congr (id t : w64) (r1 r2 : apply.RestM) (h : r1.bk = r2.bk) :
+    (apply.restGrantT id t r1).bk = (apply.restGrantT id t r2).bk := by
+  unfold apply.restGrantT apply.RestM.putIn
+  simp only [h]
+
+/-- The leased rest image's buckets are a function of the buckets. -/
+theorem restLeasesWith_bk_congr (f : w64 → w64) (ids : List w64) (r1 r2 : apply.RestM) (h : r1.bk = r2.bk) :
+    (apply.restLeasesWith f ids r1).bk = (apply.restLeasesWith f ids r2).bk := by
+  unfold apply.restLeasesWith
+  induction ids generalizing r1 r2 with
+  | nil => exact h
+  | cons id ids ih =>
+    rw [List.foldl_cons, List.foldl_cons]
+    exact ih _ _ (restGrantT_bk_congr id (f id) r1 r2 h)
 
 /-- (I-L) **`restImg`'s image arm**: the rest buckets but the auth ones as the rest model of `pre ++ A` from `k0`, with
 the lease records at some TTLs, and the auth buckets at the auth state after `A`. -/
@@ -77,8 +96,9 @@ theorem restImgI_congr {γr : ReadNames} {k0 : Nat} {A B : List EntryModel} {v :
   simp only [Prod.mk.injEq] at h
   obtain ⟨h1, h2, h3⟩ := h
   unfold restImgI bkRestAtNALk at *
-  rw [← h1, ← h2, ← h3]
-  exact hA
+  obtain ⟨⟨f, hf, hD⟩, ha⟩ := hA
+  refine ⟨⟨f, h1 ▸ hf, fun n hn hna => ?_⟩, h3 ▸ ha⟩
+  rw [hD n hn hna, ← h1, restLeasesWith_bk_congr f _ _ _ h2]
 
 /-- **`restImg` moves along `ilModel`**, given that at stored index `0` nothing moves the empty prefix (`hgap`, what
 `ilRows_gap` gives: the boot window's arm stays at the empty prefix). -/
