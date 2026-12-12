@@ -40848,3 +40848,57 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   rename from the apply thread's `notifyc` fact (the raft node's `Sync` before `notifyc`, raftcrash/D11's raftNode
   spec); D13's `hm`/`hc` from `walR.ValidSnapshotEntries`' post (raftcrash to confirm `hc`'s source in their walR spec).
 - **Decision:** proposed; the coordinator takes it to E with 7eba5dbb8d.
+
+## 2026-12-12 — AMENDMENT 3 to the prov entry (7eba5dbb8d, 5ac27cc9f5): what `step_inv` and the facade need to carry the `WDOk` slice (branch `kveq-data/2026-12-11`; found before the code, by the case analysis of every `Step` and every producer of `NodeInv`) — PROPOSED, for the coordinator and E
+
+- **Spec:** K1 `skel/Model/Node.lean` (`Step.saveReady`, `saveSnapOwn`, `saveSnapRecv`, `bootWalWrite`, `installStart`,
+  `bootRecoverSnap`), `skel/Model/Slices.lean` (`WDOk`'s first conjunct; `NodeInv_of_slices(_crash)`,
+  `armU_nodeInv`), the facade's `SkelK.armU` and `DA.removed` (`skel/MemberU.lean`), and the running member's crash
+  (`member_crash`, `walKeep_crash.spec`, `dataStoreR_crash.spec`, `skel/MemberCrash.lean`).
+- **Defect:** with `WDOk n.w n.d` in `NodeInv` (7eba5dbb8d), these cases do not go through as the approved text stands:
+  - **G1, WAL appends.** `walDurCommitGe w j` constrains every read-back state from the synced mark on, so an append
+    (`saveReady`, `saveSnapOwn`, `saveSnapRecv`: `.made md (H ++ [σ]) m`; `bootWalWrite`: `(H.length + 1)`) needs
+    `j ≤ σ.commit`. Their premises give only `walOk n.C σ`, nothing relating `σ.commit` to `H`'s: the ledger's
+    "WAL appends keep `walDurCommitGe` by monotone durable commits" is not in K1's text.
+  - **G2, a rename in flight at an empty history.** `WDOk`'s `ren` conjunct has no `walSyncedPos`; at `H = []`,
+    `walDurCommitGe (.made md [] m) k` is vacuous, so the next append (G1 at best gives `σ.commit ≥` the last commit,
+    and there is none) cannot keep it; and `installDone`/`bootRenameDone`/the crash's rename arm must produce `prov`'s
+    `walSyncedPos`, which only the `ren` conjunct can carry from the rename's start to its end.
+  - **G3, the renamed image's index.** `WDOk`'s `ren` conjunct requires `∀ D, d.snaps k = some D → D.ci = k`; at
+    `installStart` and `bootRecoverSnap` K1 has only `NodeInv.iBs`' `k ≤ D.ci` (`receiveSnap`'s `hj`). The approved
+    entry (a05d247861's amendment) discharges it "at the rename's start from the image certificate", but neither step
+    states it.
+  - **G4, arm `U`.** `armU_nodeInv` must give `WDOk` at an unborn WAL, where `walSyncedPos` is false (`m ≤ |H| = 0`
+    or no WAL), i.e. `prov = none`; `SkelK.armU` does not say it. `DA.removed` keeps `prov` where K1's
+    `removeBackend` sets `none`.
+  - **G5, the running member's crash.** `member_crash` builds the crashed node's `NodeInv` by
+    `NodeInv_of_slices_crash` from the WAL keep's `(w, w')` and the data store's `(dcur, d')`, two independent
+    existentials; `WDOk (αw w') (αd d')` relates them, and neither crash law says anything about the other.
+- **New:**
+  - G1: `saveReady`, `saveSnapOwn`, `saveSnapRecv` gain `(hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ.commit)`;
+    `bootWalWrite` gains `(hmono : σ.commit ≤ σ'.commit)` (σ is its `H.getLast?`). Go: raft's commit index never
+    decreases and every `Save` writes the current `HardState` (`raft.go:276`); `SaveSnapshot` and the drop record
+    (`wal.go:973`) write no hard state, so the read-back commit is the last saved one; `catchUpWithBackend` writes a hard
+    state at `ci > commit` (`bootstrap.go:785, 826`). raftcrash's `walRead_commit_mono` (644d382774, from `walCommitMono`
+    in `HistOkK`) is this fact at the real WAL.
+  - G2: `WDOk`'s first conjunct becomes `∀ k, d.ren = some k → walDurCommitGe w k ∧ walSyncedPos w ∧ ∀ D, d.snaps k =
+    some D → D.ci = k` (both rename starts already take `walSyncedPos`/`1 ≤ m`, amendment 2).
+  - G3: `installStart` gains `(hci : ∀ D, n.d.snaps j = some D → D.ci = j)`; `bootRecoverSnap` gains
+    `(hci : ∀ D, n.d.snaps σ.snapIdx = some D → D.ci = σ.snapIdx)`. Discharged by the realization from the record's
+    certificate (`SD j`, `srvImageM γ j D` pins `consistent_index` to `j`), as a05d247861 says.
+  - G4: `armU_nodeInv` gains `(hprov : d.prov = none)`; `SkelK.armU` gains the conjunct `(K.αd d).prov = .none`
+    (`nodeInv_fresh_armU` proves it back from `WDOk` and `wf`); `DA.removed` sets `prov := .none`.
+  - G5: open. `NodeInv_of_slices(_crash)` take `WDOk` of the state before the crash; `member_crash` needs it from the two
+    crash laws. Proposal (to be worked out with raftcrash, who owns `member_crash`/`walKeep_crash.spec`): the data
+    store's crash post adds, for its `dcur`, `∀ j, ren/prov = some j → WLb j` with `WLb` a persistent row of the WAL's
+    commit lower bound (`walCommitLb γw j`, `real/WalCommitLb.lean`, minted at D13/D14's rename start), and the keep's
+    crash post adds `∀ j, WLb j → walDurCommitGe (αw w) j ∧ walSyncedPos (αw w)` for its `w`. Both are ImgR.Hyps fields
+    (`dataCrash`, `walCrash`): their realizations prove them.
+- **Polarity:** G1, G3: fewer `Step`s (as amendment 2): K1 claims less; in A, `Step` is under `ImgR.Hyps` (harder
+  obligation, discharged by the realization: G1 by raftcrash from `walCommitMono`, G3 by the data side from `SD`).
+  G2: a stronger `WDOk` (an invariant: proved, not assumed). G4: `armU` stronger (a premise of `diskFresh_of_armU`,
+  proved where arm `U` is established: `DA.fresh`, the unborn ops, which never set `prov`). G5: stronger crash posts,
+  obligations of `ImgR.Hyps`, proved by the realizations. Per-field table, closure and `tcb --check` with the code.
+- **Decision:** proposed; nothing of it is coded until the coordinator (and E) rule. The parts of 7eba5dbb8d that do not
+  touch `NodeInv` (`DataAbs.prov`, `dataAbsCrash`, `renamed`, `commitSync`/`removeBackend`, `WDOk`'s text and lemmas,
+  `DA.prov`, `αd`) go ahead meanwhile.
