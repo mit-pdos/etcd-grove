@@ -33,6 +33,7 @@ public import GooseLang.Ext.Clock.RealTime
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
 public import GooseLang.Ext.Clock.EnvAssumption
+public import Proof.go_etcd_io.etcd.server.v3.lease.RealTimeReached
 
 @[expose] public section
 
@@ -1109,31 +1110,6 @@ instance xAnchor_persistent (a : w64 × Nat) : Persistent (xAnchor (GF := GF) a)
   refine BI.exists_persistent (h := fun hok => ?_) _
   refine BI.exists_persistent (h := fun hX => ?_) _
   infer_instance
-
-/-- (#90 pg43, S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (e), coordinator-E #84 7597332174) **Real time
-has reached `X`** (persistent; instance-free, as `xAnchor`): at the program's clock semantics, the extension's real
-time is past `X`, so every later reading is. What `Promote`'s start is compared with. -/
-def reachedBy (X : Rat) : IProp GF :=
-  BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
-    BIBase.exists fun (hX : HasExt clockExt) =>
-      iprop(∃ n : Nat, realTimeLb (G := hG.goose_globalGS) n ∗ ⌜X ≤ (n : Rat)⌝)
-
-instance reachedBy_persistent (X : Rat) : Persistent (reachedBy (GF := GF) X) := by
-  unfold reachedBy
-  refine BI.exists_persistent (h := fun S => ?_) _
-  refine BI.exists_persistent (h := fun hok => ?_) _
-  refine BI.exists_persistent (h := fun hX => ?_) _
-  infer_instance
-
-/-- (#90 pg46, S8b) **An optional real-time bound** (persistent; instance-free, through `reachedBy`): none, or
-real time has reached `τ0` (a client's send time, `Renew`'s and its callers' `oτ0`). -/
-def realTimeLbX (oτ0 : Option Nat) : IProp GF :=
-  match oτ0 with
-  | none => iprop(True)
-  | some τ0 => reachedBy ((τ0 : Nat) : Rat)
-
-instance realTimeLbX_persistent (oτ0 : Option Nat) : Persistent (realTimeLbX (GF := GF) oτ0) := by
-  cases oτ0 <;> unfold realTimeLbX <;> infer_instance
 
 /-- **The epoch `ε` of the lessor `γl` started** at the reading `(ms, τs)`, with the handover bound `D`
 (nanoseconds; persistent). (#90 r16, r13 (e) (3)) The start is a reading of this boot (`xAnchor`), so an entry's

@@ -29,9 +29,6 @@ open Iris Iris.BI Iris.ProofMode
 
 namespace leasehttp
 
-/-- The renewal registry's invariant namespace. -/
-def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
-
 /-- **The request `RenewHTTP` sends**, of body `bs`: `POST host/leases`, its one header
 `Content-Type: application/protobuf`. -/
 abbrev renewHReq (host : GoString) (bs : List w8) : http.HReq :=
@@ -42,21 +39,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- **The ticket `γk`'s renewal was sent at `oτ0`** (persistent): the registry `γr`'s entry. -/
-def renewSent (γr γk : GName) (oτ0 : Option Nat) : IProp GF :=
-  ghostMapElem γr γk DFrac.discard oτ0
-
-instance renewSent_persistent (γr γk : GName) (oτ0 : Option Nat) :
-    Persistent (renewSent (GF := GF) γr γk oτ0) := by
-  unfold renewSent; infer_instance
-
-/-- **The renewal registry** (an invariant): its authority. -/
-def renewRegInv (γr : GName) : IProp GF :=
-  inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m)
-
-instance renewRegInv_persistent (γr : GName) : Persistent (renewRegInv (GF := GF) γr) := by
-  unfold renewRegInv; infer_instance
 
 /-- **The protocol `P` carries a renewal's send time and its promise** (pure): `RenewHTTP`'s request is not
 streamed; registered at `oτ0` with the knowledge `K oτ0`, it is a request of `P`; and `P`'s `200` answer to it, a
@@ -79,34 +61,6 @@ theorem raftProto_renew_decodable (Rh : RaftHttp GF) (host : GoString) (bs : Lis
     (raftProto Rh).resp (renewHReq host bs) γk (W64 200) w ⊢
       ⌜∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ :=
   raftProto_resp_leases Rh _ γk w rfl rfl
-
-/-- **Allocate a renewal's ticket**, registered at the send time `oτ0`. -/
-theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : ↑renewRegN ⊆ E) :
-    ⊢ renewRegInv (GF := GF) γr ={E}=∗ ∃ γk, http.reqTicket γk ∗ renewSent γr γk oτ0 := by
-  iintro #Hinv
-  unfold renewRegInv
-  iinv Hinv with ⟨%m, >Ha⟩ Hclose
-  obtain ⟨l, hl⟩ := m.finite
-  imod dghostVar_alloc_strong (GF := GF) () (· ∉ l) (pred_infinite_not_mem l) with ⟨%γk, %Hγk, Ht⟩
-  have Hm : m.lookup γk = none := by
-    cases h : m.lookup γk with
-    | none => rfl
-    | some _ => exact absurd (hl γk (by simp [h])) Hγk
-  imod ghost_map_insert_persist γk oτ0 Hm $$ Ha with ⟨Ha, #Hr⟩
-  imod Hclose $$ [Ha] with -
-  · inext; iexists _; iexact Ha
-  imodintro
-  iexists γk
-  isplitl [Ht]
-  · unfold http.reqTicket; iexact Ht
-  · unfold renewSent; iexact Hr
-
-/-- **One send time per ticket**: two registrations of a ticket agree. -/
-theorem renewSent_agree (γr γk : GName) (o o' : Option Nat) :
-    ⊢ renewSent (GF := GF) γr γk o -∗ renewSent γr γk o' -∗ ⌜o = o'⌝ := by
-  unfold renewSent
-  iintro H1 H2
-  iapply ghostMapElem_agree $$ H1 H2
 
 end defs
 

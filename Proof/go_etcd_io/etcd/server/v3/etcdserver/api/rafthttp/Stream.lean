@@ -426,6 +426,60 @@ instance streamReg_persistent (Rh : RaftHttp GF) (γk : GName) (c : StreamKey) :
     Persistent (streamReg Rh γk c) := by
   unfold streamReg; infer_instance
 
+/-! ### The renewal registry (`leasehttp`'s names; #90 R2, moved from `leasehttp/RenewProto.lean`, session 5,
+2026-12-12, texts unchanged): a forwarded renewal's send time `oτ0`, bound to its request's ticket, for
+`raftProto`'s `/leases` clauses (ledger "2026-12-11 R2", text 3). -/
+
+namespace leasehttp
+
+/-- The renewal registry's invariant namespace. -/
+def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
+
+/-- **The ticket `γk`'s renewal was sent at `oτ0`** (persistent): the registry `γr`'s entry. -/
+def renewSent (γr γk : GName) (oτ0 : Option Nat) : IProp GF :=
+  ghostMapElem γr γk DFrac.discard oτ0
+
+instance renewSent_persistent (γr γk : GName) (oτ0 : Option Nat) :
+    Persistent (renewSent (GF := GF) γr γk oτ0) := by
+  unfold renewSent; infer_instance
+
+/-- **The renewal registry** (an invariant): its authority. -/
+def renewRegInv (γr : GName) : IProp GF :=
+  inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m)
+
+instance renewRegInv_persistent (γr : GName) : Persistent (renewRegInv (GF := GF) γr) := by
+  unfold renewRegInv; infer_instance
+
+/-- **Allocate a renewal's ticket**, registered at the send time `oτ0`. -/
+theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : ↑renewRegN ⊆ E) :
+    ⊢ renewRegInv (GF := GF) γr ={E}=∗ ∃ γk, http.reqTicket γk ∗ renewSent γr γk oτ0 := by
+  iintro #Hinv
+  unfold renewRegInv
+  iinv Hinv with ⟨%m, >Ha⟩ Hclose
+  obtain ⟨l, hl⟩ := m.finite
+  imod dghostVar_alloc_strong (GF := GF) () (· ∉ l) (pred_infinite_not_mem l) with ⟨%γk, %Hγk, Ht⟩
+  have Hm : m.lookup γk = none := by
+    cases h : m.lookup γk with
+    | none => rfl
+    | some _ => exact absurd (hl γk (by simp [h])) Hγk
+  imod ghost_map_insert_persist γk oτ0 Hm $$ Ha with ⟨Ha, #Hr⟩
+  imod Hclose $$ [Ha] with -
+  · inext; iexists _; iexact Ha
+  imodintro
+  iexists γk
+  isplitl [Ht]
+  · unfold http.reqTicket; iexact Ht
+  · unfold renewSent; iexact Hr
+
+/-- **One send time per ticket**: two registrations of a ticket agree. -/
+theorem renewSent_agree (γr γk : GName) (o o' : Option Nat) :
+    ⊢ renewSent (GF := GF) γr γk o -∗ renewSent γr γk o' -∗ ⌜o = o'⌝ := by
+  unfold renewSent
+  iintro H1 H2
+  iapply ghostMapElem_agree $$ H1 H2
+
+end leasehttp
+
 /-- **The `i`-th frame's deposit** for the reader of tokens `γw` (persistent): the message's
 one-shot part, until the reader takes it with its token `i`. -/
 def streamDeposit (N : NetPayload GF) (γw : GName) (i : Nat) (st : MsgSt) : IProp GF :=

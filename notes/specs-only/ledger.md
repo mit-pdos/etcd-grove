@@ -38530,6 +38530,69 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   - Not yet applied in this session: text 3's spatial clauses (`req`'s `renewSent`/`realTimeLbX`, `resp`'s promise),
     texts 1-2 (`NetNames.rnw`, `NetPayload.renewP`, `srvNet`'s promise at the KV names: still "to check", `SrvRaft`
     carries no KV names and `srvNet` has 71 importing files), text 4 (`namesOnlyReq`), the handler's promise, the link.
+- **Session 5 (2026-12-12): the import moves, and the open point "srvNet's `renewP` needs the KV names" (proposal; NOT
+  applied, for coordinator-E).**
+  - **Moves (names and statements unchanged; no trusted text):** `lease.reachedBy`, `lease.realTimeLbX` (with their
+    `Persistent` instances) out of `lease/InvLessor.lean` into the new defs module `lease/RealTimeReached.lean` (imports
+    only `GooseLang.Ext.Clock.RealTime`; `InvLessor` imports it), so that `rafthttp` can name `realTimeLbX` (text 3's
+    `req` clause); `leasehttp.renewRegN`, `renewSent`, `renewRegInv`, `renew_ticket_alloc`, `renewSent_agree` out of
+    `leasehttp/RenewProto.lean` into `rafthttp/Stream.lean` (namespace `leasehttp` kept, beside `streamReg`), so that
+    `raftProto` can name them (`leasehttp/Defs` imports `Stream`: no cycle).
+  - **The problem.** Text 2: `NetPayload.renewP` is instantiated by `srvNet γ` as `leaseRenewAsPrimary`'s nil arm,
+    `⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e, validUntilUnderK γk id e (promiseUntilK τ0 ttl)`, which needs KV names
+    `γk`; `srvNet` is a function of `γ : SrvRaft` alone, and `SrvRaft` (`SrvRaftLog.lean`) has none. The leader makes the
+    promise at its own `ρ.kv`, the follower (`LeaseRenew`'s nil arm) needs it at its own `ρ.kv`: the two differ on a
+    member's own fields (`cok`, `hi`, `hist`, slots, prefix) but are `kvCongr` (every member's KV names are congruent
+    to the cluster's, `DistView.kv`), and `validUntilUnderK` reads only `kvCongr`'s fields (`lp`, `rlog`, `c0`, `ch0`,
+    `log0`, `lm`, ...: `kvInvOn_congr` unfolds it), so a promise transfers between congruent names.
+  - **Options.**
+    - (a) a field `SrvRaft.kv : KVNames`: `KVNames` (`InvRequest.lean`) is above `SrvRaftLog` (InvRequest imports it),
+      so `KVNames` and what it names (`IdNames`, `apply.Chain`, `mvcc.Log`, `lease.Mode`, `LeaseTimeNames`, ...) would
+      move below `SrvRaftLog`: a large move, and every axiom reaching `SrvRaft` reaches `KVNames` through it.
+    - (b) a parameter `srvNet γ γk`: 113 files name `srvNet` (71 import its module); the texts of `srvPeerUrlsOk`,
+      `srvPeersOk`, `srvReqFieldsAtM`, `isServerReqM`, `srvNetMember`, ... all gain it, and with them every axiom in
+      WALK below: a text change in each, to classify one by one.
+    - (c) `renewP` quantified/existential over KV names with no tie: not usable. `∃ γk, promise γk` gives the follower
+      a promise at names it cannot relate to its own; `∀ γk, tie γ γk -∗ promise γk` needs a tie from `SrvRaft`'s
+      fields, and they determine only `rlog` (`= γ.log`), not `lp`, `c0`, `ch0`, `log0`.
+    - **(d), proposed: a pin.** `SrvRaft` gains `kvp : GName := 0`, the name of the cluster's KV-names pin, and
+      `srvNet γ`'s promise is existential behind it:
+      `renewP id τ0 ttl := ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗
+      ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))` (the `KVNames.wlg`/`kvWlIs` pattern: a ghost name
+      in the record, the value pinned). `SrvNet.lean` already reaches `InvRequest` (through `ImageOn`), so `KVNames`
+      moves nowhere. The default keeps every `{ … }` literal; the one anonymous constructor
+      (`SrvRaftLog.lean:2618`, the cluster's allocation) gains the name. A member holds the pin with its tie,
+      `∃ γk, dghostVar γ.kvp DfracDiscarded γk ∗ ⌜kvCongr ρ.kv γk⌝` (proved, allocated where the cluster's KV names
+      are, in the starts that build `DistView.kv`; on the request path in the member's server predicate), and with
+      a lemma `validUntilUnderK_kvCongr` the leader wraps its promise into `renewP`, the follower unwraps it at its
+      own `ρ.kv`. This is the `LessorTimeNames.nx` precedent (`/shared/tmp/lease-nx-walk.md`, ruled neutral by E):
+      a record field read only under an `∃` behind a pin, constrained by no post.
+      Trusted texts touched: `SrvRaft` (one defaulted field) and `srvNet` (text 2's `renewP`, its value as above);
+      the member's tie goes in the member's server predicate on the request path (`isServerReqM` or `srvReqFieldsAtM`:
+      a premise of the axioms that take it, pre side, claims less) and in `NewPeerHandler_dist`'s pre (text 5 already
+      asks the srvNet/KV tie there).
+  - **Finding (for the order of work): items 3-5 of the handoff are not independent of the axiom's retirement.**
+    `namesOnlyReq`'s narrowing (text 4) and `raftProto.req`'s `/leases` clause (text 3) cannot land while the axiom
+    `leasehttp.RenewHTTP.wp_proof` stands: its docstring's soundness argument is that its request is names-only
+    ("its request's path is now `/leases` … so it is names-only under `http.namesOnlyReq`"), and its pre takes no
+    protocol fact; narrowed, a program could `POST /leases` (through the axiom) to a protocol that no longer admits it,
+    and `Serve_ok` would hand the handler `P.req` of it (the `renewhttp-anyurl` counterexample). And with the `req`
+    clause, `raftProto_namesOnlyOk` fails unless `namesOnlyReq` excludes `/leases`. So texts 3 (req) and 4 land with
+    the link of `wp_proofProto` (item 7), in one change; text 3's `resp` promise needs text 2, which needs this point.
+    Only `NetNames.rnw` with `renewRegInv` in `peerAddrsOk` (text 1) is independent; not started this session.
+  - **WALK** (fresh `tcb.json`, `tmp/r25-walk.py`, which axioms' statements reach `srvNet` and `SrvRaft`):
+    Fresh full VM build at `1c5be13492` (green), `tcb.json` read in the same `vmlake env` call:
+    - `srvNet` is reached by 7 axioms: `leaseTimeToLive`, `monitorClusterVersions`, `monitorStorageVersion`,
+      `rangeStream`, `etcd_noRefusal` (all through `srvPeerUrlsOk <- srvPeersOk <- srvReqFieldsAtM <- isServerReqM`: pre
+      side), `Serve_dist` (pre, the same route), `NewPeerHandler_dist` (`srvNet <- srvProcOk <- srvNetMember <- spec`:
+      pre; its post `handlerOk (raftHttpNet …)` is where `renewP` becomes a claim, post side once text 2 lands).
+    - `SrvRaft` is reached by 18: the 7 above, `bootstrap.wp_proof{One,Restart,Unserved,_dist}` (`SrvRaft <-
+      bootstrap.spec*`), `RequestProgress_dist`, `Watch_dist`, `authd.{Lease_GrantOn,Lease_LeasesOn,Lease_RevokeOn,
+      Lease_TimeToLiveOn,WatchOn}_dist` (through `ServerRaftNames`/`ReqNames`). With (d), all 18 change fingerprint
+      through `SrvRaft`'s new field; none reads `kvp` except through `srvNet`'s `renewP` (under the `∃` behind the pin),
+      so the 11 that do not reach `srvNet` are neutral, as the `nx` rows; the 7 that reach `srvNet` are text 2's rows.
+    - Under (b) (a parameter) the 7 `srvNet` axioms' texts change (`srvPeerUrlsOk γ` and its users gain the names),
+      and every proof naming them (113 files). Under (a) all 18 also reach `KVNames` through `SrvRaft`.
 
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
