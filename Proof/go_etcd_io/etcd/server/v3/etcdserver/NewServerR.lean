@@ -773,7 +773,7 @@ theorem NewServer.wp_proofRG
       σ cs S mb A (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwstop, Hwapp⟩
   · iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
@@ -1665,14 +1665,14 @@ theorem NewServer.wp_proofRG
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
     iframe Hrd2 Hsws
-    iframe Hwapp Hdur
+    iframe Hwapp Hdur Hbcw
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
     ipureintro; exact Hrnsdo
   ihave Hwtl : rnWalTokL γrn (srvRAddr s) $$ [Hwtl Hwstop Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokL
-    iframe Hwtl
+    iframe Hwtl Hbcw
     iframe Hwstop
     iunfold rnFixed at Hfix
     iNamed Hfix

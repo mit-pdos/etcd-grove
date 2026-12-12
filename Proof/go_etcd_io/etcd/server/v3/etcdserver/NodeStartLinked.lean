@@ -115,7 +115,7 @@ theorem raftNode_of_StartNode
       · iExactEq Hnboot; rfl
       iExactEq Hvac; rfl
   icases Hpost with ⟨%n, %γw, %f, %st, %terms, %Hnames, #Hnode, Hrun, #Hpin, Hbpost, #Hidri, #Hsti, Hrd1, Hrd2,
-    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, Hwapp, -, Hown, ⟨#Hminv, Hmeta⟩⟩
+    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, #Hbcw, Hwapp, -, Hown, ⟨#Hminv, Hmeta⟩⟩
   simp only [rnBootPost, RNBoot.P]
   icases Hbpost with ⟨#Hsfresh, Hdrv, Hncfg⟩
   simp only [RNBoot.a0, RNBoot.t0, RNBoot.commit0, RNBoot.snap0] at Hnames
@@ -198,7 +198,7 @@ theorem raftNode_of_StartNode
   · rw [Hrvcfg]; iexact Hrd2
   ihave #Hdur' : rnDurInvK γw.node γw.id γw.walK γw.wal.h $$ []
   · rw [Hwnode, Hwid, Hwwal]; iexact Hdur
-  iframe Hsti' Hrd1' Hrd2' Hr Hmu Happly Hb Hpeers Hattach Hmeta Hsc Hwapp Hdur' Hown'
+  iframe Hsti' Hrd1' Hrd2' Hr Hmu Happly Hb Hpeers Hattach Hmeta Hsc Hwapp Hdur' Hown' Hbcw
   isplitr
   · iapply rnStepIfc_of_isNode γw (wp_Step γw.node) (wp_ReportUnreachable γw.node)
       (wp_ReportSnapshot γw.node) (by rw [Hwnode]; exact HtrC)
@@ -405,7 +405,7 @@ theorem raftNode_of_RestartNode
     iunfold confView; ileft
     iExactEq Hconf'; rfl
   icases Hpost with ⟨%n, %γw, %f, %st, %terms, %Hnames, #Hnode, Hrun, #Hpin, Hbpost, #Hidri, #Hsti, Hrd1, Hrd2,
-    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, Hwapp, -, Hown, ⟨#Hminv, Hmeta, Hsnone⟩⟩
+    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, #Hbcw, Hwapp, -, Hown, ⟨#Hminv, Hmeta, Hsnone⟩⟩
   iunfold rnBootOwn at Hown
   icases Hown with ⟨Hwview, Hwstop, -⟩
   simp only [rnBootPost, RNBoot.P]
@@ -495,7 +495,7 @@ theorem raftNode_of_RestartNode
   · rw [Hrvcfg]; iexact Hrd2
   ihave #Hdur' : rnDurInvK γw.node γw.id γw.walK γw.wal.h $$ []
   · rw [Hwnode, Hwid, Hwwal]; iexact Hdur
-  iframe Hsti' Hrd1' Hrd2' Hr Hmu Hloop Happly Hb Hpeers Hattach Hmeta Hsnone Hsc Hwstop Hwapp Hdur'
+  iframe Hsti' Hrd1' Hrd2' Hr Hmu Hloop Happly Hb Hpeers Hattach Hmeta Hsnone Hsc Hwstop Hwapp Hdur' Hbcw
   isplitr
   · iapply rnStepIfc_of_isNode γw (wp_Step γw.node) (wp_ReportUnreachable γw.node)
       (wp_ReportSnapshot γw.node) (by rw [Hwnode]; exact HtrC)

@@ -546,6 +546,10 @@ theorem walHistKN_sub_walAuMask : (↑walHistKN : CoPset) ⊆ WalFs.walAuMask :=
 /-- The durability's namespace is disjoint from the generic owner's. -/
 theorem rnDurKN_walHistKN : (↑rnDurKN : CoPset) ## ↑walHistKN := ndot_ne_disjoint nroot (by decide)
 
+/-- The generic owner's namespace, outside the durability's (the crash laws' premise at `⊤`). -/
+theorem walHistKN_sub_top_rnDurKN : (↑walHistKN : CoPset) ⊆ ⊤ \ ↑rnDurKN := fun p hp =>
+  Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => rnDurKN_walHistKN p ⟨hn, hp⟩⟩
+
 /-- The durability's namespace is in the client update mask with the generic owner's taken out. -/
 theorem rnDurKN_sub_walAuMask_walHistKN : (↑rnDurKN : CoPset) ⊆ WalFs.walAuMask \ ↑walHistKN := by
   intro p hp
@@ -1674,10 +1678,11 @@ abbrev rnRestartAllocK.law : Prop :=
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md
 
-/-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise). -/
-theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (A : WalHist → Nat → IProp GF) :
-    (∀ Hs n, A Hs n) ⊢ ∀ Hs n, ⌜φ Hs n⌝ -∗ A Hs n := by
-  iintro H %Hs %n %_
+/-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise); (v6
+§2.2 step 2) nor the guard row `B` (`walBcK`). -/
+theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (B : WalHist → IProp GF) (A : WalHist → Nat → IProp GF) :
+    (∀ Hs n, A Hs n) ⊢ ∀ Hs n, ⌜φ Hs n⌝ -∗ B Hs -∗ A Hs n := by
+  iintro H %Hs %n %_ _
   iapply H
 
 /-- **The crash** (the deliverable for T7, `notes/etcd-dist-d6.md` §10): after the crash of the

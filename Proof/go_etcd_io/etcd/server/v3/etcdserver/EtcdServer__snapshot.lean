@@ -404,7 +404,8 @@ theorem EtcdServer.snapshot.wp_proof
         omega
       ihave #HSaveSnap := walSaveSnapCH_spec _ γn.wal.h γn.ss si Hsieq q snap' pm DFrac.discard
         (memSnapMade ai at' c []).Metadata' al ufm
-        (fun _ => iprop(token γn.wal.app))
+        (fun Hs => iprop(walHistLb γn.wal.h (Hs ++ [WalOpG.snap (memSnapMade ai at' c []).Metadata' al]) ∗
+          token γn.wal.app))
         true HF2z HF2i (HF2e al) $$ Hsave
       have Hsieq0 := Hsieq
       simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
