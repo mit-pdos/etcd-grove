@@ -116,7 +116,8 @@ theorem srvRestMB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A : List Entry
 /-- `srvRestRp` in the auth mode `on` (Draft rev 5 §4, review r3 F2). -/
 def srvRestRpMB (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
-  if E.lg then iprop(srvRestAt E (appliedTableM γr A₀) r ∗ srvEver E A₀) else E.RO r
+  if E.lg then iprop(srvRestAt E (appliedTableM γr A₀) r ∗ srvEver E A₀ ∗ srvLtAt E γr A₀ (appliedTableM γr A₀).ids)
+  else E.RO r
 
 /-- **At an empty raft prefix, before any entry, the mode does not matter** (both tables empty): a
 fresh start's `srvRestB` is `srvRestMB`'s. -/
@@ -139,7 +140,7 @@ open Iris.ProofMode in
 /-- **`srvRestTB` as its two parts** (`srvRestB_eq_at`'s, at any table). -/
 theorem srvRestTB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) :
     srvRestTB E γr T A ⊣⊢ srvRestAt E T
-      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A := by
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A ∗ srvLtAt E γr A T.ids := by
   unfold srvRestTB
   cases h : E.lg
   · have hat : srvRestAt E T (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) =
@@ -148,7 +149,7 @@ theorem srvRestTB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [hat]
     constructor
-    · iintro H; iframe H; iapply srvEver_false E A h
+    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
     · iintro ⟨H, -⟩; iexact H
   · simp only [↓reduceIte]
     exact .rfl
@@ -156,7 +157,8 @@ theorem srvRestTB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (
 /-- **`srvRestMB` as its two parts** (`srvRestB_eq_at` at the mode's table). -/
 theorem srvRestMB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestMB E γr A ⊣⊢ srvRestAt E (appliedTableM γr A)
-      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A := by
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A ∗
+        srvLtAt E γr A (appliedTableM γr A).ids := by
   exact srvRestTB_eq_at E γr _ A
 
 open Iris.ProofMode in
@@ -166,7 +168,7 @@ theorem srvRestMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
+      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTableM γr A).ids := by
   iintro H
   ihave ⟨H, HU⟩ := (srvRestMB_eq_at E γr A).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
@@ -181,11 +183,11 @@ theorem srvRestMB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢
+      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTableM γr A).ids) ⊢
       srvRestMB E γr A := by
-  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
+  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU, HLa⟩
   iapply (srvRestMB_eq_at E γr A).2
-  iframe HU
+  iframe HU HLa
   iapply (srvRestAt_open E _ _).2
   iexists f
   iframe H1 H2 H3 H4

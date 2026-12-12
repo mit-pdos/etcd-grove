@@ -1052,6 +1052,101 @@ def srvClaimM [GooseExts] (γr : ReadNames) (A : List EntryModel) : w64 :=
 theorem srvClaimM_pre_nil [GooseExts] (γr : ReadNames) (A : List EntryModel)
     (_h : γr.raft.pre = []) : srvClaimM γr A = kvClaim γr.kv A := rfl
 
+/-- (#90 keepAliveOnce LT, ledger Sessions 16, 21) **The apply thread's lessor anchors at the applied log `A`**, at
+the live set `L`: `apply.ltAnc` (non-strict) at the environment whose entry index is the applied index `ai0 + |A|`, so
+the last anchor's index is at most it (Session 16's `srvLtAt`; its domain is the table `srvRestAt` holds the ghost half
+at, so that the two assemble into `apply.ltHalfPre` at the next entry, `srvLtAt_pre`). `True` in a cluster that grants
+none. -/
+def srvLtAt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) : IProp GF :=
+  apply.ltAnc false { E with ix := uint.nat γr.raft.ai0 + A.length } L
+
+theorem srvLtAt_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64)
+    (h : E.lg = false) : srvLtAt E γr A L = iprop(True) :=
+  apply.ltAnc_false false _ L h
+
+open Iris.ProofMode in
+/-- **The anchors at an environment `E'`** of `E`'s lease names whose entry index is `n`, from the applied log's, at
+most `n` (`strict`: below it). -/
+theorem srvLtAt_at (E E' : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L L' : List w64) (strict : Bool)
+    (n : Nat) (hlg : E'.lg = E.lg) (hγ : E'.γ = E.γ) (hix : E'.ix = n)
+    (hn : if strict then uint.nat γr.raft.ai0 + A.length < n else uint.nat γr.raft.ai0 + A.length ≤ n)
+    (hL : ∀ k, k ∈ L ↔ k ∈ L') :
+    srvLtAt E γr A L ⊢ apply.ltAnc strict E' L' := by
+  unfold srvLtAt apply.ltAnc
+  dsimp only
+  rw [hlg, hγ, hix]
+  cases hE : E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro ⟨%ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    refine ⟨h.1, fun k => (h.2.1 k).trans (hL k), ?_⟩
+    have h2 := h.2.2
+    cases strict
+    · simp only [Bool.false_eq_true, ↓reduceIte] at hn ⊢; omega
+    · simp only [↓reduceIte] at hn ⊢; omega
+
+open Iris.ProofMode in
+/-- **The applied log's anchors from an environment `E'`'s** (a chain triple's post at the entry's index, the applied
+log's length after it). -/
+theorem srvLtAt_of (E E' : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L L' : List w64)
+    (hlg : E'.lg = E.lg) (hγ : E'.γ = E.γ) (hix : E'.ix ≤ uint.nat γr.raft.ai0 + A.length)
+    (hL : ∀ k, k ∈ L ↔ k ∈ L') :
+    apply.ltAnc false E' L ⊢ srvLtAt E γr A L' := by
+  unfold srvLtAt apply.ltAnc
+  dsimp only
+  rw [hlg, hγ]
+  cases hE : E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro ⟨%ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    exact ⟨h.1, fun k => (h.2.1 k).trans (hL k), Nat.le_trans h.2.2 hix⟩
+
+/-- **The anchors kept** by a longer applied log at the same live set (an entry that changes no lease id). -/
+theorem srvLtAt_mono (E : apply.AEnv GF) (γr : ReadNames) (A A' : List EntryModel) (L L' : List w64)
+    (hA : A.length ≤ A'.length) (hL : ∀ k, k ∈ L ↔ k ∈ L') :
+    srvLtAt E γr A L ⊢ srvLtAt E γr A' L' :=
+  (srvLtAt_at E { E with ix := uint.nat γr.raft.ai0 + A'.length } γr A L L' false _ rfl rfl rfl
+    (by simp only [Bool.false_eq_true, ↓reduceIte]; omega) hL)
+
+theorem ltHalfK_ix (E : apply.AEnv GF) (i : Nat) (T : List w64) :
+    apply.ltHalfK { E with ix := i } T = apply.ltHalfK E T := rfl
+
+open Iris.ProofMode in
+/-- **The per-entry pre's half** (`applyEntryNormal`): the ghost half at the base environment and the applied log's
+anchors make `apply.ltHalfPre` at the next entry's index `ai0 + |A| + 1`. -/
+theorem srvLtHalfPre (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (T L : List w64)
+    (hL : ∀ k, k ∈ L ↔ k ∈ T) :
+    apply.ltHalfK E T ∗ srvLtAt E γr A L ⊢
+      apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T := by
+  iintro ⟨H1, H2⟩
+  iapply apply.ltHalfPre_of_parts
+  rw [ltHalfK_ix]
+  iframe H1
+  iapply (srvLtAt_at E _ γr A L T true (uint.nat γr.raft.ai0 + A.length + 1) rfl rfl rfl
+    (by simp only [↓reduceIte]; omega) hL)
+  iexact H2
+
+open Iris.ProofMode in
+/-- **The per-entry post's half split back** (`applyEntryNormal`): `apply.ltHalf` at the entry's index gives the
+ghost half at the base environment and the anchors of the applied log one entry longer. -/
+theorem srvLtHalf_post (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (T L : List w64) (hL : ∀ k, k ∈ T ↔ k ∈ L) :
+    apply.ltHalf { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ⊢
+      apply.ltHalfK E T ∗ srvLtAt E γr (A ++ [m]) L := by
+  unfold apply.ltHalf
+  iintro ⟨H1, H2⟩
+  rw [ltHalfK_ix]
+  iframe H1
+  iapply (srvLtAt_of E _ γr (A ++ [m]) T L rfl rfl
+    (by simp only [List.length_append, List.length_singleton]; omega) hL)
+  iexact H2
+
 /-- **The apply thread's rest buckets at the applied log `A`** (`AEnv.RO` at `restModel` of the
 log through `A`, from the start's consistent index and the boot log). (The lease-grant stage, 2.9,
 2026-11-03) In a cluster that grants leases (`E.lg`), with the record of every lease of the applied
@@ -1063,7 +1158,7 @@ half of the ids the lessor ever had (`srvEver`). -/
 def srvRestB (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
   if E.lg then
     iprop(srvRestAt E (appliedTable γr A) (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗
-      srvEver E A)
+      srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids)
   else E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
 
 /-- In a cluster that grants none, what it was. -/
@@ -1076,7 +1171,8 @@ etcd-grove-81: the table a parameter, since `InvRest` is below the mode-`on` mod
 `ApplyRDefs` instantiates it at `appliedTableM`). -/
 def srvRestTB (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) : IProp GF :=
   if E.lg then
-    iprop(srvRestAt E T (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A)
+    iprop(srvRestAt E T (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A ∗
+      srvLtAt E γr A T.ids)
   else E.RO (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
 
 theorem srvRestB_eq_T (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
@@ -1142,7 +1238,8 @@ open Iris.ProofMode in
 /-- **`srvRestB` at the table and the image, with the ids** (at any `E.lg`). -/
 theorem srvRestB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestB E γr A ⊣⊢ srvRestAt E (appliedTable γr A)
-      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A := by
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A ∗
+        srvLtAt E γr A (appliedTable γr A).ids := by
   unfold srvRestB
   cases h : E.lg
   · have hat : srvRestAt E (appliedTable γr A)
@@ -1152,7 +1249,7 @@ theorem srvRestB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [hat]
     constructor
-    · iintro H; iframe H; iapply srvEver_false E A h
+    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
     · iintro ⟨H, -⟩; iexact H
   · simp only [↓reduceIte]
     exact .rfl

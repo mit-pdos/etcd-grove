@@ -61,7 +61,8 @@ in-memory members (`restEntryV2`; `apply/uber_applier.go:93-127` and `membership
 at the pin `673da07c8`, `UpdateAttributes(…, false)`). -/
 def srvRestRpB (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
-  if E.lg then iprop(srvRestAt E (appliedTable γr A₀) r ∗ srvEver E A₀) else E.RO r
+  if E.lg then iprop(srvRestAt E (appliedTable γr A₀) r ∗ srvEver E A₀ ∗ srvLtAt E γr A₀ (appliedTable γr A₀).ids)
+  else E.RO r
 
 theorem srvRestRpMB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
     (r : apply.RestM) (h : E.lg = false) : srvRestRpMB (GF := GF) E γr A₀ r = srvRestRpB E γr A₀ r := by
@@ -183,7 +184,8 @@ open Iris.ProofMode in
 /-- **The replay arm as `srvRestB`'s two parts** (R2d'a A3; `srvRestB_eq_at`'s form): the rest
 buckets at the backend's table and the image, and the ids ever. -/
 theorem srvRestRpB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpB (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTable γr A) r ∗ srvEver E A := by
+    srvRestRpB (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTable γr A) r ∗ srvEver E A ∗
+      srvLtAt E γr A (appliedTable γr A).ids := by
   unfold srvRestRpB
   cases h : E.lg
   · have hat : srvRestAt (GF := GF) E (appliedTable γr A) r = E.RO r := by
@@ -191,7 +193,7 @@ theorem srvRestRpB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [hat]
     constructor
-    · iintro H; iframe H; iapply srvEver_false E A h
+    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
     · iintro ⟨H, -⟩; iexact H
   · simp only [↓reduceIte]
     exact .rfl
@@ -432,7 +434,8 @@ open Iris.ProofMode in
 /-- (auth-lease S3a, the mode's table) **The replay arm as `srvRestB`'s two parts** (R2d'a A3; `srvRestB_eq_at`'s form): the rest
 buckets at the backend's table and the image, and the ids ever. -/
 theorem srvRestRpMB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpMB (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTableM γr A) r ∗ srvEver E A := by
+    srvRestRpMB (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTableM γr A) r ∗ srvEver E A ∗
+      srvLtAt E γr A (appliedTableM γr A).ids := by
   unfold srvRestRpMB
   cases h : E.lg
   · have hat : srvRestAt (GF := GF) E (appliedTableM γr A) r = E.RO r := by
@@ -440,7 +443,7 @@ theorem srvRestRpMB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryM
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [hat]
     constructor
-    · iintro H; iframe H; iapply srvEver_false E A h
+    · iintro H; iframe H; isplitr; iapply srvEver_false E A h; rw [srvLtAt_false E γr A _ h]; itrivial
     · iintro ⟨H, -⟩; iexact H
   · simp only [↓reduceIte]
     exact .rfl
