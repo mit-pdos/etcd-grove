@@ -2694,7 +2694,7 @@ theorem NewServer.wp_proofRG
     (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF),
     γrn, (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface), γk,
-    (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D
+    (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D, ρ.rd.raft.raft.boot.length
   isplitr
   · icases HM with %HM; ipureintro; exact ⟨hγs, HM.2.1 trivial, Hrel, Hγl⟩
   isplitl [HsvStk]
@@ -3240,7 +3240,7 @@ theorem NewServer.wp_proofRG
             iintro %hlm
             exact absurd hlm Hlmr
       iapply (srvRestM_restart _ ρ.rd A D d M bc.cl' (srvObjsOn alst astl lp bc.cl' d.be)
-        (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft]) HbkR
+        (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft]) (by first | exact Nat.le_refl _ | simp [HρRaft] | (rw [HρRaft]; exact Nat.le_refl _)) HbkR
         (fun h => Hng h))
       iframe Hrbo Hmem
       isplitl [HalOn HauthOn HleOn HclBe]
@@ -3315,7 +3315,7 @@ theorem NewServer.wp_proofRG
         isplitr
         · -- (2026-12-11) the apply thread's members at the start: the recovered ones
           ipureintro
-          rw [Hc0, hpre, List.nil_append]; exact HmdB
+          rw [Hc0, hpre, List.nil_append]; first | exact HmdB | (rw [restModelAt_len]; exact HmdB) | (simp only [restModelAt_len]; exact HmdB) | (rw [restModelAt_eq_take, List.take_of_length_le (Nat.le_refl _)]; exact HmdB)
         ipureintro
         refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
         try rw [hργ] at hf
@@ -3330,8 +3330,8 @@ theorem NewServer.wp_proofRG
         unfold SrvRaft.cfg at hf
         rw [Hrvs, GMap.elem_of_list_to_set] at hf
         exact (Hdirps.1 f).2 hf
-      · apply srvMemOk_of_keys _ _ _ (srvMemOk_boot _ _ ps (by rw [HρRaft])
-          (by rw [hργ]; unfold SrvRaft.cfg; rw [Hrvs]) Hrnodup Hdirps.2 (by rw [hργ]; exact Hrbok))
+      · apply srvMemOk_of_keys _ _ _ (by first | exact Nat.le_refl _ | simp [hργ] | simp [HρRaft] | omega) (srvMemOk_boot _ _ ps (by rw [HρRaft])
+          (by rw [hργ]; unfold SrvRaft.cfg; rw [Hrvs]) Hrnodup Hdirps.2 (by rw [hργ]; exact Hrbok) (by first | exact Nat.le_refl _ | simp [hργ] | simp [HρRaft] | omega))
         intro f
         rw [hpre, List.nil_append, List.append_nil, restModel_nil, hργ, Hc0]
         have := congrArg Option.isSome (Hpurl f)

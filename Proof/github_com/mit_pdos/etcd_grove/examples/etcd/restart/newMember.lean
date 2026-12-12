@@ -190,7 +190,7 @@ theorem restartMember.wp_proof
   wp_auto
   iunfold etcdstart.memberBuiltR at Hmb
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %HE, Hstk, #Hwb, Hsb, Hserve,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %k0, %HE, Hstk, #Hwb, Hsb, Hserve,
     Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, HServeR, Hrest⟩
   -- `m.sw.set(s.RaftHandler())`: the member owns its peer address (the directory's)
   have Hown : (netRh γn).owner peerAddr = id := by

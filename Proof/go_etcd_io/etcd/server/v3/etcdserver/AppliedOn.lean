@@ -222,11 +222,11 @@ theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64
 /-- **The apply thread's floor at its applied log** (#90 S7b, pg34; for `applied_predepositM`/`applied_jumpM`):
 the apply thread's rest at the applied log `A` (`srvRestM`, its `¼` of `γcl` at `srvClaimM γr A`) and `A` committed,
 through the index `i`: the `¼` lent, T3′'s floor at `i`, and the rest back for the `¼`. -/
-theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (i : w64)
+theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (i : w64)
     (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) :
-    srvRestM (GF := GF) E γr A ∗ srvRLogLb γr.raft A ⊢
+    srvRestM (GF := GF) E γr k0 A ∗ srvRLogLb γr.raft A ⊢
       dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) ∗ claimFloor γr i (srvClaimM γr A) ∗
-        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) -∗ srvRestM E γr A) := by
+        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) -∗ srvRestM E γr k0 A) := by
   have hs : A.length < 2 ^ 64 := by
     have h2 : uint.Z γr.raft.ai0 ≥ 0 := by word
     have h3 : uint.Z i < 2 ^ 64 := by word

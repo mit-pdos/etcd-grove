@@ -78,9 +78,9 @@ bounds the merged snapshot's conf state; 2026-10-31 to then fewer than `2 ^ 61`,
 track: what certifying a snapshot takes, `SnapListsOk`; until then at most `2 ^ 62`), and
 (2026-11-02, the cluster-rows stage) every voter is one of them (`srvMemCover`: what makes an
 attribute request of a voter's id a member's, `UpdateAttributes`' premise). -/
-def srvMemOk (γs : ServerRaftNames) (c0 : w64) (A : List EntryModel) : Prop :=
-  (∀ k, ((restModel c0 γs.raft.boot (γs.pre ++ A)).mem !! k).isSome = true → k ∈ γs.raft.cfg) ∧
-    GMap.size γs.raft.cfg ≤ 2 ^ 20 ∧ srvMemCover γs c0 A
+def srvMemOk (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel) : Prop :=
+  (∀ k, ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome = true → k ∈ γs.raft.cfg) ∧
+    GMap.size γs.raft.cfg ≤ 2 ^ 20 ∧ srvMemCover γs c0 k0 A
 
 /-- A normal entry keeps the members' ids. -/
 theorem restEntry_normal_memKeys (c0 : w64) (m : EntryModel) (r : apply.RestM) (ht : m.typ = W32 0)
@@ -322,9 +322,11 @@ theorem memBoot_cover (bootLog : List EntryM) (e : EntryM) (he : e ∈ bootLog) 
 /-- **The rest model's members at the start of a new cluster** are the boot peers (`srvBootLogOk`). -/
 theorem srvMemOk_boot (γs : ServerRaftNames) (c0 : w64)
     (ps : List w64) (hpre : γs.pre = []) (hcfg : γs.raft.cfg = GMap.listToSet ps)
-    (hnd : ps.Nodup) (hlen : ps.length ≤ 2 ^ 20) (hb : srvBootLogOk ps γs.raft.boot) :
-    srvMemOk γs c0 [] := by
-  unfold srvMemOk
+    (hnd : ps.Nodup) (hlen : ps.length ≤ 2 ^ 20) (hb : srvBootLogOk ps γs.raft.boot)
+    {k0 : Nat} (hk0 : γs.raft.boot.length ≤ k0) :
+    srvMemOk γs c0 k0 [] := by
+  unfold srvMemOk srvMemCover
+  simp only [restModelAt_full _ _ _ _ hk0]
   rw [hpre, List.append_nil, restModel_nil, hcfg]
   refine ⟨memBoot_keys _ _ (fun e he cc hd => ?_), ?_, ?_⟩
   · obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 he
@@ -336,9 +338,8 @@ theorem srvMemOk_boot (γs : ServerRaftNames) (c0 : w64)
   · rw [GMap.size_list_to_set _ hnd]; omega
   · -- (2026-11-02, the cluster-rows stage) every boot peer a member
     intro k hk
-    rw [hpre, List.append_nil, restModel_nil]
     show ((memBoot γs.raft.boot) !! k).isSome = true
-    rw [hcfg, GMap.elem_of_list_to_set] at hk
+    rw [GMap.elem_of_list_to_set] at hk
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hk
     have hlt : i < γs.raft.boot.length := by
       rw [hb.1]; exact (List.getElem?_eq_some_iff.1 hi).1
@@ -502,15 +503,15 @@ instance srvDynLog_persistent (γs : ServerRaftNames) (lid : w64) :
 (`ccMembRes`: the live transport), the peers covering the other
 boot members (`srvPeersCover`), the in-memory members among the boot configuration's
 (`srvMemOk`), and the dynamic mode's positional policy (`srvDynLog`). -/
-def srvApRes (s : Loc) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+def srvApRes (s : Loc) (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : IProp GF :=
   iprop(∃ (bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (cl lgc : Loc) (cid : w64)
       (prs : trIds),
     srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
     srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
     srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
     membership.rcCidAddr cl ↦□ cid ∗
-    ccMembRes γr.raft cl tl lid prs (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem ∗
-    ⌜srvPeersCover γr.raft lid A prs ∧ srvMemOk γr.raft γr.kv.c0 A⌝ ∗ srvDynLog γr.raft lid)
+    ccMembRes γr.raft cl tl lid prs (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
+    ⌜srvPeersCover γr.raft lid A prs ∧ srvMemOk γr.raft γr.kv.c0 k0 A⌝ ∗ srvDynLog γr.raft lid)
 
 /-- (2026-11-05, R2b-3d stage 5c) **The right to stop the server `s`'s transport** (the server's
 raft environment's `ST`, `srvErM`): the transport in `s`'s raft wrapper, live (`trLive`, what
@@ -534,8 +535,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- (R2b-3d stage 5c) **The transport's stop right, from the apply thread's resources** (at the
 shutdown: the rest is dropped). -/
-theorem srvApRes_trStop (s : Loc) (γr : ReadNames) (A : List EntryModel) :
-    srvApRes (GF := GF) s γr A ⊢ srvTrStop s := by
+theorem srvApRes_trStop (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvApRes (GF := GF) s γr k0 A ⊢ srvTrStop s := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, -, -, #H3, -, -, -, -, -,
     Hmr, -, -⟩
@@ -547,8 +548,8 @@ theorem srvApRes_trStop (s : Loc) (γr : ReadNames) (A : List EntryModel) :
 
 /-- (2026-10-31, #11) **At most `2^20` voters** (`srvMemOk`'s bound; raft-entsize [r3c],
 2026-11-09: until then fewer than `2^61`), the resource kept. -/
-theorem srvApRes_cfg_size (s : Loc) (γr : ReadNames) (A : List EntryModel) :
-    srvApRes (GF := GF) s γr A ⊢ srvApRes s γr A ∗ ⌜GMap.size γr.raft.raft.cfg ≤ 2 ^ 20⌝ := by
+theorem srvApRes_cfg_size (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvApRes (GF := GF) s γr k0 A ⊢ srvApRes s γr k0 A ∗ ⌜GMap.size γr.raft.raft.cfg ≤ 2 ^ 20⌝ := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
     Hmr, %Hp, #Hd⟩
@@ -560,8 +561,8 @@ theorem srvApRes_cfg_size (s : Loc) (γr : ReadNames) (A : List EntryModel) :
   ipureintro; exact Hp.2.2.1
 
 /-- The voters members of the rest state (`srvMemOk`'s cover; `applyEntryNormal`'s premise). -/
-theorem srvApRes_cover (s : Loc) (γr : ReadNames) (A : List EntryModel) :
-    srvApRes (GF := GF) s γr A ⊢ srvApRes s γr A ∗ ⌜srvMemCover γr.raft γr.kv.c0 A⌝ := by
+theorem srvApRes_cover (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvApRes (GF := GF) s γr k0 A ⊢ srvApRes s γr k0 A ∗ ⌜srvMemCover γr.raft γr.kv.c0 k0 A⌝ := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
     Hmr, %Hp, #Hd⟩
@@ -573,10 +574,10 @@ theorem srvApRes_cover (s : Loc) (γr : ReadNames) (A : List EntryModel) :
   ipureintro; exact Hp.2.2.2
 
 /-- A normal entry keeps it (`srvApRes_normal`'s step). -/
-theorem srvMemCover_normal (γs : ServerRaftNames) (c0 : w64) (A : List EntryModel) (m : EntryModel)
-    (ht : m.typ = W32 0) (h : srvMemCover γs c0 A) : srvMemCover γs c0 (A ++ [m]) := by
+theorem srvMemCover_normal (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ = W32 0) (h : srvMemCover γs c0 k0 A) : srvMemCover γs c0 k0 (A ++ [m]) := by
   intro k hk
-  rw [← List.append_assoc, restModel_append, restEntry_normal_memKeys _ _ _ ht]
+  rw [← List.append_assoc, restModelAt_append, restEntry_normal_memKeys _ _ _ ht]
   exact h k hk
 
 /-- (2026-12-11) **`ccMembRes` at other members**, whenever `membersDirOk` carries over. -/
@@ -593,23 +594,23 @@ theorem ccMembRes_mono (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : tr
   exact ⟨Hc, h _ _ Hd, Hk⟩
 
 /-- **A normal entry keeps the resource** (the peers and the members as they are). -/
-theorem srvApRes_normal (s : Loc) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvApRes_normal (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) :
-    srvApRes (GF := GF) s γr A ⊢ srvApRes s γr (A ++ [m]) := by
+    srvApRes (GF := GF) s γr k0 A ⊢ srvApRes s γr k0 (A ++ [m]) := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
     Hmr, %Hp, #Hd⟩
   iexists bh, ix, lgh, tl, lid, cl, lgc, cid, prs
   ihave Hmr := ccMembRes_mono _ _ _ _ _ _
-    (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m]))).mem (fun ps dir hd => by
-      rw [← List.append_assoc, restModel_append]
+    (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem (fun ps dir hd => by
+      rw [← List.append_assoc, restModelAt_append]
       exact membersDirOk_restEntry_normal _ _ _ ht ps dir hd) $$ Hmr
   iframe Hmr
   iframe #
   ipureintro
   refine ⟨Hp.1, ?_, Hp.2.2.1, srvMemCover_normal _ _ A m ht Hp.2.2.2⟩
   intro k hk
-  rw [← List.append_assoc, restModel_append, restEntry_normal_memKeys _ _ _ ht] at hk
+  rw [← List.append_assoc, restModelAt_append, restEntry_normal_memKeys _ _ _ ht] at hk
   exact Hp.2.1 k hk
 
 /-- **The uber-applier, the current backend's reader pool and the apply thread's reader token,
@@ -764,15 +765,15 @@ theorem ccRest_memKeys_mono (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
   · rw [if_neg hc]; exact h
 
 /-- Across committed entries `B` of the server's policy (`ccLogOk`; `srvMemOk_append`'s). -/
-theorem srvMemCover_append (γs : ServerRaftNames) (c0 : w64) (A B : List EntryModel)
-    (h : srvMemCover γs c0 A) (hB : ccLogOk γs.raft B) : srvMemCover γs c0 (A ++ B) := by
+theorem srvMemCover_append (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A B : List EntryModel)
+    (h : srvMemCover γs c0 k0 A) (hB : ccLogOk γs.raft B) : srvMemCover γs c0 k0 (A ++ B) := by
   induction B generalizing A with
   | nil => simpa using h
   | cons m B ih =>
-    have h1 : srvMemCover γs c0 (A ++ [m]) := by
+    have h1 : srvMemCover γs c0 k0 (A ++ [m]) := by
       intro k hk
       have e : γs.pre ++ (A ++ [m]) = (γs.pre ++ A) ++ [m] := by simp
-      rw [e, restModel_append]
+      rw [e, restModelAt_append]
       by_cases ht : m.typ = W32 0
       · rw [restEntry_normal_memKeys _ _ _ ht]; exact h k hk
       · cases hdec : ccDecodeV1 m.data with
@@ -788,17 +789,17 @@ theorem srvMemCover_append (γs : ServerRaftNames) (c0 : w64) (A B : List EntryM
 
 /-- (2026-11-01, J8a-5) **`srvMemOk` across committed entries** `B` (conf changes `applyConfChange`
 takes, `ccLogOk`): what the snapshot's jump to its log `A ++ B` keeps. -/
-theorem srvMemOk_append (γs : ServerRaftNames) (c0 : w64) (A B : List EntryModel)
-    (h : srvMemOk γs c0 A) (hB : ccLogOk γs.raft B) : srvMemOk γs c0 (A ++ B) := by
+theorem srvMemOk_append (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A B : List EntryModel)
+    (h : srvMemOk γs c0 k0 A) (hB : ccLogOk γs.raft B) : srvMemOk γs c0 k0 (A ++ B) := by
   induction B generalizing A with
   | nil => simpa using h
   | cons m B ih =>
-    have h1 : srvMemOk γs c0 (A ++ [m]) := by
+    have h1 : srvMemOk γs c0 k0 (A ++ [m]) := by
       refine ⟨?_, h.2.1, srvMemCover_append γs c0 A [m] h.2.2
         (fun e he => hB e (List.mem_cons.2 (Or.inl (List.mem_singleton.1 he))))⟩
       intro k hk
       have e : γs.pre ++ (A ++ [m]) = (γs.pre ++ A) ++ [m] := by simp
-      rw [e, restModel_append] at hk
+      rw [e, restModelAt_append] at hk
       by_cases ht : m.typ = W32 0
       · rw [restEntry_normal_memKeys _ _ _ ht] at hk
         exact h.1 k hk
@@ -817,27 +818,27 @@ theorem srvMemOk_append (γs : ServerRaftNames) (c0 : w64) (A B : List EntryMode
 /-- **The resource around a conf entry** `m` (decoding to `cm`, in the scope, the next entry after
 `A`): the pieces `applyConfChange` takes, the premises it asks of them, and the way back, after
 it, to the resource after `A ++ [m]`. -/
-theorem srvApRes_cc (s : Loc) (γr : ReadNames) (A : List EntryModel) (m : EntryModel) (cm : ConfChangeM)
+theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel) (cm : ConfChangeM)
     (γs : ServerRaftNames) (hγs : γs = γr.raft)
     (hty : m.typ ≠ W32 0) (hdec : ccDecodeV1 m.data = some cm) (hok : ccApplyOkM γr.raft cm)
     (hidx : uint.Z m.index = (γr.raft.pre ++ A).length + 1) :
-    srvApRes (GF := GF) s γr A ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
+    srvApRes (GF := GF) s γr k0 A ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
       ∃ (bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (cl lgc : Loc) (cid : w64)
         (prs : trIds),
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
         srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
         membership.rcCidAddr cl ↦□ cid ∗
-        ccMembRes γs cl tl lid prs (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem ∗
+        ccMembRes γs cl tl lid prs (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
         ⌜(cm.type = W32 0 → cm.nodeId ≠ lid → cm.nodeId ∈ prs) ∧
           (cm.type = W32 1 → cm.nodeId ≠ lid) ∧
           (cm.type = W32 0 → GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm)
-            (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem) ≤ 2 ^ 62) ∧
+            (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem) ≤ 2 ^ 62) ∧
           lid ∈ γr.raft.raft.cfg⌝ ∗
         (∀ v3 : Bool, ccMembRes γs cl tl lid (ccPeersAfter v3 cm
-            (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).bk prs)
-            (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m]))).mem -∗
-          srvApRes s γr (A ++ [m])) := by
+            (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk prs)
+            (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem -∗
+          srvApRes s γr k0 (A ++ [m])) := by
   subst hγs
   iintro ⟨H, -⟩
   unfold srvApRes
@@ -865,13 +866,13 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) (A : List EntryModel) (m : Entry
     rw [if_neg]; rintro ⟨h1, -⟩; rw [h0] at h1; exact absurd h1 (by simp)
   rw [hpa]
   iexists bh, ix, lgh, tl, lid, cl, lgc, cid, prs
-  have hmem : srvMemOk γr.raft γr.kv.c0 (A ++ [m]) := by
+  have hmem : srvMemOk γr.raft γr.kv.c0 k0 (A ++ [m]) := by
     refine ⟨?_, Hp.2.2.1, fun k hk => ?_⟩
     rotate_left
-    · rw [← List.append_assoc, restModel_append, restEntry_cc _ _ cm _ hty hdec]
+    · rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec]
       exact ccRest_memKeys_mono _ cm _ h0 k (Hp.2.2.2 k hk)
     intro k hk
-    rw [← List.append_assoc, restModel_append, restEntry_cc _ _ cm _ hty hdec] at hk
+    rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec] at hk
     exact ccRest_memKeys _ cm _ _ hin Hp.2.1 k hk
   iframe Hmr
   iframe #

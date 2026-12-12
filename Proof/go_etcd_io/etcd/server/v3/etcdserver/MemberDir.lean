@@ -334,10 +334,10 @@ theorem restartKV_nil (kv : KVNames) (hlog : kv.log0 = [[], []])
 /-- **The built part at the start point** (§1.2's `srvBuiltS`: `isServerBuiltC`'s form, `srvBuiltRC`, at the auth
 component `.on γa`, every server's since no-mode N3 m5a, the loop's WAL token `LW`). -/
 def srvBuiltS (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (k0 : Nat) (E₀ : apply.AEnv GF) (id : w64)
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
     (N : Nat) (LW : IProp GF) : IProp GF :=
-  srvBuiltRC (.on γa) srv γA ci TM E ρ ρ.rd
+  srvBuiltRC (.on γa) srv γA ci TM E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW
 

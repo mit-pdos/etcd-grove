@@ -110,13 +110,13 @@ theorem srvLeaseRun_stopped (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs
 
 /-- The restart's built part is the one triple's (`startKV_restart`). -/
 theorem srvBuiltR_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64) (γn : NetNames GF) (γk : GName)
+    (E : apply.AEnv GF) (ρ : ReqNames) {k0 : Nat} (E₀ : apply.AEnv GF) (id : w64) (γn : NetNames GF) (γk : GName)
     (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel) (N : Nat)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hch : ρ.rd.kv.ch0 = apply.alarmChain true false false) :
-    srvBuiltR γa srv γA ci TM E ρ ρ.rd
+    srvBuiltR γa srv γA ci TM E ρ ρ.rd k0
         (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ⊢
-      MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+      MemberDir.srvBuiltS γa srv γA ci TM E ρ k0 E₀ id γn γk γrn b at₀ A' N
         (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
   unfold MemberDir.srvBuiltS srvBuiltR
   rw [startKV_restart ρ.rd.kv hlog hch A']
@@ -175,7 +175,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   iapply HΦ
   isplitl [HR]
   · iexact HR
-  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq,
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %k0, %Hq,
     Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, Hls, #Hcc, #Hao, Hsk⟩)
   · ileft
     isplitr
@@ -186,7 +186,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   isplitr
   · ipureintro; exact He
   iframe Htok
-  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', k0
   isplitr
   · ipureintro
     exact ⟨Hq.1, Hq.2.1, Hq.2.2.2, Hq.2.2.1⟩
@@ -230,7 +230,7 @@ theorem isServerBuiltM_RC (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (hC : E.authMode = (AuthC.on γa).mode) :
     isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
-      srvBuiltRC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+      srvBuiltRC (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N LW := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
   have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
   try dsimp only [AuthC.isOn] at hK
@@ -255,7 +255,7 @@ theorem srvBuiltG_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
     srvBuiltG srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) (W64 0) bootKVOn N ∗ srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ⊢
-      MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b (W64 0) [] N
+      MemberDir.srvBuiltS γa srv γA ci TM E ρ ρ.rd.raft.raft.boot.length E₀ id γn γk γrn b (W64 0) [] N
         (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
   refine (isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N).trans ?_
   unfold MemberDir.srvBuiltS
@@ -356,7 +356,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   isplitr
   · ipureintro; exact He
   iframe Htok
-  iexists γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data)
+  iexists γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data), ρ.rd.raft.raft.boot.length
   isplitr
   · ipureintro
     exact ⟨Hq.1, Hq.2.1, Hq.2.2, rfl, rfl⟩

@@ -45,7 +45,7 @@ S2–S4, Probe 4, 2026-11-05) in a cluster that grants leases, with the apply th
 live set at the table's ids, the permits, the table's requests and its half of the ids the lessor
 ever had (`srvRest_close`); (auth-lease S3a §5) at the mode's table (`srvRestM_close`). -/
 theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
-    (g : GoFunc) (γB : backend.BNames) (d' : mvcc.KBReal) (γr : ReadNames)
+    (g : GoFunc) (γB : backend.BNames) (d' : mvcc.KBReal) (γr : ReadNames) {k0 : Nat}
     (al ast lp cl : Loc) (bk : GMap GoString backend.BktData) (memI : GMap w64 apply.MemberM)
     (A' : List EntryModel) (hγB : d'.γB = γB) (f : w64 → w64)
     -- (P6.2, 2026-11-03) the rest model's buckets the image's at the cluster's and the rest
@@ -54,19 +54,24 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n = bk.lookup n)
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
+    -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the start index does not matter
+    -- (`restModelAt_catch`)
+    (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
+      restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f) :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
       backend.rbPart d'.γB (restSet E.authMode) bk ∗ membership.clusterMem cl memI ∗
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
-    srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
+    srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr k0 A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
   iapply srvRestMB_close
   iexists f
   isplitr
   · ipureintro; exact hf
+  rw [hcatch]
   generalize hr : apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')) = r at hbk
   have hrm : r.mem = memI := by rw [← hr, apply.restLeasesWith_mem]; exact hmem

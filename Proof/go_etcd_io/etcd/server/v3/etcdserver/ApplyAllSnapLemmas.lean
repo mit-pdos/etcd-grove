@@ -203,7 +203,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   · iframe HrI HA''
   ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
-    (by rw [hpre0, List.nil_append]; exact Hver) _ (fun k => by rw [apply.restLeasesWith_mem]; exact hids k)
+    (by rw [hpre0, List.nil_append]; exact Hver) γr.raft.raft.boot.length _
+    (fun k => by rw [apply.restLeasesWith_mem, restModelAt_len]; exact hids k)
     $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
   -- (B6′) the members' peer URLs at `A'` are those at `A` (`committed_peerURLs_eq`), so `r0`'s

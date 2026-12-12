@@ -701,7 +701,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (`srvBuiltS`: at a first start `A' = []`, so `startKV _ [] = bootKV`) and the stop's slot
             -- (`srvStop.slot_intro`), into `memberBuiltLK true` (the keep's phase half and row facts dropped)
             icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
-              %at₀, %A', %D', %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
+              %at₀, %A', %D', %k0, %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
             · iapply HΦ'
               ileft
               isplitr
@@ -719,7 +719,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
             · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
-            ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+            ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
                 (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
                 γrn b (W64 0) at₀ (W64 0) bootKVOn (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
                 $$ [Hbuilt Hkeep]
@@ -1132,7 +1132,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (`srvBuiltS` at `startKV _ A'`) and the stop's slot (`srvStop.slot_intro`), into
             -- `memberBuiltLK true` (its `x₀` is `startKV ρ.rd.kv A'`)
             icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
-              %at₀, %A', %D', %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
+              %at₀, %A', %D', %k0, %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
             · iapply HΦ'
               ileft
               isplitr
@@ -1148,7 +1148,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
             · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
-            ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+            ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
                 (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
                   (srvTrStopK γk))
                 γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)

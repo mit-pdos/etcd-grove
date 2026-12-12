@@ -105,7 +105,7 @@ theorem wp_stop_chan_close_at {ty : go.GoType} {dir : go.ChanDir}
 /-- **The apply thread's resources at the stop, in restart form, but what `raftNode.stop` takes**
 (R2d'a A10 item 3; `stopCleanupImage.spec`'s since swap batch 4): `applyResR`'s without the WAL's apply half (`rnWalTokA`) and the membership resource
 (`srvApRes`, whose live transport goes to `Er.ST`). -/
-def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
+def applyResStopR (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
@@ -115,7 +115,7 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entry
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
     srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa ∗
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
-    srvRestRM B.E C.γr rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
+    srvRestRM B.E C.γr k0 rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g` (until then Go's `ai`)
@@ -129,7 +129,7 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entry
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
 
 /-- **`applyResStopR` at the start mode** (`applyResStopRL_none`). -/
-def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
+def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
@@ -139,7 +139,7 @@ def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (r
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
     srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa ∗
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
-    srvRestRM B.E C.γr rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
+    srvRestRM B.E C.γr k0 rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
     srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗
@@ -151,8 +151,8 @@ def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (r
       uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
 
-theorem applyResStopRL_none (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) :
-    applyResStopRL (GF := GF) none K C rp A = applyResStopR K C rp A := rfl
+theorem applyResStopRL_none (K : AuthC) (C : ApplyCtx GF) {k0 : Nat} (rp : RestartPt) (A : List EntryModel) :
+    applyResStopRL (GF := GF) none K C k0 rp A = applyResStopR K C k0 rp A := rfl
 
 /-- `kvRunM`'s log is committed (`r2d-prime`'s `kvRunM_lb`, `RunWindow.lean:212`). -/
 theorem kvRunM_lbR (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
@@ -161,6 +161,14 @@ theorem kvRunM_lbR (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List En
   refine (persistent_entails_left ?_).trans sep_comm.1
   unfold kvRunM kvRunAtOn kvAppliedOn kvAppliedLOn
   iintro ⟨⟨⟨#H, -⟩, -⟩, -⟩; iexact H
+
+/-- (k0, ledger 2026-12-12) `kvRunM`'s start: the KV names' `c0` Go's start `c₀` (`kvRunAtOn`'s). -/
+theorem kvRunM_c0 (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
+    (x : apply.ApplyKV) (st : auth.AuthState) :
+    kvRunM (GF := GF) γr ai₀ c₀ A x st ⊢ ⌜γr.kv.c0 = c₀⌝ ∗ kvRunM γr ai₀ c₀ A x st := by
+  refine (persistent_entails_left ?_).trans sep_comm.1
+  unfold kvRunM kvRunAtOn
+  iintro ⟨-, %h⟩; ipureintro; exact h.1
 
 /-! ## The census (gap 4): every reader of the store retired, the backend's whole open token -/
 
@@ -368,7 +376,7 @@ read token, `stop_monitorRT`), `isServerApplyAll` (the KV names' start log), two
 (H2, 2026-11-05) the budget's register at `GoAttach`'s receipts' name and `Wait`'s `goWaited` (which
 rule the monitor's open session out). A `Prop`, so that `run`'s proof takes it as a hypothesis. -/
 abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone) : Prop :=
-  ∀ (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) (Er : RNEnv GF)
+  ∀ (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel) (Er : RNEnv GF)
     (γg : GoNames) (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF)
     (TM : MetaCI → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dd : GoString),
@@ -383,7 +391,7 @@ abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent 
         -- snapshot directory is at raft's names for it
         srvMemberIDAddr C.s ↦□ C.rn.id ∗
         srvRunFieldsAt C.s C.γr γg γcx v SP ∗
-        applyResStopRL lent K C rp A ∗
+        applyResStopRL lent K C k0 rp A ∗
         -- (P10, 2026-12-11) the stop's slot past `raftNode.stop`'s claim, at the mode (`srvStop.restL_none`: at the
         -- plain mode the cleanup, census and image parts)
         srvStop.restL lent C.s cfg C.E C.rn ∗
@@ -472,7 +480,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
-  intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
+  intro K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   rw [srvStop.restL_none, applyResStopRL_none, srvStopImgL_none]
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
@@ -509,9 +517,24 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- image `rG` with the model's buckets either way (inside, the replay's, `restReplay_bk`)
   ihave ⟨#HlbG, Hkr⟩ := kvRunM_lbR true C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
   ihave ⟨%hrev, Hkr⟩ := kvRunM_rev C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
+  -- the store invariant, the raft log's, the KV's and the auth store's tie (`srvKVInvs`')
+  ihave #HsrvI' := HsrvI
+  iunfold isServerM at HsrvI'
+  icases HsrvI' with ⟨-, -, -, -, Hat, -, -⟩
+  iunfold srvAtomicsM at Hat
+  icases Hat with ⟨-, -, Hki⟩
+  ihave #Hkis := srvKVInvsM_true C.s B.E C.γr $$ Hki
+  iunfold srvKVInvs at Hkis
+  icases Hkis with ⟨#Hkvi, -, #Hrl, #Htie, #Hks, %Hwit, %hNx, -⟩
+  -- (k0) the rest buckets the model's whatever the start index (`restModelAt_bk_inv`: `c0 = 0`)
+  ihave ⟨%hkc0, Hkr⟩ := kvRunM_c0 C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
+  ihave %hbkA0 := restModelAt_bk_inv C.γr k0 rp.A₀ (by rw [hkc0, hc00]; simp) $$ [Hrl HlbA0]
+  · first | iframe Hrl HlbA0 | (rw [← hρ]; iframe Hrl HlbA0)
+  ihave %hbkG := restModelAt_bk_inv C.γr k0 (ghostOf rp A) (by rw [hkc0, hc00]; simp) $$ [Hrl HlbG]
+  · first | iframe Hrl HlbG | (rw [← hρ]; iframe Hrl HlbG)
   ihave %hpc := srvRLogLb_prefix C.γr.raft (ghostOf rp A) rp.A₀ $$ [HlbG HlbA0]
   · rw [← hρ]; iframe HlbG HlbA0
-  obtain ⟨rG, hRG, hbk⟩ : ∃ rG : apply.RestM, srvRestRM B.E C.γr rp A =
+  obtain ⟨rG, hRG, hbk⟩ : ∃ rG : apply.RestM, srvRestRM B.E C.γr k0 rp A =
       srvRestRpM B.E C.γr (ghostOf rp A) rG ∧
       rG.bk = (restModel C.γr.kv.c0 C.γr.raft.raft.boot (C.γr.raft.pre ++ ghostOf rp A)).bk := by
     by_cases hwin : A.length < rp.A₀.length
@@ -521,12 +544,13 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
         rcases hpc with h | h
         · exact h.eq_of_length hl
         · exact (h.eq_of_length hl.symm).symm
-      refine ⟨restReplay C.γr rp A, ?_, ?_⟩
+      refine ⟨restReplay C.γr k0 rp A, ?_, ?_⟩
       · rw [srvRestRM_in B.E C.γr rp A hwin, hGA]
-      · rw [hGA]; exact restReplay_bk C.γr rp A
+      · rw [hGA]; exact (restReplay_bk C.γr rp A).trans hbkA0
     · have hp' : rp.A₀.length ≤ A.length := by omega
-      refine ⟨restModel C.γr.kv.c0 C.γr.raft.raft.boot (C.γr.raft.pre ++ ghostOf rp A), ?_, rfl⟩
-      rw [srvRestRM_past B.E C.γr rp A hp', ghostOf_past rp A hp', srvRestRpM_model]
+      refine ⟨restModelAt C.γr.kv.c0 C.γr.raft.raft.boot k0 (C.γr.raft.pre ++ ghostOf rp A), ?_, ?_⟩
+      · rw [srvRestRM_past B.E C.γr rp A hp', ghostOf_past rp A hp', srvRestRpM_model]
+      · exact hbkG
   have hAG : A.length ≤ (ghostOf rp A).length := by
     simp only [ghostOf, List.length_append]; omega
   rw [hRG]
@@ -539,15 +563,6 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
-  -- the store invariant, the raft log's, the KV's and the auth store's tie (`srvKVInvs`')
-  ihave #HsrvI' := HsrvI
-  iunfold isServerM at HsrvI'
-  icases HsrvI' with ⟨-, -, -, -, Hat, -, -⟩
-  iunfold srvAtomicsM at Hat
-  icases Hat with ⟨-, -, Hki⟩
-  ihave #Hkis := srvKVInvsM_true C.s B.E C.γr $$ Hki
-  iunfold srvKVInvs at Hkis
-  icases Hkis with ⟨#Hkvi, -, #Hrl, #Htie, #Hks, %Hwit, %hNx, -⟩
   haveI : ∀ l, Persistent (B.E.Nx l) := by rw [hNx]; intro l; unfold kvNxOn; infer_instance
   haveI : ∀ l, Timeless (B.E.Nx l) := by rw [hNx]; intro l; unfold kvNxOn; infer_instance
   haveI : ∀ c, Persistent (B.E.Cp c) := by rw [Hwit.2]; intro c; unfold kvCpOk; infer_instance

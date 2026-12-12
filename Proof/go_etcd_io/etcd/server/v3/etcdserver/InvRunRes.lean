@@ -264,7 +264,7 @@ def kvRun (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.
 
 /-- **The apply thread's resources at the log `A`** (see the file header; the one place the
 chain's resource is defined: `run`'s loop invariant and its jobs' `Prev`/`Post`). -/
-def applyRes (C : ApplyCtx GF) (A : List EntryModel) : IProp GF :=
+def applyRes (C : ApplyCtx GF) (k0 : Nat) (A : List EntryModel) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV),
     -- (D22 receiver epochs, S7f, 2026-10-23) the current backend `B`, at the start's logical names,
     -- with the server's view at it
@@ -273,7 +273,7 @@ def applyRes (C : ApplyCtx GF) (A : List EntryModel) : IProp GF :=
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗ srvApplyKV C.s B.E C.γw B.γ C.ρ.lw x ∗
     srvAppliedOwn C.γr ai ∗ appliedLogAt C.γr ai x.log ∗ kvRun C.γr C.ai₀ C.c₀ A x ∗
-    srvRest B.E C.γr A ∗ srvApRes C.s C.γr A ∗
+    srvRest B.E C.γr k0 A ∗ srvApRes C.s C.γr k0 A ∗
     -- (2026-10-31, #11) what the snapshot takes: the KV at the backend, the WAL's apply-side half
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗

@@ -669,7 +669,7 @@ lengths), so it is `boot ++ R` with `R`'s entries above `0` (`srvIdxOkW`), and
 `restModel_clusterImageOk` applies. Neither the cluster nor its members are needed. -/
 theorem membership.clusterImageOk_restModel_holds :
     membership.clusterImageOk_restModel.spec (GF := GF) (hG := hG) := by
-  intro c γ c0 L L' hpre hc0 _hLL hbl hcc _hbcc hver mem _hkeys
+  intro c γ c0 L L' hpre hc0 _hLL hbl hcc _hbcc hver _k0 mem _hkeys
   subst hc0
   iintro #_Hrc #Hinv #HL' Hmem
   ihave #Hinv' := Hinv

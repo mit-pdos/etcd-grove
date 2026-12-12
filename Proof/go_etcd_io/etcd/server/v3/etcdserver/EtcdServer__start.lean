@@ -107,7 +107,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL := by
-  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
@@ -557,7 +557,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
-  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
+  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
   · iunfold srvRestartAtRL
     iexists st₀, a, t, f, g₀, sa₀
@@ -742,7 +742,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   -- ghost log `γn.a0`, rows 6 and 7 from row 8 in the raft node (Q38 (a), `srvRunRows_of_rn`)
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
   ihave %Hrmode := isRaftNode_mode Er γn (srvRAddr s) $$ Hrn
-  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr Er γn ai₀ at₀ c₀ x₀ γw
+  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr k0 Er γn ai₀ at₀ c₀ x₀ γw
       $$ [Hsnap Hstart Hloop Happly]
   · iunfold srvRunRestartRL
     iexists γn.a0, P
@@ -758,7 +758,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
       Hwth Hwtl Hskeep]
   · iintro Htok
-    wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr Er γn γg γcx γd
+    wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr k0 Er γn γg γcx γd
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
       $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Htok]
       as Htok

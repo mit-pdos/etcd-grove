@@ -314,7 +314,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   -- the post (as `member_crash_boot`'s restart arm): the error arm as is; on success, `isServerBuiltC` and the
   -- stop's slot into `memberBuiltLK true`; `K.run` (the WAL handle shot) dropped
   icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk', %τ,
-    %at₀, %A', %D', %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
+    %at₀, %A', %D', %k0, %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
   · iapply HΦ'
     ileft
     isplitr
@@ -330,7 +330,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
-  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
@@ -644,7 +644,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   -- the post (as the image arm's): the error arm as is; on success, `isServerBuiltC` and the
   -- stop's slot into `memberBuiltLK true`; `K.run` (the WAL handle shot) dropped
   icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk', %τ,
-    %at₀, %A', %D', %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
+    %at₀, %A', %D', %k0, %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
   · iapply HΦ'
     ileft
     isplitr
@@ -660,7 +660,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
-  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)

@@ -2865,7 +2865,7 @@ theorem NewServer.wp_proofGAtA_keeps
             · first | iexact memberID | (rw [← Hid]; iexact memberID) | (rw [Hid]; iexact memberID)
             ipureintro; exact Nat.zero_le _
         iapply srvRestB_init _ _ hpre
-        rw [restModel_nil]
+        rw [restModelAt_len, restModel_nil]
         dsimp only
         isplitl [Hrbo Hmem HalOn HauthOn HleOn HclBe]
         · unfold srvRestOwnH srvRestOwn restBoot srvObjsOn
@@ -2936,7 +2936,7 @@ theorem NewServer.wp_proofGAtA_keeps
         isplitr
         · -- (2026-12-11) the apply thread's members at the start: the boot members
           ipureintro
-          first | exact HmdB | (simp only [restModel_nil, restBoot]; exact HmdB) | (rw [HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB)
+          first | exact HmdB | (rw [restModelAt_eq_take, List.take_of_length_le (Nat.le_refl _)]; simp only [restModel_nil, restBoot]; exact HmdB) | (rw [restModelAt_eq_take, List.take_of_length_le (Nat.le_refl _), HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB) | (simp only [restModelAt_len, restModel_nil, restBoot]; exact HmdB) | (simp only [restModel_nil, restBoot]; exact HmdB) | (rw [HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB)
         ipureintro
         refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
         try rw [hργ] at hf
@@ -2952,7 +2952,7 @@ theorem NewServer.wp_proofGAtA_keeps
         rw [Hrvs, GMap.elem_of_list_to_set] at hf
         exact (Hdirps.1 f).2 hf
       · exact srvMemOk_boot _ _ ps (by rw [HρRaft]) (by rw [hργ]; unfold SrvRaft.cfg; rw [Hrvs])
-          Hrnodup Hdirps.2 (by rw [hργ]; exact Hrbok)
+          Hrnodup Hdirps.2 (by rw [hργ]; exact Hrbok) (by first | exact Nat.le_refl _ | simp [hργ] | simp [HρRaft] | omega)
       · unfold SrvRaft.cfg
         rw [Hrvs, GMap.elem_of_list_to_set, Hid, ← Hrid]
         exact Hrmem

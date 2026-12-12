@@ -48,7 +48,7 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     {{ RET #(); memberUp s ρ E₀ lg γn id }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltR at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %HE, Hstk, #Hwb, Hsb,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %k0, %HE, Hstk, #Hwb, Hsb,
     Hserve, Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep⟩
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
@@ -62,7 +62,7 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro s cfg E γrn γk
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
       rfl) $$ Hkeep
-  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
+  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before

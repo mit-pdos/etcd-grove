@@ -718,7 +718,7 @@ token, the apply thread's `cmpOwn`; the KV `□ isMvcc` in place of `txn.isKV`. 
 `bFile`, the rest resource by the auth mode.) The mode-indexed form is `SnapApplyDefs`'
 `srvSnapAppliedM`. -/
 def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel)
+    (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel)
     (ss : Loc) (bp : GoString) (γm : GName) (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds)
     (idm : w64) (lp al ast cl : Loc) : IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
@@ -734,7 +734,7 @@ def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvApplyKV s E' ρ.wait γ ρ.lw x' ∗ srvRest E' γr A' ∗
+    srvApplyKV s E' ρ.wait γ ρ.lw x' ∗ srvRest E' γr k0 A' ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E'` was here (the KV's closer; over the API, the
     -- apply thread's `mvccOpen E'.γ` in `srvApplyKV`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (1 : Qp).half ∗

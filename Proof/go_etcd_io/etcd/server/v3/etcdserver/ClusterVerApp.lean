@@ -75,8 +75,8 @@ theorem srvRestAt_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
 
 /-- `roVerApp` through `srvRestTB`. -/
 theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) :
-    srvRestTB E γr T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestTB E γr T A) := by
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) {k0 : Nat} (T : LeaseTable) (A : List EntryModel) :
+    srvRestTB E γr k0 T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestTB E γr k0 T A) := by
   cases hlg : E.lg
   · simp only [srvRestTB, hlg, Bool.false_eq_true, ↓reduceIte]
     exact roVerApp hE _
@@ -90,8 +90,8 @@ theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
 
 /-- `roVerApp` through `srvRestT` (the claim half kept). -/
 theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
-    srvRestT E γr T c A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr T c A) := by
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (γr : ReadNames) {k0 : Nat} (T : LeaseTable) (c : w64) (A : List EntryModel) :
+    srvRestT E γr k0 T c A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr k0 T c A) := by
   unfold srvRestT
   iintro ⟨H, Hc⟩
   ihave ⟨Hva, Hback⟩ := srvRestTB_verApp hE γr T A $$ H
@@ -102,19 +102,19 @@ theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv G
 
 /-- `roVerApp` through `srvRestM`. -/
 theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) (A : List EntryModel) :
-    srvRestM E γr A ⊢
-      membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM E γr A) := by
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
+    srvRestM E γr k0 A ⊢
+      membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM E γr k0 A) := by
   cases on
   · exact srvRestT_verApp hE γr _ _ A
   · exact srvRestT_verApp hE γr _ _ A
 
 /-- `roVerApp` through `applyBuiltR`. -/
 theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (ai₀ c₀ : w64)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) {k0 : Nat} (ai₀ c₀ : w64)
     (x₀ : apply.ApplyKV) (A₀ : List EntryModel) (ai rt₀ : w64) :
-    applyBuiltR C s γ ci b E γr ai₀ c₀ x₀ A₀ ai rt₀ lw ⊢ membership.rcVerApp cl ∗
-      (membership.rcVerApp cl -∗ applyBuiltR C s γ ci b E γr ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
+    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw ⊢ membership.rcVerApp cl ∗
+      (membership.rcVerApp cl -∗ applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
   iintro H
   iunfold applyBuiltR at H
   icases H with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, H1, %H2, H3, H4, H5, H6, H7, H8, H9, H10, H11,
@@ -130,10 +130,10 @@ theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEn
 
 /-- **`start` borrows the version share from the built restart form** (`HBr`). -/
 theorem srvBuiltRestartR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) (γn : RNNames GF)
+    (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) {k0 : Nat} (γn : RNNames GF)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) :
-    srvBuiltRestartR C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw ⊢ membership.rcVerApp cl ∗
-      (membership.rcVerApp cl -∗ srvBuiltRestartR C s γ ci b E γr γn ai₀ at₀ c₀ x₀ lw) := by
+    srvBuiltRestartR C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw ⊢ membership.rcVerApp cl ∗
+      (membership.rcVerApp cl -∗ srvBuiltRestartR C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw) := by
   iintro H
   iunfold srvBuiltRestartR at H
   icases H with ⟨%P, %HP, Hms, Hloop, Happ, Happly, Hso⟩

@@ -326,7 +326,7 @@ after its log `A'`), the apply thread's share of the new backend's open token by
 `SnapRO`'s `srvSnapApplied`, over mvcc's API: the backend by the tie, the KV at the image's model by
 the mode, `kvModel γr.kv A'`, and its compaction revision, no closer, the KV `□ isMvcc`.) -/
 def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
@@ -342,7 +342,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
+    srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A' ∗
     -- (the mvcc merge) `lean`'s `srvKVCloserW s E'` was here: over the API the close right is the
     -- apply thread's `mvccOpen` (`srvApplyKVM`'s `cmpOwn`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
@@ -355,27 +355,27 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
 `srvSnapAppliedG`, the Draft's body): the server's row in the mode, the applier at the image's
 auth state (the state after `A'`). -/
 abbrev srvSnapAppliedOn (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
     IProp GF :=
-  srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
+  srvSnapAppliedG s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl
 
 /-- **`specSnapM`'s post, by the mode** (F9): lean's `srvSnapApplied` off, `srvSnapAppliedOn`
 on. -/
 def srvSnapAppliedM (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
     IProp GF :=
-  srvSnapAppliedOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
+  srvSnapAppliedOn s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl
 
 /-- **`srvSnapAppliedG` is `srvSnapAppliedM` in a mode the server runs in.** -/
 theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
     (hany : E.authMode ≠ .any) :
-    srvSnapAppliedG (GF := GF) s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al
+    srvSnapAppliedG (GF := GF) s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al
         ast cl ⊢
-      srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
+      srvSnapAppliedM s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl := by
   -- (no-mode N3 m5a) the mode index is unused
   exact .rfl
 
