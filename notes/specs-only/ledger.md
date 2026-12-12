@@ -41125,3 +41125,42 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   existentially hidden in the realization `Rf`), to be PROVED per field as for prov (polarity table, ClosureA before
   and after, fresh `tcb --check`, M1 axioms). Lands after raftcrash's (A) (NodeInv's slices), with WDOk's.
 - **Decision:** proposed; nothing edited until the coordinator and E rule.
+
+## 2026-12-12 — born store rows for the crash law: the saved images' converse row, the floor's lower bound at the open's data, the rename's image certificate (branch `kveq-data/2026-12-11`; requested by D1 (c), kveq-c/2026-12-12; APPROVED by the coordinator 2026-12-12) — before any edit
+
+- **Spec:** `RestDB` (m1 `DataURestD.lean`), `dataRunB` (m1 `DataURunBCrash.lean`), `dataBodyB`'s `ropen`, `ren j`, `run`
+  arms (m1 `DataBorn.lean`, 1578e8d065).
+- **Defect (D1 (c), the born crash law):** the crash law must give `MOk C' (αd dcur) (A ++ A2)` from the WAL's
+  certificates `SD j` (`realSD L c.γsd γf`: `snapSaved c.γsd j ∨ monoNatLbOwn γf j`). (3) `RestDB` ties `d.snaps` into
+  the directory's files (`d.snaps ⊆ M` on `E`) but not back, so a saved index whose file is present cannot be shown in
+  `d.snaps` (`dbOK`'s second disjunct); (4a) at `ropen`/`run` the floor's authority is in the payload (`dsKBF`), so the
+  crash finds it, but nothing ties the floor to the open's own data `D0`, from which `dataOpen` starts it; (4b) at
+  `ren j` the image `Ds`'s certificate is needed for `Img`/`j ≤ ci` of the renamed outcome (`MOk`'s `iBs` row), which
+  `Robust.dataRenRec` had (`□ dataImgG … j Ds`) and `bornRenSrc` dropped.
+- **Go evidence (fork pin `8b012706e4ed`):** (3) a `.snap.db` is named durably only by `SaveDBFrom`
+  (`server/etcdserver/api/snap/db.go:39-98`: written to a temporary, renamed to `<j>.snap.db`, the directory synced),
+  whose return precedes the WAL's record and raft's processing (`api/rafthttp/http.go:279` before `:307`), where the
+  store records the received image (K1's `receiveSnap`); a saved index present on disk is therefore one the directory
+  holds. (4a) `dataOpen` reads the durable `db` before any open: the floor starts at its stored index (no commit has
+  run); every later raise is at a durable commit (`dsKBF`'s sync). (4b) `OpenSnapshotBackend` renames
+  `ss.DBFilePath(j)` (`server/storage/backend.go:66-73`), the file `SaveDBFrom` certified.
+- **New (exact text):**
+  - (3) `RestDB`'s and `dataBodyB`'s `ropen`/`ren j` pure rows gain
+    `∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none`
+    (at `ren j`, the image's entry is out of `M`, so the row reads the other indices); `dataRunB` gains
+    `□ (∀ k : w64, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝)` (removals refuted by `U` in the run, so every
+    saved file is kept).
+  - (4a) `dataBodyB`'s `ropen` and `run` arms gain
+    `□ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0)))`; `dataOpen` mints it,
+    allocating the floor at `metaIdx D` (`d.db = some D`).
+  - (4b) `dataBodyB`'s `ren j` arm gains `∃ k : w64, ⌜uint.nat k = j⌝ ∗ □ img L k Ds`.
+- **Invariants:** (3) I-S (received images: a saved and present `.snap.db` is a received image of the directory);
+  (4a) I-S (floor): `bornFloor`'s (ledger entry above), its lower bound at the open's data; (4b) I-B for received images
+  (`NodeInv.iBs`).
+- **Readers' obligations:** `restDB_crash` (`E` unchanged and `M'` agrees with `M` on `E`, `keepM_of_E`: (3) crosses);
+  `runB_crash` (`snapDirRawM`'s `□ (E k → snapSaved k)` with the new run row gives (3) at `L'`); `dataOpen` (D1 (b))
+  establishes (3) from `RestDB`'s and mints (4a); the code steps into `run` and `ren j` (D1 (d)) carry them.
+- **Polarity:** none of `RestDB`, `dataRunB`, `dataBodyB` is in the closure of `etcdBootCOff_img`'s type (ClosureBW at
+  ad9160285b; re-checked with the code). Inside the realization the rows are stronger: their producers above establish
+  them, the crash law (their consumer) gains.
+- **Decision:** approved by the coordinator 2026-12-12 (relaying D1 (c)'s request).
