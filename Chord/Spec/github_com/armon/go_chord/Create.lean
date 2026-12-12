@@ -4,7 +4,7 @@
 TCP transport `t` (as a `Transport`). The configuration is go-chord's default but for its
 stabilization interval (`cfgOk`), and the ring keeps it. Every vnode of the host is `ok`
 (`ownVnodes`), so that the ring's vnodes, and so every vnode it ever holds, are `ok` (`isRing ok r`,
-persistent). SHA-1 must not panic: the `fips140` GODEBUG setting is unset or `off`
+persistent). SHA-1 must not panic: the `fips140` GODEBUG setting is unset or `off`.
 The transport is go-chord's TCP transport only (`tcpTransportVal`), the one chordnet uses: a
 scope restriction of the spec, not of go-chord (phase 2 interface, `notes/chord-plain-plan.md` §7).
 -/

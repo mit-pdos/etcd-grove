@@ -253,3 +253,145 @@ written. Its findings and what was done:
 
 Checked after the repairs: `lake build` of `chordnet.TopLevelRobustness` (`chord_robust`: Lean's three
 axioms and `sorryAx`, the same seven `sorry`s).
+
+## Check of the repairs
+
+Reviewer: a fresh agent, read-only (no build), on the diff `bcaa30f7f7e..145a4efed6c -- Chord`, the two
+requirement findings only. Lines are at `145a4efed6c`.
+
+### 1. `repProto` (finding 1): ok
+
+- **True of the server.** `handleConn` (`net.go:416-561`) reads one whole frame (`readFrame`, `codec.go:192-206`:
+  exactly the header, then exactly `n ≤ maxFrame` bytes, no buffering). It decodes the body, rejecting trailing
+  bytes (`d.done()`). It writes one reply frame, or returns without one: on a decode error, an unknown type, a nil
+  `Notify` target (`:489-491`), or a failed `writeFrame`. `writeFrame` refuses a body over `maxFrame` before
+  writing any byte (`codec.go:211-213`), and the handler then returns (`:558-561`). So nothing is written after a
+  missing reply, and the replies stay aligned with the requests. When it writes reply `k`, it has read exactly
+  `frames b₀..b_k`, so `recvTok_sentLb` (`Proto.lean:970`) gives `sentLb cn false (frames b₀..b_k)`. The
+  bodies come out of a stream that meets `reqProto` up to extension (`recvTok`'s `protoPrefix`), whose requests
+  are bounded, and the `b_i` are bounded by `readFrame`'s check. Frame parsing (below) then gives
+  `b_i = encReq q_i` with `q_i` bounded and `reqOk`, and `decode ∘ encReq = id` gives the `q_i` the handler acted
+  on. Taking `qs = q₀..q_k` (no partial request: the server never replies before a whole frame is read) and
+  `rs` its replies so far, `Forall₂ (repFor ok) (qs.take |rs|) rs` holds with `|rs| = |qs|`. Every error reply
+  fits `repFor` (`Wire.lean:148-156`: `.bool _ e`, `.vnode none e`, `.vnodes [] e`, `.none e`). Nothing in it is
+  too strong for the server.
+- **Sufficient for the dialer.** The dialer holds `sendTok cn false (reqProto ok) (frames (myqs.map encReq))`,
+  with every body at most `frameMax`. `□ repProto` gives `sentLb cn false (frames (qs.map encReq))`, and
+  `sendTok_sentLb_prefix` (`Proto.lean:978`) gives `frames (qs.map encReq) <+: frames (myqs.map encReq)`.
+  - **Frame parsing.** For bodies all below `2^64`, `frames A <+: frames B → A <+: B`. By induction: the first
+    8 bytes agree, so `W64 |a| = W64 |b|`, so `|a| = |b|` because both are at most `2^20` (`Wire.lean:120`);
+    then the bodies agree. This needs the bound on both sides, and the new conjunct (`Api.lean:95`) is exactly
+    the missing side.
+  - **Prefix of `myqs`.** Encoding is injective on bounded requests: the type word, then `encVnode`/`lp` are
+    prefix-free while their lengths are below `2^64`. So `qs <+: myqs`.
+  - **The reply answers its request.** The dialer has read `frames (rs'.map encRep)`, with
+    `|rs'| = |myqs| = k+1` and bodies at most `maxFrame` (its `readFrame`). By the same parse against `repProto`'s
+    `frames (rs.map encRep)` (bounded, `:95`), `rs'` is a prefix of `rs`. `Forall₂` forces
+    `k+1 ≤ |rs| ≤ |qs| ≤ |myqs|`, so `qs = myqs`, and `repFor ok myqs[k] rs[k]` holds.
+  - Finding 5's simplifications are sound (`sentLb_le`, `Proto.lean:987`; `Forall₂` length).
+- **Note, not a finding.** The Repairs section says the parsing lemmas "are the go-chord prover's, in
+  `Wire.lean`". `Wire.lean` has no theorem at `145a4efed6c`. They are go-chord-internal, which is fine. But
+  they appear nowhere in the plan's phase-3 risks (`notes/chord-plain-plan.md:194-208`, item 1 names "the
+  pairing" only). Name `frames_prefix_inv`, the encoders' injectivity and `decode ∘ encode` there.
+
+### 2. The slots: deferral ok, description not ok (three gaps, one false clause)
+
+**The deferral is consistent with the skill.**
+- `isTCP`/`isRing` are opened only by go-chord, and chordnet and the top level pass them through, sealed
+  (`Api.lean:179, 187`, `@[no_expose]`).
+- PRINCIPLES, Invariants: "for the invariant of an object shared across threads … its package writes it in
+  full, with its lifecycle table … before a proof relies on it". "Sealed when a hub carries it … so the body can
+  change after a freeze".
+- SPEC-FIRST, Prove: the prover "designs the lifecycle first … and writes that object's invariant in full".
+- The frozen part is the persistence laws (`Api.lean:182, 190`), and the intended bodies keep them: read-only
+  fields plus lock invariants.
+- The cross-package invariant proper, the wire, is written in full.
+- What is missing is the record. The plan's phase-3 risks (`chord-plain-plan.md:194-201`) should list the
+  `LIFECYCLE.md` tables as go-chord's first task: `TCPTransport` (pool, inbound), `tcpOutConn`, `LocalTransport`,
+  `Ring`, `localVnode`.
+
+**The description is not yet enough to write the bodies from, and one clause is false:**
+
+- **(a) false: "a nil first entry stays nil"** (`Api.lean:49`). A vnode is registered in `vn.init`
+  (`vnode.go:28`, inside `ring.init`), with all successors nil (`vnode.go:24`). After that, `setLocalSuccessors`
+  (`ring.go:96-101`) and `Join` (`chord.go:162-166`) set `successors[0]` from nil, under `mu`. So the lock
+  invariant, which must hold from registration on, cannot carry it. Nothing needs it: the shape alone gives
+  `FindSuccessors`' no-nil answers. The plan has the right text ("no nil before a non-nil once the first is
+  set", `chord-plain-plan.md:168-169`). Repair: drop the clause, or say "after its ring's `Create`/`Join` has
+  assigned it" and keep it out of the invariant.
+- **(b) `isLocalVnode` lacks what a vnode's methods read through its ring.** The methods run on handler
+  goroutines (`net.go:476, 496, 514, 531, 547`) and timers. Those threads hold only the TCP dispatch's
+  `isLocalVnode`, not `isRing`. The methods read:
+  - `vn.ring` (`chord.go:82`);
+  - the ring's `config`, including `Delegate`/`hashBits` (`vnode.go:42, 194, 241`, `ring.go:107`);
+  - its `transport` (`vnode.go:113, 188, 346`);
+  - its `mu`/`shutdown` (`stabilize`, `vnode.go:59`, via `shutdownCh`).
+
+  The header puts `ring.mu` guarding `shutdown` in `isRing` only (`Api.lean:45`). Repair: `isLocalVnode lv`
+  holds `lv.ring ↦□ r`, `r`'s `config`/`transport`/`delegateCh` read-only (all set before the first `Register`,
+  `ring.go:11-14`), and `r.mu`'s invariant. It holds not `r.vnodes`, which `sort.Sort` still permutes after
+  registration (`ring.go:17-25`).
+- **(c) The `LocalTransport` has no invariant in the description, and the split, read literally, is still
+  recursive.**
+  - `LocalTransport` is shared across threads: its `lock` guards `host` and `local` (`transport.go:17-22, 147-156`),
+    and `get` hands out `obj` (`:36-46`) whose methods are then called.
+  - `isRing` gives its transport as "a `LocalTransport` over a `TCPTransport` `isTCP ok`" (`Api.lean:44`), the
+    whole of it. If `isLocalVnode` must hold its ring's transport (b), then dispatch → `isLocalVnode` →
+    `LocalTransport` → `isTCP` (dispatch) → … is the same cycle as before.
+  - The code allows a non-recursive layering. `TCPTransport`'s outbound methods never read `local`
+    (`net.go:237-303`). A `LocalTransport` is per ring (`ring.go:13`), and only its own ring's vnodes register in
+    it (`vnode.go:28`).
+  - Repair, in the header:
+    - `vnodeCore r lv`: own `Vnode` read-only and `ok`, `lv.ring ↦□ r`, the `mu` invariant.
+    - `ringShared r`: config, transport and `delegateCh` read-only; `r.mu` guarding `shutdown`; the
+      `LocalTransport`'s `lock` guarding `host` and `local`, every entry `vnodePtr ok` with `obj` a
+      `vnodeCore r`; its `remote` the TCP **outbound** part only.
+    - `isLocalVnode lv := ∃ r, vnodeCore r lv ∗ ringShared r`.
+    - `isTCP`'s dispatch part holds `isLocalVnode` of its entries, and `isRing r` is `ringShared r`, `isTCP`
+      whole, and `r.vnodes ↦*□` (after `init`) of 8 `vnodeCore r`.
+    - Löb induction is then needed only for the methods' specs (vnode → `LocalTransport` → sibling vnode), not
+      for the definitions.
+- **(d) minor.**
+  - `TCPTransport.shutdown` is an atomic `int32` (`net.go:31`, stored by `Shutdown` `:314`, loaded `:103, 146,
+    420`), not a read-only field as "its fields read-only" (`Api.lean:39`) says. Say: an atomic, any value.
+  - A pooled entry also owns its `tcpOutConn`'s fields (`used` is written by the call goroutine before
+    `returnConn` takes `poolLock`, `net.go:141`).
+  - The pool's "at a request boundary" should say the written and read streams are whole frames of bounded
+    requests and replies (`frames (myqs.map encReq)`, `frames (rs.map encRep)`, `|rs| = |myqs|`), which point 1's
+    argument needs.
+
+  The rest is true of the code:
+  - `last_finger < 160` (`vnode.go:242-257`; `finger` has `hashBits` = 160 entries, `vnode.go:25`);
+  - the failed-`Join` leftovers and `Leave` deregistering nothing (`chord.go:153-159, 184-197`);
+  - `shutdown`'s ends (`ring.go:66-74`, `vnode.go:59-62`);
+  - dropping "sorted".
+
+**`chordNet_start`: ok.** The statement (`Api.lean:130-133`) is `addrs_set_proto` (`Proto.lean:890`) with
+`chordAddr`'s protocols and the premise `∀ v, ok v → v.host ∈ addrs`. That premise is all `chordNet`'s
+`∀ v, ⌜ok v⌝ -∗ chordAddr ok v.host` needs. Duplicates in `addrs` are excluded by `addrUnset`'s exclusivity, so
+no premise is missing. `chord_start` applies it with `hv.1`, which is right: `isDeplVnode d v` starts with
+`v.host ∈ d.nodes`, `DeployDefs.lean:36`. Cosmetic:
+- `chord_start`'s `hd : d.WF` is now visibly unused.
+- `Start.lean:5` still names `reqProto`/`repProto` in its header.
+- `Create.lean:7` and `Join.lean:7` lost a period before "The transport is" (`Join.lean`'s line is also
+  over-long).
+
+### Ranking
+1. The slots' description (`Api.lean:31-54`): (a) false clause, (b), (c); fix before the freeze, as the text the
+   go-chord prover writes the bodies from. Record the lifecycle tables as go-chord's first phase-3 task.
+2. Point 1's lemma names in the plan's risks (record only).
+3. Cosmetics of `Start.lean`, `Create.lean`, `Join.lean`.
+
+## Repairs of the check (the main session, 2026-12-12)
+
+- (a) applied: "a nil first entry stays nil" removed; "once the first is not nil, no nil before a
+  non-nil" kept.
+- (b), (c) applied: the slots' description is layered (`isTCPOut`, `isVnodeCore`, `isRingShared`,
+  `isTCP`, `isRing`): a vnode core holds `vn.ring`'s shared part, read on timer and handler threads;
+  the ring's `LocalTransport` has its invariant (`lock` guarding `host` and `local`, entries cores of
+  the same ring, `remote` the TCP outbound part only); no slot is recursive.
+- (d) applied: `TCPTransport.shutdown` atomic; a pooled entry owns its `tcpOutConn`; "at a request
+  boundary" says both directions are whole frames of bounded messages.
+- The parsing lemmas and the lifecycle tables are recorded as the go-chord prover's first task (plan §7).
+- Cosmetic: `chord_start` lost its unused `d.WF` premise, its header names `chordNet_start`; the
+  `Create`/`Join` headers' sentences fixed.

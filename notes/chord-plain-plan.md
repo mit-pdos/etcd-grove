@@ -191,6 +191,14 @@ cross-package proofs and `Node.wp_proof`.
 request bound, applied; the slots' intended bodies, sharpened and assigned to the go-chord prover),
 five preferences (three applied).
 
+**The go-chord prover's first task** (before any proof relies on the slots): the lifecycle tables of
+the shared objects (`LIFECYCLE.md`: a vnode, a ring, a pooled connection, the transports' maps) and the
+slots' bodies in full, layered as `Api.lean`'s header says (`isTCPOut`, `isVnodeCore`, `isRingShared`,
+`isTCP`, `isRing`; no slot recursive), with the wire's parsing lemmas in `Wire.lean`: a prefix of
+frames of bounded bodies is frames of a prefix of the bodies (`frames_prefix_inv`), and `encReq`,
+`encRep` are injective on bounded messages (`encReq_inj`, `encRep_inj`): `repProto`'s pairing rests on
+them.
+
 **Risks for phase 3, in order** (what the provers will meet):
 1. The transport (`net.go`, `codec.go`): the pool's invariant (a pooled connection at a request boundary,
    its tokens), `call`'s goroutine outliving a timeout (it keeps the connection until the reply), the

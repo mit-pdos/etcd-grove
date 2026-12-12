@@ -104,7 +104,7 @@ theorem chord_robust : chord_robust.spec := by
   · refine chord_robust_at d σ g threads bound hfips d.nodes hD.2.2.2 hD.2.2.1 ?_
     intro G π
     iintro #Hreg Hs
-    imod chord_start (Gg := G) d hD $$ Hreg Hs with #Hn
+    imod chord_start (Gg := G) d $$ Hreg Hs with #Hn
     imodintro
     imodintro
     iintro -

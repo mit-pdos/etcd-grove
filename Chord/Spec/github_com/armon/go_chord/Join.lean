@@ -4,7 +4,7 @@
 joined through the node at `existing` (an address that speaks the wire with the vnodes `ok`), over
 the TCP transport `t` (as a `Transport`); or an error (the join failed: the network, or a node with
 no answer yet). As `Create.spec`, the configuration is go-chord's default but for its stabilization
-interval, every vnode of the host is `ok`, and SHA-1 must not panic The transport is go-chord's TCP transport only (`tcpTransportVal`), the one chordnet uses: a
+interval, every vnode of the host is `ok`, and SHA-1 must not panic. The transport is go-chord's TCP transport only (`tcpTransportVal`), the one chordnet uses: a
 scope restriction of the spec, not of go-chord (phase 2 interface,
 `notes/chord-plain-plan.md` §7).
 -/

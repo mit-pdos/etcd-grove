@@ -32,25 +32,32 @@ start sets the protocols once, and a node that crashes and restarts finds them s
 proof relies on them (`LIFECYCLE.md`: the shared objects' lifecycle first), and to change; the specs
 naming them fixed; persistent, by the laws below). What their bodies must cover (review,
 `notes/review/chord-interface.md`, finding 2):
-* `isTCP ok t`: `t` is a `*TCPTransport` (`InitTCPTransport`'s), listening at an address of
-  protocols `chordAddr ok`. In two parts, so that the vnodes' methods and the transport's dispatch
-  can be proved by Löb induction (a vnode's method calls the ring's `LocalTransport`, which calls
-  the TCP transport, which dispatches to a sibling vnode's method): the **outbound** part (its fields
-  read-only; `poolLock` guarding `pool`, every pooled connection the dialer's end of a connection to
-  an address `chordAddr ok`, with its send and receive tokens, at a request boundary: as many replies
-  read as requests written; `chordNet ok`) and the **dispatch** part (`lock`, an `RWMutex`, guarding
-  `local`, every entry a `*Vnode` `vnodePtr ok` and a local vnode `isLocalVnode ok`; `inbound`).
-* `isRing ok r`: `r` is a ring (`Create`'s or `Join`'s) over the vnodes `ok`: its `config` read-only
-  (`cfgOk`, `hashBits` 160), its transport a `LocalTransport` over a `TCPTransport` `isTCP ok`, its
-  vnodes (8) each `isLocalVnode ok`; `ring.mu` guarding `shutdown`, the channel `stopVnodes` makes,
-  its receiving end `Leave`'s and its sending ends the vnodes' stabilizations'.
-* `isLocalVnode ok lv` (a part of both): its own `Vnode` read-only and `ok`; its lock `mu` guarding
-  `successors` (8 entries, each nil or `vnodePtr ok`; when the first is not nil, no nil before a
-  non-nil; a nil first entry stays nil), `finger` (160 entries, each nil or `vnodePtr ok`),
-  `last_finger` (below 160: `fixFingerTable` indexes `finger` with it), `predecessor` (nil or
-  `vnodePtr ok`), `stabilized`, `timer`. It assumes no complete or stabilizing ring: a failed `Join`
-  leaves its vnodes registered, with some successors or none and no timer, and `Leave` deregisters
-  nothing; chordnet joins again, with the same ids, which replaces the transport's entries.
+Layered so that no slot is recursive (the check of the repairs, (c)); Löb induction is needed only
+for the methods' specs (a vnode's method calls its ring's `LocalTransport`, which may call a sibling's
+method or the TCP transport, whose server dispatches to a vnode's method):
+* `isTCPOut ok t` (part of `isTCP`): `t`'s fields read-only, but `shutdown` (atomic); `poolLock`
+  guarding `pool`, every pooled `*tcpOutConn` owned with its fields, its `sock` the dialer's end of a
+  connection to an address `chordAddr ok` with its send and receive tokens, at a request boundary:
+  both directions whole frames of bounded messages (`frameMax`), as many replies read as requests
+  written; `chordNet ok`. Its methods (`call` and the RPCs) never read `local`.
+* `isVnodeCore ok lv`: the vnode's own `Vnode` read-only and `ok` (`vnodePtr ok`); `vn.ring` read-only,
+  pointing to a ring with `isRingShared ok`; its lock `mu` guarding `successors` (8 entries, each nil or
+  `vnodePtr ok`; once the first is not nil, no nil before a non-nil), `finger` (160 entries, each nil or
+  `vnodePtr ok`), `last_finger` (below 160: `fixFingerTable` indexes `finger` with it), `predecessor`
+  (nil or `vnodePtr ok`), `stabilized`, `timer`. It assumes no complete or stabilizing ring: a vnode is
+  registered with every successor nil, a failed `Join` leaves its vnodes registered, with some
+  successors or none and no timer, and `Leave` deregisters nothing; chordnet joins again, with the same
+  ids, which replaces the transport's entries.
+* `isRingShared ok r`: what a vnode's methods read through `vn.ring`, on timer and handler threads: the
+  ring's `config` read-only (`cfgOk`, `hashBits` 160), `ring.mu` guarding `shutdown` (the channel
+  `stopVnodes` makes: its receiving end `Leave`'s, its sending ends the vnodes' stabilizations'), and
+  its `transport`, a `LocalTransport` whose `lock` (an `RWMutex`) guards `host` and `local` (every entry
+  a `*Vnode` `vnodePtr ok` and a vnode core of the same ring) and whose `remote` is a TCP transport
+  `isTCPOut ok`. Each ring has its own `LocalTransport` (`Ring.init`).
+* `isTCP ok t` = `isTCPOut ok t` and the dispatch: `lock` (an `RWMutex`) guarding `local` (every entry a
+  `*Vnode` `vnodePtr ok` and a vnode core `isVnodeCore ok`) and `inbound`.
+* `isRing ok r` = `isRingShared ok r`, its `vnodes` (8) each a vnode core, and its transport's `remote`
+  `isTCP ok`.
 Until the go-chord prover writes them their bodies are `chordNet ok` only, which no proof may rely on.
 -/
 module
