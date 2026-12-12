@@ -68,7 +68,7 @@ theorem schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof
   wp_apply (hMarshal dg dq di) $$ [$Hjpkg $Hver] as %vs ⟨Hver, Hvs⟩
   ipersist Hvs
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
@@ -79,8 +79,8 @@ theorem schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P (fun _ => iprop(True)) d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact Hf
@@ -104,7 +104,7 @@ theorem schema.membershipBackend.MustSaveDowngradeToBackend.wp_proof
     st.S (schema.kb_HK d _ _ (by decide))
   ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.clusterBI.name apply.clusterDowngradeKey
     (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-  wp_apply (hUP d.γB d.P W P d.be t st bc mvcc.clusterBI skey vs apply.clusterDowngradeKey
+  wp_apply (hUP d.γB d.P W P (fun _ => iprop(True)) d.be t st bc mvcc.clusterBI skey vs apply.clusterDowngradeKey
       (version.downgradeJson di) hc (by simp [apply.clusterDowngradeKey]) (by simp [apply.clusterDowngradeKey, backend.maxKeySize]) (by omega)
       (fun h => absurd h (by rw [hSBc]; decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))

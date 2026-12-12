@@ -1325,7 +1325,7 @@ theorem NewServer.wp_proofGAtA_keeps
     isplitl [HrtX HokO]
     · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtX; iExactEq HrtX; rfl
     iintro !> %Φ' !> - HΦ'
-    wp_apply (h61 d.γB d.P _ _ d.be) $$ [$HB] as %rt #Hrtf
+    wp_apply (h61 d.γB d.P _ _ (fun _ => iprop(True)) d.be) $$ [$HB] as %rt #Hrtf
     iapply HΦ'
     iapply (bk_claimReadTxV h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt D)
     iframe Hbkpkg Hschpkg HB Hrtf HokP
@@ -1357,7 +1357,7 @@ theorem NewServer.wp_proofGAtA_keeps
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P) γ ρ.lw) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)
-  wp_apply (h35 d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be (srvOpenQ M) func.nil hook)
+  wp_apply (h35 d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (fun _ => iprop(True)) d.be (srvOpenQ M) func.nil hook)
     $$ [Hopen Hhook Hwb] as ⟨Hopen, Hhook⟩
   · iframe HB
     unfold backend.wbTok

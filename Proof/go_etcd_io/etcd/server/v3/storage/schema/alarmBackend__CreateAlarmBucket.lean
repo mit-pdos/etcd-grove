@@ -54,9 +54,9 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
     -, -, -, %HPw⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT γ P W Pk be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT γ P W Pk (fun _ => iprop(True)) be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO γ P W Pk be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO γ P W Pk (fun _ => iprop(True)) be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
   (try wp_auto)
   -- the alarm bucket's part apart from the rest
   have hsplit : ∀ n, S n ↔ (n = go!"alarm" ∨ (S n ∧ n ≠ go!"alarm")) := by
@@ -79,7 +79,7 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
   have hlim := HPw.2.2.1
   have hpend : sint.Z st.pend + 1 < 2 ^ 58 := by have := Hfree.2.1; omega
   -- `tx.UnsafeCreateBucket(Alarm)`: the bucket present
-  wp_apply (hCB γ P W Pk be t st bk mvcc.alarmBI hhas (by decide) (by decide) hpend false false
+  wp_apply (hCB γ P W Pk (fun _ => iprop(True)) be t st bk mvcc.alarmBI hhas (by decide) (by decide) hpend false false
       (_hkc := by decide)) $$ [$Hbpkg $HB $Ht $Hl $Hbk $HrbA] as ⟨Hl, HrbA⟩
   (try wp_auto)
   -- the bucket's contents: the part's, empty if absent

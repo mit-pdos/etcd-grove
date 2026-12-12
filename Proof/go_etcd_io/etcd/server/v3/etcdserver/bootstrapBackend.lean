@@ -559,7 +559,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   icases toks_take γB.wb _ 1 (by omega) $$ Hnwb with ⟨Hnwb, Hwb1⟩
   icases toks_take γB.wb _ 1 (by omega) $$ Hnwb with ⟨-, Hwb2⟩
   -- `schema.CreateMetaBucket(be.BatchTx())`
-  wp_apply (hBT γB (bootP (storage.openLimit cfg)) _ _ b) $$ [$Hbpkg $HnB] as %t #Ht
+  wp_apply (hBT γB (bootP (storage.openLimit cfg)) _ _ (fun _ => iprop(True)) b) $$ [$Hbpkg $HnB] as %t #Ht
   wp_apply (hCMB γB (bootP (storage.openLimit cfg)) _ _ b t (1 : Qp).half hciK.1 hciK.2.2.2.2.2.2.1)
     $$ [$Hschpkg $HnB $Ht $HoA Hwb1] as HoA
   · iunfold backend.wbTok; iexact Hwb1
@@ -1104,7 +1104,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
         ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b $$ HnB
         wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
-        wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
+        wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) (fun _ => iprop(True)) b) $$ [$Hbpkg $HnB] as %s2 -
         (try wp_auto)
         wp_apply hI64 as %f1 -
         wp_apply hHB as %str1 -
@@ -1386,7 +1386,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
         ihave #HmSz := backend.metricsInv_of_isBackend γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) b2 $$ HnB2
         wp_apply (hSize b2) $$ [$Hbpkg $HmSz] as %s1 -
-        wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) b2) $$ [$Hbpkg $HnB2] as %s2 -
+        wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) (fun _ => iprop(True)) b2) $$ [$Hbpkg $HnB2] as %s2 -
         (try wp_auto)
         wp_apply hI64 as %f1 -
         wp_apply hHB as %str1 -
@@ -1556,7 +1556,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
       ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b $$ HnB
       wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
-      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
+      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) (fun _ => iprop(True)) b) $$ [$Hbpkg $HnB] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
       wp_apply hHB as %str1 -
@@ -1643,7 +1643,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
       ihave #HmSz := backend.metricsInv_of_isBackend γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2 $$ HnB2
       wp_apply (hSize b2) $$ [$Hbpkg $HmSz] as %s1 -
-      wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2) $$ [$Hbpkg $HnB2] as %s2 -
+      wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) (fun _ => iprop(True)) b2) $$ [$Hbpkg $HnB2] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
       wp_apply hHB as %str1 -
@@ -1959,7 +1959,7 @@ theorem bootstrapBackend.wp_proof
     icases toks_take γB.wb _ 1 (by omega) $$ Hnwb with ⟨Hnwb, Hwb1⟩
     icases toks_take γB.wb _ 1 (by omega) $$ Hnwb with ⟨-, Hwb2⟩
     -- `schema.CreateMetaBucket(be.BatchTx())`
-    wp_apply (hBT γB (bootP (storage.openLimit cfg)) _ _ b) $$ [$Hbpkg $HnB] as %t #Ht
+    wp_apply (hBT γB (bootP (storage.openLimit cfg)) _ _ (fun _ => iprop(True)) b) $$ [$Hbpkg $HnB] as %t #Ht
     wp_apply (hCMB γB (bootP (storage.openLimit cfg)) _ _ b t (1 : Qp).half hciK.1 hciK.2.2.2.2.2.2.1)
       $$ [$Hschpkg $HnB $Ht $HoA Hwb1] as HoA
     · iunfold backend.wbTok; iexact Hwb1
@@ -2096,7 +2096,7 @@ theorem bootstrapBackend.wp_proof
       -- `beExist`: `be.Size()`, `be.SizeInUse()`, the log line (no effect)
       ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) b $$ HnB
       wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
-      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) b) $$ [$Hbpkg $HnB] as %s2 -
+      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) (fun _ => iprop(True)) b) $$ [$Hbpkg $HnB] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
       wp_apply hHB as %str1 -

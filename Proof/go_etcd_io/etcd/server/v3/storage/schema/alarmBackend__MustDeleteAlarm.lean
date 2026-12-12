@@ -59,7 +59,7 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
   have hname : mvcc.alarmBI.name = go!"alarm" := rfl
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
@@ -70,8 +70,8 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P (fun _ => iprop(True)) d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact Hf
@@ -102,7 +102,7 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
     iframe Hl Hrb
     iintro !> %key %Φ' !> ⟨#Hk, Hl, Hrb⟩ HΦ'
     ihave Hdlp := backend.dlPut_other (GF := GF) d.γB d.P mvcc.alarmBI.name hSB
-    have hDel' := hDel d.γB d.P W P d.be t st bka mvcc.alarmBI key (EtcdPb.alarmMemEnc c) DFrac.discard
+    have hDel' := hDel d.γB d.P W P (fun _ => iprop(True)) d.be t st bka mvcc.alarmBI key (EtcdPb.alarmMemEnc c) DFrac.discard
       true hhas (by omega) (schema.kb_hk d _ _ (by decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
       (fun h => absurd h (by rw [hSB]; decide)) false false (_hkc := by decide)

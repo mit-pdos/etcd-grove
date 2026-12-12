@@ -55,9 +55,9 @@ theorem schema.membershipBackend.MustCreateBackendBuckets.wp_proof
     rcases h with (rfl | rfl) | rfl <;> simp [mvcc.KBReal.P, mvcc.restBuckets]
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO d.γB d.P W Pk d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO d.γB d.P W Pk (fun _ => iprop(True)) d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
@@ -125,9 +125,9 @@ theorem schema.membershipBackend.MustCreateBackendBuckets.wp_proofFresh
     rcases h with (rfl | rfl) | rfl <;> simp [mvcc.KBReal.P, mvcc.restBuckets]
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO d.γB d.P W Pk d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO d.γB d.P W Pk (fun _ => iprop(True)) d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1

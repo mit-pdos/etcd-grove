@@ -66,7 +66,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   wp_apply (hKey id) $$ [$Hpkg] as %ks Hks
   ipersist Hks
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
@@ -77,8 +77,8 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P (fun _ => iprop(True)) d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact Hf
@@ -100,7 +100,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   · rw [schema.rbPut_tracked _ _ _ _ hRBm]
     iapply (backend.rbPart_congr _ _ (backend.rbData d.P st.S) bk (fun n hn => Hag n hn)).2 $$ Hm
   ihave Hdlp := backend.dlPut_other (GF := GF) d.γB d.P mvcc.membersBI.name hSBm
-  have hDel' := hDel d.γB d.P W P d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true
+  have hDel' := hDel d.γB d.P W P (fun _ => iprop(True)) d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true
     hm (by omega) (schema.kb_hk d _ _ (by decide))
     (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
     (fun h => absurd h (by rw [hSBm]; decide)) false false (_hkc := by decide)
@@ -157,7 +157,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   have hlen1 : (types.idStr id).length ≤ backend.maxKeySize := by
     have := types.idStr_length id
     unfold backend.maxKeySize; omega
-  wp_apply (hUP d.γB d.P W P d.be t st1 bmr mvcc.membersRemovedBI ks vs (types.idStr id)
+  wp_apply (hUP d.γB d.P W P (fun _ => iprop(True)) d.be t st1 bmr mvcc.membersRemovedBI ks vs (types.idStr id)
       (go!"removed" : GoString) hmr hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSBr]; decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
       (mvcc.KBReal.P_hv_of_ne d (by decide)) false false

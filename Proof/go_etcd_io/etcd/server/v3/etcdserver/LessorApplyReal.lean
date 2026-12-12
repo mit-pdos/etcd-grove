@@ -92,7 +92,7 @@ theorem lessorBackend_real
     isplitr
     · ipureintro; rfl
     iintro !> %Φ !> - HΦ
-    wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hbpkg $HB] as %t #Ht
+    wp_apply (hBT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
     iapply HΦ
     iunfold lease.leaseBatchTx
     iexists (lessorLk d.γB d.P d.be W Pk)
@@ -116,8 +116,8 @@ theorem lessorBackend_real
       rw [hrun]
       iunfold apply.bkRT at Hrt
       icases Hrt with ⟨Hrd, Ho⟩
-      wp_apply (hLI d.γB d.P W Pk d.be t backend.rdOpen DFrac.discard f Pre Q)
-        $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+      wp_apply (hLI d.γB d.P W Pk (fun _ => iprop(True)) d.be t backend.rdOpen DFrac.discard f Pre Q)
+        $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, -⟩
       · iright
         iframe Hrun
         ipureintro; exact hf
@@ -159,7 +159,7 @@ theorem lessorBackend_real
           rw [show mvcc.leaseName = mvcc.leaseBI.name from rfl, hHB] at h
           simpa using h)
       ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.leaseBI.name kb (mvcc.lease_not_fk kb)
-      wp_apply (hUP d.γB d.P W Pk d.be t st bk mvcc.leaseBI key val kb vb hhas (by rw [Hkl]; decide)
+      wp_apply (hUP d.γB d.P W Pk (fun _ => iprop(True)) d.be t st bk mvcc.leaseBI key val kb vb hhas (by rw [Hkl]; decide)
           (by rw [Hkl]; decide) hpend1 (fun h => absurd h (by rw [hSB]; decide))
           (fun h => absurd h (mvcc.lease_not_fk kb)) (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
           (_hkc := by decide))

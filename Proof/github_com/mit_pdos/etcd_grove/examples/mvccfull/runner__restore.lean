@@ -433,7 +433,7 @@ theorem runner.restore.wp_proof
     (try wp_auto)
     ihave #Hreq : storageReq (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg))) iprop(True)
         iprop(True) iprop(True) $$ []
-    · rw [etcdStorage_req]; iapply backend.commitReq_true
+    · iapply storageReq_true
     have hRst := hKRest v1.ι.kv (etcdStorage v1.bk) (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg)))
         iprop(True) iprop(True) (σOf ks ops v0.ops) u (leasesAfter ks ops v0.ops)
         (DFrac.own (1 : Qp).half) func.nil iprop(True) iprop(True) iprop(True) iprop(True)

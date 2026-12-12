@@ -64,7 +64,7 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
     unfold backend.maxKeySize; omega
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
@@ -75,8 +75,8 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P (fun _ => iprop(True)) d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact Hf
@@ -110,7 +110,7 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
       (EtcdPb.alarmMemEnc c) st.S (schema.kb_HK d _ _ (by decide))
     ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.alarmBI.name (EtcdPb.alarmMemEnc c)
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-    wp_apply (hUP d.γB d.P W P d.be t st bka mvcc.alarmBI key val (EtcdPb.alarmMemEnc c)
+    wp_apply (hUP d.γB d.P W P (fun _ => iprop(True)) d.be t st bka mvcc.alarmBI key val (EtcdPb.alarmMemEnc c)
         ([] : GoString) hhas hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSB]; decide))
         (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
         (mvcc.KBReal.P_hv_of_ne d (by decide)) false false

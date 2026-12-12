@@ -99,7 +99,7 @@ theorem runner.compact.wp_proof
   iunfold hookOk at Hhok
   icases Hhok with ⟨%Hfnil, #Hrun⟩
   ihave #Hreq : storageReq (etcdStorage v.bk) iprop(True) iprop(True) iprop(True) $$ []
-  · rw [etcdStorage_req]; iapply backend.commitReq_true
+  · iapply storageReq_true
   ihave Hinit := hev $$ Hpm
   icases Hinit with ⟨#HeCmp, #HeFut, -⟩
   iunfold errorsNewVar at HeFut

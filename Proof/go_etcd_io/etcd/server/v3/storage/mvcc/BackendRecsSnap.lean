@@ -130,7 +130,7 @@ theorem bridge_rtCR [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); bkView γ q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnapR (bkView γ) (bkRTx γ P b) (bkRecs γ r) r Del' true rt m L }}) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hd⟩ !> %q %m %Φ !> ⟨Hv, Hrt⟩ HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iframe Hv
   iexists (bkRTx γ P b)
@@ -140,7 +140,7 @@ theorem bridge_rtCR [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
   iapply wp_fupd
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   iunfold bkView at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
   icases rtHeld_view γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', #Hth⟩

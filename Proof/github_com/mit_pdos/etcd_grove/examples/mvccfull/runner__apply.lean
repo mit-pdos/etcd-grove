@@ -1176,7 +1176,7 @@ theorem runner.apply.wp_proof
       as ⟨Hr1, Hback, -⟩
     · iframe #; iframe
       isplitr; · itrivial
-      rw [etcdStorage_reqD]; iapply backend.commitReqD_true
+      iapply storageReqD_true
     (try wp_auto)
     ihave Hrdrs := hR1.2 $$ [$Hrdrs $Hr1]
     ihave Hkv : mF go!"kv" mp ↦{DFrac.own qw} v.kv $$ [Hkv]

@@ -70,9 +70,9 @@ theorem lease.lessor.initAndRecover.wp_proof
     -, -, -, %HPw⟩
   obtain ⟨hhas, hRB, hhk⟩ := hLp
   wp_auto
-  wp_apply (hBT γB P W Pk be) $$ [$HB] as %t #Ht
+  wp_apply (hBT γB P W Pk (fun _ => iprop(True)) be) $$ [$HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO γB P W Pk be t qo) $$ [$HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO γB P W Pk (fun _ => iprop(True)) be t qo) $$ [$HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
   (try wp_auto)
   -- the lease bucket's part apart from the rest
   have hsplit : ∀ n, S n ↔ (n = mvcc.leaseName ∨ (S n ∧ n ≠ mvcc.leaseName)) := by
@@ -103,7 +103,7 @@ theorem lease.lessor.initAndRecover.wp_proof
     iintro !> %b0 %Φ' !> ⟨⟨Hl, HrbL⟩, #HL0⟩ HΦ'
     icombine HL HL0 gives %Hb0
     subst Hb0
-    wp_apply (hCB γB P W Pk be t st bk mvcc.leaseBI hhas (by decide) (by decide) hpend)
+    wp_apply (hCB γB P W Pk (fun _ => iprop(True)) be t st bk mvcc.leaseBI hhas (by decide) (by decide) hpend)
       $$ [$HB $Ht $Hl $Hbk $HrbL] as ⟨Hl, HrbL⟩
     iapply HΦ'; iframe
   (try wp_auto)

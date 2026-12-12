@@ -71,7 +71,7 @@ theorem ApplyLeasePrimary.bt_claimRange
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
-  wp_apply (hUR γ P W Pk b t st bk mvcc.metaBI key slice.nil go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes [] DFrac.discard
+  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b t st bk mvcc.metaBI key slice.nil go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes [] DFrac.discard
       DFrac.discard (W64 0) (by simp) false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hnil] as %ks %vs ⟨Hl, -, -, Hout, #Hcap⟩
   irevert Hout
@@ -165,7 +165,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   subst Hb
   rw [hbe]
   (try wp_auto)
-  wp_apply (hBT d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be) $$ [] as %tx #Htx
+  wp_apply (hBT d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be) $$ [] as %tx #Htx
   · iframe #
   -- the basic steps only (`wp_auto` would go into `LockInsideApply`'s body)
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
@@ -176,8 +176,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
-    $$ [$Pbe $HBd $Htx $Ho $Hhk $HPre Hrun] as ⟨%st, Hlk, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
+    $$ [$Pbe $HBd $Htx $Ho $Hhk $HPre Hrun] as ⟨%st, Hlk, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact hfnn
@@ -265,7 +265,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes hfk
     ihave Hrbp : backend.rbPut d.γB d.P mvcc.metaBI.name st.S $$ []
     · simp only [backend.rbPut, hRB, Bool.false_eq_true, ↓reduceIte]; itrivial
-    wp_apply (hUP d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st bk mvcc.metaBI key val
+    wp_apply (hUP d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx st bk mvcc.metaBI key val
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member) hhas hlen0 hlen1 (by omega)
         (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _) false false
         (_hkc := by decide))

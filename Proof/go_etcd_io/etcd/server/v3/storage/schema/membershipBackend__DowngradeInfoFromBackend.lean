@@ -57,9 +57,9 @@ theorem schema.membershipBackend.DowngradeInfoFromBackend.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply +noauto (hRT γ P W Pk be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT γ P W Pk (fun _ => iprop(True)) be) $$ [$Hbpkg $HB] as %rt #Hrt
   (try wp_auto)
-  wp_apply (hRL γ P W Pk be rt qo) $$ [$Hbpkg $HB $Hrt $Htok $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) be rt qo) $$ [$Hbpkg $HB $Hrt $Htok $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   -- the readers' `cluster` bucket: the idle part's
   iapply fupd_wp
   imod (backend.rtHeld_rbOwnIn_idle γ P be rtx rv go!"cluster" r ⟨_, hhas⟩ hRB ⊤
@@ -87,7 +87,7 @@ theorem schema.membershipBackend.DowngradeInfoFromBackend.wp_proof
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
-    wp_apply (hRU γ P W Pk be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Htok
+    wp_apply (hRU γ P W Pk (fun _ => iprop(True)) be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Htok
     (try wp_auto)
     iapply HΦ
     iframe Ho Htok Hin Hct

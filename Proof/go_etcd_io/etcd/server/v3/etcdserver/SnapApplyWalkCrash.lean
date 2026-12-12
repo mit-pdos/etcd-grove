@@ -782,7 +782,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     isplitl [HrtM HokO]
     · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
     iintro !> %Φ' !> - HΦ'
-    wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
+    wp_apply (hRTx d'.γB d'.P _ _ (fun _ => iprop(True)) d'.be) $$ [$HnBC] as %rt #Hrtf
     iapply HΦ'
     iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
     iframe HbkpkgC HschpkgC HnBC Hrtf HokPC
@@ -1063,7 +1063,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iframe Hend
     iExactEq Hinv; rfl
   wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
-  wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be
+  wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (fun _ => iprop(True)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
   · iframe #; iframe HnOh HnH
     iunfold backend.wbTok; iexact Hwb1
@@ -1314,8 +1314,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     -- (R2b-3c part 2) the old backend with its stop channels, at their client resources
     iunfold srvStopChansM at HoSC
     icases HoSC with ⟨#HbC, #HsC⟩
-    wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) d.be
-      iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
+    -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
+    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
+      d.be $$ HbC with ⟨%Pkh, %Sv, #HbS⟩
+    wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) Pkh Sv
+      (fun _ => iprop(True)) d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
     · iframe #; iframe HoO1
       isplitr
       · itrivial

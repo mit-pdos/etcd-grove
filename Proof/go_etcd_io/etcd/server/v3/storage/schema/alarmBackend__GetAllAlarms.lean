@@ -44,7 +44,7 @@ theorem schema.alarmBackend.GetAllAlarms.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply +noauto (hRT γ P W Pk be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT γ P W Pk (fun _ => iprop(True)) be) $$ [$Hbpkg $HB] as %rt #Hrt
   wp_auto_lc 1
   wp_apply (backend.reader_RLock hRL γ P W Pk be rt qo) $$ [$Hbpkg $HB $Hrt $Hpl $Htk $Hlc1 $Ho]
     as ⟨%rtx, %rv, Hh, Hloan, Ho⟩

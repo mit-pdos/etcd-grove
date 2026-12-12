@@ -701,7 +701,7 @@ theorem rtUR_held (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
         (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
     {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeld γ P b rtx rv ∗ bOpen γ qo ∗
         key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }} := by
-  have h := hUR γ P W Pk b rt rtx rv sync.rfrac.half bk bi key endKey kb eb dk de limit h1 h2 h3
+  have h := hUR γ P W Pk (fun _ => iprop(True)) b rt rtx rv sync.rfrac.half bk bi key endKey kb eb dk de limit h1 h2 h3
   rw [← rtHeld_eq] at h
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh, Ho, #Hbk, Hk, He⟩ HΦ
   iapply h $$ %Φ [Hh Hk He]
@@ -911,7 +911,7 @@ theorem rt_keyWalk (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG
   iintro !> %bk %I %E %fn !> %Φ ⟨#HK, Hh, HI, #Hvis⟩ HΦ
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
   rw [rtHeld_eq] at *
-  wp_apply (hFE γ P W Pk b rt rtx rv sync.rfrac.half bk keyBI fn I E) $$ [$Hpkg $Hb $Hrt $Hh $Hbk $HI]
+  wp_apply (hFE γ P W Pk (fun _ => iprop(True)) b rt rtx rv sync.rfrac.half bk keyBI fn I E) $$ [$Hpkg $Hb $Hrt $Hh $Hbk $HI]
     as %err ⟨Hh, Hr⟩
   · iintro !> %i %e %k %v %Hi
     iintro %Φ' !> ⟨HI, Hlive, Hk, Hv⟩ HΦ'
@@ -1460,7 +1460,7 @@ theorem rt_rangeLimF (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
   ihave %Hiff := endKey_nil_iff hi khi dqhi Hne $$ Hhi
   iapply wp_fupd
-  wp_apply (hUR γ P W Pk b rt rtx rv p bk keyBI lo hi klo khi dqlo dqhi lim Hiff
+  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b rt rtx rv p bk keyBI lo hi klo khi dqlo dqhi lim Hiff
       (Or.inr rfl) hP.1) $$ [$Hb $Hrt $Hh $Hbk $Hlo $Hhi] as %ks %vs ⟨Hh, Hlo, Hhi, Hout⟩
   imod kvsOutRd_pairVals γ.db rtx ks vs _ $$ Hout with #Hkv
   imodintro
@@ -1560,7 +1560,7 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
   · iintro !> %Φ !> Ht HΦ
     iunfold rtTok at Ht
     icases Ht with ⟨Hh, Ho⟩
-    wp_apply (hRU γ P W Pk b rt rtx rv) $$ [$Hb $Hrt $Hh] as Hrd
+    wp_apply (hRU γ P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrt $Hh] as Hrd
     iapply HΦ
     iapply bkRT_x γ P b
     iunfold bkRT
@@ -1657,7 +1657,7 @@ theorem bridge_crt (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG 
   icases Hv with ⟨%vd, Hv, %Hvd⟩
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hCRT γ P W Pk b q rdOpen vd) $$ [$Hb $Hrd $Hv $Ho]
+  wp_apply (hCRT γ P W Pk (fun _ => iprop(True)) b q rdOpen vd) $$ [$Hb $Hrd $Hv $Ho]
     as %crt %rtx %rv ⟨Hsnap, #Hth, Hback, Hv, Ho⟩
   -- a backend whose creator registered nothing as deletable (`dlNoDel`): the thin view is exact, with no
   -- later (O1's fallback, a discrete flag)
@@ -1704,7 +1704,7 @@ theorem bridge_rt (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); bkView γ q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnap (bkView γ) (bkRTx γ P b) (bkNoCmpF γ) Del true rt m L }}) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hnd⟩ !> %q %m %Φ !> ⟨Hv, Hrt⟩ HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iframe Hv
   iexists (bkRTx γ P b)
@@ -1713,7 +1713,7 @@ theorem bridge_rt (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
   iintro !> %q' %Φ' !> ⟨HL, Hv'⟩ HΦ'
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   iunfold bkView at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
   icases rtHeld_view γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', #Hth⟩
@@ -1757,7 +1757,7 @@ theorem bridge_rt_clean (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG)
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); bkViewC γ q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnapC (bkViewC γ) (bkRTx γ P b) (bkNoCmpF γ) rt m L }}) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hnd⟩ !> %q %m %Φ !> ⟨Hv, Hrt⟩ HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iframe Hv
   iexists (bkRTx γ P b)
@@ -1766,7 +1766,7 @@ theorem bridge_rt_clean (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG)
   iintro !> %q' %Φ' !> ⟨HL, Hv'⟩ HΦ'
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   iunfold bkViewC at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
   icases rtHeld_clean γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', %Hcl, #Hth⟩
@@ -1850,8 +1850,8 @@ theorem bt_lockIn (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF)
   subst Hfv
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI γ P W Pk b t rdOpen DFrac.discard f Pre Q) $$ [$Hb $Ht $Ho $Hhk $Hpre]
-    as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI γ P W Pk (fun _ => iprop(True)) b t rdOpen DFrac.discard f Pre Q) $$ [$Hb $Ht $Ho $Hhk $Hpre]
+    as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
     iframe Htr
     ipureintro; exact hf
@@ -1882,9 +1882,9 @@ theorem bt_lockInNil (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := 
   iintro !> %Pre %Φ !> ⟨Hpre, Hrt, Hwb, Hhk⟩ HΦ
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI γ P W Pk b t rdOpen dq func.nil Pre iprop(Pk ∗ Pre))
+  wp_apply (hLI γ P W Pk (fun _ => iprop(True)) b t rdOpen dq func.nil Pre iprop(Pk ∗ Pre))
       $$ [$Hb $Ht $Ho $Hhk $Hpre]
-    as ⟨%st, Hl, %Hfree, HW, HQ, Ho, Hhk⟩
+    as ⟨%st, Hl, %Hfree, HW, HQ, -, Ho, Hhk⟩
   · ileft
     isplitr
     · ipureintro; rfl
@@ -1966,7 +1966,7 @@ theorem bt_seqPut (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (h
       cases hm : m.lookup kc with
       | none => rw [hm] at hc'; simp [Option.filter] at hc'
       | some w => exact hbm kc w hm
-  wp_apply (hSP γ P W Pk b t st bk keyBI key val k v hP.1 hk0 hk1 hW hpend (key_not_hk hP k)
+  wp_apply (hSP γ P W Pk (fun _ => iprop(True)) b t st bk keyBI key val k v hP.1 hk0 hk1 hW hpend (key_not_hk hP k)
     hP.2.2.2.2.1 (key_not_fk k) hSB)
     $$ [$Hb $Ht $Hl $Hbk $Hk $Hv] as Hl
   iapply HΦ
@@ -2155,7 +2155,7 @@ theorem bt_leaseDel (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF)
     iapply (rbPart_congr γ _ (rbData P st.S) r (fun n hn => Hr n hn)).2 $$ Hrb
   have hsbL : P.SB leaseBI.name = false := by
     rw [hP.2.2.2.1]; exact decide_eq_false (by decide)
-  have hDel' := hDel γ P W Pk b t st bk leaseBI key k dq true hhas hroom (hhk k) (lease_not_fk k)
+  have hDel' := hDel γ P W Pk (fun _ => iprop(True)) b t st bk leaseBI key k dq true hhas hroom (hhk k) (lease_not_fk k)
     (fun h => absurd h (by rw [hsbL]; decide))
   simp only [↓reduceIte] at hDel'
   ihave Hdlp := dlPut_other (GF := GF) γ P leaseBI.name hsbL
@@ -2229,7 +2229,7 @@ theorem bt_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
-  wp_apply (hUR γ P W Pk b t st bk keyBI key slice.nil k [] dq DFrac.discard (W64 0) (by simp))
+  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b t st bk keyBI key slice.nil k [] dq DFrac.discard (W64 0) (by simp))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hnil] as %ks %vs ⟨Hl, Hkey, -, Hout, #Hcap⟩
   have hS := sData_puts hP Hwf Hs hph
   irevert Hout
@@ -2323,7 +2323,7 @@ theorem bt_lockOut (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := G
   iintro ⟨#Hpkg, #Hb, #Ht⟩ !> %Φ !> ⟨Hrt, Hwb⟩ HΦ
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLO γ P W Pk b t rdOpen) $$ [$Hb $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO γ P W Pk (fun _ => iprop(True)) b t rdOpen) $$ [$Hb $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
   iapply HΦ
   iframe HW HPk
   isplitl [Hl Hwb]
@@ -2352,7 +2352,7 @@ theorem bt_lockOutJ (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := 
   iintro ⟨#Hpkg, #Hb, #Ht⟩ !> %Φ !> ⟨-, Hrt, Hwb⟩ HΦ
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLO γ P W Pk b t rdOpen) $$ [$Hb $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO γ P W Pk (fun _ => iprop(True)) b t rdOpen) $$ [$Hb $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
   iapply HΦ
   iframe HW HPk
   isplitl [Hl Hwb]
@@ -2388,7 +2388,7 @@ theorem bk_sizeInUse (hSzU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG
             go!"SizeInUse" #b)) (Val #()))
         {{ (n : w64), RET #n; True }}) := by
   iintro ⟨#Hpkg, #Hb⟩ !> %Φ !> - HΦ
-  wp_apply (hSzU γ P W Pk b) $$ [$Hb] as %n -
+  wp_apply (hSzU γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %n -
   iapply HΦ; itrivial
 
 /-- The batch transaction's `UnsafeCreateBucket(b)` of schema's `Key` or `Meta` bucket in
@@ -2428,7 +2428,7 @@ theorem bt_create (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := 
   icases HKM with (#HK | #HM)
   · ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
     ihave Hrb := rbPut_other (GF := GF) γ P keyBI.name st.S hP.2.2.2.2.1
-    wp_apply (hCB γ P W Pk b t st bk keyBI hP.1 (by decide) (by decide) hpend)
+    wp_apply (hCB γ P W Pk (fun _ => iprop(True)) b t st bk keyBI hP.1 (by decide) (by decide) hpend)
       $$ [$Hb $Ht $Hl $Hbk $Hrb] as ⟨Hl, -⟩
     iapply HΦ
     iunfold bkLockedO
@@ -2437,7 +2437,7 @@ theorem bt_create (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := 
     ipureintro; exact hpost keyBI
   · ihave #Hbk := meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
     ihave Hrb := rbPut_other (GF := GF) γ P metaBI.name st.S hP.2.2.2.2.2.1
-    wp_apply (hCB γ P W Pk b t st bk metaBI hP.2.1 (by decide) (by decide) hpend)
+    wp_apply (hCB γ P W Pk (fun _ => iprop(True)) b t st bk metaBI hP.2.1 (by decide) (by decide) hpend)
       $$ [$Hb $Ht $Hl $Hbk $Hrb] as ⟨Hl, -⟩
     iapply HΦ
     iunfold bkLockedO
@@ -2702,7 +2702,7 @@ theorem bt_metaPut (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG 
   · iapply hkPut_of_not_HK γ P metaBI.name k st.S (hHK k hk)
   ihave Hfp : fkPut γ metaBI.name k $$ [Hfk]
   · rw [fkPut_of_fk γ _ _ (fkKey_meta hk)]; iexact Hfk
-  wp_apply (hUP γ P W Pk b t st bk metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
+  wp_apply (hUP γ P W Pk (fun _ => iprop(True)) b t st bk metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
       (fun _ => hFV v hv) (fun h => by
         have h2 := hHK k hk
         unfold BParams.hk at h
@@ -2751,13 +2751,14 @@ theorem bk_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG :=
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   iunfold bkReq at Hrq
-  icases Hrq with (#Hw | ⟨%W', %Pk', #Hb', #Hcr⟩)
-  · -- a plain wand
-    ihave #Hcr : commitReqD γ P Pk b X Y $$ []
+  icases Hrq with (#Hw | ⟨%W', %Pk', %Pkh', %Sv', %Pr', #Hb', #Hcr⟩)
+  · -- a plain wand (D11 (b) layer 2: at the backend's own held resources)
+    icases isBackend_S γ P W Pk b $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+    ihave #Hcr : commitReqD γ P Pk Pkh Sv b X Y $$ []
     · unfold commitReqD
       ileft
       iexact Hw
-    wp_apply (hFC γ P W Pk b rdOpen X Y) $$ [$Hb $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
+    wp_apply (hFC γ P W Pk Pkh Sv (fun _ => iprop(True)) b rdOpen X Y) $$ [$HbS $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx
@@ -2767,7 +2768,7 @@ theorem bk_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG :=
     iexists D
     iframe HY HD
   · -- a request the backend's hooks serve
-    wp_apply (hFC γ P W' Pk' b rdOpen X Y) $$ [$Hb' $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
+    wp_apply (hFC γ P W' Pk' Pkh' Sv' Pr' b rdOpen X Y) $$ [$Hb' $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx
@@ -2871,7 +2872,7 @@ theorem bridge_crtC (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG
   icases Hv with ⟨%vd, Hv, %Hvd⟩
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hCRT γ P W Pk b q rdOpen vd) $$ [$Hb $Hrd $Hv $Ho]
+  wp_apply (hCRT γ P W Pk (fun _ => iprop(True)) b q rdOpen vd) $$ [$Hb $Hrd $Hv $Ho]
     as %crt %rtx %rv ⟨Hsnap, #Hth, Hback, Hv, Ho⟩
   icases keyView_thin γ P rv vd m Hvd $$ Hth with ⟨%m', %Hv', #Hthin⟩
   iapply HΦ
@@ -2915,7 +2916,7 @@ theorem bridge_rtC (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); bkView γ q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnap (bkView γ) (bkRTx γ P b) (bkNoCmpF γ) (bkDel γ) true rt m L }}) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe⟩ !> %q %m %Φ !> ⟨Hv, Hrt⟩ HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iframe Hv
   iexists (bkRTx γ P b)
@@ -2924,7 +2925,7 @@ theorem bridge_rtC (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
   iintro !> %q' %Φ' !> ⟨HL, Hv'⟩ HΦ'
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   iunfold bkView at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
   icases rtHeld_view γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', #Hth⟩
@@ -3155,7 +3156,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
   ihave %Hiff := endKey_nil_iff hi khi dqhi hne $$ Hhi
   iapply wp_fupd
-  wp_apply (hUR γ P W Pk b t st bk keyBI lo hi klo khi dqlo dqhi lim Hiff)
+  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b t st bk keyBI lo hi klo khi dqlo dqhi lim Hiff)
     $$ [$Hb $Ht $Hl $Hbk $Hlo $Hhi] as %ks %vs ⟨Hl, Hlo, Hhi, Hout, #Hcap⟩
   irevert Hout
   rw [hB, cursorRange_bucket _ _ _ _ hne hl0]
@@ -3287,7 +3288,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
         rw [htx]
         iexact Hks
     icases Harg with ⟨%own, Harg⟩
-    wp_apply (hDel γ P W Pk b t st' bk keyBI key k DFrac.discard own hP.1 hpend (key_not_hk hP k)
+    wp_apply (hDel γ P W Pk (fun _ => iprop(True)) b t st' bk keyBI key k DFrac.discard own hP.1 hpend (key_not_hk hP k)
         (key_not_fk k) (fun _ hs => by
           cases hq : (sData P st'.S).lookup (keyBI.name, k) with
           | none => exact absurd hq hs
@@ -3353,7 +3354,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     · iapply hkPut_of_not_HK γ P metaBI.name k st'.S (hHK k hk)
     ihave Hfp : fkPut γ metaBI.name k $$ [Hfk]
     · rw [fkPut_of_fk γ _ _ (fkKey_meta hk)]; iexact Hfk
-    wp_apply (hUP γ P W Pk b t st' bk2 metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
+    wp_apply (hUP γ P W Pk (fun _ => iprop(True)) b t st' bk2 metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
         (fun _ => hFV v hv) (fun h => by
         have h2 := hHK k hk
         unfold BParams.hk at h
@@ -3421,19 +3422,19 @@ theorem bareRdC_of_pool
   iunfold bareRdC
   iintro !> %Φ !> Ht HΦ
   imod backend.rdTok_borrowL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hp $Ht] with ⟨Hr, Hl⟩
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iexists iprop(backend.rdTok γ P b ∗ backend.rdLoanL0 γ P b),
     iprop(backend.rtBare γ P b ∗ backend.rdLoanL0 γ P b)
   iframe Hr Hl
   isplitr
   · iintro !> %Φ' !> ⟨⟨Hr, Hl⟩, -⟩ HΦ'
-    wp_apply (hrRLB γ P W Pk b rt) $$ [$Hb $Hrtf $Hr] as Hbare
+    wp_apply (hrRLB γ P W Pk (fun _ => iprop(True)) b rt) $$ [$Hb $Hrtf $Hr] as Hbare
     iapply HΦ'
     iframe Hbare Hl
   · iintro !> %Φ' !> ⟨Hbare, Hl⟩ HΦ'
     iapply wp_fupd
-    wp_apply (hrRUB γ P W Pk b rt) $$ [$Hb $Hrtf $Hbare] as Hr
+    wp_apply (hrRUB γ P W Pk (fun _ => iprop(True)) b rt) $$ [$Hb $Hrtf $Hbare] as Hr
     imod backend.rdTok_giveBackL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hl $Hr] with Ht
     imodintro
     iapply HΦ' $$ Ht
@@ -3510,7 +3511,7 @@ theorem isKeyBackendG_of_backendC
   · iapply bridge_rtC hRT hrRL hrRU hrUR hID hName hSafe hP γ W Pk b $$ [$Hpkg $Hsch $Hb $Hsafe]
   isplitr
   · iintro !> %Φ !> - HΦ
-    wp_apply (hBT γ P W Pk b) $$ [$Hb] as %t #Ht
+    wp_apply (hBT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %t #Ht
     iapply HΦ
     iunfold isBatchTxG
     iexists (bkLocked γ P b), (bkLockedO γ P b)
@@ -3565,7 +3566,7 @@ theorem isKeyBackendG_of_backendC
     isplitr
     · ipureintro; rfl
     iintro !> %Φ' !> - HΦ'
-    wp_apply (hBT γ P W Pk b) $$ [$Hb] as %t' #Ht'
+    wp_apply (hBT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %t' #Ht'
     iapply HΦ' $$ Ht'
   isplitr
   · iapply bk_forceCommit hFC γ P W Pk b $$ [$Hpkg $Hb]
@@ -3577,13 +3578,13 @@ theorem isKeyBackendG_of_backendC
   -- `UnsafeForEach` walks the `Key` bucket, every key a revision key (the backend's bit `fkV`)
   isplitr
   · iintro !> %Φ !> - HΦ
-    wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+    wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
     iapply HΦ
     iunfold keyWalkTx
     iintro !> %Φ' !> HL HΦ'
     iunfold bkRTx at HL
     icases HL with ⟨Hrd, Ho⟩
-    wp_apply (hrRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+    wp_apply (hrRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
     icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
     iapply HΦ'
     -- (the late-reader stage) the open share back at once, the reader's slot at `RUnlock`
@@ -3601,7 +3602,7 @@ theorem isKeyBackendG_of_backendC
     · iapply rt_keyWalk hrFE hID hName hSafe hP γ W Pk b rt rtx rv
         $$ [$Hpkg $Hsch $Hb $Hrtf $Hfk $Hfv]
     iintro !> %Φ'' !> Hh HΦ''
-    wp_apply (hrRU γ P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+    wp_apply (hrRU γ P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
     iapply HΦ''
     iexact Hrd
   -- (M6b-1) the lock-only read, from the backend's pool at level `0` (`bareRdC_of_pool`)
@@ -3614,27 +3615,27 @@ theorem isKeyBackendG_of_backendC
   isplitr
   · iintro !> %Φ !> Hs HΦ
     iunfold backend.srSlot at Hs
-    wp_apply (hLSR hc γ P W Pk b) $$ [$Hb $Hs] as Hh
+    wp_apply (hLSR hc γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb $Hs] as Hh
     iapply HΦ
     iunfold backend.srHeld
     iexact Hh
   isplitr
   · iintro !> %Φ !> Hh HΦ
     iunfold backend.srHeld at Hh
-    wp_apply (hUSR hc γ P W Pk b) $$ [$Hb $Hh] as Hs
+    wp_apply (hUSR hc γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb $Hh] as Hs
     iapply HΦ
     iunfold backend.srSlot
     iexact Hs
   -- `metaReadTx`: `ReadTx()` with no view; `RLock` from the reader's token holds the shared read
   -- transaction, whose `Meta` reads find well-formed values (the backend's bit `fkV`: question 4)
   iintro !> %Φ !> - HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iunfold metaReadTx
   iintro !> %Φ' !> HL HΦ'
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hrRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hrRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   iapply HΦ'
   iexists (rdB γ.db rtx), (rtTok γ P b rtx rv rdOpen)
@@ -3659,7 +3660,7 @@ theorem isKeyBackendG_of_backendC
   iintro !> %Φ'' !> Ht HΦ''
   iunfold rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  wp_apply (hrRU γ P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  wp_apply (hrRU γ P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iapply bkRT_x γ P b
   iunfold bkRT

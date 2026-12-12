@@ -58,7 +58,7 @@ theorem schema.alarmBackend.unsafeGetAllAlarms.wp_proof
     ownSliceCap Loc sl (DFrac.own 1) ∗
     [∗list] l; x ∈ ps; ((backend.rtForEach rv mvcc.alarmBI).take i).map (fun e => alarmKeyDec e.1),
       EtcdPb.alarmMemOwnC l (alarmMemOf x))
-  wp_apply (hFE γ P W Pk be rt rtx rv p bk mvcc.alarmBI _ I (fun _ _ => iprop(False)))
+  wp_apply (hFE γ P W Pk (fun _ => iprop(True)) be rt rtx rv p bk mvcc.alarmBI _ I (fun _ _ => iprop(False)))
     $$ [$Hbpkg $HB $Hrt $Hh $Hbk ms] as %err ⟨Hh, Hcase⟩
   · isplitl [ms]
     · simp only [I]

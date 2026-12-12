@@ -134,7 +134,7 @@ theorem bt_point (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
-  wp_apply (hUR γ P W Pk b t bs bk bi key slice.nil kb [] dq DFrac.discard (W64 0) (by simp) c)
+  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b t bs bk bi key slice.nil kb [] dq DFrac.discard (W64 0) (by simp) c)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hnil] as %ks %vs ⟨Hl, Hkey, -, Hout, -⟩
   irevert Hout
   rw [cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts]
@@ -177,7 +177,7 @@ theorem bt_forEach (hFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) 
   iunfold schema.authForEachSpec
   iintro %bk %fn %I !> %Φ ⟨#Hg, ⟨Hl, HZ⟩, HI, #Hvis⟩ HΦ
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
-  wp_apply (hFE γ P W Pk b t bs c bk mvcc.authUsersBI fn
+  wp_apply (hFE γ P W Pk (fun _ => iprop(True)) b t bs c bk mvcc.authUsersBI fn
     (fun i => I ((bktEnts (bktOf bs.S mvcc.authUsersBI.name)).take i)) (fun _ _ => iprop(False)))
     $$ [$Hb $Ht $Hl $Hbk HI] as %err ⟨Hl, Hr⟩
   · isplitl [HI]
@@ -230,7 +230,7 @@ theorem bt_rolesRange (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF)
     constructor
     · intro h; subst h; simp at Hlen0; exact absurd Hlen0.1 (by decide)
     · intro h; cases h
-  wp_apply (hUR γ P W Pk b t bs bk mvcc.authRolesBI key endKey [W8 0] [W8 255] dk de (W64 (-1)) Hne c) $$ [$Hb $Ht $Hl $Hbk $Hkey $Hend] as %ks %vs ⟨Hl, Hkey, Hend, Hout, -⟩
+  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b t bs bk mvcc.authRolesBI key endKey [W8 0] [W8 255] dk de (W64 (-1)) Hne c) $$ [$Hb $Ht $Hl $Hbk $Hkey $Hend] as %ks %vs ⟨Hl, Hkey, Hend, Hout, -⟩
   iunfold kvsOutRd at Hout
   iunfold rdSlices at Hout
   icases Hout with ⟨%ks', %vs', -, -, Hvs, -, -, ⟨%Hlen, Hrd⟩⟩
@@ -1449,7 +1449,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
   · subst hf
     simp only [mvcc.api.hookRun, ↓reduceIte]
     iapply wp_fupd
-    wp_apply (hLI d.γB d.P W Pk d.be t q0 dq func.nil Pre iprop(|={⊤}=> Q))
+    wp_apply (hLI d.γB d.P W Pk (fun _ => iprop(True)) d.be t q0 dq func.nil Pre iprop(|={⊤}=> Q))
       $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, Hq, Hpl⟩
     · ileft
       isplitr
@@ -1467,7 +1467,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
     iunfold lkT; iexists bs'; iframe Hl HR
   · simp only [mvcc.api.hookRun, hf, ↓reduceIte]
     iapply wp_fupd
-    wp_apply (hLI d.γB d.P W Pk d.be t q0 dq f Pre Q)
+    wp_apply (hLI d.γB d.P W Pk (fun _ => iprop(True)) d.be t q0 dq f Pre Q)
       $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, Hq, Hpl⟩
     · iright
       isplitr
@@ -1537,7 +1537,7 @@ theorem lk_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := h
   ihave HRr : unRr γ bs st hs $$ [Hx Hlq]
   · iunfold unRr; iexists x; iframe Hx Hlq; ipureintro; exact ⟨hl, Hok.tkOk⟩
   icases viewSame_thin (hG := hG) d.γB d.P bs Hok.vs with ⟨#Hth, %Hwe0⟩
-  wp_apply (hUL d.γB d.P W Pk d.be t bs iprop(X ∗ Hk ∗ bOpen d.γB q0 ∗ bkSw γ 1 w) (fun _ => False) ∅ authBktL
+  wp_apply (hUL d.γB d.P W Pk (fun _ => iprop(True)) d.be t bs iprop(X ∗ Hk ∗ bOpen d.γB q0 ∗ bkSw γ 1 w) (fun _ => False) ∅ authBktL
       (rbData d.P bs.S) (unRr γ bs st hs) (unRr' γ bs st hs) (⊤ ∖ ↑authRealN) rbClaimN_authReal Hok.hw hroom
       (by decide) Hok.cw)
     $$ [$Hb $Ht $Hl $Hw1 $Hrb $Hrp $HRr $Hacc $Hcf HW HPk HX HHk Hq Hswf] as ⟨⟨HX, HHk, Hq, Hswf⟩, -, Hro, HRr'⟩
@@ -2181,7 +2181,7 @@ theorem gar_rolesRange (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF
     constructor
     · intro h; subst h; simp at Hlen0; exact absurd Hlen0.1 (by decide)
     · intro h; cases h
-  wp_apply (hUR γB P W Pk b t bs bk mvcc.authRolesBI key endKey [W8 0] [W8 255] dk de (W64 (-1)) Hne true)
+  wp_apply (hUR γB P W Pk (fun _ => iprop(True)) b t bs bk mvcc.authRolesBI key endKey [W8 0] [W8 255] dk de (W64 (-1)) Hne true)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hend] as %ks %vs ⟨Hl, Hkey, Hend, Hout, -⟩
   iunfold kvsOutRd at Hout
   iunfold rdSlices at Hout
@@ -2256,7 +2256,7 @@ theorem real_getAllRoles
     $$ [$Hp2 $Hbf $Hlf Hcs HT HHk Hw1 Hw2 Hown Hpin] as %s ⟨%m, ⟨⟨HPost, Hown, %Hm⟩, HT, HHk⟩, Hout⟩
   · iframe Hcs HT HHk Hw1 Hw2 Hown Hpin
     iintro %Ψ !> - HΨ
-    wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hb] as %t1 #Ht1
+    wp_apply (hBT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hb] as %t1 #Ht1
     iapply HΨ
     iexists btIface t1
     isplitr
@@ -2395,7 +2395,7 @@ theorem real_wbackendOkR
         (fun t' => iprop(∃ t0 : Loc, ⌜t' = btIface t0⌝ ∗ bF go!"batchTx" d.be ↦□ t0)))
       $$ [$Hp2 $Hbf $Hlf] as %tx ⟨%l, %t', %Htx, #Htxf, #Hlgf, ⟨%t0, %Ht', #Ht0⟩⟩
     · iintro %Ψ !> - HΨ
-      wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hb] as %t1 #Ht1
+      wp_apply (hBT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hb] as %t1 #Ht1
       iapply HΨ
       iexists btIface t1
       isplitr
@@ -2581,7 +2581,7 @@ theorem real_createAuthBuckets
     $$ [$Hp2 $Hbf Hq HHk Hlq Hro Hbt Hsw Hw] as ⟨HT, HHk⟩
   · iframe Hq HHk Hlq Hro Hbt Hsw Hw
     iintro %Ψ !> - HΨ
-    wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hb] as %t1 #Ht1
+    wp_apply (hBT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hb] as %t1 #Ht1
     iapply HΨ
     iexists btIface t1
     isplitr
@@ -2591,7 +2591,7 @@ theorem real_createAuthBuckets
     isplitl
     · iintro %Ψ' !> ⟨Hq, HHk, Hlq, Hro, Hbt, Hsw, Hw⟩ HΨ'
       iapply wp_fupd
-      wp_apply (hLO d.γB d.P W Pk d.be t1 q0) $$ [$Hb $Ht1 $Hq] as ⟨%bs, Hl, %Hfree, ⟨HW, HPk⟩, Hq⟩
+      wp_apply (hLO d.γB d.P W Pk (fun _ => iprop(True)) d.be t1 q0) $$ [$Hb $Ht1 $Hq] as ⟨%bs, Hl, %Hfree, ⟨HW, HPk, -⟩, Hq⟩
       ihave Htr : (True : IProp GF) $$ []
       · itrivial
       imod lk_claim γ d q0 W Pk Hk iprop(True) cs hs rc w st Hbr bs Hfree

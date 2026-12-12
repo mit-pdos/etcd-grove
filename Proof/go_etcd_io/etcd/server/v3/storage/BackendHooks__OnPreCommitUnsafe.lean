@@ -81,7 +81,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     · iframe Hcok
       iintro !> %bk %key %val %vb %Φ' !> ⟨#HM, #Hkey, #Hval, %Hvb, Hl⟩ HΦ'
       ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hpkg3 $HM]
-      wp_apply (hPut γ P W Pk b t st1 bk mvcc.metaBI key val schema.confStateKeyBytes vb hP.1
+      wp_apply (hPut γ P W Pk (fun _ => iprop(True)) b t st1 bk mvcc.metaBI key val schema.confStateKeyBytes vb hP.1
           (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
           (fun h => by rw [hhk] at h; cases h) false false)
         $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval] as ⟨Hl, -, -, -⟩

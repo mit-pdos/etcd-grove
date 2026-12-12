@@ -181,7 +181,7 @@ theorem create_present (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (G
   ihave Hn : rbPut γ P bi.name st.S $$ [Hn]
   · rw [rbPut_tracked γ P bi.name st.S hRB]
     iapply (rbPart_congr γ _ (rbData P st.S) r (fun n hn => Hag n hn)).2 $$ Hn
-  wp_apply (hCB γ P W Pk b t st bk bi hhas hn0 hn1 hpend false false (_hkc := by decide))
+  wp_apply (hCB γ P W Pk (fun _ => iprop(True)) b t st bk bi hhas hn0 hn1 hpend false false (_hkc := by decide))
     $$ [$Hpkg $HB $Ht $Hl $Hbk $Hn] as ⟨Hl, Hn⟩
   have hlk : ∀ n, n = bi.name → (rbData P st.S).lookup n =
       (r.insert bi.name ((r.lookup bi.name).getD ∅)).lookup n := by

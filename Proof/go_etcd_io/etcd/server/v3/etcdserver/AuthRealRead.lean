@@ -310,7 +310,7 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
-  have h := hUR γ P W Pk b rt x rv sync.rfrac.half bk bi key slice.nil kb [] dq DFrac.discard
+  have h := hUR γ P W Pk (fun _ => iprop(True)) b rt x rv sync.rfrac.half bk bi key slice.nil kb [] dq DFrac.discard
     (W64 0) (by simp) (Or.inl (by rw [show rangeLimit [] (W64 0) = W64 1 from rfl]; decide)) hb
   rw [← rtHeld_eq] at h
   iapply wp_fupd
@@ -377,7 +377,7 @@ theorem heldR_forEach (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG :=
   icases Hh with ⟨%rv, %Hrv, Hh, HY⟩
   obtain ⟨HD, Hwf⟩ := Hrv
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
-  have h := hFE γ P W Pk b rt x rv sync.rfrac.half bk mvcc.authUsersBI fn
+  have h := hFE γ P W Pk (fun _ => iprop(True)) b rt x rv sync.rfrac.half bk mvcc.authUsersBI fn
     (fun i => I ((rtForEach rv mvcc.authUsersBI).take i)) (fun _ _ => iprop(False))
   rw [← rtHeld_eq] at h
   iapply h $$ %_ [Hh HI] [HY HΦ]
@@ -475,7 +475,7 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hacq, #Hobs, #Hrel⟩
   iunfold authBE
   iintro !> %Φ !> - HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrt
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrt
   iapply HΦ
   iexists rtIface rt
   isplitr
@@ -486,7 +486,7 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc, Hlc1⟩
     imod Hacq $$ %i [$HR $HL $Hlc] with ⟨%qo, Htok, Ho, HC⟩
     iapply wp_fupd
-    wp_apply (hRL γ P W Pk b rt qo) $$ [$Hb $Hrt $Htok $Ho] as ⟨%x, %rv, Hh, Ho⟩
+    wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt qo) $$ [$Hb $Hrt $Htok $Ho] as ⟨%x, %rv, Hh, Ho⟩
     imod Hobs $$ %i %x %rv %qo [$Hh $Ho $HC $Hlc1] with ⟨Hh, HL, HY, %Hawf⟩
     icases rtHeld_wf γ P b x rv $$ Hh with ⟨Hh, %Hwf⟩
     imodintro
@@ -506,7 +506,7 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     iunfold heldR at Hh
     icases Hh with ⟨%rv, -, Hh, HY⟩
     iapply wp_fupd
-    wp_apply (hRU γ P W Pk b rt x rv) $$ [$Hb $Hrt $Hh] as Htok
+    wp_apply (hRU γ P W Pk (fun _ => iprop(True)) b rt x rv) $$ [$Hb $Hrt $Hh] as Htok
     imod Hrel $$ %rv [$Htok $HY $Hlc1] with HR
     imodintro
     iapply HΨ

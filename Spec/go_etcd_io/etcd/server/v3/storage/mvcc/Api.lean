@@ -332,13 +332,20 @@ storage's batch lock runs (`hookRun`), `nil` for none. -/
 /-- **A commit request on the storage**, from `X` to `Y`, its batch lock's invariant `Pk` (sealed):
 what a forced commit (`Commit`, a compaction's, a resumed one's) turns `X` into. -/
 @[no_expose] def storageReq (B : MvccStorage) (Pk X Y : IProp GF) : IProp GF :=
-  backend.commitReq (B : KBReal).γB (B : KBReal).P Pk (B : KBReal).be X Y
+  -- (D11 (b) layer 2, ledger 2026-12-11) a trivial request, or the backend's at its held resources `Pkh Sv`
+  -- (`isBackendS`), as `bkReq`: the hooks' contract the request is served by is the backend's own
+  iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackendS (B : KBReal).γB (B : KBReal).P W Pk Pkh Sv (B : KBReal).be Pr ∗
+    backend.commitReq (B : KBReal).γB (B : KBReal).P Pk Pkh Sv (B : KBReal).be X Y)
 
 /-- (d6 (3b) step 3, 2026-12-07) **A relational commit request on the storage**, from `X` to `Y D` at the data `D`
 the commit commits, its batch lock's invariant `Pk` (sealed): what `Commit` serves (`storageReqD_of_storageReq`: a
 plain request is one, at the constant post). -/
 @[no_expose] def storageReqD (B : MvccStorage) (Pk X : IProp GF) (Y : backend.Data → IProp GF) : IProp GF :=
-  backend.commitReqD (B : KBReal).γB (B : KBReal).P Pk (B : KBReal).be X Y
+  -- (D11 (b) layer 2, ledger 2026-12-11) as `storageReq`
+  iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackendS (B : KBReal).γB (B : KBReal).P W Pk Pkh Sv (B : KBReal).be Pr ∗
+    backend.commitReqD (B : KBReal).γB (B : KBReal).P Pk Pkh Sv (B : KBReal).be X Y)
 
 /-- (d6 (3b) step 3, 2026-12-07) **The storage's data `D` synced** (sealed; persistent): what a forced commit says
 of the data it committed (in plain mode nothing; in crash mode the storage's sync output). -/
@@ -490,7 +497,30 @@ instance storageSynced_persistent (B : MvccStorage) (D : backend.Data) :
 theorem storageReqD_of_storageReq (B : MvccStorage) (Pk X Y : IProp GF) :
     storageReq (GF := GF) B Pk X Y ⊢ storageReqD B Pk X (fun _ => Y) := by
   unfold storageReq storageReqD
-  exact backend.commitReqD_of_commitReq _ _ _ _ X Y
+  iintro (#Hw | ⟨%W, %Pkh, %Sv, %Pr, #Hb, #Hr⟩)
+  · ileft
+    iintro !> HX %D
+    iapply Hw $$ HX
+  · iright
+    iexists W, Pkh, Sv, Pr
+    iframe Hb
+    iapply backend.commitReqD_of_commitReq $$ Hr
+
+/-- (D11 (b) layer 2) **No request.** -/
+theorem storageReq_true (B : MvccStorage) (Pk : IProp GF) :
+    ⊢ storageReq (GF := GF) B Pk iprop(True) iprop(True) := by
+  unfold storageReq
+  ileft
+  iintro !> -
+  itrivial
+
+/-- (D11 (b) layer 2) **No request, relational.** -/
+theorem storageReqD_true (B : MvccStorage) (Pk : IProp GF) :
+    ⊢ storageReqD (GF := GF) B Pk iprop(True) (fun _ => iprop(True)) := by
+  unfold storageReqD
+  ileft
+  iintro !> - %D
+  itrivial
 
 /-- The `WatchResponse` value `v` is the response `r`; its events are the receiver's own copies
 (`evOwn`: their fields read-only, their `PrevKv` fields owned; k8s 7f-3b, `newWatcherBatch` copies

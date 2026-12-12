@@ -2371,22 +2371,53 @@ post at the data the commit commits): a plain wand into every `Y D`, or a reques
 (`backend.commitReqD`) for some batch-lock and hooks' resources of the backend. -/
 def bkReq (γB : backend.BNames) (P : backend.BParams) (b : Loc) (X : IProp GF) (Y : backend.Data → IProp GF) :
     IProp GF :=
-  iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ W Pk : IProp GF, backend.isBackend γB P W Pk b ∗
-    backend.commitReqD γB P Pk b X Y)
+  iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackendS γB P W Pk Pkh Sv b Pr ∗ backend.commitReqD γB P Pk Pkh Sv b X Y)
 
 instance bkReq_persistent (γB : backend.BNames) (P : backend.BParams) (b : Loc) (X : IProp GF)
     (Y : backend.Data → IProp GF) : Persistent (bkReq γB P b X Y) := by
   unfold bkReq; infer_instance
 
 /-- (d6 (3b) step 3) **A request the backend's hooks serve is one of the real backend's** (`bkReq`'s right disjunct). -/
-theorem bkReq_of_commitReqD (γB : backend.BNames) (P : backend.BParams) (b : Loc) (W Pk X : IProp GF)
-    (Y : backend.Data → IProp GF) :
-    backend.isBackend (GF := GF) γB P W Pk b ∗ backend.commitReqD γB P Pk b X Y ⊢ bkReq γB P b X Y := by
+theorem bkReq_of_commitReqD (γB : backend.BNames) (P : backend.BParams) (b : Loc) (W Pk Pkh Sv X : IProp GF)
+    (Y : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) :
+    backend.isBackendS (GF := GF) γB P W Pk Pkh Sv b Pr ∗ backend.commitReqD γB P Pk Pkh Sv b X Y ⊢
+      bkReq γB P b X Y := by
   unfold bkReq
   iintro ⟨#Hbk, #Hrq⟩
   iright
-  iexists W, Pk
+  iexists W, Pk, Pkh, Sv, Pr
   iframe Hbk Hrq
+
+/-- (D11 (b) layer 2) **A trivial request, or the backend's at its held resources, is the real backend's**
+(`mvcc.api.storageReq`'s body; the constant post). -/
+theorem bkReq_of_req (γB : backend.BNames) (P : backend.BParams) (b : Loc) (Pk X Y : IProp GF) :
+    iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+      backend.isBackendS (GF := GF) γB P W Pk Pkh Sv b Pr ∗ backend.commitReq γB P Pk Pkh Sv b X Y) ⊢
+      bkReq γB P b X (fun _ => Y) := by
+  unfold bkReq
+  iintro (#Hw | ⟨%W, %Pkh, %Sv, %Pr, #Hb, #Hr⟩)
+  · ileft
+    iintro !> HX %D
+    iapply Hw $$ HX
+  · iright
+    iexists W, Pk, Pkh, Sv, Pr
+    iframe Hb
+    iapply backend.commitReqD_of_commitReq $$ Hr
+
+/-- (D11 (b) layer 2) **`bkReq_of_req`, relational** (`mvcc.api.storageReqD`'s body). -/
+theorem bkReq_of_reqD (γB : backend.BNames) (P : backend.BParams) (b : Loc) (Pk X : IProp GF)
+    (Y : backend.Data → IProp GF) :
+    iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+      backend.isBackendS (GF := GF) γB P W Pk Pkh Sv b Pr ∗ backend.commitReqD γB P Pk Pkh Sv b X Y) ⊢
+      bkReq γB P b X Y := by
+  unfold bkReq
+  iintro (#Hw | ⟨%W, %Pkh, %Sv, %Pr, #Hb, #Hr⟩)
+  · ileft
+    iexact Hw
+  · iright
+    iexists W, Pk, Pkh, Sv, Pr
+    iframe Hb Hr
 
 /-- The commit requests `ForceCommit` serves in the instance `kb`: mvcc's assumed backend's are plain wands (into
 every `Y D`); the real backend's, `bkReq`. -/

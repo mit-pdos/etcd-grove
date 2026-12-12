@@ -92,10 +92,38 @@ theorem etcdStorage_hookIs (bk : KBReal) (f : GoFunc) :
     hookIs (GF := GF) (etcdStorage bk) f = backend.plHookRO bk.γB f := by rfl
 
 theorem etcdStorage_req (bk : KBReal) (Pk X Y : IProp GF) :
-    storageReq (etcdStorage bk) Pk X Y = backend.commitReq bk.γB bk.P Pk bk.be X Y := by rfl
+    storageReq (etcdStorage bk) Pk X Y =
+      iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y) := by
+  rfl
 
 theorem etcdStorage_reqD (bk : KBReal) (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
-    storageReqD (etcdStorage bk) Pk X Y = backend.commitReqD bk.γB bk.P Pk bk.be X Y := by rfl
+    storageReqD (etcdStorage bk) Pk X Y =
+      iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y) := by
+  rfl
+
+/-- (D11 (b) layer 2) **The backend's request at its held resources is the storage's.** -/
+theorem storageReq_of_commitReq (bk : KBReal) (W Pk Pkh Sv X Y : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y ⊢
+      storageReq (GF := GF) (etcdStorage bk) Pk X Y := by
+  rw [etcdStorage_req]
+  iintro ⟨#Hb, #Hr⟩
+  iright
+  iexists W, Pkh, Sv, Pr
+  iframe Hb Hr
+
+/-- (D11 (b) layer 2) **The backend's relational request at its held resources is the storage's.** -/
+theorem storageReqD_of_commitReqD (bk : KBReal) (W Pk Pkh Sv X : IProp GF) (Y : backend.Data → IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y ⊢
+      storageReqD (GF := GF) (etcdStorage bk) Pk X Y := by
+  rw [etcdStorage_reqD]
+  iintro ⟨#Hb, #Hr⟩
+  iright
+  iexists W, Pkh, Sv, Pr
+  iframe Hb Hr
 
 theorem etcdStorage_synced (bk : KBReal) (D : backend.Data) :
     storageSynced (GF := GF) (etcdStorage bk) D = backend.bSynced bk.γB D := by rfl

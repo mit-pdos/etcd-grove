@@ -72,7 +72,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Bool)) as %rp Hrp
   (try wp_auto)
-  wp_apply +noauto (hRT d.γB d.P W Pk d.be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %rt #Hrt
   wp_auto_lc 1
   -- `tx.RLock()`: a reader slot and an open share from the pool
   iunfold backend.bkRPool at Hpool
@@ -107,7 +107,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
     ∃ m : GMap w64 Bool, rp ↦$ m ∗
       ⌜∀ id, m !! id = if apply.memberKey id ∈
         ((backend.rtForEach rv mvcc.membersRemovedBI).take i).map Prod.fst then some true else none⌝)
-  wp_apply (hFE d.γB d.P W Pk d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
+  wp_apply (hFE d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
     $$ [Hh s removed Hrp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [s removed Hrp]
