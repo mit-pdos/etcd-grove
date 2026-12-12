@@ -128,8 +128,11 @@ write lock; `listen` adds to `inbound`, `handleConn`'s defer deletes.
 
 ## 3. Library gaps (met so far)
 
-- `crypto/sha1`: `sha1.New` and the digest's `Size` have no spec (Perennial proves `Write`, `checkSum`,
-  `Sum`); `Create`/`Join` need `Size() = 20`, `genId` and `Lookup` `New`/`Write`/`Sum`.
+- `crypto/sha1`: `sha1.New`, the digest's `Size` and its `Sum` method have no spec in Perennial
+  (which proves `Write`, `checkSum`, the package's `Sum`). Specs here, `Chord/Spec/crypto/sha1/`
+  (to move to Perennial): `New` (proved, over `Reset`), `digest.Size` (proved), `digest.Sum`
+  (stated; its proof is a `sorry`: `checkSum` on the copy, `boring.Unreachable`, the array sliced
+  and appended). `Create`/`Join` use `New`/`Size`, `Lookup` `New`/`Write`/`Sum`.
 - `encoding/binary.Write` of a `uint16` into a `hash.Hash` (`genId`): no spec.
 - `net.TCPListener.AcceptTCP`: no spec in `Net/Spec/net/` (the listener goroutine).
 - `getConn`'s `out.sock.Read(nil)` probe: `Conn.Read.spec` covers it (`n = 0`); fine.
@@ -146,3 +149,32 @@ write lock; `listen` adds to `inbound`, `handleConn`'s defer deletes.
 - `isTCP`/`isRing` gained the instance arguments `go_gctx`, `sem` (their bodies use the sync
   predicates); their explicit parameters and persistence instances are unchanged, and every frozen
   file builds unchanged. `tcpTransportVal` moved above the slots (text unchanged).
+- `vnLocalG ok r lv γ` (2026-12-12): `vnLocal` with its ghost flag explicit (`vnLocal := ∃ γ,
+  vnLocalG`), so that `Ring.init`'s spec can hand the creator the other half of each flag.
+- `Defs.lean` (the internal vocabulary): `errOk e` (an error `fmt` can format under `%s`:
+  `fmt.argOk`; `errOk_argsOk_s` gives `Errorf("... %s", err)`'s `argsOk`), `vnPrefix ok ps`
+  (non-nils, each `ok`, then nils: `localVnode.FindSuccessors`'s answer; `nilsuffix_dropLast` and
+  `nilsuffix_last_nonnull` are `Lookup`'s trim loop), `succFill news j` and its laws (`Join`'s
+  copy of the remote successors), `vnodePtrs_nonnull`, `succFill_opt`.
+
+## 5. The internal specs and where the proofs are (2026-12-12)
+
+Proved (no `sorry` of their own): `DefaultConfig`, `Create`, `Join`, `Ring.Lookup`, `Ring.Leave`;
+`sha1.New`, `digest.Size`. Each over its callees' specs (hypotheses of `wp_proof`, linked in
+`Link.lean`, hand-written: `etc/gen-link.py` has no chord mode).
+
+Stated, proof `sorry` (one spec file each under `Chord/Spec/github_com/armon/go_chord/`):
+`Ring.init` (gives the shared part, the config read-only, the vnodes with the creator's flag
+halves), `Ring.setLocalSuccessors`, `Ring.schedule`, `Ring.nearestVnode`, `Ring.stopVnodes`,
+`Ring.stopDelegate`, `localVnode.FindSuccessors` (answer: `vnPrefix`), `localVnode.stabilize`,
+`localVnode.leave`, `mergeErrors`, `TCPTransport.ListVnodes`, `TCPTransport.FindSuccessors`,
+`nearestVnodeToKey`; `digest.Sum`. Left whole: `InitTCPTransport` (top function, not started:
+needs `net.Listen.spec_addrOk` with `listen_au`, the `*TCPListener` assertion, `init_Mutex` for
+`poolLock`, `init_RWMutex` for `lock` (whose `tcpLockP` must be shown `Fractional`: the maps'
+agreement), an invariant for `shutdown`, and specs for the goroutines `listen` and `reapOld`).
+
+Design points the proofs fixed:
+- `Join` copies the remote successors under the vnode's lock while the flag is `false` (so the
+  successors are all nil: `eq_replicate_null`), then sets the flag (`ghostVar_update_halves`); the
+  successors are then `succFill news (len news)`, in `succShape` (`succFill_shape`).
+- `Lookup`'s answer: `FindSuccessors` returns non-nils then nils; the trim keeps the non-nils.
