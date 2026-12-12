@@ -45,8 +45,9 @@ theorem lease.lessor.Grant.wp_proof
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Grant.spec (GF := GF) (hG := hG) := by
-  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w ε τ0
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW⟩
+  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w ε τ0 a ans
+  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW,
+    HltO, #Hcw, %Hia⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -81,7 +82,7 @@ theorem lease.lessor.Grant.wp_proof
     ileft
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨HPre, -, -⟩
-    iframe Hown Hrvk HPre HRb HUo
+    iframe Hown Hrvk HPre HRb HUo HltO
     isplitr
     · ipureintro; exact ⟨fun h => (by cases h), Or.inl trivial⟩
     iunfold lessorErrIs
@@ -97,7 +98,7 @@ theorem lease.lessor.Grant.wp_proof
     ileft
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨HPre, -, -⟩
-    iframe Hown Hrvk HPre HRb HUo
+    iframe Hown Hrvk HPre HRb HUo HltO
     isplitr
     · ipureintro
       refine ⟨fun h => (by cases h), Or.inr (Or.inl ?_)⟩
@@ -159,7 +160,7 @@ theorem lease.lessor.Grant.wp_proof
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨HPre, -, -⟩
     iunfold leaseOwnW
-    iframe Hown Hcls Hrvk HPre HRb HUo
+    iframe Hown Hcls Hrvk HPre HRb HUo HltO
     isplitr
     · ipureintro; exact ⟨fun h => (by cases h), Or.inr (Or.inr ((HL id).2 (by rw [hM]; rfl)))⟩
     iunfold lessorErrIs
@@ -250,21 +251,22 @@ theorem lease.lessor.Grant.wp_proof
     ihave #HttlR := HttlW $$ %hokR Hmt
     -- (#90 pg95, ledger pg93 (c′)) before the reader append: no snapshot has `id`, so its time history has no
     -- `.grant` entry yet (`lessorTimeMuNG`, kept to the time append)
-    icases Hhist with ⟨%γrh, %hsh, #Hprh, Hlh, %Hlasth⟩
+    icases Hhist with ⟨%γrh, %hsh, #Hprh, Hlh, %Hlasth, HLt⟩
     obtain ⟨Th, Hlasth⟩ := Hlasth
     imod (lessor_fresh_absent γl γrh hsh M I Th id U ⊤ (fun _ _ => CoPset.mem_full) Hlasth hM)
       $$ [$Hrd $Hprh $Hlh $Hfr $HUo] with ⟨Hlh, Hfr, HUo, %Hev⟩
     imod (lessorTimeMuT_noGrant γl M dc id γrh (1 : Qp).half.half hsh ⊤ (fun _ _ => CoPset.mem_full) Hev)
       $$ [$Hrd $Htm $Hprh $Hlh] with ⟨Htm, Hlh⟩
     ihave Hhist : (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
-        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hlh]
+        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗
+        lessorLtMu γl 1 hs) $$ [Hlh HLt]
     · iexists γrh, hsh
-      iframe Hprh Hlh
+      iframe Hprh Hlh HLt
       ipureintro; exact ⟨Th, Hlasth⟩
     imod closers_grant γl lp L M id l rc I I0 sm (grantTTL mt ttl) ⊤ (fun _ _ => CoPset.mem_full)
-      Hlnn hM HL U ttl (grantTTL_ge mt ttl) w
-      $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $Httl $HttlR $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
-      with ⟨Ha, Hcls, Hrvk, Hhist, #Hlo, #HID, #Hlive, HUo, #Hreq⟩
+      Hlnn hM HL U ttl (grantTTL_ge mt ttl) w a ans Hia
+      $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $HltO $Hcw $Httl $HttlR $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
+      with ⟨Ha, Hcls, Hrvk, Hhist, #Hlo, #HID, #Hlive, HUo, #Hreq, HltO⟩
     imod lessor_live_grant γl lp L (M.insert id l) id $$ [$Ha $Hg $Hown $Hgr] with ⟨Ha, Hg, Hown⟩
     imodintro
     -- (S7c) `le.b`, read with the write token's fraction
@@ -413,7 +415,7 @@ theorem lease.lessor.Grant.wp_proof
     iframe Hown Hcls Hrvk HPost HID Hlive
     isplitr
     · ipureintro; exact ⟨rfl, Hlnn, hid0, httl, hnot⟩
-    iexists mt; iframe Hmt Httl HRb HUo Hreq
+    iexists mt; iframe Hmt Httl HRb HUo Hreq HltO
 
 end proof
 

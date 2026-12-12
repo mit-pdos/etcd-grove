@@ -1097,7 +1097,7 @@ instance lessorStartPin_persistent (γl : GName) (Ws : GName → Nat → IProp G
 
 /-! ### LT, the lease-map tie (#90 keepAliveOnce chain; coordinator-E #84 7644658959; `/shared/tmp/lease-lt-design.md`)
 
-Its names are the time names' `an`/`ψ` (pinned by `lessorPinT`). Not yet in `lessorMu`: the conjunct lands with the
+Its names are the time names' `an`/`ψ` (pinned by `lessorPinT`). In `lessorMu` (LT A1), landed with the
 domain-changing appenders' anchors (`Grant`, `Revoke`, `Recover`) and their callers' `ltOwn` (B8), as one branch step
 (ledger "2026-12-12 keepAliveOnce chain", Sessions 12 and 14). -/
 
@@ -1249,6 +1249,19 @@ theorem ltOk_snoc_new {hs : List LSnap} {ans : List LtAnc} {σ : LSnap} {a : Nat
     simp only [List.filter_append, List.filter_cons, List.filter_nil, hyes, ↓reduceIte, List.getLast?_concat,
       Option.some.injEq] at hx
     subst hx; exact hdom id
+
+/-- (LT A5–A7) **The last snapshot's domain is the last anchor's.** -/
+theorem ltOk_last_dom {hs : List LSnap} {ans : List LtAnc} {τ : LSnap} {x : LtAnc} (h : ltOk hs ans)
+    (hlast : hs.getLast? = some τ) (hx : ans.getLast? = some x) :
+    ∀ id : w64, (τ.1.lookup id).isSome ↔ id ∈ x.2.2 := by
+  obtain ⟨-, -, hlt, htie⟩ := h
+  have hτ : hs[hs.length - 1]? = some τ := by rw [List.getLast?_eq_getElem?] at hlast; exact hlast
+  have hx' : ltLastAt ans (hs.length - 1) = some x := by
+    unfold ltLastAt
+    rw [← hx]; congr 1
+    rw [List.filter_eq_self]
+    intro y hy; have := hlt y hy; simp only [decide_eq_true_eq]; omega
+  exact htie _ τ hτ x hx'
 
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
 (as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading
@@ -2586,7 +2599,10 @@ last snapshot is the map `M` with the item map `I`: a writer under the lock with
 (`Grant`, `Revoke`, `Recover`) appends to it; and (the lease-read plan, 2026-10-31) the persistent
 time receipt `⧖ |M|` (`M`'s leases were inserted by as many steps), which bounds the map by the
 execution's (`preceipt_lt`: `|M| < receiptBound GF`), so `lessor.Leases` can sort them (`sort.Sort`
-takes at most `2^62` elements); `Grant` raises it at its insertion (`wp_raise_receipt`). -/
+takes at most `2^62` elements); `Grant` raises it at its insertion (`wp_raise_receipt`); (#90 keepAliveOnce LT A1,
+coordinator-E #84 7644658959) and, over the same history, the lease-map tie's lessor half (`lessorLtMu`: half the
+anchors at `q`, the tie `ltOk`, their certificates), which `Grant`/`Revoke`/`Recover` extend with the apply thread's
+half (`ltOwn`). -/
 def lessorMu (lp : Loc) (γl : GName) (q : Qp) : IProp GF :=
   iprop(∃ (lm im : Loc) (M : GMap w64 Loc) (I : GMap LeaseItem w64) (rd : GoFunc)
       (L : List w64),
@@ -2597,7 +2613,8 @@ def lessorMu (lp : Loc) (γl : GName) (q : Qp) : IProp GF :=
     ⌜∀ id : w64, id ∈ L ↔ (M.lookup id).isSome⌝ ∗ ⧖ (GMap.size M) ∗
     ([∗map] _id ↦ l ∈ M, isLeaseObj γl l) ∗ lessorExtra lp γl M q ∗
     (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
-      monoListAuthOwn γr.1 q.half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝))
+      monoListAuthOwn γr.1 q.half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗
+      lessorLtMu γl q hs))
 
 /-- **The lessor** at `lp` with ghost map `γl` (persistent): pinned, its lock's guard. -/
 def lessorInv (lp : Loc) (γl : GName) : IProp GF :=
@@ -2974,6 +2991,62 @@ theorem lessorPinT_agree (γl : GName) (γt γt' : LessorTimeNames) :
   iintro ⟨⟨%γr, #H1, %E1⟩, ⟨%γr', #H2, %E2⟩⟩
   ihave %E := lessorPinR_agree γl γr γr' $$ [$H1 $H2]
   ipureintro; subst E; rw [← E1, ← E2]
+
+/-- (LT A4, the keepers: `Attach`, `Detach`) **The lock's anchors over a snapshot with the last one's domain**
+(`ltOk_snoc_same`). -/
+theorem lessorLtMu_snoc_same (γl : GName) (q : Qp) {hs : List LSnap} {τ σ : LSnap}
+    (hlast : hs.getLast? = some τ) (hdom : ∀ id : w64, (σ.1.lookup id).isSome ↔ (τ.1.lookup id).isSome) :
+    lessorLtMu (GF := GF) γl q hs ⊢ lessorLtMu γl q (hs ++ [σ]) := by
+  unfold lessorLtMu
+  iintro ⟨%γt, %ans, #Hp, Ha, %Hok, #Hc⟩
+  iexists γt, ans; iframe Hp Ha Hc; ipureintro; exact ltOk_snoc_same Hok hlast hdom
+
+/-- (LT) **The lock's anchors and the apply thread's agree.** -/
+theorem lessorLtMu_ltOwn_agree (γl : GName) (q : Qp) (hs : List LSnap) (ans : List LtAnc) :
+    lessorLtMu (GF := GF) γl q hs ∗ ltOwn γl ans ⊢
+      lessorLtMu γl q hs ∗ ltOwn γl ans ∗ ⌜ltOk hs ans⌝ := by
+  unfold lessorLtMu ltOwn
+  iintro ⟨⟨%γt, %ans0, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', #Hp', Ho⟩⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E
+  ihave %Hag := monoListAuthOwn_agree γt.an _ _ ans0 ans $$ Ha Ho
+  obtain ⟨-, rfl⟩ := Hag
+  isplitl [Ha]
+  · iexists γt, ans0; iframe Hp Ha Hc; ipureintro; exact Hok
+  isplitl [Ho]
+  · iexists γt; iframe Hp Ho
+  ipureintro; exact Hok
+
+/-- (LT A5–A7, the domain-changing appenders: `Grant`, `Revoke`, `Recover`) **A new snapshot with a new anchor**: with
+the apply thread's half and a certificate at `(a, D)`, the snapshot `σ` of domain `D` appended to the history gets
+the anchor `(|hs|, a, D)`, `a` above the last anchor's index (`ltOk_snoc_new`; the lock's half at `1`). -/
+theorem lessorLtMu_snoc_new (γl : GName) (E : CoPset) {hs : List LSnap} {ans : List LtAnc} {σ : LSnap} {a : Nat}
+    {D : List w64} (ha : ∀ x, ans.getLast? = some x → x.2.1 < a)
+    (hdom : ∀ id : w64, (σ.1.lookup id).isSome ↔ id ∈ D) :
+    lessorLtMu (GF := GF) γl 1 hs ∗ ltOwn γl ans ∗ ltCertAt γl (a, D) ⊢
+      |={E}=> lessorLtMu γl 1 (hs ++ [σ]) ∗ ltOwn γl (ans ++ [(hs.length, a, D)]) := by
+  unfold lessorLtMu ltOwn
+  have hfr : ∀ (γ : GName) (l : List LtAnc), (monoListAuthOwn γ 1 l : IProp GF) ⊣⊢
+      monoListAuthOwn γ (1 : Qp).half l ∗ monoListAuthOwn γ (1 : Qp).half l := fun γ l => by
+    have := (monoListAuthOwn_fractional (GF := GF) γ l).fractional (1 : Qp).half (1 : Qp).half
+    rwa [Qp.half_add_half] at this
+  iintro ⟨⟨%γt, %ans0, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', #Hp', Ho⟩, #Hcert⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E
+  ihave %Hag := monoListAuthOwn_agree γt.an _ _ ans0 ans $$ Ha Ho
+  obtain ⟨-, rfl⟩ := Hag
+  ihave Hfull := (hfr γt.an ans0).2 $$ [$Ha $Ho]
+  imod monoListAuthOwn_update_app [(hs.length, a, D)] $$ Hfull with ⟨Hfull, -⟩
+  icases (hfr γt.an _).1 $$ Hfull with ⟨Ha, Ho⟩
+  imodintro
+  isplitl [Ha]
+  · iexists γt, ans0 ++ [(hs.length, a, D)]; iframe Hp Ha
+    isplitr
+    · ipureintro; exact ltOk_snoc_new Hok ha hdom
+    iapply BigSepL.bigSepL_snoc.2
+    iframe Hc
+    iunfold ltCert; iexact Hcert
+  · iexists γt; iframe Hp Ho
 
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :

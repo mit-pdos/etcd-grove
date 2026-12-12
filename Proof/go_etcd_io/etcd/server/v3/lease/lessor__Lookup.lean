@@ -38,7 +38,7 @@ theorem lease.lessor.Lookup.wp_proof : lease.lessor.Lookup.spec (GF := GF) (hG :
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HR⟩
   iunfold lessorMu at HR
   icases HR with ⟨%lm, %im, %M, %I', %rd0, %L', Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
-    %γr, %hs, #Hpr, Hhl, %Hlast⟩
+    %γr, %hs, #Hpr, Hhl, %Hlast, HLt⟩
   -- the reader's view: the history's last snapshot, at an index no earlier than `m`
   obtain ⟨Tq, Hlast⟩ := Hlast
   icases lockHist_at γl γr _ hs (M, I', Tq) m Hlast $$ [$Hlb $Hpr $Hhl] with ⟨Hhl, %Hm, #Hat⟩
@@ -69,7 +69,7 @@ theorem lease.lessor.Lookup.wp_proof : lease.lessor.Lookup.spec (GF := GF) (hG :
         · ipureintro; rfl
         iunfold leaseOwnW; iframe Hfr Hcls
     icases HU' with ⟨HU, Ha, Hg⟩
-    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhl] as Hrd
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhl HLt] as Hrd
     · inext
       iunfold lessorMu
       iexists lm, im, M, I', rd0, L'
@@ -77,7 +77,7 @@ theorem lease.lessor.Lookup.wp_proof : lease.lessor.Lookup.spec (GF := GF) (hG :
       iframe Hsz Hls
       isplitr
       · ipureintro; exact HL
-      iframe Hpr; ipureintro; exact ⟨Tq, Hlast⟩
+      iframe Hpr; (try iframe HLt); ipureintro; exact ⟨Tq, Hlast⟩
     iapply HΦ
     iunfold lessorRd
     simp only [Option.getD_none]
@@ -148,7 +148,7 @@ theorem lease.lessor.Lookup.wp_proof : lease.lessor.Lookup.spec (GF := GF) (hG :
           iunfold closerAt; iframe He Hio Hslot
         iexists γr2, hs2, Sm2; iframe Hpr2 Ho2 HSm2 HW2; ipureintro; exact Hlast2
     icases HU' with ⟨HU, Ha, Hg⟩
-    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhl] as Hrd
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhl HLt] as Hrd
     · inext
       iunfold lessorMu
       iexists lm, im, M, I', rd0, L'
@@ -156,7 +156,7 @@ theorem lease.lessor.Lookup.wp_proof : lease.lessor.Lookup.spec (GF := GF) (hG :
       iframe Hsz Hls
       isplitr
       · ipureintro; exact HL
-      iframe Hpr; ipureintro; exact ⟨Tq, Hlast⟩
+      iframe Hpr; (try iframe HLt); ipureintro; exact ⟨Tq, Hlast⟩
     iapply HΦ
     iunfold lessorRd
     simp only [Option.getD_some]

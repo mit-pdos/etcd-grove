@@ -61,7 +61,7 @@ theorem lease.lessor.Leases.wp_proof
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HR⟩
   iunfold lessorMu at HR
   icases HR with ⟨%lm, %im, %M, %I', %rd0, %L', Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
-    %γr, %hs, #Hpr, Hhl, %Hlast⟩
+    %γr, %hs, #Hpr, Hhl, %Hlast, HLt⟩
   -- the reader's view: the history's last snapshot, at an index no earlier than `m`
   obtain ⟨Tq, Hlast⟩ := Hlast
   icases lockHist_at γl γr _ hs (M, I', Tq) m Hlast $$ [$Hlb $Hpr $Hhl] with ⟨Hhl, %Hm, #Hat⟩
@@ -90,7 +90,7 @@ theorem lease.lessor.Leases.wp_proof
     iexact Hids
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp Hmeta
-      Hbl Hdt Hhl] as Hrd
+      Hbl Hdt Hhl HLt] as Hrd
   · inext
     iunfold lessorMu
     iexists lm, im, M, I', rd0, L'
@@ -102,7 +102,7 @@ theorem lease.lessor.Leases.wp_proof
     · iunfold lessorExtra; iexists dc, np, h, hx, bl; iframe
     iexists γr, hs
     iframe Hpr Hhl
-    ipureintro; exact ⟨Tq, Hlast⟩
+    (try iframe HLt); ipureintro; exact ⟨Tq, Hlast⟩
   -- the slot back, for the token (`Less` reads the clock with it)
   iapply fupd_wp
   imod Hback $$ [Hrd] with Htt

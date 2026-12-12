@@ -37,7 +37,7 @@ theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG :
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold lessorMu at HR
   icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
-    %γrl, %hsl, #Hprl, Hhl, %Hlastl⟩
+    %γrl, %hsl, #Hprl, Hhl, %Hlastl, HLt⟩
   wp_auto
   -- the owner's: the live set, the item map's half, the lease's element and item set's half
   iunfold leaseOwnW at Hown
@@ -161,7 +161,9 @@ theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG :
     icases ownMap_halves_split im (insertAll I ys id) $$ HI with ⟨HI, HI'⟩
     icases ptsto_halves_split (lF go!"itemMap" lp) im $$ Him with ⟨Him, Him'⟩
     ihave Ha := Hback $$ %M Hcl
-    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhl]
+    -- (LT A4) the lease-map tie: the new snapshot keeps the map, so its domain (`ltOk_snoc_same`)
+    ihave HLt := lessorLtMu_snoc_same (GF := GF) γl 1 (σ := (M, insertAll I ys id, Tl)) Hlastl (fun _ => Iff.rfl) $$ HLt
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhl HLt]
     · inext
       iunfold lessorMu
       iexists lm, im, M, insertAll I ys id, rd0, L0
@@ -169,7 +171,7 @@ theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG :
       iframe Hsz Hls
       isplitr
       · ipureintro; exact HL
-      iframe Hpr; ipureintro; exact ⟨_, hlast'⟩
+      iframe Hpr; (try iframe HLt); ipureintro; exact ⟨_, hlast'⟩
     iapply HΦ
     iframe Hxs
     iunfold leaseOwnW

@@ -651,7 +651,9 @@ closers' map replaced (`closers_swap`), the live set the records' ids (`lessor_l
 recovered snapshot appended (`recover_hist`; in the monotone mode every live id recovered keeps
 `histMono`). After: the lessor's authority and its half of the live set at the recovered map,
 the owner's resource at the empty item map, the revokers, the lock's share of the history, every
-recovered lease's object and state, and the snapshot's index. -/
+recovered lease's object and state, and the snapshot's index. (#90 keepAliveOnce LT A7) The recovered snapshot's
+anchor `(|hs|, a, ids)` (`ids` the records'), with the apply thread's half of the anchors (`ltOwn`) and the caller's
+certificate (`lessorLtMu_snoc_new`). -/
 theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap w64 Loc)
     (I I0 : GMap LeaseItem w64) (mono : Bool) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
     (im : Loc) (γga γcl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E)
@@ -659,7 +661,8 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     (hnd : (xs.map (·.1.1)).Nodup)
     (hmono : mono = true → ∀ id ∈ L, id ∈ xs.map (·.1.1)) (U : List w64)
     (hfresh : ∀ id ∈ xs.map (·.1.1), id ∈ U → id ∈ L) (rq : w64 → w64)
-    (hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1) (hrem : ∀ p ∈ xs, p.1.2.2 = W64 0) :
+    (hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1) (hrem : ∀ p ∈ xs, p.1.2.2 = W64 0)
+    (a : Nat) (ans : List LtAnc) (ha : ∀ x, ans.getLast? = some x → x.2.1 < a) :
     lessorRdInv (GF := GF) γl ∗ lessorModeIs γl mono ∗ (⌜xs = []⌝ ∨ leaseEver γl U) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), ⌜id ∉ U⌝ ∨ leaseReqIs γl id (rq id)) ∗
       lessorAuth γl 1 lp L M ∗
@@ -669,7 +672,9 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
         lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
         ⌜∃ T, hs.getLast? = some (C, I, T)⌝ ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗ winOwn γr none) ∗
       (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
-        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I0, T)⌝) ∗
+        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I0, T)⌝ ∗
+        lessorLtMu γl 1 hs) ∗
+      ltOwn γl ans ∗ ltCertAt γl (a, xs.map (·.1.1)) ∗
       leaseRevokers γl L ∗
       lF go!"itemMap" lp ↦{DFrac.own (1 : Qp).half} im ∗
       im ↦${DFrac.own (1 : Qp).half} (∅ : GMap LeaseItem w64) ∗
@@ -680,15 +685,17 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       leaseFrag γl (1 : Qp).half (xs.map (·.1.1)) ∗ leaseOwn γl (xs.map (·.1.1)) ∅ ∗
       leaseRevokers γl (xs.map (·.1.1)) ∗
       (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
-        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (recMap xs, ∅, T)⌝) ∗
+        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (recMap xs, ∅, T)⌝ ∗
+        lessorLtMu γl 1 hs) ∗
       ([∗map] _id ↦ l ∈ recMap xs, isLeaseObj γl l) ∗
       ([∗map] id ↦ l ∈ recMap xs, leaseMeta0 id l 1) ∗
       (⌜xs = []⌝ ∨ leaseEver γl (U ++ xs.map (·.1.1))) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), leaseReqIs γl id (rq id)) ∗
       ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
+      (∃ ans' : List LtAnc, ⌜ans <+: ans'⌝ ∗ ltOwn γl ans') ∗
       ∃ i : Nat, lessorAt γl i (recSnap mt xs) := by
   iintro ⟨#Hrd, #Hmode, HUo, #Hrq, Ha, Hg1, Hg2, #Hp, Hcs, ⟨%γr, %hs, %Sm, #Hpr, Ho, %Hlast, HSo, Hwo⟩,
-    ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, Hrvk, Him, HI, #Hgr, #HttlRs, Hrec⟩
+    ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl, HLt⟩, HltO, #Hcert, Hrvk, Him, HI, #Hgr, #HttlRs, Hrec⟩
   obtain ⟨T, Hlast⟩ := Hlast
   obtain ⟨T', Hlastl⟩ := Hlastl
   ihave %Hr := lessorPinR_agree γl γr γrl $$ [$Hpr $Hprl]
@@ -817,6 +824,9 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   ihave #Hidx0 := monoListIdxOwn_get hs.length (recSnap mt xs) (getElem?_snoc_len hs _) $$ Hlb0
   have hlast' : (hs ++ [recSnap mt xs]).getLast? = some (recMap xs, ∅, recTTLs mt (xs.map Prod.fst)) := by
     simp
+  -- (LT A7) the recovered snapshot's anchor: its domain is the records' ids
+  imod lessorLtMu_snoc_new γl E (σ := recSnap mt xs) ha (fun k => recMap_isSome xs k) $$ [$HLt $HltO $Hcert]
+    with ⟨HLt, HltO⟩
   -- the recovered leases' resources, split by owner
   ihave Hd := (recMap_bigSepM (fun id l => recCore (GF := GF) γl id l) xs hnd).2 $$ Hd
   ihave Hall : iprop([∗map] id ↦ l ∈ recMap xs, iprop(recCore (GF := GF) γl id l ∗
@@ -868,9 +878,11 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     iexists lp, γga, γcl, recMap xs
     iframe Hp Hrv
     ipureintro; intro x; exact (recMap_isSome xs x).symm
-  isplitl [Hl]
-  · iexists γr, hs ++ [recSnap mt xs]; iframe Hpr Hl; ipureintro; exact ⟨_, hlast'⟩
+  isplitl [Hl HLt]
+  · iexists γr, hs ++ [recSnap mt xs]; iframe Hpr Hl HLt; ipureintro; exact ⟨_, hlast'⟩
   iframe Httls
+  isplitl [HltO]
+  · iexists ans ++ [(hs.length, a, xs.map (·.1.1))]; iframe HltO; ipureintro; exact List.prefix_append _ _
   iexists hs.length
   iunfold lessorAt
   iexists γr; iframe Hpr Hidx0

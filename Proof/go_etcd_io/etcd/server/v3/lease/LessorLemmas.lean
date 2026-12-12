@@ -779,18 +779,24 @@ half of the lease's item set, empty (no item of the item map is on a lease not y
 B) the lease's empty set registered, its `ID` read-only, the snapshot with it appended to the
 history (`grant_hist`), and its lock made: one reader slot to the owner (`closerAt`), the others in
 the lease's pool under `threadBound GF ≤ 2^30 - 1` (`isLeaseObj`); (the lease-read plan) its
-`expiryMu`'s spare slots, from the lock `Grant` made, in the lease's other pool. -/
+`expiryMu`'s spare slots, from the lock `Grant` made, in the lease's other pool; (#90 keepAliveOnce LT A5) the
+new snapshot's anchor `(|hs|, a, id :: D)` (`D` the last anchor's domain), with the apply thread's half of the anchors
+(`ltOwn`) and the caller's certificate (`lessorLtMu_snoc_new`). -/
 theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc) (id : w64)
     (l : Loc) (c : GoChan) (I I0 : GMap LeaseItem w64) (sm : Loc) (t : w64) (E : CoPset)
     (hE : ↑lessorRdN ⊆ E) (hl : l ≠ null) (hM : M.lookup id = none)
     (hL : ∀ x : w64, x ∈ L ↔ (M.lookup x).isSome) (U : List w64) (r : w64)
-    (hrt : sint.Z r ≤ sint.Z t) (w : Option LWin) :
+    (hrt : sint.Z r ≤ sint.Z t) (w : Option LWin) (a : Nat) (ans : List LtAnc)
+    (ha : ∀ x, ans.getLast? = some x → x.2.1 < a) :
     lessorRdInv (GF := GF) γl ∗ (lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗ leaseEver γl U ∗
         lessorAuth γl 1 lp L M ∗
         leaseClosers γl L I0 w ∗
         leaseRevokers γl L ∗
         (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
-          monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) ∗
+          monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗
+          lessorLtMu γl 1 hs) ∗
+        ltOwn γl ans ∗ □ (∀ (x : LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+          ltCertAt γl (a, id :: D)) ∗
         lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t) ∗ lsF go!"revokec" l ↦□ c ∗ revokeCloser c ∗
         lsF go!"itemSet" l ↦ sm ∗
         sm ↦$ (∅ : GMap LeaseItem Unit) ∗
@@ -802,11 +808,11 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
         leaseRevokers γl (L ++ [id]) ∗
         (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
           monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗
-          ⌜∃ T, hs.getLast? = some (M.insert id l, I, T)⌝) ∗
+          ⌜∃ T, hs.getLast? = some (M.insert id l, I, T)⌝ ∗ lessorLtMu γl 1 hs) ∗
         isLeaseObj γl l ∗ lsF go!"ID" l ↦□ id ∗ leaseLiveFrom γl 0 id l ∗ leaseEver γl (U ++ [id]) ∗
-        leaseReqIs γl id r := by
-  iintro ⟨#Hrd, Hfr, HUo, Ha, Hcls, Hrvk, ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, #Httl, #HttlR, #Hrc, Hrcl, HiS, Hsm,
-    Hmu0, HID, #HexG, HexRest⟩
+        leaseReqIs γl id r ∗ ∃ ans' : List LtAnc, ⌜ans <+: ans'⌝ ∗ ltOwn γl ans' := by
+  iintro ⟨#Hrd, Hfr, HUo, Ha, Hcls, Hrvk, ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl, HLt⟩, HltO, #Hcw, #Httl, #HttlR, #Hrc,
+    Hrcl, HiS, Hsm, Hmu0, HID, #HexG, HexRest⟩
   iunfold leaseClosers at Hcls
   icases Hcls with ⟨%lp', %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcs, %γr, %hs, %Sm,
     #Hpr, Ho, %Hlast, HSo, Hwo⟩
@@ -876,6 +882,29 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
   ihave Ha := Hback $$ %(M.insert id l) Hcl
   have hlast' : (hs ++ [(M.insert id l, I, T.insert id t)]).getLast? =
       some (M.insert id l, I, T.insert id t) := by simp
+  -- (LT A5) the new snapshot's anchor: its domain is the last anchor's with `id`
+  ihave ⟨HLt, HltO, %Hok⟩ := lessorLtMu_ltOwn_agree γl 1 hs ans $$ [$HLt $HltO]
+  obtain ⟨x, hx⟩ : ∃ x, ans.getLast? = some x := by
+    cases h : ans.getLast? with
+    | none => exact absurd (List.getLast?_eq_none_iff.mp h) Hok.1
+    | some x => exact ⟨x, rfl⟩
+  have hD := ltOk_last_dom Hok Hlast hx
+  have hdom : ∀ k : w64, ((M.insert id l, I, T.insert id t).1.lookup k).isSome ↔ k ∈ id :: x.2.2 := by
+    intro k
+    show ((M.insert id l).lookup k).isSome ↔ _
+    rw [List.mem_cons, ← hD k]
+    by_cases hk : id = k
+    · subst hk; simp [GMap.lookup_insert_eq_iff]
+    · rw [GMap.lookup_insert_ne M l hk]
+      constructor
+      · intro h; exact Or.inr h
+      · rintro (h | h)
+        · exact absurd h.symm hk
+        · exact h
+  have hxD : ans.getLast? = some x ∧ x.2.2 = x.2.2 := ⟨hx, rfl⟩
+  ihave #Hcert := Hcw $$ %x %(x.2.2) %hxD
+  imod lessorLtMu_snoc_new γl E (σ := (M.insert id l, I, T.insert id t)) ha hdom $$ [$HLt $HltO $Hcert]
+    with ⟨HLt, HltO⟩
   imodintro
   iframe Ha Hlo HID Hlive HUo Hreq
   isplitl [Him HI Hcs He2 HiS' Hsm' HmuR Ho HSo Hwo]
@@ -939,9 +968,13 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
         ∃ c : GoChan, lsF go!"revokec" x ↦□ c ∗ revokeCloser c)) hC').2
     iframe Hrs He2'
     iexists c; iframe Hrc Hrcl
-  iexists γr, hs ++ [(M.insert id l, I, T.insert id t)]
-  iframe Hpr Hl
-  ipureintro; exact ⟨_, hlast'⟩
+  isplitl [Hl HLt]
+  · iexists γr, hs ++ [(M.insert id l, I, T.insert id t)]
+    iframe Hpr Hl HLt
+    ipureintro; exact ⟨_, hlast'⟩
+  iexists ans ++ [(hs.length, a, id :: x.2.2)]
+  iframe HltO
+  ipureintro; exact List.prefix_append _ _
 
 /-- **The owner's resource of one live lease, taken out** (unit T3, L2b): its closers' map's
 element and its half of the item set, and back with the item map changed from `I` to any `I'`

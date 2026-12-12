@@ -284,7 +284,7 @@ theorem lease.lessor.Promote.wp_proof
     icases (lease.leaseMetaF_init (GF := GF) γl M) $$ Hmeta with ⟨%Rm, %Tw, %HRm, Hmeta⟩
     icases (lease.leaseMetaF_ttls (GF := GF) γl M Rm Tw) $$ Hmeta with ⟨Hmeta, #Httls⟩
     -- (#90 pg91, ledger pg90 U1) every lease's TTL record, for its entries (`xhistOk`'s `ttlRec`)
-    icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth⟩
+    icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth, HLt⟩
     -- (#90 pg104, ledger pg103 T-pg103a) the last snapshot, whose map is `M`: each `.promote` entry's witness
     have ⟨Tl, hTl⟩ := Hlasth
     ihave #HlbM := monoListLbOwn_get γrh.1 _ hsh $$ Hhh
@@ -294,8 +294,9 @@ theorem lease.lessor.Promote.wp_proof
     imod (lessor_ttlRecs (GF := GF) γl γrh _ hsh M I ⊤ (fun _ _ => CoPset.mem_full) Hlasth)
       $$ [$Hrdi $Hprh $Hhh] with ⟨Hhh, #HtRs⟩
     ihave Hhist : iprop(∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
-        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hhh]
-    · iexists γrh, hsh; iframe Hprh Hhh; ipureintro; exact Hlasth
+        monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗
+          lessorLtMu γl 1 hs) $$ [Hhh HLt]
+    · iexists γrh, hsh; iframe Hprh Hhh HLt; ipureintro; exact Hlasth
     -- (#90 r24) the persistent receipt counts the first loop's steps, 64 per lease
     imod (preceipt_zero (GF := GF)) with #Hk0
     wp_func_lits

@@ -524,12 +524,13 @@ theorem lease.lessor.Renew.wp_proof
       -- refresh keeps (`after_wall_false`); a sealed one was refuted by the re-check; a frozen one gets the
       -- renewal's entry (`lessorTimeMuT_renew`)
       -- (#90 pg76, S8c (B)) the lease's TTL record (the last snapshot's tie), under the readers' later
-      icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth⟩
+      icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth, HLt⟩
       imod (lessor_ttlRec (GF := GF) γl γrh _ hsh M I id l' t ⊤ (fun _ _ => CoPset.mem_full) Hlasth hM')
         $$ [$Hrdi $Hprh $Hhh $Httl] with ⟨Hhh, #HtR⟩
       ihave Hhist : iprop(∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
-          monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hhh]
-      · iexists γrh, hsh; iframe Hprh Hhh; ipureintro; exact Hlasth
+          monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗
+          lessorLtMu γl 1 hs) $$ [Hhh HLt]
+      · iexists γrh, hsh; iframe Hprh Hhh HLt; ipureintro; exact Hlasth
       ihave Hupd : |={⊤}=> lessorTimeMuT (GF := GF) γl M dc 1 ∗
           xexpFrag γl id 1 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ∗
           (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),

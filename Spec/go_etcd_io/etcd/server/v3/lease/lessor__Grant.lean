@@ -55,11 +55,15 @@ and the caller's payload (`srvWg`) holds only of a granted id. (#90 S8c, ledger 
 succeeds, the new lease's TTL record (`ttlRec`) at the TTL it gets from the lessor's minimum (its `minLeaseTTL` cell),
 which the lessor keeps with the lease. (#90 pg89, ledger pg85 G1, coordinator-E #84 7616416261) The grant's
 real-time lower bound `τ0` (real time has reached it, `reachedBy τ0`, or it is not positive, as `Promote.spec`'s `X`),
-named by the payload `Wg γl id ε τ0`: the grant's reading is at or after it. -/
+named by the payload `Wg γl id ε τ0`: the grant's reading is at or after it. (#90 keepAliveOnce LT A5, coordinator-E
+#84 7644658959, ledger 2026-12-12 Session 14) The apply thread's half of the lease-map tie's anchors `ans` (`ltOwn`),
+a certificate at the raft index `a` for the domain with `id` added to the last anchor's (`ltCertAt`), `a` above the
+last anchor's index: a grant that succeeds appends the anchor (`ans` grows), a refused one gives `ltOwn γl ans` back. -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
-    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat) (τ0 : Rat),
+    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat) (τ0 : Rat)
+    (a : Nat) (ans : List lease.LtAnc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
       lease.lessorCfg lp ∗ lease.lessorBackend lp P #f T Ln R Rb ∗ lease.leaseOwnW γl L I w ∗
       lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
@@ -67,13 +71,15 @@ abbrev lease.lessor.Grant.spec : Prop :=
       lease.epochHalf γl ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
       (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε τ0)) ∗
       □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
-        lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl))) }}
+        lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl))) ∗
+      lease.ltOwn γl ans ∗ □ (∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+        lease.ltCertAt γl (a, id :: D)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝ }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
       @!! go!"Grant")) (Val #id)) (Val #ttl))
   {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); R ∗ Ln ∗ lease.epochHalf γl ε ∗
       ((⌜err ≠ GoInterface.nil ∧ (id = W64 0 ∨ 946080000 < sint.Z ttl ∨ id ∈ L)⌝ ∗
         lease.lessorErrIs err ∗ lease.leaseOwnW γl L I w ∗ lease.leaseRevokers γl L ∗ Pre ∗ Rb rb ∗
-        lease.leaseEver γl U) ∨
+        lease.leaseEver γl U ∗ lease.ltOwn γl ans) ∨
       (⌜err = GoInterface.nil ∧ l ≠ null ∧ id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ ∗
         lease.leaseOwnW γl (L ++ [id]) I w ∗ lease.leaseRevokers γl (L ++ [id]) ∗ Post ∗
         lease.lsF go!"ID" l ↦□ id ∗ lease.leaseLiveFrom γl 0 id l ∗
@@ -81,7 +87,8 @@ abbrev lease.lessor.Grant.spec : Prop :=
         lease.lsF go!"ttl" l ↦□ lease.grantTTL mt ttl ∗
         Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse
           (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0))) ∗
-        lease.leaseEver γl (U ++ [id]) ∗ lease.leaseReqIs γl id ttl)) }}
+        lease.leaseEver γl (U ++ [id]) ∗ lease.leaseReqIs γl id ttl ∗
+        ∃ ans' : List lease.LtAnc, ⌜ans <+: ans'⌝ ∗ lease.ltOwn γl ans')) }}
 
 end spec
 

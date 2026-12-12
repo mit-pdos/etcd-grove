@@ -141,11 +141,12 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod (saved_pred_alloc (GF := GF) (fun a : GName × Nat => Ws a.1 a.2) DFrac.discard trivial)
     with ⟨%γws, #HwsP⟩
   -- (#90 keepAliveOnce LT) the lease-map tie: the certificate predicate `Ψ` saved, the anchors at the first
-  -- snapshot's `[(0, a0, D0)]`; the caller's half (`ltOwn`) and `Ψ`'s handle (`ltPsiPin`); the lock's half dropped until `lessorLtMu` enters `lessorMu`
+  -- snapshot's `[(0, a0, D0)]`; the caller's half (`ltOwn`) and `Ψ`'s handle (`ltPsiPin`); the lock's half into
+  -- `lessorMu` (`lessorLtMu`, LT A1)
   imod (saved_pred_alloc (GF := GF) Ψ DFrac.discard trivial) with ⟨%γψ, #HψP⟩
   imod (mono_list_own_alloc (GF := GF) ([(0, a0, recs.map (·.1))] : List LtAnc)) with ⟨%γan, Han, -⟩
   icases ((monoListAuthOwn_fractional (GF := GF) γan ([(0, a0, recs.map (·.1))] : List LtAnc)).fractional
-      (1 : Qp).half (1 : Qp).half).1 $$ [Han] with ⟨HltA, -⟩
+      (1 : Qp).half (1 : Qp).half).1 $$ [Han] with ⟨HltA, HltL⟩
   · rw [Qp.half_add_half]; iexact Han
   have hfzh := dghostVar_split (GF := GF) γfz (none : Option w64) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half)
@@ -346,7 +347,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod (lessorTimeMuT_alloc (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩ (recMap (recs.zip ls)) s)
     $$ [$HpinT $Hep1 $Hxe $Hxh2 $Hes2 $Hee2 $Hee0 $Hfz2 $Hsn $Hmetas] with ⟨Htm, Hmetas⟩
   ihave Hmures : lessorMu (GF := GF) lp γl 1 $$ [Hlm HM Him1 HI1 Hrd1 Hla Hcla Hlt1 Hmetas Hdem Hnf1 Hx Hh
-      Hhq Hcp Hb1 Hdm Hhm Htm]
+      Hhq Hcp Hb1 Hdm Hhm Htm HltL]
   · iunfold lessorMu
     iexists lm, im, recMap (recs.zip ls), ∅, func.nil, Lr
     iframe Hlm HM Him1 HI1 Hrd1 Hsz Hlos
@@ -375,7 +376,22 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       iexact Htm
     iexists γr, [recSnap mt (recs.zip ls)]
     iframe HpinR Hhm
-    ipureintro; exact ⟨_, hlast⟩
+    isplitr
+    · ipureintro; exact ⟨_, hlast⟩
+    -- (LT A1) the lock's half of the anchors, the first anchor's tie and its certificate
+    iunfold lessorLtMu
+    iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩, [(0, a0, recs.map (·.1))]
+    iframe HpinT HltL
+    isplitr
+    · ipureintro
+      exact ltOk_init (fun id => by
+        show ((recMap (recs.zip ls)).lookup id).isSome ↔ _
+        rw [recMap_isSome, hids])
+    iapply BigSepL.bigSepL_singleton.2
+    iunfold ltCert
+    iapply (ltPsiPin_cert (GF := GF) γl Ψ)
+    iframe HΨ
+    iunfold ltPsiPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HψP
   -- `le.mu`
   imod (sync.init_RWMutex (lessorMu (GF := GF) lp γl) (E := ⊤) (lF go!"mu" lp)) $$ [Hmures] Hmu
     with HmuRs
