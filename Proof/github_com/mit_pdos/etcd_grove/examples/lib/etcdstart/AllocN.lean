@@ -49,6 +49,7 @@ reserved for HTTP (its net protocols net/http's, 2026-11-24: `http.reserveAddr_a
 theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+      leasehttp.renewRegInv γn.rnw -∗
       ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗ peerAddrsOk γn ∗
         [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
@@ -79,7 +80,7 @@ theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.di
         · iapply Hats $$ %h %hm'
       · iapply BigSepL.bigSepL_cons.2
         iframe
-  iintro #Hreg Hfs
+  iintro #Hreg #Hrnw Hfs
   imod (hres As) $$ Hfs with ⟨#Hats, Hos⟩
   imodintro
   iframe Hos
@@ -89,7 +90,9 @@ theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.di
     iframe Hreg
     iintro !> %i %h %Hm
     iapply Hats $$ %h %(hhost i h Hm.2)
-  · iunfold peerAddrsOk
+  · iapply peerAddrsOk_intro
+    isplitr
+    · iexact Hrnw
     iintro !> %i %h %Hm
     iapply Hats $$ %h %(hhost i h Hm)
 
@@ -97,11 +100,12 @@ theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.di
 theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+      leasehttp.renewRegInv γn.rnw -∗
       ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
         [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
-  iintro #Hreg Hfs
-  imod (netHttp_reserveLP γn As hd0 hhost) $$ Hreg Hfs with ⟨#Hn, -, Hos⟩
+  iintro #Hreg #Hrnw Hfs
+  imod (netHttp_reserveLP γn As hd0 hhost) $$ Hreg Hrnw Hfs with ⟨#Hn, -, Hos⟩
   imodintro
   isplitr [Hos]
   · iexact Hn
@@ -744,12 +748,13 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
       (kvLtOk_of_eq hlt))
     $$ Hmarsh Hf Hsl Hspr with ⟨%gs, %Hgs, Hbs⟩
   -- the raft network, each peer address reserved for the raft protocol
-  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg, #Hrnw⟩
+  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg, #Hrnw0⟩
+  ihave #Hrnw := leasehttp.renewRegInv_of_inv γn.rnw $$ Hrnw0
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
   imod (netHttp_reserveLP γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hfs with ⟨#Hnet, #Hpao, Hos⟩
+    $$ Hreg Hrnw Hfs with ⟨#Hnet, #Hpao, Hos⟩
   rw [BigSepL.bigSepL_map] at *
   ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
   · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws

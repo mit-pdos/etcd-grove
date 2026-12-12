@@ -440,13 +440,6 @@ instance renewSent_persistent (γr γk : GName) (oτ0 : Option Nat) :
     Persistent (renewSent (GF := GF) γr γk oτ0) := by
   unfold renewSent; infer_instance
 
-/-- **The renewal registry** (an invariant): its authority. -/
-def renewRegInv (γr : GName) : IProp GF :=
-  inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m)
-
-instance renewRegInv_persistent (γr : GName) : Persistent (renewRegInv (GF := GF) γr) := by
-  unfold renewRegInv; infer_instance
-
 /-- **Allocate a renewal's ticket**, registered at the send time `oτ0`. -/
 theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : ↑renewRegN ⊆ E) :
     ⊢ renewRegInv (GF := GF) γr ={E}=∗ ∃ γk, http.reqTicket γk ∗ renewSent γr γk oτ0 := by

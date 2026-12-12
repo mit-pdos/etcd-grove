@@ -113,7 +113,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (putgetcDir id) (dirOne_member id _)
       (by omega) (by omega)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, #Hrnw, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkr⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
@@ -124,7 +124,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) (by decide)
   -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
   -- listened on: the start bundle is the fresh bundle at the network `γn`
-  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23801" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
+  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23801" _ γn id (by rw [hγn2]; rfl)) $$ Hrnw Hstart with Hfresh
   wp_apply (wp_StartPeriodicServer N go!"putgetc" go!"127.0.0.1:23801" go!"127.0.0.1:23791"
       (W64 10000000) lg
       (LogEntry.toEntries boot 0) ctxs (putgetcDir id) id γ ρ E₀ Φs γn .none Htb Hrb48 HrbN HwbN hvs

@@ -103,6 +103,21 @@ namespace leasehttp
 `netNames_alloc` allocates the registry). -/
 def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
 
+/-- **The renewal registry** (an invariant): its authority. (#90 R2 text 1 (c): moved here from `Stream.lean`, text
+unchanged, so that `peerAddrsOk` names it.) -/
+def renewRegInv (γr : GName) : IProp GF :=
+  inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m)
+
+instance renewRegInv_persistent (γr : GName) : Persistent (renewRegInv (GF := GF) γr) := by
+  unfold renewRegInv; infer_instance
+
+/-- `renewRegInv`, from its invariant (`netNames_alloc`'s fourth conjunct). -/
+theorem renewRegInv_of_inv (γr : GName) :
+    inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m) ⊢ renewRegInv (GF := GF) γr := by
+  unfold renewRegInv
+  iintro #H
+  iexact H
+
 end leasehttp
 
 /-- A stream's type (`streamType`). -/
@@ -121,7 +136,7 @@ abbrev StreamKey := GName × StreamTy × w64
 /-- **A network's names** (see the file header). (2026-10-23, rafthttp stage 6a, D39) `reg`: the
 streams' registry (`Stream.lean`'s `streamRegInv`), one for the network, so that a member's
 stream reader and its peer's stream handler agree on a connection. (#90 R2, text 1) `rnw`: the network's lease
-renewal registry (`Stream.lean`'s `leasehttp.renewRegInv`), a forwarded renewal's send time per request ticket. -/
+renewal registry (`leasehttp.renewRegInv`), a forwarded renewal's send time per request ticket. -/
 structure NetNames (GF : BundledGFunctors) [GooseExts] where
   N : NetPayload GF
   slots : GName

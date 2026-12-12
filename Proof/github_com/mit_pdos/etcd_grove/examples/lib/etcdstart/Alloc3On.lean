@@ -337,10 +337,11 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       (xs (idPfxOf (W16 (uint.Z id₃)))) Hx₃ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₃ hau _ (kvLtOk_of_eq hlt))
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hm₃ Hw₃ Hreg₃ Hidx₃ Hcok₃ Hrev₃ Hpi₃
     with ⟨%ρ₃, %Hρ₃, Hb₃⟩
-  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg, #Hrnw⟩
+  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg, #Hrnw0⟩
+  ihave #Hrnw := leasehttp.renewRegInv_of_inv γn.rnw $$ Hrnw0
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   imod (netHttp_reserve3P γn a₁ a₂ a₃ Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hf₁ Hf₂ Hf₃ with ⟨#Hnet, #Hpao, ⟨Hq₁, Ho₁⟩, ⟨Hq₂, Ho₂⟩, ⟨Hq₃, Ho₃⟩⟩
+    $$ Hreg Hrnw Hf₁ Hf₂ Hf₃ with ⟨#Hnet, #Hpao, ⟨Hq₁, Ho₁⟩, ⟨Hq₂, Ho₂⟩, ⟨Hq₃, Ho₃⟩⟩
   ihave #Hs₁ := Hnet $$ %id₁
   ihave #Hs₂ := Hnet $$ %id₂
   ihave #Hs₃ := Hnet $$ %id₃

@@ -38758,6 +38758,16 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     stating `peerAddrsOk γn`) are proved specs (`stop.wp_proof` theorems, no `sorry`; 0 axioms reach them). So (c)
     (`peerAddrsOk γn := renewRegInv γn.rnw ∗ □ ∀ …`) makes the 7 axioms assume more (pre side), no new row expected.
     Not started this session (budget: ~28 files, `r26-plan.md` step 3-4).
+- **Session 16 (2026-12-12): text 1 (c), the forwarded-renewal hop's registry in `peerAddrsOk`.** Plan (no approved
+  text changes: text 1 is the approved one): `leasehttp.renewRegInv` moves from `Stream.lean` to `rafthttp/Net.lean`
+  beside `renewRegN` (text unchanged), so that `MemberNet.lean` can name it; `peerAddrsOk γn := renewRegInv γn.rnw ∗
+  □ ∀ …` (pre side of the 7 `isServerReqM` axioms, session 15's walk), with `peerAddrsOk_intro`/`_at`/`_reg` used at
+  its unfold sites; `etcd_dist.peerRegInv gr` carries `renewRegInv gr.2` and `peerRegInv_alloc` allocates it; the
+  reserve lemmas (`netHttp_reserve3P`, `netHttp_reserveLP`) and `memberStartRes_fresh1` take `renewRegInv γn.rnw`,
+  from `netNames_alloc`'s fourth conjunct in the `Alloc*` lemmas and the examples' `Main`s.
+  Written in full (28 files) and the targeted VM build green (the changed modules and every `Main`/`Run` that calls
+  `memberStartRes_fresh1`, the `Alloc*`, `StartOne`, `MemberSplit`, `StartOneSlice`, `PeerUrls`); not yet the full
+  build nor the TCB rows: on `lease-timing-renew-wip/2026-12-12` (handoff "Session 16").
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

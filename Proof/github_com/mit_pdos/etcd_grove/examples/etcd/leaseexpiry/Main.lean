@@ -131,7 +131,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leaseexpiryDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .revocable .revocable
       (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels Hlev) hrev) clk) $$ Htie Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, #Hrnw, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
   -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
   imod (kvHalfInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
@@ -143,7 +143,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) (by decide)
   -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
   -- listened on: the start bundle is the fresh bundle at the network `γn`
-  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23986" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
+  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23986" _ γn id (by rw [hγn2]; rfl)) $$ Hrnw Hstart with Hfresh
   wp_apply (wp_StartServer N go!"leaseexpiry" go!"127.0.0.1:23986" go!"127.0.0.1:23976" lg
       (LogEntry.toEntries boot 0) ctxs (leaseexpiryDir id) id γ ρ E₀ Φs γn .revocable Htb Hrb48
       HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok

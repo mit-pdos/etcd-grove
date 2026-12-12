@@ -215,6 +215,7 @@ theorem netHttpOk_of_facts (gr : GName × GName) (γ : SrvRaft) (d : Deployment)
   · iunfold peerAddrFactsAt at Hpf
     icases Hpf with ⟨Hr, -⟩
     iunfold peerRegInv at Hr
+    icases Hr with ⟨Hr, -⟩
     iExactEq Hr; rfl
   imodintro
   iintro %id %h %hh
@@ -232,7 +233,14 @@ theorem peerAddrsOk_of_facts (gr : GName × GName) (γ : SrvRaft) (d : Deploymen
     peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
       peerAddrsOk (memberNet gr (dirD d) γ) := by
   iintro ⟨#Hpf, #Hnp⟩
-  iunfold peerAddrsOk
+  iapply peerAddrsOk_intro
+  isplitr
+  · iunfold peerAddrFactsAt at Hpf
+    icases Hpf with ⟨Hr, -⟩
+    iunfold peerRegInv at Hr
+    icases Hr with ⟨-, Hr⟩
+    iunfold leasehttp.renewRegInv
+    iExactEq Hr; rfl
   imodintro
   iintro %id %h %hh
   iunfold http.httpProtoAt

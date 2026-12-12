@@ -46,13 +46,38 @@ variable [sem : go.Semantics]
 
 /-- **Every listed member's peer URL answers the raft protocol** (#89 T5, agreed 2026-12-05): each host of a peer
 URL of the directory, of any member, is set to the network's raft protocol and dialed directly (`http.httpProtoAt`).
-What a client of a peer URL (`leasehttp.RenewHTTP`, `PromoteMember`) needs of it. -/
+What a client of a peer URL (`leasehttp.RenewHTTP`, `PromoteMember`) needs of it. (#90 R2 text 1, 2026-12-12) With the
+network's lease renewal registry (`leasehttp.renewRegInv γn.rnw`), which a forwarded renewal registers its send time
+in (`leasehttp.RenewHTTP`'s hop to the leader). -/
 def peerAddrsOk (γn : NetNames GF) : IProp GF :=
-  iprop(□ ∀ (id : w64) (h : GoString), ⌜go!"http://" ++ h ∈ γn.dir id⌝ -∗
+  iprop(leasehttp.renewRegInv γn.rnw ∗ □ ∀ (id : w64) (h : GoString), ⌜go!"http://" ++ h ∈ γn.dir id⌝ -∗
     http.httpProtoAt h (raftProto (netRh γn)))
 
 instance peerAddrsOk_persistent (γn : NetNames GF) : Persistent (peerAddrsOk γn) := by
   unfold peerAddrsOk; infer_instance
+
+/-- **`peerAddrsOk`'s introduction**: the renewal registry and every listed peer URL's protocol. -/
+theorem peerAddrsOk_intro (γn : NetNames GF) :
+    leasehttp.renewRegInv γn.rnw ∗ (□ ∀ (id : w64) (h : GoString), ⌜go!"http://" ++ h ∈ γn.dir id⌝ -∗
+      http.httpProtoAt h (raftProto (netRh γn))) ⊢ peerAddrsOk γn := by
+  unfold peerAddrsOk
+  iintro H
+  iexact H
+
+/-- **Every listed peer URL's protocol, out of `peerAddrsOk`.** -/
+theorem peerAddrsOk_at (γn : NetNames GF) :
+    peerAddrsOk γn ⊢ □ ∀ (id : w64) (h : GoString), ⌜go!"http://" ++ h ∈ γn.dir id⌝ -∗
+      http.httpProtoAt h (raftProto (netRh γn)) := by
+  unfold peerAddrsOk
+  iintro ⟨-, #H⟩
+  iexact H
+
+/-- **The network's renewal registry, out of `peerAddrsOk`.** -/
+theorem peerAddrsOk_reg (γn : NetNames GF) :
+    peerAddrsOk γn ⊢ leasehttp.renewRegInv γn.rnw := by
+  unfold peerAddrsOk
+  iintro ⟨#H, -⟩
+  iexact H
 
 /-- **The member `id`'s network** (sealed; `NewServer`'s network conjunct, §2.7): the network's HTTP side ready for
 `id` (`netHttpOk`), every listed peer URL answering the raft protocol (`peerAddrsOk`), the network's payload `N`
@@ -92,17 +117,18 @@ theorem rafthttp.memberNet_elim (γn : NetNames GF) (N : NetPayload GF) (vs : Li
 
 /-- **A three-address network's HTTP side, reserved, with its peer URLs' protocol** (lease 7(b) Phase B, 2026-12-11):
 `netHttp_reserve3` with `peerAddrsOk γn` (every host of the directory is one of the three, each reserved for the raft
-protocol), for the `NewServer` arms' `#Hpao`. -/
+protocol; the network's renewal registry given, #90 R2 text 1), for the `NewServer` arms' `#Hpao`. -/
 theorem netHttp_reserve3P (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h = a₁ ∨ h = a₂ ∨ h = a₃) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+      leasehttp.renewRegInv γn.rnw -∗
       (netAddrFree a₁ ∗ http.proxyOk a₁) -∗ (netAddrFree a₂ ∗ http.proxyOk a₂) -∗
       (netAddrFree a₃ ∗ http.proxyOk a₃) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗ peerAddrsOk γn ∗
         (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn))) ∗
         (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn))) ∗
         (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn))) := by
-  iintro #Hreg ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
+  iintro #Hreg #Hrnw ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
   imod (http.reserveAddr_at ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
   imod (http.reserveAddr_at ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
   imod (http.reserveAddr_at ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
@@ -117,7 +143,9 @@ theorem netHttp_reserve3P (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 :
     · iexact Hat₁
     · iexact Hat₂
     · iexact Hat₃
-  · iunfold peerAddrsOk
+  · iapply peerAddrsOk_intro
+    isplitr
+    · iexact Hrnw
     iintro !> %i %h %Hm
     rcases hhost i h Hm with rfl | rfl | rfl
     · iexact Hat₁

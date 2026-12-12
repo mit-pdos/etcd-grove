@@ -58,7 +58,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
   iintro #Htie #Hmarsh
@@ -105,12 +105,13 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
   -- the raft network; (2026-10-24, rafthttp stage 6d) one member: no other member's hosts to
   -- register (until then the member's slot)
-  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw⟩
+  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw0⟩
+  ihave #Hrnw := leasehttp.renewRegInv_of_inv γn.rnw $$ Hrnw0
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => Hone f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   imodintro
   iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd), Φs, γn
-  iframe Hnet
+  iframe Hnet Hrnw
   isplitr
   · simp only [ReqNames.kv]; rw [kvWlIs_congr hkcg.wlg]; iexact Hpin
   isplitr
@@ -156,7 +157,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Htie #Hmarsh
   imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret lm m hlg clk) $$ Htie Hmarsh
@@ -179,18 +180,18 @@ theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : Lis
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
         ρ.rd.kv.cret = cret⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have h := alloc1W (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret .none
     .none lease.runCfg_none
   iintro #Hmarsh
   -- (#90 pg26, S7a) the lease mode `none`: no mirror to give
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
-  imod h $$ Htie Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
+  imod h $$ Htie Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hrnw, Hetcd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := Hal
   imodintro
   iexists γ, ρ, E₀, Φs, γn
-  iframe Hpin Hmb Hnet Hetcd
+  iframe Hpin Hmb Hnet Hrnw Hetcd
   ipureintro
   exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
 
@@ -206,7 +207,7 @@ theorem alloc1_false (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
         ρ.rd.kv.cret = cret⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Hmarsh
   imod (alloc1_falseW hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret) $$ Hmarsh

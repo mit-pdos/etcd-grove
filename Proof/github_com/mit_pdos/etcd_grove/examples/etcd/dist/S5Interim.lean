@@ -16,7 +16,7 @@ two local states of one context, by `rfl`). So the start's fact names them at ev
 whether a local state exists at all (`peerAddrG_set`): if one does, `http_set_proto` at it; if none does, the fact
 is vacuous. No axiom, no premise.
 * `peerRegInv gr`: the cluster's stream registry (`streamRegInv`'s invariant at `gr.1`), allocated once by the start
-  (`peerRegInv_alloc`), the `γn.reg` of every member's `γn` (`gr.2`: the renewal registry's name, R2 text 1);
+  (`peerRegInv_alloc`), the `γn.reg` of every member's `γn`, and its lease renewal registry (at `gr.2`, the `γn.rnw`; R2 text 1);
 * `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr.1, dir, gr.1, gr.2⟩` (the slots' name unused by
   `netHttpOk`);
 * `noProxyEnv`: the member's process has no HTTP proxy variable set (four `Fs.fsEnv k = ""`), which the program checks
@@ -97,22 +97,31 @@ theorem peerAddrG_set [go.Semantics] [HasExt netExt] [π : NetProtoGS] (E : CoPs
     iintro %L
     exact absurd ⟨L⟩ hL
 
-/-- **The cluster's stream registry** (an invariant; `streamRegInv`'s at the registry name `gr.1`). -/
+/-- **The cluster's stream registry** (an invariant; `streamRegInv`'s at the registry name `gr.1`) **and its lease
+renewal registry** (`leasehttp.renewRegInv`'s at `gr.2`; #90 R2 text 1). -/
 def peerRegInv (gr : GName × GName) : IProp GF :=
-  iprop(inv streamRegN (∃ m : GMap GName StreamKey, ghostMapAuth gr.1 1 m))
+  iprop(inv streamRegN (∃ m : GMap GName StreamKey, ghostMapAuth gr.1 1 m) ∗
+    inv leasehttp.renewRegN (∃ m : GMap GName (Option Nat), ghostMapAuth gr.2 1 m))
 
 instance peerRegInv_persistent (gr : GName × GName) : Persistent (peerRegInv (Gg := Gg) gr) := by
   unfold peerRegInv; infer_instance
 
-/-- **The cluster's stream registry, allocated** (empty; `netNames_alloc`'s registry part, which needs no payload). -/
+/-- **The cluster's stream and renewal registries, allocated** (empty; `netNames_alloc`'s registry parts, which need no
+payload). -/
 theorem peerRegInv_alloc (E : CoPset) : ⊢ |={E}=> ∃ gr : GName × GName, peerRegInv (Gg := Gg) gr := by
   imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := StreamKey) with ⟨%gr, Hr⟩
   imod (inv_alloc streamRegN E iprop(∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m)) $$ [Hr] with #Hi
   · iexists _; iexact Hr
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Option Nat) with ⟨%gw, Hw⟩
+  imod (inv_alloc leasehttp.renewRegN E iprop(∃ m : GMap GName (Option Nat), ghostMapAuth gw 1 m)) $$ [Hw]
+    with #Hiw
+  · iexists _; iexact Hw
   imodintro
-  iexists (gr, 0)
+  iexists (gr, gw)
   iunfold peerRegInv
-  iexact Hi
+  isplitr
+  · iexact Hi
+  · iexact Hiw
 
 end addr
 

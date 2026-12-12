@@ -78,7 +78,7 @@ theorem Main.wp_proof
   -- auth history (`ak_alloc`), and the history invariant over the former (`akHist_alloc`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (ak_alloc hne id ctxs boot Hbf (by omega) (by omega)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %σ₀, %Hal, Hmb, #Hnet, Hetcd, Hview⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %σ₀, %Hal, Hmb, #Hnet, #Hrnw, Hetcd, Hview⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hσ₀, hσ₁, hc0, hlog⟩ := Hal
   imod (akHist_alloc ρ.rd.kv σ₀ hσ₀ hσ₁) $$ Hetcd with #Hhist
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
@@ -88,7 +88,7 @@ theorem Main.wp_proof
   -- `startServer(lg)`: the member with auth on
   -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
   -- listened on: the start bundle is the fresh bundle at the network `γn`
-  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23926" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
+  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23926" _ γn id (by rw [hγn2]; rfl)) $$ Hrnw Hstart with Hfresh
   wp_apply (wp_startServer N lg (LogEntry.toEntries boot 0) ctxs (akDir id) id γ ρ E₀ Φs γn Htb
       Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok (by simp [akDir, dirOne]) (rafthttp.bootCfg_dirOne id _) Hbuq Hdbo)
     $$ [Htok Hmb Hfresh] as %srv %err Hr

@@ -46,7 +46,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = akDir id ∧
         stateHistOk σ₀ ∧ changesOnce σ₀.changes ∧ ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.log0 = [[], []]⌝ ∗
-      etcdstart.memberBootOn γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
+      etcdstart.memberBootOn γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv σ₀ ∗ authHistView ρ.rd.kv [srvAuthSt0] := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
   iintro #Hmarsh
@@ -87,7 +87,8 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · iapply (srvKvTie_congr (γ := γ) hcg)
     iapply srvKvTie_of_pin
     iexact Hkvp
-  imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw⟩
+  imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw0⟩
+  ihave #Hrnw := leasehttp.renewRegInv_of_inv γn.rnw $$ Hrnw0
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => dirOne_member id _ f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   have hσ : stateHistOk (kvStateOf (kvModel γk (bootEntries γ.boot))) :=
@@ -98,7 +99,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       (by rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ Hbc.boot) hlog
   imodintro
   iexists γ, ρ, etcdstart.env₀ γm idx rev (srvApi.kvNx ρ.rd), Φs, γn, kvStateOf (kvModel γk (bootEntries γ.boot))
-  iframe Hnet
+  iframe Hnet Hrnw
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, hσ, hσ1, by rw [hc0', hc0], by rw [hlog', hlog]⟩

@@ -158,7 +158,7 @@ theorem srvLeaderUrls_hosts (γ : SrvRaft) (urls : List GoString) :
   iexists u.drop 7
   isplitr
   · ipureintro; exact ⟨hs, hhp⟩
-  iunfold peerAddrsOk at Hp
+  ihave #Hp := peerAddrsOk_at γn $$ Hp
   have hm : go!"http://" ++ u.drop 7 ∈ γn.dir k := by rw [← hs]; exact hu
   iapply Hp $$ %k %(u.drop 7) %hm
 
