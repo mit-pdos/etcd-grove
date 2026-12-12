@@ -91,6 +91,18 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Decision.** Route (a), coordinator zeldovich-proving-3, 2026-12-12. Framework question: **(F)**, coordinator
   zeldovich-proving-3, 2026-12-12. It is additive and framework-generic: a weaker requirement for the marshal spec,
   `MarshalPbOwned.spec`'s text kept and derived from it, no change to the trust base.
+- **As made** (branch `pinsnap/2026-12-12`): proto `PbOwnedMarshalOk` and `PbOwnedOk.marshalOk` (`PbOwned.lean`),
+  `wp_modelMarshal_ownedM` and `wp_marshalPbOwnedM` (`PbOwnedWp.lean`; `wp_modelMarshal_owned` a corollary), the new
+  `proto.MarshalPbOwnedM.spec` (`MarshalPbOwned.wp_proof` is `wp_marshalPbOwnedM` at `marshalOk`, its binders
+  unchanged); walpb `snapOwnPin`, `snapOwnAnyAt`, `snapOwnFreshAt`, `pbSnapOAt pc`, `walSnapOwnAtP` and the
+  `_pin` equivalences (`PbSnapshotOwn.lean`), `pbSnapC_ownedMarshalOkAt pc` (`PbSnapshotOwnedOk.lean`);
+  `specOwnedAt` of `Snapshot.PbModelSize`/`PbModelAppend`/`GetIndex` and `ValidateSnapshotForWrite`,
+  `MustMarshalMessage.specWalSnapOwnedAt`, `SaveSnapshot.specOwnedAt`/`specPreNEOwnedAt` (`walSnapArgOk_ownedAt`),
+  each with the pbfrac owned proof moved to it, `pc` carried. The `specOwned` proofs are now corollaries of the
+  `…At` ones; the binders of `ValidateSnapshotForWrite.wp_proofOwned` (`GetIndex.specOwnedAt`) and of
+  `MustMarshalMessage.wp_proofWalSnapOwned` (`MarshalPbOwnedM`, the `…At` method specs) changed, the WAL `Link`
+  regenerated. `SaveSnapshot.wp_proofOwned`/`wp_proofPreNEOwned` and `walSnapArgOk_owned` unchanged. No spec's text
+  changed; no axiom.
 
 ## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
 

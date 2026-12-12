@@ -146,24 +146,25 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_pr
     iframe
 
 set_option maxHeartbeats 4000000 in
-/-- **On an owned snapshot** (`specOwned`, 2026-12-12, pbfrac): the frozen proof's fields; the conf state's
+/-- **On an owned snapshot, its conf state pointer pinned** (`specOwnedAt`, 2026-12-12, pinsnap; until then
+`specOwned`'s proof, pbfrac): the frozen proof's fields; the conf state's
 size and encoding by raft's `ConfState.PbModelSize.specOwned` and `ConfState.PbModelAppend.specOwned`, its
 size exact (uncached recomputed, cached fresh), so never a mismatch. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_proofOwned
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_proofOwnedAt
     (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
     (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
     (wp_SizeCS : raftpb.ConfState.PbModelSize.specOwned (GF := GF) (hG := hG))
     (wp_AppendCS : raftpb.ConfState.PbModelAppend.specOwned (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwned (GF := GF) (hG := hG) := by
-  intro l c sc csc b bs cached hsz
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt (GF := GF) (hG := hG) := by
+  intro l c sc csc pc b bs cached hsz
   rcases c with ⟨ix, tm, cs, u⟩
   have hcs : ∀ w, cs = some w → csSize w.toCSC < 2 ^ 63 := fun w hw =>
     Nat.lt_of_le_of_lt (walSnapSize_cs_le _ w hw) hsz
   wp_start as ⟨Hm, %Hf, Hb, Hcap⟩
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave Hk := sliceKeep_refl (V := w8) b Hwf
-  iunfold snapOwnP at Hm
-  icases Hm with ⟨%st, %pi, %pt, %pc, %us, %Hl, Hst, HI, #HIc, HT, #HTc, HC, Hc, HU, HUs, Hsc, %Huf⟩
+  iunfold snapOwnPin at Hm
+  icases Hm with ⟨%st, %pi, %pt, %us, %Hl, Hst, HI, #HIc, HT, #HTc, HC, Hc, HU, HUs, Hsc, %Huf⟩
   wp_auto
   simp only [decide_eq_false Hl]
   wp_auto
@@ -237,7 +238,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_pr
          isplitl [Hst HI HT HC Hc2 HU HUs Hsc]
          · iexists csc'
            isplitl
-           · iapply (snapOwnP_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
+           · iapply (snapOwnPin_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
            ipureintro; intro h; rw [(Hkk (hcs w rfl)).2, (Hf h).2 w rfl]
          rw [snapEnc_unfold]
          simp only [WalSnapC.csC, Option.map, Wire.tag, List.append_assoc, List.append_nil]
@@ -247,11 +248,38 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_pr
          isplitl [Hst HI HT HC Hc2 HU HUs Hsc]
          · iexists csc
            isplitl
-           · iapply (snapOwnP_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
+           · iapply (snapOwnPin_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
            ipureintro; intro _; rfl
          rw [snapEnc_unfold]
          simp only [WalSnapC.csC, Option.map, Wire.tag, List.append_assoc, List.append_nil]
          iframe)
+
+
+/-- **On an owned snapshot** (`specOwned`, 2026-12-12, pbfrac): `specOwnedAt` at the snapshot's conf state
+pointer (`snapOwnP_pin`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_proofOwned
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_SizeCS : raftpb.ConfState.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_AppendCS : raftpb.ConfState.PbModelAppend.specOwned (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwned (GF := GF) (hG := hG) := by
+  intro l c sc csc b bs cached hsz
+  wp_start_folded as ⟨Hm, %Hf, Hb, Hcap⟩
+  ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  ihave ⟨%pc, Hm⟩ := (snapOwnP_pin l c sc csc).1 $$ Hm
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.wp_proofOwnedAt wp_AppendTag
+    wp_AppendVarint wp_SizeCS wp_AppendCS l c sc csc pc b bs cached hsz) $$ [$Hat $Hm $Hb $Hcap]
+    as %b' ⟨⟨%csc', Hm, %Hc⟩, Hb, Hcap, Hk⟩
+  · ipureintro; exact Hf
+  iapply HΦ
+  iframe Hb Hcap Hk
+  iexists csc'
+  isplitl
+  · iapply (snapOwnP_pin l c sc csc').2
+    iexists pc
+    iexact Hm
+  ipureintro; exact Hc
 
 end proof
 
