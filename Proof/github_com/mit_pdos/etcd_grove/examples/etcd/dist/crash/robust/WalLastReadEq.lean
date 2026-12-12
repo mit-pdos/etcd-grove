@@ -2,8 +2,8 @@
 
 **`walLastRead` is the read of the whole history** (I-W; raftcrash's (b), coordinator 2026-12-12): the open WAL's
 last read, `walLastRead w = w.contents?.getD walFresh` (`restart/Ops.lean`), is `(walRead Hs).getD walFresh` at the
-abstract state `walAbsOfHist md Hs n` of the WAL's history `Hs`, including the empty history. (Stated at
-`walReadsOf`'s definition before option (A); re-proved over `walNzH` when (A) is merged.)
+abstract state `walAbsOfHist md Hs n` of the WAL's history `Hs`, including the empty history. (Re-proved over option (A)'s
+`walNz` after merging raftcrash-real `8d656e0d5b`: a history that wrote no record reads `walFresh`.)
 
 Defs tier: a lemma. -/
 module
@@ -24,9 +24,14 @@ theorem walLastRead_ofHist [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalC
     (md : Robust.WalMeta) (Hs : WalHist) (n : Nat) :
     walLastRead (Robust.walAbsOfHist md Hs n) = (walRead Hs).getD walFresh := by
   unfold walLastRead Robust.walAbsOfHist Robust.WalAbs.contents?
-  rcases List.eq_nil_or_concat Hs with h | ⟨L, o, rfl⟩
-  · subst h; rfl
-  · show ((Robust.walReadsOf (L.concat o)).getLast?).getD walFresh = _
-    rw [List.getLast?_eq_getElem?, Robust.walReadsOf_getElem?]
-    simp
-    rw [show L.length + 1 = (L ++ [o]).length by simp, List.take_length]
+  show ((Robust.walReadsOf Hs).getLast?).getD walFresh = _
+  by_cases hz : Robust.walNz Hs = []
+  · have h0 : Robust.walReadsOf Hs = [] := by
+      unfold Robust.walReadsOf; rw [hz]; rfl
+    rw [h0, ← Robust.walRead_walNz, hz, Robust.walRead_nil_fresh]
+    rfl
+  · have hpos : 0 < (Robust.walNz Hs).length := List.length_pos_iff.mpr hz
+    unfold Robust.walReadsOf
+    rw [List.getLast?_eq_getElem?, Robust.walReadsOfOps_length, Robust.walReadsOfOps_getElem?, if_pos (by omega),
+      Nat.sub_add_cancel hpos, List.take_length, Robust.walRead_walNz]
+    rfl
