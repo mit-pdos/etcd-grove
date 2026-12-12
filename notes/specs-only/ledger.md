@@ -58,6 +58,51 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshot.lean` (`SaveSnapshot.spec`),
+  `WAL__SaveSnapshotPreNE.lean` (`specPreNE`), `Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustMarshalMessageWalSnap.lean`
+  (`specWalSnap`), `Spec/.../wal/walpb/ValidateSnapshotForWrite.lean`; all take `walSnapAt Mr sp md al cs`
+  (`walpb/PbSnapshot.lean`), a frozen `walpb.Snapshot` (`walSnapRoC`, its conf state `walCsRoC`, every field `↦□`),
+  because `proto.MarshalPb.spec` takes the type's `roC`, persistent by `PbModelC.roC_persistent`. No `SpecPlan/`
+  counterpart.
+- **Defect.** Too strong for a user. etcd's catch-up (`bootstrap.go:825-841` at the fork pin `8b012706e`) shares
+  one `cs` between the WAL's snapshot record and the raft snapshot `sn`; after `SaveSnapshot`, raft's
+  `MemoryStorage.ApplySnapshot` -> `EnsureConfState` writes `cs.AutoLeave` (raft `util.go:24-26`), impossible on
+  frozen data (walcu's G6, ledger 625dc2d6f2).
+- **Evidence.** The frozen form is not only `roC`'s choice: the size cache is modelled by `pbMsg`
+  (`Proof/go_etcd_io/raft/v3/InvPbCore.lean`), a persistent invariant over `state`/`sizeCache` whose flag, set by
+  every uncached `PbModelSize` (the size pass of every `proto.Marshal`), carries the level's visible fields `↦□`
+  (`PbLevelCells.cells`) for good. So a marshal freezes every level it walks, the conf state included
+  (`csFieldCells`), whatever fraction `roC` took.
+- **Proposed change (as decided).** The user first chose (2026-12-12) a `roC` generic over `dq : DFrac` (route A).
+  Measured, it needs a new size-cache ghost model (a per-level epoch register, a flag per epoch, freshness as a
+  refinement of `roC` at `dq`), touching `pbMsg` (957 importers, ~506 unfold it), the 122 `PbLevelCells`
+  instances, `PbFreshOk`/`PbCodecOk`'s shapes and ~758 per-type method proofs: 15-30k lines. **Route A was declined
+  for cost; the user chose route O** (2026-12-12, via coordinator zeldovich-proving-3): the owned framework
+  (`PbOwned`/`PbOwnedOk`, `PbOwned.lean`, proved per type, never asserted), no shared fraction:
+  1. `pbSnapO : PbOwned pbSnapC` (walpb's `Snapshot` owned, its `ConfState` owned at 1 with its hidden fields, the
+     caches held exclusively) and `PbOwnedOk pbSnapC pbSnapO`, from owned variants of the snapshot's and
+     `raftpb.ConfState`'s generated methods (`PbModelSize`, `PbModelAppend`, ...);
+  2. a generic `proto.MarshalPbOwned.spec`: `proto.Marshal` (the default marshal) of an owned message
+     (`ownC`), its encoding and the message given back (`ownC`), proved from `PbOwnedOk`;
+  3. owned variants of the four WAL specs above: the snapshot frozen (`walSnapAt`, as today) or owned at 1
+     (new `walSnapOwnAt`), given back. Today's specs and callers are unchanged.
+  No change to `PbModelC`, `PbCodecOk`, `PbFreshOk`, `pbMsg` or any instance's `roC`; no axiom's text changes
+  (no axiom mentions `roC`). The size-cache argument (`PbCacheFresh.lean`) covers the owned snapshot as an owned
+  message (its levels are levels of no frozen root, held whole by the marshalling thread).
+- **Decision.** Route O, the user (2026-12-12, relayed by coordinator zeldovich-proving-3); route A declined for cost.
+- **As made** (branch `pbfrac/2026-12-12`): raft `PbCsOwn.lean` (`csOwnP`: a conf state owned with its hidden
+  fields and cache), `ConfState.PbModelSize/PbModelAppend.specOwned`; walpb `PbSnapshotOwn.lean` (`snapOwnP`,
+  `snapCachesFresh`, `pbSnapO`, `walSnapOwnAt`), `Snapshot.PbModelSize/PbModelAppend/PbModelUnmarshal/GetIndex.specOwned`,
+  the new `Snapshot.PbModelReset.spec`, `PbSnapshotOwnedOk.lean` (`pbSnapC_ownedOk`); `proto.MarshalPbOwned.spec`
+  (`PbOwnedWp.wp_modelMarshal_owned`); `pbutil.MustMarshalMessage.specWalSnapOwned`,
+  `walpb.ValidateSnapshotForWrite.specOwned`; the WAL: `SnapArg.lean` (`WalSnapArgOk Mr Sv`: what `SaveSnapshot`
+  needs of its snapshot predicate, met by `walSnapAt` and `walSnapOwnAt`), `SaveSnapshot.specS`/`specOwned` and
+  `specPreNES`/`specPreNEOwned` (the predicate given back), one proof for both (`wp_shared`, `wp_pre`, `wp_preNES`
+  generic in `Sv`). `spec`, `specPreNE`, `specWalSnap` and the frozen `ValidateSnapshotForWrite.spec`/`GetIndex.spec`
+  unchanged, their proofs' binders too; every owned variant linked in the WAL's `Link.lean`.
+
 ## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
 
 - **Spec.** The opaque `membership.peerURLsOk` (`Proof/.../etcdserver/api/membership/Defs.lean`), a conjunct of
