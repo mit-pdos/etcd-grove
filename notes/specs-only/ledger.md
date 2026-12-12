@@ -50,7 +50,7 @@ One entry per defect, newest first, in this format:
   (`Serve_dist.specCanonOffNone`); `etcd_bootonly_robust_m1` reads `ImgR.IB` at the boot-only realization (image arm
   vacuous). To check before relying on it: `tcb-report --check` shows no row moving, `#print axioms
   etcd_bootonly_robust_m1` unchanged.
-- **Decision.** Pending (coordinator; `skel/FacadeImage.lean` is raftcrash's file).
+- **Decision.** OK (E, #92, reply to 7642261138), conditions 1-2: theorem A's statement text (its hypothesis list) unchanged, `hServe` still discharged by `specCanonOffNone_of_kvNR` wherever theorem A is linked; no moved row in `etc/tcb-report.py --check` (a moved row goes back to E).
 
 ## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- false: the in-place sort writes the read-only configuration (pending-callees, etcd-grove-d4 M1; branch `d4-m1-callees/2026-12-11`)
 
