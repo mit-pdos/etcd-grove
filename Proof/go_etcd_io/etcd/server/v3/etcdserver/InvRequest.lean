@@ -1792,6 +1792,24 @@ theorem kvCongr.symm {γk γk' : KVNames} (h : kvCongr γk γk') : kvCongr γk' 
 theorem kvCongr.wlg {γk γk' : KVNames} (h : kvCongr γk γk') : γk.wlg = γk'.wlg :=
   h.2.2.2.2.2.2.2.2.2.2.1
 
+/-- (#90 R2, design (d)) **A promise reads only the cluster's KV names**: `validUntilUnderK` reads the promise
+lists' map `lp`, the requested log `rlog`, the start values `c0`, `ch0`, `log0` (the claim and the lease table of
+the witness's prefix) and the lease mode `lm`, all of which `kvCongr` keeps. -/
+theorem validUntilUnderK_kvCongr_eq {γk γk' : KVNames} (h : kvCongr γk γk') (id c : w64) (X : Rat) :
+    validUntilUnderK (GF := GF) γk id c X = validUntilUnderK γk' id c X := by
+  obtain ⟨-, h2, h3, h4, -, -, h9, -, h11, -, -, -, -, hl, -, -, -⟩ := h
+  unfold validUntilUnderK promiseWitK kvClaim kvLeases kvFold
+  rw [h2, h3, h4, h9, h11, hl]
+
+/-- (#90 R2, design (d)) **A promise transfers between congruent KV names** (`validUntilUnderK_kvCongr_eq`): the
+leader's promise at its own KV names is one at the cluster's pinned names (`srvNet`'s `renewP`), and a follower's at
+its own. -/
+theorem validUntilUnderK_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (id c : w64) (X : Rat) :
+    validUntilUnderK (GF := GF) γk id c X ⊢ validUntilUnderK γk' id c X := by
+  iintro H
+  rw [← validUntilUnderK_kvCongr_eq h id c X]
+  iexact H
+
 /-- **The KV invariant reads only the cluster's KV names** (stage M4; R2d-1: from `NewServerAlloc`, over `kvCongr`): the state's variable, the
 start values and the claims' map; not a member's certificate map, its applied
 height or its slots and prefix. -/

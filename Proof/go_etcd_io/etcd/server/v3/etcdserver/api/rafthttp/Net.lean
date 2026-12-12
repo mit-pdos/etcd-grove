@@ -89,6 +89,11 @@ structure NetPayload (GF : BundledGFunctors) [GooseExts] where
   the sender's certificate, kept with the saved file in the receiver's directory -/
   img : w64 → backend.Data → IProp GF
   img_pers : ∀ i D, Persistent (img i D)
+  /-- (#90 R2, text 2, coordinator-E #84 7643699076) what a forwarded lease renewal's answer carries
+  (persistent): the leader's promise that the lease `id`, renewed by a request sent at real time `τ0` and
+  answered with TTL `ttl`, is valid until `promiseUntilK τ0 ttl` (the server's: `srvNet`) -/
+  renewP : w64 → Rat → w64 → IProp GF
+  renewP_pers : ∀ id τ0 ttl, Persistent (renewP id τ0 ttl)
 
 def streamRegN : Namespace := nroot.@"rafthttp_stream_reg"
 

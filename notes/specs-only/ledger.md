@@ -38644,7 +38644,27 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     ⌜kvCongr ρ.kv γk⌝`: allocated where `DistView.kv` is built (the dist starts) and carried on the request path (the
     member's server predicate). Text 2 (`NetPayload.renewP`, `renewP_pers`) lands with it: every `NetPayload` literal
     (one: `srvNet`, `SrvNet.lean:39-48`; none in the parts) gains the field.
-
+- **Session 7 (2026-12-12): design (d) and text 2 applied** (as approved, coordinator-E #84 7643699076; no text differs).
+  - **`SrvRaft.kvp : GName := 0`** (`SrvRaftLog.lean`, trusted record, one defaulted field): the name of the cluster's
+    KV-names pin; `srvLogInv_alloc` takes it (`kvp`, last, default `0`) and says `γr.kvp = kvp`.
+  - **Text 2: `NetPayload.renewP : w64 → Rat → w64 → IProp GF`, `renewP_pers`** (`rafthttp/Net.lean`); `srvNet γ`'s
+    (`SrvNet.lean`, the one literal) `renewP id τ0 ttl := ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+    (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))`, word for word
+    the approved value; its persistence by `srvNet_pureWand_persistent` (a pure premise's wand to a persistent
+    proposition, by cases), a local instance.
+  - **The pin and the tie** (defs, `SrvLink.lean`, beside `kvNames_countable`, which `dghostVar` at `KVNames` needs):
+    `srvKvPin γ γk := dghostVar γ.kvp DfracDiscarded γk`, `srvKvTie γ γk := ∃ γk', srvKvPin γ γk' ∗ ⌜kvCongr γk γk'⌝`,
+    `srvKvTie_of_pin`, `srvKvTie_congr` (along `kvCongr`, for a restart's names).
+  - **`validUntilUnderK_kvCongr`** (`InvRequest.lean`, beside `kvCongr`; with `_eq`, an equality): a promise reads only
+    `lp`, `rlog`, `c0`, `ch0`, `log0`, `lm`, all kept by `kvCongr`.
+  - **Allocated once per cluster**: `srvClusterBoot_allocGW` and `srvClusterBootOn_allocG` (`NewServerAlloc*.lean`)
+    allocate the pin's name before the cluster's names (`srvLogInv_alloc … γkp`), set it to the cluster's KV names
+    once they are built (`dghostVar_update`, `dghostVar_persist`), and return `srvKvPin γ γk` (a new conjunct after
+    `kvWlIs`/`kvInv`); `clusterAllocNC` receives it (`#Hkvp`). The other starts (`srvLogInv_alloc`'s other callers)
+    keep `kvp = 0`.
+  - **Not yet:** the members' tie on the request path (`srvKvTie γ ρ.kv` in the member's server predicate,
+    `srvReqFieldsAtM`/`isServerReqM`, pre side) and carrying the pin from `clusterAllocNC` through `clusterFacts`
+    (20 unfold sites in the dist's crash proofs) to the members' starts; nothing consumes `renewP` until texts 3+4.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

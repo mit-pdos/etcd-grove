@@ -1146,5 +1146,57 @@ theorem ixLinkAt_commit (γ : SrvRaft) (γw : GName) (nm : SrvLate) (s : ApplySt
 
 end defs
 
+/-! ## (#90 R2, design (d)) The cluster's KV-names pin -/
+
+section kvPin
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (#90 R2, design (d), coordinator-E #84 7643699076) **The cluster's KV-names pin** (persistent): the name
+`γ.kvp` holds the cluster's KV names `γk` (`DistView.kv`), allocated once per cluster with the cluster's names
+(`srvClusterBoot_allocGW`, `srvClusterBootOn_allocG`; here, beside `kvNames_countable`, which the pin needs); `srvNet`'s renewal promise is stated behind it. -/
+def srvKvPin (γ : SrvRaft) (γk : KVNames) : IProp GF := dghostVar γ.kvp DfracDiscarded γk
+
+instance srvKvPin_persistent (γ : SrvRaft) (γk : KVNames) : Persistent (srvKvPin (GF := GF) γ γk) := by
+  unfold srvKvPin; infer_instance
+
+/-- (#90 R2, design (d)) **A member's tie to the cluster's pin** (persistent): its KV names `γk` are `kvCongr` to the
+pinned ones, so a promise transfers between them (`validUntilUnderK_kvCongr`). -/
+def srvKvTie (γ : SrvRaft) (γk : KVNames) : IProp GF :=
+  iprop(∃ γk' : KVNames, srvKvPin γ γk' ∗ ⌜kvCongr γk γk'⌝)
+
+instance srvKvTie_persistent (γ : SrvRaft) (γk : KVNames) : Persistent (srvKvTie (GF := GF) γ γk) := by
+  unfold srvKvTie; infer_instance
+
+/-- The cluster's own KV names are tied to its pin. -/
+theorem srvKvTie_of_pin (γ : SrvRaft) (γk : KVNames) : srvKvPin (GF := GF) γ γk ⊢ srvKvTie γ γk := by
+  iintro #H
+  iunfold srvKvTie
+  iexists γk
+  iframe H
+  ipureintro
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- A tie moves along `kvCongr` (a restarted member's names, `restartNames`). -/
+theorem srvKvTie_congr {γ : SrvRaft} {γk γk' : KVNames} (h : kvCongr γk' γk) :
+    srvKvTie (GF := GF) γ γk ⊢ srvKvTie γ γk' := by
+  iintro #H
+  iunfold srvKvTie at H
+  icases H with ⟨%γp, #Hp, %hc⟩
+  iunfold srvKvTie
+  iexists γp
+  iframe Hp
+  ipureintro
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := h
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17⟩ := hc
+  exact ⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5, a6.trans b6, a7.trans b7,
+    a8.trans b8, a9.trans b9, a10.trans b10, a11.trans b11, a12.trans b12, a13.trans b13, a14.trans b14,
+    a15.trans b15, a16.trans b16, a17.trans b17⟩
+
+end kvPin
+
 end EtcdGrove
 end Perennial
