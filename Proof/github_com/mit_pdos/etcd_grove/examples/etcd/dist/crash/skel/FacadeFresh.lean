@@ -522,14 +522,14 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
     icases (lc_split (n := 1) (m := 3)).1 $$ Hl4 with ⟨Hl2, -⟩
     imod lc_fupd_elim_later $$ Hl1 Hlive with Hlive
-    icases Hlive with ⟨%WK, %tokW, %DS, %tokD, %hsp, HWK, HDS, HtW, HtD, #H0, -⟩
+    icases Hlive with ⟨%γf, %WK, %tokW, %DS, %tokD, %hsp, HWK, HDS, HtW, HtD, #H0, -⟩
     obtain ⟨hWKp, hDSp, hW, hD⟩ := hsp
     haveI := hWKp
     haveI := hDSp
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd) WK tokW DS tokD hWKp hDSp hW hD
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) WK tokW DS tokD hWKp hDSp hW hD
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2
@@ -574,11 +574,11 @@ directory's certificates `SD L γd` (I-S, C10's ruling (B); until then it also t
 crash law no longer gives back), and the code's live handle.
 `walOpen`'s statement at a first start: the same keep and crash law, the same code handle. -/
 abbrev ImgR.walHandover.spec : Prop :=
-  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd : GName) (h : Loc) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
+  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd γf : GName) (h : Loc) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
     R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
-      ∃ WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K (R.SD L γd) WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗ WK ∗ tokW ∗
+      ∃ WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K (R.SD L γd γf) WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
@@ -591,8 +591,8 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗
-        R.CodeDF L γd bk
+      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd γf) DS tokD (R.RestD L)⌝ ∗
+        DS ∗ tokD ∗ R.CodeDF L γd bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
@@ -636,7 +636,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
   rotate_left
   · ihave Hf : ▷ (False : IProp GF) $$ [Hlive Hth]
     · inext
-      icases Hlive with ⟨%WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
+      icases Hlive with ⟨%γf, %WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
       iapply token_exclusive $$ Hth Hth2
     imod Hf
     iexfalso; iexact Hf
@@ -644,10 +644,10 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   imod HPw
   imod HPd
-  imod hWh L (E \ ↑freshCellN) γw γd h w C [0] hne hW $$ Hwh Hw HPw HC with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
-  imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%γf, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
   imod Hclose $$ [HWK HDS HtW HtD Hth] with -
-  · inext; iright; ileft; iexists WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
+  · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
   imodintro
   iframe Hnc HcW HcD
@@ -680,7 +680,7 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     rotate_left
     · ihave Hf : ▷ (False : IProp GF) $$ [Hlive Hth]
       · inext
-        icases Hlive with ⟨%WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
+        icases Hlive with ⟨%γf, %WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
         iapply token_exclusive $$ Hth Hth2
       imod Hf
       iexfalso; iexact Hf

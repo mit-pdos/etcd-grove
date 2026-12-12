@@ -358,6 +358,20 @@ ledger entries first for every statement change. These are the five changes, one
       instead of a closed entailment: the store's residue exists only after the crash.
     - `srvSnapSd_zero` and `walReadsCommitted_of_WOk_srv` give `□ sd 0` and the slot's premise at
       `sd := srvSnapSd γd γf`.
+- **Revision (coordinator ruling 2026-12-11, kveq's seam): `SD` takes the per-open `γf`.**
+  - Defect: the facade's `SD L γd j` cannot be the dist's `srvSnapSd γd γf j`. `γf`, the backend's durable-index
+    floor, is allocated at each open inside `dataOpen`, not as a function of `(L, γd)`. Hiding it behind an existential
+    would break `srvKB`'s `k.νk.sd = srvSnapSd k.γd γf`.
+  - Evidence: etcd's `bootstrap()` opens the backend before the WAL (`bootstrapBackend` before
+    `bootstrapWALFromSnapshot`), so the WAL's open can take what the backend's open allocated.
+  - Change (on `raftcrash-facade/2026-12-11`):
+    - the row is `ImgR.SD : GooseLocalGS GF → GName → GName → Nat → IProp GF` (`SD L γd γf j`; also `m1/FacadeRows`,
+      `m1/FacadeInst`, and the boot-only `SD := False`);
+    - `dataOpen` and `dataHandover` return `γf`, and `walOpen` and `walHandover` take it;
+    - `keepImg` and `freshCell`'s live arm hold `γf` beside the keeps;
+    - `fresh_handover` runs the data store's handover before the WAL's, as `bootstrap()` does.
+    The real instance is unchanged: `walKeep_crashK_born` is stated at `SDK νk.sd` with `νk.sd = srvSnapSd γd γf`.
+  - Decision: ruled by the coordinator, 2026-12-11; kveq builds D9's `dataOpen` in this shape.
 
 ## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
 
