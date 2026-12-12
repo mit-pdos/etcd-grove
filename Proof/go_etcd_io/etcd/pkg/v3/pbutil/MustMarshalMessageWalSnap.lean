@@ -8,7 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessageWalSnap
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
-public import Spec.google_golang_org.protobuf.proto.MarshalPbOwned
+public import Spec.google_golang_org.protobuf.proto.MarshalPbOwnedM
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwnedOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotCodecOk
 
@@ -62,26 +62,23 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnap (Mr : W
   apply List.eq_nil_of_length_eq_zero
   rw [Hlen.1]; simp [slice.nil]
 
-/-- **`specWalSnapOwned`** (2026-12-12, pbfrac): `proto.MarshalPbOwned` at `pbSnapC`/`pbSnapO`
-(`pbSnapC_ownedOk`). -/
-theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnapOwned (Mr : WalMarshal)
-    (wp_Marshal : proto.MarshalPbOwned.spec (GF := GF) (hG := hG))
+/-- **`specWalSnapOwnedAt`** (2026-12-12, pinsnap; ledger 2026-12-12 G8): `proto.MarshalPbOwnedM` at
+`pbSnapC`/`pbSnapOAt pc` (`pbSnapC_ownedMarshalOkAt`), the conf state pointer pinned. -/
+theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnapOwnedAt (Mr : WalMarshal)
+    (wp_Marshal : proto.MarshalPbOwnedM.spec (GF := GF) (hG := hG))
     (wp_SSize : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.spec (GF := GF) (hG := hG))
     (wp_SAppend : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG))
     (wp_SIsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsInit.spec (GF := GF) (hG := hG))
     (wp_SIsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsNil.spec (GF := GF) (hG := hG))
     (wp_SUnmarshal : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.spec (GF := GF) (hG := hG))
     (wp_SClone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelClone.spec (GF := GF) (hG := hG))
-    (wp_SSizeO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned (GF := GF) (hG := hG))
-    (wp_SAppendO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwned
-      (GF := GF) (hG := hG))
-    (wp_SUnmarshalO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.specOwned
-      (GF := GF) (hG := hG))
-    (wp_SReset : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelReset.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwned (GF := GF) Mr := by
-  intro sp sm al cs hsz
+    (wp_SSizeO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt (GF := GF) (hG := hG))
+    (wp_SAppendO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt
+      (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwnedAt (GF := GF) Mr := by
+  intro pc sp sm al cs hsz
   wp_start as Hs
-  iunfold walSnapOwnAt at Hs
+  iunfold walSnapOwnAtP at Hs
   icases Hs with ⟨%c, Hown, %Hc⟩
   have Hc0 := Hc
   obtain ⟨-, hi, -, -, he⟩ := Hc
@@ -89,8 +86,8 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnapOwned (M
   have hne : snapEnc c ≠ [] := snapEnc_ne_of_index c (by simp [hi])
   wp_auto
   have wpM := wp_Marshal pbSnapC (pbSnapC_codecOk wp_SSize wp_SAppend wp_SIsInit wp_SIsNil wp_SUnmarshal wp_SClone)
-    pbSnapO (pbSnapC_ownedOk wp_SSizeO wp_SAppendO wp_SIsInit wp_SIsNil wp_SUnmarshalO wp_SReset) sp c trivial hs
-  simp only [pbSnapC_ty, pbEncC_pbSnapC, pbSnapO_ownC, pbSnapO_ownCFresh, he] at wpM
+    (pbSnapOAt pc) (pbSnapC_ownedMarshalOkAt pc wp_SSizeO wp_SAppendO wp_SIsInit wp_SIsNil) sp c trivial hs
+  simp only [pbSnapC_ty, pbEncC_pbSnapC, pbSnapOAt_ownC, pbSnapOAt_ownCFresh, he] at wpM
   wp_apply wpM $$ [$Hown] as %d ⟨Hown, Hd, Hcap, -⟩
   (try wp_auto)
   ihave %Hlen := ownSlice_len _ _ _ $$ Hd
@@ -103,15 +100,43 @@ theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnapOwned (M
     rw [he]
     apply List.eq_nil_of_length_eq_zero
     rw [Hlen.1]; simp [slice.nil]
-  iunfold walSnapOwnAt
+  iunfold walSnapOwnAtP
   iexists c
   isplitl
-  · iunfold snapOwnFresh at Hown
+  · iunfold snapOwnFreshAt at Hown
     icases Hown with ⟨%sc, %csc, Hown, -⟩
-    iunfold snapOwnAny
+    iunfold snapOwnAnyAt
     iexists sc, csc
     iexact Hown
   ipureintro; exact Hc0
+
+/-- **`specWalSnapOwned`** (2026-12-12, pbfrac): `specWalSnapOwnedAt` at the snapshot's conf state pointer
+(`walSnapOwnAt_pin`; until 2026-12-12, pinsnap, its own proof over `proto.MarshalPbOwned`). -/
+theorem go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnapOwned (Mr : WalMarshal)
+    (wp_Marshal : proto.MarshalPbOwnedM.spec (GF := GF) (hG := hG))
+    (wp_SSize : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SAppend : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_SIsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsInit.spec (GF := GF) (hG := hG))
+    (wp_SIsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsNil.spec (GF := GF) (hG := hG))
+    (wp_SUnmarshal : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.spec (GF := GF) (hG := hG))
+    (wp_SClone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelClone.spec (GF := GF) (hG := hG))
+    (wp_SSizeO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt (GF := GF) (hG := hG))
+    (wp_SAppendO : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt
+      (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwned (GF := GF) Mr := by
+  intro sp sm al cs hsz
+  wp_start_folded as Hs
+  ihave ⟨%pc, Hs⟩ := (walSnapOwnAt_pin Mr sp sm al cs).1 $$ Hs
+  wp_apply (go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.wp_proofWalSnapOwnedAt Mr wp_Marshal wp_SSize
+    wp_SAppend wp_SIsInit wp_SIsNil wp_SUnmarshal wp_SClone wp_SSizeO wp_SAppendO pc sp sm al cs hsz)
+    $$ [$Hs] as %d ⟨%Hdn, Hd, Hcap, Hs⟩
+  iapply HΦ
+  iframe Hd Hcap
+  isplitr
+  · ipureintro; exact Hdn
+  iapply (walSnapOwnAt_pin Mr sp sm al cs).2
+  iexists pc
+  iexact Hs
 
 end proof
 

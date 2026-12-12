@@ -210,6 +210,85 @@ theorem pbSnapC_ownedOk
     iapply HΦ
     iexact H
 
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+/-- **`walpb.Snapshot`'s generated methods meet `PbOwnedMarshalOk` at `pbSnapOAt pc`** (2026-12-12, pinsnap; ledger
+2026-12-12 G8): the conf state pointer pinned, from the pinned owned specs (`specOwnedAt` of `PbModelSize`,
+`PbModelAppend`). Not `PbOwnedOk`: a decoded snapshot's conf state pointer is arbitrary. -/
+theorem pbSnapC_ownedMarshalOkAt (pc : Loc)
+    (wp_Size : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt (GF := GF)
+      (hG := hG))
+    (wp_Append : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt
+      (GF := GF) (hG := hG))
+    (wp_IsInit : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsInit.spec
+      (GF := GF) (hG := hG))
+    (wp_IsNil : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelIsNil.spec
+      (GF := GF) (hG := hG)) :
+    PbOwnedMarshalOk (pbSnapC (GF := GF)) (pbSnapOAt pc) := by
+  constructor
+  -- the unknown fields are valid
+  · intro l (c : WalSnapC)
+    simp only [pbSnapOAt_ownC]
+    iintro H
+    iunfold snapOwnAnyAt at H
+    icases H with ⟨%sc, %csc, H⟩
+    ihave H := snapOwnPin_own _ _ _ _ _ $$ H
+    ihave %Hu := snapOwnP_levels _ _ _ _ $$ H
+    ipureintro
+    exact (pbSnapC_ufValid (GF := GF) c).2 Hu
+  -- PbModelSize(false): the size, and both caches fresh
+  · intro l (c : WalSnapC) hsz
+    simp only [pbSnapC_ty, pbSnapC_size, pbSnapOAt_ownC, pbSnapOAt_ownCFresh]
+    wp_start_folded as H
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold snapOwnAnyAt at H
+    icases H with ⟨%sc, %csc, H⟩
+    wp_apply (wp_Size l c sc csc pc false) $$ [$Hat $H] as %n ⟨%sc', %csc', H, %Hn⟩
+    · ipureintro; intro h; cases h
+    iapply HΦ
+    obtain ⟨hn, hf⟩ := Hn hsz
+    isplitr
+    · ipureintro; exact hn
+    iunfold snapOwnFreshAt
+    iexists sc', csc'
+    iframe H
+    ipureintro; exact hf
+  -- PbModelAppend(b, true), fresh: the encoding
+  · intro l (c : WalSnapC) b bs _ hlen
+    simp only [pbSnapC_ty, pbSnapC_size, pbSnapOAt_ownCFresh] at hlen ⊢
+    wp_start_folded as ⟨H, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold snapOwnFreshAt at H
+    icases H with ⟨%sc, %csc, H, %Hf⟩
+    wp_apply (wp_Append l c sc csc pc b bs true (by omega)) $$ [$Hat $H $Hb $Hcap] as %b' ⟨⟨%csc', H, %Hc⟩, Hb', Hcap', Hk⟩
+    · ipureintro; intro _; exact Hf
+    iapply HΦ
+    simp only [pbEncC_pbSnapC]
+    iframe Hb' Hcap' Hk
+    iunfold snapOwnFreshAt
+    iexists sc, csc'
+    iframe H
+    ipureintro
+    rw [Hc rfl]; exact Hf
+  -- PbModelIsInit()
+  · intro l (c : WalSnapC)
+    simp only [pbSnapC_ty, pbSnapOAt_ownCFresh]
+    wp_start_folded as H
+    wp_apply (wp_IsInit l)
+    iapply HΦ
+    iframe H
+    ipureintro; intro _; rfl
+  -- PbModelIsNil()
+  · intro l (c : WalSnapC)
+    simp only [pbSnapC_ty, pbSnapOAt_ownCFresh]
+    wp_start_folded as H
+    wp_apply (wp_IsNil l)
+    iapply HΦ
+    iframe H
+    ipureintro; intro h; simpa using h
+
 end proof
 
 end EtcdGrove

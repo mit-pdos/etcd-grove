@@ -139,6 +139,47 @@ theorem walSnapArgOk_owned (Mr : WalMarshal)
     iframe Hown
     ipureintro; exact Hc
 
+/-- **The owned snapshot, its conf state pointer pinned at `pc`** (`walSnapOwnAtP Mr pc`, given back at the same
+`pc`; 2026-12-12, pinsnap, ledger 2026-12-12 G8). -/
+theorem walSnapArgOk_ownedAt (Mr : WalMarshal) (pc : Loc)
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwnedAt
+      (GF := GF) (hG := hG))
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwnedAt (GF := GF)
+      (hG := hG))
+    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwnedAt (GF := GF) Mr) :
+    WalSnapArgOk (GF := GF) Mr (walSnapOwnAtP Mr pc) where
+  ne := by
+    intro sp md al cs
+    try dsimp only
+    iintro Hs
+    iunfold walSnapOwnAtP at Hs
+    icases Hs with ⟨%c, Hown, %Hc⟩
+    iunfold snapOwnAnyAt at Hown
+    icases Hown with ⟨%sc, %csc, Hown⟩
+    ihave %Hn := snapOwnPin_ne _ _ _ _ _ $$ Hown
+    isplitr
+    · ipureintro; exact Hn
+    iunfold walSnapOwnAtP
+    iexists c
+    isplitl
+    · iunfold snapOwnAnyAt; iexists sc, csc; iexact Hown
+    ipureintro; exact Hc
+  validate := fun sp md al cs hcs => wp_Validate Mr pc sp md al cs hcs
+  marshal := fun sp md al cs hsz => wp_Marshal pc sp md al cs hsz
+  getIndex := by
+    intro sp md al cs
+    try dsimp only
+    wp_start_folded as Hs
+    iunfold walSnapOwnAtP at Hs
+    icases Hs with ⟨%c, Hown, %Hc⟩
+    wp_apply (wp_GetIndex pc sp c) $$ [$Hown] as Hown
+    rw [Hc.2.1, Option.getD_some]
+    iapply HΦ
+    iunfold walSnapOwnAtP
+    iexists c
+    iframe Hown
+    ipureintro; exact Hc
+
 end defs
 
 end EtcdGrove

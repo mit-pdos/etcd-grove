@@ -41,6 +41,15 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwned :
     (App (Val (sp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty @!! go!"GetIndex")) (Val #()))
   {{ RET #(c.index.getD (W64 0)); snapOwnAny sp c }}
 
+
+/-- **On an owned snapshot, its conf state pointer pinned** (`snapOwnAnyAt pc`; 2026-12-12, pinsnap, ledger
+2026-12-12 G8): `specOwned` (its existential form, derived). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwnedAt : Prop :=
+  ∀ (pc sp : Loc) (c : WalSnapC),
+  {{ snapOwnAnyAt (GF := GF) pc sp c }}
+    (App (Val (sp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty @!! go!"GetIndex")) (Val #()))
+  {{ RET #(c.index.getD (W64 0)); snapOwnAnyAt pc sp c }}
+
 end spec
 
 end EtcdGrove
