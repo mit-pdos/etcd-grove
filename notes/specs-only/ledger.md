@@ -43213,3 +43213,42 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     unchanged.
 - **Theorem A:** no statement change; its closure rebuilds (`WAL.Close.spec` is below `storage.Close`).
 - **Decision:** coordinator (option (b), 2026-12-12); E's OK pending, before any edit.
+
+## 2026-12-12 — piece 4 amendment 11 (PROPOSED): the restart store owns raft's durable state from `walOpen` to the restart allocation (raftcrash lead 12; I-W, I-R; coordinator's question from the Start lead, `member-start/q-raftcrash-window.md`, option (1))
+
+- **Spec:** `storeCoreR`/`walRepRS` and the store's record `histRecR` (`real/WalKeepR.lean`), `storeR_alloc`, and on the
+  facade side `realCodeR` (`real/WalExtra.lean`, `ImgR.CodeR` at an image: loses `raftState`).
+- **Defect:** from `walOpen` until the restart allocation (`rnRestartAllocK.law`, in `newRaftNode` at `RestartNode`,
+  after the handle step and C12), `realCodeR` gives `raftState cl id x.S` to the code. A crash in that window
+  (v6 §2.1's test: after `wal.Open`, before the node) finds no `raftState` for the crashed protocol state
+  (`raftProtoX`'s `raftDurAt`).
+- **Change (I-W, I-R), one fact and no arm:**
+  - The store's record fixes raft's state: `histRecR γw Hs S0 γt` (the history at rest, raft's restart state `S0`, the
+    torn name), with `S0 = x.S` at `storeR_alloc`. Raft's state does not move from `walOpen` to `RestartNode`
+    (C12's handle laws keep `S` fixed: `cu.saveRaise`/`snap`/`saveSnap`/`sync`/`close`/`reopen`), so a persistent
+    record is exact. `WOw`'s `S` is `S0` by the record's agreement; no fractional copy of `S`.
+  - The shared fact gains, beside `walRestOkR`, `□ ∀ j σ', ⌜m ≤ j ≤ |H| ∧ walRead (H.take j) = some σ'⌝ → wal.crashImageR
+    cl S0 σ'`: every cut a crash may keep holds `S0`. This keeps both cuts of an unsynced write until the sync, as
+    `walOkFrom` does. At `walOpen` every cut reads `walRead Hs0` (the drop record reads back the last state,
+    `walRead_restartHist`), so `walOpen`'s `crashImageR cl x.S x.σ` gives it. C12's writes give it at the new cut
+    through `bootFixOf cl S σ'` (their premise).
+  - `storeCoreR` gains `raftState cl id S0` (one conjunct, in the core only). `storeLentR` does not hold it: the
+    allocation moves it.
+- **(i) Fits `walRestOkR` and the crash proof with no new arm:** yes. `walRepRS_crash` already picks the cut `j ≥ m`
+  once and returns `walAbsCrash w w'` at the read `σ'` of `H.take j`. The new conjunct gives `crashImageR cl S0 σ'` at
+  that `j`, and `raftState cl id S0` comes from the core, so the store's crash returns `raftState S0 ∗ crashImageR cl
+  S0 σ'` with the image. `nodeVacant` is not the store's (it stays with raft's mark, `nodeVacantA`/`nodeCrashTok`).
+- **(ii) Handed out without lending:** yes, but at the **allocation**, not at the handle step. `rnRestartAllocK.law`
+  needs `rnRestartWal … h σ` at the post-C12 read `σ`, so it runs in `newRaftNode`, after C12. One ghost step there,
+  at a program step (`notCrashed`): open `storeInvR` (core), take `raftState cl id S0` and the history out, close in
+  `storeLentR` (whose lent marker exists for this), then run the law at `⊤` with them. It leaves the store for good,
+  into `rnDurInvK`. Before that the store keeps it, through the handle step and C12 (`cu.raftView.law` reads it there).
+- **(iii) A `RestartNode`-style update from `storeInvR`:** yes, in probe 4's shape (`durOwn_restartAU`): crash-aware,
+  `notCrashed -∗ AU <{ ∃∃ S, ▷ raftState cl id S ∗ ⌜StorageHolds S σ⌝ }> @ ⊤ \ srvClusterN, ∅ <{ raftState cl id S,
+  COMM notCrashed ∗ … }>`. `walStoreRN` is disjoint from `srvClusterN`, and `notCrashed` refutes the crashed arm.
+  Caveat: every ghost law that reads `raftState` from the store (`cu.raftView.law` is a plain `|={E}=>` today) must
+  run where `notCrashed` is held (a program step), or its statement takes `notCrashed`. Otherwise it cannot refute
+  `storeInvR`'s crashed arm (the same gap as `WAL.Close`'s, entry above).
+- **Theorem A:** realization-side for the store. `realCodeR` is the facade's `CodeR` realization (the Start lead's).
+  The coordinator decides whether A's closure moves.
+- **Decision:** pending (the coordinator, then edits).
