@@ -64,6 +64,7 @@ public import Net.Proof.net.Conn__Write
 public import Perennial.Proof.github_com.tchajed.marshal.Link
 public import Perennial.Proof.crypto.sha1.Link
 public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.sync.Link
 
 @[expose] public section
@@ -164,12 +165,13 @@ theorem wp_Ring_stopDelegate : Ring.stopDelegate.spec (GF := GF) (hG := hG) := R
 theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) := localVnode.FindSuccessors.wp_proof
 theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG) := localVnode.stabilize.wp_proof
 theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) := localVnode.leave.wp_proof
-theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof
+theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.wp_proof fmt.wp_Errorf
 theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) :=
   TCPTransport.ListVnodes.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putString
 theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
   TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
 theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := nearestVnodeToKey.wp_proof
+  bytes.wp_Compare
 
 theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultConfig.wp_proof
 theorem wp_TCPTransport_listen : TCPTransport.listen.spec (GF := GF) (hG := hG) :=

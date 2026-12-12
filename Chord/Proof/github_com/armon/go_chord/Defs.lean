@@ -63,6 +63,35 @@ theorem errOk_argsOk_s (F : GoString) (hF : fmt.fmtDirectives F = some [⟨W8 11
       · iunfold errOk at He; iexact He
   · itrivial
 
+/-- Two errors it can format are the arguments of a format whose two directives are `%s`
+(`mergeErrors`' `fmt.Errorf("%s\n%s", err1, err2)`). -/
+theorem errOk_argsOk_ss (F : GoString)
+    (hF : fmt.fmtDirectives F = some [⟨W8 115, false⟩, ⟨W8 115, false⟩])
+    (e1 e2 : GoInterface) :
+    errOk (GF := GF) e1 ∗ errOk (GF := GF) e2 ⊢ fmt.argsOk fmt.errorfVerbs F [e1, e2] := by
+  iintro ⟨#He1, #He2⟩
+  iapply fmt.argsOk_intro hF
+  unfold fmt.argsOkAt fmt.argsOkAt fmt.argsOkAt
+  have hs : ∀ e : GoInterface, errOk (GF := GF) e ⊢
+      fmt.argOkAt fmt.errorfVerbs (⟨W8 115, false⟩ : fmt.Directive) e := by
+    intro e
+    iintro #He
+    cases e with
+    | nil => unfold fmt.argOkAt; itrivial
+    | ok ii =>
+      unfold fmt.argOkAt
+      iright; iright; ileft
+      isplitr
+      · ipureintro
+        refine ⟨by decide, rfl, ?_⟩
+        intro h; exact absurd h (by decide)
+      · iunfold errOk at He; iexact He
+  isplitl
+  · iapply hs $$ He1
+  isplitl
+  · iapply hs $$ He2
+  · itrivial
+
 /-- **Vnode pointers, non-nils (each `ok`) then nils** (persistent). -/
 def vnPrefix (ok : VnodeV → Prop) (ps : List Loc) : IProp GF :=
   iprop(∃ a b : List Loc, ⌜ps = a ++ b ∧ (∀ p ∈ a, p ≠ null) ∧ ∀ p ∈ b, p = null⌝ ∗
