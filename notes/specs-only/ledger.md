@@ -42419,7 +42419,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   move.
 - **Decision:** pending (asked the coordinator 2026-12-12).
 
-## 2026-12-12 — SnapPos carried at rest by `walFilesFactsC` (route (i); piece 4's Unsaved step; raftcrash lead 4; PENDING E: A's type reaches it)
+## 2026-12-12 — SnapPos carried at rest by `walFilesFactsC` (route (i); piece 4's Unsaved step; raftcrash lead 4; approved by E, #92 7652978697)
 
 - **Spec:** `walFilesFactsC id cid σ Hs d` (`OpenWalDefs.lean:76`) gains a conjunct `SnapPos Hs`, where
   `SnapPos Hs := ∀ m al, .snap m al ∈ Hs → 0 < uint.nat m.Index'`. It is the same predicate as the approved SnapPos
@@ -42461,4 +42461,5 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     `walRestW`.
 - **Size:** 31 files, 125 uses of `walFilesFactsC`. Most destructure it positionally (`hf.1`, `hf.2.1`, …), so the
   conjunct goes **last**, to leave those projections unchanged.
-- **Decision:** the coordinator's route (i) (2026-12-12). PENDING E's OK on the polarity table before the edit.
+- **Decision:** the coordinator's route (i) (2026-12-12). E's OK on the polarity table: #92 7652978697 (2026-12-12),
+  relayed by the coordinator. SnapPos goes in as `walFilesFactsC`'s last conjunct. The edit follows in its own commits.
