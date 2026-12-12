@@ -147,6 +147,11 @@ needs the user's approval. Internal statements (go-chord's slot bodies, internal
 
 ### Change log
 
+- **2026-12-12, H4 (tag F), approved by the user** (over a change to go-chord's list handler):
+  `chordNet ok` also carries `⌜okFew ok⌝` (at most `2^32` `ok` vnodes, as a list containing them), so
+  the TCP transport's map of registered vnodes is bounded and a `tcpListReq` reply fits `putVnodes`'s
+  `2^62`. New law `chordNet_few`; `chordNet_start` takes `okFew ok`; `chord_start` proves it
+  (`deplVnode_few`: a node's 8 vnodes, at most 1000 nodes). `chord_robust` unchanged.
 - **2026-12-12, H2 (tag F: a frozen statement was too weak for its proof), approved by the user**:
   `chordNet ok` := `(□ ∀ v, ⌜ok v⌝ -∗ chordAddr ok v.host)` → `… ∗ ⌜okSmall ok⌝` (the `ok` vnodes'
   ids and hosts at most 2^20 bytes: the RPC clients' encoders need the buffer below 2^62).

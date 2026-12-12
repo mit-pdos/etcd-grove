@@ -52,6 +52,21 @@ theorem deplVnode_small (d : Deployment) (hd : d.WF) : okSmall (isDeplVnode d) :
   · rw [hid]; unfold chordId; rw [sha1_length]; omega
   · have := addrOk_length (hd.2.2.1 _ hm); omega
 
+/-- A deployment's vnodes are few (H4): each node's 8. -/
+theorem deplVnode_few (d : Deployment) (hd : d.WF) : okFew (isDeplVnode d) := by
+  refine ⟨d.nodes.flatMap (fun h => (List.range 8).map (fun idx => (⟨chordId h idx, h⟩ : VnodeV))), ?_, ?_⟩
+  · simp only [List.length_flatMap, List.length_map, List.length_range, List.map_const']
+    have h8 : ∀ n, (List.replicate n 8).sum = 8 * n := by
+      intro n; induction n with
+      | zero => rfl
+      | succ n ih => rw [List.replicate_succ, List.sum_cons, ih]; omega
+    rw [h8]; have := hd.2.1; omega
+  · intro v ⟨hm, idx, hidx, hid⟩
+    rw [List.mem_flatMap]
+    refine ⟨v.host, hm, ?_⟩
+    rw [List.mem_map]
+    exact ⟨idx, List.mem_range.2 hidx, by cases v; simp_all⟩
+
 theorem ownVnodes_depl (d : Deployment) (a : GoString) (h : a ∈ d.nodes) :
     ownVnodes (isDeplVnode d) a :=
   fun idx hidx => ⟨h, idx, hidx, rfl⟩

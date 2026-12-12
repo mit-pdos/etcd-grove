@@ -35,7 +35,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 theorem chord_start (d : Deployment) (hd : d.WF) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.nodes, addrUnset (Gg := Gg) a) ={⊤}=∗
       chordNet (Gg := Gg) (isDeplVnode d) := by
-  exact chordNet_start (isDeplVnode d) d.nodes (fun v hv => hv.1) (deplVnode_small d hd)
+  exact chordNet_start (isDeplVnode d) d.nodes (fun v hv => hv.1) (deplVnode_small d hd) (deplVnode_few d hd)
 
 end start
 

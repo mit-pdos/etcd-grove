@@ -44,8 +44,8 @@ theorem join.wp_proof
     (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
     (wp_Sleep : time.Sleep.spec (GF := GF) (hG := hG)) :
     join.spec (GF := GF) (hG := hG) := by
-  intro v d i t create hfips hwf hi
-  wp_start as ⟨#Hd, #Htcp, #Hn⟩
+  intro v d i t create hfips hwf hi htb
+  wp_start as ⟨#Hd, #Htcp, #Hn, Htok⟩
   ihave #Hd' := Hd
   iunfold chord_dist.deployRepr at Hd'
   ihave %Hls := ownSlice_len _ _ _ $$ Hd'
@@ -78,7 +78,7 @@ theorem join.wp_proof
       · iapply (chordNet_addr (Gg := hG.goose_globalGS) _ ⟨chordId b 0, b⟩
           (chord_dist.ownVnodes_depl d b hbm 0 (by decide))) $$ Hn
       wp_apply wp_Join (chord_dist.isDeplVnode d) c cv t b hfips Hcv.2 (by rw [Hcv.1]; exact hown)
-        $$ [Hc] as %r %err Hres
+        htb $$ [Hc Htok] as %r %err ⟨Htok, Hres⟩
       · iframe
         iframe #
       icases Hres with (%Herr | ⟨%Herr, #Hring⟩)
@@ -95,15 +95,17 @@ theorem join.wp_proof
         wp_auto
         wp_for_post
         iapply HΦ
+        iframe
         iexact Hring
   · -- node 0: a new ring
     wp_apply wp_Config v d i a ha as %c ⟨%cv, Hc, %Hcv⟩
     · iframe #
     wp_apply wp_Create (chord_dist.isDeplVnode d) c cv t hfips Hcv.2 (by rw [Hcv.1]; exact hown)
-      $$ [Hc] as %r %err ⟨%Herr, #Hring⟩
+      htb $$ [Hc Htok] as %r %err ⟨Htok, %Herr, #Hring⟩
     · iframe
       iframe #
     iapply HΦ
+    iframe
     iexact Hring
 
 end proof

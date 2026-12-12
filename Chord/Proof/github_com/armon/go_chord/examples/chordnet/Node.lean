@@ -58,8 +58,8 @@ theorem Node.wp_proof
     (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
     (wp_Sleep : time.Sleep.spec (GF := GF) (hG := hG)) :
     Node.spec (GF := GF) (hG := hG) := by
-  intro d v i hfips
-  wp_start as ⟨#Hrepr, #Hnet⟩
+  intro d v i hfips htb
+  wp_start as ⟨#Hrepr, Htok, #Hnet⟩
   wp_auto
   wp_apply wp_WellFormed v d $$ [Hrepr]
   · iframe #
@@ -91,7 +91,7 @@ theorem Node.wp_proof
   ihave #Haddr : chordAddr (Gg := hG.goose_globalGS) (chord_dist.isDeplVnode d) a $$ []
   · iapply (chordNet_addr (Gg := hG.goose_globalGS) _ ⟨chordId a 0, a⟩
       (chord_dist.ownVnodes_depl d a ham 0 (by decide))) $$ Hn
-  wp_apply wp_InitTCPTransport (chord_dist.isDeplVnode d) a _ $$ [] as %t %err Hres
+  wp_apply wp_InitTCPTransport (chord_dist.isDeplVnode d) a _ htb $$ [] as %t %err Hres
   · iframe #
   icases Hres with (%Herr | ⟨%Herr, #Htcp⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
@@ -103,12 +103,13 @@ theorem Node.wp_proof
     itrivial
   subst Herr
   wp_auto
-  have wp_join' := fun (c : Bool) => wp_join v d i t c hfips hwf hi
+  have wp_join' := fun (c : Bool) => wp_join v d i t c hfips hwf hi htb
   simp only [tcpTransportVal] at wp_join'
-  wp_apply wp_join' $$ [] as %r #Hring
-  · iframe #
+  wp_apply wp_join' $$ [Htok] as %r ⟨Htok, #Hring⟩
+  · iframe
+    iframe #
   ihave HI : (∃ (r : Loc), "r" ∷ r_ptr ↦ r ∗ "#Hring" ∷ isRing (chord_dist.isDeplVnode d) r ∗
-      "i" ∷ i_ptr ↦ i ∗ "d" ∷ d_ptr ↦ v ∗ "trans" ∷ trans_ptr ↦ t : IProp GF) $$ [r i d trans]
+      "i" ∷ i_ptr ↦ i ∗ "d" ∷ d_ptr ↦ v ∗ "trans" ∷ trans_ptr ↦ t ∗ "Htok" ∷ threadTok : IProp GF) $$ [r i d trans Htok]
   · iexists r
     iframe
     iframe #
@@ -137,8 +138,8 @@ theorem Node.wp_proof
     · ipureintro; word
     wp_apply wp_digits as %s -
     wp_apply wp_string_to_bytes as %ks ⟨Hks, -⟩
-    wp_apply wp_Lookup (chord_dist.isDeplVnode d) r (W64 1 + x3) ks _ _ hfips $$ [Hks]
-      as %sl %err ⟨-, Hres⟩
+    wp_apply wp_Lookup (chord_dist.isDeplVnode d) r (W64 1 + x3) ks _ _ hfips $$ [Hks Htok]
+      as %sl %err ⟨-, Htok, Hres⟩
     · iframe #
       iframe
     icases Hres with (%Herr | ⟨%Herr, %ps, #Hsl, %Hlen, #Hps⟩)
@@ -163,10 +164,12 @@ theorem Node.wp_proof
     iframe
     iframe #
   -- churn: leave, join again through another node
-  wp_apply wp_Leave (chord_dist.isDeplVnode d) r $$ [] as %e -
-  · iframe #
-  wp_apply (wp_join' false) $$ [] as %r' #Hring'
-  · iframe #
+  wp_apply wp_Leave (chord_dist.isDeplVnode d) r $$ [Htok] as %e Htok
+  · iframe
+    iframe #
+  wp_apply (wp_join' false) $$ [Htok] as %r' ⟨Htok, #Hring'⟩
+  · iframe
+    iframe #
   wp_for_post
   iframe
   iexists r'
