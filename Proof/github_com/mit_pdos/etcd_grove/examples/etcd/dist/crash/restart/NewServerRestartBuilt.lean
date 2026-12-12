@@ -10,6 +10,7 @@ NewServerFreshBuilt.lean`) is `ImgR.BuiltC`'s at a first start; `builtR.law` say
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartCoreSpec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeImage
 
 @[expose] public section
 
@@ -66,6 +67,29 @@ def builtRF (K : RestartSeam GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv 
     srvStop.keepL srv cfg E γrn γk K.RD)
 
 end rows
+
+namespace etcd_dist
+namespace Skel
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable (R : ImgR GF)
+
+/-- (restart walk piece 6; I-R, I-W, I-B, I-S, I-CU) **`R.BuiltR` is `builtRF` at the member's restart seam** `KS L`
+(the seam the member's walk and stores give at the generation `L`: its code's handles, the open stores' rows, raft's
+keep arm) at the generation's heap `⟨G, atCtx L⟩`: the restart twin of `builtC.law`. -/
+abbrev builtR.law [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (KS : GooseLocalGS GF → RestartSeam GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) srv ρ E₀ lg γn idm lm γl,
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    builtRF (KS L) srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
+
+end laws
+
+end Skel
+end etcd_dist
 
 end EtcdGrove
 end Perennial
