@@ -40585,3 +40585,33 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   realizations are proved.
 - **Estimate:** 250-450 lines (WalKeepK/Born/Img, FacadeImage/FacadeFresh/MemberCrash), plus the instance with piece 4.
 - **Decision:** pending (coordinator; facade choice 3, `ImgR.WLb` indexed by `γf`, with kveq).
+
+## 2026-12-12 — SnapPos in the raft durability invariant's history row (branch `raftcrash-real/2026-12-11`; piece 4; split out of (A)'s entry as E asked, #92 7646206929; proposed)
+
+- **Specs and laws:** the history row `HistOkK` (`InvWalCrash.lean`, the body of `rnDurInvK`) gains a conjunct
+  `SnapPos Hs`, defined as `∀ m al, WalOpG.snap m al ∈ Hs → 0 < uint.nat m.Index'` (I-W, prefix-closed). The laws that
+  append a snapshot record or allocate the invariant change with it:
+  - `rnDurK_saveSnap.law` gains the premise `0 < uint.nat m.Index'`.
+  - `rnDurK_allocH.law` takes `SnapPos Hs` (through `HistOkK`).
+  - `rnDurK_ownSnap.law` already takes `0 < uint.nat md.Index'`; it is unchanged.
+  - At rest, the keep's history row (piece 4's `keepClosed`/`keepOpenPre`) carries it, and so does the WAL's files
+    fact (`walFilesFactsC`'s or `rnRestartWal`'s history conjunct), which walcu's catch-up spec takes.
+- **Defect (ours; Go is right):** (A)'s rule "Unsaved true iff `H = []`" (`allBlank`, ledger 070c23531d) holds only
+  if the history has no snapshot record at index 0. Today no invariant says so. With such a record, the WAL is
+  `Unsaved` in Go but `walNzH Hs ≠ []`. Nothing under (A) consumes it yet: its consumer is the restart's "Unsaved true
+  ⇒ allBlank" at an image whose only snapshot record is at index 0, which piece 4's keep realization reaches.
+- **Go (fork pin `8b012706e4ed`):** no snapshot record at index 0 is ever saved.
+  - The received snapshot: `raft.go:267` `!raft.IsEmptySnap` (raft `node.go:127-128`, `Index == 0`).
+  - The apply thread's own: `server.go:2169`; `CreateSnapshot` refuses `i ≤` the snapshot index (`storage.go:246-247`).
+  - walcu's catch-up record: `bootstrap.go:826`, past `:785`'s return, so `ci ≥ 1`.
+  - `Create`'s index-0 record is written by `Create` (`wal.go:181`). It is not in the history (`hdrDs`), as in (A).
+- **Polarity:**
+  - `rnDurK_saveSnap.law` gets a premise, so it is weaker. It is proved, and its caller (the raft loop's proof)
+    discharges the premise from the branch.
+  - `HistOkK` stronger: an invariant, proved by every law that maintains it, and given to its users (stronger posts).
+  - `rnDurK_allocH.law` takes more. Its caller is walcu's proved spec (the catch-up's index ≥ 1).
+  - Theorem A: `rnDurInvK` is reached through `ImgR.Hyps.start` (`Start.spec` → `walSlotK`'s neighbour `HistOkK`), so
+    the obligation is stronger and discharged by the proofs. A claims less there; no axiom is expected to move. ClosureChk,
+    `tcb --check` and the per-field table come with the code.
+- **Estimate:** 150-300 lines (`histOk_*` lemmas, the three appenders, the allocation, the keep's row).
+- **Decision:** pending (coordinator, E).
