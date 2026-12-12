@@ -40,7 +40,11 @@ variable {Conf : Type} {confAt : List LogEntry → Conf}
 `wal.go:414-561`): milestone 1's `rsOf`, field for field (`skelPB`'s entries are `LogEntry`, as `skelP`'s). -/
 def rsOfR (σ : StorContents) : Skel.Model.RS (skelPB Conf confAt) where
   snapIdx := σ.b
+  snapTerm := uint.nat σ.base.term'
+  snapConf := σ.snap.map (fun s => confOf s.Metadata'.ConfState')
   recs := [σ.b]
+  term := uint.nat σ.hs.Term'
+  vote := uint.nat σ.hs.Vote'
   commit := σ.rcommit
   ent := fun k => if σ.b < k then (σ.ents[k - σ.b - 1]?).map LogEntry.ofEntryM else .none
 
