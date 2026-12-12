@@ -43290,3 +43290,37 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `wp_notCrashed_acc` gives `notCrashed`. Theorem A's statement is unchanged; its closure moves if the walk is in it.
 - **Callers:** the C12 catch-up walk (`restart/CatchUpC12.lean`); `RestartHyps` (`restart/Ops.lean:572`).
 - **Decision:** pending E (via the coordinator, batched with `WAL.Close`).
+
+## 2026-12-12 — piece 4 amendment 12 (correction to amendment 11): the per-cut fact is `keepTie`, the pending one-shot is split with the code, the raft conjunct stays under the later; `storeLentR` stays until the allocation stops taking `walHistH` (raftcrash lead 13; I-W, I-R, I-CU)
+
+- **Amends:** amendment 11 and its revision (entries above), on four points. Its other text is unchanged.
+- **(a) The shared fact's per-cut image (defect, forced).** Amendment 11 states `□ ∀ j σ', m ≤ j ≤ |H| ∧ walRead
+  (H.take j) = some σ' → wal.crashImageR cl S0 σ'`, with C12's writes giving it "through `bootFixOf cl S σ'`". But
+  `bootFixOf cl S σ'` is `crashImageR cl (raftBootFix S ci e.term rt) σ'` (`robust/BootFixTie.lean:42`), not
+  `crashImageR cl S σ'`. A crash after C12's raised `Save` (arm A, `bootstrap.go:815`) or after arm B's `Save` following
+  `SaveSnapshot` (`bootstrap.go:829`), before the `Sync`, keeps a cut whose records hold raft's state moved by the boot
+  law, not `S0`. So the stated fact is false at those cuts. **Change:** the per-cut fact is the existing `keepTie cl S0 H
+  m` (`BootFixTie.lean:70`: every cut from the mark reads `σ'` with `crashImageR cl S0 σ' ∨ bootFixOf cl S0 σ'`), held in
+  `walRepRS` beside `walRestOkR` (one fact; the disjunct is the cut's own state, `S0` or `S0` moved by the boot law, a
+  genuinely different fact, not a location). The store's crash returns `raftState cl id S0` with that disjunct at the
+  kept cut; the member's crash applies `bootFixOf_crash` (`raftBootFixC.law`) once. At `walOpen` the only cut is `|Hs0|`
+  and its left disjunct is `walOpen`'s `crashImageR cl x.S x.σ`; the drop record's cuts read the same state
+  (`walRead_restartHist`); C12's writes use `keepTie_save_raise`/`_snap_above`/`_snap_save`/`_raise`.
+- **(b) The pending token's split.** The handoff at `newRaftNode` must refute the store's `□ allocatedR γw` side, and only an
+  exclusive piece the caller holds can. `allocPendR γw q` is the pending one-shot at fraction `q`
+  (`dghostVar γa (own q) false`; `allocatedR γw` is `dghostVar γa discard true`; `γa` in `histRecR`). The store's left
+  side holds `allocPendR γw ½`; `storeR_alloc` returns the other `½` to the code (with the pin's half), the one-use right
+  to hand off, consumed by the shot and never returned. It is not a loan: nothing moves back.
+- **(c) The later on raft's state.** `raftState` is sealed and not `Timeless` (its body holds an `inv`), so `storeCoreR` is
+  no longer `Timeless`. Its openers strip the later from the timeless conjuncts and keep `▷` on the raft disjunct
+  (`storeBody_elim`), closing it back unchanged. This does not change any statement's meaning.
+- **(d) `storeLentR` cannot go yet.** `rnRestartAllocK.law` takes `rnRestartWal …` (`InvWalCrash.lean:1173`), which holds
+  `walHistH h Hs true`. So the handoff moves the WAL's history into `rnDurInvK`, and the store's core (`walRepRS` at the
+  handle holds that `walHistH`) cannot be closed again after it. The revised amendment's "no `storeLentR`" needs v6 §2.2
+  first (the history stays with the WAL; `rnDurBodyK` and the restart allocation stop holding `walHistH`). Until then,
+  `storeLentR` stays as it is, and the handoff step is not written. **Options for the coordinator:** (1) the handoff
+  closes the store into `storeLentR`, which then gains `□ allocatedR γw`, and the core's right side is unused until §2.2;
+  (2) the handoff waits for §2.2's change to the allocation. Recommendation: (2) if §2.2 is near, else (1).
+- **Theorem A:** none. Only scratch files import the `WalKeepR*` modules.
+- **Decision:** (a) and (c) are forced (lead 13, applied). (b) and (d) are pending the coordinator. (b) is applied
+  provisionally, realization-side only.
