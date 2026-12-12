@@ -340,11 +340,13 @@ def ImgR.IB [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 - `protoRest` (I-R): the protocol state crosses a crash at rest;
 - `dataOpen` (I-B, I-L; `bootstrap.go:322-345` `bootstrapBackend` at a restart, `RecoverSnapshotBackend` excluded:
   the disk is at rest with no rename): at an image (the WAL at rest has a `Save`, `mhist (αw w) ≠ []`; its
-  representation is handed back), the data store over the member's other half, with its crash law;
+  representation is handed back), the data store over the member's other half, with its crash law, and the
+  certificates `SD L γd` of the records `A` its K1 slice `MOk C (αd d) A` keeps (`dbOK`: the `.snap.db` files and the
+  backend on disk, which the opened store certifies; C9, ledger 2026-12-11 "skeleton restart side of ruling (B)");
 - `walOpen` (I-W, I-R, I-S; `bootstrap.go:847-890`: `wal.Open`, `ReadAll`, the handover): at an image (the WAL has a
   `Save`), the WAL's keep with its crash law at the data directory's certificates `SD L γd`, the store's mark, from the
-  at-rest WAL and a committed bound with K1's slice (until C10's ruling (B) also the records' receipts, which the WAL
-  keep's crash law no longer gives back);
+  at-rest WAL, a committed bound with K1's slice `WOk C (αw w) A`, and the certificates of `A`'s records (`dataOpen`'s:
+  the keep's slot holds every read's, C9's `walReadsCommitted_of_WOk`);
 - `raftOpen` (I-R; `bootstrap.go` `bootstrapRaftFromWAL` → `RestartNode`): at an image, raft's restart state for the
   code, its handover mark.
 The fields used only at an image (`dataOpen`, `walOpen`, `raftOpen`, `protoCrash`) are premised on it (row F6 of
@@ -364,15 +366,17 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
   protoRest : ∀ (L0 L L' : GooseLocalGS GF) (ds : MemberDur),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.ProtoP L0 ds -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗ R.ProtoP L' ds
-  dataOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA),
-    mhist (R.K.αw w) ≠ [] →
+  dataOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
+      (A : List Nat),
+    mhist (R.K.αw w) ≠ [] → MOk C (R.K.αd d) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.RestD L d -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
-      R.RestW L w ∗ ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd
+      R.RestW L w ∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j) ∗
+      ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd
   walOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
     mhist (R.K.αw w) ≠ [] → WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.K.Clb C ={E}=∗
+    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j) ={E}=∗
       ∃ γw WK tokW, ⌜Persistent WK ∧ walKeep_crash.spec R.K (R.SD L γd) WK tokW (R.RestW L) (R.ProtoX L)⌝ ∗
         R.WH L γw ∗ WK ∗ tokW ∗ R.CodeW L γw
   raftOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) (γw : GName),
@@ -594,7 +598,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iunfold dataAbsU; iexact Hd1g
   ihave Hd2 : dataAbsU (GF := GF) γd (1 : Qp).half d $$ [Hd2g]
   · iunfold dataAbsU; iexact Hd2g
-  imod hS.dataOpen L E γd w d hne $$ HRw HRd Hd1 with ⟨HRw, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hS.dataOpen L E γd w d C L0 hne hM $$ HRw HRd Hd1 with ⟨HRw, #HSD, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
   -- the receipts' authority
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
@@ -610,7 +614,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
       · exact h
     · exact .inr
   -- the WAL's keep, raft's handover, arm `R`
-  imod hS.walOpen L E γd w C L0 hne hW $$ HRw HC with ⟨%γw, %WK, %tokW, %hWK, HWH, HWK, HtW, HcW⟩
+  imod hS.walOpen L E γd w C L0 hne hW $$ HRw HC HSD with ⟨%γw, %WK, %tokW, %hWK, HWH, HWK, HtW, HcW⟩
   imod hS.raftOpen L E x γw $$ HP with ⟨%γr, HRH, HcR⟩
   imod memberR_alloc_restartA R.K (R.RH L γw γr) (R.WH L γw) iprop(emp) iprop(emp) R.cl R.id γw γd γa E d C A
       (MOk_sub (fun x hx => (hL x).1 hx) hM) $$ Hd2 HC HWH HRH Ha Hr with ⟨%γc, %γt, #Hm, Ht⟩
