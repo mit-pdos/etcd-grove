@@ -44376,3 +44376,17 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Defect:** `hSnap : bootstrapSnapshot.spec` (the full spec) makes theorem A's restart path inherit the server Link's `?` row 1243: the full spec's `.restart` arm is proved only over `bootstrapSnapDirCleanOpen.spec`, the graceful restart's `?` law over the open handle `snapDirInvH`, unprovable (its header). The walk's pre offered that disjunct (`snapDirPre ∨ snapDirInvH`) though theorem A restarts only after a crash, where the crash law gives the prefix `snapDirPre` (`snapDir_crash.law`, `SnapDirRaw.lean`; the image restarts of `CrashImageKRFHolds.lean`, `SrvRowsFromImage.lean`).
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
+
+## 2026-12-12 — I-L step 3 (`hkWS`/`hkSC` in `sessWf`): what the implementation changes beyond the approved entry (branch `backend-il-s3/2026-12-12`, lead 4)
+
+- **Spec/lemmas:** `backend.sessWf_writeback`, `backend.freeOk_writeback` (`WritebackLemmas.lean`); `UnsafePut.spec`
+  (`batchTxBuffered__UnsafePut.lean`); `UnsafeSeqPut.spec`; `batchTx.UnsafePut`/`UnsafeSeqPut` specs.
+- **Deviation 1:** the write-back lemmas gain `st.cnt.hw = false` (`wbSt` closes the hook's window, so `hkSC` after it
+  needs `hkSC` before it in force). Discharged at both `Unlock` call sites by `Unlock.spec`'s existing premise
+  `st.cnt.hw = false` (`Hhw`): no spec moves.
+- **Deviation 2:** only `batchTxBuffered.UnsafePut.spec` gains the premise `P.hk bi.name kb = true → P.ok bi.name kb =
+  false → st.cnt.hw = true`. `batchTxBuffered.UnsafeSeqPut.spec` already requires `P.hk bi.name kb = false` (its proof
+  passes it to `sessWf_put`); `batchTx.UnsafePut`/`UnsafeSeqPut` are the physical (bbolt) specs, with no `BSess`.
+- **Polarity:** internal lemmas claim less (one premise, met by an existing spec premise); `UnsafePut.spec` as approved.
+  No axiom or trust-base row moves.
+- **Decision:** within the approved change (#92 7658340491); recorded, not a request.
