@@ -625,7 +625,8 @@ theorem wp_osDirReadNextS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : N
       osNames (L := L) j N dq h -∗
       (∀ v, osNames (L := L) j N dq h -∗
         (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
-          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs)⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+              (N.Mem b → PathFits b)⌝ ∗
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
@@ -649,7 +650,8 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
       (∀ v, osNames (L := L) J N dq h -∗ osPathS (L := L) R d dqp jp -∗
         osNames (L := L) jp Np dqn hp -∗
         (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
-          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs)⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+              (N.Mem b → PathFits b)⌝ ∗
               osDirFdS (L := L) fd J (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd J .done) ∨

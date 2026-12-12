@@ -443,7 +443,7 @@ theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf
     (fun st _ hl hr => hr (reach_of_lookup hl)) hfr hr0 CoPset.subseteq_top
     CoPset.subseteq_top $$ Hinv Hsi Hosfd Hcl Hpth as %v Hcl Hpth ⟨%r0', %hr1, %hr2, Hv⟩
   icases Hv with (⟨%b, %hv, Hosfd⟩ | ⟨%hv, Hosfd⟩ | ⟨%e, %hv, Hosfd⟩)
-  · obtain ⟨rfl, hb, hbr⟩ := hv
+  · obtain ⟨rfl, hb, hbr, -⟩ := hv
     try wp_auto
     ihave %hsl := ownSlice_len _ _ _ $$ Hsl
     by_cases hbig : sint.Z (W64 17592186044416) ≤ sint.Z sl0.len

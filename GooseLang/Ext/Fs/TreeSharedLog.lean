@@ -786,14 +786,17 @@ structure LoggedFrom (st st' : OsState) (k s0 : Nat) (o : MetaOp) : Prop where
   calls : st'.proc.calls = GMap.delete k st.proc.calls
   next : st.fs.nextIno ≤ st'.fs.nextIno
   same : FilesSame st st'
+  /-- The name `o` adds fits (invariant I-F: a fresh boot's `wal.Create` removes a leftover
+  `dir.tmp`). -/
+  fits : OpNamesFit o
 
-theorem loggedFrom_metaDo (st : OsState) (k s0 : Nat) (o : MetaOp) :
+theorem loggedFrom_metaDo (st : OsState) (k s0 : Nat) (o : MetaOp) (hf : OpNamesFit o) :
     LoggedFrom st ((st.metaEnd k).metaDo o s0) k s0 o :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, ⟨rfl, rfl, rfl, rfl, rfl⟩, hf⟩
 
-theorem loggedFrom_metaDoIno (st : OsState) (k s0 : Nat) (o : MetaOp) :
+theorem loggedFrom_metaDoIno (st : OsState) (k s0 : Nat) (o : MetaOp) (hf : OpNamesFit o) :
     LoggedFrom st ((st.metaEnd k).takeIno.metaDo o s0) k s0 o :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_succ _, ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_succ _, ⟨rfl, rfl, rfl, rfl, rfl⟩, hf⟩
 
 theorem LoggedFrom.tree {st st' : OsState} {k s0 : Nat} {o : MetaOp} (h : LoggedFrom st st' k s0 o) :
     st'.tree = o.apply st.tree := by
@@ -805,7 +808,7 @@ theorem LoggedFrom.wf {st st' : OsState} {k s0 : Nat} {o : MetaOp} (h : LoggedFr
     (hnm : ∀ i, Named (o.apply st.tree) i → Named st.tree i)
     (hlt : ∀ x, x ∈ o.apply st.tree → x < st'.fs.nextIno) : FsTreeWf st' := by
   obtain ⟨-, hnamed, -⟩ := wf_tree hw
-  refine fsTreeWf_meta hw h.roots h.dur h.log (fun i f hf => ⟨f, by rw [h.same.1]; exact hf⟩)
+  refine fsTreeWf_meta hw h.fits h.roots h.dur h.log (fun i f hf => ⟨f, by rw [h.same.1]; exact hf⟩)
     h.next htw (fun i hi => by
       obtain ⟨f, hf⟩ := hnamed i (hnm i hi)
       exact ⟨f, by rw [h.same.1]; exact hf⟩) hlt (fun fd df hdf => ?_) (fun fd hfd => ?_)

@@ -47,7 +47,7 @@ theorem machineCrash_initS {Γdf : GMap w64 (Ino × DirPhS)} (htw : FsTreeWf st)
   obtain ⟨ρ, hrc, -⟩ := htc.rc
   obtain ⟨hwf, hslot, hnamed, hkeys⟩ := closed_cut htc.starts htc.pss
     hrc.dox hrc.tags htc.valid (fun t ht => (htw.hist t ht).1) hSlt hcl
-  refine ⟨⟨hp, hlog, hcom, by rw [hr]; exact htw.roots, by rw [hr, htr]; exact hwf, ?_, ?_, ?_, ?_⟩,
+  refine ⟨⟨hp, hlog, hcom, by rw [hr]; exact htw.roots, by rw [hr, htr]; exact hwf, ?_, ?_, ?_, ?_, ?_⟩,
     S, hSlt, hcl, hSc, fun j b => by rw [htr]; exact hslot j b⟩
   · intro i hi
     obtain ⟨f, f', -, -, hf'⟩ := (hfiles i).1 hi
@@ -70,6 +70,10 @@ theorem machineCrash_initS {Γdf : GMap w64 (Ino × DirPhS)} (htw : FsTreeWf st)
   · intro j hj; rw [hino]; rw [htr] at hj
     obtain ⟨t, ht, hjt⟩ := hkeys j hj
     exact (htw.hist t ht).2.2 j hjt
+  · rw [htr]
+    exact htw.fits.1.replay (fun o ho => by
+      obtain ⟨e, he, rfl⟩ := mem_keptOps ho
+      exact htw.fits.2 e he)
 
 /-- **What a crash keeps of the tree**: the new state is one a program may
 start in, on the same roots, every file it names is there, and the crash kept a closed set of the

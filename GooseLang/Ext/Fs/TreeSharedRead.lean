@@ -337,7 +337,8 @@ theorem present_of_entry {st : OsState} (hw : FsTreeWf st) {j : Ino} {b : GoStri
     simp [present, this, he]
 
 /-- `wp_osDirReadNextS'` with a further resource `P` of the caller, which shows `QP` of the state;
-an `ENOENT` gives `WGone`, which a state of `QP` where `j` is removed shows. -/
+an `ENOENT` gives `WGone`, which a state of `QP` where `j` is removed shows; a name of the claim it
+returns fits (`PathFits`: invariant I-F, a fresh boot's `wal.Create` removes a leftover `dir.tmp`). -/
 theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
     (rs : List GoString) (fresh : Bool) (dq : DFrac) (h : NamesH) (P : IProp GF)
     (QP : OsState → Prop) (WGone : Prop)
@@ -351,7 +352,8 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
       osNames (L := L) j N dq h -∗ P -∗
       (∀ v, osNames (L := L) j N dq h -∗ P -∗
         (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
-          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs)⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+              (N.Mem b → PathFits b)⌝ ∗
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
@@ -411,7 +413,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
   iintro #Hinv #Hsi Hfd Hn HP HΦ
   iapply wp_dirReadS R fd j ph iprop(osNames (L := L) j N dq h ∗ P) Q
     (fun n b => .reading N (r0F n) (b :: rs)) (fun n => .reading N (r0F n) rs)
-    (fun _ b => NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs))
+    (fun _ b => NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧ (N.Mem b → PathFits b))
     (∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs) (fun n => h.next ≤ n)
     (fun st Γn hR hcoh => by
       iintro HA ⟨Hn, HP⟩
@@ -420,7 +422,8 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
       ipureintro; exact ⟨h1, h2⟩)
     (fun st df u s r b hw _ hph hQ hcur hsb hrb => by
       obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
-      refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs hus ?_, hs b hsb, fun hb => ?_⟩
+      refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs hus ?_, hs b hsb, fun hb => ?_,
+        fun hb => ?_⟩
       · obtain ⟨h1, h2, h3⟩ := hm b' hb'
         refine ⟨h1, h2, ?_⟩
         rw [h3]; by_cases hbb : b' = b <;> simp [hbb]
@@ -430,7 +433,13 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
         rw [← entry_of_namesOf hQ.1 hb]
         refine ⟨?_, ?_⟩
         · simp only [present, Bool.and_eq_true] at hsb; exact hsb.2
-        · rw [h3] at hrb; simpa using hrb)
+        · rw [h3] at hrb; simpa using hrb
+      · -- (invariant I-F) a name of the claim is one of the tree now, whose names fit
+        obtain ⟨-, h2, -⟩ := hm b hb
+        rw [h2] at hsb
+        simp only [present, Bool.and_eq_true] at hsb
+        obtain ⟨n, hn⟩ := Option.isSome_iff_exists.1 hsb.2
+        exact hw.entry_fits hn)
     (fun st df u s r hw _ hph hQ hcur hall => by
       obtain ⟨hm, -, -⟩ := hstart st df u s r hw hph hQ hcur
       intro b hb hsome
@@ -469,7 +478,8 @@ theorem wp_osDirReadNextS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : 
       osNames (L := L) j N dq h -∗
       (∀ v, osNames (L := L) j N dq h -∗
         (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
-          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs)⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+              (N.Mem b → PathFits b)⌝ ∗
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
