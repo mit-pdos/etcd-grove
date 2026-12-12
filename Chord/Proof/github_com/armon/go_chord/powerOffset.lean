@@ -29,6 +29,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
 
+set_option maxHeartbeats 1600000 in
 theorem powerOffset.wp_proof (wp_maskBits : maskBits.spec (GF := GF) (hG := hG))
     (wp_trim : trimLeadingZeros.spec (GF := GF) (hG := hG)) :
     powerOffset.spec (GF := GF) (hG := hG) := by
@@ -64,7 +65,8 @@ theorem powerOffset.wp_proof (wp_maskBits : maskBits.spec (GF := GF) (hG := hG))
          subst hg; constructor <;> word)
   all_goals
     clear hg
-    generalize BitVec.sdiv exp (W64 8) = q at *
+    generalize BitVec.sdiv mod (W64 8) = qm at *
+    have hq0 : 0 ≤ sint.Z exp / 8 := Int.ediv_nonneg Hexp (by decide)
     ihave %Hsl := ownSlice_len $$ Hs
     ihave %Hsw := ownSlice_wf $$ Hs
     simp only [List.length_replicate] at Hsl
@@ -86,10 +88,19 @@ theorem powerOffset.wp_proof (wp_maskBits : maskBits.spec (GF := GF) (hG := hG))
       ⟨by simp; word, by word, by word, by word⟩ $$ Hs1 Hs2
     ihave Hs := (ownSlice_trivial_slice sm (DFrac.own 1) _).2 $$ Hs
     (try wp_auto)
+    generalize BitVec.sdiv exp (W64 8) = q at *
     ihave HJ : (∃ (k carry : w64) (cs : List w8), "k" ∷ k_ptr ↦ k ∗ "carry" ∷ carry_ptr ↦ carry ∗
         "Hs" ∷ sm ↦* cs ∗ "%Hk" ∷ ⌜-1 ≤ sint.Z k ∧ sint.Z k < sint.Z wv ∧ cs.length = sint.nat wv⌝ : IProp GF)
       $$ [k carry Hs]
-    · iexists _, _, _; iframe k carry Hs; ipureintro; simp; refine ⟨by word, by word, by word⟩
+    · iexists _, _, _; iframe k carry Hs; ipureintro; simp
+      have key : ∀ (a b : w64), 0 ≤ sint.Z b → sint.Z b + 1 ≤ sint.Z a →
+          sint.Z (a - W64 1 - b) = sint.Z a - 1 - sint.Z b := by
+        intro a b h1 h2; word
+      have := key wv q (by omega) (by omega)
+      have hwl : sint.Z wv < 2 ^ 63 := by word
+      have hb : (sint.Z wv - 1 - sint.Z q).bmod 18446744073709551616 = sint.Z wv - 1 - sint.Z q := by
+        rw [Int.bmod_eq_of_le] <;> omega
+      refine ⟨?_, ?_, ?_⟩ <;> word
     wp_for HJ
     wp_if_destruct
     · (try wp_auto)
@@ -111,7 +122,9 @@ theorem powerOffset.wp_proof (wp_maskBits : maskBits.spec (GF := GF) (hG := hG))
         iexists _, _, _; iframe k carry Hs; ipureintro; simp only [List.length_set]
         refine ⟨by word, by word, Hk.2.2⟩
       (try wp_auto)
-      (try (rw [if_neg (by simp)]))
+      have hc : carry = W64 0 := by
+        exact Classical.byContradiction fun h => Hif (by have h' : ¬carry = 0#64 := h; simp [h'])
+      rw [if_pos (by simp [hc])]
       (try wp_auto)
       wp_apply wp_maskBits sm cs mod $$ [Hs] as ⟨%cs', Hs, -⟩
       · iframe Hs
@@ -123,7 +136,10 @@ theorem powerOffset.wp_proof (wp_maskBits : maskBits.spec (GF := GF) (hG := hG))
       iframe Hid
       iexists bs; iexact Hr
     · (try wp_auto)
-      (try (rw [if_neg (by simp)]))
+      first
+        | rw [if_pos (by simp)]
+        | rw [if_neg (by simp)]
+        | skip
       (try wp_auto)
       wp_apply wp_maskBits sm cs mod $$ [Hs] as ⟨%cs', Hs, -⟩
       · iframe Hs

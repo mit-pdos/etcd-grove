@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `closestPreceedingVnodeIterator.init.spec`: not written yet.
+The proof of `closestPreceedingVnodeIterator.init.spec`: the fields stored, the indices at the ends, an empty map.
 -/
 module
 
@@ -26,8 +26,20 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
 
-theorem closestPreceedingVnodeIterator.init.wp_proof : closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) := by
-  sorry
+theorem closestPreceedingVnodeIterator.init.wp_proof :
+    closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) := by
+  intro cp v lv succS fingS key
+  wp_start as ⟨Hcp, %Hl⟩
+  iStructNamed Hcp
+  (try wp_auto)
+  wp_apply (wp_map_make1 (K := GoString) (V := Unit) go.string (go.GoType.StructType [])) as %ym Hym
+  (try wp_auto)
+  iapply HΦ
+  unfold cpOwn
+  iexists _, _, ym, ∅
+  iframe
+  ipureintro
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> word
 
 end proof
 

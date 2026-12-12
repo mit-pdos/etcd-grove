@@ -348,6 +348,15 @@ theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG
   TCPTransport.ListVnodes.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putString
 theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
   TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
+-- the finger table's helpers (`fixFingerTable` and the iterator's `Next` still `sorry`)
+theorem wp_maskBits : maskBits.spec (GF := GF) (hG := hG) := maskBits.wp_proof
+theorem wp_trimLeadingZeros : trimLeadingZeros.spec (GF := GF) (hG := hG) := trimLeadingZeros.wp_proof
+theorem wp_powerOffset : powerOffset.spec (GF := GF) (hG := hG) :=
+  powerOffset.wp_proof wp_maskBits wp_trimLeadingZeros
+theorem wp_distanceWidth : distanceWidth.spec (GF := GF) (hG := hG) := distanceWidth.wp_proof
+theorem wp_distance : distance.spec (GF := GF) (hG := hG) := distance.wp_proof wp_maskBits
+theorem wp_closest_preceeding_vnode : closest_preceeding_vnode.spec (GF := GF) (hG := hG) :=
+  closest_preceeding_vnode.wp_proof wp_distanceWidth wp_distance bytes.wp_Compare
 theorem wp_cp_init : closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) :=
   closestPreceedingVnodeIterator.init.wp_proof
 theorem wp_cp_Next : closestPreceedingVnodeIterator.Next.spec (GF := GF) (hG := hG) :=
