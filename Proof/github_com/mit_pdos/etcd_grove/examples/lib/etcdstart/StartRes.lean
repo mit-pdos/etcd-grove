@@ -18,7 +18,8 @@ What a member's starters take of the program's start resources, as three sealed 
   allocation (`alloc1`, `alloc3`): the same, the peer address's protocol reserved for the raft
   protocol of the network `γn` (`http.httpProtoAtG p (raftProto (netRh γn))`; until 2026-12-04 the right `httpProtoOwn`), and (2026-11-24) its net
   protocols set to net/http's, the right to listen at it now `http.httpAddrFree p` (`http.reserveAddr_at`;
-  `notes/axiom-review/http-reserve-addrproto.md`).
+  `notes/axiom-review/http-reserve-addrproto.md`); and (lease 7(b) Phase B, 2026-12-11) every listed peer URL of the
+  network answering its raft protocol (`peerAddrsOk γn`, persistent: the allocation's, for `NewServer`'s `#Hpao`).
 * `memberRestartRes name a γn γ ρ id`: what a restart starter takes, what a member's stop gives back:
   the member's disk image in its data directory `memberDataDir name` (`srvDiskImage`, which holds the
   WAL's and the backend's files), and the same addresses' rights as `memberFreshRes`.
@@ -42,6 +43,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
 public import Proof.net.InvNet
 public import Proof.net.http.AddrNet
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
 
 @[expose] public section
 
@@ -95,7 +97,8 @@ the cluster's network `γn`. -/
     (match a.peer with
       | some p => http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))
       | none => emp) ∗
-    (match a.client with | some c => netAddrFree c | none => emp))
+    (match a.client with | some c => netAddrFree c | none => emp) ∗
+    peerAddrsOk γn)
 
 /-- **What a restart starter takes** (see the file header): what the member's stop gave back. -/
 @[no_expose] def memberRestartRes (name : GoString) (a : MemberAddrs) (γn : NetNames GF)
@@ -104,7 +107,8 @@ the cluster's network `γn`. -/
     (match a.peer with
       | some p => http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))
       | none => emp) ∗
-    (match a.client with | some c => netAddrFree c | none => emp))
+    (match a.client with | some c => netAddrFree c | none => emp) ∗
+    peerAddrsOk γn)
 
 end defs
 
@@ -120,9 +124,11 @@ variable [sem : go.Semantics]
 fresh bundle at any network. -/
 theorem memberStartRes_fresh (n : GoString) (a : MemberAddrs) (γn : NetNames GF)
     (h : a.peer = none) :
-    memberStartRes (GF := GF) n a ⊢ memberFreshRes n a γn := by
+    memberStartRes (GF := GF) n a ∗ peerAddrsOk γn ⊢ memberFreshRes n a γn := by
   unfold memberStartRes memberFreshRes
   rw [h]
+  iintro ⟨⟨#Hv, Ha, Hp, Hc⟩, #Hpao⟩
+  iframe; try iframe #
 
 /-- **The client address's listen right, out of a fresh bundle** (to the member's client
 listener). -/
@@ -131,7 +137,7 @@ theorem memberFreshRes_client (n : GoString) (a : MemberAddrs) (γn : NetNames G
     memberFreshRes (GF := GF) n a γn ⊢ netAddrFree c ∗ memberFreshRes n { a with client := none } γn := by
   unfold memberFreshRes
   rw [h]
-  iintro ⟨#Hv, Ha, Hp, Hc⟩
+  iintro ⟨#Hv, Ha, Hp, Hc, #Hpao⟩
   iframe; try iframe #
 
 /-- **The peer address's listen right and raft protocol, out of a fresh bundle** (to the member's
@@ -143,7 +149,7 @@ theorem memberFreshRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF)
         memberFreshRes n { a with peer := none } γn := by
   unfold memberFreshRes
   rw [h]
-  iintro ⟨#Hv, Ha, Hp, Hc⟩
+  iintro ⟨#Hv, Ha, Hp, Hc, #Hpao⟩
   iframe; try iframe #
 
 /-- **The peer address's listen right and raft protocol, out of a restart bundle**. -/
@@ -154,7 +160,7 @@ theorem memberRestartRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames G
         memberRestartRes n { a with peer := none } γn γ ρ id := by
   unfold memberRestartRes
   rw [h]
-  iintro ⟨Hw, Hp, Hc⟩
+  iintro ⟨Hw, Hp, Hc, #Hpao⟩
   iframe; try iframe #
 
 /-- **The restart's disk image, out of a restart bundle without addresses** (to `NewServer`'s
@@ -163,7 +169,7 @@ theorem memberRestartRes_boot (n : GoString) (γn : NetNames GF) (γ : SrvRaft) 
     (id : w64) :
     memberRestartRes (GF := GF) n {} γn γ ρ id ⊢ srvDiskImage γ ρ id (memberDataDir n) := by
   unfold memberRestartRes
-  iintro ⟨Hd, -, -⟩
+  iintro ⟨Hd, -, -, -⟩
   iexact Hd
 
 /-- **The raft names a restart bundle's image records** (`srvDiskImage_raft`; hub step 8, E4):
@@ -173,7 +179,7 @@ theorem memberRestartRes_raft (n : GoString) (a : MemberAddrs) (γn : NetNames G
     memberRestartRes (GF := GF) n a γn γ ρ id ⊢
       ⌜ρ.rd.raft.raft = γ⌝ ∗ memberRestartRes n a γn γ ρ id := by
   unfold memberRestartRes
-  iintro ⟨Hd, Hp, Hc⟩
+  iintro ⟨Hd, Hp, Hc, #Hpao⟩
   icases srvDiskImage_raft γ ρ id _ $$ Hd with ⟨%H, Hd⟩
   isplitr
   · ipureintro; exact H
@@ -184,24 +190,57 @@ theorem memberRestartRes_raft (n : GoString) (a : MemberAddrs) (γn : NetNames G
 theorem memberRestartRes_intro (n : GoString) (p : GoString) (γn : NetNames GF) (γ : SrvRaft)
     (ρ : ReqNames) (id : w64) :
     srvDiskImage (GF := GF) γ ρ id (memberDataDir n) ∗ http.httpAddrFree p ∗
-        http.httpProtoAtG p (raftProto (netRh γn)) ⊢
+        http.httpProtoAtG p (raftProto (netRh γn)) ∗ peerAddrsOk γn ⊢
       memberRestartRes n { peer := some p } γn γ ρ id := by
   unfold memberRestartRes
   simp only
-  iintro ⟨Hd, Ha, Ho⟩
+  iintro ⟨Hd, Ha, Ho, #Hpao⟩
   iframe; try iframe #
 
 /-- **A restart bundle without addresses, from a member's stop** (restart S7.5: a member that serves
 no address, `restart1`'s): its disk image in the data directory `memberDataDir n` alone. -/
 theorem memberRestartRes_intro0 (n : GoString) (γn : NetNames GF) (γ : SrvRaft) (ρ : ReqNames)
     (id : w64) :
-    srvDiskImage (GF := GF) γ ρ id (memberDataDir n) ⊢ memberRestartRes n {} γn γ ρ id := by
+    srvDiskImage (GF := GF) γ ρ id (memberDataDir n) ∗ peerAddrsOk γn ⊢ memberRestartRes n {} γn γ ρ id := by
   unfold memberRestartRes
   simp only
-  iintro Hd
-  iframe Hd
+  iintro ⟨Hd, #Hpao⟩
+  iframe Hd; iframe #
   try isplitl
   all_goals iempintro
+
+/-- (lease 7(b) Phase B, 2026-12-11) **The network's peer URLs' protocol, out of a restart bundle** (persistent; to
+`NewServer`'s `#Hpao`). -/
+theorem memberRestartRes_net (n : GoString) (a : MemberAddrs) (γn : NetNames GF) (γ : SrvRaft) (ρ : ReqNames)
+    (id : w64) :
+    memberRestartRes (GF := GF) n a γn γ ρ id ⊢ peerAddrsOk γn ∗ memberRestartRes n a γn γ ρ id := by
+  unfold memberRestartRes
+  iintro ⟨Hd, Hp, Hc, #Hpao⟩
+  iframe; try iframe #
+
+/-- (lease 7(b) Phase B (A), 2026-12-11) **A one-member start bundle with its peer address, its fresh bundle without
+it**: the member's peer address `p`, the only host of the one-member directory `dirOne id ("http://" ++ p)` of the
+network `γn`, is reserved for the network's raft protocol (`http.reserveAddr_at`), which makes `peerAddrsOk γn`; the
+right to listen at it is dropped (a one-member program serves no raft handler: a request to it fails to dial). -/
+theorem memberStartRes_fresh1 (n p : GoString) (c : Option GoString) (γn : NetNames GF) (id : w64)
+    (hd : γn.dir = dirOne id (go!"http://" ++ p)) :
+    memberStartRes (GF := GF) n ⟨some p, c⟩ ={⊤}=∗ memberFreshRes n ⟨none, c⟩ γn := by
+  unfold memberStartRes memberFreshRes
+  simp only
+  iintro ⟨#Hv, Ha, ⟨Hf, #Hx⟩, Hc⟩
+  imod (http.reserveAddr_at ⊤ p (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Hf Hx
+    with ⟨#Hat, -, -⟩
+  imodintro
+  iframe Ha Hc; iframe #
+  iunfold peerAddrsOk
+  iintro !> %i %h %Hm
+  rw [hd] at Hm
+  unfold dirOne at Hm
+  split at Hm
+  · have hh : h = p := List.append_cancel_left (List.mem_singleton.1 Hm)
+    subst hh
+    iexact Hat
+  · simp at Hm
 
 /-! ## L2: the WAL's boot slot -/
 
@@ -213,7 +252,7 @@ theorem memberFreshRes_boot [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (
     (hd : cfg.DataDir' = memberDataDir n) (hw : cfg.DedicatedWALDir' = srvWalDirOf (memberDataDir n)) :
     memberFreshRes (GF := GF) n {} γn ⊢ wal.bootRes cfg := by
   unfold memberFreshRes
-  iintro ⟨-, Ha, -, -⟩
+  iintro ⟨-, Ha, -, -, -⟩
   iapply wal.bootRes_intro _ _ hd hw
   iexact Ha
 
@@ -222,6 +261,14 @@ theorem memberFreshRes_verify (n : GoString) (a : MemberAddrs) (γn : NetNames G
     memberFreshRes (GF := GF) n a γn ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberFreshRes n a γn := by
   unfold memberFreshRes
   iintro ⟨#Hv, H⟩
+  iframe; try iframe #
+
+/-- (lease 7(b) Phase B, 2026-12-11) **The network's peer URLs' protocol, out of a fresh bundle** (persistent; to
+`NewServer`'s `#Hpao`). -/
+theorem memberFreshRes_net (n : GoString) (a : MemberAddrs) (γn : NetNames GF) :
+    memberFreshRes (GF := GF) n a γn ⊢ peerAddrsOk γn ∗ memberFreshRes n a γn := by
+  unfold memberFreshRes
+  iintro ⟨#Hv, Ha, Hp, Hc, #Hpao⟩
   iframe; try iframe #
 
 end laws

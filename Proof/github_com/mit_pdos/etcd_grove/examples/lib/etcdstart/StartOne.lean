@@ -5,8 +5,8 @@
 `wp_StartServer1`: `StartServer.spec` (a hypothesis, as `Start.lean`'s `wp_Start_built`) at the one-member
 cluster of member `id`, from what a one-member program holds: the member's named Iris premises
 (`premises`, `OneMember.lean`: `bootstrap`'s contract, `proto.Marshal`'s at the bootstrap log, the raft
-wrapper's), its start bundle without addresses (`memberStartRes name {}`: `ETCD_VERIFY` off, its data
-directory and WAL area fresh), the logger, the main thread's token, `context`'s `closedchan`. Inside, the
+wrapper's), its start bundle with its peer address and no client address (`memberStartRes name ⟨some peer, none⟩`:
+`ETCD_VERIFY` off, its data directory and WAL area fresh, its peer address free: lease 7(b) Phase B (A)), the logger, the main thread's token, `context`'s `closedchan`. Inside, the
 ghost state `NewServer` takes (`alloc1`) and the one-member directory of the peer URL `http://peer`. The
 result: an error with the token, or the member started (`memberUp`) with the KV state of the bootstrap log
 (`etcdKV`, what a client's invariant is allocated from: `client.putGetInv_alloc_log`).
@@ -70,7 +70,7 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
     (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ threadTok ∗ premises (GF := GF) name peer client N id ctxs boot ∗
-        context.isClosedchanInit ∗ memberStartRes (GF := GF) name {} }}
+        context.isClosedchanInit ∗ memberStartRes (GF := GF) name ⟨some peer, none⟩ }}
       (App (App (App (App
         (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartServer))
         (Val #name)) (Val #peer)) (Val #client)) (Val #lg))
@@ -103,8 +103,9 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
   -- the one-member directory is well formed
   have Hdirok : netDirOk (dir1 peer id) :=
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) hpl
-  -- no peer address: the start bundle is the fresh bundle at the network `γn`
-  ihave Hfresh := memberStartRes_fresh _ _ γn rfl $$ Hstart
+  -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
+  -- listened on: the start bundle is the fresh bundle at the network `γn`
+  imod (memberStartRes_fresh1 _ peer _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_StartServer N name peer client lg (LogEntry.toEntries boot 0) ctxs (dir1 peer id) id γ
       ρ E₀ Φs γn .none Htb Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok
       (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hbuq Hdbo)

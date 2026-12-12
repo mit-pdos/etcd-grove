@@ -40054,6 +40054,64 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
+
+Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
+
+- **Spec.** `srvPeersOk` (`InvProposer.lean`, inside `isServerReq`/`isServerReqM`'s fields and `srvReqBuilt`/
+  `srvReqBuiltM`); `EtcdServer.waitLeader.spec`'s `nil` arm; every `NewServer` arm's precondition (`specG`, `specGAt`,
+  `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) and the example specs that pass `netHttpOk γn id` on to them.
+- **Defect.** Too weak for a user: `EtcdServer.LeaseRenew` forwards to the leader's peer URL with `RenewHTTP`, and to prove
+  `RenewHTTP` over `ClientDo` (lease-timing's R2, retiring its axiom) the request path needs the URL's host to answer the
+  raft protocol (`http.httpProtoAt h (raftProto (netRh γn))`) at the server's network `γn` (payload `srvNet γ`). Today
+  `srvPeersOk` holds only `srvPeerUrlsPlain cl` (Phase A: the URLs plain), and `peerAddrsOk γn` stops at
+  `rafthttp.memberNet` (`NewServer.specCase`); the arms take `netHttpOk γn id` only.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/phaseB-in.md` (lease-timing's items 1-3); `waitLeader`'s post gives only
+  `∀ u ∈ urls, types.plainPeerURL u`; `AllocN.netHttp_reserveLP` and `MemberCrashBoot.lean:690, :1119`
+  (`peerAddrsOk_of_facts`) already make the fact at every allocation and restart.
+- **Change.**
+  - New (defs, `PeerUrls.lean`): `srvPeerUrlsOk γ cl := ∃ γn : NetNames GF, srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗
+    ⌜netDirOk γn.dir ∧ γn.N = srvNet γ⌝` (developer invariant: the members' peer URLs etcd's cluster stores are the
+    ones the peers serve the raft protocol on, `--initial-advertise-peer-urls` = the listeners); `srvLeaderUrls γ urls :=
+    ∃ γn k, peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ γn.N = srvNet γ ∧ urls = γn.dir k⌝` (the leader's `PeerURLs` are one
+    member's directory URLs). Laws `srvPeerUrlsOk_plain` (to `srvPeerUrlsPlain`), `srvPeerUrlsOk_intro`.
+  - `srvNet` moves down from `InvApplyAll.lean` to a new defs module `SrvNet.lean`, name and statement unchanged (so
+    `InvProposer` can name it: `InvApplyAll` imports `InvProposer`).
+  - `srvPeersOk cl cid tr`, before: `clusterCid cl cid ∗ isRaftCluster cl ∗ (∃ Rd, isTransporter tr Rd) ∗ srvPeerUrlsPlain cl`;
+    after: `srvPeersOk γ cl cid tr`, the last conjunct `srvPeerUrlsOk γ cl`; its four users pass `ρ.raft.raft`.
+  - `waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls ρ.raft.raft urls` (the plain-URL conjunct stays).
+  - Each `NewServer` arm gains the premise `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`; `specCase` discharges it from
+    `memberNet_elim`; the example specs that pass `netHttpOk γn id` to an arm gain it, their allocators make it
+    (`netHttp_reserveLP`'s form).
+  - `EtcdServer.LeaseRenew.spec`'s text is unchanged: items 1-3 reach its pre through `isServerReqM`.
+  - Lease-timing's "srvNet's KV names = `ρ.kv`": `srvNet γ` names no KV names (its fields are over `SrvRaft` only), so
+    there is nothing to tie; no `SrvRaft` field (answered on #84).
+- **Trust base.** Every axiom whose statement reaches `isServerReq`/`isServerReqM`/`srvReqBuilt*` or a `NewServer` arm
+  changes fingerprint; the walk (rows and polarity) goes to coordinator-E before landing.
+- **Decision.** Plan approved by coordinator-E (relayed by zeldovich-proving-3, 2026-12-11); the tcb walk pending.
+
+### 2026-12-11 lease 7(b) Phase B, dist `putget_safe`: the member's peer address and `HProxy` (option (ii); branch `phaseB-single/2026-12-11`; Upamanyu's choice via coordinator-E, #84 7640040450)
+
+- **Spec.** `etcd_putget_dist.putget_safe.spec` (`Spec/.../examples/etcd/dist/putget/TopLevelRobustness.lean`),
+  `etcd_putget_dist.Member.spec` (`.../putget/Member.lean`), `memberShare`/`memberShareIf` (`Proof/.../putget/Defs.lean`),
+  `etcd_dist.wp_StartServer1_slice`'s pre (`StartOneSlice.lean`).
+- **Defect.** With Phase B, `NewServer` takes `peerAddrsOk γn`: the member's own peer URL must answer the raft protocol
+  over HTTP, `http.httpProtoAt peer = httpProtoAtG peer _ ∗ proxyOk peer`. `putget_safe`'s member's `peer` is any
+  address `AddrOk` accepts, not only a loopback literal (which Go never proxies), so `proxyOk peer` needs
+  `noProxyEnv`, which nothing gave the member: `StartOneSlice` could not be proved.
+- **Evidence.** `StartOneSlice.lean` fails on `phaseB-single` at `memberStartRes_fresh`'s `peerAddrsOk` premise;
+  `http.proxyOk a = ⌜netAddrLit a⌝ ∨ noProxyEnv` (`Proof/net/http/Boundary.lean`).
+- **Change.** `putget_safe.spec` gains the initial-state assumption `HProxy : ∀ k ∈ [HTTP_PROXY, http_proxy,
+  HTTPS_PROXY, https_proxy], (extLocal Fs.fsExt σm.world).env k = ""` beside `HEnv` (developer invariant: the member's
+  operator runs it without an HTTP proxy, as etcd's peers expect to reach one another directly). `Member.spec`'s wand
+  gains `etcd_dist.noProxyEnv` beside `⌜EtcdVerifyOff⌝`; `memberShare peer ep …` gains `∃ gr, peerRegInv gr ∗ peerAddrG
+  gr (dir1 peer id) γ peer` (the start sets the peer address to the cluster's raft protocol; developer invariant: the
+  member's advertised peer URL is where it serves raft); `wp_StartServer1_slice` takes `gr` and the same three facts.
+  The request named `NO_PROXY` and `REQUEST_METHOD` in place of the lowercase pair: those two only turn a proxy off,
+  and `noProxyEnv` (`etcd_dist.proxyEnvKeys`) needs the four above.
+- **Trust base.** No axiom's statement names these; the rows are those of Phase B and (A).
+- **Decision.** (ii) chosen by Upamanyu (E, #84 7640040450); the statement diff goes to E before landing.
 - **Spec:** `bootFirstG.snap.law` (`robust/BootFirstG.lean`), `btfSnapDirF.law` (`robust/HSCFLent.lean`), `bootOkK`'s crash-mode `HrDirs` (`InvBoot.lean`), `NewServer.specLent`'s `Hsdir`.
 - **Defect:** the post's `dataHalfK` holds code's ½ of the snapshot directory `js`'s claims `.except [db]` and code's ½ of the data and member directories' claims whole. From the return (D29: the pin and the invariant at `TouchDirAll(SnapDir)`'s return, bootstrap.go:243 at ffcd2bf6) `snapDirInvK` holds `js`'s names but the snapshot names and each snapshot name, which overlap `.except [db]` (`NamesCoh.disj`). The invariant's and `R0`'s paths to `js` need shares of `member`/`snap` beyond the store's ½ and code's ½. `btfFx0`'s `osCallPerm (callKey R dd) 1` and `dataHalfK`'s `qc` exceed 1. A spec/proof gap, not an etcd bug.
 - **Evidence:** hss5's analysis to the lead (2026-12-11), `NamesCoh.disj` (`GooseLang/Ext/Fs/NamesGhost.lean:176`).
@@ -40079,3 +40137,15 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Change:** a decidable `netutil.ipv4HostPort h` (I-B: a member advertises a canonical dotted-IPv4 `host:port`): four decimal fields, each at most 255 without a leading zero, joined by `.`, then `:` and a non-empty decimal port. It implies `http.urlHostOk h`. It replaces `http.urlHostOk` in the premises of `normalizeHost.spec`, `urlsHostNormalizedEqual.spec`, `urlsEqual.spec` and `config.advOk`. `URLStringsEqual.spec` takes it of each entry's host. The deployments supply it: dist from `scw.AddrOk`'s spec, etcdstart from `addrFits`, which gains the clause. The axiom gets weaker (a stronger premise).
 - **Retirement plan:** translate `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) and `netip` (`ParseAddr`'s IPv4 path, `Addr.String`) with their bodies in Perennial, and prove `normalizeHost` over them (`notes/perennial-changes.md`).
 - **Decision:** coordinator-E #92 (2026-12-11/12): "(4) OK: narrow `normalizeHost`'s axiom to canonical dotted-IPv4 `a.b.c.d:port`, with translating net/netip with bodies in Perennial as its retirement plan".
+### 2026-12-11 lease 7(b) Phase B, merged with M1: the crash skeleton's `NewServer.specFreshK` takes `peerAddrsOk γn`
+
+- **Spec.** `Skel.NewServer.specFreshK` (`Proof/.../examples/etcd/dist/crash/skel/Specs/NewServerFresh.lean`, M1's, landed
+  on lean `7a930c1aa5`) and its restatement in `NewServerFreshCore.lean`.
+- **Defect.** It is a copy of `NewServer`'s first-start arm, which Phase B extends: with `srvPeersOk`'s `srvPeerUrlsOk γ cl`
+  the core cannot build `srvReqBuiltM` from `srvPeerUrlsPlain` alone (`NewServerFreshCore.lean`, `iframe: cannot frame
+  srvPeerUrlsPlain`, after merging lean into `phaseB-single`).
+- **Change.** The pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`, as every `NewServer` arm did in Phase B (entry
+  "2026-12-11 — lease 7(b) Phase B"); law (4) (`NewServerFreshLaw4.lean`) makes it from `peerAddrsOk_of_facts` at its
+  `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
+- **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
+- **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.

@@ -13,9 +13,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/putget-dist.txt [--check [--update]]
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putget/TopLevelRobustness\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 7492837827594784187
-axiom EtcdServer.monitorStorageVersion.wp_proof 939746251282450188
-axiom NewRaftLoggerZap.wp_proof 10133778281789924017
+axiom EtcdServer.monitorClusterVersions.wp_proof 17187383000670004382
+axiom EtcdServer.monitorStorageVersion.wp_proof 10905141995058194237
+axiom NewRaftLoggerZap.wp_proof 5935360363120597731
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -33,9 +33,9 @@ axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 7063147889263913443
+axiom bootstrap.wp_proofOne 3727621176973606274
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.Serve_dist.wp_proof 738724711572135432
+axiom etcd_dist.Serve_dist.wp_proof 16483165451640863203
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
@@ -100,7 +100,7 @@ axiom snap.NewMessage.wp_proof 15935143826326100231
 axiom snap.Snapshotter.DBFilePath.wp_proof 16029875861574375004
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 11044118681993479195
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 12557270742821896633
+axiom storage.NewBackendQuota.wp_proof 11694375832064636643
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826

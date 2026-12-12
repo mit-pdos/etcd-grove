@@ -13,10 +13,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 7492837827594784187
-axiom EtcdServer.monitorStorageVersion.wp_proof 939746251282450188
+axiom EtcdServer.monitorClusterVersions.wp_proof 17187383000670004382
+axiom EtcdServer.monitorStorageVersion.wp_proof 10905141995058194237
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
-axiom NewRaftLoggerZap.wp_proof 10133778281789924017
+axiom NewRaftLoggerZap.wp_proof 5935360363120597731
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -55,7 +55,7 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_noRefusal 13560069340246825372
+axiom etcd_noRefusal 10400006282462655744
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom goose_adequacy_start 16321060668108743704
@@ -171,7 +171,7 @@ axiom snap.Snapshotter.DBFilePath.wp_proof 16029875861574375004
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 11044118681993479195
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 7183495000020943987
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 12557270742821896633
+axiom storage.NewBackendQuota.wp_proof 11694375832064636643
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
@@ -185,7 +185,7 @@ axiom txn.WarnOfFailedRequest.wp_proof 2984267085077798252
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.codec_proto 13193384207791623123
 axiom v3rpc.ctxCauseOk_cancellable 12921401815232656093
-axiom v3rpc.logUnaryRequestStats.wp_proof 14040409040801309066
+axiom v3rpc.logUnaryRequestStats.wp_proof 6153546252268882052
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom wait.Jitter.wp_proof 3651215074107232939

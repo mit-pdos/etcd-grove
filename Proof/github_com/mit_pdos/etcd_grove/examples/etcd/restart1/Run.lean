@@ -99,8 +99,12 @@ theorem Run.wp_proof
       (by rw [kvStateOf_rev]; rfl) ⊤) $$ Hetcd with ⟨%γc, #Hinv, Hd⟩
   -- the cluster's persistent facts, kept for the restart; `ETCD_VERIFY` off, kept likewise
   icases etcdstart.memberBoot_restartFacts γ ctxs ρ E₀ Φs id $$ Hmb with ⟨#Hrfs, Hmb⟩
-  ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
+  -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
+  -- listened on: the start bundle is the fresh bundle at the network `γn`
+  imod (etcdstart.memberStartRes_fresh1 _ peerAddr _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   icases etcdstart.memberFreshRes_verify _ _ γn $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ γn $$ Hfresh with ⟨#Hpao, Hfresh⟩
   (try wp_auto)
   -- `s, err := startMember(lg)`
   wp_apply (wp_startMember N lg (LogEntry.toEntries boot 0) ctxs id γ ρ E₀ Φs γn HwbN hvs hrule
