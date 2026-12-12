@@ -618,11 +618,11 @@ theorem client_Put_kv_law_holds [HasExt reflectExt] : client_Put_kv.law (GF := G
 
 /-- **`cli.Compact(ctx, rev)` by `New`'s client `cl`** (the client's `kv.Compact`, 2026-11-01;
 `kv.Compact` through the `KV` field, as `client_Put_kv`): on a compacting cluster, at a revision
-past `0` at least the cluster's retention behind a revision the KV has reached (`kvRevLbZ`; at
+at least `0` at least the cluster's retention behind a revision the KV has reached (`kvRevLbZ`; at
 retention `0` a `Put`'s reply's `kvRevLb`), no options: `nil` and the reply's
 message, or a client error. -/
 theorem client_Compact_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) :
+    (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 0 ≤ sint.Z rev) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
         isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret) }}

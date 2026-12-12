@@ -163,7 +163,7 @@ reached `rev` plus the retention; its outcome is not read. -/
 theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
     (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (rev : w64)
-    (hrev : 1 ≤ sint.Z rev) (hauth : Γ.auth = false) :
+    (hrev : 0 ≤ sint.Z rev) (hauth : Γ.auth = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
         kvRevLbZ Γ.kv (sint.Z rev + Γ.kv.cret) }}

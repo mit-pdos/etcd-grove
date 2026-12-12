@@ -1166,14 +1166,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's spec of the KV service's `Compact`** (the client's `kv.Compact`, 2026-11-01): a caller
-asking a compaction at a revision past `0` (M2's scope) at least the cluster's retention behind
+asking a compaction at a revision at least `0` (until 2026-12-11 past `0`, M2's scope) at least the cluster's retention behind
 one the KV has reached (`kvRevLbZ`, C3's server stage, 2026-11-02), not
 physical (M2's scope), gets a reply message with the
 member's header. A compaction is not a state change of the clients' KV (M2's A4): no update. -/
 def etcdCompactSpecW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     CompactReqM → (CompactRespM → IProp GF) → IProp GF :=
   fun (o : CompactReqM) (Φ : CompactRespM → IProp GF) =>
-    iprop(⌜1 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
+    iprop(⌜0 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
       kvRevLbZ γr.kv (sint.Z o.revision + γr.kv.cret) ∗
       ∀ m : CompactRespM, ⌜m.hdr.clusterId = cid ∧ m.hdr.memberId = mid⌝ -∗ Φ m)
 
@@ -3082,12 +3082,12 @@ def etcdTxnSpecV (γk : KVNames) :
          ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗ Ψe keyNotFoundDesc)))
 
 /-- **etcd's `Compact` at the view**: a caller asking a compaction, not physical, at a revision
-past `0` at least the cluster's retention behind one the KV has reached, on a compacting cluster,
+at least `0` at least the cluster's retention behind one the KV has reached, on a compacting cluster,
 gets a reply; the error outcome at every description. -/
 def etcdCompactSpecV (γk : KVNames) :
     GrpcMd → CompactReqM → (CompactRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : CompactReqM) (Φ : CompactRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜1 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
+    iprop((□ ∀ d, Ψe d) ∗ ⌜0 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
       kvRevLbZ γk (sint.Z o.revision + γk.cret) ∗ ∀ m : CompactRespM, Φ m)
 
 /-- **`etcdPutSpecV` within the cluster's workload `wl`** (FIT (A) step 2, #81): the put within `wl`. At

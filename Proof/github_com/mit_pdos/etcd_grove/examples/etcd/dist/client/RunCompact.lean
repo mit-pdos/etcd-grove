@@ -290,7 +290,7 @@ theorem RunCompact.wp_proof
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
     wp_apply (wp_cliCompact wp_KV_Compact cl api addrs (Classical.choice hV) Γ cctx ccd
-        (m.hdr.revision - W64 1) Hr1 Hauth) $$ [$Hlt] as %cresp %cerr Hlt
+        (m.hdr.revision - W64 1) (by omega) Hauth) $$ [$Hlt] as %cresp %cerr Hlt
     · iframe #
     (try wp_auto)
     wp_apply Hccancel

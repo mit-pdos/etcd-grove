@@ -185,7 +185,7 @@ abbrev client_Put_kv.law : Prop :=
 proofs that use it (the import tiers); `client_Compact_kv_law_holds` proves it. -/
 abbrev client_Compact_kv.law : Prop :=
   ∀ (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
-      (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev),
+      (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 0 ≤ sint.Z rev),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
           isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret)) }}
         (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!

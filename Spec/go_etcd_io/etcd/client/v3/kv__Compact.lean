@@ -25,9 +25,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `kv.Compact(ctx, rev)` on a `*kv` of etcd's KV `γ` (`isKv`), with no options (`nil`, what a
 call with no variadic arguments passes: not physical; `WithCompactPhysical` makes the server wait
-for the physical deletion, which its spec does not cover): a compaction at `rev`, a revision past
-`0` (M2's scope, `EtcdServer.Compact.spec`'s `1 ≤ r`,
-`nonissues/etcd-restore-scheduled-compact-zero.md`) the KV has reached (`kvRevLb`, from a `Put`'s
+for the physical deletion, which its spec does not cover): a compaction at `rev`, a revision at
+least `0` (`EtcdServer.Compact.spec`'s `0 ≤ r`; until 2026-12-11 past `0`, M2's scope restriction,
+`nonissues/etcd-restore-scheduled-compact-zero.md`, lifted: ledger 2026-12-11) the KV has reached (`kvRevLb`, from a `Put`'s
 reply or at the start's revisions; the scope restriction that keeps `ErrFutureRev` out of the
 server's model: Go answers a future revision with that error and changes nothing), on any cluster
 (until the `cmp` removal's Stage B, 2026-12-06, a compacting one, `γ.cmp`); (C3's server stage, 2026-11-02, the user's) at least the cluster's
@@ -44,7 +44,7 @@ revision, A4). The header's revision is the member's current one (not stated). -
 abbrev kv.Compact.spec : Prop :=
   ∀ (kv : Loc) (γ : KVNames) (dup : Bool) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (rev : w64),
-  1 ≤ sint.Z rev →
+  0 ≤ sint.Z rev →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv kv γ dup ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ kvRevLbZ γ (sint.Z rev + γ.cret)) }}
     (App (App (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
