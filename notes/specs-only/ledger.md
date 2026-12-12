@@ -44153,3 +44153,35 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** premise side of theorem A (`ImgR.Hyps`): `newServer`'s post at `.fresh` asks a different row, `start`'s
   pre at `.fresh` gives less (no kit). No axiom, no trusted text.
 - **Decision:** coordinator (zeldovich-proving-3), point 1 of Start lead 7's handoff: "One facade row: yes".
+
+## 2026-12-12 — member-start lead 10: `srvPeersCover` over the applied members (as applied), `srvApRes_cc`'s peer post dropped, `applyConfChange.spec`'s peer premise for a replay only, `ccPeersAfter`'s add case as Go's (branch `member-start/2026-12-12`)
+
+- **Spec:** `srvPeersCover` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean:85`, in `srvApRes`); `srvApRes_cc`'s post
+  (same file); `srvApRes_ccRep` (`ApplyRDefs.lean`); `ccPeersAfter` (`InvApRes.lean:64`); `EtcdServer.applyConfChange.spec`'s
+  peer premise (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyConfChange.lean`).
+- **Applies** the entry "amends `d8152dcf9a`: `srvPeersCover` over the members, unguarded" above (pending E there): accepted
+  by the coordinator (zeldovich-proving-3, member-start lead 10's brief, on member-start lead 9's recommendation).
+- **Change (old → new):**
+  1. `srvPeersCover γs lid A prs := ∀ f ∈ cfg, f ≠ lid → f ∈ prs` → `srvPeersCover γs c0 lid k0 A prs := ∀ f,
+     ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! f).isSome → f ≠ lid → f ∈ prs`. Invariant **I-R**: every applied
+     member other than the local one is a transport peer. Producers that prove the voters form keep it through
+     `srvPeersCover_of_cfg` (members ⊆ voters, `srvMemOk`).
+  2. `srvApRes_cc`'s post conjunct `cm.type = 0 → cm.nodeId ≠ lid → cm.nodeId ∈ prs` dropped (an `AddNode` of a boot member
+     not yet applied is not a peer yet); its continuation re-establishes the cover from `ccPeersAfter`'s add case (it takes
+     `ccIsPromote → ¬ ccValidOn`, the caller's `srv_promote_novalid`).
+  3. `applyConfChange.spec`'s premise `m.type = 0 → m.nodeId ≠ lid → m.nodeId ∈ prs ∨ (v3 = true ∧ ccValidOn rs.bk m)` →
+     `v3 = false → m.type = 0 → m.nodeId ≠ lid → m.nodeId ∈ prs` (with `v3`, an invalid change returns before `AddPeer`, a
+     valid one adds a new peer or meets a known one: the proof never used the premise there).
+  4. `ccPeersAfter`'s add case `m.type = 0 ∧ v3 = true ∧ ccValidOn bk m ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs` →
+     `m.type = 0 ∧ (v3 = false ∨ ccValidOn bk m) ∧ ccIsPromote m.context = false ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs` (Go,
+     fork `server.go:2045-2088`: without `v3` the validation passes, and `AddPeer` runs unless `IsPromote` or the local id).
+- **The replay's fact (I-R), derived, not a new conjunct:** lead 9 proposed adding "every replayed `AddNode` names an applied
+  member" to `srvMemOk`, produced by the restart core. It is a consequence of what is already held, so it is a lemma
+  (`replay_cc_member_inv`, `ApplyRDefs.lean`): `srvRaftLogInv` gives `pre = []`, `ai0 = 0`, so `c0 = 0` (`kvBatchR`'s
+  `c0 ≤ ai0`); a replayed entry sits below `|A₀|` in the committed log; if `A₀` holds the boot log every voter is a member
+  (`srvMemCover`), else `A₀` is a boot-log prefix whose members are the first `max k0 |A₀|` boot members
+  (`restModelAt_window`), among them the replayed boot entry's node. No producer obligation.
+- **Polarity / reach:** `srvApRes` is on theorem A's premise side through `srvBuiltRC`; inside the bootstrap batch at a restart
+  the new cover asks less (members ⊆ voters), outside it the same (members = voters). `applyConfChange.spec` asks less of its
+  callers. No axiom, no trusted text; `tcb --check` to confirm (peer axioms nearby).
+- **Decision:** coordinator (zeldovich-proving-3), member-start lead 10's brief: accepted.
