@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State: phase 1 done; `chord_robust.spec` approved by the user and frozen 2026-12-12 (tag `chord-statement-frozen`); phase 2 next
+## State: phase 2 interface drafted (2026-12-12), in review; `chord_robust.spec` frozen (tag `chord-statement-frozen`)
 
 No Lean yet. Done on the branch:
 
@@ -139,3 +139,64 @@ proofs, to check against Perennial's models:
    deployment), the transport's message specs, and `Lookup`'s spec: every vnode it returns is a
    deployment vnode. That is a ghost fact carried by every message.
 3. **Proofs**, riskiest first: the transport's codec and connection pool, then stabilization.
+
+## 7. The phase 2 interface (drafted 2026-12-12; review, then the freeze `chord-interface-frozen`)
+
+Two packages, so two provers: go-chord (`Chord/{Spec,Proof}/github_com/armon/go_chord/`) and the
+workload `chordnet` (`.../examples/chordnet/`). The interface is what both, and the top level, name.
+
+**The idea.** Lookup safety needs one fact: every vnode a node ever holds or hands out is a deployment
+vnode. Everything in it is pure, so it travels on the wire, not in ghost state: the deployment's start
+gives every node address two protocols, and nothing else. A node that crashes and restarts finds them as
+they were, so its share is persistent and the crash bridge is easy.
+
+**The vocabulary** (`Chord/Proof/github_com/armon/go_chord/Wire.lean`, pure; `Api.lean`):
+- `VnodeV` (id bytes, host); `chordId host idx` (SHA-1, Perennial's `crypto.sha1.sha1`, of the host and
+  `idx` as two big-endian bytes); `ownVnodes ok host`.
+- `Req`/`Rep` and their encodings `encReq`/`encRep` (`codec.go`'s byte for byte), `frame`, `frames`.
+- `reqOk ok q` (every vnode named is `ok` or nil); `repFor ok q r` (a reply of `q`'s kind; vnodes `ok`;
+  no nil in a `tcpListReq`'s or `tcpFindSucReq`'s list; a `tcpFindSucReq`'s at most its count).
+- **The cross-package invariant**, `reqProto ok` (a dialer writes frames of `reqOk` requests) and
+  `repProto ok` (an acceptor writes frames of replies, the `j`-th answering the `j`-th request of the
+  connection, which the dialer wrote: `sentLb cn false R`). A dialer sends one request at a time on a
+  connection (`call`: a pooled connection is used by one call until its reply is read; on any error it is
+  closed), so it reads an answer of the kind it asked for.
+- `chordAddr ok a`, `chordNet ok` (every `ok` vnode's host speaks the wire), `vnodePtr ok p` (a read-only
+  non-nil `*Vnode` of an `ok` vnode), `cfgOk cv`.
+- Sealed slots, go-chord's: `isTCP ok t`, `isRing ok r` (persistent). Their intended bodies are in
+  `Api.lean`'s header (the vnode's lock invariant: successors, fingers, predecessor nil or `vnodePtr ok`;
+  successors with no nil before a non-nil once the first is set). Until the go-chord prover writes them
+  they are placeholders (`chordNet ok`), which no proof may rely on.
+
+**The cross-package specs** (`Chord/Spec/github_com/armon/go_chord/`, one file each): `DefaultConfig`,
+`InitTCPTransport` (from `chordNet ok` and `chordAddr ok listen`: `isTCP ok t` or an error), `Create` and
+`Join` (from the config, `isTCP ok t`, `ownVnodes ok host`, and for `Join` `chordAddr ok existing`:
+`isRing ok r`, or for `Join` an error), `Ring.Lookup` (**the property**: no error gives 1 to `n` vnodes,
+each `vnodePtr ok`), `Ring.Leave`. SHA-1's premise (`GodebugFips140Off`) on the three that hash.
+
+**The hub** (`.../examples/chordnet/`): `DeployDefs.lean` (`Deployment.WF`, `isDeplVnode d`, the `ok` of
+the deployment; `deployRepr`); `Node.spec` (`Chord/Spec/.../chordnet/Node.lean`: from `chordnet`'s
+`isPkgInit`, the deployment's Go value and `□ (⌜d.WF⌝ -∗ chordNet (isDeplVnode d))`, it returns `#()` or
+runs forever; one spec for the well-formed and the malformed deployment); `Start.lean` (`chord_start`,
+**proved**: the protocols set, `chordNet (isDeplVnode d)`); `DeploymentLit.lean` (**proved**);
+`BootLinked`, `ProgsLinked` (`wp_nodeProg`, **proved** over `Node.spec`); `TopLevelRobustness.lean`
+(**proved** over `Link.lean`: the crash bridge `robust_of_dist_crash_adequacyT` over `netExts`, every
+machine crashing, each generation's precondition its empty package state and the persistent share).
+
+`chord_robust`'s `#print axioms`: Lean's three and `sorryAx`, from seven `sorry`s: go-chord's six
+cross-package proofs and `Node.wp_proof`.
+
+**Risks for phase 3, in order** (what the provers will meet; none changes the interface):
+1. The transport (`net.go`, `codec.go`): the pool's invariant (a pooled connection at a request boundary,
+   its tokens), `call`'s goroutine outliving a timeout (it keeps the connection until the reply), the
+   decoder's totality and `decode ∘ encode`, and `repProto`'s pairing (`sentLb` against the dialer's own
+   writes).
+2. The vnode's lock invariant through stabilization (`checkNewSuccessor`, `notifySuccessor`,
+   `fixFingerTable`) and the RPCs (`SkipSuccessor`'s shift), with the successors' shape.
+3. Library specs Perennial lacks (proved here, or proposed to Perennial, `notes/perennial-changes.md` when
+   met): `sha1.New` and the digest's `Sum`/`Size` (Perennial proves `Write`, `checkSum`, `Sum`); `binary.Write`
+   of a `uint16` into a `hash.Hash` (`genId`); `sort.Sort` over the `Ring`; `time.AfterFunc`, `time.After`;
+   `fmt.Sprintf("%x")` (only its result's existence matters: the maps' keys never bear on safety).
+   **Pending decision (agent's, for the user's veto):** if `binary.Write` has no tractable spec, the fork
+   writes the two bytes itself (`hash.Write([]byte{byte(idx >> 8), byte(idx)})`), a behaviour-preserving
+   rewrite like Q2's, with a differential test.
