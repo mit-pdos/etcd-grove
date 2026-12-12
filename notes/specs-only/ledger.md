@@ -44263,3 +44263,49 @@ Follows G4. No `SpecPlan/` counterpart.
   (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
 - **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
   claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — D72: S-C0 decided. `Compact(0)` stays out of scope at the pinned etcd, as a caller-discharged precondition (`compactPropOk`'s `1 ≤ r`, `EtcdServer.Compact.spec`'s `1 ≤ r`), not a premise of theorem A and not a phase flag (branch `z4-t3b-d72/2026-12-12`; zeldovich-4, t3b lead; task proving-3 #92 7661344782)
+
+No `SpecPlan/` counterpart. No statement changes: this entry records a decision that keeps the statements as they are.
+
+- **Spec.** `compactPropOk` (`KVModelDefs.lean`, its conjunct `∃ r, rq.compaction = some r ∧ 1 ≤ sint.Z r`, in
+  `plainLogOn`'s disjunction, hence `kvInv`), `EtcdServer.Compact.spec`'s premise `1 ≤ r`, and at the client layer
+  `kv.Compact.spec`'s `1 ≤ sint.Z rev` and `etcdCompactSpecW`'s `1 ≤ sint.Z o.revision` (the gRPC registration's
+  precondition on callers). Inventory row D72 (`v6-inventory.tsv`), "blocked-on-decision".
+- **Question.** Either prove that a committed `Compaction` at revision 0 behaves (a no-op, or an error the client sees)
+  and drop the `1 ≤ r` conjunct, or keep it as a precondition discharged by every caller.
+- **Go at the pin.** etcd's pin `8b012706e4ed` (`etc/goose.py`, project `etcd`) does NOT have
+  `issues/etcd-restore-scheduled-compact-zero/fix.patch`: `server/storage/mvcc/kvstore.go`'s `updateCompactRev` accepts
+  `Compact(0)` on a never-compacted store (`0 > compactMainRev = -1`) and persists the scheduled record `0`; `restore`
+  (`:342` `scheduledCompact, _ := UnsafeReadScheduledCompact(tx)`, `:389-391`, `:411`) treats `0` as "nothing
+  scheduled", so a member that crashes between the scheduled record and the finished one restarts at compact revision
+  `-1` while the others are at `0`. Reproduced end to end (`issues/etcd-restore-scheduled-compact-zero.md`, three e2e
+  tests, three runs each, `/shared/tmp/zeldovich-proving-3/e2e-compact0/up-all{1,2,3}.log`; all pass with `fix.patch`,
+  `fix-all{1,2,3}.log`): the compact revisions disagree, a later committed `Compact(0)` is applied by that member and
+  refused by the others (the backends' scheduled records differ, so the backend image is not a function of the committed
+  log: `notes/crash-dev/kveq.md`, counterexample 2), and a txn reading at `-1` makes the data diverge. So "Compact(0)
+  behaves" is **false** at the pin; proving it is impossible, and assuming it would park a false statement.
+- **Decision.** Keep S-C0, as what it already is: a precondition on the proposers, discharged at every caller, kept by
+  one invariant (`kvInv`'s `plainLogOn`: every committed compaction entry is at a revision `≥ 1`, in every phase; no arm,
+  no phase flag, no "until the pin" variant). In theorem A (`Skel.etcdBootCOff_img`) it is no premise: its callers are
+  (a) the dist client's `RunCompact` (`examples/etcd/dist/client/compact.go:55`, `cli.Compact(cctx,
+  presp.Header.Revision-1)`), whose proof derives `1 ≤ sint.Z (m.hdr.revision - 1)` from the put's reply
+  (`RunCompact.lean`, `Hr1`: the put's revision is `σp.rev + 1` with `1 ≤ σp.rev`), and (b) the auto-compactor, absent
+  from theorem A's class (`sint.Z d.cfg.retention = 0`) and positive anyway (`compactableOk_server`: both permits
+  carry `0 < r`). The gRPC handler passes the caller's precondition through (`etcdCompactSpecW` → `kvServer.Compact`'s
+  `compactOk` → `EtcdServer.Compact.spec`), and `EtcdServer.Compact`'s proof makes the committed form
+  (`compactPropOk_irrCompaction`). So nothing is assumed: a client of the deployment that sent `Compact(0)` would fail
+  its own proof obligation, and the only such program, `RunCompact`, is proved.
+  Lifting S-C0 is not D72: it is the pin bump to the fork's restore fix (`pin-compact-zero/2026-12-11`, fork
+  `1e4f4bfe8`, then `compact0-lift/2026-12-11` and the client-layer follow-up, `notes/crash-dev/kveq.md`, "Open
+  follow-up"), E's ruling of 2026-12-11, pending Frans with the injectivity packet. If it lands, those branches drop the
+  precondition; until then the statements here are true and proved as they stand.
+- **Edits that follow** (prose only, no definition or statement): theorem A's header (`crash/EtcdBootCOff.lean`, a
+  plain comment), `notes/crash-dev/kveq.md`'s S-C0 paragraph, and `issues/etcd-restore-scheduled-compact-zero.md`'s
+  `## Proof` section, which said "no" under `blocks-proof: yes` (the README's definition: the proof sidesteps the bug
+  with a premise excluding valid requests, so `yes`). Known stale pointer left in place (docstrings of
+  `compactPropOk`, `EtcdServer.Compact.spec`, `kv.Compact.spec` say `nonissues/etcd-restore-scheduled-compact-zero.md`;
+  the file is in `issues/`): fixing it rebuilds `KVModelDefs`'s whole cone for a path, so it goes with the next edit of
+  those statements (the lift branches rewrite them).
+- **Polarity.** Nothing moves: no statement, definition or axiom changes; `tcb --check` rows and theorem A's type closure
+  unchanged (ClosureChk at the branch head).
