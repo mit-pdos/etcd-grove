@@ -53,11 +53,16 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   - The `Lock*` posts also give `Pr (rbData P st.S)` at the session's start.
   - The `Unlock` pre's `W ∗ Pk` disjuncts take `Pr (rbData P st.S)` at the session's end. A new backend law gives the caller agreement between the parts it holds and `rbData P st.S` on their buckets: the view outside them is the one at `Lock`.
   - The rest writers' contracts carry it: `csContractA P f Pre Q Post`'s `Q ={⊤}=∗ P ∗ Post` becomes indexed by the view written.
-  - The server's `Pr v := ∃ A, srvRLogLb A ∗ ⌜rest v = restModel (pre ++ A)⌝`, with `|A|`, the apply thread's last session's entry, left a parameter. Link (a), relating `|A|` to the apply protocol's `eff`, is held for E (#92).
+  - The server's `Pr v := ∃ A, srvRLogLb A ∗ ⌜rest v = restModel (pre ++ A)⌝ ∗ monoNatLbOwn γls |A|`.
+  - Link (a), approved by E (#92, relayed 2026-12-11): a single monotone counter `γls`, I-L's "last-applied session index", the ghost twin of etcd's consistent index.
+    - Its authority (`monoNatAuthOwn γls 1 n`) is in the apply protocol's `consInv` (the server's link `Lk`); its lower bound is in `Pr`.
+    - The apply thread raises it at each of its `Unlock`s, to the session's entry.
+    - No lent/idle state, and no other new ghost.
+    - At a save of `k`, the bound and the authority give `|A| = n` and `n ∈ [eff, k]`. The entries in `(n, k]` are skips (`srvImgRow_skip`), so `restModel (prefix k) = rest v`.
   - Moves:
     - the 16 trust-base rows already moving with F1 (`isBackend` in their text). A 17th row means stop and report.
     - the backend's API (`etc/api/backend.txt`, `etc/api-check.py`; its interface regenerated if committed).
-- **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a) pending E (#92). R-share rejected, for the reasons above.
+- **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
 
