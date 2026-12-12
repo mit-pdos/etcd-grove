@@ -43131,4 +43131,5 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   the files' continuation (`walFilesK_crash` at rest, `walHistH_crashK` at the handle).
 - **Theorem A:** no statement change (realization-side: `walR.*`, `RestartWI` and Skel unchanged; nothing of A imports
   `WalKeepR`).
-- **Decision:** lead 11, a missing conjunct of the kind amendment 7 added (`walNz`); reported to the coordinator.
+- **Decision:** confirmed by the coordinator, 2026-12-12 (lead 11's change: a missing conjunct of the kind amendment 7
+  added, `walNz`).
