@@ -616,7 +616,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hck, Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
-  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
+  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
   · iframe Hmem; iframe #
   -- (lease 7(b)) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
