@@ -244,6 +244,7 @@ theorem real_srv
   · iapply real_bkLend γ d s0 q0 $$ [$Hinv $Hvi]
   isplitr
   · iintro !>
+    ihave #Hcr := crRight_true (GF := GF)
     iapply real_createAuthBuckets hCABs hBT hLO hCB hUL hID hName hSafe hRB γ d s0 q0 W Pk hT abl lg
     iframe #
   iframe HT Hhk

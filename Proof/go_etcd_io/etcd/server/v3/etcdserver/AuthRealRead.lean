@@ -296,10 +296,11 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     (hb : P.has bi) (hsel : ∀ rv, sel (rvAuth P rv) = rvBkt P rv bi.name)
     (hbk : ∀ bk : GoInterface,
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-        globalAddr bv ↦□ bk ⊢ isBucket bk bi) :
+        globalAddr bv ↦□ bk ⊢ isBucket bk bi)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       authPointSpec (rtIface rt) bv (heldR γ P b Y x D) (sel D) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   iunfold authPointSpec
@@ -310,7 +311,7 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
-  have h := hUR γ P W Pk (fun _ => iprop(True)) b rt x rv sync.rfrac.half bk bi key slice.nil kb [] dq DFrac.discard
+  have h := hUR γ P W Pk Pr b rt x rv sync.rfrac.half bk bi key slice.nil kb [] dq DFrac.discard
     (W64 0) (by simp) (Or.inl (by rw [show rangeLimit [] (W64 0) = W64 1 from rfl]; decide)) hb
   rw [← rtHeld_eq] at h
   iapply wp_fupd
@@ -364,10 +365,11 @@ theorem heldR_forEach (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG :=
     (hbk : ∀ bk : GoInterface,
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         globalAddr go_etcd_io.etcd.server.v3.storage.schema.AuthUsers ↦□ bk ⊢
-        isBucket bk mvcc.authUsersBI) :
+        isBucket bk mvcc.authUsersBI)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       authForEachSpec (rtIface rt) go_etcd_io.etcd.server.v3.storage.schema.AuthUsers
         (heldR γ P b Y x D) D.users := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
@@ -377,7 +379,7 @@ theorem heldR_forEach (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG :=
   icases Hh with ⟨%rv, %Hrv, Hh, HY⟩
   obtain ⟨HD, Hwf⟩ := Hrv
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
-  have h := hFE γ P W Pk (fun _ => iprop(True)) b rt x rv sync.rfrac.half bk mvcc.authUsersBI fn
+  have h := hFE γ P W Pk Pr b rt x rv sync.rfrac.half bk mvcc.authUsersBI fn
     (fun i => I ((rtForEach rv mvcc.authUsersBI).take i)) (fun _ _ => iprop(False))
   rw [← rtHeld_eq] at h
   iapply h $$ %_ [Hh HI] [HY HΦ]
@@ -426,27 +428,28 @@ theorem heldR_reader (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Loc)
-    (D : AuthData) (hP : authHas P) :
+    (D : AuthData) (hP : authHas P)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       authReader (rtIface rt) (heldR γ P b Y x D) D := by
   iintro #H
   iunfold authReader
   isplitr
   · iintro !>
     iapply heldR_point hUR γ P W Pk b rt Y x D _ mvcc.authBI AuthData.auth hP.1
-      (fun _ => rfl) (auth_isBucket hID hName hSafe) $$ H
+      (fun _ => rfl) (auth_isBucket hID hName hSafe) (Pr := Pr) $$ H
   isplitr
   · iintro !>
     iapply heldR_point hUR γ P W Pk b rt Y x D _ mvcc.authUsersBI AuthData.users hP.2.1
-      (fun _ => rfl) (authUsers_isBucket hID hName hSafe) $$ H
+      (fun _ => rfl) (authUsers_isBucket hID hName hSafe) (Pr := Pr) $$ H
   isplitr
   · iintro !>
     iapply heldR_point hUR γ P W Pk b rt Y x D _ mvcc.authRolesBI AuthData.roles hP.2.2
-      (fun _ => rfl) (authRoles_isBucket hID hName hSafe) $$ H
+      (fun _ => rfl) (authRoles_isBucket hID hName hSafe) (Pr := Pr) $$ H
   · iintro !>
-    iapply heldR_forEach hFE γ P W Pk b rt Y x D hP.2.1 (authUsers_isBucket hID hName hSafe) $$ H
+    iapply heldR_forEach hFE γ P W Pk b rt Y x D hP.2.1 (authUsers_isBucket hID hName hSafe) (Pr := Pr) $$ H
 
 /-- **The real backend is an `authBE`** for the read resource `R` and the lent family `L`, over the
 caller's ghost steps, each with a later credit (the caller's invariant holds reader slots, which are not
@@ -463,10 +466,11 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (R : IProp GF) {ι : Type}
-    (L : ι → IProp GF) (C : ι → Qp → IProp GF) (Y : RView → IProp GF) (hP : authHas P) :
+    (L : ι → IProp GF) (C : ι → Qp → IProp GF) (Y : RView → IProp GF) (hP : authHas P)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗
+      isBackend γ P W Pk b Pr ∗
       □ (∀ i : ι, R ∗ L i ∗ £ 1 ={⊤}=∗ ∃ qo : Qp, rdTok γ P b ∗ bOpen γ qo ∗ C i qo) ∗
       □ (∀ (i : ι) (x : Loc) (rv : RView) (qo : Qp), rtHeld γ P b x rv ∗ bOpen γ qo ∗ C i qo ∗ £ 1 ={⊤}=∗
           rtHeld γ P b x rv ∗ L i ∗ Y rv ∗ ⌜authWf (rvAuth P rv)⌝) ∗
@@ -475,7 +479,7 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hacq, #Hobs, #Hrel⟩
   iunfold authBE
   iintro !> %Φ !> - HΦ
-  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrt
+  wp_apply (hRT γ P W Pk Pr b) $$ [$Hb] as %rt #Hrt
   iapply HΦ
   iexists rtIface rt
   isplitr
@@ -486,7 +490,7 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc, Hlc1⟩
     imod Hacq $$ %i [$HR $HL $Hlc] with ⟨%qo, Htok, Ho, HC⟩
     iapply wp_fupd
-    wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt qo) $$ [$Hb $Hrt $Htok $Ho] as ⟨%x, %rv, Hh, Ho⟩
+    wp_apply (hRL γ P W Pk Pr b rt qo) $$ [$Hb $Hrt $Htok $Ho] as ⟨%x, %rv, Hh, Ho⟩
     imod Hobs $$ %i %x %rv %qo [$Hh $Ho $HC $Hlc1] with ⟨Hh, HL, HY, %Hawf⟩
     icases rtHeld_wf γ P b x rv $$ Hh with ⟨Hh, %Hwf⟩
     imodintro
@@ -500,13 +504,13 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
       iframe Hh HY
       ipureintro; exact ⟨rfl, Hwf⟩
     iframe HL
-    iapply heldR_reader hUR hFE hID hName hSafe γ P W Pk b rt Y x (rvAuth P rv) hP $$
+    iapply heldR_reader hUR hFE hID hName hSafe γ P W Pk b rt Y x (rvAuth P rv) hP (Pr := Pr) $$
       [$Hpkg $Hsch $Hb $Hrt]
   · iintro !> %x %D !> %Ψ ⟨Hh, Hlc1⟩ HΨ
     iunfold heldR at Hh
     icases Hh with ⟨%rv, -, Hh, HY⟩
     iapply wp_fupd
-    wp_apply (hRU γ P W Pk (fun _ => iprop(True)) b rt x rv) $$ [$Hb $Hrt $Hh] as Htok
+    wp_apply (hRU γ P W Pk Pr b rt x rv) $$ [$Hb $Hrt $Hh] as Htok
     imod Hrel $$ %rv [$Htok $HY $Hlc1] with HR
     imodintro
     iapply HΨ
