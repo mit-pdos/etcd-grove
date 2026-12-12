@@ -37131,3 +37131,19 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - At m1, `CrW := crashRest ∗ osInv` and `CrD := ∃ Rd, dataIn L L' Q Rd dd V'`. `dataIn` holds `osSharedInv (atCtx L) Rd`, the persistent tie of its roots to the generation's (`osSharedInv_roots`), and so to `RestDU`'s `dataRootU` roots (condition (b)).
   - The boot-only realization sets `CrW := True`, `CrD := False`, so `restTransferD` holds vacuously there; the running case is kveq's.
 - **Decision:** fix (a) ruled by the coordinator 2026-12-11; (1)-(3) with the leftover `CD` approved the same day, on conditions (a) and (b) above.
+
+## 2026-12-11 — 1b: raft's mark at a restart (`ImgR.Specs.raftOpen` at the m1 parts; branch `raftcrash-real/2026-12-11`; coordinator rulings (a), (b1'))
+
+- **Spec:** m1's realization of `ImgR.RH` (`memberRH`, `m1/FacadeInst.lean`), raft's lender invariant (`raftLendInv`, `m1/FacadeRaft.lean`) and the real `CodeR` at an image (`real/WalExtra.lean`). This is not a skeleton statement.
+- **Defect:** `ImgR.Specs.raftOpen` at an image must give `RH L γw γr` from `ProtoP L (.image x)` (`raftDurAt S σ ∗ rows`). m1's `RH` cannot be given there, for two reasons:
+  - (i) `raftLendInv`'s arms are raft's **initial** state with the WAL's unlent evidence, raft's live durability, or crashed. At an image raft's state is `S`.
+  - (ii) `memberRH` holds a `nodeCrashTok`, which `raftDurAt` does not have.
+- **Change:**
+  - (a) `raftOpen` arms the vacancy (`nodeVacant_arm`). The crash token goes to `RH`, the armed vacancy to the code: the real `CodeR` at an image becomes `raftState S ∗ nodeVacantA x ∗ crashImageR S σ`, which is what `RestartNode`'s allocation takes.
+  - (b1') `memberRH` becomes a disjunction: the first start's lender (unchanged) ∨ a restart lender. The restart lender's arm `A` holds raft's state `S` and the WAL store's **open mark** at `γw` (I-W: the WAL has been opened by `ReadAll`, so it is no longer pre-handover). The open mark is exclusive with the unborn store's pre-handover part `PreW L γw`. The first-start uses (`raftStart`, `FacadeLend`, `raftCrashPreR`) take the left disjunct. Only `facadeI_crashRS` (`FreshSpecs.crashRS`), which holds `PreW L γw`, refutes the right one. `PreR` stays `True`.
+- **Why not (b2)**, a persistent agreement on the lender's starting state keyed by `γs` with `PreR` the agreement at `init`:
+  - `γs` is allocated before `raftStart`, as `token γs` in the boot code and the handover cell, and Iris allocates only fresh names. So neither `raftStart` nor `raftOpen` can put an agreement at `γs`.
+  - `RH` and `PreR` would each choose their own name existentially, and nothing links the two.
+  - `PreR := token γs` is False in the cell, which already holds `PreR L γs ∗ token γs`.
+  - Keying by a per-member name fixed before boot would change the deployment's names, which theorem A's statement reads.
+- **Decision:** (a) and (b1') approved by the coordinator 2026-12-11. The check: `#print axioms etcd_bootonly_robust_m1` unchanged and `tcb --check` clean.
