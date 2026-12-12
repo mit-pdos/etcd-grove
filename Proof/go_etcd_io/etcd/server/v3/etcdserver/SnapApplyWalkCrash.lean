@@ -1109,7 +1109,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (fun _ h1 h2 => h2 h1)).1 $$ HnTok with ⟨HnTokM, HnTok⟩
   imod backend.rbClaimToks_noClaim d'.γB d.P membership.memberBkts _ $$ HnTokM with #HnNC
   ihave #HnRO : srvBeRO (GF := GF) d' $$ []
-  · iunfold srvBeRO; iexists d'.gx, _; rw [hP']
+  · iunfold srvBeRO; iexists d'.gx, _, (fun _ => iprop(True)); rw [hP']
     isplitr
     · iexact HnB
     isplitr
@@ -1305,7 +1305,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iapply (rdStock_split2 _).2
     iframe
   iunfold srvBeRO at HoRO
-  icases HoRO with ⟨%gxo, %Pko, #HoB, -⟩
+  icases HoRO with ⟨%gxo, %Pko, %Pro, #HoB, -⟩
   wp_apply wp_fork $$ [oldbe HoO1]
   · wp_apply wp_with_defer as %defer2 defer2
     (try wp_auto)

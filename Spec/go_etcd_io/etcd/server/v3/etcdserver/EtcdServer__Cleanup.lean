@@ -67,7 +67,7 @@ close each of what it closes (`server.go`'s `Cleanup`; each field's `nil` check 
   nothing). -/
 abbrev EtcdServer.Cleanup.spec : Prop :=
   ∀ (s lp : Loc) (kv : GoInterface) (γ : mvcc.api.MvccName) (q : Qp) (Pkm : IProp GF) (stl : Loc)
-    (K : IProp GF) (γbe γlv : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (Pkh Sv : IProp GF) (cp : GoInterface)
+    (K : IProp GF) (γbe γlv : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (Pkh Sv : IProp GF) (cp : GoInterface)
     (X Y : IProp GF) (tg : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp ∗
@@ -79,7 +79,7 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
       dghostVar γbe dq (bkKey d) ∗ dghostVar γlv (DFrac.own 1) false ∗
       -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") at the stop request's held resources
       -- `Pkh Sv` (`backend.Close.spec`'s)
-      backend.isBackendS d.γB d.P W Pk Pkh Sv d.be (fun _ => iprop(True)) ∗ backend.isStopChansM d.γB d.P W Pk d.be tg ∗
+      backend.isBackendS d.γB d.P W Pk Pkh Sv d.be Pr ∗ backend.isStopChansM d.γB d.P W Pk d.be tg Pr ∗
       (mvcc.api.mvccClosed γ ∗ mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
         mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
         backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm) ∗

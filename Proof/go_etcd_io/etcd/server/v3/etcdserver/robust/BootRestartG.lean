@@ -548,7 +548,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
   icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
-  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (fun _ => iprop(True)) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
   · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg
@@ -1149,7 +1149,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
@@ -1198,7 +1198,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
@@ -1803,7 +1803,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i1)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
@@ -1849,7 +1849,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be (some i1)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne

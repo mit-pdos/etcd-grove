@@ -814,7 +814,8 @@ persistent), from which a reader of `s.bemu` checks out its slot with its thread
 every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
 `MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
 def srvBeRO (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
+  iprop(∃ (gx : GName) (Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P (mvccW gx) Pk d.be Pr ∗
     backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
     backend.rbNoClaim d.γB d.P membership.memberBkts ∗
     ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
@@ -1159,8 +1160,8 @@ theorem isServer_lm (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
 theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #H
   iunfold srvBeRO at H
-  icases H with ⟨%gx, %Pk, #Hb, -⟩
-  iapply backend.isBackend_etcdVerifyOff $$ Hb
+  icases H with ⟨%gx, %Pk, %Pr, #Hb, -⟩
+  iapply backend.isBackend_etcdVerifyOff (Pr := Pr) $$ Hb
 
 /-- **The share invariant's namespace** (d6 §13.10.4, B3, 2026-12-06). -/
 def shareN : Namespace := nroot .@ "srvShare"

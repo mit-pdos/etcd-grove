@@ -33,7 +33,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t bh ix lg st X Y stop m u hP
+  intro γ P W Pk Pr b t bh ix lg st X Y stop m u hP
   wp_start as ⟨#Hh, #Hsave, #Hb, #Ht, Hl, HPk, HX, %Hpre, Hpay⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -46,7 +46,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold csInv at HR
   icases HR with ⟨%cs, %d, Hcs, Hd, #Hcok⟩
-  icases isBackend_b γ P W Pk b $$ Hb with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -, -, -, -,
+  icases isBackend_b γ P W Pk b Pr $$ Hb with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -, -, -, -,
     %HPw⟩
   cases d
   · -- not dirty: nothing saved
@@ -81,7 +81,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     · iframe Hcok
       iintro !> %bk %key %val %vb %Φ' !> ⟨#HM, #Hkey, #Hval, %Hvb, Hl⟩ HΦ'
       ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hpkg3 $HM]
-      wp_apply (hPut γ P W Pk (fun _ => iprop(True)) b t st1 bk mvcc.metaBI key val schema.confStateKeyBytes vb hP.1
+      wp_apply (hPut γ P W Pk Pr b t st1 bk mvcc.metaBI key val schema.confStateKeyBytes vb hP.1
           (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
           (fun h => by rw [hhk] at h; cases h) false false)
         $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval] as ⟨Hl, -, -, -⟩

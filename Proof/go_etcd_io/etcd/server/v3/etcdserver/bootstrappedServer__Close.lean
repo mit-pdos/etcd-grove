@@ -30,11 +30,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem bootstrappedServer.Close.wp_proof
     (hClose : bootstrappedStorage.Close.spec (GF := GF) (hG := hG)) :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) := by
-  intro b bs sto bk γ P W Pk be
+  intro b bs sto bk γ P W Pk Pr be
   wp_start as ⟨Hb, #Hsto, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
   iStructNamed Hb
   wp_auto
-  wp_apply hClose bs.storage' sto bk γ P W Pk be $$ [Hopen]
+  wp_apply hClose bs.storage' sto bk γ P W Pk Pr be $$ [Hopen]
   · iframe Hopen; iframe #; ipureintro; exact Hbe
   iapply HΦ
   itrivial

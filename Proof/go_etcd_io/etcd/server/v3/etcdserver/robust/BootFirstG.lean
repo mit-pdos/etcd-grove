@@ -644,7 +644,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       icases Hleft with ⟨-, Hopen⟩
       ipersist Hbk
       wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
       · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
       iapply HΦ; ileft; ipureintro; exact Hne
     subst Heq
@@ -696,7 +696,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       · rw [← hstob]; iexact Hbk
       ipersist Hbk
       wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
       · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
       iapply HΦ; ileft; ipureintro; exact Hne
     subst Heq
@@ -825,7 +825,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
@@ -877,7 +877,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq

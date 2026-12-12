@@ -790,11 +790,12 @@ instance quotaBackend_persistent (be : GoInterface) : Persistent (quotaBackend (
   unfold quotaBackend; infer_instance
 
 theorem quotaBackend_of_isBackend (γ : backend.BNames) (P : backend.BParams)
-    (W Pk : IProp GF) (b : Loc) :
-    backend.isBackend γ P W Pk b ⊢ quotaBackend
+    (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    backend.isBackend γ P W Pk b Pr ⊢ quotaBackend
       (interface.mkOk (go.GoType.PointerType storage.backend.backend.ty) #b) := by
   iintro #Hb
-  ihave #Hm := backend.metricsInv_of_isBackend γ P W Pk b $$ Hb
+  ihave #Hm := backend.metricsInv_of_isBackend γ P W Pk b Pr $$ Hb
   iunfold quotaBackend
   iexists b
   iframe Hm

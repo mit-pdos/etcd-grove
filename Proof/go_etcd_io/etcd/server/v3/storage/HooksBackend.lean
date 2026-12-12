@@ -59,7 +59,7 @@ theorem isBackend_backendHooks
   · inext
     iapply saveReq_of_saveSpec
     iapply Hsv $$ Hb Ht
-  iapply (hOn γ P W Pk b t bh ix lg st iprop(True) iprop(True) stop m u hH) $$ [Hl HPk Hs Hpay]
+  iapply (hOn γ P W Pk (fun _ => iprop(True)) b t bh ix lg st iprop(True) iprop(True) stop m u hH) $$ [Hl HPk Hs Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hs Hb Ht Hl HPk Hpay
     ipureintro; exact Hpre
   iintro !> ⟨%st', Hl, HPk, -, Hpay, %Hst⟩
@@ -74,11 +74,12 @@ hooks `bh` of the backend `b` serve `X ⇒ Y` (`backend.hooksReq`) if the indexe
 theorem hooksReq_backendHooks
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
-    (hH : hooksParams P) (X Y : IProp GF) :
+    (hH : hooksParams P) (X Y : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackendHooks bh ix lg ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗
+      isBackendHooks bh ix lg ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗
       saveReq γ P Pk b t ix X Y ⊢
       -- (D11 (b) layer 2) the hooks hand the lock's resource back whole: held `Pk`, give-back `True`
       hooksReq γ P Pk Pk iprop(True) b t (hooksIface bh) X Y := by
@@ -88,7 +89,7 @@ theorem hooksReq_backendHooks
   isplitr
   · ipureintro; rfl
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, %Hpre, Hpay⟩ HΦ
-  iapply (hOn γ P W Pk b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay]
+  iapply (hOn γ P W Pk Pr b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX Hpay
     ipureintro; exact Hpre
   iintro !> ⟨%st', Hl, HPk, HY, Hpay, %Hst⟩
@@ -135,7 +136,7 @@ theorem hooksOk_backendHooks
   · inext
     iapply saveReq_of_saveSpec
     iexact Hs1
-  iapply (hOn γ P (W γ) (Pk γ) b t bh ix lg st iprop(True) iprop(True) stop m u hH)
+  iapply (hOn γ P (W γ) (Pk γ) (fun _ => iprop(True)) b t bh ix lg st iprop(True) iprop(True) stop m u hH)
     $$ [Hl HPk Hs Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hs Hb Ht Hl HPk Hpay
     ipureintro; exact Hpre

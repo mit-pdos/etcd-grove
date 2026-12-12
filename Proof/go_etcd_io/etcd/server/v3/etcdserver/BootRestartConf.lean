@@ -62,7 +62,7 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
   icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
-  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (fun _ => iprop(True)) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
   · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg

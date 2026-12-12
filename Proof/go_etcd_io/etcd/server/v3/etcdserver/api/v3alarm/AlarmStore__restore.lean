@@ -148,7 +148,7 @@ theorem v3alarm.AlarmStore.restore.wp_proof
     (try wp_auto)
     wp_apply (hFC (go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.mk lg
         (interface.mkOk
-          (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be)) γB P W Pk be qo rfl) $$ [$Hspkg $HB $Ho $Hwb2] as Ho
+          (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be)) γB P W Pk (fun _ => iprop(True)) be qo rfl) $$ [$Hspkg $HB $Ho $Hwb2] as Ho
     (try wp_auto)
     ihave Hrb := (backend.rbOwnIn_split γB (· = go!"alarm") (fun n => S n ∧ n ≠ go!"alarm") _
       (fun n h1 h2 => h2.2 h1)).2 $$ [$HrbA $HrbR]

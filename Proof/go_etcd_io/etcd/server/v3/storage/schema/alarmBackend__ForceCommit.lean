@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.alarmBackend.ForceCommit.wp_proof
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     schema.alarmBackend.ForceCommit.spec (GF := GF) (hG := hG) := by
-  intro ab γ P W Pk be qo hbe
+  intro ab γ P W Pk Pr be qo hbe
   cases ab with
   | mk lg be0 =>
   simp only at hbe
@@ -37,9 +37,9 @@ theorem schema.alarmBackend.ForceCommit.wp_proof
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   wp_auto
-  icases backend.isBackend_S γ P W Pk be $$ HB with ⟨%Pkh, %Sv, #HbS⟩
+  icases backend.isBackend_S γ P W Pk be Pr $$ HB with ⟨%Pkh, %Sv, #HbS⟩
   ihave #Hcr := backend.commitReqD_true (GF := GF) γ P Pk Pkh Sv be
-  wp_apply (hFC γ P W Pk Pkh Sv (fun _ => iprop(True)) be qo iprop(True) (fun _ => iprop(True))) $$ [$Hbpkg $HbS $Ho $Hwb $Hcr] as ⟨Ho, -⟩
+  wp_apply (hFC γ P W Pk Pkh Sv Pr be qo iprop(True) (fun _ => iprop(True))) $$ [$Hbpkg $HbS $Ho $Hwb $Hcr] as ⟨Ho, -⟩
   iapply HΦ
   iframe Ho
 

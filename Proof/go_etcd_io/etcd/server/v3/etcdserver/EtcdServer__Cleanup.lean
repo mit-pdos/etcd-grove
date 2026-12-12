@@ -32,7 +32,7 @@ theorem EtcdServer.Cleanup.wp_proof
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (hBC : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     EtcdServer.Cleanup.spec (GF := GF) (hG := hG) := by
-  intro s lp kv γ q Pkm stl K γbe γlv d dq W Pk Pkh Sv cp X Y tg
+  intro s lp kv γ q Pkm stl K γbe γlv d dq W Pk Pr Pkh Sv cp X Y tg
   haveI := Hp.1
   wp_start as ⟨#Hlf, Hstop, #Hkvf, #Hws, Hmo, Hrds, Hmb, #Hauf, #HaC, Htpa, Hbr, Hbe, Hγbe, Hlv, #Hb,
     #Hsc, Hopen, HX, #Hreq, #Hcpf, #Hcpok⟩
@@ -87,7 +87,7 @@ theorem EtcdServer.Cleanup.wp_proof
   · iframe Hcl Hrds Hmb HoB
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
-  wp_apply (hBC d.γB d.P W Pk Pkh Sv (fun _ => iprop(True)) d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
+  wp_apply (hBC d.γB d.P W Pk Pkh Sv Pr d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
   · iframe #
   (try wp_auto)
   -- the backend closed: the live flag `true` for good, `bemuP`'s closed case
