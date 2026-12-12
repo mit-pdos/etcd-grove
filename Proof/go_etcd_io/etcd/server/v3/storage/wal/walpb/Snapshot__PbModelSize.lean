@@ -208,6 +208,161 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proo
                | exact hb
                | exact absurd hc1 (by decide))
 
+set_option maxHeartbeats 4000000 in
+/-- **On an owned snapshot** (`specOwned`, 2026-12-12, pbfrac): the frozen proof's fields; the conf state's
+size by raft's `ConfState.PbModelSize.specOwned`; both caches through their own points-tos. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.wp_proofOwned
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_SizeCS : raftpb.ConfState.PbModelSize.specOwned (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned (GF := GF) (hG := hG) := by
+  intro l c sc csc cached
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨ix, tm, cs, u⟩
+  wp_start as ⟨Hm, %Hf⟩
+  iunfold snapOwnP at Hm
+  icases Hm with ⟨%st, %pi, %pt, %pc, %us, %Hl, Hst, HI, #HIc, HT, #HTc, HC, Hc, HU, HUs, Hsc, %Huf⟩
+  cases cached
+  all_goals (wp_auto; simp only [decide_eq_false Hl]; wp_auto)
+  rotate_left
+  -- cached (both caches fresh): the snapshot's cache
+  wp_apply (wp_LoadInt32 _ (DFrac.own 1))
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ from Std.LawfulSet.empty_subset)
+  iintro Hclose
+  inext
+  iexists sc
+  iframe Hsc
+  iintro Hsc
+  imod Hclose with -
+  imodintro
+  wp_auto
+  wp_if_destruct
+  · have hf := Hf rfl
+    iapply HΦ
+    iexists sc, csc
+    isplitl
+    · unfold snapOwnP
+      iexists st, pi, pt, pc, us
+      iframe
+      isplitr
+      · ipureintro; exact Hl
+      isplitr
+      · iexact HIc
+      isplitr
+      · iexact HTc
+      ipureintro; exact Huf
+    ipureintro
+    intro hsz
+    refine ⟨?_, hf⟩
+    have hsc := hf.1
+    subst hsc
+    unfold cacheStore at Hif ⊢
+    split
+    · rename_i hgt
+      simp only [hgt, ↓reduceIte] at Hif
+      exact absurd Hif (by simp)
+    · rename_i hle
+      simp only [hle, ↓reduceIte] at Hif
+      word
+  -- the size, field by field (both the uncached call and a cached one whose cache is 0)
+  -- `Index`, `Term`
+  all_goals rcases ix with _ | i
+  all_goals ihave #HIc' := HIc
+  all_goals (try (iunfold recCell at HIc'; simp only))
+  all_goals first
+    | (icases HIc' with %Hpi; subst Hpi; wp_auto)
+    | (ihave %Hpi := typedPointsto_not_null pi _ _ $$ HIc'
+       simp only [decide_eq_false Hpi, Bool.not_false]
+       wp_auto
+       wp_apply wp_SizeVarint)
+  all_goals rcases tm with _ | t
+  all_goals ihave #HTc' := HTc
+  all_goals (try (iunfold recCell at HTc'; simp only))
+  all_goals first
+    | (icases HTc' with %Hpt; subst Hpt; wp_auto)
+    | (ihave %Hpt := typedPointsto_not_null pt _ _ $$ HTc'
+       simp only [decide_eq_false Hpt, Bool.not_false]
+       wp_auto
+       wp_apply wp_SizeVarint)
+  -- the conf state
+  all_goals rcases cs with _ | w
+  all_goals (iunfold walCsOwnOpt at Hc; try simp only)
+  all_goals first
+    | (icases Hc with %Hpc; subst Hpc; wp_auto)
+    | (ihave %Hpc := csOwnP_ne _ _ _ $$ Hc
+       simp only [decide_eq_false Hpc, Bool.not_false]
+       wp_auto
+       wp_apply (wp_SizeCS pc w.toCSC csc _) $$ [$Hc] as %k ⟨%csc', Hc, %Hk⟩
+       · ipureintro; intro h; exact (Hf h).2 w rfl
+       try wp_auto
+       wp_apply wp_SizeVarint
+       try wp_auto)
+  all_goals ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  -- the cache stored, the size returned
+  all_goals wp_if_destruct
+  all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    -- the size computed: `walSnapSize`, field by field, when it fits an `int`
+    have key : walSnapSize rc < 2 ^ 63 → sint.Z M = walSnapSize rc := by
+      intro hsz
+      subst hM hrc
+      try clear Hif
+      try have hcs := Nat.lt_of_le_of_lt (walSnapSize_cs_le _ w rfl) hsz
+      rw [walSnapSize_eq] at hsz ⊢
+      have e : ∀ x : w64, (uint.Z x).toNat = uint.nat x := fun _ => rfl
+      simp only [WalSnapC.csC, Option.map, optW64Size, optVarintSize, lenSize, e] at hsz ⊢
+      try (obtain ⟨hkw, hku⟩ := eqW64OfSint k _ (Hk hcs).1
+           subst hkw
+           rw [hku])
+      rw [models_lab.pbcodec.w64OfNat us.len u.length (models_lab.pbcodec.uintOfSint _ _ Hul)]
+      try generalize varintSize (csSize w.toCSC) = A at hsz ⊢
+      try generalize varintSize (uint.nat i) = B at hsz ⊢
+      try generalize varintSize (uint.nat t) = C at hsz ⊢
+      simp only [W64, ← BitVec.ofInt_add]
+      rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
+      omega
+    subst hrc
+    rw [← hM] at Hif ⊢
+    wp_apply (wp_StoreInt32 _ _)
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ from Std.LawfulSet.empty_subset)
+    iintro Hclose
+    inext
+    iexists _
+    iframe Hsc
+    iintro Hsc
+    imod Hclose with -
+    imodintro
+    wp_auto
+    iapply HΦ
+    first
+      | (ihave Hc2 : walCsOwnOpt pc (some w) csc' $$ [Hc]
+         · simp only [walCsOwnOpt]; iexact Hc
+         iexists _, csc'
+         isplitl
+         · iapply (snapOwnP_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
+         ipureintro
+         intro hsz
+         have hcs := Nat.lt_of_le_of_lt (walSnapSize_cs_le _ w rfl) hsz
+         refine ⟨key hsz, cacheStore_of_sum M _ _
+           (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz), ?_⟩
+         intro w' hw'
+         cases hw'
+         exact (Hk hcs).2)
+      | (ihave Hc2 : walCsOwnOpt null none csc $$ []
+         · simp only [walCsOwnOpt]; ipureintro; first | rfl | trivial
+         iexists _, csc
+         isplitl
+         · iapply (snapOwnP_fold l _ st _ _ _ us _ _ Hl Huf) $$ Hst HI HIc HT HTc HC Hc2 HU HUs Hsc
+         ipureintro
+         intro hsz
+         refine ⟨key hsz, cacheStore_of_sum M _ _
+           (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz), ?_⟩
+         intro w' hw'
+         cases hw')
+
 end proof
 
 end EtcdGrove

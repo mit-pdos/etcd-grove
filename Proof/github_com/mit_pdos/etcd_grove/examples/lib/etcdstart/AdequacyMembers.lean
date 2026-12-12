@@ -45,8 +45,9 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall
-  etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk etcdFsNoErr etcdNetExts_hasClock
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdFsSemStall
+  etcdNetExtsC_hasIdIssue etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemOk etcdFsNoErr etcdNetExtsC_hasClock
 variable [GoGlobalContext]
 variable {GF : BundledGFunctors}
 

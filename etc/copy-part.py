@@ -258,6 +258,9 @@ NOT_NOAX = {"Proof.go_etcd_io.raft.v3.raftpb.CCEnumName", "Proof.go_etcd_io.raft
             # opaque (no `entDecodeRaw`, which `PbEntryDec.lean` relates `entDecodeC` to);
             # `HardState`'s are stated in the WAL's vocabulary (`RaftModel/PbHardStateDec.lean`)
             "Proof.go_etcd_io.raft.v3.PbEntryDec",
+            # (pbfrac, 2026-12-12) the owned conf state for `ConfState.PbModel*.specOwned`: the part's raftpb
+            # has no `PbModel*` methods, and its `pbMsg` (`RaftNoAx/.../InvPbCore.lean`) no `PbLevelCells`
+            "Proof.go_etcd_io.raft.v3.PbCsOwn",
             "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecode",
             "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelDecodeField",
             "Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelIsInit",
