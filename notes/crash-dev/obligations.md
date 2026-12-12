@@ -1,5 +1,9 @@
 # K3: the obligation map of the crash-safety skeleton (2026-12-11)
 
+> **2026-12-12: milestone 1's boot-only statement is retired** (`m1-retired.md`): `etcd_bootonly_robust_img`,
+> `Skel.ImgOpenLaws`, `M1Open`, `M1Left` and their modules (`skel/BootOnlyImgLinked.lean`, `m1/FacadeTopLinked.lean`,
+> `m1/FacadeNsLinked.lean`) are gone; the rows below that name them are history. Theorem A's rows stand.
+
 Compiled by the d4 hSC lead's helpers from the skeleton on `d4-skel/2026-12-11` @ `9a900a975e` (read-only; nothing built
 for it). The skeleton proves, with no `sorry` and no axiom in `skel/`:
 - `etcd_bootonly_robust_img : etcd_bootonly_robust.spec` (`skel/BootOnlyImgLinked.lean`), over `Skel.ImgOpenLaws`;
