@@ -139,7 +139,7 @@ abbrev walCatchUpCU.spec (R : ImgR GF)
       bw ↦ v ∗ WOc γw v w S ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
       □ walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead w) ∗
       □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
-      R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
+      □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ BR γd be D ∗
@@ -208,7 +208,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
         R.CodeW hG.goose_localGS γw γf ∗
         bootBackendRowsRX cfg bk γA cil d γ.cl Hp Lk ∗
         BR γd bk.be' Dn ∗ MR γd bk.be' Dn ∗ □ RestartTmp.dbCert γ r Dn ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
-        R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
+        □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
     {{ (bw : Loc), RET (PairV #bw #(GoInterface.nil));
         ∃ (v : bootstrappedWAL) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
