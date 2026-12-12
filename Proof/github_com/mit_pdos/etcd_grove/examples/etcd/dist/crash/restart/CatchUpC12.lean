@@ -32,6 +32,8 @@ public import Spec.go_uber_org.zap.Int
 public import Spec.go_uber_org.zap.Bool
 public import Spec.go_uber_org.zap.Logger__Info
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
+public import Proof.go_etcd_io.raft.v3.PbCsOwn
 
 @[expose] public section
 
@@ -310,11 +312,43 @@ abbrev cuMadeG4 (C : CatchUpWI GF) : Prop :=
   ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents),
     C.WOw γw wl w S σ ⊢ ⌜∃ md H m, w = Robust.WalAbs.made md H m⌝
 
+/-- **An owned `walpb.Snapshot` at `sp` of metadata `md`, its `ConfState` field at `pc`** (I-W: the catch-up's
+snapshot argument, owned by the calling thread, its conf state `csOwnP pc` included; route O with the pointer named,
+ledger `76f746ec006` and `d04457605bc` (G8)): `snapOwnP`'s fields with the conf state pointer given, and `walSnapIn`'s
+facts. To move to `Ops.lean` with the `cu.snap.law` swap. -/
+def walSnapOwnInP (sp pc : Loc) (md : SnapshotMetadataM) : IProp GF :=
+  iprop(∃ (c : WalEnc.WalSnapC) (wc : WalEnc.WalCsC) (sc csc : w32)
+      (st : google_golang_org.protobuf.internal.impl.MessageState) (pi pt : Loc) (us : GoSlice),
+    ⌜sp ≠ null⌝ ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"state"] ↦ st ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Index"] ↦ pi ∗ recCell pi c.index ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Term"] ↦ pt ∗ recCell pt c.term ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"ConfState"] ↦ pc ∗ csOwnP pc wc.toCSC csc ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf ∗
+    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
+    ⌜ufWire walSnapSchema c.uf ∧ c.confState = some wc ∧ c.model = md ∧ c.index = some md.Index' ∧
+      c.term = some md.Term'⌝)
+
+/-- (G6 route O + G8, NAMED, not landed: ledger `76f746ec006`, `d04457605bc`; walcu swaps `cu.snap.law` for it in
+`Ops.lean`; its realizer obligation is pbfrac-2's pinned owned `SaveSnapshot`) **Arm B's `SaveSnapshot` on an owned
+snapshot, given back at the same conf state pointer** (I-W, I-CU; `bootstrap.go:826`). -/
+abbrev cuSnapOwnG8 (C : CatchUpWI GF) : Prop :=
+  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
+    (md : SnapshotMetadataM),
+  σ.commit < uint.nat md.Index' →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
+      walSnapOwnInP sp pc md }}
+    (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
+      (Val #sp))
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walSnapOwnInP sp pc md ∗
+      ∃ w' : Robust.WalAbs, C.WOs γw wl w' S σ md ∗
+        ⌜∀ md' H m, w = .made md' H m → w' = .made md' (H ++ [σ]) (H ++ [σ]).length⌝ }}
+
 theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (hL : ∀ (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), CatchUpLaws C WOc cl cfg)
-    (hRT : Robust.mrReadTx.law BR MR) (hBC : Robust.bcsBuild.law BR) (hMade : cuMadeG4 C)
+    (hRT : Robust.mrReadTx.law BR MR) (hBC : Robust.bcsBuild.law BR) (hMade : cuMadeG4 C) (hSnapO : cuSnapOwnG8 C)
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hRCIRT : schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG))
     (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
