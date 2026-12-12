@@ -14,8 +14,8 @@ successor, a finger, a predecessor) is in it, if the vnodes it starts with are.
 * a dialer writes whole frames of requests, each naming only `ok` vnodes (`reqOk`) and fitting
   a frame (`frameMax`);
 * an acceptor writes whole frames of replies, the `j`-th answering (`repFor`) the `j`-th request
-  of the connection, which the dialer has written (`sentLb cn false R`: replies follow the
-  requests they answer, as `handleConn` does, one at a time).
+  of the connection, which the dialer has written (`sentLb cn false`: replies follow the
+  requests they answer, as `handleConn` does, one at a time), the requests fitting a frame.
 A dialer that sends one request at a time on a connection (`TCPTransport.call`: a pooled
 connection is used by one call until its reply is read) so reads, as the `j`-th reply, an answer
 of the kind it asked for, with `ok` vnodes only. Every fact here is pure, so the deployment's
@@ -28,24 +28,30 @@ start sets the protocols once, and a node that crashes and restarts finds them s
 * `cfgOk cv`: the configuration `cv` is go-chord's default but for its stabilization interval
   (`DefaultConfig`, then `chordnet.Config`'s two stores).
 
-**Sealed slots** (go-chord's own; their bodies are the go-chord prover's to write and change, the
-specs naming them fixed; persistent, by the laws below):
+**Sealed slots** (go-chord's own; their bodies are the go-chord prover's to write, in full, before any
+proof relies on them (`LIFECYCLE.md`: the shared objects' lifecycle first), and to change; the specs
+naming them fixed; persistent, by the laws below). What their bodies must cover (review,
+`notes/review/chord-interface.md`, finding 2):
 * `isTCP ok t`: `t` is a `*TCPTransport` (`InitTCPTransport`'s), listening at an address of
-  protocols `chordAddr ok`, whose registered vnodes are `ok` local vnodes. Intended body: its
-  fields read-only; its `lock` (`RWMutex`) guarding `local` (every entry an `ok` vnode and a
-  local vnode, `isLocalVnode`), `inbound`; its `poolLock` guarding `pool` (every pooled
-  connection the dialer's end of a connection to an address `chordAddr ok`, with its send and
-  receive tokens, at a request boundary: as many replies read as requests written);
-  `chordNet ok`.
-* `isRing ok r`: `r` is a ring (`Create`'s or `Join`'s) whose vnodes are `ok` local vnodes. Intended
-  body: its `config` read-only (`cfgOk`, `hashBits` 160), its transport a `LocalTransport` over a
-  `TCPTransport` `isTCP ok`, its vnodes (8, sorted) each `isLocalVnode ok`: a lock (`mu`) whose
-  invariant holds the vnode's `successors` (8 entries, each nil or `vnodePtr ok`; when the first is
-  not nil, no nil before a non-nil, `notes/chord-plain-plan.md` §7), `finger` (160 entries, each
-  nil or `vnodePtr ok`), `predecessor` (nil or `vnodePtr ok`), `last_finger`, `stabilized`,
-  `timer`; its own `Vnode` read-only and `ok`; `ring.mu` guarding `shutdown`.
-Until the go-chord prover writes them, their bodies are `chordNet ok` only (the debt is theirs:
-no proof may rely on the placeholder).
+  protocols `chordAddr ok`. In two parts, so that the vnodes' methods and the transport's dispatch
+  can be proved by Löb induction (a vnode's method calls the ring's `LocalTransport`, which calls
+  the TCP transport, which dispatches to a sibling vnode's method): the **outbound** part (its fields
+  read-only; `poolLock` guarding `pool`, every pooled connection the dialer's end of a connection to
+  an address `chordAddr ok`, with its send and receive tokens, at a request boundary: as many replies
+  read as requests written; `chordNet ok`) and the **dispatch** part (`lock`, an `RWMutex`, guarding
+  `local`, every entry a `*Vnode` `vnodePtr ok` and a local vnode `isLocalVnode ok`; `inbound`).
+* `isRing ok r`: `r` is a ring (`Create`'s or `Join`'s) over the vnodes `ok`: its `config` read-only
+  (`cfgOk`, `hashBits` 160), its transport a `LocalTransport` over a `TCPTransport` `isTCP ok`, its
+  vnodes (8) each `isLocalVnode ok`; `ring.mu` guarding `shutdown`, the channel `stopVnodes` makes,
+  its receiving end `Leave`'s and its sending ends the vnodes' stabilizations'.
+* `isLocalVnode ok lv` (a part of both): its own `Vnode` read-only and `ok`; its lock `mu` guarding
+  `successors` (8 entries, each nil or `vnodePtr ok`; when the first is not nil, no nil before a
+  non-nil; a nil first entry stays nil), `finger` (160 entries, each nil or `vnodePtr ok`),
+  `last_finger` (below 160: `fixFingerTable` indexes `finger` with it), `predecessor` (nil or
+  `vnodePtr ok`), `stabilized`, `timer`. It assumes no complete or stabilizing ring: a failed `Join`
+  leaves its vnodes registered, with some successors or none and no timer, and `Leave` deregisters
+  nothing; chordnet joins again, with the same ids, which replaces the transport's entries.
+Until the go-chord prover writes them their bodies are `chordNet ok` only, which no proof may rely on.
 -/
 module
 
@@ -78,13 +84,15 @@ def reqProto (ok : VnodeV → Prop) : Proto GF := fun _ bs =>
     ∀ q ∈ qs, reqOk ok q ∧ (encReq q).length ≤ frameMax⌝)
 
 /-- **What an acceptor writes**: whole frames of replies, the `j`-th answering (`repFor ok`) the
-`j`-th request of the connection `cn`, which the dialer wrote (`sentLb cn false R`). -/
+`j`-th request of the connection `cn`, which the dialer wrote (`sentLb cn false`). The requests fit
+a frame (`frameMax`, as `reqProto` and `readFrame` have it): without the bound two streams of
+requests could share their frames' headers (the length word wraps at `2^64`), and a dialer could
+not tell which of its requests a reply pairs with. -/
 def repProto (ok : VnodeV → Prop) : Proto GF := fun cn bs =>
-  iprop(∃ (R : List w8) (qs : List Req) (rs : List Rep),
-    sentLb (Gg := Gg) cn false R ∗
-    ⌜frames (qs.map encReq) <+: R ∧ bs = frames (rs.map encRep) ∧ rs.length ≤ qs.length ∧
-      List.Forall₂ (repFor ok) (qs.take rs.length) rs ∧
-      ∀ r ∈ rs, (encRep r).length ≤ frameMax⌝)
+  iprop(∃ (qs : List Req) (rs : List Rep),
+    sentLb (Gg := Gg) cn false (frames (qs.map encReq)) ∗
+    ⌜bs = frames (rs.map encRep) ∧ List.Forall₂ (repFor ok) (qs.take rs.length) rs ∧
+      (∀ q ∈ qs, (encReq q).length ≤ frameMax) ∧ ∀ r ∈ rs, (encRep r).length ≤ frameMax⌝)
 
 instance reqProto_persistent (ok : VnodeV → Prop) cn bs :
     Persistent (reqProto (GF := GF) ok cn bs) := by
@@ -116,6 +124,24 @@ theorem chordNet_addr (ok : VnodeV → Prop) (v : VnodeV) (h : ok v) :
   iintro #H
   iapply H
   ipureintro; exact h
+
+/-- **The start's law**: setting every address of `addrs` to go-chord's wire, where every `ok`
+vnode's host is one of them, gives `chordNet ok` (the deployment's start, `chord_dist.chord_start`). -/
+theorem chordNet_start (ok : VnodeV → Prop) (addrs : List GoString)
+    (h : ∀ v, ok v → v.host ∈ addrs) :
+    ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
+      chordNet (Gg := Gg) ok := by
+  iintro #Hreg Hs
+  imod addrs_set_proto (Gg := Gg) ⊤ (fun _ => reqProto (GF := GF) ok)
+    (fun _ => repProto (Gg := Gg) ok) addrs $$ Hreg Hs with #Hps
+  imodintro
+  unfold chordNet
+  imodintro
+  iintro %v %hv
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (h v hv)
+  unfold chordAddr
+  iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => addrProto (Gg := Gg) a
+    (reqProto (GF := GF) ok) (repProto (Gg := Gg) ok)) hk) $$ Hps
 
 end protos
 

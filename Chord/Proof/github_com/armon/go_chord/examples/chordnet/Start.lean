@@ -35,17 +35,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 theorem chord_start (d : Deployment) (hd : d.WF) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.nodes, addrUnset (Gg := Gg) a) ={⊤}=∗
       chordNet (Gg := Gg) (isDeplVnode d) := by
-  iintro #Hreg Hs
-  imod addrs_set_proto (Gg := Gg) ⊤ (fun _ => reqProto (GF := GF) (isDeplVnode d))
-    (fun _ => repProto (Gg := Gg) (isDeplVnode d)) d.nodes $$ Hreg Hs with #Hps
-  imodintro
-  unfold chordNet
-  imodintro
-  iintro %v %hv
-  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hv.1
-  unfold chordAddr
-  iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => addrProto (Gg := Gg) a
-    (reqProto (GF := GF) (isDeplVnode d)) (repProto (Gg := Gg) (isDeplVnode d))) hk) $$ Hps
+  exact chordNet_start (isDeplVnode d) d.nodes (fun v hv => hv.1)
 
 end start
 

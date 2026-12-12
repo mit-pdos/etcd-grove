@@ -158,7 +158,8 @@ they were, so its share is persistent and the crash bridge is easy.
   no nil in a `tcpListReq`'s or `tcpFindSucReq`'s list; a `tcpFindSucReq`'s at most its count).
 - **The cross-package invariant**, `reqProto ok` (a dialer writes frames of `reqOk` requests) and
   `repProto ok` (an acceptor writes frames of replies, the `j`-th answering the `j`-th request of the
-  connection, which the dialer wrote: `sentLb cn false R`). A dialer sends one request at a time on a
+  connection, which the dialer wrote: `sentLb cn false`; the requests fit a frame, so their frames
+  parse uniquely, review finding 1). A dialer sends one request at a time on a
   connection (`call`: a pooled connection is used by one call until its reply is read; on any error it is
   closed), so it reads an answer of the kind it asked for.
 - `chordAddr ok a`, `chordNet ok` (every `ok` vnode's host speaks the wire), `vnodePtr ok p` (a read-only
@@ -186,7 +187,11 @@ machine crashing, each generation's precondition its empty package state and the
 `chord_robust`'s `#print axioms`: Lean's three and `sorryAx`, from seven `sorry`s: go-chord's six
 cross-package proofs and `Node.wp_proof`.
 
-**Risks for phase 3, in order** (what the provers will meet; none changes the interface):
+**Review** (`notes/review/chord-interface.md`): one fresh reviewer; two requirement findings (`repProto`'s
+request bound, applied; the slots' intended bodies, sharpened and assigned to the go-chord prover),
+five preferences (three applied).
+
+**Risks for phase 3, in order** (what the provers will meet):
 1. The transport (`net.go`, `codec.go`): the pool's invariant (a pooled connection at a request boundary,
    its tokens), `call`'s goroutine outliving a timeout (it keeps the connection until the reply), the
    decoder's totality and `decode ∘ encode`, and `repProto`'s pairing (`sentLb` against the dialer's own
@@ -196,7 +201,9 @@ cross-package proofs and `Node.wp_proof`.
 3. Library specs Perennial lacks (proved here, or proposed to Perennial, `notes/perennial-changes.md` when
    met): `sha1.New` and the digest's `Sum`/`Size` (Perennial proves `Write`, `checkSum`, `Sum`); `binary.Write`
    of a `uint16` into a `hash.Hash` (`genId`); `sort.Sort` over the `Ring`; `time.AfterFunc`, `time.After`;
-   `fmt.Sprintf("%x")` (only its result's existence matters: the maps' keys never bear on safety).
+   `fmt.Sprintf("%x")` (only its result's existence matters: the maps' keys never bear on safety);
+   `TCPListener.AcceptTCP` (no spec in `Net/Spec/net/`); `getConn`'s `Read(nil)` probe, which in real Go
+   returns `(0, nil)` without a syscall.
    **Pending decision (agent's, for the user's veto):** if `binary.Write` has no tractable spec, the fork
    writes the two bytes itself (`hash.Write([]byte{byte(idx >> 8), byte(idx)})`), a behaviour-preserving
    rewrite like Q2's, with a differential test.
