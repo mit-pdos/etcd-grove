@@ -58,7 +58,7 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
       backend.rbPart d'.γB (restSet E.authMode) bk ∗ membership.clusterMem cl memI ∗
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
-      apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
+      apply.ltHalfK E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
     srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
@@ -75,8 +75,8 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     (restPresent_restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
   rw [show srvIds (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) (appliedTableM γr A').ids =
     srvIds E (appliedTableM γr A').ids from rfl, hr, snapE_RO,
-    show apply.ltHalf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL)
-      (srvIds E (appliedTableM γr A').ids) = apply.ltHalf E (srvIds E (appliedTableM γr A').ids) from rfl,
+    show apply.ltHalfK (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL)
+      (srvIds E (appliedTableM γr A').ids) = apply.ltHalfK E (srvIds E (appliedTableM γr A').ids) from rfl,
     show srvGrantIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) = srvGrantIf E from rfl,
     show srvReqsIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) (appliedTableM γr A') =
       srvReqsIf E (appliedTableM γr A') from rfl,

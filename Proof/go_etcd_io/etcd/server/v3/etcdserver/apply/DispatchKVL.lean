@@ -95,7 +95,7 @@ theorem kvOutLCl_claim0 (M : auth.AuthMode) (cl : w64) (hs : List auth.AuthState
   funext oc; unfold kvOutLCl; rw [if_neg (not_claimSkips_claim0 h)]
 
 /-- **`kvOutL` with the outcome lease-exact at the live set `T`** in a cluster that grants leases (auth-lease S3a2,
-Draft §3): the certificate the latest triples take. When `lg = false` the live set is not tied to `T` (`ltHalf` is
+Draft §3): the certificate the latest triples take. When `lg = false` the live set is not tied to `T` (`ltHalfK` is
 `True`), so the guard lets the dispatch pass the certificate on at the method's real live set. -/
 def kvOutLT (M : auth.AuthMode) (lg : Bool) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ci : Chain)
     (rq : IRRModel) (log : mvcc.Log) (T : List w64) (oc : Outcome) : Prop :=
@@ -268,7 +268,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
         (E.lg = false → E.win = none)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
+      apply.ltHalfK E T ∗ apply.revokeOwn E rq ∗
       apply.applierKVL E Ch c ci a L ∗ L hs ∗
       ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
@@ -277,7 +277,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗
-        apply.ltHalf E (apply.revokeIds rq v3 o T) ∗
+        apply.ltHalfK E (apply.revokeIds rq v3 o T) ∗
         E.RO (apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs)) ∗
         apply.cPost v3 Pre Post (o.logAfter log = log ∧ apply.revokeIds rq v3 o T = T ∧
           apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs) = rs) ∗
@@ -766,7 +766,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
-          apply.ltHalf E (apply.revokeIds rq true o T) ∗
+          apply.ltHalfK E (apply.revokeIds rq true o T) ∗
           E.RO (apply.revokeRest T rq true o (apply.restAfter rq true rs)) ∗
           apply.cPost true Pre Post (o.logAfter log = log ∧ apply.revokeIds rq true o T = T ∧
             apply.revokeRest T rq true o (apply.restAfter rq true rs) = rs) ∗
@@ -821,7 +821,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
-    ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
+    ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalfK E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
       (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log (apply.putPerms x)
         (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x.leaseID]) Pre Q Post
@@ -912,7 +912,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       | some tw => exact ⟨tw, rfl⟩
     ihave #HRW := apply.optReqIs_some _ _ _ _ htw $$ HTxW
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
-    ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
+    ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalfK E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
       (X' := apply.txnOutLL E.authMode hh (auth.authInfoM info) ci rq log tw
         (mvcc.leaseItemsOf (mvcc.stateAfter log))) Pre Q Post

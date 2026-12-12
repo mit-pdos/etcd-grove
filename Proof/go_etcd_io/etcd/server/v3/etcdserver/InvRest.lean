@@ -1039,7 +1039,7 @@ requests (`leaseTTLsGeReq`); (F7, DRAFT 2026-11-05) the requests themselves (`sr
 def srvRestAt (E : apply.AEnv GF) (T : LeaseTable) (r : apply.RestM) : IProp GF :=
   if E.lg then
     iprop((∃ f : w64 → w64, ⌜leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f⌝ ∗ E.RO (apply.restLeasesWith f T.ids r)) ∗
-      apply.ltHalf E T.ids ∗ srvGrantable E ∗ srvReqs E T)
+      apply.ltHalfK E T.ids ∗ srvGrantable E ∗ srvReqs E T)
   else E.RO r
 
 /-- (Lease timing S5 stage B, ledger 2026-12-07) **The apply thread's lease-primary claim after the applied
@@ -1057,7 +1057,7 @@ log through `A`, from the start's consistent index and the boot log). (The lease
 2026-11-03) In a cluster that grants leases (`E.lg`), with the record of every lease of the applied
 table (`appliedTable`), at some TTLs (`∃ f`, B1; since S2–S4, Q-S6 (A-ii), at least the
 table's requests), the apply thread's half of the lessor's live set
-at those ids (`ltHalf`) and `srvGrantable`; at `E.lg = false` what it was (`srvRestB_false`). (The
+at those ids (`ltHalfK`) and `srvGrantable`; at `E.lg = false` what it was (`srvRestB_false`). (The
 lease-expiry plan's E3 (c), 2026-11-05) In a cluster that grants leases, also the apply thread's
 half of the ids the lessor ever had (`srvEver`). -/
 def srvRestB (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
@@ -1240,10 +1240,10 @@ requests where the cluster grants), its half, the permits. -/
 theorem srvRestAt_open (E : apply.AEnv GF) (T : LeaseTable) (r : apply.RestM) :
     srvRestAt E T r ⊣⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E T.ids) r) ∗
-      apply.ltHalf E (srvIds E T.ids) ∗ srvGrantIf E ∗ srvReqsIf E T := by
+      apply.ltHalfK E (srvIds E T.ids) ∗ srvGrantIf E ∗ srvReqsIf E T := by
   unfold srvRestAt srvIds srvGrantIf srvReqsIf
   cases h : E.lg
-  · simp only [Bool.false_eq_true, ↓reduceIte, apply.restLeasesWith_nil, apply.ltHalf, h]
+  · simp only [Bool.false_eq_true, ↓reduceIte, apply.restLeasesWith_nil, apply.ltHalfK, h]
     constructor
     · iintro H; iexists (fun _ => W64 0); iframe H
       isplitr
@@ -1297,7 +1297,7 @@ theorem srvRestB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
         leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
+      apply.ltHalfK E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
   iintro H
   ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
@@ -1313,7 +1313,7 @@ theorem srvRestB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
         leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
+      apply.ltHalfK E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
       srvRestB E γr A := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
@@ -1389,7 +1389,7 @@ open Iris.ProofMode in
 /-- **The rest buckets at the start** (`NewServer`, 2.13): with an empty prefix the table is empty,
 so the image is the boot's, at any TTLs; (E3 (c)) the lessor has had no lease. -/
 theorem srvRestB_init (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
-    E.RO (restModel γr.kv.c0 γr.raft.raft.boot []) ∗ apply.ltHalf E [] ∗ srvGrantIf E ∗
+    E.RO (restModel γr.kv.c0 γr.raft.raft.boot []) ∗ apply.ltHalfK E [] ∗ srvGrantIf E ∗
       apply.everOwn E [] ⊢ srvRestB E γr [] := by
   have hT : srvIds E (appliedTable γr []).ids = [] := by
     unfold srvIds appliedTable; rw [h]; split <;> rfl
@@ -1500,7 +1500,7 @@ theorem srvRestB_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗ grantReqA E rq v3 out ∗
       ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTable γr A).ids) out⌝ ∗
-      apply.ltHalf E (apply.grantIdsA rq v3 out (srvIds E (appliedTable γr A).ids)) ∗
+      apply.ltHalfK E (apply.grantIdsA rq v3 out (srvIds E (appliedTable γr A).ids)) ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
           ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗
         E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out

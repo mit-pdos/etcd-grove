@@ -460,7 +460,7 @@ theorem imageLeasesAt_recs {γr : ReadNames} {P : BParams} {D : Data}
 a prefix of a committed log that is plain in the monotone mode (no revocation: the lease-expiry
 plan's X7, a revocation exists only in the revocable mode), the lease table only grows. What
 `Recover`'s monotone premise (`mono = true → ∀ id ∈ L, id ∈ recs.map (·.1)`) takes, with the
-lessor's live set the applied table (`ltHalf`). Stated over the log after the prefix `A'`, which
+lessor's live set the applied table (`ltHalfK`). Stated over the log after the prefix `A'`, which
 the KV invariant makes plain (`kv_log_plain`), and of each lease, not only its id. -/
 theorem appliedTable_mono_mem (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A') (hpl : plainLogM .mono A') :

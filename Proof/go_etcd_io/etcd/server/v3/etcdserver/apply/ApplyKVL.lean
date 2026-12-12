@@ -65,7 +65,7 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
           (E.lg = false → E.win = none)⌝ ∗
       ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
+      apply.ltHalfK E T ∗ apply.revokeOwn E rq ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L) ∗ L hs ∗
       ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
@@ -75,7 +75,7 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
     ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
       apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
       apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-      apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
+      apply.ltHalfK E (apply.revokeIdsA rq v3 out T) ∗
       E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
       ⌜apply.applyStepCl cl rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
         apply.applyFloorOk rq v3 F x.log out⌝ ∗
@@ -146,12 +146,12 @@ theorem apply.uberApplier.Apply.wp_kvL
       %(methods (go.GoType.PointerType uberApplier.ty) go!"dispatch" #p)
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
         apply.kvOwnPre v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
-        (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalf E T ∗
+        (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalfK E T ∗
         apply.revokeOwn E rq ∗ L hs ∗ apply.claimHalf E cl ∗ apply.lrOwn E))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
         apply.revokeAnsR E rq ar ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
-        apply.kvOwn E (o.logAfter x.log) ∗ apply.ltHalf E (apply.revokeIds rq v3 o T) ∗
+        apply.kvOwn E (o.logAfter x.log) ∗ apply.ltHalfK E (apply.revokeIds rq v3 o T) ∗
         E.RO (apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs)) ∗
         apply.cPost v3 Pre Post (o.logAfter x.log = x.log ∧ apply.revokeIds rq v3 o T = T ∧
           apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs) = rs) ∗

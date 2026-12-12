@@ -263,7 +263,7 @@ theorem txnWinOps (w : Option lease.LWin) (rq : IRRModel) (t : TxnModel) (log : 
 theorem kvOwnAt_of_split (E : AEnv GF) (log : mvcc.Log) (B : mvcc.KBReal) (cr : Int) (L : List w64) :
     (srvApi.wStQ E.γs E.stq log cr ∗ E.Wt E.win) ∗ E.BkTie B ∗ mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗
       txn.leasesKnown L (mvcc.stateAfter log) ∗
-      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalf E L ∗
+      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalfK E L ∗
       E.RD ⊢ kvOwnAt E log L := by
   iintro ⟨⟨Hw, HWt⟩, Htie, Hbk, Htk, Hhk, Hk, Hu, Hlt, Hrd⟩
   iunfold kvOwnAt
@@ -621,14 +621,14 @@ theorem mPreK_monoX (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
   iapply csContractK_monoX Ch c c rq log false false [] [] X X' _ E.f Pre Q Post
     (fun oc h1 hx h2 => ⟨h1, h oc h1 hx, h2⟩) $$ Hcs
 
-/-- **The `ltHalf` agreement at `mPreAt`'s live set** (`kvOwnAt_ltHalf`'s): in a cluster that grants leases,
+/-- **The `ltHalfK` agreement at `mPreAt`'s live set** (`kvOwnAt_ltHalf`'s): in a cluster that grants leases,
 `mPreAt`'s live set is the other half's. -/
-theorem mPreAt_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
+theorem mPreAt_ltHalfK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (L T : List w64)
     {X : Outcome → Prop} (Pre Q Post : IProp GF) :
-    mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T ⊢
-      ⌜E.lg = true → L = T⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T := by
-  unfold mPreAt leasesLiveAt ltHalf
+    mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalfK E T ⊢
+      ⌜E.lg = true → L = T⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalfK E T := by
+  unfold mPreAt leasesLiveAt ltHalfK
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨H, -⟩
@@ -666,19 +666,19 @@ theorem mPreKL_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
   iapply csContractK_relive Ch c rq log lg false T [] _ E.f Pre Q Post hp ht $$ Hcs
 
 /-- **`mPreKL` at the caller's live set `T0` is `mPreAt` at the lessor's live set `L`**, which is `T0` in a cluster that
-grants leases (the apply thread's half `ltHalf E T0`); the contract moves from `E.lg T0` to `true L`. -/
-theorem mPreKL_at_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
+grants leases (the apply thread's half `ltHalfK E T0`); the contract moves from `E.lg T0` to `true L`. -/
+theorem mPreKL_at_ltHalfK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T0 : List w64)
     {X : Outcome → Prop} (Pre Q Post : IProp GF) :
-    mPreKL E Ch c a info rq log E.lg T0 X Pre Q Post ∗ ltHalf E T0 ⊢
-      ∃ L, ⌜E.lg = true → L = T0⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T0 := by
+    mPreKL E Ch c a info rq log E.lg T0 X Pre Q Post ∗ ltHalfK E T0 ⊢
+      ∃ L, ⌜E.lg = true → L = T0⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalfK E T0 := by
   iintro ⟨H, HT⟩
   iunfold mPreKL at H
   icases H with ⟨Hw, Hll, Hrd, Hres, %B, Hb1, Hb2, Hb3, Hb4, Hcs⟩
   iunfold leasesLive at Hll
   icases Hll with ⟨%L, Hk, Hu, Hlt, HWt⟩
   ihave %HL : ⌜E.lg = true → L = T0⌝ $$ [Hlt HT]
-  · unfold ltHalf
+  · unfold ltHalfK
     cases h : E.lg
     · ipureintro; intro h'; cases h'
     · simp only [↓reduceIte]
@@ -705,10 +705,10 @@ theorem putPre_of_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
     (hw : E.lg = true → winTgt E.win rq log T0) (hn : E.lg = false → E.win = none)
     (h : rq.put = some o ∧ dispatchKind rq = .put ∧ putOk log ∧
       o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax) :
-    certPre E c rq log ∗ txn.putRequestIs r o ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalf E T0 ⊢
-      putPre E Ch c a info r rq o log Pre Q Post ∗ ltHalf E T0 := by
+    certPre E c rq log ∗ txn.putRequestIs r o ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalfK E T0 ⊢
+      putPre E Ch c a info r rq o log Pre Q Post ∗ ltHalfK E T0 := by
   iintro ⟨#Hcp, #Hr, Hm, HT⟩
-  ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalf E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
+  ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalfK E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
   iframe HT
   iunfold putPre
   isplitr; · ipureintro; exact h
@@ -729,10 +729,10 @@ theorem txnPre_of_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
     (hw : E.lg = true → winTgt E.win rq log T0) (hn : E.lg = false → E.win = none) (hnd : txn.txnKeysNodup t)
     (h : rq.txn = some t ∧ dispatchKind rq = .txn ∧ txn.TxnPreA log t ∧ putOk log ∧
       t.putsLe etcdKeyMax) :
-    certPre E c rq log ∗ txn.txnRequestIs r t ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalf E T0 ⊢
-      txnPre E Ch c a info r rq t log Pre Q Post ∗ ltHalf E T0 := by
+    certPre E c rq log ∗ txn.txnRequestIs r t ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalfK E T0 ⊢
+      txnPre E Ch c a info r rq t log Pre Q Post ∗ ltHalfK E T0 := by
   iintro ⟨#Hcp, #Hr, Hm, HT⟩
-  ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalf E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
+  ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalfK E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
   iframe HT
   iunfold txnPre
   isplitr; · ipureintro; exact h

@@ -263,7 +263,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
        srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ E.RO r0 ∗
-       apply.ltHalf E L0 ∗ apply.everOwn E U ∗
+       apply.ltHalfK E L0 ∗ apply.everOwn E U ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗
          [∗list] x ∈ recs, ⌜x.1 ∉ U⌝ ∨ lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
@@ -709,7 +709,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   icases HlLive with ⟨%Ll, #HlK, HlUser, HlLt, HlWt⟩
   rw [hwin]
   -- (S2–S4, Probe 4) the two halves of the live set agree, and move to the records' ids
-  imod ltHalf_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
+  imod ltHalfK_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)

@@ -582,7 +582,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
-          apply.ltHalf E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
+          apply.ltHalfK E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
           apply.everOwn E (apply.grantIds rq true o U) ∗ apply.revokeOwn E rq ∗
           (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRest T rq true o
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
@@ -1069,7 +1069,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     icases Hlw with ⟨Hlw, %Hnw⟩
     ihave ⟨Htie, Hwt2⟩ := apply.bkWTFor_at E B $$ [$Htie $Hlw]
     -- (S5 step 5b, ledger 2026-12-10 pg16) the owner's half of the live set, lent for the lessor's `Promote`
-    -- (S5c, ledger 2026-12-10 pg19) at the apply thread's live set `T` (`ltHalf_agree`)
+    -- (S5c, ledger 2026-12-10 pg19) at the apply thread's live set `T` (`ltHalfK_agree`)
     ihave ⟨%LL, %HLT, HLL, HLb, HLt⟩ := apply.leasesLive_liveList_lt E _ T $$ [$HLl $HLt]
     -- (S5c) the claim's evidence, for the request's member
     iunfold apply.lpEv at Hle

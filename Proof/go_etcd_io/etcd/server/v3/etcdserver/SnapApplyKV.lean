@@ -36,7 +36,7 @@ backend's facts, pool and reader token (`srvBeOwn`), the revisions' authority at
 (`hxl`); with the new applier at `E'` (P6.2, 2026-11-03: `NewUberApplier`'s `uberIs`, until then the
 wand with `E'`'s options) and the auth part by the mode at `E'` (`kvAuthM`; until then
 `srvAuthApplyRes` at `E`); (the lease-expiry plan's S2–S4) the lessor's live set `L` with the apply
-thread's half (`ltHalf`), and (step 2) the lessor's range deleter. Until strict M1 the watchable
+thread's half (`ltHalfK`), and (step 2) the lessor's range deleter. Until strict M1 the watchable
 store's sole writer at the restored physical names. (The mvcc merge, 2026-11-06: `lean`'s mode
 and live set over strict M1's store; the deleter `lease.rdAt (mvcc.api.mvccLeases E.γ) E.s` restated at the API's
 `mvccDeleter`.)
@@ -62,7 +62,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       backend.plHookRO d'.γB g ∗
       lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
-      lease.leaseRevokers (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗
+      lease.leaseRevokers (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalfK E L ∗
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗
@@ -123,8 +123,8 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       iunfold lease.lessorUserW
       simp only [snapE_γ]
       iframe Hlo Hlr Hrv
-      rw [show apply.ltHalf (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl
-        d'.be γL) L = apply.ltHalf E L from rfl]
+      rw [show apply.ltHalfK (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl
+        d'.be γL) L = apply.ltHalfK E L from rfl]
       iframe HLt
     iunfold apply.cmpOwn
     simp only [snapE_γs, snapE_γ]

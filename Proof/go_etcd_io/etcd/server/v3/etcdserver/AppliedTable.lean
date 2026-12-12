@@ -2,7 +2,7 @@
 **The applied log's lease table** (the lease-grant stage, 2026-11-02; `notes/lease-grant-plan.md`,
 "Design of the server chain", 2.0): `appliedTable γr A`, the KV model's lease table of the raft
 node's prefix `γr.raft.pre` (`RNNames.pre`) and the applied entries `A`, folded from the empty
-table: the live ids the leased rest image (`srvRest`'s leased arm) and the tie's halves (`ltHalf`)
+table: the live ids the leased rest image (`srvRest`'s leased arm) and the tie's halves (`ltHalfK`)
 are at. Lean-first (no Rocq counterpart). The KV model's own table folds over `A` alone; the two
 agree where the prefix is empty (`kvLeases_pre`).
 -/

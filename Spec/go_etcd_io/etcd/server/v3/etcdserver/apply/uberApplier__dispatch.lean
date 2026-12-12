@@ -40,7 +40,7 @@ request may commit (`certPre`; 2026-10-14, unit T1). The apply thread's compacti
 arm, item 11). The rest state's premise `restReqOk` (the cluster-rows stage, 2026-11-02: a member
 attributes request's member a member of `rs.mem`, `UpdateAttributes`' row). A grant (the
 lease-grant stage, 2026-11-03; admitted where the cluster grants, `rqOk E.lg`) with its permits
-(`grantPermRq`), the apply thread's half of the lessor's live set `T` (`ltHalf`) and the rest
+(`grantPermRq`), the apply thread's half of the lessor's live set `T` (`ltHalfK`) and the rest
 buckets after it (`grantIds`, `grantRest`, the identity but for a grant dispatched with `v3`), its
 answer (`grantRes`), and its outcome the lessor's verdict at `T` (`grantOutOk`; amendment (C),
 2026-11-03). (The lease-expiry plan's E3 (c), 2026-11-05) The apply thread's half of the ids the
@@ -67,7 +67,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
         (v3 = true → apply.cmpAdmit log rq)⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq log T) ∧ (E.lg = false → E.win = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
-      apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
+      apply.ltHalfK E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
       apply.revokeOwn E rq ∗
       ⌜c.authOn = E.authOn⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ E.RO rs ∗
@@ -78,7 +78,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗
-        apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
+        apply.ltHalfK E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗

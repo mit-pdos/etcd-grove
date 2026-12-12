@@ -2873,7 +2873,7 @@ theorem NewServer.wp_proofGAtA_keeps
             ipureintro; exact ⟨memIdOk_memBoot _, restPresent_restBoot _⟩
           iframe HalOn HauthOn HleOn HclBe
         isplitl [HltS]
-        · iunfold apply.ltHalf
+        · iunfold apply.ltHalfK
           simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
           cases ρ.rd.kv.lg
           · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -3186,7 +3186,7 @@ theorem NewServer.wp_proofGAtA_keeps
   · iexact Hlown
   isplitr [HWt]; rotate_left
   · iexact HWt
-  iunfold apply.ltHalf
+  iunfold apply.ltHalfK
   simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
   cases ρ.rd.kv.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial

@@ -165,7 +165,7 @@ theorem srvRestMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     srvRestMB E γr A ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
+      apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
   iintro H
   ihave ⟨H, HU⟩ := (srvRestMB_eq_at E γr A).1 $$ H
@@ -180,7 +180,7 @@ theorem srvRestMB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
+      apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢
       srvRestMB E γr A := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩

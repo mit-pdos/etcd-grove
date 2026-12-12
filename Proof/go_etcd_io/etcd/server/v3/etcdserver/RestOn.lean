@@ -99,7 +99,7 @@ theorem srvRestM_keep (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
       g (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))
     (f : w64 → w64) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
-      apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗
+      apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗
       E.RO (g (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
       srvEver E (A ++ [m]) ⊢ srvRestMB E γr (A ++ [m]) := by
@@ -148,7 +148,7 @@ theorem srvRestM_applyP0 (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (hp : plainOrCmp rq ∨ kvCover rq) (hs : apply.applyStep rq v3 x x' out)
     (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
-      apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗
+      apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗
       E.RO (apply.restOut rq v3 out
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
@@ -177,7 +177,7 @@ theorem srvRestM_applyP (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗ grantReqA E rq v3 out ∗
       ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTableM γr A).ids) out⌝ ∗
-      apply.ltHalf E (apply.grantIdsA rq v3 out (srvIds E (appliedTableM γr A).ids)) ∗
+      apply.ltHalfK E (apply.grantIdsA rq v3 out (srvIds E (appliedTableM γr A).ids)) ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
           ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗
         E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
@@ -467,7 +467,7 @@ theorem srvRestT_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (hfb : E.lg = true → leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f) :
     srvGrantIf E ∗ srvReqsIf E T ∗ grantReqA E rq v3 out ∗
       ⌜apply.grantOutOkA x.chain rq v3 (srvIds E T.ids) out⌝ ∗
-      apply.ltHalf E (apply.grantIdsA rq v3 out (srvIds E T.ids)) ∗
+      apply.ltHalfK E (apply.grantIdsA rq v3 out (srvIds E T.ids)) ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
           ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗
         E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
@@ -533,7 +533,7 @@ theorem srvRestT_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
       ((o = .rejected .auth ∧ T' = T) ∨ (∃ l ns, o = .applied l ns ∧ T' = backendTable rq T)))
     (hfb : E.lg = true → leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f) :
     srvGrantIf E ∗ srvReqsIf E T ∗
-      apply.ltHalf E (apply.revokeIdsA rq true out (srvIds E T.ids)) ∗
+      apply.ltHalfK E (apply.revokeIdsA rq true out (srvIds E T.ids)) ∗
       E.RO (apply.revokeRestA (srvIds E T.ids) rq true out
         (apply.restOut rq true out (apply.restLeasesWith f (srvIds E T.ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))) ∗
@@ -579,7 +579,7 @@ theorem srvRestT_applySkip (E : apply.AEnv GF) (γr : ReadNames) (A : List Entry
     (hr : revokePropOk E.lm rq)
     (hfb : E.lg = true → leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f) :
     srvGrantIf E ∗ srvReqsIf E T ∗
-      apply.ltHalf E (apply.revokeIdsA rq true (.dispatched (.rejected .notPrimary) sk) (srvIds E T.ids)) ∗
+      apply.ltHalfK E (apply.revokeIdsA rq true (.dispatched (.rejected .notPrimary) sk) (srvIds E T.ids)) ∗
       E.RO (apply.revokeRestA (srvIds E T.ids) rq true (.dispatched (.rejected .notPrimary) sk)
         (apply.restOut rq true (.dispatched (.rejected .notPrimary) sk) (apply.restLeasesWith f (srvIds E T.ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))) ∗

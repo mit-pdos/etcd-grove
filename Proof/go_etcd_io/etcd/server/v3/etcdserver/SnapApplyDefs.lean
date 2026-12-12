@@ -107,10 +107,10 @@ theorem rdStock_split2 (R : IProp GF) :
 
 /-- **The apply thread's two halves of the live set agree, and move together** (the lease-expiry
 plan's S2–S4, Probe 4): in a cluster that grants leases they agree; both go to `L'`. -/
-theorem ltHalf_agree_upd (E : apply.AEnv GF) (L T L' : List w64) :
-    ⊢ apply.ltHalf E L -∗ apply.ltHalf E T ==∗
-      ⌜E.lg = true → L = T⌝ ∗ apply.ltHalf E L' ∗ apply.ltHalf E L' := by
-  unfold apply.ltHalf
+theorem ltHalfK_agree_upd (E : apply.AEnv GF) (L T L' : List w64) :
+    ⊢ apply.ltHalfK E L -∗ apply.ltHalfK E T ==∗
+      ⌜E.lg = true → L = T⌝ ∗ apply.ltHalfK E L' ∗ apply.ltHalfK E L' := by
+  unfold apply.ltHalfK
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro - - !>
@@ -259,7 +259,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvccLeases E.γ) ∗
     lease.leaseRevokers (mvccLeases E.γ) Lr ∗
-    apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
+    apply.ltHalfK E Lr ∗ apply.ltHalfK E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
     □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKV`'s): its
     -- owner's half at the store's `Write` (the mvcc merge, 2026-11-06: `lean`'s `lease.rdAt

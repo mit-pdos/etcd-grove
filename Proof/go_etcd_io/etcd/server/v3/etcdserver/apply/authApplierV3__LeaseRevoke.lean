@@ -32,7 +32,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
     apply.authApplierV3.LeaseRevoke.spec (GF := GF) (hG := hG) := by
   intro E Ch c inner p r rq id log T rs Pre Q Post info
   -- over `mPreRest` with `lean`'s revocation post by the outcome (`mPreRest_lend` keeps the half
-  -- of the live set `ltHalf` inside its way back)
+  -- of the live set `ltHalfK` inside its way back)
   wp_start as ⟨#Hauth, #Hinner, Htt, Hpre⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, ⟨%le, #Hlef, #Hle⟩, -⟩

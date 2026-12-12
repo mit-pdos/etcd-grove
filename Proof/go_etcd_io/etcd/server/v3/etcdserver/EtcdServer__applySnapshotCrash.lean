@@ -373,7 +373,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
       (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hGTP hSTP hCIg γp hrbw stp S c0 i0 J hIM hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hpeer hvoters hRAP hAP hMID γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
     · iframe #
       iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT Hpath HKD Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
-      rw [apply.ltHalf_false E [] hlgE, apply.everOwn_false E [] hlgE]
+      rw [apply.ltHalfK_false E [] hlgE, apply.everOwn_false E [] hlgE]
       simp only [List.map_nil]
       isplitr; · itrivial
       isplitr; · itrivial

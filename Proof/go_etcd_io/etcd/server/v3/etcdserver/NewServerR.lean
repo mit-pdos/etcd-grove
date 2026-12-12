@@ -3184,7 +3184,7 @@ theorem NewServer.wp_proofRG
       · iexact Hlown
       isplitr [HWt]; rotate_left
       · iexact HWt
-      iunfold apply.ltHalf
+      iunfold apply.ltHalfK
       simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
       cases ρ.rd.kv.lg
       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -3246,7 +3246,7 @@ theorem NewServer.wp_proofRG
       isplitl [HalOn HauthOn HleOn HclBe]
       · unfold srvObjsOn; iframe HalOn HauthOn HleOn HclBe
       isplitl [HltS]
-      · iunfold apply.ltHalf
+      · iunfold apply.ltHalfK
         simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
         cases ρ.rd.kv.lg
         · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial

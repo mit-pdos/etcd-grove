@@ -43,7 +43,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   icases Hkv with ⟨Hbk, Htk, Hhk, Hlive, Hard⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
-  ihave %HLT := apply.ltHalf_agree E L T Hlg $$ [HltL HltT]
+  ihave %HLT := apply.ltHalfK_agree E L T Hlg $$ [HltL HltT]
   · iframe HltL HltT
   subst HLT
   iunfold EtcdGrove.lease.lessorUserW at Hu
@@ -193,7 +193,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     subst He
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.applied log false = .rejected e⌝)) $$ [HPost]
     · ileft; iexact HPost
-    imod apply.ltHalf_update E L L (L ++ [g.id]) $$ HltL HltT with ⟨HltL, HltT⟩
+    imod apply.ltHalfK_update E L L (L ++ [g.id]) $$ HltL HltT with ⟨HltL, HltT⟩
     ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL HWt]
     · iunfold apply.leasesLive
       iexists (L ++ [g.id])

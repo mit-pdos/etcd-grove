@@ -886,7 +886,7 @@ structure AEnv (GF : BundledGFunctors) where
   lm : lease.Mode := .none
   /-- (the lease-grant stage, 2.0, 2026-11-03) the ghost variable of the lessor's live set, whose
   halves the apply thread's image (`srvRest`) and its KV resources (`kvOwn`'s `leasesLive`) hold in
-  a cluster that grants leases (`ltHalf`); unused otherwise -/
+  a cluster that grants leases (`ltHalfK`); unused otherwise -/
   γlt : GName := default
   /-- (auth-lease S4 item 7b, the applier at a window, 2026-11-17) the lessor window the apply thread's lease owner is
   in (`leasesLive`'s `lease.lessorUserW … E.win`): `none` (the default) outside the server's per-entry apply, which
@@ -924,7 +924,7 @@ structure AEnv (GF : BundledGFunctors) where
   LE : w64 → IProp GF := fun _ => iprop(True)
   /-- (S5c of the promise ghost, #90, ledger 2026-12-10 pg19) the evidence a lease-primary claim carries to the
   promotion: for the claim `c` the entry makes (`cl + 1`), naming `member`, applied while the lessor's live set is
-  `T` (the rest buckets' half of `γlt`, `ltHalf`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
+  `T` (the rest buckets' half of `γlt`, `ltHalfK`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
   the claim's spend, the committed prefix through it, the live set within its lease table); `True` by default -/
   LPEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
   /-- (#90 S8c, 5e text 3, ledger pg68/pg70) the evidence an applied grant of `id` carries at the apply thread's claim
@@ -942,7 +942,7 @@ structure AEnv (GF : BundledGFunctors) where
   default; (G1, ledger Session 20) at the entry index `i` (the revoke pre hands it `E.ix`) -/
   RevokeEv : w64 → List w64 → Nat → IProp GF := fun _ _ _ => iprop(True)
   /-- (LT, ledger Session 19, coordinator-E #84 7646882252) the raft index of the entry being applied, set by the
-  server's per-entry environment beside `win`; `ltHalf`'s anchors are at most it, the chain's lessor calls make their
+  server's per-entry environment beside `win`; `ltHalfK`'s anchors are at most it, the chain's lessor calls make their
   anchor at it. `0` by default -/
   ix : Nat := 0
   /-- (#90 pg54, `leaseTTLsMt`, approved #84 7606839405) the cluster's minimum lease TTL (`LeaseTimeNames.mt`, every
@@ -1221,34 +1221,79 @@ theorem AEnv.offN_default (E : AEnv GF) {γo : auth.OffNames} (h : E.authMode = 
 
 /-- **The apply thread's half of the lessor's live set `L`** (the lease-grant stage, 2.0,
 2026-11-03): in a cluster that grants leases (`E.lg`), half of `E.γlt` at `L`; `True` otherwise
-(`ltHalf_false`). Its two holders tie the image's lease records to the lessor's live set. -/
-def ltHalf (E : AEnv GF) (L : List w64) : IProp GF :=
+(`ltHalfK_false`). Its two holders tie the image's lease records to the lessor's live set. -/
+def ltHalfK (E : AEnv GF) (L : List w64) : IProp GF :=
   if E.lg then ghostVar E.γlt (1 : Qp).half L else iprop(True)
 
-theorem ltHalf_false (E : AEnv GF) (L : List w64) (h : E.lg = false) :
-    ltHalf E L = iprop(True) := by
-  unfold ltHalf; rw [h]; rfl
+theorem ltHalfK_false (E : AEnv GF) (L : List w64) (h : E.lg = false) :
+    ltHalfK E L = iprop(True) := by
+  unfold ltHalfK; rw [h]; rfl
 
 open Iris.ProofMode in
 /-- The two halves agree (in a cluster that grants leases). -/
-theorem ltHalf_agree (E : AEnv GF) (L T : List w64) (h : E.lg = true) :
-    ltHalf E L ∗ ltHalf E T ⊢ ⌜L = T⌝ := by
-  unfold ltHalf; simp only [h, ↓reduceIte]
+theorem ltHalfK_agree (E : AEnv GF) (L T : List w64) (h : E.lg = true) :
+    ltHalfK E L ∗ ltHalfK E T ⊢ ⌜L = T⌝ := by
+  unfold ltHalfK; simp only [h, ↓reduceIte]
   iintro ⟨H1, H2⟩
   ihave %Heq := ghostVar_agree E.γlt L (1 : Qp).half T (1 : Qp).half $$ H1 H2
   ipureintro; exact Heq
 
 open Iris.ProofMode in
 /-- The two halves together update the live set. -/
-theorem ltHalf_update (E : AEnv GF) (L T L' : List w64) :
-    ⊢ ltHalf E L -∗ ltHalf E T ==∗ ltHalf E L' ∗ ltHalf E L' := by
-  unfold ltHalf
+theorem ltHalfK_update (E : AEnv GF) (L T L' : List w64) :
+    ⊢ ltHalfK E L -∗ ltHalfK E T ==∗ ltHalfK E L' ∗ ltHalfK E L' := by
+  unfold ltHalfK
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro - - !>
     isplitl <;> itrivial
   · simp only [↓reduceIte]
     exact ghostVar_update_halves (GF := GF) L' E.γlt L T
+
+/-- (#90 keepAliveOnce LT, ledger Sessions 19-21) **The apply thread's lessor anchors at the live set `L`**: in a
+cluster that grants leases, the apply thread's half of the lessor's anchors (`lease.ltOwn`), the last anchor's domain
+`L` (membership) and its raft index at most the entry's `E.ix` (`strict`: below it, what a lessor call anchoring at
+`E.ix` needs). -/
+def ltAnc (strict : Bool) (E : AEnv GF) (L : List w64) : IProp GF :=
+  if E.lg then
+    iprop(∃ (ans : List lease.LtAnc) (x : lease.LtAnc), lease.ltOwn (mvccLeases E.γ) ans ∗
+      ⌜ans.getLast? = some x ∧ (∀ id, id ∈ x.2.2 ↔ id ∈ L) ∧
+        (if strict then x.2.1 < E.ix else x.2.1 ≤ E.ix)⌝)
+  else iprop(True)
+
+/-- (#90 keepAliveOnce LT, ledger Sessions 19-21) **The apply thread's half of the live set `L` with its anchors**
+(the chain triples' posts): the ghost half (`ltHalfK`) and the anchors at most `E.ix`. -/
+def ltHalf (E : AEnv GF) (L : List w64) : IProp GF :=
+  iprop(ltHalfK E L ∗ ltAnc false E L)
+
+/-- (#90 keepAliveOnce LT, ledger Session 21) **The same, in the chain triples' pres**: the anchors below `E.ix`. -/
+def ltHalfPre (E : AEnv GF) (L : List w64) : IProp GF :=
+  iprop(ltHalfK E L ∗ ltAnc true E L)
+
+theorem ltAnc_false (s : Bool) (E : AEnv GF) (L : List w64) (h : E.lg = false) :
+    ltAnc s E L = iprop(True) := by
+  unfold ltAnc; rw [h]; rfl
+
+open Iris.ProofMode in
+theorem ltAnc_weaken (E : AEnv GF) (L : List w64) : ltAnc true E L ⊢ ltAnc false E L := by
+  unfold ltAnc
+  split
+  · iintro ⟨%ans, %x, H, %h⟩
+    iexists ans, x
+    iframe H
+    ipureintro
+    simp only [↓reduceIte, Bool.false_eq_true] at h ⊢
+    exact ⟨h.1, h.2.1, Nat.le_of_lt h.2.2⟩
+  · iintro H; iexact H
+
+open Iris.ProofMode in
+/-- The pass-through paths: a pre's anchors are a post's. -/
+theorem ltHalfPre_ltHalf (E : AEnv GF) (L : List w64) : ltHalfPre E L ⊢ ltHalf E L := by
+  unfold ltHalfPre ltHalf
+  iintro ⟨H1, H2⟩
+  iframe H1
+  iapply ltAnc_weaken
+  iexact H2
 
 /-- **The apply thread's half of the ids the lessor ever had, `U`** (the lease-expiry plan's E3 (c),
 2026-11-05): in a cluster that grants leases (`E.lg`), `lease.leaseEver (mvccLeases E.γ) U`; `True`
@@ -1319,17 +1364,17 @@ theorem winTgt_none (rq : IRRModel) (log : mvcc.Log) (L : List w64) : winTgt non
 /-- **`leasesLive` at the live set `T`** (auth-lease S3a2, Draft §1): the lease owner's resource at `T`, every
 lease of `s` in `T`, the apply thread's half of `T` (`leasesLive_iff_at`). -/
 def leasesLiveAt (E : AEnv GF) (s : List EtcdKv) (T : List w64) : IProp GF :=
-  iprop(txn.leasesKnown T s ∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf s) E.win ∗ ltHalf E T ∗
+  iprop(txn.leasesKnown T s ∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf s) E.win ∗ ltHalfK E T ∗
     E.Wt E.win)
 
 /-- **The live leases of the state `s`** (2026-10-13, unit 8 of the backend): the lease owner's
 resource at some live set `L` (its half of the lessor's live set, a reader slot of its lock) of
 which every lease of `s` is; (unit T3, L2b, 2026-10-25) its item map `s`'s (each key's lease, the
 lessor's `itemMap` and the leases' item sets); (the lease-grant stage, 2.0) the apply thread's half
-of the live set (`ltHalf`). Strict M1: at the store's lessor names `mvccLeases E.γ`. -/
+of the live set (`ltHalfK`). Strict M1: at the store's lessor names `mvccLeases E.γ`. -/
 def leasesLive (E : AEnv GF) (s : List EtcdKv) : IProp GF :=
   iprop(∃ L : List w64, txn.leasesKnown L s ∗ lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf s) E.win ∗
-    ltHalf E L ∗ E.Wt E.win)
+    ltHalfK E L ∗ E.Wt E.win)
 
 open Iris.ProofMode in
 /-- (S5 step 5b of the promise ghost, ledger 2026-12-10 pg16) The owner's half of the live set, lent out of
@@ -1348,16 +1393,16 @@ theorem leasesLive_liveList (E : AEnv GF) (s : List EtcdKv) :
 
 open Iris.ProofMode in
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19) The owner's half of the live set, lent out of `leasesLive`,
-at the apply thread's live set `T` in a cluster that grants leases (`ltHalf_agree`). -/
+at the apply thread's live set `T` in a cluster that grants leases (`ltHalfK_agree`). -/
 theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
-    leasesLive E s ∗ ltHalf E T ⊢ ∃ L : List w64, ⌜E.lg = true → L = T⌝ ∗
+    leasesLive E s ∗ ltHalfK E T ⊢ ∃ L : List w64, ⌜E.lg = true → L = T⌝ ∗
       lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L ∗
-      (lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L -∗ leasesLive E s) ∗ ltHalf E T := by
+      (lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L -∗ leasesLive E s) ∗ ltHalfK E T := by
   unfold leasesLive lease.lessorUserW lease.leaseOwnW lease.leaseLiveList
   iintro ⟨⟨%L, Hk, ⟨⟨Hf, Hc⟩, Hrd, Hrv⟩, Hlt, Hw⟩, HT⟩
   iexists L
-  have hag : ltHalf E L ∗ ltHalf E T ⊢ ⌜E.lg = true → L = T⌝ ∗ ltHalf E L ∗ ltHalf E T := by
-    unfold ltHalf
+  have hag : ltHalfK E L ∗ ltHalfK E T ⊢ ⌜E.lg = true → L = T⌝ ∗ ltHalfK E L ∗ ltHalfK E T := by
+    unfold ltHalfK
     cases hg : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]
       iintro ⟨-, -⟩
@@ -1456,7 +1501,7 @@ def kvOwn (E : AEnv GF) (log : mvcc.Log) : IProp GF :=
 def kvOwnAt (E : AEnv GF) (log : mvcc.Log) (L : List w64) : IProp GF :=
   iprop((∃ c : Int, wStQ E.γs E.stq log c) ∗ kvBk E ∗
     (txn.leasesKnown L (mvcc.stateAfter log) ∗
-      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalf E L ∗
+      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalfK E L ∗
       E.Wt E.win) ∗
     E.RD)
 
@@ -1501,10 +1546,10 @@ theorem kvOwn_of_at (E : AEnv GF) (log : mvcc.Log) (L : List w64) : kvOwnAt E lo
 
 open Iris.ProofMode in
 /-- **`kvOwnAt`'s live set is the caller's half's** (in a cluster that grants leases): the other half
-of the live set `T` (`ltHalf E T`) agrees with `kvOwnAt`'s; both given back. -/
+of the live set `T` (`ltHalfK E T`) agrees with `kvOwnAt`'s; both given back. -/
 theorem kvOwnAt_ltHalf (E : AEnv GF) (log : mvcc.Log) (L T : List w64) :
-    kvOwnAt E log L ∗ ltHalf E T ⊢ ⌜E.lg = true → L = T⌝ ∗ kvOwnAt E log L ∗ ltHalf E T := by
-  unfold kvOwnAt ltHalf
+    kvOwnAt E log L ∗ ltHalfK E T ⊢ ⌜E.lg = true → L = T⌝ ∗ kvOwnAt E log L ∗ ltHalfK E T := by
+  unfold kvOwnAt ltHalfK
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨H, -⟩
@@ -2497,10 +2542,10 @@ def txnPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : g
 /-- **What a revocation takes beside the method's resources** (the lease-revoke plan, D4): the
 range deleter held (`rdHeld`), the revocable lessor, the rest at `rs`; (the lease-expiry plan's X7,
 "the revoke post names the outcome", 2026-11-04) the apply thread's half of the live set at `T`
-(`ltHalf`, the other half is `kvOwn`'s `leasesLive`) and the revocable mode. (Until then a cluster
+(`ltHalfK`, the other half is `kvOwn`'s `leasesLive`) and the revocable mode. (Until then a cluster
 that granted none, `E.lg = false`.) -/
 def revokeRes (E : AEnv GF) (T : List w64) (rs : RestM) : IProp GF :=
-  iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗ ltHalf E T ∗ E.RO rs ∗
+  iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗ ltHalfPre E T ∗ E.RO rs ∗
     ⌜E.lm = .revocable⌝)
 
 /-- **What `dispatch` holds for a revocation** (the lease-expiry plan's X7, 2026-11-04): the
@@ -2606,7 +2651,9 @@ def revokePre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info 
   iprop(⌜rq.leaseRevoke = some id ∧ dispatchKind rq = .leaseRevoke ∧ putOk log ∧
       (mvcc.stateAfter log).length ≤ 2 ^ 62⌝ ∗
     certPre E c rq log ∗
-    leaseRevokeIs r id ∗ mPreK E Ch c a info rq log (fun _ => True) Pre Q Post ∗ revokeRes E T rs ∗ ⌜winTgt E.win rq log T⌝)
+    leaseRevokeIs r id ∗ mPreK E Ch c a info rq log (fun _ => True) Pre Q Post ∗ revokeRes E T rs ∗ ⌜winTgt E.win rq log T⌝ ∗
+    -- (#90 keepAliveOnce LT, ledger Sessions 18-20) the revoke's evidence at the entry's index
+    E.RevokeEv id T E.ix)
 
 /-! ### The backend's posts: no chain resources, the trivial class -/
 
@@ -2907,7 +2954,7 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64) (rs : RestM)
     (U : List w64) (cl : w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(⌜E.lg = true ∧ rq.leaseGrant = some g ∧ dispatchKind rq = .leaseGrant⌝ ∗ leaseGrantIs r g ∗
-    lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
+    lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalfPre E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
     -- (#90 S8c, 5e text 3, ledger pg70 reading 1) the grant's evidence at the claim (`grantEv`'s)
@@ -3079,6 +3126,19 @@ def leLend (E : AEnv GF) : IProp GF :=
 instance leLend_persistent (E : AEnv GF) : Persistent (leLend E) := by
   unfold leLend; infer_instance
 
+/-- (#90 keepAliveOnce LT, ledger Sessions 19-21, G1) **The lease-map tie's law** (persistent, index-free): a grant's
+evidence at the live set `T` and the entry index `i` certifies the anchor `(i, id :: D)`, a revoke's the anchor
+`(i, D.filter (· != id))`, for every `D` with `T`'s members. The server's: its evidence names the committed prefix through
+`i` (`ltPsi`). No law reads `E.ix` (the backend's appliers are reused per entry, Session 19). -/
+def ltLaw (E : AEnv GF) : IProp GF :=
+  iprop(□ (∀ (id ttl : w64) (T D : List w64) (i : Nat), E.GrantTtlEv id ttl T i -∗ ⌜∀ k, k ∈ D ↔ k ∈ T⌝ -∗
+      lease.ltCertAt (mvccLeases E.γ) (i, id :: D)) ∗
+    □ (∀ (id : w64) (T D : List w64) (i : Nat), E.RevokeEv id T i -∗ ⌜∀ k, k ∈ D ↔ k ∈ T⌝ -∗
+      lease.ltCertAt (mvccLeases E.γ) (i, D.filter (· != id))))
+
+instance ltLaw_persistent (E : AEnv GF) : Persistent (ltLaw E) := by
+  unfold ltLaw; infer_instance
+
 /-- **The backend's options** `opts` in the environment `E` (strict M1, 2026-11-05): a zap logger, the
 KV (a store handle of mvcc's API, `E.kv`, with the server's builders `envAus E`), and the
 components with their contracts at the batch lock `E.Pk B` of the current backend (tied by
@@ -3090,7 +3150,7 @@ def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp 
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW ∗
     isRaftStatus opts.RaftStatus' ∗ isSnapshotServer opts.SnapshotServer' E.FS ∗
-    isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E)
+    isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E ∗ ltLaw E)
 
 instance backendOptsOk_persistent (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) :
     Persistent (backendOptsOk E Ch opts) := by

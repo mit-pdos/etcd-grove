@@ -54,6 +54,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchKVL
 public import Proof.go_etcd_io.etcd.server.v3.auth.Steps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 
 @[expose] public section
 
@@ -1856,6 +1857,75 @@ def ltPsi (γr : ReadNames) (aD : Nat × List w64) : IProp GF :=
 
 instance ltPsi_persistent (γr : ReadNames) (aD : Nat × List w64) : Persistent (ltPsi (GF := GF) γr aD) := by
   unfold ltPsi; infer_instance
+
+/-- (#90 keepAliveOnce LT, ledger Sessions 18-21) **An entry's lease-map evidence** (persistent): a committed prefix
+after the start through the raft index `i` whose lease domain is `D` (membership). Held in every lease mode (Session
+21, 4). The LT part of the server's `GrantTtlEv`/`RevokeEv` instances. -/
+def srvLtEv (γr : ReadNames) (i : Nat) (D : List w64) : IProp GF :=
+  iprop(∃ P : List EntryModel, srvRLogLb γr.raft P ∗
+    ⌜uint.nat γr.raft.ai0 + P.length = i ∧ ∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ D⌝)
+
+instance srvLtEv_persistent (γr : ReadNames) (i : Nat) (D : List w64) : Persistent (srvLtEv (GF := GF) γr i D) := by
+  unfold srvLtEv; infer_instance
+
+/-- (LT) **The evidence certifies**: the committed prefix through `i` is unique, so every one has the domain `D`. -/
+theorem srvLtEv_ltPsi (γr : ReadNames) (i : Nat) (D D' : List w64) (hD : ∀ k, k ∈ D' ↔ k ∈ D) :
+    srvLtEv (GF := GF) γr i D ⊢ ltPsi γr (i, D') := by
+  iintro ⟨%P0, #HP0, %h0⟩
+  iunfold ltPsi
+  imodintro
+  iintro %P #HP %hl
+  ihave %Hpf := srvRLogLb_prefix γr.raft P P0 $$ [$HP $HP0]
+  ipureintro
+  have hlen : P.length = P0.length := by dsimp only at hl; omega
+  have hPA : P = P0 := by
+    rcases Hpf with h | h
+    · exact h.eq_of_length hlen
+    · exact (h.eq_of_length hlen.symm).symm
+  subst hPA
+  intro id
+  rw [h0.2 id, hD id]
+
+/-- (LT, ledger Sessions 18-21) **The server's grant TTL evidence with its lease-map part** (`E.GrantTtlEv`): the TTL
+evidence (`srvGrantTtlEv`, revocable only) and, in every mode, the entry's evidence at the live set `T` with the grant's
+id added. -/
+def srvGrantTtlEvL (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) : IProp GF :=
+  iprop(srvGrantTtlEv γr.kv id ttl T i ∗ srvLtEv γr i (id :: T))
+
+instance srvGrantTtlEvL_persistent (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) :
+    Persistent (srvGrantTtlEvL (GF := GF) γr id ttl T i) := by
+  unfold srvGrantTtlEvL; infer_instance
+
+/-- (LT, ledger Sessions 18-21) **The server's revoke evidence** (`E.RevokeEv`): the entry's evidence at the live set
+`T` without `id`. -/
+def srvRevokeEv (γr : ReadNames) (id : w64) (T : List w64) (i : Nat) : IProp GF :=
+  srvLtEv γr i (T.filter (· != id))
+
+instance srvRevokeEv_persistent (γr : ReadNames) (id : w64) (T : List w64) (i : Nat) :
+    Persistent (srvRevokeEv (GF := GF) γr id T i) := by
+  unfold srvRevokeEv; infer_instance
+
+/-- (LT) **The server's instance of `apply.ltLaw`'s grant half**, at the certificate handle of `ltPsi`. -/
+theorem srvLtLaw_grant (γr : ReadNames) (γl : GName) (id ttl : w64) (T D : List w64) (i : Nat)
+    (hD : ∀ k, k ∈ D ↔ k ∈ T) :
+    lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ srvGrantTtlEvL γr id ttl T i ⊢ lease.ltCertAt γl (i, id :: D) := by
+  iintro ⟨#Hpin, -, #Hev⟩
+  ihave #HΨ := srvLtEv_ltPsi γr i (id :: T) (id :: D)
+    (fun k => by simp only [List.mem_cons]; rw [hD k]) $$ Hev
+  iapply lease.ltPsiPin_cert
+  iframe Hpin HΨ
+
+/-- (LT) **The server's instance of `apply.ltLaw`'s revoke half**. -/
+theorem srvLtLaw_revoke (γr : ReadNames) (γl : GName) (id : w64) (T D : List w64) (i : Nat)
+    (hD : ∀ k, k ∈ D ↔ k ∈ T) :
+    lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ srvRevokeEv γr id T i ⊢
+      lease.ltCertAt γl (i, D.filter (· != id)) := by
+  iintro ⟨#Hpin, #Hev⟩
+  iunfold srvRevokeEv at Hev
+  ihave #HΨ := srvLtEv_ltPsi γr i (T.filter (· != id)) (D.filter (· != id))
+    (fun k => by simp only [List.mem_filter]; rw [hD k]) $$ Hev
+  iapply lease.ltPsiPin_cert
+  iframe Hpin HΨ
 
 /-- (LT, ledger Session 12) **A first start's anchor**: at the start index, no lease (`kvFold`'s empty table). -/
 theorem ltPsi_start (γr : ReadNames) : ⊢ ltPsi (GF := GF) γr (uint.nat γr.raft.ai0, []) := by

@@ -97,7 +97,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
-  ihave %HLT := apply.ltHalf_agree E L T Hlgt $$ [HltL HltT]
+  ihave %HLT := apply.ltHalfK_agree E L T Hlgt $$ [HltL HltT]
   · iframe HltL HltT
   subst HLT
   iunfold lease.lessorUserW at Hu
@@ -281,7 +281,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · rw [apply.revokeRest_applied _ rq id _ _ rs Hrq.2.1 Hrq.1, if_neg Hnf]
   · -- live: the lease's keys deleted, the lease gone from both halves of the live set
     simp only [srvApi.stAt] at *
-    imod apply.ltHalf_update E L L (L.filter (· != id)) $$ HltL HltT with ⟨HltL, HltT⟩
+    imod apply.ltHalfK_update E L L (L.filter (· != id)) $$ HltL HltT with ⟨HltL, HltT⟩
     icases Hw with ⟨Hw, HWt⟩
     (try wp_auto)
     iapply wp_fupd
