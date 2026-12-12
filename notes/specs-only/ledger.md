@@ -44653,3 +44653,18 @@ counterpart.
 - **Decision.** Decided by the T3 lead (no approval needed: untrusted). D61 (`dataR.bootstrapBackend.spec`) is realized
   from `bootstrapBackend.wp_proofRestartAt` with this law, and also needs T2's `ImgR.CodeD` (D19) and the data lead's
   restart mode `RestartDM` at the born store.
+
+## 2026-12-12 — D67 step 1a: the readers' committed hook-key view `hkRdV` in `sessWf` and in the reader's `fkRd` (branch `z4-t3-d67/2026-12-12`; T3; RECORD, under 2e9bc49fa34)
+
+- **Spec.** `backend.sessWf` (Model2) gains a last conjunct `hkRdV P (st.C, st.R)`; `backend.fkRd γ P rv` (InvBackend,
+  the reader's persistent facts of its state, set wherever `rv` changes) gains `⌜hkRdV P rv⌝`; `fkHalf_rd` takes it as a
+  premise. `hkRdV P rv := ∀ n k, P.hk n k → ¬ P.ok n k → vOf P rv n k = dget rv.1 n k` (the readers see the committed
+  data on the non-open-value hook keys). Realizes the backend half's pure fact of the record's step (1), with no new
+  ghost name yet: a reader under `RLock` (its `rtCore`'s `fkRd`) knows its meta-key reads are its `C`'s.
+- **Why true.** Only a commit (read buffer reset, `vOf_resetC`) and a write-back (`vOf_writeback`, whose entries on
+  those keys are committed out of the hook's window by D88's `hkWS ∧ hkSC`; `Unlock`'s write-back has `hw = false`)
+  change the readers' state; puts, deletes, bucket creation and `setHw` leave `C`, `R`; the constructor's read buffer is
+  empty.
+- **Polarity.** Both strengthen invariants (producers: the session steps, the constructor, `fkHalf_rd`'s callers prove
+  more; consumers may use more). `sessWf` and `fkRd` are reached by theorem A's type closure (`sessWf` was, lead 4):
+  a closure move, untrusted. No axiom, no trusted text.
