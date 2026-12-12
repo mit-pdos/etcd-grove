@@ -40352,3 +40352,10 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   commit points arrives with D11 (b)'s layers 3-5 and link (a) (the batch lock's `Pr` slot, rest = `restModel` at the
   stored `ci`), then kveq narrows `dbCert`'s row to arms 1 and 3; the core refutes arm 2 in exactly one lemma that takes
   the narrowed row once it exists. No premise for it meanwhile.
+  **Arm 2 resolved (2026-12-11, coordinator's OK of that date): refuted outright, no premise and no narrowed row.**
+  Theorem A's cluster commits no conf change past the boot log, so arm 2's `confAt γ (i+1) m'` gives a committed
+  log reaching `i+1` (`confAt_committed`, `InvNodeRule.lean`), whose membership is the boot log's
+  (`srv_confAt_eq_simple`, `NodeStart.lean`): `m' = Membership.simple γ.cfg = mb`, arm 1. The core's one lemma
+  `confRowW_arm2_refute` does this; kveq's narrowing of `dbCert`'s row is no longer needed for the core. Arm 3
+  (`bootPend` at the boot prefix) needs `γ.cl.bootConf` (sealed): raft's API gains `bootConf_of_types`, beside
+  `bootVoters_ids`, from the committed boot log's `EntryConfChange` types (`srvBootLogOk`), approved the same day.
