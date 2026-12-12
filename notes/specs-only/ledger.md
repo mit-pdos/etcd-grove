@@ -42356,3 +42356,18 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   weaker and A claims more. Its one use, `imgR_bootFresh`, discharges it from `diskI`'s `NodeInv` at `.fresh`
   (`armU_of_diskFresh`, proved). No other field moves; no axiom. Checks: closure on `etcdBootCOff_img`, `tcb --check`.
 - **Decision:** proposed; polarity table sent to the coordinator before the edit.
+
+## 2026-12-12 — `dataOpenB` takes a floor-indexed `WLb` and builds the inherited provenance's bound after the pin (audit finding 2, #92 7653374664) — before the edit
+
+- **Spec:** `dataOpenB` (`m1/DataBornOpen.lean`), the born data store's open at rest, the lemma `ImgR.Specs.dataOpen`'s
+  born arm is to be realized from ((b)); no caller yet. Not an A field.
+- **Defect:** it took a fixed `WLb : Nat → IProp` and `□ ∀ j, ⌜d.prov = some j⌝ -∗ WLb j` on entry, while the facade
+  needs the store at `R.WLb L γf` for the floor `γf` the open allocates and returns (`skel/FacadeImage.lean`'s
+  `dataOpen`); the evidence for an inherited `prov = some j` comes from the boot pin `walBootPin γf w`, allocated inside
+  (with `γf`). As stated, the caller could not supply it: the evidence was on the wrong side of the allocation.
+- **New:** `(WLb : GName → Nat → IProp GF)` and the persistent premise `□ ∀ γf, walBootPin γf w -∗ □ ∀ j, ⌜d.prov =
+  some j⌝ -∗ WLb γf j`, applied inside to the pin once `γf` exists; the store, token and code at `WLb γf`. The caller
+  builds the premise from `WDOk`'s provenance facts and `WLb`'s boot disjunct (`provLb_of_boot`). Tested on `prov =
+  some j` by an instance at `WLb γf j := walBootPin γf w ∗ ⌜walDurCommitGe …⌝`.
+- **Polarity:** an internal lemma; no A field, no axiom.
+- **Decision:** the coordinator approved the plan (2026-12-12, relaying the audit).
