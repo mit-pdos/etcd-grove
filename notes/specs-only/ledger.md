@@ -40358,3 +40358,31 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      has no caller yet. Rejected: `ai = ai0 + |A|` (false in a restart window, where Go's `ai` is below the ghost index);
      deriving it in the proof (no resource of the pre carries the ghost applied index). SpecPlan's copy is unchanged (it
      has no `A`).
+- **Session 30 (2026-12-12): B9 (`ltMark`): E's walk clean; FOUND, not decided: the mark's writer cannot extend the
+  constancy past an anchor the chain made; STOPPED before any `Spec/`/`Proof/` edit.**
+  1. **E's walk (#84 7644871107), on `tmp/lt21-t1/tcb.json` (`f19ac4a6d3`), full text `/shared/tmp/lease-ltmark-walk.md`.**
+     Seven axioms reach `srvAppliedBodyM` (no `sorry`): `leaseTimeToLive`, `rangeStream` (`isServerReadM`),
+     `monitorClusterVersions` (`srvMonitorPermitM`), `monitorStorageVersion`, `NewPeerHandler_dist`, `etcd_noRefusal`
+     (`isServerReqM`), `Serve_dist` (`memberUpL`/`memberUpOnL`), every one on the pre side; no post's name reaches
+     `srvAppliedBodyM`/`srvAppliedInvM`. The bootstrap axioms do not reach it; `NewServer`'s arms are linked theorems.
+  2. **Found.** `ltMark γl γr a` (Session 11) is re-established at `setAppliedIndex` (`a` to `a+1`) from the old mark (its
+     anchors `ans_m`, last `x_m`, the domain constant `x_m.D` over the committed prefixes through `[x_m.a, a]`) and the apply
+     thread's anchors after the entry (`srvLtAt` = `apply.ltAnc false {E with ix := a+1} L'`: `ltOwn ans'`, last `x'`,
+     `x'.D ↔ L' = (kvLeases (A ++ [m])).ids`, `x'.a ≤ a+1`). With `ans' = ans_m` it extends. With `ans'` longer it needs
+     `x'.a = a+1` (or `x'.D` equal to the old domain): the lessor contract knows the new anchor is at the passed index
+     (`Contracts.lean` `isApplyLessor`, `(j, a, …)`), but the chain's post `ltHalf`/`ltAnc false` keeps only `x'.a ≤ E.ix`,
+     and the apply thread holds neither the anchors' certificates nor their order (both only in `lessorLtMu`, under the
+     lessor's lock). So the ghost state admits a new last anchor at an index in `(x_m.a, a]` whose domain differs from the
+     constancy's: the mark is unprovable there. An endpoint-only mark (`dom (P_a) = x.D`) is maintainable but does not give
+     the use (the not-found arm's last anchor may then sit below `c` with another domain).
+  3. **Proposed (decision: coordinator; both change a definition the 4 known axioms read, pre side, via `apply.ltAnc`):**
+     (a) `lease.ltOwn γl ans` gains the lock's order and certificates, `⌜ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 <
+     y.2.1)⌝ ∗ [∗list] x ∈ ans, ltCert γl x` (producers: `NewLessor` from its `□ Ψ (a0, D0)`; `Grant`/`Revoke`/`Recover`
+     from the lock's `ltOk` and the passed certificate; consumers drop them). At `setAppliedIndex`: `ans_m <+: ans'`
+     (`monoList` agreement), the order gives `x'.a ≥ x_m.a`, and `x'`'s certificate (`ltPsi`: `dom (P_{x'.a}) = x'.D`)
+     with the old constancy gives `x'.a > a` or `x'.D ↔ x_m.D`; either way the constancy over `[x'.a, a+1]`. About 6 files
+     (`InvLessor`, `NewLessorAlloc`, `lessor__Grant`/`Revoke`/`Recover`, `LessorRecoverLemmas`), then B9 as planned. At
+     `E.lg = false` (`srvLtOff`, no domain) the certificate gives `x'.D = []` from `kvLeasesOn_none` given `x'.a ≥ ai0`
+     (`srvLtOff` gains it, server-side, 0 axioms). Preferred.
+     (b) `apply.ltAnc false`'s post says the last anchor is the pre's or at `E.ix` (`ltHalf` takes the pre's last index):
+     a signature change through the chain's triples (`applierTriples`, `Contracts`, every applier). Not recommended.
