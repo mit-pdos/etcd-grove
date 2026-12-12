@@ -15,6 +15,7 @@ module
 
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbEncLoop
 public import RaftTla.Proof.go_etcd_io.raft.v3.PbSnapEnc
+public import RaftTla.Proof.go_etcd_io.raft.v3.PbCsOwn
 
 @[expose] public section
 
@@ -41,6 +42,18 @@ abbrev raftpb.ConfState.PbModelSize.spec : Prop :=
   {{ (n : w64), RET #n; csPtsCC l dq c al ∗
       ⌜(cached = false ∨ fr = true) → csSize c < 2 ^ 63 → sint.Z n = csSize c⌝ ∗
       (⌜cached = false ∧ dq = DFrac.discard ∧ csSize c < 2 ^ 63⌝ -∗ csFresh l c) }}
+
+/-- **On an owned conf state** (`csOwnP`: owned whole, its size cache `sc` held by the caller; 2026-12-12,
+pbfrac): uncached, or cached with the cache already `cacheStore` of the size, the size, and the cache then
+`cacheStore` of it (claimed below `2^63`). For an owned message holding the conf state (walpb's `Snapshot`,
+`pbSnapO`), whose cached append reads this cache. -/
+abbrev raftpb.ConfState.PbModelSize.specOwned : Prop :=
+  ∀ (l : Loc) (c : CSC) (sc : w32) (cached : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ csOwnP (GF := GF) l c sc ∗
+      ⌜cached = true → sc = cacheStore (csSize c)⌝ }}
+    (App (Val (l @!! go.GoType.PointerType raftpb.ConfState.ty @!! go!"PbModelSize")) (Val #cached))
+  {{ (n : w64), RET #n; ∃ sc' : w32, csOwnP l c sc' ∗
+      ⌜csSize c < 2 ^ 63 → sint.Z n = csSize c ∧ sc' = cacheStore (csSize c)⌝ }}
 
 end spec
 

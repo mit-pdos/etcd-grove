@@ -92,6 +92,16 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   (no axiom mentions `roC`). The size-cache argument (`PbCacheFresh.lean`) covers the owned snapshot as an owned
   message (its levels are levels of no frozen root, held whole by the marshalling thread).
 - **Decision.** Route O, the user (2026-12-12, relayed by coordinator zeldovich-proving-3); route A declined for cost.
+- **As made** (branch `pbfrac/2026-12-12`): raft `PbCsOwn.lean` (`csOwnP`: a conf state owned with its hidden
+  fields and cache), `ConfState.PbModelSize/PbModelAppend.specOwned`; walpb `PbSnapshotOwn.lean` (`snapOwnP`,
+  `snapCachesFresh`, `pbSnapO`, `walSnapOwnAt`), `Snapshot.PbModelSize/PbModelAppend/PbModelUnmarshal/GetIndex.specOwned`,
+  the new `Snapshot.PbModelReset.spec`, `PbSnapshotOwnedOk.lean` (`pbSnapC_ownedOk`); `proto.MarshalPbOwned.spec`
+  (`PbOwnedWp.wp_modelMarshal_owned`); `pbutil.MustMarshalMessage.specWalSnapOwned`,
+  `walpb.ValidateSnapshotForWrite.specOwned`; the WAL: `SnapArg.lean` (`WalSnapArgOk Mr Sv`: what `SaveSnapshot`
+  needs of its snapshot predicate, met by `walSnapAt` and `walSnapOwnAt`), `SaveSnapshot.specS`/`specOwned` and
+  `specPreNES`/`specPreNEOwned` (the predicate given back), one proof for both (`wp_shared`, `wp_pre`, `wp_preNES`
+  generic in `Sv`). `spec`, `specPreNE`, `specWalSnap` and the frozen `ValidateSnapshotForWrite.spec`/`GetIndex.spec`
+  unchanged, their proofs' binders too; every owned variant linked in the WAL's `Link.lean`.
 
 ## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
 

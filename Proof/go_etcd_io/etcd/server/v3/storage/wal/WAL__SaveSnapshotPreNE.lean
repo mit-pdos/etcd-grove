@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutHdrStream
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshot
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SnapArg
 
 @[expose] public section
 
@@ -35,34 +36,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- See the file header. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
+/-- **`specPreNES`**: the proof, over any snapshot predicate `Sv` meeting `WalSnapArgOk` (`SnapArg.lean`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
-    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
-      (GF := GF) (hG := hG))
-    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF)
-      (hG := hG))
-    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnap (GF := GF) Mr)
+    (Sv : Loc → SnapshotMetadataM → Bool → Bool → IProp GF) (hSv : WalSnapArgOk Mr Sv)
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNE (GF := GF) Mr := by
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNES (GF := GF) Mr Sv := by
   intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
   iintro #Hw
-  wp_start as ⟨#Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, #Hs⟩
-  ihave #Hs0 := Hs
-  iunfold walSnapAt at Hs
-  icases Hs with ⟨%sc, Hsr, -⟩
-  ihave %Hspn := snapRoC_ne sp sc $$ Hsr
+  wp_start as ⟨#Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, Hs⟩
+  icases hSv.ne sp sm al cs $$ Hs with ⟨%Hspn, Hs⟩
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
   simp only [decide_eq_false Hspn]
   try wp_auto
-  wp_apply (wp_Validate Mr sp sm al cs hcs) $$ []
-  · iexact Hs0
+  wp_apply (hSv.validate sp sm al cs hcs) $$ [$Hs] as Hs
   try wp_auto
   have hsz48 : (Mr.encSnap sm al).length < 2 ^ 48 := by
     have h1 := recEnc_length (recOf ⟨snapshotType, hash.crc32.crc32c c (Mr.encSnap sm al), Mr.encSnap sm al⟩)
@@ -76,8 +69,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
       unfold recSize recOf; simp only [ite_cond_eq_false _ _ (eq_false hne)]; omega
     unfold walRecEnc at h2
     simp only [List.length_append] at hlim; omega
-  wp_apply (wp_Marshal sp sm al cs hsz48) $$ [] as %d ⟨%Hdn, Hd, Hdc⟩
-  · iframe #
+  wp_apply (hSv.marshal sp sm al cs hsz48) $$ [$Hs] as %d ⟨%Hdn, Hd, Hdc, Hs⟩
+  all_goals try (iframe #; done)
   try wp_auto
   iunfold walPreIn at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
@@ -141,6 +134,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
       inext; itrivial
     try wp_auto
     iapply HΦ
+    isplitl [Hs]
+    · iexact Hs
     iexists snapi, enti
     iunfold walPreIn
     isplitl [Hlg Hdir Hmd Hns Henti Hsnapi Hfe Hlocks Hls Hcap]
@@ -161,16 +156,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
   have heq : out ++ ys ++ pend' = out ++ pend ++ snapFrame Mr c sm al := by
     rw [List.append_assoc, Hys, snapFrame, List.append_assoc]
   try wp_auto
-  ihave #HsIT := walSnapAt_idTerm Mr sp sm al cs $$ Hs0
-  wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []
-  · iexact HsIT
+  wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs
   wp_if_destruct
-  all_goals (try (wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []; iexact HsIT))
+  all_goals (try (wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs))
   all_goals (try wp_auto)
-  all_goals (try (wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []; iexact HsIT))
+  all_goals (try (wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs))
   all_goals (try wp_auto)
   all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []; iexact HsIT))
+  all_goals (try (wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs))
   all_goals (try wp_auto)
   all_goals (
     wp_apply (wp_tail w locks [] lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
@@ -204,6 +197,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
       inext; itrivial
     try wp_auto
     iapply HΦ
+    isplitl [Hs]
+    · iexact Hs
     iexists _, _
     iunfold walPreInL at Hpre
     simp only [List.nil_append]
@@ -231,6 +226,52 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
       · iright; isplitr
         · ipureintro; exact Hni
         iexists _; iexact Hw'))
+
+/-- See the file header. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
+    [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
+      (GF := GF) (hG := hG))
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF)
+      (hG := hG))
+    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnap (GF := GF) Mr)
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNE (GF := GF) Mr := by
+  intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+  have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES Mr wp_sync wp_encode
+    (walSnapAt Mr) (walSnapArgOk_frozen Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
+    w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+  iintro #Hw
+  wp_start_folded as Hpre
+  wp_apply h $$ [Hw] [Hpre] as %err ⟨-, Hpost⟩
+  · iexact Hw
+  · iexact Hpre
+  iapply HΦ
+  iexact Hpost
+
+/-- **`specPreNEOwned`** (2026-12-12, pbfrac): `wp_preNES` at the owned `walSnapOwnAt`. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwned
+    [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwned
+      (GF := GF) (hG := hG))
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwned (GF := GF)
+      (hG := hG))
+    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwned (GF := GF) Mr)
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNEOwned (GF := GF) Mr := by
+  intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES Mr wp_sync wp_encode
+    (walSnapOwnAt Mr) (walSnapArgOk_owned Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
+    w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+
 end pre
 
 end EtcdGrove

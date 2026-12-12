@@ -9,6 +9,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 
 @[expose] public section
 
@@ -33,6 +34,14 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
   {{ walSnapAt (GF := GF) Mr sp sm al cs }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite)) (Val #sp))
   {{ RET #GoInterface.nil; True }}
+
+/-- **On an owned snapshot** (`walSnapOwnAt`; 2026-12-12, pbfrac): the same, the snapshot given back. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwned : Prop :=
+  ∀ (Mr : WalEnc.WalMarshal) (sp : Loc) (sm : SnapshotMetadataM) (al cs : Bool),
+  (sm.Index' = W64 0 ∨ cs = true) →
+  {{ walSnapOwnAt (GF := GF) Mr sp sm al cs }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite)) (Val #sp))
+  {{ RET #GoInterface.nil; walSnapOwnAt (GF := GF) Mr sp sm al cs }}
 
 end spec
 
