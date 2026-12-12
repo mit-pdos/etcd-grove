@@ -286,11 +286,12 @@ update both halves to `true` and persist the invariant's (`dghostVar_persist`). 
 `dghostVar γ .discard true` (`flag_witness`, `SuccShift.lean`), which `notifySuccessor` agrees
 against its second section's flag. `notifySuccessor_started_false` is gone.
 
-**Link's build (2026-12-12, 899a109899e): 10 `sorry` declarations** in
-`Chord.Proof.github_com.armon.go_chord.Link`'s cone: `TCPTransport.handleConn` (its `tcpListReq` case,
-H4), `TCPTransport.listen` (`AcceptTCP` unmodeled), `closestPreceedingVnodeIterator.init`/`Next`,
-`closest_preceeding_vnode`, `powerOffset` (the finger iterator's helpers, in progress),
-`localVnode.fixFingerTable`, `localVnode.genId` (`encoding/binary.Write`), `localVnode.notifySuccessor`
-(the flag above), `randStabilize` (`math/rand.Float64`). Down from 10 at 47608919233 with far more
-proved (`Ring.init`, `FindSuccessors`, `leave`, `checkNewSuccessor`, `checkPredecessor`, `reapOld`,
-the server side but one case); the counted ones are now leaves.
+**Link's build (2026-12-12, at the end of round 2): 4 `sorry` declarations** in
+`Chord.Proof.github_com.armon.go_chord.Link`'s cone (10 at 47608919233):
+- `TCPTransport.handleConn`: its `tcpListReq` case only (hub request H4: `tcpLockP` counts no
+  registered vnodes, and `putVnodes`' `2^62` premise needs a count);
+- `TCPTransport.listen`: `net.TCPListener.AcceptTCP` is not modeled (library gap);
+- `localVnode.genId`: `encoding/binary.Write` has no spec (library gap);
+- `randStabilize`: `math/rand.Float64` is untranslated (library gap).
+Also proved this round: `FindSuccessors` (Löb, `specS`), `fixFingerTable` (over `specS`: it needs
+`nodes[0]` non-nil), the finger iterator and its helpers (`FindSucDefs.lean`).

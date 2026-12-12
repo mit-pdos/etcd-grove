@@ -313,8 +313,32 @@ theorem wp_localVnode_checkNewSuccessor : localVnode.checkNewSuccessor.spec (GF 
 theorem wp_localVnode_notifySuccessor : localVnode.notifySuccessor.spec (GF := GF) (hG := hG) :=
   localVnode.notifySuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
     wp_Vnode_String wp_localVnode_firstSuccessor wp_LocalTransport_Notify
+theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
+  TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
+-- the finger table's helpers (`fixFingerTable` and the iterator's `Next` still `sorry`)
+theorem wp_maskBits : maskBits.spec (GF := GF) (hG := hG) := maskBits.wp_proof
+theorem wp_trimLeadingZeros : trimLeadingZeros.spec (GF := GF) (hG := hG) := trimLeadingZeros.wp_proof
+theorem wp_powerOffset : powerOffset.spec (GF := GF) (hG := hG) :=
+  powerOffset.wp_proof wp_maskBits wp_trimLeadingZeros
+theorem wp_distanceWidth : distanceWidth.spec (GF := GF) (hG := hG) := distanceWidth.wp_proof
+theorem wp_distance : distance.spec (GF := GF) (hG := hG) := distance.wp_proof wp_maskBits
+theorem wp_closest_preceeding_vnode : closest_preceeding_vnode.spec (GF := GF) (hG := hG) :=
+  closest_preceeding_vnode.wp_proof wp_distanceWidth wp_distance bytes.wp_Compare
+theorem wp_cp_init : closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) :=
+  closestPreceedingVnodeIterator.init.wp_proof
+theorem wp_cp_Next : closestPreceedingVnodeIterator.Next.spec (GF := GF) (hG := hG) :=
+  closestPreceedingVnodeIterator.Next.wp_proof wp_between wp_closest_preceeding_vnode wp_Vnode_String
+theorem wp_LocalTransport_FindSuccessorsL : LocalTransport.FindSuccessors.specL (GF := GF) (hG := hG) :=
+  LocalTransport.FindSuccessors.wp_proofL wp_LocalTransport_get wp_TCPTransport_FindSuccessors
+theorem wp_localVnode_FindSuccessorsS : localVnode.FindSuccessors.specS (GF := GF) (hG := hG) :=
+  localVnode.FindSuccessors.wp_proofS sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
+    wp_log_PrintfOk wp_localVnode_knownSuccessors wp_betweenRightIncl wp_cp_init wp_cp_Next
+    wp_Vnode_String wp_LocalTransport_FindSuccessorsL
+theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) :=
+  localVnode.FindSuccessors.wp_proof wp_localVnode_FindSuccessorsS
 theorem wp_localVnode_fixFingerTable : localVnode.fixFingerTable.spec (GF := GF) (hG := hG) :=
-  localVnode.fixFingerTable.wp_proof
+  localVnode.fixFingerTable.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_powerOffset
+    wp_betweenRightIncl wp_localVnode_FindSuccessorsS
 theorem wp_localVnode_checkPredecessor : localVnode.checkPredecessor.spec (GF := GF) (hG := hG) :=
   localVnode.checkPredecessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_LocalTransport_Ping
 /-- `stabilize` from `schedule`, a later away (the half of the Löb induction `schedule`'s proof uses). -/
@@ -346,29 +370,6 @@ theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) :=
     wp_mergeErrors wp_LocalTransport_SkipSuccessor wp_LocalTransport_ClearPredecessor
 theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) :=
   TCPTransport.ListVnodes.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putString
-theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
-  TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
--- the finger table's helpers (`fixFingerTable` and the iterator's `Next` still `sorry`)
-theorem wp_maskBits : maskBits.spec (GF := GF) (hG := hG) := maskBits.wp_proof
-theorem wp_trimLeadingZeros : trimLeadingZeros.spec (GF := GF) (hG := hG) := trimLeadingZeros.wp_proof
-theorem wp_powerOffset : powerOffset.spec (GF := GF) (hG := hG) :=
-  powerOffset.wp_proof wp_maskBits wp_trimLeadingZeros
-theorem wp_distanceWidth : distanceWidth.spec (GF := GF) (hG := hG) := distanceWidth.wp_proof
-theorem wp_distance : distance.spec (GF := GF) (hG := hG) := distance.wp_proof wp_maskBits
-theorem wp_closest_preceeding_vnode : closest_preceeding_vnode.spec (GF := GF) (hG := hG) :=
-  closest_preceeding_vnode.wp_proof wp_distanceWidth wp_distance bytes.wp_Compare
-theorem wp_cp_init : closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) :=
-  closestPreceedingVnodeIterator.init.wp_proof
-theorem wp_cp_Next : closestPreceedingVnodeIterator.Next.spec (GF := GF) (hG := hG) :=
-  closestPreceedingVnodeIterator.Next.wp_proof wp_between wp_closest_preceeding_vnode wp_Vnode_String
-theorem wp_LocalTransport_FindSuccessorsL : LocalTransport.FindSuccessors.specL (GF := GF) (hG := hG) :=
-  LocalTransport.FindSuccessors.wp_proofL wp_LocalTransport_get wp_TCPTransport_FindSuccessors
-theorem wp_localVnode_FindSuccessorsS : localVnode.FindSuccessors.specS (GF := GF) (hG := hG) :=
-  localVnode.FindSuccessors.wp_proofS sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
-    wp_log_PrintfOk wp_localVnode_knownSuccessors wp_betweenRightIncl wp_cp_init wp_cp_Next
-    wp_Vnode_String wp_LocalTransport_FindSuccessorsL
-theorem wp_localVnode_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG) :=
-  localVnode.FindSuccessors.wp_proof wp_localVnode_FindSuccessorsS
 theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := nearestVnodeToKey.wp_proof
   bytes.wp_Compare
 
