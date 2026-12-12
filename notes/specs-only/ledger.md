@@ -40120,3 +40120,49 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     and prefix, for Grant and for Revoke; or `GrantTtlEv` gaining a `T` argument), which the walk rule stops (`AEnv`:
     14 axioms, 10 beyond the known 4). The coordinator's call: walk those 10 axioms' sides (option 1), or another
     channel. Nothing in `Spec/`/`Proof/` changed; build state as Part 2.
+- **Session 18 (2026-12-12): the `AEnv` channel ruled (coordinator-E, #84 7646756038); the 10 new rows recorded;
+  STOPPED before any `Spec/`/`Proof/` edit on a second gap (the anchors' carrier into the chain).**
+  - **Ruling (recorded first, as asked).** `AEnv.GrantTtlEv` gains the live set `T`
+    (`w64 → w64 → List w64 → IProp GF`, default `True`), and `AEnv` gains `RevokeEv : w64 → List w64 → IProp GF`
+    (default `True`), the evidence of a revoke of `id` at the live set `T`. The two-field form is kept (not a tagged
+    `LtEv`, which would rename a field four proofs already use). The walk (`/shared/tmp/lease-lt-aenv-walk.md`) is
+    accepted: all 14 axioms reaching `AEnv` reach it through their pre (the binders `∀ E : AEnv`, `∀ V : WEnv`); two
+    also through a post-side existential, `∃ R : WSrv` in the service table (`etcdWatchDnV`, via `servedBy` →
+    `etcdAddrAt`), which reads only `R.E.authMode`, so an `R` with the defaulted field exists exactly when one without it
+    does (the unconstrained-field case of `LessorTimeNames.nx`, 7639837818, and `SrvRaft.kvp`): neutral.
+  - **The rows the field moves** (fingerprints; expected CHANGED in the collection `--check`, exactly these 14 among
+    `AEnv`'s reachers). The 4 known (Session 15; pre side): `EtcdServer.leaseTimeToLive.wp_proof`,
+    `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`. The
+    **10 new**, all pre side through the binder: `EtcdServer.monitorClusterVersions.wp_proof`,
+    `EtcdServer.monitorStorageVersion.wp_proof`, `etcd_dist.RequestProgress_dist.wp_proof`,
+    `etcd_dist.Watch_dist.wp_proof`, `etcd_dist.authd.Lease_GrantOn_dist.wp_proof`,
+    `etcd_dist.authd.Lease_LeasesOn_dist.wp_proof`, `etcd_dist.authd.Lease_RevokeOn_dist.wp_proof` (also post side,
+    `writeCheckedD`'s service table: neutral, above), `etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof`,
+    `etcd_dist.authd.WatchOn_dist.wp_proof` (also post side, `watchCheckedD`'s: neutral), `etcd_noRefusal`.
+  - **Gap found before editing: the ruling gives the certificate's evidence, not the anchors' carrier.** The lessor's
+    `Grant`/`Revoke` (Session 15's texts) take, from their caller inside the chain (`applierV3backend.LeaseGrant` /
+    `LeaseRevoke` through `isApplyLessor`), the **exclusive** `ltOwn γl ans` and `⌜∀ x, ans.getLast? = some x → x.2.1 <
+    a⌝` at the entry's raft index `a`, and give back `ltOwn γl (ans ++ [(j, a, D')])`. Session 16's `srvLtAt γl γr A`
+    (held in `srvRestB` at `A`, beside `srvEver`, as asked: not in `E.RO`) has both, but stays with the server: what
+    crosses into the chain and back is `E.RO rs` (a function of the rest image, Session 17 (i)), `ltHalf E T`
+    (`ghostVar E.γlt ½ T`, no index, no anchors), `E.LE cl` (the claim) and the evidence wand of `grantEv`. The new
+    evidence (`E.GrantTtlEv id ttl T`, `E.RevokeEv id T`) makes the certificate `ltPsi γr (i, id :: D)` /
+    `(i, D.filter (· != id))` for any `D ≈ T` (a committed `P`, `ai0 + |P| = i`, `P`'s last entry the grant/revoke, the
+    table before it at `T`), but nothing persistent bounds the last anchor's index above (`x.2.1 < i` is a fact of the
+    apply thread's exclusive state), and the field types carry no return path for an exclusive resource (the server's
+    instance could be non-persistent and lend `ltOwn`, but the anchors after the call, `ans ++ [(j, i, D')]`, have no
+    way back to `srvRestB` at `A ++ [e]`: the appliers' posts return `ltHalf E T'` and `E.RO rs'` only).
+  - **Options (each beyond the ruling: the coordinator's call).**
+    (A) `ltHalf E L` (an apply definition, reached by the 4 known axioms only, pre side) carries the anchors in the
+    lease-granting arm, `ghostVar E.γlt ½ L ∗ ∃ ans x, lease.ltOwn (mvccLeases E.γ) ans ∗ ⌜ans.getLast? = some x ∧
+    (∀ id, id ∈ x.2.2 ↔ id ∈ L) ∧ x.2.1 ≤ E.ix⌝`, with a new per-entry `AEnv` field `ix : Nat` (default `0`), the
+    entry's raft index, set by the server's per-entry environment beside `win` (`{ E with win := wn, ix := i }`); the
+    pre needs the strict `x.2.1 < E.ix` (the anchor is made at `E.ix`), so `grantPre`/the revoke pre add it as a
+    separate conjunct on the same `ans` (exact form to fix with the option); the posts give `ltHalf` at the new anchor
+    `x.2.1 = E.ix`, which the server turns into `srvLtAt` at `A ++ [e]`. A third `AEnv` field: the same 14 rows, the same sides (`ix` unconstrained in `etcdWatchDnV`).
+    (B) `ltHalf`'s type gains the applied index (`ltHalf E i L`) and the chain's `grantPre`/`grantPost`, revoke's,
+    and every `ltHalf` user carry it; no `AEnv` field, but the chain sees no entry index today, so `i` has to be a
+    parameter of the chain's triples (`dispatch`, `Apply`), a wider change of definitions the 4 known axioms reach.
+    (C) A return field (`AEnv.LtBack`) for a non-persistent server instance of the evidence: two exclusive channels,
+    more fields than (A).
+    (A) is the smallest. Nothing in `Spec/`/`Proof/` changed this session; build state as Part 2.
