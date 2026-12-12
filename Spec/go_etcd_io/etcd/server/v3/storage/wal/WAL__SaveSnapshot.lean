@@ -146,6 +146,14 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specS (P : WalPbIn
 caller that later writes the snapshot's conf state (route O). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specOwned (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specS (Sio := Sio) (W := W) P Mr (walSnapOwnAt Mr)
+
+/-- **On an owned snapshot, its conf state pointer pinned at `pc`** (`walSnapOwnAtP Mr pc`, given back at the
+same `pc`; 2026-12-12, pinsnap, ledger 2026-12-12 G8): a caller that built the snapshot over its own conf state
+`&cs` and uses `cs` afterwards (etcd's catch-up, `bootstrap.go`'s `catchUpWithBackend`). `specOwned` is its
+existential form. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specOwnedAt (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
+  ∀ pc : Loc,
+  go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specS (Sio := Sio) (W := W) P Mr (walSnapOwnAtP Mr pc)
 end spec
 
 end EtcdGrove

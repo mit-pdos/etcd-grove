@@ -215,6 +215,139 @@ def walSnapOwnAt (Mr : WalMarshal) (sp : Loc) (md : SnapshotMetadataM) (al cs : 
     ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term = some md.Term' ∧
       cs = c.confState.isSome ∧ snapEnc c = Mr.encSnap md al⌝)
 
+/-! ## The conf state pointer pinned (2026-12-12, pinsnap; ledger 2026-12-12, "`wal.WAL.SaveSnapshot.specOwned` ...
+G8")
+
+`snapOwnP` hides the conf state's pointer `pc` under its existential, so a caller that built the snapshot over
+its own `&cs` gets back `csOwnP pc'` for an unknown `pc'`. `snapOwnPin … pc` is `snapOwnP`'s body with `pc` a
+parameter; the pinned predicates below are the primary form, the existential ones `∃ pc` of them
+(`snapOwnP_pin`, `walSnapOwnAt_pin`). -/
+
+/-- **A `*walpb.Snapshot` owned, holding exactly `c`, its conf state pointer `pc`** (`snapOwnP` with `pc`
+pinned; nil iff there is no conf state). -/
+def snapOwnPin (l : Loc) (c : WalSnapC) (sc csc : w32) (pc : Loc) : IProp GF :=
+  iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (pi pt : Loc) (us : GoSlice),
+    ⌜l ≠ null⌝ ∗
+    l.[walpb.Snapshot, go!"state"] ↦ st ∗
+    l.[walpb.Snapshot, go!"Index"] ↦ pi ∗ recCell pi c.index ∗
+    l.[walpb.Snapshot, go!"Term"] ↦ pt ∗ recCell pt c.term ∗
+    l.[walpb.Snapshot, go!"ConfState"] ↦ pc ∗ walCsOwnOpt pc c.confState csc ∗
+    l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf ∗
+    l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
+    ⌜ufWire walSnapSchema c.uf⌝)
+
+open Iris.ProofMode in
+/-- **Folding a pinned owned snapshot back from its fields.** -/
+theorem snapOwnPin_fold (l : Loc) (c : WalSnapC) (st : google_golang_org.protobuf.internal.impl.MessageState)
+    (pi pt pc : Loc) (us : GoSlice) (sc csc : w32) (hl : l ≠ null) (hu : ufWire walSnapSchema c.uf) :
+    (l.[walpb.Snapshot, go!"state"] ↦ st : IProp GF) -∗
+    l.[walpb.Snapshot, go!"Index"] ↦ pi -∗ recCell pi c.index -∗
+    l.[walpb.Snapshot, go!"Term"] ↦ pt -∗ recCell pt c.term -∗
+    l.[walpb.Snapshot, go!"ConfState"] ↦ pc -∗ walCsOwnOpt pc c.confState csc -∗
+    l.[walpb.Snapshot, go!"unknownFields"] ↦ us -∗ us ↦* c.uf -∗
+    l.[walpb.Snapshot, go!"sizeCache"] ↦ sc -∗ snapOwnPin l c sc csc pc := by
+  iintro Hst HI HIc HT HTc HC Hc HU HUs Hsc
+  unfold snapOwnPin
+  iexists st, pi, pt, us
+  iframe
+  ipureintro; exact ⟨hl, hu⟩
+
+open Iris.ProofMode in
+/-- **`snapOwnP` is `snapOwnPin` at some conf state pointer.** -/
+theorem snapOwnP_pin (l : Loc) (c : WalSnapC) (sc csc : w32) :
+    snapOwnP (GF := GF) l c sc csc ⊣⊢ ∃ pc, snapOwnPin l c sc csc pc := by
+  constructor
+  · unfold snapOwnP snapOwnPin
+    iintro ⟨%st, %pi, %pt, %pc, %us, H⟩
+    iexists pc, st, pi, pt, us
+    iexact H
+  · unfold snapOwnP snapOwnPin
+    iintro ⟨%pc, %st, %pi, %pt, %us, H⟩
+    iexists st, pi, pt, pc, us
+    iexact H
+
+open Iris.ProofMode in
+/-- A pinned owned snapshot is an owned one. -/
+theorem snapOwnPin_own (l : Loc) (c : WalSnapC) (sc csc : w32) (pc : Loc) :
+    snapOwnPin (GF := GF) l c sc csc pc ⊢ snapOwnP l c sc csc := by
+  iintro H
+  iapply (snapOwnP_pin l c sc csc).2
+  iexists pc
+  iexact H
+
+open Iris.ProofMode in
+/-- A pinned owned snapshot is not nil. -/
+theorem snapOwnPin_ne (l : Loc) (c : WalSnapC) (sc csc : w32) (pc : Loc) :
+    snapOwnPin (GF := GF) l c sc csc pc ⊢ ⌜l ≠ null⌝ := by
+  unfold snapOwnPin
+  iintro ⟨%st, %pi, %pt, %us, %H, -⟩
+  ipureintro; exact H
+
+/-- An owned snapshot, its conf state at `pc`, any caches (`pbSnapOAt pc`'s `ownC`). -/
+def snapOwnAnyAt (pc l : Loc) (c : WalSnapC) : IProp GF := iprop(∃ sc csc, snapOwnPin l c sc csc pc)
+
+/-- An owned snapshot, its conf state at `pc`, its caches fresh (`pbSnapOAt pc`'s `ownCFresh`). -/
+def snapOwnFreshAt (pc l : Loc) (c : WalSnapC) : IProp GF :=
+  iprop(∃ sc csc, snapOwnPin l c sc csc pc ∗ ⌜snapCachesFresh c sc csc⌝)
+
+/-- **`walpb.Snapshot`'s owned predicates, the conf state at `pc`.** Not a `PbOwnedOk` instance (a decoded
+snapshot's conf state pointer is arbitrary, so `PbOwnedOk`'s first law fails); it meets `PbOwnedMarshalOk`,
+what marshalling needs (`PbSnapshotOwnedOk.lean`). -/
+def pbSnapOAt (pc : Loc) : PbOwned (pbSnapC (GF := GF)) where
+  ownC := snapOwnAnyAt pc
+  ownCFresh := snapOwnFreshAt pc
+  anyC := snapStructAny
+
+@[simp] theorem pbSnapOAt_ownC (pc : Loc) : (pbSnapOAt (GF := GF) pc).ownC = snapOwnAnyAt pc := rfl
+@[simp] theorem pbSnapOAt_ownCFresh (pc : Loc) :
+    (pbSnapOAt (GF := GF) pc).ownCFresh = snapOwnFreshAt pc := rfl
+@[simp] theorem pbSnapOAt_anyC (pc : Loc) : (pbSnapOAt (GF := GF) pc).anyC = snapStructAny := rfl
+
+/-- **`walSnapOwnAt` with the conf state pointer pinned at `pc`** (`pc` first: `walSnapOwnAtP Mr pc` is a
+snapshot predicate `Sv` of `SaveSnapshot.specS`). After the call, the caller unfolds it to
+`sp.ConfState ↦ pc ∗ csOwnP pc w.toCSC csc` (`c.confState = some w`, `c.model = md`). -/
+def walSnapOwnAtP (Mr : WalMarshal) (pc sp : Loc) (md : SnapshotMetadataM) (al cs : Bool) : IProp GF :=
+  iprop(∃ c : WalSnapC, snapOwnAnyAt pc sp c ∗
+    ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term = some md.Term' ∧
+      cs = c.confState.isSome ∧ snapEnc c = Mr.encSnap md al⌝)
+
+open Iris.ProofMode in
+/-- **`snapOwnAny` is `snapOwnAnyAt` at some conf state pointer.** -/
+theorem snapOwnAny_pin (l : Loc) (c : WalSnapC) :
+    snapOwnAny (GF := GF) l c ⊣⊢ ∃ pc, snapOwnAnyAt pc l c := by
+  constructor
+  · unfold snapOwnAny snapOwnAnyAt
+    iintro ⟨%sc, %csc, H⟩
+    ihave ⟨%pc, H⟩ := (snapOwnP_pin l c sc csc).1 $$ H
+    iexists pc, sc, csc
+    iexact H
+  · unfold snapOwnAny snapOwnAnyAt
+    iintro ⟨%pc, %sc, %csc, H⟩
+    iexists sc, csc
+    iapply (snapOwnP_pin l c sc csc).2
+    iexists pc
+    iexact H
+
+open Iris.ProofMode in
+/-- **`walSnapOwnAt` is `walSnapOwnAtP` at some conf state pointer.** -/
+theorem walSnapOwnAt_pin (Mr : WalMarshal) (sp : Loc) (md : SnapshotMetadataM) (al cs : Bool) :
+    walSnapOwnAt (GF := GF) Mr sp md al cs ⊣⊢ ∃ pc, walSnapOwnAtP Mr pc sp md al cs := by
+  constructor
+  · unfold walSnapOwnAt walSnapOwnAtP
+    iintro ⟨%c, H, %Hc⟩
+    ihave ⟨%pc, H⟩ := (snapOwnAny_pin sp c).1 $$ H
+    iexists pc, c
+    iframe H
+    ipureintro; exact Hc
+  · unfold walSnapOwnAt walSnapOwnAtP
+    iintro ⟨%pc, %c, H, %Hc⟩
+    iexists c
+    isplitl
+    · iapply (snapOwnAny_pin sp c).2
+      iexists pc
+      iexact H
+    ipureintro; exact Hc
+
 end defs
 
 end EtcdGrove

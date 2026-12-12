@@ -272,6 +272,26 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwne
     (walSnapOwnAt Mr) (walSnapArgOk_owned Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
     w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
 
+/-- **`specPreNEOwnedAt`** (2026-12-12, pinsnap; ledger 2026-12-12 G8): `wp_preNES` at `walSnapOwnAtP Mr pc`. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwnedAt
+    [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwnedAt
+      (GF := GF) (hG := hG))
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwnedAt (GF := GF)
+      (hG := hG))
+    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwnedAt (GF := GF) Mr)
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNEOwnedAt (GF := GF) Mr := by
+  intro pc w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES Mr wp_sync wp_encode
+    (walSnapOwnAtP Mr pc) (walSnapArgOk_ownedAt Mr pc wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
+    w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+
+
 end pre
 
 end EtcdGrove

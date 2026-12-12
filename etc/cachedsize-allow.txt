@@ -1203,3 +1203,12 @@ spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.C
 spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.specOwned 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwned 1
+# (pinsnap, 2026-12-12, G8) the same, restated: `PbOwnedMarshalOk` is five of `PbOwnedOk`'s conjuncts (its
+# cached `PbModelAppend(b, true)` on `ownCFresh`, as `PbOwnedOk`'s), `wp_modelMarshal_ownedM` is
+# `wp_modelMarshal_owned`'s proof over it (`UseCachedSize` unset: the uncached size pass first), and
+# walpb.Snapshot's `specOwnedAt` are its `specOwned` with the conf state pointer pinned (`snapOwnPin`): the cached
+# path takes both caches fresh (`snapCachesFresh`), both levels owned (levels of no frozen root, PbCacheFresh.lean)
+spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedMarshalOk 2
+spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshal_ownedM 1
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt 1
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt 1

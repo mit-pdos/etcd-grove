@@ -13,6 +13,7 @@ public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Proof.sync.Link
 import all Proof.k8s_io.apiserver.pkg.storage.etcd3.CompactorDefs
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Perennial.Golang.Theory.MinMax
 
 @[expose] public section
 
@@ -36,16 +37,6 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [sync_sem : sync.Assumptions]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 
-
-/-- The builtin `max` on `int64`. -/
-private theorem wp_max_int64 (x y : w64) :
-    {{ (True : IProp GF) }}
-      (App (App (Val #(functions go.max [go.int64, go.int64])) (Val #x)) (Val #y))
-    {{ RET #(if sint.Z y < sint.Z x then x else y); True }} := by
-  wp_start
-  by_cases h : sint.Z y < sint.Z x
-  · rw [decide_eq_true h]; simp only [h, ↓reduceIte]; wp_auto; iapply HΦ; itrivial
-  · rw [decide_eq_false h]; simp only [h, ↓reduceIte]; wp_auto; iapply HΦ; itrivial
 
 theorem compactor.UpdateCompactRevision.wp_proof :
     compactor.UpdateCompactRevision.spec (GF := GF) (hG := hG) := by

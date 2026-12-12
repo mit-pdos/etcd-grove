@@ -116,7 +116,7 @@ def mvcc.nsRevP (s : Loc) (r : mvcc.CmpRecs) : IProp GF :=
 
 /-- The second round, locked. -/
 def mvcc.nsRevK (s : Loc) (r : mvcc.CmpRecs) : IProp GF :=
-  iprop(s.[store, go!"revMu"] ↦ rwW ∗
+  iprop(s.[store, go!"revMu"] ↦ sync.rwMutexW ∗
     s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} (r.fin.getD (W64 (-1))))
 
 /-- What `restore()` returns its second round's unlock with (`V` of `revUnlockW`). -/
@@ -517,7 +517,7 @@ theorem mvcc.NewStore.wp_proofR
   (try wp_auto)
   -- `s.mu.Lock()` on private memory, made a lock at once from the write-locked memory (B3: the
   -- resumed compaction inside `restore()` needs the store)
-  wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add (mvcc.muAddr «$r0_ptr»)) $$ [$mu] as mu
+  wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add (mvcc.muAddr «$r0_ptr»)) $$ [$mu] as mu
   imod init_RWMutex_wlocked (mvcc.muInv «$r0_ptr» γ) (E := ⊤) (mvcc.muAddr «$r0_ptr») $$ mu
     with ⟨HmuW, Hmus⟩
   icases sync.ownRWMutex_slots_guard _ _ $$ Hmus with ⟨Hmus, #Hmug⟩
@@ -541,17 +541,17 @@ theorem mvcc.NewStore.wp_proofR
       simp only [hf, Option.getD_none]
       iexact H
     | some x =>
-      iexists iprop(«$r0_ptr».[store, go!"revMu"] ↦ rwW ∗
+      iexists iprop(«$r0_ptr».[store, go!"revMu"] ↦ sync.rwMutexW ∗
         «$r0_ptr».[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} (W64 1 : w64))
       isplitl []
       · iintro %Ψ H HΨ
         iunfold mvcc.nsRevP0 at H
         icases H with ⟨HrevMu, Hc, Hcm⟩
-        wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+        wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
         iapply HΨ $$ %_ Hcm [HrevMu Hc]
         iframe HrevMu Hc
       · iintro %Ψ Hcm ⟨HrevMu, Hc⟩ HΨ
-        wp_apply (plain.wp_Unlock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+        wp_apply (sync.wp_RWMutex_Unlock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
         iapply HΨ
         iunfold mvcc.nsRevP
         simp only [hf, Option.getD_some]
@@ -562,7 +562,7 @@ theorem mvcc.NewStore.wp_proofR
     iintro %Ψ H HΨ
     iunfold mvcc.nsRevP at H
     icases H with ⟨HrevMu, Hc, Hcm⟩
-    wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+    wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
     iapply HΨ $$ %_ Hc [HrevMu Hcm]
     iunfold mvcc.nsRevK
     iframe HrevMu Hcm
@@ -576,7 +576,7 @@ theorem mvcc.NewStore.wp_proofR
     iintro %Ψ Hc HK Hv HΨ
     iunfold mvcc.nsRevK at HK
     icases HK with ⟨HrevMu, Hcm⟩
-    wp_apply (plain.wp_Unlock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+    wp_apply (sync.wp_RWMutex_Unlock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
     iapply HΨ
     iunfold mvcc.nsRevQ
     iunfold mvcc.nsRevV

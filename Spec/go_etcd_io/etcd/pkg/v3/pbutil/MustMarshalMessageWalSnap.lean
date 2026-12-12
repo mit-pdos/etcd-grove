@@ -60,6 +60,18 @@ abbrev go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwned (Mr : W
       ⌜d ≠ slice.nil⌝ ∗ d ↦* Mr.encSnap sm al ∗ ownSliceCap w8 d (DFrac.own 1) ∗
       walSnapOwnAt Mr sp sm al cs }}
 
+/-- **On an owned snapshot, its conf state pointer pinned** (`walSnapOwnAtP Mr pc`; 2026-12-12, pinsnap, ledger
+2026-12-12 G8): `specWalSnapOwned` (its existential form, derived). -/
+abbrev go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwnedAt (Mr : WalMarshal) : Prop :=
+  ∀ (pc sp : Loc) (sm : SnapshotMetadataM) (al cs : Bool), (Mr.encSnap sm al).length < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗ walSnapOwnAtP Mr pc sp sm al cs }}
+    (App (Val (@! go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage))
+      (Val #(interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) #sp)))
+  {{ (d : GoSlice), RET #d;
+      ⌜d ≠ slice.nil⌝ ∗ d ↦* Mr.encSnap sm al ∗ ownSliceCap w8 d (DFrac.own 1) ∗
+      walSnapOwnAtP Mr pc sp sm al cs }}
+
 end spec
 
 end EtcdGrove
