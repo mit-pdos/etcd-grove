@@ -203,6 +203,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     - `srvCrashImageAt` allows only `alarm` absent at `0` (D3). The backend's timer commits whenever a session left writes pending (`batchTx.commit`'s `pending` check), and every bucket creation is a pending write. That includes the window between `Finalize`'s `SetBackend` and `NewServer`'s lessor and auth constructors.
     - `Pr`'s boot arm gives what holds there: each bucket absent or as created. Either `dbCert` at index `0` gets the matching arm, or D10 shows no commit point falls in that window. To be decided with kveq.
   - The cluster-only form above is withdrawn; G2, G3, the names and the moves are unchanged.
+  - Approved by the coordinator (2026-12-11, after 0d4a8fe4b5): all rest buckets through `restImg`, with the `A = []` creation arm. The index-0 boot-window question is routed to kveq.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
