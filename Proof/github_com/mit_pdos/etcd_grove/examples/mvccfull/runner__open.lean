@@ -133,7 +133,7 @@ theorem runner.open.wp_proof
       (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
-      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, -⟩
+      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, HltO, #HltPs⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr
@@ -149,8 +149,12 @@ theorem runner.open.wp_proof
     ipureintro; exact ThreadBoundLe.le_of (2 ^ 28) (by decide)
   subst Hl
   -- (lease stage B, 2026-12-08) the epoch half `Grant` takes, at `NewLessor`'s ended epoch `0`
-  ihave Hoff : lessorEpochOff γl $$ [Hleh]
+  ihave Hoff : lessorEpochOff γl $$ [Hleh HltO]
   · iunfold lessorEpochOff; iexists 0; iframe Hleh Hlend HltPin
+    iunfold lessorLtOff; iexists _
+    isplitl [HltO]
+    · iexact HltO
+    · iexact HltPs
   (try wp_auto)
   -- the model's facts at `n`
   iunfold runnerKeys at Hkeys

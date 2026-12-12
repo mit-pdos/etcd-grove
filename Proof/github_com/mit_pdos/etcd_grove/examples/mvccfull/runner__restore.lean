@@ -382,7 +382,18 @@ theorem runner.restore.wp_proof
       simp only []; rw [h36]; exact this
     -- (#90 r36) the lessor's epoch, ended (`lessorEpochOff`), lent to `Recover` and given back
     iunfold lessorEpochOff at Hoff1
-    icases Hoff1 with ⟨%εo, Heh1, #Hee1, #Htp1⟩
+    icases Hoff1 with ⟨%εo, Heh1, #Hee1, #Htp1, HLt1⟩
+    -- (#90 LT) the anchors, and a certificate at an index past their last (`Ψ := True`)
+    iunfold lessorLtOff at HLt1
+    icases HLt1 with ⟨%ans1, HltO1, #HltP1⟩
+    have hlt1 : ∀ x, ans1.getLast? = some x → x.2.1 < (ans1.getLast?.map (·.2.1)).getD 0 + 1 := by
+      intro x hx; rw [hx]; simp
+    ihave #HLc1 : lease.ltCertAt (mvccLeases v1.ι.kv) ((ans1.getLast?.map (·.2.1)).getD 0 + 1, recs.map (·.1)) $$ []
+    · iapply (lease.ltPsiPin_cert (mvccLeases v1.ι.kv) (fun _ => iprop(True)))
+      isplitl []
+      · iexact HltP1
+      · iintro !>
+        first | itrivial | (simp only []; itrivial) | (beta_reduce; itrivial)
     -- (#90 pg66, S8c's (B)) the records' TTL records, from the lessor's TTL pin (trivial `Wt`)
     ihave #HTtl1 : □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
         lease.lF go!"minLeaseTTL" v1.lp ↦□ mt -∗
@@ -396,13 +407,15 @@ theorem runner.restore.wp_proof
         (mvccW gx) iprop(True) (1 : Qp).half (· = leaseName)
         (backend.rbData (mvccfull.rcP (limOf cfg)) D) rd rd0 (leasesAfter ks ops v1.ops)
         (pendItems (σOf ks ops v1.ops).log []) false recs v1.U (fun _ => W64 3600)
-        (leasesAfter ks ops v0.ops) εo rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
+        (leasesAfter ks ops v0.ops) εo ((ans1.getLast?.map (·.2.1)).getD 0 + 1) ans1 rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
         hUL hreq (by rw [hL']) (fun x hx => (hrecs3 x hx).2) hrecs4)
-      $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn Heh1]
-      as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Heh1, Hrbn, -⟩
+      $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn Heh1 HltO1]
+      as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Heh1, Hrbn, ⟨%jN1, HltN1⟩, -⟩
     · iframe #; iframe
       simp only [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be, mvccfull.rcKB_gx]
-      iexact Hnisb
+      first
+        | iexact Hnisb
+        | (iframe Hnisb; try (ipureintro; exact hlt1))
     (try wp_auto)
     -- `check(f.kv.Restore(newbe) == nil)`: the follower's incarnation, at the builder's state
     iunfold runnerKeys at Hkeys
@@ -629,8 +642,12 @@ theorem runner.restore.wp_proof
     iunfold hookOk at HhookOk1
     icases HhookOk1 with ⟨%Hf1, #Hf1run⟩
     ihave Hrbn' := backend.rbOwnIn_part γB _ _ $$ Hrbn
-    ihave Hoff1 : lessorEpochOff (mvccLeases v1.ι.kv) $$ [Heh1]
+    ihave Hoff1 : lessorEpochOff (mvccLeases v1.ι.kv) $$ [Heh1 HltN1]
     · iunfold lessorEpochOff; iexists εo; iframe Heh1 Hee1 Htp1
+      iunfold lessorLtOff; iexists _
+      isplitl [HltN1]
+      · iexact HltN1
+      · iexact HltP1
     ihave Hc1n : memCore ks γ.h ops 1 mp1 γ.m1 f1
         ⟨vb'.path, v1.lp, v1.kv, v0.ops, mvccfull.rcKB γB bnb gx (limOf cfg), v1.ι, U', b4⟩ qw1 nw1
         (sint.Z cfg.Ops').toNat $$ [Hpath1 Hbe1 Hle1 Hkv1 Hrev1 Hcmp1 Hlf1 Hlsln Hlcapn Hret1 Hσw1

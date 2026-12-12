@@ -842,6 +842,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     · iexact HtpE
     · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
   -- (#90 LT, ledger Session 29) the anchors' last below the image's index
+  iunfold srvLtOff at HLo
   icases HLo with ⟨%ans, %xl, HLtO, %hlast⟩
   have hlt : ∀ y, ans.getLast? = some y → y.2.1 < uint.nat γr.raft.ai0 + A'.length := by
     intro y hy

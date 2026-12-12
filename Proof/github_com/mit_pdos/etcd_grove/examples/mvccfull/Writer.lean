@@ -200,12 +200,18 @@ def bkKeep (bk : mvcc.KBReal) (path : GoString) (k : Nat) : IProp GF :=
     backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗
     ownToks bk.γB.wb k ∗ bkCensus bk)
 
+/-- (#90 keepAliveOnce LT) **The writer's lease-map anchors**: `NewLessor`'s `ltOwn`, kept (`Recover` appends one), and its
+certificate handle at the trivial `Ψ` (mvccfull states nothing about the lease domain), from which `Recover`'s certificate. -/
+def lessorLtOff (γl : GName) : IProp GF :=
+  iprop(∃ ans : List lease.LtAnc, lease.ltOwn γl ans ∗ lease.ltPsiPin γl (fun _ => iprop(True)))
+
 /-- (Lease stage B, #90 ruling 1 (b), 2026-12-08) **The lessor is not primary, and the writer holds the apply side's half
 of its epoch**: what `lessor.Grant.spec` takes (its not-primary branch). mvccfull never promotes its lessor, so the
 epoch `NewLessor` starts (`0`, ended) stays. (#90 pg66, S8c's (B)) With the lessor's TTL pin, `NewLessor`'s at a
 trivial `Wt` (what `Recover`'s TTL records come from). -/
 def lessorEpochOff (γl : GName) : IProp GF :=
-  iprop(∃ ε : Nat, lease.epochHalf γl ε ∗ lease.epochEnded γl ε ∗ lease.lessorTtlPin γl (fun _ _ _ => iprop(True)))
+  iprop(∃ ε : Nat, lease.epochHalf γl ε ∗ lease.epochEnded γl ε ∗ lease.lessorTtlPin γl (fun _ _ _ => iprop(True)) ∗
+    lessorLtOff γl)
 
 /-- **The writer's lessor of a member** (`lp`, the store `γk`'s, on the backend `bk`, the hook `f`),
 at the live leases `L` and the store state `σ`, the ids it ever had `U` (see the file header);
