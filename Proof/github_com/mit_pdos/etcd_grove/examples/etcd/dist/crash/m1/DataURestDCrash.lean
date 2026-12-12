@@ -190,6 +190,76 @@ theorem restDB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imodintro
   iunfold RestDR; iright; iexact HR
 
+/-- **An open backend's commit invariant across the crash, at any payload `KB`** (D10's running store; I-B, I-L:
+`KB` is the payload the server runs the backend at, a born member's `dsKB`, m1's `KBp`): the token of its crashed side
+and its later credit open the invariant once (closed on the crashed side); bbolt's crash record (running, or stopped
+before `Close`) crosses by `backend.dbCrash` (under `hQ`, `etcdCQ`'s first conjunct) and the durable file `Close`
+left by `fileHoldsMDurC_crash`: the file at the new generation holds one of the payload's pair. As
+`dataBkU_crash`, the payload generic. -/
+theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
+    (V' : Hist) (γb : BNames) (P : BParams) (W Pk : IProp GF) (i0 J : Ino)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
+    (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
+    ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
+      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk i0 KB IC Out gic gout γt -∗ token (GF := GF) γt -∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
+      ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  iintro Hlc #Hcr #Hinv Htok Hr
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ KB Dl Dn) ∨
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KB Dl Dn))) $$ [Htok Hlc]
+  · iunfold cmtInvKc at Hinv
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+    iinv Hinv with Hb Hclose
+    imod lc_fupd_elim_later $$ Hlc Hb with Hb
+    icases Hb with (Hb | ⟨-, Ht⟩)
+    rotate_left
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
+    iunfold cmtBodyK at Hb
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      ileft
+      iexists Dl, Dc
+      iframe Hrec HK
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      ileft
+      iexists Dl, Dn
+      iframe Hrec HK
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iright
+      iexists Dl, Dn
+      iframe Hfd HK
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
+  imod Hbody with Hbody
+  icases Hbody with (⟨%Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
+  · imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γb.db i0 Dl' Dn' hQ Dx hi V'
+        ⟨J, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
+    imodintro
+    iexists Dl', Dn', D'
+    iframe HK Hf' Hr
+    ipureintro; exact hD'
+  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+      with ⟨Hf', Hr⟩
+    imodintro
+    iexists Dl', Dn', Dn'
+    iframe HK Hr
+    isplitr; · ipureintro; exact .inr rfl
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hf'
+
 end crash
 
 end Skel
