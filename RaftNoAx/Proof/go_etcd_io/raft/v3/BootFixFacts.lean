@@ -481,5 +481,77 @@ theorem raftState_bootFixLog (γ : Cluster) (N : Namespace) (Em : CoPset) (hEm :
   ipureintro; exact Hfp
 
 
+/-- (C12, I-CU) **Raft's commit is below the backend's consistent index when its log does not hold the committed
+entry there** (the boot law's case (B) premise, `raftBootFixC.law`): raft's durable log is committed through its
+commit (`durPers_commitView`), so if the commit reached `ci`, its entry at `ci` would be the committed log `l`'s
+(log matching, `isCommittedLogLb_agree`). What the catch-up's arm B (`bootstrap.go:826-846`) needs of the state
+the keep holds; it only reads. -/
+theorem raftState_bootFixCommit (γ : Cluster) (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em) (id : w64)
+    (S : RaftState) (l : List LogEntry) (ci : Nat) (e : LogEntry) :
+    0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
+    isCluster (GF := GF) γ N ∗ isCommittedLogLb γ l ∗ raftState γ id S ⊢ |={Em}=>
+      raftState γ id S ∗ ⌜plogTermAt S.base S.ents (W64 ci) ≠ some e.term → uint.nat S.commit < ci⌝ := by
+  intro hci hci64 hl hb
+  iintro ⟨#Hcl, #Hlb, Hrs⟩
+  iunfold raftState at Hrs
+  iunfold ApiImpl.raftStateU at Hrs
+  icases Hrs with ⟨Hdur, #HtlbS, #Hbud⟩
+  iunfold ownDurGhost at Hdur
+  icases Hdur with ⟨%Ed, Hsh, #Hdp, #Hslot⟩
+  ihave Hfact : |={Em}=> ⌜plogTermAt S.base S.ents (W64 ci) ≠ some e.term → uint.nat S.commit < ci⌝ $$ []
+  · by_cases Hc : ci ≤ uint.nat S.commit
+    · imod durPers_commitView γ N Em hEm id S Ed $$ [] with ⟨%fp, %Hfp, #HlbS⟩
+      · iframe Hcl Hdp
+      icases isCommittedLogLb_agree γ _ _ $$ [HlbS Hlb] with %Hag
+      · isplitl
+        · iexact HlbS
+        · iexact Hlb
+      imodintro
+      ipureintro
+      intro Hne
+      exfalso
+      apply Hne
+      obtain ⟨Hfull, Hlen⟩ := Hfp
+      have Hlt : ci - 1 < ((fp ++ S.ents).take (uint.nat S.commit)).length := by
+        rw [List.length_take]; omega
+      have HL : (strip ((fp ++ S.ents).take (uint.nat S.commit)))[ci - 1]? = some e := by
+        rcases Hag with ⟨t, ht⟩ | ⟨t, ht⟩
+        · have hlt' : ci - 1 < (strip ((fp ++ S.ents).take (uint.nat S.commit))).length := by
+            unfold strip; rw [List.length_map]; exact Hlt
+          rw [← hl, ← ht, List.getElem?_append_left hlt']
+        · have hlt' : ci - 1 < l.length := (List.getElem?_eq_some_iff.mp hl).1
+          rw [← ht, List.getElem?_append_left hlt', hl]
+      have Hlt2 : ci - 1 < (fp ++ S.ents).length := by omega
+      have HF : (fp ++ S.ents)[ci - 1]? = some ((fp ++ S.ents)[ci - 1]'Hlt2) :=
+        List.getElem?_eq_getElem Hlt2
+      have Hterm : ((fp ++ S.ents)[ci - 1]'Hlt2).Term' = e.term := by
+        unfold strip at HL
+        rw [List.getElem?_map, List.getElem?_take_of_lt (by omega), HF] at HL
+        simp only [Option.map_some, Option.some.injEq] at HL
+        rw [← HL]; rfl
+      have Hci64 : uint.Z (W64 (ci : Int)) = ci := by word
+      have Hj : uint.Z S.base.index' ≤ uint.Z (W64 (ci : Int)) := by rw [Hci64]; omega
+      rw [← full_term_at S.base fp S.ents (W64 (ci : Int)) Hfull Hj]
+      unfold plogTermAt
+      rw [base0_index, Hci64]
+      simp only [show ¬ ((ci : Int) < 0) by omega, show ¬ ((ci : Int) = 0) by omega, ↓reduceIte]
+      have : ((ci : Int) - 0 - 1).toNat = ci - 1 := by omega
+      rw [this, HF]
+      simp only [Option.map_eq_map, Option.map_some, Hterm]
+    · imodintro
+      ipureintro
+      intro _
+      omega
+  imod Hfact with %Hfact
+  imodintro
+  isplitl [Hsh]
+  · iunfold raftState
+    iunfold ApiImpl.raftStateU
+    iframe HtlbS Hbud
+    iunfold ownDurGhost
+    iexists Ed
+    iframe Hsh Hdp Hslot
+  ipureintro; exact Hfact
+
 end EtcdGrove
 end Perennial
