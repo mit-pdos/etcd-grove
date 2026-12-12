@@ -44668,3 +44668,42 @@ counterpart.
 - **Polarity.** Both strengthen invariants (producers: the session steps, the constructor, `fkHalf_rd`'s callers prove
   more; consumers may use more). `sessWf` and `fkRd` are reached by theorem A's type closure (`sessWf` was, lead 4):
   a closure move, untrusted. No axiom, no trusted text.
+
+## 2026-12-12 — D67 steps 1b/1c: where the committed hook-key ghost lives, how a commit moves it, and the batch lock's unlocked read (branch `z4-t3-d67/2026-12-12`; T3, second lead; RECORD, under 2e9bc49fa34)
+
+Refines step (1) of 2e9bc49fa34 after reading the backend's commit and read paths; one finding the record missed.
+
+- **1b, the ghost (I-B).** `BNames.hkc`, a `ghostVar` of `GMap (GoString × GoString) GoString`, holds the committed
+  data's hook keys `hkData P C`. Owners, fixed: `readTx.mu`'s resource (`clnPart γ P q rd rv`, beside `rbrHalves`, its
+  precedent: `ghostVar γ.hkc q.half (hkData P rv.1)`, so the readers' shares make one half) and the client
+  (`hkcOwn γ d := ghostVar γ.hkc ½ d`). `rv.1` changes only at a commit (`rtRes_cm_close`); a write-back keeps `rv.1`.
+- **The client's half and its law.** `New`'s fresh-names update gets `hkcOwn γ (hkData P D)` on its left, beside
+  `hkOwn γ (hkData P D) ∗ bFresh γ`, and returns `hkcLaw γ P (W γ) (Pk γ)` beside `kbIcM`; `isBackendX(H)` keeps the law.
+  `hkcLaw γ P W Pk := □ ∀ C S X, hkcOwn γ (hkData P C) -∗ obsInX γ P W Pk S X -∗ |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=>
+  hkcOwn γ (hkData P S) ∗ obsInX γ P W Pk S X`: the backend's half in, at the old committed data, back at the new.
+  Every commit point applies it in both modes, beside the mode's certificate step (`cmtCert`), with the readers' half the
+  committer holds (it holds `readTx.Lock`: the whole `rtRes`). A client that does not read the view keeps its half in an
+  invariant of its own (`hkcLaw_inv`, a namespace apart from `dbNs` and `cmtN`); the server's law opens `applyN`
+  (step 2: `consInvAt`/`consFrozen`/`retiredInv` hold the half, `metaWinOk` re-proved from `obsInX`'s `Pk`, `metaTMR`).
+  Not through the hooks' contract (the hook could carry it, as `Pr`): a nil hook has no client to move the half, and
+  the hook's chain is backend lead 11's.
+- **Readers.** Under `RLock` (`rtHeld … rv`) a reader's share agrees with the client's half: a law
+  `rtHeld_hkc : hkcOwn γ d ∗ rtHeld γ P b rtx rv ⊢ ⌜d = hkData P rv.1⌝ ∗ …`; with `fkRd_hkRdV` (step 1a) its read of a
+  meta key is `dget rv.1`, so the reader at its linearization point gets the committed pair.
+- **1c, finding: the unlocked read has no rule.** `isMetaBackend`'s second clause (`metaReader rt E View _ BL`) is the
+  read of `be.ReadTx()` without `RLock` by the batch lock's holder: `cindex.UnsafeConsistentIndex`
+  (`cindex.go`), called by the post-lock hook `getTxPostLockInsideApplyHook` while the index is 0. The backend has no
+  spec of it and its holder no resource for it: `readTx.mu`'s resource is wholly the `RWMutex`'s (`rtRes`), and the batch
+  lock (`batchFree`, `batchLockedAt`) holds none of it. Go is race-free there: in the translated backend only
+  `batchTxBuffered.Unlock` (write-back) and `batchTxBuffered.commit` take `readTx.Lock`, both holding the batch lock.
+  **Decision:** the batch lock holds a fixed share of `readTx.mu`'s resource: the mutex guards `fun q => rtRes γ P rt (q/2)`
+  and `batchFree`/`batchLockedAt` hold `rtRes γ P rt ½` (the stopped case: `bStopped`); a write-locker joins the two;
+  a new spec `readTx.UnsafeRange.specBL` (batch lock held) reads through `baseRd` built from the lock's share.
+  Without it `bootstrapBackend.metaSnap.law`'s conclusion (`bootMetaAt`, the BL clause) is unprovable from the
+  backend's specs, whatever the ghost.
+- **Polarity.** Invariants strengthened (the readers' resource, the batch lock's) and `New`'s fresh-names update owes a
+  law (producer burden on `New`'s callers: `InvOpen`, `NewPlain`, `bootstrapBackend`, mvccfull's `openBackend`); `New`'s
+  post and `isBackend` claim more. `isBackend`, `New.spec` and `sessWf` are in theorem A's type closure: a closure move,
+  untrusted. No axiom, no trusted text.
+- **Order.** 1b (ghost, law, readers' law; one atomic change: the commit cannot move the readers' half without the
+  law), then 1c, then step 2 (protocol half), step 3 (the law). Each with a full build and a ClosureChk.
