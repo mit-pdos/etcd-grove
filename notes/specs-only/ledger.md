@@ -40386,3 +40386,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `raftState_bootFixCommit`, beside `raftState_bootFixLog`).
 - **Decision:** shape approved by the coordinator (2026-12-12), with restartwalk (split, meta row via `cu.reopen`) and
   raftcrash ((a)-(d): walNz marks, `lastRead`, the reopen's pair, close at `|Hs|`).
+
+### 2026-12-12 addendum — `cu.commitLt` becomes `cu.raftView` (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `cu.commitLt.law` (`crash/restart/Ops.lean`, `CatchUpWI`, restartwalk `d53c0e1fd9`; entry above).
+- **Defect:** arm A's new read must be certified (`walReadOk`, E8-CU; `robust/CatchUpReads.lean`'s `walReadOk_armA`):
+  its entries through `ci` committed. That is raft's durable log committed through `ci` (`raftState_bootFixLog`),
+  which needs `raftState S`, held only by the keep. `cu.commitLt` gives only arm B's commit fact.
+- **Change (old → new):** `cu.commitLt.law` is replaced by `cu.raftView.law`, one opening of the keep's `raftState`:
+  from `WOw γw wl w S σ ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c` with
+  `0 < ci < 2^64`, `l[ci-1]? = some e`, `S.base.index < ci`, `ci ≤ c`, `rt ≠ 0`, it gives `WOw γw wl w S σ` back and
+  (a) `⌜plogTermAt S.base S.ents ci ≠ some e.term → S.commit < ci⌝` (`raftState_bootFixCommit`), and
+  (b) `⌜plogTermAt S.base S.ents ci = some e.term⌝ -∗ ∃ fp, ⌜FullOk S.base fp ∧ ci ≤ |fp ++ S.ents|⌝ ∗
+  isCommittedLogLb cl (strip ((fp ++ S.ents).take ci))` (`raftState_bootFixLog`). `CatchUpLaws.commitLt` becomes
+  `CatchUpLaws.raftView`. raftcrash realizes it with the two raft API lemmas.
+- **Decision:** approved by the coordinator (2026-12-12).
