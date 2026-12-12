@@ -36722,5 +36722,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   SpecPlan's `KV.CompactTriple` (`SpecPlan/Spec/go_etcd_io/etcd/client/v3/Api.lean`) still states the scope
   restriction `rev ≠ 0` with the old reason; stale, for SpecPlan's owner. Also stale: the spec skill's example
   `.claude/skills/spec/examples/compact-client.md:25` shows `1 ≤ sint.Z rev` in candidate 1's text (an example's
-  text, not a principle; left as is). Decision: requested by E (#92 7639451197); rows pending E's OK (`Serve_dist`
-  claims more: its table's Compact entry takes `0 ≤`).
+  text, not a principle; left as is). Decision: requested by E (#92 7639451197); approved by E (#92, 2026-12-11): the
+  seven same-claim rows (`Watch_dist`, `RequestProgress_dist`, `authd.WatchOn_dist`, `authd.Lease_{GrantOn,LeasesOn,
+  RevokeOn,TimeToLiveOn}_dist`) are E's; `Serve_dist` (claims more: its table's Compact entry takes `0 ≤`) is pending
+  Frans with the group-B bundle. No `--update` until Frans rules on the bundle.
