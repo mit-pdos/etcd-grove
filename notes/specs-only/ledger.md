@@ -129,6 +129,178 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
   (`d4-m1-callees-rows/2026-12-11`).
 - **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
+## 2026-12-11: the WAL's live representation is `rnDurInvK` with a WAL slot (C9-C11; design §3)
+
+The coordinator approved the design (2026-12-11; `/shared/tmp/zeldovich-proving-3/raftcrash/C10-SKETCH.md`), with
+ledger entries first for every statement change. These are the five changes, one per item.
+
+1. **`skel/Specs/WalLive.lean`** (K2).
+   - **Spec.** `walLiveInv` (a second invariant holding `walAbsU γw 1 w` with a raft part `RaftD w` stepped at mask
+     `∅`); `walStepAU`/`walOp.spec` (`walSave`, `walSaveSnap`, `walSync`, `walCatchUp`); `walLive_serves`;
+     `walLive_crash.spec`.
+   - **Defect.** It cannot be realized without a second copy of raft's durable state and the WAL history. Raft's
+     state and the history live in `rnDurInvK`, whose laws open it inside the WAL contract's own update over
+     `walHistH`; a raft part stepped at mask `∅` cannot reach it.
+   - **Proposed change.** The keep `WK := rnDurInvK γn id νk h`. The writes are the existing `rnDurK_*.law`s.
+     `walLiveInv`, `walLiveBody`, `walStepAU`, `walOp.spec` and the four write specs, and `walLive_serves` go.
+     `walLive_crash.spec` is restated over `rnDurInvK` and the slot. `walKeep_crash.spec` and `member_crash` are
+     unchanged; they are generic in `WK`. The pure relations `saveRel`/`syncRel`/`WriteOk` stay.
+2. **`rnDurBodyK`/`WalNamesK`** (`InvWalCrash.lean`). (Revised while writing it, 2026-12-11: no `Rw` parameter, and
+   the abstract state's name and metadata in the handover mark, so that no allocation statement changes and
+   `newRaftNode`'s spec stays as it is.)
+   - **Proposed change, the names.** `WalNamesK` gains `γu`, the handover mark, allocated inside the existing
+     allocations.
+   - **Proposed change, the body's new conjunct `walSlotK cl νk Hs n`.** Either unhanded
+     (`dghostVar γu (own 1) none`), or handed at some `γw`, `md`. The handed arm holds:
+     - `walHandedK νk γw md := dghostVar γu discard (some (γw, md))`, persistent;
+     - `ghostVar γw 1 (walAbsOfHist md Hs n)`: the dist's `walAbsU γw 1`, recomputed from the history, no second copy;
+     - `walReadsCommitted cl 0 Hs`.
+   - **I-W, stated at raft's level.** `walReadsCommitted cl k Hs`: every successful read of a prefix `j ≥ k` is
+     committed up to its commit index (a committed log `l` with `σ.b ≤ σ.commit ≤ |l|`, and the entries in between
+     are `l`'s).
+   - **Receipts (I-S)** need no new conjunct: the dist instance chooses `sd` (already a field, `walHistCertsK`'s) to
+     include the member's receipt `snapAvailR γa`.
+   - **Evidence.** Design §3 ("the live representation is `rnDurInvK`, extended with the authority of `walAbs γw`, kept
+     equal to `made md (walReadsOf Hs) n`").
+3. **The `rnDurK` laws.** No existing statement changes (save, saveSnap, enter, ownSnap, take, alloc,
+   `rnRestartAllocK`, crash); their proofs carry the slot, and an allocation's slot is unhanded. New laws: item 4 and
+   item 5. The restart's handover (at `Open`'s return, after `rnRestartAllocK`) is C9's, not designed yet: it needs
+   the dist to identify the restarted history in the body (to give `walReadsCommitted` of its reads from the at-rest
+   `WOk`).
+4. **The `Start` handover** (`FacadeFresh`'s `fresh_handover`, design §3): a new law `rnDurK_handover.law`. From
+   `rnDurInvK` and the loop's half at the fresh flag `true` (which gives `Hs = []`), it moves
+   `ghostVar γw 1 (walAbsOfHist md [] 0)` into the slot and returns `walHandedK νk γw md`. If the slot was handed
+   already, it returns that mark and gives the state back. The handover moves the authority into `rnDurInvK`, not into
+   a new invariant.
+5. **Option (a) on `rnDurK_crash.law`'s callback.** A new law `rnDurK_crashW.law`, the same as `rnDurK_crash.law` but
+   with the callback also given the slot's persistent facts `walSlotFacts cl νk Hs` (once handed, every read of `Hs`
+   is committed). The old law is derived from it (its callback drops the
+   slot), so its many callers (`robust/Comp*`, `MemberCrash`) stay unchanged.
+
+- **Trust base.** Before C11 is built, `etc/tcb-report.py --check` on a build with only these definition and statement
+  changes (proofs of the changed laws left as they fail, on a local probe branch). If an axiom fingerprint moves, a
+  per-axiom polarity table goes to the coordinator first.
+- **Decision.** Accepted in design (coordinator, 2026-12-11); the statements above pending the trust-base
+  measurement.
+- **Trust-base result (2026-12-11).** Probe (laws' proofs sorried): two axiom fingerprints moved,
+  `etcd_dist.NewPeerHandler_dist.wp_proof` and `etcd_dist.Serve_dist.wp_proof`. Both are neutral: each reaches only
+  the field `WalNamesK.γu`, under `srvProcOk`'s `∃ γ : RNNames GF`, which no conjunct reads. E approved them (#92),
+  to be recorded with `--check --update` once every probe sorry is proved.
+- **Revision while proving (2026-12-11), `walSlotK`'s unhanded arm.** The unhanded slot `dghostVar γu (own 1) none`
+  cannot give `walSlotFacts` (persistent) at a nonempty history: nothing persistent refutes a later handover.
+  `walSlotK` gains a third arm, `⌜Hs ≠ []⌝ ∗ dghostVar γu DFrac.discard none` (never to be handed). The crash moves an
+  unhanded slot there when `Hs ≠ []` (`walSlotK_facts`, by `dghostVar_persist`). A handover needs the fresh flag, hence
+  `Hs = []`, so it never meets that arm. Only the C11-new definition changes; no law statement does.
+- **Result.** All of the above proved (branch `raftcrash-c11/2026-12-11`): the existing laws' proofs carry the slot,
+  `rnDurK_crashW_law_holds`, `rnDurK_crash_law_holds` derived from it, and `rnDurK_handover_law_holds`.
+- **Revision 2 (C10, 2026-12-11, branch `raftcrash-c10/2026-12-11`): each read also carries its snapshot record's
+  certificate.**
+  - Change: `walReadsCommitted cl sd k Hs` now requires `walReadOk cl sd σ := (∃ l, isCommittedLogLb cl l ∗
+    ⌜ReadCmt σ l⌝) ∗ walSnapDur sd σ` of every read; the slot uses it at `νk.sd`.
+  - Why: `walKeep_crash.spec` (ruling (B)) must certify every read's record, and the crashed prefix can be any read
+    the slot holds.
+  - Source of the certificate: the history's certificates at its whole length (`walHistCertsK_snapCert`, new helper
+    `walHistCertsK_readsDur`).
+  - Consequence: since `sd` is not timeless, `walSlotK_update` now works under the invariant's later.
+  - The statements of the laws are unchanged.
+  - Trust base: checked on `raftcrash-c10tcb/2026-12-11` (c11 plus this commit alone, since the skeleton merge blocks
+    the full build of `raftcrash-c10`): full build green, `etc/tcb-report.py --check` matches the baseline (303
+    axioms, 0 sorries), so no fingerprint moves.
+
+## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
+
+- **Spec.** `Params.confAt`'s docstring ("raft's ConfState after the prefix", `SetConfState`) and `Img`'s conf row
+  (`D.conf` the one at `ci`, or at `ci+1`).
+- **Defect.** Finding (2) of the entry below: `Conf` is now the membership `cl.Recover` reads back (`skel/MemConf.lean`),
+  which raft's ConfState does not determine (member records, removed set, cluster version, downgrade record; the
+  bootstrap batch's boot-member prefix), and which is exact at `ci` (every membership write is a `LockInsideApply`
+  session, whose post-lock hook moves `ci`).
+- **Evidence.** `cluster.go:256-260`; `schema/membership.go:50-61, 83-116, 190-206`; `server.go:2043-2110`.
+- **Proposed change.** `confAt`'s docstring: "the membership `cl.Recover` reads back after the prefix", the realization
+  instantiating it by `memConfAt boot` (kveq's `skelPB MemConf (memConfAt boot)`). `Img`'s `ci+1` arm kept as optional
+  (it only weakens `Img`; the membership never needs it) with its docstring saying so; no statement change to `Img`.
+  Scope: `memConfAt` matches Go under S-DG (`notes/crash-dev/scope-S-DG.md`).
+- **Decision.** Accepted (coordinator, 2026-12-11); applied on `raftcrash/2026-12-11` (docstrings only).
+
+## 2026-12-11: K1's `Data` drops what the restart reads back from the backend (skeleton B8, `dataOf`)
+
+- **Spec.** `skel/Model/Base.lean`'s `Data` (`ci`, `kv : P.KV`, `conf : P.Conf`) and `skel/Maps.lean`'s `dataOf D :=
+  ⟨uint.nat (metaIdx D), bkPreImageU D, ()⟩` with `skelP.KV := Prop`, `Conf := Unit`.
+- **Defect.** The same as `RS`'s (ruling 2), on the data side: the restart reads back from the backend (`bootstrap.go:
+  302-370`, `server.go:329-369`) (1) the consistent index's **term** (`schema/cindex.go:39-51`; written back by the next
+  save, `:64-94`), which `ci : Nat` drops; (2) the **membership** (`cl.Recover`, `bootstrap.go:514`: members, removed,
+  cluster version), which `Conf := Unit` drops; (3) the key-value store with its compaction revisions, the leases, auth
+  and alarms, which `KV := Prop` (the pre-`Create` bit) drops. (1) changes no apply decision (only the index is
+  compared), but it is read back and rewritten. The meta bucket's `ConfState` is not read back by the server's restart
+  (only `etcdutl`), so `Conf` need not hold it.
+- **Evidence.** Code reading at the fork `ffcd2bf6e` (lines above).
+- **Proposed change.** (3) is kveq's B1 (`KV` the log-derived state, `kvEq := Eq`; `notes/crash-dev/kveq.md`). (2): `Conf`
+  instantiated by the membership the restart recovers (the membership row). (1): `Data` gains `ciTerm : Nat` (and
+  `dataOf` fills it from the meta bucket's term key), or a note that K1 deliberately ignores it because no restart
+  decision reads it. Not applied: `Data` and the `Params` fields are outside raftcrash's edit (coordinator, 2026-12-11:
+  "`RS` structure and `walOk` only"), and `KV` is kveq's.
+- **Decision.** Coordinator, 2026-12-11: (1) **ci's term: ignored on purpose**, the reason in `Data`'s docstring
+  (`Model/Base.lean`) and design §2 (no decision reads it; its other readers, `verify` under `ETCD_VERIFY` and the
+  storage-version detection without a `storageVersion` key, are outside the deployment); closed. (2) **Membership
+  kept**: `Conf` is what `cl.Recover` reads back, the `members`, `members_removed` and `cluster` buckets
+  (`skel/MemConf.lean`: `MemConf`, the reader `memConfOf`, kveq's `dataOfR`'s `confOf`; `memConfAt boot A` the
+  buckets of the server's log-derived `restModel` at `A`), not `Unit` and not the meta `ConfState`. (3) KV: kveq's B1,
+  done on `kveq/2026-12-11`.
+- **Finding (2), K1's `confAt` against `cl.Recover`.** `Params.confAt`'s docstring says raft's ConfState
+  (`SetConfState`, `server.go:2068`) and `Img` allows it at `ci` or `ci+1`. That is not what `cl.Recover` rebuilds:
+  (i) the buckets hold member records (peer and client URLs, names, learner flags), the removed set, the cluster
+  version and the downgrade record, of which a ConfState has only the ids; (ii) inside the bootstrap batch the
+  `members` bucket holds the first `i` boot members while raft's ConfState is the whole boot configuration at every
+  index (`confRowW`'s third arm, F12); (iii) every membership write takes `LockInsideApply`
+  (`schema/membership.go:57-60` and its siblings), whose post-lock hook moves `ci` in the same session, so the buckets
+  are exact at `ci`: the `ci+1` arm is the meta `ConfState`'s (`hooks.go:45-61`), not theirs; (iv) `restModel` stores no
+  `DowngradeInfoSet` (Go does, in `cluster`), so `memConfAt` agrees with Go only under the workload premise
+  `clusterVerLogOk` (`InvRest.lean`). **Proposed**: `Params.confAt`'s docstring says "the membership `cl.Recover`
+  reads back after the prefix" and the realization instantiates it by `memConfAt boot`; `Img`'s conf row may then drop
+  its `ci+1` arm (optional: it only weakens `Img`). Both are in `Params`/`Img` (`Model/Base.lean`), not raftcrash's to
+  edit: pending the coordinator.
+
+## 2026-12-11: the skeleton's `diskI`/`RecRel` (K2, B11) -- an image's raft records are not pinned to the WAL's read-back
+
+- **Spec.** `diskI` and `ImgR.RecRel` (`skel/FacadeImage.lean`), K1's `RS` (`skel/Model/Base.lean`) and `rsOf`
+  (`skel/Maps.lean`); consumed by `newServer` at an image (law (4), G3) through `codeImg`.
+- **Defect.** `RecRel ds m` compares the facade's `ds = .image x` with K1's `m` only, and K1's image keeps only
+  `rsOf σ` (snapshot index, restart commit, entries as `LogEntry`): not the hard state's term and vote. So `diskI`
+  does not say that `x.σ` is what the at-rest WAL reads back. At a restart `CodeR L (.image x)` (raft's input, E5:
+  `raftState x.S` with `StorageHoldsHF x.S x.σ`) and the WAL's `ReadAll` (`CodeW`, records `σ'` with only
+  `rsOf σ' = rsOf x.σ`) do not meet: `RestartNode`'s `loadState` needs `StorageHoldsHF x.S σ'` (raft `raft.go:2069-2076`).
+  The same for `x.D` against the backend `dataOpen` opens.
+- **Evidence.** `rsOf` (`Maps.lean`) drops `σ.hs.Term'`, `σ.hs.Vote'`; `codeImg` keeps no WAL state.
+  `raftProto_protoCrash` (E3) is unaffected: it needs only `ProtoRel`, which holds for either fix.
+- **Proposed change.** (a) K1's `RS` gains the raw read-back (a `Params.Raw` and a field `raw`; `rsOf σ` sets it to
+  `σ`, so `RecRel (.image x) m := m = .image (rsOf x.σ) (dataOf x.D)` pins `x.σ`), or (b) `diskI` gains a
+  realization relation between `ds` and the WAL and data states (`R.DiskRel ds w d`). Either before G3.
+- **Decision.** Accepted, a variant of (a) (coordinator, 2026-12-11, ruling 2): K1's `RS` keeps the hard state (term,
+  vote, the stored commit) beside the log and the snapshot, not a raw copy: "dropping term and vote loses the very fact
+  I-R exists for: a vote must survive a crash". Applied on `raftcrash/2026-12-11`: `RS` gains `term`, `vote`,
+  `snapTerm`, `snapConf` (the snapshot's `ConfState`, `RSConf`); `commit` is the stored commit; `rsOf` fills them;
+  `rsOf_inj` (records meeting `walReadFacts`, which every WAL read-back and `wal.crashImageR` have, are determined by
+  `rsOf`) and `recRelSkel_pins` (the facade image's `x.σ` is the WAL's read-back). Data side: the entry above.
+
+## 2026-12-11: `ImgR.raftStart.spec` (skeleton E9) -- raft's handover mark cannot carry the member's rows from a first start
+
+- **Spec.** `ImgR.raftStart.spec` and `fresh_startNode` (`Proof/.../dist/crash/skel/FacadeFresh.lean`), at the raft
+  side's realization `RaftProtoR` (`skel/RaftProto.lean`, branch `raftcrash/2026-12-11`: `RH L γw γr := R.rows L`).
+- **Defect.** `ImgR.Specs.protoCrash` must give the next generation's `ProtoP L' ds`, which holds the member's rows
+  (`FreshSpecs.protoOut` reads them out of `ProtoP L .fresh`), from `ProtoX L w`, `▷ (memberRaftU ∨ RH L γw γr)` and
+  `£ 1` only. `memberRaftU` is fixed and `ProtoX` comes from the WAL keep's crash law, whose producers (`walOpen`,
+  `walHandover.spec`) take no rows; so raft's mark `RH` must carry them (`raftOpen` can: `ProtoP (.image x)` holds
+  them). But `raftStart.spec` (`memberRaftU ∗ U L γw ={E}=∗ RH ∗ PreR ∗ CodeR .fresh`) has no rows to give `RH`:
+  with `RH := rows` it is unprovable; with an `RH` that does not carry them, `protoCrash` is (a fresh-booted
+  generation's crash after `Start` reaches `protoCrash` at `m = .fresh`, `imgR_freshCrash`).
+- **Evidence.** `raftProto_protoCrash` (`skel/RaftProto.lean`) is proved with `RH = rows`; no premise of
+  `raftStart.spec` names `R.rows`. Go: the rows are persistent configuration facts (`config.go:300-352`, raft's
+  bootstrap facts, raft `bootstrap.go:77`), which every generation's code has (`codeFresh`'s `R.rows L`).
+- **Proposed change.** `raftStart.spec` takes `R.rows L` (`⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ …`),
+  and `fresh_startNode` takes it too (no callers yet; its caller in G2 holds `codeFresh`'s `R.rows L`, persistent by
+  `FreshSpecs.rowsP`). Nothing else moves. Alternative (larger): `protoCrash` takes the rows, then `keepImg` and
+  `ImgR.runCrash.law` must hold them.
+- **Decision.** Accepted (coordinator, 2026-12-11, ruling 1); applied on `raftcrash/2026-12-11`.
 ## 2026-12-11: skeleton restart side of ruling (B): record certificates, not receipts, at the restart's WAL open; `Specs/WalLive.lean`'s live representation retired (C9; design §3)
 
 - **Spec.**
@@ -164,6 +336,12 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   No axiom and no top-level statement.
 - **Decision.** Accepted (coordinator, 2026-12-11: C9 approved as designed; WalLive retirement approved; facade files
   left to the milestone-1 lead).
+- **Result (raftcrash-c10/2026-12-11).** C9's raft side:
+  - `rnDurK_allocH.law` (`InvWalCrash.lean`, a new law; no existing statement changes) is proved by
+    `rnDurK_allocH_law_holds`.
+  - `WalKeepK.lean`'s `walReadsCommitted_of_WOk` gives its slot premise from the image's `WOk`, `Clb`, the records'
+    `SDK sd` and `□ sd 0`.
+  - Items 1-2 are on `raftcrash-c10skel/2026-12-11`. Item 3 waits for the lead.
 
 ## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
 
@@ -200,6 +378,11 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
   No axiom and no top-level statement.
 - **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
+- **Result (raftcrash-c10/2026-12-11).** The WAL side is proved against the new statement:
+  - `etcdserver/robust/WalKeepK.lean`'s `walKeep_crashK` proves `walKeep_crash.spec (skelK cl) (SDK νk) …` at
+    `WK := rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK`, generic in `RestW`/`Proto`;
+  - `SDK νk j := ⌜j = 0⌝ ∨ ∃ x, ⌜uint.nat x = j⌝ ∗ □ νk.sd x` (`rsOf`'s `recs = [σ.b]` includes `0`).
+  For it, C11's slot carries each read's record certificate too (see C11's entry, revision 2).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 

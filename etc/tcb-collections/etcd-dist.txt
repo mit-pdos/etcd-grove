@@ -39,9 +39,9 @@ axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom bootstrap.wp_proof_dist 6831256271960675851
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 11372611372499799535
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 13582928746515970523
 axiom etcd_dist.RequestProgress_dist.wp_proof 12909341953219779221
-axiom etcd_dist.Serve_dist.wp_proof 11192159303760811781
+axiom etcd_dist.Serve_dist.wp_proof 867750766344241689
 axiom etcd_dist.Watch_dist.wp_proof 15640044175741269383
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17095351853888860387
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12070639917914183833

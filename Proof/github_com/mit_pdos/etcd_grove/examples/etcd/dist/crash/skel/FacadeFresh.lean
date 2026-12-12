@@ -604,11 +604,14 @@ lose `raftState … init`. So a realization's `CodeR L .fresh` is lend-shaped (`
 `newRaftNode`'s `RNLend` parameter): its read returns the state and its allocation moves it into `rnDurInvK`, with the
 lender's `Qr`/`Qa` in an invariant reachable from `RH L ∗ PreR L`; this ghost step is then that lend's handing out.
 (c'', 2026-12-11) It also takes the WAL's unlent evidence `U L γw`, which travels with raft's initial state until here
-(the history is lent only now, `bootstrap.go:677-681`): the lender keeps it until the lend's give. -/
+(the history is lent only now, `bootstrap.go:677-681`): the lender keeps it until the lend's give.
+(2026-12-11, ledger "`ImgR.raftStart.spec` (skeleton E9)", coordinator-approved) It takes the member's rows
+`R.rows L` (persistent configuration facts), which raft's mark `RH` carries to the crash (`protoCrash` must give the
+next generation's `ProtoP`, which holds them; `skel/RaftProto.lean`'s `RH := rows`). -/
 abbrev ImgR.raftStart.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γs : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γw γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
+    ⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γw γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
 
 /-- **The fresh keep's handover at `Start`** (design §3; I-W, I-B, I-R, I-S; `server.go:531`, before `go s.run()`,
 `:601`): with the code's token `γh` and `notCrashed` (which refute the cell's live and crashed arms), the cell's
@@ -661,10 +664,10 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa -∗
       freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
-      snapAvailR (GF := GF) γa 0 -∗ notCrashed (hC := L.goose_crashGS) -∗ £ 1 ={E}=∗
+      snapAvailR (GF := GF) γa 0 -∗ notCrashed (hC := L.goose_crashGS) -∗ £ 1 -∗ R.rows L ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh ∗ R.CodeR L .fresh := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro #Hmi #Hcell Hth Hts #H0 Hnc Hlc
+  iintro #Hmi #Hcell Hth Hts #H0 Hnc Hlc Hrows
   unfold memberInvU
   imod inv_acc hE $$ Hmi with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
@@ -692,7 +695,7 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     · iunfold RHf at Hr
       icases Hr with ⟨-, Htp2⟩
       iexfalso; iapply token_exclusive $$ Htp Htp2
-    imod hSt L ((E \ ↑memberUN) \ ↑freshCellN) γw γs $$ Hr with ⟨Hrh, HpR, HcR⟩
+    imod hSt L ((E \ ↑memberUN) \ ↑freshCellN) γw γs $$ Hrows Hr with ⟨Hrh, HpR, HcR⟩
     imod Hclose2 $$ [HPw HPd HpR Hts] with -
     · inext; ileft; iframe HPw HPd; iright; iframe HpR Hts
     imod Hclose $$ [Hd Ha Hwh Htk Hrh Htp] with -

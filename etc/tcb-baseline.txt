@@ -97,9 +97,9 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 11372611372499799535
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 13582928746515970523
 axiom etcd_dist.RequestProgress_dist.wp_proof 12909341953219779221
-axiom etcd_dist.Serve_dist.wp_proof 11192159303760811781
+axiom etcd_dist.Serve_dist.wp_proof 867750766344241689
 axiom etcd_dist.Watch_dist.wp_proof 15640044175741269383
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17095351853888860387
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12070639917914183833
