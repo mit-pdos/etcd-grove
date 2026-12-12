@@ -40269,3 +40269,12 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   lock) and `start`/apply specs (pre: stronger); `bootOk`/`bootOkR` (bootstrap's posts: stronger, true). The closure
   and per-field polarity at the green build, for E before landing. No axiom row expected (`Recover` proved).
 - **Decision:** (a′) approved by the coordinator 2026-12-12; E's review of the `newServer`/`start` rows before landing.
+
+## 2026-12-12 — `bootstrappedCluster.databaseFileMissing.spec` at a named version-slot share (forced by (a′), entry above; branch `k0/2026-12-12`)
+- **Spec:** `Spec/.../etcdserver/bootstrappedCluster__databaseFileMissing.lean` (proved; its one caller `Finalize`).
+- **Defect:** its pre/post `membership.rcVerApp bc.cl'` hides the share's ghost name, so `Finalize`'s restart arm loses
+  which lock the share is of and cannot give `bootClusterDoneR`'s `clusterBeOnU … Ur` (the (a′) entry).
+- **Change:** `∀ … (γv : GName) (bv : Bool)`, pre and post `membership.rcVerAppAt bc.cl' γv bv` (the post at the same
+  `γv`, `bv`: the reads lend it as `rcVerTok (some (γv, bv))` and get it back unchanged). Weaker pre for nobody (the
+  caller holds the named share), stronger post. No axiom; internal to `bootstrap`.
+- **Decision:** forced by (a′) (coordinator OK 2026-12-12).
