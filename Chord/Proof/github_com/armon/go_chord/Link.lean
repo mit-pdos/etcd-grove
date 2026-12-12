@@ -23,6 +23,7 @@ public import Chord.Proof.github_com.armon.go_chord.localVnode__stabilize
 public import Chord.Proof.github_com.armon.go_chord.localVnode__leave
 public import Chord.Proof.github_com.armon.go_chord.mergeErrors
 public import Chord.Proof.github_com.armon.go_chord.min
+public import Chord.Proof.github_com.armon.go_chord.localVnode__schedule
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__ListVnodes
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__FindSuccessors
 public import Chord.Proof.github_com.armon.go_chord.nearestVnodeToKey
@@ -161,7 +162,10 @@ theorem wp_Ring_init : Ring.init.spec (GF := GF) (hG := hG) := Ring.init.wp_proo
 theorem wp_min : min.spec (GF := GF) (hG := hG) := min.wp_proof
 theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) :=
   Ring.setLocalSuccessors.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_min
-theorem wp_Ring_schedule : Ring.schedule.spec (GF := GF) (hG := hG) := Ring.schedule.wp_proof
+theorem wp_localVnode_schedule : localVnode.schedule.spec (GF := GF) (hG := hG) :=
+  localVnode.schedule.wp_proof
+theorem wp_Ring_schedule : Ring.schedule.spec (GF := GF) (hG := hG) :=
+  Ring.schedule.wp_proof wp_localVnode_schedule
 theorem wp_Ring_nearestVnode : Ring.nearestVnode.spec (GF := GF) (hG := hG) := Ring.nearestVnode.wp_proof
   bytes.wp_Compare
 theorem wp_Ring_stopVnodes : Ring.stopVnodes.spec (GF := GF) (hG := hG) := Ring.stopVnodes.wp_proof
