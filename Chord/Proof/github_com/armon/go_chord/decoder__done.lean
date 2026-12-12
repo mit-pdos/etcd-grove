@@ -14,7 +14,7 @@ noncomputable section
 
 namespace Perennial
 
-open Iris Iris.BI Net
+open Iris Iris.BI Iris.ProofMode Net
 
 namespace github_com.armon.go_chord
 
@@ -26,7 +26,23 @@ variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
 
 theorem decoder.done.wp_proof : decoder.done.spec (GF := GF) (hG := hG) := by
-  sorry
+  intro d bs
+  wp_start as Hd
+  iunfold decAt at Hd
+  icases Hd with ⟨%sl, Hb, #Hsl, Hok⟩
+  ihave %Hlen := ownSlice_len $$ Hsl
+  wp_auto
+  have hd : decide (sl.len = W64 0) = decide (bs = []) := by
+    apply decide_eq_decide.2
+    constructor
+    · intro h; apply List.eq_nil_of_length_eq_zero; rw [Hlen.1, h]; rfl
+    · intro h; subst h; simp at Hlen; word
+  rw [hd]
+  iapply HΦ
+  iunfold decAt
+  iexists sl
+  iframe Hb Hsl Hok
+
 
 end proof
 

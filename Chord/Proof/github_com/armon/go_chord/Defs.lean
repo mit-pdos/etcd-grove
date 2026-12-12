@@ -262,6 +262,16 @@ end laws
 section pairing
 variable [GooseExts]
 
+/-- Every encoded vnode takes at least 8 bytes (`getVnodes`' bound). -/
+theorem encVnodes_flat_length_ge8 (vs : List (Option VnodeV)) :
+    8 * vs.length ≤ (vs.map encVnode).flatten.length := by
+  induction vs with
+  | nil => simp
+  | cons o vs ih =>
+    have := encVnode_length_ge o
+    simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_cons]
+    omega
+
 theorem forall₂_getElem' {α β : Type} {R : α → β → Prop} :
     ∀ {l1 : List α} {l2 : List β}, List.Forall₂ R l1 l2 →
       ∀ i (h1 : i < l1.length) (h2 : i < l2.length), R l1[i] l2[i]
