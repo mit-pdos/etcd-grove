@@ -7,7 +7,7 @@ restart's seam `K : RestartSeam` (`NewServerRestartCoreDefs.lean`) and `NewServe
 it: the start mode at the server and raft's restart commit (`K.modeAt srv γrn.commit0`), the seam's member fact there
 (G1), the monitors-off rows (G2) and the deployment's auth setting. It is `ImgR.BuiltR`'s realization at the member (the
 facade's `.image` arm of `builtI`, ledger 2026-12-11, decision OK (E, #92)), as `builtCF` (`skel/Specs/
-NewServerFreshBuilt.lean`) is `ImgR.BuiltC`'s at a first start; `builtR.law` says the realization is it. Defs tier.
+NewServerFreshBuilt.lean`) was `ImgR.BuiltC`'s at a first start until 2026-12-12, when the facade's row became one; `builtR.law` says the realization is it. Defs tier.
 -/
 module
 
@@ -39,8 +39,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 piece 6; ledger 2026-12-12 (a)): what `NewServer`'s constructors build at a restart whose stores are crash-aware
 (`etcdserver/server.go` `NewServer`, before `Start`; `NewServer.specRCore`'s success rows but the thread token), at
 `NewServer`'s configuration `cfg` with the run's logger `lg`, at the seam `K`'s start mode at the server and raft's
-restart commit `K.modeAt srv γrn.commit0` (the data store's rows, I-B, I-S) and its raft output `K.Qo` (I-R, I-W), the
-stop's WAL token and the facts' rest `K.Qs` (I-CU): the built part `srvBuiltRCL` at the applied log `A'` reached and
+restart commit `K.modeAt srv γrn.commit0` (the data store's rows, I-B, I-S) and its raft output `K.Qo` (I-R, I-W) and
+the facts' rest `K.Qs` (I-CU) (the stop's WAL token `γrn.wal.stop` dropped 2026-12-12, coordinator on Start lead 7's
+point (v): nothing reads it): the built part `srvBuiltRCL` at the applied log `A'` reached and
 the member's `2 ^ 48 - 1` receipts, the serve, monitor, network and lease rows, and the stop's keep at the mode's
 directory row `K.RD`; with (G1) the seam's member fact `K.Mem srv ρ.rd γrn.id γrn.commit0` (what
 `srvStop.slot_introL` takes, and `run` reads off the slot for `applyAll.specSnapM`), (G2) `srvMonitorsOff srv`
@@ -53,7 +54,7 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat),
     ⌜cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
       γrn.wal.h = h ∧ K.Mem srv ρ.rd γrn.id γrn.commit0 ∧ ρ.rd.kv.au = false⌝ ∗
-    K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
+    K.Qo γrn ∗ K.Qs i0 h ∗
     srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
     srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
@@ -97,7 +98,7 @@ variable (R : ImgR GF)
 that `codeImg` binds) at `NewServer`'s configuration `cfg`, with the deployment's configuration facts (`startCfgOk`)
 and the facts of the seam's crash mode at every server and restart commit that `Start` at it reads (`SrvLent.startOk`,
 ledger 2026-12-12 (a)/(b)), at the generation's heap `⟨G, atCtx L⟩`, **for every choice of the names** (coordinator
-2026-12-11): the restart twin of `builtC.law`. -/
+2026-12-11). -/
 abbrev builtR.law (KS : RestartSeams GF) : Prop :=
   ∀ (L : GooseLocalGS GF) (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     srv ρ E₀ lg γn idm lm γl,

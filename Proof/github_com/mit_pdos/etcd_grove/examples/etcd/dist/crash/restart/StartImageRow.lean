@@ -63,7 +63,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
   iunfold builtRF at Hb
   icases Hb with ⟨%γa, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %HE,
-    -, -, -, Hstk, #Hwb, Hsb, Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
+    -, -, Hstk, #Hwb, Hsb, Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
   obtain ⟨hcl, hagree, hγa, hγl, -, hMem, hau⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
@@ -171,18 +171,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
-/-- (I-R, I-W, I-B, I-S, I-CU) **The start law (6) at an image, for a realization whose `BuiltR` is `builtRE KS`**
-(the facade's `start.law` at `ds = .image x`, ledger 2026-12-12 (b)): from the crash-mode `Start` at every mode with
-its facts, `startB_builtRF_of` at the names and configuration the row binds. -/
-theorem start_image_of_E (R : ImgR GF) (KS : RestartSeams GF)
+/-- (I-R, I-W, I-B, I-S, I-CU, I-F) **The start law (6) at every disk state, for a realization whose `BuiltR` is
+`builtRE KS`** (the facade's `start.law`, ledger 2026-12-12 (b); at a first start too since the facade's row is one,
+2026-12-12): from the crash-mode `Start` at every mode with its facts, `startB_builtRF_of` at the names and
+configuration the row binds. -/
+theorem start_of_E (R : ImgR GF) (KS : RestartSeams GF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
-    (L : GooseLocalGS GF) (γm : GName) (x : _) (lg : Loc) (γn : NetNames GF) (idm : w64) :
+    (L : GooseLocalGS GF) (γm : GName) (ds : Robust.MemberDur) (lg : Loc) (γn : NetNames GF) (idm : w64) :
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     (∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
       EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft) →
     receiptBound GF ≤ 2 ^ 48 →
     server.MainLogger.startB (hG := hG)
-      (fun srv ρ E₀ γl => (ImgR.IB R).built γm L (.image x) srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+      (fun srv ρ E₀ γl => (ImgR.IB R).built γm L ds srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   intro wpL Hrb48 srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, Hb, Htok⟩ HΦ
