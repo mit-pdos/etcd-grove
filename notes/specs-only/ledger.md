@@ -43021,3 +43021,29 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     from `walFilesFactsC` at `walRestartHist Hs`. To check in Lean at the store's crash law (not yet written).
 - **Theorem A:** no statement change (`walRepRS` is realization-side; `walR.*` statements unchanged).
 - **Decision:** approved (coordinator, 2026-12-12).
+
+## 2026-12-12 — piece 4 amendment 5: the restart store's record of its history at rest, `histAtR` (raftcrash lead 9; I-W; coordinator's ruling 2026-12-12)
+
+- **Amends:** piece 4 (v3) item 1 and amendments 2-4: `storeCoreR`, `walRepRS`'s closed and dropped arms,
+  `storeR_alloc`, `walCodeRC` (`real/WalKeepR.lean`, `real/WalKeepROps.lean`).
+- **Defect:** the open's per-call store instance (re-proving `openWALFromSnapshot`'s body over the store's atomic
+  updates) needs the store's history `Hs` fixed across the open's calls: `RecordSnapshotDrop`'s lens
+  (`walRowDrop RowsT a iw Hs o o'`) appends the drop record of `walPendDrop Hs` for the `Hs` the code's `ReadAll` read,
+  and the handle-step law (`bootstrap.walHandleStepK.law`) takes the store's `walFilesK … Hs true` with the code's
+  synced and length bounds at `|walRestartHist Hs|`. The closed and dropped arms hold `∃ Hs`, and nothing the code holds
+  pins it: its `walAbsU` half fixes the reads and the mark only (not the snapshot records, so not `walPendDrop Hs`), its
+  pin `(i, none)` no history. `RestartWI.snapsR`'s realization (`l = walValidSnaps Hs 0`, "the realization's fixed
+  history") needs the same.
+- **Change (I-W):** `histAtR γw Hs`, a persistent record (a discarded `dghostVar`) of the history at rest, in the
+  fifth auxiliary slot `(auxOf γw).2.2.2.2`. In m1's fresh store that slot is the token `lendArm`; the restart store
+  never lends through it (its `storeR_alloc` allocated a token there and discarded it), so the restart store's use is
+  named `histAtR` and documented as its own, not as a lend. Allocated by `storeR_alloc` at the closed arm's `Hs`
+  (`walRestRepAt`'s). `storeCoreR` holds `histAtR γw Hs0`, and `walRepRS`'s closed and dropped arms are at that
+  `Hs0`: closed `walFilesK … Hs0 false`, dropped `walFilesK … Hs0 true`. `walCodeRC` carries `□ histAtR γw Hs0`
+  (`storeR_alloc` returns it).
+- **Why the open arm needs no tie:** it comes after the drop (dropped → open at the handle step). From then on the
+  history is the open handle's (`walHistH h Hs true`, raised by C12's catch-up writes, not the history at rest), and the
+  handle-step law carries it across that step. The law takes the dropped files at `Hs0` and gives
+  `walHistH h (walRestartHist Hs0) true`. Nothing after it reads the record.
+- **Theorem A:** no statement change (realization-side; `walR.*` statements and `RestartWI` unchanged).
+- **Decision:** approved (coordinator, 2026-12-12).
