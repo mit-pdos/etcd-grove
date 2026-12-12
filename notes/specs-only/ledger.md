@@ -44185,3 +44185,31 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   the new cover asks less (members ⊆ voters), outside it the same (members = voters). `applyConfChange.spec` asks less of its
   callers. No axiom, no trusted text; `tcb --check` to confirm (peer axioms nearby).
 - **Decision:** coordinator (zeldovich-proving-3), member-start lead 10's brief: accepted.
+
+## 2026-12-12 — member-start lead 11: one membership row (invariant I-N) for raft's view, `ep.confState` and `applyConfChange` (branch `member-start/2026-12-12`)
+
+- **Spec:** `srvCfgOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCfgView.lean`, in `srvCfgView`), `raftApplyCC`
+  and `dvCCPre` (same file); `epCsAt`/`epCsVoters` (`InvApplier.lean`); `EtcdServer.applyConfChange.spec`'s `epCsVoters` post
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyConfChange.lean`); the restart core's `k0` and
+  `bootContractRC` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerRestartCoreDefs.lean`).
+- **Defect:** three places state "the voters": `srvCfgOk`'s `v.membership = Membership.simple V`, `epCsAt`'s `epCsVoters`
+  and `applyConfChange`'s post/`dvCCPre`'s row. Go (fork `bootstrap.go:107-116`, `server.go:804`): at a restart with the
+  backend's index `i` inside the bootstrap batch (`i < bootLen`) raft's tracker, `ep.confState` and the members are the
+  first `i` boot members'; the boot entries in `(i, bootLen]` are replayed through `ApplyConfChange`, each adding its
+  voter. The model refutes that state (the restart core needs `bootLen ≤ i`, which the walk does not give: lead 8's finding;
+  lead 10's analysis (b), `member-start/HANDOFF.md`).
+- **Change (old → new), invariant I-N, one statement in every phase:** raft's view membership, `ep.confState` and the
+  backend hooks' conf state at the applied log `D` are `Membership.simple (srvMemIds c0 boot k0 D)`, the ids of the rest
+  model's members (`restModelAt c0 boot k0 D`): the recovered boot prefix's inside the bootstrap batch
+  (`restModelAt_window`), the voters after it (`srvMemIds_full`, from `srvMemOk`). New: `srvMemIds`, `srvCfgOkN` (the view
+  row) with `srvCfgOkN_snoc_normal`/`srvCfgOkN_ccS` (`InvCfgView.lean`), `srvMemIds_full`/`_sub`/`_valid` (`InvApRes.lean`),
+  raft's law `Membership.applyChange_addNew` (`InvNode.lean`, from `ApiImpl.memApply_addNew`). Then, in steps: `srvCfgView`
+  states `srvCfgOkN` at the member generation's `k0` (the raft node names carry it); `epCsAt`'s second arm becomes the
+  members' row (`confRowW`'s third arm consumed, not refuted); `applyConfChange`'s post and `dvCCPre`'s row the members'
+  after/before the entry; the restart core's `k0 := min i bootLen` and `bootContractRC`'s `bootLen ≤ i` → `bootLen ≤
+  σ.commit` (the walk's). The old rows are deleted once nothing reads them.
+- **Polarity / reach:** all on theorem A's premise side or inside proofs; the trust-boundary check (member-start lead 11,
+  `.x/TrustChkL11.lean`: every axiom of `Proof`/`Spec` and `etcd_robust.spec`'s closure) finds none of the changed
+  definitions in any axiom's statement or the final statement (the axioms reach only `InvApplier`'s field addresses,
+  `envWitOk`, `ciLoadSup`). Raft's new law is a theorem (API addition).
+- **Decision:** coordinator (zeldovich-proving-3), member-start lead 11's brief: implement lead 10's proposed invariant.
