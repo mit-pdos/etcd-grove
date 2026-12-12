@@ -182,6 +182,27 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     - `monitorStorageVersion`, `Serve_dist`, `NewPeerHandler_dist`: `srvBeRO` at `srvPr`.
     - `leaseTimeToLive`, `rangeStream`: `mvccBackend` at `srvPr`, in a pre and a post.
     - A 17th row: stop.
+  - Rulings (coordinator, 2026-12-11): G2 yes (step (i) first); G3 yes (½ in `Pr`, ½ in `srvLink`); the new claim-more positions go to E and Frans after step (ii) builds, with a named run's per-position polarity. G1 reopened, superseded below.
+- (Amended 2026-12-11, G1 revised at the coordinator's request: **`Pr` states every rest bucket, in the image's form.** Supersedes the cluster-only `clusterAgree` above. Nothing coded.)
+  - **Who reads `Pr`.** D10's `dsIC γ confOf Dn S` (kveq-data `skel/DataStoreKB.lean:225`) puts `dbCert γ none S` at every commit point.
+    - `dbCert` starts with `srvImageOn γ (metaIdx S) S` (`ImageOn.lean:77`), which is `dbImageOn ⟨γ, [], 0⟩ γk i S`: `∃ A, srvRLogLb A ∗ ⌜i = |A| ∧ imageRestAtOn γk boot i A A S ∧ …⌝ ∗ mvccImage S …`.
+    - `imageRestAtOn` (`ImageOn.lean:47`) states Meta's index and term keys, `bkRestAtNAL (kvLeases γk L) c0 boot L S` and `authBucketsAt (kvAuth γk A) S`.
+    - `bkRestAtNAL` (`InvImage.lean:195`) quantifies `∃ f, leaseTTLsGeReq (kvLeases L) f`, and for every `n ∈ restBuckets` outside `authBkts` it gives `S.lookup n = (restLeasesWith f (kvLeases L).ids (restModel c0 boot L)).bk.lookup n`. That is exact equality, presence included, for `lease`, `alarm`, `members`, `members_removed` and `cluster`. `authBucketsAt` covers `auth`, `authUsers` and `authRoles`.
+    - So a commit point needs **all eight rest buckets**: in `bkRestAtNAL`'s form (lease through `restLeasesWith f`), plus `authBucketsAt`. Of the rest of `srvImageOn`, Meta's keys and the claim come from the hooks (`Pk`, `metaTMR`) and `mvccImage` from mvcc's `W`. `Pr` does not carry them.
+  - **Proposed `Pr`** (I-L's rest-bucket half; defs module beside `srvRestTB`):
+    `srvPr γr γls v := ∃ A, srvRLogLb γr.raft A ∗ monoNatAuthOwn γls ½ |A| ∗ ⌜restImg γr A v⌝`, where
+    `restImg γr A v := (bkRestAtNAL (kvLeases γr.kv (pre ++ A)) γr.kv.c0 boot (pre ++ A) v ∧ authBucketsAt (srvImgModelOn γr A).2.2.2.2 v) ∨ (A = [] ∧ ∀ n ∈ restBuckets, v.lookup n = none ∨ v.lookup n = (bootRestView).lookup n)`.
+    - The first arm is `imageRestAtOn`'s rest part, unchanged, so the consumer needs no new image vocabulary.
+    - The auth state is `srvImgModelOn`'s fifth component (`kvRaftOfOn …`, `KVModelM.lean:89`), which is what `dbImageOn`'s `kvAuth γk A` is under `kvPin`.
+    - **The boot arm**, only at `A = []`: each bucket absent, or as its creator leaves it. `bootRestView` is `restBootBk` with `auth`/`authUsers`/`authRoles` as `authBucketsAfter` leaves them (`InvImage.lean:166`, revision `1`). It covers the first start's sessions until `NewServer`'s constructors have made every bucket, and a restart from an index-0 image (D3's absent `alarm`).
+    - **Re-indexing at a save** (`srvPr_at_save`, statement as above with `restImg` in place of `clusterAgree`): the image row in mode on, `srvImgRowM γr = srvImgRowT γr.raft (srvImgModelOn γr)`, has every model `restImg` reads (`restModel`, `kvLeases`, the auth state) on `[eff, p]`. So `restImg γr A v` moves to the stored index's prefix, and `∃ f` moves with `kvLeases`.
+  - **Producing it at the apply thread's `Unlock`** (step (ii)):
+    - Off mode, the gate off: `E.RO (restModel …)` (`srvRestTB`) gives the non-auth buckets as `restModel`'s. `restImg` needs `restLeasesWith f` at the lease TTLs `restModel` already holds (a pure lemma, `restLeasesWith` re-granting each live lease at its own record). The auth buckets are in `restSet M` at `authBoot`, with `kvAuth` constant at `srvAuthSt0`.
+    - Mode on: the auth buckets are outside the apply thread's `srvRestOwn`, held by the auth realization (`AuthRealWr`). Its writers' `Unlock` (layer 5) must give `authBucketsAt` at the session's `A`. I take that as part of layer 5's contracts.
+  - **Open for kveq (D10), not for `Pr`.** A commit point inside the first start's boot (stored index `0`, some bucket not yet created) has data that `srvImageOn` at `0` rejects: its `bkRestAtNAL` wants `restModel … []`'s buckets, all present.
+    - `srvCrashImageAt` allows only `alarm` absent at `0` (D3). The backend's timer commits whenever a session left writes pending (`batchTx.commit`'s `pending` check), and every bucket creation is a pending write. That includes the window between `Finalize`'s `SetBackend` and `NewServer`'s lessor and auth constructors.
+    - `Pr`'s boot arm gives what holds there: each bucket absent or as created. Either `dbCert` at index `0` gets the matching arm, or D10 shows no commit point falls in that window. To be decided with kveq.
+  - The cluster-only form above is withdrawn; G2, G3, the names and the moves are unchanged.
 - **Decision.** Accepted, Pr-parameter form: the coordinator, relayed by agent a70a79cc (2026-12-11). Link (a), the counter `γls`: approved by E (#92), added after the backend layer builds. R-share rejected, for the reasons above.
 
 ## 2026-12-11: the opaque protobuf encodings `kvEncode`, `userEncode`, `roleEncode` -- not known injective, so no function of a backend's bytes recovers its state
