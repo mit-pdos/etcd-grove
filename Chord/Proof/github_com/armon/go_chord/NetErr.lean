@@ -116,6 +116,25 @@ theorem resErr_errOk (k : NetErr) (op : GoString) (src addr : GoInterface) (ed :
     simp only [go.methodSetLookup] at h1 h2
     exact ⟨by simpa using h1, by simpa [fmt.noArgStringSig] using h2⟩
 
+/-- `Close`'s update (`close_au`), its outcome dropped (as `httpdriver`'s `close_true`). -/
+theorem close_true (cn : Nat) (s : Bool) :
+    connIs (Gg := hG.goose_globalGS) cn ⊢
+      |={⊤,∅}=> ∃ st d, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st ∗
+        netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn s d ∗
+        ∀ res st' d', ⌜CloseOutcome st d res st' d'⌝ -∗
+          netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st' -∗
+          netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn s d' ={∅,⊤}=∗
+          (True : IProp GF) := by
+  iintro #Hci
+  imod close_au (Gg := hG.goose_globalGS) cn s $$ Hci with ⟨%st, %dd, Hst, Hd, Hk⟩
+  imodintro
+  iexists st, dd
+  iframe Hst Hd
+  iintro %res %st' %d' %Hco Hst' Hd'
+  imod Hk $$ %res %st' %d' %Hco Hst' Hd' with -
+  imodintro
+  itrivial
+
 /-- `buf[:k]` and `buf[k:]` together are `buf` (as `lib/remote`'s `buf_rejoin`). -/
 theorem buf_rejoin (buf : GoSlice) (k : w64) (xs ys : List w8) (hx : xs.length = sint.nat k)
     (hk : 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z buf.len) :

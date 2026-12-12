@@ -52,6 +52,9 @@ public import Chord.Proof.github_com.armon.go_chord.TCPTransport__returnConn
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__call
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
 public import Chord.Proof.errors.NewOk
+public import Net.Proof.net.Conn__Close
+public import Perennial.Proof.time.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
 public import Perennial.Proof.github_com.tchajed.marshal.Link
@@ -121,8 +124,12 @@ theorem wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG) :=
   writeFrame.wp_proof net.Conn.Write.wp_proof wp_putInt github_com.tchajed.marshal.wp_WriteBytes
 theorem wp_TCPTransport_getConn : TCPTransport.getConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.getConn.wp_proof
-theorem wp_TCPTransport_returnConn : TCPTransport.returnConn.spec (GF := GF) (hG := hG) :=
-  TCPTransport.returnConn.wp_proof
+/-- Over the clock extension (`time.Now`): not yet in the chain to the cross-package results, whose
+link (`chordnet/Link.lean`'s section) has no clock instances (H3, `notes/hub-requests.md`). -/
+theorem wp_TCPTransport_returnConn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    TCPTransport.returnConn.spec (GF := GF) (hG := hG) :=
+  TCPTransport.returnConn.wp_proof time.wp_Now sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+    sync.atomic.wp_LoadInt32 net.Conn.Close.wp_proof
 theorem wp_TCPTransport_call : TCPTransport.call.spec (GF := GF) (hG := hG) :=
   TCPTransport.call.wp_proof
 theorem wp_TCPTransport_callVnodes : TCPTransport.callVnodes.spec (GF := GF) (hG := hG) :=

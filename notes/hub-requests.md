@@ -58,3 +58,20 @@ taken from one marked `sorry` (`okSmall_H2`), in `InitTCPTransport`'s proof only
 **Proposal:** `InitTCPTransport.spec` (and so `chordnet`'s `Node.spec` proof, which has the
 deployment) takes `⌜okSmall ok⌝`; or `chordNet ok`'s body carries it. Provable from
 `isDeplVnode` (`chordId`'s length, and a length bound of `addrOk` strings or the 2^20 slack).
+
+## H3 (go-chord prover, 2026-12-12): `chordnet/Link.lean`'s section needs the clock extension
+
+**Touches:** `Chord/Proof/github_com/armon/go_chord/examples/chordnet/Link.lean` (the hub's link; one
+`variable` line, no statement).
+
+**The problem.** go-chord's transport reads the clock (`returnConn`'s and `getConn`'s `time.Now()`,
+`call`'s `time.After`, the ring's `time.AfterFunc`), whose Perennial specs are over the clock extension
+(`[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`). So `EtcdGrove.chord.wp_Join` (and the
+others, once their transports are linked) take these instances, and `wp_Node`'s section has none.
+`TopLevelRobustness`, `BootLinked` and `ProgsLinked` already have them.
+
+**Callers that need it:** `EtcdGrove.chord.wp_TCPTransport_returnConn` (proved, linked standalone
+meanwhile), then `call` and everything above it.
+
+**Proposal:** add `variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` to `chordnet/Link.lean`'s
+`section link` (as in `ProgsLinked.lean`'s `wp_nodeProg`).
