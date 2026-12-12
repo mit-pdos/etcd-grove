@@ -14,6 +14,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUOps
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteableNET
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TouchLend
 
 @[expose] public section
 
@@ -143,16 +145,15 @@ def viewQR (γw : GName) (i : Nat) (o : Option WalDur) : IProp GF :=
   iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
     ⌜∃ d, o = some d ∧ WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝)
 
-/-- **A read's update served by the closed store** (I-W; the crash-aware shape of `wal.Exist.spec`'s and
-`wal.Unsaved.spec`'s update): at the pinned incarnation `i`, the view is the closed files', unchanged. The store's
-other arms are refuted: lent by the pin (its tie is set), crashed by `notCrashed`. -/
-theorem storeR_viewAU (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
-    (i : Nat) :
+/-- **A read's update served by the closed store, its result weakened** (I-W; `storeR_viewAU` below with the
+committed `viewQR` turned into any `P` it entails, e.g. the probe's pin's `⌜o ≠ none⌝ ∗ viewQR`, `walTouch_pin`). -/
+theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
+    (i : Nat) (P : Option WalDur → IProp GF) (hP : ∀ o, viewQR (GF := GF) γw i o ⊢ P o) :
     storeInvR a γw cl sd -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
-          <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ viewQR γw i o }>)) := by
+          <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ P o }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi Hpin Hnc
   iauintro
@@ -208,9 +209,35 @@ theorem storeR_viewAU (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → I
       ipureintro; exact hp
     imodintro
     iframe Hnc
+    iapply hP
     iunfold viewQR
     iframe Hpin
     ipureintro; exact ⟨d, rfl, hnz⟩
+
+/-- **A read's update served by the closed store** (I-W; the crash-aware shape of `wal.Exist.spec`'s and
+`wal.Unsaved.spec`'s update): at the pinned incarnation `i`, the view is the closed files', unchanged. The store's
+other arms are refuted: lent by the pin (its tie is set), crashed by `notCrashed`. -/
+theorem storeR_viewAU (a : WalA GF) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
+    (i : Nat) :
+    storeInvR a γw cl sd -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ viewQR γw i o }>)) :=
+  storeR_viewAUW a γw cl sd i (viewQR γw i) (fun _ => .rfl)
+
+/-- `viewQR`'s view is present. -/
+theorem viewQR_some (γw : GName) (i : Nat) (o : Option WalDur) :
+    viewQR (GF := GF) γw i o ⊢ iprop(⌜o ≠ none⌝ ∗ viewQR γw i o) := by
+  iintro H
+  iunfold viewQR at H
+  icases H with ⟨Hpin, %ho⟩
+  obtain ⟨d, rfl, hd⟩ := ho
+  isplitr
+  · ipureintro; simp
+  iunfold viewQR
+  iframe Hpin
+  ipureintro; exact ⟨d, rfl, hd⟩
 
 end code
 
@@ -317,6 +344,80 @@ theorem walKeepR_unsaved
   ipureintro; exact ⟨hdir, hia, hca, hsp⟩
 
 end exist
+
+/-! ## `IsDirWriteable` -/
+
+section dirw
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **`fileutil.IsDirWriteable(cfg.WALDir())` at the closed restart store** (I-W; `bootstrap.go:107`,
+`client/pkg/fileutil/fileutil.go:36-45`; `walR.dirW.spec`'s step; ledger 2026-12-12 "dirW (D1)"): the probe of the WAL
+directory, its `.touch` lent by the WAL invariant around the call (`WalFs.walTouch_pin`, at the pinned incarnation, the
+store's view update `storeR_viewAUW`: a saved WAL is there). The area's file system does not fail (`walAreaKeepU`'s
+`FsNoErr`), so the probe answers `nil` over whatever `.touch` holds (`IsDirWriteable.specNET`: a file a crash left
+there is truncated, not an error). The code's handle back. -/
+theorem walKeepR_dirW
+    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specNET (GF := GF) (hG := hG))
+    (ℓ : WalU.WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF)
+    [∀ x, Timeless (sd x)] (i : Nat) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ walCodeRC ℓ γw cl sd i }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walCodeRC ℓ γw cl sd i }} := by
+  subst hdir
+  iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
+  iunfold walCodeRC at Hc
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  ihave #Hak' := Hak
+  iunfold WalU.walAreaKeepU at Hak'
+  icases Hak' with ⟨%hk, -⟩
+  have hNE : Fs.FsNoErr := hk.2.1
+  iunfold walAreaFreshAK at Haf
+  icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
+  obtain ⟨hdir, hia, hca, hsp⟩ := hpa
+  rw [← hdir]
+  -- the call permission at the WAL directory (a child of the area's root)
+  icases Fs.osPathS_callKey a.R a.r _ _ $$ Hpath with ⟨Hpath, %hk0⟩
+  have hdc : a.dir = Fs.child a.r go!"wal" := by rw [hia.2]; simp [Fs.child]; rfl
+  have hck : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by rw [hdc]; exact hk0 _
+  ihave Hcd := Fs.osCallPerm_congr (1 : Qp) hck.symm $$ Hcp
+  ihave Hau := storeR_viewAUW a γw cl sd i (fun o => iprop(⌜o ≠ none⌝ ∗ viewQR γw i o)) (viewQR_some γw i) $$ Hsi Hpin
+  -- the pin (`WalFs.walTouch_pin`), at the call's first step; the release after it
+  iapply wp_ncfupd_post _ _ rfl
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod WalFs.walTouch_pin walSrvMr a.R a.jr a.r a.dir go!"wal" i (viewQR γw i) hia
+    $$ Hao Hres Htok Hau Hnc with ⟨Hnc, #Hos, #Hsi', %J, %X, %hJ, %q, %I, %hbX, Hp, Hq, HLd, #HL, Ht, Hrel⟩
+  imodintro
+  iframe Hnc
+  wp_apply (hW a.dir a.R J (DFrac.own q) (.except X) WalFs.qQuarter ((1 : Qp).half + WalFs.qQuarter) (1 : Qp)
+      hJ (WalFs.walTouchLd a.dir I J X) (by have := a.fits.1; omega) hbX WalFs.touch_quarter_three hNE
+      (Fs.pathFits_of_dirFits a.fits (by decide)))
+    $$ [Hp Hcd Hq HLd Ht] as ⟨Hp, Hcd, %hJ', Hq, HLd, %hJ'p⟩
+  · iframe; iframe #
+  iintro Hnc
+  imod Hrel $$ %hJ' Hp Hq HLd [] Hnc with ⟨Hnc, Hres, Htok, %o, HQ⟩
+  · rw [hJ'p.1]; simp only [WalFs.tmpEnt]; iempintro
+  imodintro
+  iframe Hnc
+  iunfold viewQR at HQ
+  icases HQ with ⟨Hpin, -⟩
+  ihave Hcp := Fs.osCallPerm_congr (1 : Qp) hck $$ Hcd
+  iapply HΦ
+  isplitr
+  · ipureintro; rfl
+  iunfold walCodeRC
+  iexists a
+  iframe Hsi Hak Hpin
+  iunfold walAreaFreshAK
+  iframe Hpath Hres Hcp Htok Hao Hdd
+  ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+
+end dirw
 
 end WalKeepR
 end Skel
