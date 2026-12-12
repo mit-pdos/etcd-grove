@@ -188,7 +188,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, #HpR', Hq⟩
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   ihave %eR := dataPin_agreeB γR R R' $$ HpR HpR'
   subst eR
   rcases os with _ | s
@@ -216,7 +216,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, some s, M, E
-  iframe HpR HpM Hl0 Hl1 Hroot
+  iframe Hconv HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
   isimp only [orow_some]
   iexists some s.2, nl
@@ -243,7 +243,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     icases Hos with ⟨%hME, -⟩
@@ -259,7 +259,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, some (js, hs0), M, E
-  iframe HpR HpM Hl0 Hl1 Hroot
+  iframe Hconv HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
   isimp only [orow_some]
   iexists some h', nl
@@ -272,17 +272,17 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
 
 /-- **T3, the window closed** (`v : some (js, hs0, h) → none`, the data at `d.removed`): code's half back at a claim
 with no `db`, settled below the larger of the store's commit bound and code's `N`: the claim whole at `h`, the `db` row
-at `d.removed` (no file), the removal row's live form at `d.removed` (no `db`: no floor). -/
+at `d.removed` (no file), the removal row unchanged (independent of `d`). -/
 theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (n : Nat)
-    (WLb : Nat → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) (js : Ino) (hs0 h : NamesH) (N : Nat)
+    (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) (js : Ino) (hs0 h : NamesH) (N : Nat)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
-    restCB c eqD o (bornWin (some (js, hs0, h)) n) (rmLiveB WLb d) L γR γM d ∗
+    restCB c eqD o (bornWin (some (js, hs0, h)) n) Rm L γR γM d ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ⊢
-      restCB c eqD o (bornWin none n) (rmLiveB WLb d.removed) L γR γM d.removed := by
+      restCB c eqD o (bornWin none n) Rm L γR γM d.removed := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, Hh, #HN⟩
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     icases Hos with ⟨%hME, -⟩
@@ -297,10 +297,6 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   · iframe Hh Hh2
   ihave #HN' := commitLbOr_max L nl N $$ [Hcl HN]
   · iframe Hcl HN
-  ihave Hraw := snapCrash.snapDirRawM_monoRm R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True))
-    (rmLiveB WLb d) (rmLiveB WLb d.removed) M E $$ [] Hraw
-  · iintro !> %k Hk
-    iapply rmLiveB_mono WLb d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ Hk
   ihave Hl1 : orow om (fun m => lvlRow L m.1 m.2 go!"snap" (some (js, h))) iprop(emp) $$ [Hl1]
   · rcases om with _ | m
     · isimp only [orow_none] at Hl1
@@ -315,9 +311,13 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   iexists R, jd, hd, om, some (js, h), M, E
   isplitr
   · ipureintro
-    refine ⟨hf.1, fun hom => absurd (hf.2.1 hom) (by simp), fun _ => by simp, fun j D' hj => ?_, fun k h1 h2 => ?_⟩
-    · exact hf.2.2.2.1 j D' (by simpa [DA.removed] using hj)
-    · simpa [DA.removed] using hf.2.2.2.2 k h1 h2
+    refine ⟨hf.1, fun hom => absurd (hf.2.1 hom) (by simp), fun _ => by simp, fun j D' hj => ?_⟩
+    exact hf.2.2.2 j D' (by simpa [DA.removed] using hj)
+  isplitr
+  · iintro !> %k %hEM
+    icases Hconv $$ %k %hEM with (%hs | Hrm)
+    · ileft; ipureintro; simpa [DA.removed] using hs
+    · iright; iexact Hrm
   iframe HpR HpM Hl0 Hl1 Hroot
   isimp only [orow_some]
   iexists none, max nl N
@@ -373,7 +373,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
   have hn0 : n = 0 := hn (ew ▸ hw0)
-  icases restCB_lend c eqD (n < 2) n hn0 (rmLiveB WLb d) L g.γR g.γM d R q $$ [Hc HpR Hq]
+  icases restCB_lend c eqD (n < 2) n hn0 (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
     with ⟨%js, %hs, %hf, #HpJ, Hc1, Hq, Hc⟩
   · iframe Hc HpR Hq
   imod ghostVar_update_halves (BornPh.rest (some (js, hs, hs))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -412,7 +412,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   subst hph
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hw⟩
-  icases restCB_winFocus c eqD (n < 2) n (rmLiveB WLb d) L g.γR g.γM d js hs0 h $$ Hc with ⟨Hh, Hk⟩
+  icases restCB_winFocus c eqD (n < 2) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h $$ Hc with ⟨Hh, Hk⟩
   iframe Hh
   iintro %h' %hh Hh'
   ihave Hc := Hk $$ %h' %hh Hh'
@@ -449,7 +449,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   imod ghostVar_update_halves (BornPh.rest none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hw⟩
-  ihave Hc := restCB_close c eqD (n < 2) n WLb L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
+  ihave Hc := restCB_close c eqD (n < 2) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
   · iframe Hc Hh HN
   ihave HK : iprop(∃ f : Nat, monoNatAuthOwn (GF := GF) γf 1 f) $$ [HK]
   · rcases hdb : d.db with _ | D

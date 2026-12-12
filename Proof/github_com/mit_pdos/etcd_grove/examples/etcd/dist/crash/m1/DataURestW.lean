@@ -77,7 +77,7 @@ theorem walSyncedIn_of_pos_crash {w w' : Skel.Model.WalAbsG P.Md (Skel.Model.RS 
 end law
 
 section rmlaw
-variable [GooseExts] {GF : BundledGFunctors}
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
 /-- (ledger a2f99606a30 item 4, e3d5bc7d338; I-S, I-W) **The removal law at rest beside the WAL `w`**: a `.snap.db`
 index `k` saved whose file is gone is positive, the WAL holds a well-formed synced record whose durable commit covers
@@ -105,54 +105,107 @@ theorem rmLawW_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.
   exact pure_mono fun ⟨h0, hs, hd, hf⟩ =>
     ⟨h0, walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc', hf⟩
 
-/-- (coordinator 2026-12-12, option (A); I-S, I-W) **The removal law's live form, inside the born store**: a `.snap.db`
-index `k` saved whose file is gone is positive, the WAL's durable commit is at least `k` as the store receives it
-(`□ WLb k`, persistent, which the WAL's crash turns into `walDurCommitGe` and, `k` positive, `walSyncedPos`), and the
-held `db` reaches `k`. One fact: made from `rmLawW` at the open (`rmLiveB_of_law`, the boot pin's `WLb`), given back as
-`rmLawW` at the crash (`rmLawW_of_live`, the WAL crash's `WLb` wand). -/
-def rmLiveB (WLb : Nat → IProp GF) (d : DA) (k : w64) : IProp GF :=
-  iprop(□ WLb (uint.nat k) ∗ ⌜0 < uint.nat k ∧ ∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)
+/-- (coordinator 2026-12-12, option (A); I-S, I-W; unified across all 4 arms of the born store) **The removal law's
+live form, inside the born store**: a `.snap.db` index `k` saved whose file is gone is positive, the WAL's durable
+commit is at least `k` as the store receives it (`□ WLb k`, persistent, which the WAL's crash turns into
+`walDurCommitGe` and, `k` positive, `walSyncedPos`), and the born store's monotone floor `γf` has reached `k`
+(`monoNatLbOwn γf (uint.nat k)`). Independent of `d : DA`: made from `rmLawW` at the open (`rmLiveB_of_law`), turned
+into `rmLiveF WLb f` against `monoNatAuthOwn γf 1 f`, and given back as `rmLawW` at the crash (`rmLawW_of_liveF`). -/
+def rmLiveB (γf : GName) (WLb : Nat → IProp GF) (k : w64) : IProp GF :=
+  iprop(□ WLb (uint.nat k) ∗ ⌜0 < uint.nat k⌝ ∗ monoNatLbOwn (GF := GF) γf (uint.nat k))
 
-instance rmLiveB_persistent (WLb : Nat → IProp GF) (d : DA) (k : w64) :
-    Persistent (rmLiveB (GF := GF) WLb d k) := by
+instance rmLiveB_persistent (γf : GName) (WLb : Nat → IProp GF) (k : w64) :
+    Persistent (rmLiveB (GF := GF) γf WLb k) := by
   unfold rmLiveB; infer_instance
 
-instance rmLiveB_timeless (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (d : DA) (k : w64) :
-    Timeless (rmLiveB (GF := GF) WLb d k) := by
+instance rmLiveB_timeless (γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (k : w64) :
+    Timeless (rmLiveB (GF := GF) γf WLb k) := by
   unfold rmLiveB; infer_instance
 
-/-- **The live form becomes the rest form at a crash**: the WAL crash's `WLb` wand (what `walKeep_crash.spec` gives)
-and the crash of the WAL `w` to `w'` give the removal law beside `w'`, at any `d'` whose `db` keeps the floor. -/
-theorem rmLawW_of_live (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
-    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (d d' : DA)
-    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
-      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) :
+/-- **The live form's pure-floor specialization at `f`** (used inside crashes after reading `monoNatAuthOwn γf 1 f`). -/
+def rmLiveF (WLb : Nat → IProp GF) (f : Nat) (k : w64) : IProp GF :=
+  iprop(□ WLb (uint.nat k) ∗ ⌜0 < uint.nat k ∧ uint.nat k ≤ f⌝)
+
+instance rmLiveF_persistent (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
+    Persistent (rmLiveF (GF := GF) WLb f k) := by
+  unfold rmLiveF; infer_instance
+
+/-- **The live form's floor witness**: `rmLiveB γf WLb k` carries `monoNatLbOwn γf (uint.nat k)`. -/
+theorem rmLiveB_lb (γf : GName) (WLb : Nat → IProp GF) (k : w64) :
+    rmLiveB (GF := GF) γf WLb k ⊢ monoNatLbOwn (GF := GF) γf (uint.nat k) := by
+  iintro H; iunfold rmLiveB at H; icases H with ⟨-, -, #Hlb⟩; iexact Hlb
+
+/-- **The live form with `uint.nat k ≤ f` becomes `rmLiveF WLb f k`.** -/
+theorem rmLiveB_to_liveF (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
+    rmLiveB (GF := GF) γf WLb k ∗ ⌜uint.nat k ≤ f⌝ ⊢ rmLiveF (GF := GF) WLb f k := by
+  iintro ⟨H, %hle⟩
+  iunfold rmLiveB at H
+  icases H with ⟨#Hk, %h0, -⟩
+  iunfold rmLiveF
+  iframe Hk; ipureintro; exact ⟨h0, hle⟩
+
+/-- **The floor-bounded live form becomes the rest form at a crash**: the WAL crash's `WLb` wand (what
+`walKeep_crash.spec` gives) and the crash of the WAL `w` to `w'` give the removal law beside `w'`, at any `d'` whose
+`db` is at or above `f`. -/
+theorem rmLawW_of_liveF (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (f : Nat) (d' : DA)
+    (hfl : ∀ D : backend.Data, d'.db = some D → f ≤ uint.nat (metaIdx D)) :
     (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
-      □ ∀ k, rmLiveB (GF := GF) WLb d k -∗ rmLawW w' d' k := by
+      □ ∀ k, rmLiveF (GF := GF) WLb f k -∗ rmLawW w' d' k := by
   iintro #Hw !> %k Hl
-  iunfold rmLiveB at Hl
+  iunfold rmLiveF at Hl
   icases Hl with ⟨#Hk, %h0, %hf⟩
   ihave %hw := Hw $$ Hk
   unfold rmLawW
   ipureintro
-  exact ⟨h0, walSyncedIn_of_pos_crash (hw.2 h0) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc, hfl _ hf⟩
+  exact ⟨h0, walSyncedIn_of_pos_crash (hw.2 h0) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
+    fun D hD => Nat.le_trans hf (hfl D hD)⟩
+
+/-- **The live form becomes the rest form at a crash when `d'.db = none`** (no floor needed). -/
+theorem rmLawW_of_live_none (γf : GName) (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (d' : DA) (hdb : d'.db = none) :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      □ ∀ k, rmLiveB (GF := GF) γf WLb k -∗ rmLawW w' d' k := by
+  iintro #Hw !> %k Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, %h0, -⟩
+  ihave %hw := Hw $$ Hk
+  unfold rmLawW
+  ipureintro
+  exact ⟨h0, walSyncedIn_of_pos_crash (hw.2 h0) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
+    fun D hD => by simp [hdb] at hD⟩
+
+/-- **The live form is refuted beside a crashed WAL with no record** (`walSyncedIn` contradicts `noRecord w'`). -/
+theorem rmLawW_of_live_noRecord (γf : GName) (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (hw' : noRecord w') (d' : DA) :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      □ ∀ k, rmLiveB (GF := GF) γf WLb k -∗ rmLawW w' d' k := by
+  iintro #Hw !> %k Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, %h0, -⟩
+  ihave %hw := Hw $$ Hk
+  exact absurd (walSyncedIn_of_pos_crash (hw.2 h0) hc) (not_walSyncedIn_of_nil hw')
 
 /-- **The rest form becomes the live form at the open**: the store's `WLb` at every index the at-rest WAL `w`'s
-durable commit covers (the boot pin's, `provLb_of_boot`'s `hboot`) gives the live form, at any `d'` whose `db` keeps
-the floor. -/
-theorem rmLiveB_of_law (WLb : Nat → IProp GF) (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
-    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
-      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) :
-    (□ ∀ j, ⌜Skel.Model.walDurCommitGe (walOf w) j⌝ -∗ WLb j) ⊢
-      □ ∀ k, rmLawW (GF := GF) w d k -∗ rmLiveB WLb d' k := by
-  iintro #Hb !> %k Hl
+durable commit covers (the boot pin's, `provLb_of_boot`'s `hboot`) and the floor lower bound `monoNatLbOwn γf f0`
+give the live form, given `d.db = none → noRecord w` (no removals before the WAL holds a record). -/
+theorem rmLiveB_of_law (γf : GName) (WLb : Nat → IProp GF) (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (f0 : Nat)
+    (hf0 : ∀ D, d.db = some D → f0 = uint.nat (metaIdx D)) (hdbw : d.db = none → noRecord w) :
+    monoNatLbOwn (GF := GF) γf f0 ∗ (□ ∀ j, ⌜Skel.Model.walDurCommitGe (walOf w) j⌝ -∗ WLb j) ⊢
+      □ ∀ k, rmLawW (GF := GF) w d k -∗ rmLiveB γf WLb k := by
+  iintro ⟨#Hlb, #Hb⟩ !> %k Hl
   unfold rmLawW
   icases Hl with %hl
-  obtain ⟨h0, -, hd, hf⟩ := hl
-  ihave #Hk := Hb $$ %(uint.nat k) %hd
-  iunfold rmLiveB
-  iframe Hk
-  ipureintro; exact ⟨h0, hfl _ hf⟩
+  obtain ⟨h0, hsy, hd, hf⟩ := hl
+  cases hdb : d.db with
+  | none => exact absurd hsy (not_walSyncedIn_of_nil (hdbw hdb))
+  | some D =>
+    ihave #Hk := Hb $$ %(uint.nat k) %hd
+    have hle : uint.nat k ≤ f0 := by rw [hf0 D hdb]; exact hf D hdb
+    iunfold rmLiveB
+    iframe Hk
+    isplitr; · ipureintro; exact h0
+    iapply monoNatLbOwn_le (uint.nat k) hle $$ Hlb
 
 /-- The removal law at another data state whose `db` keeps the floor (the WAL unchanged). -/
 theorem rmLawW_mono (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
@@ -162,25 +215,44 @@ theorem rmLawW_mono (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
   unfold rmLawW
   exact pure_mono fun ⟨h0, hs, hd, hf⟩ => ⟨h0, hs, hd, hfl _ hf⟩
 
-/-- The live form at another data state whose `db` keeps the floor. -/
-theorem rmLiveB_mono (WLb : Nat → IProp GF) (d d' : DA)
-    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
-      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) (k : w64) :
-    rmLiveB (GF := GF) WLb d k ⊢ rmLiveB WLb d' k := by
-  iintro Hl
+/-- **The live form's floor against `monoNatAuthOwn γf 1 f`**: an index whose file is gone is at most `f`. -/
+theorem rmLiveB_floor (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
+    monoNatAuthOwn (GF := GF) γf 1 f -∗ rmLiveB (GF := GF) γf WLb k -∗ ⌜uint.nat k ≤ f⌝ := by
+  iintro Hauth Hl
   iunfold rmLiveB at Hl
-  icases Hl with ⟨#Hk, %h0, %hf⟩
-  iunfold rmLiveB
-  iframe Hk
-  ipureintro; exact ⟨h0, hfl _ hf⟩
+  icases Hl with ⟨-, -, #Hlb⟩
+  ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
+  ipureintro; exact hv.2
 
-/-- The live form's floor: an index whose file is gone is at most the held `db`'s stored index. -/
-theorem rmLiveB_floor (WLb : Nat → IProp GF) (d : DA) (k : w64) :
-    rmLiveB (GF := GF) WLb d k ⊢ ⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝ := by
-  iintro Hl
-  iunfold rmLiveB at Hl
-  icases Hl with ⟨-, %h0, %hf⟩
-  ipureintro; exact hf
+/-- (I-S, D64) **Extract the monotone floor bound `uint.nat k ≤ f` into a converse snaps row** without consuming
+`monoNatAuthOwn γf 1 f`. -/
+theorem converse_rm_monoNat {γf : GName} {f : Nat} {Rm : w64 → IProp GF}
+    {E : GMap w64 Unit} {M : GMap w64 backend.Data} {P : w64 → Prop} :
+    ⊢ □ (∀ k, Rm k -∗ monoNatLbOwn (GF := GF) γf (uint.nat k)) -∗
+      monoNatAuthOwn (GF := GF) γf 1 f -∗
+      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜P k⌝ ∨ Rm k) -∗
+      monoNatAuthOwn (GF := GF) γf 1 f ∗
+      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜P k⌝ ∨ (Rm k ∗ ⌜uint.nat k ≤ f⌝)) := by
+  iintro #HrmF Hauth #Hconv
+  by_cases hbad : ∃ k : w64, E !! k ≠ none ∧ M !! k ≠ none ∧ ¬ P k ∧ ¬ (uint.nat k ≤ f)
+  · obtain ⟨k, hEk, hMk, hnP, hgt⟩ := hbad
+    iexfalso
+    have hEM : E !! k ≠ none ∧ M !! k ≠ none := ⟨hEk, hMk⟩
+    icases Hconv $$ %k %hEM with (%hP | Hrm)
+    · exact absurd hP hnP
+    · ihave #Hlb := HrmF $$ %k Hrm
+      ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
+      ipureintro; omega
+  · iframe Hauth
+    iintro !> %k %hEM
+    icases Hconv $$ %k %hEM with (%hP | #Hrm)
+    · ileft; ipureintro; exact hP
+    · by_cases hP : P k
+      · ileft; ipureintro; exact hP
+      · iright
+        iframe Hrm
+        ipureintro
+        exact Classical.byContradiction fun hgt => hbad ⟨k, hEM.1, hEM.2, hP, hgt⟩
 
 end rmlaw
 
@@ -358,8 +430,8 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
         (E : GMap w64 Unit),
       ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
-          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
-        (∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none)⌝ ∗
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
+      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ Rm k) ∗
       lvlRow L jd hd go!"member" om ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗

@@ -87,13 +87,13 @@ theorem restDBwP_unprov (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold RestDBwP at H
-  icases H with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
+  icases H with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
   iunfold RestDBwP
   isplitr; · ipureintro; exact hpr
   isplitl [Hl0 Hl1 Hos Hroot]
   · iexists R, jd, hd, om, os, M, E
     isplitr; · ipureintro; exact hf
-    iframe Hl0 Hl1 Hroot
+    iframe Hconv Hl0 Hl1 Hroot
     rcases os with _ | s
     · isimp only [orow_none] at Hos
       isimp only [orow_none]
@@ -117,7 +117,8 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     (w' : Robust.WalAbs) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hw' : noRecord w')
     (hr : ∀ j, d.prov = some j → j = 0) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, rmLiveB WLb d k -∗ rmLawW w' d k) -∗ dataHandB c img L γf g -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, rmLiveB γf WLb k -∗ rmLawW w' d k) -∗
+      dataHandB c img L γf WLb g -∗
       dataBodyB c eqD L γf g WLb n d (.rest v) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ d' : DA, ⌜dataCrashCU d d' ∧ (d' = { d with prov := none } ∨ (v ≠ none ∧ d' = d.removed))⌝ ∗
@@ -128,8 +129,8 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   · iframe Hh Hb
   iunfold bornRestF at H
   icases H with ⟨HR, -⟩
-  icases restDBwP_pr c img eqD (n < 2) (bornWin v n) (rmLiveB WLb d) L d $$ HR with ⟨HR, %hpr⟩
-  ihave #HL2 : □ (∀ k, rmLiveB WLb d k -∗ rmLawW (GF := GF) w' { d with prov := none } k) $$ []
+  icases restDBwP_pr c img eqD (n < 2) (bornWin v n) (rmLiveB γf WLb) L d $$ HR with ⟨HR, %hpr⟩
+  ihave #HL2 : □ (∀ k, rmLiveB γf WLb k -∗ rmLawW (GF := GF) w' { d with prov := none } k) $$ []
   · iintro !> %k H
     ihave H := HL $$ %k H
     iapply rmLawW_mono w' d { d with prov := none } (fun _ h => h) k $$ H
@@ -137,7 +138,7 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   · iintro !> %k H
     iapply rmLawW_mono w' { d with prov := none } d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
   imod restDBwP_crash Q L L' V' c img eqD (o := n < 2) (o' := noRecord w') (fun _ => hw') (bornWin v n) noWin
-      (v ≠ none ∧ n = 0) (fun _ _ h hu => bornWin_open h hu) (fun _ => rfl) (rmLiveB WLb d)
+      (v ≠ none ∧ n = 0) (fun _ _ h hu => bornWin_open h hu) (fun _ => rfl) (rmLiveB γf WLb)
       (rmLawW w' { d with prov := none }) (rmLawW w' d.removed) d R hfs hdf $$ Himg HL2 HL' HR Hin Hic
       with (HR | ⟨%hW, HR⟩)
   · imodintro
