@@ -12,6 +12,7 @@ public import Net.Spec.models_lab.pbcodec.SizeVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Perennial.Spec.sync.atomic.LoadInt32
 public import Perennial.Spec.sync.atomic.StoreInt32
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -243,7 +244,7 @@ theorem mvccpb.Event.PbModelSize.wp_proof
       intro hsz
       subst hM hrc
       have hV := event_varSize_le t
-      have e0 : uint.nat nv0 = varSize (W64 (sint.Z t)) := by word
+      have e0 : uint.nat nv0 = varSize (W64 (sint.Z t)) := by (clear_props_except [Hn0, hul, Hif, hV]; word)
       rw [models_lab.pbcodec.w64OfNat nv0 _ e0]
       try clear Hif
       simp only [eventSize, optLenSize, Option.map] at hsz ⊢
@@ -496,7 +497,7 @@ theorem mvccpb.Event.PbModelSize.wp_proofOwned
       intro hsz
       subst hM hrc
       have hV := event_varSize_le t
-      have e0 : uint.nat nv0 = varSize (W64 (sint.Z t)) := by word
+      have e0 : uint.nat nv0 = varSize (W64 (sint.Z t)) := by (clear_props_except [Hn0, hul, Hif, hV]; word)
       rw [models_lab.pbcodec.w64OfNat nv0 _ e0]
       try clear Hif
       simp only [eventSize, optLenSize, Option.map] at hsz ⊢

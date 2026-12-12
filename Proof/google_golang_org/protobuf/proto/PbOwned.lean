@@ -141,6 +141,42 @@ def PbOwnedOk (I : PbTypeC GF) (O : PbOwned I) : Prop :=
       (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelReset")) (Val #()))
     {{ RET #(); I.data.blank l }})
 
+/-- **What marshalling an owned message needs** (2026-12-12, pinsnap; ledger 2026-12-12, "`wal.WAL.SaveSnapshot.specOwned`
+... G8"): the five conjuncts of `PbOwnedOk` that `proto.Marshal`'s default path uses (`wp_modelMarshal_owned`,
+`proto.MarshalPbOwnedM`): the unknown fields valid, `PbModelSize(false)`, `PbModelAppend(b, true)`,
+`PbModelIsInit()`, `PbModelIsNil()`, each as in `PbOwnedOk`. Not the decoded-object law: an instance whose
+`ownC` fixes something a decoded message leaves arbitrary (a sub-message's pointer, `walpb`'s `pbSnapOAt`)
+meets this and not `PbOwnedOk`. Implied by `PbOwnedOk` (`PbOwnedOk.marshalOk`); proved per type, never
+asserted. -/
+structure PbOwnedMarshalOk (I : PbTypeC GF) (O : PbOwned I) : Prop where
+  ufValid : ∀ (l : Loc) (c : I.data.C), O.ownC l c ⊢ ⌜I.data.ufValid c⌝
+  size : ∀ (l : Loc) (c : I.data.C), I.data.size c < 2 ^ 63 →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ O.ownC l c }}
+      (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelSize")) (Val #false))
+    {{ (n : w64), RET #n; ⌜sint.Z n = I.data.size c⌝ ∗ O.ownCFresh l c }}
+  append : ∀ (l : Loc) (c : I.data.C) (b : GoSlice) (bs : List w8),
+    I.data.marshals (I.data.modelOf c) → bs.length + I.data.size c < 2 ^ 48 →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ O.ownCFresh l c ∗ b ↦* bs ∗
+        ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelAppend")) (Val #b))
+        (Val #true))
+    {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
+        O.ownCFresh l c ∗
+        b' ↦* (bs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+  isInit : ∀ (l : Loc) (c : I.data.C),
+    {{ O.ownCFresh l c }}
+      (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelIsInit")) (Val #()))
+    {{ (r : Bool), RET #r; O.ownCFresh l c ∗ ⌜I.data.marshals (I.data.modelOf c) → r = true⌝ }}
+  isNil : ∀ (l : Loc) (c : I.data.C),
+    {{ O.ownCFresh l c }}
+      (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelIsNil")) (Val #()))
+    {{ (r : Bool), RET #r; O.ownCFresh l c ∗ ⌜r = true → l = null⌝ }}
+
+/-- **`PbOwnedOk` gives `PbOwnedMarshalOk`.** -/
+theorem PbOwnedOk.marshalOk {I : PbTypeC GF} {O : PbOwned I} (h : PbOwnedOk I O) : PbOwnedMarshalOk I O :=
+  let ⟨_, _, _, _, huf, hs, _, ha, hi, hn, _, _⟩ := h
+  ⟨huf, hs, ha, hi, hn⟩
+
 open Iris.ProofMode in
 /-- **The first law from an entailment** (an instance whose `decC` entails its `ownC` outright). -/
 theorem pbOwned_dec_of_ent {P Q : IProp GF} (h : P ⊢ Q) (E : CoPset) : P ⊢ |={E}=> Q := by

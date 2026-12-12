@@ -10,7 +10,8 @@ module
 
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Proof.go_etcd_io.raft.v3.PbSnapEnc
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
+public import Proof.go_etcd_io.raft.v3.PbCsOwn
 
 @[expose] public section
 
@@ -36,6 +37,16 @@ abbrev raftpb.ConfState.PbModelAppend.spec : Prop :=
       (Val #cached))
   {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
       csPtsCC l dq c al ∗ b' ↦* (bs ++ csEncC c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- **On an owned conf state** (`csOwnP`, 2026-12-12, pbfrac): the same append, the conf state given back
+with its size cache untouched. -/
+abbrev raftpb.ConfState.PbModelAppend.specOwned : Prop :=
+  ∀ (l : Loc) (c : CSC) (sc : w32) (b : GoSlice) (bs : List w8) (cached : Bool),
+  {{ csOwnP (GF := GF) l c sc ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raftpb.ConfState.ty @!! go!"PbModelAppend")) (Val #b))
+      (Val #cached))
+  {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
+      csOwnP l c sc ∗ b' ↦* (bs ++ csEncC c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
 end spec
 
