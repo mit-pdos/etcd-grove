@@ -684,6 +684,58 @@ theorem walRestOkR_syncedPos_law_holds : walRestOkR_syncedPos.law := by
 
 end restOkLaws
 
+/-! ## C12's writes keep the shared fact (v6 §3; I-W)
+
+The catch-up's writes at the handle (`catchUpWithBackend`, `bootstrap.go:782-839`) are appends to the handle's history
+(a raised `Save`, a `SaveSnapshot` then a raised `Save`), syncs that raise the synced mark, and a close and reopen that
+change neither. `walRestOkR` is kept by each: an append keeps the mark (so a crash may keep either cut, before or after
+the write, until the sync: `walOkFrom` from the mark covers both), given the facts of the longer history; a sync
+raises the mark within the history. The unchanged case, close and reopen leave `H` and `m` as they are. -/
+
+section restOkSteps
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **An append keeps the shared fact** (I-W; C12's `Save`/`SaveSnapshot` at the handle, before the sync): the
+history grows by `o`, the synced mark stays, the abstract state is the longer history's at the mark. The new prefix's
+facts (a read, commits bounded and monotone, indexes bounded, snapshot positions) are the write's; every shorter cut
+from the mark on keeps its own (a crash before the sync may keep the history without `o`). -/
+theorem walRestOkR_snoc {Hs0 : WalHist} {md : Robust.WalMeta} {H : WalHist} {m : Nat} {w : WalAbs} (o : WalOp)
+    (hR : walRestOkR Hs0 md H m w) (hr : (walRead (H ++ [o])).isSome) (hcl : walCommitLe (H ++ [o]))
+    (hmo : walCommitMono (H ++ [o])) (hix : walIdxLe (2 ^ 61 - 1) (H ++ [o])) (hsp : SnapPos (H ++ [o])) :
+    walRestOkR Hs0 md (H ++ [o]) m (walAbsOfHist md (H ++ [o]) m) := by
+  obtain ⟨-, hok, hnz, hmH, hpre, hle⟩ := hR
+  have htm : (H ++ [o]).take m = H.take m := List.take_append_of_le_length hmH
+  refine ⟨rfl, ?_, by rw [htm]; exact hnz, by simp only [List.length_append]; omega,
+    hpre.trans (List.prefix_append _ _), hle⟩
+  intro j hj1 hj2
+  by_cases hj : j ≤ H.length
+  · rw [List.take_append_of_le_length hj]; exact hok j hj1 hj
+  · have hje : (H ++ [o]).take j = H ++ [o] := List.take_of_length_le (by simp only [List.length_append, List.length_singleton] at hj2 ⊢; omega)
+    rw [hje]
+    exact ⟨hr, hcl, hmo, hix, hsp⟩
+
+/-- **A sync keeps the shared fact** (I-W; C12's `Sync`, or a `Save` that syncs): the synced mark rises to `m'` within
+the history, the abstract state is the history's at the new mark. -/
+theorem walRestOkR_sync {Hs0 : WalHist} {md : Robust.WalMeta} {H : WalHist} {m : Nat} {w : WalAbs} (m' : Nat)
+    (hR : walRestOkR Hs0 md H m w) (hm : m ≤ m') (hm' : m' ≤ H.length) :
+    walRestOkR Hs0 md H m' (walAbsOfHist md H m') := by
+  obtain ⟨-, hok, hnz, -, hpre, hle⟩ := hR
+  refine ⟨rfl, fun j hj1 hj2 => hok j (Nat.le_trans hm hj1) hj2, ?_, hm', hpre, Nat.le_trans hle hm⟩
+  have h1 := Robust.walNz_take_mono H hm
+  have h0 := List.length_pos_iff.2 hnz
+  exact List.ne_nil_of_length_pos (Nat.lt_of_lt_of_le h0 h1)
+
+/-- **An append then its sync** (I-W; C12's raised `Save` that syncs, and `SaveSnapshot` then the raised `Save`'s
+sync): `walRestOkR_snoc` then `walRestOkR_sync` at the longer history's end. -/
+theorem walRestOkR_snoc_sync {Hs0 : WalHist} {md : Robust.WalMeta} {H : WalHist} {m : Nat} {w : WalAbs} (o : WalOp)
+    (hR : walRestOkR Hs0 md H m w) (hr : (walRead (H ++ [o])).isSome) (hcl : walCommitLe (H ++ [o]))
+    (hmo : walCommitMono (H ++ [o])) (hix : walIdxLe (2 ^ 61 - 1) (H ++ [o])) (hsp : SnapPos (H ++ [o])) :
+    walRestOkR Hs0 md (H ++ [o]) (H ++ [o]).length (walAbsOfHist md (H ++ [o]) (H ++ [o]).length) := by
+  have h := walRestOkR_snoc o hR hr hcl hmo hix hsp
+  exact walRestOkR_sync _ h h.2.2.2.1 (Nat.le_refl _)
+
+end restOkSteps
+
 section wlb
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

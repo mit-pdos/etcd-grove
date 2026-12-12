@@ -6,6 +6,7 @@ piece 4 amendments 9-10; I-W, I-R). The families `RestartWI` names for the open,
 - `newestRR`/`snapsRR` (`RestartWI.newestR`/`snapsR`): pure facts of the store's history at rest, read off its record
   `histAtR`;
 - `tornRR` (`RestartWI.tornR`, `WalKeepR.lean`): the store's saved torn fact;
+- `recRR` (`RestartWI.recR`): a snapshot record's index and term; `sdAtR` (`RestartWI.sdAt`, `WalKeepR.lean`);
 - `walWOR` (`RestartWI.WO`): the store open at the handle (the code's halves of the pin and the abstract state, the
   handle's `wal.restartOkL`, the area's share), at a pair the history at rest's newest;
 - `readRR` (`RestartWI.readR`): the read-back, at its own pair, also the history at rest's newest (so `walR.toC.law`
@@ -79,6 +80,19 @@ theorem newestRR_of_snaps (γw : GName) (l : List (w64 × w64)) (pair : w64 × w
   rcases h with ⟨-, h⟩ | ⟨h0, -⟩
   · rw [hl]; exact h
   · exact absurd (hl.trans h0) (walValidSnaps_zero_ne_nil Hs0)
+
+/-- **`RestartWI.recR`'s realization: a snapshot record of the WAL at `p`, of index `i` and term `t`** (I-W;
+`wal.ValidSnapshotEntries`' slice elements, `walSnapsAt`): `p` points to a frozen `walpb.Snapshot` whose getters
+read `(i, t)`. Its validity (the pair among the history's valid pairs) is the slice's, stated once by `snapsRR` (or
+`tornRR`) beside the records; the record itself names no store. Persistent. -/
+def recRR (γw : GName) (p : Loc) (i t : w64) : IProp GF :=
+  walSnapIdTerm p (i, t)
+
+instance recRR_persistent (γw : GName) (p : Loc) (i t : w64) : Persistent (recRR (GF := GF) γw p i t) := by
+  unfold recRR; infer_instance
+
+/-- `RestartWI.sdAt`'s realization is the store's record `sdAtR` (persistent, `WalKeepR.lean`). -/
+example (γw γd γf : GName) : Persistent (sdAtR (GF := GF) γw γd γf) := inferInstance
 
 /-- **`RestartWI.WO`'s realization: the restart store open at the handle** (I-W, I-R, I-CU; `openWALFromSnapshot`'s
 result, `bootstrap.go:848-889`), opened at the pair `p`, the newest valid pair of the store's history at rest
