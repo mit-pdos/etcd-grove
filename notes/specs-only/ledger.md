@@ -41731,3 +41731,49 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - `ImgR.Specs.walOpen`/`dataOpen`/`walCrash`: stronger obligations on the realization (dataOpen gives more, walCrash
     gives more). `walOpen` takes `R.WB` as an extra premise, which is weaker, but it is paired with `dataOpen` giving it
     in the same update (E 7648772446). A claims less.
+
+## 2026-12-12 — piece 4 (v3): the restart keep is m1's WalU store with an open-at-restart arm; the walHistH code-lend withdrawn (raftcrash lead 3)
+
+- **Spec:** the realization's WAL store, `m1/WalU.lean` (`walRunRep`, `storeCore`, `storeLent`, `storeBody`), and the
+  restart walk's WAL families it will realize (`restart/Ops.lean`: `RestartWI`, `CatchUpWI`; walcu's `cu.*` laws).
+  No `ImgR`, K1 or facade statement moves.
+- **Defect / design gap:** the keep at an image had no v2-shaped representation.
+  - Lead 2's pin keep (`KEEP-ARM.md`) would re-prove the WAL ops.
+  - The M4 prototype restart store (`etcdserver/robust/WalRestart*.lean`, `WalStore`, `WalBornCrash`) realizes them only
+    as lent forms through the `srvFilesLent` lens (srvFilesLent in WalRestart 9×, WalRestartBoot 4×, WalRestartVse 6×).
+  - `notes/crash-dev/design.md` §6 drops "every lent or mode spec" and lists those files as "re-proved, statements new".
+- **Evidence:** the crash-dev v2 check of the prototype (coordinator, 2026-12-12). It used design.md's overlay-name grep
+  per file: WalStore 18, WalRestart 11, WalRestartOps 8, WalRestartBootOps 6, WalRestartBoot 21, WalRestartProbes 5,
+  WalRestartVse 10, WalBornCrash 4, WalStoreCrash 2.
+- **Proposed change (v3), approved by the coordinator 2026-12-12:**
+  1. **The new rep arm (I-W, with I-CU kept beside it).** `walRunRep a i p c x`'s saved arm (`.made md (c₀ :: H) m`,
+     today `False`) becomes one of two arms:
+     - **closed**: `walRestRep`'s saved arm (the at-rest files, `walFilesK … false`, synced to `|Hs|`), before `Open`;
+     - **open at restart**: `∃ h Hs m0, walHistH h Hs true ∗ walSyncedLb h.dir h.γ.inc m0`, with
+       `⌜h.toWalA = a ∧ h.γ.inc = i ∧ c = some (h.γ.inc, h.γh, h.md) ∧ 1 ≤ m0 ≤ |Hs| ∧ walOkFrom m0 Hs ∧
+       .made md (c₀ :: H) m = walAbsOfHist h.md Hs m0⌝`. This is `openWALFromSnapshot`'s `walReopened` as a history,
+       from `Open` until `RestartNode`.
+     `storeCore`'s fact `c = some v → w = .made md [] 0` is weakened to `w` made. `storeLent` gains the saved case: the
+     lent marker `walLentAt h md m` at `RestartNode`, as `walLentImgK`. The abstract state stays a function of the
+     history (`walAbsOfHist`), with no second copy, so crash-dev v2's "recovered abstract state per node" holds: a crash of
+     either new arm is `walRestRep` at the kept prefix `j ≥ m0` (`walHistH_crashK`), recomputed.
+  2. **The walR ops** (`walR.Exist/Unsaved/ValidSnapshotEntries/dirW/open/close/handover`, `walR.toC/rows`) and C12's
+     writes (`cu.saveRaise/snap/saveSnap/sync/close/reopen`) are the store's AU steps over `walAbsU`. They are proved from
+     the plain callee specs (`wal.Exist/Unsaved/ValidSnapshotEntries.spec`, `IsDirWriteable.spec`,
+     `openWALFromSnapshot.spec`, `WAL.Save/SaveSnapshot/Sync/Close.spec`) with the store opened inside the step: m1's
+     `WalUOps` pattern, no lens, no lent mode.
+     The prototype contributes only file-level lemmas: `walClosedK`/`walClosedC_split`, the body of
+     `walRepR_closed_crash`, `walBornC`/`walRepC_ofK`, `walRestartHist`, `walAbsDrop`. None of its lent forms is reused.
+  3. **The raft half (I-R, I-CU)** is a separate invariant beside the store:
+     `raftState S ∗ nodeCrashTok x ∗ keepTie cl S Hs m0` before `RestartNode`, lent after, or `crashed ∗ token`. It is
+     tied to the store's `Hs m0` inside each write step. It is not the store's content because `raftState` is not
+     timeless (`inv budgetN`).
+  4. **Withdrawn:** the hand-off of `walHistH h` to the code during catch-up (ruling (2) of 2026-12-12, before the v2
+     check). The store keeps the history until `RestartNode`, and walcu's `CatchUpWI.WOw` is realized in the store form
+     (the code's handle rows and its `walAbsU` witness). The `cu.*` statements are unchanged (walcu lead told).
+  5. **R4 dropped** (coordinator 2026-12-12). `realE_protoRestS` proves `ImgR.Specs.protoRest` for any `L0`, and
+     `raftProtoP` is generation-free.
+- **Theorem A:** no statement change. To confirm with `ClosureChk` at the first build: `etcdBootCOff_img`'s closure
+  does not move. The m1 store's definitions are realization-side. If one is reached, polarity table to E before
+  building on it.
+- **Decision:** approved (coordinator, 2026-12-12; v3, the withdrawal, R4).
