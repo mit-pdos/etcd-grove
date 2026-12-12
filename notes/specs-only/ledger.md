@@ -41116,3 +41116,46 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   equal outside the batch. `ModeSpecs.lean:86`'s pre gets weaker. No axiom row; a `tcb --check` and the closure at the
   build that lands it.
 - **Decision:** pending E (#92, posted by the coordinator 2026-12-12). Owner: restartwalk (k0 is frozen for Frans).
+
+### 2026-12-12 — the restart read's hard state commits the boot log: `walR.rows.law`'s post carries `bootLen ≤ σ.commit`; the walk's `hBootLen` goes (change 1 of the restart core) (branch `restartwalk/2026-12-11`; approved by the coordinator 2026-12-12)
+
+- **Spec:** `walR.rows.law` (`dist/crash/restart/Ops.lean:406`, `RestartHyps`' `wRows`), `bootstrap.wp_restartWalk`'s
+  premise `hBootLen` (`restart/BootRestartWalk.lean:415`), `bootContractRC`'s post (`NewServerRestartCoreDefs.lean`).
+  Carries out `581865c880`'s change 1 ("raft's `bootLen ≤ σ.commit` comes from the restart's read only where it is true;
+  the walk's premise `hBootLen` keeps that half isolated until it lands").
+- **Defect:** `bootContractRC`'s post states `γ.cl.bootLen ≤ uint.nat i` (`i` the backend's consistent index), false of
+  Go at an image committed inside the bootstrap batch (`ci < bootLen`, nonissue
+  `etcd-restart-from-interior-boot-data.md`); the walk got it only from its isolated premise `hBootLen : ∀ i A D,
+  uint.nat i = A.length → imageRestAtOn … → bootLen ≤ uint.nat i`, false there too. The core needs only the WAL half,
+  `bootLen ≤ σ.commit` (`restart_idx`, `NewServerRestartCore.lean:415`, and `NodeStartSpecRK`'s pure pre). The walk's
+  `σ` is `walR.rows.law`'s, whose post (`walReadFacts σ ∧ σ.b ≤ i ∧ i ≤ σ.commit ∧ …`) says nothing of `bootLen`; no
+  premise over those facts alone is true (`σ.commit = ci < bootLen` meets them), so the fact must come from the read.
+- **Evidence (Go; raft `565c2bd`, etcd fork `8b012706e4ed`):** a new member's raft is started by `StartNode` →
+  `RawNode.Bootstrap` (`raft/bootstrap.go:32`), which appends the boot conf-change entries (`:55-63`) and sets
+  `raftLog.committed = len(ents)` (`:77`) before any `Ready`; the first `Ready` carries the hard state with
+  `Commit = len(peers) = bootLen` (`rawnode.go:152`, `hardState()` differs from `prevHardSt`) together with the boot
+  entries, and etcd saves both in one WAL `Save` (`server/etcdserver/raft.go:276`, `r.storage.Save(rd.HardState,
+  rd.Entries)`); raft's commit only grows (`commitTo`), so every hard-state record a boot member's WAL holds has
+  `Commit ≥ bootLen`, and so does any restart read's last one (`σ.commit`). The data side's consistent index is
+  separate: the backend may be committed at `ci < bootLen` (applied entries inside the batch). The one shape without
+  such a record, a WAL holding only a received snapshot (`[snap k]`), is a joining member's, not a boot member's (the
+  leader sends `MsgSnap` only after the follower's response, which follows its first `Save`; the coordinator's
+  raft-lemma track).
+- **Change (old → new):**
+  1. `walR.rows.law W WOc CU cfg id` → `walR.rows.law W WOc CU cfg id cl` (`cl : Cluster`); its post's pure conjunct
+     gains `cl.bootLen ≤ σ.commit`. `RestartHyps`' field `wRows : walR.rows.law W WOc CU cfg id γ.cl`.
+  2. `bootstrap.wp_restartWalk`'s premise `hBootLen` is deleted.
+  3. `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` → `γ.cl.bootLen ≤ σ.commit`. The core keeps `restart_idx`
+     on `σ.commit`; it takes no new premise.
+- **Realizer obligation (raftcrash):** `walR.rows.law`'s new conjunct at the realization's read: route (R-a), decided
+  2026-12-04 (`notes/etcd-crash-b4-s2.md` §2, "Hard stop 2"): a row `⌜walSavesBoot γ.cl.bootLen Hs⌝` in the server's
+  WAL keep beside `walDanglingValid` (`InvWalCrash.lean`), kept at each `Save` from the node fact "the hard state is
+  empty or at least `bootLen`", and `walReadAllOk_savesBoot` / `walLastHS_savesBoot`
+  (`Proof/go_etcd_io/etcd/server/v3/storage/wal/SavedCommit.lean`, proved, used by nothing yet) for
+  `bootLen ≤ σ.commit` of a read with a state record. The `[snap k]` read (no state record, `¬ walHasState`) is the
+  raft-lemma track's exclusion, not this law's.
+- **Reach / polarity:** `walR.rows.law`'s post is stronger (more for the realizer, raftcrash); the walk loses a premise
+  (weaker hypotheses: better); `bootContractRC`'s post states a different fact (`i` → `σ.commit`), true of Go where the
+  old one was not. `RestartHyps` and `bootContractRC` are restart/ text: no `ImgR.Hyps` field, no axiom row, theorem
+  A's statement unchanged.
+- **Decision:** approved by the coordinator (2026-12-12); the realizer's pointer goes to raftcrash's next lead.
