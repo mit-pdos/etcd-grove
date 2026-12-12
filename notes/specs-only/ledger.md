@@ -8,6 +8,50 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
+
+- **Spec.** `skel/FacadeImage.lean`'s `builtI` (the `.image` arm of `ImgR.IB`'s built row: what law (4) `newServer`
+  gives and law (6) `start` consumes at an image), and `etcdstart.memberUpLK` (`Proof/.../examples/etcd/dist/MemberLessor.lean`),
+  what law (6)'s post (`MainLogger.startB`) and theorem A's `Serve` hypothesis (`Serve_dist.specCanonOffNone`) name.
+  No `SpecPlan/` counterpart.
+- **Defect 1 (`builtI` at `.image`).** The arm is the plain-mode `memberBuiltLK true … (2^48-1) false …`, whose built
+  row `isServerBuiltC` is `srvBuiltRC` with the snapshot rows at the plain tag (`srvSnapResM none`: the whole backend
+  path, `srvBkPathM none`). At a crash-aware restart the data store (`ImgR.Specs.dataOpen`'s `DS`/`CodeD`) keeps the
+  other share of the backend path for its crash law (`dataStoreR_crash.spec`), so `NewServer` cannot build the plain
+  row: the same finding as G2's at `.fresh` (row C4, `R.BuiltC`). With the plain row the run's backend would also be
+  in plain mode, and `DS`'s crash law would not be maintained by the run's commits (G4).
+- **Defect 2 (`memberUpLK true`).** At the crash tag `Start` is `EtcdServer.Start.spec (some ℓ) IL` (proved for every
+  `lent`, `IL`: `EtcdServer.Start.wp_proof`). Its stop right is `srvStopRightG … (srvStopImgL IL (some ℓ) …)`, whose
+  image at the crash mode is the stop's leftovers (`IL := srvStopLeft`, `StopCrash.lean`'s `stopCleanupImage.specCrash`:
+  the stopped image comes back through the crash, not through `done`). `memberUpLK K` fixes the stop right at the
+  stopped member's image (`srvStopRight … = srvStopRightG … (srvDiskImage …)`, `srvStopRight_eq_G`), which a
+  crash-mode `Start` cannot give. Nothing at `K = true` reads that image: `Serve_dist.wp_proofOffNone` drops the stop
+  right (`ServeDistOff.lean:112`), `memberUpLK_req` keeps it under a wand, `MainLoggerRun(B)` pass it through.
+- **Evidence.** `AuthCompRows.lean:218` (`srvBuiltRC`), `NewServerLentDefs.lean:155` (`srvSnapResM`, `srvBkPathM t`),
+  `skel/Specs/NewServerFreshBuilt.lean:90-203` (`srvBuiltGF (some i0)`, `builtCF`), `InvRestart.lean:621-674`,
+  `SnapOwnL.lean:384`, `StopCrash.lean:95-99`, `Spec/.../EtcdServer__Start.lean:46`.
+- **Proposed change.**
+  1. `ImgR` gains a family `BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 →
+     lease.Mode → GName → IProp GF` (the crash-aware built member's rows at a restart, I-R, I-W, I-B, I-S: the restart
+     twin of `BuiltC`: `srvBuiltRCL (some i0)`-shaped at the restart point, the snapshot and stop rows from the data
+     store's code handle, `srvStop.keepL`), and `builtI`'s `.image` arm becomes `R.BuiltR L srv ρ E₀ lg γn idm lm γl`
+     at `⟨G, L⟩` (with whatever `Start` needs beside it, fixed when G5 is written). The boot-only realization sets
+     `BuiltR := False` (its `codeImg` is `False`, so law (4) at `.image` stays vacuous); m1's `FacadeRows`/`FacadeInst`
+     thread the field as `BuiltC`.
+  2. `memberUpLK K`'s stop right becomes `bif K then ∃ Img, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w)
+     else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)` (under the same `∃ dd w`). At `K = false`
+     it is unchanged (`memberUpLK_false`, `memberUpL_K` hold as before; `Serve_dist.spec` and its axiom
+     `Serve_dist.wp_proof`, through `specCanon_inst` at `K := false`, are untouched). At `K = true` the precondition of
+     `Serve_dist.specCanon`/`specCanonOffNone` is weaker (the spec claims more); its proof
+     (`Serve_dist.wp_proofOffNone`) already drops the stop right, and `wp_Start_builtLK` gives `Img := srvDiskImage`.
+- **What reads it.** No axiom names `builtI`, `ImgR.IB` or `memberUpLK` (grep; `Serve_dist.wp_proof`'s statement is
+  `Serve_dist.spec`, at `K = false`). Theorem A's skeleton statement `etcdBootCOff_img` reads `builtI` through its
+  hypothesis `ImgR.Hyps` (`newServer`, `start`), and reads `memberUpLK true` through its hypothesis `hServe`
+  (`Serve_dist.specCanonOffNone`); `etcd_bootonly_robust_m1` reads `ImgR.IB` at the boot-only realization (image arm
+  vacuous). To check before relying on it: `tcb-report --check` shows no row moving, `#print axioms
+  etcd_bootonly_robust_m1` unchanged.
+- **Decision.** Pending (coordinator; `skel/FacadeImage.lean` is raftcrash's file).
+
 ## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- false: the in-place sort writes the read-only configuration (pending-callees, etcd-grove-d4 M1; branch `d4-m1-callees/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean` (a hypothesis, names-only),
