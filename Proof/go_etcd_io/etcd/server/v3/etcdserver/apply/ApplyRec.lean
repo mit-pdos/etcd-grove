@@ -89,10 +89,10 @@ abbrev apply.Apply.specRec : Prop :=
         apply.restReqOk rq rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq x.log T) ∧ (E.lg = false → E.win = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
-      apply.ltHalfK E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
+      apply.ltHalfPre E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗
       srvApi.kvLogLb E.γs F ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
-      apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
+      apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 ∗ apply.revokeEv E rq T v3 }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
   {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ RD ∗ E.FS ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -100,7 +100,7 @@ abbrev apply.Apply.specRec : Prop :=
       ⌜id' = id⌝ ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-        apply.ltHalfK E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
+        apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
@@ -160,7 +160,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     apply.Apply.specRec (GF := GF) (hG := hG) := by
   intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot F rs T U cl
   wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, #Hcp, %Hprem, %Hwin, #Hcpr,
-    #Hgp, HLt, HEv, #HGf, Hrv, Htt, #HF, HFS, HSp, HRO, Hcl, Hlr, Hlw, Hle, Hge⟩
+    #Hgp, HLt, HEv, #HGf, Hrv, Htt, #HF, HFS, HSp, HRO, Hcl, Hlr, Hlw, Hle, Hge, HRvE⟩
   obtain ⟨Hdec, Hid, Hrq, Hdk, Hca, Hrr⟩ := Hprem
   ihave #Hpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
@@ -176,12 +176,12 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
       iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev ∗
-        apply.ltHalfK E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3)
+        apply.ltHalfPre E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
+        apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 ∗ apply.revokeEv E rq T v3)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-        apply.ltHalfK E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
+        apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
@@ -192,18 +192,18 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
         apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq out ar ∗
         apply.applyResultIs rq v3 x.log ar out ∗
         apply.applyAuthRes E.authMode x.chain rq v3 out)))
-      $$ [HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge] as %ar %id' ⟨HRD, %Hid', Hout⟩
-  · iframe # HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge
+      $$ [HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge HRvE] as %ar %id' ⟨HRD, %Hid', Hout⟩
+  · iframe # HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge HRvE
     isplitr
     · ipureintro; exact ⟨Hdec, Hid⟩
     iexists ⟨go.GoType.PointerType uberApplier.ty, #p⟩
     isplitr
     · ipureintro; rfl
     iintro !> %r %sk
-    wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkp, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hlw, Hle, Hge⟩
+    wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkp, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hlw, Hle, Hge, HRvE⟩
     wp_apply (hUA E Ch p opts x r rq sk v3 F Pre Q Post rs T U cl)
-        $$ [Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge] as %ar HQ
-    · iframe # Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge
+        $$ [Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge HRvE] as %ar HQ
+    · iframe # Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge HRvE
       isplitr
       · ipureintro; exact ⟨Hrq, Hdk, Hca⟩
       isplitr
@@ -246,6 +246,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     iexists x, .skipped
     simp only [apply.applyResultIs, apply.restOut, apply.grantIdsA, apply.grantRestA,
       apply.grantOutOkA, apply.grantResA, apply.revokeIdsA, apply.revokeRestA, apply.revokeAnsRA]
+    ihave HLt := apply.ltHalfPre_ltHalf E T $$ HLt
     iframe HLt HEv Hrv
     isplitl [Hown Hkv Hco]
     · iunfold apply.applyKV; iexists p; iframe Hown Hkv Hco; ipureintro; rfl

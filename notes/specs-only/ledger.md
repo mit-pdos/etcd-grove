@@ -40238,3 +40238,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      (`revokedK` for the revoked ids) are only in its `γk.lm = .revocable` arm (`True` otherwise); the renewal's promise is
      revocable-only too (`leaseRenewAsPrimary.spec`'s `⌜γr.kv.lm = .revocable⌝ -∗ …`). So in `.mono` the not-found arm
      needs an argument that no revoke token exists there, not the lease-map tie; the fallback would not lose R.
+- **Session 22 (2026-12-12): B8 step 2's apply half and step 4 (the appliers); internal, no text beyond Sessions 18-21.**
+  - **The `srvLpFix` snag (coordinator's call: a second fix predicate unless it threads as widely).** Chosen: a second
+    predicate `srvLtFix γr E : Prop := (E.GrantTtlEv, E.RevokeEv) = (srvGrantTtlEvL γr, srvRevokeEv γr)`, and `srvLpFix`
+    drops its `E.GrantTtlEv` component. Of `srvLpFix`'s 34 uses in 14 files only two read that component
+    (`InvApplier.lean:1180`, the TTL law `srvLeLend`; `EtcdServer__applyEntryNormal.lean:1886`, the grant's evidence);
+    the rest pass it through or prove it by `rfl` (a shape change they do not see). `srvLtFix` goes beside `srvLpFix`
+    only where those two and the `ltLaw` instance (`NewServer*`) need it. Changing `srvLpFix` to take `γr` would touch all 34.
+  - **The grant certificate only at a grant that succeeds.** `lease.lessor.Grant.spec`'s certificate premise (and
+    `Contracts.lean`'s Grant clause) is now guarded by the lessor's success condition (`⌜id ≠ 0 ∧ ttl ≤ … ∧ id ∉ L⌝ -∗ …`,
+    the clause's `grantIdsOk L id ttl`), as its TTL premise already is: the server's evidence (`srvGrantTtlEvL`, a
+    committed prefix whose domain is `id :: T`) exists only for a grant that succeeds, so an unguarded premise could not be
+    met at a refused grant. `lessor__Grant`'s proof uses it only on the success path (`hokR`). The lessor specs are reached
+    by no axiom (Session 15), so no row changes.
+  - **`ltLaw`'s grant half gives the evidence back** (`… -∗ ltCertAt … ∗ E.GrantTtlEv id ttl T i`): the applier spends
+    the TTL evidence twice (the certificate, then `leLend`'s TTL record); `AEnv`'s field is not persistent. The server's
+    instance is persistent (`srvGrantTtlEvL_persistent`), so `srvLtLaw_grant` gives it back for free. Still index-free.
+  - **`revokeEv E rq T v3`** (`Chain.lean`, beside `grantEv`): `E.RevokeEv id T E.ix` for a request dispatched as a
+    revocation with `v3`, `True` otherwise; in `dispatch`'s, `Apply`'s and `ApplyRec`'s pres after `grantEv`, handed to
+    `revokePre`; `revokePreW` (`AuthApplyLatestRevoke.lean`) gains the same conjunct as `revokePre`.

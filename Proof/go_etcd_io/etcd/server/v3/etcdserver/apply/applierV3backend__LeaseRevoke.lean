@@ -89,12 +89,18 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   -- revocable lessor and half of the live set `T`, the post by the outcome, X6's answer)
   wp_start as ⟨#Hb, Htt, Hpre⟩
   iunfold apply.revokePre at Hpre
-  icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt⟩
+  icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt, HRvE⟩
   iunfold apply.mPreK at Hpre
   icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.revokeRes at Hrr
   icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
+  -- (#90 keepAliveOnce LT, ledger Sessions 21-22) the ghost half and the anchors below the entry's index
+  iunfold apply.ltHalfPre at HltT
+  icases HltT with ⟨HltT, HAn⟩
+  iunfold apply.ltAnc at HAn
+  simp only [Hlgt, ↓reduceIte]
+  icases HAn with ⟨%ans, %x0, Hlto, %Hx0⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
   ihave %HLT := apply.ltHalfK_agree E L T Hlgt $$ [HltL HltT]
@@ -106,7 +112,25 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   iunfold apply.backendIs at Hb'
   icases Hb' with ⟨%opts, #Hopts, #Hok⟩
   iunfold apply.backendOptsOk at Hok
-  icases Hok with ⟨#Hlg, -, -, #Haus, #Hle, -⟩
+  icases Hok with ⟨#Hlg, -, -, #Haus, #Hle, -, -, -, -, -, -, -, #Hltl⟩
+  -- (#90 keepAliveOnce LT) the certificate of the anchor the revocation appends (`ltLaw`, the revocation's evidence)
+  iunfold apply.ltLaw at Hltl
+  icases Hltl with ⟨-, #Hltl⟩
+  ihave #Hct := Hltl $$ %id %L %x0.2.2 %E.ix HRvE %Hx0.2.1
+  ihave #Hcert : iprop(□ (∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+      lease.ltCertAt (mvcc.api.mvccLeases E.γ) (E.ix, D.filter (· != id)))) $$ []
+  · imodintro
+    iintro %x %D %hxD
+    obtain ⟨h1, rfl⟩ := hxD
+    rw [Hx0.1] at h1
+    obtain rfl := Option.some.inj h1
+    iexact Hct
+  ihave Hia : iprop(⌜∀ x, ans.getLast? = some x → x.2.1 < E.ix⌝) $$ []
+  · ipureintro
+    intro x h
+    rw [Hx0.1] at h
+    obtain rfl := Option.some.inj h
+    exact Hx0.2.2
   iunfold apply.envAus at Haus
   icases Haus with ⟨#HauB, -, #HauE, -, #Hfacts, -⟩
   iunfold apply.isApplyLessor at Hle
@@ -173,15 +197,15 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   icases Htt with Hmr
   wp_apply HRv $$ %id %(srvApi.stAt log c) %L %rs %(1 : Qp).half %B %Pre %Q
       %iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post) %E.win
-      [$Hmr $Hrdat $Hrev $Hbk $Hhk $Htie $HPre $Htr $Hau $Hown $Hrvk $Hknown0 $HRO]
+      [$Hmr $Hrdat $Hrev $Hbk $Hhk $Htie $HPre $Htr $Hau $Hown $Hrvk $Hknown0 $HRO $Hlto $Hcert $Hia]
     as %err ⟨Hmr, Hrdat, Hbk, Htie, #Herr, Hcase⟩
   · ipureintro
     exact ⟨⟨rfl, Hrq.2.2.2, Hreach⟩, apply.revokeWinDrops E.win rq id log L Hwt Hrq.1 Hrq.2.1⟩
   ihave Htt : apply.applyTok E $$ [Hmr]
   · iunfold apply.applyTok; iframe Hmr
   icases Hcase with
-    (⟨⟨%Hnf, %Hnd⟩, ⟨%e, #He, %Hee⟩, HPre, Hown, Hrvk, -, HRO⟩ |
-     ⟨%Hok, ⟨Hw, HPost⟩, Hown, Hrvk, #Hknown', HRO⟩)
+    (⟨⟨%Hnf, %Hnd⟩, ⟨%e, #He, %Hee⟩, HPre, Hown, Hrvk, -, HRO, Hlto⟩ |
+     ⟨%Hok, ⟨Hw, HPost⟩, Hown, Hrvk, #Hknown', HRO, %j, %x1, %Hx1, Hlto⟩)
   · -- not live: the error, nothing changed (the live set's filter the identity)
     -- the writer's half, kept: no update was taken for a lease not live
     ihave Hw2 : iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win) $$ [Hwr]
@@ -218,6 +242,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · ipureintro; exact hstep
     simp only [apply.revokeOutcomeIs, apply.Outcome.logAfter]
     rw [hlog]
+    ihave HltT := apply.ltHalf_of_own E L ans x0 Hlgt ⟨Hx0.1, Hx0.2.1, Nat.le_of_lt Hx0.2.2⟩ $$ [$HltT $Hlto]
     isplitl [Hhf Hnxh Hlbh Hrdat HltT HRO]
     · isplitr
       · isplitr
@@ -282,6 +307,10 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   · -- live: the lease's keys deleted, the lease gone from both halves of the live set
     simp only [srvApi.stAt] at *
     imod apply.ltHalfK_update E L L (L.filter (· != id)) $$ HltL HltT with ⟨HltL, HltT⟩
+    rw [Hx0.1] at Hx1
+    obtain rfl := Option.some.inj Hx1
+    ihave HltT := apply.ltHalf_of_own E (L.filter (· != id)) _ _ Hlgt
+      ⟨by simp, fun k => by simp only [List.mem_filter, Hx0.2.1 k], Nat.le_refl _⟩ $$ [$HltT $Hlto]
     icases Hw with ⟨Hw, HWt⟩
     (try wp_auto)
     iapply wp_fupd

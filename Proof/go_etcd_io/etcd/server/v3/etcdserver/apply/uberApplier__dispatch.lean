@@ -124,8 +124,9 @@ set_option hygiene false in
 /-- The half of the live set and the rest buckets of a request that is not a grant dispatched with
 `v3` (the lease-grant stage): as they were. -/
 local macro "grant_same" : tactic => `(tactic| (
-  isplitl [HLt]
-  · first
+  isplitl [HLt HAn]
+  · ihave HLt := apply.ltHalf_of_parts E T $$ [$HLt $HAn]
+    first
       | rw [apply.grantIds_noV3, apply.revokeIds_noV3]
       | rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk]),
           apply.revokeIds_nonRevoke _ _ _ _ (by simp [hk])]
@@ -346,7 +347,10 @@ theorem apply.uberApplier.dispatch.wp_proof
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
   intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
-    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw, Hle, Hge⟩
+    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw, Hle, Hge, HRvE⟩
+  -- (#90 keepAliveOnce LT, ledger Session 21) the ghost half for the KV arms, the anchors beside it
+  iunfold apply.ltHalfPre at HLt
+  icases HLt with ⟨HLt, HAn⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -582,7 +586,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
-          apply.ltHalfK E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
+          apply.ltHalf E (apply.revokeIds rq true o (apply.grantIds rq true o T)) ∗
           apply.everOwn E (apply.grantIds rq true o U) ∗ apply.revokeOwn E rq ∗
           (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRest T rq true o
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
@@ -593,7 +597,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hlw Hle Hge]
+    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HAn HEv HRO Hrv Hcl Hlr Hlw Hle Hge HRvE]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -778,6 +782,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     iunfold apply.grantEv at Hge
     rw [if_pos (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
     ihave Hge := Hge $$ %x %hs
+    ihave HLt := apply.ltHalfPre_of_parts E T $$ [$HLt $HAn]
     wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %cl %Pre %Q %Post %info
       [Htt HLt HRO Hmp HEv HLE Hge] as %resp %err ⟨Htt, %o, Hpost⟩
     · iframe Htt
@@ -891,8 +896,9 @@ theorem apply.uberApplier.dispatch.wp_proof
         iexists (GoInterface.ok ai), c, (Outcome.rejected .notPrimary)
         simp only [apply.Outcome.logAfter]
         iframe Ha Hs Hkv
-        isplitl [HLt]
-        · rw [apply.grantIds_rejected, apply.revokeIds_rejected]; iexact HLt
+        isplitl [HLt HAn]
+        · ihave HLt := apply.ltHalf_of_parts E T $$ [$HLt $HAn]
+          rw [apply.grantIds_rejected, apply.revokeIds_rejected]; iexact HLt
         isplitl [HEv]
         · rw [apply.grantIds_rejected]; iexact HEv
         isplitl [Hrdat]
@@ -961,8 +967,13 @@ theorem apply.uberApplier.dispatch.wp_proof
       ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
       ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
       wp_auto
+      -- (#90 keepAliveOnce LT, ledger Session 22) the pre's anchors and the revocation's evidence (`revokeEv`)
+      ihave HLt := apply.ltHalfPre_of_parts E T $$ [$HLt $HAn]
+      iunfold apply.revokeEv at HRvE
+      rw [if_pos (show dispatchKind rq = .leaseRevoke ∧ true = true from ⟨hk, rfl⟩)]
+      ihave HRvE := HRvE $$ %x %hs
       wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info
-        [Htt Hmp Hrdat HLt HRO] as %resp %err ⟨Hpost, Htt⟩
+        [Htt Hmp Hrdat HLt HRO HRvE] as %resp %err ⟨Hpost, Htt⟩
       · iframe Htt
         iunfold apply.revokePre
         isplitr

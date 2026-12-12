@@ -263,9 +263,11 @@ theorem lease.lessor.Grant.wp_proof
     · iexists γrh, hsh
       iframe Hprh Hlh HLt
       ipureintro; exact ⟨Th, Hlasth⟩
+    -- (#90 keepAliveOnce LT, ledger Session 22) the certificate, asked only of a grant that succeeds
+    ihave #Hcw1 := Hcw $$ %hokR
     imod closers_grant γl lp L M id l rc I I0 sm (grantTTL mt ttl) ⊤ (fun _ _ => CoPset.mem_full)
       Hlnn hM HL U ttl (grantTTL_ge mt ttl) w a ans Hia
-      $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $HltO $Hcw $Httl $HttlR $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
+      $$ [$Hrd $Hfr $HUo $Ha $Hcls $Hrvk $Hhist $HltO $Hcw1 $Httl $HttlR $Hrc $Hrcl $HiS $Hsm $Hmu0 $HID $HexG $HexRest]
       with ⟨Ha, Hcls, Hrvk, Hhist, #Hlo, #HID, #Hlive, HUo, #Hreq, HltO⟩
     imod lessor_live_grant γl lp L (M.insert id l) id $$ [$Ha $Hg $Hown $Hgr] with ⟨Ha, Hg, Hown⟩
     imodintro

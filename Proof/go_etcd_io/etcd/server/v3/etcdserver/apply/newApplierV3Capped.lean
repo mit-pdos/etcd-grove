@@ -170,15 +170,15 @@ theorem apply.newApplierV3Capped.wp_proof
     wp_call
     wp_auto
     iunfold apply.revokePre at Hpre
-    icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwr⟩
+    icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwr, HRvE⟩
     ihave #Hcp := apply.certPre_capped _ _ _ _ (by rw [Hk.2.1]; rfl) $$ Hcp
     icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
     ihave Hkv := apply.mPreRestK_capped _ _ _ _ _ _ _ _ (by rw [Hk.2.1]; rfl) $$ Hkv
     ihave Hres := apply.chainRes_capped_out c p (.ok bi) info $$ applierV3 Hres
-    iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [Htt Hkv Hres Hrr]
+    iapply HRev $$ %r %rq %id %log %T %rs %Pre %Q %Post %info [Htt Hkv Hres Hrr HRvE]
     · iframe Htt
       iunfold apply.revokePre
-      iframe # Hrr
+      iframe # Hrr HRvE
       isplitr
       · ipureintro; exact Hk
       isplitl

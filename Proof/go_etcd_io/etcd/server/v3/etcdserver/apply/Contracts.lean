@@ -467,7 +467,8 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
           (lease.epochEnded (mvccLeases γ) ε ∨
             □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε τ0)) ∗
           □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl))) ∗
-          lease.ltOwn (mvccLeases γ) ans ∗ □ (∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
+          lease.ltOwn (mvccLeases γ) ans ∗ □ (⌜grantIdsOk L id ttl⌝ -∗
+            ∀ (x : lease.LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
             lease.ltCertAt (mvccLeases γ) (a, id :: D)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝ }}
         (App (App (Val #(methods li.ty go!"Grant" li.v)) (Val #id)) (Val #ttl))
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗

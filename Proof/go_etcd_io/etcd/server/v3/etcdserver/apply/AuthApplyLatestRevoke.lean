@@ -39,7 +39,9 @@ def apply.revokePreW (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain)
       (mvcc.stateAfter log).length ≤ 2 ^ 62⌝ ∗
     apply.certPreW E c rq log X ∗
     apply.leaseRevokeIs r id ∗ apply.mPreK E Ch c a info rq log X Pre Q Post ∗ apply.revokeRes E T rs ∗
-    ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝)
+    ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝ ∗
+    -- (#90 keepAliveOnce LT, ledger Sessions 18-22) the revoke's evidence at the entry's index (`revokePre`'s)
+    E.RevokeEv id T E.ix)
 
 end defs
 
@@ -128,7 +130,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   iunfold apply.authIsL at HauthL
   icases HauthL with ⟨%st, #Hasf, #Hst⟩
   iunfold apply.revokePreW at Hpre
-  icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwt⟩
+  icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwt, HRvE⟩
   icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
   ihave ⟨Hard, %Lw, Hu, Hkv⟩ := apply.mPreRestK_lend E Ch _ _ log Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
@@ -159,6 +161,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
     simp only [apply.revokeOutcomeIs, apply.rejErrIs]
     iunfold apply.revokeRes at Hrr
     icases Hrr with ⟨Hrdat, Hrev, HltT, HRO, -⟩
+    ihave HltT := apply.ltHalfPre_ltHalf E T $$ HltT
     iunfold apply.revokeResAfter
     rw [apply.revokeIds_rejected, apply.revokeRest_rejected]
     ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq null (GoInterface.ok e')
@@ -185,11 +188,11 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   icases Hres with ⟨%info', Hres⟩
   wp_auto
   ihave Hkv := apply.mPreRestK_authP _ _ _ _ _ _ _ _ _ Hpass $$ Hkv
-  wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr]
+  wp_apply HRevI $$ %r %rq %id %log %T %rs %Pre %Q %Post %info' [Htt Hkv Hres Hrr HRvE]
     as %resp %err ⟨Hpost, Htt⟩
   · iframe Htt
     iunfold apply.revokePre
-    iframe # Hrr
+    iframe # Hrr HRvE
     isplitr
     · ipureintro; exact Hk
     isplitl

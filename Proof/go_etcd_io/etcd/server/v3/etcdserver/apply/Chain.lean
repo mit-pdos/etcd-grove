@@ -1295,6 +1295,33 @@ theorem ltHalfPre_ltHalf (E : AEnv GF) (L : List w64) : ltHalfPre E L ⊢ ltHalf
   iapply ltAnc_weaken
   iexact H2
 
+open Iris.ProofMode in
+/-- A pre's two parts make the pre. -/
+theorem ltHalfPre_of_parts (E : AEnv GF) (L : List w64) : ltHalfK E L ∗ ltAnc true E L ⊢ ltHalfPre E L := by
+  unfold ltHalfPre
+  iintro H; iexact H
+
+open Iris.ProofMode in
+/-- A pre's two parts make the post (the pass-through paths that split the pre). -/
+theorem ltHalf_of_parts (E : AEnv GF) (L : List w64) : ltHalfK E L ∗ ltAnc true E L ⊢ ltHalf E L := by
+  iintro H
+  iapply ltHalfPre_ltHalf
+  iapply ltHalfPre_of_parts
+  iexact H
+
+open Iris.ProofMode in
+/-- A post's half from the ghost half and the anchors the lessor gives back (in a cluster that grants leases). -/
+theorem ltHalf_of_own (E : AEnv GF) (L : List w64) (ans : List lease.LtAnc) (x : lease.LtAnc) (hlg : E.lg = true)
+    (h : ans.getLast? = some x ∧ (∀ id, id ∈ x.2.2 ↔ id ∈ L) ∧ x.2.1 ≤ E.ix) :
+    ltHalfK E L ∗ lease.ltOwn (mvccLeases E.γ) ans ⊢ ltHalf E L := by
+  unfold ltHalf ltAnc
+  simp only [hlg, ↓reduceIte, Bool.false_eq_true]
+  iintro ⟨H1, H2⟩
+  iframe H1
+  iexists ans, x
+  iframe H2
+  ipureintro; exact h
+
 /-- **The apply thread's half of the ids the lessor ever had, `U`** (the lease-expiry plan's E3 (c),
 2026-11-05): in a cluster that grants leases (`E.lg`), `lease.leaseEver (mvccLeases E.γ) U`; `True`
 otherwise. `dispatch` and `Apply` take it and give it back with an applied grant's id added
@@ -2614,6 +2641,22 @@ theorem grantEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
     grantEv (GF := GF) E rq cl T false = iprop(True) := by
   unfold grantEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
+/-- (#90 keepAliveOnce LT, ledger Sessions 18-22) **A revocation's evidence**: for a request dispatched as a revocation
+with `v3`, the environment's evidence of the revocation of its id at the live set `T` and the entry's index
+(`E.RevokeEv`); nothing otherwise (as `grantEv`). Consumed: `dispatch` hands it to `revokePre`. -/
+def revokeEv (E : AEnv GF) (rq : IRRModel) (T : List w64) (v3 : Bool) : IProp GF :=
+  if dispatchKind rq = .leaseRevoke ∧ v3 = true then
+    iprop(∀ id : w64, ⌜rq.leaseRevoke = some id⌝ -∗ E.RevokeEv id T E.ix)
+  else iprop(True)
+
+theorem revokeEv_nonRevoke (E : AEnv GF) (rq : IRRModel) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leaseRevoke) : revokeEv (GF := GF) E rq T v3 = iprop(True) := by
+  unfold revokeEv; rw [if_neg (fun h' => h h'.1)]
+
+theorem revokeEv_v2 (E : AEnv GF) (rq : IRRModel) (T : List w64) :
+    revokeEv (GF := GF) E rq T false = iprop(True) := by
+  unfold revokeEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
+
 omit package_sem in
 open Iris.ProofMode in
 /-- An entry's admin tokens give a lease-primary request's second token (one of them; nothing otherwise), at a claim
@@ -3132,7 +3175,7 @@ evidence at the live set `T` and the entry index `i` certifies the anchor `(i, i
 `i` (`ltPsi`). No law reads `E.ix` (the backend's appliers are reused per entry, Session 19). -/
 def ltLaw (E : AEnv GF) : IProp GF :=
   iprop(□ (∀ (id ttl : w64) (T D : List w64) (i : Nat), E.GrantTtlEv id ttl T i -∗ ⌜∀ k, k ∈ D ↔ k ∈ T⌝ -∗
-      lease.ltCertAt (mvccLeases E.γ) (i, id :: D)) ∗
+      lease.ltCertAt (mvccLeases E.γ) (i, id :: D) ∗ E.GrantTtlEv id ttl T i) ∗
     □ (∀ (id : w64) (T D : List w64) (i : Nat), E.RevokeEv id T i -∗ ⌜∀ k, k ∈ D ↔ k ∈ T⌝ -∗
       lease.ltCertAt (mvccLeases E.γ) (i, D.filter (· != id))))
 
