@@ -113,7 +113,7 @@ theorem raft.sendHeartbeat.wp_proof
   icases ownRaftPhysC_pr_upd _ _ _ _ _ _ p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %cf, %Hak, -, Hpa, Hpback⟩
   wp_apply wp_Progress_SentCommit $$ [$Hpa] as Hpa
   ihave Hphys := Hpback $$ %_ Hpa %rfl %(fun Hl => (Hok Hl).sentCommit _)
-    %(fun Hl Hf Hne => (Hak Hl Hf Hne).fields rfl rfl rfl)
+    %(fun Hl Hf Hne => (Hak Hl Hf Hne).fields rfl rfl rfl) %(fun h => h)
   iapply HΦ $$ %cm %_
   iframe Hphys HQ
   ipureintro

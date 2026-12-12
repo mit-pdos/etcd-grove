@@ -1804,7 +1804,7 @@ theorem ResetPr.prOkN {ns : Bool} {id v : w64} {ls : LogState} {p : Progress}
   refine ⟨H.prOk Hnw, fun h => ?_⟩
   have Hnw' := Hnw.logLast
   have hl := Hli h
-  obtain ⟨h1, -, -, h4⟩ := H
+  obtain ⟨h1, -, -, h4, -⟩ := H
   unfold PrLo
   rw [h1, h4]
   exact ⟨by word, (fun h => by cases h), (fun h => by cases h)⟩

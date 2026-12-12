@@ -2719,7 +2719,7 @@ theorem raft.wp_store_TermC (r : Loc) (id : w64) (s : NState) (v : w64)
   iapply HΦ
   try (ihave #Hf2 := prAkW_congr (GF := GF) s { s with term := v } rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2)
   iapply ownRaftPhysCV_intro c _ _ _ { s with term := v } _ msgs msgsAA lok
-    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) HmsgsAA_ok' Hout_term' Hgh_out Hgh_unst Hvoter (by phys_pure) Hnsl (by first | exact Hxf | exact Hxf.term_le Hle) Hlq Hhld (by phys_pure)
+    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) HmsgsAA_ok' Hout_term' Hgh_out Hgh_unst Hvoter (by phys_pure) Hnsl (by first | exact Hxf | exact Hxf.term_le Hle) Hlq Hhld (PrActOk.vacuous fun hl hf => Hpt hl hf)
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- (2026-10-17) The term ceiling (`NGhost.tc`) raised: a ghost step; the queued messages' bound
@@ -2825,6 +2825,7 @@ theorem raft.wp_store_leadC (r : Loc) (id : w64) (s : NState) (v : w64)
   wp_apply wp_store_access _ rv.lead' v _ _ (raftOwn_access_store_lead _ _ _) $$ Hr as Hr
   ihave #Hf2 := prAkW_vacuous (GF := GF) { s with lead := v } Hhl
   have Hhld : HldOk id { s with lead := v } := fun hl hf => (Hhl hl hf).elim
+  have Hact : PrActOk id { s with lead := v } := PrActOk.vacuous fun hl hf => Hhl hl hf
   iapply HΦ; resealC c { s with lead := v }
 
 /-- Stated at `stateW64 ro`, so the caller names the role; the Go code stores the
@@ -2870,7 +2871,7 @@ theorem raft.wp_store_stateC (r : Loc) (id : w64) (s : NState) (ro : PRole)
   try (ihave #Hf2 := prAkW_congr (GF := GF) s { s with role := ro } rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2)
   iapply ownRaftPhysCV_intro c _ _ _ { s with role := ro } _ msgs msgsAA lok
     (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) Hvoter' Hpr Hnsl (Hxf.role Hrt Hrt0) Hlq Hhs
-    (fun hl hf v p hv hne ha => by rw [Hpact hl hf v p hv hne] at ha; cases ha)
+    (fun v p hv hl hf hne ha => by rw [Hpact hl hf v p hv hne] at ha; cases ha)
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 theorem raft.wp_store_stepC (r : Loc) (id : w64) (s : NState) (f : GoFunc)
@@ -2884,6 +2885,7 @@ theorem raft.wp_store_stepC (r : Loc) (id : w64) (s : NState) (f : GoFunc)
   wp_apply wp_store_access _ rv.step' f _ _ (raftOwn_access_store_step _ _ _) $$ Hr as Hr
   ihave #Hf2 := prAkW_vacuous (GF := GF) { s with stepfn := f } Hhf
   have Hhld : HldOk id { s with stepfn := f } := fun hl hf => (Hhf hl hf).elim
+  have Hact : PrActOk id { s with stepfn := f } := PrActOk.vacuous fun hl hf => Hhf hl hf
   iapply HΦ; resealC c { s with stepfn := f }
 
 /-- `r.tick = f`, for one of the two tick functions: `r.tick` is set from now on. -/
@@ -3711,6 +3713,8 @@ theorem ownRaftPhysC_view (r : Loc) (id : w64) (s : NState) :
             -- (2026-11-30, T2 stage 2: F2) at a leader stepping as one, its terms kept and `NGhost.ak`
             ⌜s.role = .leader → s.stepfn = stepFuncOf .leader →
               TermsKept s.term s.logst ls' ∧ g.ak = s.gh.ak⌝ -∗
+            -- (2026-12-12, snapk) and `NGhost.hd`/`fr` (`PrActOk`)
+            ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → g.hd = s.gh.hd ∧ g.fr = s.gh.fr⌝ -∗
             -- (2026-10-19, D21 M2r) the modes' facts of the new queues
             ⌜XfOk id { s with outbox := o, logst := ls', gh := g, rd := rd' } (ms1' ++ ms2')⌝ -∗
             qSrcs g.sn (ms1' ++ ms2') (· ∈ ls'.ksn) -∗
@@ -3763,9 +3767,13 @@ theorem ownRaftPhysC_view (r : Loc) (id : w64) (s : NState) :
   · ipureintro; exact Hlq
   iintro %sl1' %sl2' %ms1' %ms2' %o %ls' %g %rs' %rd' HfTerm HfVote Hfrs Hrs' Hrs'_cap
     %Hrd' Hflog Hfst Hfld Hfm Hmsgs
-    Hmsgs_cap Hfma HmsgsAA HmsgsAA_cap Houtbox' %HmsgsAA_ok' %Hout_term' %Hg1 %Hg2 %Hgns %Hle' %Hkv' %Hxf'
+    Hmsgs_cap Hfma HmsgsAA HmsgsAA_cap Houtbox' %HmsgsAA_ok' %Hout_term' %Hg1 %Hg2 %Hgns %Hle' %Hkv' %Hhf' %Hxf'
     #Hscert' %Hgtr %Hlq' Hlog
   have Hgk : LogNsKeep s ls' := Hgns.2.1
+  have Hact : PrActOk id { s with outbox := o, logst := ls', gh := g, rd := rd' } :=
+    fun v p hv hl hf hne ha => by
+      obtain ⟨h1, h2⟩ := Hhf' hl hf
+      simp only at hv hl hf ⊢; rw [h1, h2]; exact Hact v p hv hl hf hne ha
   ihave #Hnscap : NsCap (GF := GF) g.ns ls'.storage $$ [Hnscap]
   · rw [Hgns.1]; iapply NsCap.of_keep Hgk $$ Hnscap
   have Hnsl : LogNsOk { s with outbox := o, logst := ls', gh := g, rd := rd' } :=
@@ -3969,11 +3977,11 @@ theorem ownRaftPhysC_toPhys (c : CfgM) (r : Loc) (id : w64) (s : NState)
   icases ownRaftPhysCV_reconfig c (CfgM.simple c.incoming (domSet s.progress \ c.incoming))
     (CfgM.simple c.incoming (domSet s.progress \ c.incoming)).voters r id s
     (by rw [CfgM.voters_simple, ← CfgM.voters_of_out ho]; exact Hv) $$ H
-    with ⟨%tv, Hf, Htrk, #Hf2, Hback⟩
+    with ⟨%tv, Hf, Htrk, #Hf2, %Hact, Hback⟩
   icases ownTrackerC_resimple c tv _ ho $$ Htrk with ⟨Htrk, %Hl⟩
   ihave #Hf2 := prAkW_congr (GF := GF) s { s with progress := s.progress, prvals := s.prvals }
     rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2
-  ihave H := Hback $$ %tv %s.progress %s.prvals Hf Htrk %Hok Hf2
+  ihave H := Hback $$ %tv %s.progress %s.prvals Hf Htrk %Hok Hf2 %Hact
   isplitl
   · iapply ownRaftPhys_ofC
     iapply ownRaftPhysC_eq _ r id _ _ (by cases s; rfl) $$ H
