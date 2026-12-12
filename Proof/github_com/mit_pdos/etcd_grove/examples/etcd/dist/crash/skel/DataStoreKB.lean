@@ -19,6 +19,7 @@ Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLawsR
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImageStDet
 
 @[expose] public section
 
@@ -50,6 +51,37 @@ theorem daCur_same (d0 : DA) (D : backend.Data) : daCur d0 D D = { d0 with db :=
 theorem daCur_ne (d0 : DA) {Dl Dn : backend.Data} (h : Dn ≠ Dl) :
     daCur d0 Dl Dn = { d0 with db := some Dl, pend := some Dn } := by
   simp [daCur, h]
+
+/-- **A backend holds one state** (I-B: what a boot reads back is a function of the bytes): `kvImgIn` is functional,
+by `kvImgIn_det` (revision, compaction revision, live leases, claim), `kvImgIn_au_det` (the auth state, canonical) and
+`imageOk_stateAfter_det` (the mvcc state, from the `Key` bucket). -/
+theorem kvImgIn_eq {D : backend.Data} {k k' : KVImg} (h : kvImgIn D k) (h' : kvImgIn D k') : k = k' := by
+  obtain ⟨hr, hc, hl, hcl⟩ := kvImgIn_det h h'
+  have ha := kvImgIn_au_det h h'
+  have hs : k.st = k'.st := by
+    obtain ⟨-, ⟨L, u, hi, hst, -⟩, -⟩ := h
+    obtain ⟨-, ⟨L', u', hi', hst', -⟩, -⟩ := h'
+    rw [hst, hst']; exact imageOk_stateAfter_det hi hi'
+  cases k; cases k'
+  simp only at hr hc hl hcl ha hs
+  subst hr hc hl hcl ha hs
+  rfl
+
+/-- **The state `kvOfData` reads is the one the data holds** (any `k` with `kvImgIn D k`, off the pre-`Create`
+class). -/
+theorem kvOfData_eq {D : backend.Data} {k : KVImg} (hp : ¬ bkPreImageU D) (h : kvImgIn D k) : kvOfData D = k :=
+  kvImgIn_eq (kvOfData_in hp ⟨k, h⟩) h
+
+/-- **(Risk 5) A backend at stored index 0 holding the start state is a boot stage in K1's terms** (D6's obligation
+over the real image, `obligations.md` row D6): pre-`Create` or not. -/
+theorem bootStage_dataOfR_of {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+    {D : backend.Data} (hi : uint.nat (metaIdx D) = 0) (h : kvImgIn D kvStart) :
+    Skel.Model.bootStage (skelPB Conf confAt) (dataOfR confOf D) := by
+  refine ⟨hi, ?_⟩
+  show (kvOfData D) = kvImgOf (srvAuthSt0, [[], []], []) (-1) (W64 0)
+  by_cases hp : bkPreImageU D
+  · exact kvOfData_pre hp
+  · exact kvOfData_eq hp h
 
 end pure
 
