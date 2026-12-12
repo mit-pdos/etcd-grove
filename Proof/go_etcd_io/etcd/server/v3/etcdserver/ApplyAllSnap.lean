@@ -239,7 +239,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
-      γnc γn q hns (rtMax rtm rt) hrtP
+      γnc γn q hns (rtMax rtm rt) hrtP (by omega)
   -- (keepfix (c) step 1) `!raft.IsEmptySnap(apply.snapshot)`: `s.consistIndex.SetRaftTerm(apply.raftTerm)`
   ihave #HsrvG := Hsrv
   iunfold isServerM at HsrvG

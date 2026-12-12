@@ -111,7 +111,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   iunfold snapWalkPostCrash at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua, %isN, %J',
     %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
-    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
+    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HLaW, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
   obtain ⟨hP', hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
@@ -229,10 +229,12 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     iexists _
     iframe HEv
     ipureintro; exact hUok
+  -- (#90 LT, ledger Session 29) the walk's anchors at the table's ids
+  ihave HLaW := srvLtAt_of_srvIds E γr A' _ $$ HLaW
   ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci g d'.γB d' γr al ast lp
     cl _ memI A' rfl f hbkG hmem hf
-    $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
-  · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
+    $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv HLaW]
+  · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv HLaW
   -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
   -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by

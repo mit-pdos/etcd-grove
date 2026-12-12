@@ -271,7 +271,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
     -- (#90 r48) the apply thread's claim the applied log's (`srvRestRpM`'s half, which the caller lends)
-    (hcwA : cw = srvClaimM γr A) :
+    (hcwA : cw = srvClaimM γr A)
+    -- (#90 LT, ledger Session 29) the snapshot past the applied log (`specSnapM`'s `hAl`)
+    (hAl : uint.Z γr.raft.ai0 + A.length < uint.Z sv.Metadata'.Index') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
@@ -299,6 +301,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        applyThread γ st ∗ applyBackend γ ci b ∗
        srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ E.RO r0 ∗
        apply.ltHalfK E L0 ∗ apply.everOwn E U ∗
+       -- (#90 LT, ledger Sessions 28-29) the apply thread's anchors at `A` and the certificate of the image's
+       -- (`ltPsi_restart` at `A'`), for `Recover`
+       srvLtOff E γr A ∗
+       lease.ltCertAt (mvccLeases E.γ) (uint.nat γr.raft.ai0 + A'.length, recs.map (·.1)) ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗
          [∗list] x ∈ recs, ⌜x.1 ∉ U⌝ ∨ lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
@@ -364,7 +370,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, HLo, #HLc, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -835,16 +841,31 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitl []
     · iexact HtpE
     · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
+  -- (#90 LT, ledger Session 29) the anchors' last below the image's index
+  icases HLo with ⟨%ans, %xl, HLtO, %hlast⟩
+  have hlt : ∀ y, ans.getLast? = some y → y.2.1 < uint.nat γr.raft.ai0 + A'.length := by
+    intro y hy
+    rw [hlast.1] at hy
+    cases hy
+    have h1 := hlast.2
+    have h2 := hAl
+    have h3 := hiA
+    first | word | omega
   wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
       (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE
-      trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
-    $$ [HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE]
-    as ⟨HnLe, HlOwn, HEvP, #HRq', HlRv, Hro, HnOh, HehE, HnRB, -⟩
+      (uint.nat γr.raft.ai0 + A'.length) ans trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
+    $$ [HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE HLtO]
+    as ⟨HnLe, HlOwn, HEvP, #HRq', HlRv, Hro, HnOh, HehE, HnRB, ⟨%jN, HLtN⟩, -⟩
   · -- (2026-11-02, the backend-auth-split stage) at every bucket (`rbOwn` is `rbPart ⊤`): the
     -- lessor, first on the new backend, gives its tracked buckets idle (`rbOwnIn ⊤`)
     iunfold backend.rbOwn at HnRB
-    rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE
+    rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE HLtO
+    try (ipureintro; exact hlt)
+  -- (#90 LT, ledger Session 29) `Recover`'s new anchor at the image's index: the anchors at `A'`
+  ihave HLaN : srvLtAt E γr A' Lr $$ [HLtN]
+  · iapply (srvLtAt_snoc E γr A' ans (recs.map (·.1)) Lr jN (fun _ => hperm.mem_iff.symm))
+    iexact HLtN
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]

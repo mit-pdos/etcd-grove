@@ -219,7 +219,10 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         (hns : ¬ clusterNoSnap γr.raft.raft.cl)
         -- (keepfix (c) step 1) the apply thread's mirror of the raft term field (given back), not 0: the payload's
         -- `SetRaftTerm` ran before (`applyAll`'s), and the reload stores the snapshot's pair at it
-        (rt : w64) (hrt : rt ≠ W64 0),
+        (rt : w64) (hrt : rt ≠ W64 0)
+        -- (#90 LT, ledger Session 29) the snapshot past the applied log `A` (the ghost form of `hi`): `Recover`'s last
+        -- anchor, at most `ai0 + |A|`, below the image's index
+        (hAl : uint.Z γr.raft.ai0 + A.length < uint.Z sv.Metadata'.Index'),
         {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
@@ -447,7 +450,10 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         (hns : ¬ clusterNoSnap γr.raft.raft.cl)
         -- (keepfix (c) step 1) the apply thread's mirror of the raft term field (given back), not 0: the payload's
         -- `SetRaftTerm` ran before (`applyAll`'s), and the reload stores the snapshot's pair at it
-        (rt : w64) (hrt : rt ≠ W64 0),
+        (rt : w64) (hrt : rt ≠ W64 0)
+        -- (#90 LT, ledger Session 29) the snapshot past the applied log `A` (the ghost form of `hi`): `Recover`'s last
+        -- anchor, at most `ai0 + |A|`, below the image's index
+        (hAl : uint.Z γr.raft.ai0 + A.length < uint.Z sv.Metadata'.Index'),
         {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror

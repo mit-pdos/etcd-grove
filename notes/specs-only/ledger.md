@@ -40345,3 +40345,16 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      [(j, a, ids)])` gives `srvLtAt E γr A' L` at either mode. Rejected: holding the `E.lg = false` anchors in
      `srvRestRpM`/`srvRestM` (more unfold sites, two families of definitions), and changing `apply.ltAnc` (read by the 4
      known axioms' pre side).
+- **Session 29 (2026-12-12): step 5's second gap: `Recover`'s strict anchor bound; a premise of `applySnapshot.specSnapM`; internal.**
+  1. **Found.** `lessor.Recover.spec` asks `last ans < a` at `a = ai0 + |A'|` (`hiA`); the anchors give `last ans ≤ ai0 +
+     |A|` (`srvLtOff`), so the walk needs `ai0 + |A| < ai0 + |A'|`. `specSnapM`'s pre has `hi : ai < Index` at Go's `ai`
+     (`ep.appliedi`), but nothing ties `ai` or the ghost applied index to `A`: the pre holds neither `srvAppliedOwn` nor
+     `kvAppliedM`, and `A <+: A'` admits `A = A'`. `ai = ai0 + |A|` is not true at the caller either: `applyAll.specSnapM`
+     has Go's `ai ≤ g` (a restart window), with `g = |A|` and `g < Index` (A8).
+  2. **Decision (internal: `applySnapshot.specSnapM` reaches 0 axioms, walked on r220's `tcb.json`, the R2 branch's, same
+     server: `tmp/lt20-walk1.sh`).** A last premise in both arms, `hAl : uint.Z γr.raft.ai0 + A.length < uint.Z
+     sv.Metadata'.Index'` (the snapshot past the applied log, the ghost form of `hi`). Its one caller, `applyAll`'s
+     `wp_proofSnapM` (`ApplyAllSnap.lean`), supplies it from its `g < Index` and `g = ai0 + |A|` (`hai0`); the crash arm
+     has no caller yet. Rejected: `ai = ai0 + |A|` (false in a restart window, where Go's `ai` is below the ghost index);
+     deriving it in the proof (no resource of the pre carries the ghost applied index). SpecPlan's copy is unchanged (it
+     has no `A`).
