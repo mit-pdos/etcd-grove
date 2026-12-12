@@ -1055,7 +1055,7 @@ theorem srvClaimM_pre_nil [GooseExts] (γr : ReadNames) (A : List EntryModel)
 /-- (#90 keepAliveOnce LT, ledger Sessions 16, 21) **The apply thread's lessor anchors at the applied log `A`**, at
 the live set `L`: `apply.ltAnc` (non-strict) at the environment whose entry index is the applied index `ai0 + |A|`, so
 the last anchor's index is at most it (Session 16's `srvLtAt`; its domain is the table `srvRestAt` holds the ghost half
-at, so that the two assemble into `apply.ltHalfPre` at the next entry, `srvLtAt_pre`). `True` in a cluster that grants
+at, so that the two assemble into `apply.ltHalfPre` at the next entry, `srvLtHalfPre`). `True` in a cluster that grants
 none. -/
 def srvLtAt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) : IProp GF :=
   apply.ltAnc false { E with ix := uint.nat γr.raft.ai0 + A.length } L
