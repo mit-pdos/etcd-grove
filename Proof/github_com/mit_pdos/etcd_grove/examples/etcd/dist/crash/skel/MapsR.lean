@@ -294,6 +294,22 @@ theorem kvImgIn_of {D : backend.Data} {s : OnState} {c : Int} {u : Bool} {cl : w
     kvImgIn D (kvImgOf s c cl) :=
   ⟨ha, ⟨s.2.1, u, hm, rfl, rfl⟩, hl, hc⟩
 
+/-- **(Risk 5, the index-0 boot data) A backend with the start's auth buckets, no key, no compaction record, no lease
+record and no lease-primary claim holds the start state** (`kvStart`): what `NewServer`'s constructors leave at index
+0 (the auth store's buckets at `bump bootState`, `authBucketsAt_after`; `mvcc.New`'s empty `Key` bucket; the
+lessor's empty `lease` bucket; no claim, `cindex.go`), whatever else `Finalize` writes (membership, storage
+version: no bucket `kvImgIn` reads). -/
+theorem kvImgIn_start {D : backend.Data} (ha : authBucketsAt srvAuthSt0 D)
+    (hk : ∀ k, backend.dget D mvcc.keyName k = none)
+    (hs : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes = none)
+    (hf : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none)
+    (hl : ∀ i, backend.dget D mvcc.leaseName (apply.leaseKey i) = none)
+    (hc : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = none) :
+    kvImgIn D kvStart :=
+  kvImgIn_of (u := false) (mvcc.snap.imageOk_fresh D hk hs hf) ha
+    (fun i => by simp [hl i, LeaseTable.ids]) (by rw [hc]; rfl)
+
 /-! ### The lease row (B8 step 2): a leased rest image's `lease` bucket holds exactly the table's ids -/
 
 /-- `leaseKey` is injective (`u64Le_inj`): a lease record's key names one id. -/
