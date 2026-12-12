@@ -40370,3 +40370,46 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `confRowW` of a received image is derived at use from `imageRestAtOn` (ruling: confRowW at use).
 - **Decision:** coordinator's ruling 2026-12-11: route (a), no axiom moves; (b), srvImageM carrying `dsRt`, rejected
   (it would make `bootstrap.wp_proofRestart` claim more for a fact Go does not rely on).
+
+## 2026-12-11 — K1 joint slice `WDOk` (I-S: a received image is renamed only below the WAL's durable commit), replacing `dsRt`'s Iris-only third arm (branch `kveq-data/2026-12-11`; coordinator's ruling after raftcrash's K1 check, #92) — PROPOSED, text for the coordinator
+
+- **Spec:** K1 `skel/Model/Slices.lean` (a new slice beside `MOk`/`WOk`; `NodeInv_of_slices(_crash)` take it); `dsRt`'s
+  third arm (entry above, 55c05255dc).
+- **Old:** `MOk C d A` and `WOk C w A` relate each store to `C` separately; nothing relates a backend's index to the
+  WAL's durable commit, and K1's `recover` compares `ci` only with the snapshot index. `dsRt`'s third arm
+  (`walCommitLb γw c`) is minted in one generation and has nothing pure to cross the crash on.
+- **Defect:** C12 (walcu) needs, at the restart, `ci ≤ wal.st.Commit` for a backend that is a received image renamed
+  into place (D14's install, D13's restart rename), since its raft-term key is not certified (`bootstrap.go:785-793`
+  at `8b012706e4ed`). It must NOT be claimed for the payload's own `db`: the apply thread commits concurrently with
+  the WAL `Save` (`raft.go` sends on `applyc` before `storage.Save` and waits on `notifyc` only for a snapshot), so the
+  payload's `ci` can exceed the durable commit; that case stays on `dsRt`'s raft-term arm.
+- **Provenance.** K1's `DataAbs` does not say where `db` came from (a renamed image and a committed payload with the
+  same `Data` are one value). Rather than a new `DataAbs` field, the slice takes the provenance as a parameter, as the
+  slices already share `A`: `r : Option Nat`, "`db` is the received image renamed at `j`, not committed over since",
+  chosen by the store's Iris side (its ghost agreement with the payload: `some j` from the rename/install until the
+  payload's first commit or a crash that returns a payload file, `none` otherwise).
+- **New (exact text):**
+  ```
+  /-- **The WAL's durable commit is at least `j`** (I-W): every state the WAL can read back after a crash (a prefix at
+  least the synced one, `walAbsCrashG`) has commit at least `j`. raftcrash's side: preserved by `walAbsCrashG` and by
+  the WAL's steps (the hard state's commit never decreases, `raft.go`'s `Save`; `catchUpWithBackend` raises it). -/
+  def walDurCommitGe (w : WalAbsG P.Md (RS P)) (j : Nat) : Prop :=
+    ∀ md H m, w = .made md H m → ∀ i (h : i < H.length), m ≤ i + 1 → j ≤ (H[i]'h).commit
+
+  /-- **The data/WAL joint slice** (I-S, `bootstrap.go:527` + `wal.go:1122-1130`, `server.go` `applySnapshot` after
+  `<-apply.notifyc`): a rename in flight is of a snapshot at most the WAL's durable commit, and so is the received image
+  `db` holds when `r = some j` (its index is `j`). Nothing is said of a `db` the payload committed (`r = none`). -/
+  def WDOk (w : WalAbsG P.Md (RS P)) (d : DataAbs P) (r : Option Nat) : Prop :=
+    (∀ k, d.ren = some k → walDurCommitGe w k) ∧
+    ∀ j, r = some j → walDurCommitGe w j ∧ ∀ D, d.db = some D → D.ci = j
+  ```
+  `dsRt`'s third arm becomes `⌜r = some (uint.nat (metaIdx D))⌝`-style agreement with the store's `r` (its Iris
+  ghost; the exact Iris text follows the wiring) in place of `walCommitLb γw c`.
+- **Discharge:** `ren := some k`: D13 from `ValidSnapshotEntries` (`k ≤ state.Commit`), D14 from the Ready at
+  `notifyc`; `r := some j` at the rename's completion / the install; `r := none` at the payload's commit (dsKB's step)
+  and at the refreeze; across the crash: `walAbsCrashG` keeps `walDurCommitGe` (raftcrash), `dataAbsCrash`'s rename
+  arm sets `db := D` with `D.ci = k` (`srvImageOn` pins `ci`) so `r := some k`, its other arms keep `r` or (a payload
+  file returned) set `none`.
+- **Theorem A:** check before the Lean edit that no statement of theorem A's closure reads `Slices.lean` (raftcrash:
+  only `skel.Model.WalAbsCountable`).
+- **Decision:** proposed 2026-12-11; awaiting the coordinator.
