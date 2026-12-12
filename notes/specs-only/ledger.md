@@ -43058,3 +43058,8 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 
 - **I-R.** Prove a supporting WP for the existing raftLog.entries body at a reset peer's Next following append. Its two callees already return enough information. In particular, raftLog.slice returns a nonempty prefix on success. The general entries proof discards nonemptiness. Use the floor bound from the pre-append log to exclude compaction at Next, inclusive of an old last index at the base.
 - **Scope.** A derived proof from the same two callee specs, with no existing declaration, trust row or premise of theorem A changed. No strengthening of the public API in this step.
+
+## 2026-12-12 — G10/F4, election and entered state (#92 7656127223)
+
+- **I-R.** Factor the existing becomeLeader proof through a local stronger result. Retain ResetPr for every non-self peer and the original floor and log bounds. This strengthens the helper's positive result only. Keep the existing wp_proof type and its callee contracts unchanged. Check the previous term read at the floor and the pause after sent entries.
+- **I-W, I-N.** Lift the entered acknowledgement argument to raftStateU and the existing receive facts, including F3 for snapshots from an older term. These lemmas do not assert that every snapshot or every response carries the fragment. No existing statement or trust row changes.
