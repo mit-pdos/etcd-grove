@@ -5,7 +5,7 @@
 `EnvTransfer.lean` turns a proof of `Robust` over the file extension restricted by `etcdEnvAssumption`'s
 conditions (with its proof-only stall) into the statement `RobustWithAssumption etcdEnvAssumption` over each
 extension's own semantics. This file does the same with the clock restricted as well: a proof over
-`etcdNetExtsStallC (clockSemStall R)` (the proofs' semantics `etcdNetExtsStall`, the clock's replaced by
+`etcdNetExtsStallC (C := clockSemStall R)` (the proofs' semantics `etcdNetExtsStall`, the clock's replaced by
 Perennial's `clockSemStall R`, `GooseLang/Ext/Clock/Restrict.lean`) gives the statement under
 `etcdEnvAssumption.and B` over `etcdNetExtsReal`, for every clock assumption `B` whose steps are readings that
 satisfy `R` (`etcdNetExts_robust_clockR`):
@@ -80,57 +80,9 @@ section sem
 attribute [local instance] etcdNetExts
 variable [GoGlobalContext]
 
-/-- **`etcdNetExtsStall` with the clock's semantics `C`** (`etcdNetExtsStallC clock_semantics` is
-`etcdNetExtsStall`, `etcdNetExtsStallC_clock`). -/
-@[reducible] def etcdNetExtsStallC (C : ExtSemantics clockExt) : GooseSemantics :=
-  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, C, ⟨⟩)⟩
-
-theorem etcdNetExtsStallC_clock : etcdNetExtsStallC clock_semantics = etcdNetExtsStall := rfl
-
-/-- **The proofs' semantics for an assumption on the clocks made when `P`** (form (B)). -/
-@[reducible] def etcdNetExtsLt (P : Prop) : GooseSemantics := etcdNetExtsStallC (etcdClockSem P)
-
-/-- Their ghost state: each extension's own, the clock's at `C` (`clock_interp` takes the clock's semantics;
-`etcdNetExtsInterpC clock_semantics` is `etcdNetExtsInterp`, `etcdNetExtsInterpC_clock`). -/
-@[reducible] def etcdNetExtsInterpC (C : ExtSemantics clockExt) : GooseInterp :=
-  ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, @clock_interp C, ⟨⟩)⟩
-
-theorem etcdNetExtsInterpC_clock : etcdNetExtsInterpC clock_semantics = etcdNetExtsInterp := rfl
-
-set_option linter.defProp false in
-/-- The programs have the issue record (by computation). -/
-@[reducible] def etcdNetExtsC_hasIdIssue (C : ExtSemantics clockExt) :
-    letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; HasExt idIssueExt :=
-  letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
-
-set_option linter.defProp false in
-/-- The programs have the Linux file extension, at `etcdFsSemStall` (by computation). -/
-@[reducible] def etcdNetExtsC_hasFs (C : ExtSemantics clockExt) :
-    letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; letI := etcdFsSemStall; HasExt Fs.fsExt :=
-  letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; letI := etcdFsSemStall
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
-
-set_option linter.defProp false in
-/-- The programs have the net extension (by computation). -/
-@[reducible] def etcdNetExtsC_hasNet (C : ExtSemantics clockExt) :
-    letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; HasExt Net.netExt :=
-  letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
-
-set_option linter.defProp false in
-/-- The programs have Go's reflection extension (by computation). -/
-@[reducible] def etcdNetExtsC_hasReflect (C : ExtSemantics clockExt) :
-    letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; HasExt reflectExt :=
-  letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
-
-set_option linter.defProp false in
-/-- The programs have the clock extension, at `C` (by computation). -/
-@[reducible] def etcdNetExtsC_hasClock (C : ExtSemantics clockExt) :
-    letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; letI := C; HasExt clockExt :=
-  letI := etcdNetExtsStallC C; letI := etcdNetExtsInterpC C; letI := C
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+/-- **The proofs' semantics for an assumption on the clocks made when `P`** (form (B)); `etcdNetExtsStallC`, the
+proofs' semantics at any clock semantics, is in `NetExts.lean`. -/
+@[reducible] def etcdNetExtsLt (P : Prop) : GooseSemantics := etcdNetExtsStallC (C := etcdClockSem P)
 
 end sem
 
@@ -200,7 +152,7 @@ theorem clockStep_now {op : String} {v : val} {h : GMap Loc (NonAtomic val)} {s 
   · exact id
 
 /-- A real extension step that satisfies `etcdEnvAssumption`'s condition on steps and, if a clock reading,
-`R`, is one of `etcdNetExtsStallC (clockSemStall R)` (never a stall). -/
+`R`, is one of `etcdNetExtsStallC (C := clockSemStall R)` (never a stall). -/
 theorem etcdNetExtsR_extStep_env [ElemExt Fs.fsExt] [ElemExt clockExt]
     (R : Option (w64 × Nat) → ClockRead → Prop) {ext op : String} {v : val} {σ : state}
     {g : GlobalState} {e' : Expr} {σ' : state} {g' : GlobalState}
@@ -208,7 +160,7 @@ theorem etcdNetExtsR_extStep_env [ElemExt Fs.fsExt] [ElemExt clockExt]
     (ha : ext = Fs.fsExt.name → Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo) op v
       (extLocal Fs.fsExt σ.world) e' (extLocal Fs.fsExt σ'.world))
     (hc : clockExtA R ext op v σ e' σ') :
-    @extStep _ (etcdNetExtsStallC (clockSemStall R)) _ ext op v (σ, g) e' (σ', g') := by
+    @extStep _ (etcdNetExtsStallC (C := clockSemStall R)) _ ext op v (σ, g) e' (σ', g') := by
   unfold extStep at h ⊢
   obtain ⟨E, hE, hst⟩ := h
   refine ⟨E, hE, ?_⟩
@@ -238,10 +190,10 @@ theorem etcdNetExtsR_extStep_env [ElemExt Fs.fsExt] [ElemExt clockExt]
             exact ⟨h', s', g'', Or.inl ⟨hs', hr (clockStep_now hs')⟩, rfl⟩
           | there m => cases m
 
-/-- An extension step of `etcdNetExtsStallC (clockSemStall R)` from a state gives a real one from it. -/
+/-- An extension step of `etcdNetExtsStallC (C := clockSemStall R)` from a state gives a real one from it. -/
 theorem etcdNetExtsR_extStep_ex (R : Option (w64 × Nat) → ClockRead → Prop) {ext op : String} {v : val}
     {σg : CfgState} {e' : Expr} {σg' : CfgState}
-    (h : @extStep _ (etcdNetExtsStallC (clockSemStall R)) _ ext op v σg e' σg') :
+    (h : @extStep _ (etcdNetExtsStallC (C := clockSemStall R)) _ ext op v σg e' σg') :
     ∃ e'' σg'', @extStep _ etcdNetExtsReal _ ext op v σg e'' σg'' := by
   unfold extStep at h
   obtain ⟨E, hE, hst⟩ := h
@@ -270,27 +222,27 @@ theorem etcdNetExtsR_extStep_ex (R : Option (w64 × Nat) → ClockRead → Prop)
             exact ⟨e'', _, h'', s'', g''', hr, rfl⟩
           | there m => cases m
 
-/-- A real crash that satisfies `etcdCQ` is one of `etcdNetExtsStallC (clockSemStall R)`. -/
+/-- A real crash that satisfies `etcdCQ` is one of `etcdNetExtsStallC (C := clockSemStall R)`. -/
 theorem etcdNetExtsR_crash_env [ElemExt Fs.fsExt] (R : Option (w64 × Nat) → ClockRead → Prop) {σ σ' : state}
     (h : @Crash _ etcdNetExtsReal σ σ')
     (hq : etcdCQ (extLocal Fs.fsExt σ.world) (extLocal Fs.fsExt σ'.world)) :
-    @Crash _ (etcdNetExtsStallC (clockSemStall R)) σ σ' := by
+    @Crash _ (etcdNetExtsStallC (C := clockSemStall R)) σ σ' := by
   obtain ⟨h1, h2, hw, h4⟩ := h
   obtain ⟨hw1, hw2, hw3⟩ := hw
-  exact @Crash.mk _ (etcdNetExtsStallC (clockSemStall R)) σ σ' h1 h2
+  exact @Crash.mk _ (etcdNetExtsStallC (C := clockSemStall R)) σ σ' h1 h2
     (And.intro hw1 (And.intro (And.intro hw2 hq) hw3)) h4
 
 section statements
 attribute [local instance] etcdNetExtsReal
 
 /-- **The etcd deployments' statements under a clock assumption, from proofs over the restricted clock**:
-`etcdEnvAssumption.and B` over `etcdNetExtsReal`, from `Robust` over `etcdNetExtsStallC (clockSemStall R)`, for a
+`etcdEnvAssumption.and B` over `etcdNetExtsReal`, from `Robust` over `etcdNetExtsStallC (C := clockSemStall R)`, for a
 clock assumption `B` whose steps are readings that satisfy `R` (`hB`; see the file header). -/
 theorem etcdNetExts_robust_clockR [lctx : GoLocalContext] [ElemExt Fs.fsExt] [ElemExt clockExt]
     (R : Option (w64 × Nat) → ClockRead → Prop) (B : Assumption)
     (hB : ∀ c c', B.step c c' → ExtStepAssumption (clockExtA R) c c')
     {crashing stable : List (Expr × state)} {g : GlobalState} {threads bound : Nat}
-    (h : @Robust _ (etcdNetExtsStallC (clockSemStall R)) _ lctx crashing stable g threads bound) :
+    (h : @Robust _ (etcdNetExtsStallC (C := clockSemStall R)) _ lctx crashing stable g threads bound) :
     RobustWithAssumption ((etcdEnvAssumption).and B) crashing stable g threads bound :=
   RobustWithAssumption.of_filtered_ex
     (fun c c' _ hs ha => distStep_of_ext
@@ -315,7 +267,7 @@ satisfies it, `clockSemStall_sat`); where it fails, a proof over the proofs' usu
 (`etcdNetExts_robust_stall`, `RobustWithAssumption.and_left`: the clock part assumes nothing more). -/
 theorem etcdNetExts_robust_clockWhen_cases [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt] [ElemExt clockExt]
     (P : Prop) {crashing stable : List (Expr × state)} {g : GlobalState} {threads bound : Nat}
-    (hT : P → @Robust _ (etcdNetExtsStallC (clockSemStall Clock.ReadingCond)) _ lctx crashing stable g threads bound)
+    (hT : P → @Robust _ (etcdNetExtsStallC (C := clockSemStall Clock.ReadingCond)) _ lctx crashing stable g threads bound)
     (hF : ¬ P → @Robust _ etcdNetExtsStall _ lctx crashing stable g threads bound) :
     RobustWithAssumption (etcdClockEnvAssumptionWhen P) crashing stable g threads bound := by
   by_cases hP : P
