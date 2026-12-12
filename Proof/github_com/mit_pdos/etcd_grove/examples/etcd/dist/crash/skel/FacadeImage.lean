@@ -228,6 +228,11 @@ structure ImgR (GF : BundledGFunctors) where
   gives `WB L γf w` (persistent) at the WAL `w` it finds at rest; `walOpen` takes it at its own `w`, so its keep
   allocates its commit bound at `w`'s durable commit. Intended instance: kveq's `walBootPin γf w`. -/
   WB : GooseLocalGS GF → GName → WalAbs → IProp GF
+  /-- (I-W; D25, ledger 2e65cb09e7c) **The right to set `WLb`'s slot at `γf`** (exclusive): the data store's open
+  (`dataOpen`, `dataHandover`), which allocates `γf`, gives it; the WAL's (`walOpen`, `walHandover`), the generation's one
+  keep, takes it and sets the slot to its own names, so `WLb L γf` names that keep. Intended instance:
+  `walPinPend γf` (`skel/WalPinF.lean`). -/
+  PinT : GooseLocalGS GF → GName → IProp GF
 
 variable (R : ImgR GF)
 
@@ -466,14 +471,14 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
     Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.RestD L d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
-      R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗
+      R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf
   walOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat) (x : DiskImage) (m : Skel.Model.MemberDur R.K.P),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) → WOk C (R.K.αw w) A →
     recover R.K.P (R.K.αw w) (R.K.αd d) = some m → R.RecRel (.image x) m →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.ProtoP L (.image x) ={E}=∗
+    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
       ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
         R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x)
 end real
@@ -697,7 +702,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iunfold dataAbsU; iexact Hd1g
   ihave Hd2 : dataAbsU (GF := GF) γd (1 : Qp).half d $$ [Hd2g]
   · iunfold dataAbsU; iexact Hd2g
-  imod hS.dataOpen L E γd w d C L0 hne hM hinv.wdok $$ HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, #HWB, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hS.dataOpen L E γd w d C L0 hne hM hinv.wdok $$ HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, #HWB, HPT, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
   -- the receipts' authority
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
@@ -713,7 +718,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
       · exact h
     · exact .inr
   -- the WAL's keep, raft's handover, arm `R`
-  imod hS.walOpen L E γd γf w d C L0 x (.image σ D) hne hW hm hrel $$ HRw HC HSD HWB HP with
+  imod hS.walOpen L E γd γf w d C L0 x (.image σ D) hne hW hm hrel $$ HRw HC HSD HWB HPT HP with
     ⟨%γw, %γr, %WK, %tokW, %hWK, HWH, HRH, HWK, HtW, HcW, HcR⟩
   imod memberR_alloc_restartA R.K (R.RH L γw γr) (R.WH L γw) iprop(emp) iprop(emp) R.cl R.id γw γd γa E d C A
       (MOk_sub (fun x hx => (hL x).1 hx) hM) $$ Hd2 HC HWH HRH Ha Hr with ⟨%γc, %γt, #Hm, Ht⟩

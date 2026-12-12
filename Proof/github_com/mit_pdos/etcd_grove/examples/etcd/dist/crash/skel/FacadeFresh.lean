@@ -578,7 +578,7 @@ abbrev ImgR.walHandover.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd γf : GName) (h : Loc) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
     R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
+    ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf ={E}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw γf h
 
@@ -593,7 +593,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
       ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
-        DS ∗ tokD ∗ R.CodeDF L γd γf bk
+        DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
@@ -645,8 +645,8 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   imod HPw
   imod HPd
-  imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%γf, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
-  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
+  imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%γf, %DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
+  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
   imod Hclose $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
