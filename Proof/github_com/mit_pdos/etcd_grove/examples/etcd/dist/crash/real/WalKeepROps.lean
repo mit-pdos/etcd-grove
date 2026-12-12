@@ -116,35 +116,30 @@ theorem walStoreRN_sub_walAuMask : (↑walStoreRN : CoPset) ⊆ WalFs.walAuMask 
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
     fun hn => h3 p ⟨hp, hn⟩⟩
 
-/-- **The closed files' view** (I-W): the durable state at the pinned incarnation, not blank, its snapshot records above
-index 0 (`walFilesFactsC`'s `SnapPos`), and the files back from the same view. -/
-theorem walRestRepAt_view (a : WalA GF) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
-    walRestRepAt a i Hs0 w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
-        (WalFs.walDirIsI a.dir i (some d) -∗ walRestRepAt a i Hs0 w))) := by
+/-- **The kept files' view** (I-W): the durable state at the incarnation `i`, its server history the files'
+(`Hs`, or `walRestartHist Hs` with the drop record committed) with its snapshot records above index 0
+(`walFilesFactsC`'s `SnapPos`), and the files back from the same view. -/
+theorem walFilesK_view (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) (Hs : WalHist) (dr : Bool) :
+    walFilesK a id cid i σ Hs dr ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗
+        ⌜walSrvHist d.H = (if dr then walRestartHist Hs else Hs) ∧ SnapPos (walSrvHist d.H)⌝ ∗
+        (WalFs.walDirIsI a.dir i (some d) -∗ walFilesK a id cid i σ Hs dr))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
-  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
-  · simp only [walRestRepAt]
-    iintro ⟨%σ, %id, %cid, Hf, %hr⟩
-    iunfold walFilesK at Hf
-    icases Hf with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
-    iunfold WalFs.walDiskAtI at Hd
-    iexists d
-    iframe Hd
-    isplitr
-    · ipureintro
-      exact ⟨walNzH_ne_of_saved hf.1.1 hr.2.2, by rw [hf.1.1]; exact hf.1.2.2.2.2.2.2.2.2⟩
-    iintro Hd
-    iexists σ, id, cid
-    isplitl [Hd]
-    · iunfold walFilesK
-      iexists d
-      iunfold WalFs.walDiskAtI
-      iframe Hd Hn Hsy
-      ipureintro; exact hf
-    ipureintro; exact hr
+  iintro Hf
+  iunfold walFilesK at Hf
+  icases Hf with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  iunfold WalFs.walDiskAtI at Hd
+  iexists d
+  iframe Hd
+  isplitr
+  · ipureintro
+    exact ⟨hf.1.1, by rw [hf.1.1]; exact hf.1.2.2.2.2.2.2.2.2⟩
+  iintro Hd
+  iunfold walFilesK
+  iexists d
+  iunfold WalFs.walDiskAtI
+  iframe Hd Hn Hsy
+  ipureintro; exact hf
 
 /-- A restart history keeps a written record (`walRestartHist` only appends). -/
 theorem walNz_restartHist_ne {Hs : WalHist} (h : walNz Hs ≠ []) : walNz (walRestartHist Hs) ≠ [] := by
@@ -153,41 +148,9 @@ theorem walNz_restartHist_ne {Hs : WalHist} (h : walNz Hs ≠ []) : walNz (walRe
   · rw [Robust.walNz_append]; intro h'; exact h (List.append_eq_nil_iff.1 h').1
   · exact h
 
-/-- **The dropped files' view** (I-W; ledger piece 4 amendment 4): as the closed files' (`walRestRepAt_view`), at the
-restart history: present, not blank, its snapshot records above index 0. -/
-theorem walDropRepAt_view (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
-    walDropRepAt a i Hs w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
-        (WalFs.walDirIsI a.dir i (some d) -∗ walDropRepAt a i Hs w))) := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro Hr
-  iunfold walDropRepAt at Hr
-  icases Hr with ⟨%σ, %id, %cid, %hw, Hf⟩
-  iunfold walFilesK at Hf
-  icases Hf with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
-  iunfold WalFs.walDiskAtI at Hd
-  simp only [if_true] at hf
-  iexists d
-  iframe Hd
-  isplitr
-  · ipureintro
-    refine ⟨fun h0 => walNz_restartHist_ne hw.2.1 ?_, by rw [hf.1.1]; exact hf.1.2.2.2.2.2.2.2.2⟩
-    have h1 := walNz_srvHist_of h0
-    rwa [hf.1.1] at h1
-  iintro Hd
-  iunfold walDropRepAt
-  iexists σ, id, cid
-  isplitr
-  · ipureintro; exact hw
-  iunfold walFilesK
-  iexists d
-  iunfold WalFs.walDiskAtI
-  iframe Hd Hn Hsy
-  ipureintro; simp only [if_true]; exact hf
-
-/-- **A closed pin's view** (I-W): the store's representation at a pin whose tie is `none` is closed or dropped (the
-open arm sets the tie), and either serves the read: the durable state at the pinned incarnation, saved, and the
-representation back from the same view. -/
+/-- **A closed pin's view** (I-W): the store's representation at a pin whose tie is `none` is at rest (the handle
+sets the tie), and serves the read: the durable state at the pinned incarnation, saved (the shared fact's write by
+the mark), its snapshot records above index 0, and the representation back from the same view. -/
 theorem walRepRS_view (a : WalA GF) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
     walRepRS a ((i, none) : PinR) Hs0 w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
@@ -195,28 +158,30 @@ theorem walRepRS_view (a : WalA GF) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Hrep
   iunfold walRepRS at Hrep
-  icases Hrep with (⟨%hp, Hrep⟩ | ⟨%h, %Hs0, %m0, %hh, -, -⟩ | ⟨%hp, Hrep⟩)
-  · icases walRestRepAt_view a i Hs0 w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
+  icases Hrep with ⟨%id, %cid, %H, %m, %hok, (⟨%σ, %dr, %hp, HK⟩ | ⟨%h, %hh, -, -⟩)⟩
+  · icases walFilesK_view a id cid i σ Hs0 dr $$ HK with ⟨%d, Hd, %hv, Hback⟩
+    have hH := hp.2.2.1
     iexists d
     iframe Hd
     isplitr
-    · ipureintro; exact hnz
+    · ipureintro
+      refine ⟨fun h0 => hok.2.2.1 ?_, hv.2⟩
+      have h1 := walNz_srvHist_of h0
+      rw [hv.1, ← hH] at h1
+      have hp := Robust.walNz_prefix (List.take_prefix m H)
+      rw [h1] at hp
+      exact List.prefix_nil.1 hp
     iintro Hd
-    iunfold walRepRS; ileft
+    iunfold walRepRS
+    iexists id, cid, H, m
+    isplitr
+    · ipureintro; exact hok
+    ileft
+    iexists σ, dr
     isplitr
     · ipureintro; exact hp
     iapply Hback $$ Hd
   · iexfalso; ipureintro; simp at hh
-  · icases walDropRepAt_view a i Hs0 w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
-    iexists d
-    iframe Hd
-    isplitr
-    · ipureintro; exact hnz
-    iintro Hd
-    iunfold walRepRS; iright; iright
-    isplitr
-    · ipureintro; exact hp
-    iapply Hback $$ Hd
 
 /-- What a closed read's update gives back: the pin's half, and the view a saved WAL's (present, not blank, its
 snapshot records above index 0). -/

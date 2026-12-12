@@ -9,17 +9,20 @@ It shares m1's definitions where they mean the same thing:
   `(auxOf γw).2.1` at type `PinR` (the incarnation and the tie), and the record slot holds `sdAtR` (ledger amendment 2);
   the fifth slot `(auxOf γw).2.2.2.2`, m1's `lendArm` token, is the restart store's own **record of its history at
   rest** `histAtR` (ledger piece 4 amendment 5; the restart store lends nothing through it);
-- the at-rest WAL: `walRestRep`'s saved arm is the closed arm, and `walRestW` is the crash's output;
+- the at-rest WAL: `walRestRep`'s saved arm is where the store starts (`walRepRS_ofRestRepAt`), and `walRestW` is the
+  crash's output;
 - the lent marker `walLentAt` (`walLentImgK`, piece 3).
 
-Its representation (`walRepRS`) is one of:
-- **closed**: `walRestRep`'s saved arm, the files at rest, before `wal.Open` (`bootstrap.go:848`);
-- **open at restart**: the WAL open as `h` from `openWALFromSnapshot` (`walReopened`, as a history) until `RestartNode`:
-  its history authority `walHistH h Hs true`, synced to `m0`, with the abstract state recomputed from the history
-  (`walAbsOfHist h.md Hs m0`; crash-dev v2: no second copy). C12's catch-up writes are the store's steps
+Its representation (`walRepRS`, ledger piece 4 amendments 7-8, "Invariant first") is one fact true in every phase,
+`walRestOkR`: the store's abstract state is a history's at its synced mark, with a write by the mark, every prefix a
+crash may keep well formed, and the history at rest `Hs0` a synced prefix. It is stated once; what differs between the
+phases is only where the files live:
+- **at rest** (closed, before `wal.Open`, `bootstrap.go:848`; or with `RecordSnapshotDrop`'s drop record committed
+  and no handle yet, `dr` saying which): the kept files `walFilesK`;
+- **at the handle**: the WAL open as `h` from `openWALFromSnapshot` until `RestartNode`: its history authority
+  `walHistH h H true`, synced to the mark (crash-dev v2: no second copy). C12's catch-up writes are the store's steps
   (ledger 2de0ebc413a, item 4).
-- **dropped** (ledger piece 4 amendment 4): `RecordSnapshotDrop`'s drop record committed, unsynced, no handle yet
-  (`walDropRepAt`), between the drop's commit and the handle step.
+The crash is proved once from the shared fact (`walRepRS_crash`, through `walRestRep_ofPrefix`).
 
 After `RestartNode` the store is **lent** (`storeLentR`): raft's durable invariant `rnDurInvK` holds the history and the
 abstract state's ghost variable whole (`rnDurK_allocH.law`). The store keeps the lent marker `walLentAt` and the
@@ -50,6 +53,36 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.et
 open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist walLentAt walOkFrom)
 open WalU (auxOf HandV walRestRep)
 
+/-! ## The shared fact of every phase, and the WAL's commit lower bound (ledger piece 4 amendment 7; I-W) -/
+
+section restOk
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **The restart store's fact in every phase** (I-W; ledger 2026-12-12, piece 4 amendment 7, "Invariant first"): the
+store's abstract state `w` is the history `H`'s at the synced mark `m` (`walAbsOfHist`), with a write by `m`, every
+prefix from `m` on well formed (`walOkFrom`), and the history at rest `Hs0` (`histAtR`'s) a prefix of `H` synced by
+`m`. At rest `H` is `Hs0` (or `walRestartHist Hs0` once the drop record is committed) and `m = |Hs0|`; at the open
+handle `H` is the handle's history, `m` its synced mark. The crash is proved from it once (`walRestRep_ofPrefix`). -/
+def walRestOkR (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs) : Prop :=
+  w = walAbsOfHist md H m ∧ walOkFrom m H ∧ Robust.walNz (H.take m) ≠ [] ∧ m ≤ H.length ∧ Hs0 <+: H ∧
+    Hs0.length ≤ m
+
+/-- **`WLb`'s law at a crash** (I-W, I-S; the data side's R2 form, `walKeep_crash.spec`'s `WLb` wand; STATED, to be
+proved by the keep's crash law's realization): a bound `j` at most the commit the history at rest reads is a bound on
+every read the store's state keeps from its synced mark on (`walDurCommitGe`, K1's), whatever the phase. -/
+abbrev walRestOkR_durCommitGe.law : Prop :=
+  ∀ (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs) (j : Nat),
+    walRestOkR Hs0 md H m w → j ≤ ((walRead Hs0).getD walFresh).commit →
+    Perennial.EtcdGrove.Skel.Model.walDurCommitGe (walOf w) j
+
+/-- **`WLb`'s second law at a crash** (I-W; STATED): a positive bound comes with a positive synced mark
+(`walSyncedPos`, K1's). -/
+abbrev walRestOkR_syncedPos.law : Prop :=
+  ∀ (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs),
+    walRestOkR Hs0 md H m w → Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w)
+
+end restOk
+
 section reps
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -62,7 +95,7 @@ def walSavedAbs : WalAbs → Prop
   | .made _ (_ :: _) _ => True
   | _ => False
 
-/-- `walOpen`'s premise (`¬ allBlank (hist (αw w))`, an image's WAL) gives a saved `w`: the closed arm's fact. -/
+/-- `walOpen`'s premise (`¬ allBlank (hist (αw w))`, an image's WAL) gives a saved `w`: the allocation's fact. -/
 theorem walSavedAbs_of_notBlank {w : WalAbs}
     (h : ¬ Perennial.EtcdGrove.Skel.Model.allBlank skelP (Perennial.EtcdGrove.Skel.Model.hist (walOf w))) :
     walSavedAbs w := by
@@ -104,37 +137,22 @@ theorem walRestRep_at (a : WalA GF) (w : WalAbs) (hs : walSavedAbs w) :
       iexists i, σ, id, cid, Hs
       iframe Hf; ipureintro; exact h
 
-/-- **The dropped files at the incarnation `i`** (I-W; ledger 2026-12-12, piece 4 amendment 4: the restart store's
-`dropped` arm, its pin's tie still `none`): `RecordSnapshotDrop` committed its drop record (unsynced) at a history `Hs`
-that left one pending, and no handle is made yet: the files `walFilesK … Hs true` (synced at `|Hs|`, their facts at
-`walRestartHist Hs`; the WAL part of the server rows' `.files true`), at the state the restart history reads at `|Hs|`
-(`walAbsOfHist_restartHist`: the closed state's reads with the last once more, the mark unchanged). Between the drop's
-commit (closed → dropped) and the handle step (dropped → open). -/
-def walDropRepAt (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) : IProp GF :=
-  iprop(∃ (σ : StorContents) (id cid : w64),
-    ⌜walNeedsDrop Hs ∧ Robust.walNz Hs ≠ [] ∧ w = walAbsOfHist (walMetaEnc id cid) (walRestartHist Hs) Hs.length⌝ ∗
-    walFilesK a id cid i σ Hs true)
-
-instance walDropRepAt_timeless (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
-    Timeless (walDropRepAt a i Hs w) := by
-  unfold walDropRepAt; infer_instance
-
-/-- **The restart store's representation** (I-W; see the module's docstring), at the pin `p` and the store's history
-at rest `Hs0` (its record `histAtR`, ledger piece 4 amendment 5; the closed and dropped arms are at it, the open arm,
-past the drop, at the open handle's history):
-- closed (`p = (i, none)`): `walRestRepAt a i Hs0 w`, the files at rest at incarnation `i`, at a saved `w`;
-- open at restart (`p` names the open WAL `h`): the history authority `walHistH h Hs true`, synced to `m0 ≥ 1`, each
-  prefix from `m0` on a crash may keep well formed (`walOkFrom`), and `w` the state recomputed from it;
-- dropped (`p = (i, none)`; ledger piece 4 amendment 4): `walDropRepAt a i Hs0 w`, the drop record committed, no
-  handle.
-  Last, so the closed and open arms keep their positions. -/
+/-- **The restart store's representation** (I-W; ledger 2026-12-12, piece 4 amendments 7-8, "Invariant first"; see
+the module's docstring), at the pin `p` and the store's history at rest `Hs0` (its record `histAtR`): the shared fact
+`walRestOkR` at a history `H`, synced mark `m` and the metadata `walMetaEnc id cid`, true in every phase, and where the
+files live:
+- **at rest** (`p = (i, none)`): the kept files at incarnation `i`, synced at `m = |Hs0|`, their facts at `H = Hs0`
+  or, with the drop record committed (`dr`, only when a drop is pending), at `H = walRestartHist Hs0`;
+- **at the handle** (`p` names the open WAL `h`, at the metadata): the history authority `walHistH h H true`, synced
+  to `m`.
+These are two different resources (the files, or the handle's authority over them), not two copies of a fact. -/
 def walRepRS (a : WalA GF) (p : PinR) (Hs0 : WalHist) (w : WalAbs) : IProp GF :=
-  iprop((⌜p.2 = none ∧ walSavedAbs w⌝ ∗ walRestRepAt a p.1 Hs0 w) ∨
-    (∃ (h : WalH GF) (Hs : WalHist) (m0 : Nat),
-      ⌜p = (h.γ.inc, some (h.γ.inc, h.γh, h.md)) ∧ h.toWalA = a ∧ 1 ≤ m0 ∧ m0 ≤ Hs.length ∧ walOkFrom m0 Hs ∧
-        w = walAbsOfHist h.md Hs m0⌝ ∗
-      walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∨
-    (⌜p.2 = none⌝ ∗ walDropRepAt a p.1 Hs0 w))
+  iprop(∃ (id cid : w64) (H : WalHist) (m : Nat), ⌜walRestOkR Hs0 (walMetaEnc id cid) H m w⌝ ∗
+    ((∃ (σ : StorContents) (dr : Bool), ⌜p.2 = none ∧ m = Hs0.length ∧
+        H = (if dr then walRestartHist Hs0 else Hs0) ∧ (dr = true → walNeedsDrop Hs0 = true)⌝ ∗
+        walFilesK a id cid p.1 σ Hs0 dr) ∨
+      (∃ h : WalH GF, ⌜p = (h.γ.inc, some (h.γ.inc, h.γh, h.md)) ∧ h.toWalA = a ∧ h.md = walMetaEnc id cid⌝ ∗
+        walHistH h H true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m)))
 
 /-- **The keep's facts at the store's state `w`** (I-W, I-S; ledger amendment 2; what `walKeep_crash.spec`'s post gives
 of the state before the crash): a committed bound `C` of cluster `cl`, K1's WAL slice `WOk C (αw w) A`, and the
@@ -173,9 +191,9 @@ theorem histRecR_agree (γw : GName) (Hs Hs' : WalHist) (γt γt' : GName) :
   exact Prod.mk.inj h
 
 /-- **The restart store's record of its history at rest** (I-W; ledger 2026-12-12, piece 4 amendment 5): the
-history `Hs` of the WAL `walOpen` found, fixed at `storeR_alloc` (`histRecR`'s first component). The closed and
-dropped arms of `walRepRS` are at it, so the open's calls (`Open`, `ReadAll`, `RecordSnapshotDrop`, the handle step)
-see one history, with its snapshot records (which the abstract state's reads do not fix). -/
+history `Hs` of the WAL `walOpen` found, fixed at `storeR_alloc` (`histRecR`'s first component). `walRepRS` at rest is at
+it (at the handle it is a synced prefix, `walRestOkR`), so the open's calls (`Open`, `ReadAll`, `RecordSnapshotDrop`,
+the handle step) see one history, with its snapshot records (which the abstract state's reads do not fix). -/
 def histAtR (γw : GName) (Hs : WalHist) : IProp GF :=
   iprop(∃ γt : GName, histRecR γw Hs γt)
 
@@ -424,7 +442,7 @@ theorem storeCertR_dupLast (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.W
 
 end dropK
 
-/-! ## The dropped arm's crash (ledger piece 4 amendment 4, "Crash from `dropped`") -/
+/-! ## The store's crash, from the shared fact (ledger piece 4 amendments 7-8) -/
 
 section dropCrash
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -484,15 +502,57 @@ theorem walRestRep_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.Wal
   ipureintro
   exact ⟨rfl, rfl, hcH.symm⟩
 
-/-- **The files at rest cross a crash** (I-W; the closed and dropped arms' resource half, one case: `dr` says whether
-the drop record is committed): `walFilesK_crash` at the synced mark `|Hs|` keeps a prefix `j` of the files' history
-(`Hs`, or `walRestartHist Hs` once dropped) with `|Hs| ≤ j`, and `walRestRep_ofPrefix` does the rest. -/
-theorem walFilesK_crashR (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (i : Nat)
-    (σ : StorContents) (Hs : WalHist) (dr : Bool) (hnz : Robust.walNz Hs ≠ []) :
+/-- **The kept files' facts are the shared fact at rest** (I-W; ledger piece 4 amendments 7-8): files kept at the
+history at rest `Hs` (with the drop record committed or not, `dr`), whose history wrote a record, are at the state
+their history reads at the synced mark `|Hs|`, with `walRestOkR` there. -/
+theorem walFilesK_restOk (a : WalA GF) (id cid : w64) (i : Nat) (σ : StorContents) (Hs : WalHist) (dr : Bool)
+    (hnz : Robust.walNz Hs ≠ []) :
+    walFilesK a id cid i σ Hs dr ⊢ ⌜walRestOkR Hs (walMetaEnc id cid) (if dr then walRestartHist Hs else Hs) Hs.length
+      (walAbsOfHist (walMetaEnc id cid) (if dr then walRestartHist Hs else Hs) Hs.length)⌝ ∗
+      walFilesK a id cid i σ Hs dr := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro HK
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  have hf0 := hf
+  obtain ⟨hfc, -, -⟩ := hf0
+  obtain ⟨-, hr, hcl, hmono, hidx, -, -, -, hsp⟩ := hfc
+  isplitr
+  · ipureintro
+    refine ⟨rfl, ?_, ?_, ?_, ?_, Nat.le_refl _⟩
+    · cases dr
+      · simp only [Bool.false_eq_true, ↓reduceIte] at hr hcl hmono hidx hsp ⊢
+        exact walOkFrom_full (by rw [hr]; rfl) hcl hmono hidx hsp
+      · simp only [↓reduceIte] at hr hcl hmono hidx hsp ⊢
+        exact Robust.walOkFrom_restartHist (by rw [hr]; rfl) hcl hmono hidx hsp
+    · cases dr
+      · simp only [Bool.false_eq_true, ↓reduceIte, List.take_length]; exact hnz
+      · simp only [↓reduceIte]; rw [Robust.walRestartHist_take]; exact hnz
+    · cases dr
+      · simp
+      · simp only [↓reduceIte]; exact Robust.walRestartHist_length_ge Hs
+    · cases dr
+      · exact List.prefix_refl _
+      · simp only [↓reduceIte]
+        exact List.prefix_iff_eq_take.2 (Robust.walRestartHist_take Hs).symm
+  iunfold walFilesK
+  iexists d
+  iframe Hd Hn Hsy
+  ipureintro; exact hf
+
+/-- **The files at rest cross a crash, as a continuation** (I-W; the at-rest arm's resource half): `walFilesK_crash`
+at the synced mark `|Hs|` keeps a prefix `j ≥ |Hs|` of the files' history (`Hs`, or `walRestartHist Hs` once the drop
+record is committed), whose files at the new generation are `walFilesK` at incarnation `0` once its facts are given. -/
+theorem walFilesK_crashP (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (i : Nat) (σ : StorContents)
+    (Hs : WalHist) (dr : Bool) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walFilesK a id cid i σ Hs dr ⊢
-      ∃ w', ⌜Robust.walAbsCrash
-          (walAbsOfHist (walMetaEnc id cid) (if dr then walRestartHist Hs else Hs) Hs.length) w'⌝ ∗
-        WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+      ∃ j : Nat, ⌜Hs.length ≤ j ∧ j ≤ (if dr then walRestartHist Hs else Hs).length⌝ ∗
+        ∀ σ' : StorContents, ⌜walRead ((if dr then walRestartHist Hs else Hs).take j) = some σ' ∧
+            walCommitLe ((if dr then walRestartHist Hs else Hs).take j) ∧
+            walCommitMono ((if dr then walRestartHist Hs else Hs).take j) ∧
+            walIdxLe (2 ^ 61 - 1) ((if dr then walRestartHist Hs else Hs).take j) ∧
+            SnapPos ((if dr then walRestartHist Hs else Hs).take j)⌝ -∗
+          walFilesK { a with W := W' } id cid 0 σ' ((if dr then walRestartHist Hs else Hs).take j) false := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, HK⟩
   iunfold walFilesK at HK
@@ -501,93 +561,112 @@ theorem walFilesK_crashR (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS 
   obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes, hsp⟩ := hfc
   icases walFilesK_crash a W' i d Hs.length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
   · iframe Hcs Hd Hsy Hn
+  have hlen : d.H.length = (if dr then walRestartHist Hs else Hs).length := by rw [← e]; simp [walSrvHist]
+  iexists j
+  isplitr
+  · ipureintro; exact ⟨hj.1, by omega⟩
   irevert Hf
   rw [e]
   iintro Hf
-  have hlen : d.H.length = (if dr then walRestartHist Hs else Hs).length := by rw [← e]; simp [walSrvHist]
-  have hok : walOkFrom Hs.length (if dr then walRestartHist Hs else Hs) := by
-    cases dr
-    · simp only [Bool.false_eq_true, ↓reduceIte] at hr hcl hmono hidx hsp ⊢
-      exact walOkFrom_full (by rw [hr]; rfl) hcl hmono hidx hsp
-    · simp only [↓reduceIte] at hr hcl hmono hidx hsp ⊢
-      exact Robust.walOkFrom_restartHist (by rw [hr]; rfl) hcl hmono hidx hsp
-  have hnz' : Robust.walNz ((if dr then walRestartHist Hs else Hs).take Hs.length) ≠ [] := by
-    cases dr
-    · simp only [Bool.false_eq_true, ↓reduceIte, List.take_length]; exact hnz
-    · simp only [↓reduceIte]; rw [Robust.walRestartHist_take]; exact hnz
-  iapply walRestRep_ofPrefix L2 a W' id cid _ Hs.length j hnz' hok ⟨hj.1, by omega⟩ $$ Hf
+  iexact Hf
 
-/-- **The dropped files cross a crash to a successor at rest** (I-W; ledger 2026-12-12, piece 4 amendment 4, "Crash
-from `dropped`"; the store's crash law reads no code half): `walFilesK_crashR` at `dr = true` (the drop record lost:
-the files `Hs`, the closed state; or kept: the post-drop reads). -/
-theorem walDropRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (Hs : WalHist)
-    (w : WalAbs) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walDropRepAt a i Hs w ⊢
+/-- **The restart store's crash** (I-W; ledger 2026-12-12, piece 4 amendments 7-8, "Invariant first"): whatever the
+phase, a crash leaves the WAL at rest at a `walAbsCrash` successor of the store's state. The shared fact
+`walRestOkR` is read once and `walRestRep_ofPrefix` applied once; the arms give only the files' continuation at a
+prefix `j ≥ m` (`walFilesK_crashP` at rest, `walHistH_crashK` at the handle, the handle's area being the store's).
+Not closed here (#92 7656021947): whether K1's `recover` reads the successor right (a successor reading only
+`[snap m]` with no state record) is the keep crash law's, under G10's founder exclusion. -/
+theorem walRepRS_crash [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (L2 : GooseLocalGS GF)
+    (a : WalA GF) (W' : WalFs.WalGS GF) (p : PinR) (Hs0 : WalHist) (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRepRS a p Hs0 w ⊢
       ∃ w', ⌜Robust.walAbsCrash w w'⌝ ∗ WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
   iintro ⟨Hcs, Hr⟩
-  iunfold walDropRepAt at Hr
-  icases Hr with ⟨%σ, %id, %cid, %hw, HK⟩
-  obtain ⟨-, hnz, rfl⟩ := hw
-  have hc := walFilesK_crashR L2 a W' id cid i σ Hs true hnz
-  simp only [↓reduceIte] at hc
-  iapply hc
-  iframe Hcs HK
+  iunfold walRepRS at Hr
+  icases Hr with ⟨%id, %cid, %H, %m, %hok, Hr⟩
+  obtain ⟨rfl, hokf, hnz, -, -, -⟩ := hok
+  icases Hr with (⟨%σ, %dr, %hp, HK⟩ | ⟨%h, %hp, HH, #Hsy⟩)
+  · obtain ⟨-, rfl, rfl, -⟩ := hp
+    icases walFilesK_crashP a W' id cid p.1 σ Hs0 dr $$ [Hcs HK] with ⟨%j, %hj, Hf⟩
+    · iframe Hcs HK
+    iapply walRestRep_ofPrefix L2 a W' id cid _ Hs0.length j hnz hokf hj $$ Hf
+  · obtain ⟨-, rfl, hmd⟩ := hp
+    letI := h.ext; letI := h.semOk; letI := h.has
+    icases Robust.walHistH_crashK h W' H m id cid hmd $$ [Hcs HH] with ⟨-, %j, %hj, Hf⟩
+    · iframe Hcs HH Hsy
+    iapply walRestRep_ofPrefix L2 h.toWalA W' id cid H m j hnz hokf hj $$ Hf
 
-/-- **The closed files cross a crash to a successor at rest** (I-W): `walFilesK_crashR` at `dr = false`, the closed
-state being the history's at its end. -/
-theorem walRestRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (Hs : WalHist)
-    (w : WalAbs) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRestRepAt a i Hs w ⊢
-      ∃ w', ⌜Robust.walAbsCrash w w'⌝ ∗ WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+/-- **The closed files are the store's representation at rest** (I-W; `storeR_alloc`'s start, ledger piece 4
+amendment 7): `walRestRep`'s saved arm at the incarnation `i` and the history `Hs0` is `walRepRS`'s at-rest arm at
+`dr = false`, the shared fact from the files' facts (`walFilesK_restOk`). -/
+theorem walRepRS_ofRestRepAt (a : WalA GF) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
+    walRestRepAt a i Hs0 w ⊢ walRepRS a ((i, none) : PinR) Hs0 w := by
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · simp only [walRestRepAt]; iintro ⟨-, H⟩; iexfalso; iexact H
-  · simp only [walRestRepAt]; iintro ⟨-, H⟩; iexfalso; iexact H
+  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
+  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
   simp only [walRestRepAt]
-  iintro ⟨Hcs, ⟨%σ, %id, %cid, HK, %h⟩⟩
+  iintro ⟨%σ, %id, %cid, HK, %h⟩
   obtain ⟨rfl, rfl, hcH⟩ := h
-  have hnz : Robust.walNz Hs ≠ [] := by
+  have hnz : Robust.walNz Hs0 ≠ [] := by
     intro h0
     have hl := congrArg List.length hcH
     rw [Robust.walReadsOf_length, h0] at hl
     simp at hl
-  have hw : WalAbs.made (walMetaEnc id cid) (c :: H) (Robust.walNz Hs).length =
-      walAbsOfHist (walMetaEnc id cid) (if false = true then walRestartHist Hs else Hs) Hs.length := by
+  icases walFilesK_restOk a id cid i σ Hs0 false hnz $$ HK with ⟨%hok, HK⟩
+  have hw : WalAbs.made (walMetaEnc id cid) (c :: H) (Robust.walNz Hs0).length =
+      walAbsOfHist (walMetaEnc id cid) (if false = true then walRestartHist Hs0 else Hs0) Hs0.length := by
     simp only [Bool.false_eq_true, ↓reduceIte, walAbsOfHist, List.take_length, hcH]
-  rw [hw]
-  iapply walFilesK_crashR L2 a W' id cid i σ Hs false hnz
-  iframe Hcs HK
+  iunfold walRepRS
+  iexists id, cid, (if false = true then walRestartHist Hs0 else Hs0), Hs0.length
+  isplitr
+  · ipureintro; rw [hw]; exact hok
+  ileft
+  iexists σ, false
+  iframe HK
+  ipureintro
+  exact ⟨rfl, rfl, rfl, fun h => absurd h (by simp)⟩
 
 end dropCrash
 
-/-! ## The shared fact of every phase, and the WAL's commit lower bound (ledger piece 4 amendment 7; I-W) -/
+/-! ## `WLb`'s two crash laws, proved (ledger piece 4 amendment 7; I-W, I-S) -/
 
-section restOk
+section restOkLaws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
-/-- **The restart store's fact in every phase** (I-W; ledger 2026-12-12, piece 4 amendment 7, "Invariant first"): the
-store's abstract state `w` is the history `H`'s at the synced mark `m` (`walAbsOfHist`), with a write by `m`, every
-prefix from `m` on well formed (`walOkFrom`), and the history at rest `Hs0` (`histAtR`'s) a prefix of `H` synced by
-`m`. At rest `H` is `Hs0` (or `walRestartHist Hs0` once the drop record is committed) and `m = |Hs0|`; at the open
-handle `H` is the handle's history, `m` its synced mark. The crash is proved from it once (`walRestRep_ofPrefix`). -/
-def walRestOkR (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs) : Prop :=
-  w = walAbsOfHist md H m ∧ walOkFrom m H ∧ Robust.walNz (H.take m) ≠ [] ∧ m ≤ H.length ∧ Hs0 <+: H ∧
-    Hs0.length ≤ m
+/-- **`walRestOkR_durCommitGe.law` holds** (I-W, I-S): the history at rest `Hs0` is the prefix `|Hs0| ≤ m` of `H`, so
+its read's commit is at most the read at the synced mark's (`walRead_commit_mono`, the saved commits monotone), which
+bounds every read from the mark on (`walDurCommitGe_of_read`, the reads defined from the mark by `walOkFrom`). A
+history at rest that reads nothing gives only the bound `0`. -/
+theorem walRestOkR_durCommitGe_law_holds : walRestOkR_durCommitGe.law := by
+  intro Hs0 md H m w j hR hj
+  obtain ⟨rfl, hok, -, hmH, hpre, hle⟩ := hR
+  obtain ⟨hrm, -, -, -, -⟩ := hok m (Nat.le_refl _) hmH
+  obtain ⟨σ, hσ⟩ := Option.isSome_iff_exists.1 hrm
+  have hmonoH : walCommitMono H := by
+    have := (hok H.length hmH (Nat.le_refl _)).2.2.1
+    rwa [List.take_length] at this
+  refine walDurCommitGe_of_read md hmonoH (Nat.le_refl m) hmH hσ ?_ (fun k hk1 hk2 => (hok k hk1 hk2).1)
+  have e0 : Hs0 = H.take Hs0.length := List.prefix_iff_eq_take.1 hpre
+  cases hr0 : walRead Hs0 with
+  | none =>
+    rw [hr0] at hj
+    have : EtcdGrove.walFresh.commit = 0 := rfl
+    simp only [Option.getD_none] at hj
+    omega
+  | some τ =>
+    rw [hr0] at hj
+    simp only [Option.getD_some] at hj
+    rw [e0] at hr0
+    exact Nat.le_trans hj (walRead_commit_mono hmonoH hle hmH hr0 hσ)
 
-/-- **`WLb`'s law at a crash** (I-W, I-S; the data side's R2 form, `walKeep_crash.spec`'s `WLb` wand; STATED, to be
-proved by the keep's crash law's realization): a bound `j` at most the commit the history at rest reads is a bound on
-every read the store's state keeps from its synced mark on (`walDurCommitGe`, K1's), whatever the phase. -/
-abbrev walRestOkR_durCommitGe.law : Prop :=
-  ∀ (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs) (j : Nat),
-    walRestOkR Hs0 md H m w → j ≤ ((walRead Hs0).getD walFresh).commit →
-    Perennial.EtcdGrove.Skel.Model.walDurCommitGe (walOf w) j
+/-- **`walRestOkR_syncedPos.law` holds** (I-W): the shared fact has a write by the synced mark, so the mark counts at
+least one record. -/
+theorem walRestOkR_syncedPos_law_holds : walRestOkR_syncedPos.law := by
+  intro Hs0 md H m w hR
+  obtain ⟨rfl, -, hnz, -⟩ := hR
+  simp only [walAbsOfHist, walOf_made]
+  exact ⟨md, _, _, rfl, List.length_pos_iff.2 hnz⟩
 
-/-- **`WLb`'s second law at a crash** (I-W; STATED): a positive bound comes with a positive synced mark
-(`walSyncedPos`, K1's). -/
-abbrev walRestOkR_syncedPos.law : Prop :=
-  ∀ (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs),
-    walRestOkR Hs0 md H m w → Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w)
-
-end restOk
+end restOkLaws
 
 section wlb
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -626,7 +705,7 @@ at a saved `w`, with the keep's facts at `w` (`walOpen`'s `Clb C`, `WOk`, the ce
 - the record `sdAtR γw γd γf`;
 - the record of the history at rest `histAtR γw Hs` (ledger piece 4 amendment 5), at the closed files' history, and
   of the torn status at rest `tornAtR γw a i` (amendment 6: the saved torn fact of the area and incarnation);
-- the store's invariant in its closed arm.
+- the store's invariant at rest (`walRepRS_ofRestRepAt`).
 It gives back the client's half of `w`, the crash token `(auxOf γw).1` (the keep's `tokW`), the area's persistent part
 and per-call rows, and the pin's other half at the WAL's incarnation, closed (the code's; `openWALFromSnapshot`'s step
 sets its tie), with the history's record. -/
@@ -684,10 +763,7 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
     isplitl [Hw1]
     · iunfold walAbsU; iexact Hw1
     isplitl [Hrep]
-    · iunfold walRepRS
-      ileft
-      iframe Hrep
-      ipureintro; exact ⟨rfl, hs⟩
+    · iapply walRepRS_ofRestRepAt a i Hs0 w $$ Hrep
     · iunfold storeCertR
       iexists C, A
       iframe HC HA
