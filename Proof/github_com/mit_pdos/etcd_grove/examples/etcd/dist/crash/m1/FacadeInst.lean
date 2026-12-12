@@ -69,11 +69,11 @@ structure MemberExtra (GF : BundledGFunctors) where
   ProtoI : GooseLocalGS GF → Robust.DiskImage → IProp GF
   ProtoX : GooseLocalGS GF → Robust.WalAbs → IProp GF
   RecRel : Robust.MemberDur → Skel.Model.MemberDur skelP → Prop
-  CodeW : GooseLocalGS GF → GName → IProp GF
-  CodeD : GooseLocalGS GF → GName → IProp GF
+  CodeW : GooseLocalGS GF → GName → GName → IProp GF
+  CodeD : GooseLocalGS GF → GName → GName → IProp GF
   CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF
-  CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
-  CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
+  CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
   BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   /-- The certificates of the live WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)): the live keeps' crash

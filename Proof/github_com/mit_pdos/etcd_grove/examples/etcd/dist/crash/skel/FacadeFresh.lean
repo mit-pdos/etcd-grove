@@ -577,7 +577,7 @@ abbrev ImgR.walHandover.spec : Prop :=
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C ={E}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW⌝ ∗ WK ∗ tokW ∗
-        R.CodeWF L γw h
+        R.CodeWF L γw γf h
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only
@@ -590,7 +590,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
       ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
-        DS ∗ tokD ∗ R.CodeDF L γd bk
+        DS ∗ tokD ∗ R.CodeDF L γd γf bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
 inside `NewServer`, before `Start`): raft's initial state and the node's crash token (`memberRaftU`) go into raft's
@@ -625,7 +625,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     ⊢ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
       walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw h ∗ R.CodeDF L γd bk := by
+      notCrashed (hC := L.goose_crashGS) ∗ ∃ γf, R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
   iunfold freshCell at Hcell
@@ -648,7 +648,9 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
   imodintro
-  iframe Hnc HcW HcD
+  iframe Hnc
+  iexists γf
+  iframe HcW HcD
 
 /-- **`StartNode`'s handover in a fresh-booted member** (E9; I-R; `bootstrap.go:677` inside `NewServer`, before
 `Start`): with the code's one-shot StartNode token `γs`, its handover token `γh` (which refutes the cell's live arm),
