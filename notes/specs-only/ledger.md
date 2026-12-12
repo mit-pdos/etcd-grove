@@ -42424,3 +42424,75 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   at a weaker K1 image (index + pre flag), with the content carried by the certificates it already holds.
 - **Decision:** proposed (coordinator relays to E). The port of the readers proceeds on the branch meanwhile; nothing
   is deleted before E's OK.
+
+## 2026-12-12 — At rest, the data directory is indexed by the WAL it will recover with: `ImgR.RestD L w d`, the image row `dbCertAt w`, one removal law (branch `kveq-data/2026-12-11`; plan v5 "Data and WAL composition", "At rest" and "Removal"; Step 0 probe; coordinator 2026-12-12: invariant-first restatement, for E) — PROPOSED, before any edit
+
+- **Spec:** `ImgR.RestD` (`skel/FacadeImage.lean:152`), a field of theorem A's parameter `Rf`'s type, and every field and
+  law that mentions it: `ImgR.Specs.restTransfer`, `restTransferD`, `dataOpen`; `ImgR.dataCrash` through
+  `dataStoreR_crash.spec` (`skel/MemberCrash.lean:101`, and its local copy `dataStoreA_crash.spec`,
+  `skel/DataCrashR.lean`); `diskI`; `FreshSpecs` `initial`, `alloc`, `crashU`, `crashR`, `crashRS` and the first-start
+  rest field (`skel/FacadeFresh.lean:274, 288-325, 350`); `member_crash`. In the realization: `dbCert`/`dbCertS`
+  (`skel/DbCert.lean`), the born store's at-rest `RestDB` and its removal row `bornRmD` (`m1/DataURestD.lean`), M1's
+  unborn `RestDU` (`m1/DataURest.lean`).
+- **Defect (Step 0 probe, compiled; `Step0Probe.lean`, scratch):** K1 reaches `create → bootOpen → startFresh →
+  saveReady (unsynced) → applyNew → commitWrite → commitSync → crash (j = 0)`: a made WAL with no record, a durable db at
+  consistent index 1 (not a boot stage), `NodeInv`, `recover = fresh`. Go: `etcdserver/raft.go:240` hands the batch to
+  the apply goroutine before `storage.Save` (`:263`), `applyEntries` runs before `<-notifyc`, the backend's batch timer
+  commits. The born store's crash law posts `RestDB` there; the fresh path's `FreshSpecs.alloc` (whose `armU` holds:
+  K1's IF accepts any `Img` at a WAL with no record, finding F1) and M1's `RestDU` accept only boot stages. Today the
+  at-rest representation does not know the WAL it lives beside, so it must either claim the strict certificate where
+  it is false (a boot-window db beside a WAL with no record) or drop it where the restart needs it, and its removal row
+  `bornRmD` (every released `.snap.db` below the held db's index) is false after the blank reset
+  (`V4Checks.bornRmD_fails_after_fresh_reset`), with nothing excluding a released file beside a blank WAL.
+- **New (one invariant, no arms):**
+  1. `ImgR.RestD : GooseLocalGS GF → WalAbs → DA → IProp GF`: the data directory at rest beside the WAL `w` it will be
+     recovered with. Every mention passes the WAL at the same point: `RestW L w ∗ RestD L w d` (`diskI`, `restTransfer`,
+     `dataOpen`, `alloc`), `RestD L .none DA.fresh` (the first start), `RestD L' w' d'` in the crash posts at the WAL's
+     own crashed state (`crashU`'s `w'`, `crashR`/`crashRS`'s `.made md [] 0`), `restTransferD` at the unchanged `w`.
+  2. `dataStoreR_crash.spec` (and `dataStoreA_crash.spec`) take the WAL's crash first, as `member_crash` already runs it:
+     `∀ d C A A2 (w w' : WalAbs), MOk C (K.αd d) A → walAbsCrashG (K.αw w) (K.αw w') → ⊢ (□ ∀ j, WLb j -∗
+     ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝) -∗ K.Clb C -∗ … ={⊤}=∗ ∃ dcur d' C', … ∗ RestD w' d'`,
+     its `RestD` parameter `WalAbs → DA → IProp`. `member_crash` passes the keep's `w`, `w'` and `#Hwlb`. `WLb` stays the
+     abstract parameter with exactly those two laws (raftcrash's instance, pending).
+  3. **The image row, one statement** (realization, `skel/DbCert.lean`):
+     `dbCertAt γ w r D := (srvImageOn γ (metaIdx D) D ∨ ⌜noRecord w ∧ bootWin D⌝) ∗ (membership row) ∗ dsRt γ.cl r D`,
+     `noRecord w := hist (walOf w) = []` (K1's class: no `Save` wrote a record; absent or blank). Read: the db is an image
+     of what recovery from `w` rebuilds; a boot-window state is one only while no record exists, because recovery then
+     discards it. Lemmas, not arms: `dbCertAt_saved : ¬ noRecord w → (dbCertAt γ w r D ⊣⊢ dbCertS γ r D)`,
+     `dbCertAt_noRecord : noRecord w → (dbCertAt γ w r D ⊣⊢ dbCert γ r D)`, `dbCertAt_crash : walAbsCrash w w' →
+     dbCertAt γ w r D ⊢ dbCertAt γ w' r D` (a record survives only if it existed). What differs between `dbCert` and
+     `dbCertS` is one fact, the boot-window disjunct; its consumer is the restart at a saved WAL (`bootstrap.go:782-842`,
+     `srvCrashImageAt` accepts at index 0 only `alarm` absent), and the guard is Go's program order: every creator
+     force-commits before `s.start` (`server.go:358-402`, `alarms.go:121` last), whose raft loop writes the WAL's first
+     record. The running store establishes the strict row before the first record (its payload is narrowed at `Start`,
+     `dsKBStrict`, ledger c8397ab880).
+  4. **The removal law, one statement:** a `.snap.db` index `k` the directory's raw state has saved and no longer holds
+     (`snapDirRawM`'s `Rm`, `SnapDirRaw:254-263`) satisfies `0 < k ∧ walSyncedPos (walOf w) ∧ walDurCommitGe (walOf w) k ∧
+     ∀ D, d.db = some D → k ≤ uint.nat (metaIdx D)` (a durable nonblank WAL witness and the floor's coverage). At rest it
+     is pure in `w`; in a running store each live missing-file transition (`Release`, `storage.go:75-81` → `snapshotter.go:62`,
+     and a source-consuming rename) registers `□ WLb k` with `k > 0` and the floor, and the crash law turns it into the
+     rest form through the `WLb` wand of 2 and `walSyncedPos_crash`/`walDurCommitGe_crashK`. **Lemma:** `noRecord w →`
+     the removed set is empty (`walSyncedPos` needs `1 ≤ m ≤ |H|`, `synced_no_reset`), so the blank reset, which empties
+     the directory, keeps the law, and `bornRmD`'s refutation (V4Checks) has no instance.
+  5. The realization's `RestD L w d` is ONE representation, `RestDB`'s layout (the settled bolt file or none, the raw
+     snapshot directory, the root claims, `idPfxInv`) with `dbCertAt γ w d.prov` for `db` and the removal law of 4 at
+     `w`; M1's `RestDU` becomes an instance at `noRecord w` (a lemma, for the retired M1 facade's build only). K1's IF at
+     `.none` (preCreate) stays K1's, read through `armU` where `alloc` needs it.
+- **Go:** as in the defect; `bootstrap.go:52-101, 302-320` (`Unsaved` → `removeBackendDurably` → `Discard`: the reset
+  removes `db` and syncs before the WAL goes); `storage.go:75-81`, `snapshotter.go:62` (release strictly below the
+  index, after `SaveSnap`'s sync or cut: `wal.go:1241, 1587-1590`; incoming: `raft.go:269-296`, `server.go:1087, 1150`).
+- **Polarity (per field; A = `etcdBootCOff_img`, whose premise quantifies `Rf` and `ImgR.Hyps`):**
+
+  | Field / law | Change | Obligation of the realization | A |
+  |---|---|---|---|
+  | `ImgR.RestD` | gains a `WalAbs` argument | any old `RestD'` embeds as `fun L _ d => RestD' L d` | — |
+  | `diskI`, `restTransfer`, `restTransferD`, `dataOpen`, `alloc` | pass the WAL beside it | the same under the embedding | neutral |
+  | `FreshSpecs` first-start rest, `crashU`/`crashR`/`crashRS` posts | `RestD L' w' d'` at the WAL's own post | the same under the embedding | neutral |
+  | `dataStoreR_crash.spec` (in `ImgR.dataCrash`, a `dataOpen` post) | gains `w w'`, `walAbsCrashG`, the `WLb` wand as premises; posts at `w'` | weaker (more premises; same post under the embedding) | `dataOpen`'s post is weaker for the realization to give: A's premise weaker, A claims more |
+  | `member_crash` (internal lemma) | passes the keep's `w`, `w'`, `#Hwlb` | proved | — |
+
+  Net: every old realization is a new one, so A's premise is no stronger and A claims at least as much. No axiom moves
+  (`dbCert`, `RestDB` and `dataStoreR_crash.spec`'s text are reached by no axiom; checked with the code: closure on
+  `etcdBootCOff_img` by name, fresh `tcb --check`).
+- **Decision:** proposed; coordinator takes it to E (it changes `RestD`'s type). The generalization of `alloc` and
+  `DataURemove` to `RestDB`'s layout proceeds on the branch meanwhile (it holds under either form).
