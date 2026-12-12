@@ -60,6 +60,7 @@ def m1Extra : MemberExtra etcdDistGF where
   CodeR := fun _ _ => iprop(False)
   CodeWF := fun _ _ _ => iprop(False)
   CodeDF := fun _ _ _ => iprop(False)
+  BuiltR := fun _ _ _ _ _ _ _ _ _ => iprop(False)
   SD := fun _ _ _ _ => iprop(False)
   CrI := fun _ _ => iprop(True)
 
