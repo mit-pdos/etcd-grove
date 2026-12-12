@@ -45381,3 +45381,22 @@ condition survives. Standalone lemmas only, no spec or trust change.
 - **Decision.** Include the checked implication `kbStageIC_before_finalize` (I-B, I-F) in
   `m1/DataHookStage.lean` as evidence for using the current observation within the commit update.
   The original proof obligations and definitions stay unchanged. No caller port or trusted change.
+
+## 2026-12-12 — I-L, CommitK in one update (backend-il lead 12, #92 7662086461) — before the edit
+
+- **Spec and defect.** The crash-mode commit invariant (`cmtInvKc`/`cmtInvKcH`) kept the client law `kbIcLaw(R)`,
+  whose update returns a persistent `□ IC Dn S`, which both CommitK callers (`cmtK_commitAU`, `cmtK_stopAU`) then
+  fed to the step law `kbStepI` in a second update (`certKR_get`, then `kbStepI`). A persistent certificate of `S`
+  outlives the commit; for the born store it is refuted (`kbStageIC_before_finalize`, data-hook-codex1 e7345247809:
+  a boxed certificate saved before Finalize excludes closing the stage on the same counter).
+- **Change (decided, untrusted).** New `kbCmtLaw`/`kbCmtLawR` (InvBackend, I-L/I-B): the payload, the batch lock's
+  inputs at `S` (`obsInX`, `Pr` at `rbData P S`) and `□ Hk S` step the payload to `(if S = Dn then Dl else Dn, S)`
+  in ONE update at the commit point's mask, giving the inputs back; nothing about `S` leaves it. `cmtInvKc`/`cmtInvKcH`
+  hold it in `kbIcLaw(R)`'s place; `kbIcM`'s crash case is it. `certK`/`certKR` lose their `□ IC Dn S` disjunct (no
+  commit produced it; `batchTxBuffered.unsafeCommit` gives the frame split) and their `Dn`/`IC` arguments;
+  `certK(R)_get` become `certK(R)_step`. Old strict clients are kept: `kbCmtLaw_of_ic : kbStepI KB IC ∗ kbIcLaw … KB IC
+  Hk ⊢ kbCmtLaw … KB Hk` (the certificate used at once, inside the update). `kbStepI` stays in `cmtInvKc` and the
+  opener's crash content (unused by the commit; removal is a later cleanup). The born store's server law comes from
+  `kbStageB_step_obs` with the hook's observation (`kbStageB_hook`'s shape, hook-cert-codex1).
+- **Scope.** Definitions and proofs of the backend's crash mode and their clients; no axiom, trusted model or final
+  statement. ClosureChk and tcb --check to confirm.
