@@ -44050,3 +44050,92 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Decision.** Pending (coordinator; E for any row reached by A). Step 3's data side can be coded once the shape is
   approved, taking the WAL's half as the crash core's input. Step 4 (removal on the unsaved-WAL branch) is independent
   of this entry: it resets the bit with the db (a fresh `γb` at 0 once the WAL is discarded, `noRecord`).
+
+## 2026-12-12 — `srvLentIC.law` restated at the lock the server holds: fixed names, `Q` the floor's authority with the image row, through `metaTMR`'s existing `Q` (Start track's G1 discharge, ledger 91ecb94b7af; Data/K1 lead 5, for the coordinator and E) — PROPOSED, before any edit; not proved
+
+- **Spec.** `srvLentIC.law S cl` (`ApplyAllSnapCrashDefs.lean`, branch `member-start/2026-12-12`), the premise `hLA` of
+  `EtcdServer.applyAll.wp_proofSnapCrash`; `applySnapshot.specSnapM (some _)`'s row (a)
+  (`Spec/.../EtcdServer__applySnapshot.lean:494-501`); the server's batch lock, today `batchLockInv (γ.withPh π)
+  (metaTMR cl π γB P)` at `metaTMR`'s defaults (`Ir = True`, `Q = True`; about 158 sites, `metaTMR γ.cl γA.ph d.γB d.P`).
+- **Defect.** As stated, `∀ γ π γB gx P, ⊢ kbIcLaw γB P (mvccW gx) (batchLockInv (γ.withPh π) (metaTMR cl π γB P))
+  S.cl.KBc S.cl.IC` is unprovable for any `IC` with the order half (`metaIdx Dn ≤ metaIdx S`, as `dsIC`/`srvICF`
+  have). At the defaults the lock holds no floor authority, and `kbIcLaw_floor` (`KBStep.lean:158`) proves the order
+  half only at `Q := fun a => monoNatAuthOwn γq 1 (uint.nat a)`. The image half (`dbCert γ none S`, `Img skelP C
+  (dataOf S)`) needs the lock to say what `S` is an image of, and `metaTMR`'s `∃ S'` agrees with `obsInX`'s `S` only at
+  the hook keys (`hkOwn γ (hkData P S)`). The 2026-12-05 entry ("the certificate law needs an image row in the batch
+  lock and mvcc's `mvccImage_commit.law`", pending) found the same. And `γ`, `P` are quantified although only the
+  server's own apply names and the store's backend parameters occur.
+- **ClosureChk** (ClosureL5 = ClosureL4 + the names below, at 42423a0f48c, VM; `l5-clos.log`): `etcdBootCOff_img`'s
+  closure is 65339, unchanged. Of the names this entry touches, `metaTMR`, `batchLockInv` and `backend.kbIcLaw` are
+  reached (so is `EtcdServer.Start.spec`); `applySnapshot.specSnapM` and `applyAll.specSnapM` are not. (`srvLentIC.law`
+  is not in this tree; its consumers above are not reached.) So the change below adds **no field and no definition** to
+  `metaTMR`/`batchLockInv`/`kbIcLaw`: it instantiates `metaTMR`'s existing index-indexed parameter `Q`, which the hooks
+  already move up along the stored index (`metaTMR_after_save`'s `hQ`).
+- **New (exact names; the image row is 2026-12-05 item 2's, keyed on the stored index).**
+  ```
+  /-- (I-L, I-B) The lock's image row at stored index `a`: the committed prefix ending at `a` and the image facts the
+  tracked buckets and mvcc's state must agree with (2026-12-05 item 2: `restRow`/`confRowRow` read imageRestAtOn,
+  the term row and confRowW off the buckets `rbOwn`/`hkOwn` fix). Persistent. -/
+  def lockImg (ρ : ServerRaftNames) (γk : KVNames) (gx : GName) (γB : BNames) (P : BParams) (a : w64) : IProp GF :=
+    iprop(□ ∃ (A : List EntryModel) (m : Membership), srvRLogLb ρ A ∗ ⌜uint.Z a = uint.Z ρ.ai0 + A.length⌝ ∗
+      mvccStLb gx (kvModel γk A) (crevOf γk A) ∗ restRow γB P (ρ.pre ++ A) ∗
+      confAt ρ.raft.cl (uint.nat a) m ∗ confRowRow γB P a m)
+
+  /-- (I-L) The server's `Q`: the store's durable-index floor's authority (`kbIcLaw_floor`'s) and the image row. -/
+  def srvLockQ (γq : GName) (ρ : ServerRaftNames) (γk : KVNames) (gx : GName) (γB : BNames) (P : BParams)
+      (a : w64) : IProp GF :=
+    iprop(monoNatAuthOwn γq 1 (uint.nat a) ∗ lockImg ρ γk gx γB P a)
+
+  /-- The client's certificate law at the server's lock (fixed: the apply names `γ`, the backend parameters `P`, the
+  floor `γq`, the restart's raft and KV names `ρ`, `γk`; the phys, backend and writer names stay quantified, being
+  fresh at each open, `OpenSnapshotBackend`, `futPhys π0 γB`). -/
+  abbrev srvLentIC.law (S : SrvData GF) (cl : Cluster) (γ : ApplyNames) (P : BParams) (γq : GName)
+      (ρ : ServerRaftNames) (γk : KVNames) : Prop :=
+    ∀ (π : ApplyPhys) (γB : BNames) (gx : GName),
+      ⊢ backend.kbIcLaw γB P (mvcc.api.mvccW gx)
+          (batchLockInv (γ.withPh π) (metaTMR cl π γB P iprop(True) (srvLockQ γq ρ γk gx γB P)))
+          S.cl.KBc S.cl.IC
+  ```
+  `S.cl.IC := fun Dn S => dsIC γ Dn S ∗ monoNatLbOwn γq (uint.nat (metaIdx S))`. The order half and the lower bound
+  come from `kbIcLaw_floor` (at `Q`'s first conjunct, given the payload keeps `monoNatLbOwn γq (idx Dn)`). The image
+  half: `metaIs` gives `metaIdx S = mm.1`, `lockImg` holds at `mm.1`, `obsInX`'s `rbOwn`/`hkOwn` give the buckets,
+  and `mvccImage_commit.law` gives `mvccImage S`. Together they give `srvImageOn γ (metaIdx S) S`, hence `dbCert γ
+  none S`, and `Img skelP C (dataOf S)` by `Img_of_imageOn` with `C` from `srvRLogLb`. The law is
+  `kbIcLaw_srvICF`'s, one file beside `KBStep.lean`. Scope: the backends `applySnapshot` opens (the law's only
+  consumer). The bootstrap backend's lock before the first apply (the boot window, where `lockImg 0` fails) stays with
+  its own law (R1-c1 `bootIcLaw`).
+- **Owed by.**
+  - **Backend/apply (I-L)**:
+    1. the server's lock built at `srvLockQ` at each open (`bootstrapBackend`'s, `applySnapshot`'s), with the floor's
+       authority `monoNatAuthOwn γq 1` placed in it. Its one fixed place is the lock, as `kbIcLaw_floor`'s 4a′ assumed.
+       The authority is not in it today.
+    2. at every hook save that moves the stored index from `eff` to `p` (`metaTMR_after_save`'s `hQ`, the deferred
+       `SetConsistentIndex`, `cindex.go:140-150`), `lockImg` at `p` from I-L's rows (`consInv`/`ilLk`: the prefix
+       applied through `p`, mvcc's state, the buckets written), and the floor's authority raised to `p`;
+    3. the instantiation at the rows reached by A (the server's `isBackend`/`applyBackend`/`srvBeOwn` rows at
+       `metaTMR`'s defaults). Readers generic in `Ir'`/`Q'` (`applySnapshot`'s `metaSnap` law, the snapshot walk) are
+       unaffected.
+  - **mvcc API owner**: `mvccImage_commit.law` (2026-12-05 item 1) and the agreement of its `mvccStLb` with
+    `lockImg`'s at one index.
+  - **Snapshot / data**: at `applySnapshot`'s new open, `lockImg` at the image's index, from the received image's
+    `srvImageOn` (`dataLiveTake`'s certificate at `D`; a persistent extraction lemma); the floor's authority moved
+    from the old backend's lock to the new one.
+  - **Data (kveq-data)**: the payload `kbRunC`/`srvKBF` keeps `monoNatLbOwn γq (idx Dn)` in every arm
+    (`kbIcLaw_floor`'s `hKB`); `IC` fixed as above; the proof of the law once 1-2 and mvcc's law exist.
+  - **Member/Start**: `DM.memOk` (91ecb94b7af) delivers `srvLentIC.law S cl γA P γq ρ.rd.raft ρ.rd.kv` at the
+    restart's names.
+- **Polarity.**
+
+  | Statement | Reached by A (ClosureL5)? | Change | Polarity |
+  |---|---|---|---|
+  | `metaTMR`, `batchLockInv`, `backend.kbIcLaw` | yes | none (definitions unchanged) | neutral |
+  | the server's lock rows at `metaTMR`'s defaults | yes, through `metaTMR`/`batchLockInv` (which rows: re-check with the edit) | `Q := srvLockQ …` | stronger lock: its producers (every unlock, hook save, open) owe `lockImg` and the floor; its readers gain; **E's OK** |
+  | `srvLentIC.law` (defs, `member-start`) | no | fewer locks (fixed `γ`, `P`; one `Q`) | weaker law: its producer (data) can prove it; its consumer `wp_proofSnapCrash` gets less |
+  | `applySnapshot.specSnapM` row (a) | no | at the same lock | weaker premise: `applySnapshot`'s proof opens the new backend at `srvLockQ` and supplies `lockImg` and the floor |
+  | `applyAll.specSnapM` | no | `hLA` at the restated law | follows row (a) |
+  | `lockImg`, `srvLockQ` (new defs) | no | new vocabulary | -- |
+  | `mvccImage_commit.law` (mvcc API, new) | re-check | new law | mvcc's proof burden; no axiom |
+  | axioms | -- | none expected | `tcb --check` with the edit |
+
+- **Decision.** Pending (coordinator; E for the lock rows reached by A; mvcc's API owner for its law). Not proved, and no
+  statement edited.
