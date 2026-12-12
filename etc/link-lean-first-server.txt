@@ -1310,7 +1310,7 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend e
 # the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over
 # `openWALFromSnapshot.spec`, not linked here: its WAL callees are linked in the WAL Link only), `bootstrapWalDirWriteable`
-# (likewise), `ConfState.String` (PROPOSED, as for `recoverSnapshot`), and the decided laws
+# (likewise), `ConfState.String` (an axiom since 2026-12-11, as for `recoverSnapshot`), and the decided laws
 # (notes/bootstrap-restart-s5.md, Packet (S5)): `bootClusterRowsR` (the restart's rows of the static cluster),
 # `bootClusterImageR` (G12, option (a): the restart's image tie), and the WAL probes and `TouchDirAll` on existing
 # directories at the file extension's instances (proved in the WAL Link, whose results take the extension's
@@ -1329,7 +1329,8 @@ etcdserver_bootClusterRowsR: ?
 # (F12, 2026-12-10, coordinator-E #84 7579604207) `bootClusterImageR` retired: it was false as stated (ledger
 # "`bootClusterImageR.spec` ties no log to the boot log"); the restart branch derives the image tie itself
 # (`image_clusterImageOk`) from the crash/restart contracts' premise (the rest model's own image, `restart_clusterImageOk`)
-ConfState__String: ?
+# (M1 csStr, 2026-12-11, coordinator-E #92) the trust boundary: an axiom (`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`)
+ConfState__String:
 SnapshotMetadata__GetTerm+CC:
 etcdserver_bootstrap+RestartBranch: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll etcdserver_bootstrapSnapshot =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr =_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved~walSrvMr~walSrvU~walSrvU_ok~walSrvU_snapCoh~wal_decEnvSupply etcdserver_bootstrapBackend etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =wal.Reopen.specSrv.law_holds etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,

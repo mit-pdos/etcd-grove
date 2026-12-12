@@ -54,7 +54,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`bootstrapCluster`, linked over its one pending callee** (`config.ServerConfig.advertiseMatchesCluster`, pending in
-the etcdserver Link: `etc/link-lean-first-server.txt:1113`); the Link's `wp_bootstrapCluster` takes all ten pending
+the etcdserver Link: `etc/link-lean-first-server.txt:1113`); the Link's `wp_bootstrapCluster` takes all the pending
 hypotheses of its section. -/
 theorem m1_wp_bootstrapCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG)) :
@@ -154,9 +154,6 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
   `etc/link-lean-first-server.txt:1242`; `bootstrapBackend`'s callee) -/
   metaSnap : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     bootstrapBackendMetaSnap.spec (GF := etcdDistGF)
-  /-- pending in the etcdserver Link (raft's `ConfState.String`; `recoverSnapshot`'s callee, under `bootstrapBackend`) -/
-  csStr : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    raftpb.ConfState.String.spec (GF := etcdDistGF)
   /-- pending in the etcdserver Link (`bootClusterRows`, the cluster rows law; `Finalize`'s callee,
   `etc/link-lean-first-server.txt:1148`). Its false persistent `srvMembersDir` was replaced by the pure
   `membersDirOk` (2026-12-11, ledger); still unprovable: `membership.peerURLsOk` is opaque (the URLs parse,
@@ -211,7 +208,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
       (recoverSnapshot.wp_proof config.ServerConfig.wp_WALDir srvWalVSEFilesR_linked wp_newestSnapshotEntry
         go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof
         go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked
-        raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked (h.csStr L) zap.wp_Uint64 zap.wp_Int'
+        raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked raftpb.ConfState.wp_String zap.wp_Uint64 zap.wp_Int'
         zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend
         consistentIndex.wp_ConsistentIndex)
       backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String
@@ -320,7 +317,7 @@ end top
 
 /-- **Milestone 1's boot-only robustness theorem** (`etcd_bootonly_robust.spec`) from `M1Left` at every member: what
 is left is the laws still pending in the etcdserver Link (`advertiseMatchesCluster`, `bootClusterRows`,
-`bootstrapBackendMetaSnap`, raft's `ConfState.String`), the boot certificate (D5) and the two #92 model gaps of `os`
+`bootstrapBackendMetaSnap`), the boot certificate (D5) and the two #92 model gaps of `os`
 (`File.Write` of no bytes, `RemoveAll` below a directory). -/
 theorem etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec :=
   etcd_bootonly_robust_m1Open (m1Open_of_left h)

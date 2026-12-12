@@ -36862,3 +36862,11 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
   - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
 - **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
+
+## 2026-12-11 — csStr: `raftpb.ConfState.String.spec` made an axiom; its header misdescribes the nil case (branch `m1-csstr/2026-12-11`; coordinator-E #92, M1 boundary packet (B))
+
+- **Spec:** `raftpb.ConfState.String.spec` (`Spec/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`), the statement unchanged.
+- **Defect:** the file header (1) calls it "a PROPOSED hypothesis ..., not an axiom", and (2) says the generated method prints a nil `*ConfState` "as an empty one". Go prints `"<nil>"` (`prototext.Format` of a message that is not `IsValid`; measured go1.27.3). The statement says nothing of the string, so it is unaffected.
+- **Evidence:** the M1 boundary packet (B), `/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`; measured runs in `/shared/tmp/zeldovich-proving-3/m1/goev/t/pb/`. The verification attempt (no text-format model; prototext reflects through protoreflect, `unsafe` and `reflect`) is in the packet's "(B) verification attempt".
+- **Change:** the header is corrected (nil prints `"<nil>"`; trust boundary, an axiom). New axiom `raftpb.ConfState.String.wp_proof` (`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`), linked in the server Link (`ConfState__String:`, no callees). `M1Left.csStr` dropped. Retirement plan: pbgen's text-format model (`models/README.md`, "The protobuf model"), which would also retire `RangeRequest.String.wp_proof`.
+- **Decision:** coordinator-E #92 (2026-12-11): "csStr: the axiom now, with the generated text-format model recorded as its retirement plan".
