@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12: `Robust.MemberDiskI.start.law` -- hands the image arm `EtcdServer.Start.spec` at the plain mode only, but a crash-aware restart's built row needs `Start` at the member's crash mode (facade; v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `MemberDiskI.start.law` (`Proof/.../crash/robust/NewServerFacade.lean:196`), law (6) of the facade, a
+  field of `MemberDiskI.Laws` that theorem A's realization proves. No `SpecPlan/` counterpart.
+- **Defect.** The law's hypothesis is `EtcdServer.Start.spec` at its defaults (`lent := none`, `IL := srvImgNone`).
+  At `ds = .image x`, `I.built` is `R.BuiltR`, realized by `builtRF K` (`builtRE`), whose built row is
+  `srvBuiltRCL (some K.mode) …` with the stop's keep at `K.RD` (`srvStop.keepL`): `Start` at `none` does not apply to
+  it (`isServerBuiltCL none` is the plain row). `EtcdServer.Start.wp_proof` is generic in `lent` and `IL`, so
+  `Start.spec (some ℓ) srvStopLeft` is the right callee (`start_of_builtRF`, `StartReplayRow.lean`, uses it at
+  `some K.mode`), and the image arm cannot be proved from today's hypothesis. The mode `K.mode` sits inside the
+  built row's existential (the names `γw γd γf`, and after ledger 2026-12-12 (G1) the server and commit), so the law
+  must hand `Start` at every crash mode, not at one.
+- **Evidence.** `NewServerFacade.lean:207` (the hypothesis), `Spec/.../EtcdServer__Start.lean:46` (`lent`, `IL`),
+  `Proof/.../EtcdServer__Start.lean:53` (generic proof), `StopCrash.lean:73-99` (`srvStopLeft`,
+  `stopCleanupImage.specCrash`: the stop's callee at every `some L`, proved), `NewServerRestartBuilt.lean:41`.
+- **Proposed change.** `start.law`'s hypotheses become `EtcdServer.Start.spec` (as today, for `.fresh` while its row
+  is the plain one) **and** `∀ ℓ : SrvLent etcdDistGF, EtcdServer.Start.spec (some ℓ) srvStopLeft`. `start_of_none`
+  ignores the new hypothesis. When the fresh row becomes the restart row at `a0 = []` (v6 §2.3's one built row),
+  the first hypothesis goes.
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `MemberDiskI.start.law` (facade) | yes (`MemberDiskI.Laws.start`) | one more hypothesis | the law claims less (the realization proves it from more) |
+  | its consumer (theorem A's linking, which passes `EtcdServer.wp_Start`) | yes | must also pass `∀ ℓ, Start.spec (some ℓ) srvStopLeft` | A's proof owes the crash-mode `Start`, whose callees at `some ℓ` are not all proved: `applyAll.specSnapM (some ℓ)` has no proof (`ApplyAllSnap.lean:46` proves `none` only), `applyAll.specBatch (some ℓ)`, `run` at `some ℓ` |
+  | `EtcdServer.Start.spec` | yes | none | none |
+  | axioms | -- | none | no new axiom: the crash-mode callees are proved, or A stays unlinked at the image arm |
+
+- **Decision:** pending (coordinator → E). Facade signature: through the integrator (`robust-int/2026-12-12`) as a
+  patch.
+
 ## 2026-12-12: `builtRF` (`NewServer.specRCore`'s success rows at a restart) -- `Start` at the seam's mode needs two facts it drops: the member's guarantee `K.Mem` at raft's restart commit (G1) and the monitors-off rows (G2) (v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
 
 - **Spec.** `builtRF K srv ρ E₀ lg γn idm lm γl` (`Proof/.../crash/restart/NewServerRestartBuilt.lean`), the
