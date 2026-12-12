@@ -279,10 +279,16 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
       ihave HDn : Dn Ld.length (v.ID', ttl) $$ [Hchk]
       · rw [Hlen]
         iapply (ka_dn s E γl γk γs _ Dn L.length q v.ID' ttl Hqv)
-        iframe #
+        isplitr
+        · iexact Hspec
+        isplitr
+        · iexact Hupq
         iright
-        iframe Hchk Hprm'
-        ipureintro; exact Hpos
+        isplitr
+        · ipureintro; exact Hpos
+        isplitl [Hchk]
+        · iexact Hchk
+        · iexact Hprm'
       ka_send ttl
     · cases rerr with
       | nil => exact absurd rfl Hne
@@ -303,10 +309,14 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
           ihave HDn : Dn Ld.length (v.ID', W64 0) $$ []
           · rw [Hlen]
             iapply (ka_dn s E γl γk γs _ Dn L.length q v.ID' (W64 0) Hqv)
-            iframe #
+            isplitr
+            · iexact Hspec
+            isplitr
+            · iexact Hupq
             ileft
-            iframe Hend
-            ipureintro; rfl
+            isplitr
+            · ipureintro; rfl
+            · iexact Hend
           ka_send (W64 0)
         | false =>
           wp_auto
