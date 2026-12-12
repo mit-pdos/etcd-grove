@@ -38768,6 +38768,14 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   Written in full (28 files) and the targeted VM build green (the changed modules and every `Main`/`Run` that calls
   `memberStartRes_fresh1`, the `Alloc*`, `StartOne`, `MemberSplit`, `StartOneSlice`, `PeerUrls`); not yet the full
   build nor the TCB rows: on `lease-timing-renew-wip/2026-12-12` (handoff "Session 16").
+- **Session 17 (2026-12-12): text 1 (c) landed, full build green.** Session 16's WIP (`2299a3e2d3`) cherry-picked
+  onto `lease-timing-renew/2026-12-11`; **full VM build green**. TCB rows: the same 20 as sessions 13 and 15, identical
+  without fingerprints (no NEW, no GONE); against session 15's, the fingerprints move on exactly the 7 axioms that reach
+  `peerAddrsOk` (session 15's walk, all pre side: `leaseTimeToLive`, `monitorClusterVersions`, `monitorStorageVersion`,
+  `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, `etcd_noRefusal`); `bootstrap.wp_proof_dist`'s is unchanged. The
+  lease-timing collection fails on `leaseTimeToLive` only, as before. No approved text changed. Text 1 is done; texts
+  3+4 (with the handler side, the link of `RenewHTTP.wp_proofProto` and the axiom's retirement, as one change) are
+  next, not started.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
