@@ -43112,3 +43112,23 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   at rest, so it needs no new ghost. Its two crash laws, `walDurCommitGe` and `walSyncedPos` from `walRestOkR`, are
   stated as hypotheses (`abbrev … .law`), not yet proved; the next lead proves them. A live raise (`rnCommitLb` after
   `RestartNode`) is not in it yet.
+
+## 2026-12-12 — piece 4 amendment 8: `walRepRS`'s shared fact stated once, and the handle arm's metadata (raftcrash lead 11; I-W)
+
+- **Amends:** amendment 7 (`walRepRS`, `real/WalKeepR.lean`).
+- **Defect:** amendment 7's handle arm ties the open WAL's metadata `h.md` to nothing but `walRestOkR`. The handle's
+  crash, `walHistH_crashK`, needs `h.md = walMetaEnc id cid` to give the files at rest as `walFilesK … id cid …`
+  (`walHistH` records only `d.metadata = h.md`, and `walMetaEnc` is not onto), so the handle arm's crash is unprovable
+  as stated. The handle step has the fact (`storeR_handleStep`: `md = walMetaEnc id cid`, `h.md = md`).
+- **Change (I-W):** the shared fact is stated once, outside the split on where the files live, at `md = walMetaEnc id
+  cid`:
+  `walRepRS a p Hs0 w := ∃ id cid H m, ⌜walRestOkR Hs0 (walMetaEnc id cid) H m w⌝ ∗ (atRest ∨ atHandle)`, with
+  - `atRest := ∃ σ dr, ⌜p.2 = none ∧ m = |Hs0| ∧ H = (if dr then walRestartHist Hs0 else Hs0) ∧ (dr → walNeedsDrop
+    Hs0)⌝ ∗ walFilesK a id cid p.1 σ Hs0 dr` (amendment 7's at-rest arm, the same meaning);
+  - `atHandle := ∃ h, ⌜p = (h.γ.inc, some (h.γ.inc, h.γh, h.md)) ∧ h.toWalA = a ∧ h.md = walMetaEnc id cid⌝ ∗
+    walHistH h H true ∗ walSyncedLb h.dir h.γ.inc m` (amendment 7's handle arm, plus the metadata).
+  The crash (`walRepRS_crash`) reads the shared fact once and applies `walRestRep_ofPrefix` once; each arm gives only
+  the files' continuation (`walFilesK_crash` at rest, `walHistH_crashK` at the handle).
+- **Theorem A:** no statement change (realization-side: `walR.*`, `RestartWI` and Skel unchanged; nothing of A imports
+  `WalKeepR`).
+- **Decision:** lead 11, a missing conjunct of the kind amendment 7 added (`walNz`); reported to the coordinator.
