@@ -50,7 +50,7 @@ namespace Skel
 namespace WalU
 
 open Iris Iris.BI Iris.ProofMode Fs
-open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsOf walReadsOf_length)
+open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsOf walReadsOf_length walNz)
 
 /-! ## Auxiliary names -/
 
@@ -141,7 +141,7 @@ def walRestRep (a : WalA GF) : WalAbs → IProp GF
         WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
-        ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
+        ⌜md = walMetaEnc id cid ∧ m = (walNz Hs).length ∧ c :: H = walReadsOf Hs⌝)
 
 /-- **The running store's representation** (I-W, I-F): the rest one, or, at `made md [] 0`, the WAL open as `h` at
 `Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of

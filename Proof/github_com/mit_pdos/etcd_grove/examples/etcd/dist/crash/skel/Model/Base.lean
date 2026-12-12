@@ -166,16 +166,13 @@ def walOk (C : List P.Ent) (σ : RS P) : Prop :=
   σ.commit ≤ C.length ∧ σ.snapIdx ≤ σ.commit ∧ (σ.snapIdx = 0 ∨ σ.snapIdx ∈ σ.recs) ∧
     ∀ k, σ.snapIdx < k → k ≤ σ.commit → σ.ent k = C[k - 1]?
 
-/-- **A blank read-back state** (ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"): no snapshot, no
-hard state, no entry: what a restart reads from a WAL whose every operation is blank (a `Save` of the empty hard state
-and no entries writes nothing, `wal.go` `Save`'s early return). `Unsaved` calls such a WAL unsaved and `bootstrap`
-discards it (`unsaved.go:36-94`, `bootstrap.go:89-94`); it holds no vote, term or entry raft relied on. -/
-def RS.blank (σ : RS P) : Prop :=
-  σ.snapIdx = 0 ∧ σ.snapTerm = 0 ∧ σ.snapConf = none ∧ (∀ j ∈ σ.recs, j = 0) ∧ σ.term = 0 ∧ σ.vote = 0 ∧
-    σ.commit = 0 ∧ ∀ k, σ.ent k = none
-
-/-- Every read-back state of a history is blank (vacuous at `[]`). -/
-def allBlank (H : List (RS P)) : Prop := ∀ σ ∈ H, RS.blank P σ
+/-- **No record written** (ledger 2026-12-11, "option 4 amended (A)"; I-W): the abstract history is over the WAL's
+operations that write a record (the real WAL's abstraction leaves out a `Save` of the empty hard state and no entries,
+`walNzH`, which `wal.go`'s `Save` writes nothing for), so a WAL `Unsaved` calls unsaved (`unsaved.go:36-94`: every
+record `Create`'s or a snapshot record at index 0, which the server never saves, `SnapPos`) is one whose abstract history
+is empty. `bootstrap` then discards it (`bootstrap.go:89-94`). (Option 4 read "every read-back state blank" here, which
+is false of Go: a lone snapshot record above index 0 reads as the blank state, and `Unsaved` keeps it.) -/
+def allBlank (H : List (RS P)) : Prop := H = []
 
 /-- **The WAL directory's abstract state**: `R/Abs.lean`'s `WalAbs` (`:47`) with `StorContents` abstracted. `none`: no
 WAL a restart reads (`Exist` false, `util.go:36-42`). `made md H m`: created with metadata `md`; `H[j-1]` is what a
@@ -235,8 +232,7 @@ def dbOK (d : DataAbs P) (j : Nat) : Prop :=
 /-- **I-F, revised** (design §2's table, with the hSC lead's revision (1) of 2026-12-11, K1's finding F1 and D3-13): no
 WAL: every backend held is pre-`Create` (`preCreate`; `bootstrap.go:118` before `:126`, reset at `:75-96`); an unsaved WAL: every backend held is an `Img` (any index: K1 finding F1,
 the design's `ci ≤ |bootLog|` is false, see `Node.lean`); a WAL with a `Save` that wrote something: nothing beyond I-B.
-Unsaved is every read-back state blank (`allBlank`, as `Unsaved` decides; ledger 2026-12-11, "K1 reads an all-blank WAL
-history as fresh"). -/
+Unsaved is no record written (`allBlank`, as `Unsaved` decides; ledger 2026-12-11, "option 4 amended (A)"). -/
 def IF (C : List P.Ent) : WalAbsG P.Md (RS P) → DataAbs P → Prop
   | .none, d => ∀ D, durOut P d D → preCreate P D
   | .made _ H _, d => allBlank P H → ∀ D, durOut P d D → Img P C D
@@ -246,18 +242,20 @@ def IF (C : List P.Ent) : WalAbsG P.Md (RS P) → DataAbs P → Prop
 section lemmas
 variable {P}
 
-theorem allBlank_nil : allBlank P [] := fun _ h => by cases h
+theorem allBlank_nil : allBlank P [] := rfl
 
-theorem allBlank_take {H : List (RS P)} (h : allBlank P H) (j : Nat) : allBlank P (H.take j) :=
-  fun σ hσ => h σ (List.mem_of_mem_take hσ)
+theorem allBlank_iff {H : List (RS P)} : allBlank P H ↔ H = [] := Iff.rfl
 
-theorem allBlank_append {H : List (RS P)} {σ : RS P} (h : allBlank P (H ++ [σ])) : allBlank P H :=
-  fun τ hτ => h τ (List.mem_append_left _ hτ)
+theorem allBlank_take {H : List (RS P)} (h : allBlank P H) (j : Nat) : allBlank P (H.take j) := by
+  unfold allBlank at h ⊢; rw [h]; exact List.take_nil
 
-/-- A blank state is committed (I-W): nothing above its snapshot index 0 up to its commit 0. -/
-theorem walOk_blank (C : List P.Ent) {σ : RS P} (h : RS.blank P σ) : walOk P C σ := by
-  obtain ⟨h1, -, -, -, -, -, h7, -⟩ := h
-  refine ⟨by omega, by omega, .inl h1, fun k hk1 hk2 => by omega⟩
+theorem allBlank_append {H : List (RS P)} {σ : RS P} (h : allBlank P (H ++ [σ])) : allBlank P H := by
+  unfold allBlank at h; simp at h
+
+/-- A history all of whose states are among an empty history's is empty. -/
+theorem allBlank_of_sub {H H' : List (RS P)} (hsub : ∀ σ ∈ H', σ ∈ H) (h : allBlank P H) : allBlank P H' := by
+  unfold allBlank at h ⊢; subst h
+  exact List.eq_nil_iff_forall_not_mem.2 fun σ hσ => by have := hsub σ hσ; cases this
 
 theorem img_append (A : List P.Ent) (e : P.Ent) : img P (A ++ [e]) = P.applyE (img P A) e := by
   simp [img, List.foldl_append]

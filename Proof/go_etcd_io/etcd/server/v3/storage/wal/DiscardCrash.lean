@@ -48,6 +48,26 @@ theorem walImg_blank {H I : List (WalOpG WalEnt)} {n : Nat} (hI : walImg H n I)
       refine ⟨by rw [h0.1]; simp, ?_⟩
       simp [hsEmptyP]
 
+/-- (Ledger 2026-12-12, 85580907bf) **Every crash image of a history that wrote nothing wrote nothing**: a prefix, or a
+prefix with a torn `Save` of nothing, which is again a `Save` of nothing. -/
+theorem walImg_nzH {H I : List (WalOpG WalEnt)} {n : Nat} (hI : walImg H n I) (hz : walNzH H = []) :
+    walNzH I = [] := by
+  obtain ⟨j, -, -, hI⟩ := hI
+  have hp : walNzH (H.take j) = [] := List.prefix_nil.mp (hz ▸ walNzH_prefix (List.take_prefix j H))
+  rcases hI with rfl | ⟨h, es, k, hj, -, rfl⟩
+  · exact hp
+  · have hm : WalOpG.save h es ∈ H := List.mem_of_getElem? hj
+    have hzb : walZeroB (.save h es) = true := by
+      cases hc : walZeroB (.save h es)
+      · have : WalOpG.save h es ∈ walNzH H := List.mem_filter.mpr ⟨hm, by simp [hc]⟩
+        rw [hz] at this; cases this
+      · rfl
+    have hes : es = [] := by
+      simp only [walZeroB, Bool.and_eq_true, List.isEmpty_iff] at hzb; exact hzb.1
+    subst hes
+    rw [walNzH_append, hp]
+    simp [walNzH, walZeroB, hsEmptyP]
+
 end pure
 
 section crash

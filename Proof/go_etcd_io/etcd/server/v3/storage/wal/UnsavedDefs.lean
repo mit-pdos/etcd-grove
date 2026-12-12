@@ -45,6 +45,21 @@ def walOpBlank : WalOp → Prop
 /-- **A blank history**: every operation blank (`Unsaved`'s `true`). -/
 def walBlank (H : WalHist) : Prop := ∀ o ∈ H, walOpBlank o
 
+/-- (Ledger 2026-12-12) **A history that wrote nothing is blank** (its `Save`s of nothing are blank operations). -/
+theorem walBlank_of_nzH {H : List (WalOpG WalEnt)} (h : walNzH H = []) : walBlank (H.map WalOpG.toM) := by
+  intro o ho
+  obtain ⟨o', ho', rfl⟩ := List.mem_map.1 ho
+  have hz : walZeroB o' = true := by
+    have := List.filter_eq_nil_iff.1 h o' ho'
+    simpa using this
+  cases o' with
+  | save hs es =>
+    simp only [walZeroB, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at hz
+    obtain ⟨rfl, hz⟩ := hz
+    exact ⟨rfl, hz⟩
+  | snap m al => simp [walZeroB] at hz
+  | drop hs => simp [walZeroB] at hz
+
 /-- **Blank is prefix-closed**: every crash image of a blank history (a prefix) is blank. -/
 theorem walBlank_take {H : WalHist} (h : walBlank H) (j : Nat) : walBlank (H.take j) :=
   fun o ho => h o (List.mem_of_mem_take ho)
