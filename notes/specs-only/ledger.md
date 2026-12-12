@@ -43414,7 +43414,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
      `walAbsU γw ½ w` moves with each loop `Save`, so its partner must move with it. Today the code's `½` sits in
      `walWOR`, and the restart allocation allocates the slot unhanded.
      - **Option (i), recommended:** the code passes its `½` to `rnRestartAllocK.law`, which allocates `walSlotK`
-       handed at `γw`, and `walSlotK`'s handed arm holds `½` instead of `1`. `walAccK` then updates both halves at
+       handed at `γw`, and `walSlotK`'s handed arm holds `½` instead of `1`. `walHistAccK` then updates both halves at
        the append, the store's beside `walHistH`. The fresh path's `rnDurK_allocH.law` keeps the other `½` in the
        generic owner. So in every path the owner holds `walHistH`, the share and the abstract half, and the
        durability holds the share and the other half.
