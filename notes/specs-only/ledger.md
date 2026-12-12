@@ -42877,3 +42877,32 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** the four specs and `imgR_bootImage` get weaker (a premise added), and every call site discharges it.
   The reach into theorem A's type closure is to be checked (`ClosureChkL6`). No axiom.
 - **Survives R1/R2:** yes. `walOpen`'s `WB` argument is untouched.
+
+## 2026-12-12 — dirW (D1): `IsDirWriteable` with no error over a leftover `.touch` (raftcrash lead 6; piece 4 store step; I-W; proposed, coordinator's choice D1)
+
+- **Defect:** `walR.dirW.spec` (`restart/Ops.lean`) gives `err = nil`. Its realization over the restart store meets the
+  WAL directory through `walTouch_pin` (`storage/wal/TouchLend.lean`), which gives `tmpEnt (hJ.cur !! ".touch")`: a
+  `.touch` may be left over by a crash between the probe's create and its remove. The available specs do not reach
+  `nil` from there:
+  - `IsDirWriteable.specNE` requires `.touch` absent;
+  - `IsDirWriteable.spec` (with `tmpEnt`) has an error arm;
+  - `os.WriteFile.specEmptySncNNE` requires the name absent;
+  - `os.WriteFile.specTruncS` (existing file) has an error arm.
+- **Go:** `IsDirWriteable` is `os.WriteFile(dir/.touch, []byte(""), PrivateFileMode)` then `os.Remove`. `WriteFile`
+  opens with `O_WRONLY|O_CREATE|O_TRUNC`, so a leftover regular `.touch` is truncated, not an error. Under `FsNoErr`
+  neither call fails. An error arm (D2) would therefore be unreachable in Go, so it is not taken.
+- **Change (new specs, this repository's `Spec/os` and `Spec/.../fileutil`, proved in `Proof/os` and the fileutil
+  proof):**
+  - `os.WriteFile.specTruncSNE`: `specTruncS` under `FsNoErr ∧ PathFits (child d b)`, returning `nil`. Proved like
+    `wp_proofEmptySncNNE`: a truncating open of the existing file with no error, the empty `Write`'s existing
+    hypothesis `os.File.Write.specEmptyNE` (#92 7629824180), and `Close`. If the truncating open has no no-error
+    (witnessed) spec yet, one is added the way `specCreateTruncSncNW` was. If that needs a new fact of the file
+    extension's trusted semantics, it gets its `examples/osfs/semantics/` example in the same commit, and the
+    coordinator is told before it is written.
+  - `fileutil.IsDirWriteable.specNET`: `IsDirWriteable.spec`'s pre (with `tmpEnt (hJ.cur !! ".touch")`) plus `FsNoErr`
+    and `PathFits (child dir ".touch")`; post `nil`, `.touch` absent, no other name changed. Proved by cases on
+    `tmpEnt`: absent is `wp_proofNE`'s path; a leftover regular file goes through `specTruncSNE`, then the remove.
+- **Then:** `walR.dirW.spec` is realized over the restart store from `walTouch_pin`, a `⌜o ≠ none⌝ ∗ viewQR` variant
+  of `storeR_viewAU`, `specNET`, and `FsNoErr` from the area. `walR.dirW.spec`'s statement is unchanged.
+- **Reach:** new specs only, and leaves. `walR.dirW.spec` is internal (not in theorem A's type closure, ClosureChkL6).
+  No axiom. Survives R1/R2.
