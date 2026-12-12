@@ -147,7 +147,23 @@ needs the user's approval. Internal statements (go-chord's slot bodies, internal
 
 ### Change log
 
-(none yet)
+- **2026-12-12, H2 (tag F: a frozen statement was too weak for its proof), approved by the user**:
+  `chordNet ok` := `(□ ∀ v, ⌜ok v⌝ -∗ chordAddr ok v.host)` → `… ∗ ⌜okSmall ok⌝` (the `ok` vnodes'
+  ids and hosts at most 2^20 bytes: the RPC clients' encoders need the buffer below 2^62).
+  `chordNet_start` takes `okSmall ok`; new law `chordNet_small`; `chord_start` takes `d.WF` again and
+  proves it (`deplVnode_small`: SHA-1 ids are 20 bytes, `addrOk_length` 21). The user chose this over
+  a premise of `InitTCPTransport.spec`.
+- **2026-12-12, H1 (tag F), approved by the user** (over a fork change `RWMutex`→`Mutex`):
+  `LocalTransport.lock` and `TCPTransport.lock` stay `sync.RWMutex`es; their reader tokens are paid
+  for by thread tokens (`RWMutexThreads`, `threadPool`). `chord_robust.spec` takes
+  `threads ≤ 2 ^ 30` (the crash bridge gives `threadBound GF = threads`); `Node.spec` takes
+  `threadBound GF ≤ 2 ^ 30` and `threadTok` (the boot gives the main thread one); `InitTCPTransport`
+  takes `threadBound GF ≤ 2 ^ 30`; `Create`, `Join` take it and `threadTok`, returned; `Ring.Lookup`,
+  `Ring.Leave` take `threadTok` and return it. Goroutines (`listen`, its handlers, `call`'s reader,
+  the timers) get theirs by `wp_fork_tok_body`; `time.AfterFunc`'s callback through a local spec
+  (`AfterFunc` with the callback given a `threadTok`) proved from Perennial's `when`/`newTimer` specs,
+  as Perennial's `AfterFunc` proof but with `wp_fork_tok_body`: proposed to Perennial
+  (`notes/perennial-changes.md`).
 
 
 Two packages, so two provers: go-chord (`Chord/{Spec,Proof}/github_com/armon/go_chord/`) and the

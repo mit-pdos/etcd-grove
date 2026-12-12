@@ -78,7 +78,7 @@ def chord_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [chordnet_sem : github_com.armon.go_chord.examples.chordnet.Assumptions]
     (d : chord_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads bound : Nat),
-    crypto.fips140.GodebugFips140Off →
+    crypto.fips140.GodebugFips140Off → threads ≤ 2 ^ 30 →
     Robustness.Robust (chord_dist.machines d σ) [] g threads bound
 
 end github_com.armon.go_chord.examples.chordnet

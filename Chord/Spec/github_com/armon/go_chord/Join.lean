@@ -38,13 +38,13 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 abbrev Join.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (c : Loc) (cv : github_com.armon.go_chord.Config) (t : Loc)
     (existing : GoString),
-  crypto.fips140.GodebugFips140Off → cfgOk cv → ownVnodes ok cv.Hostname' →
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ c ↦ cv ∗ isTCP ok t ∗
+  crypto.fips140.GodebugFips140Off → cfgOk cv → ownVnodes ok cv.Hostname' → threadBound GF ≤ 2 ^ 30 →
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ c ↦ cv ∗ isTCP ok t ∗ threadTok ∗
       chordAddr (Gg := hG.goose_globalGS) ok existing }}
     (App (App (App (Val (@! github_com.armon.go_chord.Join)) (Val #c)) (Val #(tcpTransportVal t)))
       (Val #existing))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗ isRing ok r) }}
+      threadTok ∗ (⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗ isRing ok r)) }}
 
 end spec
 

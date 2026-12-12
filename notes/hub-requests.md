@@ -25,6 +25,9 @@ no `threadTok`. So no proof of the frozen specs over the current code can justif
 `leave`), hence `Ring.Lookup.wp_proof`, `Join.wp_proof`, `Ring.Leave.wp_proof`; and `handleConn`
 (the server side of every RPC, hence the stabilization timers' and `InitTCPTransport`'s listener).
 
+**Decision (the user, 2026-12-12): the alternative, thread bounds** (the code unchanged; plan §7's
+change log). `rwReaderTok_H1` goes once the transports' locks are thread pools.
+
 **Meanwhile:** the proofs take a reader token from one marked `sorry`
 (`Chord/Proof/github_com/armon/go_chord/Api.lean`, `rwReaderTok_H1`), nowhere else.
 
@@ -52,7 +55,10 @@ below `2^62` bytes. A vnode pointer (`vnodePtr ok p`) bounds its id and host onl
 **Callers that need it:** `TCPTransport.FindSuccessors` (and every RPC client: `Ping`, `Notify`,
 `GetPredecessor`, `ClearPredecessor`, `SkipSuccessor`), through `isTCPOut`'s `⌜okSmall ok⌝`.
 
-**Meanwhile:** `okSmall ok` (`∀ v, ok v → v.id.length ≤ 2^20 ∧ v.host.length ≤ 2^20`, Api.lean) is
+**Decision (the user, 2026-12-12): `chordNet ok`'s body carries `⌜okSmall ok⌝`** (plan §7's change
+log); `okSmall_H2` removed, `InitTCPTransport` takes it from `chordNet_small`.
+
+**Meanwhile (until the decision):** `okSmall ok` (`∀ v, ok v → v.id.length ≤ 2^20 ∧ v.host.length ≤ 2^20`, Api.lean) is
 taken from one marked `sorry` (`okSmall_H2`), in `InitTCPTransport`'s proof only.
 
 **Proposal:** `InitTCPTransport.spec` (and so `chordnet`'s `Node.spec` proof, which has the

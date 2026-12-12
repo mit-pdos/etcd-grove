@@ -33,9 +33,9 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev Ring.Leave.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (r : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isRing ok r }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isRing ok r ∗ threadTok }}
     (App (Val (r @!! go.GoType.PointerType github_com.armon.go_chord.Ring.ty @!! go!"Leave")) (Val #()))
-  {{ (err : GoInterface), RET #err; True }}
+  {{ (err : GoInterface), RET #err; threadTok }}
 
 end spec
 

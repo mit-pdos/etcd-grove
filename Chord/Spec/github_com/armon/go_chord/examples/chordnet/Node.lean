@@ -40,8 +40,8 @@ local notation "kpkg" => pkg_id.github_com.armon.go_chord.examples.chordnet
 abbrev Node.spec : Prop :=
   ∀ (d : chord_dist.Deployment) (v : github_com.armon.go_chord.examples.chordnet.Deployment)
     (i : w64),
-  crypto.fips140.GodebugFips140Off →
-  {{ isPkgInit (PROP := IProp GF) kpkg ∗ chord_dist.deployRepr v d ∗
+  crypto.fips140.GodebugFips140Off → threadBound GF ≤ 2 ^ 30 →
+  {{ isPkgInit (PROP := IProp GF) kpkg ∗ chord_dist.deployRepr v d ∗ threadTok ∗
       □ (⌜d.WF⌝ -∗ chordNet (Gg := hG.goose_globalGS) (chord_dist.isDeplVnode d)) }}
     (App (App (Val (@! github_com.armon.go_chord.examples.chordnet.Node)) (Val #v)) (Val #i))
   {{ RET #(); True }}

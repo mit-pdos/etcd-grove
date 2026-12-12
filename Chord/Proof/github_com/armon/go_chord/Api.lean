@@ -22,7 +22,8 @@ of the kind it asked for, with `ok` vnodes only. Every fact here is pure, so the
 start sets the protocols once, and a node that crashes and restarts finds them set.
 
 * `chordAddr ok a` (persistent): the address `a` has those protocols.
-* `chordNet ok` (persistent): every `ok` vnode's host is such an address.
+* `chordNet ok` (persistent): every `ok` vnode's host is such an address, and the `ok` vnodes are
+  small (`okSmall`: H2, approved by the user 2026-12-12).
 * `vnodePtr ok p` (persistent): `p` is a non-nil `*Vnode`, read-only for good, whose id and host
   form an `ok` vnode.
 * `cfgOk cv`: the configuration `cv` is go-chord's default but for its stabilization interval
@@ -118,10 +119,16 @@ instance chordAddr_persistent (ok : VnodeV → Prop) a :
     Persistent (chordAddr (Gg := Gg) ok a) := by
   unfold chordAddr; infer_instance
 
+/-- **The `ok` vnodes are small** (H2, `notes/hub-requests.md`; carried by `chordNet`, approved by the user 2026-12-12): their ids and hosts at most `2^20`
+bytes, so that a request naming them fits the encoder's bounds (`marshal`'s writes take a buffer
+below `2^62` bytes). -/
+def okSmall (ok : VnodeV → Prop) : Prop :=
+  ∀ v, ok v → v.id.length ≤ 2 ^ 20 ∧ v.host.length ≤ 2 ^ 20
+
 /-- **Every `ok` vnode's host speaks the wire** (persistent): what a node needs to dial any vnode
 it learns of. -/
 def chordNet (ok : VnodeV → Prop) : IProp GF :=
-  iprop(□ ∀ v : VnodeV, ⌜ok v⌝ -∗ chordAddr (Gg := Gg) ok v.host)
+  iprop((□ ∀ v : VnodeV, ⌜ok v⌝ -∗ chordAddr (Gg := Gg) ok v.host) ∗ ⌜okSmall ok⌝)
 
 instance chordNet_persistent (ok : VnodeV → Prop) : Persistent (chordNet (Gg := Gg) ok) := by
   unfold chordNet; infer_instance
@@ -129,14 +136,20 @@ instance chordNet_persistent (ok : VnodeV → Prop) : Persistent (chordNet (Gg :
 theorem chordNet_addr (ok : VnodeV → Prop) (v : VnodeV) (h : ok v) :
     chordNet (Gg := Gg) ok ⊢ chordAddr ok v.host := by
   unfold chordNet
-  iintro #H
+  iintro ⟨#H, -⟩
   iapply H
+  ipureintro; exact h
+
+/-- The `ok` vnodes are small (H2). -/
+theorem chordNet_small (ok : VnodeV → Prop) : chordNet (Gg := Gg) ok ⊢ ⌜okSmall ok⌝ := by
+  unfold chordNet
+  iintro ⟨-, %h⟩
   ipureintro; exact h
 
 /-- **The start's law**: setting every address of `addrs` to go-chord's wire, where every `ok`
 vnode's host is one of them, gives `chordNet ok` (the deployment's start, `chord_dist.chord_start`). -/
 theorem chordNet_start (ok : VnodeV → Prop) (addrs : List GoString)
-    (h : ∀ v, ok v → v.host ∈ addrs) :
+    (h : ∀ v, ok v → v.host ∈ addrs) (hs : okSmall ok) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
       chordNet (Gg := Gg) ok := by
   iintro #Hreg Hs
@@ -144,12 +157,14 @@ theorem chordNet_start (ok : VnodeV → Prop) (addrs : List GoString)
     (fun _ => repProto (Gg := Gg) ok) addrs $$ Hreg Hs with #Hps
   imodintro
   unfold chordNet
+  isplitl []
   imodintro
   iintro %v %hv
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (h v hv)
   unfold chordAddr
   iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => addrProto (Gg := Gg) a
     (reqProto (GF := GF) ok) (repProto (Gg := Gg) ok)) hk) $$ Hps
+  ipureintro; exact hs
 
 end protos
 
@@ -300,18 +315,6 @@ def poolInv (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
     t.[TCPTransport, go!"pool"] ↦ pm ∗ pm ↦$ mv ∗
     [∗map] host ↦ sl ∈ mv, ∃ cs : List Loc, sl ↦* cs ∗ ownSliceCap Loc sl (DFrac.own 1) ∗
       [∗list] o ∈ cs, pooledConn ok host o)
-
-/-- **The `ok` vnodes are small** (H2, `notes/hub-requests.md`): their ids and hosts at most `2^20`
-bytes, so that a request naming them fits the encoder's bounds (`marshal`'s writes take a buffer
-below `2^62` bytes). -/
-def okSmall (ok : VnodeV → Prop) : Prop :=
-  ∀ v, ok v → v.id.length ≤ 2 ^ 20 ∧ v.host.length ≤ 2 ^ 20
-
-/-- **H2 (`notes/hub-requests.md`), a marked gap**: the frozen specs do not bound the `ok` vnodes
-(the deployment's are: `chordId`'s are 20 bytes, a valid address at most 21). The one place the
-proofs take `okSmall` from (`InitTCPTransport`, into `isTCPOut`). -/
-theorem okSmall_H2 (ok : VnodeV → Prop) : okSmall ok := by
-  sorry
 
 /-- The namespace of the TCP transport's `shutdown` word. -/
 def tcpShutN : Namespace := nroot.@"chord_tcp_shutdown"

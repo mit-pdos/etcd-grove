@@ -35,6 +35,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev InitTCPTransport.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (listen : GoString) (tmo : time.Duration),
+  threadBound GF ≤ 2 ^ 30 →
   {{ isPkgInit (PROP := IProp GF) pkg ∗ chordNet (Gg := hG.goose_globalGS) ok ∗
       chordAddr (Gg := hG.goose_globalGS) ok listen }}
     (App (App (Val (@! github_com.armon.go_chord.InitTCPTransport)) (Val #listen)) (Val #tmo))

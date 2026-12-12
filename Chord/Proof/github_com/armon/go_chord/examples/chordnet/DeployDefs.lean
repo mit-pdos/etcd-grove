@@ -10,6 +10,7 @@ module
 public import Chord.Proof.github_com.armon.go_chord.Api
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.TopLevelDefs
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.Base
+public import GooseLang.Ext.Net.Deploy
 
 @[expose] public section
 
@@ -36,6 +37,21 @@ def isDeplVnode (d : Deployment) (v : VnodeV) : Prop :=
   v.host ∈ d.nodes ∧ ∃ idx < 8, v.id = chordId v.host idx
 
 /-- Every node's own vnodes are the deployment's. -/
+theorem sha1_length (m : List w8) : (crypto.sha1.sha1 m).length = 20 := by
+  unfold crypto.sha1.sha1
+  dsimp only
+  generalize List.foldl _ _ _ = x
+  obtain ⟨h0, h1, h2, h3, h4⟩ := x
+  simp [crypto.sha1.bytes32]
+
+/-- A well-formed deployment's vnodes are small (H2): a SHA-1 id is 20 bytes, a valid address at
+most 21 (`addrOk_length`). -/
+theorem deplVnode_small (d : Deployment) (hd : d.WF) : okSmall (isDeplVnode d) := by
+  intro v ⟨hm, idx, _, hid⟩
+  refine ⟨?_, ?_⟩
+  · rw [hid]; unfold chordId; rw [sha1_length]; omega
+  · have := addrOk_length (hd.2.2.1 _ hm); omega
+
 theorem ownVnodes_depl (d : Deployment) (a : GoString) (h : a ∈ d.nodes) :
     ownVnodes (isDeplVnode d) a :=
   fun idx hidx => ⟨h, idx, hidx, rfl⟩

@@ -37,11 +37,11 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev Create.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (c : Loc) (cv : github_com.armon.go_chord.Config) (t : Loc),
-  crypto.fips140.GodebugFips140Off → cfgOk cv → ownVnodes ok cv.Hostname' →
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ c ↦ cv ∗ isTCP ok t }}
+  crypto.fips140.GodebugFips140Off → cfgOk cv → ownVnodes ok cv.Hostname' → threadBound GF ≤ 2 ^ 30 →
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ c ↦ cv ∗ isTCP ok t ∗ threadTok }}
     (App (App (Val (@! github_com.armon.go_chord.Create)) (Val #c)) (Val #(tcpTransportVal t)))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜err = interface.nil⌝ ∗ isRing ok r }}
+      threadTok ∗ ⌜err = interface.nil⌝ ∗ isRing ok r }}
 
 end spec
 

@@ -5809,3 +5809,11 @@ method. Proved here, in the part `Chord/` (`Chord/{Spec,Proof}/crypto/sha1/{New,
 Perennial's `Reset`, `checkSum` and `boring.Unreachable`); `Sum` only at `in = nil`. **The general fix**, to be
 proposed to Perennial separately: `New.spec` and `digest.Sum.spec` over any `in` (`in ↦* bs ∗ ownSliceCap`, result
 `bs ++ sha1 m`), in `Perennial/Spec/crypto/sha1/`; then drop the local copies (`notes/chord-chordnet-notes.md`).
+
+## time.AfterFunc: the callback's goroutine has no thread token (chord, 2026-12-12)
+
+`time.AfterFunc.spec` takes the callback's WP without a `threadTok`: its proof forks the callback with
+`wp_fork`. A callback that takes an `RWMutex` reader token from a thread pool (`RWMutexThreads`) needs
+one. Proposal: `AfterFunc.spec`'s callback WP is `threadTok -∗ WP f() {{ ⌜no panic⌝ ∗ threadTok }}`,
+proved with `wp_fork_tok_body` (a strengthening: the old form follows by framing the token). Local
+workaround: `Chord/Spec/time/AfterFuncTok.lean`, proved from Perennial's `when`/`newTimer` specs.

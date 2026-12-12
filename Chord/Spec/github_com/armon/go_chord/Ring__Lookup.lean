@@ -37,10 +37,10 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 abbrev Ring.Lookup.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (r : Loc) (n : w64) (key : GoSlice) (kb : List w8) (dq : DFrac),
   crypto.fips140.GodebugFips140Off →
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isRing ok r ∗ key ↦*{dq} kb }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isRing ok r ∗ key ↦*{dq} kb ∗ threadTok }}
     (App (App (Val (r @!! go.GoType.PointerType github_com.armon.go_chord.Ring.ty @!! go!"Lookup"))
       (Val #n)) (Val #key))
-  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗
       (⌜err ≠ interface.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ⌜1 ≤ ps.length ∧ ps.length ≤ sint.nat n⌝ ∗ [∗list] p ∈ ps, vnodePtr ok p)) }}
