@@ -45055,3 +45055,19 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   law separate. `bootFreshOk` needs `GodebugFips140Off` too. The outer theorem already takes
   it, but the diagnostic W02 in `notes/x04/RealCheck.lean` does not pass it down.
 - No new axioms, trusted definitions, changes to public callers, or changes to theorem A.
+
+## 2026-12-12 — W02, uninhabited certificate at an unallocated data name (#92) — before the edit
+
+- **Defect.** The G1 first-start walk's `walkF.hyps.cert` (`skel/BootFreshWalkG.lean`)
+  asks for `bootCert.law D`, i.e. `∀ γd, ⊢ D.openCertU γd` (`skel/Specs/BootOps.lean`).
+  The integrated member's `FDU` uses `openCertU` from `m1/DataU.lean`, requiring an encoded
+  generation at every such name.
+- **Evidence.** At `γd = 0`, `gnAt g γd` demands `0 = gnEnc g.code k` for some k.
+  But `gnEnc_ge` proves `k < gnEnc g.code k` (`skel/WalBootPin.lean`).
+  Consequently the unguarded law entails Iris false, independently of the backend
+  certificate, the WAL and filesystem behavior.
+- **Decision.** Record the counterexample as lemmas in `m1/DataUCertCheck.lean` (I-F).
+  The consumer already holds the opened snapshot-store handle at the actual name.
+  Specializing the producer to names witnessed by that handle would remove this obstruction.
+  Coordinate any change to the shared interface with Data. No definition, caller type or
+  trust-boundary change in this check.
