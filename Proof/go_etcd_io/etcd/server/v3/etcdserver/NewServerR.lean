@@ -1034,7 +1034,7 @@ theorem NewServer.wp_proofRG
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, -, #HlPsi⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, Hlanc, #HlPsi⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩
@@ -3229,7 +3229,7 @@ theorem NewServer.wp_proofRG
           (srvAuthSt0, kvModel ρ.rd.kv A, kvLeases ρ.rd.kv A) := Prod.ext HauA0 rfl
       simp only [e]
       simp [Hc0, HρRaft]
-    isplitl [Hrbo Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh]
+    isplitl [Hrbo Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hlanc]
     · -- the rest buckets at the image's log (`srvRest_restart`)
       -- (the claim tie's ghost) the rows, and the apply thread's half of the claim ghost at the image's log's
       -- claim (`loadLeaseClaim`'s)
@@ -3297,6 +3297,12 @@ theorem NewServer.wp_proofRG
           rw [Hγl]
           iexact HlReq
         · itrivial
+      isplitr [Hlanc]
+      rotate_left
+      · -- (#90 LT, ledger Session 27) the anchors at the image's log: `NewLessor`'s (`srvLtAt_restart`)
+        iapply (srvLtAt_restart _ _ A _ _ 0 (fun _ => hperm.mem_iff))
+        iExactEq Hlanc
+        first | rfl | simp [Hγl] | (subst Hγl; simp)
       iexists recs.map (·.1)
       isplitl [HlEv]
       · iunfold apply.everOwn

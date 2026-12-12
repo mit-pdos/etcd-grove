@@ -589,6 +589,23 @@ theorem restartBk_eqNA (d : mvcc.KBReal) (D : Data) (c0 : w64) (bootLog : List E
     simp [backend.rbData_lookup, this, restBootBk, Ne.symm h1, Ne.symm h2, Ne.symm h3, Ne.symm h4, Ne.symm h5, Ne.symm h6,
       Ne.symm h7, Ne.symm h8]
 
+open Iris.ProofMode in
+/-- (#90 LT, ledger Session 27) **The anchors at a restart** (`NewServerR`): `NewLessor`'s anchors
+`[(k, ai0 + |A|, ids)]`, at the image's applied log `A`, give `srvLtAt` at the live set `L` of the same members. -/
+theorem srvLtAt_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (ids L : List w64) (k : Nat)
+    (hL : ∀ id, id ∈ ids ↔ id ∈ L) :
+    lease.ltOwn (mvcc.api.mvccLeases E.γ) [(k, uint.nat γr.raft.ai0 + A.length, ids)] ⊢ srvLtAt E γr A L := by
+  unfold srvLtAt apply.ltAnc
+  dsimp only
+  cases E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro H
+    iexists _, (k, uint.nat γr.raft.ai0 + A.length, ids)
+    iframe H
+    ipureintro
+    exact ⟨rfl, hL, by simp⟩
+
 open backend in
 /-- (Restart S6 B2, the post's `srvRest`) **The apply thread's rest buckets at a restart**: at the
 image's committed log `A` (`srvRest`'s), from the tracked buckets after the constructors
@@ -607,13 +624,14 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalfK E (appliedTable γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ∗ srvLtAt E γr A (appliedTable γr A).ids ⊢
+      srvRestB E γr A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTable γr A).ids = (appliedTable γr A).ids := by
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
-  iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
+  iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩, HLa⟩
   iapply srvRestB_close
   iexists f
   rw [hT]
@@ -638,6 +656,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     ipureintro
     exact ⟨restModel_memIdOk' _ _ _,
       restPresent_restLeasesWith _ _ _ (restPresent_restModel _ _ _)⟩
+  iframe HLa
   iunfold srvEver
   iexists U
   iframe HU
@@ -663,13 +682,14 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalfK E (appliedTableM γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ∗ srvLtAt E γr A (appliedTableM γr A).ids ⊢
+      srvRestMB E γr A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTableM γr A).ids = (appliedTableM γr A).ids := by
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
-  iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
+  iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩, HLa⟩
   iapply srvRestMB_close
   iexists f
   rw [hT]
@@ -693,6 +713,7 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     ipureintro
     exact ⟨restModel_memIdOk' _ _ _,
       restPresent_restLeasesWith _ _ _ (restPresent_restModel _ _ _)⟩
+  iframe HLa
   iunfold srvEver
   iexists U
   iframe HU
