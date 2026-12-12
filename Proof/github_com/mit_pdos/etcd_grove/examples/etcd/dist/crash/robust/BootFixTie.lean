@@ -171,6 +171,118 @@ theorem keepTie_snap_save {cl : Cluster} {S : RaftState} {Hs : WalHist} {m0 : Na
 
 end tie
 
+section armA
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The hard state catch-up saves** (`bootstrap.go:810-813`): commit `ci`; the term raised to `max t rt` (the
+backend's consistent term and the raft term saved with it) with the vote cleared when that is above the WAL's term,
+and the WAL's term and vote otherwise. (I-CU; `raftBootFix`'s term and vote, `RaftBootFix.lean`.) -/
+def catchUpHS (hs : HardStateM) (ci : Nat) (t rt : w64) : HardStateM :=
+  let T := if uint.Z t ≤ uint.Z rt then rt else t
+  if uint.Z hs.Term' < uint.Z T then ⟨T, W64 0, W64 ci⟩ else ⟨hs.Term', hs.Vote', W64 ci⟩
+
+theorem catchUpHS_commit (hs : HardStateM) (ci : Nat) (t rt : w64) :
+    (catchUpHS hs ci t rt).Commit' = W64 ci := by
+  unfold catchUpHS; dsimp only; split <;> split <;> rfl
+
+/-- A storage restarted at a base `b` at or above `S`'s reads `S`'s terms above `b`. -/
+theorem plogTermAt_entsFrom (S : RaftState) (b : entryID) (j : w64)
+    (hb : uint.Z S.base.index' ≤ uint.Z b.index') (hj : uint.Z b.index' < uint.Z j) :
+    plogTermAt b (S.entsFrom b) j = plogTermAt S.base S.ents j := by
+  unfold plogTermAt RaftState.entsFrom
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), List.getElem?_drop]
+  congr 2
+  omega
+
+/-- **C12 arm A's raised records are tied by the boot law** (I-CU, E7-CU; `bootstrap.go:815-817`): the WAL's last
+read `σ` holds raft's `S` (`crashImageR`, walOpen's tie), the backend's consistent index `ci` is above its commit and
+its log holds `(ci, t)` (Go's `inLog`); `(ci, t)` is a committed entry (`srvCIPair`, the image certificate's) and
+`rt ≠ 0` is certified for `ci` (`srvRtCert`, `dsRt`'s second arm). Then the read after `Save(st, nil)`, `σ` at
+`catchUpHS`, is the crash image of `raftBootFix S ci t rt`, with the boot law's premises: `bootFixOf`. -/
+theorem bootFixOf_armA (cl : Cluster) (S : RaftState) (σ : StorContents) (ci : Nat) (t rt : w64)
+    (hci : 0 < ci) (hci64 : ci < 2 ^ 64) (hcom : σ.commit < ci)
+    (hin : plogTermAt σ.base σ.ents (W64 ci) = some t) :
+    wal.crashImageR (GF := GF) cl S σ ∗ srvCIPair cl (W64 ci) t ∗ ⌜rt ≠ W64 0⌝ ∗ srvRtCert cl (W64 ci) rt ⊢
+      bootFixOf cl S { σ with hs := catchUpHS σ.hs ci t rt } := by
+  iintro ⟨Hci, Hpair, %hrt, Hrt⟩
+  iunfold wal.crashImageR at Hci
+  icases Hci with ⟨%hpure, #Hsc, %l', #Hl', %hl'⟩
+  obtain ⟨hSH, hRF⟩ := hpure
+  obtain ⟨hbl, hag⟩ := hl'
+  iunfold srvCIPair at Hpair
+  icases Hpair with ⟨%l, %e, #Hl, %hle⟩
+  obtain ⟨-, hle, het⟩ := hle
+  iunfold srvRtCert at Hrt
+  icases Hrt with ⟨%c, #Hct, %hcc⟩
+  have hn : uint.nat (W64 (ci : Int)) = ci := by word
+  have hz : uint.Z (W64 (ci : Int)) = ci := by word
+  rw [hn] at hle
+  rw [hz] at hcc
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hSH
+  have hbz : uint.Z σ.base.index' < uint.Z (W64 (ci : Int)) := by
+    rw [hz]; simp only [StorContents.b, StorContents.commit] at h6 hcom; have := uint_nat_eq σ.base.index'; omega
+  have hS : plogTermAt S.base S.ents (W64 (ci : Int)) = some e.term := by
+    rw [het, ← plogTermAt_entsFrom S σ.base _ h1 hbz, ← h3]; exact hin
+  -- Go's `inLog` puts `ci` within the records
+  have hlast : ci ≤ σ.last := by
+    unfold plogTermAt at hin
+    rw [if_neg (by omega), if_neg (by omega)] at hin
+    simp only [StorContents.last, StorContents.b]
+    have := uint_nat_eq σ.base.index'
+    rcases Nat.lt_or_ge ((uint.Z (W64 (ci : Int)) - uint.Z σ.base.index' - 1).toNat) σ.ents.length with hk | hk
+    · rw [hz] at hk; omega
+    · rw [List.getElem?_eq_none hk] at hin; simp at hin
+  iunfold bootFixOf
+  iexists l, ci, e, rt, c
+  isplitr
+  · ipureintro
+    refine ⟨hci, hci64, hle, ?_, fun h => absurd hS h, by have := uint_nat_eq c; omega, hrt⟩
+    have := uint_nat_eq σ.base.index'
+    simp only [StorContents.b, StorContents.commit] at h6 hcom
+    omega
+  isplitr
+  · iexact Hl
+  isplitr
+  · iexact Hct
+  iunfold wal.crashImageR
+  have hfix : raftBootFix S ci e.term rt =
+      { S with term := (catchUpHS σ.hs ci t rt).Term', vote := (catchUpHS σ.hs ci t rt).Vote',
+               commit := if uint.nat S.commit < ci then W64 ci else S.commit } := by
+    unfold raftBootFix catchUpHS
+    rw [if_pos (by rw [hS]), ← het, h4, h5]
+    by_cases hT : uint.Z S.term < uint.Z (if uint.Z e.term ≤ uint.Z rt then rt else e.term)
+    · simp only [hT, ↓reduceIte]
+    · simp only [hT, ↓reduceIte]
+  rw [hfix]
+  have hcm := catchUpHS_commit σ.hs ci t rt
+  have hsc : walSnapCert (GF := GF) cl { σ with hs := catchUpHS σ.hs ci t rt } = walSnapCert cl σ := rfl
+  rw [hsc]
+  isplitr
+  · ipureintro
+    obtain ⟨r1, r2, r3, r4, r5⟩ := hRF
+    simp only [StorContents.b, StorContents.commit, StorContents.last] at h6 h8 hcom hlast r2 r3 r4
+    have hb := uint_nat_eq σ.base.index'
+    refine ⟨⟨h1, h2, h3, rfl, rfl, ?_, ?_, ?_, h9⟩, ⟨r1, ?_, ?_, ?_, r5⟩⟩
+    · simp only [StorContents.b, StorContents.commit, hcm, hn]; omega
+    · simp only [StorContents.commit, hcm, hn]; split <;> word
+    · intro sv hsv
+      obtain ⟨ha, hb'⟩ := h8 sv hsv
+      simp only [StorContents.b, StorContents.commit, hcm, hn]; exact ⟨ha, by omega⟩
+    · exact r2
+    · simp only [StorContents.b, StorContents.commit, hcm, hn]; omega
+    · simp only [StorContents.last, StorContents.b, StorContents.commit, hcm, hn]; omega
+  isplitr
+  · iexact Hsc
+  · iexists l'
+    iframe Hl'
+    ipureintro
+    exact ⟨hbl, hag⟩
+
+end armA
+
 section crash
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
