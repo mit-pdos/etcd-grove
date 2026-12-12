@@ -91,18 +91,19 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
-/-- **The data store's crash law, option (A)** (ledger 2026-12-11 "D10 (A)"; I-B, I-L, I-S): as
-`dataStoreR_crash.spec` (`skel/MemberCrash.lean`), but the law also consumes the data's share of the file-system crash
-`CD` (generic: the skeleton names no `Fs` shape; at the real parts `CrD L L' Q V'`) and the id issuer's crash start
-`IS`, and returns the at-rest representation of the **new** generation `RestD'`. LOCAL statement until raftcrash's
-edit of `dataStoreR_crash.spec` lands on `raftcrash-real`; then this name is replaced by the skeleton's. -/
-abbrev dataStoreA_crash.spec (K : SkelK GF) (γd : GName) (DS tokD CD IS : IProp GF) (RestD' : DA → IProp GF) : Prop :=
-  ∀ (d : DA) (C : List K.P.Ent) (A : List Nat), MOk C (K.αd d) A →
-    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      CD -∗ IS ={⊤}=∗
+/-- **The data store's crash law, option (A)** (ledger 2026-12-11 "D10 (A)"; I-B, I-L, I-S): the text of
+`dataStoreR_crash.spec` as raftcrash's edit has it (`raftcrash-real` @ c2339d7c8c, `skel/MemberCrash.lean:100`), kept
+local until kveq-data merges that branch: the crash's data share `CD` generic (at the real parts
+`(∃ Rd, WalU.dataIn (atCtx L) (atCtx L') Q Rd dd V') ∗ idIssueCrashStart L L'`), the WAL's certificates `SD` of the
+records `A2`, and the **new** generation's at-rest representation `RestD d'`. -/
+abbrev dataStoreA_crash.spec (K : SkelK GF) (γd : GName) (SD : Nat → IProp GF) (DS tokD CD : IProp GF)
+    (RestD : DA → IProp GF) : Prop :=
+  ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
+    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
-        ⌜C <+: C' ∧ MOk C' (K.αd dcur) A ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
-        RestD' d'
+        ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
+        RestD d'
 
 end law
 
