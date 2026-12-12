@@ -170,10 +170,10 @@ theorem srvRestMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
       apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTableM γr A).ids := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestMB_eq_at E γr A).1 $$ H
+  ihave ⟨H, HU, HLa⟩ := (srvRestMB_eq_at E γr A).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
-  iframe H1 H2 H3 H4 HU
+  iframe H1 H2 H3 H4 HU HLa
   ipureintro; exact Hf
 
 open Iris.ProofMode in
@@ -199,12 +199,14 @@ theorem srvRestMB_snoc (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     (hT : appliedTableM γr (A ++ [m]) = appliedTableM γr A) :
     srvRestAt E (appliedTableM γr A)
         (restEntry γr.kv.c0 m (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      srvEver E A ⊢ srvRestMB E γr (A ++ [m]) := by
-  iintro ⟨H, HU⟩
+      srvEver E A ∗ srvLtAt E γr A (appliedTableM γr A).ids ⊢ srvRestMB E γr (A ++ [m]) := by
+  iintro ⟨H, HU, HLa⟩
   iapply (srvRestMB_eq_at E γr (A ++ [m])).2
   rw [hT, ← List.append_assoc, restModel_append]
   iframe H
-  iapply srvEver_snoc $$ HU
+  isplitl [HU]
+  · iapply srvEver_snoc $$ HU
+  iapply (srvLtAt_mono E γr A (A ++ [m]) _ _ (by simp) (fun _ => Iff.rfl)) $$ HLa
 
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **`srvRest` with auth on**: the
 rows `srvRestMB`, with the apply thread's half of the claim ghost at the claim of the applied log

@@ -418,10 +418,10 @@ theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
   have hr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
+  ihave ⟨H, HU, HLa⟩ := (srvRestB_eq_at E γr A).1 $$ H
   iapply srvRestB_snoc E γr A m (appliedTable_nonLease γr A m rq ht hd hdec hg hr)
   rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2]
-  iframe H HU
+  iframe H HU HLa
 
 /-- **After the entry, in the mode `on`** (`kvApplied_next`'s counterpart): the apply thread's KV
 ghost state at the next state `x'` and auth state `st'` (the model's after `A ++ [m]`, the chain

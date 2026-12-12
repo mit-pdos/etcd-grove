@@ -214,14 +214,14 @@ theorem srvRestRpB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
     · ipureintro; rfl
     iintro H; iexact H
   · simp only [↓reduceIte]
-    iintro ⟨H, HU⟩
+    iintro ⟨H, HU, HLa⟩
     ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
     iexists apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r
     iframe H1
     isplitr
     · ipureintro; exact apply.restLeasesWith_mem _ _ _
     iintro H1
-    iframe HU
+    iframe HU HLa
     iapply (srvRestAt_open E _ _).2
     iexists f
     iframe H1 H2 H3 H4
@@ -401,12 +401,12 @@ theorem srvRestRpB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     srvRestRpB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalfK E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
+      srvReqsIf E (appliedTable γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestRpB_eq_at E γr A r).1 $$ H
+  ihave ⟨H, HU, HLa⟩ := (srvRestRpB_eq_at E γr A r).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
-  iframe H1 H2 H3 H4 HU
+  iframe H1 H2 H3 H4 HU HLa
   ipureintro; exact Hf
 
 /-- In a cluster that grants none, the image's `E.RO`. -/
@@ -419,11 +419,11 @@ theorem srvRestRpB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalfK E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
+      srvReqsIf E (appliedTable γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids) ⊢
       srvRestRpB E γr A r := by
-  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
+  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU, HLa⟩
   iapply (srvRestRpB_eq_at E γr A r).2
-  iframe HU
+  iframe HU HLa
   iapply (srvRestAt_open E _ _).2
   iexists f
   iframe H1 H2 H3 H4
@@ -464,14 +464,14 @@ theorem srvRestRpMB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     · ipureintro; rfl
     iintro H; iexact H
   · simp only [↓reduceIte]
-    iintro ⟨H, HU⟩
+    iintro ⟨H, HU, HLa⟩
     ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
     iexists apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r
     iframe H1
     isplitr
     · ipureintro; exact apply.restLeasesWith_mem _ _ _
     iintro H1
-    iframe HU
+    iframe HU HLa
     iapply (srvRestAt_open E _ _).2
     iexists f
     iframe H1 H2 H3 H4
@@ -482,12 +482,12 @@ theorem srvRestRpMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     srvRestRpMB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
+      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTableM γr A).ids := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestRpMB_eq_at E γr A r).1 $$ H
+  ihave ⟨H, HU, HLa⟩ := (srvRestRpMB_eq_at E γr A r).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
-  iframe H1 H2 H3 H4 HU
+  iframe H1 H2 H3 H4 HU HLa
   ipureintro; exact Hf
 
 /-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
@@ -495,11 +495,11 @@ theorem srvRestRpMB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryM
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalfK E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢
+      srvReqsIf E (appliedTableM γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTableM γr A).ids) ⊢
       srvRestRpMB E γr A r := by
-  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
+  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU, HLa⟩
   iapply (srvRestRpMB_eq_at E γr A r).2
-  iframe HU
+  iframe HU HLa
   iapply (srvRestAt_open E _ _).2
   iexists f
   iframe H1 H2 H3 H4

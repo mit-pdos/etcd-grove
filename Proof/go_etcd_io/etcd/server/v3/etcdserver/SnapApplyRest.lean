@@ -59,10 +59,11 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
       backend.rbPart d'.γB (restSet E.authMode) bk ∗ membership.clusterMem cl memI ∗
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalfK E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
+      srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ∗
+      srvLtAt E γr A' (appliedTableM γr A').ids ⊢
     srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
-  iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
+  iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU, HLa⟩
   iapply srvRestMB_close
   iexists f
   isplitr
@@ -80,8 +81,10 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     show srvGrantIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) = srvGrantIf E from rfl,
     show srvReqsIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) (appliedTableM γr A') =
       srvReqsIf E (appliedTableM γr A') from rfl,
-    show srvEver (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) A' = srvEver E A' from rfl]
-  iframe HLt HG HQ HU
+    show srvEver (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) A' = srvEver E A' from rfl,
+    show srvLtAt (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) γr A' (appliedTableM γr A').ids =
+      srvLtAt E γr A' (appliedTableM γr A').ids from rfl]
+  iframe HLt HG HQ HU HLa
   unfold srvRestOwnH srvRestOwn srvObjsOn
   rw [hrm]
   ihave H0 := (backend.rbOwnIn_congr (GF := GF) _ _ _ _ (fun n h => (hbk n (.inl h)).symm)).1 $$ H0

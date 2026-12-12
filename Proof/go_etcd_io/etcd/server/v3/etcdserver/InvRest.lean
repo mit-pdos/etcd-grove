@@ -1395,12 +1395,12 @@ theorem srvRestB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalfK E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
+      srvReqsIf E (appliedTable γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
+  ihave ⟨H, HU, HLa⟩ := (srvRestB_eq_at E γr A).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
-  iframe H1 H2 H3 H4 HU
+  iframe H1 H2 H3 H4 HU HLa
   ipureintro; exact Hf
 
 open Iris.ProofMode in
@@ -1411,11 +1411,11 @@ theorem srvRestB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalfK E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
-      srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
+      srvReqsIf E (appliedTable γr A) ∗ srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids) ⊢
       srvRestB E γr A := by
-  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
+  iintro ⟨%f, %Hf, H1, H2, H3, H4, HU, HLa⟩
   iapply (srvRestB_eq_at E γr A).2
-  iframe HU
+  iframe HU HLa
   iapply (srvRestAt_open E _ _).2
   iexists f
   iframe H1 H2 H3 H4
@@ -1487,12 +1487,12 @@ open Iris.ProofMode in
 so the image is the boot's, at any TTLs; (E3 (c)) the lessor has had no lease. -/
 theorem srvRestB_init (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
     E.RO (restModel γr.kv.c0 γr.raft.raft.boot []) ∗ apply.ltHalfK E [] ∗ srvGrantIf E ∗
-      apply.everOwn E [] ⊢ srvRestB E γr [] := by
+      apply.everOwn E [] ∗ srvLtAt E γr [] [] ⊢ srvRestB E γr [] := by
   have hT : srvIds E (appliedTable γr []).ids = [] := by
     unfold srvIds appliedTable; rw [h]; split <;> rfl
   have hT0 : (appliedTable γr []).ids = [] := by unfold appliedTable; rw [h]; rfl
   have hTn : appliedTable γr [] = [] := by unfold appliedTable; rw [h]; rfl
-  iintro ⟨HR, HL, HG, HU⟩
+  iintro ⟨HR, HL, HG, HU, HLa⟩
   iapply srvRestB_close
   rw [hT, h, List.append_nil]
   iexists (fun _ => W64 0)
@@ -1504,10 +1504,12 @@ theorem srvRestB_init (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = 
   · rw [hTn]; unfold srvReqsIf; split
     · iapply srvReqs_nil
     · itrivial
-  iunfold srvEver
-  iexists []
-  iframe HU
-  ipureintro; exact ⟨fun _ => rfl, fun _ u hu => absurd hu List.not_mem_nil⟩
+  isplitl [HU]
+  · iunfold srvEver
+    iexists []
+    iframe HU
+    ipureintro; exact ⟨fun _ => rfl, fun _ u hu => absurd hu List.not_mem_nil⟩
+  rw [hT0]; iexact HLa
 
 open Iris.ProofMode in
 /-- **The rest buckets one entry later**, of an entry that leaves the lease table (`restEntry`). -/
@@ -1515,22 +1517,24 @@ theorem srvRestB_snoc (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
     (hT : appliedTable γr (A ++ [m]) = appliedTable γr A) :
     srvRestAt E (appliedTable γr A)
         (restEntry γr.kv.c0 m (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
-      srvEver E A ⊢ srvRestB E γr (A ++ [m]) := by
-  iintro ⟨H, HU⟩
+      srvEver E A ∗ srvLtAt E γr A (appliedTable γr A).ids ⊢ srvRestB E γr (A ++ [m]) := by
+  iintro ⟨H, HU, HLa⟩
   iapply (srvRestB_eq_at E γr (A ++ [m])).2
   rw [hT, ← List.append_assoc, restModel_append]
   iframe H
-  iapply srvEver_snoc $$ HU
+  isplitl [HU]
+  · iapply srvEver_snoc $$ HU
+  iapply (srvLtAt_mono E γr A (A ++ [m]) _ _ (by simp) (fun _ => Iff.rfl)) $$ HLa
 
 open Iris.ProofMode in
 /-- An entry with no data leaves them. -/
 theorem srvRestB_nodata (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) : srvRestB E γr A ⊢ srvRestB E γr (A ++ [m]) := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
+  ihave ⟨H, HU, HLa⟩ := (srvRestB_eq_at E γr A).1 $$ H
   iapply srvRestB_snoc E γr A m (appliedTable_nodata γr A m ht hd)
   rw [restEntry_nodata _ _ _ ht hd]
-  iframe H HU
+  iframe H HU HLa
 
 /-- **An applied grant's request** (the lease-expiry plan's S2–S4, F7, DRAFT 2026-11-05;
 persistent): if `Apply` applied `rq` as the grant `g` (dispatched with `v3`), the lease's request
@@ -1603,7 +1607,7 @@ theorem srvRestB_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
         E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
         (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
-      srvEver E (A ++ [m]) ⊢
+      srvEver E (A ++ [m]) ∗ srvLtAt E γr (A ++ [m]) (appliedTable γr (A ++ [m])).ids ⊢
       srvRestB E γr (A ++ [m]) := by
   have hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
       apply.restAfter rq v3 (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) := by
@@ -1611,7 +1615,7 @@ theorem srvRestB_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   have hcomm := apply.restLeasesWith_comm (apply.restAfter rq v3)
     (fun id t r => apply.restAfter_restGrantT rq v3 id t r)
   simp only [hr, hcomm]
-  iintro ⟨#Hgi, #Hrq, #Hgr, %Hgo, HL, ⟨%t, %Httm, HR⟩, HU⟩
+  iintro ⟨#Hgi, #Hrq, #Hgr, %Hgo, HL, ⟨%t, %Httm, HR⟩, HU, HLa⟩
   obtain ⟨Htt, Htm⟩ := Httm
   cases hlg : E.lg
   · have hk : apply.dispatchKind rq ≠ .leaseGrant := fun hk => by
@@ -1648,7 +1652,7 @@ theorem srvRestB_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     simp only [hlg, ↓reduceIte]
     iintro #Hrq
     rw [hf', hT, ← hre]
-    iframe HL Hgi HU
+    iframe HL Hgi HU HLa
     isplitl [HR]
     · iexists f'
       iframe HR
