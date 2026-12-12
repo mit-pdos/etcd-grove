@@ -286,12 +286,12 @@ update both halves to `true` and persist the invariant's (`dghostVar_persist`). 
 `dghostVar γ .discard true` (`flag_witness`, `SuccShift.lean`), which `notifySuccessor` agrees
 against its second section's flag. `notifySuccessor_started_false` is gone.
 
-**Link's build (2026-12-12, at the end of round 2): 4 `sorry` declarations** in
-`Chord.Proof.github_com.armon.go_chord.Link`'s cone (10 at 47608919233):
-- `TCPTransport.handleConn`: its `tcpListReq` case only (hub request H4: `tcpLockP` counts no
-  registered vnodes, and `putVnodes`' `2^62` premise needs a count);
-- `TCPTransport.listen`: `net.TCPListener.AcceptTCP` is not modeled (library gap);
-- `localVnode.genId`: `encoding/binary.Write` has no spec (library gap);
-- `randStabilize`: `math/rand.Float64` is untranslated (library gap).
-Also proved this round: `FindSuccessors` (Löb, `specS`), `fixFingerTable` (over `specS`: it needs
-`nodes[0]` non-nil), the finger iterator and its helpers (`FindSucDefs.lean`).
+**The full path's build (2026-12-12, after H4): 2 `sorry` declarations** under
+`chordnet.TopLevelRobustness` (it builds, rc=0; `#print axioms chord_robust`: `propext`, `sorryAx`,
+`Classical.choice`, `Quot.sound`), both go-chord leaves whose calls are stuck under the current
+translation, not merely unproved:
+- `TCPTransport.listen`: `net.TCPListener.AcceptTCP` is not translated in `Net/` (hub request H5);
+- `randStabilize`: `math/rand.Float64` is not translated in Perennial (`notes/perennial-changes.md`).
+Closed since round 2's count: `handleConn`'s `tcpListReq` (H4 applied: `tcpLockP`'s keys are `vnKey`s
+of `ok` vnodes, `okFew` bounds them), `genId` (`encoding/binary.Write`'s fast path for a `uint16`
+into the SHA-1 digest, local specs in `Chord/Spec/encoding/binary/`; `chordId_eq_sha1_be16`).

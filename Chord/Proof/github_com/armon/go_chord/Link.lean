@@ -109,6 +109,10 @@ public import Chord.Proof.github_com.armon.go_chord.Ring__invokeDelegate
 public import Chord.Proof.github_com.armon.go_chord.localVnode__GetPredecessor
 public import Chord.Proof.github_com.armon.go_chord.localVnode__ClearPredecessor
 public import Perennial.Proof.sort.Link
+public import Chord.Proof.encoding.binary.bigEndian__PutUint16
+public import Chord.Proof.encoding.binary.intDataSize
+public import Chord.Proof.encoding.binary.encodeFast
+public import Chord.Proof.encoding.binary.Write
 public import Chord.Proof.github_com.armon.go_chord.LocalTransport__FindSuccessors
 public import Chord.Proof.github_com.armon.go_chord.localVnode__knownSuccessors
 public import Chord.Proof.github_com.armon.go_chord.between
@@ -223,8 +227,16 @@ theorem wp_TCPTransport_Register : TCPTransport.Register.spec (GF := GF) (hG := 
   TCPTransport.Register.wp_proof wp_Vnode_String
 theorem wp_LocalTransport_Register : LocalTransport.Register.spec (GF := GF) (hG := hG) :=
   LocalTransport.Register.wp_proof wp_Vnode_String wp_TCPTransport_Register
+theorem wp_binary_PutUint16 : encoding.binary.bigEndian.PutUint16.spec (GF := GF) (hG := hG) :=
+  encoding.binary.bigEndian.PutUint16.wp_proof
+theorem wp_binary_intDataSize : encoding.binary.intDataSize.spec (GF := GF) (hG := hG) :=
+  encoding.binary.intDataSize.wp_proof
+theorem wp_binary_encodeFast : encoding.binary.encodeFast.spec (GF := GF) (hG := hG) :=
+  encoding.binary.encodeFast.wp_proof wp_binary_PutUint16
+theorem wp_binary_Write : encoding.binary.Write.spec (GF := GF) (hG := hG) :=
+  encoding.binary.Write.wp_proof wp_binary_intDataSize wp_binary_encodeFast crypto.sha1.digest.wp_Write
 theorem wp_localVnode_genId : localVnode.genId.spec (GF := GF) (hG := hG) :=
-  localVnode.genId.wp_proof
+  localVnode.genId.wp_proof wp_sha1_New crypto.sha1.digest.wp_Write wp_binary_Write wp_sha1_digest_Sum
 theorem wp_localVnode_init : localVnode.init.spec (GF := GF) (hG := hG) :=
   localVnode.init.wp_proof wp_localVnode_genId wp_LocalTransport_Register
 theorem wp_InitLocalTransport : InitLocalTransport.spec (GF := GF) (hG := hG) :=
