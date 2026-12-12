@@ -165,7 +165,7 @@ theorem lease.lessor.initAndRecover.wp_proof
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin γB P _ hvs
   -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
   have hmod := backend.rbAgree_create (P := P) (S := S) (D := st.S) (bk := r) (n := mvcc.leaseName)
-    HagS hLp.2.1 hS
+    HagS hRB hS
   imod (backend.rbUpdS_spend (P := P) (S := S) (D0 := st.S) (D1 := (st.create mvcc.leaseBI).S)
     (bk' := r.insert mvcc.leaseName ((r.lookup mvcc.leaseName).getD ∅)) HagS hmod.1 hmod.2)
     $$ [$HU $HPr] with HPr

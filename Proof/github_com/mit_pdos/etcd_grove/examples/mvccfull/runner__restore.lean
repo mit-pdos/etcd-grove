@@ -392,13 +392,16 @@ theorem runner.restore.wp_proof
       isplitl []
       · iexact Htp1
       · imodintro; itrivial
+    ihave HU0 := backend.rbUpdS_true (GF := GF) (· = leaseName) (backend.rbData (mvccfull.rcP (limOf cfg)) D)
+      ((backend.rbData (mvccfull.rcP (limOf cfg)) D).insert go!"lease"
+        (((backend.rbData (mvccfull.rcP (limOf cfg)) D).lookup go!"lease").getD ∅))
     wp_apply (wp_Recover v1.lp (mvccLeases v1.ι.kv) v1.bk.be (mvccfull.rcKB γB bnb gx (limOf cfg))
         (mvccW gx) iprop(True) (1 : Qp).half (· = leaseName)
         (backend.rbData (mvccfull.rcP (limOf cfg)) D) rd rd0 (leasesAfter ks ops v1.ops)
         (pendItems (σOf ks ops v1.ops).log []) false recs v1.U (fun _ => W64 3600)
-        (leasesAfter ks ops v0.ops) εo rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
+        (leasesAfter ks ops v0.ops) εo (fun _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 (fun h => absurd h (by decide))
         hUL hreq (by rw [hL']) (fun x hx => (hrecs3 x hx).2) hrecs4)
-      $$ [HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn Heh1]
+      $$ [$HU0 HEv HbeOn HlOwn HlRevk HrdOwn Hnoh Hwb2' Hrbn Heh1]
       as ⟨HbeOn, HlOwn, HEv, #HreqN, HlRevk, HrdOwn, Hnoh, Heh1, Hrbn, -⟩
     · iframe #; iframe
       simp only [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be, mvccfull.rcKB_gx]

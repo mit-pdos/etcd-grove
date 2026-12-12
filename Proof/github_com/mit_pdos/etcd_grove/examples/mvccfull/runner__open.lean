@@ -122,16 +122,19 @@ theorem runner.open.wp_proof
     intro x hx; have := (hrecs3 x hx).1
     have h36 : sint.Z (W64 3600) = 3600 := by decide
     simp only []; rw [h36]; exact this
+  ihave HU0 := backend.rbUpdS_true (GF := GF) (· = leaseName) (backend.rbData (mvccfull.rcP (limOf cfg)) D)
+    ((backend.rbData (mvccfull.rcP (limOf cfg)) D).insert go!"lease"
+      (((backend.rbData (mvccfull.rcP (limOf cfg)) D).lookup go!"lease").getD ∅))
   wp_apply (wp_NewLessor lg _ _ (mvccfull.rcKB γB bnb gx (limOf cfg)) (mvccW gx) iprop(True)
       (1 : Qp).half (fun _ => iprop(True)) (· = leaseName)
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-      (fun _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      (fun _ _ => iprop(True)) (fun _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
       (fun x hx => (hrecs3 x hx).2) hrecs4
       -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
       (by dsimp only; decide))
-    $$ [Hnoh Hwb1 Hrbn]
+    $$ [$HU0 Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
