@@ -32,12 +32,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`be.ReadTx()` on the open backend** (I-B; named law, D10): from `BR γd be D` (given back), a reader `rt` with
-`metaReadTxR` at views pinned to `D` and its token `RT`. -/
+`metaReadTxR` at views pinned to `D` and its token `RT`; the open backend is not the nil interface (the call's
+receiver, `be.ReadTx()`, a method of the interface value `be = .ok bi`). -/
 abbrev mrReadTx.law (BR MR : GName → GoInterface → backend.Data → IProp GF) : Prop :=
-  ∀ (γd : GName) (be : GoInterface) (D : backend.Data),
-  {{ BR γd be D ∗ MR γd be D }}
-    (App (Val (match be with | .ok bi => #(methods bi.ty go!"ReadTx" bi.v) | .nil => #())) (Val #()))
-  {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); BR γd be D ∗ MR γd be D ∗
+  (∀ (γd : GName) (be : GoInterface) (D : backend.Data),
+    BR γd be D ⊢ BR γd be D ∗ ⌜∃ bi : GoInterfaceOk, be = GoInterface.ok bi⌝) ∧
+  ∀ (γd : GName) (bi : GoInterfaceOk) (D : backend.Data),
+  {{ BR γd (GoInterface.ok bi) D ∗ MR γd (GoInterface.ok bi) D }}
+    (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+  {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); BR γd (GoInterface.ok bi) D ∗ MR γd (GoInterface.ok bi) D ∗
       ∃ (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF) (ViewR : Option (w64 × w64) → IProp GF),
         metaReadTxR rt E View RT ViewR ∗ RT ∗
         □ (|={⊤, E}=> ∃ m : MetaCI, View m ∗ ⌜m = (Skel.metaIdx D, metaTermOf D)⌝ ∗ (View m ={E, ⊤}=∗ True)) ∗
