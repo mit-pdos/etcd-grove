@@ -40528,3 +40528,13 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Estimate:** 150-300 lines (`InvWalCrash`/`InvWalCrashSteps` for (1), `WalCommitLb.lean` for (2), the payload's
   copies and `raftNode__start` for (3)).
 - **Decision:** pending (coordinator).
+- **As built (`909b5bfdc0`):** as proposed. Two more copies of the payload were in specs, now `rnSnapSent1` too:
+  `EtcdServer.applySnapshot.specSnapM` and `EtcdServer.applyAll.specSnapM` (both proved). Full build green; tcb
+  `--check` matches the baseline (303 axioms, 0 sorry, 63 opaques), so no axiom names the changed definitions.
+  **Reach (ClosureChk):** `etcdBootCOff_img`'s type reaches `rnSnapSent1` and `Skel.walCommitLb` through `ImgR.Hyps` →
+  `MemberDiskI.start.law` → `EtcdServer.Start.spec` → `isServerBuiltCL` → `isRaftNode` → `isRNApplyc` → `rnApSnap`. It
+  does not reach `rnDurK_save.law`. The payload is a protocol inside `isRaftNode`: the raft node sends it, and the
+  apply thread, the holder of `isRaftNode`, receives it. A stronger payload makes `isRaftNode` give its holder more, so
+  `Start.spec`'s post is stronger. `MemberDiskI.start.law` is therefore stronger, and it is discharged by the proved
+  `Start` and not assumed. As a premise of theorem A it is stronger, so A claims less, in the same direction as kveq
+  amendment 2.
