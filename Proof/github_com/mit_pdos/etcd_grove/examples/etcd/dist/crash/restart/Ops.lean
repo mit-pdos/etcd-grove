@@ -64,7 +64,9 @@ representation `WalU`):
 * `recR γw p i t`: the WAL at `γw` holds a **valid snapshot record** at `p` (a `*walpb.Snapshot`) of index `i` and term
   `t` (`wal.ValidSnapshotEntries`, `wal.go`'s `validSnapshotEntries`: at or below the commit of the hard state saved
   after it), persistent;
-* `WO γw w`: the **open WAL** at the handle `w` (`openWALFromSnapshot`'s `wal.Open` then `ReadAll`, `bootstrap.go:848`),
+* `WO γw w p`: the **open WAL** at the handle `w`, opened at the snapshot pair `p` (`openWALFromSnapshot`'s
+  argument's `(index, term)`, so that `walR.toC.law` ties the record's snapshot to the read's base; raftcrash,
+  2026-12-11) (`openWALFromSnapshot`'s `wal.Open` then `ReadAll`, `bootstrap.go:848`),
   exclusive: the handle's room, and the keep's tie to raft's restart state (I-CU: the state the catch-up raises stays
   in the keep until `RestartNode`'s handover takes it, coordinator 2026-12-11 on C12);
 * `readR γw w hp esl mp`: the **read-back** at `w` (`ReadAll`'s hard state at `hp`, entries in `esl`, the metadata
@@ -76,7 +78,7 @@ structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   sdAt_persistent : ∀ γw γd γf, Persistent (sdAt γw γd γf)
   recR : GName → Loc → w64 → w64 → IProp GF
   recR_persistent : ∀ γw p i t, Persistent (recR γw p i t)
-  WO : GName → Loc → IProp GF
+  WO : GName → Loc → w64 × w64 → IProp GF
   readR : GName → Loc → Loc → GoSlice → Loc → IProp GF
   WOh : GName → Loc → IProp GF
 
@@ -193,13 +195,13 @@ abbrev walR.open.spec (R : ImgR GF) (W : RestartWI GF)
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
   {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
       RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-      ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ W.WO γw w ∗ W.readR γw w hp esl mp }}
+      ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp }}
 
 /-- **`bwal.w.Close()` on the catch-up's error path** (I-W; `bootstrap.go:707`): the open WAL closed; `bootstrap`
 returns the catch-up's error (an exit arm), so nothing comes back to the walk (the keep holds the crash's share). -/
 abbrev walR.close.spec (W : RestartWI GF) : Prop :=
-  ∀ (γw : GName) (w : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.WO γw w }}
+  ∀ (γw : GName) (w : Loc) (p : w64 × w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.WO γw w p }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
 
@@ -207,7 +209,7 @@ abbrev walR.close.spec (W : RestartWI GF) : Prop :=
 the walk's open WAL becomes the form `codeR_restart.law` takes. A ghost step (no Go call: the record's field moves);
 raftcrash's text may refine it. -/
 abbrev walR.handover.law (W : RestartWI GF) : Prop :=
-  ∀ (γw : GName) (w : Loc), ⊢ W.WO γw w -∗ W.WOh γw w
+  ∀ (γw : GName) (w : Loc) (p : w64 × w64), ⊢ W.WO γw w p -∗ W.WOh γw w
 
 /-- **C12, `bwal.catchUpWithBackend(cfg, be)` at a restart** (I-CU, I-W, I-R; walcu's provisional text, 2026-12-11,
 via the coordinator; walcu `6943b2ee1c` proves its pieces; `bootstrap.go:782-839`): on the open WAL `WO γw v.w' w S`
@@ -345,7 +347,7 @@ catch-up, which may replace the record's). A ghost step. -/
 abbrev walR.toC.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) : Prop :=
   ∀ (γw : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
-    W.WO γw w ∗ W.readR γw w hp esl mp ∗ snapOptCC sp (DFrac.own 1) so ⊢ |==>
+    W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗ snapOptCC sp (DFrac.own 1) so ⊢ |==>
       ∃ (wa : Robust.WalAbs) (S : RaftState) (cid : w64),
         WOc γw (bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp) wa S ∗ mp ↦□ snapshotMetadata.mk id cid
 
