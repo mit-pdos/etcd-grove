@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-12: `rnRestartAllocK.law` -- drops the invariant's crash token `token νk.tk`, which the owner of the restart's durability needs for the crash (v6 §2.1, member-start lead 2; branch `member-start/2026-12-12`)
+
+- **Spec.** `rnRestartAllocK.law` (`Proof/.../etcdserver/InvWalCrash.lean:968`), the restart's allocation of the
+  crash-aware durability invariant `rnDurInvK`, a callee of `bootstrappedRaft.newRaftNode.wp_proof`
+  (`hRestartAlloc`), proved by `rnRestartAllocK_law_holds` (`InvWalCrashSteps.lean:1128`). No `SpecPlan/`
+  counterpart.
+- **Defect.** Its proof gets `token νk.tk` from `rnDurK_allocF` and drops it (the `-` on the allocation's last
+  output). `rnDurK_crash.law` takes that token (with `nodeCrashTok … νk.x`) to run the crash at `rnDurKN`; without it no
+  one can eliminate the restart's invariant at a crash, so the restart's crash recovers raft's state only through the
+  code-held copy, which a crash between `walOpen` and `newRaftNode` loses (v6 §2.1's test). Ledger 2026-12-11
+  (restart walk, the kit `rnDurInvK ∗ token νk.tk ∗ …`) already proposed "`rnRestartAllocK.law`'s post gains
+  `token νk.tk` (its proof already has it)"; this entry is that change alone.
+- **Evidence.** `rnRestartAllocKT_law_holds` (`Proof/.../etcdserver/DurOwnR.lean`): the same proof, the token kept;
+  kernel-checked, axioms `propext`/`Classical.choice`/`Quot.sound`.
+- **Proposed change.** `rnRestartAllocK.law`'s post gains `∗ token νk.tk` (the text of `rnRestartAllocKT.law`), and
+  `rnRestartAllocKT` is deleted. `newRaftNode`'s proof passes the token to `Qa`/the post (`rnBootKeep .restart`, today
+  `emp`, `InvNodeStart.lean:424`, then holds it until the owner of entry (d) takes it).
+- **Reach / polarity.**
+
+  | Statement | In `etcdBootCOff_img`'s type closure? | Change | Polarity |
+  |---|---|---|---|
+  | `rnRestartAllocK.law` | yes, as a proved callee (`Link.lean:4226`) | post gains `token νk.tk` | the law claims more; proved (same proof) |
+  | `newRaftNode`'s spec at a restart (`rnBootKeep .restart`) | yes | `emp` → `token νk.tk` (with entry (d)) | the post gives more |
+  | axioms | -- | none | none |
+
+- **Decision:** pending (coordinator → E).
+
 ## 2026-12-12: `Robust.MemberDiskI.start.law` -- hands the image arm `EtcdServer.Start.spec` at the plain mode only, but a crash-aware restart's built row needs `Start` at the member's crash mode (facade; v6 §2.4, member-start lead 2; branch `member-start/2026-12-12`)
 
 - **Spec.** `MemberDiskI.start.law` (`Proof/.../crash/robust/NewServerFacade.lean:196`), law (6) of the facade, a
