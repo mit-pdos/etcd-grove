@@ -40101,3 +40101,91 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
 - **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
 - **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+
+## 2026-12-11 — snapk: a NewCluster boot member persists no WAL snapshot record before its first `Save` (raft law over `RecentActive`; branch `snapk/2026-12-11`; proposed)
+
+Design: `/shared/tmp/zeldovich-proving-3/snapk/DESIGN.md` (phase 1, approved in direction by zeldovich-proving-3).
+Read against `origin/lean` `34d0f302bf` and raft at the pin `f3888e784`.
+
+- **Spec:** raft's protocol message facts and the node API's sealed predicates, raft's `Progress`/`NGhost` model and
+  the specs that write `RecentActive`, raft's API (`RaftNames`, the async `RawNode` start, the `Ready`'s snapshot
+  fact); the WAL durability invariant `HistOkK` and the `rnDurK_*` laws (`InvWalCrash.lean`). No `SpecPlan/`
+  counterpart. #66 T2's `ak`/`akW`/`PrAk`/`prAkW`/`MsgF3Q`'s existing clauses/`cutWitM` are **not** changed.
+- **Defect (ours: the model cannot state a Go invariant; Go is right):** etcd's `raftNode` writes a received
+  snapshot's WAL record before the `Save` of its `Ready` (`server/etcdserver/raft.go`, `SaveSnap` then `Save`). A
+  crash between them on a member that never saved leaves the WAL `[snap k]`, which Go restarts at an empty log and
+  empty `ConfState`. For a NewCluster boot member this cannot happen in Go: a leader sends `MsgSnap` only to a peer
+  with `RecentActive` (`raft.go:686`), which only a response from that peer at the leader's term sets (`:1429`,
+  `:1626`) or `initProgress` (`confchange.go:248-270`); in sync mode those responses leave only after the responder's
+  write (etcd sends a follower's messages after `Save`), and etcd's committed membership never changes, so
+  `initProgress` never adds a boot voter at a leader. Our model has no `RecentActive`
+  (`Defs.lean:466`), no durable fact on heartbeat responses or index-0 accepts, and no fact on `MsgSnap`'s
+  destination having spoken; so the WAL invariant cannot exclude `[snap k]`, and a crash proof would need a restart
+  arm at an empty log (the sizing: 4-8k lines).
+- **Evidence:** raft `f3888e784`: `send` (`raft.go:533-566`) holds only `MsgAppResp`/`MsgVoteResp`/`MsgPreVoteResp`
+  in `msgsAfterAppend`, a `MsgHeartbeatResp` goes in `r.msgs` (so in async mode it leaves before the write: the
+  async `Ready`'s `#Hearly`, `RawNodeAbsSpecs.lean:648-656`, is right to give it outright); a stale-term `MsgApp` or
+  heartbeat gets `MsgAppResp{Index 0}` at the responder's term at any role (`:1182-1197`), which a leader at that term
+  steps (`:1429`); `reset` (`:828-837`) and `MsgCheckQuorum` (`:1330-1342`) clear it; `appliedSnap`'s rebuild runs only
+  at a follower (`raft__appliedSnap.lean:61`, `promotable`, `:1978-1981`). Server: `srv_confAt_eq_simple`
+  (`NodeStart.lean:597`) and `confAt_committed` (`InvNodeRule.lean:773`): every recorded configuration is
+  `simple γ.raft.cfg`. raftcrash's `TestSnapRecordBeforeFirstSave` (branch `raftcrash-real/2026-12-11`): Go restarts
+  on `[snap k]`.
+- **New definitions** (each with the crash-dev developer invariant it serves):
+  - `Progress.active : Bool` (`Defs.lean`, and `progressOf`): `RecentActive`. Raft model.
+  - `heardW γ v T := (∃ i, ackFrag γ v T i) ∨ (∃ x, campFrag γ v T x) ∨ (∃ c, isVote γ v T c)` (persistent,
+    `Protocol/GhostState.lean`): `v` entered a promise at `T`; `durPers` bounds each by the durable term
+    (`heardW_le`). **I-R** (what a peer heard is implied by `v`'s durable `S`).
+  - `freshW γ v := ∃ L M c, isCommitted γ L ∗ decLb γ M ∗ ⌜CfgAt γ M L c ∧ v ∉ c.voters ∪ c.learners⌝`: `v` outside a
+    committed configuration. Membership (I-M's neighbour).
+  - `snapW γ d T := heardW γ d T ∨ freshW γ d ∨ ⌜γ.reAsyncOk = true⌝`. I-R.
+  - `RaftNames.reAsyncOk : Bool`: the cluster may run nodes with async storage writes. Raft model.
+  - `NGhost.hd : GMap (w64 × w64) Unit` (`(From, Term)` of every `MsgAppResp`/`MsgHeartbeatResp` from another node a
+    leader stepped at its term; witness `hdW`: `heardW ∨ ⌜reAsyncOk⌝`) and `NGhost.fr : GMap w64 Unit` (ids
+    `initProgress` added at a leader; witness `frW`: `freshW`), in `ghostRest`, the pattern of `ak`/`xw`/`xt`:
+    records of what the node stepped, each with a persistent witness. I-R / membership. No overlay ghost.
+  - `PrActOk s` (pure, a conjunct of `ownRaftPhys` beside `prAkW`): at a leader stepping as one, a peer `v ≠ lead`
+    with `active` has `hd (v, term)` or `fr v`. Raft model.
+  - `snapHeard γ id` (node API, sealed, persistent): `(∃ T, 1 ≤ T ∧ heardW γ id T) ∨ (∃ k m, confAt γ k m ∗
+    ⌜id ∉ m.ids⌝) ∨ async-ok`. I-R at the API.
+  - `NzFirstSave Hs := ∀ o, (walNzH Hs).head? = some o → ∃ h es, o = .save h es` (`HistOkK`, after raftcrash's
+    `SnapPos`; over their `walNzH`). **I-W**, and with `SnapPos` **I-F** (a fresh read is `walNzH = []`, never
+    `[snap k]`). I-S, I-L, I-B, I-CU unchanged (walcu's catch-up record is appended only at a restart, after a `Save`).
+- **Proposed change (old → new), with expected polarity:**
+  - **S1** `isMessage`: `.appResp` accept gains `∗ (⌜uint.Z m.index = 0⌝ -∗ heardW γ src term)`; `.heartbeatResp`
+    gains `∗ (heardW γ src term ∨ ⌜γ.reAsyncOk = true⌝)`. *Stronger* (a message carries more; a sender proves more).
+    Sources: a follower or pre-candidate (and a heartbeat's responder, always a follower) mints the pending
+    `Prom.ack T 0` (`ownRaftGhost_step_app_reject`'s template; `PromFresh` of an ack is `True`, so repeats are
+    fine); a candidate uses its campaign record (`campFrag`, pending: behind `durFrags`); a leader its entered
+    campaign/vote at its term (outright, R9).
+  - **S2** `outMsgOk`'s last conjunct: `PendTy m.ty` → `PendTy m.ty ∨ (m.ty = .heartbeatResp ∧ γ.reAsyncOk =
+    false)`. *Weaker* (a heartbeat response may wait for promises in a sync cluster). `#Hearly`'s statement unchanged.
+  - **S3** `msgF3`'s `.snap` arm gains `∗ snapW γ m.dst m.term` (so `isRaftMsg`/`recvMsg` carry it). *Stronger*.
+  - **S4** `MsgF3Q` gains the clause `MsgSnap → (hd !! (To, Term)).isSome ∨ (fr !! To).isSome` (a new conjunct;
+    the existing two clauses unchanged). *Stronger* (internal).
+  - **S5** raft specs over `active`: `raft.Step.spec`'s frames (`hd` may grow by `(From, s.term)` for both response
+    types at a leader, `fr` unchanged; `ak`'s clause unchanged); `stepLeader.spec` (premise: a response from another
+    node at a leader is recorded in `hd`); `maybeSendSnapshot.spec` (states the gate: a send needs `active`);
+    `reset`, `becomeLeader`, the `MsgCheckQuorum` arm (the writes); `switchToConfig`/`applyConfChange` (premise: an
+    id new to the tracker at a leader is in `fr`); `RawNode.ApplyConfChange`/`node.ApplyConfChange` (record `fr`
+    first, from `cfgCommitted_of_env`); `PrKeptAt` (a kept `Progress` keeps `active`, a fresh one has it `true`).
+    Internal to raft's proof; each is a proved spec.
+  - **S6** raft API: the async `RawNode` start takes `γ.reAsyncOk = true` (*stronger premise*: only the Antithesis
+    harness's allocation, which sets it); the node API's sync `Ready` gains `rd.Snapshot ≠ none → snapHeard γ id`
+    (*stronger post*); new laws `raftState_snapHeard : raftState γ id S ∗ snapHeard γ id ⊢ ⌜1 ≤ S.term⌝ ∨ ∃ k m,
+    confAt γ k m ∗ ⌜id ∉ m.ids⌝` and `isCluster_sync` (the node API's clusters have `reAsyncOk = false`); the
+    allocations gain the flag (the node API's: `false`). `interface/` regenerated for `etc/api/raft.txt`.
+  - **S7** WAL (after raftcrash's (A) lands): `HistOkK` gains `NzFirstSave` (*stronger invariant*);
+    `rnDurK_saveSnap.law` gains the premise `heardSome γn.cl id` (*stronger premise*, discharged by
+    `raftNode__start` from S6, the fresh form refuted by `srv_confAt_eq_simple`); `rnDurK_crash.law`'s post gains
+    `⌜NzFirstSave Hc⌝` (*stronger post*); `rnRestartWal` gains it (*stronger*), carried at rest to K1's restart rule
+    (with raftcrash, the `SnapPos` route; `WalAbs`'s type unchanged).
+- **Theorem A** (`etcdBootCOff_img`): its text is unchanged. S1-S7 reach it only under its premise `ImgR.Hyps`
+  (`.specs`/`.start` → `EtcdServer.Start.spec` → `rnDurInvK`; the node API's sealed bodies → `RaftNames`,
+  `isMessage`, `ownRaftPhys`; K1's restart rule): premises on the realization, which the K3 work proves.
+- **Trust base:** no axiom or `sorry` added or removed. Deep fingerprints of axioms reaching `RaftNames`,
+  `isMessage`, `msgF3`, `outMsgOk`, `Progress`/`NGhost`/`ownRaftPhys` or `rnDurInvK` will move; the per-axiom
+  polarity table comes from the named baseline run at `34d0f302bf` (its `tcb.json` kept) against the branch's run,
+  before any `--update`.
+- **Estimate:** 2.6k-5.0k lines (DESIGN.md §5); raft side first, WAL side after raftcrash's (A).
+- **Decision:** pending (zeldovich-proving-3, then E).
