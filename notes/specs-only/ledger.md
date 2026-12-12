@@ -39945,8 +39945,8 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **New (the row's exact text, for C12 and the walk):**
   ```
   /-- (F3+F4) I-L's raft-term row of a backend's data: a non-zero stored index is tagged in the raft-term key with
-  a non-zero raft term certified for it (`cindex.go` `UpdateConsistentIndex`/`unsafeUpdateConsistentIndex` save
-  `(ci, rt)` with the term; `srvRtCert`: raft committed through some `c ≥ ci` at a term `≤ rt`). -/
+  a non-zero raft term certified for it (`cindex.go:142-150` `UnsafeSave` saves `(ci, t)` and `(ci, rt)` together,
+  `schema.UnsafeUpdateConsistentIndexRaftTerm`; `srvRtCert`: raft committed through some `c ≥ ci` at a term `≤ rt`). -/
   def dsRt (cl : Cluster) (D : backend.Data) : IProp GF :=
     iprop(⌜metaIdx D = W64 0⌝ ∨
       ∃ rt : w64, ⌜rt ≠ W64 0 ∧ metaRaftTermOf D = some (metaIdx D, rt)⌝ ∗ □ srvRtCert cl (metaIdx D) rt)
