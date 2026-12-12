@@ -41016,3 +41016,49 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     is stronger in `Meta` (its producers, the window's commit points, meet it by the Go above) and weaker in `auth`
     (its only reader, (1), handles `∅`). For D11: `restImg`'s `A = []` arm gains `auth = ∅`, which is weaker, so `Pr`
     is easier to produce. Its readers are `srvPr_at_save` and `dbCert` at index 0, which reads it through `bootWin`.
+
+## 2026-12-12 — `RestDB`'s removal facts: the released `.snap.db` files are below the stored index; `bornFloor`'s invariant (branch `kveq-data/2026-12-11`; D1 (a) finding, coordinator 2026-12-12) — APPROVED in principle by the coordinator, before any edit
+
+- **Spec:** `RestDB` (m1 `DataURestD.lean`), the born data directory at rest (theorem A's `RestD`'s born arm), its raw
+  snapshot directory `snapCrash.snapDirRawM R sd c.γsd (img L) Rm M E` at `Rm := fun _ => True`; and the born store's
+  floor `bornFloor` (m1 `DataBorn.lean`, 1578e8d065), whose invariant this entry names.
+- **Defect:** `snapDirRawM`'s last row is `□ (∀ i, ⌜E !! i ≠ none ∧ M !! i = none⌝ → Rm i)`: an index saved (`E`,
+  `snapSaved c.γsd i`) whose `.snap.db` is gone. At `Rm := True` it says nothing, so the data store's crash law
+  (`dataStoreR_crash.spec`) cannot turn such a record's certificate `SD j` (`srvSnapSd`'s first disjunct,
+  `snapSaved`) into `dbOK j` (`MOk`'s: every durable backend's stored index `≥ j`, or the image kept) at the born
+  arms that hold the directory raw (`dataBodyB`'s `rest`, `ropen`, `ren j`), although Go keeps it true:
+  - a `.snap.db` is removed only by `Snapshotter.ReleaseSnapDBs` (`server/etcdserver/api/snap/snapshotter.go:45-74`,
+    fork pin `8b012706e4ed`), which deletes `<k>.snap.db` only at `k < snap.Metadata.Index` (`:62`); it is called only
+    by `storage.Release` (`server/storage/storage.go:76-82`), at two places:
+    - `EtcdServer.snapshot` (`server/etcdserver/server.go:2145-2190`): `s.KV().Commit()` (`:2166`, the backend's
+      commit, which writes the consistent index, durable: bbolt syncs, `noFsync = false`) before `SaveSnap` (`:2184`)
+      and `Release(snap)` (`:2188`), at `snap`'s index `ep.appliedi`, which `verifyConsistentIndexIsLatest`
+      (`:2176`) checks is at most the consistent index: the durable stored index is `≥` the snapshot index `> k`;
+    - `applySnapshot` (`server.go:1150`), after `OpenSnapshotBackend` renamed `<j>.snap.db` onto `db` and synced the
+      directory (`server/storage/backend.go:70-76`, "Make the rename durable before the backend is opened"): the durable
+      `db` is the image at `j = snapshot index > k`.
+  So at every crash each saved index whose file is gone is at most the stored index of the durable `db`.
+- **New (exact text):** `RestDB`'s raw directory at
+  ```
+  snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L)
+    (fun k => iprop(⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)) M E
+  ```
+  and the same `Rm` in `dataBodyB`'s `ropen` arm; in its `ren j` arm at the old data `Dn` (`d.db`), which the image
+  only raises (`metaIdx Dn ≤ metaIdx Ds`, the arm's conjunct). Pure, so a crash keeps it whenever it keeps `d.db`.
+- **`bornFloor`'s invariant (I-S):** `bornFloor γf Dl Dn` is the backend's durable-index floor `γf` at `f ≤` the stored
+  index of both data of the payload; its lower bounds `monoNatLbOwn γf j` are the records' certificates' second
+  disjunct (`srvSnapSd γd γf`, `realSD`). Invariant **I-S (floor)**: every lower bound of `γf` is at most the stored
+  index of every data a crash can leave. It is raised only at a durable commit (the payload's sync; `server.go:2166`
+  before `:2184`'s record), which `dsKBF`'s step and sync laws carry; at rest (no `γf`, which is per open) the bound is
+  the removal facts above.
+- **Readers, and what each needs (obligations, proved with the code):**
+  1. `restDB_crash` / `restDB_crashR`: `d.db` unchanged, so `Rm` crosses as is (`snapDirRawM_crash` at `Rm`).
+  2. `runB_crash`: produces `RestDB` at `{ d with db := some D' }`; `dataRunB` refutes every removal (`U ∗ □ (∀ k, U -∗ Rm
+     k -∗ False)`), so no index is saved with its file gone and the new `Rm` holds vacuously.
+  3. The born crash law at `rest`/`ropen`/`ren j` (D1 (c)): `SD j`'s `snapSaved` disjunct with `M j = none` gives
+     `j ≤` the stored index, so `dbOK j`.
+  4. `dataOpen` (D1 (b)): reads `RestDB`, unchanged otherwise.
+- **Polarity:** `RestDB` is not in the closure of `etcdBootCOff_img`'s type (ClosureBW at ad9160285b: unreached), and no
+  axiom states it: neutral for theorem A (re-checked with the code: closure, fresh `tcb --check`, M1 axioms). Inside the
+  realization `RestDB` is stronger: its producers (1, 2) establish it; its consumers (3) gain.
+- **Decision:** coordinator 2026-12-12: yes, with this entry committed alone first.
