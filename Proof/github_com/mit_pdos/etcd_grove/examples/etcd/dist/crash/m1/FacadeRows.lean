@@ -113,11 +113,11 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   ProtoX : GooseLocalGS GF → WalAbs → IProp GF
   RecRel : MemberDur → Skel.Model.MemberDur skelP → Prop
   RH : GooseLocalGS GF → GName → GName → IProp GF
-  CodeW : GooseLocalGS GF → GName → IProp GF
-  CodeD : GooseLocalGS GF → GName → IProp GF
+  CodeW : GooseLocalGS GF → GName → GName → IProp GF
+  CodeD : GooseLocalGS GF → GName → GName → IProp GF
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
-  CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
-  CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
+  CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   FW : GooseLocalGS GF → WalUI GF
   FD : GooseLocalGS GF → DataUI GF
   PreW : GooseLocalGS GF → GName → IProp GF
