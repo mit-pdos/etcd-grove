@@ -43501,7 +43501,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     `wal/{Open,CloseFailedRepair,WAL__cleanupWAL,…}`, `WalTester/.../restartRead`. `Link.lean` passes `wp_proof`
     unchanged.
 - **Theorem A:** no statement change; its closure rebuilds (`WAL.Close.spec` is below `storage.Close`).
-- **Decision:** coordinator (option (b), 2026-12-12); E's OK pending, before any edit.
+- **Decision:** coordinator (option (b), 2026-12-12); approved by the coordinator as part of the v6 §2.2 entry (#92 7658340491, 2026-12-12).
 
 ## 2026-12-12 — piece 4 amendment 11 (PROPOSED): the restart store owns raft's durable state from `walOpen` to the restart allocation (raftcrash lead 12; I-W, I-R; coordinator's question from the Start lead, `member-start/q-raftcrash-window.md`, option (1))
 
@@ -43578,7 +43578,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   caller. The caller, the walk's C12 step (`walCatchUpCU.spec`'s proof), runs it at a program step, where
   `wp_notCrashed_acc` gives `notCrashed`. Theorem A's statement is unchanged; its closure moves if the walk is in it.
 - **Callers:** the C12 catch-up walk (`restart/CatchUpC12.lean`); `RestartHyps` (`restart/Ops.lean:572`).
-- **Decision:** pending E (via the coordinator, batched with `WAL.Close`).
+- **Decision:** approved by the coordinator as part of the v6 §2.2 entry (#92 7658340491, 2026-12-12).
 
 ## 2026-12-12 — piece 4 amendment 12 (correction to amendment 11): the per-cut fact is `keepTie`, the pending one-shot is split with the code, the raft conjunct stays under the later; `storeLentR` stays until the allocation stops taking `walHistH` (raftcrash lead 13; I-W, I-R, I-CU)
 
@@ -43747,7 +43747,10 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   coordinator.
 - **Not covered:** the `[snap m]` allBlank caveat stays open. The fresh store's lend is retargeted, not retired. The
   partner of the abstract state's half is item 7's open choice.
-- **Decision:** PENDING. Coordinator, then E.
+- **Decision:** APPROVED by the coordinator in full (#92 7658340491, 2026-12-12): items 1-6, and item 7 option (i)
+  (the code hands its `½` to the allocation; `walSlotK`'s handed arm at `½`). `WAL.Close` (4efe40cb947) and
+  `cu.raftView` (d629b015a68) are approved with it.
+
 ## 2026-12-12 — G5 at the born store: I-DLb, the born law's `Timeless (WLb j)` premise, `dataOpenB`'s provenance bound (branch `kveq-c/2026-12-12`; kveq-c helper 2; realizes the amendment-5 data post, 52f19be10f8; coordinator OK)
 
 - **Spec:** the born store's definitions and laws (`m1/DataBorn.lean`, `m1/DataBornOpen.lean`, `m1/DataBornCrash.lean`):
