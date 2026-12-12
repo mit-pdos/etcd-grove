@@ -42052,3 +42052,16 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity.** Each `RbA` is a new premise of a writer, in negative position: the callee assumes more. Callers stay at the default `True` until slice 5. The tcb `--check` rows and the per-position table follow slice 5.
 - **Estimate.** 400-900 lines (`InvAuth`, the auth writers' specs and proofs, `AuthRealWr`, `AuthSrv`, `NewAuthStoreOn`/`Boot`).
 - **Decision.** (A′) approved by the coordinator (2026-12-12), superseding (A); before any code. For E's review with slice 5's table.
+
+### As built (2026-12-12): `RbA` indexed by the write, stage (1)
+
+- **Indexing.** `RbA : auth.AuthWr → IProp GF` (`auth/InvAuth.lean`, `inductive AuthWr`: `putUser ur`, `delUser name`,
+  `putRole name rr`, `delRole name`, `saveEnabled b`, `saveRev rev`), not `RbA n k ov`. It is the same right: each
+  `AuthWr` names one bucket, one key and one value (`userEncode ur` under `ur.name` in `authUsers`, ..., `u64Be rev` under
+  `authRevision` in `auth`), and the realization's instance maps it to that `(n, k, ov)`. The auth package has no byte
+  encoding of the flag or the revision of its own, so the write is the natural index. Approved by the coordinator.
+- **Stage (1).** The six write clauses take `RbA w` (default `fun _ => True`); every store method spec keeps its
+  statement (stated at the default), and its proof frames `True` at each write. Statements of all store specs unchanged.
+- **Open.** Whether the store's admin specs go generic in `RbA` (stage (3)) depends on `isAuthStepsX`: the server builds
+  its admin steps over its own store (`AuthSrv.lean`, `isAuthStepsX_of_authInvTB`), which (2) moves to the realization
+  instance. Decision pending with the coordinator; recorded here when made.
