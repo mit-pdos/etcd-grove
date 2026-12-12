@@ -27,10 +27,10 @@ variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Pe
 
 theorem backend.batchTx.lock.wp_proof :
     backend.batchTx.lock.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo
+  intro γ P W Pk Pr b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #Hm, #Hdb, %HP⟩
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+    ⟨%db, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
   · iframe #
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hown, Hfree⟩

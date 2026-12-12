@@ -174,7 +174,7 @@ theorem membership.RaftCluster.Recover.wp_proof
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' U Himg Hurl Hsz' Hvoters Hcl Hm1 Hm2
+  intro c d W Pk Pr r mem mem' U Himg Hurl Hsz' Hvoters Hcl Hm1 Hm2
   have hsome : ∀ {α : Type} (o : Option α), o ≠ none ↔ o.isSome = true := by
     intro α o; cases o <;> simp
   -- the callback `onSet`, kept a variable so that its local's allocation is of a `GoFunc`
@@ -238,7 +238,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   icases Hmem with ⟨%mp0, Hmf, -, %Hdom0, -⟩
   (try wp_auto)
   -- `c.UnsafeLoad()`
-  wp_apply (hUL c d W Pk r mem' mp0 rp vp dp Himg Hcl Hm1 Hm2)
+  wp_apply (hUL c d W Pk Pr r mem' mp0 rp vp dp Himg Hcl Hm1 Hm2)
     $$ [HclBe Hpool Htt HRB HTok Hmf Hrf Hvp Hdgf]
     as ⟨HclBe, Hpool, Htt, HRB, HTok, ⟨%ms', Hmem'⟩, ⟨%rp', Hrf, Hrm'⟩, ⟨%v, Hvf, Hv⟩, Hdgf⟩
   · iframe #; iframe

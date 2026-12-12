@@ -104,7 +104,7 @@ precondition gains the cluster id read-only, `clusterCid c cid`, which the membe
 `zap.String("cluster-id", c.cid.String())`, and `schema`'s package initialization, which `UnsafeLoad`'s reads
 of `schema.membershipBackend` take (ledger: pending coordinator-E); until then the body was not provable from it.) -/
 abbrev membership.RaftCluster.Recover.spec : Prop :=
-  ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
+  ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (r : GMap GoString backend.BktData)
     (mem mem' : GMap w64 apply.MemberM) (U : w64 → Option (List GoString)),
   membership.clusterImageOk r mem' →
   -- (k0, ledger 2026-12-12; until then B6′, the image's members the in-memory ones by id and peer URLs) the
@@ -124,7 +124,7 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
       (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
       -- (recover-proof, 2026-12-04, coordinator-E #50 7424945860) the cluster id, read-only (the member loop's log)
       (∃ cid : w64, membership.clusterCid c cid) ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       membership.clusterMem c mem }}

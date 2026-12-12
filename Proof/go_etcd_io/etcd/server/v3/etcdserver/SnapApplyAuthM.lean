@@ -162,7 +162,7 @@ def snapAuthRowM (M : auth.AuthMode) (s : Loc) (E : apply.AEnv GF) (Ch : apply.K
     IProp GF :=
   match M with
   | .on γa => iprop(srvUberBase s ua E Ch ∗
-      authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f E.RD)
+      authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f E.RD E.adminGate)
   | _ => srvAuthApplyRes s E
 
 end defs
@@ -276,7 +276,7 @@ theorem wp_authRecoverM
     · rw [Qp.half_add_half]; iexact HnO
     iapply wp_fupd
     iapply (hRecOn (by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]) ast abl lg d dn W Pk Pk0 f E.f r γa R E.RD E γr A A'
-      (kvAuth γr.kv A) hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
+      (kvAuth γr.kv A) E.adminGate hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
     · iframe Hbe Hrow HnRA Hsl; iframe #
       isplitr
       · ipureintro; exact HRD

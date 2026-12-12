@@ -541,14 +541,16 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
     · iunfold newPostKM; iframe HB HSC Hnk
     · iapply isStopChansM_tagInoU $$ HSC
   icases Hnk with ⟨Hnk, #Htag⟩
-  ihave #HB : iprop(isBackend d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) d.be ∗
+  ihave #HB : iprop(isBackendS d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
+      (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) iprop(True) d.be ∗
       isStopChansM d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hnk]
   · iunfold newPostKM at Hnk
     icases Hnk with ⟨#HB, #HSC, -⟩
     iframe HB HSC
-  icases HB with ⟨#HB, #HSC⟩
+  icases HB with ⟨#HBS, #HSC⟩
+  ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HBS
   -- the record's path row
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 J $$ [Hn]
   · iframe Htag Hn

@@ -129,17 +129,17 @@ receipt (the admin step's cost, E2l) and `W`; (C1's A2) with `v3`, the request's
 and the thread's token, in place of `kvOwn ∗ cPre v3 E.P E.f …`; the token and a reader token of
 the backend back.) -/
 abbrev apply.uberApplier.dispatch.adminSpec : Prop :=
-  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (c : apply.Chain) (a : GoInterface)
+  ∀ (AG : Prop) (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (W : IProp GF) (γa : auth.AuthNames)
     (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF) (T : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.applierAdmin E c a W Own ∗
+      apply.applierAdmin E c a W Own AG ∗
       apply.kvOwnPre v3 E Ch c rq log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
       ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
-        receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
+        receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtra E γa rq hs Pre else iprop(True)) }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -371,10 +371,10 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG) := by
-  intro E Ch p opts c a r rq skip v3 log Pre Q Post info W γa hh Own T
+  intro AG E Ch p opts c a r rq skip v3 log Pre Q Post info W γa hh Own T
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, #Hadm, Hkv, Htt, %Hok, %HcE, Hown, Hrc, Hwb, HW, Hx⟩
   imod machineClockLb_min with #Hmclk
-  obtain ⟨Hmode, Hadmk, Hdok, Hrb⟩ := Hok
+  obtain ⟨Hmode, Hadmk, Hdok, Hrb, Hag⟩ := Hok
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
   icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -⟩
@@ -621,7 +621,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.authenticate x.name x.simpleToken) %lAu %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       iexists x
@@ -671,7 +671,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %apply.AdminReq.authEnable %(null : Loc) %γa %hh %log %Pre %Q %Post %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -730,7 +730,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.authDisable) %(null : Loc) %γa %hh %log %Pre %Q %Post %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -801,7 +801,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userAdd x.name x.noPassword) %lUA %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -858,7 +858,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userDelete x) %lUD %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -915,7 +915,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userChangePassword x.name x.password x.hashed) %lUC %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -970,7 +970,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userGrantRole x.1 x.2) %lUGR %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1033,7 +1033,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userRevokeRole x.1 x.2) %lURR %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1092,7 +1092,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleAdd x) %lRA %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1147,7 +1147,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleGrantPermission x.1 x.2) %lRGP %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1210,7 +1210,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleRevokePermission x.1 x.2.1 x.2.2) %lRRP %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1266,7 +1266,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleDelete x) %lRD %γa %hh %log %Pre %Q %Post %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs])⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)

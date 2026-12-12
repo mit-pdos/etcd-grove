@@ -37,17 +37,17 @@ variable [sem : go.Semantics]
 (persistent): `uberAuthSteps`' with the base applier's `applierAdmL` for the latest-state family
 `L`. -/
 def apply.uberAuthStepsL (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (W : IProp GF)
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) :
-    IProp GF :=
+    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF)
+    (G : Prop := True) : IProp GF :=
   iprop(∃ (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions),
     ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ apply.uberIs E Ch p opts ∗
     ∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
-      apply.applierAdmin E (apply.baseChain E.authOn) base W Own ∗
+      apply.applierAdmin E (apply.baseChain E.authOn) base W Own G ∗
       apply.applierAdmL E (apply.baseChain E.authOn) base L)
 
 instance apply.uberAuthStepsL_persistent (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (W : IProp GF)
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) :
-    Persistent (apply.uberAuthStepsL ua E Ch W Own L) := by
+    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) (G : Prop) :
+    Persistent (apply.uberAuthStepsL ua E Ch W Own L G) := by
   unfold apply.uberAuthStepsL; infer_instance
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
@@ -60,8 +60,8 @@ family's lending (`adminSpecL`'s premise) a pure premise of the triple. In the m
 `apply.Apply.spec` calls it in. (Strict M1, 2026-11-06: at `adminSpecL`'s restated resources,
 `kvOwnPre` and the thread's token, the token and a reader token back.) -/
 def apply.uberAdmC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (W : IProp GF)
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) :
-    IProp GF :=
+    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF)
+    (AG : Prop := True) : IProp GF :=
   iprop(∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
     □ ∀ (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool)
       (Pre Q Post : IProp GF) (γa : auth.AuthNames) (hs : List auth.AuthState) (T : List w64),
@@ -69,7 +69,7 @@ def apply.uberAdmC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) 
         apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
         apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗
         ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
-          receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
+          receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG)⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
       (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
@@ -83,8 +83,8 @@ def apply.uberAdmC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) 
         apply.adminOut Own γa E.authMode hs rq v3 ar k out ∗ apply.adminRejErr ar out }})
 
 instance apply.uberAdmC_persistent (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (W : IProp GF)
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) :
-    Persistent (apply.uberAdmC ua E Ch W Own L) := by
+    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) (AG : Prop) :
+    Persistent (apply.uberAdmC ua E Ch W Own L AG) := by
   unfold apply.uberAdmC; infer_instance
 
 /-- **`apply.Apply(lg, e, ua, w, shouldApplyV3)` on an admitted admin request with no alarm set,
@@ -95,19 +95,20 @@ latest state and a dispatched one's passed. (Strict M1, 2026-11-06: as `Apply.kv
 thread's KV resources `kvOwnPre` in place of the hook's triple, `Pre` and `applyKV`; the thread's
 token in and back with a reader token of the backend.) -/
 abbrev apply.Apply.adminSpecL : Prop :=
-  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
+  ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (W : IProp GF)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (L : List auth.AuthState → IProp GF) (T : List w64),
   (∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberAdmC ua E Ch W Own L ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
+      apply.uberAdmC ua E Ch W Own L AG ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
         apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
       apply.applyTok E ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
-        apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
+        apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧
+        (apply.needAdminPermission rq = true → AG)⌝ ∗
       ⌜x.chain = apply.baseChain E.authOn⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
@@ -136,9 +137,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 /-- **`uberAuthStepsL` gives `uberAdmC`** with the uber-applier's `adminSpecL`. -/
 theorem apply.uberAdmC_of (hUA : apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG))
     (ua : GoInterface) (E : apply.AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
-    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) :
+    (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF) {G : Prop} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberAuthStepsL ua E Ch W Own L ⊢ apply.uberAdmC ua E Ch W Own L := by
+      apply.uberAuthStepsL ua E Ch W Own L G ⊢ apply.uberAdmC ua E Ch W Own L G := by
   iintro ⟨#Hpkg, #H⟩
   iunfold apply.uberAuthStepsL at H
   icases H with ⟨%p, %opts, %Hua, #Hu, %base, #Hbf, #Hsteps, #HstepsL⟩
@@ -148,7 +149,7 @@ theorem apply.uberAdmC_of (hUA : apply.uberApplier.Apply.adminSpecL (GF := GF) (
   · ipureintro; exact Hua
   iintro !> %x %r %rq %skip %v3 %Pre %Q %Post %γa %hs %T
   wp_start_folded as ⟨%hsplit, #Hwr, Hown, Hkv, Htt, %Hp1, %Hp2, %Hch, Ho, Hrc, Hwb, HW, Hx⟩
-  wp_apply (hUA E Ch p opts x r rq skip v3 Pre Q Post W γa hs Own L T hsplit)
+  wp_apply (hUA G E Ch p opts x r rq skip v3 Pre Q Post W γa hs Own L T hsplit)
       $$ [Hown Hkv Htt Ho Hrc Hwb HW Hx] as %ar HQ
   · iframe # Hown Hkv Htt Ho Hrc Hwb HW Hx
     isplitr
@@ -161,9 +162,9 @@ theorem apply.uberAdmC_of (hUA : apply.uberApplier.Apply.adminSpecL (GF := GF) (
 /-- **`Apply.adminSpecL` from `Apply.spec`**: the method contract is `uberAdmC`'s. -/
 theorem apply.Apply.wp_adminL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     apply.Apply.adminSpecL (GF := GF) (hG := hG) := by
-  intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot W γa hs Own L T hsplit
+  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot W γa hs Own L T hsplit
   wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, Htt, %Hprem, %Hch, Ho, Hrc, Hwb, HW, Hx⟩
-  obtain ⟨Hdec, Hid, Hadm, Hdk, Hmode, Hrb⟩ := Hprem
+  obtain ⟨Hdec, Hid, Hadm, Hdk, Hmode, Hrb, Hag⟩ := Hprem
   iunfold apply.uberAdmC at Hfor
   icases Hfor with ⟨%p, %Hua, #Htr⟩
   icases Hkv with ⟨%p', %Hua', Hown, Hkv, Hco⟩
@@ -196,7 +197,7 @@ theorem apply.Apply.wp_adminL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
       isplitr
       · ipureintro; exact hsplit
       isplitr
-      · ipureintro; exact ⟨Hmode, Hadm, Hdk, Hrb⟩
+      · ipureintro; exact ⟨Hmode, Hadm, Hdk, Hrb, Hag⟩
       isplitr
       · ipureintro; exact Hskt
       ipureintro; exact Hch

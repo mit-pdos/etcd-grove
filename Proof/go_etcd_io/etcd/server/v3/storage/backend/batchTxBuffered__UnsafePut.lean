@@ -32,10 +32,10 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proof
     (hBT : backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG))
     (hBuf : backend.txWriteBuffer.put.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st bk bi key value kb vb Hhas Hk0 Hk1 Hp Hsb Hfv Hhv c k Hkc
+  intro γ P W Pk Pr b t st bk bi key value kb vb Hhas Hk0 Hk1 Hp Hsb Hfv Hhv Hhw c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, #Hkey, #Hval, Hhkp, Hrbp, Hfkp⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db0, %lg, %h, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #Hm, #Hdb, %HP⟩
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+    ⟨%db0, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
   · iframe #
   unfold batchLocked batchLockedAt batchPhys
   icases Hl with ⟨%t', %db, #Ht', Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb', Hwtx, #Htxdb, Hmu⟩,
@@ -43,7 +43,7 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proof
   icombine Ht Ht' gives %Heq
   subst Heq
   wp_auto
-  wp_apply +noauto (hBT γ P W Pk b t st bk bi key value kb vb DFrac.discard Hk0 Hk1)
+  wp_apply +noauto (hBT γ P W Pk Pr b t st bk bi key value kb vb DFrac.discard Hk0 Hk1)
     $$ [Htxf Hpend Hwtx] as ⟨%Hkv, Hw, -⟩
   · iframe #
     unfold btW
@@ -85,7 +85,7 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proof
     iframe
     iframe #
   · ipureintro
-    exact sessWf_put HP Hwf Hhas (by simp) Hp (fun h => (Hsb h).1)
+    exact sessWf_put HP Hwf Hhas (by simp) Hp (fun h => (Hsb h).1) Hhw
 
 end proof
 

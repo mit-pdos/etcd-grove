@@ -884,6 +884,10 @@ structure AEnv (GF : BundledGFunctors) where
   last section; the lease-expiry plan's X7 option (iii), 2026-11-04: the field is the cluster's lease
   mode `lm`, `AEnv.lg` its grant flag) -/
   lm : lease.Mode := .none
+  /-- (D11 (β′), ledger amendment 2, 2026-12-12) the gate of the auth store's admin writes (`isAuthStepsX`'s `G`,
+  `AdminReq.gate`): `True` by default; the server's is `(KVNames.au = true)`, which `srvKVInvs` ties it to. Invariant
+  I-L: with auth off at boot no admin write reaches the auth buckets. The apply package does not read it -/
+  adminGate : Prop := True
   /-- (the lease-grant stage, 2.0, 2026-11-03) the ghost variable of the lessor's live set, whose
   halves the apply thread's image (`srvRest`) and its KV resources (`kvOwn`'s `leasesLive`) hold in
   a cluster that grants leases (`ltHalf`); unused otherwise -/

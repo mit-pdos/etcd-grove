@@ -319,7 +319,10 @@ theorem EtcdServer.snapshot.wp_proof
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
         (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
-    · rw [mvcc.api.etcdStorage_reqD, HPkB0]; iexact Hreq
+    · rw [HPkB0]
+      -- (D11 (b) layer 2) the backend's relational request at its held resources is the storage's
+      iapply mvcc.api.storageReqD_of_commitReqD
+      iframe HbeB0 Hreq
     ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
     · rw [← Hkveq]; imodintro; iexact Hiskv
     icases Hkv' with #Hkv'

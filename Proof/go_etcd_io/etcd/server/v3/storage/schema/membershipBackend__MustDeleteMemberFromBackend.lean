@@ -41,8 +41,8 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.membershipBackend.MustDeleteMemberFromBackend.spec (GF := GF) (hG := hG) := by
-  intro mb lg d P f Pre Q Post S bk id W hS hbm hbmr hm hmr
-  wp_start as ⟨#Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb⟩
+  intro mb lg d P f Pre Q Post S bk id W Pr hS hbm hbmr hm hmr
+  wp_start as ⟨#Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -50,7 +50,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bm, #HM, -⟩, -, ⟨%bmr, #HMR, -⟩, -⟩
   ihave #Hbm := schema.members_isBucket hID hName hSafe bm $$ [$Hpkg $HM]
   ihave #Hbmr := schema.membersRemoved_isBucket hID hName hSafe bmr $$ [$Hpkg $HMR]
-  icases backend.isBackend_b d.γB d.P W P d.be $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -,
+  icases backend.isBackend_b d.γB d.P W P d.be Pr $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -,
     -, -, -, %HPw⟩
   -- the two buckets' parameters
   have hRBm : d.P.RB mvcc.membersBI.name = true := schema.kb_RB d _ (by decide)
@@ -66,7 +66,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   wp_apply (hKey id) $$ [$Hpkg] as %ks Hks
   ipersist Hks
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
@@ -77,8 +77,8 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   rw [hrun]
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
   · iright
     iframe Hrun
     ipureintro; exact Hf
@@ -88,6 +88,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
   -- `UnsafeDelete(Members, mkey)`
+  icases backend.batchLocked_rbPart d.γB d.P d.be st S bk $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   icases schema.rbPart_focus d.γB S bk mvcc.membersBI.name (hS _ (Or.inl rfl)) $$ Hrb
     with ⟨Hm, Hback⟩
   icases backend.batchLocked_rbPart d.γB d.P d.be st (· = mvcc.membersBI.name) bk $$ [$Hl $Hm]
@@ -100,7 +101,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   · rw [schema.rbPut_tracked _ _ _ _ hRBm]
     iapply (backend.rbPart_congr _ _ (backend.rbData d.P st.S) bk (fun n hn => Hag n hn)).2 $$ Hm
   ihave Hdlp := backend.dlPut_other (GF := GF) d.γB d.P mvcc.membersBI.name hSBm
-  have hDel' := hDel d.γB d.P W P d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true
+  have hDel' := hDel d.γB d.P W P Pr d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true
     hm (by omega) (schema.kb_hk d _ _ (by decide))
     (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
     (fun h => absurd h (by rw [hSBm]; decide)) false false (_hkc := by decide)
@@ -157,10 +158,11 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   have hlen1 : (types.idStr id).length ≤ backend.maxKeySize := by
     have := types.idStr_length id
     unfold backend.maxKeySize; omega
-  wp_apply (hUP d.γB d.P W P d.be t st1 bmr mvcc.membersRemovedBI ks vs (types.idStr id)
+  wp_apply (hUP d.γB d.P W P Pr d.be t st1 bmr mvcc.membersRemovedBI ks vs (types.idStr id)
       (go!"removed" : GoString) hmr hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSBr]; decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-      (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
+      (mvcc.KBReal.P_hv_of_ne d (by decide))
+      (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
       (_hkc := by decide))
     $$ [$Hbpkg $HB $Ht $Hl $Hbmr $Hks $Hvs $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
   -- the part of `members_removed`, at the entry put
@@ -196,10 +198,21 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
       show sint.Z (st.pend + W64 1 + W64 1) = _; word
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d.γB d.P _ hvs
+  -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
+  have hmodA := backend.rbAgree_modify (P := d.P) (S := S) (D := st.S) (bk := bk) (n := mvcc.membersBI.name)
+    (fun b => b.delete (types.idStr id)) HagS hRBm (hS _ (Or.inl rfl))
+  have hmodB := backend.rbAgree_modify (P := d.P) (S := S) (D := st1.S) (bk := bk1)
+    (n := mvcc.membersRemovedBI.name) (fun b => b.insert (types.idStr id) (go!"removed" : GoString))
+    hmodA.1 hRBr (hS _ (Or.inr rfl))
+  imod (backend.rbUpdS_spend (P := d.P) (D0 := st.S) (D1 := st2.S)
+    (bk' := apply.bkPut (apply.bkDel bk go!"members" (apply.memberKey id))
+      go!"members_removed" (apply.memberKey id) membership.removedVal)
+    HagS hmodB.1 (backend.rbOff_trans hmodA.2 hmodB.2))
+    $$ [$HU $HPr] with HPr
   iunfold apply.bkWT at Hwt
-  wp_apply (backend.batchTxBuffered.Unlock.spec_free hUL d.γB d.P W P d.be t st2 Post S _
-      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost] as ⟨HPost, Hrb⟩
-  · ileft; iframe HW HP HPost Hth; ipureintro; exact Hnw
+  wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL d.γB d.P W P Pr d.be t st2 Post S _
+      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost HPr] as ⟨HPost, Hrb⟩
+  · ileft; iframe HW HP HPost Hth HPr; ipureintro; exact Hnw
   (try wp_auto)
   iapply HΦ
   iframe HPost
