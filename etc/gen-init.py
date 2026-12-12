@@ -8115,6 +8115,29 @@ then names only, its `wp_initialize'` a trust-boundary axiom.)''',
 PAXOS_PKG = 'github_com.xiang90.paxos'
 
 
+# chord (notes/chord-plain-plan.md): its own part `Chord/` (etc/goose.py's project chord): go-chord's
+# package and the workload `chordnet`. go-chord's one package variable is the codec's `errDecode`.
+CHORD_PKG = 'github_com.armon.go_chord'
+
+
+def chord_special(g):
+    """Configurations of chord's packages (`g`: this file's globals)."""
+    SPECIAL, FIN_PRE = {}, g.FIN_PRE
+    _xs = ['errDecode']
+    SPECIAL[CHORD_PKG] = dict(
+        doc='''Its fact (`Base.lean`): its error variable (`errDecode`, a translated `errors.New` call)
+holds `errors.New` of its message (`errors.newVar`). Its initializer allocates it, initializes its
+imports and runs its translated initializer.''',
+        imports=['Perennial.Proof.errors.NewVar'],
+        alloc_types={x: 'GoInterface' for x in _xs},
+        before=dict({x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+                     for x in _xs}, **{'$end': ['try wp_auto']}),
+        finish=[f'ipersist H{x}' for x in _xs] + FIN_PRE[:6] + ['imodintro',
+               'unfold _root_.Perennial.errors.newVar'] +
+               [f'iexists _; iframe H{_xs[-1]} S{_xs[-1]} M{_xs[-1]}'])
+    return SPECIAL
+
+
 # craq (notes/craq-plain-plan.md): its own part `Craq/` (etc/goose.py's project craq): go-craq's
 # packages and the driver `craqnet` (every machine's program: `craqnet`'s initialization, then its entry
 # point; its package table, `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external;
@@ -8553,6 +8576,17 @@ PLAIN_PARTS = [
         pkgs=[PAXOS_PKG, f'{PAXOS_PKG}.examples.paxosnet'],
         programs={f'{PAXOS_PKG}.examples.paxosnet':
                   f'Proof/{PAXOS_PKG.replace(".", "/")}/examples/paxosnet/PkgTable.lean'},
+        where="etc/gen-init.py's PLAIN_PARTS",
+    ),
+    # chord (notes/chord-plain-plan.md): its own part `Chord/` (etc/goose.py's project chord): go-chord's
+    # package and the workload `chordnet` (every machine's program: `chordnet`'s initialization, then its
+    # entry point; its package table, `PkgTable.lean`)
+    Part(
+        name='chord', root='Chord',
+        pkgs=[CHORD_PKG, f'{CHORD_PKG}.examples.chordnet'],
+        programs={f'{CHORD_PKG}.examples.chordnet':
+                  f'Proof/{CHORD_PKG.replace(".", "/")}/examples/chordnet/PkgTable.lean'},
+        special=chord_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     Part(
