@@ -206,3 +206,12 @@ B8's ConfState (2026-12-11): `skelPB Conf confAt` and `dataOfR confOf` take the 
 `skel/MemConf.lean` (`raftcrash/2026-12-11` @ d581619c4a) plugs in unchanged once both land: `skelPB MemConf
 (memConfAt boot)` and `dataOfR memConfOf` (`confAt` = the membership `cl.Recover` reads back after the prefix).
 Not merged here, to keep the two branches landing independently.
+
+## Open follow-up: `Compact(0)` at the client layer (2026-12-11)
+
+`compact0-lift/2026-12-11` (on `pin-compact-zero/2026-12-11`) lifts S-C0 at the server and the store: the committed
+log, `compactPropOk`, `EtcdServer.Compact.spec` and the mvcc API admit a compaction at revision `0`. The client layer
+keeps `1 ≤ rev`: `kv.Compact.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Compact.lean`), `etcdCompactSpec` (v3rpc's
+handler contract), and the dist and k8s compaction clients (`CompactWorkDefs`, `CompactCallsDist`, k8s `etcd3/Compact`).
+A client's `Compact(0)` RPC stays outside the client-level theorems until those specs drop it. To do after Frans rules on
+the #92 bundle (the pin, the injectivity axioms, and the lift's claim-more rows).
