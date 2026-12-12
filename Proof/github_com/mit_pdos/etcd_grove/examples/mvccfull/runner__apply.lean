@@ -547,13 +547,18 @@ theorem runner.apply.wp_proof
       intro h; have := hidg _ (HU _ h); omega
     iunfold lessorEpochOff at Hoff
     icases Hoff with ⟨%εo, Heh, #Hee, #Htp, HLtA⟩
+    -- (#90 LT) the anchors, lent to `Grant` with a certificate maker at the trivial `Ψ`
+    iunfold lessorLtOff at HLtA
+    icases HLtA with ⟨%ansA, HltOA, #HltPA⟩
+    have hltA : ∀ x, ansA.getLast? = some x → x.2.1 < (ansA.getLast?.map (·.2.1)).getD 0 + 1 := by
+      intro x hx; rw [hx]; simp
     wp_apply (wp_Grant v.lp (mvccLeases v.ι.kv) o.id (W64 3600) (leasesAfter ks ops v.ops)
       (pendItems (σOf ks ops v.ops).log []) iprop(True) f (backend.wbTok v.bk.γB)
       (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) r
       (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
       iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
-      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo (0 : Rat))
-      $$ [Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Happ Hsav Hever Heh]
+      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo (0 : Rat) ((ansA.getLast?.map (·.2.1)).getD 0 + 1) ansA)
+      $$ [Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Happ Hsav Hever Heh HltOA]
       as %l %err ⟨HRT, Hlbe, Heh, Hres⟩
     · iframe Hlinv Hlcfg Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Hgr Hever Heh
       isplitl [Happ Hsav]
@@ -572,13 +577,22 @@ theorem runner.apply.wp_proof
       isplitr
       · ileft; iexact Hee
       -- (#90 S8c, pg53 (B)) the TTL wand, from the trivial TTL pin (`lessorEpochOff`'s)
-      iintro !> - %mt' -
-      iapply lease.ttlRec_of_pin (mvccLeases v.ι.kv) (fun _ _ _ => iprop(True))
-      iframe Htp
-      try simp only
-      imodintro; itrivial
-    ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh HLtA]
-    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee Htp HLtA
+      isplitl []
+      · iintro !> - %mt' -
+        iapply lease.ttlRec_of_pin (mvccLeases v.ι.kv) (fun _ _ _ => iprop(True))
+        iframe Htp
+        try simp only
+        imodintro; itrivial
+      isplitl [HltOA]
+      · iexact HltOA
+      isplitr
+      · iintro !> - %x %D -
+        iapply (lease.ltPsiPin_cert (mvccLeases v.ι.kv) (fun _ => iprop(True)))
+        isplitl []
+        · iexact HltPA
+        · iintro !>
+          first | itrivial | (simp only []; itrivial) | (ipureintro; trivial)
+      · ipureintro; exact hltA
     icases Hres with (⟨%Hbad, -⟩ | ⟨%Hok, Hlo, Hrvk, Hpost, -, -, Hmt⟩)
     · exfalso
       rcases Hbad.2 with h | h | h
@@ -587,7 +601,15 @@ theorem runner.apply.wp_proof
         omega
       · exact hnin h
     obtain ⟨rfl, -, -, -, -⟩ := Hok
-    icases Hmt with ⟨%mt, #Hmtg, -, Hrb, Hever, HreqN⟩
+    icases Hmt with ⟨%mt, #Hmtg, -, Hrb, Hever, HreqN, HltN⟩
+    -- (#90 LT) `Grant`'s new anchor kept in the writer's state
+    icases HltN with ⟨%jA, %xA, -, HltN⟩
+    ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh HltN]
+    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee Htp
+      iunfold lessorLtOff; iexists _
+      isplitl [HltN]
+      · iexact HltN
+      · iexact HltPA
     -- (#90 r38) the lessor's `minLeaseTTL` is `1` (`lessorW`), so the record's TTL is `3600`, in the cap
     icombine Hmt1 Hmtg gives %Emt
     subst Emt

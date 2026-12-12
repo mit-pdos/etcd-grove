@@ -393,7 +393,7 @@ theorem runner.restore.wp_proof
       isplitl []
       · iexact HltP1
       · iintro !>
-        first | itrivial | (simp only []; itrivial) | (beta_reduce; itrivial)
+        first | itrivial | (simp only []; itrivial) | (ipureintro; trivial)
     -- (#90 pg66, S8c's (B)) the records' TTL records, from the lessor's TTL pin (trivial `Wt`)
     ihave #HTtl1 : □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
         lease.lF go!"minLeaseTTL" v1.lp ↦□ mt -∗
