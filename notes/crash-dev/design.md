@@ -306,6 +306,8 @@ This can start at once, in parallel with Tasks 1 and 2.
 - Task 4: `NewServer`'s remaining constructors over the data store, and `newRaftNode`/`StartNode` taking `raftState init` from `memberInvU`.
 - Task 5: link the result into `etcd_bootonly_robust`, renaming `BootOnlyRobust.lean` to `TopLevelRobustness.lean` once it has no hypotheses.
 
+**Plan of record after M1.** 2026-12-12, user's direction (E #92 7653011774): no intermediate closed theorem after M1. M1 (`etcd_bootonly_robust_m1`) stays as it is. Work that serves only the boot-only theorem stops. An M1Left field is worked only if theorem A needs it. The per-change `#print axioms etcd_bootonly_robust_m1` check stays. If M1 needs real work to keep building, raise it on #92 (the user decides between a minimal fix and retiring it). M3 = the snapshot install and release plus theorem A.
+
 ## 8. Open checks
 
 - Reconcile the checkpoint issue/nonissue pair, and get Frans/E to choose between the one-checkpoint premise and the weaker lease row.
@@ -326,3 +328,4 @@ This can start at once, in parallel with Tasks 1 and 2.
   (`recRelSkel_pins`). Go fact: `ReadAll` returns them and the restart hands them to raft (`bootstrap.go:918-927`,
   `raft.go:2069-2076`); a vote must survive a crash. Data side: what the restart reads back from the backend listed
   (§2), the gaps on the ledger. Coordinator's ruling 2, ledger "the skeleton's `diskI`/`RecRel` (K2, B11)".
+- 2026-12-12: §7 plan of record after M1 (user's direction, E #92 7653011774): no intermediate closed theorem after M1; M1 kept as is, its `#print axioms` check kept per change; M3 = the snapshot install and release plus theorem A.
