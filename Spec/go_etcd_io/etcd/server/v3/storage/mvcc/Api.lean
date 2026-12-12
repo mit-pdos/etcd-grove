@@ -334,18 +334,18 @@ what a forced commit (`Commit`, a compaction's, a resumed one's) turns `X` into.
 @[no_expose] def storageReq (B : MvccStorage) (Pk X Y : IProp GF) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11) a trivial request, or the backend's at its held resources `Pkh Sv`
   -- (`isBackendS`), as `bkReq`: the hooks' contract the request is served by is the backend's own
-  iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
-    backend.isBackendS (B : KBReal).γB (B : KBReal).P W Pk Pkh Sv (B : KBReal).be Pr ∗
-    backend.commitReq (B : KBReal).γB (B : KBReal).P Pk Pkh Sv (B : KBReal).be X Y)
+  iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackendS (B : KBReal).γB (B : KBReal).P W Pk Pkh Sv (B : KBReal).be Pr Hk ∗
+    backend.commitReq (B : KBReal).γB (B : KBReal).P Pk Pkh Sv (B : KBReal).be X Y Pr Hk)
 
 /-- (d6 (3b) step 3, 2026-12-07) **A relational commit request on the storage**, from `X` to `Y D` at the data `D`
 the commit commits, its batch lock's invariant `Pk` (sealed): what `Commit` serves (`storageReqD_of_storageReq`: a
 plain request is one, at the constant post). -/
 @[no_expose] def storageReqD (B : MvccStorage) (Pk X : IProp GF) (Y : backend.Data → IProp GF) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11) as `storageReq`
-  iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
-    backend.isBackendS (B : KBReal).γB (B : KBReal).P W Pk Pkh Sv (B : KBReal).be Pr ∗
-    backend.commitReqD (B : KBReal).γB (B : KBReal).P Pk Pkh Sv (B : KBReal).be X Y)
+  iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackendS (B : KBReal).γB (B : KBReal).P W Pk Pkh Sv (B : KBReal).be Pr Hk ∗
+    backend.commitReqD (B : KBReal).γB (B : KBReal).P Pk Pkh Sv (B : KBReal).be X Y Pr Hk)
 
 /-- (d6 (3b) step 3, 2026-12-07) **The storage's data `D` synced** (sealed; persistent): what a forced commit says
 of the data it committed (in plain mode nothing; in crash mode the storage's sync output). -/
@@ -502,7 +502,7 @@ theorem storageReqD_of_storageReq (B : MvccStorage) (Pk X Y : IProp GF) :
     iintro !> HX %D
     iapply Hw $$ HX
   · iright
-    iexists W, Pkh, Sv, Pr
+    iexists W, Pkh, Sv, HkC, Pr
     iframe Hb
     iapply backend.commitReqD_of_commitReq $$ Hr
 

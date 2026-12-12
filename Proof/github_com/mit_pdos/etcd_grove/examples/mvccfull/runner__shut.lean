@@ -67,9 +67,9 @@ theorem runner.shut.wp_proof
   · iframe #; iframe
   (try wp_auto)
   icases backend.isBackend_S bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be $$ Hisb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
-  ihave #Hreq : backend.commitReq bk.γB bk.P iprop(True) Pkh Sv bk.be iprop(True) iprop(True) $$ []
+  ihave #Hreq : backend.commitReq bk.γB bk.P iprop(True) Pkh Sv bk.be iprop(True) iprop(True) (fun _ => iprop(True)) HkC $$ []
   · iapply backend.commitReq_true
-  wp_apply (wp_bClose bk.γB bk.P (mvccW bk.gx) iprop(True) Pkh Sv (fun _ => iprop(True)) bk.be iprop(True) iprop(True))
+  wp_apply (wp_bClose bk.γB bk.P (mvccW bk.gx) iprop(True) Pkh Sv (fun _ => iprop(True)) HkC bk.be iprop(True) iprop(True))
     $$ [Hone] as %err ⟨-, %D, Hsv, Hocl⟩
   · iframe #; iframe
   icases Hocl with (⟨%Herr, Hcd⟩ | %Hbad)

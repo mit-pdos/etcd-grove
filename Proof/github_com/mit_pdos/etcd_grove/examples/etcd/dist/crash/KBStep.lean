@@ -157,11 +157,12 @@ index is at least `Dn`'s, and the lower bound moves to it (the hook keys of `obs
 `S`'s index is the stored `mm.1`). No invariant is opened; the inputs come back unchanged. Generic in `KB`. -/
 theorem kbIcLaw_floor (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB : BNames) (P : BParams)
     (hP : ciKeys P) (W Ir : IProp GF) (γq : GName) (KB : Data → Data → IProp GF)
-    (hKB : ∀ Dl Dn, KB Dl Dn ⊢ KB Dl Dn ∗ monoNatLbOwn γq (uint.nat (metaIdxOf Dn))) :
+    (hKB : ∀ Dl Dn, KB Dl Dn ⊢ KB Dl Dn ∗ monoNatLbOwn γq (uint.nat (metaIdxOf Dn)))
+    {Hk : Data → IProp GF} :
     ⊢ kbIcLaw γB P W
         (batchLockInv γA' (metaTMR cl π γB P Ir (fun a => monoNatAuthOwn γq 1 (uint.nat a)))) KB
         (fun Dn S => iprop(⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
-          monoNatLbOwn γq (uint.nat (metaIdxOf S)))) := by
+          monoNatLbOwn γq (uint.nat (metaIdxOf S)))) Hk := by
   have hx : ∀ (S : Data) (X : VData) (n : Nat),
       obsInX (GF := GF) γB P W
           (batchLockInv γA' (metaTMR cl π γB P Ir (fun a => monoNatAuthOwn γq 1 (uint.nat a)))) S X ∗
@@ -189,7 +190,7 @@ theorem kbIcLaw_floor (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB :
     iframe Hlb'
     ipureintro; exact Hv.2
   unfold kbIcLaw
-  iintro !> %Dl %Dn %S %X HK Ho
+  iintro !> %Dl %Dn %S %X HK Ho -
   ihave ⟨HK, #Hlb⟩ := hKB Dl Dn $$ HK
   ihave ⟨#Hic, Ho, -⟩ := hx S X (uint.nat (metaIdxOf Dn)) $$ [Ho]
   · iframe Ho Hlb

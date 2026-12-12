@@ -64,9 +64,9 @@ def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
   -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
-  iprop(∃ Pkh0 Sv0 : IProp GF, isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
     isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y (fun _ => iprop(True)) Hk0 ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     bPath γd (config.backendPathOf cfg.DataDir') ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
@@ -96,9 +96,9 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
   -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
-  iprop(∃ Pkh0 Sv0 : IProp GF, isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
     isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y (fun _ => iprop(True)) Hk0 ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
@@ -128,9 +128,9 @@ def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
     IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
   -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
-  iprop(∃ Pkh0 Sv0 : IProp GF, isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
     isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y (fun _ => iprop(True)) Hk0 ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
     ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗

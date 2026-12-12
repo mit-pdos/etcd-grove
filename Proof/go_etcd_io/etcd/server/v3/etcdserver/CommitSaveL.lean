@@ -246,6 +246,30 @@ def ilCommitR (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (v : GMap G
         ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∨
       (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ restImg γr k0 A v⌝)))
 
+/-- (I-L, step 5) **I-L's certificate of a view `v` stored at `m`**, persistent: `ilCommitR` without the lock side's
+`srvPr`. The live part's committed prefix ending at `m` with `v` its `restImg`, or the boot part's prefix of length
+`n0` with `v` its `restImg`. The server's hook certificate (`backend.hooksSpec`'s `Hk`) is this at the view and
+stored index of the data the hook leaves. -/
+def ilCert (γr : ReadNames) (k0 : Nat) (n0 : Nat) (v : GMap GoString backend.BktData) (m : w64) : IProp GF :=
+  iprop((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
+        ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∨
+      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ restImg γr k0 A v⌝))
+
+instance ilCert_persistent (γr : ReadNames) (k0 n0 : Nat) (v : GMap GoString backend.BktData) (m : w64) :
+    Persistent (ilCert (GF := GF) γr k0 n0 v m) := by
+  unfold ilCert; infer_instance
+
+/-- (I-L) **`ilCommitR` splits** into the lock side's `srvPr` and the persistent certificate `ilCert`. -/
+theorem ilCommitR_split (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (v : GMap GoString backend.BktData)
+    (m : w64) :
+    ilCommitR (GF := GF) γr k0 γls n0 v m ⊢ srvPr γr k0 γls v ∗ □ ilCert γr k0 n0 v m := by
+  iunfold ilCommitR
+  iintro ⟨Hpr, #Hc⟩
+  iframe Hpr
+  iunfold ilCert
+  imodintro
+  iexact Hc
+
 /-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the current backend's counter and the view
 `v` the commit persists, and the server's raft-log invariant (persistent). -/
 theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (v : GMap GoString backend.BktData) :

@@ -1014,7 +1014,7 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   ihave Hheld := (snapHeldQ_one _ _ _).1 $$ [Hheld]
   · iexists js; iexact Hheld
   iframe Hmt Hwr Hls Hsp HKr
-  iexists Pkh0, Sv0
+  iexists Pkh0, Sv0, HkC0
   iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hpath]
   · iapply (bPath_bPathQ _ _).2

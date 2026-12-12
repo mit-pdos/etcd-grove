@@ -54,7 +54,7 @@ theorem isBackend_backendHooks
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
   · ipureintro; rfl
-  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, %Hpre, Hpay⟩ HΦ
+  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, %Hpre, Hpay⟩ HΦ
   ihave Hs : ▷ saveReq γ P Pk b t ix iprop(True) iprop(True) $$ []
   · inext
     iapply saveReq_of_saveSpec
@@ -66,6 +66,8 @@ theorem isBackend_backendHooks
   iapply HΦ
   iexists st'
   iframe Hl HPk Hpay
+  isplitr
+  · itrivial
   ipureintro; exact Hst
 
 /-- **The server's hooks serve a commit's request** (D22 the stored-index window, 2026-10-23): the
@@ -88,7 +90,7 @@ theorem hooksReq_backendHooks
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
   · ipureintro; rfl
-  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, %Hpre, Hpay⟩ HΦ
+  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, -, %Hpre, Hpay⟩ HΦ
   iapply (hOn γ P W Pk Pr b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX Hpay
     ipureintro; exact Hpre
@@ -96,6 +98,8 @@ theorem hooksReq_backendHooks
   iapply HΦ
   iexists st'
   iframe Hl HPk HY Hpay
+  isplitr
+  · itrivial
   ipureintro; exact Hst
 
 end proof
@@ -130,7 +134,7 @@ theorem hooksOk_backendHooks
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
   · ipureintro; rfl
-  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, %Hpre, Hpay⟩ HΦ
+  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, %Hpre, Hpay⟩ HΦ
   ihave #Hs1 := Hsv $$ %γ %b %t Hb Ht
   ihave Hs : ▷ saveReq γ P (Pk γ) b t ix iprop(True) iprop(True) $$ []
   · inext
@@ -144,6 +148,8 @@ theorem hooksOk_backendHooks
   iapply HΦ
   iexists st'
   iframe Hl HPk Hpay
+  isplitr
+  · itrivial
   ipureintro; exact Hst
 
 end proofLC

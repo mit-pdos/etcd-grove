@@ -84,7 +84,7 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
         mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
         backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm) ∗
       -- (2026-11-04, R2b-3d stage 3) a request `X ⇒ Y` of the backend's stop commit
-      X ∗ backend.commitReq d.γB d.P Pk Pkh Sv d.be X Y ∗
+      X ∗ backend.commitReq d.γB d.P Pk Pkh Sv d.be X Y Pr ∗
       srvCompactorAddr s ↦□ cp ∗ compactorOk cp }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
   {{ RET #(); K ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗

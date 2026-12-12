@@ -129,36 +129,36 @@ theorem etcdStorage_hookIs (bk : KBReal) (f : GoFunc) :
 
 theorem etcdStorage_req (bk : KBReal) (Pk X Y : IProp GF) :
     storageReq (etcdStorage bk) Pk X Y =
-      iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
-        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y) := by
+      iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk) := by
   rfl
 
 theorem etcdStorage_reqD (bk : KBReal) (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
     storageReqD (etcdStorage bk) Pk X Y =
-      iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
-        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y) := by
+      iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk) := by
   rfl
 
 /-- (D11 (b) layer 2) **The backend's request at its held resources is the storage's.** -/
 theorem storageReq_of_commitReq (bk : KBReal) (W Pk Pkh Sv X Y : IProp GF)
-    (Pr : GMap GoString backend.BktData → IProp GF) :
-    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y ⊢
+    (Pr : GMap GoString backend.BktData → IProp GF) {Hk : backend.Data → IProp GF} :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk ⊢
       storageReq (GF := GF) (etcdStorage bk) Pk X Y := by
   rw [etcdStorage_req]
   iintro ⟨#Hb, #Hr⟩
   iright
-  iexists W, Pkh, Sv, Pr
+  iexists W, Pkh, Sv, Hk, Pr
   iframe Hb Hr
 
 /-- (D11 (b) layer 2) **The backend's relational request at its held resources is the storage's.** -/
 theorem storageReqD_of_commitReqD (bk : KBReal) (W Pk Pkh Sv X : IProp GF) (Y : backend.Data → IProp GF)
-    (Pr : GMap GoString backend.BktData → IProp GF) :
-    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y ⊢
+    (Pr : GMap GoString backend.BktData → IProp GF) {Hk : backend.Data → IProp GF} :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk ⊢
       storageReqD (GF := GF) (etcdStorage bk) Pk X Y := by
   rw [etcdStorage_reqD]
   iintro ⟨#Hb, #Hr⟩
   iright
-  iexists W, Pkh, Sv, Pr
+  iexists W, Pkh, Sv, Hk, Pr
   iframe Hb Hr
 
 theorem etcdStorage_synced (bk : KBReal) (D : backend.Data) :

@@ -107,7 +107,7 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       md.Index' cfg.UnsafeNoFsync' P W Pk gic gout hdst hNk1 hnf hc hj hlt $$ [HW Htok]
   · iframe HW Htok Hlent Hinv HI HqS Hsv Hso
   unfold rsbRecPreM
-  iexists Pkh0, Sv0
+  iexists Pkh0, Sv0, (fun _ => iprop(True))
   iframe HB HSC Hopen HX Hreq Hheld Hopre
   iexists B.J
   iframe Hpath
