@@ -40217,3 +40217,24 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     (defaults `True`); `grantEv` and the revoke pre hand them `E.ix`. No law of `backendOptsOk` reads `E.ix`, so the
     per-entry reuse of the backend's appliers at `{ E with win := wn, ix := i }` (definitional equality) stays sound.
     The same 14 rows as Sessions 18-19 (an index argument of a defaulted field, unconstrained in `etcdWatchDnV`).
+- **Session 21 (2026-12-12): the four design problems of B8 steps 2-7 decided (coordinator-E); internal, no text beyond
+  Sessions 18-20.** `ltHalf` reaches only the 4 known rows, pre side, already changed (Session 15/19), so these are
+  implementation choices.
+  1. **The strict bound.** A second definition `ltHalfPre E T` (anchors with `x.2.1 < E.ix`) in the chain triples' pres,
+     `ltHalf E T` (`x.2.1 ≤ E.ix`) in their posts, `ltHalfPre_ltHalf : ltHalfPre E T ⊢ ltHalf E T` for the pass-through
+     paths (a flag argument would touch every use; the second definition only the pres).
+  2. **`srvRestAt`** keeps the bare ghost half, renamed `ltHalfK` (`ltHalf`'s text before Session 19; also the KV's holder:
+     `leasesLiveAt`/`leasesLive`/`kvOwnAt`, and `ltHalf_agree`/`ltHalf_update` become `ltHalfK_*`). `srvRestB` holds
+     Session 16's `srvLtAt γl γr A` beside it; `applyEntryNormal` assembles the anchored `ltHalfPre` at the per-entry
+     environment from the two and splits the post's `ltHalf` back.
+  3. **`ix`** is set only at the server's per-entry `with win :=` sites (`ix := ai0 + |A| + 1`); the apply package's own
+     `with win :=` sites stay.
+  4. **The evidence.** The LT part of `srvGrantTtlEv`/`srvRevokeEv` holds in every mode, not only `.revocable` (the apply
+     thread has the committed prefix at the entry's index in all modes); the existing revocable-only parts stay as they
+     are. Fallback if impossible in `.mono`: the server's `Ψ` trivial outside `.revocable`. **Checked first: R's
+     not-found route does not need the tie in `.mono`.** Its use is the keep-alive's TTL-`0` evidence
+     `leaseEndedK γk id := □ (revokeTokK γk id -∗ expiryEvK γk id)` (`InvLeaseKeepAlive.lean:79`), reached through the
+     admission of `gsInvK` (`LeaseTimeInv.lean:717`), whose revoke-token authority `ghostMapAuth γk.rt` and admission
+     (`revokedK` for the revoked ids) are only in its `γk.lm = .revocable` arm (`True` otherwise); the renewal's promise is
+     revocable-only too (`leaseRenewAsPrimary.spec`'s `⌜γr.kv.lm = .revocable⌝ -∗ …`). So in `.mono` the not-found arm
+     needs an argument that no revoke token exists there, not the lease-map tie; the fallback would not lose R.
