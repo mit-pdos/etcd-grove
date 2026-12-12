@@ -668,6 +668,8 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     validUntilUnderK promiseWitK realTimeLbK depIds kvModelSt cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases
     idRegdAt idWaitIs kvFold admStates kvLogSmall kvWlIs
     eoInvK eoSlot promoTok eoSpent gsInvK
+  -- (#90 keepAliveOnce N) `gsInvK`'s admission conjunct
+  unfold logRevokedIds revokedK revokeSpentK expiryEvK validUntilK validUntilUnderK promiseWitK kvLeases kvFold
   unfold realTimeLbK
   rw [claimsOf_congr h2]
   unfold kvClaim
