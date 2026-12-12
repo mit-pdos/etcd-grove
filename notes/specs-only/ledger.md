@@ -41369,3 +41369,85 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `etcdBootCOff_img`'s closure (checked at the guard step); `imgRestart.law` is a hypothesis of `newServer_law_image`, to
   confirm by `.x/closh.lean` with the edit. No axiom row.
 - **Decision:** pending E (#92, via the coordinator). No edit before E's OK.
+
+### 2026-12-12 — S3, the restart half: a handover cell for `keepImg` (`imgCell`), the crash right out of `memberRH`, the deposit at the shared `newRaftNode`, the extraction at `Start` (branch `restartwalk/2026-12-11`; v5 "S3 on both paths"; audit #92 7653609944 S3, #92 7654715851/7654725057; DESIGN ONLY, pending E; facade signatures are the integrator's on `robust-int/2026-12-12`)
+
+- **Spec (all at `robust-int` 38314412816 unless said):** `keepImg`, `codeImg`, `builtI`'s `.image` arm,
+  `ImgR.Specs.walOpen`/`raftOpen` (`skel/FacadeImage.lean:198, 268-276, 363-371, 462-478`), `imgR_bootImage` (`:578`),
+  `imgR_runCrash` (`:483`), `memberRH` (`m1/FacadeInst.lean:92`; raftcrash's second arm, `real/WalExtra.lean:221`
+  `realE_raftOpenS`), `realCodeR` (`real/WalExtra.lean:73`), `rnRestartAllocK.law` (`etcdserver/InvWalCrash.lean:968`),
+  `rnBootPre`'s `some _, .restart` arm (`InvNodeStart.lean:322-360`), `bootstrappedRaft.newRaftNode.spec`.
+- **Defect (the restart path, read in Lean; nothing compiled):**
+  1. `keepImg` takes `WK ∗ tokW` from `walOpen` at boot, but the real restart keep (`walKeep_crashK_img`,
+     raftcrash `real/WalKeepImg.lean`) needs raft's crash kit at the `νk` that `newRaftNode` allocates later
+     (`rnDurInvK γn id νk h`, `token νk.tk`, `token νk.ν.stop`, `nodeCrashTok cl id νk.x`): `tokW` is unproducible at
+     `walOpen`.
+  2. `realE_raftOpenS` puts `nodeCrashTok cl id xc` in `memberRH`'s second arm, inside arm `R` of `memberInvU`; the
+     crash reaches it only through `protoCrash`, after `walKeep_crash` already ran (`member_crash`).
+  3. `realCodeR` hands raft's durable state `raftState cl id S` and the armed vacancy to the code. A crash between
+     `walOpen` and `newRaftNode`'s allocation then has no `raftState` and no vacancy for `ProtoX`: the restart's
+     pre-node crash is unprovable as stated.
+  4. `rnRestartAllocK.law`'s post drops `token νk.tk` (`rnRestartAllocK_law_holds` discards `rnDurK_allocF`'s last
+     component, `InvWalCrashSteps.lean:1146` `-`), and `rnBootPre (some _) (.restart ..) = False`: the restart's
+     allocation cannot be lent to a lender, so nothing crash-reachable receives the kit.
+  5. `builtI (.image _)` is `memberBuiltLK …` only: no Start kit, so `Start` at an image cannot switch anything live.
+- **Change (old → new; one transition, the restart's mirror of v3/v5's fresh deposit):**
+  - **The cell.** New `imgCell R L γw γd γf γa γh γk γs γl : IProp GF := inv imgCellN (…)`,
+    `imgCellN := nroot .@ "etcdImgCell"` (disjoint from `memberUN`, `freshCellN`, `memberRobustN`, `walStoreRN`,
+    `srvClusterN`, `raftLendN`). Invariant **I-R, I-W, I-B, I-S**. Arms:
+    - (P) pre-node (`bootstrap` and `NewServer` up to `newRaftNode`'s allocation): the WAL store's restart ticket
+      `R.TkW L γw` (timeless; what `walOpen` now leaves in place of `WK ∗ tokW`), the data store's `DS ∗ tokD` (from
+      `dataOpen`, unchanged: the data crash needs no raft part), the node's crash right `nodeCrashTok cl id x`, and
+      the one-shot deposit token `token γk`. Raft's durable state stays crash-reachable: either in the WAL store's
+      restart invariant (raftcrash's `storeInvR`, where `cu.raftView.law` already reads it) or, if raftcrash prefers,
+      in this arm as `raftState cl id S`; one of the two, never the code (defect 3);
+    - (D) deposited (from `newRaftNode`'s allocation to `Start`): `R.TkW L γw`, `DS ∗ tokD`, and the kit
+      `∃ νk h, ⌜νk.x = x⌝ ∗ rnDurInvK γn id νk h ∗ token νk.tk ∗ token νk.ν.stop ∗ nodeCrashTok cl id x`
+      with `depositedR γs` (persistent: the one-shot completion, minted by consuming `token γk`);
+    - (L) live (from `Start`): `WK ∗ tokW` (raftcrash's `walKeep_crashK_img`, the kit inside `tokW`), `DS ∗ tokD`,
+      `snapAvailR γa k`, `token γh`;
+    - (X) crashed: `crashed ∗ token γl`.
+  - **`keepImg`** keeps `memberInvU R.K (R.RH L γw γr) …` (with `RH := rows`, persistent, both paths:
+    `RaftProtoR.rh`), `token γt`, `imgCell …`, `token γl`. It no longer holds `WK`/`tokW`/`DS`/`tokD` directly.
+  - **`memberRH`** loses its second arm: no `nodeCrashTok` in arm `R` (it lives in the cell). Arm `R`'s
+    `memberRaftU` disjunct is refuted at a live crash by the cell's (L) arm, whose kit holds `rnDurInvK` (raft's
+    state is the invariant's), and in (P)/(D) by the cell's crash law below: no second copy anywhere.
+  - **`raftOpen`** (`ImgR.Specs.raftOpen`): arms the vacancy (`nodeVacant_arm`), gives `nodeCrashTok x` to the cell
+    (arm (P)), `nodeVacantA x` and the records' facts to the code (`CodeR`), raft's state to the WAL store's restart
+    invariant (or arm (P)); the code gets a lend-shaped handle as at a first start (`rnFreshLendK`'s shape at a
+    restart: its read returns `S` for `RestartNode`'s update, its allocation takes `S` into `rnDurInvK`).
+  - **The deposit at the shared `newRaftNode`.** `rnBootPre (some l) (.restart σ cs S a m A₀)` becomes the restart's
+    lent pre (today `False`): `RestartNode.spec`'s pre with the durable state lent (`rnRestartLendK`, the restart
+    form of `rnFreshLendK`: the read at `RestartNode`'s update hands `S` and returns it; the allocation's `Qa νk`
+    receives `rnDurInvK ∗ tk ∗ stop` at `⌜νk.x = l.x⌝`). `rnRestartAllocK.law`'s post gains `token νk.tk` (its proof
+    already has it). The restart instance of `Qa` opens `imgCell`, consumes `token γk`, moves (P) to (D) and mints
+    `depositedR γs`. One code path, both boots (`bootstrapRaft → newRaftNode`); the fresh instance is v5's.
+  - **`builtI (.image _)`** gains the restart Start kit (alongside `memberBuiltLK …`): `imgCell …`, `token γh`,
+    `depositedR γs`, the WAL handle's restart handover part and the matching names `νk.x = x`.
+  - **The extraction at `Start`** (`img_handover`, the image analogue of `fresh_handover`), at a real `Start` WP step
+    with its later (no minted credit): `token γh`, `notCrashed` and `depositedR γs` refute (L), (X) and (P); from (D)
+    the kit and `R.TkW L γw` go to a new `ImgR.walHandoverR.spec` (raftcrash: the restart store's lent arm plus the kit
+    give `walKeep_crashK_img`'s `WK ∗ tokW`); the cell becomes (L) before `go s.run()` (`server.go:601`), so before
+    the first `Ready`.
+  - **The crash before `Start`** (new `ImgR.Specs.crashRSI`, the image analogue of `FreshSpecs.crashRS`; one crash
+    owner consumes the kit): (P) — the store's restart crash (ticket) gives `RestW w'` and, with raft's state in the
+    store, `ProtoX w'`; `nodeCrash` with `nodeCrashTok x` gives the vacancy; (D) — `rnDurK_crash_raftDurAt` with the
+    kit. **Never back to `RaftState.init`:** both arms recover at the crashed prefix's image.
+- **Credits (`crashCredits = 5`):** live path: 1 cell, 1 WAL durability (`rnDurInvK`'s later), 1 protocol transfer,
+  2 spare if the data body and the ticket are timeless (the ticket is, by construction). Pre-`Start`: 1 cell + 4
+  (as the fresh pre-handover budget). Option (B) (raftcrash `013b3456183`, `walKeep_crash.spec` takes `▷ RX`, 1+3+1)
+  only as the fallback for a failed restart extraction.
+- **Masks:** `img_handover` and `crashRSI` at `E ⊇ ↑imgCellN ∪ ↑walStoreRN ∪ ↑srvClusterN`, called at
+  `⊤ \ ↑memberRobustN` (as `imgR_bootImage`); `rnDurInvK`'s namespace inside it. To compile against S4's masks.
+- **Owners:** cell, `keepImg`/`codeImg`/`builtI`, `raftOpen`, `crashRSI`/`img_handover` statements: the integrator
+  (`robust-int`), proposals from this track; `R.TkW`, the store's restart crash with raft's state, `walHandoverR`:
+  raftcrash (walKeep); `rnRestartLendK`, `rnBootPre`, `rnRestartAllocK.law` (+`tk`): this track with raftcrash.
+- **Reach / polarity:** `keepImg`, `ImgR.Specs` and `walKeep_crash.spec` are in `etcdBootCOff_img`'s type closure
+  (raftcrash lead 6, `ClosureChkL6`): `ImgR.Specs` gains `crashRSI` and `walHandoverR` (A assumes more of the
+  realization, which then proves them), `walOpen`'s post gives less (a ticket) and `raftOpen`'s gives the crash right to
+  the cell; `rnRestartAllocK.law` gives more (`tk`; proved, `rnRestartAllocK_law_holds`). No axiom row expected; tcb
+  `--check` and a ClosureChk with the edit.
+- **Test cases to compile before freezing:** crash in (P) before and after C12's raised `Save`; crash in (D) between the
+  allocation and `Start`; crash right after `Start` before the first `Ready`; a second restart after each.
+- **Decision:** design only (coordinator, 2026-12-12). No edit before E's OK, and facade signatures only through the
+  integrator.
