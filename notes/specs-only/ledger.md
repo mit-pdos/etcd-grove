@@ -42387,3 +42387,34 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   before the edit. No axiom or trust-base row moves (both specs are proved).
 - **Decision:** pending (coordinator; E for the move of A's closure). The law's name and approval stand; its scope (non-ok
   hook keys) and the put premise are new.
+
+## 2026-12-12 — I-L step 2: folding `ilLk`'s counter half into `srvLink`'s live part (D11 G3, "½ in srvLink") (branch `backend-il/2026-12-12`, lead 4) — PROPOSED, before any edit of `SrvLink.lean`
+
+- **Spec:** `srvLink` (`SrvLink.lean:332`) and its live part (`ixLinkAt`, `lentAt`), in theorem A's type closure
+  (ClosureChkIL on `3af2c4225f5` reaches `srvLink`, `ixLinkAt`, `ixLinkOk`, `lentAt`, `consInv`, `consLk`, `SrvLate`);
+  `srvPr` (`SrvPr.lean`, not in A's closure). Rebuild: 3271 modules (`etc/importers.py --count`); 38 files name `srvLink`.
+- **What the fold needs, found:**
+  - `ilLk` reads `γr` only through `γr.kv` and `γr.raft` (`ilModel`, `srvImgModelOn`), so it restates over the late names
+    as `ixLinkAt` is (`lateRN γ nm`, `nm.γk`): no new name for those.
+  - The counter `γls` cannot be a late name: `srvPr` is the batch lock's `Pr`, fixed at `newBackend` (`isBackend γ P W Pk b
+    Pr`), before `bootstrap` publishes `nm`; so the boot part `B` holds the counter's half at `0` beside the late slot's half,
+    and `srvLink` takes `γls` (and the start window `k0`) as parameters, or one structure of them.
+  - The snapshot swap: `ci.SetBackend` installs a new backend, whose batch lock has its own `Pr`. After the restore
+    (`srvLink_relink_restore`, `s1.eff = s1.p` at the snapshot's index) `ilBound` needs the counter at the snapshot's
+    prefix, which only the new lock's `srvPr` half can raise, so one global `γls` cannot carry across a swap. This is the
+    retired-backend open point (ledger "I-L finding 3", approved with it named open).
+- **Options:** (a) `γls` per backend incarnation: the live part holds `∃ γls, bePub γls ∗ ilLkAt γ nm k0 γls s` with the
+  current backend's counter published (persistent, where `ci.SetBackend` publishes the backend), outside the
+  `ixLinkAt ∨ lentAt` disjunction (the counter half stays in the link in both arms, so nothing moves between arms); the
+  restore relinks to the new backend's counter at the snapshot's prefix, and the retired lock keeps the old counter's
+  half with an `srvPr` frozen at its last prefix (which answers the open point: a retired backend's `Close` commits
+  against its own `srvPr`). (b) one global `γls`: no proof of the restore step exists (raising needs both halves). (c)
+  fold now without the lent arm: not invariant-first (the half would move into the lent arm). **Recommend (a)**, after
+  the snapshot-swap design settles `bePub`.
+- **`ixLinkOk` as `ilBound`:** `ilBound_iff_ixLinkOk` makes them equivalent at `eff ≤ p` (with `ai0 ≤ eff`); `ixLinkOk`'s
+  arms then become `ilBound`'s one bound. A restatement of `ixLinkOk` (in A's closure) with that equivalence; useful
+  only with the fold, so it goes with it.
+- **Polarity:** `srvLink`'s live part claims more (positive for `consInv`'s readers; its producers, `bootstrap`'s callers
+  and every `lkStep_srvLink_*` caller, owe more: the skip steps owe `ilIdRow`, the rest model's identity row, beside
+  `idRow`, from the k0 identity law). Moves theorem A's closure: needs E's OK. No axiom moves.
+- **Decision:** pending (coordinator; E; the snapshot-swap design for `bePub`).
