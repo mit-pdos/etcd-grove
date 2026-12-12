@@ -1309,6 +1309,41 @@ theorem ltHalf_of_parts (E : AEnv GF) (L : List w64) : ltHalfK E L ∗ ltAnc tru
   iapply ltHalfPre_of_parts
   iexact H
 
+/-- (#90 keepAliveOnce LT, ledger Session 23) **The post's half of `dispatch`/`Apply`**: after a `v3` apply the
+anchors at most `E.ix` (`ltHalf`); after a replay (`v3 = false`, no lessor call) the pre's, below it, unchanged
+(`ltHalfPre`), so that a replayed entry does not move the applied log's anchors. -/
+def ltHalfV (v3 : Bool) (E : AEnv GF) (L : List w64) : IProp GF :=
+  if v3 then ltHalf E L else ltHalfPre E L
+
+theorem ltHalfV_true (E : AEnv GF) (L : List w64) : ltHalfV true E L = ltHalf E L := rfl
+
+theorem ltHalfV_false (E : AEnv GF) (L : List w64) : ltHalfV false E L = ltHalfPre E L := rfl
+
+open Iris.ProofMode in
+/-- The pass-through paths: a pre's half is the post's, whatever `v3`. -/
+theorem ltHalfV_of_pre (v3 : Bool) (E : AEnv GF) (L : List w64) : ltHalfPre E L ⊢ ltHalfV v3 E L := by
+  unfold ltHalfV
+  cases v3
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
+  · simp only [↓reduceIte]; iintro H; iapply ltHalfPre_ltHalf; iexact H
+
+open Iris.ProofMode in
+/-- The post's half weakened to `ltHalf`, whatever `v3`. -/
+theorem ltHalfV_ltHalf (v3 : Bool) (E : AEnv GF) (L : List w64) : ltHalfV v3 E L ⊢ ltHalf E L := by
+  unfold ltHalfV
+  cases v3
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro H; iapply ltHalfPre_ltHalf; iexact H
+  · simp only [↓reduceIte]; iintro H; iexact H
+
+open Iris.ProofMode in
+/-- A pre's two parts make the post's half, whatever `v3`. -/
+theorem ltHalfV_of_parts (v3 : Bool) (E : AEnv GF) (L : List w64) :
+    ltHalfK E L ∗ ltAnc true E L ⊢ ltHalfV v3 E L := by
+  iintro H
+  iapply ltHalfV_of_pre
+  iapply ltHalfPre_of_parts
+  iexact H
+
 open Iris.ProofMode in
 /-- A post's half from the ghost half and the anchors the lessor gives back (in a cluster that grants leases). -/
 theorem ltHalf_of_own (E : AEnv GF) (L : List w64) (ans : List lease.LtAnc) (x : lease.LtAnc) (hlg : E.lg = true)

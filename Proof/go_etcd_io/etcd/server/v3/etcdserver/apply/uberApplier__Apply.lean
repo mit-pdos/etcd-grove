@@ -57,7 +57,7 @@ theorem apply.uberApplier.Apply.wp_proof
         apply.cmpOwn E (apply.dispatchCrev x.chain rq v3 x.crev) ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter x.log) ∗
-        apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
+        apply.ltHalfV v3 E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
@@ -119,7 +119,7 @@ theorem apply.uberApplier.Apply.wp_proof
     iexists x, .rejected
     simp only [apply.grantIdsA, apply.grantRestA, apply.grantResA, apply.restOut, apply.revokeIdsA,
       apply.revokeRestA, apply.revokeAnsRA]
-    ihave HLt := apply.ltHalfPre_ltHalf E T $$ HLt
+    ihave HLt := apply.ltHalfV_of_pre v3 E T $$ HLt
     iframe Hkv HLt HEv Hrv Hco
     isplitl [Ha]
     · iunfold apply.uberOwn; iexists _; iframe Ha HsW Hsh; ipureintro; exact HcE

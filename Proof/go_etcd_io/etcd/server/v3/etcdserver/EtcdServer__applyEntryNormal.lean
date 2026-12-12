@@ -807,7 +807,7 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       ⌜id' = id⌝ ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV { E with win := wn } (srvApi.srvChan γA lw) ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
-        apply.ltHalf { E with ix := ix } (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
+        apply.ltHalfV v3 { E with ix := ix } (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
@@ -1091,6 +1091,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · rw [apply.grantEv_v2]; itrivial
         ihave Hle : apply.lpEv E rq (srvClaimM γr A₀) (srvIds E (appliedTableM γr A₀).ids) false $$ []
         · rw [apply.lpEv_v2]; itrivial
+        -- (#90 LT, Session 23) the anchors at `A₀` and the half make the pre at the next index
+        ihave HLa := srvLtAt_srvIds E γr A₀ _ $$ HLa
+        ihave HLt := srvLtHalfPre E γr A₀ _ _ (fun _ => Iff.rfl) $$ [HLt HLa]
         wp_apply Apply_specRec_win hA fv.lg e m ua fv.w false E wn (uint.nat γr.raft.ai0 + A₀.length + 1) iprop(True) iprop(True) iprop(True) x rq id0 RD
           (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none x.log
           _ _ U (srvClaimM γr A₀) $$ [HKV Htk Htt HRD HFSE HSpF HRS HLt HEv Hrv Hclh Hlro Hlw Hle Hge]
@@ -1117,12 +1120,16 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         iunfold apply.applyTok at Htt
         irename Htt => Hmr
         rw [(idsA_false rq out _).1, (idsA_false rq out U).2]
+        -- (#90 LT, Session 23) a replay gives the pre back: the anchors at `A₀` unchanged
+        rw [apply.ltHalfV_false]
+        ihave ⟨HLt, HLa⟩ := srvLtHalfPre_back E γr A₀ _ _ (fun _ => Iff.rfl) $$ HLt
+        ihave HLa := srvLtAt_of_srvIds E γr A₀ _ $$ HLa
         icases HRS with ⟨%t, -, HRS⟩
         rw [restOutA_false E.lm rq x x' out _ t _ hpl Hstep,
           apply.restLeasesWith_comm (apply.restAfter rq false) (apply.restAfter_restGrantT rq false),
           ← restEntryV2_req m rq r Htyp hdata hdec]
         rw [apply.claimNext_false]
-        ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv Hclh]
+        ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv HLa Hclh]
         · iunfold srvRestRpM
           iframe Hclh
           iapply (srvRestRpMB_eq_at E γr A₀ _).2
@@ -1131,6 +1138,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iexists f
             iframe HRS HLt HGI HRq
             ipureintro; exact Hfb
+          iframe HLa
           iunfold srvEver; iexists U; iframe HEv; ipureintro; exact HUok
         tailR
       · -- an admin request: the auth row's admin steps (`adminEntryOn`), nothing applied
@@ -1168,7 +1176,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hadm
         have hR : restEntryV2 m r = r := by
           rw [restEntryV2_req m rq r Htyp hdata hdec, apply.restAfter_other rq _ _ h1 h2]
-        ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv Hclh]
+        ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv HLa Hclh]
         · rw [hR]
           iunfold srvRestRpM
           iframe Hclh
@@ -1178,6 +1186,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iexists f
             iframe HRS HLt HGI HRq
             ipureintro; exact Hfb
+          iframe HLa
           iunfold srvEver; iexists U; iframe HEv; ipureintro; exact HUok
         ihave HFS : E.FS $$ [HFS]
         · rw [HEo.1]; iexact HFS

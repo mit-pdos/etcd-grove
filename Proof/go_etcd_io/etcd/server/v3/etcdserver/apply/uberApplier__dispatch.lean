@@ -125,7 +125,7 @@ set_option hygiene false in
 `v3` (the lease-grant stage): as they were. -/
 local macro "grant_same" : tactic => `(tactic| (
   isplitl [HLt HAn]
-  · ihave HLt := apply.ltHalf_of_parts E T $$ [HLt HAn]
+  · ihave HLt := apply.ltHalfPre_of_parts E T $$ [HLt HAn]
     · isplitl [HLt]
       · iexact HLt
       · iexact HAn
@@ -133,7 +133,9 @@ local macro "grant_same" : tactic => `(tactic| (
       | rw [apply.grantIds_noV3, apply.revokeIds_noV3]
       | rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk]),
           apply.revokeIds_nonRevoke _ _ _ _ (by simp [hk])]
-    iexact HLt
+    first
+      | (iapply apply.ltHalfV_of_pre; iexact HLt)
+      | (iapply apply.ltHalfPre_ltHalf; iexact HLt)
   isplitl [HEv]
   · first
       | rw [apply.grantIds_noV3]
@@ -900,8 +902,11 @@ theorem apply.uberApplier.dispatch.wp_proof
         simp only [apply.Outcome.logAfter]
         iframe Ha Hs Hkv
         isplitl [HLt HAn]
-        · ihave HLt := apply.ltHalf_of_parts E T $$ [$HLt $HAn]
-          rw [apply.grantIds_rejected, apply.revokeIds_rejected]; iexact HLt
+        · ihave HLt := apply.ltHalfPre_of_parts E T $$ [$HLt $HAn]
+          rw [apply.grantIds_rejected, apply.revokeIds_rejected]
+          first
+            | (iapply apply.ltHalfV_of_pre; iexact HLt)
+            | (iapply apply.ltHalfPre_ltHalf; iexact HLt)
         isplitl [HEv]
         · rw [apply.grantIds_rejected]; iexact HEv
         isplitl [Hrdat]
@@ -1311,6 +1316,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     iframe HFS
     iframe Hqc Hql Hq1 Hq2 Hq3 Hq4
     iexists a', c', o
+    rw [apply.ltHalfV_true]
     iframe
 
 end proof

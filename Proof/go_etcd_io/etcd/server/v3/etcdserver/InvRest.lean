@@ -1172,6 +1172,28 @@ theorem srvLtHalf_post (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     (by simp only [List.length_append, List.length_singleton]; omega) hL)
   iexact H2
 
+open Iris.ProofMode in
+/-- (#90 LT, ledger Session 23) **The replay's pre given back** (`applyEntryNormal`'s `v3 = false` arm: `Apply`
+gives back `ltHalfPre` at the next entry's index unchanged): the ghost half and the anchors at the same applied log. -/
+theorem srvLtHalfPre_back (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (T L : List w64)
+    (hL : ∀ k, k ∈ T ↔ k ∈ L) :
+    apply.ltHalfPre { E with ix := uint.nat γr.raft.ai0 + A.length + 1 } T ⊢
+      apply.ltHalfK E T ∗ srvLtAt E γr A L := by
+  unfold apply.ltHalfPre srvLtAt apply.ltAnc
+  dsimp only
+  rw [ltHalfK_ix]
+  cases hE : E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨H1, -⟩
+    iframe H1
+  · simp only [↓reduceIte, Bool.false_eq_true]
+    iintro ⟨H1, %ans, %x, H, %h⟩
+    iframe H1
+    iexists ans, x
+    iframe H
+    ipureintro
+    exact ⟨h.1, fun k => (h.2.1 k).trans (hL k), by have := h.2.2; omega⟩
+
 /-- **The apply thread's rest buckets at the applied log `A`** (`AEnv.RO` at `restModel` of the
 log through `A`, from the start's consistent index and the boot log). (The lease-grant stage, 2.9,
 2026-11-03) In a cluster that grants leases (`E.lg`), with the record of every lease of the applied
