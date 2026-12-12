@@ -16,6 +16,7 @@ Defs tier: the core's triple and the walk's conclusion are hypotheses. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartBuilt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.FacadeRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartGlue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberGen
@@ -48,7 +49,7 @@ section law4
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
-  GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -56,6 +57,35 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+
+/-- **The restart walk's conclusion with raft's keep arm** (I-R, I-W, I-B, I-S, I-CU; pieces 2-4 and raftcrash's
+`codeR_restart.law` prove it; the coordinator's shape, 2026-12-11): at generation `L`, the boot program's side at an
+image gives, at any configuration `cfg` the realization accepts (`R.cfgOk`) and URLs `U`, the stopped incarnation's
+names `ρo` (the cluster's KV names, `kvCongr`; its ids' prefixes' map) with their persistent facts, an empty storage
+registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L γw γd γf` (at the names `codeImg` binds) that are the restart's: the
+crash-aware contract of `bootstrap` with its frame `Rf`, the seam's `Pb`, the facts law, and the install ticket's
+monotonicity. A ghost step at any mask holding the WAL store's invariant (ledger `7a924ef013f`, S4: the keep inside
+`codeImg` is, in the realization, the invariant at `walStoreRN`). -/
+abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+    (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (x : Robust.DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (E : CoPset),
+    L.goose_go_local_context = lctx →
+    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+    letI : GooseLocalGS etcdDistGF := atCtx L;
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    (↑walStoreRN : CoPset) ⊆ E →
+    R.cfgOk cfg →
+    codeImg R L (.image x) ⊢ |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
+      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ SrvLent.TkMono (KS L γw γd γf).mode⌝ ∗
+      etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
+      (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
+      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo ∗
+      Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
+
+-- `GooseGlobalGS.gooseInvGS` only after `imgRestart.law`: its fancy update is at the generation's `hG`, as the `WP`
+-- of `NewServer`'s step it is eliminated in.
+attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **Law (4) at a first start** (`Robust.MemberDiskI.newServer.law`'s body at `ds = .fresh`): G1/G2's arm, which
 `newServer_law_image` takes as given. -/
@@ -77,29 +107,6 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L .fresh srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
-
-/-- **The restart walk's conclusion with raft's keep arm** (I-R, I-W, I-B, I-S, I-CU; pieces 2-4 and raftcrash's
-`codeR_restart.law` prove it; the coordinator's shape, 2026-12-11): at generation `L`, the boot program's side at an
-image gives, at any configuration `cfg` the realization accepts (`R.cfgOk`) and URLs `U`, the stopped incarnation's
-names `ρo` (the cluster's KV names, `kvCongr`; its ids' prefixes' map) with their persistent facts, an empty storage
-registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L γw γd γf` (at the names `codeImg` binds) that are the restart's: the
-crash-aware contract of `bootstrap` with its frame `Rf`, the seam's `Pb`, the facts law, and the install ticket's
-monotonicity. -/
-abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
-    (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (x : Robust.DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs),
-    L.goose_go_local_context = lctx →
-    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-    letI : GooseLocalGS etcdDistGF := atCtx L;
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    R.cfgOk cfg →
-    codeImg R L (.image x) ⊢ |==> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
-      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ SrvLent.TkMono (KS L γw γd γf).mode⌝ ∗
-      etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
-      (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo ∗
-      Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
 
 set_option maxHeartbeats 3200000 in
 /-- **Law (4) at an image** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`, `Hcls`, `hb`,
@@ -165,7 +172,8 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
   -- the walk's conclusion at the member's configuration
-  imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ rfl h3 hCfgOk)
+  imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ ⊤ rfl h3
+      CoPset.subseteq_top hCfgOk)
     $$ Hcode with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
   obtain ⟨hcgo, hgeno, hTk⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names

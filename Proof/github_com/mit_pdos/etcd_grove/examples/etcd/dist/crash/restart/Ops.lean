@@ -57,6 +57,12 @@ namespace Skel
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
+/-- **The restart WAL store's namespace** (I-W: the WAL keep at a restart is the store invariant here, raftcrash's
+`storeInvR`): the mask the restart laws `walR.toC.law`, `walR.rows.law` and `imgRestart.law` may open (ledger
+`7a924ef013f`, S4's restart half). Same name and value as raftcrash-real's `WalKeepR.walStoreRN`, which drops its copy
+at the merge. -/
+abbrev walStoreRN : Namespace := nroot .@ "etcdWalStoreR"
+
 section ifaces
 
 /-- **The open WAL's families at a restart** (I-W, I-R, I-S, I-CU; raftcrash's to realize, over the WAL keep's
@@ -390,12 +396,16 @@ the metadata read-only at the member's id beside it (the function's log line rea
 catch-up, which may replace the record's), and the keep's tie of raft's restart state to the WAL's last read
 (`wal.crashImageR`, C12's pre; ledger `b366ee4bed`) and the last read's certificate at the data store's names
 (`walReadOk`, G2, ledger `ff60a98f1c`), and the read's base at most the open's snapshot index (G1's amendment,
-`a7af6c2420`). A ghost step. -/
+`a7af6c2420`). The certificates are at the data store's names the keep is tied to (`W.sdAt γw γd γf`, ledger
+`0365d995619`, S1: at untied names the law is false from a positive snapshot). A ghost step at any mask holding the WAL
+store's invariant (ledger `7a924ef013f`, S4). -/
 abbrev walR.toC.law (R : ImgR GF) (W : RestartWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) : Prop :=
-  ∀ (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
-    W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗ snapOptCC sp (DFrac.own 1) so ⊢ |==>
+  ∀ (E : CoPset) (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
+    (↑walStoreRN : CoPset) ⊆ E →
+    W.sdAt γw γd γf ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗
+      snapOptCC sp (DFrac.own 1) so ⊢ |={E}=>
       ∃ (wa : Robust.WalAbs) (S : RaftState) (cid : w64),
         WOc γw (bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp) wa S ∗ mp ↦□ snapshotMetadata.mk id cid ∗
         □ wal.crashImageR cl S (walLastRead wa) ∗
@@ -408,7 +418,8 @@ by the coordinator; corrected 2026-12-11 by the coordinator and raftcrash): from
 fact, in C12's post), an open WAL `h` at the record's handle with `wal.restartOkL` at the member's id and some cluster
 id, the area's share, the record's read rows `walRecRows`, the read's facts and the hand-off form `WOh` (which keeps
 raft's state for `codeR_restart.law`). Every use of the keep's contents is here, so that the `raftOpen`→`walOpen`
-merge (E) stays inside this law. A ghost step (no Go call).
+merge (E) stays inside this law. A ghost step (no Go call) at any mask holding the WAL store's invariant (ledger
+`7a924ef013f`, S4).
 
 The read's facts: `walReadFacts σ`, a zero base term at base 0, a positive term past index 0, and what `CU w i` gives, the backend index within the
 records' base and commit. **Not** here (coordinator 2026-12-11): `bootLen ≤ σ.commit` is false of a WAL holding only a
@@ -418,9 +429,9 @@ walk's one premise `hBootLen`. `i = 0 ∨ σ.hs.Term' ≠ 0` is the keep's (raft
 abbrev walR.rows.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (CU : Robust.WalAbs → w64 → Prop) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (cl : Cluster) :
     Prop :=
-  ∀ (γw : GName) (v : bootstrappedWAL) (w : Robust.WalAbs) (S : RaftState) (i : w64),
-    CU w i →
-    WOc γw v w S ⊢ |==> ∃ (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
+  ∀ (E : CoPset) (γw : GName) (v : bootstrappedWAL) (w : Robust.WalAbs) (S : RaftState) (i : w64),
+    (↑walStoreRN : CoPset) ⊆ E → CU w i →
+    WOc γw v w S ⊢ |={E}=> ∃ (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
       wal.restartOkL cfg id cid v.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows id cid σ v ∗
       ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧
         (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
