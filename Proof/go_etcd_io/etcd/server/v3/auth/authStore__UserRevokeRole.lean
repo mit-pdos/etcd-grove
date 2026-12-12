@@ -329,7 +329,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
       iexists zeroValDef, unm, upw, sl, uo, (0 : w32)
       iframe Huu Hunm Hupw Hsl' Huo
     ipureintro
-    refine ⟨by decide, hsorted', by
+    refine ⟨trivial, by decide, hsorted', by
         rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok en) st0 Hl0).2.2.2.1 name (by rw [Hlook]; rfl)),
       by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), fun x hx => ?_⟩
     rw [hroles'] at hx

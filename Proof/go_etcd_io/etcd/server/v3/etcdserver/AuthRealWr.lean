@@ -1798,7 +1798,7 @@ theorem real_batchTxLkR
   -- UnsafePutUser
   isplitr
   · iintro !> %st %X %u %ur %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, %Hc⟩ HΦ
-    obtain ⟨hw, hs, hk0, hk1, hutf⟩ := Hc
+    obtain ⟨-, hw, hs, hk0, hk1, hutf⟩ := Hc
     wp_apply (hPU l (btIface t) lg u ur iprop(lkT γ d q0 W Pk Hk st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w)
         iprop(lkT γ d q0 W Pk Hk (auth.putUserRec st ur) X ∗
           bkSw γ (1 : Qp).half { w with users := .puts }) hutf)
@@ -1823,14 +1823,14 @@ theorem real_batchTxLkR
       ihave #Hbk := schema.authUsers_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
       iapply (lk_del hDel hRB γ d q0 W Pk Hk t hPw mvcc.authUsersBI (by simp [authBktL, authUsersBI_name]) hP.2.1
         name st (auth.delUser st name) X w { w with users := .dels }
-        (fun bs x k h hb => lkOk_delUser name h hb Hc)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
+        (fun bs x k h hb => lkOk_delUser name h hb Hc.2)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
         [$Hbk $Hkey $Hlk $Hr1 $Hsw] HΨ
     iapply HΦ
     iframe Hlk Hsw
   -- UnsafePutRole
   isplitr
   · iintro !> %st %X %r %rr %ps %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, %Hc⟩ HΦ
-    obtain ⟨hw, hk0, hk1, hp⟩ := Hc
+    obtain ⟨-, hw, hk0, hk1, hp⟩ := Hc
     wp_apply (hPR l (btIface t) lg r rr iprop(lkT γ d q0 W Pk Hk st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w)
         iprop(lkT γ d q0 W Pk Hk (auth.putRole st rr.name ps) X ∗
           bkSw γ (1 : Qp).half { w with roles := .puts }))
@@ -1856,13 +1856,13 @@ theorem real_batchTxLkR
       ihave #Hbk := schema.authRoles_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
       iapply (lk_del hDel hRB γ d q0 W Pk Hk t hPw mvcc.authRolesBI (by simp [authBktL, authRolesBI_name]) hP.2.2
         name st { st with roles := GMap.delete name st.roles } X w { w with roles := .dels }
-        (fun bs x k h hb => lkOk_delRole name h hb Hc)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
+        (fun bs x k h hb => lkOk_delRole name h hb Hc.2)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
         [$Hbk $Hkey $Hlk $Hr1 $Hsw] HΨ
     iapply HΦ
     iframe Hlk Hsw
   -- UnsafeSaveAuthEnabled
   isplitr
-  · iintro !> %st %X %b !> %Φ ⟨Hlk, Hr1⟩ HΦ
+  · iintro !> %st %X %b !> %Φ ⟨Hlk, Hr1, -⟩ HΦ
     wp_apply (hSE l (btIface t) b iprop(lkT γ d q0 W Pk Hk st X ∗ ⧗ 1)
         iprop(lkT γ d q0 W Pk Hk { st with enabled := b } X))
       $$ [$Hp2 $Htx Hlk Hr1] as Hlk
@@ -1877,7 +1877,7 @@ theorem real_batchTxLkR
     iexact Hlk
   -- UnsafeSaveAuthRevision
   isplitr
-  · iintro !> %st %X %rev !> %Φ ⟨Hlk, Hr1⟩ HΦ
+  · iintro !> %st %X %rev !> %Φ ⟨Hlk, Hr1, -⟩ HΦ
     wp_apply (hSR l (btIface t) rev iprop(lkT γ d q0 W Pk Hk st X ∗ ⧗ 1)
         iprop(lkT γ d q0 W Pk Hk { st with revision := uint.nat rev } X))
       $$ [$Hp2 $Htx Hlk Hr1] as Hlk

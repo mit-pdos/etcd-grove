@@ -247,7 +247,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
   icases Hrole' with ⟨%ps, %rr, %Hrr, -⟩
   wp_bind (App (Val #(methods ti.ty go!"UnsafeDeleteRole" ti.v)) (Val #role))
   iapply HDelR $$ %st0 %Post %role %AuthSess.init [$HL $Hrc $Hsw]
-  · ipureintro; decide
+  · ipureintro; exact ⟨trivial, by decide⟩
   inext
   iintro ⟨HL, Hsw⟩
   (try wp_auto)
@@ -449,7 +449,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
         iexists zeroValDef, unm, upw, sl, uo, (0 : w32)
         iframe Huu Hunm Hupw Hsl' Huo
       ipureintro
-      refine ⟨Hws, hsorted', by
+      refine ⟨trivial, Hws, hsorted', by
           rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok true) st0 Hl0).2.2.2.1 nm (by simp [hlook0])),
         by rw [Hurn]; exact hnmlen, fun x hx => ?_⟩
       rw [hroles'] at hx
