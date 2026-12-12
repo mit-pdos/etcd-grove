@@ -520,7 +520,7 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
     -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
-    "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
+    "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
     -- (D22, 2026-10-23; option (i) of "D22c decided") the cluster's in-memory members, as
     -- `bootstrap` made them: the boot log's (`memBoot`, the members whose JSON the bootstrap
     -- entries' contexts are, each with its entry's node as its id: `ccMemberAt`, 2026-11-02, the

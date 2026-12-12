@@ -194,14 +194,13 @@ theorem bootstrappedCluster.Finalize.wp_proof
         iexact Hmtx
       · ipureintro; exact bootGo.memUrls_memMap_dir U _ Hok.2.1
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
-    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hhalf]
-    · iunfold clusterBeOn
+    -- (k0, ledger 2026-12-12, (a′)) at the lock's own URL map (`clusterBeOnU`)
+    ihave HclBe : clusterBeOnU (GF := GF) bc.cl' d.be
+        (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) $$ [HclBe Hhalf]
+    · iunfold clusterBeOnU
       iframe HclBe
-      iunfold membership.rcVerApp
       iexists γcv, false
-      iunfold membership.rcVerAppAt
       iframe Hhalf
-      iexists _
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
@@ -402,7 +401,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       with ⟨HTokC, HTokO⟩
     ihave Hcnn0 : (⌜bc.cl' ≠ null⌝ : IProp GF) $$ []
     · ipureintro; exact Hclnn0
-    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
+    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Ur Himg Hloc Hcl Hm Hmr)
       $$ [$Hmpkg $Hapkg $Hcnn0 $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
         $HRBc $HTokC $HnNC]
       as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
@@ -448,10 +447,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the apply thread's half of the version slot
-    ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Hhalf]
-    · iunfold membership.rcVerApp
-      iexists γcv, nv
-      iunfold membership.rcVerAppAt
+    ihave Hva : membership.rcVerAppAt (GF := GF) bc.cl' γcv nv $$ [Hhalf]
+    · iunfold membership.rcVerAppAt
       iframe Hhalf
       iexists _
       iexact HrcV
@@ -474,12 +471,17 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iapply typedPointsto_combine _ _ _ Hbknn
       simp only [TypedPointsto.typedPointstoDef]
       iframe
-    wp_apply (hDFM c s bc sto bk dq dqs dqb) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
+    wp_apply (hDFM c s bc sto bk dq dqs dqb γcv nv) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
     · iframe Hc Hs Hbk Hva; iframe #
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
-    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hva]
-    · iunfold clusterBeOn
-      iframe HclBe Hva
+    -- (k0, ledger 2026-12-12, (a′)) at the lock's own URL map `Ur` (`clusterBeOnU`)
+    ihave HclBe : clusterBeOnU (GF := GF) bc.cl' d.be Ur $$ [HclBe Hva]
+    · iunfold clusterBeOnU
+      iframe HclBe
+      iunfold membership.rcVerAppAt at Hva
+      icases Hva with ⟨-, Hhalf⟩
+      iexists γcv, nv
+      iframe Hhalf HrcV
     rw [Hb Hbx]
     (try wp_auto)
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`

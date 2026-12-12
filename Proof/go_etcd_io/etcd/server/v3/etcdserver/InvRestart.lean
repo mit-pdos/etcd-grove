@@ -874,7 +874,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
     -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
-    "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
+    "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
     -- (F12 (A3)) at the applied prefix's members (`restModelAt`; `restModel`'s at `bootLen ≤ i`, `restModelAt_full`)

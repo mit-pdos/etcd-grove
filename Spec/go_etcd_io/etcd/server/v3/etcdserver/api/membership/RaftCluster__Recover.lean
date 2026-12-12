@@ -1,7 +1,8 @@
 /-
 `membership.RaftCluster.Recover(onSet)` (`cluster.go`): names-only. Lean-first (no Rocq
-counterpart); D22 receiver epochs, S8d (2026-10-25, W6), for `applySnapshot`; an axiom at the trust
-boundary (`Proof/.../membership/RaftCluster__Recover.lean`), why it is true of the Go code below.
+counterpart); D22 receiver epochs, S8d (2026-10-25, W6), for `applySnapshot`; proved
+(`Proof/.../membership/RaftCluster__Recover.lean`, `Recover.wp_proof`; until then an axiom at the trust boundary).
+(k0, ledger 2026-12-12) B6′ below is superseded: see the spec's premises.
 -/
 module
 
@@ -34,8 +35,11 @@ field, owned: `clusterBeOn`, after `SetBackend`), with a pooled reader's resourc
 thread token (`backend.bkRPool`, `threadTok`) and **the idle part of the cluster's buckets** `r`
 (`rbOwnIn d.γB membership.clusterBkts r`: `members`, `members_removed`, `cluster`), whose three
 buckets are an image of the members `mem'` (`clusterImageOk r mem'`), the cluster's in-memory members
-at `mem` (`clusterMem`), and (B6′, 2026-12-04) the image's members the in-memory ones by id with their peer
-URLs (`(mem' !! k).map peerURLs = (mem !! k).map peerURLs`), and (#84 (ii), 2026-12-05) the image's members
+at `mem` (`clusterMem`), and (k0, ledger 2026-12-12: until then B6′, the image's members the in-memory ones by id
+with their peer URLs) the image's members' peer URLs the lock's URL map `U`'s (`memUrlsOk U mem'`; the apply
+thread's share of the lock at `U`, `clusterBeOnU c d.be U`: the lock `Recover` re-closes) and at most `2^62` of them; `Recover` overwrites the members map whatever it held
+(`cluster.go:258`), so the old members `mem` matter only to the lock invariant's local-member clause, which they
+keep (a local member of the old map is a member of `U`, the new removed map empty); and (#84 (ii), 2026-12-05) the image's members
 voters (`allVoters mem'`: the image is the rest model's at a committed log, whose members are voters,
 `RestConf.memOk`; the lock's `rcLockInv` holds it of its members): it returns, the in-memory members `mem'`,
 everything else given back. (2026-10-25, the user's decision: until then the axiom did not take
@@ -95,20 +99,17 @@ read transaction sees the idle part's contents, `backend.rtHeld_rbOwnIn_idle`: t
 law. Both callers hold them.) (mrm-noax, 2026-12-05, coordinator-E #50 7433436655: the
 members buckets' claim tokens replaced by the persistent `rbNoClaim d.γB d.P membership.memberBkts` with their
 table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which the proved
-`MustReadMembersFromBackend` takes; the `cluster` bucket's token stays, given back.) Still an axiom: its post `clusterMem c mem'` needs every member's whole
-record, which `MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags
-only) does not give (B3); the two reads of the `cluster` bucket are proved (the downgrade record's only
-when absent, as `clusterImageOk` says), and the proof itself is not written. (recover-proof, 2026-12-04, coordinator-E #50 7424945860: the
+`MustReadMembersFromBackend` takes; the `cluster` bucket's token stays, given back.) (Proved since; the text that called it an axiom, for B3, is superseded.) (recover-proof, 2026-12-04, coordinator-E #50 7424945860: the
 precondition gains the cluster id read-only, `clusterCid c cid`, which the member loop's log line reads,
 `zap.String("cluster-id", c.cid.String())`, and `schema`'s package initialization, which `UnsafeLoad`'s reads
 of `schema.membershipBackend` take (ledger: pending coordinator-E); until then the body was not provable from it.) -/
 abbrev membership.RaftCluster.Recover.spec : Prop :=
   ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
-    (mem mem' : GMap w64 apply.MemberM),
+    (mem mem' : GMap w64 apply.MemberM) (U : w64 → Option (List GoString)),
   membership.clusterImageOk r mem' →
-  -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory ones, by id and
-  -- peer URLs (the named limit above: static membership)
-  (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) →
+  -- (k0, ledger 2026-12-12; until then B6′, the image's members the in-memory ones by id and peer URLs) the
+  -- image's members' peer URLs the lock's URL map `U`'s, and at most `2^62` of them (the lock invariant's `memSzOk`)
+  membership.memUrlsOk U mem' → GMap.size mem' ≤ 2 ^ 62 →
   -- (#84 (ii), 2026-12-05) the image's members voters (the rest model's at a committed log, `RestConf.memOk`)
   membership.allVoters mem' →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table (its reads' `UnsafeRange`)
@@ -119,7 +120,7 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
       -- (recover-proof, 2026-12-04, ledger: pending coordinator-E) `schema`'s, for `UnsafeLoad`'s reads
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      membership.isRaftCluster c ∗ clusterBeOn c d.be ∗
+      membership.isRaftCluster c ∗ clusterBeOnU c d.be U ∗
       (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
       -- (recover-proof, 2026-12-04, coordinator-E #50 7424945860) the cluster id, read-only (the member loop's log)
       (∃ cid : w64, membership.clusterCid c cid) ∗
@@ -130,7 +131,7 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
-  {{ RET #(); clusterBeOn c d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+  {{ RET #(); clusterBeOnU c d.be U ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       membership.clusterMem c mem' }}

@@ -900,6 +900,23 @@ field. -/
 def clusterBeOn (c be : Loc) : IProp GF :=
   iprop(clusterBeField c be ∗ membership.rcVerApp c)
 
+/-- (k0, ledger 2026-12-12, (a′)) **`clusterBeOn` at the lock's URL map `U`**: the `be` field and the apply thread's
+half of the version slot of the lock at `U` (`isRaftClusterV c γcv U`): what `RaftCluster.Recover` re-closes the lock
+at, so its premise on the loaded members' URLs is about this `U`. -/
+def clusterBeOnU (c be : Loc) (U : w64 → Option (List GoString)) : IProp GF :=
+  iprop(clusterBeField c be ∗ ∃ (γcv : GName) (b : Bool),
+    membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b)
+
+/-- `clusterBeOn` is `clusterBeOnU` at some `U`. -/
+theorem clusterBeOn_U (c be : Loc) :
+    clusterBeOn (GF := GF) c be ⊣⊢ ∃ U, clusterBeOnU c be U := by
+  unfold clusterBeOn clusterBeOnU membership.rcVerApp membership.rcVerAppAt
+  constructor
+  · iintro ⟨Hf, %γcv, %b, ⟨%U, #Hc⟩, Hg⟩
+    iexists U; iframe Hf; iexists γcv, b; iframe Hc Hg
+  · iintro ⟨%U, Hf, %γcv, %b, #Hc, Hg⟩
+    iframe Hf; iexists γcv, b; iframe Hg; iexists U; iexact Hc
+
 /-- `schema.ClusterDowngradeKeyName` (`server/storage/schema/bucket.go:91`, the `cluster` bucket's key of the
 downgrade record). -/
 def apply.clusterDowngradeKey : GoString := go!"downgrade"

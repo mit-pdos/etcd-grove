@@ -36,7 +36,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`c.Recover(api.UpdateCapability)`** (see the file header) on the real backend
 `d` (its `be` field, owned: `clusterBeField`, after `SetBackend`; in the shared case also the apply
-thread's share of the version slot, `rcVerApp`, the rest of `clusterBeOn`: AR-8, 2026-12-02), with **the idle part of the cluster's
+thread's share of the version slot, `rcVerApp`, the rest of `clusterBeOn`: AR-8, 2026-12-02; since k0, ledger 2026-12-12,
+at the lock's `U`, the rest of `clusterBeOnU`), with **the idle part of the cluster's
 buckets** `r` (`rbOwnIn d.γB membership.clusterBkts r`) whose three buckets are an image of the
 members `mem'` (`clusterImageOk r mem'`), with (B5/B8, recover-b5 2026-12-04, as `Recover.spec`) their
 claim tokens (`rbClaimToks d.γB d.P membership.clusterBkts`, given back) and the `cluster` bucket in the
@@ -81,14 +82,14 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
 abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   ∀ (shared : Bool) (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
     (mem mem' : GMap w64 apply.MemberM) (qo : Qp) (lid cid : w64) (lgc : Loc) (ms : GMap w64 Loc)
-    (rp : Loc) (rm : GMap w64 Bool) (vp dp : Loc),
+    (rp : Loc) (rm : GMap w64 Bool) (vp dp : Loc) (U : w64 → Option (List GoString)),
   membership.clusterImageOk r mem' →
   -- (B6′ shared, B9 owned; 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory
   -- ones by id and peer URLs (`Recover.spec`'s named limit); (owned) at most `2^62` (F12 F-1: no longer the local id among them)
   -- (#84 (ii), 2026-12-05) shared, the image's members voters too (`Recover.spec`'s premise)
+  -- (k0, ledger 2026-12-12) shared: the image's members' peer URLs the lock's `U`'s and at most `2^62` (until then B6′)
   (if shared then
-    (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) ∧
-      membership.allVoters mem'
+    membership.memUrlsOk U mem' ∧ GMap.size mem' ≤ 2 ^ 62 ∧ membership.allVoters mem'
   else GMap.size mem' ≤ 2 ^ 62) →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table
   d.P.has mvcc.clusterBI →
@@ -102,7 +103,8 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       (if shared then
-        membership.isRaftCluster c ∗ membership.rcVerApp c ∗
+        membership.isRaftCluster c ∗
+        (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b) ∗
         (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
         (∃ cid : w64, membership.clusterCid c cid) ∗
         backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem
@@ -124,7 +126,8 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   {{ RET #(); clusterBeField c d.be ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       if shared then
-        membership.rcVerApp c ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+        (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b) ∗
+          backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
           membership.clusterMem c mem'
       else
         ⌜c ≠ null⌝ ∗ membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
@@ -143,18 +146,18 @@ axiomatized, `Recover.spec` (`applySnapshot`'s) would be this corollary. -/
 theorem membership.RaftCluster.Recover.specFolded_shared
     (h : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hv Hcl Hm1 Hm2
-  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg ⟨Hpeer, Hv⟩ Hcl Hm1
+  intro c d W Pk r mem mem' U Himg Hurl Hsz Hv Hcl Hm1 Hm2
+  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null U Himg ⟨Hurl, Hsz, Hv⟩ Hcl Hm1
     Hm2
   simp only [↓reduceIte] at h'
   iintro %Φ ⟨#Hm, #Ha, #Hsch, #Hrc, HclBe, #Hlg, #Hcid, #HB, Hpool, Htt, HRB, HTok, #Hnc, Hmem⟩ HΦ
-  iunfold clusterBeOn at HclBe
+  iunfold clusterBeOnU at HclBe
   icases HclBe with ⟨HclBe, Hva⟩
   iapply h' $$ [HclBe HRB HTok Hva Hpool Htt Hmem]
   · iframe HclBe HRB HTok Hva Hpool Htt Hmem; iframe #
   iintro !> ⟨HclBe, HRB, HTok, Hva, Hpool, Htt, Hmem⟩
   iapply HΦ
-  iunfold clusterBeOn
+  iunfold clusterBeOnU
   iframe
 
 end spec

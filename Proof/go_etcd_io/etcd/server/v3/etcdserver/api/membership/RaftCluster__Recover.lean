@@ -6,8 +6,8 @@ invariant's members half joins the apply thread's (`clusterMem`) into the whole 
 four fields by the image's (`mem'` whole, no removed member, the version nil or accepted, no downgrade record);
 `buildMembershipMetric`, `MustParse` of the server version, `MustDetectDowngrade` (the version accepted:
 `clusterVersion_loaded`), `onSet = UpdateCapability`, the member loop's log lines and the local member's
-learner metric, the version's log line and metric; the lock re-closed at the image's members (B6′: the same ids,
-so the local member and the size) with the version slot at whether a version was loaded (both halves of its ghost
+learner metric, the version's log line and metric; the lock re-closed at the image's members (k0, ledger 2026-12-12: at the lock's own `U`, `clusterBeOnU`; the
+URL clause and the size the premises', the local member kept through the old URL clause) with the version slot at whether a version was loaded (both halves of its ghost
 variable, the lock's and the apply thread's), the apply thread's half of the members given back.
 -/
 module
@@ -129,14 +129,21 @@ local macro "finish" : tactic => `(tactic| (
     iframe Hmem
     isplitr
     · ipureintro
-      refine ⟨?_, membership.memUrlsOk_of_map Hsz.2 Hpeer⟩
-      rw [Hdom'.2, gmap_size_of_isSome mem' mem hkeys, ← Hdom0.2]; exact Hsz.1
+      -- (k0, ledger 2026-12-12) the URL clause and the size from the premises
+      refine ⟨?_, Hurl⟩
+      rw [Hdom'.2]; exact Hsz'
     isplitr
     · ipureintro; exact Hvoters
     isplitr
     · iunfold membership.rcLocalIn; iexists lid; iframe Hlid; ipureintro
       rcases Hlidin with Hlidin | Hlidin
-      · left; rw [hsome, Hdom'.1, hkeys, ← Hdom0.1, ← hsome]; exact Hlidin
+      · -- a local member of the old map: a member of `U` (the old URL clause), never removed
+        right
+        refine ⟨?_, by simp⟩
+        have hm : (mem !! lid).isSome = true := by rw [← Hdom0.1, ← hsome]; exact Hlidin
+        cases hml : mem !! lid with
+        | none => rw [hml] at hm; cases hm
+        | some mm => rw [Hsz.2 lid mm hml]; simp
       · right; exact Hlidin
     iexists rp'
     iframe Hrf Hrm'
@@ -146,7 +153,7 @@ local macro "finish" : tactic => `(tactic| (
   (try wp_auto)
   iapply HΦ
   isplitl [HclBe Happ]
-  · iunfold clusterBeOn; iframe
+  · iunfold clusterBeOnU; iframe
   iframe Hpool Htt HRB HTok
   iunfold membership.clusterMem; iexists ms'; iexact Hcm))
 
@@ -167,10 +174,7 @@ theorem membership.RaftCluster.Recover.wp_proof
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hvoters Hcl Hm1 Hm2
-  have hkeys : ∀ k, (mem' !! k).isSome = (mem !! k).isSome := fun k => by
-    have := congrArg Option.isSome (Hpeer k)
-    simpa using this
+  intro c d W Pk r mem mem' U Himg Hurl Hsz' Hvoters Hcl Hm1 Hm2
   have hsome : ∀ {α : Type} (o : Option α), o ≠ none ↔ o.isSome = true := by
     intro α o; cases o <;> simp
   -- the callback `onSet`, kept a variable so that its local's allocation is of a `GoFunc`
@@ -179,12 +183,8 @@ theorem membership.RaftCluster.Recover.wp_proof
     HTok, #Hnc, Hmem⟩
   iunfold membership.clusterCid at Hcid
   -- the apply thread's share of the version slot: the lock at its name
-  iunfold clusterBeOn at HclBe
-  icases HclBe with ⟨HclBe, Hva⟩
-  iunfold membership.rcVerApp at Hva
-  icases Hva with ⟨%γcv, %b0, Hva⟩
-  iunfold membership.rcVerAppAt at Hva
-  icases Hva with ⟨⟨%U, #HrcV⟩, Hhalf⟩
+  iunfold clusterBeOnU at HclBe
+  icases HclBe with ⟨HclBe, %γcv, %b0, #HrcV, Hhalf⟩
   ihave #HrcM := HrcV
   iunfold membership.isRaftClusterV at HrcM
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -257,11 +257,10 @@ theorem membership.RaftCluster.Recover.wp_proof
       isplitr
       · ipureintro; simp [hx.1]
       · iexists x; iframe Hx; ipureintro; exact hx.2.2
-  ihave Happ : membership.rcVerApp (GF := GF) c $$ [Hhalf]
-  · iunfold membership.rcVerApp
-    iexists γcv, decide (v ≠ null)
-    iunfold membership.rcVerAppAt
-    iframe Hhalf; iexists U; iexact HrcV
+  ihave Happ : iprop(∃ (γcv : GName) (b : Bool), membership.isRaftClusterV (GF := GF) c γcv U ∗
+      ghostVar γcv (1 : Qp).half b) $$ [Hhalf]
+  · iexists γcv, decide (v ≠ null)
+    iframe Hhalf HrcV
   iunfold membership.memAt at Hmem'
   icases Hmem' with ⟨%mp, Hmf, Hmap, %Hdom', Hmems⟩
   (try wp_auto)

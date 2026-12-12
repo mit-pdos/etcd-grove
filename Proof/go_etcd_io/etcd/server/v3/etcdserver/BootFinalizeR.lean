@@ -71,7 +71,7 @@ def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
     "#Hcid" ∷ membership.clusterCid c cid ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
-    "HclBe" ∷ clusterBeOn c be ∗
+    "HclBe" ∷ clusterBeOnU c be U ∗
     "Hmem" ∷ membership.clusterMem c mem ∗
     -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then from the law `bootClusterRowsR.spec`) the cluster
     -- not nil (`clusterBuiltR`'s, `NewCluster`'s allocation)
