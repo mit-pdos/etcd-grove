@@ -16,6 +16,7 @@ At an image the code is `False` (`ImgR.bootOnly`: no `Save` runs, so no restart)
 Defs tier: the core's triple is a hypothesis (`NewServerFreshCoreLinked.lean` proves it). -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.FacadeRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshSeam
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeBootOnly
@@ -54,37 +55,37 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
-/-- **Law (4) at the boot-only realization** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`,
+/-- **I-F. The first start of law (4) at any member realization** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`,
 `Hcls`, `hb`, `Henv`, `Hfips`, `hSO`), the core's triple (`hCore`, linked), the walk's contract (`hW`, G1), the stores'
 rows (`hDs`, `hWs`), raft's lend (`hLend`), `proto.Marshal`'s spec (`hMarsh`, linked), the mvcc names' inhabitant
 (`hnn`, linked), and the facade's laws (`Specs/FacadeRun.lean`) at the deployment's values. -/
-theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
+theorem newServerFresh_of_core (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
     (i : Nat) (γsd : GName)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hSO : Robust.MemberDiskI.StartOk c d bl)
     (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      bootFreshK.law (ImgR.bootOnly R) L → codeR_lend.law (ImgR.bootOnly R) L → NewServer.specFreshK (ImgR.bootOnly R) L)
+      bootFreshK.law R L → codeR_lend.law R L → NewServer.specFreshK R L)
     (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → bootstrap.specFresh (ImgR.bootOnly R) L)
-    (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
-    (hWs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → bootstrap.specFresh R L)
+    (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L)
+    (hWs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law R L)
     (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law R L)
     (hMarsh : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hnn : mvcc.api.names_nonempty.law)
-    (hRun : facadeRun.law (ImgR.bootOnly R) c.cnt c.wn c.fs (idPfxOf (W16 (uint.Z (memberIdD d i)))))
-    (hRows : facadeRows.law (ImgR.bootOnly R) (memberClD c d bl).γ (memberIdD d i) γsd)
-    (hPfx : dataPfx.law (ImgR.bootOnly R) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
-    (hClId : clId.law (ImgR.bootOnly R) c.γ.cl (memberIdD d i))
-    (hDataCl : dataCl.law (ImgR.bootOnly R) (memberClD c d bl).γ.cl)
-    (hBuilt : builtC.law (ImgR.bootOnly R)) (hClb : clbNil.law (ImgR.bootOnly R)) (hMade : αwMadeNil.law (ImgR.bootOnly R))
-    (hCfg : cfgOk.law (ImgR.bootOnly R) d i)
+    (hRun : facadeRun.law R c.cnt c.wn c.fs (idPfxOf (W16 (uint.Z (memberIdD d i)))))
+    (hRows : facadeRows.law R (memberClD c d bl).γ (memberIdD d i) γsd)
+    (hPfx : dataPfx.law R c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
+    (hClId : clId.law R c.γ.cl (memberIdD d i))
+    (hDataCl : dataCl.law R (memberClD c d bl).γ.cl)
+    (hBuilt : builtC.law R) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
+    (hCfg : cfgOk.law R d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      dataNamesOk.law (ImgR.bootOnly R) L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
-    Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly R)) c d bl i := by
-  intro L γm ds cv lg hL h3
+      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
+    newServerFresh.law (ImgR.IB R) c d bl i := by
+  intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
@@ -94,18 +95,9 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   intro HEnvOff
   obtain ⟨Hcok, Hγb, Hbf⟩ := hSO
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
-  cases ds with
-  | image x =>
-    iintro Hcode
-    iexfalso
-    simp only [ImgR.IB, ImgR.I, codeI, codeImg, ImgR.bootOnly]
-    icases Hcode with ⟨%_, %_, %_, HF, -, -⟩
-    iexact HF
-  | fresh =>
   have γmv : mvcc.api.MvccName := Classical.choice hnn.1
   simp only [memberClOk, memberClD, memberClOf] at Hcok
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
-  -- `ImgR.bootOnly R`'s families the first start reads are `R`'s (projections of the structure update)
   simp only [ImgR.IB, ImgR.I, codeI]
   iunfold codeFresh
   iintro Hcode
@@ -278,7 +270,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
     (by rw [hlmρ]; exact fun h => nomatch h)
   -- the core's triple, at the seam's law and raft's lend
-  have hB := bootFreshK_of_walk (ImgR.bootOnly R) ⟨fl, lctx, nh, gs, th, cr⟩ (hW _ rfl h3) (hDs _ rfl) (hWs _ rfl)
+  have hB := bootFreshK_of_walk R ⟨fl, lctx, nh, gs, th, cr⟩ (hW _ rfl h3) (hDs _ rfl) (hWs _ rfl)
     ((hDataCl _).trans hClId.1.symm)
   have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ hB (hLend _ rfl)
   have HbFok : bootFreshOk (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -409,6 +401,52 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   · ipureintro; exact hMade _ _ _
   iframe Hcell Hth H0 Hho HwA HdsO Hbk
   iapply hClb
+
+set_option maxHeartbeats 3200000 in
+/-- **Law (4) at the boot-only realization** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`,
+`Hcls`, `hb`, `Henv`, `Hfips`, `hSO`), the core's triple (`hCore`, linked), the walk's contract (`hW`, G1), the stores'
+rows (`hDs`, `hWs`), raft's lend (`hLend`), `proto.Marshal`'s spec (`hMarsh`, linked), the mvcc names' inhabitant
+(`hnn`, linked), and the facade's laws (`Specs/FacadeRun.lean`) at the deployment's values. -/
+theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
+    (i : Nat) (γsd : GName)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hSO : Robust.MemberDiskI.StartOk c d bl)
+    (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      bootFreshK.law (ImgR.bootOnly R) L → codeR_lend.law (ImgR.bootOnly R) L → NewServer.specFreshK (ImgR.bootOnly R) L)
+    (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → bootstrap.specFresh (ImgR.bootOnly R) L)
+    (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
+    (hWs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
+    (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
+    (hMarsh : ∀ L : GooseLocalGS etcdDistGF,
+      proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hnn : mvcc.api.names_nonempty.law)
+    (hRun : facadeRun.law (ImgR.bootOnly R) c.cnt c.wn c.fs (idPfxOf (W16 (uint.Z (memberIdD d i)))))
+    (hRows : facadeRows.law (ImgR.bootOnly R) (memberClD c d bl).γ (memberIdD d i) γsd)
+    (hPfx : dataPfx.law (ImgR.bootOnly R) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
+    (hClId : clId.law (ImgR.bootOnly R) c.γ.cl (memberIdD d i))
+    (hDataCl : dataCl.law (ImgR.bootOnly R) (memberClD c d bl).γ.cl)
+    (hBuilt : builtC.law (ImgR.bootOnly R)) (hClb : clbNil.law (ImgR.bootOnly R)) (hMade : αwMadeNil.law (ImgR.bootOnly R))
+    (hCfg : cfgOk.law (ImgR.bootOnly R) d i)
+    (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      dataNamesOk.law (ImgR.bootOnly R) L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
+    Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly R)) c d bl i := by
+  intro L γm ds cv lg hL h3
+  cases ds with
+  | fresh =>
+    exact newServerFresh_of_core (ImgR.bootOnly R) c d bl i γsd Hd Hcls hb Henv Hfips hSO
+      hCore hW hDs hWs hLend hMarsh hnn hRun hRows hPfx hClId hDataCl hBuilt hClb hMade hCfg hDn
+      L γm cv lg hL h3
+  | image x =>
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    intro _
+    iintro - - - - - Hcode
+    iexfalso
+    simp only [ImgR.IB, ImgR.I, codeI, codeImg, ImgR.bootOnly]
+    icases Hcode with ⟨%_, %_, %_, HF, -, -⟩
+    iexact HF
 
 end law4
 
