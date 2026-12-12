@@ -54,6 +54,13 @@ One entry per defect, newest first, in this format:
 
 - **Decision:** pending (coordinator → E), and the cell question to the coordinator first (invariant first). Facade
   signatures (`memberRH`, `ImgR` realization) through the integrator as patches.
+- **Amendment (coordinator's ruling, 2026-12-12): no registration cell.** Item 2's recommendation is adopted: the code
+  receives `nodeVacantA γn.cl id νk.x` itself (its uniqueness is raft's own `nodeVacant` fact; the owner never needs it
+  back for the crash), and `durOwnR γn id νk h := rnDurInvK γn id νk h ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x`,
+  one fact with no arms. `DurOwnR.lean` updated (`durOwnRegN`, `durOwn_register` and the parameter `γreg` deleted;
+  `durOwn_alloc` is now the fold, no update). Item 3's window is routed to raftcrash with the ruling that the WAL
+  store's restart invariant (`storeInvR`) holds `raftState` until the handle step. The polarity table is unchanged
+  (the cell was not in any statement A reaches).
 
 ## 2026-12-12: `rnRestartAllocK.law` -- drops the invariant's crash token `token νk.tk`, which the owner of the restart's durability needs for the crash (v6 §2.1, member-start lead 2; branch `member-start/2026-12-12`)
 
