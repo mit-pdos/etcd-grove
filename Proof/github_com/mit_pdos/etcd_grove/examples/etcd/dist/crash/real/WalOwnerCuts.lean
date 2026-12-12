@@ -128,7 +128,79 @@ theorem ownerCrash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS G
   iframe Hrest HS Himg
   ipureintro; rw [hmd]; exact hw
 
+/-- I-W. The handle step moves the at-rest halves into the owner. A drop can
+extend the history, but the abstract count still uses the prefix at the old end. -/
+theorem ownerInstall (E : CoPset) (h : WalH GF) (γs γw : GName) (Hs0 : WalHist) :
+    ⊢ walHistH h (walRestartHist Hs0) true -∗
+      walHistShK γs (1 : Qp).half (walRestartHist Hs0) -∗
+      walAbsU γw (1 : Qp).half (wOfR h.md Hs0 true) ={E}=∗
+      walHistInvK h γs (walAbsPartK γw h.md) := by
+  iintro Hr Hsh Hab
+  iunfold walAbsU at Hab
+  isimp only [wOfR, ↓reduceIte, walAbsOfHist, Robust.walRestartHist_take] at Hab
+  iapply walHistInvK_alloc E h γs (walAbsPartK γw h.md) (walRestartHist Hs0)
+    (walNz Hs0).length $$ Hr Hsh
+  iunfold walAbsPartK
+  iframe Hab
+  ipureintro
+  exact (Robust.walNz_prefix (List.prefix_iff_eq_take.2 (Robust.walRestartHist_take Hs0).symm)).length_le
+
+/-- I-W, I-CU. The simultaneous update inside a pre-handoff write. Even if the
+write does not add a record, both history halves follow the operation, and both
+abstract halves retain the exact old normalized count. The companion's count is
+read from the owner, so agreement with the code's mark must be proved. -/
+theorem ownerAppend (γs γw : GName) (md : Robust.WalMeta) (H : WalHist) (m c : Nat)
+    (o : WalOp) (hm : m ≤ H.length) :
+    ⊢ walHistShK (GF := GF) γs (1 : Qp).half H -∗ walHistShK γs (1 : Qp).half H -∗
+      walAbsPartK γw md H c -∗ walAbsU γw (1 : Qp).half (walAbsOfHist md H m) ==∗
+      walHistShK γs (1 : Qp).half (H ++ [o]) ∗ walHistShK γs (1 : Qp).half (H ++ [o]) ∗
+      walAbsPartK γw md (H ++ [o]) c ∗ walAbsU γw (1 : Qp).half (walAbsOfHist md (H ++ [o]) m) ∗
+      ⌜c = (walNz (H.take m)).length⌝ := by
+  iintro H1 H2 Ha Hc
+  imod walHistShK_update_halves γs H (H ++ [o]) (List.prefix_append _ _) $$ H1 H2 with ⟨H1, H2⟩
+  iunfold walAbsPartK at Ha
+  iunfold walAbsU at Hc
+  icases Ha with ⟨Ha, %hb⟩
+  isimp only [walAbsOfHist] at Hc
+  icombine Ha Hc gives %Hag
+  have hc : c = (walNz (H.take m)).length := (WalAbs.made.inj Hag.2).2.2
+  imod (ghostVar_update_halves (WalAbs.made md (Robust.walReadsOf (H ++ [o])) c) γw _ _) $$
+    Ha Hc with ⟨Ha, Hc⟩
+  imodintro
+  iframe H1 H2
+  iunfold walAbsU
+  isimp only [walAbsOfHist, List.take_append_of_le_length hm, ← hc]
+  iframe Hc
+  iunfold walAbsPartK
+  iframe Ha
+  ipureintro
+  exact Nat.le_trans hb (Robust.walNz_prefix (List.prefix_append H [o])).length_le
+
+/-- I-CU, I-W. Rebuild the pre-handoff crash facts for a commit raise without
+assuming that the raised hard state is durable. Every older surviving prefix
+keeps its own image. The new endpoint uses the boot correction. -/
+theorem ownerRaised (cl : Cluster) (S : RaftState) (md : Robust.WalMeta)
+    (Hs0 H : WalHist) (m : Nat) (st : HardStateM) (σ : StorContents)
+    (hok : walRestOkR Hs0 md H m (walAbsOfHist md H m)) (hr : walRead H = some σ)
+    (hm : uint.nat (walLastHS H).Commit' < uint.nat st.Commit')
+    (hlive : ∀ m' al', WalOpG.snap m' al' ∈ walLive H → uint.nat m'.Index' ≤ uint.nat (walLastHS H).Commit')
+    (hcl : walCommitLe (H ++ [.save st []])) (hmo : walCommitMono (H ++ [.save st []])) :
+    keepTie (GF := GF) cl S H m ∗ Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf cl S { σ with hs := st } ⊢
+      keepTie cl S (H ++ [.save st []]) m ∗
+      ⌜walRestOkR Hs0 md (H ++ [.save st []]) m (walAbsOfHist md (H ++ [.save st []]) m)⌝ := by
+  have he := hok.2.1 H.length hok.2.2.2.1 (Nat.le_refl _)
+  rw [List.take_length] at he
+  iintro HH
+  isplitl [HH]
+  · iapply Perennial.EtcdGrove.etcd_dist.Robust.keepTie_save_raise st σ hr hm hlive; iexact HH
+  · ipureintro
+    exact walRestOkR_snoc _ hok (by rw [walRead_snoc_save_raise H st σ hr hm hlive]; rfl) hcl hmo
+      (walIdxLe_append he.2.2.2.1 (walIdxLe_save (by simp))) (SnapPos_snoc_save st [] he.2.2.2.2)
+
 #print axioms ownerDrop
+#print axioms ownerInstall
+#print axioms ownerAppend
+#print axioms ownerRaised
 #print axioms ownerSync
 #print axioms ownerCrash
 
