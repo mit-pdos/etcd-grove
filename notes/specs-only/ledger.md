@@ -40401,3 +40401,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   isCommittedLogLb cl (strip ((fp ++ S.ents).take ci))` (`raftState_bootFixLog`). `CatchUpLaws.commitLt` becomes
   `CatchUpLaws.raftView`. raftcrash realizes it with the two raft API lemmas.
 - **Decision:** approved by the coordinator (2026-12-12).
+
+### 2026-12-12 — C12's pre carries the server's raft-log invariant (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
+  drafts).
+- **Defect:** arm B (`SaveSnapshot(ci, ciTerm, cs)`) needs `snapshotValid cl (SnapshotM.mk [] ⟨cs, ci, t⟩)` for
+  `bootFixOf_armB`. snapreg's route (`/shared/tmp/zeldovich-proving-3/snapreg/DESIGN.md`; no raft law) mints it in C12,
+  just before `SaveSnapshot`. It opens `inv srvSnapsN (srvSnapsReg cl)` and applies `snapshotCert_make` at data `[]`,
+  `srvSnapsReg_insert` and `snapshotCert_valid` (as in `srv_snap_cert`, `etcdserver/SnapCert.lean:58`). The registry
+  invariant, the cluster's `confAt 0` and `isCluster`, and `confRowW_arm2_refute` (`cs` the voters', as at
+  `NewServerRestartCore.lean:491`) all come from `srvRaftLogInv ⟨γ, [], W64 0⟩` (its `srvClusterOk`,
+  `SrvRaftLog.lean:955`). Neither C12's pre nor `walFromSnapR_wp`'s pre has it.
+- **Evidence:** `BootRestartWalk.lean:138-140` (C12's pre: pkgInit, zap, `bw ↦ v`, `WOc`, `□ crashImageR`, `BR`, `MR`,
+  `dbCert`, `SD`) and `:200-210`. The restart core holds `#Hsrl`/`#Hsrl0` (`NewServerRestartCore.lean:352`, `:474`).
+  C12 runs at mask `⊤` (no invariant open around its call, `:243-247`), so `srvSnapsN` can be opened.
+- **Change (old → new):** `walCatchUpCU.spec`'s pre gains `□ srvRaftLogInv ⟨γ, [], W64 0⟩`. `walFromSnapR_wp`'s pre
+  gains the same, and passes it to C12. Posts are unchanged. No new ghost state: the fact is persistent, and the
+  restart core already has it where it calls the walk.
+- **Polarity / reach (ClosureChk):** a stronger pre gives a weaker spec, which its caller discharges from `#Hsrl`.
+  `walCatchUpCU.spec` reaches no `ImgR.Hyps` field's type, and no result: it is only the hypothesis `hCU` of
+  `walFromSnapR_wp` and `bootstrap.wp_restartWalk`. No module imports `BootRestartWalk.lean` (grep of `Proof/`,
+  2026-12-12, at `653bd723ff`). The trust base and theorem A's statement do not move.
+- **Decision:** approved by the coordinator (2026-12-12). restartwalk makes the edit. It replaces the snapMade half of
+  C12's named hypothesis (ii).
