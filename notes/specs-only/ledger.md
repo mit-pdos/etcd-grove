@@ -40200,6 +40200,8 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `… ∧ eqD D'' D'`; the data store's instantiation (skel) is `eqD := fun a b => dataOfR confOf a = dataOfR confOf b`, the
   row above. `RestDU`'s arm ignores it; raftcrash's text names neither.
 - **Evidence:** the etcd fork at the pin `ffcd2bf6` (`etc/goose.py`; the five files are identical to 9472867), the lines above.
+  (Pin note, 2026-12-11: `etc/goose.py` now pins `8b012706e4ed`; the five files are unchanged from `ffcd2bf6`, `git diff
+  --stat` empty, so the lines stand.)
 - **Decision:** approved by the coordinator (#92, 2026-12-11, option (2)).
 
 ## 2026-12-11 — D10 Q1 (P3): m1's configuration record names the born payload (branch `kveq-data/2026-12-11`; coordinator, #92)
@@ -40291,7 +40293,7 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   mvccImage D (kvModel A) (crevOf A) u` (the history and its `⧖` receipt, not only `stateAfter`), `srvCIPair cl i
   (metaTermOf D)`, `confAt`/`confRowW`, and the raft-term key. None follows from `Img` (`kvImgIn` hides the history;
   `Img` says nothing of the stored term). Deriving them from `Img` needs history injectivity above `crev` and the
-  receipt (1.5-3k lines, risky). **The Go claim is false at the pin** (`ffcd2bf6`, checked 2026-12-11): the restart
+  receipt (1.5-3k lines, risky). **The Go claim is false at the pin** (`etc/goose.py`'s `8b012706e4ed`, checked 2026-12-11; same lines at `ffcd2bf6e`): the restart
   branches on the consistent index's term. `bootstrap.go:782-839` `catchUpWithBackend` reads `(ci, ciTerm)` (:784),
   refuses `ciTerm == 0` (:788), reads `ReadConsistentIndexRaftTerm` (:791), decides `inLog` by
   `wal.ents[ci-snapi-1].GetTerm() == ciTerm` (:798), raises the hard state's term to `max(ciTerm, raftTerm)` (:802) and
