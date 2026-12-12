@@ -40338,3 +40338,35 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
 - **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
 - **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+
+## 2026-12-11 — amendment to `dsRt`/`dbCert` (entries above): the WAL-commit arm (route (a)) (branch `kveq-data/2026-12-11`; coordinator's ruling, #92)
+
+- **Spec:** `dsRt` and `dbCert` as committed above (7fa0408134).
+- **Old:** `dsRt cl D := ⌜metaIdx D = 0⌝ ∨ ∃ rt, ⌜rt ≠ 0 ∧ metaRaftTermOf D = some (metaIdx D, rt)⌝ ∗ □ srvRtCert cl (metaIdx D) rt`.
+- **Defect:** a received image's (D14, the live install) or a renamed snapshot's (D13) raft-term key is the sender's
+  bytes: `srvImageOn` pins the `consistent_index` key and that a term key exists, nothing of
+  `consistent_index_raft_term`, so the second arm cannot be derived for it at use. Go does not need it there: the
+  key is read only when the backend is ahead of the WAL (`bootstrap.go:785-793` at `8b012706e4ed`: return if
+  `ci <= wal.st.GetCommit()`, else refuse a missing or mismatched key), and neither path puts the backend ahead:
+  - D14: the apply thread renames only after `<-apply.notifyc`, after raft's Ready with the snapshot and its hard
+    state (`commit ≥ j`) is durable in the WAL;
+  - D13: the restart renames the WAL's snapshot `j`, chosen from `wal.ValidSnapshotEntries` (`bootstrap.go:527`),
+    which keeps only snapshots with `Index <= state.Commit` of the last durable hard state (`wal.go:1122-1130`; and
+    `:1098-1104` for a snap-drop record's commit), so `j ≤` the WAL's durable commit as well.
+- **New (exact text; `walCommitLb γw c` is a placeholder for raftcrash's persistent, monotone lower bound on the
+  member's durable WAL hard-state commit, minted at `notifyc` and at boot from the opened WAL; the real name replaces
+  it when raftcrash gives it):**
+  ```
+  def dsRt (cl : Cluster) (γw : GName) (D : backend.Data) : IProp GF :=
+    iprop(⌜metaIdx D = W64 0⌝ ∨
+      (∃ rt : w64, ⌜rt ≠ W64 0 ∧ metaRaftTermOf D = some (metaIdx D, rt)⌝ ∗ □ srvRtCert cl (metaIdx D) rt) ∨
+      (∃ c : Nat, walCommitLb γw c ∗ ⌜uint.nat (metaIdx D) ≤ c⌝))
+  ```
+  and `dbCert (γ : SrvRaft) (γw : GName) (D)` passes `γw` to `dsRt` (otherwise unchanged). The third arm is
+  I-S/I-W: the backend is never ahead of the durable WAL commit when it came from a snapshot. C12 walcu: under the
+  third arm `catchUpWithBackend` returns at `:785-787` (needs `wal.st.Commit ≥ c` from the opened WAL's own fact).
+- **Discharge:** second arm at the server's commit points (F4 from `ciPairInv`, as above); third arm at D14's rename
+  (from the bound minted at `notifyc`) and at D13's rename (from the bound of the opened WAL, `j ≤ state.Commit`).
+  `confRowW` of a received image is derived at use from `imageRestAtOn` (ruling: confRowW at use).
+- **Decision:** coordinator's ruling 2026-12-11: route (a), no axiom moves; (b), srvImageM carrying `dsRt`, rejected
+  (it would make `bootstrap.wp_proofRestart` claim more for a fact Go does not rely on).
