@@ -169,6 +169,94 @@ theorem restMemAt_dir (bootLog : List EntryM) (L : List EntryModel) (ps : List w
   rw [hst f, memBoot_take_lookup ps bootLog k hlog hnd f hf]
   exact hdir f (List.mem_of_mem_take hf)
 
+/-- (rowsR, 2026-12-12) Inserting a member at its own id keeps every member under its own id. -/
+theorem memIdsOk_insert {mem : GMap w64 apply.MemberM} (h : membership.memIdsOk mem) (k : w64)
+    (m : apply.MemberM) (hk : m.id = k) : membership.memIdsOk (mem.insert k m) := by
+  intro k' m' h'
+  rcases (GMap.lookup_insert_Some mem k k' m m').1 h' with ⟨rfl, rfl⟩ | ⟨-, h'⟩
+  · exact hk
+  · exact h k' m' h'
+
+/-- (rowsR) Deleting a member keeps every member under its own id. -/
+theorem memIdsOk_delete {mem : GMap w64 apply.MemberM} (h : membership.memIdsOk mem) (k : w64) :
+    membership.memIdsOk (mem.delete k) := by
+  intro k' m' h'
+  exact h k' m' ((GMap.lookup_delete_Some mem k k' m').1 h').2
+
+/-- (rowsR) **The boot members are each under their own id** (`memBoot` inserts `ccMemberAt cc`, whose id is
+`cc.nodeId`, at `cc.nodeId`). -/
+theorem memBoot_memIdsOk (bootLog : List EntryM) : membership.memIdsOk (memBoot bootLog) := by
+  unfold memBoot
+  suffices H : ∀ (l : List EntryM) (acc : GMap w64 apply.MemberM), membership.memIdsOk acc →
+      membership.memIdsOk (l.foldl (fun mem e => match ccDecodeV1 e.Data' with
+        | some cc => mem.insert cc.nodeId (membership.ccMemberAt cc)
+        | none => mem) acc) from
+    H bootLog ∅ (fun k m h => by simp at h)
+  intro l
+  induction l with
+  | nil => intro acc h; exact h
+  | cons e t ih =>
+    intro acc h
+    simp only [List.foldl_cons]
+    apply ih
+    split
+    · exact memIdsOk_insert h _ _ rfl
+    · exact h
+
+/-- (rowsR) **One committed entry keeps the members each under their own id** (`ccRest`'s insert at the change's
+node of `ccMemberAt`, its delete; `restUpdateAttrs`' reinsert of the found member with new attributes, same id;
+the bucket writes and `restSetVersion` leave the members). -/
+theorem restEntry_memIdsOk (c0 : w64) (m : EntryModel) (r : apply.RestM)
+    (h : membership.memIdsOk r.mem) : membership.memIdsOk (restEntry c0 m r).mem := by
+  unfold restEntry
+  split
+  · split
+    · exact h
+    · split
+      · rename_i rq _
+        unfold apply.restAfter
+        split
+        · unfold apply.restSetVersion
+          split
+          · exact h
+          · exact h
+        · split
+          · rename_i a _
+            unfold apply.restUpdateAttrs
+            split
+            · exact h
+            · rename_i mm hmm
+              have hid : mm.id = a.memberID := h _ _ hmm
+              split
+              · exact memIdsOk_insert h _ _ hid
+              · exact memIdsOk_insert h _ _ hid
+          · exact h
+      · exact h
+  · split
+    · rename_i cc _
+      unfold ccRest
+      split
+      · split
+        · exact memIdsOk_insert h _ _ rfl
+        · split
+          · exact memIdsOk_delete h _
+          · exact h
+      · exact h
+    · exact h
+
+/-- (rowsR, 2026-12-12; ledger "rowsR: …") **The rest model's members are each under their own id** (I-M;
+`bootClusterRowsR.spec`'s `memIdsOk` premise at its callers' `mem`). -/
+theorem restModelAt_memIdsOk (c0 : w64) (bootLog : List EntryM) (k : Nat) (L : List EntryModel) :
+    membership.memIdsOk (restModelAt c0 bootLog k L).mem := by
+  unfold restModelAt
+  suffices H : ∀ (l : List EntryModel) (r : apply.RestM), membership.memIdsOk r.mem →
+      membership.memIdsOk (l.foldl (fun r m => restEntry c0 m r) r).mem from
+    H L _ (memBoot_memIdsOk _)
+  intro l
+  induction l with
+  | nil => intro r h; exact h
+  | cons e t ih => intro r h; exact ih _ (restEntry_memIdsOk c0 e r h)
+
 /-- (F12 (A7), 2026-12-10) **`Finalize`'s restart premise B9 (F-1's E1′ form) at the applied boot prefix**, with the
 restart's URL map the boot members' (`memUrls (memBoot bootLog)`): the recovered members' URLs are theirs (the first `k`
 boot members are boot members), the local member a boot member (whether or not among the first `k`: the window), and
@@ -334,7 +422,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
   imod Hwal
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
-  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
+  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
   · iframe Hmem; iframe #
   -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
