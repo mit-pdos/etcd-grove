@@ -42125,3 +42125,28 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Content.** Every other caller and every exported statement (`Results`, `Link`) stays at `G := True` (the defaults);
   checked by diffing the generated interfaces of the touched API modules. Each new premise is negative (the callee
   assumes more), discharged at the server as above.
+
+### Amendment 2 (2026-12-12): the server's gate carried in the environment, `AEnv.adminGate` (before code; the coordinator's call, implementing E's (β′) ruling G := au)
+
+- **Defect of amendment 1's text.** "The server's resource definitions (`srvUberOn`, `authApplyResB`, `authStepsAtHook`,
+  `authStepsAny`, `srvAuthApplyResB`) state the steps at `G := (ρ.kv.au = true)`" cannot be written as stated: none of them, and
+  about 20 of the ~110 definitions holding them (`acRes`, `kvAuthM`, `srvApplyKVOn`/`M`/`C`, `applyRes(On/RL)`, `authStoreKit`,
+  `authSrvTP(At)`, and specs such as `applyEntryNormal.specOn`, `NewServer.specRAt`, `NodeStartSpec(R)`), takes `γr` or `ρ`.
+- **Mechanism.** The environment carries the gate, as it already carries `cret` and `lm`:
+  - `apply.AEnv` gains the field `adminGate : Prop := True`.
+  - `srvKVInvs E γr` gains the conjunct `⌜E.adminGate = (γr.kv.au = true)⌝`, beside `γr.kv.lm = E.lm ∧ … γr.kv.cret = E.cret`.
+    Invariant: **I-L** (as `AdminReq.gate`): with `au = false` no admin write reaches the auth buckets, so the backend's `Pr`
+    (their rest view) is kept by every unlock.
+  - The server's environment literals set `adminGate := (ρ.rd.kv.au = true)` (NewServer*, NewServerFreshCore), next to
+    `cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm`; every other literal takes the default `True` (meaning unchanged).
+  - `authApplyResB`, `authStepsAtHook`, `authStepsAny`, `srvAuthApplyResB` (and what they pass to, `authApplyResPre`,
+    `authInstallPre`) state `apply.isAuthStepsX … E.adminGate` (or the gate their environment's), signatures unchanged.
+  - `srvUberOn`: its inner `isAuthStepsX … -∗ uberAdmC …` becomes `∀ G, isAuthStepsX … G -∗ uberAdmC … G` (no gate fixed).
+  - The three admin sites of `applyEntryNormal.wp_proofOn` take `AG := E.adminGate` and discharge `needAdminPermission rq = true
+    → E.adminGate` by the tie: `γr.kv.au = true` directly; `γr.kv.au = false` by lemma (i) `kv_log_noAdmin_off` (over
+    `kvInv γr.raft γr.kv`, from `srvKVInvs`), which refutes every writing kind. `ρ.kv = γr.kv` holds there (`isServerM`'s
+    `⌜ρ.rd = γr⌝`, `ReqNames.kv ρ := ρ.rd.kv`).
+- **Content.** In step 2 alone the store's construction still gives the steps at `True` and weakens them to `E.adminGate`
+  (`isAuthStepsX`'s gate is monotone); stage (2) then needs the gate. `srvKVInvs`'s new tie is a positive fact the server
+  establishes. It changes the text of theorem A's fields that unfold to `srvKVInvs`; they are listed, with polarity, in slice 5's
+  table, after the `etcdBootCOff_img` closure check.
