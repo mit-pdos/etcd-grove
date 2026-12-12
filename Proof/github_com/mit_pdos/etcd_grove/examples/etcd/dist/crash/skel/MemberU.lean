@@ -116,10 +116,12 @@ def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K
 maps): an unborn WAL (none, or created with every read-back state blank, its sync mark within the history: design §3's
 unborn representation, `wal.go:102-283`, and blank `Save`s, which write nothing; ledger 2026-12-11, "K1 reads an
 all-blank WAL history as fresh"), K1's `IF` at `C`, I-B of the received images, and no rename in flight
-(`OpenSnapshotBackend`, `backend.go:66-79`, never runs before `Create`; a crash clears one, K1's `crash_rest`). -/
+(`OpenSnapshotBackend`, `backend.go:66-79`, never runs before `Create`; a crash clears one, K1's `crash_rest`), and
+K1's joint slice `WDOk` (I-S; ledger amendment 3's G4, 417e3883d6, with amendments 4 and 5: at an unborn WAL, a
+provenance at most `0`). -/
 def SkelK.armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (w : WalAbs) (d : DA) : Prop :=
   (K.αw w = .none ∨ ∃ md H m, K.αw w = .made md H m ∧ m ≤ H.length ∧ Skel.Model.allBlank K.P H) ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d ∧
-    (K.αd d).ren = .none
+    (K.αd d).ren = .none ∧ Skel.Model.WDOk (K.αw w) (K.αd d)
 
 /-! ## The abstract states' ghost variables -/
 

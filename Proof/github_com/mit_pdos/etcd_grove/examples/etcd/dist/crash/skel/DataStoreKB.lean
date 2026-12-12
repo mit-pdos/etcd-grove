@@ -261,23 +261,16 @@ theorem Img_of_imageOn {Conf : Type} {confAt : List LogEntry → Conf} (confOf :
       (fun h => .inl (by rw [hn, ht]; exact hconf (by rw [hn] at h; exact h)))
       hp hk
 
-/-- **The I-S tie of the provenance** (ledger 2026-12-11, route (i), 7eba5dbb8d; amendment 3, 417e3883d6): K1's `WDOk`
-over `αd = dataAOfR confOf` reads the facade's own `d.prov`, so when `d.prov = some j` the backend in `db` stores
-index `j` (`metaIdx`, `dsRt`'s third arm `r = some (metaIdx D)` at `r := d.prov`) and the WAL's durable commit is at
-least `j` (what C12's `catchUpWithBackend`, `bootstrap.go:782-842`, needs of a renamed image). -/
+/-- **The I-S tie of the provenance** (ledger 2026-12-11, route (i), 7eba5dbb8d; amendments 3, 417e3883d6, and 5,
+ebc08f33148): K1's `WDOk` over `αd = dataAOfR confOf` reads the facade's own `d.prov`, so when `d.prov = some j` the
+WAL's durable commit is at least `j` and the WAL has a synced record if `j > 0` (what C12's `catchUpWithBackend`,
+`bootstrap.go:782-842`, needs of a renamed image; the backend's index tied to `j` is read off its own certificate,
+`dsRt`'s `r = some (metaIdx D)`). -/
 theorem prov_dataAOfR {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
     {w : Skel.Model.WalAbsG (skelPB Conf confAt).Md (Skel.Model.RS (skelPB Conf confAt))} {d : DA} {j : Nat}
     (h : Skel.Model.WDOk w (dataAOfR (confAt := confAt) confOf d)) (hp : d.prov = some j) :
-    Skel.Model.walDurCommitGe w j ∧ (0 < j → Skel.Model.walSyncedPos w) ∧
-      ∃ D, d.db = some D ∧ uint.nat (metaIdx D) = j := by
-  obtain ⟨a, b, D, hD, hc⟩ := h.2 j (by simpa using hp)
-  refine ⟨a, b, ?_⟩
-  cases hdb : d.db with
-  | none => rw [dataAOfR_db, hdb] at hD; cases hD
-  | some D0 =>
-    rw [dataAOfR_db, hdb] at hD
-    cases hD
-    exact ⟨D0, rfl, hc⟩
+    Skel.Model.walDurCommitGe w j ∧ (0 < j → Skel.Model.walSyncedPos w) :=
+  h.2 j (by simpa using hp)
 
 end pure
 

@@ -19,7 +19,7 @@ file-level and torn-tail behaviour (inside `walAbsCrashG`); bbolt's file layout 
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalDurCommit
 
 @[expose] public section
 
@@ -84,6 +84,34 @@ Also a crash's third outcome (`dataAbsCrash`). `db` is now the received image `j
 def renamed {P : Params} (d : DataAbs P) (j : Nat) (D : Data P) : DataAbs P :=
   { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none, prov := some j }
 
+section joint
+variable {P}
+
+/-- **The WAL has a synced record** (I-W; ledger 2026-12-11, route (i), 7eba5dbb8d): its sync mark is at least 1. D13
+renames after the durable read (`bootstrap.go:527`), D14 after `notifyc` (raft's Ready synced, `raft.go:291`). -/
+def walSyncedPos (w : WalAbsG P.Md (RS P)) : Prop := ∃ md H m, w = .made md H m ∧ 1 ≤ m
+
+/-- **The data/WAL joint slice** (I-S; ledgers 2026-12-11 "K1 joint slice `WDOk`", its route (i) amendment 7eba5dbb8d,
+amendment 3's G2 417e3883d6, amendment 5 ebc08f33148): a received image is renamed into place only once the WAL's
+durable commit covers it. At a restart, `RecoverSnapshotBackend` renames the WAL's snapshot `k`, chosen by
+`wal.ValidSnapshotEntries` among those at most the last durable hard state's commit (`bootstrap.go:527`,
+`wal.go:1122-1130`); at a live install, `applySnapshot` renames only after `<-apply.notifyc`, once raft's Ready carrying
+the snapshot and a commit `≥ k` is synced (`raft.go:291`). So, for a rename in flight (`ren = some k`) and for the
+provenance of `db` (`prov = some j`: the received image renamed at `j`), the index is at most the WAL's durable commit,
+and the WAL has a synced record if it is positive (a commit lower bound `j > 0` is issued only after a `Sync`; at `0`
+`walDurCommitGe` is trivial).
+
+Only the WAL's facts (amendment 5): the restart (C12, `bootstrap.go:782-842`) reads the backend's index tied to `j`
+off the backend's own certificate (`dsRt`'s `r = some (metaIdx D)`), and the backend's index may pass `j` while the
+provenance is kept (the opened backend's commits before a crash). Nothing is said of a `db` the payload committed
+(`prov = none`): etcd's apply runs concurrently with the WAL's `Save`, so its index can exceed the durable commit; the
+restart reads the raft-term key for it. -/
+def WDOk (w : WalAbsG P.Md (RS P)) (d : DataAbs P) : Prop :=
+  (∀ k, d.ren = some k → walDurCommitGe w k ∧ (0 < k → walSyncedPos w)) ∧
+  ∀ j, d.prov = some j → walDurCommitGe w j ∧ (0 < j → walSyncedPos w)
+
+end joint
+
 /-- **The node's steps: the developer's events.** -/
 inductive Step : Node P → Node P → Prop
   /-- The cluster commits more entries (environment; raft's safety: `isCommittedLogLb` grows). -/
@@ -103,18 +131,20 @@ inductive Step : Node P → Node P → Prop
       Step n { n with run := some { r with rc := j, pend := r.pend ++ [j] } }
   /-- **Ready save** (`raft.go:276`, `storage.Save` → `wal.Save`): a write the WAL reads back as `σ` (I-W). -/
   | saveReady (n : Node P) (r : Run P) (md : P.Md) (H : List (RS P)) (m : Nat) (σ : RS P) (hr : n.run = some r)
-      (hw : n.w = .made md H m) (hσ : walOk P n.C σ) (hrecs : σ.recs = lastRecs H) :
+      (hw : n.w = .made md H m) (hσ : walOk P n.C σ) (hrecs : σ.recs = lastRecs H)
+      (hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ.commit) :
       Step n { n with w := .made md (H ++ [σ]) m }
   /-- **Own snapshot's record** (`server.go:2134-2160`: `KV().Commit()` first, so every backend held is at least `j`,
   then `SaveSnap` at the applied index). -/
   | saveSnapOwn (n : Node P) (r : Run P) (md : P.Md) (H : List (RS P)) (m : Nat) (σ : RS P) (j : Nat)
       (hr : n.run = some r) (hw : n.w = .made md H m) (hσ : walOk P n.C σ) (hrecs : σ.recs = lastRecs H ++ [j])
-      (hja : j ≤ r.appliedi) (hjd : ∀ D, durOut P n.d D → j ≤ D.ci) :
+      (hja : j ≤ r.appliedi) (hjd : ∀ D, durOut P n.d D → j ≤ D.ci)
+      (hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ.commit) :
       Step n { n with w := .made md (H ++ [σ]) m }
   /-- **Received snapshot's record** (`raft.go:267-273`, `storage.SaveSnap`), for a snapshot raft accepted. -/
   | saveSnapRecv (n : Node P) (r : Run P) (md : P.Md) (H : List (RS P)) (m : Nat) (σ : RS P) (j : Nat)
       (hr : n.run = some r) (hw : n.w = .made md H m) (hσ : walOk P n.C σ) (hrecs : σ.recs = lastRecs H ++ [j])
-      (hj : j ∈ r.pend) :
+      (hj : j ∈ r.pend) (hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ.commit) :
       Step n { n with w := .made md (H ++ [σ]) m }
   /-- **Sync** (`wal.Sync`, `raft.go:284-297`; `Save`'s own `MustSync` sync, `wal.go:1539-1546`). -/
   | walSync (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (hw : n.w = .made md H m) :
@@ -155,7 +185,8 @@ inductive Step : Node P → Node P → Prop
   /-- **Install, the rename** (`server.go:1068-1078` → `OpenSnapshotBackend`, `backend.go:70`), of the next accepted
   snapshot, after `notifyc` (`server.go:1069`); `server.go:1058` panics unless `j > appliedi`. -/
   | installStart (n : Node P) (r : Run P) (j : Nat) (rest : List Nat) (hr : n.run = some r) (hp : r.pend = j :: rest)
-      (hren : n.d.ren = none) (hs : snapsHas n.d j) (hj : r.appliedi < j) :
+      (hren : n.d.ren = none) (hs : snapsHas n.d j) (hj : r.appliedi < j)
+      (hwd : walDurCommitGe n.w j) (hsy : 0 < j → walSyncedPos n.w) :
       Step n { n with d := { n.d with ren := some j } }
   /-- **Install, the directory fsync and the switch** (`backend.go:74-77`; `server.go:1083-1110`: `SetBackend`,
   `kv.Restore`, `s.be = newbe`). -/
@@ -203,7 +234,8 @@ inductive Step : Node P → Node P → Prop
   (`recover_ok` proves it holds). -/
   | bootRecoverSnap (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (σ : RS P) (D : Data P)
       (hrun : n.run = none) (hw : n.w = .made md H m) (hσ : H.getLast? = some σ) (hdb : n.d.db = some D)
-      (hp : n.d.pend = none) (hren : n.d.ren = none) (hlt : D.ci < σ.snapIdx) (hs : snapsHas n.d σ.snapIdx) :
+      (hp : n.d.pend = none) (hren : n.d.ren = none) (hlt : D.ci < σ.snapIdx) (hs : snapsHas n.d σ.snapIdx)
+      (hm : 1 ≤ m) (hc : walDurCommitGe n.w σ.snapIdx) :
       Step n { n with d := { n.d with ren := some σ.snapIdx } }
   /-- **Boot: the rename's directory fsync** (`backend.go:74-77`). -/
   | bootRenameDone (n : Node P) (j : Nat) (D : Data P) (hrun : n.run = none) (hren : n.d.ren = some j)
@@ -215,7 +247,7 @@ inductive Step : Node P → Node P → Prop
   | bootWalWrite (n : Node P) (md : P.Md) (H : List (RS P)) (m : Nat) (σ σ' : RS P) (D : Data P)
       (hrun : n.run = none) (hw : n.w = .made md H m) (hσ : H.getLast? = some σ) (hdb : n.d.db = some D)
       (hp : n.d.pend = none) (hren : n.d.ren = none) (hσ' : walOk P n.C σ')
-      (hrecs : ∀ j ∈ σ'.recs, j ∈ σ.recs ∨ j ≤ D.ci) :
+      (hrecs : ∀ j ∈ σ'.recs, j ∈ σ.recs ∨ j ≤ D.ci) (hmono : σ.commit ≤ σ'.commit) :
       Step n { n with w := .made md (H ++ [σ']) (H.length + 1) }
   /-- **Boot: the restart** (`RestartNode`; the apply loop from the WAL's snapshot, `server.go`'s `etcdProgress`):
   after catch-up the backend is at most the WAL's commit. -/
@@ -270,6 +302,9 @@ structure NodeInv (n : Node P) : Prop where
   renI : ∀ k, n.d.ren = some k → snapsHas n.d k ∧ ∀ σ ∈ hist n.w, ∀ j' ∈ σ.recs, j' ≤ k ∨ snapsHas n.d j'
   renBoot : n.run = none → ∀ k, n.d.ren = some k → ¬ allBlank P (hist n.w)
   runI : ∀ r, n.run = some r → RunInv P n.C n.w n.d r
+  /-- **I-S, the joint data/WAL slice** (`WDOk`; ledgers 7eba5dbb8d, amendment 3 417e3883d6): a rename in flight and the
+  provenance of `db` are below the WAL's durable commit. -/
+  wdok : WDOk n.w n.d
 
 /-! ## Lemmas -/
 
@@ -401,6 +436,179 @@ end lemmas
 
 /-! ## Theorem (1): every step preserves `NodeInv` -/
 
+section jointLemmas
+variable {P}
+
+/-! ## The joint data/WAL slice's steps (`step_inv`'s `wdok` field) -/
+
+/-- A crash keeps the WAL's durable commit lower bounds (a prefix at least the synced one survives). -/
+theorem walDurCommitGe_crashK {w w' : WalAbsG P.Md (RS P)} {j : Nat} (h : walDurCommitGe w j)
+    (hw : walAbsCrashG w w') : walDurCommitGe w' j := by
+  rcases w with _ | ⟨md, H, m⟩
+  · cases hw; intro md H m h; cases h
+  · obtain ⟨n, hmn, hn, rfl⟩ := hw
+    intro md' H' m' he i hi hle
+    cases he
+    have hi' : i < H.length := by simp at hi; omega
+    have := h md H m rfl i hi' (by omega)
+    simpa [List.getElem_take] using this
+
+/-- A crash keeps a synced record (the kept prefix is at least the synced one, and synced). -/
+theorem walSyncedPos_crash {w w' : WalAbsG P.Md (RS P)} (h : walSyncedPos w) (hw : walAbsCrashG w w') :
+    walSyncedPos w' := by
+  obtain ⟨md, H, m, rfl, hm⟩ := h
+  obtain ⟨n, hmn, -, rfl⟩ := hw
+  exact ⟨md, _, n, rfl, by omega⟩
+
+/-- No synced record in a WAL with no record (`NodeInv.wf`'s `m ≤ |H|`). -/
+theorem not_walSyncedPos_of_nil {w : WalAbsG P.Md (RS P)} (hwf : ∀ md H m, w = .made md H m → m ≤ H.length)
+    (hH : hist w = []) : ¬ walSyncedPos w := by
+  rintro ⟨md, H, m, rfl, hm⟩
+  have := hwf md H m rfl
+  simp [hist] at hH; subst hH; simp at this; omega
+
+/-- **An append after the last read keeps the durable commit's lower bounds** (amendment 3's G1: the appended read's
+commit is at least the last one's; raft never lowers its commit), at a synced mark `m ≥ 1` within the history when
+`j > 0`. -/
+theorem walDurCommitGe_append {md : P.Md} {H : List (RS P)} {m m' : Nat} {σ : RS P} {j : Nat}
+    (h : walDurCommitGe (.made md H m) j) (h1 : 0 < j → 1 ≤ m) (hmH : m ≤ H.length) (hm' : m ≤ m')
+    (hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ.commit) : walDurCommitGe (.made md (H ++ [σ]) m') j := by
+  intro md' H' m'' he i hi hle
+  cases he
+  rcases Nat.eq_zero_or_pos j with rfl | hj0
+  · exact Nat.zero_le _
+  have h1 := h1 hj0
+  by_cases hiH : i < H.length
+  · rw [List.getElem_append_left hiH]; exact h md H m rfl i hiH (by omega)
+  · have hi' : i = H.length := by simp at hi; omega
+    subst hi'
+    rw [List.getElem_append_right (Nat.le_refl _)]
+    simp only [Nat.sub_self, List.getElem_cons_zero]
+    have hlt : H.length - 1 < H.length := by omega
+    have hj := h md H m rfl (H.length - 1) hlt (by omega)
+    have hl : H.getLast? = some (H[H.length - 1]'hlt) := by
+      rw [List.getLast?_eq_getElem?]; exact List.getElem?_eq_getElem hlt
+    exact Nat.le_trans hj (hmono _ hl)
+
+/-- `wal.Sync` keeps the durable commit's lower bounds (only the last read is constrained now, and it was). -/
+theorem walDurCommitGe_sync {md : P.Md} {H : List (RS P)} {m : Nat} {j : Nat}
+    (h : walDurCommitGe (.made md H m) j) (hmH : m ≤ H.length) : walDurCommitGe (.made md H H.length) j := by
+  intro md' H' m' he i hi hle
+  cases he
+  exact h md H m rfl i hi (by omega)
+
+/-- **Crash, the joint slice** (`step_inv`'s `crash` case): the provenance is the crash's own choice
+(`dataAbsCrash`): kept with `db`, `none` for the pending commit's data, `some k` for the renamed image. -/
+theorem WDOk_crash {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P} (h : WDOk w d)
+    (hw : walAbsCrashG w w') (hd : dataAbsCrash P d d') : WDOk w' d' := by
+  obtain ⟨hR, hr⟩ := h
+  rcases hd with rfl | ⟨D, -, rfl⟩ | ⟨k, D, hk, hD, rfl⟩
+  · refine ⟨fun k hk => by simp at hk, fun j hj => ?_⟩
+    obtain ⟨a, b⟩ := hr j hj
+    exact ⟨walDurCommitGe_crashK a hw, fun h0 => walSyncedPos_crash (b h0) hw⟩
+  · exact ⟨fun k hk => by simp at hk, fun j hj => by simp at hj⟩
+  · refine ⟨fun k' hk' => by simp at hk', fun j hj => ?_⟩
+    simp only [Option.some.injEq] at hj; subst hj
+    obtain ⟨a, b⟩ := hR k hk
+    exact ⟨walDurCommitGe_crashK a hw, fun h0 => walSyncedPos_crash (b h0) hw⟩
+
+/-- **Install, the rename** (`step_inv`'s `installStart` and `bootRecoverSnap` cases): the WAL's durable commit covers
+the renamed index and the WAL has a synced record (D14: the Ready synced at `notifyc`; D13: `ValidSnapshotEntries`;
+amendments 2 and 3). -/
+theorem WDOk_renameStart {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {k : Nat} (h : WDOk w d)
+    (hk : walDurCommitGe w k) (hsy : 0 < k → walSyncedPos w) :
+    WDOk w { d with ren := some k } :=
+  ⟨fun k' hk' => by cases hk'; exact ⟨hk, hsy⟩, h.2⟩
+
+/-- **Install, the directory fsync** (`step_inv`'s `installDone` and `bootRenameDone` cases): `db` is now the received
+image renamed at `j` (`renamed`'s `prov := some j`). -/
+theorem WDOk_renameDone {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {j : Nat} {D : Data P}
+    (h : WDOk w d) (hren : d.ren = some j) : WDOk w (renamed d j D) := by
+  refine ⟨fun k hk => by simp [renamed] at hk, fun j' hj' => ?_⟩
+  simp only [renamed, Option.some.injEq] at hj'; subst hj'
+  exact h.1 _ hren
+
+/-- **A step that replaces `db` by the payload's or removes it** (`step_inv`'s `commitSync` and `removeBackend` cases):
+`prov := none`; the rename's row is kept with `ren`. -/
+theorem WDOk_payload {w : WalAbsG P.Md (RS P)} {d d' : DataAbs P} (h : WDOk w d)
+    (hren : d'.ren = d.ren) (hp : d'.prov = none) : WDOk w d' :=
+  ⟨fun k hk => by rw [hren] at hk; exact h.1 k hk, fun j hj => by rw [hp] at hj; cases hj⟩
+
+/-- **A step that leaves the provenance and `ren` alone** (`step_inv`'s `commitWrite`, `bootOpen`, `bootCommit`,
+`receiveSnap`, `release`, the WAL's steps), with the WAL's lower bounds and its synced record kept. -/
+theorem WDOk_frame {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P} (h : WDOk w d)
+    (hwk : ∀ j, walDurCommitGe w j → (0 < j → walSyncedPos w) → walDurCommitGe w' j)
+    (hws : walSyncedPos w → walSyncedPos w') (hp : d'.prov = d.prov) (hren : d'.ren = d.ren) : WDOk w' d' := by
+  refine ⟨fun k hk => ?_, fun j hj => ?_⟩
+  · rw [hren] at hk
+    obtain ⟨a, b⟩ := h.1 k hk
+    exact ⟨hwk k a b, fun h0 => hws (b h0)⟩
+  · rw [hp] at hj
+    obtain ⟨a, b⟩ := h.2 j hj
+    exact ⟨hwk j a b, fun h0 => hws (b h0)⟩
+
+theorem walDurCommitGe_zero (w : WalAbsG P.Md (RS P)) : walDurCommitGe w 0 :=
+  fun _ _ _ _ _ _ _ => Nat.zero_le _
+
+theorem walSyncedPos_made {md : P.Md} {H : List (RS P)} {m : Nat} (h : walSyncedPos (.made md H m)) : 1 ≤ m := by
+  obtain ⟨md', H', m', he, hm⟩ := h; cases he; exact hm
+
+/-- **A WAL append keeps the slice** (`step_inv`'s `saveReady`, `saveSnapOwn`, `saveSnapRecv` cases; amendment 3's
+G1: the appended read's commit is at least the last one's). -/
+theorem WDOk_append {md : P.Md} {H : List (RS P)} {m : Nat} {σ : RS P} {d : DataAbs P}
+    (h : WDOk (.made md H m) d) (hmH : m ≤ H.length) (hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ.commit) :
+    WDOk (.made md (H ++ [σ]) m) d :=
+  WDOk_frame h (fun _ a b => walDurCommitGe_append a (fun h0 => walSyncedPos_made (b h0)) hmH (Nat.le_refl _) hmono)
+    (fun hs => ⟨md, _, m, rfl, walSyncedPos_made hs⟩) rfl rfl
+
+/-- **A synced WAL write at boot keeps the slice** (`step_inv`'s `bootWalWrite` case; G1). -/
+theorem WDOk_bootWrite {md : P.Md} {H : List (RS P)} {m : Nat} {σ' : RS P} {d : DataAbs P}
+    (h : WDOk (.made md H m) d) (hmH : m ≤ H.length) (hmono : ∀ τ, H.getLast? = some τ → τ.commit ≤ σ'.commit) :
+    WDOk (.made md (H ++ [σ']) (H.length + 1)) d :=
+  WDOk_frame h (fun _ a b => walDurCommitGe_append a (fun h0 => walSyncedPos_made (b h0)) hmH (by omega) hmono)
+    (fun _ => ⟨md, _, _, rfl, by omega⟩) rfl rfl
+
+/-- **`wal.Sync` keeps the slice** (`step_inv`'s `walSync` case). -/
+theorem WDOk_sync {md : P.Md} {H : List (RS P)} {m : Nat} {d : DataAbs P}
+    (h : WDOk (.made md H m) d) (hmH : m ≤ H.length) : WDOk (.made md H H.length) d :=
+  WDOk_frame h (fun _ a _ => walDurCommitGe_sync a hmH)
+    (fun hs => ⟨md, _, _, rfl, by have := walSyncedPos_made hs; omega⟩) rfl rfl
+
+/-- **A WAL with no synced record** (`step_inv`'s `create` and `discard` cases, with no rename in flight): the
+provenance is at most `0`, where any WAL's durable commit covers it. -/
+theorem WDOk_unsynced {w w' : WalAbsG P.Md (RS P)} {d : DataAbs P} (h : WDOk w d) (hns : ¬ walSyncedPos w)
+    (hren : d.ren = none) : WDOk w' d := by
+  refine ⟨fun k hk => by simp [hren] at hk, fun j hj => ?_⟩
+  obtain ⟨-, b⟩ := h.2 j hj
+  have hj0 : j = 0 := by
+    rcases Nat.eq_zero_or_pos j with h0 | h0
+    · exact h0
+    · exact absurd (b h0) hns
+  subst hj0
+  exact ⟨walDurCommitGe_zero w', fun h0 => absurd h0 (Nat.lt_irrefl 0)⟩
+
+/-- **No rename and no provenance** (arm `U`'s laws, G4: `DA.fresh`, `DA.removed`, the fresh path's crashes,
+amendment 4): the slice holds at any WAL. -/
+theorem WDOk_of_none {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (hren : d.ren = none) (hp : d.prov = none) :
+    WDOk w d :=
+  ⟨fun k hk => by simp [hren] at hk, fun j hj => by simp [hp] at hj⟩
+
+/-- **The slice reads only `ren` and `prov`** of the data (arm `U`'s `IF_open`, G4). -/
+theorem WDOk_congr {w : WalAbsG P.Md (RS P)} {d d' : DataAbs P} (h : WDOk w d) (hp : d'.prov = d.prov)
+    (hren : d'.ren = d.ren) : WDOk w d' :=
+  WDOk_frame h (fun _ a _ => a) id hp hren
+
+/-- **An unborn WAL has no synced record** (arm `U`, G4: none, or created with an empty history, `allBlank`, its sync
+mark within it). -/
+theorem not_walSyncedPos_unborn {w : WalAbsG P.Md (RS P)}
+    (hw : w = .none ∨ ∃ md H m, w = .made md H m ∧ m ≤ H.length ∧ allBlank P H) : ¬ walSyncedPos w := by
+  rintro ⟨md, H, m, rfl, hm⟩
+  rcases hw with h | ⟨md', H', m', h, hle, hb⟩
+  · cases h
+  · cases h; rw [allBlank_iff] at hb; subst hb; simp at hle; omega
+
+end jointLemmas
+
 section step
 variable {P}
 
@@ -431,6 +639,7 @@ theorem inv_run_only {n : Node P} (r' : Run P) (h : NodeInv P n)
   renI := h.renI
   renBoot := fun h' => by cases h'
   runI := fun r'' hr'' => by cases hr''; exact hR
+  wdok := h.wdok
 
 theorem step_clusterCommit {n : Node P} (es : List P.Ent) (h : NodeInv P n) :
     NodeInv P { n with C := n.C ++ es } where
@@ -443,6 +652,7 @@ theorem step_clusterCommit {n : Node P} (es : List P.Ent) (h : NodeInv P n) :
   born := h.born
   renI := h.renI
   renBoot := h.renBoot
+  wdok := h.wdok
   runI := fun r hr => by
     have R := h.runI r hr
     exact { R with
@@ -490,6 +700,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         obtain ⟨a, b⟩ := h.renI k hk
         exact ⟨hmono k a, fun σ hσ j' hj' => (b σ hσ j' hj').imp id (hmono j')⟩
       renBoot := h.renBoot
+      wdok := WDOk_frame h.wdok (fun _ a _ => a) id rfl rfl
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with
@@ -526,7 +737,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         · left; omega
         · exact .inr h'
     · intro k hk; simp [R.renP k hk]
-  | saveReady r md H m σ hr hw hσ hrecs =>
+  | saveReady r md H m σ hr hw hσ hrecs hmono =>
     have R := h.runI r hr
     have hH : hist n.w = H := by rw [hw]; rfl
     have hmem : ∀ τ ∈ H ++ [σ], ∀ k ∈ τ.recs, ∃ τ' ∈ H, k ∈ τ'.recs := by
@@ -550,6 +761,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         obtain ⟨a, b⟩ := h.renI k hk
         exact ⟨a, fun τ hτ j' hj' => by obtain ⟨τ', h1, h2⟩ := hmem τ hτ j' hj'; exact b τ' (hH ▸ h1) j' h2⟩
       renBoot := fun h' => by rw [hr] at h'; cases h'
+      wdok := by show WDOk (.made md (H ++ [σ]) m) n.d; exact WDOk_append (by have := h.wdok; rwa [hw] at this) (h.wf md H m hw) hmono
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with
@@ -557,7 +769,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
           rRec := fun τ hτ k hk => by obtain ⟨τ', h1, h2⟩ := hmem τ hτ k hk; exact R.rRec τ' (hH ▸ h1) k h2
           rPend := fun j hj τ hτ k hk => by
             obtain ⟨τ', h1, h2⟩ := hmem τ hτ k hk; exact R.rPend j hj τ' (hH ▸ h1) k h2 } }
-  | saveSnapOwn r md H m σ j hr hw hσ hrecs hja hjd =>
+  | saveSnapOwn r md H m σ j hr hw hσ hrecs hja hjd hmono =>
     have R := h.runI r hr
     have hH : hist n.w = H := by rw [hw]; rfl
     have hmem : ∀ τ ∈ H ++ [σ], ∀ k ∈ τ.recs, (∃ τ' ∈ H, k ∈ τ'.recs) ∨ k = j := by
@@ -589,6 +801,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         · exact b τ' (hH ▸ h1) j' h2
         · left; have := (R.pOK k (R.renP k hk)).2.1; omega
       renBoot := fun h' => by rw [hr] at h'; cases h'
+      wdok := by show WDOk (.made md (H ++ [σ]) m) n.d; exact WDOk_append (by have := h.wdok; rwa [hw] at this) (h.wf md H m hw) hmono
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with
@@ -601,7 +814,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
             rcases hmem τ hτ k hk with ⟨τ', h1, h2⟩ | rfl
             · exact R.rPend j2 hj2 τ' (hH ▸ h1) k h2
             · left; have := (R.pOK j2 hj2).2.1; omega } }
-  | saveSnapRecv r md H m σ j hr hw hσ hrecs hj =>
+  | saveSnapRecv r md H m σ j hr hw hσ hrecs hj hmono =>
     have R := h.runI r hr
     have hH : hist n.w = H := by rw [hw]; rfl
     have hsj : snapsHas n.d j := (R.pOK j hj).1
@@ -634,6 +847,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         · exact b τ' (hH ▸ h1) j' h2
         · exact .inr hsj
       renBoot := fun h' => by rw [hr] at h'; cases h'
+      wdok := by show WDOk (.made md (H ++ [σ]) m) n.d; exact WDOk_append (by have := h.wdok; rwa [hw] at this) (h.wf md H m hw) hmono
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with
@@ -655,6 +869,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       wf := fun md' H' m' h' => by cases h'; exact Nat.le_refl _
       iW := hH' ▸ h.iW, iB := h.iB, iBs := h.iBs, iS := hH' ▸ h.iS, iF := hIF
       born := hH' ▸ h.born, renI := hH' ▸ h.renI, renBoot := hH' ▸ h.renBoot
+      wdok := WDOk_sync (by have := h.wdok; rwa [hw] at this) (h.wf md H m hw)
       runI := fun r hr => by
         have R := h.runI r hr
         exact { R with wnn := by simp, rRec := hH' ▸ R.rRec, rPend := hH' ▸ R.rPend } }
@@ -706,6 +921,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         (fun hw => absurd hw R.wnn)
       born := fun _ => by simpa using hdb
       renI := h.renI, renBoot := fun h' => by rw [hr] at h'; cases h'
+      wdok := WDOk_frame h.wdok (fun _ a _ => a) id rfl rfl
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with
@@ -726,13 +942,14 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iF := IF_congr hsub h.iF
       born := fun _ => by simp
       renI := h.renI, renBoot := h.renBoot
+      wdok := WDOk_payload h.wdok rfl rfl
       runI := fun r hr => by
         have R := h.runI r hr
         exact { R with
           dbs := by simp
           dle := fun D' hD' => R.dle D' (hsub D' hD')
           lid := fun D' hD' => R.lid D' (hsub D' hD') } }
-  | installStart r j rest hr hp hren hs hj =>
+  | installStart r j rest hr hp hren hs hj hwd hsy =>
     have R := h.runI r hr
     have hjp : j ∈ r.pend := by rw [hp]; simp
     exact {
@@ -742,6 +959,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       renI := fun k hk => by
         cases hk; exact ⟨hs, fun σ hσ j' hj' => R.rPend j hjp σ hσ j' hj'⟩
       renBoot := fun h' => by rw [hr] at h'; cases h'
+      wdok := WDOk_renameStart h.wdok hwd hsy
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with renP := fun k hk => by cases hk; exact hjp } }
@@ -764,6 +982,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun _ => by simp [renamed]
       renI := fun k hk => by simp [renamed] at hk
       renBoot := fun h' => by cases h'
+      wdok := WDOk_renameDone h.wdok hren
       runI := fun r' hr' => by
         cases hr'
         exact {
@@ -827,6 +1046,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
           · left; omega
           · exact .inr (hkeep j' (by omega) h')
       renBoot := fun h' => by rw [hr] at h'; cases h'
+      wdok := WDOk_frame h.wdok (fun _ a _ => a) id rfl rfl
       runI := fun r' hr' => by
         rw [hr] at hr'; cases hr'
         exact { R with
@@ -860,6 +1080,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun _ => by simp
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
+      wdok := WDOk_frame h.wdok (fun _ a _ => a) id rfl rfl
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | bootCommit D hrun hH hD hpre =>
     have hren := ren_none_of_hist_nil h hrun hH
@@ -878,6 +1099,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun h' => absurd (by rw [hH]; exact allBlank_nil) h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
+      wdok := WDOk_frame h.wdok (fun _ a _ => a) id rfl rfl
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | removeBackend md H m hrun hw hb =>
     have hH : hist n.w = H := by rw [hw]; rfl
@@ -893,6 +1115,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun h' => absurd (hH ▸ hb) h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
+      wdok := WDOk_payload h.wdok rfl rfl
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | discard md H m hrun hw hb hdb hp =>
     have hH : hist n.w = H := by rw [hw]; rfl
@@ -910,6 +1133,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun h' => absurd allBlank_nil h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
+      wdok := WDOk_unsynced h.wdok (not_walSyncedPos_of_nil h.wf (by rw [hH]; exact hb)) hren
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | create md hrun hH =>
     have hren := ren_none_of_hist_nil h hrun hH
@@ -927,6 +1151,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun h' => absurd allBlank_nil h'
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
+      wdok := WDOk_unsynced h.wdok (not_walSyncedPos_of_nil h.wf hH) hren
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | startFresh md m D rc0 hrun hw hdb hall hrc =>
     have hH : hist n.w = [] := by rw [hw]; rfl
@@ -936,6 +1161,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       wf := h.wf, iW := h.iW, iB := h.iB, iBs := h.iBs, iS := h.iS, iF := h.iF, born := h.born
       renI := h.renI
       renBoot := fun h' => by cases h'
+      wdok := h.wdok
       runI := fun r hr => ?_ }
     cases hr
     exact {
@@ -954,7 +1180,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       rRec := fun σ hσ => by rw [hH] at hσ; cases hσ
       rPend := fun _ h' => by cases h'
       renP := fun k hk => by simp [hren] at hk }
-  | bootRecoverSnap md H m σ D hrun hw hσ hdb hp hren hlt hs =>
+  | bootRecoverSnap md H m σ D hrun hw hσ hdb hp hren hlt hs hm hc =>
     have hH : hist n.w = H := by rw [hw]; rfl
     have hdur : ∀ D', durOut P { n.d with ren := some σ.snapIdx } D' ↔ durOut P n.d D' := fun _ => Iff.rfl
     exact {
@@ -970,6 +1196,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       renBoot := fun _ k _ hb => by
         have h0 : hist n.w = [] := hb
         rw [hH] at h0; rw [h0] at hσ; cases hσ
+      wdok := WDOk_renameStart h.wdok hc (fun _ => ⟨md, H, m, hw, hm⟩)
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | bootRenameDone j D hrun hren hD =>
     obtain ⟨hDI, hjD⟩ := h.iBs j D hD
@@ -985,8 +1212,9 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun _ => by simp [renamed]
       renI := fun k hk => by simp [renamed] at hk
       renBoot := fun _ k hk => by simp [renamed] at hk
+      wdok := WDOk_renameDone h.wdok hren
       runI := fun r hr => by rw [hrun] at hr; cases hr }
-  | bootWalWrite md H m σ σ' D hrun hw hσ hdb hp hren hσ' hrecs =>
+  | bootWalWrite md H m σ σ' D hrun hw hσ hdb hp hren hσ' hrecs hmono =>
     have hH : hist n.w = H := by rw [hw]; rfl
     have hσH : σ ∈ H := List.mem_of_getLast? hσ
     have hdur : ∀ D', durOut P n.d D' → D' = D := by
@@ -1010,6 +1238,9 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       born := fun _ => by rw [hdb]; simp
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
+      wdok := by
+        show WDOk (.made md (H ++ [σ']) (H.length + 1)) n.d; exact WDOk_bootWrite (by have := h.wdok; rwa [hw] at this) (h.wf md H m hw)
+          (fun τ hτ => by rw [hσ] at hτ; cases hτ; exact hmono)
       runI := fun r hr => by rw [hrun] at hr; cases hr }
   | startRestart md H σ D hrun hw hσ hdb hp hren hsi hci =>
     have hH : hist n.w = H := by rw [hw]; rfl
@@ -1023,6 +1254,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       wf := h.wf, iW := h.iW, iB := h.iB, iBs := h.iBs, iS := h.iS, iF := h.iF, born := h.born
       renI := h.renI
       renBoot := fun h' => by cases h'
+      wdok := h.wdok
       runI := fun r hr => ?_ }
     cases hr
     exact {
@@ -1078,6 +1310,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
         rcases hd with rfl | ⟨_, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> simp [hD0]
       renI := fun k hk => by rw [hren'] at hk; cases hk
       renBoot := fun _ k hk => by rw [hren'] at hk; cases hk
+      wdok := WDOk_crash h.wdok hw hd
       runI := fun r hr => by cases hr }
 
 end step

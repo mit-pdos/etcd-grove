@@ -8,7 +8,9 @@ takes the committed bound", E #92): `ImgR.Specs.dataOpen`'s step on `RestD`'s bo
   data is an image, and the abstract state's half, the born store (`dataStoreB`, its token `dataTokB`, code's
   `CodeDB`) at fresh names `g` and a floor `γf` allocated at the durable data's stored index (`gnAtB g γf`), and the
   certificates `SDK (srvSnapSd c.γsd γf) j` of the records `A` the store certifies (`dbOK`: the durable data at or
-  above `j`, or a received image at `j`). The crash law (`dataCrash`) is D1 (c)'s; the unborn arm waits on K1's
+  above `j`, or a received image at `j`). (G5 shape (B), ledger 3c2c6399c1c, step 2) It also pins the at-rest WAL `w`
+  it is given: the boot pin `walBootPin γf w` (`skel/WalBootPin.lean`; its ghost variable `γB` is among `g`'s names,
+  so `γf` carries it), the realization's `R.WB` instance, which the keep's `walOpen` reads back. The crash law (`dataCrash`) is D1 (c)'s; the unborn arm waits on K1's
   `DataAbs.born` (ledger 37ff906e51).
 -/
 module
@@ -94,18 +96,26 @@ empty registries), the view's other half in `CodeDB`; and each record of `A` cer
 the floor's lower bound, or a received image's saved fragment). -/
 theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (d : DA)
-    (Cl : List LogEntry) (A : List Nat)
+    (Cl : List LogEntry) (A : List Nat) (WLb : Nat → IProp GF) (w : Robust.WalAbs)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
     (hImg : ∀ D, d.db = some D → Img (skelPB c.Conf c.confAt) Cl (dataOfR (confAt := c.confAt) c.confOf D))
     (hA : ∀ j ∈ A, (∀ D, d.db = some D → j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDB c img eqD d.prov L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
+    ⊢ RestDB c img eqD d.prov L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
+      (□ ∀ j, ⌜d.prov = some j⌝ -∗ WLb j) ={E}=∗
       ∃ (γf : GName) (g : DataGB), (□ ∀ j, ⌜j ∈ A⌝ → Robust.SDK (bkImage.srvSnapSd c.γsd γf) j) ∗
-        dataStoreB c img eqD L g γd γf ∗ dataTokB L g ∗ CodeDB c img eqD L γd γf := by
+        □ walBootPin γf w ∗ dataStoreB c img eqD L g γd γf WLb ∗ dataTokB L g ∗ CodeDB c img eqD L γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro Hr #Hcl Hd
+  iintro Hr #Hcl Hd #Hwlb
   imod restCB_split c img eqD d.prov L d $$ Hr with ⟨%γR, %γM, Hc, #Hh⟩
   icases restCB_facts c eqD d.prov L γR γM d $$ Hc with ⟨Hc, %D, %hD, #Hcert, #Hsav⟩
+  iunfold restCB at Hc
+  icases Hc with ⟨%hpr, Hc⟩
+  have hren : d.ren = none := hpr.2
+  ihave Hc : restCB c eqD d.prov L γR γM d $$ [Hc]
+  · iunfold restCB
+    isplitr; · ipureintro; exact hpr
+    iexact Hc
   ihave #Hc0 := dbCertS_dbCert c.γ d.prov D $$ Hcert
   imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
   imod ghostVar_alloc (GF := GF) BornPh.rest with ⟨%γv, Hv⟩
@@ -114,12 +124,14 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
     (V := GName × Ino × Option Nat × GName × GName × GName × GName) with ⟨%γK, HK⟩
-  imod mono_nat_own_alloc_strong (GF := GF) (gnAtB ⟨γt, γv, γR, γM, γI, γO, γK⟩) (uint.nat (metaIdx D))
+  -- (G5 shape (B), step 2) the boot pin of the at-rest WAL, its name carried by `γf`
+  imod walBootPin_alloc (GF := GF) w with ⟨%γB, #HB⟩
+  imod mono_nat_own_alloc_strong (GF := GF) (gnAtB ⟨γt, γv, γR, γM, γI, γO, γK, γB⟩) (uint.nat (metaIdx D))
     (gnAtB_infinite _) with ⟨%γf, %hg, Hauth, #Hlb⟩
   ihave HI := dataReg_emptyB γI (imgHB img L) $$ HI
   ihave HO := dataReg_emptyB γO (recHB c L γf) $$ HO
   ihave HK := dataReg_emptyB γK (runHB c img L γf) $$ HK
-  imod inv_alloc dataHNB E (dataHBB c img L γf ⟨γt, γv, γR, γM, γI, γO, γK⟩) $$ [HI HO HK] with #Hreg
+  imod inv_alloc dataHNB E (dataHBB c img L γf ⟨γt, γv, γR, γM, γI, γO, γK, γB⟩) $$ [HI HO HK] with #Hreg
   · inext
     iunfold dataHBB
     iframe HI HO HK
@@ -135,13 +147,19 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       iexists uint.nat (metaIdx D)
       iframe Hauth
       ipureintro; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
-  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK⟩ γd γf ∨
+  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB⟩ γd γf WLb ∨
       (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hc Hpay] with #Hinv
   · inext
     ileft
     iunfold dataRepB
     iexists d
     iframe Hd
+    isplitr
+    · rw [hren]; simp only [optLb]; ipureintro; trivial
+    isplitr
+    · rcases hp : d.prov with _ | j
+      · simp only [optLb]; ipureintro; trivial
+      · simp only [optLb]; iintro !>; iapply Hwlb; ipureintro; rfl
     iexists BornPh.rest
     iframe Hv1
     isimp only [dataBodyB]
@@ -150,14 +168,14 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iexists D
     iframe Hpay
     ipureintro; exact hD
-  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK⟩ γd γf $$ []
+  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB⟩ γd γf WLb $$ []
   · iunfold dataStoreB
     iframe Hinv
     isplitr; · ipureintro; exact ⟨hg, hfs, hdf⟩
     iunfold dataHandB
     iframe Hh Hreg
   imodintro
-  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK⟩
+  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB⟩
   iframe HDS
   isplitr
   · iintro !> %j %hj
@@ -183,11 +201,14 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       iunfold bkImage.srvSnapSd
       ileft
       iexact Hs
+  isplitr
+  · iintro !>
+    iapply walBootPin_of w (by obtain ⟨k, hk⟩ := hg; exact ⟨_, k, hk⟩) $$ HB
   isplitl [Htok]
   · iunfold dataTokB
     iexact Htok
   iunfold CodeDB
-  iexists ⟨γt, γv, γR, γM, γI, γO, γK⟩
+  iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB⟩
   iframe HDS Hv2
 
 end openB

@@ -152,7 +152,7 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
       iintro HP -
       iexfalso; iexact HP
   dataOpen := by
-    intro L E γd w d C A hne hM
+    intro L E γd w d C A hne hM _
     dsimp only [ImgR.bootOnly]
     iintro ⟨%hh, -⟩ - - -
     apply absurd _ hne

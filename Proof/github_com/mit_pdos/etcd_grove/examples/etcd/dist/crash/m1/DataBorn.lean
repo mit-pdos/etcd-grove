@@ -83,7 +83,8 @@ noncomputable instance BornPh.countable : Pos.Countable BornPh :=
 view `γv` (a `BornPh`, halves: the body's and code's, so a code step knows the body's sub-state), and (β, ledger
 dcfe8e551e) the handles' names: the pins of the machine's roots `γR` and of the snapshot files at the open `γM` (their
 handles in `restHB`), and the registries of the image certificates `γI`, the crash-mode opens' records `γO` and the
-running backends' handles `γK` (`dataHBB`). -/
+running backends' handles `γK` (`dataHBB`), and (G5 shape (B), ledger 3c2c6399c1c, step 2) the boot pin's ghost
+variable `γB` (`walBootPin`, `skel/WalBootPin.lean`: the at-rest WAL `dataOpen` found). -/
 structure DataGB where
   γt : GName
   γv : GName
@@ -92,12 +93,16 @@ structure DataGB where
   γI : GName
   γO : GName
   γK : GName
+  γB : GName
 
-/-- The names' code (a natural number, injective). -/
-def DataGB.code (g : DataGB) : Nat := (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK]).toNat
+/-- The names' code (a natural number, injective), `γB` first (`gnPair`), so that a `γf` carrying the names carries the
+boot pin's name in `walBootPin`'s form. -/
+def DataGB.code (g : DataGB) : Nat :=
+  gnPair g.γB (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK]).toNat
 
 theorem DataGB.code_inj {g g' : DataGB} (h : g.code = g'.code) : g = g' := by
-  have h' := Pos.encode_inj (Pos.Pos_toNat_inj h)
+  obtain ⟨hB, hl⟩ := gnPair_inj h
+  have h' := Pos.encode_inj (Pos.Pos_toNat_inj hl)
   cases g; cases g'; simp_all
 
 /-- **`γf` carries the born generation's names `g`** (as `gnAt` for `DataGU` at `γd`). -/
@@ -540,33 +545,54 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
         □ (∀ k : w64, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝) ∗
         □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))
 
+/-- (G5 data post, ledger cefc90390e as amended by amendment 5) **A commit lower bound at an optional index**: `WLb j`
+(persistently) at `some j`, nothing at `none`. The born store's representation holds it at the rename and at the
+provenance, so its crash law gives `□ ∀ j, ⌜ren = some j ∨ prov = some j⌝ -∗ WLb j`. -/
+def optLb (WLb : Nat → IProp GF) : Option Nat → IProp GF
+  | none => iprop(True)
+  | some j => iprop(□ WLb j)
+
+instance optLb_persistent (WLb : Nat → IProp GF) (o : Option Nat) : Persistent (optLb WLb o) := by
+  cases o <;> simp only [optLb] <;> infer_instance
+
+instance optLb_timeless (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (o : Option Nat) :
+    Timeless (optLb WLb o) := by
+  cases o <;> simp only [optLb] <;> infer_instance
+
+theorem optLb_some (WLb : Nat → IProp GF) (j : Nat) : optLb WLb (some j) ⊢ WLb j := by
+  iintro #H
+  simp only [optLb]
+  iexact H
+
 /-- **The born store's representation** (I-B): the abstract state's half at `γd` (the member invariant holds the
-other), the view's half at the sub-state, and the body there. -/
+other), the view's half at the sub-state, and the body there; (G5) the commit lower bounds `WLb` at the rename and the
+provenance (`optLb`). -/
 def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) : IProp GF :=
+    (γd γf : GName) (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗
-    dataBodyB c eqD L γf g d ph)
+  iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗
+    ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ dataBodyB c eqD L γf g d ph)
 
 /-- **The born store's invariant** (`ImgR.Specs.dataOpen`'s `DS`; persistent; I-B): the representation, or the crashed
 side with the token `g.γt` (`tokD`; the crash law spends it closing the invariant); the names carried by the floor's name
 (`gnAtB`); the file system's configuration and the data directory's length bound (the crash lemmas' `hfs`, `hdf`: the
 deployment's, as `dataStoreInvU`'s); (β) the handles (`dataHandB`). -/
 def dataStoreB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName) : IProp GF :=
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+    (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(inv dataBN iprop(dataRepB c eqD L g γd γf ∨
+  iprop(inv dataBN iprop(dataRepB c eqD L g γd γf WLb ∨
       (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token g.γt)) ∗
     ⌜gnAtB g γf ∧ (∃ cx, theFs GF = some cx) ∧ DirFits c.dd⌝ ∗ dataHandB c img L γf g)
 
 instance dataStoreB_persistent (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName) :
-    Persistent (dataStoreB (G := G) c img eqD L g γd γf) := by
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+    (WLb : Nat → IProp GF) : Persistent (dataStoreB (G := G) c img eqD L g γd γf WLb) := by
   unfold dataStoreB; infer_instance
 
 theorem dataStoreB_hand (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName) :
-    dataStoreB (G := G) c img eqD L g γd γf ⊢ dataHandB c img L γf g := by
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+    (WLb : Nat → IProp GF) : dataStoreB (G := G) c img eqD L g γd γf WLb ⊢ dataHandB c img L γf g := by
   iintro H
   iunfold dataStoreB at H
   icases H with ⟨-, -, #H⟩
@@ -583,9 +609,10 @@ born store at the names `γf` carries, and code's half of the view at `rest`. Th
 invariant at its commit point (`newFileM`'s update; `os.OpenFile`'s `osCrOwn … none`: the whole claim the update's). The
 abstract state's other half is the member invariant's (`memberInvU`), not code's. -/
 def CodeDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) : IProp GF :=
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :
+    IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf ∗ ghostVar g.γv (1 : Qp).half BornPh.rest)
+  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half BornPh.rest)
 
 /-! ### Timelessness of the body -/
 
@@ -636,7 +663,8 @@ instance dataBodyB_timeless (c : DataNU) (eqD : backend.Data → backend.Data �
   cases ph <;> simp only [dataBodyB] <;> (try unfold Robust.dataPin) <;> infer_instance
 
 instance dataRepB_timeless (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
-    (g : DataGB) (γd γf : GName) : Timeless (dataRepB c eqD L g γd γf) := by
+    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] :
+    Timeless (dataRepB c eqD L g γd γf WLb) := by
   unfold dataRepB; infer_instance
 
 /-! ### The arms' full forms (the body with its handles) -/
