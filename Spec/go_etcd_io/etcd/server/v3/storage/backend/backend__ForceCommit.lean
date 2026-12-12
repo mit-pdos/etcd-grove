@@ -31,8 +31,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 data `D` the commit committed, and `D` synced (`bSynced`: in crash mode the payload's resync output). (d6 (3b),
 2026-12-07: the request relational and the sync's output; until then `commitReq γ P Pk b X Y` and the post `Y`.) -/
 abbrev backend.backend.ForceCommit.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (qo : Qp) (X : IProp GF) (Y : Data → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bOpen γ qo ∗ wbTok γ ∗ X ∗ commitReqD γ P Pk b X Y }}
+  ∀ (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (qo : Qp) (X : IProp GF) (Y : Data → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackendS γ P W Pk Pkh Sv b Pr ∗ bOpen γ qo ∗ wbTok γ ∗ X ∗ commitReqD γ P Pk Pkh Sv b X Y }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"ForceCommit")) (Val #()))
   {{ RET #(); bOpen γ qo ∗ ∃ D : Data, Y D ∗ bSynced γ D }}
 

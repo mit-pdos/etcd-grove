@@ -125,7 +125,10 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
     ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
     ihave #HaccC := rbAcc_mono (hG := hG) γ Sc (unlockOk P st) (fun n _ v => v = bktOf ($S).S n) Rr E
       (fun n o v _ h => Or.inl h) $$ Hacc
-    wp_apply (hC γ P W Pk Pr b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HPk Hpc HRr HWc] as ⟨-, HRr, HPk, -, Hpost, Hcnt⟩
+    ihave HPr : Pr (rbData P ($S).S) $$ [HPr]
+    · iapply (show Pr (rbData P st.S) ⊢ Pr (rbData P ($S).S) from .rfl)
+      iexact HPr
+    wp_apply (hC γ P W Pk Pkh Sv Pr b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HPk HPr Hpc HRr HWc] as ⟨-, HRr, HPk, HPr, -, Hpost, Hcnt⟩
     · iframe #
       unfold batchLockedW batchGhostW batchPhys
       isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh]
@@ -147,7 +150,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
           exact hbg' false (fun h => by cases h)
         · ipureintro
           exact hwf'
-      iframe HPk
+      iframe HPk HPr
       isplitr
       · ipureintro
         exact ⟨Hroom, rfl, fun _ i _ _ => bkOf_writebackW _ _ i, fun n _ => tkWb_idle_del _ n⟩
@@ -228,10 +231,11 @@ private theorem unlock_coreC
   intro γ P W Pk Pr b t st Q Sc Rr Rr' E Sp rp rc hE Hhw Hroom Hnd HcwS HScRB
   wp_start as ⟨#Hb, #Ht, Hl, Htok, HRr, #Hacc, Hcf, Hrb, Hrc, Hcase⟩
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
-    ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
+    ⟨%db0, %lg, %h, %Pkh0, %Sv0, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
   icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t2, %rt, %db1, %lg2, #-, #Hrt, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %-⟩
+  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
   ihave Hl := batchLocked_W γ P b st true $$ Hl
   unfold batchLockedW batchGhostW
   simp only [Bool.false_eq_true, ↓reduceIte]

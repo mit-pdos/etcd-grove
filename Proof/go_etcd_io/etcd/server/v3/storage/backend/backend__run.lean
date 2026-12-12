@@ -42,6 +42,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
   wp_start as ⟨#Hb, #Hsc, #Hbi, Hdcp, Hrt, Hq, Hus⟩
   icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
+  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
   unfold isStopChansAtM
   icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
   ihave #Hscc := ownBroadcastChan_is_chan _ _ _ _ $$ Hscb
@@ -94,9 +95,9 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave Hl := batchLocked_W γ P b st $$ Hl
       ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
       ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
-      wp_apply (hC γ P W Pk Pr b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
-          CoPset.subseteq_top) $$ [$Hl $HWR Hus HWv]
-        as ⟨-, -, HWR, Hpo, Hpost, Hcnt⟩
+      wp_apply (hC γ P W Pk Pkh Sv Pr b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
+          CoPset.subseteq_top) $$ [$Hl $HWR $HPr Hus HWv]
+        as ⟨-, -, HWR, HPr, Hpo, Hpost, Hcnt⟩
       · iframe #
         isplitr
         · ipureintro
