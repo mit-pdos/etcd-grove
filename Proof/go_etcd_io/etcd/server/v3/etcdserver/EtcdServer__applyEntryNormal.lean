@@ -886,6 +886,44 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
   fun lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot F rs ci L hs T cl => h lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot F rs ci L hs T cl
 
+/-- **No admin request in a committed log of an auth-off deployment** (D11 (b) (β′), lemma (i); ledger 2026-12-12,
+E #92 7652279701): with `γk.au = false`, no entry of a committed log `B` decodes to a request of an admin dispatch kind
+(`kvInv`'s `γk.au = false → noAdminAbove γk.c0 L`, S-AU: every entry of the server's log `L` lies above `c0`, as
+`srvIdxOkW γ.ai0 L` and `c0 ≤ ai0`; carried from `L` to `B` by `srv_entry_transfer`, as `kv_log_plain_on`). It covers
+every entry the apply thread applies, the restart's replay included (both are entries of a `srvRLogLb`). -/
+theorem kv_log_noAdmin_off (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
+      ⌜γk.au = false → ∀ m ∈ B, m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
+        adminDispatchKind (apply.dispatchKind rq) = false⌝ := by
+  iintro #Hinv #Hr #HB
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
+    L B $$ Hr HL HB with ⟨HL, %Hp⟩
+  ihave %HBi := srvRLogLb_idx γ B $$ HB
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  intro hau
+  have hna := Hok.2.2.2.2.2.2.2.2.2 hau
+  have habove := srvIdxOkW_above γ.ai0 γk.c0 L Hp.1 Hok.2.2.2.1
+  refine srv_entry_transfer γ.ai0 B L
+    (fun m => m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
+      adminDispatchKind (apply.dispatchKind rq) = false) ?_ ?_ ?_ HBi Hp.2.2 ?_
+  · intro m m' he h ht hd rq hdec
+    have h1 := congrArg LogEntry.type he
+    have h2 := congrArg LogEntry.data he
+    simp only [EntryModel.toLE] at h1 h2
+    exact h (h1 ▸ ht) (h2 ▸ hd) rq (h2 ▸ hdec)
+  · intro m _ hd _ h; exact absurd hd h
+  · intro m ht _ h0; rw [ht] at h0; exact absurd h0 (by decide)
+  · intro m hm ht hd rq hdec
+    exact hna m hm rq ht hd hdec (habove m hm)
+
 /-- `adminEntryOn.spec` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same). -/
 theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
