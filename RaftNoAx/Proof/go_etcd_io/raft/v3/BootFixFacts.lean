@@ -350,5 +350,136 @@ end running
 
 end law
 
+/-! ## The boot law's log, before the move (C12, I-CU; walcu, 2026-12-11)
+
+The catch-up writes the boot-fixed state to the WAL before raft's durable state moves (law 3 runs after `Sync`),
+so its read (E8: committed up to its commit) is taken of the state raft still holds. -/
+
+/-- A durable state's full log, committed through its commit (`raftState_logViewE`'s view, of `durPers` alone). -/
+private theorem durPers_commitView (γ : Cluster) (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em)
+    (id : w64) (S : RaftState) (E : DurMaps) :
+    isCluster (GF := GF) γ N ∗ durPers (ApiImpl.Cluster.raft γ) id S E ⊢ |={Em}=>
+      ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ uint.nat S.commit ≤ (fp ++ S.ents).length⌝ ∗
+        isCommittedLogLb γ (strip ((fp ++ S.ents).take (uint.nat S.commit))) := by
+  iintro ⟨#Hcluster, #Hpers⟩
+  iunfold isCluster at Hcluster
+  iunfold ApiImpl.isClusterU at Hcluster
+  icases Hcluster with ⟨-, #Hci, -⟩
+  iunfold durPers at Hpers
+  icases Hpers with ⟨%kd, %fp, %hf, -, -, -, -, -, -, -, -, #Hcommit, -⟩
+  obtain ⟨-, -, -, -, hfull, -, -, -, hmax⟩ := hf
+  have hc : (uint.Z S.commit).toNat = uint.nat S.commit := by word
+  isimp only [hc] at Hcommit
+  imod ApiImpl.api_committed_lb γ N Em hEm
+      ((fp ++ S.ents).take (uint.nat S.commit)) $$ Hci Hcommit with ⟨Hlb, -⟩
+  imodintro
+  iexists fp
+  iunfold isCommittedLogLb
+  iframe Hlb
+  ipureintro
+  refine ⟨hfull, ?_⟩
+  have hlen := hfull.1
+  unfold plogLastIndexZ at hmax
+  simp only [List.length_append]
+  have := uint_nat_eq S.commit
+  omega
+
+/-- (C12, I-CU) **Raft's durable log through the backend's consistent index is committed**, when it holds the
+committed entry `e` at `ci` (the boot law's case (A), `raftBootFix`'s first arm), before any move: log matching,
+through the commit raise `durPers_commitRaise` of the (possibly term-raised, `bootDur_raise`) durable state,
+which only reads. Its log is the boot-fixed state's (`raftBootFix` keeps `base` and `ents` in case (A)). -/
+theorem raftState_bootFixLog (γ : Cluster) (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em) (id : w64)
+    (S : RaftState) (l : List LogEntry) (ci : Nat) (e : LogEntry) (rt c : w64) :
+    0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → ci ≤ uint.nat c → rt ≠ W64 0 →
+    plogTermAt S.base S.ents (W64 ci) = some e.term →
+    isCluster (GF := GF) γ N ∗ isCommittedLogLb γ l ∗ committedAtTerm γ N rt c ∗ raftState γ id S ⊢ |={Em}=>
+      raftState γ id S ∗ ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ ci ≤ (fp ++ S.ents).length⌝ ∗
+        isCommittedLogLb γ (strip ((fp ++ S.ents).take ci)) := by
+  intro hci hci64 hl hcc hrt HA
+  iintro ⟨#Hcl, #Hlb, #Hcat, Hrs⟩
+  have Hci64 : uint.Z (W64 (ci : Int)) = ci := by word
+  iunfold raftState at Hrs
+  iunfold ApiImpl.raftStateU at Hrs
+  icases Hrs with ⟨Hdur, #HtlbS, #Hbud⟩
+  iunfold ownDurGhost at Hdur
+  icases Hdur with ⟨%Ed, Hsh, #Hdp, #Hslot⟩
+  ihave Hview : |={Em}=> ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ ci ≤ (fp ++ S.ents).length⌝ ∗
+      isCommittedLogLb γ (strip ((fp ++ S.ents).take ci)) $$ []
+  · by_cases Hc : ci ≤ uint.nat S.commit
+    · imod durPers_commitView γ N Em hEm id S Ed $$ [] with ⟨%fp, %Hfp, #HlbS⟩
+      · iframe Hcl Hdp
+      have Hp : (fp ++ S.ents).take ci <+: (fp ++ S.ents).take (uint.nat S.commit) := by
+        rw [show (fp ++ S.ents).take ci = ((fp ++ S.ents).take (uint.nat S.commit)).take ci by
+          rw [List.take_take]; congr 1; omega]
+        exact List.take_prefix _ _
+      ihave #Hlb' := isCommittedLogLb_mono γ (strip ((fp ++ S.ents).take ci)) _
+        (by unfold strip; exact Hp.map _) $$ HlbS
+      imodintro
+      iexists fp
+      iframe Hlb'
+      ipureintro; exact ⟨Hfp.1, by omega⟩
+    · imod (entails_wand (bootCommit_facts γ N Em hEm l ci e rt c hci hl hcc hrt)) $$ [] with
+        ⟨%F, %HF, #HrF, #HcF, #HkF, -⟩
+      · iframe Hcl Hlb Hcat
+      obtain ⟨HwF, HtF, -, -⟩ := HF
+      have HsomeA : (plogTermAt S.base S.ents (W64 (ci : Int))).isSome := by rw [HA]; rfl
+      have HagA : plogTermAt base0 F (W64 (ci : Int)) = plogTermAt S.base S.ents (W64 (ci : Int)) := by
+        rw [HtF, HA]
+      have HSc : uint.Z S.commit ≤ uint.Z (W64 (ci : Int)) := by
+        rw [Hci64]; have := uint_nat_eq S.commit; omega
+      have Hcc' : uint.Z (W64 (ci : Int)) ≤ uint.Z c := by rw [Hci64]; have := uint_nat_eq c; omega
+      ihave #Hd2 : (∃ S1 : RaftState, ⌜S1.base = S.base ∧ S1.ents = S.ents ∧ S1.commit = W64 (ci : Int)⌝ ∗
+          durPers (ApiImpl.Cluster.raft γ) id S1 Ed) ∨
+          (∃ S1 : RaftState, ⌜S1.base = S.base ∧ S1.ents = S.ents ∧ S1.commit = W64 (ci : Int)⌝ ∗
+          durPers (ApiImpl.Cluster.raft γ) id S1 (Ed.add (.close rt))) $$ []
+      · by_cases HR' : uint.Z S.term < uint.Z rt
+        · ihave #Hd1 := bootDur_raise _ id S Ed rt HR' $$ Hdp
+          ihave #Hd2 := (entails_wand (durPers_commitRaise _ id { S with term := rt, vote := W64 0 }
+            (Ed.add (.close rt)) F (W64 (ci : Int)) c rt HSc HsomeA HwF Hcc' (Int.le_refl _) HagA)) $$ []
+          · iframe Hd1 HrF HcF HkF
+          iright
+          iexists { S with term := rt, vote := W64 0, commit := W64 (ci : Int) }
+          iframe Hd2
+          ipureintro; exact ⟨rfl, rfl, rfl⟩
+        · ihave #Hd2 := (entails_wand (durPers_commitRaise _ id S Ed F (W64 (ci : Int)) c rt HSc HsomeA
+            HwF Hcc' (by omega) HagA)) $$ []
+          · iframe Hdp HrF HcF HkF
+          ileft
+          iexists { S with commit := W64 (ci : Int) }
+          iframe Hd2
+          ipureintro; exact ⟨rfl, rfl, rfl⟩
+      ihave Hfin : ∀ (S1 : RaftState) (E1 : DurMaps),
+          ⌜S1.base = S.base ∧ S1.ents = S.ents ∧ S1.commit = W64 (ci : Int)⌝ -∗
+          durPers (ApiImpl.Cluster.raft γ) id S1 E1 -∗ |={Em}=> ∃ fp : List EntryM,
+            ⌜FullOk S.base fp ∧ ci ≤ (fp ++ S.ents).length⌝ ∗
+            isCommittedLogLb γ (strip ((fp ++ S.ents).take ci)) $$ []
+      · iintro %S1 %E1 %HS1 #Hd
+        obtain ⟨Hb, He, Hcm⟩ := HS1
+        imod durPers_commitView γ N Em hEm id S1 E1 $$ [] with ⟨%fp, %Hfp, #HlbS⟩
+        · iframe Hcl Hd
+        have Hn : uint.nat S1.commit = ci := by rw [Hcm]; word
+        rw [Hb, He, Hn] at Hfp
+        rw [He, Hn]
+        imodintro
+        iexists fp
+        iframe HlbS
+        ipureintro; exact Hfp
+      icases Hd2 with (⟨%S1, %HS1, #Hd⟩ | ⟨%S1, %HS1, #Hd⟩)
+      · iapply Hfin $$ %S1 %Ed %HS1 Hd
+      · iapply Hfin $$ %S1 %(Ed.add (.close rt)) %HS1 Hd
+  imod Hview with ⟨%fp, %Hfp, #Hv⟩
+  imodintro
+  isplitl [Hsh]
+  · iunfold raftState
+    iunfold ApiImpl.raftStateU
+    iframe HtlbS Hbud
+    iunfold ownDurGhost
+    iexists Ed
+    iframe Hsh Hdp Hslot
+  iexists fp
+  iframe Hv
+  ipureintro; exact Hfp
+
+
 end EtcdGrove
 end Perennial
