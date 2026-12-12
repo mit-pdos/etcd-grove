@@ -305,6 +305,71 @@ theorem storeCertR_dupLast (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.W
 
 end dropK
 
+/-! ## The dropped arm's crash (ledger piece 4 amendment 4, "Crash from `dropped`") -/
+
+section dropCrash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **The dropped files cross a crash to a successor at rest** (I-W; ledger 2026-12-12, piece 4 amendment 4, "Crash
+from `dropped`"; the store's crash law reads no code half): `walFilesK_crash` at the synced mark `|Hs|` keeps a prefix
+`j` of the restart history with `|Hs| ≤ j ≤ |Hs| + 1` (the drop record lost: the files `Hs`, the closed state; or kept:
+the files `walRestartHist Hs`, the post-drop reads), the prefix facts from the files' facts at the restart history
+(`walOkFrom_restartHist`). Either is at rest at the state the prefix reads (`walRestRep`'s saved arm, incarnation `0`),
+a `walAbsCrash` successor of the dropped `w` (`walReadsOf_take`: a prefix's reads are the reads' prefix). -/
+theorem walDropRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walDropRepAt a i w ⊢
+      ∃ w', ⌜Robust.walAbsCrash w w'⌝ ∗ WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hr⟩
+  iunfold walDropRepAt at Hr
+  icases Hr with ⟨%σ, %id, %cid, %Hs, %hw, HK⟩
+  obtain ⟨-, hnz, rfl⟩ := hw
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  obtain ⟨hfc, -, hpur⟩ := hf
+  simp only [↓reduceIte] at hfc
+  obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes, hsp⟩ := hfc
+  icases walFilesK_crash a W' i d Hs.length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
+  · iframe Hcs Hd Hsy Hn
+  irevert Hf
+  rw [e]
+  iintro Hf
+  have hlen : d.H.length = (walRestartHist Hs).length := by rw [← e]; simp [walSrvHist]
+  have hok := Robust.walOkFrom_restartHist (Hs := Hs) (by rw [hr]; rfl) hcl hmono hidx hsp
+  obtain ⟨hr', hcl', hmo', hix', hsp'⟩ := hok j hj.1 (hlen ▸ hj.2)
+  obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.1 hr'
+  ihave HK := Hf $$ %σ' []
+  · ipureintro; exact ⟨hσ', hcl', hmo', hix', hsp'⟩
+  -- the prefix's reads: not empty (at least `Hs`'s writes), the reads' prefix
+  have hmono' := Robust.walNz_take_mono (walRestartHist Hs) hj.1
+  rw [Robust.walRestartHist_take Hs] at hmono'
+  have hpos : 0 < (Robust.walReadsOf ((walRestartHist Hs).take j)).length := by
+    rw [Robust.walReadsOf_length]
+    have := List.length_pos_iff.2 hnz
+    omega
+  obtain ⟨c, H, hcH⟩ : ∃ c H, Robust.walReadsOf ((walRestartHist Hs).take j) = c :: H := by
+    cases hq : Robust.walReadsOf ((walRestartHist Hs).take j) with
+    | nil => rw [hq] at hpos; simp at hpos
+    | cons c H => exact ⟨c, H, rfl⟩
+  iexists (.made (walMetaEnc id cid) (c :: H) (Robust.walNz ((walRestartHist Hs).take j)).length)
+  isplitr
+  · ipureintro
+    refine ⟨(Robust.walNz ((walRestartHist Hs).take j)).length, ?_, ?_, ?_⟩
+    · rw [Robust.walRestartHist_take Hs]; exact hmono'
+    · rw [Robust.walReadsOf_length]
+      exact (Robust.walNz_prefix (List.take_prefix j _)).length_le
+    · rw [← hcH, Robust.walReadsOf_take]
+  simp only [WalU.walRestRep]
+  iexists 0, σ', id, cid, ((walRestartHist Hs).take j)
+  iframe HK
+  ipureintro
+  exact ⟨rfl, rfl, hcH.symm⟩
+
+end dropCrash
+
 /-! ## The allocation at `walOpen` -/
 
 section alloc
