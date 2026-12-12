@@ -41332,3 +41332,22 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Reach / polarity:** `RestartHyps` asks less (one cluster instead of all); internal to the restart walk's hypotheses
   unless the closure of `etcdBootCOff_img` says otherwise (to confirm by `.x/closh.lean`). No axiom row.
 - **Decision:** the coordinator's instruction (#92 7653374664 (3)); edit after this entry.
+
+### 2026-12-12 — `walR.toC.law` takes `W.sdAt γw γd γf` (its data-store names `γd γf` occur only in its conclusion) (branch `restartwalk/2026-12-11`; audit #92 7653609944 S1, checked in Lean: `/shared/tmp/zeldovich-proving-3/agycheck/AuditRefutations.walcu-wip.lean`, `walR_toC_forces_no_pos_snap`; pending E)
+
+- **Spec:** `walR.toC.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/Ops.lean:383-392`), a
+  field of `RestartHyps` (`wToC`); its use in `walFromSnapR_wp` (`BootRestartWalk.lean:625`) and the walk's pre
+  (`BootRestartWalk.lean:416`, `:445` `Hsd0`, given whole to `dBoot` at `:599`).
+- **Defect:** the law is `∀ γw γd γf …, W.WO γw … ∗ W.readR γw … ∗ snapOptCC … ⊢ |==> … ∗ □ walReadOk cl (fun i => R.SD
+  hG.goose_localGS γd γf (uint.nat i)) (walLastRead wa) ∗ …`: `γd γf` appear in no premise, so a realization must give
+  the read's snapshot certificates at **every** pair of names. At `R.SD := realSD` a fresh `ghostMapAuth γd 1 ∅` /
+  `monoNatAuthOwn γf 1 0` contradicts them whenever the last read has a positive snapshot (the audit's Lean proof):
+  the law is false at every restart from a positive snapshot, an over-strong hypothesis (unrealizable), not a Go bug.
+- **Change (old → new):** premise gains the persistent tie `W.sdAt γw γd γf` (the WAL keep `γw` at the data store's
+  certificates, `Ops.lean:63-79`): `W.sdAt γw γd γf ∗ W.WO γw … ∗ W.readR γw … ∗ snapOptCC … ⊢ …`. The walk keeps a copy of
+  its `Hsd0` (persistent: `#Hsd0`) instead of giving it all to `dBoot`, and passes it to `walFromSnapR_wp`'s `wToC` use.
+  Invariant **I-W**: the WAL's read is certified at the data store the keep is tied to.
+- **Reach / polarity:** `RestartHyps` asks less (the law at tied names only). Not in `etcdBootCOff_img`'s closure
+  (`.x/closh.lean` at the guard step: no `walR.*`, `RestartHyps`, `imgRestart`); no axiom row. raftcrash's realization
+  (`real/WalKeepR`) proves it at its store's tie.
+- **Decision:** pending E (#92, via the coordinator). No edit before E's OK.
