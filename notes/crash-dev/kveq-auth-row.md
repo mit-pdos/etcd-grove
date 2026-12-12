@@ -76,3 +76,11 @@ mostly crash-aware restart in mode `on`).
 
 The crash producers I checked (CompRealize, SlotRealize, RestartComp, CompFirst, CompImgPieces) run at `ρ.rd.raft = ⟨_, [], W64 0⟩`, so `pre = []`. `bkImg_kvImgIn_fold` takes
 `hpre : ρ.rd.raft.pre = []` and rewrites. No lemma about `pre`'s entries is needed.
+
+## E's ruling (#92, 2026-12-11): the plan
+
+- **S-AU** ("the deployment never commits admin (auth) requests", discharged by the m5a off permits) is a named scope
+  limit of theorem A, to lift. It is in theorem A's header prose and `kveq.md`, beside S-R0/S-CH/S-C0/S-DG.
+- **b1** (the image's auth row tracks `kvAuth γk L`) comes after M1 lands. It has not started.
+- **b2** (theorem A with auth on, lifting S-AU) is its own milestone after M2.
+- Until then, B8 discharges the auth gap with `bkImg_kvImgIn_fold`'s `noAdminAbove`, from S-AU.
