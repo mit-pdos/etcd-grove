@@ -37123,4 +37123,11 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - (1) Old: `walKeep_crash.spec SD WK tokW RestW Proto := ⊢ WK -∗ tokW -∗ crashed ={⊤}=∗ ∃ w w' C A, ⌜…⌝ ∗ Clb C ∗ □SD ∗ RestW w' ∗ Proto w'`. New: it gains a generic input `CW` and a generic leftover `CD`: `⊢ WK -∗ tokW -∗ CW -∗ crashed ={⊤}=∗ ∃ w w' C A, ⌜…⌝ ∗ Clb C ∗ □SD ∗ RestW w' ∗ Proto w' ∗ CD`. `member_crash` passes `CW` through and returns `CD`.
   - (2) In the facade, `CW` is the crash's file-system input at `L → L'`: `Fs.crashRest Q L L' [] false V' ∗ Fs.osInv (L := L')`. `CD` is a new row, `ImgR.CrD L L' Q V'`: the data directory's share of the crash, what the WAL area's crash leaves (m1: `dataIn`). The spec held by `keepImg`/`freshCell`/`walOpen`/walHandover is quantified over `L' Q V'` (with `L'` in the deployment's Go context and `Q ⇒ W1`). `RestW` is at `L'`: the crashed WAL is read off the OS crash directly.
   - (3) `ImgR.Specs` gains `restTransferD`, the data half: `RestD L0 d -∗ CrD L L' Q V' -∗ crashed -∗ idIssueCrashStart -∗ ={⊤}=∗ RestD L' d`. `imgR_runCrash` uses `member_crash` for the WAL and `restTransferD` for the data. The whole `restTransfer` stays for the at-rest crash (`imgR_restCrash`; m1's `facadeI_restTransfer` unchanged).
-- **Decision:** fix (a) ruled by the coordinator 2026-12-11. The leftover `CD` and the shapes of (2) and (3) were reported to the coordinator before the edit.
+- **Realized as:**
+  - `CW`/`CD` stay generic in `skel/MemberCrash` (condition (a): no file-level shape below the facade's rows).
+  - The facade's `ImgR` gains two rows, `CrW L L' Q V'` (the crash's input) and `CrD L L' Q V'` (the data directory's share).
+  - `ImgR.Specs` gains `crashW` (`crashRest ∗ osInv L' ⊢ CrW`) and `restTransferD`.
+  - `ImgR.walCrash L SD WK tokW` is the spec quantified over `L' Q V'`.
+  - At m1, `CrW := crashRest ∗ osInv` and `CrD := ∃ Rd, dataIn L L' Q Rd dd V'`. `dataIn` holds `osSharedInv (atCtx L) Rd`, the persistent tie of its roots to the generation's (`osSharedInv_roots`), and so to `RestDU`'s `dataRootU` roots (condition (b)).
+  - The boot-only realization sets `CrW := True`, `CrD := False`, so `restTransferD` holds vacuously there; the running case is kveq's.
+- **Decision:** fix (a) ruled by the coordinator 2026-12-11; (1)-(3) with the leftover `CD` approved the same day, on conditions (a) and (b) above.

@@ -260,9 +260,9 @@ crash gives the callback raft's crash law runs on the history it lends (the hist
 representation; `walKeep_crashK_born`: the lent residue and `walRepR_born_crash`); `hProto` raft's crashed state at the
 crashed prefix's read-back. -/
 theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
-    (RestW Proto : WalAbs → IProp GF) (WS : IProp GF)
+    (RestW Proto : WalAbs → IProp GF) (WS CW CD : IProp GF)
     (hRest : letI := srvStor (GF := GF) γn;
-      ⊢ WS -∗ crashed ={⊤}=∗ ∀ (Hs : WalHist) (n : Nat),
+      ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
         ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
         ={⊤ \ ↑rnDurKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
@@ -275,11 +275,11 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     letI := srvStor (GF := GF) γn;
     etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
-      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS)
+      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD
       RestW Proto := by
   letI := srvStor (GF := GF) γn
-  iintro ⟨#Hinv, #Hcl, %γw, %md, #Hh⟩ ⟨Hlc, Htk, Hct, Hst, HWS⟩ #Hcr
-  imod hRest $$ HWS Hcr with Hcb
+  iintro ⟨#Hinv, #Hcl, %γw, %md, #Hh⟩ ⟨Hlc, Htk, Hct, Hst, HWS⟩ HCW #Hcr
+  imod hRest $$ HWS HCW Hcr with ⟨HCD, Hcb⟩
   let Φ : WalHist → StorContents → IProp GF := fun Hc _ =>
     iprop(∃ (Hs : WalHist) (n j : Nat), ⌜Hc = Hs.take j ∧ n ≤ j ∧ j ≤ Hs.length⌝ ∗
       walReadsCommitted γn.cl νk.sd 0 Hs ∗ RestW (walAbsOfHist h.md Hc Hc.length))
@@ -315,7 +315,7 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     imodintro
     iexists walAbsOfHist h.md Hs n, walAbsOfHist h.md (Hs.take j) (Hs.take j).length, C,
       (walReadsOf Hs).map StorContents.b
-    iframe HR HP Hsd
+    iframe HR HP Hsd HCD
     isplitr
     · ipureintro
       refine ⟨by simp [walAbsOfHist], ⟨?_, ?_⟩, ?_⟩

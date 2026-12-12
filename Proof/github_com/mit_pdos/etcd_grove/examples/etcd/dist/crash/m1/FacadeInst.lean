@@ -95,7 +95,7 @@ def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF)
     raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗
     token (GF := GF) γK)
 
-include sem package_sem in
+include sem package_sem wal_sem in
 /-- **The member's parts** (`ImgR.Parts`): the WAL store's and the data store's realizations at the member's names,
 the configuration's and the data store's constants, and the rest (`X`). `img` is the network's image predicate, `p` and
 `lim` the data store's backend parameters. -/
@@ -126,6 +126,9 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   dataNamesOk := fun L cl N img' γsd =>
     cl = (memberClD c d bl).γ.cl ∧ N = 2 ^ 48 - 1 ∧ img' = img L ∧ γsd = (memberDataNU c d bl i).γsd
   SD := X.SD
+  CrW := fun L L' Q V' => iprop(Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ∗
+    Fs.osInv (L := L'))
+  CrD := fun L L' Q V' => iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd (memberWalLoc (memberNameD d i)).dd V')
 
 end inst
 

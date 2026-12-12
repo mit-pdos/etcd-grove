@@ -55,7 +55,9 @@ interfaces. Each family set to `False` here is unreachable in that program, with
 * `ProtoP L (.image _)`, `CodeW`, `CodeD`, `CodeR L (.image _)`: a restart from an image needs a WAL with a `Save`
   (`recover`), and no `Save` runs (no `Start`);
 * `ProtoX`, `CodeWF`, `CodeDF`, `SD`: the live WAL's crashed state, the code's live handles and the live WAL's
-  records' certificates (I-S) exist only after the handover at `Start`, which is never called.
+  records' certificates (I-S) exist only after the handover at `Start`, which is never called;
+* `CrD` (`False`), `CrW` (`True`): the running WAL's crash and its leftover for the data side (R1) are only used by a
+  running member's crash (`imgR_runCrash`), which needs the live keep, after `Start`.
 The WAL at rest has no `Save` (`mhist (αw w) = []`, I-F); the facade's state is `fresh` exactly when K1's is. -/
 def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
   { R with
@@ -72,7 +74,9 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
       | .image _ => iprop(False)
     CodeWF := fun _ _ _ => iprop(False)
     CodeDF := fun _ _ _ => iprop(False)
-    SD := fun _ _ _ _ => iprop(False) }
+    SD := fun _ _ _ _ => iprop(False)
+    CrW := fun _ _ _ _ => iprop(True)
+    CrD := fun _ _ _ _ => iprop(False) }
 
 /-- The boot-only realization's `RecRel` at `.fresh` is K1's `fresh` (`FreshSpecs.relFresh`, discharged). -/
 theorem bootOnly_relFresh (R : ImgR GF) (m : Skel.Model.MemberDur R.K.P) :
@@ -117,6 +121,16 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     imodintro
     iframe Hw' Hd'
     ipureintro; exact hh
+  crashW := by
+    intro L L' Q V'
+    dsimp only [ImgR.bootOnly]
+    iintro - -
+    itrivial
+  restTransferD := by
+    intro L0 L L' Q V' d hL0 hL' hQ
+    dsimp only [ImgR.bootOnly]
+    iintro - HD -
+    iexfalso; iexact HD
   protoCrash := by
     intro L L' w d m γw γr hm
     dsimp only [ImgR.bootOnly]
@@ -154,7 +168,9 @@ theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
   intro L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k SD WK tokW DS tokD _ _ hW hD
   iintro - - HWK - - HtW - - #Hcr - - -
-  imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
+  ihave HCW : (ImgR.bootOnly R).CrW L L' Q V' $$ []
+  · dsimp only [ImgR.bootOnly]; itrivial
+  imod hW $$ HWK HtW HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP, -⟩
   iexfalso
   dsimp only [ImgR.bootOnly]
   iexact HP
@@ -164,7 +180,8 @@ crashes by the fresh path's law (`hFr`, `imgR_freshCrash`); a keep booted at an 
 law (`walKeep_crash.spec`) gives raft's crashed state, `ProtoX := False`. Neither the committed-log law nor
 `protoCrash` is used. -/
 theorem bootOnly_crash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
-    (Q : Fs.OsState → Fs.OsState → Prop) (hFr : ImgR.freshCrash.law (ImgR.bootOnly R) Q) :
+    (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hFr : ImgR.freshCrash.law (ImgR.bootOnly R) Q) :
     Robust.MemberDiskI.crash.law (ImgR.I (ImgR.bootOnly R)) Q := by
   intro L L' V' γm hL hL'
   iintro Hk Hlc #Hcr Hfs Hid Hos
@@ -176,7 +193,9 @@ theorem bootOnly_crash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
   iunfold keepImg at Hk
   icases Hk with ⟨%γw, %γd, %γf, %γc, %γt, %γa, %γr, %k, %WK, %tokW, %DS, %tokD, %hsp, -, -, HWK, -, -, HtW, -⟩
   obtain ⟨-, -, hW, -⟩ := hsp
-  imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
+  ihave HCW : (ImgR.bootOnly R).CrW L L' Q V' $$ []
+  · dsimp only [ImgR.bootOnly]; itrivial
+  imod hW L' Q V' hL' hQ $$ HWK HtW HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP, -⟩
   iexfalso
   dsimp only [ImgR.bootOnly]
   iexact HP
@@ -218,7 +237,7 @@ theorem laws_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) 
     first := imgR_first _ c d bl i h.fr
     boot := imgR_boot _ (bootOnly_specs R h.rest) (memberClD c d bl) (memberIdD d i)
       (fun x m hm => absurd hm (bootOnly_rel R x m)) (imgR_bootFresh _ c d bl i h.fr)
-    crash := bootOnly_crash R etcdCQ (imgR_freshCrash _ c d bl i h.fr (bootOnly_runCrash R etcdCQ))
+    crash := bootOnly_crash R etcdCQ (fun _ _ h => h.2) (imgR_freshCrash _ c d bl i h.fr (bootOnly_runCrash R etcdCQ))
     restCrash := imgR_restCrash _ (bootOnly_specs R h.rest) (memberClD c d bl) etcdCQ (fun _ _ h => h.2)
     newServer := h.newServer }
 

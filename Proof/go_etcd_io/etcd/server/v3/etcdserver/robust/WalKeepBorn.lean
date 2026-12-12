@@ -96,15 +96,17 @@ theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h :
     etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
-        (crashed -∗ |={⊤}=> bornResidue h W' md m))
+        (crashed -∗ |={⊤}=> bornResidue h W' md m)) iprop(emp) iprop(emp)
       (bornRestW h W' md m) (raftProtoX γn.cl id) := by
   letI := srvStor (GF := GF) γn
-  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ ?_ ?_
-  · iintro HWS #Hcr
+  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ _ _ ?_ ?_
+  · iintro HWS - #Hcr
     imod HWS $$ Hcr with Hres
     iunfold bornResidue at Hres
     ihave Hcb := walRepR_born_crash h W' md m (⊤ \ ↑rnDurKN) $$ Hres
     imodintro
+    isplitl []
+    · itrivial
     iintro %Hs %n %_ Hr #Hsy
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
     imodintro

@@ -129,6 +129,10 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
   /-- The certificates of the WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)). -/
   SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
+  /-- The crash's input to the running WAL's crash law, and the data directory's share it hands back (`ImgR.CrW`,
+  `ImgR.CrD`; R1). -/
+  CrW : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
+  CrD : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -161,6 +165,8 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   cfgOk := Q.cfgOk
   dataNamesOk := Q.dataNamesOk
   SD := Q.SD
+  CrW := Q.CrW
+  CrD := Q.CrD
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 

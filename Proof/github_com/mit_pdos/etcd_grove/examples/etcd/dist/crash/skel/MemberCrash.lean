@@ -109,12 +109,16 @@ the next generation's at-rest representation (`RestW w'`) and raft's crashed sta
 (B), ledger: I-S is the data side's invariant. A record's certificate `SD j` is what the WAL knows of record `j`, the
 dist's `srvSnapSd`: its `.snap.db` saved or the backend durable through it, which etcd writes before the record,
 `rafthttp/http.go:279`, `server.go:2140`; the data store's crash law turns it into `dbOK`. Until then the post gave
-the member's receipts `rcpts (snapAvailR γa) A`, which the WAL cannot mint.) -/
-abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WK tokW : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
-  ⊢ WK -∗ tokW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+the member's receipts `rcpts (snapAvailR γa) A`, which the WAL cannot mint.) (2026-12-11, R1, ledger: the crash's
+input `CW`, generic here, and its leftover `CD`. Which prefix of a saved WAL survives is decided by the OS crash, so the
+law takes the crash's input (the facade's `CrW`: the file system's crash rest) and gives the next generation's `RestW
+w'` directly; the WAL area's crash consumes the whole input and hands back the data directory's share `CD`. Until then
+it gave `RestW w'` from `crashed` alone, which only a WAL with no `Save` meets.) -/
+abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WK tokW CW CD : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
+  ⊢ WK -∗ tokW -∗ CW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w w' : WalAbs) (C : List K.P.Ent) (A : List Nat),
         ⌜K.αw w ≠ .none ∧ WOk C (K.αw w) A ∧ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w')⌝ ∗
-        K.Clb C ∗ (□ ∀ j, ⌜j ∈ A⌝ → SD j) ∗ RestW w' ∗ Proto w'
+        K.Clb C ∗ (□ ∀ j, ⌜j ∈ A⌝ → SD j) ∗ RestW w' ∗ Proto w' ∗ CD
 
 /-- **A created member's crash** (the facade's law (3), component level; I-R, I-W, I-B, I-S, I-F). From the member
 invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's keep (`walKeep_crash.spec`, its records'
@@ -124,18 +128,18 @@ K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` 
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
 `NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
 theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
-    (γw γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW : IProp GF)
+    (γw γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW CW CD : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
     [hDS : Persistent DS] [hWK : Persistent WK]
-    (hW : walKeep_crash.spec K SD WK tokW RestW Proto)
+    (hW : walKeep_crash.spec K SD WK tokW CW CD RestW Proto)
     (hD : dataStoreR_crash.spec K γd SD DS tokD RestD) :
     ⊢ memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
-      token (GF := GF) γt -∗ tokW -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      token (GF := GF) γt -∗ tokW -∗ tokD -∗ CW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w' : WalAbs) (d' : DA) (C : List K.P.Ent),
         ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ ∧ (K.αd d').ren = none⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD d' ∗
-        Proto w' ∗ ▷ ((memberRaftU cl id ∗ RU) ∨ RH) := by
-  iintro #Hm #Hk #Hw #Hds Ht HtW HtD #Hcr
+        Proto w' ∗ CD ∗ ▷ ((memberRaftU cl id ∗ RU) ∨ RH) := by
+  iintro #Hm #Hk #Hw #Hds Ht HtW HtD HCW #Hcr
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hm with ⟨Hi, Hclose⟩
   icases Hi with (⟨%w, %d, %C, -, -, -, -, Ha, -, -⟩ | ⟨%d, %A, %C0, Hd, Ha, Hrs, Hc0, Hmk, -, -, Hr⟩ | ⟨-, Ht2⟩)
@@ -150,7 +154,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Ha
   imod Hc0 with #Hc0
   imod Hmk with %hmk
-  imod hW $$ Hw HtW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP⟩
+  imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP, HCD⟩
   obtain ⟨hne, hwok, hwc⟩ := hw
   imod hD d C0 A.domList A2 hmk $$ Hds Hd Hr2 HtD Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
   obtain ⟨hC01, hm1, hdc⟩ := hd
@@ -169,7 +173,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
     · iexact Hc2
   imodintro
   iexists w', d', C
-  iframe HC HRw HRd HP Hr
+  iframe HC HRw HRd HP HCD Hr
   ipureintro
   exact ⟨hinv, (Perennial.EtcdGrove.Skel.Model.crash_rest (n := ⟨C, K.αw w, K.αd dcur, none⟩) hdc).2⟩
 
