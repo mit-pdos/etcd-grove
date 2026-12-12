@@ -40667,3 +40667,20 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
 - **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
 - **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+
+## 2026-12-12 — the restart core's `NewServer.specRCore` takes `peerAddrsOk γn`, as Phase B's `NewServer` arms (branch `restartwalk/2026-12-11`; merge of lean `34d0f302bf`)
+- **Spec:** `NewServer.specRCore` (`crash/restart/NewServerRestartCoreSpec.lean`), the restart core's pre; its proof
+  (`NewServerRestartCore.lean`) and its caller `imgRestart.law`'s proof (`NewServerImageLaw4.lean`). SpecPlan: none.
+- **Defect:** lease 7(b) Phase B (entry of 2026-12-11 above, `188f5e2ea5`/`d77016e3c2`) put the members' peer URLs at the
+  server's raft network on the request path (`srvPeersOk` holds `srvPeerUrlsOk γ cl`, no longer `srvPeerUrlsPlain cl`),
+  which `NewServer`'s arms build from a new pre `"#Hpao" ∷ peerAddrsOk γn`. The restart core, a copy of `NewServerR`'s
+  proof, was not on lean, so the merge breaks its frame (`NewServerRestartCore.lean:2556`, `iframe: cannot frame
+  srvPeerUrlsPlain`): it has no `peerAddrsOk γn`.
+- **Change (old → new):** `specRCore`'s pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `#Hnet`; the core builds
+  `srvPeerUrlsOk` with `srvPeerUrlsOk_intro` as `NewServerR` does; `imgRestart.law`'s proof supplies it with
+  `peerAddrsOk_of_facts c.net c.γ d`, as `NewServerFreshLaw4.lean:251` does for the fresh skeleton.
+- **Polarity / reach:** a stronger pre (weaker core spec), discharged by the one caller from the deployment's facts.
+  `specRCore` is a hypothesis of `imgRestart.law`'s proof only (no `ImgR.Hyps` field names it); theorem A's statement
+  and the trust base do not move (checked at the milestone's tcb `--check`).
+- **Decision:** mechanical follow-up of Phase B's approved change (coordinator, 2026-12-12, "merge origin/lean, fix
+  that frame").
