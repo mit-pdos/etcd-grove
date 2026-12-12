@@ -298,7 +298,7 @@ def DA.dbOut (d : DA) (D : Data) : Prop := d.db = some D ∨ d.pend = some D
 rename in flight, and every backend left is a boot stage (a commit of the boot-stage payload) or one the frozen state
 holds. `dataCrashP` through the maps (`dataCrashP_of.law`). -/
 def dataCrashC (d d' : DA) : Prop :=
-  d'.snaps = d.snaps ∧ d'.ren = .none ∧ ∀ D, d'.dbOut D → bootStageB D ∨ d.dbOut D
+  d'.snaps = d.snaps ∧ d'.ren = .none ∧ d'.prov = .none ∧ ∀ D, d'.dbOut D → bootStageB D ∨ d.dbOut D
 
 /-- (B8, the maps helper's; through `αd`) **The concrete crash relation is the skeleton's**: the maps take boot stages to
 K1's (`bootStage`: index 0 and `kv ≈ kv0`), durable outcomes to durable outcomes, and keep `snaps` and `ren`. -/
@@ -309,10 +309,10 @@ abbrev dataCrashP_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
 `dataCrashC`, but every backend left that the frozen state does not hold is a boot stage and a pre-`Create` image
 (`bkPreImageU`: `∅` or the meta bucket alone). `dataCrashPU` through the maps (`dataCrashPU_of.law`). -/
 def dataCrashCU (d d' : DA) : Prop :=
-  d'.snaps = d.snaps ∧ d'.ren = .none ∧ ∀ D, d'.dbOut D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D
+  d'.snaps = d.snaps ∧ d'.ren = .none ∧ d'.prov = .none ∧ ∀ D, d'.dbOut D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D
 
 theorem dataCrashCU_C {d d' : DA} (h : dataCrashCU d d') : dataCrashC d d' :=
-  ⟨h.1, h.2.1, fun D hD => (h.2.2 D hD).imp_left And.left⟩
+  ⟨h.1, h.2.1, h.2.2.1, fun D hD => (h.2.2.2 D hD).imp_left And.left⟩
 
 /-- (B8, through `αd`; D3-16) **The concrete crash relation before `Finalize` is the skeleton's `dataCrashPU`**. -/
 abbrev dataCrashPU_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=

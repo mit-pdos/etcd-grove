@@ -61,7 +61,7 @@ theorem restFirstU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iunfold RestDUi
   isplitr
   · ipureintro
-    refine ⟨rfl, rfl, rfl, ?_⟩
+    refine ⟨rfl, rfl, rfl, rfl, ?_⟩
     intro D hD
     simp [DA.fresh] at hD
   isplitl [Htl Hn Ha Hp Hcp]

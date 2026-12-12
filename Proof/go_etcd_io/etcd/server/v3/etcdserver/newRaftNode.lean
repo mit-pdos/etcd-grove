@@ -42,10 +42,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem rnApP_cum (E : RNEnv GF) (γ1 γ2 : RNNames GF) (h : γ1.cum = γ2.cum)
     (_hms : γ1.ms = γ2.ms) (hγs : γ1.γs = γ2.γs) (hpre : γ1.pre = γ2.pre)
     (hn : γ1.node = γ2.node) (hnl : γ1.nl = γ2.nl) (hid : γ1.id = γ2.id) (hkey : γ1.key = γ2.key)
-    (hwal : γ1.wal = γ2.wal) (ha : γ1.a0 = γ2.a0) (ht0 : γ1.t0 = γ2.t0) (hc0 : γ1.commit0 = γ2.commit0) :
+    (hwal : γ1.walK = γ2.walK) (ha : γ1.a0 = γ2.a0) (ht0 : γ1.t0 = γ2.t0) (hc0 : γ1.commit0 = γ2.commit0) :
     rnApP E γ1 = rnApP E γ2 := by
   unfold rnApP rnApN rnApSnap rnApR rnApGive rnHands rnView rnGhost rnRtOk rnReplayJob rnMessageSource rnBatchSource rnLogOf RNNames.srv
-    rnWalHanded
+    rnWalHanded RNNames.wal
   rw [h, hγs, hpre, hn, hnl, hid, hkey, hwal, ha, ht0, hc0]
 
 set_option maxHeartbeats 0 in
