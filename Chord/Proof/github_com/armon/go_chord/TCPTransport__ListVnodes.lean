@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `TCPTransport.ListVnodes.spec`: not written yet.
+The proof of `TCPTransport.ListVnodes.spec`, over its callees' specs.
 -/
 module
 

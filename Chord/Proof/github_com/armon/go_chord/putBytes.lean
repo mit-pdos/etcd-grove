@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `putBytes.spec`: not written yet.
+The proof of `putBytes.spec`, over its callees' specs.
 -/
 module
 

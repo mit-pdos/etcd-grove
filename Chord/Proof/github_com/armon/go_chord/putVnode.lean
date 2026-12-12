@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `putVnode.spec`: not written yet.
+The proof of `putVnode.spec`, over its callees' specs.
 -/
 module
 

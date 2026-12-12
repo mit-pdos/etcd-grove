@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `TCPTransport.FindSuccessors.spec`: not written yet.
+The proof of `TCPTransport.FindSuccessors.spec`, over its callees' specs.
 -/
 module
 

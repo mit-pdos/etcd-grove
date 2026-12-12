@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `newDecoder.spec`: not written yet.
+The proof of `newDecoder.spec`, over its callees' specs.
 -/
 module
 

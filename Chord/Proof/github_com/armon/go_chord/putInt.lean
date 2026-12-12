@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `putInt.spec`: not written yet.
+The proof of `putInt.spec`, over its callees' specs.
 -/
 module
 

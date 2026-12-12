@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-The proof of `decoder.getInt.spec`: not written yet.
+The proof of `decoder.getInt.spec`, over its callees' specs.
 -/
 module
 
