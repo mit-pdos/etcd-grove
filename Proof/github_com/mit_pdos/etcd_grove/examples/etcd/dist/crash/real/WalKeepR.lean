@@ -31,6 +31,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepImg
 public import Perennial.Ghost.DGhostVar
+public import Perennial.Ghost.SavedProp
 
 @[expose] public section
 
@@ -147,14 +148,36 @@ instance storeCertR_persistent (cl : Cluster) (sd : w64 → IProp GF) (w : WalAb
     Persistent (storeCertR cl sd w) := by
   unfold storeCertR; infer_instance
 
+/-- **The restart store's record at rest, raw** (I-W; ledger 2026-12-12, piece 4 amendments 5 and 6): the history `Hs`
+of the WAL `walOpen` found and the name `γt` of the store's saved torn fact (`tornAtR`), fixed at `storeR_alloc`
+(persistent: a discarded `dghostVar`). Its slot is the fifth auxiliary name `(auxOf γw).2.2.2.2`, which m1's fresh
+store uses for its `lendArm` token; the restart store lends nothing through it: this record is its only use there. -/
+def histRecR (γw : GName) (Hs : WalHist) (γt : GName) : IProp GF :=
+  dghostVar (GF := GF) (auxOf γw).2.2.2.2 .discard (Hs, γt)
+
+instance histRecR_persistent (γw : GName) (Hs : WalHist) (γt : GName) :
+    Persistent (histRecR (GF := GF) γw Hs γt) := by
+  unfold histRecR; infer_instance
+
+instance histRecR_timeless (γw : GName) (Hs : WalHist) (γt : GName) :
+    Timeless (histRecR (GF := GF) γw Hs γt) := by
+  unfold histRecR; infer_instance
+
+/-- Two raw records of one store agree. -/
+theorem histRecR_agree (γw : GName) (Hs Hs' : WalHist) (γt γt' : GName) :
+    ⊢ histRecR (GF := GF) γw Hs γt -∗ histRecR γw Hs' γt' -∗ ⌜Hs = Hs' ∧ γt = γt'⌝ := by
+  iintro H1 H2
+  iunfold histRecR at H1 H2
+  ihave %h := dghostVar_agree (GF := GF) (auxOf γw).2.2.2.2 (Hs, γt) _ (Hs', γt') _ $$ H1 H2
+  ipureintro
+  exact Prod.mk.inj h
+
 /-- **The restart store's record of its history at rest** (I-W; ledger 2026-12-12, piece 4 amendment 5): the
-history `Hs` of the WAL `walOpen` found, fixed at `storeR_alloc` (persistent: a discarded `dghostVar`). The closed and
+history `Hs` of the WAL `walOpen` found, fixed at `storeR_alloc` (`histRecR`'s first component). The closed and
 dropped arms of `walRepRS` are at it, so the open's calls (`Open`, `ReadAll`, `RecordSnapshotDrop`, the handle step)
-see one history, with its snapshot records (which the abstract state's reads do not fix). Its slot is the fifth
-auxiliary name `(auxOf γw).2.2.2.2`, which m1's fresh store uses for its `lendArm` token; the restart store lends
-nothing through it: this record is its only use there. -/
+see one history, with its snapshot records (which the abstract state's reads do not fix). -/
 def histAtR (γw : GName) (Hs : WalHist) : IProp GF :=
-  dghostVar (GF := GF) (auxOf γw).2.2.2.2 .discard Hs
+  iprop(∃ γt : GName, histRecR γw Hs γt)
 
 instance histAtR_persistent (γw : GName) (Hs : WalHist) : Persistent (histAtR (GF := GF) γw Hs) := by
   unfold histAtR; infer_instance
@@ -167,7 +190,72 @@ theorem histAtR_agree (γw : GName) (Hs Hs' : WalHist) :
     ⊢ histAtR (GF := GF) γw Hs -∗ histAtR γw Hs' -∗ ⌜Hs = Hs'⌝ := by
   iintro H1 H2
   iunfold histAtR at H1 H2
-  iapply (dghostVar_agree (GF := GF) (auxOf γw).2.2.2.2 Hs _ Hs' _) $$ H1 H2
+  icases H1 with ⟨%γt, H1⟩
+  icases H2 with ⟨%γt', H2⟩
+  ihave %h := histRecR_agree γw Hs Hs' γt γt' $$ H1 H2
+  ipureintro; exact h.1
+
+/-- **The restart store's record of its torn status at rest** (I-W; ledger 2026-12-12, piece 4 amendment 6): the
+store's record (`histRecR`) names a discarded saved proposition, allocated by `storeR_alloc`, whose content is the
+torn fact of the store's own area `a` and incarnation `i` (`walTornI a.dir i` at `a`'s instances). Fixed at
+allocation, as `histAtR` and `sdAtR` are; it records no state that changes, so it is neither an overlay ghost nor a
+lent mode. It is how a torn fact found by a read at the code's area (`RestartWI.tornR`'s realization, `tornRR`) is
+known again at the code's area later, from `γw` alone (`tornRR_at`). Persistent. -/
+def tornAtR (γw : GName) (a : WalA GF) (i : Nat) : IProp GF :=
+  iprop(∃ (Hs : WalHist) (γt : GName), histRecR γw Hs γt ∗
+    savedPropOwn (GF := GF) γt .discard
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i))
+
+instance tornAtR_persistent (γw : GName) (a : WalA GF) (i : Nat) : Persistent (tornAtR (GF := GF) γw a i) := by
+  unfold tornAtR; infer_instance
+
+/-- **`RestartWI.tornR`'s realization: the WAL met a torn record** (I-W; ledger 2026-12-12, piece 4 amendment 6): the
+store's saved torn fact (`tornAtR`'s proposition, named by the store's record) holds. Persistent. -/
+def tornRR (γw : GName) : IProp GF :=
+  iprop(∃ (Hs : WalHist) (γt : GName) (P : IProp GF), histRecR γw Hs γt ∗ savedPropOwn (GF := GF) γt .discard P ∗ □ P)
+
+instance tornRR_persistent (γw : GName) : Persistent (tornRR (GF := GF) γw) := by
+  unfold tornRR; infer_instance
+
+/-- A torn fact at the store's area and incarnation is the store's torn record. -/
+theorem tornRR_intro (γw : GName) (a : WalA GF) (i : Nat) :
+    ⊢ tornAtR (GF := GF) γw a i -∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) -∗ tornRR γw := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha #Ht
+  iunfold tornAtR at Ha
+  icases Ha with ⟨%Hs, %γt, #Hr, #Hp⟩
+  iunfold tornRR
+  iexists Hs, γt, (WalFs.walTornI a.dir i)
+  iframe Hr Hp
+  iexact Ht
+
+/-- `walTornI` is timeless (a persistent ghost-map element). -/
+instance walTornI_timelessR (Wg : WalFs.WalGS GF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    (dir : GoString) (i : Nat) : Timeless (WalFs.walTornI (W := Wg) dir i) := by
+  unfold WalFs.walTornI; infer_instance
+
+/-- **The store's torn record at the code's area** (I-W; ledger 2026-12-12, piece 4 amendment 6): the saved
+propositions agree under a later, and `walTornI` is timeless, so the torn fact holds at the area and incarnation the
+store recorded, under `◇` only (no later credit). -/
+theorem tornRR_at (γw : GName) (a : WalA GF) (i : Nat) :
+    ⊢ tornRR (GF := GF) γw -∗ tornAtR γw a i -∗
+      ◇ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hn Ha
+  iunfold tornRR at Hn
+  iunfold tornAtR at Ha
+  icases Hn with ⟨%Hs, %γt, %P, #Hr, #Hp, #HP⟩
+  icases Ha with ⟨%Hs', %γt', #Hr', #Hp'⟩
+  ihave %h := histRecR_agree γw Hs Hs' γt γt' $$ Hr Hr'
+  obtain ⟨-, rfl⟩ := h
+  ihave #Heq := saved_prop_agree γt DFrac.discard DFrac.discard P (WalFs.walTornI a.dir i) $$ Hp Hp'
+  ihave Ht : ▷ WalFs.walTornI a.dir i $$ [HP]
+  · inext
+    ihave Hiff := internalEq_iff _ _ $$ Heq
+    icases Hiff with ⟨Hiff, -⟩
+    iapply Hiff $$ HP
+  iapply (Timeless.timeless (P := WalFs.walTornI a.dir i)) $$ Ht
 
 /-- **The restart store's core** (I-W, I-S): the store's half of the abstract state `w`, its representation at the
 handle pin `p` and the history at rest `Hs0` (with its record `histAtR`), the area's crash token, the pin's half (the
@@ -344,61 +432,130 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **The dropped files cross a crash to a successor at rest** (I-W; ledger 2026-12-12, piece 4 amendment 4, "Crash
-from `dropped`"; the store's crash law reads no code half): `walFilesK_crash` at the synced mark `|Hs|` keeps a prefix
-`j` of the restart history with `|Hs| ≤ j ≤ |Hs| + 1` (the drop record lost: the files `Hs`, the closed state; or kept:
-the files `walRestartHist Hs`, the post-drop reads), the prefix facts from the files' facts at the restart history
-(`walOkFrom_restartHist`). Either is at rest at the state the prefix reads (`walRestRep`'s saved arm, incarnation `0`),
-a `walAbsCrash` successor of the dropped `w` (`walReadsOf_take`: a prefix's reads are the reads' prefix). -/
-theorem walDropRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (Hs : WalHist)
-    (w : WalAbs) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walDropRepAt a i Hs w ⊢
-      ∃ w', ⌜Robust.walAbsCrash w w'⌝ ∗ WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+/-- The prefix facts of a whole history are its crash facts from its end. -/
+theorem walOkFrom_full {H : WalHist} (hr : (walRead H).isSome) (hcl : walCommitLe H) (hmo : walCommitMono H)
+    (hix : walIdxLe (2 ^ 61 - 1) H) (hsp : SnapPos H) : walOkFrom H.length H := by
+  intro j h1 h2
+  have hj : j = H.length := by omega
+  subst hj
+  rw [List.take_length]
+  exact ⟨hr, hcl, hmo, hix, hsp⟩
+
+/-- **The store's crash, from the fact every arm shares** (I-W; ledger 2026-12-12, piece 4 amendments 4-6, "Invariant
+first"): a store whose abstract state is the history `H`'s at the synced mark `m` (`walAbsOfHist`), with a write
+by `m` (`walNz (H.take m) ≠ []`) and each prefix from `m` on well formed (`walOkFrom m H`), whose files a crash left
+at a prefix `j` in `[m, |H|]` (the continuation `walFilesK_crash`/`walHistH_crashK` give), is at rest at the state
+the prefix reads (`walRestRep`'s saved arm, incarnation `0`), a `walAbsCrash` successor (`walReadsOf_take`: a
+prefix's reads are the reads' prefix). This is the abstract half of the crash of every arm of `walRepRS`; the arms
+differ only in where the files are (at rest, or the open handle's), which is the resource half.
+Not closed here (#92 7656021947): whether K1's `recover` reads the successor right (a successor reading only
+`[snap m]` with no state record) is the keep crash law's, under G10's founder exclusion. -/
+theorem walRestRep_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (H : WalHist)
+    (m j : Nat) (hnz : Robust.walNz (H.take m) ≠ []) (hok : walOkFrom m H) (hj : m ≤ j ∧ j ≤ H.length) :
+    (∀ σ' : StorContents, ⌜walRead (H.take j) = some σ' ∧ walCommitLe (H.take j) ∧ walCommitMono (H.take j) ∧
+        walIdxLe (2 ^ 61 - 1) (H.take j) ∧ SnapPos (H.take j)⌝ -∗
+      walFilesK { a with W := W' } id cid 0 σ' (H.take j) false) ⊢
+      ∃ w', ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w'⌝ ∗
+        WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+  iintro Hf
+  obtain ⟨hr', hcl', hmo', hix', hsp'⟩ := hok j hj.1 hj.2
+  obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.1 hr'
+  ihave HK := Hf $$ %σ' []
+  · ipureintro; exact ⟨hσ', hcl', hmo', hix', hsp'⟩
+  have hmono' := Robust.walNz_take_mono H hj.1
+  have hpos : 0 < (Robust.walReadsOf (H.take j)).length := by
+    rw [Robust.walReadsOf_length]
+    have := List.length_pos_iff.2 hnz
+    omega
+  obtain ⟨c, H', hcH⟩ : ∃ c H', Robust.walReadsOf (H.take j) = c :: H' := by
+    cases hq : Robust.walReadsOf (H.take j) with
+    | nil => rw [hq] at hpos; simp at hpos
+    | cons c H' => exact ⟨c, H', rfl⟩
+  iexists (.made (walMetaEnc id cid) (c :: H') (Robust.walNz (H.take j)).length)
+  isplitr
+  · ipureintro
+    refine ⟨(Robust.walNz (H.take j)).length, hmono', ?_, ?_⟩
+    · rw [Robust.walReadsOf_length]
+      exact (Robust.walNz_prefix (List.take_prefix j _)).length_le
+    · rw [← hcH, Robust.walReadsOf_take]
+  simp only [WalU.walRestRep]
+  iexists 0, σ', id, cid, (H.take j)
+  iframe HK
+  ipureintro
+  exact ⟨rfl, rfl, hcH.symm⟩
+
+/-- **The files at rest cross a crash** (I-W; the closed and dropped arms' resource half, one case: `dr` says whether
+the drop record is committed): `walFilesK_crash` at the synced mark `|Hs|` keeps a prefix `j` of the files' history
+(`Hs`, or `walRestartHist Hs` once dropped) with `|Hs| ≤ j`, and `walRestRep_ofPrefix` does the rest. -/
+theorem walFilesK_crashR (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (i : Nat)
+    (σ : StorContents) (Hs : WalHist) (dr : Bool) (hnz : Robust.walNz Hs ≠ []) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walFilesK a id cid i σ Hs dr ⊢
+      ∃ w', ⌜Robust.walAbsCrash
+          (walAbsOfHist (walMetaEnc id cid) (if dr then walRestartHist Hs else Hs) Hs.length) w'⌝ ∗
+        WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
   letI := a.ext; letI := a.semOk; letI := a.has
-  iintro ⟨Hcs, Hr⟩
-  iunfold walDropRepAt at Hr
-  icases Hr with ⟨%σ, %id, %cid, %hw, HK⟩
-  obtain ⟨-, hnz, rfl⟩ := hw
+  iintro ⟨Hcs, HK⟩
   iunfold walFilesK at HK
   icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
   obtain ⟨hfc, -, hpur⟩ := hf
-  simp only [↓reduceIte] at hfc
   obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes, hsp⟩ := hfc
   icases walFilesK_crash a W' i d Hs.length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
   · iframe Hcs Hd Hsy Hn
   irevert Hf
   rw [e]
   iintro Hf
-  have hlen : d.H.length = (walRestartHist Hs).length := by rw [← e]; simp [walSrvHist]
-  have hok := Robust.walOkFrom_restartHist (Hs := Hs) (by rw [hr]; rfl) hcl hmono hidx hsp
-  obtain ⟨hr', hcl', hmo', hix', hsp'⟩ := hok j hj.1 (hlen ▸ hj.2)
-  obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.1 hr'
-  ihave HK := Hf $$ %σ' []
-  · ipureintro; exact ⟨hσ', hcl', hmo', hix', hsp'⟩
-  -- the prefix's reads: not empty (at least `Hs`'s writes), the reads' prefix
-  have hmono' := Robust.walNz_take_mono (walRestartHist Hs) hj.1
-  rw [Robust.walRestartHist_take Hs] at hmono'
-  have hpos : 0 < (Robust.walReadsOf ((walRestartHist Hs).take j)).length := by
-    rw [Robust.walReadsOf_length]
-    have := List.length_pos_iff.2 hnz
-    omega
-  obtain ⟨c, H, hcH⟩ : ∃ c H, Robust.walReadsOf ((walRestartHist Hs).take j) = c :: H := by
-    cases hq : Robust.walReadsOf ((walRestartHist Hs).take j) with
-    | nil => rw [hq] at hpos; simp at hpos
-    | cons c H => exact ⟨c, H, rfl⟩
-  iexists (.made (walMetaEnc id cid) (c :: H) (Robust.walNz ((walRestartHist Hs).take j)).length)
-  isplitr
-  · ipureintro
-    refine ⟨(Robust.walNz ((walRestartHist Hs).take j)).length, ?_, ?_, ?_⟩
-    · rw [Robust.walRestartHist_take Hs]; exact hmono'
-    · rw [Robust.walReadsOf_length]
-      exact (Robust.walNz_prefix (List.take_prefix j _)).length_le
-    · rw [← hcH, Robust.walReadsOf_take]
-  simp only [WalU.walRestRep]
-  iexists 0, σ', id, cid, ((walRestartHist Hs).take j)
-  iframe HK
-  ipureintro
-  exact ⟨rfl, rfl, hcH.symm⟩
+  have hlen : d.H.length = (if dr then walRestartHist Hs else Hs).length := by rw [← e]; simp [walSrvHist]
+  have hok : walOkFrom Hs.length (if dr then walRestartHist Hs else Hs) := by
+    cases dr
+    · simp only [Bool.false_eq_true, ↓reduceIte] at hr hcl hmono hidx hsp ⊢
+      exact walOkFrom_full (by rw [hr]; rfl) hcl hmono hidx hsp
+    · simp only [↓reduceIte] at hr hcl hmono hidx hsp ⊢
+      exact Robust.walOkFrom_restartHist (by rw [hr]; rfl) hcl hmono hidx hsp
+  have hnz' : Robust.walNz ((if dr then walRestartHist Hs else Hs).take Hs.length) ≠ [] := by
+    cases dr
+    · simp only [Bool.false_eq_true, ↓reduceIte, List.take_length]; exact hnz
+    · simp only [↓reduceIte]; rw [Robust.walRestartHist_take]; exact hnz
+  iapply walRestRep_ofPrefix L2 a W' id cid _ Hs.length j hnz' hok ⟨hj.1, by omega⟩ $$ Hf
+
+/-- **The dropped files cross a crash to a successor at rest** (I-W; ledger 2026-12-12, piece 4 amendment 4, "Crash
+from `dropped`"; the store's crash law reads no code half): `walFilesK_crashR` at `dr = true` (the drop record lost:
+the files `Hs`, the closed state; or kept: the post-drop reads). -/
+theorem walDropRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (Hs : WalHist)
+    (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walDropRepAt a i Hs w ⊢
+      ∃ w', ⌜Robust.walAbsCrash w w'⌝ ∗ WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+  iintro ⟨Hcs, Hr⟩
+  iunfold walDropRepAt at Hr
+  icases Hr with ⟨%σ, %id, %cid, %hw, HK⟩
+  obtain ⟨-, hnz, rfl⟩ := hw
+  have hc := walFilesK_crashR L2 a W' id cid i σ Hs true hnz
+  simp only [↓reduceIte] at hc
+  iapply hc
+  iframe Hcs HK
+
+/-- **The closed files cross a crash to a successor at rest** (I-W): `walFilesK_crashR` at `dr = false`, the closed
+state being the history's at its end. -/
+theorem walRestRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (Hs : WalHist)
+    (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRestRepAt a i Hs w ⊢
+      ∃ w', ⌜Robust.walAbsCrash w w'⌝ ∗ WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestRepAt]; iintro ⟨-, H⟩; iexfalso; iexact H
+  · simp only [walRestRepAt]; iintro ⟨-, H⟩; iexfalso; iexact H
+  simp only [walRestRepAt]
+  iintro ⟨Hcs, ⟨%σ, %id, %cid, HK, %h⟩⟩
+  obtain ⟨rfl, rfl, hcH⟩ := h
+  have hnz : Robust.walNz Hs ≠ [] := by
+    intro h0
+    have hl := congrArg List.length hcH
+    rw [Robust.walReadsOf_length, h0] at hl
+    simp at hl
+  have hw : WalAbs.made (walMetaEnc id cid) (c :: H) (Robust.walNz Hs).length =
+      walAbsOfHist (walMetaEnc id cid) (if false = true then walRestartHist Hs else Hs) Hs.length := by
+    simp only [Bool.false_eq_true, ↓reduceIte, walAbsOfHist, List.take_length, hcH]
+  rw [hw]
+  iapply walFilesK_crashR L2 a W' id cid i σ Hs false hnz
+  iframe Hcs HK
 
 end dropCrash
 
@@ -417,7 +574,8 @@ at a saved `w`, with the keep's facts at `w` (`walOpen`'s `Clb C`, `WOk`, the ce
 - the auxiliary names, then `γw` among the names encoding them (`walU_alloc`'s scheme, so `WH = walHandedU γw`);
 - the handed bit, fixed at `some (0, 0, [])`, whose quarter is the facade's `WH`;
 - the record `sdAtR γw γd γf`;
-- the record of the history at rest `histAtR γw Hs` (ledger piece 4 amendment 5), at the closed files' history;
+- the record of the history at rest `histAtR γw Hs` (ledger piece 4 amendment 5), at the closed files' history, and
+  of the torn status at rest `tornAtR γw a i` (amendment 6: the saved torn fact of the area and incarnation);
 - the store's invariant in its closed arm.
 It gives back the client's half of `w`, the crash token `(auxOf γw).1` (the keep's `tokW`), the area's persistent part
 and per-call rows, and the pin's other half at the WAL's incarnation, closed (the code's; `openWALFromSnapshot`'s step
@@ -430,7 +588,7 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
       ∃ (γw : GName) (a : WalA GF), walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
         token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗
         walAreaFreshAK a ℓ.dir ∗ ∃ (i : Nat) (Hs : WalHist),
-          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histAtR γw Hs := by
+          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histAtR γw Hs ∗ tornAtR γw a i := by
   letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
   iintro Hr #HC #HA
   iunfold WalU.walRestW at Hr
@@ -447,8 +605,11 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
   imod (ghostVar_alloc (GF := GF) (some (0, 0, []) : HandV)) with ⟨%γc, Hc⟩
   imod (dghostVar_alloc (GF := GF) (γd, γf)) with ⟨%γk, Hk⟩
   imod (dghostVar_persist (GF := GF) γk 1 (γd, γf)) $$ Hk with #Hk
-  imod (dghostVar_alloc (GF := GF) Hs0) with ⟨%γn, Hn⟩
-  imod (dghostVar_persist (GF := GF) γn 1 Hs0) $$ Hn with #Hn
+  imod (saved_prop_alloc (GF := GF)
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i)
+      DFrac.discard DFrac.valid_discard) with ⟨%γtz, #Htz⟩
+  imod (dghostVar_alloc (GF := GF) (Hs0, γtz)) with ⟨%γn, Hn⟩
+  imod (dghostVar_persist (GF := GF) γn 1 (Hs0, γtz)) $$ Hn with #Hn
   imod (ghostVar_alloc_strong (GF := GF) w (WalU.encodes (γt, γs, γc, γk, γn))
       (WalU.encodes_infinite (γt, γs, γc, γk, γn))) with ⟨%γw, %hγ, Hw⟩
   have hx := WalU.auxOf_of_encodes hγ
@@ -457,7 +618,9 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
   icases (ghostVar_split_half (GF := GF) γc (1 : Qp).half (some (0, 0, []) : HandV)).1 $$ Hc1 with ⟨Hc1, -⟩
   icases (ghostVar_split_half (GF := GF) γw 1 w).1 $$ Hw with ⟨Hw1, Hw2⟩
   ihave #HnR : histAtR γw Hs0 $$ []
-  · iunfold histAtR; rw [hx]; iexact Hn
+  · iunfold histAtR; iexists γtz; iunfold histRecR; rw [hx]; iexact Hn
+  ihave #HtR : tornAtR γw a i $$ []
+  · iunfold tornAtR; iexists Hs0, γtz; iframe Htz; iunfold histRecR; rw [hx]; iexact Hn
   ihave Hinvu : |={E}=> storeInvR a γw cl sd $$ [Hw1 Hrep Hct Hs1]
   · iunfold storeInvR
     iapply inv_alloc
@@ -502,7 +665,7 @@ theorem storeR_alloc (ℓ : WalU.WalLoc) (cl : Cluster) (sd : w64 → IProp GF) 
   isplitl [Hak]
   · iexact Hak
   · iexists i, Hs0
-    iframe HnR
+    iframe HnR HtR
     rw [hx]; iexact Hs2
 
 end alloc
