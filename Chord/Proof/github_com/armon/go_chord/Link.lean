@@ -29,6 +29,7 @@ public import Chord.Proof.crypto.sha1.New
 public import Chord.Proof.crypto.sha1.digest__Size
 public import Chord.Proof.crypto.sha1.digest__Sum
 public import Perennial.Proof.crypto.sha1.Link
+public import Perennial.Proof.fmt.Link
 
 @[expose] public section
 
@@ -81,8 +82,11 @@ theorem wp_Create : Create.spec (GF := GF) (hG := hG) :=
   Create.wp_proof wp_sha1_New wp_sha1_digest_Size wp_Ring_init wp_Ring_setLocalSuccessors
     wp_Ring_schedule
 theorem wp_Join : Join.spec (GF := GF) (hG := hG) := Join.wp_proof
-theorem wp_Ring_Lookup : Ring.Lookup.spec (GF := GF) (hG := hG) := Ring.Lookup.wp_proof
-theorem wp_Ring_Leave : Ring.Leave.spec (GF := GF) (hG := hG) := Ring.Leave.wp_proof
+theorem wp_Ring_Lookup : Ring.Lookup.spec (GF := GF) (hG := hG) :=
+  Ring.Lookup.wp_proof fmt.wp_Errorf wp_sha1_New crypto.sha1.digest.wp_Write wp_sha1_digest_Sum
+    wp_Ring_nearestVnode wp_localVnode_FindSuccessors
+theorem wp_Ring_Leave : Ring.Leave.spec (GF := GF) (hG := hG) :=
+  Ring.Leave.wp_proof wp_Ring_stopVnodes wp_Ring_stopDelegate wp_localVnode_leave wp_mergeErrors
 
 end link
 
