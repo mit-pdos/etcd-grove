@@ -210,7 +210,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ snapOptCC bk.snapshot' (DFrac.own 1) so ∗
         □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
-        R.CodeW hG.goose_localGS γw γf ∗
+        R.CodeW hG.goose_localGS γw γf ∗ □ W.sdAt γw γd γf ∗
         bootBackendRowsRX cfg bk γA cil d γ.cl Hp Lk ∗
         BR γd bk.be' Dn ∗ MR γd bk.be' Dn ∗ □ RestartTmp.dbCert γ r Dn ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
         □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
@@ -224,7 +224,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
             uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
             γ.cl.bootLen ≤ σ.commit⌝ ∗
           W.WOh γw v.w' }} := by
-  wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, Hrows, HBR, HMR, #Hdb, #Hsrl, HSD⟩
+  wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, #Hsdw, Hrows, HBR, HMR, #Hdb, #Hsrl, HSD⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -245,8 +245,9 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
   · iframe Hlg Hsnap Hcw Hcert
   subst Hsp
   iapply wp_fupd
-  imod (hToC γw γd γf w hp esl bk.snapshot' mp so) $$ [HWO HrdR Hsnap] with ⟨%wa, %S, %cid0, HWc, #Hmp, #HcI, #HrO, %Hbase⟩
-  · iframe HWO HrdR Hsnap
+  imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so CoPset.subseteq_top) $$ [HWO HrdR Hsnap]
+    with ⟨%wa, %S, %cid0, HWc, #Hmp, #HcI, #HrO, %Hbase⟩
+  · iframe Hsdw HWO HrdR Hsnap
   (try wp_auto)
   -- `bwal.catchUpWithBackend(cfg, be.be)`
   wp_apply (hCU cfg «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) γ γw γd γf wa S bk.be'
@@ -261,7 +262,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
   subst Herr
   obtain ⟨Hcu, Hvlg, Hvhw⟩ := Hcu
   simp only at Hvlg Hvhw
-  imod (hRows γw v' w' S (metaIdx Dn) Hcu) $$ HWc with ⟨%h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh⟩
+  imod (hRows ⊤ γw v' w' S (metaIdx Dn) CoPset.subseteq_top Hcu) $$ HWc with ⟨%h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh⟩
   (try wp_auto)
   -- not forcing a new cluster: the log line
   rw [hf]
@@ -444,7 +445,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj] (hC : walkR.callees 
             (∃ w : Loc, W.WOh γw w) ∗ DM.Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
             snapDirInvH (config.snapDirOf cfg.DataDir') γsn img Rm) }} := by
   have Hk0 : ρo.rd.kv.c0 = W64 0 := hPin.1
-  wp_start as ⟨Hcw, Hcd, Hsd0, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, Hdirs, Hsd, HLB, HIr, #Hsrl⟩
+  haveI : Persistent (W.sdAt γw γd γf) := W.sdAt_persistent γw γd γf
+  wp_start as ⟨Hcw, Hcd, #Hsd0, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, Hdirs, Hsd, HLB, HIr, #Hsrl⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iassumption
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
