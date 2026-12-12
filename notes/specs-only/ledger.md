@@ -41597,3 +41597,225 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     `member_crash` is proved either way.
   - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
 - **Decision:** APPROVED by E (#92, reply to 7649214261, relayed by the coordinator 2026-12-12). `WDOk` carries only the WAL facts; G3 and `WDOkD` are withdrawn. It is coded together with the G5 data post: the `WLb` parameter and the ren/prov → `WLb` wand, without `WDOkD`.
+## 2026-12-12 — D14: the snapshot batch's `Sync` issues `walCommitLb` at the snapshot's index, in `notifyc`'s first payload (branch `raftcrash-real/2026-12-11`; for kveq amendment 2 (`5ac27cc9f5`) and G5; proposed)
+
+- **Laws and definitions:** `rnDurK_save.law` (`InvWalCrash.lean`, proved by `rnDurK_save_law_holds`, passed by the
+  Link: a hypothesis of `raftNode.start.wp_proof`, never an axiom); the snapshot batch's `notifyc` first payload, written
+  out in `rnApSnap` (`InvRaftNode.lean`) and restated where the channel is made or received (`raftNode__start`,
+  `EtcdServer__run`, `RunResL`, `InvRaftLoop`, `SnapApplyWalk`, `SnapApplyWalkCrash`); `Skel.walCommitLb`
+  (`crash/real/WalCommitLb.lean`, I-W, 2026-12-11), whose module drops its import of `SrvKeep` (which reaches
+  `InvRaftNode`) so `InvRaftNode` can name it; name and body unchanged.
+- **Defect (ours; Go is right):** kveq's `installStart` (D14) needs, at the install's rename after `<-apply.notifyc`,
+  `walDurCommitGe n.w j` at the snapshot's index `j` and a synced record. Nothing on the server side gives it: the
+  payload has the snapshot's record (`walSnapRec`), `rnWalHanded` has only the first record synced (`walSyncedLb 1`),
+  and the `Sync` at raft.go:291 is used only to enter the batch (`rnDurK_enter.law`'s synced arm). Go (fork pin
+  `8b012706e4ed`, `server/etcdserver/raft.go`): for a Ready with a snapshot, `SaveSnap` (:269), `Save(rd.HardState,
+  rd.Entries)` (:276), `r.storage.Sync()` (:291, etcd#10219), then `notifyc <- struct{}{}` (:296); the Ready's hard
+  state is synced before the send, and its `Commit` is at least the snapshot's index (raft's `restore` sets
+  `committed` to it; in the proof: `WalSaveStep`'s `ViewOk` after the batch gives `StorageHoldsHF`'s `sv.Index ≤
+  σ.commit` for the snapshot just applied, and `σ.hs = phsNext p hs`).
+- **Change (old → new):**
+  1. `rnDurK_save.law`'s `COMM` gains `walHistLb h (Hs ++ [WalOpG.save hs es])` (the history's prefix through the
+     `Save`'s record, persistent, `WalRecsH.lean`). Post stronger; the law is proved (`walHistH`'s authority gives
+     the lower bound at the commit).
+  2. A pure-ghost lemma, no law: `walCommitLb_of_lb : walHistLb h Hp ∗ walSyncedLb |Hp| ∗ ⌜walRead Hp = some σ⌝ ⊢
+     Skel.walCommitLb h σ.commit` (and `walCommitLb_le`, weakening `c`). In `raftNode.start`'s snapshot branch, after
+     the `Sync`'s `walSyncedLb (|Hs|+1)`, it mints `Skel.walCommitLb γ.wal.h (uint.nat sv.Metadata'.Index')`, from
+     the `Save`'s `COMM` (`walRead (Hs ++ [save]) = some σ'`, `walLastHS Hs = p`) and the snapshot step's `ViewOk`.
+  3. The snapshot `notifyc`'s first payload `∃ j m, walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Index'⌝` gains
+     `∗ Skel.walCommitLb γ.wal.h (uint.nat sv.Metadata'.Index')`; the payload gets a name (`rnSnapSent1`,
+     `InvRaftNode.lean`, I-W) so its eight copies are one. The receivers get more and may drop it.
+- **Polarity and reach:** (1) a proved law's post strengthened: callers get more, no hypothesis gets stronger. (3) the
+  payload is produced by `raftNode.start` (proved) and consumed by the apply thread (proved); every
+  `isNotify2 … S1 S2` statement that names it (`EtcdServer.run`'s, `RunResL`'s, the snapshot walk's) changes with it,
+  in both the producer's and consumer's positions, which is consistent as both are proved. Checked at the build, per
+  the coordinator: no axiom names `rnWalHanded`, `rnDurK_save.law`/`rnDurK_enter.law`'s posts or the payload (tcb
+  `--check` rows unchanged), and ClosureChk: `etcdBootCOff_img`'s type does not reach them.
+- **Not changed:** `rnDurK_enter.law` (the mint needs only the prefix lower bound and the synced mark, not the
+  invariant); `rnWalHanded`; the `walSync` contract; theorem A.
+- **Estimate:** 150-300 lines (`InvWalCrash`/`InvWalCrashSteps` for (1), `WalCommitLb.lean` for (2), the payload's
+  copies and `raftNode__start` for (3)).
+- **Decision:** pending (coordinator).
+- **As built (`909b5bfdc0`):** as proposed. Two more copies of the payload were in specs, now `rnSnapSent1` too:
+  `EtcdServer.applySnapshot.specSnapM` and `EtcdServer.applyAll.specSnapM` (both proved). Full build green; tcb
+  `--check` matches the baseline (303 axioms, 0 sorry, 63 opaques), so no axiom names the changed definitions.
+  **Reach (ClosureChk):** `etcdBootCOff_img`'s type reaches `rnSnapSent1` and `Skel.walCommitLb` through `ImgR.Hyps` →
+  `MemberDiskI.start.law` → `EtcdServer.Start.spec` → `isServerBuiltCL` → `isRaftNode` → `isRNApplyc` → `rnApSnap`. It
+  does not reach `rnDurK_save.law`. The payload is a protocol inside `isRaftNode`: the raft node sends it, and the
+  apply thread, the holder of `isRaftNode`, receives it. A stronger payload makes `isRaftNode` give its holder more, so
+  `Start.spec`'s post is stronger. `MemberDiskI.start.law` is therefore stronger, and it is discharged by the proved
+  `Start` and not assumed. As a premise of theorem A it is stronger, so A claims less, in the same direction as kveq
+  amendment 2.
+
+## 2026-12-12 — G5, the WAL keep's side: `walKeep_crash.spec`'s post gives the durable commit for the data store's WAL lower bounds (branch `raftcrash-real/2026-12-11`; kveq amendment 3 (`9b09ba2ab5`) G5; proposed, one facade choice for the coordinator)
+
+- **Spec:** the skeleton's `walKeep_crash.spec` (`skel/MemberCrash.lean:120`, K3; I-W, I-R, I-S), with its uses:
+  `ImgR.walCrash` (`skel/FacadeImage.lean:228`, a field of `ImgR.Hyps` through `keepImg`/`freshCell`/`walOpen`;
+  `FacadeFresh.lean:579`), `member_crash` (`MemberCrash.lean`, proved), and its realizations `walKeep_crashK`
+  (`robust/WalKeepK.lean`), `walKeep_crashK_born` (`WalKeepBorn.lean`) and `walKeep_crashK_img` (`real/WalKeepImg.lean`),
+  all proved.
+- **Defect (ours; Go is right):** kveq's G5. `member_crash` builds the crashed node's `NodeInv` by
+  `NodeInv_of_slices_crash`, which needs `WDOk (αw w) (αd dcur)`. Since amendment 2/G2 that includes, for a rename in
+  flight `ren = some j`, `walDurCommitGe (αw w) j ∧ walSyncedPos (αw w)`. The WAL keep's crash gives `w` and the data
+  store's crash gives `dcur`, and neither says anything about the other. Go: the install renames only after
+  `<-apply.notifyc` (`server.go:1022`), which comes after raft.go:291's `Sync` of the Ready whose hard state commits
+  the snapshot (D14, `3695491629`). A restart reads that hard state back (`wal.go:1122-1130`).
+- **Change (old → new):**
+  1. `walKeep_crash.spec` gains a parameter `WLb : Nat → IProp GF` (the WAL's commit lower bounds, as the data store
+     receives them). Its post gains, for its `w`, `□ (∀ j, WLb j -∗ ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos
+     (K.αw w))⌝)`. This is G5's proposal with `walSyncedPos` under `0 < j`: a bound `j = 0` needs no synced record.
+  2. `walSyncedPos` is kveq's (`skel/Model/Slices.lean:317` on `kveq-data/2026-12-11`, `d41e37b649`: `∃ md H m, w
+     = .made md H m ∧ 1 ≤ m`, with `walSyncedPos_crash`), reused, not redefined. Under (A) `m` counts writing ops, so
+     it means "a writing op is synced". The keep side's code waits for that commit to reach this branch.
+  3. **Facade (the choice):** `WLb` must be the same in the WAL's crash law (`walOpen`/`walHandover`) and the data
+     store's (`dataOpen`/`dataHandover`). The data store opens first (`γf`, kveq's seam), so the WAL cannot choose it
+     existentially. Proposed: a new `ImgR` field `WLb : GooseLocalGS GF → GName → Nat → IProp GF`, indexed like `SD`
+     by the generation and the name `γf` both opens share. `ImgR.walCrash` and `ImgR.dataCrash` take `R.WLb L γf`.
+     Intended instance (piece 4): `∃ h, walPinF γf h ∗ Skel.walCommitLb h j`. Here `walPinF` is a one-shot agreement
+     cell under `γf`: the data store allocates it, and `walOpen`/`walHandover` set it to the opened handle (I-W, the
+     keep's two-valued pin's open value). The alternative, `WLb` per generation with no name, needs a generation-level
+     name for the WAL handle, which the facade does not have.
+  4. `member_crash` takes `WLb` and passes it to both laws; it is unchanged otherwise (kveq consumes the posts).
+- **Proof plan (realizations):** at the keep's crash, the invariant's history `Hs` and synced mark `n`. Given
+  `walCommitLb h j` (a synced lower bound `n0` and a prefix read at `n0` with commit ≥ `j`):
+  - the keep first raises its mark to `max n n0`. This is K1's `walSync` and an invariant update like
+    `rnDurK_enter`'s `walSlotK_update`.
+  - `walDurCommitGe` then follows from `HistOkK0`'s `CrashReadsHold` and `walCommitMono`, by `walDurCommitGe_of_read`
+    (WalCommitBridge, re-proved under (A)).
+  - `0 < j` puts a nonzero commit in the read at `n0`. Only a `Save` with a nonzero hard state writes a commit, and it
+    writes a record, so `walNz` of the prefix is non-empty and `m ≥ 1`.
+  - `walKeep_crashK_born`/`_img` before raft's handover hold no bound: `WLb`'s instance there is the keep's own `h`, and
+    `walCommitLb` minted at boot from the opened WAL (synced to its length) gives it the same way.
+- **Polarity and reach:** `walKeep_crash.spec` is a hypothesis of `member_crash` (proved). The post is stronger, so
+  `member_crash`'s hypothesis is stronger, and it claims less. In theorem A, `ImgR.walCrash` sits in `ImgR.Hyps`
+  (through `keepImg`/`walOpen`), discharged by the realizations, so A's premise is stronger and A claims less. The
+  new `ImgR` field `WLb` is a parameter of the realization, like `SD`, `CrW`, `CrD`. It reaches A's type through
+  `ImgR`. ClosureChk, the per-field table and `tcb --check` come with the code. No axiom is expected to change: the
+  realizations are proved.
+- **Estimate:** 250-450 lines (WalKeepK/Born/Img, FacadeImage/FacadeFresh/MemberCrash), plus the instance with piece 4.
+- **Decision:** pending (coordinator; facade choice 3, `ImgR.WLb` indexed by `γf`, with kveq).
+
+## 2026-12-12 — SnapPos in the raft durability invariant's history row (branch `raftcrash-real/2026-12-11`; piece 4; split out of (A)'s entry as E asked, #92 7646206929; proposed)
+
+- **Specs and laws:** the history row `HistOkK` (`InvWalCrash.lean`, the body of `rnDurInvK`) gains a conjunct
+  `SnapPos Hs`, defined as `∀ m al, WalOpG.snap m al ∈ Hs → 0 < uint.nat m.Index'` (I-W, prefix-closed). The laws that
+  append a snapshot record or allocate the invariant change with it:
+  - `rnDurK_saveSnap.law` gains the premise `0 < uint.nat m.Index'`.
+  - `rnDurK_allocH.law` takes `SnapPos Hs` (through `HistOkK`).
+  - `rnDurK_ownSnap.law` already takes `0 < uint.nat md.Index'`; it is unchanged.
+  - At rest, the keep's history row (piece 4's `keepClosed`/`keepOpenPre`) carries it, and so does the WAL's files
+    fact (`walFilesFactsC`'s or `rnRestartWal`'s history conjunct), which walcu's catch-up spec takes.
+- **Defect (ours; Go is right):** (A)'s rule "Unsaved true iff `H = []`" (`allBlank`, ledger 070c23531d) holds only
+  if the history has no snapshot record at index 0. Today no invariant says so. With such a record, the WAL is
+  `Unsaved` in Go but `walNzH Hs ≠ []`. Nothing under (A) consumes it yet: its consumer is the restart's "Unsaved true
+  ⇒ allBlank" at an image whose only snapshot record is at index 0, which piece 4's keep realization reaches.
+- **Go (fork pin `8b012706e4ed`):** no snapshot record at index 0 is ever saved.
+  - The received snapshot: `raft.go:267` `!raft.IsEmptySnap` (raft `node.go:127-128`, `Index == 0`).
+  - The apply thread's own: `server.go:2169`; `CreateSnapshot` refuses `i ≤` the snapshot index (`storage.go:246-247`).
+  - walcu's catch-up record: `bootstrap.go:826`, past `:785`'s return, so `ci ≥ 1`.
+  - `Create`'s index-0 record is written by `Create` (`wal.go:181`). It is not in the history (`hdrDs`), as in (A).
+- **Polarity:**
+  - `rnDurK_saveSnap.law` gets a premise, so it is weaker. It is proved, and its caller (the raft loop's proof)
+    discharges the premise from the branch.
+  - `HistOkK` stronger: an invariant, proved by every law that maintains it, and given to its users (stronger posts).
+  - `rnDurK_allocH.law` takes more. Its caller is walcu's proved spec (the catch-up's index ≥ 1).
+  - Theorem A: `rnDurInvK` is reached through `ImgR.Hyps.start` (`Start.spec` → `walSlotK`'s neighbour `HistOkK`), so
+    the obligation is stronger and discharged by the proofs. A claims less there; no axiom is expected to move. ClosureChk,
+    `tcb --check` and the per-field table come with the code.
+- **Estimate:** 150-300 lines (`histOk_*` lemmas, the three appenders, the allocation, the keep's row).
+- **Decision:** pending (coordinator, E).
+
+## 2026-12-12 — G5's bound held by the keep: a monotone commit bound in `rnDurBodyK`, minted at *enter*, in the D14 payload and in `WLb`'s instance (branch `raftcrash-real/2026-12-11`; coordinator's ruling (1); amends `cd51ae7529`'s instance; proposed)
+
+- **Defect (ours, found at G5's code; Go is right):** `cd51ae7529`'s instance `WLb j := ∃ h, walPinF γf h ∗
+  Skel.walCommitLb h j` does not prove the approved post.
+  - The keep's crash law fixes its `w` at the crash: `walAbsOfHist md Hs n`, with `n` the synced lower bound the
+    invariant holds (`rnDurK_crashW`).
+  - `WLb j` arrives afterwards, through the post's `□` wand, with its own synced bound `n0`.
+  - When `n0 > n`, the reads between `n` and `n0` need not have commit `≥ j`.
+  - After the crash nothing bounds `n0` from above: `walSyncedLb` is a lower bound on a past-states log, and the
+    WAL's authority is consumed.
+  - Taking the bounds as an input at the crash is circular: `member_crash` runs the WAL's crash first, for the
+    data's `SD`.
+  - The coordinator ruled out freezing the file-level authority (option 2).
+- **Change (the coordinator's (1)):**
+  1. **`rnDurBodyK`** (`InvWalCrash.lean`) gains a conjunct, invariant **I-W**, the keep's own abstract state. It is
+     a bound on the WAL's durable commit, tied to `w := walAbsOfHist md Hs n`, the same `w` that `walSlotK` publishes:
+     `∃ c dq, rnCommitAuth νk.γc dq c ∗ ⌜walDurCommitGe (walOf w) c ∧ (0 < c → walSyncedPos (walOf w))⌝ ∗
+     ⌜dq = DFrac.own 1 ∨ crashed-arm⌝`.
+     - `rnCommitAuth γ dq c := own γ (MonoNat.auth dq c)` and `rnCommitLb γ j := monoNatLbOwn γ j` (persistent).
+       `WalNamesK` gains the name `γc`.
+     - It is kept by every step of the body. A `Save` and the received or own `SaveSnap` keep the reads' commits
+       monotone (`walCommitMono`, `HistCommitMono`). Raising the mark keeps it. A Save of nothing writes no entry
+       under (A).
+     - At the crash it holds of the crashed body's `w`. The crash law discards the authority (`dq := DFrac.discard`,
+       a local lemma on Iris's `MonoNat` camera; Perennial's `monoNatAuthOwn` has no discard yet, recorded in
+       `notes/perennial-changes.md`). A later `rnCommitLb γc j` is then still checked against it: `j ≤ c`.
+     - Allocated at `c = 0` by `rnDurK_alloc(H).law` (trivial: `walDurCommitGe w 0`). At a restart, piece 4's keep
+       allocates it at the opened WAL's durable commit; walcu's catch-up raises it after its `Sync`.
+  2. **`rnDurK_enter.law`'s synced arm** (the `walSyncedLb (pos + 1)` premise) also raises `c` to the commit read at
+     `max n (pos + 1)`. It already raises `n` there. Its post gains `rnCommitLb νk.γc c'` with `c' ≥` the batch's
+     saved commit (read at `pos + 1`, `walCommitMono`). The unsynced (commit-only) arm raises nothing. The post is
+     stronger; the law is proved.
+  3. **The D14 payload, `rnSnapSent1`** (in theorem A's type, approved 7648618430). This is the smallest change: it
+     gains the keep's `γc` and the conjunct `rnCommitLb γc (uint.nat i)`. `Skel.walCommitLb` stays: nothing consumes
+     it yet, but kveq's `installStart` plan named it, so dropping it is left to them. The enter happens before the
+     notifyc send at raft.go:296, so the producer has the bound: `c ≥` the saved commit `≥` the snapshot's index (D14's
+     `hge`).
+  4. **`WLb`'s instance** (`ImgR.WLb L γf`; `walKeep_crash.spec` and `ImgR.WLb` unchanged, as E approved):
+     `WLb j := ∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j`. `walPinF γf κ` is the one-shot agreement cell on the keep's
+     names (I-W), set at `walOpen`/`walHandover`. The keep's crash checks `j ≤ c` against the discarded authority,
+     then `walDurCommitGe (walOf w) j` follows by monotonicity in `j`, and so does `walSyncedPos` when `0 < j ≤ c`.
+- **The paths that mint, each before a `notifyc` send or a rename:**
+  - The snapshot batch (raft.go:291 `Sync` → *enter* → :296 send): (2) and (3).
+  - A batch without a snapshot: its *enter* mints too, but its payload (`rnApN`) carries no rename and is unchanged.
+  - walcu's catch-up (arm B, `bootstrap.go:782-846`): it writes before raft starts, so there is no `notifyc` and no
+    *enter*. Piece 4's keep raises `c` after the catch-up's `Sync` (`bootstrap.go:846`) and allocates the body at it.
+  - D13's rename at boot (`bootRecoverSnap`, before `walOpen` in the facade's order): no keep exists yet, so no
+    `rnCommitLb`. A crash in that window is at rest; the WAL is closed and durable, and its durable commit `≥ j` is
+    pure from the files (`recR`, ledger 2026-12-11). How the data's crash post states that window is kveq's to settle
+    with this instance. Flagged, not decided here.
+- **Polarity:**
+  - `rnDurBodyK` is stronger (an invariant: proved, used by proved laws).
+  - `rnDurK_enter.law`'s post is stronger (proved).
+  - `rnSnapSent1` is stronger: it is in theorem A's type through `Start.spec` → `isRaftNode` → `rnApSnap`, in the
+    same direction as D14 (A claims less, discharged).
+  - `WLb`'s instance belongs to the realization (no statement changes).
+  - Checks with the code: `tcb --check`, the M1 diff, and ClosureChk before and after.
+- **Estimate:** 450-800 lines, which includes G5's 250-450.
+- **Decision:** pending (coordinator).
+
+## 2026-12-12 — AMENDMENT to `5a7264a25f` (G5's bound held by the keep): the boot pin disjunct (shape (B)), the mint as its own law, allocation at the at-rest commit (branch `raftcrash-real/2026-12-11`; proposed)
+
+- **(B), agreed by the coordinator and kveq, pending E's OK on dataOpen's `WDOk` premise.** kveq's correction:
+  `dataOpen` and `walOpen` run in one fancy update, and the rename runs in code after both. The window not covered is a
+  rest/reopen/run crash before any sync, with `prov = some j` inherited from an earlier generation. `DS` is fixed at
+  `dataOpen`, before `walPinF` is set.
+  - `WLb`'s instance becomes
+    `WLb j := (∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j) ∨
+              (∃ w0, walBootPin γf w0 ∗ ⌜walDurCommitGe (αw w0) j ∧ (0 < j → walSyncedPos (αw w0))⌝)`.
+  - `walBootPin γf w` is kveq's: a persistent pin of the at-rest WAL that `dataOpen` allocates. They define and name it.
+  - The keep's `walOpen` reads the pin, which agrees with its at-rest `w0`. It allocates `γc` at `c0 :=` the commit
+    `w0` reads at its mark (so `walDurCommitGe (αw w0) j → j ≤ c0`), not at 0, and keeps `rnCommitLb γc c0` with the
+    pin's agreement.
+  - The keep's crash turns either disjunct into the post. The first is `j ≤ c` against the frozen authority. The
+    second is `j ≤ c0 ≤ c` through the agreement.
+- **The mint as its own law (in place of `rnDurK_enter.law`'s post; `rnDurK_enter.law` unchanged):**
+  `rnDurK_commitLb.law : ∀ γn id νk h Hp σ, walRead Hp = some σ → ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗
+  walHistLb h Hp -∗ walSyncedLb h.dir h.γ.inc |Hp| ={⊤}=∗ notCrashed ∗ rnCommitLb νk.γc σ.commit`.
+  - Inside, the invariant raises its mark to `max n |Hp|`, as *enter* does, and raises `c`.
+  - Called in `raftNode.start`'s snapshot branch after raft.go:291's `Sync` and *enter*, before the :296 send, with
+    the `Save`'s prefix bound (`walHistLb`, `rnDurK_save.law`'s COMM) and the `Sync`'s mark. This is D14's mint point.
+  - It is a new law, proved and passed by the Link. It needs no premise in *enter*'s unsynced arm, which a post
+    conjunct of `rnDurK_enter.law` would have needed.
+- **Allocation:** `rnDurK_alloc.law` allocates at `c = 0`. `rnDurK_allocH.law` (the restart, piece 4) takes `c0` with
+  `CommitBndK Hs n c0` and returns `rnCommitLb νk.γc c0`. The post is stronger and the premise pure, given by the keep.
+- **The crash law's callback:** `rnDurK_crashW.law`'s callback receives `∃ c, rnCommitFrozen νk.γc c ∗
+  ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ reads defined from n⌝`. This is the frozen authority, so the keep's crash
+  checks the bounds after the crash. `rnDurK_crash.law`'s derived callback drops it. The callback's input is stronger
+  (the law gives more); the law is proved.
+- **`rnSnapSent1`:** keeps `Skel.walCommitLb` (coordinator) and adds `rnCommitLb γc (uint.nat i)`. Its 12 copies take
+  the keep's `γc` (`X.walK.γc`).
+- **Polarity:** as in `5a7264a25f`. The new law is proved. `WLb`'s instance, in the realization, gains a disjunct, so
+  it is weaker as a hypothesis the keep consumes, and the keep proves both arms.
+- **Decision:** pending (coordinator; E for dataOpen's premise).

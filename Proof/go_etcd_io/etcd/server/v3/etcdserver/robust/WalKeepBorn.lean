@@ -91,15 +91,15 @@ theorem raftProtoX_of_crashW (cl : Cluster) (id : w64) (S : RaftState) (σ : Sto
 /-- **The WAL keep's crash law at the dist's real rows** (`walKeep_crashK` at `RestW := bornRestW`,
 `Proto := raftProtoX`; the WAL store's part `WS` its crash's residue). -/
 theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (W' : WalFs.WalGS GF)
-    (md : WalMeta) (m : Nat) :
+    (md : WalMeta) (m : Nat) (WLb : Nat → IProp GF) (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j) :
     letI := srvStor (GF := GF) γn;
-    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
+    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
         (crashed -∗ |={⊤}=> bornResidue h W' md m)) iprop(emp) iprop(emp)
       (bornRestW h W' md m) (raftProtoX γn.cl id) := by
   letI := srvStor (GF := GF) γn
-  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ _ _ ?_ ?_
+  refine walKeep_crashK γn id νk h (bornRestW h W' md m) (raftProtoX γn.cl id) _ _ _ WLb hWLb ?_ ?_
   · iintro HWS - #Hcr
     imod HWS $$ Hcr with Hres
     iunfold bornResidue at Hres
