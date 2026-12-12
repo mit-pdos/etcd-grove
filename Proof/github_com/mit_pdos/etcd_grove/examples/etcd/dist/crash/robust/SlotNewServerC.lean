@@ -315,7 +315,9 @@ theorem slotNS_crashed
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · iapply hCCi
       iexact Pesrv

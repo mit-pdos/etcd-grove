@@ -77,7 +77,8 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
   icases (Fs.osNames_join j _ _ _ _ (Qp.half_add_half 1)).2 $$ Hs with ⟨Hsq, Hsr⟩
   ihave #HLm := osNamesLendMk_own (GF := GF) j (.only [go!"snap"]) (1 : Qp).half go!"snap"
     (by simp [Fs.NameSet.Mem])
-  have hS1 := hS cfg (.lent R j 1 (h.restrict j (.only [go!"snap"])) none (1 : Qp).half (1 : Qp).half
+  imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+  have hS1 := hS cfg (.lent R j 1 (h.restrict j (.only [go!"snap"])) none 0 (1 : Qp).half (1 : Qp).half
       (fun h' => iprop(Fs.osNames j (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h' ∗
         ⌜Fs.restrictN (.only [go!"snap"]) h'.cur = h'.cur⌝))
       (fun J hJ => Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ)) Hlen0 Hfits
@@ -90,7 +91,7 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
     isimp only [bootSnapPre]
     ipureintro
     exact ⟨Qp.half_add_half 1, hrc, bootSnap.restrictN_none _ _ hcur _⟩
-  obtain ⟨hJ1, -, -, -, hJ4, hJt, hJo, hJdb⟩ := hpost
+  obtain ⟨hJ1, -, -, -, -, hJ4, hJt, hJo, hJdb⟩ := hpost
   have hJ4' : ∀ xe ∈ hJ.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n := hJ4 trivial
   have hJdb' : hJ.cur !! go!"db" = none := hJdb
   have hJn : ∀ b, hJ.cur !! b = none := by

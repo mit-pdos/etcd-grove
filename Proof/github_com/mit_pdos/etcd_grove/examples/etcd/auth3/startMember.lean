@@ -118,7 +118,12 @@ theorem startMember.wp_proof
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact fun k _ => by
+        rw [show iu = initURLs3 from HU.2.2.2]
+        exact config.urlsSorted_of_length_le_one _ (by
+          unfold initURLs3
+          by_cases h1 : k = name₁ <;> by_cases h2 : k = name₂ <;> by_cases h3 : k = name₃ <;> simp [h1, h2, h3])
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle

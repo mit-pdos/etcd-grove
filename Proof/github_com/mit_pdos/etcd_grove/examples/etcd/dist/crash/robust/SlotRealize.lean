@@ -712,6 +712,8 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.newServer.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
+  -- (batch 3, L8) (4) at the default row is its plain-row form
+  refine MemberDiskI.newServer.law_of_none _ c d boot i rfl ?_
   intro L γm ds cv lg hL h3 HEnvOff
   iintro #Hpk #Hzlg #Hcfg #Hdf #Hcfe Hcode
   simp only [I_slotD, I_slot]

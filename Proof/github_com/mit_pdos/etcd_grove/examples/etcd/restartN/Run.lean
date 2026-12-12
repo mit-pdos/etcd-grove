@@ -662,7 +662,7 @@ theorem Run.wp_proof
   wp_apply (wp_restartMember N z.2 γS x.Name' x.Peer' x.Client' cl lg M (iuOf (members k))
       (urlsN (members k) x) ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids) id
       { γ with reg := reg } ρ γn HwbN hvs hrule hboot (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩
+      hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k)
       (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2
       Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
