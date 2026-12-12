@@ -40042,3 +40042,45 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `srvKVInvsU` (`srvUberOn` … `backendOptsOk`), also inside `isServerReadM`. No post side, no `srvN`: their rows will
     read CHANGED (fingerprints), to be reported with the collection diff. The lessor specs, `ltOwn`, `ltCertAt` and
     `srvLessorEpoch` are reached by no axiom.
+- **Session 16 (2026-12-12): B8's apply-thread invariant recorded; a gap in Part 2's `leLend` design; STOPPED before
+  editing (the evidence channel's choice is the coordinator's).** Nothing in `Spec/`/`Proof/` changed this session.
+  - **The invariant (the coordinator's text, made exact).** At the apply thread's applied prefix `A` (the committed log
+    after the start, applied index `ai0 + |A|`), beside the `ltHalf` it holds at `A` (`srvRestRpB`/`srvRestB`'s leased
+    arm, `srvRestAt E (appliedTable γr A) r`, reached by no axiom):
+    ```lean
+    def srvLtAt (γl : GName) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+      iprop(∃ (ans : List lease.LtAnc) (x : lease.LtAnc), lease.ltOwn γl ans ∗
+        ⌜ans.getLast? = some x ∧ x.2.1 ≤ uint.nat γr.raft.ai0 + A.length ∧
+          ∀ id, id ∈ x.2.2 ↔ id ∈ (kvLeases γr.kv A).ids⌝)
+    ```
+    (the last anchor's domain is the applied KV model's lease ids, membership as `ltPsi`; its index at most the applied
+    index, which gives `Recover`'s and the next `Grant`'s/`Revoke`'s `x.2.1 < a` at `a = ai0 + |A| + 1`). Kept: an entry
+    that changes no lease id (`kvLeases` ids unchanged) keeps `x`; a successful grant/revoke at `i = ai0 + |A| + 1`
+    appends `(j, i, D')` and `ltPsi γr (i, D')` is its certificate (`ltPsiPin_cert`); a snapshot (`Recover`) appends
+    `(j, ai0 + |A'|, recs ids)`, `ltPsi_restart`'s form. Init: `NewServer` `(0, ai0, [])` (`ltPsi_start`), `NewServerR`
+    `(0, ai0 + |A|, recs ids)` (`ltPsi_restart`).
+  - **Gap in Part 2's `leLend` design (handoff "Next: B8's design").** It made the certificate at `(uint.nat c, id :: D)`
+    from `E.GrantEv id (uint.nat c)`, `c` being `E.LE`'s index. But `c` is the apply thread's latest **claim**
+    (`claimHalf E (kvClaim …)`, `grantPre`'s `E.LE cl`), not the raft index of the entry being applied, and `ltPsi`'s
+    anchor index must be the entry's (`ai0 + |P| = a`). And `srvGrantEv` is `True` outside a revocable deployment with
+    a claim past `0`, so it is no evidence of the grant in general. The apply package sees neither the entry's raft
+    index nor the committed prefix: the certificate needs a channel from the server's `applyEntryNormal` (which knows
+    `A` and the entry) through the chain to the lessor clause. Revoke has no per-entry evidence at all.
+  - **Two channels (to choose):**
+    1. A new `AEnv` field `LtEv : w64 → Nat × List w64 → IProp GF` (the entry at index `i` changes the live set to
+       `D'`), handed by the server in `grantEv` (and a new revoke evidence) and turned into `ltCertAt` by a law in
+       `backendOptsOk`. **Blocked by the walk:** `AEnv` is reached by 14 axioms (the 4 known plus
+       `monitorClusterVersions`, `monitorStorageVersion`, `RequestProgress_dist`, `Watch_dist`, `Lease_GrantOn_dist`,
+       `Lease_LeasesOn_dist`, `Lease_RevokeOn_dist`, `Lease_TimeToLiveOn_dist`, `WatchOn_dist`, `etcd_noRefusal`):
+       new rows CHANGED, sides not walked.
+    2. **No `AEnv` change (preferred):** the LT resource in the server's instances of the fields that already flow per
+       request, all reached by no axiom: `srvLtAt` inside `srvRestOwnH` (the server's `E.RO`, whose argument carries the
+       live set `T`), and the entry's evidence inside `srvGrantTtlEv` (already "`(id, ttl) ∈ kvLeases γk P` for a
+       committed `P`"; to gain the index: `P`'s last entry is the grant, `ai0 + |P| = i`). One law added to
+       `backendOptsOk` beside `leLend` (reached by the 4 known axioms, pre side, as Session 15's walk):
+       `□ ∀ rs, E.RO rs -∗ ∃ ans x, ltOwn ans ∗ ⌜last = x ∧ D ≈ ids rs⌝ ∗ □ (∀ id ttl, E.GrantTtlEv id ttl -∗
+       ∃ a, ⌜x.2.1 < a⌝ ∗ ltCertAt γl (a, id :: x.2.2)) ∗ (ltOwn ans ∨ ∃ j a D', ltOwn (ans ++ [(j, a, D')]) -∗ E.RO …)`.
+       Revoke needs its evidence the same way (none today; `revokeClause` takes none). To check before choosing:
+       whether `E.RO`'s argument at the lessor call is the live set's `rs` on every path (`restLeasesWith f T r`), and
+       that `srvGrantTtlEv`'s strengthening keeps `ttlRec_of_grantTtlEv`.
+    Either way `leLend` (`E.LE c`) keeps no LT part (Part 2's sketch withdrawn), and `srvLessorEpoch` is unchanged.
