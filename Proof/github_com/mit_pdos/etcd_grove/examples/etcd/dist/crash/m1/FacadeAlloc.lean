@@ -128,8 +128,9 @@ theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   obtain ⟨hc, hdf⟩ := memberDataNU_paths c d bl i Hd
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, WalU.PreW, WalU.RestW]
-  iintro ⟨-, Hw⟩ Hd
-  imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
+  iintro ⟨%hh, Hw⟩ Hd
+  have hu : w = .none ∨ ∃ md m, w = .made md [] m := Perennial.EtcdGrove.etcd_dist.Skel.walOf_hist_nil.1 hh
+  imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E hu $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
   imod dataAllocU (memberDataNU c d bl i) img p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd, Hpf⟩
   imodintro
   iexists γw, γd

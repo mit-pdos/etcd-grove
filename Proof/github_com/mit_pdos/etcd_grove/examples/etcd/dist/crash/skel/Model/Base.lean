@@ -166,6 +166,17 @@ def walOk (C : List P.Ent) (σ : RS P) : Prop :=
   σ.commit ≤ C.length ∧ σ.snapIdx ≤ σ.commit ∧ (σ.snapIdx = 0 ∨ σ.snapIdx ∈ σ.recs) ∧
     ∀ k, σ.snapIdx < k → k ≤ σ.commit → σ.ent k = C[k - 1]?
 
+/-- **A blank read-back state** (ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"): no snapshot, no
+hard state, no entry: what a restart reads from a WAL whose every operation is blank (a `Save` of the empty hard state
+and no entries writes nothing, `wal.go` `Save`'s early return). `Unsaved` calls such a WAL unsaved and `bootstrap`
+discards it (`unsaved.go:36-94`, `bootstrap.go:89-94`); it holds no vote, term or entry raft relied on. -/
+def RS.blank (σ : RS P) : Prop :=
+  σ.snapIdx = 0 ∧ σ.snapTerm = 0 ∧ σ.snapConf = none ∧ (∀ j ∈ σ.recs, j = 0) ∧ σ.term = 0 ∧ σ.vote = 0 ∧
+    σ.commit = 0 ∧ ∀ k, σ.ent k = none
+
+/-- Every read-back state of a history is blank (vacuous at `[]`). -/
+def allBlank (H : List (RS P)) : Prop := ∀ σ ∈ H, RS.blank P σ
+
 /-- **The WAL directory's abstract state**: `R/Abs.lean`'s `WalAbs` (`:47`) with `StorContents` abstracted. `none`: no
 WAL a restart reads (`Exist` false, `util.go:36-42`). `made md H m`: created with metadata `md`; `H[j-1]` is what a
 restart reads at prefix `j` of the `Save`/`SaveSnapshot` writes; `m ≤ |H|` the sync mark. `H = []`: unsaved
@@ -219,16 +230,30 @@ def dbOK (d : DataAbs P) (j : Nat) : Prop :=
 
 /-- **I-F, revised** (design §2's table, with the hSC lead's revision (1) of 2026-12-11, K1's finding F1 and D3-13): no
 WAL: every backend held is pre-`Create` (`preCreate`; `bootstrap.go:118` before `:126`, reset at `:75-96`); an unsaved WAL: every backend held is an `Img` (any index: K1 finding F1,
-the design's `ci ≤ |bootLog|` is false, see `Node.lean`); a WAL with a `Save`: nothing beyond I-B. -/
+the design's `ci ≤ |bootLog|` is false, see `Node.lean`); a WAL with a `Save` that wrote something: nothing beyond I-B.
+Unsaved is every read-back state blank (`allBlank`, as `Unsaved` decides; ledger 2026-12-11, "K1 reads an all-blank WAL
+history as fresh"). -/
 def IF (C : List P.Ent) : WalAbsG P.Md (RS P) → DataAbs P → Prop
   | .none, d => ∀ D, durOut P d D → preCreate P D
-  | .made _ [] _, d => ∀ D, durOut P d D → Img P C D
-  | .made _ (_ :: _) _, _ => True
+  | .made _ H _, d => allBlank P H → ∀ D, durOut P d D → Img P C D
 
 /-! ## Pure lemmas -/
 
 section lemmas
 variable {P}
+
+theorem allBlank_nil : allBlank P [] := fun _ h => by cases h
+
+theorem allBlank_take {H : List (RS P)} (h : allBlank P H) (j : Nat) : allBlank P (H.take j) :=
+  fun σ hσ => h σ (List.mem_of_mem_take hσ)
+
+theorem allBlank_append {H : List (RS P)} {σ : RS P} (h : allBlank P (H ++ [σ])) : allBlank P H :=
+  fun τ hτ => h τ (List.mem_append_left _ hτ)
+
+/-- A blank state is committed (I-W): nothing above its snapshot index 0 up to its commit 0. -/
+theorem walOk_blank (C : List P.Ent) {σ : RS P} (h : RS.blank P σ) : walOk P C σ := by
+  obtain ⟨h1, -, -, -, -, -, h7, -⟩ := h
+  refine ⟨by omega, by omega, .inl h1, fun k hk1 hk2 => by omega⟩
 
 theorem img_append (A : List P.Ent) (e : P.Ent) : img P (A ++ [e]) = P.applyE (img P A) e := by
   simp [img, List.foldl_append]
@@ -335,13 +360,25 @@ theorem snaps_crash {d d' : DataAbs P} (h : dataAbsCrash P d d') {j : Nat} {D : 
 theorem IF_create {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (md : P.Md)
     (hw : w = .none ∨ ∃ md0 m0, w = .made md0 [] m0) (h : IF P C w d) : IF P C (.made md [] 0) d := by
   rcases hw with rfl | ⟨md0, m0, rfl⟩
-  · intro D hD; exact bootStage_img C (preCreate_bootStage (h D hD))
-  · exact h
+  · intro _ D hD; exact bootStage_img C (preCreate_bootStage (h D hD))
+  · intro _ D hD; exact h allBlank_nil D hD
 
 /-- (3) The empty data directory meets I-F at every WAL state. -/
 theorem IF_empty (C : List P.Ent) (w : WalAbsG P.Md (RS P)) : IF P C w (DataAbs.empty P) := by
-  rcases w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-  all_goals first | trivial | (intro D hD; rcases hD with h | h <;> cases h)
+  rcases w with _ | ⟨md, H, m⟩
+  · intro D hD; rcases hD with h | h <;> cases h
+  · intro _ D hD; rcases hD with h | h <;> cases h
+
+/-- I-F from I-B, at a created WAL. -/
+theorem IF_made {C : List P.Ent} {d : DataAbs P} (md : P.Md) (H : List (RS P)) (m : Nat)
+    (hB : ∀ D, durOut P d D → Img P C D) : IF P C (.made md H m) d := fun _ => hB
+
+/-- I-F from I-B, and I-F's pre-`Create` arm when there is no WAL. -/
+theorem IF_of_iB {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} (hB : ∀ D, durOut P d D → Img P C D)
+    (hnone : w = .none → ∀ D, durOut P d D → preCreate P D) : IF P C w d := by
+  rcases w with _ | ⟨md, H, m⟩
+  · exact hnone rfl
+  · exact IF_made md H m hB
 
 /-- (5) `wal.Discard` (`unsaved.go:105-122`) after `removeBackendDurably` (`bootstrap.go:302-320`). -/
 theorem IF_discard (C : List P.Ent) : IF P C .none (DataAbs.empty P) := IF_empty C _

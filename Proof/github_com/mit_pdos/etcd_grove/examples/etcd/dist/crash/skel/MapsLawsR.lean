@@ -99,7 +99,8 @@ theorem skelKR_Clb_cmp :
 /-- Arm `U`'s pure part at `skelKR`, unfolded (I-F). -/
 theorem skelKR_armU_iff (C : List LogEntry) (w : WalAbs) (d : DA) :
     (skelKR (GF := GF) (confAt := confAt) cl confOf).armU C w d ↔
-      ((walOfR (Conf := Conf) (confAt := confAt) w = .none ∨ ∃ md, walOfR (Conf := Conf) (confAt := confAt) w = .made md [] 0) ∧
+      ((walOfR (Conf := Conf) (confAt := confAt) w = .none ∨ ∃ md H m, walOfR (Conf := Conf) (confAt := confAt) w = .made md H m ∧
+        m ≤ H.length ∧ Skel.Model.allBlank (skelPB Conf confAt) H) ∧
         IF (skelPB Conf confAt) C (walOfR w) (dataAOfR confOf d) ∧
         (∀ j D, (dataAOfR (confAt := confAt) confOf d).snaps j = .some D → Img (skelPB Conf confAt) C D ∧ j ≤ D.ci) ∧
         (dataAOfR (confAt := confAt) confOf d).ren = .none) := Iff.rfl
@@ -158,22 +159,23 @@ theorem skelKR_ifFirst : (skelKR (GF := GF) (confAt := confAt) cl confOf).armU [
 /-- I-F at an unborn `walOfR w` from a pre-`Create` backend or a backend I-F already covers (I-F, D3-13). -/
 theorem IF_unborn_ofR {C : List LogEntry} {w : WalAbs} {d d' : DA}
     (hw : walOfR (Conf := Conf) (confAt := confAt) w = .none ∨
-      ∃ md, walOfR (Conf := Conf) (confAt := confAt) w = .made md [] 0)
+      ∃ md H m, walOfR (Conf := Conf) (confAt := confAt) w = .made md H m ∧ m ≤ H.length ∧
+        Skel.Model.allBlank (skelPB Conf confAt) H)
     (hF : IF (skelPB Conf confAt) C (walOfR w) (dataAOfR confOf d))
     (hb : ∀ D, durOut (skelPB Conf confAt) (dataAOfR confOf d') D →
       preCreate (skelPB Conf confAt) D ∨ durOut (skelPB Conf confAt) (dataAOfR confOf d) D) :
     IF (skelPB Conf confAt) C (walOfR w) (dataAOfR confOf d') := by
-  rcases hw with h | ⟨md, h⟩
+  rcases hw with h | ⟨md, H, m, h, -, -⟩
   · rw [h] at hF ⊢
     intro D hD
     rcases hb D hD with hb | ho
     · exact hb
     · exact hF D ho
   · rw [h] at hF ⊢
-    intro D hD
+    intro hbl D hD
     rcases hb D hD with hb | ho
     · exact bootStage_img C (preCreate_bootStage hb)
-    · exact hF D ho
+    · exact hF hbl D ho
 
 /-- **A2, `IF_crashU.law`** at `skelKR` (I-F, I-B; `wal.go:1368`, `tx.go:615-624`). -/
 theorem skelKR_IF_crashU : IF_crashU.law (skelKR (GF := GF) (confAt := confAt) cl confOf) := by
@@ -184,16 +186,24 @@ theorem skelKR_IF_crashU : IF_crashU.law (skelKR (GF := GF) (confAt := confAt) c
   obtain ⟨hw, hF, hS, hR⟩ := hU
   obtain ⟨hsn, hren, hheld⟩ := hd
   have hwc := walOfR_crash (Conf := Conf) (confAt := confAt) hc
-  have hw' : walOfR (Conf := Conf) (confAt := confAt) w' = walOfR w := by
-    rcases hw with h | ⟨md, h⟩
-    · rw [h] at hwc ⊢; exact hwc
-    · rw [h] at hwc ⊢
-      obtain ⟨j, -, hj, he⟩ := hwc
-      have hj0 : j = 0 := by simpa using hj
-      subst hj0; simpa using he
-  rw [hw']
-  refine ⟨hw, IF_unborn_ofR confOf hw hF hheld, ?_, hren⟩
-  rw [hsn]; exact hS
+  rcases hw with h | ⟨md, H, m, h, -, hb⟩
+  · rw [h] at hwc
+    have h' : walOfR (Conf := Conf) (confAt := confAt) w' = .none := hwc
+    refine ⟨.inl h', ?_, by rw [hsn]; exact hS, hren⟩
+    rw [h']; rw [h] at hF
+    intro D hD
+    rcases hheld D hD with hp | ho
+    · exact hp
+    · exact hF D ho
+  · rw [h] at hwc
+    obtain ⟨j, -, hj, he⟩ := hwc
+    refine ⟨.inr ⟨md, H.take j, j, he, by simp only [List.length_take]; omega, Skel.Model.allBlank_take hb j⟩, ?_,
+      by rw [hsn]; exact hS, hren⟩
+    rw [he]; rw [h] at hF
+    intro _ D hD
+    rcases hheld D hD with hp | ho
+    · exact bootStage_img Cl (preCreate_bootStage hp)
+    · exact hF hb D ho
 
 /-- **A3, `IF_crashR.law`** at `skelKR` (I-F, I-B; `wal.go:131-287`). -/
 theorem skelKR_IF_crashR : IF_crashR.law (skelKR (GF := GF) (confAt := confAt) cl confOf) := by
@@ -203,9 +213,9 @@ theorem skelKR_IF_crashR : IF_crashR.law (skelKR (GF := GF) (confAt := confAt) c
   obtain ⟨hsn, hren, hheld⟩ := hd
   have hM' : MOk (P := skelPB Conf confAt) Cl (dataAOfR confOf d) A := hM
   have hw : walOfR (Conf := Conf) (confAt := confAt) (.made md [] 0) = .made md [] 0 := rfl
-  refine ⟨.inr ⟨md, hw⟩, ?_, ?_, hren⟩
+  refine ⟨.inr ⟨md, [], 0, hw, Nat.le_refl _, Skel.Model.allBlank_nil⟩, ?_, ?_, hren⟩
   · rw [hw]
-    intro D hD
+    intro _ D hD
     rcases hheld D hD with hb | ho
     · exact bootStage_img Cl hb
     · exact hM'.1.1 D ho
@@ -218,9 +228,9 @@ theorem skelKR_IF_createMOk : IF_createMOk.law (skelKR (GF := GF) (confAt := con
   obtain ⟨hw, hF, hS, hR⟩ := hU
   show MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) [0]
   refine ⟨⟨?_, fun j D h => (hS j D h).1⟩, fun j D h => (hS j D h).2, ?_, ?_, ?_⟩
-  · rcases hw with h | ⟨md, h⟩
+  · rcases hw with h | ⟨md, H, m, h, -, hb⟩
     · rw [h] at hF; intro D hD; exact bootStage_img C (preCreate_bootStage (hF D hD))
-    · rw [h] at hF; exact hF
+    · rw [h] at hF; exact hF hb
   · intro h; apply hdb; simpa using h
   · intro j hj; simp at hj; subst hj; exact Skel.Model.dbOK_zero _
   · intro k hk; rw [hR] at hk; cases hk

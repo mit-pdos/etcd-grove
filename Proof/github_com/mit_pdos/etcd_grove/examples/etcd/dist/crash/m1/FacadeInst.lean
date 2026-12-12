@@ -74,9 +74,14 @@ structure MemberExtra (GF : BundledGFunctors) where
   CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
+  BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   /-- The certificates of the live WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)): the live keeps' crash
   laws are stated at them, so they exist only after the handover at `Start`. -/
   SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
+  /-- The issuer's share of a running member's crash (`ImgR.CrI`; ruling (A)): `idIssueCrashStart` at the real
+  realization (`real/WalExtra.lean`), whose instance this section does not have. -/
+  CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -89,14 +94,19 @@ include sem package_sem in
 /-- **Raft's handover mark at a first start** (`ImgR.RH`; I-R; `bootstrap.go:677-681` `newRaftNode`, raft `node.go:271`
 `StartNode`): the lender invariant of raft's state (`raftLendInv`, `FacadeRaft.lean`; arm `A` raft's initial state with
 the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit with the store's lent token), at some
-`SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`). -/
+`SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`).
+(1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`raftOpen`, `bootstrap.go:646-675` `bootstrapRaftFromWAL` →
+raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot token `γs` itself, which
+`raftOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
+refutes it. -/
 def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iprop(∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
+  iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
     raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗
-    token (GF := GF) γK)
+    token (GF := GF) γK) ∨
+    (token (GF := GF) γs ∗ ∃ x : CrashNames, nodeCrashTok cl id x))
 
-include sem package_sem in
+include sem package_sem wal_sem in
 /-- **The member's parts** (`ImgR.Parts`): the WAL store's and the data store's realizations at the member's names,
 the configuration's and the data store's constants, and the rest (`X`). `img` is the network's image predicate, `p` and
 `lim` the data store's backend parameters. -/
@@ -115,6 +125,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
     | .image x => X.CodeR L (.image x)
   CodeWF := X.CodeWF
   CodeDF := X.CodeDF
+  BuiltR := X.BuiltR
   FW := WalU.FW (memberWalLoc (memberNameD d i))
   FD := FDU (memberDataNU c d bl i) img p lim
   PreW := WalU.PreW
@@ -127,6 +138,10 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   dataNamesOk := fun L cl N img' γsd =>
     cl = (memberClD c d bl).γ.cl ∧ N = 2 ^ 48 - 1 ∧ img' = img L ∧ γsd = (memberDataNU c d bl i).γsd
   SD := X.SD
+  CrW := fun L L' Q V' => iprop(Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ∗
+    Fs.osInv (L := L'))
+  CrD := fun L L' Q V' => iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd (memberWalLoc (memberNameD d i)).dd V')
+  CrI := X.CrI
 
 end inst
 
@@ -138,26 +153,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-theorem walRestRep_cons_false (a : WalA GF) (md : Robust.WalMeta) (x : StorContents) (H : List StorContents)
-    (m : Nat) : WalU.walRestRep a (.made md (x :: H) m) ⊢ (False : IProp GF) := .rfl
-
-/-- The WAL at rest is `none` or `made md [] 0` (`walRestRep`: no `Save` in milestone 1, I-F), so K1's WAL has no
-history (`ImgR.bootOnly`'s `RestW`). -/
-theorem walRestW_hist (ℓ : WalU.WalLoc) (cl : Cluster) (w : Robust.WalAbs) :
-    WalU.walRestW (GF := GF) ℓ w ⊢ ⌜Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = []⌝ ∗
-      WalU.walRestW (GF := GF) ℓ w := by
-  iintro H
-  rcases w with _ | ⟨md, _ | ⟨x, H'⟩, m⟩
-  · isplitr
-    · ipureintro; rfl
-    · iexact H
-  · isplitr
-    · ipureintro; rfl
-    · iexact H
-  · iunfold WalU.walRestW at H
-    icases H with ⟨%a, -, Hr⟩
-    iexfalso
-    iapply walRestRep_cons_false $$ Hr
+/-- The WAL at rest with no `Save` (what the fresh store's crash leaves, `walData_crashU`) has no history in K1's
+terms (`ImgR.bootOnly`'s `RestW`). -/
+theorem walRestW_hist (cl : Cluster) {w : Robust.WalAbs} (hu : w = .none ∨ ∃ md, w = .made md [] 0) :
+    Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = [] := by
+  rcases hu with rfl | ⟨md, rfl⟩ <;> rfl
 
 end hist
 
@@ -212,12 +212,11 @@ theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀
   imod walData_crashU (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
       $$ Himg Hwi Hdi Hpw HU Hpd Hpf Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
-  icases walRestW_hist (hG := ⟨G, ⟨fl', lctx, nh', gs', th', cr'⟩⟩) (memberWalLoc (memberNameD d i))
-      (memberClD c d bl).γ.cl w' $$ Hwr with ⟨%hh, Hwr⟩
+  have hh := walRestW_hist (GF := etcdDistGF) (memberClD c d bl).γ.cl h.2.2
   imodintro
   iexists w', d'
   isplitr
-  · ipureintro; exact h
+  · ipureintro; exact ⟨h.1, h.2.1⟩
   isplitl [Hwr]
   · isplitr
     · ipureintro; exact hh
@@ -280,7 +279,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗ dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreR L γs -∗
+        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗ dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreR L γs -∗ token (GF := etcdDistGF) γs -∗
         isCluster (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl srvClusterN -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -296,8 +295,11 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
-  iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - #Hcl Hlc #Hcr Hrest Hic #Hos
-  icases HRH with ⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩
+  iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
+  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | ⟨Hts2, -⟩)
+  rotate_left
+  · -- a restart's mark (`raftOpen`) holds its own one-shot token: the cell's `γs` refutes it (1b, (c2))
+    iexfalso; iapply token_exclusive $$ Hts Hts2
   ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   irevert Hcl
   rw [← hcl]

@@ -71,3 +71,13 @@ Fork-side alternative (UNTESTED, an inference of the 2026-12-09 torn-first-Save 
 `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/tornfatal/report.md`): the fork's `wal.Unsaved` could return
 `(true, nil)` when a type-0 record (or a decode error) follows only entries, so that bootstrap sends this case to
 `Discard` instead of reaching `ReadAll`'s `Fatal` (`bootstrap.go:866`).
+
+Fork-side alternative, TESTED 2026-12-11 (raftcrash; `nonissues/etcd-fork-unsaved-type0-after-entries.md`, tests
+`TestUnsavedType0RecordAfterEntries` and the sweep `TestTornFirstSaveSweep` at the fork's `8b012706e`): at the fork's
+`Unsaved`, a `Type`-0 record after an entry record answers `(false, nil)`, and the restart then `Fatal`s.
+- A candidate for later, not done (coordinator ruling (B), 2026-12-11: liveness only, off M2's critical path): check the
+  record type before `entries && type != EntryType`, so that an unknown type (or, more broadly, any decode failure
+  after Create's records in a WAL with no complete `Save`) is a torn tail, `(true, nil)`.
+- Trade-off of the broad form: bit rot in a complete, acknowledged first `Save`'s state record reads the same as a
+  torn one, so the member would discard acknowledged state. The current answer (error, then exit) is the conservative
+  one.
