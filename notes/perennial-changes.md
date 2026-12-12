@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `net` and `net/netip` with their bodies: retires `netutil.normalizeHost.wp_proof` (2026-12-12, m1-adv, coordinator-E #92)
+
+- **Gap.** Perennial translates neither `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) nor `net/netip`
+  (`ParseAddr`'s IPv4 path, `Addr.String`) with bodies, so etcd's `netutil.normalizeHost`
+  (`pkg/netutil/host_normalize.go:31-50`; no DNS) cannot be proved over the real code.
+- **Needed by.** `advertiseMatchesCluster` (`config.advOk`, I-B) through `URLStringsEqual`, `urlsEqual`,
+  `urlsHostNormalizedEqual`.
+- **Workaround here.** The trust-boundary axiom `netutil.normalizeHost.wp_proof`
+  (`Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`), narrowed to canonical dotted-IPv4 `host:port`
+  (`netutil.ipv4HostPort`, `HostDefs.lean`; ledger 2026-12-12 "adv: `netutil.normalizeHost`'s axiom narrowed");
+  evidence: go1.27.3, 3,000,023 hosts, no counterexample.
+- **Proposed change.** Translate those functions of `net` and `netip` with their bodies in Perennial (with their
+  helpers: `netip.parseIPv4Fields`, `IP.String`'s dotted-decimal path), give them specs on the IPv4 path, and prove
+  `normalizeHost` here over them; the axiom then goes. Status: not proposed yet.
+
 ### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
 
 - **Gap.** No lemma (core, Batteries, Perennial) that `(l1.map f).sum ≤ (l2.map f).sum` for duplicate-free `l1`
