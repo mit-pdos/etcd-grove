@@ -535,8 +535,9 @@ end bridge
 
 section first
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 open etcdstart github_com.mit_pdos.etcd_grove.examples.etcd.dist
@@ -655,7 +656,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
   icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
-  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExtsC_hasFs.sem_eq
   icases Hdd with ⟨-, -, -, Hpath, Hcp, Hnm⟩
   ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
   -- the slice
