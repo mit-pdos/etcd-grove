@@ -41062,3 +41062,66 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   axiom states it: neutral for theorem A (re-checked with the code: closure, fresh `tcb --check`, M1 axioms). Inside the
   realization `RestDB` is stronger: its producers (1, 2) establish it; its consumers (3) gain.
 - **Decision:** coordinator 2026-12-12: yes, with this entry committed alone first.
+
+## 2026-12-12 — K1 `DataAbs.born`: the data directory born at `Start`, tied to a saved WAL by `NodeInv` (branch `kveq-data/2026-12-11`; D1 (b) finding, coordinator's route (i) 2026-12-12) — PROPOSED, before any edit
+
+- **Spec:** K1 (`skel/Model/Base.lean` `DataAbs`, `dataAbsCrash`; `skel/Model/Node.lean` `Step`, `NodeInv`, `renamed`;
+  `skel/Model/Recover.lean`), the facade's `DA` and `αd` (`dataAOf`/`dataAOfR`), theorem A's `RestD` arms (`RestDU`
+  m1 `DataURest.lean`, `RestDB` m1 `DataURestD.lean`) and `ImgR.Specs.dataOpen`'s pure premises
+  (`skel/FacadeImage.lean`).
+- **Defect:** `RestD L d = RestDU … d ∨ RestDB … d` (unborn, the first start's directory before `Start`; born, after).
+  `dataOpen` runs at an image (`¬ allBlank (mhist (αw w))`, a `Save` that wrote something) and must open a born store
+  (D1 reads the strict certificate `dbCertS`, `RestDB`'s). Nothing it receives excludes `RestDU`: `RestW` shares no
+  state with `RestDU`, and `MOk`/`IF` allow index-0 data at a saved WAL (IF's `.made` arm says nothing beyond I-B;
+  `RestDU` says only `snaps = ∅`, `metaIdx = 0`). K1 cannot tell the two apart: a boot-window backend and a finished
+  index-0 backend both abstract to `ci = 0`, `kv ≈ kv0` (`kvOfData_bootWin`), and a finished index-0 backend is both a
+  crashed pre-`Start` directory (unborn) and a crashed post-`Start` one before any apply (born). What separates them is
+  whether `Start` ran, which a saved WAL implies.
+- **Go evidence (fork pin `8b012706e4ed`):** `NewServer` builds the backend's last boot data before `Start`:
+  `lease.NewLessor` (`server/etcdserver/server.go:358`), `mvcc.New` (`:380`, `kvstore.go:122-125`'s `ForceCommit`),
+  `auth.NewAuthStore` (`:383`), `restoreAlarms` (`:402`, `alarms.go:112-121`'s `ForceCommit`); `EtcdServer.Start`
+  (`:545`) → `s.start()` (`:546`, `:563`) → `go s.run()` (`:618`) → `s.r.start(rh)` (`:823`) → raft's loop, whose only
+  WAL writes are `r.storage.Save` (`raft.go:276`) and `SaveSnap` (`raft.go:269`), after `raftNode.start` (`raft.go:179`).
+  So the first record-writing `Save` follows `Start`, and every boot writer precedes it. At a restart the directory was
+  born by the run that wrote the WAL; `removeBackendDurably` (`bootstrap.go:89-90`) runs only at an unsaved WAL
+  (`removeBackend`'s `allBlank`).
+- **New (exact text):**
+  - K1 `DataAbs` gains `born : Bool` (after `prov`): the directory passed `Start` (I-F). `DataAbs.empty` at `false`.
+  - `dataAbsCrash`: every case keeps `born` (its third case's literal gets `born := d.born`); `renamed` keeps it.
+  - `Step` gains
+    ```
+    /-- **`Start`** (`server.go:545-546`, after `NewServer`'s boot writers `:358-402`): the directory is born. -/
+    | start (n : Node P) (r : Run P) (hr : n.run = some r) : Step n { n with d := { n.d with born := true } }
+    ```
+    and `saveReady`, `saveSnapOwn`, `saveSnapRecv` gain `(hb : n.d.born = true)` (raft's loop runs only after `Start`,
+    `server.go:823`, `raft.go:179-276`); `bootWalWrite` gains `(hb : n.d.born = true)` (a restart's catch-up writes only
+    over a born directory: its premise `NodeInv.bornW` at the restart's saved WAL, and at an unsaved one the store was
+    removed and re-made); `removeBackend` sets `born := false` (`{ n.d with db := none, pend := none, prov := none,
+    born := false }`: a fresh first start follows).
+  - `NodeInv` gains
+    ```
+    /-- **I-F (born)**: a WAL with a `Save` that wrote something is over a born directory. -/
+    bornW : ¬ allBlank P (hist n.w) → n.d.born = true
+    ```
+  - Facade: `DA.born : Bool` (default `false`), `αd` keeps it; `RestDU`'s pure conjunct gains `d.born = false`,
+    `RestDB`'s and `dataBodyB`'s arms' `d.born = true`; the Start handover (D1 (e)) sets it.
+  - `ImgR.Specs.dataOpen` gains the pure premise `(R.K.αd d).born = true` beside `MOk` (as `WDOk` is threaded: the
+    image's `NodeInv` gives it through `bornW` at `¬ allBlank`, in `imgR_bootImage`'s `hinv`).
+- **Invariant:** **I-F (born)**, `NodeInv.bornW`. Established by the save steps' premise `hb`; preserved by:
+  `start` (sets `true`); `create` (blank WAL); `crash` (`walAbsCrashG` only truncates, so blank stays blank; `born`
+  kept by `dataAbsCrash`); `removeBackend` (premise `allBlank`); `discard` (`w := .none`); `bootWalWrite` (premise
+  `hb`); every other step changes neither `w`'s blankness nor `born`.
+- **How `dataOpen` refutes `RestDU`:** `RestDU`'s `d.born = false` against the premise `(αd d).born = true` (`αd` keeps
+  `born`): `RestD L d ∗ ⌜born⌝ ⊢ RestDB …`.
+- **Readers' obligations (with the code):** K1's `step_inv` for every constructor (the clause above; the existing
+  clauses unchanged, `born` being unread by them); `recover_ok` unchanged (it reads no `born`); the facade's
+  discharge of `hb` at the save steps (the run's member is past `Start`'s handover, (e)) and of `start` at the
+  handover; `dataAbsCrash_keep`/`_ren` (DataCrashR) with `born` kept; m1's unborn store at `born = false` (its steps
+  never set it); the boot-only realization (no `Save`, so `bornW` vacuous).
+- **Polarity on `etcdBootCOff_img`'s type:** `DataAbs`, `Step`, `NodeInv` and `ImgR.Specs.dataOpen` are in its closure
+  (as `DataAbs.prov` was: ClosureProv at d41e37b649). `NodeInv` gains a conjunct: it is a conclusion of the
+  realization's laws (crash, boot) and a premise of `recover_ok`/`dataOpen`'s threading; `dataOpen` gains a premise
+  (weaker field, easier for the realization). Expected: neutral or weakening for theorem A's statement (the field is
+  existentially hidden in the realization `Rf`), to be PROVED per field as for prov (polarity table, ClosureA before
+  and after, fresh `tcb --check`, M1 axioms). Lands after raftcrash's (A) (NodeInv's slices), with WDOk's.
+- **Decision:** proposed; nothing edited until the coordinator and E rule.
