@@ -81,7 +81,7 @@ abbrev EtcdServer.Put.spec : Prop :=
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗
             hdrBoundM ρ.kv.au s E tok hm ∗ putRefusedRes op Q err) ∨
-          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
+          (propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
 
 end spec
 

@@ -955,7 +955,7 @@ theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil
       (go!"context deadline exceeded" ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
     unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
   unfold authnErrIs
-  icases H with (#Hrd | #Hau | #Hpf)
+  icases H with (#Hrd | #Hau | ⟨%M, #Hpf⟩)
   · iunfold readErrIs at Hrd
     icases Hrd with (%Hn | #Hc | #Hs | #Hl | #Ht)
     · exact absurd Hn hne
@@ -968,7 +968,7 @@ theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil
         (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Ht
   · iapply errMsgP_notAuthnDesc_authErrVarAnyIs err hne $$ Pa Hau
   · unfold propFailIs
-    icases Hpf with (#H1 | #H2 | #H3 | #H4 | #H5 | #H6 | #H7)
+    icases Hpf with (#H1 | ⟨#H2, -⟩ | #H3 | #H4 | #H5 | #H6 | #H7)
     · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests
         (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe H1
     · iapply errMsgP_notAuthnDesc_authErrVarIs err hne $$ Pa H2
@@ -2772,7 +2772,7 @@ theorem authnPass_of_authnErrIs (e : GoInterface) :
     · iapply passSrcIs_of_propErrIs $$ Pr Pa Pe Hq
     · iapply marshalHint_of_propErrIs $$ Pr Pa Pe Hq
   iunfold authnErrIs at H
-  icases H with (#Hrd | #Hau | #Hpf)
+  icases H with (#Hrd | #Hau | ⟨%M, #Hpf⟩)
   · iunfold readErrIs at Hrd
     icases Hrd with (%Hn | #Hc | #Hs | #Hl | #Ht)
     · iapply Hp
@@ -2810,7 +2810,7 @@ theorem authnPass_of_authnErrIs (e : GoInterface) :
     · iapply passSrcIs_of_cell $$ Hcell Hge
     · iintro !> %hM; exact absurd hM h
   · unfold propFailIs
-    icases Hpf with (#H1 | #H2 | #H3 | #H4 | #H5 | #H6 | #H7)
+    icases Hpf with (#H1 | ⟨#H2, -⟩ | #H3 | #H4 | #H5 | #H6 | #H7)
     · iapply Hp
       iapply propErrIs_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests
         (by unfold propErrVars; simp) _ $$ H1

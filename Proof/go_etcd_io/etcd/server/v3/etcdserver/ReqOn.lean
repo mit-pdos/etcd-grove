@@ -684,7 +684,7 @@ def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : O
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err ∗
         hdrBoundM on s E tok hm ∗ txnRefusedRes t Q err) ∨
-    (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
+    (propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
@@ -1003,7 +1003,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 its spec, and with auth on, over the store's bound request side (`srvAuthBound`, the store running), the auth info bound
 to the token `tok` the context carries (`ctxBoundOrTLS`), why it gave no principal or an error, and
 that a principal comes with the flag read `true` at a state no older than `n` or from the TLS
-fallback. The context's metadata is needed only with auth on (perheap C1a, 2026-11-18). -/
+fallback. The context's metadata is needed only with auth on (perheap C1a, 2026-11-18). (hServe G2,
+2026-12-12) In either mode, an error comes with the flag read `true` (`auth/store.go`: the store errs
+only with auth enabled), the spec taken at the environment's mode with the context's token, whatever it
+is (`libCtxOk`'s). -/
 theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
     (hAuth : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (st : GoInterface) (cca : Bool) (ctx : GoInterfaceOk)
@@ -1023,19 +1026,22 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       □ (⌜on = true⌝ → ∀ _ : err ≠ GoInterface.nil,
         auth.authErrOf .invalidAuthToken err ∗ auth.enabledVerdictFrom E.authMode n true ∗
           auth.tokRefusedFrom E.authMode n tok) ∗
-      □ (⌜on = true⌝ → ∀ _ : a ≠ null, auth.enabledVerdictFrom E.authMode n true ∨ srvTLSId s) }} := by
+      □ (⌜on = true⌝ → ∀ _ : a ≠ null, auth.enabledVerdictFrom E.authMode n true ∨ srvTLSId s) ∗
+      □ (∀ _ : err ≠ GoInterface.nil, auth.enabledVerdictFrom E.authMode n true) }} := by
   cases on
-  · iintro %Φ ⟨#Hpkg, #Hst, #Hauth, -, -, #Hcca, #Hctx, #Hlib, -, Hrd⟩ HΦ
-    iapply (hAuth s st E.RD .off cca ctx cd n tok) $$ [Hrd] [HΦ]
+  · -- (hServe G2, 2026-12-12) at the mode `off` too, the spec at the environment's mode `E.authMode`, the
+    -- context's token whatever it is (`libCtxOk`'s): an error comes with the flag read `true`
+    iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hlb, #Hcca, #Hctx, #Hlib, -, Hrd⟩ HΦ
+    icases Hbd with ⟨#Hbd, %hon⟩
+    ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
+    · iintro !> -; iexact Hbd
+    ihave #Hreqb := srvAuthBound_gate s E st $$ [$Hst $Hbd2]
+    ihave ⟨%tok', #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
+    iapply (hAuth s st E.RD E.authMode cca ctx cd n tok') $$ [Hrd] [HΦ]
     · iframe Hrd; iframe #
-      isplitl
-      · iintro !> %h; exact absurd h (by decide)
-      isplitl
-      · iintro !> %i #Hv
-        ihave %h := auth.enabledVerdictFrom_true_isOn _ i $$ Hv
-        exact absurd h (by decide)
-      · iintro !>; unfold auth.authPubLbM; itrivial
-    · iintro !> %a %err ⟨Hrd, Ha, #Herr, -⟩
+      first | (iintro !> %i -; itrivial) | (iintro !> %i -; imodintro; iexact Htk)
+    · iintro !> %a %err ⟨Hrd, Ha, #Herr, -, -, -, #Hne, -⟩
+      have hon' : E.authMode.isOn = true := hon
       iapply HΦ; iframe Hrd Ha Herr
       isplitl
       · iintro !> %h; cases h
@@ -1043,7 +1049,11 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       · iintro !> %h; cases h
       isplitl
       · iintro !> %h; cases h
+      isplitl
       · iintro !> %h; cases h
+      iintro !> %hne
+      ihave ⟨-, #Hv, -⟩ := Hne $$ %hon' %hne
+      iexact Hv
   · iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hlb, #Hcca, #Hctx, #Hlib, #Htok, Hrd⟩ HΦ
     icases Hbd with ⟨#Hbd, %hon⟩
     ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
@@ -1061,7 +1071,11 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       · iintro !> -; iapply Hz; ipureintro; exact hon'
       isplitl
       · iintro !> -; iapply Hne; ipureintro; exact hon'
+      isplitl
       · iintro !> -; iapply Hnn; ipureintro; exact hon'
+      iintro !> %hne
+      ihave ⟨-, #Hv, -⟩ := Hne $$ %hon' %hne
+      iexact Hv
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 /-- **`AuthInfoFromCtx` in the auth mode `on`** (E3zb): `wpMLb` at the lower bound `0`
@@ -1079,12 +1093,13 @@ theorem EtcdServer.AuthInfoFromCtx.wpM (on : Bool)
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthInfoFromCtx"))
       (Val #(GoInterface.ok ctx)))
   {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); E.RD ∗ authInfoOpt a ∗ authApplyErrIs err ∗
-      □ (⌜on = true⌝ → ctxBoundOrTLS s E.authMode tok a) }} := by
+      □ (⌜on = true⌝ → ctxBoundOrTLS s E.authMode tok a) ∗
+      □ (∀ _ : err ≠ GoInterface.nil, auth.enabledVerdictFrom E.authMode 0 true) }} := by
   iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hcca, #Hctx, #Hlib, #Htok, Hrd⟩ HΦ
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   iapply (EtcdServer.AuthInfoFromCtx.wpMLb on hAuth s E st cca ctx cd 0 tok) $$ [Hrd] [HΦ]
   · iframe Hrd; iframe #
-  · iintro !> %a %err ⟨Hrd, Ha, #Herr, #Hb, -⟩
+  · iintro !> %a %err ⟨Hrd, Ha, #Herr, #Hb, -, -, -, #Hv⟩
     iapply HΦ; iframe Hrd Ha Herr; iframe #
 
 end lemmas

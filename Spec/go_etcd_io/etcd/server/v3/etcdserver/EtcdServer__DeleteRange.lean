@@ -69,7 +69,7 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader (irrDeleteRange op) hm⌝ ∗ appliedErr E rq' F err ∗
             hdrBoundM ρ.kv.au s E tok hm) ∨
-          (propFailIs err ∗ srvMaybeDeposited ρ (irrDeleteRange op))))) }}
+          (propFailIs E.authMode err ∗ srvMaybeDeposited ρ (irrDeleteRange op))))) }}
 
 end spec
 

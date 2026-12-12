@@ -630,55 +630,61 @@ instance marshalErrIs_persistent (err : GoInterface) : Persistent (marshalErrIs 
 2026-12-05; `v3_server.go:1092-1167`): the request limit's `ErrTooManyRequests`, the auth store's error
 (`AuthInfoFromCtx`'s, `authErrVarIs`), the marshal's (`marshalErrIs`), the size limit's
 `ErrRequestTooLarge`, raft's `Propose`'s (`raftPropErrIs`), the context's (`parseProposeCtxErr`'s,
-`ctxPropErrIs`), or the server's stop (`ErrStopped`). -/
-def propFailIs (err : GoInterface) : IProp GF :=
-  iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests err ∨ authErrVarIs err ∨ marshalErrIs err ∨
+`ctxPropErrIs`), or the server's stop (`ErrStopped`). (hServe G2, 2026-12-12, ledger of that date) The auth
+store's error with why, in the auth mode `M`: with auth on (`M.isOn`), the flag read `true` at some state
+(`AuthInfoFromCtx.spec`'s reason; `auth/store.go`: the store errs only with auth enabled), so that a user at an
+auth-off member can exclude it. -/
+def propFailIs (M : auth.AuthMode) (err : GoInterface) : IProp GF :=
+  iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests err ∨
+    (authErrVarIs err ∗ □ (⌜M.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom M n true)) ∨
+    marshalErrIs err ∨
     txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge err ∨ raftPropErrIs err ∨ ctxPropErrIs err ∨
     txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped err)
 
-instance propFailIs_persistent (err : GoInterface) : Persistent (propFailIs (GF := GF) err) := by
+instance propFailIs_persistent (M : auth.AuthMode) (err : GoInterface) : Persistent (propFailIs (GF := GF) M err) := by
   unfold propFailIs; infer_instance
 
 /-! The cases of `propFailIs`. -/
 
-theorem propFailIs_tmr (e : GoInterfaceOk) :
-    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
+theorem propFailIs_tmr (M : auth.AuthMode) (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) M (GoInterface.ok e) := by
   unfold propFailIs txn.errVarIs
   iintro #H
   ileft; iexists e; iframe H; ipureintro; rfl
 
-theorem propFailIs_auth (err : GoInterface) :
-    authErrVarIs (GF := GF) err ⊢ propFailIs err := by
+theorem propFailIs_auth (M : auth.AuthMode) (err : GoInterface) :
+    authErrVarIs (GF := GF) err ∗ □ (⌜M.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom M n true) ⊢
+      propFailIs M err := by
   unfold propFailIs
-  iintro #H
-  iright; ileft; iexact H
+  iintro ⟨#H, #Hv⟩
+  iright; ileft; iframe #
 
-theorem propFailIs_marshal (err : GoInterface) (h : proto.marshalErrIs err) :
-    applyErrIs (GF := GF) err ∗ notCtxTree err ∗ v3rpc.errMsgP err proto.marshalErrMsg ⊢ propFailIs err := by
+theorem propFailIs_marshal (M : auth.AuthMode) (err : GoInterface) (h : proto.marshalErrIs err) :
+    applyErrIs (GF := GF) err ∗ notCtxTree err ∗ v3rpc.errMsgP err proto.marshalErrMsg ⊢ propFailIs M err := by
   unfold propFailIs marshalErrIs
   iintro ⟨#Ha, #Hn, #Hm⟩
   iright; iright; ileft; iframe #; ipureintro; exact h
 
-theorem propFailIs_rtl (e : GoInterfaceOk) :
-    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
+theorem propFailIs_rtl (M : auth.AuthMode) (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) M (GoInterface.ok e) := by
   unfold propFailIs txn.errVarIs
   iintro #H
   iright; iright; iright; ileft; iexists e; iframe H; ipureintro; rfl
 
-theorem propFailIs_raft (err : GoInterface) :
-    raftPropErrIs (GF := GF) err ⊢ propFailIs err := by
+theorem propFailIs_raft (M : auth.AuthMode) (err : GoInterface) :
+    raftPropErrIs (GF := GF) err ⊢ propFailIs M err := by
   unfold propFailIs
   iintro #H
   iright; iright; iright; iright; ileft; iexact H
 
-theorem propFailIs_ctx (err : GoInterface) :
-    ctxPropErrIs (GF := GF) err ⊢ propFailIs err := by
+theorem propFailIs_ctx (M : auth.AuthMode) (err : GoInterface) :
+    ctxPropErrIs (GF := GF) err ⊢ propFailIs M err := by
   unfold propFailIs
   iintro #H
   iright; iright; iright; iright; iright; ileft; iexact H
 
-theorem propFailIs_stop (e : GoInterfaceOk) :
-    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
+theorem propFailIs_stop (M : auth.AuthMode) (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) M (GoInterface.ok e) := by
   unfold propFailIs txn.errVarIs
   iintro #H
   iright; iright; iright; iright; iright; iright; iexists e; iframe H; ipureintro; rfl
@@ -845,7 +851,7 @@ theorem authNA_notAuthn (rq : apply.IRRModel) (err : GoInterface) (h : rq.authen
 `authErrVarAnyIs`, #84 part 2 (A)), the
 proposal's (`propFailIs`). -/
 def authnErrIs (err : GoInterface) : IProp GF :=
-  iprop(readErrIs err ∨ authErrVarAnyIs err ∨ propFailIs err)
+  iprop(readErrIs err ∨ authErrVarAnyIs err ∨ ∃ M : auth.AuthMode, propFailIs M err)
 
 instance authnErrIs_persistent (err : GoInterface) : Persistent (authnErrIs (GF := GF) err) := by
   unfold authnErrIs; infer_instance
