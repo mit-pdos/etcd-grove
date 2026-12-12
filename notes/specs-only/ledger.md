@@ -43153,3 +43153,21 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `walR.toC.law` gets `p' = p` from `histAtR_agree`. No change to `RestartWI` (no pair argument on `readR`) or Skel.
 - **Theorem A:** no statement change (realization-side; nothing of A imports `WalKeepROpenBody`).
 - **Decision:** coordinator, 2026-12-12 (route 1 approved).
+
+## 2026-12-12 — piece 4 amendment 10: the code's handle on the closed restart store holds its half of the abstract state at the history at rest (raftcrash lead 12; I-W)
+
+- **Spec:** `walCodeRC` (`real/WalKeepROps.lean`, the realization of `ImgR.CodeW` at a restart) and `storeR_alloc`'s
+  post (`real/WalKeepR.lean`).
+- **Defect:** `walCodeRC` holds the code's half of the store's abstract state as `∃ w, walAbsU γw ½ w`, and its
+  record of the history at rest `∃ Hs0, □ histAtR γw Hs0` separately. `openWALFromSnapshot.wp_storeR` needs the
+  half at the closed phase, `walAbsU γw ½ (wOfR md Hs0 false)`. Agreement with the store does not give it: since
+  amendment 7 the at-rest arm carries the drop flag `dr` as data, and a store at rest with the drop record committed
+  (`dr = true`, a drop pending) is at `wOfR md Hs0 true ≠ wOfR md Hs0 false`, with the code's pin still `(i, none)`.
+  Nothing the code holds excludes it (lead 11's plan assumed the old closed arm, which fixed `dr = false`).
+- **Change (I-W):** the two conjuncts become one, `∃ (Hs0 : WalHist) (md : Robust.WalMeta), walAbsU γw ½
+  (walAbsOfHist md Hs0 |Hs0|) ∗ □ histAtR γw Hs0` (`walAbsOfHist md Hs0 |Hs0|` is `wOfR md Hs0 false`). The probes
+  (`Exist`, `Unsaved`, `IsDirWriteable`) frame it unchanged. `storeR_alloc`'s post gains `⌜∃ md, w = walAbsOfHist md
+  Hs |Hs|⌝` beside `histAtR γw Hs` (from `walRestRepAt`: `w = .made md (walReadsOf Hs) |walNz Hs|`), so that its
+  caller builds the new `walCodeRC`.
+- **Theorem A:** no statement change (realization-side; nothing of A imports `WalKeepR*`).
+- **Decision:** lead 12, a missing fact of the code's handle (no new arm, cell or loan); reported to the coordinator.
