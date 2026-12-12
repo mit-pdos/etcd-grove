@@ -42978,3 +42978,45 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   ClosureChk15: no `restart.Ops` constant among the 65334); `walCodeRC` is realization-side. To confirm with
   ClosureChk at the build.
 - **Decision:** approved (coordinator, 2026-12-12), with conditions 1 and 2 (above).
+
+## 2026-12-12 — piece 4 amendment 4: the restart store's `dropped` arm, between `RecordSnapshotDrop`'s commit and the handle step (raftcrash lead 8; I-W; coordinator's ruling 2026-12-12)
+
+- **Amends:** piece 4 (v3) item 1 and amendment 3: `walRepRS a p w` (`real/WalKeepR.lean`) gains a third arm. Not a
+  lent arm: the store owns the files; the arm is a real disk state.
+- **Defect:** `WAL.RecordSnapshotDrop.spec` commits the drop record **unsynced** inside its atomic update (its post
+  gives `walSyncedLb … (|d.H| + 1)` only on return), and the proved handle step (`bootstrap.walHandleStepK.law_holds`,
+  `WalHandleStepLawHolds.lean`) takes the dropped files `walFilesK a id cid iw σ Hs true` (synced at `|Hs|`) and only
+  then makes `walHistH h (walRestartHist Hs) true`. Between the two the store's disk state is "drop record written,
+  synced to `|Hs|`, no handle": neither the closed arm (`walFilesK … false`, synced to its whole history) nor the open
+  arm (`walHistH h`).
+- **Change (I-W):** `walRepRS`'s arms are closed, **dropped**, open:
+  `dropped`: `∃ σ id cid Hs, ⌜p.2 = none ∧ md = walMetaEnc id cid ∧ walNeedsDrop Hs ∧ walNz Hs ≠ [] ∧
+  w = walAbsOfHist md (walRestartHist Hs) |Hs|⌝ ∗ walFilesK a id cid p.1 σ Hs true` (the WAL part of the server rows'
+  `.files true`). By `walAbsOfHist_restartHist` (583dd057a8b) its `w` is `.made md (R ++ [last R]) |walNz Hs|` with
+  `R = walReadsOf Hs`, the closed state's reads with the last once more, mark unchanged.
+- **Transitions:**
+  - closed → dropped: at the drop's commit, inside `RecordSnapshotDrop`'s atomic update (the store opened in it, the
+    code's pin `(i, none)` agreeing): both halves of `walAbsU` (store's, and the code's from `walCodeRC`, amendment 3)
+    move to the dropped `w`; `storeCertR` is re-established by `storeCertR_dupLast`. When no drop is pending
+    (`walPendDrop Hs = none`) the update appends nothing and the store stays closed.
+  - dropped → open: at the handle step (a ghost update after `RecordSnapshotDrop` returns, its sync in hand): the store
+    opened, `walFilesK … true` and the code's files part given to `walHandleStepK.law_holds`, the open arm put back at
+    `walHistH h (walRestartHist Hs) true`, `m0 = |walRestartHist Hs|` (the returned sync), `w` unchanged (the
+    synced mark only raises what a crash may keep; `w`'s mark is `walAbsOfHist`'s at `m0`, which the step recomputes:
+    `|walNz (walRestartHist Hs)|`, both halves moved), the pin set to `(i, some (i, h.γh, h.md))` with both halves.
+- **Crash from `dropped`:** the crash takes `storeCoreR` only (no code half): `walFilesK_crash` (generic in the disk
+  state) keeps a prefix `j` of the history `Hs' = walRestartHist Hs = Hs ++ [.drop _]` with `|Hs| ≤ j ≤ |Hs| + 1`
+  and gives `walFilesK … 0 σ' (Hs'.take j) false`, i.e. `walRestRep` recomputed at the prefix, fully synced.
+  - `j = |Hs|` (the drop record lost): the files are `Hs`, the closed state `.made md R |walNz Hs|` again, the pre-drop
+    state. The next open handles it as this one did: `walNeedsDrop Hs` still holds, so it re-reads and re-drops.
+  - `j = |Hs| + 1` (kept): the files are `Hs'`, state `.made md (R ++ [last R]) (|walNz Hs| + 1)`, the post-drop reads.
+    The next open finds no drop pending (the last drop record follows every snapshot record): `walNeedsDrop Hs' =
+    false`, so `RecordSnapshotDrop` appends nothing.
+  - Both are `walAbsCrashG` of the dropped `w = .made md (R ++ [last R]) |walNz Hs|` (`|R| = |walNz Hs|`): the take at
+    `|R|` with mark `|R|`, and at `|R| + 1` with mark `|R| + 1` (`walReadsOf_take`: a prefix's reads are the reads'
+    prefix). Both prefixes read the same state (`walRead_restartHist`), so `walKeep_crash.spec`'s `WOk C (αw w) A` and
+    `SD` of `A` come from `storeCertR` at the dropped `w`. The prefix facts `walFilesK_crash` needs (reads, commit
+    bounds, `SnapPos` of each prefix) are the server rows' `.files true` crash's (`walFilesRT_crash`, `OpenWalDefs.lean`),
+    from `walFilesFactsC` at `walRestartHist Hs`. To check in Lean at the store's crash law (not yet written).
+- **Theorem A:** no statement change (`walRepRS` is realization-side; `walR.*` statements unchanged).
+- **Decision:** approved (coordinator, 2026-12-12).
