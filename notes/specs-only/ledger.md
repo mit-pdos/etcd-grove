@@ -44233,3 +44233,14 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity / reach:** labels and posts on theorem A's premise side; no axiom or trusted text; lead 11's trust check
   covers these modules.
 - **Decision:** member-start lead 12 (no approval needed: untrusted).
+
+## 2026-12-12 — Raft's boot-pending client laws (I-R, I-N; #92 7661622099)
+
+The restart tracker may contain a strict prefix of the distinct bootstrap voters.
+Expose the two client steps in the sealed API. If the view covers the first
+min(n, bootLen) voters, its boot-pending index is at least n. This discharges
+Advance's delivered bound and ApplyConfChange's no-skip guard at the next
+position. A legacy AddNode of the next voter gives exactly the next prefix.
+Advance after a snapshot follows its existing snapshot rule. Keep the final
+transition to confAt explicit. No changes to existing statements or trusted
+definitions. These are derived laws, with no new Raft assumptions.
