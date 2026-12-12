@@ -42171,3 +42171,25 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `restart/CatchUpC12` (`etc/tier-check.py --tier`, 2026-12-12), not in the cone of `skel/ThmAImageLinked.lean`:
   `etcdBootCOff_img` does not move; no axiom, no `tcb` row.
 - **Decision:** option 1, the coordinator (2026-12-12). The edit is restartwalk's (`walCatchUpCU.spec`, the call).
+
+### 2026-12-12 — C12 arm B (G8): `cu.snap.law`'s owned snapshot given back with the same conf state pointer (branch `walcu/2026-12-11`; coordinator 2026-12-12, route (a); amends `76f746ec006`)
+
+- **Spec:** `cu.snap.law` (`crash/restart/Ops.lean`) as `76f746ec006` makes it (`walSnapOwnIn` in pre and post).
+- **Defect:** `walSnapOwnIn sp md` (∃ c, `snapOwnAny sp c`) and the WAL's `walSnapOwnAt` hide the `ConfState` field's
+  pointer (`snapOwnP`'s ∃ `pc`). After `SaveSnapshot` the caller owns `csOwnP pc'` for some `pc'` it cannot relate to
+  `&cs`, but arm B (`bootstrap.go:839`) builds `sn` with `ConfState: &cs` (the same `cs`), which `walRecRowsC`'s
+  `ownSnapCC … (own 1)` and raft's `EnsureConfState` write need owned. The landed owned specs
+  (`SaveSnapshot.specS`/`specOwned`, `ValidateSnapshotForWrite.specOwned`, `MustMarshalMessage.specWalSnapOwned`,
+  `Snapshot.GetIndex.specOwned`) never write that field but do not say so. Ours; Go is right.
+- **Evidence:** `restart/CatchUpC12.lean` arm B; `PbSnapshotOwn.lean` (`snapOwnP`, `snapOwnAny`, `walSnapOwnAt`);
+  `SnapArg.lean` (`WalSnapArgOk`, `Sv` given back unchanged).
+- **Change:** a new definition `walSnapOwnInP sp pc md` (I-W: the catch-up's snapshot argument owned by the calling
+  thread, its `ConfState` field at `pc` with `csOwnP pc`): `walSnapOwnIn`'s facts with the conf state pointer named.
+  `cu.snap.law` takes `walSnapOwnInP sp pc md` and gives it back at the same `pc` (in place of `76f746ec006`'s
+  `walSnapOwnIn`). The realizer obligation is a pinned WAL spec: `SaveSnapshot.specS` at the pinned owned predicate
+  pbfrac-2 defines (coordinator's route (a): a pbfrac follow-up on `lean`, the pinned owned predicate primary, the
+  existential forms derived; walpb-local unless `PbOwnedOk` blocks it). Until it lands, walcu's skeleton takes the
+  law as a named hypothesis (`cuSnapOwnG8`, not landed), its WAL-side predicate abstract.
+- **Polarity / reach:** as `76f746ec006`: a `CatchUpLaws` field; the pre names more (the pointer) and the post gives
+  more back (the same pointer); `restart/Ops.lean` is outside `skel/ThmAImageLinked.lean`'s cone; no axiom, no `tcb` row.
+- **Decision:** route (a), the coordinator (2026-12-12); pbfrac-2 owns the WAL side.
