@@ -96,11 +96,12 @@ at index 0 gives the start state (`kvOfData_pre`, `skelKR_dataCrashPU_of`) | 500
 | D15 | `ImgR.dataHandover.spec` (K/FacadeFresh), at `Start` (since `d4-skel-fix`) | at `EtcdServer.Start`, after `NewServer`'s constructors' boot-stage commits and before the first apply (`raft.go:252`): the boot-stage store, the open backend and `PreD` give the run-time store (`dataStoreR_crash.spec`) and `CodeD` | bootstrap.go:322-345 → server.go NewServer; raft.go:240 | I-B, I-L | `dataOpen` (D9) at a first start; D10's crash law; new | 300-600 |
 | D7 | `FreshSpecs.alloc`, data part | `RestD` gives the store and `dataAbsU ½` | — | I-B | `compDataIdle_fresh` (C/CompFirst); adapt | 150-300 |
 | D8 | `ImgR.Specs.restTransfer`, data part | closed data files cross a crash at rest | — | I-B | `snapDir_crash_law_holds` (S/SnapDirCrash:742), R/DataRestCrash; adapt | 150-300 |
-| D9 | `ImgR.Specs.dataOpen` | at a restart, `RestD` + `dataAbsU ½` gives the run-time store, its crash law, `CodeD` | bootstrap.go:322-345, :525-583 | I-B, I-L | DataRestart, DataRestartOpen; re-prove | 800-1500 |
+| D9 | `ImgR.Specs.dataOpen` (2026-12-11: in raftcrash's item-3 shape, `C A` and `MOk`, `SD` per record; it **returns the per-open floor `γf`**, which `walOpen` takes and `SD` is indexed by, as the backend opens before the WAL in `bootstrap()`) | at a restart, `RestD` + `dataAbsU ½` gives the run-time store, its crash law, `CodeD` | bootstrap.go:322-345, :525-583 | I-B, I-L | DataRestart, DataRestartOpen; re-prove | 800-1500 |
 | D10 | `dataStoreR_crash.spec`, inside D9 | the S2-c chain: current data from payload commits with `MOk`; crash to `RestD` | tx.go:615-624; server.go:2121-2142 | I-B, I-L, I-S | `dataBody_crash` with I-L in place of KB; K1 `MOk_commitWrite/Sync` (done); re-prove; **risky** (risk 8) | 2000-3000 |
 | D11 | I-L per session in InvBackend/InvApply (design §2, §5), under D10 | the lock invariant certifies every commit | batch_tx.go:111-129; server.go:2491-2496 | I-L | `hooksSpecH` (C/IcSaveF1, scratch `d4-hsc-4d`; fails on the request path); re-prove | 2000-4000 |
 | D12 | refreeze spec (`refreeze_law` premise, K/MemberR) | own snapshot's `KV().Commit()` and `Close` move `d` to the payload's image | server.go:2142; backend.go:380, :484 | I-B, I-S | `refreeze_law`/`armR_serve` (done), DataLive commit rows; new | 500-1000 |
-| D13 | rename/fsync store specs (`renStartPre`/`renDonePre`), via G3 | RecoverSnapshotBackend at a restart below the WAL snapshot (milestone 2) | storage/backend.go:66-79, :113; bootstrap.go:525-583 | I-S | `renStart_law`/`renDone_law` (done), DataLive, DataSnapLend (archive); adapt | 800-1500 |
+| D13 | rename/fsync store specs (`renStartPre`/`renDonePre`), via G3 | RecoverSnapshotBackend at a restart below the WAL snapshot (milestone 2) | storage/backend.go:66-79, :113; bootstrap.go:525-583 | I-S | `renStart_law`/`renDone_law` (done), DataLive, DataSnapLend (archive); adapt. **Milestone 3** (coordinator, 2026-12-11):
+with no received snapshot the rename is unreachable, so it moves with D14 (risk 7) | 800-1500 |
 | D14 | `SaveDBFrom`/`Release` store specs (`recvPre`/`releasePre`), milestone 3 | receive `<j>.snap.db`; release older ones | snap/db.go:39-100; storage.go:75-81; server.go:1123, :2164 | I-S, I-N | `recv_law`/`release_law` (done), `snapDirInvH`, `ReleaseSnapDBs` (trusted), `dataFloorDur` (archive); adapt | 1000-1500 |
 | **E** | **raft side** | | | | | |
 | E1 | `ImgR.ProtoP`, `ImgR.ProtoX` | protocol state per `ds`; raft's crashed durable state over `w` | — | I-R | SlotRealize's proto (overlay); new | 100-250 |
@@ -212,8 +213,12 @@ with the new keep; first fix risk 1.
    (hooks.go:45) calls `UnsafeUpdateConsistentIndex` (schema cindex.go:97-101) on every commit; whether index 0 is skipped,
    and whether no ConfState is set before the first apply, is unverified.
 7. **D9/D13.** `dataOpen`'s docstring excludes RecoverSnapshotBackend, but `recover` picks `<j>.snap.db` when `db.ci <
-   snapIdx` (storage/backend.go:113, bootstrap.go:525-583). So the restart's rename goes through arm R in G3, and D13 is
-   milestone 2, not 3.
+   snapIdx` (storage/backend.go:113, bootstrap.go:525-583). So the restart's rename goes through arm R in G3.
+   **Resolved (coordinator, 2026-12-11): D13 is milestone 3, with D14.** Without a received `<j>.snap.db` the rename is
+   unreachable: the server's own snapshot commits the backend durably before the WAL's record (`server.go:2142`,
+   `KV().Commit()` before `SaveSnap`), so I-S's `dbOK d j` with `snaps` empty gives `ci ≥ j` at every durable backend,
+   and `RecoverSnapshotBackend` returns the old backend. At M2, `dataOpen` derives `ci ≥ snapIdx` from `MOk`/`dbOK`
+   (the developer argument). It takes no "no received snapshot" premise.
 8. **D10-D11 (I-L).** The earlier certificate attempt (IcSaveF1) failed on the request commit path. Per-session I-L rests
    on the LeaseCheckpoint one-checkpoint premise (design §8) and on CHECK §5's unchecked conf-change arms.
 9. **E8/C12.** The I-W and I-CU carriers (T-b′, `walBootSaved`, `BrHist`) exist only on scratch branches; port them before
