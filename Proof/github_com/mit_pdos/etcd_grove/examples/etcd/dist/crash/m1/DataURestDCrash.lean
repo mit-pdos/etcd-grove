@@ -33,6 +33,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] 
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicIntoValInj] [HasExt idIssueExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- The durably named files survive `keepM`: a name of `E` is kept (`keepP`'s second arm). -/
 theorem keepM_of_E {V' : Hist} {J : Ino} {E : GMap w64 Unit} {M : GMap w64 backend.Data} {k : w64}
@@ -46,11 +47,11 @@ theorem keepM_of_E {V' : Hist} {J : Ino} {E : GMap w64 Unit} {M : GMap w64 backe
 file system's configuration (`hfs`) and the data directory's length bound (`hdf`) are the deployment's. -/
 theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (d : DA) (R : Roots)
+    (r : Option Nat) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD r L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDB c img eqD L' d := by
+      RestDB c img eqD r L' d := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
@@ -59,7 +60,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   iintro #Himg HR Hin Hic
   iunfold RestDB at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E,
-    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, Hraw,
+    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, #Hdc, Hraw,
     Hroot⟩, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -162,6 +163,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
   imodintro
+  ihave #Hdc' := (dbCert_gen G L L' c.γ r D) $$ Hdc
   iunfold RestDB
   isplitr; · ipureintro; exact hpr
   iframe Hid'
@@ -176,18 +178,18 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       intro hj
       obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn j D' hj
       exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
-  iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hraw' Hroot
+  iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hdc' Hraw' Hroot
 
 /-- **The born arm of `restTransferD`** (`restTransferD_split`'s `hB`): `restDB_crash` into theorem A's `RestD`. -/
 theorem restDB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (d : DA) (R : Roots)
+    (r : Option Nat) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD r L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDR c img eqD L' d := by
+      RestDR c img eqD r L' d := by
   iintro #Himg HR Hin Hic
-  imod restDB_crash Q L L' V' c img eqD d R hfs hdf $$ Himg HR Hin Hic with HR
+  imod restDB_crash Q L L' V' c img eqD r d R hfs hdf $$ Himg HR Hin Hic with HR
   imodintro
   iunfold RestDR; iright; iexact HR
 

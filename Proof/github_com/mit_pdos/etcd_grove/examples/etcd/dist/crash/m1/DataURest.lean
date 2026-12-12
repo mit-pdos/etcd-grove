@@ -39,8 +39,9 @@ open Iris Iris.BI Iris.ProofMode Fs backend
 WAL root's path `rw` (outside the region), the data directory `dd`, the snapshot
 directory's saved-indices map `γsd` (raft's snapshot map's authority, `snapDir_init`'s), and the request-id prefix's
 names (`gen`, `pfx`: `idPfxInv`, decision R1). (D10 Q1 P3, ledger 2026-12-11) And I-L's payload's configuration, for
-the born arms (`dsKB (Conf := c.Conf) (confAt := c.confAt) c.cl c.confOf`, skel `DataStoreKB`): K1's ConfState type,
-its value at a committed prefix and at a backend's data (B12), and raft's cluster. -/
+the born arms (`dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ r c.confOf`, skel `DataStoreKB`): K1's ConfState type,
+its value at a committed prefix and at a backend's data (B12), and the server's raft names (`dbCert`'s `γ`; ledger
+2026-12-11 "`dbCert`": `cl` until then, now `DataNU.cl`). -/
 structure DataNU [GooseExts] where
   rw : GoString
   dd : GoString
@@ -50,7 +51,10 @@ structure DataNU [GooseExts] where
   Conf : Type
   confAt : List LogEntry → Conf
   confOf : backend.Data → Conf
-  cl : Cluster
+  γ : SrvRaft
+
+/-- The raft cluster of a member's data names: its server raft names' (`γ.cl`). -/
+abbrev DataNU.cl [GooseExts] (c : DataNU) : Cluster := c.γ.cl
 
 /-- `dataIdleFresh`'s names at the file system's roots `R` (the machine's, `ServerStart`'s: existential in `RestDU`,
 the generation's in the store, `DataGU.R`): the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/

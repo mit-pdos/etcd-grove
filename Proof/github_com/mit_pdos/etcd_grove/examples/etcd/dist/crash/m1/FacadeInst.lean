@@ -52,7 +52,7 @@ raft's names (`snapLoc id`, defined at a first start: `memberRowsD`), and the re
 def memberDataNU [GooseExts] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : DataNU :=
   ⟨walAreaOf (memberDataDir (memberNameD d i)), memberDataDir (memberNameD d i),
     ((memberClD c d bl).γ.snapLoc (memberIdD d i)).getD 0, (memberClD c d bl).gen,
-    idPfxOf (W16 (uint.Z (memberIdD d i))), Unit, fun _ => (), fun _ => (), (memberClD c d bl).γ.cl⟩
+    idPfxOf (W16 (uint.Z (memberIdD d i))), Unit, fun _ => (), fun _ => (), (memberClD c d bl).γ⟩
 
 section inst
 variable [GooseExts] [GooseSemantics] [GooseInterp]

@@ -24,6 +24,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DbCert
 
 @[expose] public section
 
@@ -44,13 +45,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] 
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **A born member's data directory at rest in generation `L`** (I-B, I-S, I-F; see the module docstring). The WAL is
 outside the data region (the root `c.rw`), so `member` holds only `.touch` and `snap` (`dataLeftNamesU`): the deployment
 sets `DataDir = DataBase/<name>.etcd` and `DedicatedWALDir = WALBase/<name>.etcd/wal`
 (`examples/etcd/dist/server/server.go:157-158`; `etcdstart` the same). -/
 def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d : DA) :
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -64,32 +66,32 @@ def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
-      osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ bbolt.fileHoldsMDurCI i D ∗
+      osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ bbolt.fileHoldsMDurCI i D ∗ dbCert c.γ r D ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (fun _ => iprop(True)) M E ∗
       dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- **Theorem A's `RestD`** (I-B, I-S, I-F): milestone 1's (not born) or a born member's. -/
 def RestDR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (d : DA) :
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
-  iprop(RestDU c img L d ∨ RestDB c img eqD L d)
+  iprop(RestDU c img L d ∨ RestDB c img eqD r L d)
 
 /-- Milestone 1's `RestD` is the extended one's first arm. -/
 theorem RestDR_of_U (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop)
-    (L : GooseLocalGS GF) (d : DA) : RestDU (G := G) c img L d ⊢ RestDR c img eqD L d := by
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat)
+    (L : GooseLocalGS GF) (d : DA) : RestDU (G := G) c img L d ⊢ RestDR c img eqD r L d := by
   iintro H; iunfold RestDR; ileft; iexact H
 
 /-- **The extended transfer is the disjunction of milestone 1's and the born arm's** (the boot-only reduction):
 whatever the crash's resources `X` (raftcrash's `CrD … ∗ crashed ∗ idIssueCrashStart …`), a transfer of `RestDU`
 (milestone 1's, raftcrash's at boot-only) and one of `RestDB` give a transfer of `RestDR`. -/
 theorem restTransferD_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat)
     (L0 L' : GooseLocalGS GF) (d : DA) (X : IProp GF)
     (hU : ⊢ RestDU (G := G) c img L0 d -∗ X ={⊤}=∗ RestDU c img L' d)
-    (hB : ⊢ RestDB (G := G) c img eqD L0 d -∗ X ={⊤}=∗ RestDR c img eqD L' d) :
-    ⊢ RestDR (G := G) c img eqD L0 d -∗ X ={⊤}=∗ RestDR c img eqD L' d := by
+    (hB : ⊢ RestDB (G := G) c img eqD r L0 d -∗ X ={⊤}=∗ RestDR c img eqD r L' d) :
+    ⊢ RestDR (G := G) c img eqD r L0 d -∗ X ={⊤}=∗ RestDR c img eqD r L' d := by
   iintro H HX
   iunfold RestDR at H
   icases H with (H | H)
