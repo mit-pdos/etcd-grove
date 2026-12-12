@@ -41218,3 +41218,55 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   at least the restart read's `σ.commit ≥ bootLen` (`cd060c2ad5`) or `bootLen` after `Bootstrap` (`bootstrap.go:77`): no
   snapshot lands inside the batch; only the pre-snapshot apply state can, which the change above covers.
   `snapIdx_bootLen` is to be proved with the edit.
+
+### 2026-12-12 — the boot batch's replay adds fresh members and peers: `applyConfChange.spec`'s peer and T4 premises, `ccPeersAfter`, `RaftCluster.AddMember.spec`'s T4 premise (k0 < bootLen; change 1 of the restart core; follows `ae1048086e`/`d8152dcf9a`) (branch `restartwalk/2026-12-11`; pending E, #92)
+
+- **Spec:** `EtcdServer.applyConfChange.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyConfChange.lean`:
+  the premise `m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs` (`:107`), the T4 premise `v3 → AddNode → ccValidOn rs.bk m
+  → (rs.mem !! m.nodeId).map peerURLs = some (ccMemberAt m).peerURLs` (`:111-114`), the post's
+  `ccPeersAfter true m rs.bk prs` (`:165`)); `ccPeersAfter` (`InvApRes.lean:61`); `membership.RaftCluster.AddMember.spec`
+  (`Spec/…/api/membership/RaftCluster__AddMember.lean:56`, its T4 premise `v3 → (mem !! mm.id).map peerURLs = some
+  mm.peerURLs`). Found while sizing the approved entries' obligation "applyConfChange re-establishes the coupling when the
+  replay crosses bootLen": that obligation cannot be met under these premises.
+- **Defect:** at a restart from an image inside the bootstrap batch (`k0 = ci < bootLen`, in-memory members and backend
+  members bucket `memBoot (boot.take ci)`, I-R of `c365634be0`), each boot entry `j ∈ (ci, bootLen]` is an `AddNode` of a
+  boot member **absent** from both: (1) the AddNode's node is not a transport peer (`NewServer` added only the recovered
+  members, `d8152dcf9a`), so `m.nodeId ∈ prs` is false; (2) the change validates (the member is not in the bucket) and the
+  member is not in `rs.mem`, so the T4 premise (`rs.mem` already holds it) is false, and so is `AddMember.spec`'s; (3) Go
+  adds the peer (`AddPeer` of a new id), so the post's peers `ccPeersAfter … = prs` are not Go's. The callers' current
+  discharges read exactly the facts the approved entries guard: `srvApRes_cc`'s peer premise from `srvPeersCover`
+  (`InvApRes.lean:872`), T4 from `ccMembRes_cfg_mem` (`EtcdServer__apply.lean:871,…`, `HcfgM`). Outside the batch (first
+  start `k0 = bootLen`, restart past the boot log) nothing changes: a re-added boot member fails `ErrIDExists`.
+- **Evidence (Go, fork pin `8b012706e4ed`):** `applyEntries` → `apply` sets `shouldApplyV3 = ApplyBoth` for an index above
+  the consistent index (`server.go:1975-1977`); `applyConfChange` (`server.go:2069`) validates (`cluster.go:306`, `:311`
+  reads the backend's members; `:333` `ErrIDExists` only for a present id), then `s.cluster.AddMember(&ctx.Member, true)`
+  (`server.go:2109`; `cluster.go:394`) and `s.r.transport.AddPeer(id, ctx.PeerURLs)` unless local (`server.go:2112`; a new
+  id starts a peer: `rafthttp/transport.go` `AddPeer`, proved as `rafthttp.Transport.AddPeer_full`, `TransportFull.lean:92`).
+  No panic: an over-claim of the specs, not a Go bug (nonissue `etcd-restart-from-interior-boot-data.md`).
+- **Change (old → new):**
+  - `applyConfChange.spec`, peer premise: `m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs ∨ (v3 = true ∧
+    ccValidOn rs.bk m = true)`; the fresh case calls `AddPeer` over `AddPeer.spec` (new callee spec of the proof), its
+    premises (`ss ≠ []`, plain, owned by the id, a directory member) from `ccMembRes`'s static directory facts
+    (`d8152dcf9a`: `netDirOk`, the directory's URLs the boot members') and the new T4 below.
+  - `applyConfChange.spec`, T4: `… → U m.nodeId = some (ccMemberAt m).peerURLs` (`U` the cluster lock's URL map, already
+    the spec's `{U}` in `srvObjsOn … U`), in place of "already a member with those URLs".
+  - `ccPeersAfter v3 m bk rs`: gains the add case, `m.type = W32 0 ∧ v3 ∧ ccValidOn bk m ∧ m.nodeId ∉ rs ∧ m.nodeId ≠ lid
+    → rs ++ [m.nodeId]` (it takes `lid`); the remove case as now.
+  - `RaftCluster.AddMember.spec`: over `isRaftClusterGU c RM U` (the spec gains `U`), T4 premise `v3 = true → U mm.id =
+    some mm.peerURLs` (`memUrlsOk_insert`, `Defs.lean:580`, in place of `memUrlsOk_insert_same`).
+  - `ccMembRes`'s `ps` after a fresh `AddNode`: the sorted insertion of the id (a new pure lemma for `membersDirOk` under
+    an insert of an absent id, with the directory's URLs).
+  - Invariant **I-R** (as `ae1048086e`): the replay of the boot entries above `k0` adds each boot member, at its boot peer
+    URLs (`U = memUrls (memBoot boot)`), to the members and the transport's peers.
+- **Obligations:** `EtcdServer.apply`'s conf branch discharges the new T4 from the entry being boot entry `j` (the log's
+  first `bootLen` entries are the boot conf entries, `srvBootLogOk`; `restModelAt_window`) and `U`'s pin; the cores are
+  untouched by this entry. `snapIdx_bootLen` (E's condition on `833a413125d`): already a theorem in substance, `specSnapM`'s
+  `hboot` (`|boot| ≤ snapshot index`, `EtcdServer__applyAll.lean:233`), discharged at `EtcdServer__run.lean:666` from
+  `rnReadySnap_bootLen` (`InvRaftNode.lean:918`) ← raft's `readySnap_bootLen` (`InvNode.lean:1375`, a clause of
+  `readySnap`): no new premise; named with the edit in `ApplyAllSnap`.
+- **Reach / polarity:** `applyConfChange.spec` asks less (both premises weaker) and claims Go's peers (equal where the old
+  premise held); `AddMember.spec` asks a weaker URL fact at a named `U` (`isRaftClusterG` = `∃ U, isRaftClusterGU`): both
+  proved specs, no axiom row; `ccPeersAfter` is not in `etcdBootCOff_img`'s closure (only `applyConfChange.spec` names it;
+  to confirm by `.x/closh.lean`).
+- **Decision:** pending E (#92, via the coordinator). No edit of the approved entries' guard is made before this one is
+  decided (the guard alone breaks `EtcdServer.apply`'s T4 and peer discharges inside the batch).
