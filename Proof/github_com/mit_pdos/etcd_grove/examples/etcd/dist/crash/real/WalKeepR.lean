@@ -16,6 +16,8 @@ Its representation (`walRepRS`) is one of:
   its history authority `walHistH h Hs true`, synced to `m0`, with the abstract state recomputed from the history
   (`walAbsOfHist h.md Hs m0`; crash-dev v2: no second copy). C12's catch-up writes are the store's steps
   (ledger 2de0ebc413a, item 4).
+- **dropped** (ledger piece 4 amendment 4): `RecordSnapshotDrop`'s drop record committed, unsynced, no handle yet
+  (`walDropRepAt`), between the drop's commit and the handle step.
 
 After `RestartNode` the store is **lent** (`storeLentR`): raft's durable invariant `rnDurInvK` holds the history and the
 abstract state's ghost variable whole (`rnDurK_allocH.law`). The store keeps the lent marker `walLentAt` and the
@@ -97,16 +99,33 @@ theorem walRestRep_at (a : WalA GF) (w : WalAbs) (hs : walSavedAbs w) :
       iexists i, σ, id, cid, Hs
       iframe Hf; ipureintro; exact h
 
+/-- **The dropped files at the incarnation `i`** (I-W; ledger 2026-12-12, piece 4 amendment 4: the restart store's
+`dropped` arm, its pin's tie still `none`): `RecordSnapshotDrop` committed its drop record (unsynced) at a history `Hs`
+that left one pending, and no handle is made yet: the files `walFilesK … Hs true` (synced at `|Hs|`, their facts at
+`walRestartHist Hs`; the WAL part of the server rows' `.files true`), at the state the restart history reads at `|Hs|`
+(`walAbsOfHist_restartHist`: the closed state's reads with the last once more, the mark unchanged). Between the drop's
+commit (closed → dropped) and the handle step (dropped → open). -/
+def walDropRepAt (a : WalA GF) (i : Nat) (w : WalAbs) : IProp GF :=
+  iprop(∃ (σ : StorContents) (id cid : w64) (Hs : WalHist),
+    ⌜walNeedsDrop Hs ∧ Robust.walNz Hs ≠ [] ∧ w = walAbsOfHist (walMetaEnc id cid) (walRestartHist Hs) Hs.length⌝ ∗
+    walFilesK a id cid i σ Hs true)
+
+instance walDropRepAt_timeless (a : WalA GF) (i : Nat) (w : WalAbs) : Timeless (walDropRepAt a i w) := by
+  unfold walDropRepAt; infer_instance
+
 /-- **The restart store's representation** (I-W; see the module's docstring), at the pin `p`:
 - closed (`p = (i, none)`): `walRestRepAt a i w`, the files at rest at incarnation `i`, at a saved `w`;
 - open at restart (`p` names the open WAL `h`): the history authority `walHistH h Hs true`, synced to `m0 ≥ 1`, each
-  prefix from `m0` on a crash may keep well formed (`walOkFrom`), and `w` the state recomputed from it. -/
+  prefix from `m0` on a crash may keep well formed (`walOkFrom`), and `w` the state recomputed from it;
+- dropped (`p = (i, none)`; ledger piece 4 amendment 4): `walDropRepAt a i w`, the drop record committed, no handle.
+  Last, so the closed and open arms keep their positions. -/
 def walRepRS (a : WalA GF) (p : PinR) (w : WalAbs) : IProp GF :=
   iprop((⌜p.2 = none ∧ walSavedAbs w⌝ ∗ walRestRepAt a p.1 w) ∨
     (∃ (h : WalH GF) (Hs : WalHist) (m0 : Nat),
       ⌜p = (h.γ.inc, some (h.γ.inc, h.γh, h.md)) ∧ h.toWalA = a ∧ 1 ≤ m0 ∧ m0 ≤ Hs.length ∧ walOkFrom m0 Hs ∧
         w = walAbsOfHist h.md Hs m0⌝ ∗
-      walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0))
+      walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∨
+    (⌜p.2 = none⌝ ∗ walDropRepAt a p.1 w))
 
 /-- **The keep's facts at the store's state `w`** (I-W, I-S; ledger amendment 2; what `walKeep_crash.spec`'s post gives
 of the state before the crash): a committed bound `C` of cluster `cl`, K1's WAL slice `WOk C (αw w) A`, and the
