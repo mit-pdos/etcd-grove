@@ -101,8 +101,8 @@ at index 0 gives the start state (`kvOfData_pre`, `skelKR_dataCrashPU_of`) | 500
 | D11 | I-L per session in InvBackend/InvApply (design §2, §5), under D10 | the lock invariant certifies every commit | batch_tx.go:111-129; server.go:2491-2496 | I-L | `hooksSpecH` (C/IcSaveF1, scratch `d4-hsc-4d`; fails on the request path); re-prove | 2000-4000 |
 | D12 | refreeze spec (`refreeze_law` premise, K/MemberR) | own snapshot's `KV().Commit()` and `Close` move `d` to the payload's image | server.go:2142; backend.go:380, :484 | I-B, I-S | `refreeze_law`/`armR_serve` (done), DataLive commit rows; new | 500-1000 |
 | D13 | rename/fsync store specs (`renStartPre`/`renDonePre`), via G3 | RecoverSnapshotBackend at a restart below the WAL snapshot (milestone 2) | storage/backend.go:66-79, :113; bootstrap.go:525-583 | I-S | `renStart_law`/`renDone_law` (done), DataLive, DataSnapLend (archive); adapt. ~~**Milestone 3** (coordinator, 2026-12-11):
-with no received snapshot the rename is unreachable, so it moves with D14 (risk 7)~~ **Withdrawn 2026-12-11** (coordinator; E asked, #92, recommending M2): received snapshots are reachable in M2 runs, so the restart's rename is too (risk 7) | 800-1500 |
-| D14 | `SaveDBFrom`/`Release` store specs (`recvPre`/`releasePre`), milestone 3 | receive `<j>.snap.db`; release older ones | snap/db.go:39-100; storage.go:75-81; server.go:1123, :2164 | I-S, I-N | `recv_law`/`release_law` (done), `snapDirInvH`, `ReleaseSnapDBs` (trusted), `dataFloorDur` (archive); adapt | 1000-1500 |
+with no received snapshot the rename is unreachable, so it moves with D14 (risk 7)~~ **Withdrawn 2026-12-11; E ruled (a) (#92): milestone 2.** Received snapshots are reachable in M2 runs, so the restart's rename is too (risk 7) | 800-1500 |
+| D14 | `SaveDBFrom`/`Release` store specs (`recvPre`/`releasePre`), **milestone 2** (E, #92, 2026-12-11, option (a): received snapshots are reachable in theorem A's runs, risk 7; was milestone 3) | receive `<j>.snap.db`; release older ones | snap/db.go:39-100; storage.go:75-81; server.go:1123, :2164 | I-S, I-N | `recv_law`/`release_law` (done), `snapDirInvH`, `ReleaseSnapDBs` (trusted), `dataFloorDur` (archive); adapt | 1000-1500 |
 | **E** | **raft side** | | | | | |
 | E1 | `ImgR.ProtoP`, `ImgR.ProtoX` | protocol state per `ds`; raft's crashed durable state over `w` | — | I-R | SlotRealize's proto (overlay); new | 100-250 |
 | E2 | `FreshSpecs.protoOut`/`protoIn` | `ProtoP .fresh` ⊣⊢ `raftState init`, `nodeVacant`, registry, rows | — | I-R | definitional once E1 is fixed; new | 20-60 |
@@ -169,10 +169,12 @@ D10-D11 (I-L) and G3.
 3. C1 and D1 (the store interfaces), then C6-C8, D6-D8, F1-F5, E1, E2, E4, E6, E9.
 4. C2-C5, D2-D5, then G1 and G2.
 
-**Milestone 2 (theorem A without install):** B2-B6 for real; C9-C12, D9-D13; E3, E5, E7, E8; G3; check G4's composition
-with the new keep; first fix risk 1.
+**Milestone 2 (theorem A, received snapshots included):** B2-B6 for real; C9-C12, D9-D14 (D14: SaveDBFrom, Release, the
+live install; D10's crash law with received images, a rename in flight and the live install); E3, E5, E7, E8; G3; check
+G4's composition with the new keep; first fix risk 1. (E, #92, 2026-12-11, option (a): received snapshots are reachable in
+theorem A's runs, risk 7; until then milestone 2 was "without install" and D14 milestone 3.)
 
-**Milestone 3:** D14 (SaveDBFrom, Release, the live install) and the I-N side of `renStartPre`.
+**Milestone 3:** the I-N side of `renStartPre` (if not needed by D13/D14 at milestone 2).
 
 ## Risky rows
 
@@ -226,8 +228,8 @@ with the new keep; first fix risk 1.
    entries (a crashed and restarted one) receives `MsgSnap`: `SaveDBFrom` writes `<j>.snap.db` (D14) and `applySnapshot`
    installs it. A crash after the WAL's snapshot record and before the install's rename restarts with `db.ci < snapIdx`,
    so `RecoverSnapshotBackend`'s rename (D13) is reachable. Nothing in the deployment or theorem A excludes it (V31's
-   argument is `MainBootOnly`'s). Pending E's choice (#92): (a) M2 covers received snapshots, D13 and D14's crash sides
-   included (coordinator's recommendation; D10's received-image cases are built meanwhile), or (b) a scope limit. The
+   argument is `MainBootOnly`'s). **E chose (a) (#92, 2026-12-11): M2 covers received snapshots, D13 and D14's crash
+   sides included.** The
    `ci ≥ snapIdx` derivation still holds when `snaps` is empty.
 8. **D10-D11 (I-L).** The earlier certificate attempt (IcSaveF1) failed on the request commit path. Per-session I-L rests
    on the LeaseCheckpoint one-checkpoint premise (design §8) and on CHECK §5's unchecked conf-change arms.
