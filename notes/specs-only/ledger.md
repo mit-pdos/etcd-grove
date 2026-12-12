@@ -39846,3 +39846,21 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     `NewLessor.spec`; `lessorMtTie` keeps `0 ≤`); the (ttl-pos) `sorry` closed. N's KV names and law (`revokeSpentK`,
     `revokedK`, `revokeGiveK`, `kvRevoked_expiryEv`, `v3rpc.leaseEndedK_of_revoked`). Left: `gsInvK`'s admission (its
     commit step is at propose time, `eoGsInvK_snocK`/`_grant`, 14 call sites), (2a), (2b), R.
+- **Session 6 (2026-12-12): N's admission, a proof finding on refused grants (no text change), and the groundwork.**
+  - **Finding: `logRevokedIds` holds the grants the KV refused.** `logRevGrantIds` counts every revocable `LeaseGrant`
+    entry, but the KV refuses one whose TTL is above `maxLeaseTTL` (`leaseGrantOk`; nothing before the proposal
+    checks it: `EtcdServer.LeaseGrant` proposes any TTL, the lessor's `Grant` refuses it at apply), so its id is in
+    `logRevokedIds` (a grant id not live) from its entry on, never live, and its right `revokeTokK` goes to the
+    grant's proposer through `grantOutK`'s `kvRes` whatever the outcome: no `revokeSpentK` can be made for it. The
+    approved text still holds, by its right side: such an id has `expiryEvK` **vacuously** (a promise needs a
+    committed prefix where the lease is live, `promiseWitK`, and there is none: below the grant's entry by the
+    distinct grant ids, at it by the refusal, past it by `kvLeases_out_append`), `expiryEvK_of_never`, given the
+    requested log's lower bound, which the grant's commit step has (`eoGsInvK_snocK_grant`'s `srvRLog`). So the
+    admission's `revokedK` reads "revoked with its evidence, or never live". No text changes; for R this is harmless
+    (the keep-alive's grant witness is of a lease live at a committed prefix, R's `KaReqM` ghost).
+  - **Groundwork (proof-only, no approved text changed):** `logRevokedIds γk L` (the approved definition, over `γk`
+    for `kvLeases`), `logRevokedIds_new` (an id an entry adds is not live after it, and the entry grants it or it was
+    live before), `newRevokedOk γk L m` (the commit step's premise, the handoff's text), `newRevokedOk_au`,
+    `newRevokedOk_of`, `newRevokedOk_same` (`LeaseTimeInv.lean`); `kvLeases_out_append`, `expiryEvK_of_never`
+    (`GrantFresh.lean`). Not wired yet: `gsInvK`'s conjunct, the two snoc lemmas' premise and the 14 sites need (2a)
+    in the same step (the client-revoke site takes `revokeGiveK` from the permit), and (2a) needs (2b)'s right.

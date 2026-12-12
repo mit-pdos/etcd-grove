@@ -382,6 +382,45 @@ theorem kvLeases_revoked_gone (γk : KVNames) (L : List EntryModel) (e : EntryMo
   · unfold kvLeases kvFold claimMask at hout; exact hout
   · intro h; exact hB (mem_logRevGrantIds_claimMask h)
 
+/-- (#90 keepAliveOnce N) **A lease not live stays out while not granted again**: at the revocable mode, an id out of
+the table of `A` is out of the table of `A ++ B` when `B` grants it not (`kvLeases_revoked_gone`'s last step). -/
+theorem kvLeases_out_append (γk : KVNames) (A B : List EntryModel) (lid : w64) (hrev : γk.lm = .revocable)
+    (hout : lid ∉ (kvLeases γk A).ids) (hB : lid ∉ logRevGrantIds γk.lm B) :
+    lid ∉ (kvLeases γk (A ++ B)).ids := by
+  rw [hrev] at hB
+  unfold kvLeases kvFold claimMask
+  rw [claimMaskFrom_append, kvRaftOfOn_append]
+  refine kvRaftOfOn_ids_out _ _ lid _ _ ?_ ?_
+  · unfold kvLeases kvFold claimMask at hout; exact hout
+  · intro h; exact hB (mem_logRevGrantIds_claimMask h)
+
+/-- (#90 keepAliveOnce N, `gsInvK`'s admission at a refused grant) **A lease never live has its expiry evidence**,
+vacuously: a grant id of the committed log `A` (a lower bound of `γk.rlog`) live at no prefix of `A` has no promise (a
+promise's witness is a committed prefix, with distinct grant ids, where it is live: below `A` excluded by `hnever`,
+past it by `kvLeases_out_append`). -/
+theorem expiryEvK_of_never (γk : KVNames) (A : List EntryModel) (id : w64) (hrev : γk.lm = .revocable)
+    (hgA : id ∈ logRevGrantIds γk.lm A) (hnever : ∀ P, P <+: A → id ∉ (kvLeases γk P).ids) :
+    monoListLbOwn (GF := GF) γk.rlog A ⊢ expiryEvK γk id := by
+  iintro #Hlb
+  iunfold expiryEvK
+  imodintro
+  iintro %_ %X Hv
+  iunfold validUntilK at Hv
+  icases Hv with ⟨%c, Hv⟩
+  iunfold validUntilUnderK at Hv
+  icases Hv with ⟨-, Hw⟩
+  iunfold promiseWitK at Hw
+  icases Hw with ⟨%P, #HP, %hP⟩
+  ihave %hc := mono_list_lb_valid γk.rlog P A $$ HP Hlb
+  rcases hc with hc | ⟨B, rfl⟩
+  · exact (hnever P hc hP.2.1).elim
+  · have hB : id ∉ logRevGrantIds γk.lm B := by
+      have hnd := hP.2.2
+      unfold logRevGrantIds at hnd hgA
+      rw [List.filterMap_append] at hnd
+      exact fun h => (List.nodup_append.1 hnd).2.2 id hgA id h rfl
+    exact (kvLeases_out_append γk A B id hrev (hnever A (List.prefix_refl A)) hB hP.2.1).elim
+
 /-- The log's grant ids are distinct (`kvGrantIds_nodup_of`), the resource kept. -/
 theorem kvGrantIds_nodup (γk : KVNames) (L : List EntryModel) :
     kvGrantIds (GF := GF) γk L ⊢ ⌜(logRevGrantIds γk.lm L).Nodup⌝ ∗ kvGrantIds γk L := by

@@ -599,6 +599,67 @@ theorem spRights_alloc (γk : KVNames) (ps : List w64) :
     · iunfold spRight; iexact Hq
     · iexact Hs
 
+/-- (#90 keepAliveOnce N, coordinator-E #84 7641444073) **The log's revoked grant ids**: its revocable grant ids not
+live in the table of `L` (what `gsInvK`'s admission asks evidence of). -/
+def logRevokedIds (γk : KVNames) (L : List EntryModel) : List w64 :=
+  (logRevGrantIds γk.lm L).filter (fun id => decide (id ∉ (kvLeases γk L).ids))
+
+/-- (#90 keepAliveOnce N) **An id the entry `m` adds to the revoked ids** is not live after it, and either `m` grants
+it (a grant the KV refused) or it was live before (the entry removed it). -/
+theorem logRevokedIds_new (γk : KVNames) (L : List EntryModel) (m : EntryModel) (id : w64)
+    (h1 : id ∈ logRevokedIds γk (L ++ [m])) (h2 : id ∉ logRevokedIds γk L) :
+    id ∉ (kvLeases γk (L ++ [m])).ids ∧
+      (entryRevGrantId γk.lm m = some id ∨ id ∈ (kvLeases γk L).ids) := by
+  unfold logRevokedIds at h1 h2
+  rw [List.mem_filter, logRevGrantIds_snoc] at h1
+  obtain ⟨hg, hout⟩ := h1
+  have hout' : id ∉ (kvLeases γk (L ++ [m])).ids := by simpa using hout
+  refine ⟨hout', ?_⟩
+  rcases List.mem_append.1 hg with hg | hg
+  · right
+    refine Classical.byContradiction fun hn => h2 (List.mem_filter.2 ⟨hg, ?_⟩)
+    simpa using hn
+  · left
+    cases he : entryRevGrantId γk.lm m with
+    | none => rw [he] at hg; simp at hg
+    | some x =>
+      rw [he] at hg
+      simp only [Option.toList_some, List.mem_singleton] at hg
+      rw [hg]
+
+/-- (#90 keepAliveOnce N) **The evidence for the ids an entry adds to the revoked ids** (`gsInvK`'s admission, its
+commit step's premise): auth on, or the id revoked with its evidence (`revokedK`). -/
+def newRevokedOk (γk : KVNames) (L : List EntryModel) (m : EntryModel) : IProp GF :=
+  iprop(∀ id : w64, ⌜id ∈ logRevokedIds γk (L ++ [m]) ∧ id ∉ logRevokedIds γk L⌝ -∗
+    ⌜γk.au = true⌝ ∨ revokedK γk id)
+
+/-- (#90 keepAliveOnce N) Auth on: the admission's left side. -/
+theorem newRevokedOk_au (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : γk.au = true) :
+    ⊢ newRevokedOk (GF := GF) γk L m := by
+  unfold newRevokedOk
+  iintro %id %_
+  ileft
+  ipureintro
+  exact h
+
+/-- (#90 keepAliveOnce N) **An entry that revokes nothing**: its revocable grant (if any) is live after it, and it
+removes no lease; it adds no revoked id. -/
+theorem newRevokedOk_of (γk : KVNames) (L : List EntryModel) (m : EntryModel)
+    (hg : ∀ id, entryRevGrantId γk.lm m = some id → id ∈ (kvLeases γk (L ++ [m])).ids)
+    (hl : ∀ id, id ∈ (kvLeases γk L).ids → id ∈ (kvLeases γk (L ++ [m])).ids) :
+    ⊢ newRevokedOk (GF := GF) γk L m := by
+  unfold newRevokedOk
+  iintro %id %hid
+  obtain ⟨hout, h | h⟩ := logRevokedIds_new γk L m id hid.1 hid.2
+  · exact absurd (hg id h) hout
+  · exact absurd (hl id h) hout
+
+/-- (#90 keepAliveOnce N) An entry of no revocable grant that keeps the lease table adds no revoked id. -/
+theorem newRevokedOk_same (γk : KVNames) (L : List EntryModel) (m : EntryModel)
+    (hg : entryRevGrantId γk.lm m = none) (hl : kvLeases γk (L ++ [m]) = kvLeases γk L) :
+    ⊢ newRevokedOk (GF := GF) γk L m :=
+  newRevokedOk_of γk L m (fun id h => absurd (hg ▸ h) (by simp)) (fun id h => hl ▸ h)
+
 /-- (#90 pg53, S8c; ledger pg53, coordinator-E #84 7606540027; design `notes/lease-promise-ghost-s78.md` §2.4) **The
 grant stamps' invariant**, a conjunct of `kvMainN`'s body beside `eoInvK`, at the committed log `L`: in a revocable
 deployment the authorities of the grant stamps (`gs`, `id ↦ τ0`) and of the grant-once tokens' names (`go`, `id ↦ γt`)
