@@ -42,7 +42,7 @@ theorem schema.MustUnsafeGetAllLeases.wp_proof
     (hFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hU : proto.UnmarshalLease.spec (GF := GF) (hG := hG)) :
     schema.MustUnsafeGetAllLeases.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st bk bi recs Hrecs
+  intro γ P W Pk Pr b t st bk bi recs Hrecs
   wp_start as ⟨#Hbe, #Ht, Hlk, #Hbk, #Hbi⟩
   ihave #Hpi : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
@@ -52,7 +52,7 @@ theorem schema.MustUnsafeGetAllLeases.wp_proof
   wp_apply (wp_slice_make2 (V := Loc)) as %s0 ⟨Hs0, Hcap0⟩
   · ipureintro; word
   try wp_auto
-  wp_apply (hFE γ P W Pk (fun _ => iprop(True)) b t st false bk bi _
+  wp_apply (hFE γ P W Pk Pr b t st false bk bi _
       (fun i => iprop(∃ (sl : GoSlice) (ps : List Loc), ls_ptr ↦ sl ∗ sl ↦* ps ∗
         ownSliceCap Loc sl (DFrac.own 1) ∗ ⌜ps.length = i⌝ ∗ schema.leasesOut ps (recs.take i)))
       (fun _ _ => iprop(False))) $$ [$Hbe $Ht $Hlk $Hbi ls Hs0 Hcap0]

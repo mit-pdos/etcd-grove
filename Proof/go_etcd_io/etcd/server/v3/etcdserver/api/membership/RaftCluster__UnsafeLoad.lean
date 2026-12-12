@@ -37,7 +37,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
     (hMR : schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG))
     (hDI : schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.UnsafeLoad.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem' mp0 rp0 vp0 dp0 Himg Hcl Hm1 Hm2
+  intro c d W Pk Pr r mem' mp0 rp0 vp0 dp0 Himg Hcl Hm1 Hm2
   have Himg0 := Himg
   obtain ⟨-, -, hI3, hI4, hI5⟩ := Himg0
   have hRB : d.P.RB go!"cluster" = true := by
@@ -73,7 +73,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
   icases (backend.bigSepL_replicate_pred _ _ h1).1 $$ Hsh with ⟨Hsh, Hb1⟩
   imod backend.rdTok_borrow d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hrp $Htt] with ⟨Hrd, Hloan⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrd with Hrd
-  wp_apply (hCV mbl d.γB d.P W Pk (fun _ => iprop(True)) d.be backend.rdOpen r hRB Hcl hparse) $$ [Hb1 Hrd HRBc HTokc]
+  wp_apply (hCV mbl d.γB d.P W Pk Pr d.be backend.rdOpen r hRB Hcl hparse) $$ [Hb1 Hrd HRBc HTokc]
     as %v ⟨Hb1, Hrd, HRBc, HTokc, Hv⟩
   · iframe #; iframe
   imod backend.rdTok_giveBack d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hloan $Hrd] with Htt
@@ -84,7 +84,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
     iframe
   (try wp_auto)
   -- `c.members, c.removed = c.be.MustReadMembersFromBackend()`
-  wp_apply (hMR mbl lg d W Pk r (membership.clusterImageOk_membersDecode r mem' Himg) Hm1 Hm2)
+  wp_apply (hMR mbl lg d W Pk Pr r (membership.clusterImageOk_membersDecode r mem' Himg) Hm1 Hm2)
     $$ [Hpool Htt HRBm] as %mp %rp ⟨Hpool, Htt, HRBm, Hmr, Hrm⟩
   · iframe #; iframe
     ipureintro; exact Hlgnn
@@ -99,7 +99,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
   icases (backend.bigSepL_replicate_pred _ _ h1).1 $$ Hsh with ⟨Hsh, Hb1⟩
   imod backend.rdTok_borrow d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hrp $Htt] with ⟨Hrd, Hloan⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 Hrd with Hrd
-  wp_apply (hDI mbl d.γB d.P W Pk (fun _ => iprop(True)) d.be backend.rdOpen r hRB Hcl hdg) $$ [Hb1 Hrd HRBc HTokc]
+  wp_apply (hDI mbl d.γB d.P W Pk Pr d.be backend.rdOpen r hRB Hcl hdg) $$ [Hb1 Hrd HRBc HTokc]
     as ⟨Hb1, Hrd, HRBc, HTokc⟩
   · iframe #; iframe
   imod backend.rdTok_giveBack d.γB d.P d.be ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hloan $Hrd] with Htt

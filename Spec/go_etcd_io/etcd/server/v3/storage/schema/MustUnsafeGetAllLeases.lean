@@ -61,11 +61,11 @@ message and appends its pointer to `ls` (a fresh slice). Go panics when a value 
 backend's lock is not taken or released (`Unsafe`: the caller holds it); bbolt's cursor allocates
 no Go memory the caller sees. -/
 abbrev schema.MustUnsafeGetAllLeases.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) (st : BSess) (bk : GoInterface)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b t : Loc) (st : BSess) (bk : GoInterface)
     (bi : BucketInfo) (recs : List (w64 × w64 × w64)),
   bktEnts (bktOf st.S bi.name) = recs.map lease.leaseRecEnc →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗
+      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗
       globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗ isBucket bk bi }}
     (App (Val (@! schema.MustUnsafeGetAllLeases))
       (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))

@@ -31,10 +31,10 @@ variable [mem_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumpti
 theorem schema.membershipBackend.MustReadMembersFromBackend.wp_proof
     (hR : schema.membershipBackend.readMembersFromBackend.spec (GF := GF) (hG := hG)) :
     schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG) := by
-  intro mb lg d W Pk bk hdec hm hmr
+  intro mb lg d W Pk Pr bk hdec hm hmr
   wp_start as ⟨#Hbe, #Hlgf, %Hlg, #HB, Hpool, Htt, #Hnc, HRB⟩
   wp_auto
-  wp_apply (hR mb lg d W Pk (fun _ => iprop(True)) bk hdec hm hmr) $$ [Hpool Htt HRB]
+  wp_apply (hR mb lg d W Pk Pr bk hdec hm hmr) $$ [Hpool Htt HRB]
     as %mp %rp %err ⟨%Herr, Hpool, Htt, HRB, Hmr, Hrm⟩
   · iframe Hpool Htt HRB; iframe #
   subst Herr

@@ -167,7 +167,7 @@ theorem membership.RaftCluster.Recover.wp_proof
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hvoters Hcl Hm1 Hm2
+  intro c d W Pk Pr r mem mem' Himg Hpeer Hvoters Hcl Hm1 Hm2
   have hkeys : ∀ k, (mem' !! k).isSome = (mem !! k).isSome := fun k => by
     have := congrArg Option.isSome (Hpeer k)
     simpa using this
@@ -238,7 +238,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   icases Hmem with ⟨%mp0, Hmf, -, %Hdom0, -⟩
   (try wp_auto)
   -- `c.UnsafeLoad()`
-  wp_apply (hUL c d W Pk r mem' mp0 rp vp dp Himg Hcl Hm1 Hm2)
+  wp_apply (hUL c d W Pk Pr r mem' mp0 rp vp dp Himg Hcl Hm1 Hm2)
     $$ [HclBe Hpool Htt HRB HTok Hmf Hrf Hvp Hdgf]
     as ⟨HclBe, Hpool, Htt, HRB, HTok, ⟨%ms', Hmem'⟩, ⟨%rp', Hrf, Hrm'⟩, ⟨%v, Hvf, Hv⟩, Hdgf⟩
   · iframe #; iframe

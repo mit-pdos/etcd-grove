@@ -122,7 +122,7 @@ theorem lease.lessor.initAndRecover.wp_proof
       (r.lookup mvcc.leaseName).getD ∅ := by
     unfold backend.bktOf; rw [show mvcc.leaseBI.name = mvcc.leaseName from rfl, hS1]; rfl
   -- `MustUnsafeGetAllLeases(tx)`: the records
-  wp_apply (hGA γB P W Pk be t (st.create mvcc.leaseBI) bk mvcc.leaseBI recs
+  wp_apply (hGA γB P W Pk (fun _ => iprop(True)) be t (st.create mvcc.leaseBI) bk mvcc.leaseBI recs
       (by rw [hbk1]; exact hrecs)) $$ [$HB $Ht $Hl $HL $Hbk] as %s ⟨Hl, %ps, Hs, %Hps, Hlps⟩
   (try wp_auto)
   -- the part back, at the bucket present
