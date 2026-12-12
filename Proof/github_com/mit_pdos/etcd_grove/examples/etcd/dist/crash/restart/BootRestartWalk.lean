@@ -136,7 +136,9 @@ abbrev walCatchUpCU.spec (R : ImgR GF)
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
     (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data) (r : Option Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v w S ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
+      bw ↦ v ∗ WOc γw v w S ∗
+      -- (G7, ledger 589c47cedd) the record's metadata, read-only (`walR.toC.law`'s post; arm B's reopen)
+      (∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid) ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
       □ walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead w) ∗
       □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
       □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
@@ -247,6 +249,8 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
       Dn r) $$ [«$r0» HWc HcI HrO Hsrl HBR HMR HSD]
     as %err ⟨%Herr, HBR, %v', %w', Hbw, HWc, %Hcu, -⟩
   · iframe «$r0» HWc HcI HrO Hsrl HBR HMR Hlg Hdb HSD
+    isplitr
+    · iexists id, cid0; iexact Hmp
     ipureintro; exact Nat.le_trans Hbase hso
   subst Herr
   obtain ⟨Hcu, Hvlg, Hvhw⟩ := Hcu
