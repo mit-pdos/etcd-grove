@@ -20,6 +20,7 @@ Defs tier: definitions and pure lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalDurCommit
 
 @[expose] public section
 
@@ -69,11 +70,46 @@ theorem catchUpRel_last {σ0 σ' : RS P} {a b : WalAbsG P.Md (RS P)} (h : catchU
   show (H ++ X).getLast? = some σ'
   rcases hX with rfl | rfl | rfl <;> simp [List.getLast?_append]
 
+/-- **The restart after the catch-up reads `σ'` back** (`Model/Recover.lean`'s `recover`, with K1's all-blank rule,
+ledger 2026-12-11): the catch-up runs only when the backend's index is past the WAL's commit, so `σ'`'s commit is
+positive and the history is not all blank. -/
+theorem catchUpRel_recover {σ0 σ' : RS P} {a b : WalAbsG P.Md (RS P)} (h : catchUpRel σ0 σ' a b)
+    (hc : 0 < σ'.commit) (d : Skel.Model.DataAbs P) :
+    Skel.Model.recover P b d = (Skel.Model.recoverD P σ' d).map (Skel.Model.MemberDur.image σ') := by
+  have hl := catchUpRel_last h
+  obtain ⟨md, H, m, X, hX, -, rfl⟩ := h
+  have hnb : ¬ Skel.Model.allBlank P (H ++ X) := by
+    intro hb
+    have hmem : σ' ∈ H ++ X := List.mem_of_getLast? hl
+    have := (hb σ' hmem).2.2.2.2.2.2.1
+    omega
+  have hl' : (H ++ X).getLast? = some σ' := hl
+  unfold Skel.Model.recover
+  dsimp only
+  rw [if_neg hnb, hl']
+
 /-- The catch-up's write is synced to its end (K1's `WOk.1`, and nothing left unsynced for a crash to drop). -/
 theorem catchUpRel_synced {σ0 σ' : RS P} {a b : WalAbsG P.Md (RS P)} (h : catchUpRel σ0 σ' a b) :
     ∃ md H, b = .made md H H.length := by
   obtain ⟨md, H, m, X, -, -, rfl⟩ := h
   exact ⟨md, _, rfl⟩
+
+/-- **dsRt's third arm at the opened WAL** (I-S/I-CU; kveq's `WDOk`, raftcrash's `walDurCommitGe`): a backend renamed
+from a received image at `j` (`WDOk`'s `r = some j`, `D.ci = j`) has `j` at most the durable commit, so the state the
+restart reads back (the history's last, at or after the synced mark) has commit at least `j`: `catchUpWithBackend`
+returns at `bootstrap.go:785-787` (`ci ≤ st.Commit`), writing nothing. -/
+theorem walDurCommitGe_last {md : P.Md} {H : List (RS P)} {m j : Nat} {σ : RS P}
+    (h : Skel.Model.walDurCommitGe (.made md H m) j) (hm : m ≤ H.length) (hl : H.getLast? = some σ) :
+    j ≤ σ.commit := by
+  have hne : H ≠ [] := by intro h0; rw [h0] at hl; cases hl
+  have hlen : H.length - 1 < H.length := by
+    have := List.length_pos_iff.mpr hne; omega
+  have hσ : H[H.length - 1]'hlen = σ := by
+    rw [List.getLast?_eq_getElem?] at hl
+    rw [List.getElem?_eq_getElem hlen] at hl
+    exact Option.some.inj hl
+  have := h md H m rfl (H.length - 1) hlen (by omega)
+  rw [hσ] at this; exact this
 
 end rels
 
