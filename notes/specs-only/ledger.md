@@ -40916,3 +40916,61 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   guard and the Sync-issued lower bound (raftcrash 2026-12-12). Final text for E. The parts of 7eba5dbb8d that do not
   touch `NodeInv` go ahead; the `NodeInv` slice and G5 wait for (A), then D14.
 - **Decision (E):** APPROVED as written (#92, reply to 7645033024); order: after (A), the `Unsaved` entry and D14.
+
+## 2026-12-12 — `dbCert` at stored index 0: the boot window's commit points (branch `kveq-data/2026-12-11`; D11 lead's open item in 0d4a8fe4b5/4852e8c637, coordinator 2026-12-12) — PROPOSED, before any edit
+
+- **Spec:** `dbCert` (`skel/DbCert.lean`), the commit-point certificate `dsIC` (`skel/DataStoreKB.lean`) that owes it,
+  and its readers in the realization: `RestDB`/`RestDR`/`dataRunB` (m1 `DataURestD`, `DataURunBCrash`), `MOk_of_backendHalf`
+  / `Img_of_imageOn` (I-B over K1). Not `srvImageOn`/`srvImageM` (trusted text: `bootstrap.wp_proofRestart`,
+  `SaveDBFrom.wp_proof`) and not `srvCrashImageAt`.
+- **Defect:** `dsIC γ confOf Dn S` puts `dbCert γ none S` at every commit point, and `dbCert`'s first conjunct is
+  `srvImageOn γ (metaIdx S) S`, whose `bkRestAtNAL` at index 0 wants every rest bucket present at `restModel … []`'s
+  value and whose `mvccImage` wants the `Key` bucket. The first start commits data that is neither, at stored index 0:
+  - the backend's batch timer commits whenever a session left a pending write (`batchTx.commit`'s `pending`), and every
+    bucket creation is one; so does every constructor's `ForceCommit`;
+  - the window: from `bootstrapBackend`'s `CreateMetaBucket` (`bootstrap.go:342`, fork pin `8b012706e4ed`) and
+    `Finalize`'s membership backend (`:588`), through `NewServer`'s `lease.NewLessor` (`server.go:358`), `mvcc.New`
+    (`:380`; `kvstore.go:122-125` creates `Key`/`Meta` and force-commits), `auth.NewAuthStore` (`:383`; `store.go:1007`),
+    and `restoreAlarms` (`:402`; `alarms.go:112-121` creates `alarm` and force-commits), all before `s.start()`
+    (`:546`), which starts the raft loop, whose `Save`s write the WAL's first record.
+  So `dsIC` is unsatisfiable at those commit points, and D10's store cannot be built over the first start.
+- **New (exact text, shape of D11's `restImg` `A = []` arm, 0d4a8fe4b5):**
+  ```
+  /-- (I-B, I-F) A backend inside the first start's boot window: stored index 0, every bucket absent or as its creator
+  leaves it (`bootstrap.go:342`, `:588`; `server.go:358-402`). -/
+  def bootWin (D : backend.Data) : Prop :=
+    metaIdx D = W64 0 ∧
+    (∀ n ∈ mvcc.restBuckets, D.lookup n = none ∨ D.lookup n = bootRestView.lookup n) ∧
+    (D.lookup schema.Key = none ∨ D.lookup schema.Key = some ∅)
+
+  def dbCert (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : IProp GF :=
+    iprop((srvImageOn γ (metaIdx D) D ∨ ⌜bootWin D⌝) ∗
+      (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
+      dsRt γ.cl r D)
+  ```
+  `bootRestView` is D11's (`restBootBk` with `auth`/`authUsers`/`authRoles` as `authBucketsAfter` leaves them,
+  `InvImage.lean:166`, revision `1`): one definition, shared with `Pr`'s boot arm (whoever lands first defines it in a
+  defs module both import). `Meta` is not constrained beyond `metaIdx D = 0` (it is created before the window; the
+  term key is read only above index 0, `dsRt`'s first arm). The membership row is unchanged: inside the window the
+  `members` bucket is empty (members are added by applying the boot entries, after `s.start`), which `confRowW`'s
+  `bootPfx` arm at `i = 0 < bootLen` covers (or arm 1 when `bootLen = 0`).
+- **Readers, and what each needs (obligations of this change, proved with the code):**
+  1. **I-B over K1** (`Img_of_imageOn` / `MOk_of_backendHalf`): `bootWin D → kvOfData D = kvStart`, so `dataOfR D` is a
+     K1 `bootStage` (`bootStage_dataOfR_of`'s conclusion) and `Img` by `bootStage_img`. Either `kvImgIn D kvStart`
+     (every bucket present) or no `k` decodes (a bucket `kvImgIn` reads is absent: `kvOfData`'s fallback), with
+     `kvImgIn_eq` in between. A pure lemma.
+  2. **The restart (D1, born WAL):** `dataR.bootstrapBackend.spec` and `srvCrashImageAt` accept at index 0 only
+     `alarm` absent (D3). A born WAL's durable data is past the window: every creator force-commits before `s.start`
+     (`alarms.go:121` last), and the WAL's first record is written after it. So `RestDB` (the born arm) keeps the strict
+     `dbCert` (`srvImageOn` arm only, named `dbCertS`), and the window arm lives only in the unborn store (arm `U`,
+     `RestDU`) and in the running first start's `dsKB` until `restoreAlarms`' commit. The narrowing happens at the
+     data store's handover at `Start` (`dataHandover`): the realization's code proof holds the constructors' completion
+     there (the program order above). No new ghost state; the handover's statement takes `dbCertS` of the durable data.
+- **Polarity:**
+  - Theorem A: `dbCert` is not in the closure of `etcdBootCOff_img`'s type (ClosureA at 5872ab4b99 and ClosureProv at
+    d41e37b649 list neither `dbCert` nor `dsIC`/`RestDB`), and no axiom states it (`tcb --check`, 2026-12-11 entry
+    above): neutral for A, to be re-checked with the code (closure and fresh `tcb --check`).
+  - Inside the realization: `dbCert` weaker (more data at index 0), so its producers (`dsIC` at commit points) are
+    easier, now satisfiable in the window. Its consumers must handle the new arm: (1) by the pure lemma; (2) never see it
+    (`RestDB`'s `dbCertS`, discharged at the handover). No reader's statement in `Spec/` changes.
+- **Decision:** proposed; nothing edited until the coordinator rules.
