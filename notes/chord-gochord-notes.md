@@ -1,0 +1,148 @@
+# go-chord's proofs: the prover's notes (phase 3, branch `chord-p3-gochord`)
+
+Gate: `chord-interface-frozen` (`57e14f29f15`). Plan: `notes/chord-plain-plan.md` §7. What is here:
+the lifecycle tables of the objects that change hands (`.claude/skills/dsverify/LIFECYCLE.md`), the
+slot bodies they give (`Chord/Proof/github_com/armon/go_chord/Api.lean`), the internal statement
+changes, the unfolds of other packages' definitions, the library gaps, the open hub requests.
+
+## 1. Lifecycle tables
+
+Fields written only before publication are persistent facts (`↦□`); the rest is in a lock's
+invariant. Every predicate named here is defined in `Api.lean` (section "The slots' bodies").
+
+### 1.1 `*Vnode` (a vnode's id and host)
+
+| row | parts | who holds it |
+|---|---|---|
+| owned | `p ↦ v`, `v.Id ↦* id` | the thread that allocated it (decoder `getVnode`; `localVnode.init`) |
+| published | `vnodePtr ok p` (persistent: `p ↦□ v`, `v.Id ↦*□ id`, `ok ⟨id, host⟩`) | anyone, forever |
+
+Transitions: `decoder.getVnode` allocates `&Vnode{id, host}` from a request or a reply and persists
+it at once; `ok` comes from `reqOk` (server) or `repFor` (dialer). A local vnode's embedded `Vnode`
+(`&lv.Vnode` = `lv.[localVnode, "Vnode"]`) is written by `genId` and `init` (`vn.Host = ...`) and
+persisted before `Register` (its `ok` is `ownVnodes ok host`, through `chordId`). Never written
+after; stale pointers are harmless.
+
+### 1.2 `*localVnode` `lv`
+
+| row | parts | holder |
+|---|---|---|
+| zero | `lv ↦ zero` | `Ring.init`'s thread |
+| set | `ring`, `Vnode` written; `successors` (8 nils), `finger` (160 nils) made | `localVnode.init`'s thread |
+| registered, not started | `vnLocal ok r lv γ`: `vnodePtr ok &lv.Vnode`, `lv.ring ↦□ r`, `isMutex lv.mu (vnLockInv ok lv γ)`; the creator keeps `ghostVar γ ½ false` (every successor still nil) | persistent part: the two transports' maps, the ring; the half: `Create`'s/`Join`'s thread |
+| started | the creator wrote the first successors (`setLocalSuccessors`, `Join`'s loop) and set `γ` to `true`, under `mu`; it keeps the half (no one else needs it) | as above |
+| scheduled | a stabilization timer's closure holds `isVnodeCore ok lv` (persistent) | timer goroutine |
+| stopped | `stabilize` found `ring.shutdown` set, sent on it, did not reschedule; still registered and served | handlers only |
+| abandoned | a failed `Join`'s vnodes: registered (both maps), some successors or none, no timer, never deregistered; the next `Join` registers new vnodes under the same keys, which replaces the TCP transport's entries | handlers only |
+
+The lock `mu` guards `successors`, `finger`, `last_finger`, `predecessor`, `stabilized`, `timer`
+(and the slice headers of the first two, never reassigned after `init` but read only under `mu`).
+Its invariant (`vnLockInv ok lv γ`): `successors` 8 entries, each nil or `vnodePtr ok`, in the shape
+`succShape` (the first nil, or non-nils then nils); `finger` 160 entries, each nil or `vnodePtr ok`;
+`0 ≤ last_finger < 160`; `predecessor` nil or `vnodePtr ok`; `ghostVar γ ½ started` with
+`started = false → every successor nil`. The ghost flag is what lets the creator's first write keep
+the shape: before it, no thread can make a successor non-nil (every writer but the creator needs a
+non-nil first successor), but the lock invariant alone does not say so (a `[nil, x, …]` state is
+reachable later: `SkipSuccessor` empties the list while `notifySuccessor` is between its RPC and its
+write), and the creator writes only a prefix (`Join`: `min(len(succs), 8)` entries; `Create`: 7).
+
+Transitions (all under `mu` but the first three): `Ring.init` allocates; `vn.ring = r`;
+`localVnode.init` (genId, Host, makes, then allocates the lock invariant and persists the read-only
+fields, then `Register`: publication); `setLocalSuccessors` / `Join`'s loop (start); `schedule`
+(timer); `stabilize` (timer := nil; shutdown check, outside `mu`); `checkNewSuccessor`
+(`firstSuccessor`, `dropFirstSuccessor`, the conditional insert); `notifySuccessor` (writes 1..m);
+`fixFingerTable` (reads `last_finger`, writes `finger[last..]`, `last_finger`); `checkPredecessor`
+(conditional clear); RPCs `GetPredecessor`, `Notify` (conditional `predecessor` update, copy out),
+`FindSuccessors` (copies out), `ClearPredecessor`, `SkipSuccessor` (shift with `known`); `leave`
+(reads). Each RPC result handed out is a copy, its entries `vnodePtr ok` or nil.
+
+### 1.3 `*Ring` `r`
+
+| row | parts | holder |
+|---|---|---|
+| zero | `r ↦ zero` | `Create`/`Join` |
+| shared | `isRingShared ok r` (persistent): `config ↦□ cfg`, `cfg ↦□ cv` (`cfgOk`, `hashBits` 160), `transport ↦□` the `*LocalTransport` `lt` (`isLocalTr ok r lt t`), `isMutex r.mu (ringMuInv r)` | from `Ring.init`'s first `Register` on: every vnode's methods (timers, handlers, `Lookup`) |
+| initialized | `r.vnodes ↦ vsl`, `vsl ↦* lvs` still owned (`sort.Sort` swaps them after the vnodes are published) | `Create`/`Join` |
+| ring | `isRing ok r` (persistent): shared, `vnodes ↦□`, `vsl ↦*□ lvs`, 8 `vnLocal ok r`, the transport's `remote` `isTCP ok` | the caller of `Create`/`Join` (chordnet), every `Lookup`/`Leave` |
+
+`ring.mu` guards `shutdown` (`ringMuInv`: nil, or a channel `isChanBag` of booleans with no
+content). `stopVnodes` (`Leave`) makes the channel and receives `NumVnodes` times; each vnode's
+stabilization chain sends once and stops. A second `Leave` makes a new channel no one sends on and
+blocks for good (partial correctness allows it). `delegateCh` is never read (no delegate, `cfgOk`).
+`config.hashBits` is written by `Create`/`Join` before `init` (160: SHA-1's `Size` times 8).
+
+### 1.4 `*LocalTransport` `lt` (one per ring)
+
+| row | parts | holder |
+|---|---|---|
+| owned | `lt ↦ {remote := trans, local := m}`, `m ↦$ ∅` | `InitLocalTransport` |
+| published | `isLocalTr ok r lt t`: `remote ↦□ tcpTransportVal t` with `isTCPOut ok t`, `local ↦□ m`, `isRWMutexGuard lt.lock (ltLockP ok r lt m)` | `isRingShared ok r` |
+
+`ltLockP ok r lt m q` (fractional): `lt.host ↦{q}`, `m ↦${q} mv`, every entry `rpcEntry`: a
+read-only `*localRPC{&lv.Vnode, lv}` with `vnLocal ok r lv γ` (a vnode of the same ring: no
+recursion, the ring's own predicate is the caller's). `Register` adds under the write lock;
+`Deregister` is never called; `get`/`ListVnodes` read under the read lock.
+
+### 1.5 `*TCPTransport` `t`
+
+| row | parts | holder |
+|---|---|---|
+| owned | `t ↦ {sock, timeout, maxIdle, local, inbound, pool}` | `InitTCPTransport` |
+| published | `isTCP ok t` = `isTCPOut ok t ∗ isTCPIn ok t` (persistent) | the listener goroutine, the reaper, each `LocalTransport` of a ring over it, chordnet |
+
+`isTCPOut ok t`: the read-only fields, `inv (∃ x, t.shutdown ↦ x)` (atomic, never set by chordnet:
+`Shutdown` is not called), `isMutex t.poolLock (poolInv ok t)`, `chordNet ok`.
+`isTCPIn ok t`: `local ↦□ lm`, `inbound ↦□ im`, `isRWMutexGuard t.lock (tcpLockP ok lm im)`:
+`lm`'s entries `tcpEntry` (a read-only `*localRPC{&lv.Vnode, lv}` with `isVnodeCore ok lv`), `im`
+any set of connections. `Register` (through `LocalTransport.Register`) adds or replaces under the
+write lock; `listen` adds to `inbound`, `handleConn`'s defer deletes.
+
+### 1.6 `*tcpOutConn` `o` (a pooled connection)
+
+| row | parts | holder |
+|---|---|---|
+| dialed | `o ↦ {host, sock, used}`, `connAt sock cn false host`, `sendTok cn false (reqProto ok) []`, `recvTok cn false (repProto ok) []` | `getConn`'s caller |
+| at a boundary (`pooledConn ok host o`) | as dialed, with `frames qs` written and `frames rs` read, `|qs| = |rs|`, every `q` `reqOk` and bounded, every `r` bounded | the pool (`poolInv`) or a borrower |
+| in flight | wrote `q` (`frames (qs ++ [q])`), reading its reply | `call`'s goroutine (outlives a timed-out `call`) |
+| returned | read reply `r` with `repFor ok q r` (`repProto`'s pairing: `sentLb` of the acceptor's requests against our `sendTok`, `frames_prefix_inv`, `encReq_inj`) | the pool again (`returnConn`) |
+| dead | closed (write or read error, `getConn`'s probe error, `reapOnce`); its tokens dropped | nobody |
+
+`poolInv ok t`: `t.pool ↦ pm`, `pm ↦$ mv`, for each host a slice `sl ↦* cs` with its capacity
+(`ownSliceCap`: `getConn` pops with `list[:len-1]`, `returnConn` appends), each `o` of `cs`
+`pooledConn ok host o`. A stale pointer to `o` stays in the popped capacity cell; nobody reads it.
+`call`'s channels `respChan`/`errChan` (buffered, 1): the goroutine sends exactly once on one of them;
+`call` receives from one, or times out and drops both.
+
+## 2. Hub requests and gaps found (also in `notes/hub-requests.md`)
+
+- **H1, `RWMutex` read locks.** `LocalTransport.lock` and `TCPTransport.lock` are `sync.RWMutex`es whose
+  `RLock` callers are unboundedly many threads (stabilization timers, one handler goroutine per inbound
+  connection, the main thread's `Lookup`/`Join`/`Leave`). Perennial's `RLock` takes a reader token, of
+  which a lock has `2^30 - 1` (Go's `rwmutexMaxReaders`: past it real Go's counters break); thread
+  tokens pay for them only under `threadBound GF ≤ 2^30`, and neither the statement (no thread bound)
+  nor `time.AfterFunc`'s spec (no thread token for the timer's goroutine) nor the frozen specs (no
+  `threadTok`) supply them. The proofs take the reader token from one marked `sorry`
+  (`Api.lean`, `rwReaderTok_H1`). Proposed: the fork's `LocalTransport.lock` and
+  `TCPTransport.lock` become `sync.Mutex` (`RLock`/`RUnlock` become `Lock`/`Unlock`), which needs no
+  token, keeps every frozen statement, and changes only contention.
+
+## 3. Library gaps (met so far)
+
+- `crypto/sha1`: `sha1.New` and the digest's `Size` have no spec (Perennial proves `Write`, `checkSum`,
+  `Sum`); `Create`/`Join` need `Size() = 20`, `genId` and `Lookup` `New`/`Write`/`Sum`.
+- `encoding/binary.Write` of a `uint16` into a `hash.Hash` (`genId`): no spec.
+- `net.TCPListener.AcceptTCP`: no spec in `Net/Spec/net/` (the listener goroutine).
+- `getConn`'s `out.sock.Read(nil)` probe: `Conn.Read.spec` covers it (`n = 0`); fine.
+
+## 4. Internal statement changes, unfolds
+
+- The wire's parsing laws (`Wire.lean`, section "Parsing"): `frames_prefix_inv`, its reader's form
+  `frames_snoc_prefix_inv` (whole frames then one more frame), `encReq_inj` (with `encReq_app_inj`),
+  `encRep_inj`. The plan's `encRep_inj` "on bounded messages" is false across reply kinds
+  (`.none (some "")` and `.bool true none` have the same body; `.vnode none e` and `.bool false e`
+  too): it is stated for replies of one kind (`Rep.kind`), and the dialer never needs more (it
+  reads the reply at its request's kind, and `repProto`'s pairing goes through `encReq_inj` and the
+  bodies, not through the replies' injectivity).
+- `isTCP`/`isRing` gained the instance arguments `go_gctx`, `sem` (their bodies use the sync
+  predicates); their explicit parameters and persistence instances are unchanged, and every frozen
+  file builds unchanged. `tcpTransportVal` moved above the slots (text unchanged).
