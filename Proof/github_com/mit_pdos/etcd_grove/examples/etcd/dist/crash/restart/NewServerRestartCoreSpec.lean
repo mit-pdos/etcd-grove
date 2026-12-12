@@ -222,7 +222,9 @@ abbrev NewServer.specRCore : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       "Hlw" ∷ srvLateFresh ρ ∗
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
-      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
+      "#Hnet" ∷ netHttpOk γn id ∗
+      -- (Phase B, merge of lean 2026-12-12; ledger `f2734fea3d`) every listed peer URL answering the raft protocol
+      "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗

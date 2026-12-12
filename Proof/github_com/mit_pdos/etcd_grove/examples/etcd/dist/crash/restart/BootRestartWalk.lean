@@ -136,10 +136,12 @@ abbrev walCatchUpCU.spec (R : ImgR GF)
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
     (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data) (r : Option Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v w S ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
+      bw ↦ v ∗ WOc γw v w S ∗
+      -- (G7, ledger 589c47cedd) the record's metadata, read-only (`walR.toC.law`'s post; arm B's reopen)
+      (∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid) ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
       □ walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead w) ∗
       □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
-      R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
+      □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) }}
     (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ BR γd be D ∗
@@ -204,12 +206,11 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
     (hso : uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ snapOptCC bk.snapshot' (DFrac.own 1) so ∗
-        (⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝ ∨
-          ∃ p : Loc, W.recR γw p (snapPairOf (so.map SnapC.model)).1 (snapPairOf (so.map SnapC.model)).2) ∗
+        □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
         R.CodeW hG.goose_localGS γw γf ∗
         bootBackendRowsRX cfg bk γA cil d γ.cl Hp Lk ∗
         BR γd bk.be' Dn ∗ MR γd bk.be' Dn ∗ □ RestartTmp.dbCert γ r Dn ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
-        R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
+        □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
     {{ (bw : Loc), RET (PairV #bw #(GoInterface.nil));
         ∃ (v : bootstrappedWAL) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
@@ -248,6 +249,8 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj] (R : ImgR GF) (W : RestartWI 
       Dn r) $$ [«$r0» HWc HcI HrO Hsrl HBR HMR HSD]
     as %err ⟨%Herr, HBR, %v', %w', Hbw, HWc, %Hcu, -⟩
   · iframe «$r0» HWc HcI HrO Hsrl HBR HMR Hlg Hdb HSD
+    isplitr
+    · iexists id, cid0; iexact Hmp
     ipureintro; exact Nat.le_trans Hbase hso
   subst Herr
   obtain ⟨Hcu, Hvlg, Hvhw⟩ := Hcu
