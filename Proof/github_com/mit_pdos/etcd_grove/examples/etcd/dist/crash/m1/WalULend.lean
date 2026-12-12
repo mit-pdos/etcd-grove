@@ -175,7 +175,9 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     with ⟨%w', %hwc, Hr, Hin, Hrs⟩
   · iintro %W' Hcw
     iunfold rnDurInvK at Hd
-    icases Hd with ⟨-, #Hinv, -⟩
+    icases Hd with ⟨-, #Hinv, #Hacc⟩
+    iunfold walHistAccK at Hacc
+    icases Hacc with ⟨-, -, #Hcrash, -⟩
     imod inv_acc (show (↑rnDurKN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
     imod lc_fupd_elim_later $$ Hlc Hi with Hi
     icases Hi with (Hb | ⟨Hst', -, -, -⟩)
@@ -192,8 +194,17 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     icases Hraft with (⟨HrS, -⟩ | ⟨-, Htk'⟩)
     rotate_left
     · iexfalso; iapply token_exclusive $$ Htk Htk'
-    icases walHistH_crash_blank_clean h W' $$ [Hcw HH Hcl] with ⟨HH, %d', Hd', %hd', #Hn', #Hcl'⟩
-    · iframe Hcw HH Hcl
+    -- (ledger 2026-12-12 "the WAL's generic owner") the empty history read in place at the owner (its crash clause)
+    imod Hcrash $$ %(⊤ \ ↑rnDurKN) %([] : WalHist)
+        %(iprop(∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
+          ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true ∧ d'.pur = 0⌝ ∗
+          WalFs.walNamed (W := W') h.dir 0 ∗ WalFs.walCleanI (W := W') h.dir 0)) [] HH [Hcw]
+      with ⟨HH, %d', Hd', %hd', #Hn', #Hcl'⟩
+    · ipureintro; exact walHistKN_sub_top_rnDurKN
+    · iintro Hr
+      imodintro
+      iapply walHistH_crash_blank_clean h W'
+      iframe Hcw Hr Hcl
     imod Hclose $$ [Hv0 Hcm Htn HH Htk Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists rnViewK0, σ, [], n, true

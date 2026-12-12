@@ -39,16 +39,18 @@ history is `[]` and the view the first start's (`rnDurBodyK`'s flag row), so raf
 callback `Hw` reads the WAL's empty history at the crash, and the invariant is closed at its crashed side (the run's
 `token νk.tk`). The stop's taken state is refuted by the stop's token. -/
 theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
-    (hE : ↑rnDurKN ⊆ E) (P : IProp GF) :
+    (hE : ↑rnDurKN ⊆ E) (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) (P : IProp GF) :
     letI := srvStor (GF := GF) γn;
     ⊢ rnDurInvK γn id νk h -∗ £ 1 -∗ crashed -∗ token νk.tk -∗ token νk.ν.stop -∗
       rnWalViewKF νk rnViewK0 true -∗
-      (walHistH h [] true ={E \ ↑rnDurKN}=∗ walHistH h [] true ∗ P) ={E}=∗
+      (walHistH h [] true ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h [] true ∗ P) ={E}=∗
       raftState γn.cl id RaftState.init ∗ P := by
   letI := srvStor (GF := GF) γn
   iintro #Hinv Hlc #Hcr Htk Hst Hvw Hw
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv, -⟩
+  icases Hinv with ⟨-, #Hinv, #Hacc⟩
+  iunfold walHistAccK at Hacc
+  icases Hacc with ⟨-, -, #Hcrash, -⟩
   imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)
@@ -67,7 +69,9 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
   icases Hraft with (⟨HrS, -⟩ | ⟨-, Htk'⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
-  imod Hw $$ Hr with ⟨Hr, HP⟩
+  -- (ledger 2026-12-12 "the WAL's generic owner") the history read in place at the owner (its crash clause)
+  imod Hcrash $$ %(E \ ↑rnDurKN) %([] : WalHist) %P [] Hr Hw with ⟨Hr, HP⟩
+  · ipureintro; exact hE3
   imod Hclose $$ [Hv0 Hcm Htn Hr Htk Hslot] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists rnViewK0, σ, [], n, true
@@ -102,7 +106,7 @@ theorem walRow_fresh_crash (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
   letI := srvStor (GF := GF) γn; letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hcs ⟨#Hinv, Hlc, #Hcr, Htk, Hst, Hvw, #Hd0, #Hcl⟩
   icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
-  imod rnDurK_crash_fresh γn id νk h ⊤ CoPset.subseteq_top
+  imod rnDurK_crash_fresh γn id νk h ⊤ CoPset.subseteq_top walHistKN_sub_top_rnDurKN
       iprop(walRowLeft h W' true) $$ Hinv Hlc Hcr Htk Hst Hvw [Hcs] with ⟨HrS, Hrow⟩
   · iintro Hr
     icases walHistH_crash_blank_clean h W' $$ [Hcs Hr] with ⟨Hr, ⟨%d', Hd, %hd, #Hn, #Hcl'⟩⟩

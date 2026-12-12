@@ -103,7 +103,7 @@ theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h :
   · iintro HWS - #Hcr
     imod HWS $$ Hcr with Hres
     iunfold bornResidue at Hres
-    ihave Hcb := walRepR_born_crash h W' md m (⊤ \ ↑rnDurKN) $$ Hres
+    ihave Hcb := walRepR_born_crash h W' md m ((⊤ \ ↑rnDurKN) \ ↑walHistKN) $$ Hres
     imodintro
     isplitl []
     · itrivial
