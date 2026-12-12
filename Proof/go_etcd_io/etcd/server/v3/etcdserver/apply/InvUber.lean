@@ -404,9 +404,11 @@ instance applyAuthRes_persistent (M : auth.AuthMode) (c : Chain) (rq : IRRModel)
 `applierSpec` at `E` with any lease window `w` in place of `E.win`. The uber-applier's facts
 (`baseAuth`, `uberIs`, `uberOwn`) hold this, so that the server's apply thread can move its
 applier state between windows (F4: one window per entry) without re-deriving them: they read
-`E.win` nowhere else. `applierSpecW_at` gives `applierSpec E Ch c a` back. -/
+`E.win` nowhere else. `applierSpecW_at` gives `applierSpec E Ch c a` back. (#90 LT, ledger Session 26 item 5,
+approved: coordinator-E #84 7652176367) At every entry index `i` too: the triples read `E.ix`, and the server reuses
+the appliers per entry at `{ E with win := wn, ix := i }`.) -/
 def applierSpecW (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) : IProp GF :=
-  iprop(□ ∀ w : Option lease.LWin, applierSpec { E with win := w } Ch c a)
+  iprop(□ ∀ (w : Option lease.LWin) (i : Nat), applierSpec { E with win := w, ix := i } Ch c a)
 
 instance applierSpecW_persistent (E : AEnv GF) (Ch : apply.KChan GF) (c : Chain) (a : GoInterface) :
     Persistent (applierSpecW E Ch c a) := by
@@ -416,12 +418,16 @@ theorem applierSpecW_at (E : AEnv GF) {Ch : apply.KChan GF} (c : Chain) (a : GoI
     applierSpecW E Ch c a ⊢ applierSpec E Ch c a := by
   iintro #H
   iunfold applierSpecW at H
-  ihave H' := H $$ %E.win
+  ihave H' := H $$ %E.win %E.ix
   iexact H'
 
 /-- `applierSpecW` does not read `E.win`. -/
 theorem applierSpecW_win (E : AEnv GF) {Ch : apply.KChan GF} (w : Option lease.LWin) (c : Chain) (a : GoInterface) :
     applierSpecW { E with win := w } Ch c a ⊣⊢ applierSpecW E Ch c a := .rfl
+
+/-- `applierSpecW` does not read `E.win` nor `E.ix` (#90 LT, ledger Session 26 item 5). -/
+theorem applierSpecW_wix (E : AEnv GF) {Ch : apply.KChan GF} (w : Option lease.LWin) (i : Nat) (c : Chain)
+    (a : GoInterface) : applierSpecW { E with win := w, ix := i } Ch c a ⊣⊢ applierSpecW E Ch c a := .rfl
 
 /-- `applierSpec` at equal chains (to move between `E.authOn` and `{ E with win := w }.authOn`, which the proof
 mode does not unify). -/
@@ -432,6 +438,10 @@ theorem applierSpec_congr {E : AEnv GF} {Ch : apply.KChan GF} {c c' : Chain} (a 
 /-- `backendOptsOk` does not read `E.win`. -/
 theorem backendOptsOk_win (E : AEnv GF) {Ch : apply.KChan GF} (w : Option lease.LWin) (opts : ApplierOptions) :
     backendOptsOk E Ch opts ⊢ backendOptsOk { E with win := w } Ch opts := .rfl
+
+/-- `backendOptsOk` does not read `E.win` nor `E.ix` (ledger Session 20: no law of it reads `E.ix`). -/
+theorem backendOptsOk_wix (E : AEnv GF) {Ch : apply.KChan GF} (w : Option lease.LWin) (i : Nat) (opts : ApplierOptions) :
+    backendOptsOk E Ch opts ⊢ backendOptsOk { E with win := w, ix := i } Ch opts := .rfl
 
 /-- **The base applier `a`'s auth layer** (the auth plan's E3k, 2026-10-27; persistent): an
 `*authApplierV3` `pa` (`authIs`) over an applier of the quota-over-backend chain, its `as` and

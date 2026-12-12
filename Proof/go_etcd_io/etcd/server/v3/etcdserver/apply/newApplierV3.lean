@@ -69,10 +69,10 @@ theorem apply.newApplierV3.wp_proof
   · ipureintro; rfl
   -- (item 7b) at every window: `backendOptsOk` does not read `E.win`
   iunfold apply.applierSpecW
-  iintro !> %w
-  ihave #Hopts' := apply.backendOptsOk_win E w opts $$ Hopts
-  ihave #Hb' := Hb $$ %{ E with win := w } %Ch Hopts'
-  iapply Hq $$ %{ E with win := w } %Ch %.backend Hb'
+  iintro !> %w %i
+  ihave #Hopts' := apply.backendOptsOk_wix E w i opts $$ Hopts
+  ihave #Hb' := Hb $$ %{ E with win := w, ix := i } %Ch Hopts'
+  iapply Hq $$ %{ E with win := w, ix := i } %Ch %.backend Hb'
 
 end proof
 

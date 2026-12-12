@@ -122,7 +122,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   icases Hfb' with ⟨%fv, #Hfv⟩
   ihave #Hfv' := Hfv
   iunfold srvFieldsBuilt at Hfv'
-  icases Hfv' with ⟨#Hlgf, #Hlgn, -, %HenvF, -, -, -, #Hfcf, -, #Hclf, -, -, -, #Hmidf, -, -, -, -, -, -,
+  icases Hfv' with ⟨#Hlgf, #Hlgn, -, %HenvF, -, -, -, #Hfcf, -, #Hclf, -, -, -, #Hmidf, -, -, -, -, -, -, -,
     #Hlci⟩
   -- the cluster's id (the request path's view of the same `s.cluster`)
   ihave #Hreqb' := Hreqb
@@ -488,11 +488,16 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
       ihave #Hfv2 := Hfv
       iunfold srvFieldsBuilt at Hfv2
       icases Hfv2 with ⟨#F1, #F2, %F5, %F5o, #F6, #F7, #F8, #F9, #F10, #F11, #F12, #F13,
-        #F14, #F15, #F16, #F17, #F18, #F19, #F20⟩
+        #F14, #F15, #F16, #F17, #F18, #F19, #F20a, #F20b, #Flt, #F20c⟩
       iunfold srvFieldsAtM
       have hk : ({ ρ with wait := γw } : ReqNames).kv = γr.kv := by subst Hρrd; rfl
       rw [hk]
-      iframe F20 F19 F18 F17 F16 F15 F14 F13 F12 F11 F10 F9 F8 F7 F6 F1 Hw
+      -- (#90 LT, ledger Session 27) conjunct 23 at the request names' `rd` (`Hρrd`)
+      ihave #Flt' : (⌜srvLtFix ({ ρ with wait := γw } : ReqNames).rd E⌝ ∗
+          lease.ltPsiPin (GF := GF) (mvcc.api.mvccLeases E.γ) (ltPsi ({ ρ with wait := γw } : ReqNames).rd)) $$ []
+      · have hrd : ({ ρ with wait := γw } : ReqNames).rd = γr := by subst Hρrd; rfl
+        rw [hrd]; iexact Flt
+      iframe Flt' F20a F20b F20c F19 F18 F17 F16 F15 F14 F13 F12 F11 F10 F9 F8 F7 F6 F1 Hw
       isplitr
       · iexact F2
       isplitr

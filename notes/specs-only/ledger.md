@@ -40317,3 +40317,16 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      then `uberOwn`/`applyKV` agree at any `ix` by projection (cheap defeq) and the wrappers check as written. Walk:
      `applierSpecW`, `applierTriples`, `uberOwn` reach the 4 known axioms (pre side); `applyKV`, `srvApplyKVW` 0. A change
      of a definition the 4 known axioms read, beyond the rulings: decision: coordinator.
+- **Session 27 (2026-12-12): Session 26 item 5 approved; conjunct 23's producer; internal beyond that.**
+  1. **Approved (coordinator-E, #84 7652176367):** `applierSpecW E Ch c a := □ ∀ w i, applierSpec { E with win := w, ix
+     := i } Ch c a`, pre side on the same 4 rows. Implemented: `InvUber.lean` (`applierSpecW_at` at `E.win E.ix`,
+     `applierSpecW_wix`, `backendOptsOk_wix`, `.rfl`: no law of `backendOptsOk` reads `E.ix`, Session 20); its builders
+     `NewUberApplier`/`newApplierV3` give it at every `(w, i)`; the five `_win` wrappers of `applyEntryNormal` get their
+     bodies back (the inner triple at `{ E with win := wn, ix := ix }`, the rest by projection).
+  2. **Conjunct 23's producer (implementation choice, no text beyond Session 24).** `srvFieldsBuilt` (`InvStart.lean`)
+     and `srvFieldsBuiltNA` (`InvBuild.lean`) take `γr : ReadNames` in place of `γk : KVNames` and `γr0 : SrvRaft`
+     (every user passed `γr.kv γr.raft.raft`), and carry `srvFieldsAtM`'s conjunct 23 (`⌜srvLtFix γr E⌝ ∗ ltPsiPin
+     (mvccLeases E.γ) (ltPsi γr)`) before the claim fields. Producers: `NewServer`/`NewServerLent`/`NewServerR` (the
+     `NewLessor` pin at `ltPsi ρ.rd`, the fix by `rfl`); `start` hands it to `srvFieldsAtM` (at `Hρrd`). Walk (Session
+     17): `srvFieldsBuilt`, `srvFieldsAtM`, `srvLtFix` reach 0 axioms. `NewServerR`'s `ltLaw` comes from its own
+     `NewLessor` call's pin (`Ψ := ltPsi ρ.rd`, already passed), as `NewServer`'s.

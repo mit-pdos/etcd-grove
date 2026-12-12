@@ -57,7 +57,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -317,7 +317,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   ihave HBr := srvBuiltRestartRL_first (some L) (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4a h3.2.2
     (by have := h3.1; have := h3.2.2; subst ai₀; word) h4b $$ [Hsnap Hloop Happly Happ Hsnapb]
   · iframe Hsnap Hloop Happly Happ Hsnapb
-  ihave #Hfb2 : (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) $$ []
+  ihave #Hfb2 : (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr ρ.lw v) $$ []
   · unfold srvFieldsBuiltNA
     iexists v
     unfold srvFieldsBuilt

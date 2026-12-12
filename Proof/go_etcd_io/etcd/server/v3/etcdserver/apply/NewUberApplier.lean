@@ -54,11 +54,11 @@ theorem apply.NewUberApplier.wp_proof
   iintro %E %Ch #Hopts #Hlp
   ihave #Hb : apply.applierSpecW E Ch (apply.baseChain E.authOn) base $$ []
   · iunfold apply.applierSpecW
-    iintro !> %w
-    ihave #Ho := apply.backendOptsOk_win E w opts $$ Hopts
-    ihave #Hx := Hbase $$ %{ E with win := w } %Ch Ho
-    ihave #Hy := apply.applierSpec_congr (E := { E with win := w })
-      (c := apply.baseChain ({ E with win := w } : apply.AEnv GF).authOn) (c' := apply.baseChain E.authOn) base rfl $$ Hx
+    iintro !> %w %i
+    ihave #Ho := apply.backendOptsOk_wix E w i opts $$ Hopts
+    ihave #Hx := Hbase $$ %{ E with win := w, ix := i } %Ch Ho
+    ihave #Hy := apply.applierSpec_congr (E := { E with win := w, ix := i })
+      (c := apply.baseChain ({ E with win := w, ix := i } : apply.AEnv GF).authOn) (c' := apply.baseChain E.authOn) base rfl $$ Hx
     iexact Hy
   ihave #HbA := HbAuth $$ %E %Ch Hopts
   isplitr
@@ -73,15 +73,15 @@ theorem apply.NewUberApplier.wp_proof
   iframe Ha'
   isplitr
   · iunfold apply.applierSpecW
-    iintro !> %w
+    iintro !> %w %i
     iunfold apply.applierSpecW at Hb
-    ihave #Hbw0 := Hb $$ %w
-    ihave #Hbw := apply.applierSpec_congr (E := { E with win := w })
+    ihave #Hbw0 := Hb $$ %w %i
+    ihave #Hbw := apply.applierSpec_congr (E := { E with win := w, ix := i })
       (c := apply.baseChain E.authOn)
-      (c' := apply.baseChain ({ E with win := w } : apply.AEnv GF).authOn) base rfl $$ Hbw0
-    ihave #Hx := Hchain $$ %{ E with win := w } %Ch Hbw
-    ihave #Hy := apply.applierSpec_congr (E := { E with win := w })
-      (c := apply.alarmChain ({ E with win := w } : apply.AEnv GF).authOn ns cr)
+      (c' := apply.baseChain ({ E with win := w, ix := i } : apply.AEnv GF).authOn) base rfl $$ Hbw0
+    ihave #Hx := Hchain $$ %{ E with win := w, ix := i } %Ch Hbw
+    ihave #Hy := apply.applierSpec_congr (E := { E with win := w, ix := i })
+      (c := apply.alarmChain ({ E with win := w, ix := i } : apply.AEnv GF).authOn ns cr)
       (c' := apply.alarmChain E.authOn ns cr) a' rfl $$ Hx
     iexact Hy
   isplitr

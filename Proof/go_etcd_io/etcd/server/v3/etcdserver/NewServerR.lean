@@ -1034,7 +1034,7 @@ theorem NewServer.wp_proofRG
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, -⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, -, #HlPsi⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩
@@ -2758,9 +2758,19 @@ theorem NewServer.wp_proofRG
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
+    -- (#90 LT, ledger Session 27) conjunct 23: `NewLessor`'s pin at the server's `ltPsi`, the fix by `rfl`
+    ihave #HlPsiE : lease.ltPsiPin (GF := GF) (mvcc.api.mvccLeases γm) (ltPsi ρ.rd) $$ []
+    · rw [Hγl]; iexact HlPsi
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
-      ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
+    first
+      | (ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, ⟨rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
+          ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩, rfl⟩)
+      | (isplitr
+         · ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
+             ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
+         isplitl []
+         · ipureintro; rfl
+         iexact HlPsiE)
   isplitr
   · -- `#Hreqb`
     iexists ⟨gen, GoInterface.nil, cfg.MaxRequestBytes', cfg.ServerFeatureGate',
@@ -3068,11 +3078,21 @@ theorem NewServer.wp_proofRG
           · iframe Hpkg; iframe Hfs
           inext; iintro Hfs; iapply HΦ'; iexact Hfs
         isplitr; rotate_left
-        · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLeLend`)
-          iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm) ρ.rd rfl); rw [Hγl]
-          isplitr
-          · iexact HltPin
-          · iapply kvInv_clockTieX; iexact Hkvinv
+        · isplitl []
+          · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLeLend`)
+            iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm) ρ.rd rfl); rw [Hγl]
+            isplitr
+            · iexact HltPin
+            · iapply kvInv_clockTieX; iexact Hkvinv
+          · -- (#90 LT, ledger Session 27) the lease-map tie's law at the restart's `NewLessor` pin (`ltPsi ρ.rd`)
+            iunfold apply.ltLaw; (try simp only); rw [Hγl]
+            isplitl []
+            · iintro !> %id %ttl %T %D %i #Hev %hD
+              iapply srvLtLaw_grant ρ.rd _ id ttl T D i hD
+              iframe HlPsi Hev
+            · iintro !> %id %T %D %i #Hev %hD
+              iapply srvLtLaw_revoke ρ.rd _ id T D i hD
+              iframe HlPsi Hev
         · iunfold apply.isConsistentIndexer
           rw [Hci]
           iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩

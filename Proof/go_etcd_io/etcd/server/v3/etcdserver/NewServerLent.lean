@@ -2574,9 +2574,19 @@ theorem NewServer.wp_proofLent
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuiltNA srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
+    -- (#90 LT, ledger Session 27) conjunct 23: `NewLessor`'s pin at the server's `ltPsi`, the fix by `rfl`
+    ihave #HlPsiE : lease.ltPsiPin (GF := GF) (mvcc.api.mvccLeases γm) (ltPsi ρ.rd) $$ []
+    · rw [Hγl]; iexact HlPsi
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
-      ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
+    first
+      | (ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, ⟨rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
+          ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩, rfl⟩)
+      | (isplitr
+         · ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
+             ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
+         isplitl []
+         · ipureintro; rfl
+         iexact HlPsiE)
   isplitr
   · -- `#Hreqb`
     iexists ⟨gen, GoInterface.nil, cfg.MaxRequestBytes', cfg.ServerFeatureGate',

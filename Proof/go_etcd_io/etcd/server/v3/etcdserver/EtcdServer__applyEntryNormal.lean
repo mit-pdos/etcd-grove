@@ -780,6 +780,7 @@ theorem cPost_true_orPre (Pre Post : IProp GF) (φ : Prop) :
   · ileft; iexact H
   · iright; iexact H
 
+set_option maxHeartbeats 1600000 in
 /-- `apply.Apply.specRec` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same). -/
 theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
@@ -817,12 +818,11 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
-  -- (#90 LT, ledger Session 26 item 5) STOP: false as stated until `applierSpecW` quantifies over the index (`uberOwn`
-  -- reads `E.ix` through `applierTriples`); decision: coordinator
-  sorry
+  fun lg e m ua w v3 E wn ix Pre Q Post x rq id RD K G ot F rs T U cl => h lg e m ua w v3 { E with win := wn, ix := ix } (srvApi.srvChan γA lw) Pre Q Post x rq id RD K G ot F rs T U cl
 
 variable [apkg_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
+set_option maxHeartbeats 1600000 in
 /-- `srvUberOn_kv` at the apply thread's window `wn` (auth-lease S4 item 7b): the row's KV contract at
 `{ E with win := wn }` (the base's resources do not read the window). -/
 theorem srvUberOn_kv_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) (ix : Nat) (γa : auth.AuthNames)
@@ -830,10 +830,9 @@ theorem srvUberOn_kv_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) 
     srvUberOn (GF := GF) s ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         apply.uberKVC ua { E with win := wn, ix := ix } (srvApi.srvChan γA lw) (.quota .backend) (auth.latestResC stl (.on γa) γc) :=
-  -- (#90 LT, ledger Session 26 item 5) STOP: false as stated until `applierSpecW` quantifies over the index (`uberOwn`
-  -- reads `E.ix` through `applierTriples`); decision: coordinator
-  sorry
+  srvUberOn_kv s { E with win := wn, ix := ix } γa ua hM γc
 
+set_option maxHeartbeats 1600000 in
 /-- `srvUberOn_adm` at the apply thread's window `wn` (as `srvUberOn_kv_win`). -/
 theorem srvUberOn_adm_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) (ix : Nat) (γa : auth.AuthNames)
     (ua : GoInterface) (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa)
@@ -845,10 +844,9 @@ theorem srvUberOn_adm_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin)
       apply.uberAdmC ua { E with win := wn, ix := ix } (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
         (auth.latestResC stl (.on γa) T) :=
-  -- (#90 LT, ledger Session 26 item 5) STOP: false as stated until `applierSpecW` quantifies over the index (`uberOwn`
-  -- reads `E.ix` through `applierTriples`); decision: coordinator
-  sorry
+  srvUberOn_adm s { E with win := wn, ix := ix } γa ua stl bel T Pk Wb hM hPk
 
+set_option maxHeartbeats 1600000 in
 /-- `apply.Apply.kvSpecL` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same). -/
 theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
@@ -892,10 +890,9 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
           apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
-  -- (#90 LT, ledger Session 26 item 5) STOP: false as stated until `applierSpecW` quantifies over the index (`uberOwn`
-  -- reads `E.ix` through `applierTriples`); decision: coordinator
-  sorry
+  fun lg e m ua w v3 E wn ix Pre Q Post x rq id RD K G ot F rs ci L hs T cl => h lg e m ua w v3 { E with win := wn, ix := ix } Ch Pre Q Post x rq id RD K G ot F rs ci L hs T cl
 
+set_option maxHeartbeats 1600000 in
 /-- `adminEntryOn.spec` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same). -/
 theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
@@ -938,9 +935,8 @@ theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
             apply.cPost v3 Pre Post (st' = st) ∗
             (if v3 then adminTieAr ar rq st st' out else iprop(True)) ∗
           (if v3 then adminAuthnAr γa ar rq out else iprop(True)) }} :=
-  -- (#90 LT, ledger Session 26 item 5) STOP: false as stated until `applierSpecW` quantifies over the index (`uberOwn`
-  -- reads `E.ix` through `applierTriples`); decision: coordinator
-  sorry
+  fun lg e m ua w v3 E wn ix Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hn hPk =>
+    h lg e m ua w v3 { E with win := wn, ix := ix } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hn hPk
 
 set_option maxHeartbeats 3200000 in
 theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
