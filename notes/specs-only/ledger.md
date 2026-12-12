@@ -38776,6 +38776,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   lease-timing collection fails on `leaseTimeToLive` only, as before. No approved text changed. Text 1 is done; texts
   3+4 (with the handler side, the link of `RenewHTTP.wp_proofProto` and the axiom's retirement, as one change) are
   next, not started.
+- **Session 18 (2026-12-12): texts 3+4 as one change, on the side branch `lease-timing-renew-34/2026-12-12`.** Walk
+  `/shared/tmp/lease-r2-text34-walk.md` (fresh graph of session 17): `raftProto` reached by 8 axioms, `namesOnlyReq`
+  by 16 (those 8 and 8 generic ones through `Proto.namesOnlyOk`); post side only for `NewPeerHandler_dist` (text 3:
+  its `/leases` `200`s claim `γn.N.renewP`, matched by the proved route `wp_proofG`) and `Serve_ok` (text 4: a
+  weaker `namesOnlyOk`, sound once `RenewHTTP`'s axiom, the one names-only `POST /leases` sender, retires).
+  Texts 3 and 4 applied word for word (`rafthttp/Stream.lean`'s `raftProto`, `Rh γk` read as the registry name
+  `Rh.γn.rnw`; `net/http/Boundary.lean`'s `namesOnlyReq`, last conjunct). Plumbing, not trusted (no axiom reaches
+  `leaseProtoOk`/`renewFnOk`, walk): text 6's `renewFnOk` takes the promise abstractly, `rp : w64 → Rat → w64 →
+  IProp` (text 6's `N.renewP` at `rp := N.renewP`; the handler stays generic in the network, as `renewProtoOk`'s
+  `rp`), and so do `leaseHandlerOk X rp h` and `leaseProtoOk P rp`, whose keep-alive `200` clause becomes: the
+  request knowledge of a `POST /leases` gives `∃ oτ0, realTimeLbX oτ0 ∗ □ ∀ c, ⌜valid c ∧ size c < 2^63⌝ -∗ (∀ τ0,
+  ⌜oτ0 = some τ0⌝ -∗ rp c.id τ0 c.ttl) -∗ P.resp R γk 200 (enc c)` (the size bound makes the encoding determine
+  `c`, `leaseKeepAliveRespDecodeC_enc`, which `raftProto.resp`'s `∀ c` clause needs; the handler's response is
+  below `2^48`). New lemmas: `raftProto_req_renew`/`_req_of_renew`/`_resp_renew`/`_resp_of_renew` (Stream),
+  `raftProto_renewProtoOk` (RenewProto), `renewPromiseK_congr`, `srvNet_renewP_elim`/`_intro` (RenewForward).
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

@@ -62,6 +62,24 @@ theorem raftProto_renew_decodable (Rh : RaftHttp GF) (host : GoString) (bs : Lis
       ⌜∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ :=
   raftProto_resp_leases Rh _ γk w rfl rfl
 
+/-- **Raft's peer protocol carries a renewal's send time and its promise** (#90 R2 texts 3+4): `RenewHTTP`'s
+`POST /leases` is not streamed (not the snapshot path), a registered one is a request of the protocol
+(`raftProto_req_of_renew`), a `200` to it gives the network's renewal promise at the registered time
+(`raftProto_resp_renew`), and is decodable (`raftProto_renew_decodable`). -/
+theorem raftProto_renewProtoOk (Rh : RaftHttp GF) :
+    renewProtoOk (raftProto Rh) Rh.γn.rnw lease.realTimeLbX Rh.γn.N.renewP := by
+  refine ⟨fun host bs h => ?_, fun host bs γk oτ0 => raftProto_req_of_renew Rh _ γk rfl rfl oτ0,
+    fun host bs γk oτ0 c hv => ?_, fun host bs γk w => raftProto_renew_decodable Rh host bs γk w⟩
+  · have hne : ¬ (go!"/leases" = snapPath) := by decide
+    exact hne (show snapStreamed (renewHReq host bs) from h).2.1
+  · iintro ⟨Hr, #Hs⟩
+    ihave #H := raftProto_resp_renew Rh (renewHReq host bs) γk _ rfl rfl $$ Hr
+    iintro %τ0 %hτ
+    have hcw : EtcdPb.leaseKeepAliveRespEnc c = EtcdPb.leaseKeepAliveRespEnc c ∧
+        EtcdPb.leaseKeepAliveRespUfValid c := ⟨rfl, hv⟩
+    ispecialize H $$ %c %oτ0 %hcw Hs %τ0 %hτ
+    iexact H
+
 end defs
 
 end leasehttp

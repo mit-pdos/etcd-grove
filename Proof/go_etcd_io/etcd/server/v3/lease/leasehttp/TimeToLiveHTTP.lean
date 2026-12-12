@@ -147,7 +147,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     (hRR : leasehttp.readResponse.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
     leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) := by
-  intro ctx cd id keys url host rt P hurl hhost hlp httl
+  intro ctx cd id keys url host rt P rp hurl hhost hlp httl
   wp_start as ⟨#Hde, #Hnc, #Hcc, #Hrt, #Hpa⟩
   wp_auto
   wp_apply wp_alloc as %lq Hlq
@@ -253,7 +253,8 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     ⟨⟨some ⟨id, keys, []⟩, []⟩, rfl, ⟨ufWire_nil _, fun h hh => by cases hh; exact ufWire_nil _⟩, rfl⟩
   have hnames : http.namesOnlyReq (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) := by
-    refine ⟨Or.inl rfl, ?_, fun _ => hbody⟩
+    have hne : ¬ (leaseInternalPath = go!"/leases") := by decide
+    refine ⟨Or.inl rfl, ?_, fun _ => hbody, fun h => hne h.2⟩
     show ∀ kv ∈ http.hdrSet [] go!"Content-Type" go!"application/protobuf", kv.1 ∈ http.namesOnlyHdrKeys
     decide
   have hstr := (hlp _ hpath).1

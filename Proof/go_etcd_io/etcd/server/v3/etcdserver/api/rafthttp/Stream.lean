@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Net.Proof.models_lab.jsoncodec.Scan.Def
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseWire
+public import Proof.go_etcd_io.etcd.server.v3.lease.RealTimeReached
 
 @[expose] public section
 
@@ -709,10 +710,17 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
   req R γk := iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝)
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0))
   req_pers R γk := by infer_instance
   resp R γk st w := iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   resp_pers R γk st w := by infer_instance
   rhdr _ hs := verHdrOk hs
   streamed R := snapStreamed R
@@ -729,7 +737,9 @@ theorem raftProto_namesOnlyOk (Rh : RaftHttp GF) : (raftProto Rh).namesOnlyOk :=
   show ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝)
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0))
   iintro
   isplitr
   · iintro %h; exact absurd h.2.2 hc
@@ -737,7 +747,9 @@ theorem raftProto_namesOnlyOk (Rh : RaftHttp GF) : (raftProto Rh).namesOnlyOk :=
   · iintro %h; exact absurd h.2.2 hc
   isplitr
   · iintro %h; exact absurd h.2.2 hc
-  · ipureintro; exact fun h => hR.2.2 h
+  isplitr
+  · ipureintro; exact fun h => hR.2.2.1 h
+  · iintro %h; exact absurd h hR.2.2.2
 
 /-- The raft network's HTTP network: every address's protocol is a raft member's. -/
 def raftHttpNet (Rh : RaftHttp GF) : http.HttpNet GF := ⟨fun _ => raftProto Rh⟩
@@ -854,14 +866,21 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
   have hm : membersBodyOk w := membersBodyOk_srvAnswers _ hsw
   have he : membersElemsOk w := membersElemsOk_srvAnswers _ hsw
   show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   iintro
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200, fun h => absurd h.2.2 h200⟩
+  isplitr
   · iintro %_
     unfold streamResp
     iintro %h
     exfalso; exact h200 h
+  · iintro %h; exact absurd h.2.2 h200
 
 /-- A response other than a `200` carries nothing of a stream. -/
 theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
@@ -877,10 +896,17 @@ theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
     (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) :
     ⊢ (raftProto Rh).resp R γk st w := by
   show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200, fun h => absurd h.2.2 h200⟩
+  isplitr
   · iintro -; iapply streamResp_not200 Rh R γk st w h200
+  · iintro %h; exact absurd h.2.2 h200
 
 /-- **A member's response of a status other than `403`, `200` and `410`, to a request of another path than the
 members handler's** (the raft handlers' answers: their paths are routed away from `/members`), is in its
@@ -899,8 +925,13 @@ theorem raftProto_resp_members (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
     (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜membersBodyOk w⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
-  iintro ⟨%h, -⟩
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨%h, -, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).1
 
 /-- (P1 of #85) **What a client learns of a `GET /members` answer's elements**: the encoding/json model decodes each
@@ -909,8 +940,13 @@ theorem raftProto_resp_membersElems (Rh : RaftHttp GF) (R : http.HReq) (γk : GN
     (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
-  iintro ⟨%h, -⟩
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨%h, -, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).2
 
 /-- **What a client learns of a `POST /leases/internal` answer's `200`** (#89 Q1; the law `leaseTimeToLive`'s client
@@ -919,8 +955,13 @@ theorem raftProto_resp_leaseInternal (Rh : RaftHttp GF) (R : http.HReq) (γk : G
     (hm : R.meth = go!"POST") (hp : R.path = leaseInternalPath) :
     (raftProto Rh).resp R γk (W64 200) w ⊢ ⌜leaseTTLBodyOk w⌝ := by
   show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w)) ⊢ _
-  iintro ⟨%h, -⟩
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ (W64 200) = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨%h, -, -⟩
   ipureintro; exact h.2.2.2.1 ⟨hm, hp, rfl⟩
 
 /-- **What a client learns of a `POST /leases` answer's `200`** (#90 R2 (D)(a); `renewProtoOk`'s fourth law at raft's
@@ -929,8 +970,13 @@ theorem raftProto_resp_leases (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (
     (hm : R.meth = go!"POST") (hp : R.path = go!"/leases") :
     (raftProto Rh).resp R γk (W64 200) w ⊢ ⌜leaseKABodyOk w⌝ := by
   show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w)) ⊢ _
-  iintro ⟨%h, -⟩
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ (W64 200) = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨%h, -, -⟩
   ipureintro; exact h.2.2.2.2 ⟨hm, hp, rfl⟩
 
 /-- Nothing sent is a stream's bytes. -/
@@ -955,12 +1001,14 @@ theorem raftProto_resp_stream_200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GNam
   · ipureintro
     exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2.1), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩,
       fun h => absurd h.2.1 hp.2.2.1, fun h => absurd h.2.1 hp.2.2.2⟩
-  iintro -
-  unfold streamResp
-  iintro -
-  iexists c
-  iframe #
-  iapply streamSent_nil
+  isplitr
+  · iintro -
+    unfold streamResp
+    iintro -
+    iexists c
+    iframe #
+    iapply streamSent_nil
+  · iintro %h; exact absurd h.2.1 hp.2.2.2
 
 /-- A stream's path is not `/raft`. -/
 theorem streamPath_ne_raft (t : StreamTy) (rid : w64) : streamPath t rid ≠ go!"/raft" := by
@@ -991,8 +1039,13 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
     (w : List w8) :
     (raftProto Rh).resp R γk st w ⊢ ⌜R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
-  iintro ⟨%h, -⟩
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨%h, -, -⟩
   ipureintro; exact h.1
 
 /-- A member's response is never a `410` (2026-10-23, rafthttp stage 6: no member is removed,
@@ -1000,8 +1053,13 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
 theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) : (raftProto Rh).resp R γk st w ⊢ ⌜st ≠ W64 410⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
-  iintro ⟨%h, -⟩
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨%h, -, -⟩
   ipureintro; exact h.2.1
 
 /-- A pipeline request is in a member's protocol. -/
@@ -1011,7 +1069,9 @@ theorem raftProto_req_of_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
   show pipeReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝)
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0))
   iintro #Hp
   isplitr
   · iintro -; iexact Hp
@@ -1023,9 +1083,13 @@ theorem raftProto_req_of_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
   · iintro %hs
     rw [hp] at hs
     exact absurd hs.2.1 (by simp [snapPath])
+  isplitr
   · ipureintro; intro hl
     rw [hp] at hl
     exact absurd hl.2 (by simp [leaseInternalPath])
+  · iintro %hl
+    rw [hp] at hl
+    exact absurd hl.2 (by decide)
 
 /-- A snapshot request is in a member's protocol (D42, stage 7d). -/
 theorem raftProto_req_of_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
@@ -1034,7 +1098,9 @@ theorem raftProto_req_of_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
   show snapReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝)
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0))
   iintro #Hs
   isplitr
   · iintro %hr
@@ -1046,9 +1112,13 @@ theorem raftProto_req_of_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     exact absurd hg.1 (by decide)
   isplitr
   · iintro -; iexact Hs
+  isplitr
   · ipureintro; intro hl
     rw [hp] at hl
     exact absurd hl.2 (by simp [snapPath, leaseInternalPath])
+  · iintro %hl
+    rw [hp] at hl
+    exact absurd hl.2 (by simp [snapPath])
 
 /-- A member's protocol of a `POST` to `/raft` carrying a cluster id: a pipeline request. -/
 theorem raftProto_req_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
@@ -1057,8 +1127,10 @@ theorem raftProto_req_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
   show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝) ⊢ _
-  iintro ⟨Hp, -, -, -⟩
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0)) ⊢ _
+  iintro ⟨Hp, -, -, -, -⟩
   iexact Hp
 
 /-- A member's protocol of a `GET` under the stream prefix carrying a cluster id: a stream request. -/
@@ -1068,8 +1140,10 @@ theorem raftProto_req_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
   show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝) ⊢ _
-  iintro ⟨-, Hs, -, -⟩
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0)) ⊢ _
+  iintro ⟨-, Hs, -, -, -⟩
   iexact Hs
 
 /-- A stream request is in a member's protocol. -/
@@ -1078,7 +1152,9 @@ theorem raftProto_req_of_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
   show streamReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝)
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0))
   iintro #Hs
   isplitr
   · iintro %hp
@@ -1090,7 +1166,11 @@ theorem raftProto_req_of_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
   · iintro %hp
     rw [h] at hp
     exact absurd hp.1 (by decide)
+  isplitr
   · ipureintro; intro hl
+    rw [h] at hl
+    exact absurd hl.1 (by decide)
+  · iintro %hl
     rw [h] at hl
     exact absurd hl.1 (by decide)
 
@@ -1101,9 +1181,117 @@ theorem raftProto_req_leaseInternal (Rh : RaftHttp GF) (R : http.HReq) (γk : GN
   show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝) ⊢ _
-  iintro ⟨-, -, -, %H⟩
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0)) ⊢ _
+  iintro ⟨-, -, -, %H, -⟩
   ipureintro; exact H
+
+/-- (#90 R2 text 3) **A member's protocol of a `POST /leases`**: the renewal's registration (its send time `oτ0`
+in the network's renewal registry, with `realTimeLbX oτ0`). -/
+theorem raftProto_req_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
+    (hm : R.meth = go!"POST") (hp : R.path = go!"/leases") :
+    (raftProto Rh).req R γk ⊢
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0 := by
+  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0)) ⊢ _
+  iintro ⟨-, -, -, -, H⟩
+  iapply H
+  ipureintro; exact ⟨hm, hp⟩
+
+/-- (#90 R2 text 3) **A registered renewal's `POST /leases` is in a member's protocol.** -/
+theorem raftProto_req_of_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
+    (hm : R.meth = go!"POST") (hp : R.path = go!"/leases") (oτ0 : Option Nat) :
+    leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0 ⊢ (raftProto Rh).req R γk := by
+  show _ ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0))
+  iintro ⟨#Hs, #Hk⟩
+  isplitr
+  · iintro %hr
+    rw [hp] at hr
+    exact absurd hr.2.1 (by decide)
+  isplitr
+  · iintro %hg
+    rw [hm] at hg
+    exact absurd hg.1 (by decide)
+  isplitr
+  · iintro %hs
+    rw [hp] at hs
+    exact absurd hs.2.1 (by decide)
+  isplitr
+  · ipureintro; intro hl
+    rw [hp] at hl
+    exact absurd hl.2 (by unfold leaseInternalPath; decide)
+  · iintro -
+    iexists oτ0
+    isplitl []
+    · iexact Hs
+    · iexact Hk
+
+/-- (#90 R2 text 3) **What a client learns of a `POST /leases` answer's `200`**: for a decodable body, at the
+registered send time, the network's renewal promise. -/
+theorem raftProto_resp_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w : List w8)
+    (hm : R.meth = go!"POST") (hp : R.path = go!"/leases") :
+    (raftProto Rh).resp R γk (W64 200) w ⊢
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl := by
+  show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ (W64 200) = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+  iintro ⟨-, -, H⟩
+  iapply H
+  ipureintro; exact ⟨hm, hp, rfl⟩
+
+/-- (#90 R2 text 3) **A member's `200` to a `POST /leases`**, of the encoding of a decodable `c` (its size below
+`2^63`, so that the encoding determines `c`), carrying the renewal promise at every registration of the ticket. -/
+theorem raftProto_resp_of_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w : List w8)
+    (c : EtcdPb.LeaseKeepAliveRespC) (hm : R.meth = go!"POST") (hp : R.path = go!"/leases")
+    (hw : w = EtcdPb.leaseKeepAliveRespEnc c) (hv : EtcdPb.leaseKeepAliveRespUfValid c)
+    (hs : EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63) :
+    (□ ∀ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+      Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl) ⊢ (raftProto Rh).resp R γk (W64 200) w := by
+  show _ ⊢ iprop(⌜raftRespOk R (W64 200) w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ (W64 200) = W64 200⌝ →
+      □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+        ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+        leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+  iintro #H
+  isplitr
+  · ipureintro
+    exact ⟨fun _ => by decide, by decide, fun h => absurd h.1 (by rw [hm]; decide),
+      fun h => absurd (h.2.1.symm.trans hp) (by unfold leaseInternalPath; decide), fun _ => ⟨c, hw, hv⟩⟩
+  isplitr
+  · iintro %h
+    exact absurd h.1 (by rw [hm]; decide)
+  · iintro %_
+    imodintro
+    iintro %c' %oτ0 %hc' #Hs %τ0 %hτ
+    have hcc : c' = c := by
+      have he : EtcdPb.leaseKeepAliveRespEnc c' = EtcdPb.leaseKeepAliveRespEnc c := hc'.1.symm.trans hw
+      have hs' : EtcdPb.leaseKeepAliveRespSize c' < 2 ^ 63 := by
+        rw [← EtcdPb.leaseKeepAliveRespEnc_length, he, EtcdPb.leaseKeepAliveRespEnc_length]; exact hs
+      have h2 := EtcdPb.leaseKeepAliveRespDecodeC_enc c' hc'.2 hs'
+      rw [he, EtcdPb.leaseKeepAliveRespDecodeC_enc c hv hs] at h2
+      exact (Option.some.inj h2).symm
+    subst hcc
+    ispecialize H $$ %oτ0 Hs %τ0 %hτ
+    iexact H
 
 /-- A stream's path is under the stream handler's pattern. -/
 theorem streamPfx_streamPath (t : StreamTy) (rid : w64) : streamPfx <+: streamPath t rid := by
@@ -1129,8 +1317,11 @@ theorem raftProto_resp_probing (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
       fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leases⟩
     rw [hp] at h
     exact absurd h (by simp [probingPath, snapPath])
-  iintro %h
-  exact absurd hp (streamPfx_ne_probing _ h.2)
+  isplitr
+  · iintro %h
+    exact absurd hp (streamPfx_ne_probing _ h.2)
+  · iintro %h
+    exact absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leases
 
 /-- **Allocate a stream request's ticket**, registered with the connection of a fresh `γw`, of
 type `t` and reader `rid`; the reader's tokens at `0`. -/

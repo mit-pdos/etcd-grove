@@ -11,6 +11,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewProto
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvNet
 
 @[expose] public section
 
@@ -45,6 +47,53 @@ theorem renewPromiseK_nilArm (γk : KVNames) (id ttl : w64) (oτ0 : Option Nat) 
   ihave Hp := H $$ %τ0 %ho
   iunfold renewPromiseK at Hp
   iapply Hp $$ %hl %hx
+
+instance renewPromiseK_persistent (γk : KVNames) (id : w64) (τ0 : Rat) (ttl : w64) :
+    Persistent (renewPromiseK (GF := GF) γk id τ0 ttl) := by
+  unfold renewPromiseK; infer_instance
+
+/-- **The promise moves between congruent KV names** (`validUntilUnderK_kvCongr`; `kvCongr` keeps `lm`). -/
+theorem renewPromiseK_congr {γk γk' : KVNames} (h : kvCongr γk γk') (id : w64) (τ0 : Rat) (ttl : w64) :
+    renewPromiseK (GF := GF) γk id τ0 ttl ⊢ renewPromiseK γk' id τ0 ttl := by
+  unfold renewPromiseK
+  iintro H %hl %hx
+  have hlm : γk.lm = γk'.lm := h.2.2.2.2.2.2.2.2.1
+  ihave ⟨%e, He⟩ := H $$ %(hlm.trans hl) %hx
+  iexists e
+  iapply validUntilUnderK_kvCongr h $$ He
+
+/-- (#90 R2 texts 3+4, the client side) **The network's renewal promise at a member's own KV names**: behind the
+pin, through the member's tie (`srvKvTie`). -/
+theorem srvNet_renewP_elim (γ : SrvRaft) (γk : KVNames) (id : w64) (τ0 : Rat) (ttl : w64) :
+    srvKvTie (GF := GF) γ γk ⊢ (srvNet γ).renewP id τ0 ttl -∗ renewPromiseK γk id τ0 ttl := by
+  show srvKvTie γ γk ⊢ iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+      (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))) -∗ renewPromiseK γk id τ0 ttl
+  iintro #Ht Hp
+  iunfold srvKvTie at Ht
+  icases Ht with ⟨%γk', #Hpin, %hc⟩
+  icases Hp with ⟨%γk'', #Hpin', Hpr⟩
+  iunfold srvKvPin at Hpin
+  ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
+  subst Heq
+  iapply renewPromiseK_congr hc.symm
+  unfold renewPromiseK
+  iexact Hpr
+
+/-- (#90 R2 texts 3+4, the handler side) **A member's promise is the network's**: wrapped behind the pin, through
+the member's tie. -/
+theorem srvNet_renewP_intro (γ : SrvRaft) (γk : KVNames) (id : w64) (τ0 : Rat) (ttl : w64) :
+    srvKvTie (GF := GF) γ γk ⊢ renewPromiseK γk id τ0 ttl -∗ (srvNet γ).renewP id τ0 ttl := by
+  show srvKvTie γ γk ⊢ renewPromiseK γk id τ0 ttl -∗ iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+      (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl)))
+  iintro #Ht Hp
+  iunfold srvKvTie at Ht
+  icases Ht with ⟨%γk', #Hpin, %hc⟩
+  ihave Hp' := renewPromiseK_congr hc id τ0 ttl $$ Hp
+  iunfold renewPromiseK at Hp'
+  iexists γk'
+  isplitr
+  · iunfold srvKvPin at Hpin; iexact Hpin
+  · iexact Hp'
 
 end defs
 

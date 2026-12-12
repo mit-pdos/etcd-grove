@@ -212,12 +212,12 @@ def Proto.srvOk (P : Proto GF) : Prop :=
   (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R, P.rhdr R []
 
 /-- (renewhttp-fix, 2026-12-03) **The header keys etcd's names-only peer clients set** (canonical):
-`Content-Type` (`leasehttp.RenewHTTP`, `TimeToLiveHTTP`: `application/protobuf`) and `Authorization`
+`Content-Type` (`TimeToLiveHTTP`: `application/protobuf`; until #90 R2 text 4 also `leasehttp.RenewHTTP`) and `Authorization`
 (`promoteMemberHTTP`, when the gRPC request carries a token). -/
 def namesOnlyHdrKeys : List GoString := [go!"Content-Type", go!"Authorization"]
 
 /-- (renewhttp-fix, 2026-12-03) **A request etcd's names-only peer clients may send to any URL**:
-`leasehttp.RenewHTTP` and `TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`),
+`TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`; until #90 R2 text 4 also `leasehttp.RenewHTTP`),
 `promoteMemberHTTP` (`POST`, at most `Authorization`), and the names-only `GET`s (bootstrap's `/members`
 and `/version`, no header), at any host and path, with a fixed body (`notes/axiom-review/renewhttp-anyurl.md`):
 a `POST` or a `GET` whose header keys are among `namesOnlyHdrKeys`. Their specs (`RenewHTTP.spec`,
@@ -231,10 +231,14 @@ model; Go's net/http server hands that request to the handler (`examples/axiomcx
 `LeaseInternalRequest` with its `LeaseTimeToLiveRequest` set (`leaseTTLReqOk`, `LeaseIntBody.lean`): what etcd's
 one sender of it, `TimeToLiveHTTP` (`leaseTimeToLive`'s follower arm), always sends, and what raft's protocol asks
 (`raftProto`'s lease clause), so that no names-only sender (`RenewHTTP`, `promoteMemberHTTP`'s empty body) can
-make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
+make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+(#90 R2 text 4, 2026-12-12, coordinator-E #84 7643699076) Not a `POST` to `/leases`: its one sender, `RenewHTTP`, is
+no longer names-only (proved over `ClientDo`, which asks the protocol's `req` of it: the raft protocol's renewal
+registration, `raftProto`'s `/leases` clause), so a names-only `POST /leases` is no request any etcd client sends. -/
 def namesOnlyReq (R : HReq) : Prop :=
   (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
-    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)
+    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body) ∧
+    ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases")
 
 /-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
 is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.

@@ -69,12 +69,20 @@ server's own `Connection: close` (`http.MaxBytesReader` past its limit,
 `notes/axiom-review/http-connclose.md`). (lease 7(b) Phase A, 2026-12-09, coordinator-E #84 7554378994) And its
 request knowledge of a `POST` to the time-to-live path gives a body with the time-to-live request set
 (`rafthttp`'s `raftLeaseReqOk`): what the handler's `nil`-request arm needs
-(`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
-def leaseProtoOk (P : http.Proto GF) : Prop :=
+(`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). (#90 R2 texts 3+4, 2026-12-12) A `200` to a `POST` on the
+keep-alive path: the request knowledge gives a send time `oτ0` with `realTimeLbX oτ0`, and the encoding of a
+decodable `c` is an answer once it carries the promise `rp c.id τ0 c.ttl` at `oτ0 = some τ0` (raft's: the network's
+`renewP`, `raftProto`'s `/leases` clauses). -/
+def leaseProtoOk (P : http.Proto GF) (rp : w64 → Rat → w64 → IProp GF) : Prop :=
   ∀ R : http.HReq, leasePath R →
     ¬ P.streamed R ∧
     (∀ (γk : GName) (st : w64) (w : List w8), st ∈ leaseErrStatuses → ⊢ P.resp R γk st w) ∧
-    (∀ (γk : GName) (w : List w8), R.path = go!"/leases" → leaseKABodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
+    (∀ γk : GName, R.meth = go!"POST" → R.path = go!"/leases" →
+      P.req R γk ⊢ ∃ oτ0 : Option Nat, lease.realTimeLbX oτ0 ∗
+        □ ∀ c : EtcdPb.LeaseKeepAliveRespC,
+          ⌜EtcdPb.leaseKeepAliveRespUfValid c ∧ EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63⌝ -∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) -∗
+          P.resp R γk (W64 200) (EtcdPb.leaseKeepAliveRespEnc c)) ∧
     (∀ (γk : GName) (w : List w8), R.path = leaseInternalPath → leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
     P.rhdr R [] ∧
     (∀ hs v, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Content-Type" v)) ∧
@@ -107,14 +115,18 @@ request the server handed the handler, a context (`http.srvReqCtxOk`, `r.Context
 request's resource `X` the handler lends it (2026-12-07, ledger: was `levelTok 0`; etcd's server needs the
 level-0 token and a reader slot of its read loop's lock), it returns some TTL and an error, with `X`
 back and the error one the handler can classify and print (`handlerErrOk`). Nothing is asked of
-the TTL: the handler encodes whatever it is. -/
-def renewFnOk (X : IProp GF) (rf : GoFunc) : IProp GF :=
-  iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64),
-    {{ http.srvReqCtxOk ctx ∗ X }}
+the TTL: the handler encodes whatever it is. (#90 R2 text 6, 2026-12-12) Called with the request's send time
+`oτ0` (`realTimeLbX oτ0`), its `nil` error carries the renewal promise `rp id τ0 ttl` at `oτ0 = some τ0` (etcd's
+`rp`: the KV's `renewPromiseK`, or the network's `renewP` behind the tie; text 6's `N.renewP`, abstracted). -/
+def renewFnOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (rf : GoFunc) : IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64) (oτ0 : Option Nat),
+    {{ http.srvReqCtxOk ctx ∗ X ∗ lease.realTimeLbX oτ0 }}
       (App (App (Val #rf) (Val #(GoInterface.ok ctx))) (Val #id))
-    {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); X ∗ handlerErrOk err }})
+    {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); X ∗ handlerErrOk err ∗
+        (⌜err = GoInterface.nil⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) }})
 
-instance renewFnOk_persistent (X : IProp GF) (rf : GoFunc) : Persistent (renewFnOk (GF := GF) X rf) := by
+instance renewFnOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (rf : GoFunc) :
+    Persistent (renewFnOk (GF := GF) X rp rf) := by
   unfold renewFnOk; infer_instance
 
 /-- **The handler's `timeToLive` function** (persistent; lease timing S5, 2026-12-06): what etcd's
@@ -141,12 +153,12 @@ instance ttlFnOk_persistent (X : IProp GF) (tf : GoFunc) : Persistent (ttlFnOk (
 /-- **`h` is the lease handler over `waitch`, `renew` and `timeToLive` functions keeping `waitchOk`,
 `renewFnOk` and `ttlFnOk`** (persistent; lease timing S5, 2026-12-06: until then over the lessor of
 `γl`). -/
-def leaseHandlerOk (X : IProp GF) (h : Loc) : IProp GF :=
+def leaseHandlerOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (h : Loc) : IProp GF :=
   iprop(∃ hv : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler, h ↦□ hv ∗
-    waitchOk hv.waitch' ∗ renewFnOk X hv.renew' ∗ ttlFnOk X hv.timeToLive')
+    waitchOk hv.waitch' ∗ renewFnOk X rp hv.renew' ∗ ttlFnOk X hv.timeToLive')
 
-instance leaseHandlerOk_persistent (X : IProp GF) (h : Loc) :
-    Persistent (leaseHandlerOk (GF := GF) X h) := by
+instance leaseHandlerOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (h : Loc) :
+    Persistent (leaseHandlerOk (GF := GF) X rp h) := by
   unfold leaseHandlerOk; infer_instance
 
 open Iris.ProofMode in
@@ -188,7 +200,7 @@ theorem waitBcast_receive (ch : Loc) (Q : IProp GF) :
 lease path is neither `/raft` nor the snapshot path (so not streamed) nor under the stream prefix,
 a `200` at the keep-alive path is not at `leaseInternalPath` and one at a `leaseTTLBodyOk` body meets
 its clause, and `verHdrOk` reads only `X-Server-Version`. -/
-theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) := by
+theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) Rh.γn.N.renewP := by
   intro R hR
   have hraft : R.path ≠ go!"/raft" := by rcases hR with h | h <;> rw [h] <;> decide
   have hsnap : R.path ≠ snapPath := by rcases hR with h | h <;> rw [h] <;> decide
@@ -198,18 +210,27 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
   -- every answer of a status other than `403`, `410` whose time-to-live clause holds
   have hgen : ∀ γk st w, st ≠ W64 403 → st ≠ W64 410 →
       (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) →
-      (R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200 → leaseKABodyOk w) →
+      ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200) →
       ⊢ (raftProto Rh).resp R γk st w := by
-    intro γk st w h403 h410 hl hk
+    intro γk st w h403 h410 hl hk0
     show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+      (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+        □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+          ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+          leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+          ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
     iintro
     isplitr
-    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, hk⟩
+    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hk0⟩
+    isplitr
     · iintro %h
       exfalso
       exact hstr h.2
-  refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk w hp hkw => ?_, fun γk w hR' hw => ?_,
+    · iintro %h
+      exfalso
+      exact hk0 h
+  refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk hm hp => ?_, fun γk w hR' hw => ?_,
     verHdrOk_nil, fun hs v h => verHdrOk_set hs _ v (by decide) h,
     fun hs h => verHdrOk_set hs _ _ (by decide) h, fun γk => raftProto_req_leaseInternal Rh R γk⟩
   · have h200 : st ≠ W64 200 := by
@@ -218,9 +239,33 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       intro h; subst h; simp [leaseErrStatuses] at hst
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp [leaseErrStatuses] at hst
-    exact hgen γk st w h403 h410 (fun h => absurd h.2.2 h200) (fun h => absurd h.2.2 h200)
-  · exact hgen γk _ w (by decide) (by decide)
-      (fun h => absurd (h.2.1.symm.trans hp) (by unfold leaseInternalPath; decide)) (fun _ => hkw)
+    exact hgen γk st w h403 h410 (fun h => absurd h.2.2 h200) (fun h => h200 h.2.2)
+  · -- (#90 R2 texts 3+4) the request's registration gives the send time; the promise, persistent, at it
+    haveI : ∀ id τ0 ttl, Persistent (Rh.γn.N.renewP id τ0 ttl) := Rh.γn.N.renewP_pers
+    iintro #Hq
+    ihave H := raftProto_req_renew Rh R γk hm hp $$ Hq
+    icases H with ⟨%oτ0, #Hs, #Hlb⟩
+    iexists oτ0
+    isplitr
+    · iexact Hlb
+    imodintro
+    iintro %c %hc Hp
+    iapply raftProto_resp_of_renew Rh R γk _ c hm hp rfl hc.1 hc.2
+    cases oτ0 with
+    | none =>
+      imodintro
+      iintro %o' #Hs' %τ1 %hτ
+      ihave %he := renewSent_agree Rh.γn.rnw γk _ _ $$ Hs Hs'
+      subst he
+      exact absurd hτ (by simp)
+    | some τ0 =>
+      ihave #Hr := Hp $$ %τ0 %rfl
+      imodintro
+      iintro %o' #Hs' %τ1 %hτ
+      ihave %he := renewSent_agree Rh.γn.rnw γk _ _ $$ Hs Hs'
+      subst he
+      cases Option.some.inj hτ
+      iexact Hr
   · exact hgen γk _ w (by decide) (by decide) (fun _ => hw)
       (fun h => absurd (h.2.1.symm.trans hR') (by unfold leaseInternalPath; decide))
 
