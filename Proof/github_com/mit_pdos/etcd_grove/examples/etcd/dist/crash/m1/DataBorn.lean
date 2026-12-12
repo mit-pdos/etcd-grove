@@ -183,7 +183,7 @@ def dataBodyB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
           bkRecAt i0 D (dsKBF c γf d.prov) IC Out gic gout γo P W Pk ∗ token γo ∗ £ 1 ∗ £ 1 ∗
           dsKBStrict c (dsKBF c γf d.prov) d.prov ∗
-          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (fun _ => iprop(True)) M E ∗
+          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d) M E ∗
           dataRootU c L R) ∗
         idPfxInv c.gen c.pfx)
   | .ren j =>
@@ -204,7 +204,7 @@ def dataBodyB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
           bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
           dsKBF c γf d.prov Dl Dn ∗ dbCertS c.γ d.prov Dn ∗
           dsKB (Conf := c.Conf) (confAt := c.confAt) c.γ (some j) c.confOf Ds Ds ∗ dbCertS c.γ (some j) Ds ∗
-          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (fun _ => iprop(True)) M E ∗
+          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (bornRmD d) M E ∗
           dataRootU c L R) ∗
         idPfxInv c.gen c.pfx)
   | .run => iprop(∃ (Rm : w64 → IProp GF) (U : IProp GF),

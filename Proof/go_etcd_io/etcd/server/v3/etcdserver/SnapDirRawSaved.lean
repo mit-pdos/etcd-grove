@@ -124,6 +124,28 @@ theorem snapDirRawM_monoRm (R : Roots) (sd : GoString) (γd : GName) (img : w64 
   iapply Hm
   iapply HR $$ %i %hi
 
+/-- (ledger 2026-12-12, "`RestDB`'s removal facts") **Removal facts refuted by a resource are any removal facts**
+(`snapDirRaw_refuteRm` at `M`, `E`): `U` refutes every removal fact, so no saved index has lost its file, and the
+directory holds at any `Rm'` (`U` given back). -/
+theorem snapDirRawM_refuteRm (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm Rm' : w64 → IProp GF) (U : IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) :
+    ⊢ □ (∀ i, U -∗ Rm i -∗ False) -∗ U -∗ snapDirRawM R sd γd img Rm M E -∗ snapDirRawM R sd γd img Rm' M E ∗ U := by
+  iintro #Hnr HU H
+  iunfold snapDirRawM at H
+  icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+  by_cases hex : ∃ i, E !! i ≠ none ∧ M !! i = none
+  · obtain ⟨i, hi⟩ := hex
+    iexfalso
+    iapply Hnr $$ HU
+    iapply HR $$ %i %hi
+  · iframe HU
+    iunfold snapDirRawM
+    iexists J, h, F
+    iframe Hd Ht Ha HM HF HE
+    isplitr; · ipureintro; exact hF
+    iintro !> %i %hi
+    exact absurd ⟨i, hi⟩ hex
+
 end gdefs
 
 end snapCrash

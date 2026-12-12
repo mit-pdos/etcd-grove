@@ -210,9 +210,8 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     · iapply (show snapSaved (hG := ⟨G, atCtxD L⟩) c.γsd k ⊢ snapSaved (hG := ⟨G, atCtxD L'⟩) c.γsd k from by
         unfold snapSaved; exact .rfl) $$ Hs
     iintro !>; iapply Himg $$ Hi
-  ihave Hraw' := snapCrash.snapDirRawM_monoRm (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-    Rm (fun _ => iprop(True)) M' E $$ [] Hraw'
-  · iintro !> %k -; ipureintro; trivial
+  icases snapCrash.snapDirRawM_refuteRm (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
+    Rm (bornRmD { d with db := some D0 }) U M' E $$ Hnr HU Hraw' with ⟨Hraw', HU⟩
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
