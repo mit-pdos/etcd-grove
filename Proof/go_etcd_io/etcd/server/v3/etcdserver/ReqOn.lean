@@ -672,18 +672,37 @@ theorem txnRefusedRes_ne (t : TxnModel) (Q : KVState → IProp GF) (err kn : GoI
   icombine Hkn He gives %h
   exact absurd (Hee.trans h.symm) hne
 
+/-- **A KV write's apply error at the deployment's auth setting `au`** (persistent; I-N, the serving
+path's answers; hServe G3′, 2026-12-12, ledger of that date): at `au = false` the apply thread's error
+for a put, a delete or a writing transaction is one of `kvApplyErrIs` (no auth store's): the auth
+layer's verdict is the model's (`authTie`, in `raftRequest`'s `appliedErrM`) at the fold's auth state
+of the committed prefix, which `kvInv` keeps disabled (`appliedErrM_kvApplyErrAt`). -/
+def kvApplyErrAt (au : Bool) (err : GoInterface) : IProp GF :=
+  iprop(□ (⌜au = false⌝ → kvApplyErrIs err))
+
+instance kvApplyErrAt_persistent (au : Bool) (err : GoInterface) :
+    Persistent (kvApplyErrAt (GF := GF) au err) := by
+  unfold kvApplyErrAt; infer_instance
+
+/-- At the setting `true`, `kvApplyErrAt` holds of every error. -/
+theorem kvApplyErrAt_true (err : GoInterface) : ⊢ kvApplyErrAt (GF := GF) true err := by
+  unfold kvApplyErrAt
+  iintro !> %h
+  cases h
+
 /-- **A writing transaction's error, in the auth mode `on`**: the wire transaction `tw` either
 applied with an error (`appliedErr`, at the header the server stamped, bound to the context with
 auth on: `hdrBoundM on`) or was deposited (`srvMaybeDeposited`; kvscw P2: with which error,
-`propErrIs`); applied, what `ErrKeyNotFound`'s error says of the update (`txnRefusedRes`, kvscw P3).
-It replaces `txnErrOkOn`. It
+`propErrIs`); applied, what `ErrKeyNotFound`'s error says of the update (`txnRefusedRes`, kvscw P3),
+and (hServe G3′, 2026-12-12) at the setting `on = false` that the error is no auth store's
+(`kvApplyErrAt`). It replaces `txnErrOkOn`. It
 implies `txnErrOk` at every mode (`txnErrOkM_elim`). -/
 def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err ∗
-        hdrBoundM on s E tok hm ∗ txnRefusedRes t Q err) ∨
+        hdrBoundM on s E tok hm ∗ txnRefusedRes t Q err ∗ kvApplyErrAt on err) ∨
     (propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
@@ -705,7 +724,7 @@ theorem txnErrOkM_res (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) 
     txnErrOkM (GF := GF) on s E ρ tok F t Q err ⊢
       txnErrOk E ρ F t err ∗ (txnRefusedRes t Q err ∨ propErrIs err) := by
   unfold txnErrOkM txnErrOk
-  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -, HrR⟩ | ⟨#HpE, Hd⟩)⟩
+  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -, HrR, -⟩ | ⟨#HpE, Hd⟩)⟩
   · isplitl [Ha]
     · iexists tw; isplitr
       · ipureintro; exact Ht

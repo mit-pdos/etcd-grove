@@ -1,11 +1,10 @@
 /-
-**A read-only `Txn` through etcd's unary chain, with no refusal; a writing one's by the gap
-`txnWriteNR.law`** (hServe kvnr item 3, 2026-12-10; for `Serve_dist.kvNR.law`): as
+**A `Txn` through etcd's unary chain, with no refusal** (hServe kvnr item 3, 2026-12-10; for `Serve_dist.kvNR.law`): as
 `KvNRRangeLinked.lean` for `Range`: `v3rpc.txn_end_to_endML`, `client.etcd_txnHandlerM`, the quota
 wrapper (`quotaKVServer.Txn`, whose check never fails at a transaction, reproved at
 `grpcHandlerNRMd`) and the run chain above them, at an auth-off member with its TLS fallback off, at
-`srvKVAnsNR`. A writing transaction's error is no refusal by the named, unproved hypothesis
-`v3rpc.txnWriteNR.law` (`KVAnsNR.lean`: ledger drafts G2/G3). A linking module. Lean-first (no Rocq
+`srvKVAnsNR`. A writing transaction's error is no refusal by `v3rpc.txnErrOkM_nrOff` (`KVAnsNR.lean`:
+G2's reason and G3′'s `kvApplyErrAt`; until 2026-12-12 the gap `txnWriteNR.law`). A linking module. Lean-first (no Rocq
 counterpart).
 -/
 module
@@ -38,10 +37,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 
 /-- **`txn_end_to_endML` with no refusal**: at an auth-off member with its TLS fallback off, at
-`srvKVAnsNR`; a check's error, a read-only transaction's and (by `txnWriteNR.law`) a writing one's
-are no refusal (`kvOut_txn_nr`). -/
+`srvKVAnsNR`; a check's error and a transaction's are no refusal (`kvOut_txn_nr`). -/
 theorem txn_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hW : txnWriteNR.law (GF := GF))
     (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (cs : List CmpModel)
     (ts es : List ReqOp) (F : mvcc.Log) (d : KVDep GF) (na : Nat) (hau : ρ.kv.au = false) :
@@ -116,7 +113,7 @@ theorem txn_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iright; iexact Hnr
   | none =>
     simp only [hc]
-    imod (kvOut_txn_nr hW s E ρ γr wl c F d na tok cid mid cs ts es hau _ resp err) $$ [] Hpost
+    imod (kvOut_txn_nr s E ρ γr wl c F d na tok cid mid cs ts es hau _ resp err) $$ [] Hpost
       with ⟨Hpost, #Hnr⟩
     · iframe #; ipureintro; exact Hany
     imodintro
@@ -174,10 +171,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **etcd's `Txn` handler returns no refusal** (`etcd_txnHandlerM`'s, at `grpcHandlerNRMd`, from
-`txn_end_to_endNRL`), at an auth-off member with its TLS fallback off, a writing transaction's by
-`txnWriteNR.law`. -/
+`txn_end_to_endNRL`), at an auth-off member with its TLS fallback off. -/
 theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hW : v3rpc.txnWriteNR.law (GF := GF)) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+    (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (cid mid n : w64) (hρ : ρ.kv.au = false → ρ.rd = γr)
     (hn : ρ.kv.au = false → sint.Z n = (etcdMaxTxnOps : Int)) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -233,7 +229,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     ihave Hu := HNR
     imod Hu with Hid
     iapply wp_fupd
-    iapply (v3rpc.txn_end_to_endNRL hW p s E ρ γr wl (W64 0) cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r
+    iapply (v3rpc.txn_end_to_endNRL p s E ρ γr wl (W64 0) cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r
       t.cmps ts es [] .none 0 hau) $$ [Hlt Hsr Hlg Hrd Hid]
     · iframe #
       unfold v3rpc.srvCall srvRdCall
@@ -341,7 +337,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave Hu := HNR
   imod Hu with Hid
   iapply wp_fupd
-  iapply (v3rpc.txn_end_to_endNRL hW p s E ρ γr wl c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r t.cmps ts es F d na hau) $$ [Hlt Hsr Hlg Hrd Hid Hdep]
+  iapply (v3rpc.txn_end_to_endNRL p s E ρ γr wl c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r t.cmps ts es F d na hau) $$ [Hlt Hsr Hlg Hrd Hid Hdep]
   · iframe #
     unfold v3rpc.srvCall srvRdCall
     isplitl []
@@ -706,10 +702,8 @@ theorem etcd_txnMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   iframe
 
 /-- **etcd's `Txn`, as grpc runs it through `[il, im, iu]`, returns no refusal, in the server's
-mode** (`etcd_kvRunOksM`'s `Txn` conjunct, at `grpcRunNRMd`), a writing transaction's by
-`txnWriteNR.law`. -/
+mode** (`etcd_kvRunOksM`'s `Txn` conjunct, at `grpcRunNRMd`). -/
 theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hW : v3rpc.txnWriteNR.law (GF := GF))
     (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (cid mid n : w64) (il im iu : GoFunc) (hau : ρ.kv.au = false) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) (hn : sint.Z n = (etcdMaxTxnOps : Int)) :
@@ -730,7 +724,7 @@ theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
           [il, im, iu] (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp, #Hpin, #Hcca⟩
-  ihave #Ht := etcd_txnHandlerNR hW p s E ρ γr wl cid mid n (fun _ => hρ) (fun _ => hn) hau $$ []
+  ihave #Ht := etcd_txnHandlerNR p s E ρ γr wl cid mid n (fun _ => hρ) (fun _ => hn) hau $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Ht1 := grpcHandlerNRMd_slot _ (etcdRunSlot s E γr)
     iprop(etcdKVSlot s E γr ∗ srvLgReader s) iprop(True) _
@@ -769,7 +763,6 @@ theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
 
 /-- **`etcd_txnRunNRM` at the view spec** (`etcd_kvRunOksV`'s `Txn` conjunct, at `grpcRunNRMd`). -/
 theorem etcd_txnRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hW : v3rpc.txnWriteNR.law (GF := GF))
     (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (hau : ρ.kv.au = false) (hρ : ρ.rd = γr)
     (hk : kvSame γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF))
@@ -798,7 +791,7 @@ theorem etcd_txnRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
     intro md t Φ Ψe; unfold etcdTxnSpecVW etcdTxnSpecMWl
     iintro ⟨%Hw, H⟩; imod (hT0 md t Φ Ψe) $$ H with H; imodintro; iframe H; ipureintro; exact Hw
   iintro H
-  ihave #Hm := etcd_txnRunNRM hW p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
+  ihave #Hm := etcd_txnRunNRM p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
   imodintro
   iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ _ hT)
   iexact Hm
@@ -807,7 +800,6 @@ theorem etcd_txnRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
 `etcd_txnRunNRV` at `etcdTxnSpecVLW` and names the KV invariant cannot tell apart (`kvCongr`), through
 `etcdTxnSpecVL_M`. -/
 theorem etcd_txnRunNRVL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hW : v3rpc.txnWriteNR.law (GF := GF))
     (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (hau : ρ.kv.au = false) (hρ : ρ.rd = γr)
     (hk : kvCongr γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF))
@@ -836,7 +828,7 @@ theorem etcd_txnRunNRVL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     intro md t Φ Ψe; unfold etcdTxnSpecVLW etcdTxnSpecMWl
     iintro ⟨%Hw, H⟩; imod (hT0 md t Φ Ψe) $$ H with H; imodintro; iframe H; ipureintro; exact Hw
   iintro H
-  ihave #Hm := etcd_txnRunNRM hW p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
+  ihave #Hm := etcd_txnRunNRM p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
   imodintro
   iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ _ hT)
   iexact Hm

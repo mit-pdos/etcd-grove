@@ -2,8 +2,8 @@
 **`Serve_dist.kvNR.law` with the pieces kvnr has not proved named** (hServe kvnr item 3, 2026-12-10; at lean's
 shape, `kvCongr` and `Txn` at `etcdTxnSpecVLW`, rpc-serve 2026-12-12):
 `kvNRim.law` (the law with G1d's premise on grpc-prometheus's interceptor) and the gaps its proof
-(`ServeKvNRLinked.lean`) takes as hypotheses: the `Put`, `DeleteRange` and `Compact` conjuncts, and a
-writing `Txn`'s error (`v3rpc.txnWriteNR.law`, `KVAnsNR.lean`). Defs only. Lean-first (no Rocq
+(`ServeKvNRLinked.lean`) takes as hypotheses: the `Put`, `DeleteRange` and `Compact` conjuncts (a
+writing `Txn`'s error, `v3rpc.txnWriteNR.law`, was one until 2026-12-12). Defs only. Lean-first (no Rocq
 counterpart).
 -/
 module

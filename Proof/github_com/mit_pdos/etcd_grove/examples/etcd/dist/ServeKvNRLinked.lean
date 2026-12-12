@@ -3,12 +3,10 @@
 with G1d's premise on grpc-prometheus's interceptor, `KvNRGaps.lean`) from the named gaps:
 
 * proved: the `Range` conjunct (`client.etcd_rangeRunNRV`, `client/v3/KvNRRangeLinked.lean`) and the
-  `Txn` conjunct but for a writing transaction's error (`client.etcd_txnRunNRV`,
-  `client/v3/KvNRTxnLinked.lean`);
-* hypotheses (not proved): a writing transaction's error (`v3rpc.txnWriteNR.law`), and the `Put`,
-  `DeleteRange` and `Compact` conjuncts (`Serve_dist.kvNR_put.gap`, `kvNR_delete.gap`,
-  `kvNR_compact.gap`), which wait for the server's rows to record that an auth-off member refuses
-  nothing (ledger drafts G2, G3, G4).
+  `Txn` conjunct (`client.etcd_txnRunNRVL`, `client/v3/KvNRTxnLinked.lean`; a writing transaction's
+  error since 2026-12-12, G2 and G3′);
+* hypotheses (not proved): the `Put`, `DeleteRange` and `Compact` conjuncts
+  (`Serve_dist.kvNR_put.gap`, `kvNR_delete.gap`, `kvNR_compact.gap`).
 
 When G1d lands `kvNR.law` gains `kvNRim.law`'s premise and this gives it. A linking module.
 Lean-first (no Rocq counterpart).
@@ -42,12 +40,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`kvNRim.law` from the named gaps** (see the file header): `Range` and a read-only `Txn` proved,
-a writing `Txn`'s error (`txnWriteNR.law`) and the `Put`, `DeleteRange`, `Compact` conjuncts taken. -/
+/-- **`kvNRim.law` from the named gaps** (see the file header): `Range` and `Txn` proved, the `Put`,
+`DeleteRange`, `Compact` conjuncts taken. -/
 theorem Serve_dist.kvNRim_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt]
     [HasExt reflectExt] [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions]
-    (hW : v3rpc.txnWriteNR.law (GF := GF))
     (hP : Serve_dist.kvNR_put.gap (GF := GF) (hG := hG))
     (hD : Serve_dist.kvNR_delete.gap (GF := GF) (hG := hG))
     (hC : Serve_dist.kvNR_compact.gap (GF := GF) (hG := hG)) :
@@ -61,7 +58,7 @@ theorem Serve_dist.kvNRim_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   · iframe #; ipureintro; exact Hany
   ihave #H3 := hD p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany
-  ihave #H4 := client.etcd_txnRunNRVL hW p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
+  ihave #H4 := client.etcd_txnRunNRVL p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany
   ihave #H5 := hC p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []
   · iframe #; ipureintro; exact Hany

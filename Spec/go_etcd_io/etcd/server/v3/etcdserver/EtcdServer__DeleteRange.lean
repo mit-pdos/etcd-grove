@@ -31,8 +31,8 @@ the auth-mode merge's step 5): the delete's permission `deletePermitM` (off, its
 `[0]` and the client's update fired at most once; on, also the key and range end of the permission
 cache's shape, the update told its grant); success, the apply package's answer to the wire request
 `rq'` (`deleteOutcomeIs`), its result `Q` at the log the entry met, with auth on the header bound
-to the context and the grant at the committed log before the entry; failure, the apply's error or
-the proposal's. Its clients take it at `E.authOn` (the auth component's stage 4 deleted the two
+to the context and the grant at the committed log before the entry; failure, the apply's error (at the auth setting `false` no auth store's, `kvApplyErrAt`: hServe G3′,
+2026-12-12, ledger of that date) or the proposal's. Its clients take it at `E.authOn` (the auth component's stage 4 deleted the two
 modes' former specs). (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells
 (`txn.delRangeRespRt`, `apply.deleteAnswerIs`'s), as `Put.spec`'s. -/
 abbrev EtcdServer.DeleteRange.spec : Prop :=
@@ -68,7 +68,7 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader (irrDeleteRange op) hm⌝ ∗ appliedErr E rq' F err ∗
-            hdrBoundM ρ.kv.au s E tok hm) ∨
+            hdrBoundM ρ.kv.au s E tok hm ∗ kvApplyErrAt ρ.kv.au err) ∨
           (propFailIs E.authMode err ∗ srvMaybeDeposited ρ (irrDeleteRange op))))) }}
 
 end spec

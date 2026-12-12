@@ -3277,7 +3277,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     iunfold putErrOk
     iframe Hrd
     iunfold putErr
-    icases Hfail with (⟨%hm, Herr, -, HrR⟩ | ⟨#HpE, Hdep⟩)
+    icases Hfail with (⟨%hm, Herr, -, HrR, -⟩ | ⟨#HpE, Hdep⟩)
     · ihave HmM := persistent_entails_left
         (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
