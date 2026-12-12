@@ -339,8 +339,9 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
           lease.lessorRevocable (mvcc.api.mvccLeases E.γ) := by
         rw [apply.AEnv.lm_of_lg_false hlgE]; rfl
       rw [← heq]; iexact Hlrev
-    ihave HRS : E.RO r0 $$ [HRS]
+    ihave HRS2 : E.RO r0 ∗ srvLtOff E γr A $$ [HRS]
     · rw [← srvRestRpB_false E γr A r0 Hlg0, ← srvRestRpMB_lg_false E γr A r0 Hlg0]; iexact HRS
+    icases HRS2 with ⟨HRS, HLo⟩
     have hbe0 : backend.bktEnts (((backend.rbData d.P D).lookup go!"lease").getD ∅) =
         ([] : List (w64 × w64 × w64)).map lease.leaseRecEnc := by
       rw [hlease]
