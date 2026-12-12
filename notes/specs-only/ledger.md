@@ -44263,3 +44263,49 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity / reach:** premise-side and proof-internal; no axiom or trusted text. `NodeStartSpec`/`R`/`RK` gain true
   premises discharged at their call sites.
 - **Decision:** member-start lead 13 (no approval needed: untrusted).
+
+## 2026-12-12 — zeldovich-4 T2, W15 `ImgR.RH`: raft's mark is the durability owner `durOwnR`, one fact, no arms, no lender (branch `z4-t2-w15/2026-12-12`, off `member-start/2026-12-12` 095eca9b90d)
+
+- **Spec:** `memberRH` (`Proof/.../dist/crash/m1/FacadeInst.lean:105`), the m1/real realization of `ImgR.RH`; with it
+  `raftLendInv`/`raftStartR`/`raftCrashPreR` (`m1/FacadeRaft.lean`), `facadeI_crashRS` (`m1/FacadeLend.lean` ~177-204),
+  `realCodeR`/`realE_raftOpenS` (`real/WalExtra.lean:74`, `:221`); the skeleton statements whose producers change:
+  `ImgR.raftStart.spec` (`skel/FacadeFresh.lean:612`), `codeR_lend.law` (`skel/Specs/NewServerFresh.lean:239`),
+  `ImgR.Specs.walOpen` (`skel/FacadeImage.lean:456`). No `SpecPlan/` counterpart.
+- **Defect:** `memberRH` is two arms: a first start's lender invariant `raftLendInv` (three arms `A`/`B`/`C`, a loan of
+  raft's state and of the WAL's history, `rnFreshLendK`) ∨ a restart's `token γs ∗ nodeCrashTok`, where raft's state
+  sits in the code (`realCodeR`). v6 §1/§2.1 and the invariant-first rule: one owner of raft's durability in every
+  phase, persistent handles to the code, no loans, no arms. The owner exists (`durOwnR`, `etcdserver/DurOwnR.lean`;
+  ledger "`realCodeR` ... `durOwnR` holds them instead", approved #92 7658340491, no registration cell).
+- **Change (target, invariant I-R):**
+  `memberRH ℓ cl id L γw γs := ∃ γn νk h, ⌜γn.cl = cl ∧ νk.ν.h = h⌝ ∗ durOwnR γn id νk h`
+  (`durOwnR := rnDurInvK ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x`). **Correction to the target in T2's HANDOFF**
+  (`token γs ∗ ∃ …`): no `token γs`. With it `ImgR.raftStart.spec` is unrealizable: it gives `RH L γw γs ∗ PreR L γs`
+  for every `γs` while the code holds `token γs` (`fresh_startNode`, `FacadeFresh.lean:663`, puts the code's `γs` in the
+  cell beside `PreR`; `FreshSpecs.crashRS` takes `RH L γw γs`, `PreR L γs` and `token γs` together). The token only
+  refuted the restart arm in the fresh crash; with one fact there is nothing to refute. Sites:
+  1. `memberRH`: the target above.
+  2. restart producer, `realE_raftOpenS` (the raft half of `walOpen`): `nodeVacant_arm` (the node crash token, the code
+     keeps `nodeVacantA`), `rnRestartAllocK.law` (`rnDurInvK`, `token νk.tk`, the view half, `stop`/`app`), `durOwn_alloc`.
+     It needs the WAL's restart handover `rnRestartWal` and raft's state at the same point: the walOpen window (v6 §3
+     pending drop; `storeRaftR` holds `raftState` until the handle step), raftcrash piece 4, **not landed**
+     (raftcrash-s2 45cb1bc848c: ledger only, lead 20's step-4 patch unbuilt). Owner: codex-1 (WAL/C12).
+  3. `realCodeR` (`ImgR.CodeR L (.image x)`): `∃ γn νk h, ⌜…⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewKF νk (⟨x.S, σ.hs,
+     none, l₀⟩, none) false ∗ token νk.ν.stop ∗ token νk.ν.app ∗ nodeVacantA cl id νk.x ∗ crashImageR cl x.S x.σ`;
+     `RestartNode`'s read is `durOwn_restartAU`. (Ties `γn νk` to `RH`'s through `νk.ν.h = h`, the open WAL's handle,
+     which `CodeW` names.)
+  4. fresh producer, `raftStartR` / `ImgR.raftStart.spec`: `rnDurK_allocF` at the fresh flag over the created WAL's
+     empty history, then `durOwn_alloc`. `raftStart.spec`'s pre must gain the WAL's history (today it is lent later, at
+     `codeR_lend.law`: `(R.FW L).walHistLendU γw h`), so the WAL store hands its history to raft's durability for good
+     at `StartNode` and `walLentR`/`walU_histLend`/`walU_lentCore` (`m1/WalU*.lean`) lose their lent arm. `CodeR L .fresh`
+     becomes the same persistent handles as site 3 (no `rnFreshLendK`), and `newRaftNode.spec`'s fresh `ln = some _`
+     path takes them (Start lead's `InvNodeStart.lean`).
+  5. `facadeI_crashRS`: `durOwn_crash` at the WAL store's crashed history (empty: raft's state `init`, the vacancy);
+     `raftCrashPreR` and `raftLendInv` are deleted.
+  `protoCrash` (`realE_protoCrashS`) is unchanged (it drops `RH`; raft's state is in `ProtoX`).
+- **Status:** **not applied.** `memberRH` is one definition, so sites 2 and 4 must both have producers in the same
+  commit; neither does without a provisional premise (site 2 waits for piece 4; site 4 needs the WAL store's history at
+  `StartNode`, the WAL side's change). The exact edits go to codex-1 (post file, T2 HANDOFF).
+- **Polarity / reach:** `ImgR.RH` is in `etcdBootCOff_img`'s type closure (through `ImgR.Specs`); premise side: the
+  realization's mark claims more (the whole durability owner instead of a lender or a bare crash token); the skeleton's
+  `raftStart.spec` gains a premise (the WAL's history), `codeR_lend.law` goes. No axiom, no trusted text.
+- **Decision:** zeldovich-4 T2 (no approval needed: untrusted).
