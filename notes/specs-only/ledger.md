@@ -41268,5 +41268,13 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   premise held); `AddMember.spec` asks a weaker URL fact at a named `U` (`isRaftClusterG` = `∃ U, isRaftClusterGU`): both
   proved specs, no axiom row; `ccPeersAfter` is not in `etcdBootCOff_img`'s closure (only `applyConfChange.spec` names it;
   to confirm by `.x/closh.lean`).
-- **Decision:** pending E (#92, via the coordinator). No edit of the approved entries' guard is made before this one is
-  decided (the guard alone breaks `EtcdServer.apply`'s T4 and peer discharges inside the batch).
+- **Decision:** approved by coordinator (internal proved specs; closure and tcb unchanged), 2026-12-12; E informed (FYI).
+  Checks: (1) `.x/closh.lean` at `4d3ef33b1ec` (vm28, 65312 names): `applyConfChange.spec`, `AddMember.spec` and
+  `ccPeersAfter` are not in `etcdBootCOff_img`'s closure (only the Go `impl`s, unchanged, and the approved
+  `ccMembRes`/`srvMemCover`/`srvPeersCover`). (2) A conf entry at a restart inside the batch has the view's facts:
+  `specRCore` fixes `ρ.rd.raft = ⟨γ, [], W64 0⟩`, `ρ.rd.kv.c0 = W64 0`, `γ.rule = srvRule (W64 0) γ.boot`
+  (`NewServerRestartCoreSpec.lean:165-169`), and `run` takes `ai₀ = 0`, `c₀ ≤ ai₀` (`EtcdServer__run.lean:150-160`):
+  `dvOk`'s `kc0` is the model's `c0` (the replay from index 1 over `restBootAt`, whose buckets are `k0`-independent,
+  `restModelAt_bk_inv`), not Go's consistent index, which is `dvOk`'s `c` (`ciEff`), bounded only below the entry
+  (`c < g + 1`); so `hfr` (`pre = []`, `c0 = 0`) holds at an interior restart, and the model's validation of boot entry
+  `j > ci` (bucket after entries `1..j-1`) agrees with Go's (`ccValidOn` true, member absent from `rs.mem`).
