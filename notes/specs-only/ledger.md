@@ -44376,3 +44376,48 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Defect:** `hSnap : bootstrapSnapshot.spec` (the full spec) makes theorem A's restart path inherit the server Link's `?` row 1243: the full spec's `.restart` arm is proved only over `bootstrapSnapDirCleanOpen.spec`, the graceful restart's `?` law over the open handle `snapDirInvH`, unprovable (its header). The walk's pre offered that disjunct (`snapDirPre ∨ snapDirInvH`) though theorem A restarts only after a crash, where the crash law gives the prefix `snapDirPre` (`snapDir_crash.law`, `SnapDirRaw.lean`; the image restarts of `CrashImageKRFHolds.lean`, `SrvRowsFromImage.lean`).
 - **Change:** `hSnap : bootstrapSnapshot.specRestartPre` (proved without the open handle, `bootstrapSnapshot.wp_proofPre`, linked as `etcdserver_bootstrapSnapshot+Pre`); the walk's pre and `ksSnapDir … true` hold `snapDirPre` alone. Post unchanged (`snapDirInvH`). The walk's statement gets a stronger premise only where nothing produced the dropped disjunct (no producer of `KSwalk`'s `Pb` yet). No axiom moves.
 - **Decision:** pending the coordinator (zeldovich-proving-3) and the restart lead.
+
+## 2026-12-12 — I-L step 2, the fold: design as found before the edit, and the non-refutability of what it owes (branch `backend-il/2026-12-12`, lead 5) — RECORD (no approvals needed for untrusted changes, the user, 2026-12-12); supersedes 7097625a798's `bePub`
+
+- **Spec:** `srvLink` (`SrvLink.lean`), `TLink`/`consLk`/`consInv` (`InvApply.lean`), `ApplyPhys` (`InvApply.lean`), all in
+  theorem A's type closure (ClosureChkIL, lead 4). Rebuild: `InvApply.lean` (3281 modules).
+- **Defect of option (a) as written** (`∃ γls, bePub γls ∗ ilLkAt … γls s`, `bePub` persistent): a persistent
+  publication cannot say which backend is the *current* one, and `il_commit` at a commit of the current (or frozen)
+  backend (`commit_save_auL`, where `π = γ.ph`) needs the link's counter to be its own lock's (`srvPr … γls`):
+  `monoNatAuthOwn_agree` needs one name. A `bePub` per backend would need the link to name the current backend, which
+  it cannot (the current backend's names `π` are `consInv`'s, not the link's).
+- **The design, one invariant, no new arm:**
+  - the counter is a field of the backend's physical names, `ApplyPhys.ls : GName` (I-L), allocated where each
+    `ApplyPhys` is built (`bootstrapBackend`'s `π0`/`πN`/`πJ`, `SnapApplyWalk`'s `π0`, `InvApply`'s `consInv_alloc`,
+    `futPhys`); a backend's lock's `srvPr` is at its own `π.ls` (step 5);
+  - the link's parts take the current backend's names: `TLink.B : ApplyPhys → IProp`, `TLink.IL : ApplyPhys →
+    ApplyState → IProp`; `consInv` passes its `π` (`consLk γ Lk π s`); `ci_swap_auG`'s wand becomes `consLk γ Lk π s ==∗
+    consLk γ Lk π' s' ∗ X`. Every other instance (`TLink.triv`, the KV-only links) ignores `π`;
+  - `srvLink γ γw k0`: `B π := dghostVar γw ½ none ∗ monoNatAuthOwn π.ls ½ 0`; `IL π s := ∃ nm, latePub γw nm ∗ ilLkAt γ
+    nm k0 π.ls s ∗ ((ixLinkAt γ nm s ∗ lend ½ false) ∨ lentAt nm s)`, `ilLkAt` being `ilLk` over the late names
+    (`lateRN γ nm`, `nm.γk`); `ixLinkAt`'s `ixLinkOk` restated as `ilBound` (`ilBound_iff_ixLinkOk`);
+  - **the swap relinks I-L, not the restore**: at `ci.SetBackend` (`srvLink_lend`, inside `ci_swap_auG`'s wand) the
+    protocol moves to `s'` with `k = 0` and the new backend's counter comes in with the apply thread (its half at the
+    snapshot's prefix, from `OpenSnapshotBackend`'s allocation); the old counter's half is dropped, the retired lock's
+    `srvPr` keeps the other half frozen. So a commit of the new backend between the swap and `KV.Restore` (the batch
+    timer, `ci = 0`, storing the opened index) finds its counter in the link. To check at the edit: `s'.eff = s'.p` =
+    the snapshot's index at the swap (`stOk (γ.withPh π') s'` with `π'.m0.1` the snapshot's index gives `eff ≤ idx ≤ p`
+    only); if `s'.p` is above the snapshot's index there, `ilBound` holds (`eff ≤ ai0 + |A_snap| ≤ p`) but `ilRows` of
+    `(eff, p]` must come from the snapshot (a genuinely needed fact, not an arm).
+- **What producers owe, and why each is not refutable:**
+  1. `bootstrap`'s boot part: the counter's half at `0` of the boot backend's `π.ls` (fresh: both halves at `0`, the
+     other to the boot lock's `srvPr` at `A = []`, `restImg`'s boot-window arm; until step 5 builds the lock at it, that
+     half is dropped, which is harmless). Not refutable (allocation).
+  2. `srvLink_publish` (boot part to live part): `ilRows (eff, p]` and `ilReach p` at the publish state. Holds if the
+     publish state has `eff = p` with a committed prefix reaching `p` (the boot log): to check at the edit.
+  3. the skip and close-without-bump steps (`skip_done_srv` ×5: `applyEntryNormal` ×4, `EtcdServer__apply` ×1;
+     `closeId_srv`) owe `ilIdRow i`: `ilModel (A ++ [m]) = ilModel A` for an entry processed with no backend write.
+     **Refutation risk found:** `ilModel` holds the whole `RestM` (`restModelAt …`), whose `mem` (the in-memory
+     members) a conf entry changes without a backend write (Go: `applyConfChange` at `shouldApplyV3 = false`); and the
+     lease table and auth state, which a no-write entry keeps (the `tail_on` skips keep `kvLeases A` and `sa`; empty
+     entries are no-ops in every fold). So `ilModel` is narrowed first to what `restImgI` reads: the lease table's
+     `ids` and requested TTLs (`leaseTTLsGeReq`/`leaseTTLsMt` read `T`'s pairs), `(restLeasesWith f T.ids
+     (restModelAt …)).bk` off the auth buckets (only `bk`), and the auth state. With that, an entry with no backend write
+     keeps it whenever the image is faithful (`srvRestM`'s tie of the rest buckets to the model at `A` and at `A ++ [m]`).
+- **Polarity:** as 7097625a798 (the link claims more; producers owe more). `TLink`'s and `consLk`'s parameter `π`:
+  neutral (no fact added; generic consumers pass it). No axiom or trust-base row moves (all proved).
