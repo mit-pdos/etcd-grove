@@ -39923,3 +39923,28 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     (Session 4's walk (a)/(b): pre side only, inside the server's facts); a walk is due with the build. Cost: the
     apply thread's lease ops (`applyEntryNormal`'s `LeaseGrant`/`LeaseRevoke` arms, `applySnapshot`'s `Recover`) and
     `NewServer`'s allocation; several sessions. R (3)-(5) wait on it; R (1) is done (above).
+- **Session 11 (2026-12-12): LT approved (coordinator-E #84 7644658959), its Lean design (not implemented).** Full
+  text: `/shared/tmp/lease-lt-design.md`. Anchors `(j, a, D)` (snapshot, raft index, domain), a `monoList` at a new
+  lessor name `γa` (pinned as `lessorPinT`), its authority half in `lessorMu` (at `q/2`, beside `lessorTtls`'s
+  `ttlInv`, over the same history `hs`), half the apply thread's (`ltOwn`). In the lock predicate: `lessorLtMu γl q hs`
+  `:= ∃ γa ans, pin ∗ monoListAuthOwn γa.an q.half ans ∗ ⌜ltOk hs ans⌝ ∗ [∗list] x ∈ ans, ltCert γl x`, `ltOk` (anchors
+  nonempty, `j` and `a` strictly increasing, `j < |hs|`, every snapshot's domain the last anchor's at or before it),
+  `ltCert` the creator's saved predicate at `(a, D)` (as `wv`: the lease package cannot name `kvLeases`), which
+  `NewServer` fixes to `ltPsi γr (a, D) := □ ∀ P, srvRLogLb γr.raft P -∗ ⌜ai0 + |P| = a⌝ -∗ ⌜(kvLeases γr.kv P).ids ≡ D⌝`:
+  E's `dom σ_j.1 = (kvLeases P).ids`. **Precision, not a change of meaning:** the anchor is made before
+  `setAppliedIndex(a)`, so its prefix is committed (`srvRLogLb`) and applied from `setAppliedIndex(a)` on; the use needs
+  only "committed, through `≥ c`". **The server law** (applied `≥ c` ⇒ anchors past `c`) is a persistent mark `ltMark γl
+  γr a` (the anchors then, and the lease domain constant from the last one's index through `a`), kept at the ghost
+  applied index in `srvAppliedBodyM` beside `appliedFloor`, re-established by `appliedFloor`'s writers. **Its home is
+  inside `inv srvN`, not the lock predicate: to confirm with E before step 3's mark** (it implements the approved law,
+  states nothing new). The use (R (2)/(3)): `Renew`'s pre `+ ltAncLb γl ans0` (the caller's mark's anchors), not-found
+  arm the snapshot with the last anchor's certificate; then `id ∉ (kvLeases γr.kv Q).ids` for a committed `Q` through
+  `≥ c`, by the certificate (last anchor's index `≥ c`) or the mark's constancy (`< c`), with no discipline on the apply
+  thread beyond the certificates. **Open before step 2:** at a restart the lessor starts with the image's leases
+  (`initAndRecover`, `ImageLeases.lean`), so the initial anchor `(0, ai0, image ids)` needs `kvLeases γr.kv []` to be
+  the image's table; settle which log `kvLeases` is folded over (the log after the start, as `kvClaim` in
+  `claimFloor`, with the start in `γk`?) before writing `ltPsi`. Sites: `lessorMu`'s fractional lemmas; `NewLessor.spec`
+  (binder `Ψ`, pre `□ Ψ (a0, [])`, post `+ ltOwn`; no axiom reaches it, Session 3's walk); the history appenders
+  `hist_append_set` (`Attach`/`Detach`: domain kept, pure), `grant_hist` (`Grant`: pre `+ ltOwn ∗` the certificate of
+  `id :: D`), `hist_append` (`Revoke`: `D.erase id`), `Recover`'s (the snapshot's ids at its index); the apply thread's
+  `LeaseGrant`/`LeaseRevoke` arms and `applySnapshot`. No approved text changed.
