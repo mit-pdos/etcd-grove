@@ -70,7 +70,7 @@ theorem pbLeaseKeepAliveRequestT_reqSat : (pbLeaseKeepAliveRequestT (GF := GF)).
 
 theorem pbLeaseKeepAliveRequestT_wireLen_ok :
     ∃ m, (pbLeaseKeepAliveRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨⟨0, 0, 0⟩, by simp [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨0, 0, 0, none⟩, by simp [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveRequest, wireSlack, grpcMsgMax]⟩
 
 /-- **`pbLeaseKeepAliveResponse` with its store.** -/
 def pbLeaseKeepAliveResponseT : StreamMsgT GF :=

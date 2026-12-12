@@ -338,7 +338,11 @@ local macro "renew_forward" : tactic => `(tactic| (
       ileft
       isplitr
       · ipureintro; rfl
-      iexact Hchk1
+      isplitl []
+      · iexact Hchk1
+      -- #90 keepAliveOnce SORRY (forwarded): R2's `RenewHTTP` promise (`/shared/tmp/lease-renew-r2.md` §2: its nil
+      -- arm gives `renewP id τ0 ttl`, this promise verbatim, and a positive TTL), with Phase B and R2.
+      sorry
     rotate_left
     · -- (mapkeys, 2026-11-26) a library's error, not `ErrLeaseNotFound`: `errors.Is` is `false`
       rcases herr with hei | _
@@ -431,10 +435,8 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
   (try wp_auto)
   -- (lease timing S5 stage B, 2026-12-06) the fork's `leaseRenewAsPrimary(ctx, id)`, at the span's
   -- weak context: `Renew` within the primary's acknowledgement window, its errors `Renew`'s
-  -- (#90 pg81, S8b) no send time yet (`none`)
-  ihave #Hτn : lease.realTimeLbX (GF := GF) none $$ []
-  · iunfold lease.realTimeLbX; itrivial
-  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id none _) $$ [Htok Hrrd Hetok]
+  -- (#90 keepAliveOnce) at the caller's send time `oτ0`
+  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id oτ0 _) $$ [Htok Hrrd Hetok]
     as %ttl %rerr ⟨Hlc, Hrrd, Htok, Hre⟩
   · iframe #; iframe Htok Hrrd
     rw [show leaseCtx (GF := GF) true ctx1 cd =
@@ -445,7 +447,7 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     first | (rw [leaseCtx_true]; done) | (rw [leaseCtx_true]; exact .rfl)) $$ Hlc
   icases Hlc with ⟨-, -, Hetok⟩
   (try wp_auto)
-  icases Hre with (⟨%Hrn, -⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
+  icases Hre with (⟨%Hrn, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
   · subst Hrn
     (try wp_auto)
     iright
@@ -457,7 +459,16 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     ileft
     isplitr
     · ipureintro; rfl
-    iexact Hchk1
+    isplitl []
+    · iexact Hchk1
+    isplitl []
+    · -- #90 keepAliveOnce SORRY (ttl-pos): `Renew`'s TTL is positive. The lessor's invariant keeps a live lease's
+      -- TTL at least `minLeaseTTL` (`lessorTtls`, `ttlInv`) and `minLeaseTTL` in `[0, MaxLeaseTTL]` (`lessorMtTie`),
+      -- not `1 ≤ minLeaseTTL` (`NewServer`'s `ceil(3*ElectionTicks/2 * TickMs)` seconds): not yet stated.
+      ipureintro
+      sorry
+    rw [hkv]
+    iexact Hprm
   all_goals (
     subst Hre
     first
@@ -501,9 +512,10 @@ theorem EtcdServer.LeaseRenew.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr γl ctx cd tok id n m
+  intro s E ρ γr γl ctx cd tok id n m oτ0
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
-    Htok, Hlgr, Hrrd, %Hbound, #Hprt⟩
+    Htok, Hlgr, Hrrd, %Hbound, #Hprt, %Hρ, #Hτ⟩
+  have hkv : ρ.kv = γr.kv := by simp only [ReqNames.kv, Hρ]
   ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -587,7 +599,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
         «$res1_ptr» ↦ err ∗ E.RD ∗ levelTok lease.lessorLvl ∗ levelTok v3rpc.ctxErrLvl ∗ srvLgReader s ∗
         srvReadReader s γr ∗
         ((⌜err = GoInterface.nil⌝ ∗ leaseCheckFrom (srvTLSId s) E tok n
-            (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write)) ∨
+            (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write) ∗ ⌜0 < sint.Z ttl⌝ ∗
+            (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64,
+              validUntilUnderK ρ.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
          (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)))))
     with [«$res0» «$res1» s id ctx HRD Htok Hetok Hlgr Hrrd]
   · renew_fall

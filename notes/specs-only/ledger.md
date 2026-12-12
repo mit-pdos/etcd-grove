@@ -39674,7 +39674,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
 
-## 2026-12-12 keepAliveOnce chain (#90 lease timing, the last client law; pending: E1-E3 need coordinator-E's OK)
+## 2026-12-12 keepAliveOnce chain (#90 lease timing, the last client law; approved: coordinator-E #84 7640300307)
 
 - **Spec:** `keepAliveOnce.law` (`dist/leasetiming/ClientLaws.lean`), the auth-off table `etcdLeaseSvc`
   (`dist/S2Interim.lean`, a new `LeaseKeepAlive` stream entry), `KaReqM` (`etcdserverpb/LeaseKeepAliveMsg.lean`), the
@@ -39705,4 +39705,33 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   forwarded arm, which reaches no dist result (`Serve_dist` is an axiom). Open (to rule with E): the not-found evidence,
   a KV law `revoked ∧ revokeTokK ⊢ expiryEvK` (does a client revocation need the right at the KV level?) and
   `Renew`'s `ErrLeaseNotFound` arm carrying it; `Renew`'s success TTL positive.
-- **Decision:** pending (coordinator-E).
+- **Decision:** approved, coordinator-E #84 7640300307: E1 (`KaReqM.oτ`); E2 (the revocable-mode `LeaseKeepAlive`
+  stream entry, on condition that `servesOff_law_holds` proves it for the real member, as grant and revoke, plus
+  `allow-mention` lines for `expiryEvK`/`validUntilK` on the D3 axioms); E3 (the law's text above); the forwarded arm
+  `LeaseRenew.spec`'s nil arm in R2's form now, one marked `sorry` in `LeaseRenew.wp_proof` until Phase B and R2.
+  The not-found evidence: design (A), E #84 7640449379 (`/shared/tmp/lease-notfound-q.md`): `Lease_RevokeLive_dist.spec`
+  consumes `revokeTokK id`, the KV invariant removes a lease only given `revokeTokK id` or `expiryEvK id`
+  (`revoked ∧ revokeTokK ⊢ expiryEvK`); its texts come with their walk before it is implemented.
+- **Implementation (session 2, specs of proved functions, as edited):**
+  - `v3rpc.kaUp` `+ lease.realTimeLbX q.oτ`; `v3rpc.leaseEndedK γk id := □ (revokeTokK γk id -∗ expiryEvK γk id)`
+    and `v3rpc.renewPromise γk oτ0 id ttl` (the promise below, boxed; `renewPromise_of` boxes the unboxed form by
+    deciding its pure premises) in `InvLeaseKeepAlive.lean`; `kaDn`/`kaStreamSpec` gain `γk` after `γl`, and `kaDn`'s
+    body is `(⌜r.2 = 0⌝ ∗ leaseEndedK γk q.id) ∨ (⌜0 < sint.Z r.2⌝ ∗ <the verdict> ∗ renewPromise γk q.oτ q.id r.2)`
+    (E2's `etcdLeaseKADnV` shape, so the member-meets-entry lemma is a weakening).
+  - `renewAns s E γl γk tok n m oτ0 id ttl err`: nil arm `+ ⌜0 < sint.Z ttl⌝ ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗
+    ∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ∃ e, validUntilUnderK γk id e (promiseUntilK τ0 ttl))`; error arm unchanged (the
+    not-found evidence is taken where the handler tests `errors.Is(err, ErrLeaseNotFound)`, the one marked `sorry`
+    (not-found) in `LeaseServer.leaseKeepAlive.wp_proof`, until (A)). `raftLeaseRenew au s E γl γk S'`: binder `oτ0`,
+    pre `+ lease.realTimeLbX oτ0`. `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec`: binder `γk`.
+  - `EtcdServer.LeaseRenew.spec`: binder `oτ0`; pre `+ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0`; nil arm
+    `+ ⌜0 < sint.Z ttl⌝ ∗ (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ∃ e, validUntilUnderK ρ.kv
+    id e (promiseUntilK τ0 ttl))`. **Two checks of the design, settled:** (i) `γr.kv = ρ.kv` is not derivable inside
+    `LeaseRenew` (`ρ`, `γr` are independent binders, no agreement lemma between `isServerReqM` and `isServerReadM`), so
+    the pre takes `⌜ρ.rd = γr⌝` (every caller has it: `leaseEnts_served`'s `hρ`; `raftLeaseRenew_of_server` gains
+    `hρ`, its `γk` is `ρ.kv`). (ii) `Renew`'s success TTL positive is **not provable today**: the lessor's invariant
+    keeps a live lease's TTL `≥ minLeaseTTL` (`lessorTtls`, `ttlInv`) and `minLeaseTTL ∈ [0, MaxLeaseTTL]`
+    (`lessorMtTie`), not `≥ 1`; at `minLeaseTTL = 0` a lease granted with TTL `0` renews with TTL `0` and `nil`, which
+    the handler sends as TTL `0`, the not-found answer: a client then reports `ErrLeaseNotFound` for a live lease
+    (reachable only with `NewServer`'s `ceil(3*ElectionTicks/2 * TickMs)` seconds `= 0`, i.e. a zero tick). The nil
+    arm's `0 < ttl` is needed by E2's entry (`⌜0 < sint.Z r.2⌝`); its leader proof is the marked `sorry` (ttl-pos) in
+    `LeaseRenew.wp_proof`, until the lessor states `1 ≤ minLeaseTTL` (from `NewServer`'s configuration) or E rules.

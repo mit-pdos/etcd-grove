@@ -34,14 +34,16 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.api.v3
 
 /-- **A keep-alive request's model**: its `ID` (on the wire) and the client's ghost bounds `nb`
-(the auth store's published index) and `mb` (the lessor's history index). -/
+(the auth store's published index) and `mb` (the lessor's history index), and (#90) `oτ`. -/
 structure KaReqM where
   id : w64
   nb : Nat
   mb : Nat
+  /-- (#90) the client's send time, if it read one (ghost, not on the wire): the renewal's promise is at it. -/
+  oτ : Option Nat
 
 instance KaReqM.countable : Pos.Countable KaReqM :=
-  .ofInjective (fun q => Pos.Countable.encode (q.id, q.nb, q.mb))
+  .ofInjective (fun q => Pos.Countable.encode (q.id, q.nb, q.mb, q.oτ))
     (fun a b h => by
       have := Pos.encode_inj h
       cases a; cases b; simp_all)

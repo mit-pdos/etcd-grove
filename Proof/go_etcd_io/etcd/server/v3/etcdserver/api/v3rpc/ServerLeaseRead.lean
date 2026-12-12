@@ -124,22 +124,23 @@ theorem srvHeaderFacts_of_reqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : R
 
 /-- **The server's renewals, from its linked spec** (the keep-alive's contract): `raftLeaseRenew` at
 `S' := E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr`, over the server's
-facts, its peer round tripper (`srvPeerRt`) and the spec's thread bound. -/
+facts, its peer round tripper (`srvPeerRt`) and the spec's thread bound; (#90 keepAliveOnce) the renewals'
+promises at the request names' KV names (`ρ.rd = γr`). -/
 theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
-    (hT : threadBound GF ≤ 2 ^ 30 - 1) :
+    (hT : threadBound GF ≤ 2 ^ 30 - 1) (hρ : ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew ρ.kv.au s E γl
+      raftLeaseRenew ρ.kv.au s E γl ρ.kv
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) := by
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hpr⟩
   iunfold raftLeaseRenew
-  iintro %ci %tok %cd %id %n %m !> %Φ ⟨⟨HRD, Htok, Hlg, Hrr⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
-    #Hllb⟩ HΦ
-  wp_apply (hRn s E ρ γr γl ci cd tok id n m) $$ [HRD Htok Hlg Hrr Hetok]
+  iintro %ci %tok %cd %id %n %m %oτ0 !> %Φ ⟨⟨HRD, Htok, Hlg, Hrr⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
+    #Hllb, #Hτ⟩ HΦ
+  wp_apply (hRn s E ρ γr γl ci cd tok id n m oτ0) $$ [HRD Htok Hlg Hrr Hetok]
     as %ttl %err ⟨HRD, Htok, Hetok, Hlg, Hrr, Hans⟩
-  · iframe; iframe #; ipureintro; exact hT
+  · iframe; iframe #; ipureintro; exact ⟨hT, hρ⟩
   iapply HΦ
   iframe
   iunfold renewAns

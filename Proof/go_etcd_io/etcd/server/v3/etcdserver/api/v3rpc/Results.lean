@@ -2134,13 +2134,13 @@ theorem leaseKeepAlive_handler [HasExt reflectExt] :
 
 /-- **The renewal contract, discharged** (`raftLeaseRenew_of_server` at the linked result). -/
 theorem raftLeaseRenew_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) :
+    (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hρ : ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew ρ.kv.au s E γl
+      raftLeaseRenew ρ.kv.au s E γl ρ.kv
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) :=
-  raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT
+  raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT hρ
 
 end leaseKeepAlive
 

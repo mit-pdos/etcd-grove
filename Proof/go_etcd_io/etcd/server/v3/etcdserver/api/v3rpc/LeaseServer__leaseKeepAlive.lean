@@ -89,12 +89,14 @@ local macro "ka_log_ret" lbl:term:max : tactic => `(tactic| (
 
 /-- The `j`th response `(id, ttl)` of the `j`th request `q` (`q.id = id`): its `Dn`, from the stream's
 specification, given a TTL of `0` or the check's verdict. -/
-private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
+private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γs : StreamNames)
     (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (j : Nat) (q : KaReqM)
     (id ttl : w64) (hid : q.id = id) :
-    v3rpc.kaStreamSpec s E γl γs tok Dn ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
-      (⌜ttl = W64 0⌝ ∨ leaseCheckFrom (srvTLSId s) E tok q.nb
-        (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb id .write)) ⊢
+    v3rpc.kaStreamSpec s E γl γk γs tok Dn ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
+      ((⌜ttl = W64 0⌝ ∗ v3rpc.leaseEndedK γk id) ∨
+       (⌜0 < sint.Z ttl⌝ ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
+        (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb id .write) ∗
+        v3rpc.renewPromise γk q.oτ id ttl)) ⊢
       Dn j (id, ttl) := by
   subst hid
   iintro ⟨#Hs, #Hu, Hv⟩
@@ -155,7 +157,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hCV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.leaseKeepAlive.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd
+  intro p s A cid mid E γl γk S' st γs Up Dn ci tok au cd
   wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, HS, HR, HE⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'
@@ -254,8 +256,8 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     iunfold v3rpc.kaUpOk at HUp'
     ihave #HUq := HUp' $$ HUpq
     iunfold v3rpc.kaUp at HUq
-    icases HUq with ⟨#Hnb, #Hmb⟩
-    ihave #HRn' := HRn $$ %ci %tok %cd %v.ID' %q.nb %q.mb
+    icases HUq with ⟨#Hnb, #Hmb, #Hτq⟩
+    ihave #HRn' := HRn $$ %ci %tok %cd %v.ID' %q.nb %q.mb %q.oτ
     wp_apply HRn' $$ [HS HE] as %ttl %rerr ⟨HS, HE, Hans⟩
     · iframe; iframe #
     (try wp_auto)
@@ -263,7 +265,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     ihave %Hrn0 := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
     iunfold v3rpc.renewAns at Hans
-    icases Hans with (⟨%He, Hchk⟩ | ⟨%Hne, #Hae⟩)
+    icases Hans with (⟨%He, Hchk, %Hpos, Hprm⟩ | ⟨%Hne, #Hae⟩)
     · subst He
       wp_apply hIs (· = GoInterface.nil) (fun _ => False) GoInterface.nil (GoInterface.ok eNF)
         (fun tii h => by cases h; exact HNFl.1) (by intro ii tii h; cases h) $$ [] as %b ⟨%Hb, -, -⟩
@@ -273,12 +275,14 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
         · ipureintro; rfl
       have hb : b = false := by simpa using Hb (Or.inl rfl)
       subst hb
+      ihave #Hprm' := v3rpc.renewPromise_of γk q.oτ v.ID' ttl $$ Hprm
       ihave HDn : Dn Ld.length (v.ID', ttl) $$ [Hchk]
       · rw [Hlen]
-        iapply (ka_dn s E γl γs _ Dn L.length q v.ID' ttl Hqv)
+        iapply (ka_dn s E γl γk γs _ Dn L.length q v.ID' ttl Hqv)
         iframe #
         iright
-        iexact Hchk
+        iframe Hchk Hprm'
+        ipureintro; exact Hpos
       ka_send ttl
     · cases rerr with
       | nil => exact absurd rfl Hne
@@ -291,11 +295,18 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
         · iframe #; ipureintro; exact HS0.1
         cases b with
         | true =>
+          -- #90 keepAliveOnce SORRY (not-found): `errors.Is(err, ErrLeaseNotFound)`: the lease has ended for a
+          -- holder of its revoke right (`leaseEndedK`). Design (A), E #84 7640449379, `/shared/tmp/lease-notfound-q.md`:
+          -- a revocation consumes `revokeTokK` or carries `expiryEvK`; `LeaseRenew`'s not-found arms carry it.
+          ihave #Hend : v3rpc.leaseEndedK γk v.ID' $$ []
+          · sorry
           ihave HDn : Dn Ld.length (v.ID', W64 0) $$ []
           · rw [Hlen]
-            iapply (ka_dn s E γl γs _ Dn L.length q v.ID' (W64 0) Hqv)
+            iapply (ka_dn s E γl γk γs _ Dn L.length q v.ID' (W64 0) Hqv)
             iframe #
-            ileft; ipureintro; rfl
+            ileft
+            iframe Hend
+            ipureintro; rfl
           ka_send (W64 0)
         | false =>
           wp_auto

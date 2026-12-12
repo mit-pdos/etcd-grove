@@ -60,11 +60,16 @@ and the forwarding's `context.WithTimeout` child is `v3rpc.wp_WithTimeout_weak`'
 context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`, carried to the child, which `RenewHTTP`
 takes). The child's `Err()` may then be `ErrGRPCNoLeader` (or, read twice, `nil` the second time in
 the model), so the switch's default arm is reachable: it logs "Unexpected lease renew context error"
-and returns `ErrCanceled`. -/
+and returns `ErrCanceled`.
+
+(#90 keepAliveOnce, ledger "2026-12-12 keepAliveOnce chain", coordinator-E #84 7640300307) The caller's send time
+`oτ0` (`lease.realTimeLbX oτ0`: real time has reached it), and the read names the request names' (`ρ.rd = γr`); on
+`nil`, a positive TTL and, in the revocable mode, under S3, the lease valid until `promiseUntilK τ0 ttl` at the send
+time (`leaseRenewAsPrimary`'s promise on the leader; `RenewHTTP`'s on a follower, R2). -/
 abbrev EtcdServer.LeaseRenew.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (id : w64) (n m : Nat),
+    (tok : Option GoString) (id : w64) (n m : Nat) (oτ0 : Option Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
@@ -72,13 +77,15 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
       srvLgReader s ∗ srvReadReader s γr ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      srvPeerRt s }}
+      srvPeerRt s ∗ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0 }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseRenew"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); E.RD ∗
       levelTok lease.lessorLvl ∗ levelTok v3rpc.ctxErrLvl ∗ srvLgReader s ∗ srvReadReader s γr ∗
       ((⌜err = GoInterface.nil⌝ ∗ leaseCheckFrom (srvTLSId s) E tok n
-          (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write)) ∨
+          (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write) ∗ ⌜0 < sint.Z ttl⌝ ∗
+          (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64,
+            validUntilUnderK ρ.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
 
 end spec

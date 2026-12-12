@@ -111,7 +111,7 @@ def chanTok (ch : Loc) : IProp GF :=
 `0` comes with `Up`'s content (the law a registration's `Up` meets, which the client's lessor, who
 knows nothing of the server's ghost state, uses: its requests carry bounds `0`). -/
 def kaUpZero (Up : Nat → KaReqM → IProp GF) : IProp GF :=
-  iprop(□ ∀ (j : Nat) (id : w64), Up j ⟨id, 0, 0⟩)
+  iprop(□ ∀ (j : Nat) (id : w64), Up j ⟨id, 0, 0, none⟩)
 
 instance kaUpZero_persistent (Up : Nat → KaReqM → IProp GF) :
     Persistent (kaUpZero (GF := GF) Up) := by

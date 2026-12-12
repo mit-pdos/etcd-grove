@@ -145,10 +145,10 @@ theorem lessor.sendKeepAliveLoop.wp_proof
       $$ [Htsl] as Htsl
     · iframe; ipureintro; exact Hc
     (try wp_auto)
-    ihave #HS := HSend $$ %L2 %«$r0_ptr» %(⟨ids[sint.nat n]'Hlt, 0, 0⟩ : KaReqM) %(levelTok 0)
+    ihave #HS := HSend $$ %L2 %«$r0_ptr» %(⟨ids[sint.nat n]'Hlt, 0, 0, none⟩ : KaReqM) %(levelTok 0)
     imod pbLeaseKeepAliveRequest_send_intro (GF := GF) «$r0_ptr»
       { state' := zeroValDef, ID' := ids[sint.nat n], unknownFields' := slice.nil, sizeCache' := 0 }
-      (⟨ids[sint.nat n]'Hlt, 0, 0⟩ : KaReqM) rfl rfl $$ «$r0» with Hsend
+      (⟨ids[sint.nat n]'Hlt, 0, 0, none⟩ : KaReqM) rfl rfl $$ «$r0» with Hsend
     wp_apply HS $$ [Hl0 Htok Hsend] as %err ⟨Hl0, -, Hres⟩
     · isplitr
       · ipureintro; rfl

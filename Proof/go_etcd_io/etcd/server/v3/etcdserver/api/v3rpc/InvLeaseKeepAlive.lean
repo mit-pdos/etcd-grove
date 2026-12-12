@@ -58,9 +58,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The client's content of a keep-alive request** (the registration's `Up`, persistent): its
 ghost bounds vouched for, the auth store's published index `q.nb` (in the server's mode) and the
-lessor's history index `q.mb`. -/
+lessor's history index `q.mb`; (#90 keepAliveOnce) and real time past its send time `q.oτ`, if any. -/
 def kaUp (E : apply.AEnv GF) (γl : GName) (_j : Nat) (q : KaReqM) : IProp GF :=
-  iprop(□ auth.authPubLbM E.authMode q.nb ∗ □ lease.lessorLb γl q.mb)
+  iprop(□ auth.authPubLbM E.authMode q.nb ∗ □ lease.lessorLb γl q.mb ∗ lease.realTimeLbX q.oτ)
 
 instance kaUp_persistent (E : apply.AEnv GF) (γl : GName) (j : Nat) (q : KaReqM) :
     Persistent (kaUp (GF := GF) E γl j q) := by
@@ -74,60 +74,84 @@ instance kaUpOk_persistent (E : apply.AEnv GF) (γl : GName) (Up : Nat → KaReq
     Persistent (kaUpOk (GF := GF) E γl Up) := by
   unfold kaUpOk; infer_instance
 
+/-- (#90 keepAliveOnce) **Lease `id` has ended, for a holder of its revoke right** (persistent): the server's
+not-found evidence (a keep-alive's TTL `0`, `ErrLeaseNotFound`), at the KV names `γk`. -/
+def leaseEndedK (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(□ (revokeTokK γk id -∗ expiryEvK γk id))
+
+instance leaseEndedK_persistent (γk : KVNames) (id : w64) : Persistent (leaseEndedK (GF := GF) γk id) := by
+  unfold leaseEndedK; infer_instance
+
+/-- (#90 keepAliveOnce) **A renewal's promise** (persistent): in the revocable mode, under S3, at the send time
+`τ0` the caller gave (`oτ0 = some τ0`), the lease `id` valid until `promiseUntilK τ0 ttl` (`leaseRenewAsPrimary`'s
+nil arm, boxed). -/
+def renewPromise (γk : KVNames) (oτ0 : Option Nat) (id ttl : w64) : IProp GF :=
+  iprop(□ (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+    ∃ e : w64, validUntilUnderK γk id e (promiseUntilK (τ0 : Rat) ttl)))
+
+instance renewPromise_persistent (γk : KVNames) (oτ0 : Option Nat) (id ttl : w64) :
+    Persistent (renewPromise (GF := GF) γk oτ0 id ttl) := by
+  unfold renewPromise; infer_instance
+
 /-- **The `j`th response `r` of a keep-alive stream** (persistent; K4): it answers the `j`th request
-`q` (its ID) and, unless its TTL is `0`, carries the renewal's verdict at `q`'s bounds for the
-token `tok`. -/
-def kaDn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames) (tok : Option GoString)
+`q` (its ID); (#90 keepAliveOnce) a TTL `0` says the lease has ended (`leaseEndedK`), a positive TTL carries the
+renewal's verdict at `q`'s bounds for the token `tok` and its promise at `q`'s send time (`renewPromise`). -/
+def kaDn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γs : StreamNames) (tok : Option GoString)
     (j : Nat) (r : w64 × w64) : IProp GF :=
   iprop(∃ q : KaReqM, upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗ ⌜r.1 = q.id⌝ ∗
-    (⌜r.2 = W64 0⌝ ∨ leaseCheckFrom (srvTLSId s) E tok q.nb
-      (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb q.id .write)))
+    ((⌜r.2 = W64 0⌝ ∗ leaseEndedK γk q.id) ∨
+     (⌜0 < sint.Z r.2⌝ ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
+       (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb q.id .write) ∗
+       renewPromise γk q.oτ q.id r.2)))
 
-instance kaDn_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
+instance kaDn_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γs : StreamNames)
     (tok : Option GoString) (j : Nat) (r : w64 × w64) :
-    Persistent (kaDn (GF := GF) s E γl γs tok j r) := by
+    Persistent (kaDn (GF := GF) s E γl γk γs tok j r) := by
   unfold kaDn
   haveI : ∀ q : KaReqM, Persistent (upAt (GF := GF) (Req := pbLeaseKeepAliveRequest) γs j q) :=
     fun q => upAt_persistent (Req := pbLeaseKeepAliveRequest) γs j q
   infer_instance
 
 /-- **The keep-alive stream's specification** (persistent): the handler's `Dn` is `kaDn`. -/
-def kaStreamSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
+def kaStreamSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γs : StreamNames)
     (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) : IProp GF :=
-  iprop(□ ∀ (j : Nat) (r : w64 × w64), Dn j r ∗-∗ kaDn s E γl γs tok j r)
+  iprop(□ ∀ (j : Nat) (r : w64 × w64), Dn j r ∗-∗ kaDn s E γl γk γs tok j r)
 
-instance kaStreamSpec_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
+instance kaStreamSpec_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γs : StreamNames)
     (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) :
-    Persistent (kaStreamSpec (GF := GF) s E γl γs tok Dn) := by
+    Persistent (kaStreamSpec (GF := GF) s E γl γk γs tok Dn) := by
   unfold kaStreamSpec; infer_instance
 
 /-! ## The contract -/
 
 /-- **The server's `LeaseRenew` answer** for a caller with the token `tok`, with the lower bounds `n`, `m`, for
 the lease `id`: `nil` and the key check's verdict (`.write`), or a non-nil `applyErrIs` error
-(`EtcdServer.LeaseRenew.spec`'s). -/
-def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
-    (id : w64) (err : GoInterface) : IProp GF :=
+(`EtcdServer.LeaseRenew.spec`'s); (#90 keepAliveOnce) on `nil`, a positive TTL and the renewal's promise at the
+send time `oτ0` (at the KV names `γk`). -/
+def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (tok : Option GoString) (n m : Nat)
+    (oτ0 : Option Nat) (id ttl : w64) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ leaseCheckFrom (srvTLSId s) E tok n
-      (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write)) ∨
+      (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write) ∗ ⌜0 < sint.Z ttl⌝ ∗
+      (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+        ∃ e : w64, validUntilUnderK γk id e (promiseUntilK (τ0 : Rat) ttl))) ∨
     (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err))
 
 /-- **The server's `LeaseRenew`** (the keep-alive's contract, persistent; see the file header). (k8s
 7f-4, Addendum T-k) At a weak context (`srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl`,
 returned) whose causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`), as
 `EtcdServer.LeaseRenew.spec`. -/
-def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) : IProp GF :=
+def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (S' : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (id : w64)
-      (n m : Nat),
+      (n m : Nat) (oτ0 : Option Nat),
     {{ S' ∗ srvCtxWeak ci cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ci ∗
         □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗
-        v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m }}
+        v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗ lease.realTimeLbX oτ0 }}
       (App (App (Val (srvM s go!"LeaseRenew")) (Val #(GoInterface.ok ci))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); S' ∗ levelTok v3rpc.ctxErrLvl ∗
-        renewAns s E γl tok n m id err }})
+        renewAns s E γl γk tok n m oτ0 id ttl err }})
 
-instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) :
-    Persistent (raftLeaseRenew au s E γl S') := by
+instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
+    (S' : IProp GF) : Persistent (raftLeaseRenew au s E γl γk S') := by
   unfold raftLeaseRenew; infer_instance
 
 end defs
@@ -140,6 +164,31 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open Iris.ProofMode
+
+/-- (#90 keepAliveOnce) **A renewal's promise, boxed** (`renewAns`'s nil arm, unboxed as `leaseRenewAsPrimary`
+states it, gives `renewPromise`: its pure premises decided first). -/
+theorem renewPromise_of (γk : KVNames) (oτ0 : Option Nat) (id ttl : w64) :
+    iprop(⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+        ∃ e : w64, validUntilUnderK γk id e (promiseUntilK (τ0 : Rat) ttl)) ⊢
+      renewPromise (GF := GF) γk oτ0 id ttl := by
+  iintro Hp
+  iunfold renewPromise
+  by_cases h1 : γk.lm = .revocable
+  · by_cases h2 : lease.xS3
+    · cases oτ0 with
+      | none =>
+        iintro !> %_ %_ %τ0 %h
+        cases h
+      | some τ1 =>
+        ihave ⟨%e, #Hv⟩ := Hp $$ %h1 %h2 %τ1 %rfl
+        iintro !> %_ %_ %τ0 %h
+        cases h
+        iexists e
+        iexact Hv
+    · iintro !> %_ %h
+      exact absurd h h2
+  · iintro !> %h
+    exact absurd h h1
 
 end lemmas
 
