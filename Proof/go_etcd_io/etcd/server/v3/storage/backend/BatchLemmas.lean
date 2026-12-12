@@ -202,13 +202,13 @@ theorem sessWf_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoStrin
     (hSB : P.SB bi.name = true → ∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb)
     (hhw : P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true) :
     sessWf P (st.put bi kb vb seq) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hWbks : (if seq then st.W.putSeq bi.id (kb, vb) else st.W.put bi.id (kb, vb)).bks =
       wbAdd st.W.bks bi.id (kb, vb) := by
     cases seq <;> rfl
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   refine ⟨?_, hRf, ?_, hRi, ?_, ?_, hn0, ?_, ?_, ?_, safeSt_put hP hb hsf hSB,
-    fun h => absurd h (pend_add_one_ne hp0 hp1), ?_, ?_⟩
+    fun h => absurd h (pend_add_one_ne hp0 hp1), ?_, ?_, hrd⟩
   · show (if seq then st.W.putSeq bi.id (kb, vb) else st.W.put bi.id (kb, vb)).Wf
     cases seq
     · exact WBuf.put_wf hWf
@@ -301,7 +301,7 @@ contents since the thin-view Draft round; a safe-range delete is the compaction'
 theorem sessWf_del {P : BParams} {st : BSess} {bi : BucketInfo} {kb : GoString}
     (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) (hhk : P.hk bi.name kb = false) :
     sessWf P (st.del bi kb) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   have hnz : sint.Z (st.ndel + W64 1) = sint.Z st.ndel + 1 := by word
   have hS : ∀ n k, P.hk n k = true → dget (st.del bi kb).S n k = dget st.S n k :=
@@ -309,7 +309,7 @@ theorem sessWf_del {P : BParams} {st : BSess} {bi : BucketInfo} {kb : GoString}
   refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, ?_, ?_, ?_, ?_,
     ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩, fun h => absurd h (pend_add_one_ne hp0 hp1),
     fun n k hk i hi v hv => (hS n k hk).trans (hws n k hk i hi v hv),
-    fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw)⟩
+    fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
   · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
   · show 0 ≤ sint.Z (st.ndel + W64 1); omega
@@ -327,7 +327,7 @@ theorem sessWf_delBucket {P : BParams} {st : BSess} {bi : BucketInfo}
     (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) (hSB : P.SB bi.name = false)
     (hhk : ∀ k, P.hk bi.name k = false) :
     sessWf P (st.delBucket bi) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   have hnz : sint.Z (st.ndel + W64 1) = sint.Z st.ndel + 1 := by word
   have hS : ∀ n k, P.hk n k = true → dget (st.delBucket bi).S n k = dget st.S n k :=
@@ -336,7 +336,7 @@ theorem sessWf_delBucket {P : BParams} {st : BSess} {bi : BucketInfo}
     safeSt_S_nonSB hsf hSB rfl rfl rfl (fun n hn => bktOf_delete_ne _ _ _ (Ne.symm hn)),
     fun h => absurd h (pend_add_one_ne hp0 hp1),
     fun n k hk i hi v hv => (hS n k hk).trans (hws n k hk i hi v hv),
-    fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw)⟩
+    fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
   · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
   · show 0 ≤ sint.Z (st.ndel + W64 1); omega
@@ -353,7 +353,7 @@ theorem sessWf_delBucket {P : BParams} {st : BSess} {bi : BucketInfo}
 theorem sessWf_create {P : BParams} {st : BSess} {bi : BucketInfo}
     (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) :
     sessWf P (st.create bi) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   have hsf' : safeSt P (st.create bi) := ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩
   -- (I-L) a create changes no key's value (`dget_create`)
@@ -362,7 +362,7 @@ theorem sessWf_create {P : BParams} {st : BSess} {bi : BucketInfo}
   refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, hn0, ?_, ?_, ?_, hsf',
     fun h => absurd h (pend_add_one_ne hp0 hp1),
     fun n k hk i hi v hv => (hS n k).trans (hws n k hk i hi v hv),
-    fun n k hk hok hw => (hS n k).trans (hsc n k hk hok hw)⟩
+    fun n k hk hok hw => (hS n k).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
   · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
   · show sint.Z st.ndel ≤ sint.Z (st.pend + W64 1); omega

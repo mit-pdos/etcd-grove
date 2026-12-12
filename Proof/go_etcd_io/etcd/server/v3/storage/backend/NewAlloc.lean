@@ -49,7 +49,8 @@ theorem rv0_safe (P : BParams) (D : Data) : safeRv P (rv0 D) := by
 
 theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (hP : P.Wf) : freeOk P (st0 D tx) := by
   have hview : viewOf P (st0 D tx) = dget D := ovB_empty _ _ _ (fun i => bkOf_empty i)
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => rfl, ?_, fun _ _ _ _ _ => rfl⟩, ?_, rfl, ?_,
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => rfl, ?_, fun _ _ _ _ _ => rfl,
+    fun n k _ _ => by show vOf P (D, rb0) n k = dget D n k; unfold vOf; exact congrFun (congrFun (ovB_empty _ _ _ (fun i => bkOf_empty i)) n) k⟩, ?_, rfl, ?_,
     rfl, fun _ _ => rfl⟩
   · intro id es h; simp [st0] at h
   · intro id es h; simp [st0, rb0] at h
@@ -775,10 +776,12 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       iframe Hfklb Hfkv
       ipureintro
       exact fkOkRvG_of Hok0
-    · iexists 0, ((0, okData P D) : Nat × OkVals)
-      iframe Hoklb Hokv
-      ipureintro
-      exact okOkRvG_of Hokg0
+    · isplitl
+      · iexists 0, ((0, okData P D) : Nat × OkVals)
+        iframe Hoklb Hokv
+        ipureintro
+        exact okOkRvG_of Hokg0
+      · ipureintro; exact hkRdV_empty P D
   ihave Hfkb : fkHalf γ P (st0 D wtx) $$ [Hfkb Hfkdb Hdlsb Hokb]
   · unfold fkHalf fkHalfF fkVR fkdOwn dlsOwn okHalf okOpen
     isplitl [Hfkb Hfkdb Hdlsb]

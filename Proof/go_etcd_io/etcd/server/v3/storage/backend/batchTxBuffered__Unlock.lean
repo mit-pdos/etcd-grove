@@ -207,6 +207,8 @@ local macro "bu_release" : tactic => `(tactic| (
     iframe HQ HRr Hin Hinc
   ))
 
+-- (D67, 2026-12-12) sessWf's added conjunct `hkRdV` made the second `bu_free` pass 200000 heartbeats
+set_option maxHeartbeats 400000 in
 /-- `Unlock` handed no part of the tracked buckets, in a claimed session (the session's code; A1.5: the
 claimed writes among `Sc`, the client's accessor run at the write-back and at the commit). -/
 private theorem unlock_coreC
@@ -302,7 +304,7 @@ private theorem unlock_coreC
       have hbg' := bgOk_writeback Hbg Hle
       have hwf' := sessWf_writeback Hwf hp0 Hhw
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
-      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb $$ Hfkh
+      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb (sessWf_hkRdV hwf') $$ Hfkh
         with ⟨Hfkh, #Hfkr⟩
       ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl (fun _ h => okValSt_wb h) $$ Hfkh
       have hsame := vData_writeback_same P st.C st.W st.R Hnw
@@ -385,7 +387,7 @@ private theorem unlock_coreC
       have hbg' := bgOk_writeback Hbg Hle
       have hwf' := sessWf_writeback Hwf hp0 Hhw
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
-      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb $$ Hfkh
+      icases fkHalf_rd γ P st (st.C, writebackR st.W st.R) (fun f w h => fkOkRvG_of (fkOkG_wb f w h)) okRvOf_wb (sessWf_hkRdV hwf') $$ Hfkh
         with ⟨Hfkh, #Hfkr⟩
       ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl (fun _ h => okValSt_wb h) $$ Hfkh
       unfold batchViewQ
