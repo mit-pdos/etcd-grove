@@ -39849,3 +39849,39 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   takes), not `fileHoldsMDurS`: a born member's payload `dsKB` gives `Img`, which does not refute the empty data,
   so the reduction to `fileHoldsMDurC` of `memberBackend_law_KeepB` is not available. **Decision:** approved by the coordinator (#92, 2026-12-11); the `FacadeImage` edit is
   raftcrash's.
+
+## 2026-12-11 — D10 Q2: `RestDB`'s snapshot row ties `d.snaps` to the durable images one way, at K1's level (branch `kveq-data/2026-12-11`; coordinator, #92)
+
+- **Spec:** `RestDB` (`crash/m1/DataURestD.lean`), its snapshot row; and the born arms of the store's body (to come),
+  which hold the tie while running.
+- **Old:** `∀ j D', d.snaps !! j = some D' ↔ ∃ k, uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'` over the snapshot
+  directory's raw contents `(M, E)` (`snapCrash.snapDirRawM`).
+- **Defect:** the two-way, byte-level tie needs the running store to know `M` and `E`, which live only inside the snapshot
+  directory's invariant (`snapDirInvK`/`snapDirBody`). That invariant is trusted text: `snap.Snapshotter.SaveDBFrom.wp_proof`
+  and `snap.Snapshotter.ReleaseSnapDBs.wp_proof` take `snapDirInvH`, and `bootstrap.wp_proofRestart` reaches it
+  (tcb.json of 2026-12-11, `raftcrash` and `phaseB`). A ghost image map `γim` inside the body would move those three
+  rows, each claiming more, and a wrapper cannot reach `E`/`M`. A third of `dataAbsU` cannot be held there either: the
+  client's and the body's halves are m1's protocol (97 sites).
+- **New:** one direction, at K1's level, with no new ghost and no trusted change:
+  `∀ j D', d.snaps !! j = some D' → ∃ k D'', uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ dataOfR confOf D'' = dataOfR confOf D'`.
+  While running, the store body holds, for each `j ∈ d.snaps`, `snapSaved γsd j` (a fragment of `E`'s ghost map: agreement
+  gives `E !! j ≠ none`), the image certificate `□ srvImageM γ j D_j`, and what refutes the removal fact `Rm j`. At the
+  crash, `snapDir_crashRawM` gives `M j = some D''` with `□ img j D''`. Two images certified at one index agree at K1's
+  level: same stored index, same KV image (`kvImgIn_eq`), and same ConfState under B12's clause (D14 discharges it). K1's
+  abstract crash (`dataAbsCrash`) is unchanged.
+- **Why one direction is enough for D13** (the coordinator's check): the restart renames `<j>.snap.db` onto `db` only at
+  the WAL's snapshot index `j`, and only when `j` is above the backend's stored index (`RecoverSnapshotBackend`,
+  `server/storage/backend.go:113-124`: `snapshot.Metadata.GetIndex() <= consistentIndex` skips it; else
+  `OpenSnapshotBackend`, :67-74, `DBFilePath(j)` and `os.Rename`). Every WAL snapshot record `j` has `dbOK` (MOk: K1's
+  `snapsHas d j` or the backend durable through `j`), so in the rename case `j ∈ d.snaps`. In Go the order holds:
+  - a received snapshot's file is saved, fsynced and its link made durable by `SaveDBFrom` (`api/snap/db.go:39-98`:
+    `Fsync(f)`, `os.Link`, `fsyncDir`; on `ErrExist` it syncs the directory again);
+  - only then the message reaches raft (`rafthttp/http.go:279` `SaveDBFrom`, then `:307` `h.r.Process`);
+  - only then raft's `Ready` makes the WAL record (`server/etcdserver/raft.go:269` `r.storage.SaveSnap`, which is
+    `wal.SaveSnapshot`, `server/storage/storage.go:59-70`).
+
+  The apply thread's own snapshot records `j` only after the backend committed at `j` (`server.go:2140`; SD floor), which
+  is the case with no rename. So the store records `j` in `d.snaps` at `SaveDBFrom`'s return, before the WAL record. A
+  durable file that `d` never recorded (a save whose message the crash lost) is never the one renamed.
+- **Evidence:** the etcd fork at the pin (`goose-lean`, 9472867), the lines above.
+- **Decision:** approved by the coordinator (#92, 2026-12-11, option (2)).
