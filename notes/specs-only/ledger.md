@@ -44559,3 +44559,8 @@ Add a standalone hook-side predicate and projection lemmas in SrvHkSaved.
 Tie the filtered rest data and the full backend rows to the same saved prefix
 and pin startup exceptions to the actual stage. No existing contract or
 trusted declaration changes. The hook producer and data consumer are separate work.
+
+## 2026-12-12 — #92 I-L, I-B, I-F final hook step (zeldovich-codex-1)
+Record the fixed-stage proof for the optional meta/confState write after
+UnsafeSave. Show which rows are preserved, and exactly when the pre-Create
+condition survives. Standalone lemmas only, no spec or trust change.
