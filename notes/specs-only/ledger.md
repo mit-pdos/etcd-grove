@@ -41672,6 +41672,13 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     `member_crash` is proved either way.
   - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
 - **Decision:** APPROVED by E (#92, reply to 7649214261, relayed by the coordinator 2026-12-12). `WDOk` carries only the WAL facts; G3 and `WDOkD` are withdrawn. It is coded together with the G5 data post: the `WLb` parameter and the ren/prov → `WLb` wand, without `WDOkD`.
+- **As built (2026-12-12, e5bfd1f1985, kveq-data):** the K1 slice with amendment 5 (`NodeInv.wdok`, G1/G2, G3
+  withdrawn), G4's `SkelK.armU` conjunct `WDOk (K.αw w) (K.αd d)` and `member_crash`'s `WDOk` from the data post's `WLb`
+  wand and the keep's. Checks: full build green; fresh `tcb --check` clean (no row moved); `etcd_bootonly_robust_m1`'s
+  81 axioms identical; `etcdBootCOff_img`'s closure 65326 (+1: `WDOk`). Fields of A moved: `FreshSpecs.ifFirst`
+  (conclusion stronger, discharged by `skelK(R)_ifFirst`), `FreshSpecs.ifCrashU`/`ifCrashR` (premise and conclusion
+  stronger, proved at `skelK`/`skelKR` from amendment 4's `prov d' = none`); `armU` in `memberInvU` and `NodeInv.wdok`
+  are invariants (neutral). APPROVED by E (#92, reply to 7652756543, relayed by the coordinator 2026-12-12).
 ## 2026-12-12 — D14: the snapshot batch's `Sync` issues `walCommitLb` at the snapshot's index, in `notifyc`'s first payload (branch `raftcrash-real/2026-12-11`; for kveq amendment 2 (`5ac27cc9f5`) and G5; proposed)
 
 - **Laws and definitions:** `rnDurK_save.law` (`InvWalCrash.lean`, proved by `rnDurK_save_law_holds`, passed by the
