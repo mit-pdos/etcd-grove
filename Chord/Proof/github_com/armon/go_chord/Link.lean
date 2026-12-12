@@ -360,7 +360,7 @@ theorem wp_closest_preceeding_vnode : closest_preceeding_vnode.spec (GF := GF) (
 theorem wp_cp_init : closestPreceedingVnodeIterator.init.spec (GF := GF) (hG := hG) :=
   closestPreceedingVnodeIterator.init.wp_proof
 theorem wp_cp_Next : closestPreceedingVnodeIterator.Next.spec (GF := GF) (hG := hG) :=
-  closestPreceedingVnodeIterator.Next.wp_proof
+  closestPreceedingVnodeIterator.Next.wp_proof wp_between wp_closest_preceeding_vnode wp_Vnode_String
 theorem wp_LocalTransport_FindSuccessorsL : LocalTransport.FindSuccessors.specL (GF := GF) (hG := hG) :=
   LocalTransport.FindSuccessors.wp_proofL wp_LocalTransport_get wp_TCPTransport_FindSuccessors
 theorem wp_localVnode_FindSuccessorsS : localVnode.FindSuccessors.specS (GF := GF) (hG := hG) :=
