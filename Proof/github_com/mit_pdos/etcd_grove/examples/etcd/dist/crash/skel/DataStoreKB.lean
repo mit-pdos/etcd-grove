@@ -83,6 +83,37 @@ theorem bootStage_dataOfR_of {Conf : Type} {confAt : List LogEntry → Conf} (co
   · exact kvOfData_pre hp
   · exact kvOfData_eq hp h
 
+/-- **The image law's key-value half over the real image** (I-B; D10's certificate): a backend off the pre-`Create`
+class that holds the server's fold of `A` (`bkImg_kvImgIn_fold`) is ≈ K1's image of `A`, at the server's start
+(`c0 = 0`, the alarm chain, the empty log: `MemberBoot.lean:80`) and entries at positive indices. -/
+theorem dataOfR_kvEq_img {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+    (γk : KVNames) (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
+    (hlog : γk.log0 = [[], []]) (A : List EntryModel) (hA : ∀ m ∈ A, 0 < uint.Z m.index) {D : backend.Data}
+    (hp : ¬ bkPreImageU D) (h : kvImgIn D (kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A))) :
+    (skelPB Conf confAt).kvEq (dataOfR confOf D).kv
+      (Skel.Model.img (skelPB Conf confAt) (A.map EntryModel.toLE)) := by
+  have e := img_kvFold γk hc0 Conf Perennial.EtcdGrove.Robust.WalMeta confAt A hA
+  rw [hch, hlog] at e
+  show kvOfData D = _
+  rw [kvOfData_eq hp h]
+  exact e.symm
+
+/-- **The image law over the real image** (I-B; D10): with the stored index `ci` and the committed log `C` whose first
+`ci` entries are `A`'s, and the ConfState's clause, `Img C (dataOfR D)`. -/
+theorem Img_dataOfR_of {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+    (γk : KVNames) (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
+    (hlog : γk.log0 = [[], []]) (A : List EntryModel) (hA : ∀ m ∈ A, 0 < uint.Z m.index) {D : backend.Data}
+    (C : List LogEntry) (hci : uint.nat (metaIdx D) ≤ C.length)
+    (htake : C.take (uint.nat (metaIdx D)) = A.map EntryModel.toLE)
+    (hconf : 0 < uint.nat (metaIdx D) → confOf D = confAt (C.take (uint.nat (metaIdx D))) ∨
+      (uint.nat (metaIdx D) < C.length ∧ confOf D = confAt (C.take (uint.nat (metaIdx D) + 1))))
+    (hp : ¬ bkPreImageU D) (h : kvImgIn D (kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A))) :
+    Img (skelPB Conf confAt) C (dataOfR confOf D) := by
+  refine ⟨hci, ?_, hconf⟩
+  exact (congrArg (fun L : List LogEntry =>
+      (skelPB Conf confAt).kvEq (dataOfR confOf D).kv (Skel.Model.img (skelPB Conf confAt) L)) htake).mpr
+    (dataOfR_kvEq_img confOf γk hc0 hch hlog A hA hp h)
+
 end pure
 
 section defs
