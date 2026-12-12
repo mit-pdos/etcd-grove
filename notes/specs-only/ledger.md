@@ -44173,3 +44173,25 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   only matters to the WAL patch (`walside-bootClosed.patch`, WAL lead 15), whose first-record write takes it: same
   minting point (the narrowing), the counter's top. No axiom, no trusted text.
 - **Decision:** record (premise-side rule: no approval needed).
+
+## 2026-12-12 — Data/K1 step 4 (part 2, representation): the removal window synced through the born store's view; the fresh path's stage guard (branch `kveq-data/2026-12-11`, Data/K1 lead 8) — before the edit
+
+- **Specs/definitions:** `m1/DataURestW.lean` (`RestDBwP`'s window guard `W : Prop` with `u ≠ none → W` becomes a
+  predicate `W : Ino → Option NamesH → Prop` on the snapshot directory and the window value, `⌜W s.1 u ∧ settledLb …⌝`;
+  `RestDBw` at `noWin := fun _ u => u = none`); `m1/DataBorn.lean` (`BornPh.rest` carries the window value
+  `v : Option (Ino × NamesH)`; new `bornWin v n js u := u.map (js, ·) = v ∧ (v ≠ none → n = 0)`; the rest arm at
+  `restCB … (n < 2) (bornWin v n) …` and the fresh path's guard `∃ w0, walBootPin γf w0 ∗ ⌜noRecord w0 → n = 0⌝`;
+  `CodeDB` at `.rest none`); `m1/DataURestWCrash.lean` (`restDBwP_crash` takes `Wu Wu'`, the window's open guard `W`
+  with `∀ js u, Wu js u → u ≠ none → W` and `∀ js, Wu' js none`; `restDBR_P` takes `∀ js, W js none`);
+  `m1/DataBornOpen.lean` (alloc at `.rest none`, the guard at the pinned WAL); `m1/DataBornCrash.lean` (`.rest v`).
+- **Why (defects in part 1's shape, found writing the removal's triple):** (1) `removeBackendDurably.spec` fixes the
+  claim `h` at the call; its unlink's AU must hand over the other half AT `h`, but the rest arm's window value was an
+  existential nothing tied to code's half (code's half is framed inside the callee's spec), and at the call's entry
+  nothing said `u = none` (with `u = some`, code has no fraction to lend). The view `g.γv` (halves: body and code) is
+  the existing sync: its value now carries the window. (2) Code knows only lower bounds of the stage `n`, and a
+  restart's store sits at rest at `n = 2`: the window's `n = 0` needs the fresh path's evidence. The rest arm records,
+  at the WAL the open pinned (`walBootPin γf w0`, already returned to code), that a WAL with no record means stage 0
+  (true at the alloc; rest is never re-entered: the 0 → 1 bump leaves it).
+- **Polarity:** none of these names reaches theorem A's closure (to be checked, ClosureL8). No axiom, no trusted text,
+  no new ghost name (the view's value type grows).
+- **Decision:** record (premise-side rule: no approval needed).
