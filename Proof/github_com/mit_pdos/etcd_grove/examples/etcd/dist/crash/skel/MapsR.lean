@@ -396,6 +396,21 @@ theorem bkImg_kvImgIn (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryMo
   obtain ⟨-, hr, -, hc, -⟩ := h
   exact kvImgIn_of_rest hr hm hc
 
+/-- **(B8 step 2) At theorem A's names a backend image holds the fold's image** (`kvFold γk A`'s): every crash
+producer runs at `ρ.rd.raft = ⟨_, [], W64 0⟩` (`pre = []`: gap 2), and, in the first class (auth off, the KV
+invariant's `γk.au = false → noAdminAbove`), the fold's auth state is the start's (`kvAuth_noAdmin`: gap 1, for the
+first class only; `notes/crash-dev/kveq-auth-row.md`). -/
+theorem bkImg_kvImgIn_fold (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (m : Membership) (hpre : ρ.rd.raft.pre = []) (hna : noAdminAbove ρ.rd.kv.c0 A) :
+    bkImage.bkImg (GF := GF) γ ρ i A D m ⊢
+      ⌜kvImgIn D (kvImgOf (kvFold ρ.rd.kv A) (crevOf ρ.rd.kv A) (kvClaim ρ.rd.kv A))⌝ := by
+  have e : kvFold ρ.rd.kv A = (srvAuthSt0, kvModel ρ.rd.kv A, kvLeases ρ.rd.kv A) := by
+    rw [← kvAuth_noAdmin ρ.rd.kv A hna]; rfl
+  rw [e]
+  have h := bkImg_kvImgIn (GF := GF) γ ρ i A D m
+  rw [hpre, List.nil_append] at h
+  exact h
+
 end img
 
 end Skel
