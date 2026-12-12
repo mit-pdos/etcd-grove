@@ -36,6 +36,49 @@ namespace Skel
 
 open Iris Iris.BI go_etcd_io.raft.v3
 
+section pin
+variable [GooseExts]
+
+/-- **The KV names an image certificate is pinned at** (`srvImageOn`'s `∃ γk`): the start's claim number, alarm
+chain, empty start log and the cluster's lease-time mode. Every `KVNames` a server builds satisfies it (I-CU: a
+restart keeps the cluster's names; `kvClaim`'s docstring); what the KV model of a committed prefix reads of the
+names (`kvFold`, `crevOf`, `imageRestAtOn`: the fields below and nothing else). -/
+def kvPin (γ : SrvRaft) (γk : KVNames) : Prop :=
+  γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧ γk.lt.mt = γ.mt
+
+theorem kvPin_fold {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk') (L : List EntryModel) :
+    kvFold γk L = kvFold γk' L := by
+  obtain ⟨a, b, c, -⟩ := h; obtain ⟨a', b', c', -⟩ := h'
+  unfold kvFold; rw [a, b, c, a', b', c']
+
+theorem kvPin_model {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk') (L : List EntryModel) :
+    kvModel γk L = kvModel γk' L := by
+  unfold kvModel; rw [kvPin_fold h h']
+
+theorem kvPin_leases {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk') (L : List EntryModel) :
+    kvLeases γk L = kvLeases γk' L := by
+  unfold kvLeases; rw [kvPin_fold h h']
+
+theorem kvPin_auth {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk') (L : List EntryModel) :
+    kvAuth γk L = kvAuth γk' L := by
+  unfold kvAuth; rw [kvPin_fold h h']
+
+theorem kvPin_claim {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk') (L : List EntryModel) :
+    kvClaim γk L = kvClaim γk' L := by
+  unfold kvClaim; rw [h.1, h'.1]
+
+theorem kvPin_crev {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk') (L : List EntryModel) :
+    crevOf γk L = crevOf γk' L := by
+  unfold crevOf; rw [h.1, h.2.1, h'.1, h'.2.1]
+
+theorem kvPin_imageRestAtOn {γ : SrvRaft} {γk γk' : KVNames} (h : kvPin γ γk) (h' : kvPin γ γk')
+    (bootLog : List EntryM) (i : w64) (L A : List EntryModel) (D : backend.Data) :
+    imageRestAtOn γk bootLog i L A D ↔ imageRestAtOn γk' bootLog i L A D := by
+  unfold imageRestAtOn
+  rw [kvPin_leases h h', kvPin_auth h h', h.1, h'.1, h.2.2.2, h'.2.2.2]
+
+end pin
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -85,6 +128,30 @@ theorem dbCert_none (γ : SrvRaft) (r : Option Nat) (D : backend.Data) :
     dbCert (GF := GF) γ none D ⊢ dbCert γ r D := by
   unfold dbCert
   exact sep_mono .rfl (sep_mono .rfl (dsRt_none γ.cl r D))
+
+/-- **An image certificate's facts at any pinned KV names** (D1's `ρo` tie, ruled 2026-12-11): `srvImageOn`'s facts,
+stated at its own `∃ γk`, hold at every `γk'` with the same pins (`kvPin`), e.g. the stopped incarnation's
+`ρo.rd.kv`: the KV model reads only the pinned fields. -/
+theorem srvImageOn_at (γ : SrvRaft) (γk' : KVNames) (hp : kvPin γ γk') (i : w64) (D : backend.Data) :
+    srvImageOn (GF := GF) γ i D ⊢
+      ∃ (A : List EntryModel) (u : Bool), srvRLogLb ⟨γ, [], W64 0⟩ A ∗
+        ⌜uint.Z i = A.length ∧ imageRestAtOn γk' γ.boot i A A D ∧
+          imageStOk (kvModel γk' A) (crevOf γk' A) ∧
+          claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk' A⌝ ∗
+        mvcc.api.mvccImage D (kvModel γk' A) (crevOf γk' A) u ∗
+        (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) := by
+  unfold srvImageOn dbImageOn
+  iintro ⟨⟨%γk, %hk, %A, %u, Hl, %hf, Hm⟩, Hp⟩
+  have hk' : kvPin γ γk := hk
+  obtain ⟨hi, hr, hs, hc⟩ := hf
+  iexists A, u
+  iframe Hl Hp
+  rw [← kvPin_model hk' hp, ← kvPin_crev hk' hp]
+  iframe Hm
+  ipureintro
+  refine ⟨by have : uint.Z (W64 0) = 0 := rfl; simp only at hi; omega, (kvPin_imageRestAtOn hk' hp _ _ _ _ _).1 (by simpa using hr), hs, ?_⟩
+  rw [← kvPin_claim hk' hp]; simpa using hc
 
 end defs
 
