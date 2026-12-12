@@ -42187,3 +42187,22 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `NewAuthStore`'s rights move with the server instance.
 - **Polarity.** No exported statement changes (defaults). Inside the realization the new rights are premises of the
   realization's theorems (negative), met at `True` by every caller.
+
+### Amendment 2, as built for the store's defs (2026-12-12; before code; lead 5, §10.22 item 6)
+
+- **Defect of amendment 2's text.** "`authApplyResB`, `authStepsAtHook`, `authStepsAny`, `srvAuthApplyResB` (and
+  `authApplyResPre`, `authInstallPre`) state `isAuthStepsX … E.adminGate`, signatures unchanged": only
+  `srvAuthApplyResB` has an environment `E`; the other five take none.
+- **Change.** `authStepsAny`, `authInstallPre`, `authApplyResB`, `authStepsAtHook`, `authApplyResPre`
+  (`etcdserver/StoreLatest.lean`) take a trailing gate `(G : Prop := True)`, passed to every `isAuthStepsX` they hold
+  and to the defs they hold; `srvAuthApplyResB s E st` holds `authApplyResB … E.adminGate`. Invariant: **I-L** (as
+  `AEnv.adminGate`). Every other use is at the default, meaning unchanged.
+- **Where the gate is met.** The store's construction still gives its admin steps at `True` (its backend is at
+  `Pr = True` until the server instance moves); the weakening `True → E.adminGate` (`isAuthStepsX_gate`, lifted to
+  the defs by `authApplyResB_gate`) moves from the three admin sites of `applyEntryNormal` to where
+  `srvAuthApplyResB` is established. When the server's store moves to `RbA_Pr srvPr`, the construction gives the steps
+  at `E.adminGate` directly and the weakening goes.
+- **Polarity.** `srvAuthApplyResB`'s admin steps are gated (weaker, inside a server row its builders establish and
+  the apply thread uses): the users (the three admin sites) supply the gate, as they did through the weakening; the
+  builders establish less. No exported statement's text changes beyond `srvAuthApplyResB`'s unfolding, listed in
+  slice 5's table.
