@@ -44532,3 +44532,24 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   contract (`hooksSpec`, `hooksSpecH`, `hooksReq(D)`, `saveSpec`/`saveReq`, `hooksOk`) also takes the lock's `Pr`
   (default `fun _ => True`), lent to the hook and returned at the same view (`hookStep` keeps `rbData`). Polarity as
   above: the trivial `Pr` gives the old statements.
+
+## 2026-12-12 — I-L, the boot disjunct at the stored index: `consLk`'s boot part pins `s.p` to the opened index; `ilCert`'s boot disjunct gains `uint.nat m = n0` (branch `backend-il/2026-12-12`, lead 10) — RECORD
+
+- **Spec.** `consLk` (`InvApply.lean`, I-L): the boot part `Lk.B ∗ lsOwn γ.ph` gains `⌜s.p = γ.ph.m0.1⌝`;
+  `commitLkW` (`CommitSaveL.lean`) gives the wand `⌜uint.Z γ.ph.m0.1 ≤ uint.Z m⌝` too; `ilCert`'s boot disjunct gains
+  `⌜uint.nat m = n0⌝`. The movers that move the state with the link in its boot part keep `p` (`lkMove`,
+  `consLk_move`, `consLk_triv_move`, `lkStep_triv`: `s'.p = s.p`); the boot swap (`ci_swap_auG true`,
+  `ci_swap_bootR`, `wp_ci_swapBoot(R)`) takes `s'.p = π'.m0.1` (every caller's `s'` is `⟨0, π'.m0.1, 0, false⟩`);
+  `lkStep_of_IL` takes `s'.p = s.p ∨ (R ∗ Lk.B ⊢ False)`: a step that moves `p` (an entry processed: `skip_doneR`,
+  `writes_doneR`) refutes the boot part (the server's link: its published slot, `latePub`, against the boot part's
+  `none`; I-L's `ilTLink` gains the same kind of name `γb`, boot part `dghostVar γb ½ false`, a step's `R` its
+  discarded `true`).
+- **Why (data lead 11's request, coordinator accepted).** The data store's strict arm needs the hook certificate's
+  image at the stored index `metaIdx S` from either disjunct. In the boot part the commit's stored index `m` satisfies
+  `commitOk s m` (`m ≤ s.p`) and `m0 ≤ m` (the mirror never stores below the opened index), so `s.p = m0` gives
+  `m = m0 = n0`. True: before the link's live part is installed no entry is processed (the alloc's state is
+  `⟨0, m0, 0, false⟩`, the boot moves only `k` and swaps to `⟨0, m0', 0, false⟩`).
+- **Polarity.** Untrusted invariant/spec change (I-L). `consLk`/`commitLkW`/`ilCert` claim more (stronger
+  invariant, stronger certificate); the producers listed above owe the pin. Reached by A's closure only if these
+  definitions are (`consInv` is): no axiom, no trusted text.
+- **Decision.** Recorded; implementing.
