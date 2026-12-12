@@ -422,11 +422,12 @@ def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) (sd : w64 → IProp GF) :
 
 /-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware
 durability's crash token (`token νk.tk`, `rnDurK_alloc_fresh`'s) and raft's arm's crash token
-(`nodeCrashTok`, `nodeVacant_arm`'s at the arm `νk.x`); at a restart nothing yet (the restart's
-allocation, `rnRestartAllocK.law`, drops them: the crash arm's later). -/
+(`nodeCrashTok`, `nodeVacant_arm`'s at the arm `νk.x`); at a restart the durability's crash token (`token νk.tk`,
+kept by the restart's allocation `rnRestartAllocK.law`, ledger 2026-12-12 (c); I-R, I-W), for the durability owner
+`durOwnR` (ledger 2026-12-12 (d)). -/
 def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → IProp GF
   | .fresh => iprop(token νk.tk ∗ nodeCrashTok γr.cl id νk.x)
-  | .restart .. => iprop(emp)
+  | .restart .. => iprop(token νk.tk)
 
 /-- (hNS H4, 2026-12-07) **What the start gives the caller of the WAL's crash-aware durability, but for the
 invariant, the arm, the apply thread's token and the log's bound**: the caller's own (`none`) the loop's half of the

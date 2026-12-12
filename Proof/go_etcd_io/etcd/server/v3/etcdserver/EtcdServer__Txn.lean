@@ -39,6 +39,7 @@ public import Spec.strconv.FormatBool
 public import Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyErrOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactMode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WrapLemmas
@@ -868,6 +869,8 @@ theorem EtcdServer.Txn.wp_proof
         · wp_auto_lc 1
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
+            imod appliedErrM_kvApplyErrAt _ s E ρ (irrTxn tw) hm F _ _ (Or.inr (Or.inr ⟨tw, rfl⟩))
+                (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
@@ -885,7 +888,7 @@ theorem EtcdServer.Txn.wp_proof
             iunfold txnErrOkM
             iexists tw
             isplitr; · ipureintro; rfl
-            ileft; iexists hm, _; iframe Herr HrR Hhb
+            ileft; iexists hm, _; iframe Herr HrR Hhb HkA
             ipureintro; rfl
           · wp_apply HEnd
             (try wp_auto)
@@ -1107,6 +1110,8 @@ theorem EtcdServer.Txn.wp_proof
         · wp_auto_lc 1
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
+            imod appliedErrM_kvApplyErrAt _ s E ρ (irrTxn tw) hm F _ _ (Or.inr (Or.inr ⟨tw, rfl⟩))
+                (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
             imod txnRefusedRes_intro true E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.kv tw γc Q hm L lb (.rejected .backend) skip
                   (fun h => by cases h) hmo⟩)
@@ -1125,7 +1130,7 @@ theorem EtcdServer.Txn.wp_proof
             iunfold txnErrOkM
             iexists tw
             isplitr; · ipureintro; rfl
-            ileft; iexists hm, _; iframe Herr HrR Hhb
+            ileft; iexists hm, _; iframe Herr HrR Hhb HkA
             ipureintro; rfl
           · wp_apply HEnd
             (try wp_auto)

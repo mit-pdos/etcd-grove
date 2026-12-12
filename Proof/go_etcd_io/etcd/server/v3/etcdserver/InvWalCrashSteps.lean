@@ -1371,7 +1371,7 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   imod (token_alloc (GF := GF)) with ⟨%γo, Ho⟩
   imod (token_alloc (GF := GF)) with ⟨%γs, Hs'⟩
   imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
-  imod (token_alloc (GF := GF)) with ⟨%γk, -⟩
+  imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
   imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
   -- the WAL slot, handed at `(γw, md)`
   imod (dghostVar_alloc (GF := GF) (some (γw, md) : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
@@ -1429,7 +1429,9 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   · iunfold rnWalViewKF; iframe Hv2 Ho
   isplitr
   · iunfold walCommitLb; iexact Hcl
-  iunfold walHandedK; iexact Hu
+  isplitr
+  · iunfold walHandedK; iexact Hu
+  iexact Hk
 
 /-- `walSaveH.law` is the contract's `Save` (`walSaveHist_spec`, over the history). -/
 theorem walSaveH_law_holds : walSaveH.law (GF := GF) :=

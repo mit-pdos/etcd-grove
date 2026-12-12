@@ -303,7 +303,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         iunfold rnBootWal at Hwal
         icases Hwal with ⟨⟨%γsh, %γwa, %md, %krd, Hwr, #Hacc⟩, %Hvw, #Hwc, #Hwl0, #Hwd⟩
         imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) krd Hvw $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
-          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, -⟩
+          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, -, Hwtk⟩
         · imodintro; itrivial
         -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
         ihave #Hbcν : □ νk.bc $$ []
@@ -333,7 +333,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         rw [Hνk.1]
         simp only [rnBootKeep]
-        iframe Harm
+        iframe Hwtk Harm
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs

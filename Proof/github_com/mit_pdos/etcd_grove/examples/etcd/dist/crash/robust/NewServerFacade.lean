@@ -33,6 +33,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mem
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRunB
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCrash
 
 @[expose] public section
 
@@ -204,7 +206,12 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     L.goose_go_local_context = lctx →
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) → receiptBound etcdDistGF ≤ 2 ^ 48 →
+    EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) →
+    -- (ledger 2026-12-12 (b), approved #92 7658340491) `Start` at every crash mode whose facts hold (`SrvLent.startOk`:
+    -- the image arm's row `builtRFc` is at its restart seam's mode)
+    (∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (ℓ : SrvLent etcdDistGF),
+      SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft) →
+    receiptBound etcdDistGF ≤ 2 ^ 48 →
     server.MainLogger.startB
       (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
       true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none
@@ -221,7 +228,7 @@ theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem
   obtain ⟨disk, proto, keep, code, builtO⟩ := I
   dsimp only at h
   subst h
-  intro L γm ds lg _ wpS hrb
+  intro L γm ds lg _ wpS _ hrb
   exact server.MainLogger.startB_builtLK (hG := ⟨G, atCtx L⟩) wpS true lg _ _ _ hrb
 
 /-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's

@@ -43,6 +43,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepImg
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
 public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.SavedProp
 
@@ -421,8 +422,8 @@ def storeLentR (a : WalA GF) (γw : GName) : IProp GF :=
   iprop(∃ (h : WalH GF) (m : Nat), walLentAt h h.md m ∗ WalFs.walCrashTok ∗
     ghostVar (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗ ⌜h.toWalA = a ∧ 1 ≤ m⌝ ∗ allocatedR γw)
 
-/-- The restart store's namespace (disjoint from m1's `walStoreUN`, `memberUN`, `freshCellN`). -/
-abbrev walStoreRN : Namespace := nroot .@ "etcdWalStoreR"
+-- The restart store's namespace is `Skel.walStoreRN` (`restart/Ops.lean`, ledger `7a924ef013f`; disjoint from m1's
+-- `walStoreUN`, `memberUN`, `freshCellN`).
 
 /-- **I-W at a restart: the restart store's invariant** (see the module's docstring), at the member's cluster `cl` and
 the certificates `sd` of the WAL's snapshot records. Its body is the core (closed or open at restart) or lent; after a

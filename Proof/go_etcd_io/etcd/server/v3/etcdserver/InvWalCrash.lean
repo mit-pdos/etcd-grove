@@ -1684,7 +1684,7 @@ abbrev rnRestartAllocK.law : Prop :=
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.γs = γs ∧ νk.ab = walAbsPartK γw md ∧
           νk.bc = bc ∧ νk.rk = k⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md ∗ token νk.tk
 
 /-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise); (v6
 §2.2 step 2) nor the guard row `B` (`walBcK`). -/
@@ -1782,52 +1782,6 @@ theorem walSlotFacts_of (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
     walReadsCommitted (GF := GF) cl νk.sd νk.rk Hs ⊢ walSlotFacts cl νk Hs := by
   iintro #Hr
   iunfold walSlotFacts; imodintro; iintro %_ %_ _; iexact Hr
-
-/-- (I-W; W-pre, kveq-data) **Beside a WAL with no writing record, the commit bound is 0** (pure): every prefix's
-writing operations are none (`walNz_take_le`), so it reads as the fresh records (`walRead_walNz`), of commit 0. -/
-theorem commitBndK_nz0 {Hs : WalHist} {n c : Nat} (hz : Robust.walNz Hs = []) (hb : CommitBndK Hs n c) : c = 0 := by
-  rcases hb with h | ⟨σ, hr, hc⟩
-  · exact h
-  · have hl0 := walNz_take_le Hs n
-    rw [hz, List.length_nil] at hl0
-    have hl : Robust.walNz (Hs.take n) = [] := List.eq_nil_of_length_eq_zero (by omega)
-    rw [← Robust.walRead_walNz, hl, walRead_nil', Option.some.injEq] at hr
-    subst hr
-    simp [walFresh, StorContents.commit] at hc
-    omega
-
-open Iris.ProofMode in
-/-- (I-W; W-pre, kveq-data) **Beside a WAL with no writing record, the commit lower bound is 0** (the live bound,
-kept): a lower bound is at most the body's bound (`monoNatLbOwn_valid`, or the frozen one's), which is 0
-(`commitBndK_nz0`). -/
-theorem walCommitK_lb_nz0 (νk : WalNamesK GF) (Hs : WalHist) (n k : Nat) (hz : Robust.walNz Hs = []) :
-    ⊢ walCommitK νk Hs n -∗ rnCommitLb νk.γc k -∗ walCommitK νk Hs n ∗ ⌜k = 0⌝ := by
-  iintro H #Hl
-  iunfold walCommitK at H
-  icases H with ⟨%c, %hb, (Ha | ⟨#Hf, Hcr⟩)⟩
-  · iunfold rnCommitLb at Hl
-    ihave %hv := monoNatLbOwn_valid νk.γc 1 c k $$ Ha Hl
-    have hc0 := commitBndK_nz0 hz hb
-    isplitl [Ha]
-    · iunfold walCommitK; iexists c; iframe Ha; ipureintro; exact hb
-    · ipureintro; omega
-  · ihave %hv := rnCommitFrozen_lb νk.γc c k $$ Hf Hl
-    have hc0 := commitBndK_nz0 hz hb
-    isplitl [Hcr]
-    · iunfold walCommitK; iexists c; isplitr
-      · ipureintro; exact hb
-      iright; iframe Hf Hcr
-    · ipureintro; omega
-
-open Iris.ProofMode in
-/-- (I-W; W-pre) **The frozen form** (`walCommitK_lb_nz0` after the crash: `rnCommitFrozen` with its `CommitBndK`). -/
-theorem rnCommitFrozen_lb_nz0 (γ : GName) (Hs : WalHist) (n c k : Nat) (hz : Robust.walNz Hs = [])
-    (hb : CommitBndK Hs n c) :
-    ⊢ rnCommitFrozen (GF := GF) γ c -∗ rnCommitLb γ k -∗ ⌜k = 0⌝ := by
-  iintro #Hf #Hl
-  ihave %hv := rnCommitFrozen_lb γ c k $$ Hf Hl
-  have hc0 := commitBndK_nz0 hz hb
-  ipureintro; omega
 
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot", item 5, option (a))
 **The crash, with the WAL slot's facts** (`rnDurK_crash.law`, whose callback also gets `walSlotFacts` at the history
