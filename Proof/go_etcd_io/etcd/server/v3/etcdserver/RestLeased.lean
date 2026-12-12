@@ -110,6 +110,20 @@ theorem ccValidOn_restLeasesWith [GooseExts] (f : w64 → w64) (ids : List w64) 
     membership.ccValidOn (apply.restLeasesWith f ids r).bk cc = membership.ccValidOn r.bk cc := by
   unfold membership.ccValidOn; rw [membersOfBk_restLeasesWith]
 
+/-- (2026-12-11) A conf change's members on the leased rest state are its members on the rest state. -/
+theorem ccRest_restLeasesWith_mem [GooseExts] (f : w64 → w64) (ids : List w64) (r : apply.RestM)
+    (v3 : Bool) (cc : ConfChangeM) :
+    (ccRest v3 cc (apply.restLeasesWith f ids r)).mem = (ccRest v3 cc r).mem := by
+  unfold ccRest
+  rw [ccValidOn_restLeasesWith]
+  split
+  · split
+    · simp only [apply.RestM.putIn_mem, apply.restLeasesWith_mem]
+    · split
+      · simp only [apply.RestM.putIn_mem, apply.RestM.delIn_mem, apply.restLeasesWith_mem]
+      · exact apply.restLeasesWith_mem _ _ _
+  · exact apply.restLeasesWith_mem _ _ _
+
 theorem ccRaftEff_restLeasesWith [GooseExts] (f : w64 → w64) (ids : List w64) (r : apply.RestM)
     (cc : ConfChangeM) :
     membership.ccRaftEff (apply.restLeasesWith f ids r).bk cc = membership.ccRaftEff r.bk cc := by

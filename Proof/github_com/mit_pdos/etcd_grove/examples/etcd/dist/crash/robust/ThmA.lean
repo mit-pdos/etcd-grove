@@ -69,6 +69,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   -- the laws taken out before the generations' contexts are in scope (a context variable is a local instance)
   have hRC := hLaws.restCrash
   have hCR := hLaws.crash
+  have hSt := hLaws.start
   intro L hL hE h1 h2 h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -191,9 +192,13 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       -- the `NewServer` step: at the step, with `notCrashed`, open the generation slot; the booted arm is excluded by
       -- the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by a credit, then (2)
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
-          (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
-      · iunfold server.MainLogger.nsStepC
+      -- (batch 3, L8) the step's row: the interface's built row (6) `start` consumes, at the names the slot held
+      let Bt : GName × Perennial.EtcdGrove.Robust.MemberDur → Loc → ReqNames → apply.AEnv etcdDistGF → GName → IProp etcdDistGF :=
+        fun x srv ρ E₀ γl => I.built x.1 ⟨fl, lctx, nh, gs, th, cr⟩ x.2 srv ρ E₀ lg γn (memberIdD d i) .none γl
+      ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
+          (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) (fun _ => True) cv lg
+          (d.members.map peerOf) (c.view false) $$ [Hslot' Htkb Hlc4]
+      · iunfold server.MainLogger.nsStepB
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
@@ -219,20 +224,42 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           subst hγn
           ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
             Hpk Hzlg Hcfg Hdf2 Hcfe Hcode
-          iunfold server.MainLogger.nsStepC at Hns
-          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+          iunfold server.MainLogger.nsStepB at Hns
+          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre
+          iintro %srv %err Hr
+          iapply HΦ'
+          icases Hr with (Hr | ⟨%he, Ht, %ρ, %E₀, %γl, %hc, Hb⟩)
+          · ileft; iexact Hr
+          iright
+          isplitr
+          · ipureintro; exact he
+          isplitl [Ht]
+          · iexact Ht
+          iexists ρ, E₀, γl
+          isplitr
+          · ipureintro; exact hc
+          iexists (γm, ds)
+          iexact Hb
         · imod Htkb2 with Htkb2
           iexfalso
           iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
-      iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
+      -- (batch 3, L8) `Start` by (6) at the names the step chose
+      have hStB : server.MainLogger.startB (GF := etcdDistGF) (hG := hG)
+          (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) true lg γn (memberIdD d i) .none := by
+        apply server.MainLogger.startB_exists
+        intro x
+        have h6 := hSt ⟨fl, lctx, nh, gs, th, cr⟩ x.1 x.2 lg rfl EtcdServer.wp_Start Hrb48
+        subst hγn
+        exact h6
+      iapply (server.MainLogger.wp_runB (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
+          (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
-          (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 HLv Hmux true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
-          (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]
+          (server.holdForever.wp_proof time.Sleep.wp_proof) HLv Hmux true _ (fun _ => True) cv lg d i m c.γ γn
+          (memberIdD d i) .none (c.view false) HγnN0 Hγndir Hwf hm Hdir hStB hServeC) $$ [Htok HNS]
       · iframe; iframe #
         iExactEq Hat; rw [members_getD d i m hm, Hcls.1]
       iexact HΦ

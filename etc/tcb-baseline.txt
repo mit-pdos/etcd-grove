@@ -74,10 +74,10 @@ axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 16799626458636837173
-axiom bootstrap.wp_proofRestart 2218555466478356619
-axiom bootstrap.wp_proofUnserved 577912237294223702
-axiom bootstrap.wp_proof_dist 4335009974634301009
+axiom bootstrap.wp_proofOne 3727621176973606274
+axiom bootstrap.wp_proofRestart 13209347858117822000
+axiom bootstrap.wp_proofUnserved 8890827623944281961
+axiom bootstrap.wp_proof_dist 11209526328772906174
 axiom bridge.New.wp_proof 11478272971276595358
 axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
@@ -349,7 +349,6 @@ opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

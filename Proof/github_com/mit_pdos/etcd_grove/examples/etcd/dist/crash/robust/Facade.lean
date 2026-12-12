@@ -49,12 +49,23 @@ variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The member-disk interface**: four predicates at a generation, over the member's ghost name and its abstract
-durable state. A realization is a value of this record with its `Laws`. -/
+durable state, and the built member's row. A realization is a value of this record with its `Laws`.
+
+`builtO` (skeleton batch 3, L8, 2026-12-11; I-F, I-R; `examples/etcd/dist/server/server.go` `MainLogger`: `NewServer`
+then `s.Start()`, `etcdserver/server.go:531`): the row `NewServer` builds the member at, by generation `L`, abstract state
+`ds`, server, request names, apply environment, logger, network names, member id, lease mode and lessor name
+(`MemberDiskI.built`, `NewServerFacade.lean`), which (4) `newServer` gives and (6) `start` consumes. `none` (the default:
+a realization that names no row, `I_slot`, `I_comp`) is the plain-mode row `memberBuiltLK true … (2^48-1) false …`; a
+crash-aware first start names its own (`Skel.ImgR.IB`: the crash-aware row with the fresh keep's handover inputs at
+`Start`). An `Option` rather than a default value, so that the record needs no instance the plain row's definition
+takes. -/
 structure MemberDiskI (GF : BundledGFunctors) where
   disk : GName → GooseLocalGS GF → MemberDur → IProp GF
   proto : GName → GooseLocalGS GF → MemberDur → IProp GF
   keep : GName → GooseLocalGS GF → IProp GF
   code : GName → GooseLocalGS GF → MemberDur → IProp GF
+  builtO : Option (GName → GooseLocalGS GF → MemberDur → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 →
+    lease.Mode → GName → IProp GF) := none
 
 /-- The namespace of the generation slot (today's `memberCrash.memberGenN`), outside every law's mask. -/
 abbrev memberRobustN : Namespace := nroot .@ "etcdMemberRobust"
