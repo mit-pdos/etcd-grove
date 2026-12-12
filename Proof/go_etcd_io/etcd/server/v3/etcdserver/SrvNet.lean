@@ -19,14 +19,12 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+section pureWand
+variable {GF : BundledGFunctors}
 
-/-- A wand from a pure premise to a persistent proposition is persistent (by cases on the premise). -/
+/-- A wand from a pure premise to a persistent proposition is persistent (by cases on the premise). Stated over
+`GF` alone: in `defs`' section it would take `defs`' instances (`sem`, `raftAsm`), and so would `srvNet`, which
+uses it. -/
 theorem srvNet_pureWand_persistent (φ : Prop) (P : IProp GF) [Persistent P] :
     Persistent iprop(⌜φ⌝ -∗ P) := by
   constructor
@@ -40,6 +38,15 @@ theorem srvNet_pureWand_persistent (φ : Prop) (P : IProp GF) [Persistent P] :
     imodintro
     iintro %h'
     exact absurd h' h
+
+end pureWand
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 attribute [local instance] srvNet_pureWand_persistent
 
