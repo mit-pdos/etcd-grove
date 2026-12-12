@@ -930,6 +930,13 @@ theorem runner.apply.wp_proof
     have hR1 : mvccReaders (GF := GF) v.ι.kv nw ⊣⊢ mvccReaders v.ι.kv (nw - 1) ∗ mvccReaders v.ι.kv 1 := by
       have := hRdSplit v.ι.kv (nw - 1) 1; rwa [Nat.sub_add_cancel hnw] at this
     icases hR1.1 $$ Hrdrs with ⟨Hrdrs, Hr1⟩
+    -- (#90 LT) the anchors, lent to `Revoke` with a certificate maker at the trivial `Ψ`
+    iunfold lessorEpochOff at Hoff
+    icases Hoff with ⟨%εr, Hehr, #Heer, #Htpr, HLtR⟩
+    iunfold lessorLtOff at HLtR
+    icases HLtR with ⟨%ansR, HltOR, #HltPR⟩
+    have hltR : ∀ x, ansR.getLast? = some x → x.2.1 < ((ansR.getLast?.map (·.2.1)).getD 0 + 1) := by
+      intro x hx; rw [hx]; simp
     have hR := wp_Revoke v.lp v.ι.kv o.id rd 1 v.bk iprop(True) f (σOf ks ops v.ops)
       (leasesAfter ks ops v.ops) r (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
       iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
@@ -947,7 +954,8 @@ theorem runner.apply.wp_proof
           hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0 ∗
           lease.leaseOwn (mvccLeases v.ι.kv) (leasesAfter ks ops v.ops) (pendItems (σOf ks ops v.ops).log []) ∗
           lease.leaseRevokers (mvccLeases v.ι.kv) (leasesAfter ks ops v.ops) ∗
-          backend.rbPart v.bk.γB (· = leaseName) r ∗ lease.lessorBeOn v.lp v.bk.be)
+          backend.rbPart v.bk.γB (· = leaseName) r ∗ lease.lessorBeOn v.lp v.bk.be ∗
+          lease.ltOwn (mvccLeases v.ι.kv) ansR)
         iprop(m_ptr ↦ mp ∗ o_ptr ↦ p ∗ mF go!"le" mp ↦ lease.lessorIface v.lp ∗
           mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True) ∗ lease.rdOwn (mvccLeases v.ι.kv) rd ∗
           hookPost mp (W64 ((v.ops + 1 : Nat) : Int)) ∗
@@ -956,15 +964,16 @@ theorem runner.apply.wp_proof
               (leaseDels (stateAfter (σOf ks ops v.ops).log) o.id)))) ∗
           lease.leaseRevokers (mvccLeases v.ι.kv) ((leasesAfter ks ops v.ops).filter (· != o.id)) ∗
           backend.rbPart v.bk.γB (· = leaseName) (rbDel r leaseName (u64Le o.id).reverse) ∗
-          lease.lessorBeOn v.lp v.bk.be) lead hok hlenH hpnH hb1 (by omega))
-      $$ [Hrd Hrev Hkv Hinc Hpp Hlead Hr1 m o Hle Hback Hrdo Happ Hsav Hlo Hrvk Hrb Hlbe]
-      as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, ⟨m, o, Hle, Hback, Hrdo, Hpost, Hlo, Hrvk, Hrb, Hlbe⟩, Hlead⟩
+          lease.lessorBeOn v.lp v.bk.be ∗
+          (∃ ans' : List lease.LtAnc, lease.ltOwn (mvccLeases v.ι.kv) ans')) lead hok hlenH hpnH hb1 (by omega))
+      $$ [Hrd Hrev Hkv Hinc Hpp Hlead Hr1 m o Hle Hback Hrdo Happ Hsav Hlo Hrvk Hrb Hlbe HltOR]
+      as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, ⟨m, o, Hle, Hback, Hrdo, Hpost, Hlo, Hrvk, Hrb, Hlbe, HltR⟩, Hlead⟩
     · iframe Hrd Hrev Hkv Hinc Hpp Hlead
       iframe #
-      isplitr [Hr1 m o Hle Hback Hrdo Happ Hsav Hlo Hrvk Hrb Hlbe]
+      isplitr [Hr1 m o Hle Hback Hrdo Happ Hsav Hlo Hrvk Hrb Hlbe HltOR]
       · -- the closure is `end`'s callback
         iunfold endCb
-        iintro %Φ' ⟨Hinc, #Hlb', Hr1, m, o, Hle, Hback, Hrdo, Hpre, Hlo, Hrvk, Hrb, Hlbe⟩ HΦ'
+        iintro %Φ' ⟨Hinc, #Hlb', Hr1, m, o, Hle, Hback, Hrdo, Hpre, Hlo, Hrvk, Hrb, Hlbe, HltOR⟩ HΦ'
         iunfold incW at Hinc
         icases Hinc with ⟨#Hisinc, Hret, Hσw, Hbw⟩
         ihave Hau := revoke_au hpers ks γh i mp m v.ι v.kv qw (σOf ks ops v.ops)
@@ -974,7 +983,7 @@ theorem runner.apply.wp_proof
         · iframe; iframe #
         (try wp_auto)
         rw [hid]
-        wp_apply (hR none) $$ [Hr1 Hrdo Hback Hpre Hlo Hrvk Hrb Hlbe Hau]
+        wp_apply (hR none ((ansR.getLast?.map (·.2.1)).getD 0 + 1) ansR) $$ [Hr1 Hrdo Hback Hpre Hlo Hrvk Hrb Hlbe Hau HltOR]
           as %err ⟨Hr1, Hrdo, Hback, Hlbe, Hres⟩
         · iframe Hlinv Hrevoc Hr1 Hrdo Hback Hhk Hrvk Hrb Hlbe
           isplitr
@@ -1002,10 +1011,26 @@ theorem runner.apply.wp_proof
             iexact Hp
           isplitl [Hlo]
           · rw [← pendItems_nil]; iexact Hlo
-          ipureintro; rw [HbkP.1]; exact ⟨mvccfull.rcP_lease _, lease.winDrops_none _ _⟩
-        icases Hres with (⟨%Hnin, -⟩ | ⟨%Hok2, ⟨HY, Hpost⟩, Hlo, Hrvk, Hrb⟩)
+          isplitr
+          · ipureintro; rw [HbkP.1]; exact mvccfull.rcP_lease _
+          isplitr
+          · ipureintro; exact lease.winDrops_none _ _
+          isplitl [HltOR]
+          · iexact HltOR
+          isplitr
+          · iintro !> %x %D -
+            iapply (lease.ltPsiPin_cert (mvccLeases v.ι.kv) (fun _ => iprop(True)))
+            isplitl []
+            · iexact HltPR
+            · iintro !>
+              first | itrivial | (simp only []; itrivial) | (ipureintro; trivial)
+          · ipureintro; exact hltR
+        icases Hres with (⟨%Hnin, -⟩ | ⟨%Hok2, ⟨HY, Hpost⟩, Hlo, Hrvk, Hrb, HltN⟩)
         · exact absurd hidL Hnin
         obtain ⟨-, rfl⟩ := Hok2
+        icases HltN with ⟨%jR, %xR, -, HltN⟩
+        ihave HltE : (∃ ans' : List lease.LtAnc, lease.ltOwn (mvccLeases v.ι.kv) ans') $$ [HltN]
+        · iexists _; iexact HltN
         (try wp_auto)
         wp_apply wp_check
         · ipureintro; simp
@@ -1018,6 +1043,14 @@ theorem runner.apply.wp_proof
         iunfold incW; iframe; iframe #
       iframe
       iunfold hookPre; iframe; ipureintro; omega
+    -- (#90 LT) `Revoke`'s new anchors kept in the writer's state
+    icases HltR with ⟨%ansR', HltR⟩
+    ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Hehr HltR]
+    · iunfold lessorEpochOff; iexists εr; iframe Hehr Heer Htpr
+      iunfold lessorLtOff; iexists _
+      isplitl [HltR]
+      · iexact HltR
+      · iexact HltPR
     -- after `end`: the hook's check, the lease out of the member's leases, `Lookup` nil
     iunfold hookPost at Hpost
     icases Hpost with ⟨Happ, Hsav⟩
