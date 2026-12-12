@@ -39910,3 +39910,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Evidence:** the coordinator's ruling (#92, 2026-12-11: "P3 … no ghost, no signature change beyond the record's
   fields"); the closure check above.
 - **Decision:** approved by the coordinator (P3), 2026-12-11.
+
+## 2026-12-11 — kveq skel reaches mvcc's internals (`snap.imageOk`); an mvcc API law instead (branch `kveq-data/2026-12-11`; coordinator, #92)
+
+- **Spec:** skel `MapsR` (`kvImgIn`'s mvcc row; `imageOk_crev_len`, `kvImgIn_of`, `kvImgIn_of_rest`), skel
+  `ImageStDet` (`imageOk_stateAfter_det`), skel `DataStoreKB` (its user); mvcc's API module `EtcdBackend`.
+- **Old:** `MapsR` and `ImageStDet` import mvcc's internal modules `Api.SnapImage`, `Api.ImageReach`, `KeyToLeaseCut`
+  (kveq B8 77ff816f1a, kveq-stdet c5095048c6) and state `kvImgIn` over `mvcc.snap.imageOk`.
+- **Defect:** `etc/api-check.py etc/api/mvcc.txt --check` fails (4 errors): outside the package, only listed modules may
+  be imported, and `snap.imageOk` is a fact of mvcc's sealed image (`mvccImage`).
+- **New:** mvcc's importable `EtcdBackend` gains `mvccImageOk D L c u : Prop` (sealed; I-B: the backend's buckets are the
+  mvcc restore image of `L` at compaction revision `c`, `kvstore.go:330-423`, `mvccImage`'s pure part) and its laws:
+  `mvccImage_imageOk` (`mvccImage ⊢ ⌜mvccImageOk⌝`), `mvccImageOk_fresh` (a fresh file's buckets, as `snap.imageOk_fresh`),
+  `mvccImageOk_det` (two logs of one image: same compaction revision, same length, same final state; was `MapsR`'s
+  `imageOk_crev_len` and `ImageStDet`'s `imageOk_stateAfter_det`, whose proofs move into mvcc, `mvcc/ImageDet.lean`).
+  `MapsR`'s `kvImgIn` and lemmas read `mvcc.mvccImageOk` for `mvcc.snap.imageOk` (the same proposition: wording);
+  `ImageStDet` moves into mvcc; the two imports are dropped. No `etc/api/mvcc.txt` line is added.
+- **Evidence:** the api-check run of 2026-12-11; CLAUDE.md "Package APIs" (a fact of a sealed predicate is a law in the
+  API module).
+- **Decision:** approved by the coordinator (2026-12-11: "one law in an importable mvcc API module").
