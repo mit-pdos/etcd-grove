@@ -54,7 +54,7 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n = bk.lookup n)
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
-    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f) :
+    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f) :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
       backend.rbPart d'.γB (restSet E.authMode) bk ∗ membership.clusterMem cl memI ∗
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗

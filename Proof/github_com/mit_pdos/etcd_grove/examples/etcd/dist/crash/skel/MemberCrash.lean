@@ -6,14 +6,15 @@
   Its arm `R` is taken out and replaced by the crashed side; a receipt the handler keeps refutes arm `U`.
 - the data store's crash law (`dataStoreR_crash.spec`, K3; finding S2-c's obligation) gives the current data `dcur`,
   at a longer committed bound with `MOk`, and its crash `d'`;
-- the WAL's live representation's crash law (`walLive_crash.spec`, `Specs/WalLive.lean`) gives `w` with its slice
-  `WOk` and receipts, and its crash `w'`;
-- the WAL's receipts are among the member's (`rcpts_sub`), the two committed bounds are comparable, and K1's
+- the WAL's keep's crash law (`walKeep_crash.spec`) gives `w` with its slice `WOk` and its records' certificates `SD`
+  (2026-12-11, ruling (B): I-S is the data side's invariant; ledger), and its crash `w'`;
+- the data store's crash law takes those certificates and keeps the records available (`dbOK`) at the current data;
+  the two committed bounds are comparable, and K1's
   `NodeInv_of_slices_crash` (`Model/Slices.lean`) reassembles `NodeInv` of the crashed node at rest, where K1's
   `recover_ok` (`Model/Recover.lean`) applies: `fresh` with no `Save`, else an image (`member_crash_recover`).
 
 The restart's entry (`memberR_alloc_restart`): from a disk at rest whose K1 node is `NodeInv` with the WAL's records
-in `A0`, arm `R` is allocated with the receipts of `A0` (`MOk` from `NodeInv`'s fields: `MOk_of_NodeInv`, the converse
+in `A0`, arm `R` is allocated, its invariant holding the receipts of `A0` (`MOk` from `NodeInv`'s fields: `MOk_of_NodeInv`, the converse
 of K1's `NodeInv_of_slices`).
 
 Defs tier: lemmas over hypotheses, no proof of a Go function. -/
@@ -92,42 +93,42 @@ the current data `dcur` (the frozen `d` moved by the payload's commits since the
 `MOk_commitWrite`/`MOk_commitSync` chain, the stored index only growing between installs, `RunInv.dle`) with its slice
 at a longer committed bound, its crash `d'` (`dataAbsCrash`, at rest), and the next generation's at-rest
 representation `RestD d'`. Sources: `R/DataCrash.lean`'s `dataBody_crash` with the KB payload replaced by I-L. -/
-abbrev dataStoreR_crash.spec (γd : GName) (DS tokD : IProp GF) (RestD : DA → IProp GF) : Prop :=
-  ∀ (d : DA) (C : List K.P.Ent) (A : List Nat), MOk C (K.αd d) A →
-    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+abbrev dataStoreR_crash.spec (γd : GName) (SD : Nat → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF) :
+    Prop :=
+  ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
+    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
-        ⌜C <+: C' ∧ MOk C' (K.αd dcur) A ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
+        ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
         RestD d'
 
 /-- **The WAL's keep's crash law** (K3; I-R, I-W, I-S). `WK` is what a running generation keeps of its WAL: before
-`Open`'s handover the closed WAL at rest, after it the live representation (`walLiveInv`, whose crash law
-`walLive_crash.spec` is this one's main case). It gives a created WAL state `w` with K1's slice and its receipts, its
-crash `w'`, the next generation's at-rest representation (`RestW w'`) and raft's crashed state (`Proto w'`). -/
-abbrev walKeep_crash.spec (γa : GName) (WK tokW : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
+`Open`'s handover the closed WAL at rest, after it the live representation (raft's `rnDurInvK` with its WAL slot,
+C11). It gives a created WAL state `w` with K1's slice, the certificates `SD` of its snapshot records, its crash `w'`,
+the next generation's at-rest representation (`RestW w'`) and raft's crashed state (`Proto w'`). (2026-12-11, ruling
+(B), ledger: I-S is the data side's invariant. A record's certificate `SD j` is what the WAL knows of record `j`, the
+dist's `srvSnapSd`: its `.snap.db` saved or the backend durable through it, which etcd writes before the record,
+`rafthttp/http.go:279`, `server.go:2140`; the data store's crash law turns it into `dbOK`. Until then the post gave
+the member's receipts `rcpts (snapAvailR γa) A`, which the WAL cannot mint.) -/
+abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WK tokW : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
   ⊢ WK -∗ tokW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w w' : WalAbs) (C : List K.P.Ent) (A : List Nat),
         ⌜K.αw w ≠ .none ∧ WOk C (K.αw w) A ∧ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w')⌝ ∗
-        K.Clb C ∗ rcpts (snapAvailR (GF := GF) γa) A ∗ RestW w' ∗ Proto w'
-
-/-- The live representation's crash law is a keep's. -/
-theorem walKeep_of_live (γa : GName) (Nw : Namespace) (γw : GName) (RaftD : WalAbs → IProp GF) (tokW : IProp GF)
-    (RestW Proto : WalAbs → IProp GF)
-    (h : walLive_crash.spec K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW RestW Proto) :
-    walKeep_crash.spec K γa (walLiveInv K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW) tokW RestW Proto :=
-  h
+        K.Clb C ∗ (□ ∀ j, ⌜j ∈ A⌝ → SD j) ∗ RestW w' ∗ Proto w'
 
 /-- **A created member's crash** (the facade's law (3), component level; I-R, I-W, I-B, I-S, I-F). From the member
-invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's keep (`walKeep_crash.spec`) and the data store with
+invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's keep (`walKeep_crash.spec`, its records'
+certificates `SD`) and the data store with
 their tokens, and `crashed`: the next generation's at-rest WAL and data `w'`, `d'`, a committed bound `C` at which
 K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` applies), raft's crashed state `Proto w'`,
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
 `NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
 theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
-    (γw γd γc γt γa : GName) (k : Nat) (WK tokW : IProp GF)
+    (γw γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
     [hDS : Persistent DS] [hWK : Persistent WK]
-    (hW : walKeep_crash.spec K γa WK tokW RestW Proto)
-    (hD : dataStoreR_crash.spec K γd DS tokD RestD) :
+    (hW : walKeep_crash.spec K SD WK tokW RestW Proto)
+    (hD : dataStoreR_crash.spec K γd SD DS tokD RestD) :
     ⊢ memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
       token (GF := GF) γt -∗ tokW -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
@@ -149,13 +150,12 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Ha
   imod Hc0 with #Hc0
   imod Hmk with %hmk
-  imod hD d C0 A.domList hmk $$ Hds Hd HtD Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
-  obtain ⟨hC01, hm1, hdc⟩ := hd
   imod hW $$ Hw HtW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP⟩
   obtain ⟨hne, hwok, hwc⟩ := hw
-  ihave %hsub := rcpts_sub γa A A2 $$ Hr2 Ha
+  imod hD d C0 A.domList A2 hmk $$ Hds Hd Hr2 HtD Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
+  obtain ⟨hC01, hm1, hdc⟩ := hd
   ihave %hcmp12 := hcmp C1 C2 $$ Hc1 Hc2
-  have hm2 : MOk C1 (K.αd dcur) A2 := MOk_sub hsub hm1
+  have hm2 : MOk C1 (K.αd dcur) A2 := MOk_sub (fun j hj => List.mem_append_right _ hj) hm1
   have hjoin : ∃ C, (C = C1 ∨ C = C2) ∧ MOk C (K.αd dcur) A2 ∧ WOk C (K.αw w) A2 := by
     rcases hcmp12 with h | h
     · exact ⟨C2, .inr rfl, MOk_prefix h hm2, hwok⟩
@@ -247,13 +247,13 @@ theorem mint_list (γa : GName) :
 member's half of the data directory at `d` with K1's slice `MOk C (αd d) L` at a committed bound (`MOk_of_NodeInv` of
 the disk's node, `L` the WAL's records), the WAL store's mark and raft's handover (`RH`: on a restart raft's state
 goes to the code with the facade's `proto` and to the WAL's live representation at `Open`'s handover, never into the
-member invariant), arm `R` is allocated with a fresh code token, the crash handler's token `γt`, and the receipts of
-`L` (for the live representation's allocation, `walLive_alloc`). -/
+member invariant), arm `R` is allocated with a fresh code token and the crash handler's token `γt`; the member
+invariant holds `L`'s receipts (they refute arm `U` at the crash). The WAL's open takes the records' certificates `SD`
+from the data store's open, not receipts (ruling (B), ledger 2026-12-11, C9). -/
 theorem memberR_alloc_restart (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64) (γw γd : GName) (E : CoPset)
     (d : DA) (C : List K.P.Ent) (L : List Nat) (hM : MOk C (K.αd d) L) :
     ⊢ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ K.Clb C -∗ WH -∗ RH ={E}=∗
-      ∃ γc γt γa, memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa ∗ token (GF := GF) γt ∗
-        rcpts (snapAvailR (GF := GF) γa) L := by
+      ∃ γc γt γa, memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa ∗ token (GF := GF) γt := by
   iintro Hd #Hc Hwh Hrh
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
@@ -284,9 +284,7 @@ theorem memberR_alloc_restart (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
   imodintro
   iexists γc, γt, γa
   iframe Ht
-  isplitr
-  · unfold memberInvU; iexact Hinv
-  · iunfold rcpts; iintro !> %x %hx; iapply Hr; ipureintro; exact (hL x).2 hx
+  unfold memberInvU; iexact Hinv
 
 end crash
 

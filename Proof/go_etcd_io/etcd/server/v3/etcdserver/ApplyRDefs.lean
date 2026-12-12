@@ -250,6 +250,59 @@ theorem restReplay_memKeys (γr : ReadNames) (rp : RestartPt) (G : List EntryMod
   rw [foldMem_lookup]
   cases (GMap.lookup _ k) <;> rfl
 
+/-- (2026-12-11) A member's attribute writes keep its id and peer URLs. -/
+theorem gK_id_peer (S : List EntryModel) (k : w64) (mm : apply.MemberM) :
+    (gK S k mm).id = mm.id ∧ (gK S k mm).peerURLs = mm.peerURLs := by
+  induction S generalizing mm with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons m S ih =>
+    show (gK S k (attrStepK k m mm)).id = _ ∧ (gK S k (attrStepK k m mm)).peerURLs = _
+    obtain ⟨h1, h2⟩ := ih (attrStepK k m mm)
+    rw [h1, h2]
+    unfold attrStepK
+    split
+    · split <;> exact ⟨rfl, rfl⟩
+    · exact ⟨rfl, rfl⟩
+
+/-- (2026-12-11) **The replayed members are the directory's iff the ghost log's are** (`membersDirOk`: the replay
+writes attributes only, which keep ids and peer URLs). -/
+theorem membersDirOk_restReplay (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (ps : List w64)
+    (dir : w64 → List GoString) :
+    membersDirOk (restReplay γr rp G).mem ps dir ↔
+      membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem ps dir := by
+  have he : (restReplay γr rp G).mem =
+      foldMem (G.drop rp.b) (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem := by
+    unfold restReplay; rw [fold_restEntryV2]
+  rw [he]
+  have hl := fun k => foldMem_lookup (G.drop rp.b)
+    (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem k
+  constructor
+  · intro h
+    refine membersDirOk_congr _ _ ps dir h (fun k => ?_) (fun k mm' hk => ?_)
+    · show (GMap.lookup _ k).isSome = (GMap.lookup _ k).isSome
+      rw [hl k]; cases (GMap.lookup _ k) <;> rfl
+    · refine ⟨gK (G.drop rp.b) k mm', ?_, ?_⟩
+      · show (foldMem (G.drop rp.b) _).lookup k = _
+        rw [hl k]
+        have hk' : GMap.lookup _ k = some mm' := hk
+        rw [hk']; rfl
+      · obtain ⟨h1, h2⟩ := gK_id_peer (G.drop rp.b) k mm'
+        exact ⟨h1.symm, h2.symm⟩
+  · intro h
+    refine membersDirOk_congr _ _ ps dir h (fun k => ?_) (fun k mm' hk => ?_)
+    · show (GMap.lookup _ k).isSome = (GMap.lookup _ k).isSome
+      rw [hl k]; cases (GMap.lookup _ k) <;> rfl
+    · have hk' : (foldMem (G.drop rp.b) _).lookup k = some mm' := hk
+      rw [hl k] at hk'
+      cases h0 : GMap.lookup (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem k with
+      | none => rw [h0] at hk'; cases hk'
+      | some mm0 =>
+        rw [h0] at hk'
+        simp only [Option.map_some, Option.some.injEq] at hk'
+        subst hk'
+        obtain ⟨h1, h2⟩ := gK_id_peer (G.drop rp.b) k mm0
+        exact ⟨mm0, by first | rfl | exact h0, h1, h2⟩
+
 /-- (B6′, 2026-12-04) The replay keeps the members' peer URLs (attribute writes only,
 `foldMem_peerURLs`). -/
 theorem restReplay_memPeers (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (k : w64) :
@@ -368,12 +421,14 @@ theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) (A : List EntryModel) (cm : C
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
         srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
-        membership.rcCidAddr cl ↦□ cid ∗ ccMembRes γr.raft cl tl lid prs ∗
+        membership.rcCidAddr cl ↦□ cid ∗
+        ccMembRes γr.raft cl tl lid prs (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem ∗
         ⌜(cm.nodeId ≠ lid → cm.nodeId ∈ prs) ∧
           ∀ mem : GMap w64 apply.MemberM, (∀ k, (mem !! k).isSome =
               ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome) →
             GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm) mem) ≤ 2 ^ 62⌝ ∗
-        (ccMembRes γr.raft cl tl lid prs -∗ srvApRes s γr A) := by
+        (ccMembRes γr.raft cl tl lid prs (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem -∗
+          srvApRes s γr A) := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6,
     #H7, #H8, Hmr, %Hp, #Hd⟩
@@ -396,7 +451,7 @@ theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) (A : List EntryModel) (cm : C
 
 /-- **The replay arm opened** (`srvRestB_open`'s form at an image `r`). -/
 theorem srvRestRpB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
+    srvRestRpB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
@@ -414,7 +469,7 @@ theorem srvRestRpB_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
 
 /-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
 theorem srvRestRpB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
+    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
@@ -476,7 +531,7 @@ theorem srvRestRpMB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
 
 /-- (auth-lease S3a, the mode's table) **The replay arm opened** (`srvRestB_open`'s form at an image `r`). -/
 theorem srvRestRpMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpMB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
+    srvRestRpMB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
@@ -489,7 +544,7 @@ theorem srvRestRpMB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
 
 /-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
 theorem srvRestRpMB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
+    (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢

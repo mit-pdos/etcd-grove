@@ -12,7 +12,8 @@ with the names it is stated over (`srvSnapBoot`):
   names raft's names give the member (`SrvRaft.snapLoc`) with the server's removal fact
   `snapRmM` (restart S6a; J0 item 3's `srvSnapRm` until then), the stores and their contracts on whichever backend (the alarm store's,
   the auth store's in the environment's mode and, in the mode `off`, its `Recover`, the lessor's,
-  the cluster's), the cluster's `Members()` (`srvMembersDir`, `bootOk`'s `Hmembers`), and the
+  the cluster's) (until 2026-12-11 also the cluster's `Members()`, `srvMembersDir`, which the walk takes from
+  `ccMembRes` since and which was false: `notes/specs-only/ledger.md`), and the
   Key bucket's size bound of every backend at the boot parameters (`keySized`, proved since premise fixes 5: `mvcc.keySized_at`);
 * the removal counter's authority at `0` (`γm`, the removal fact's; restart S6a: the member's,
   until then the snapshot-taken counter `γt`);
@@ -40,7 +41,7 @@ takes of the store, mvcc's open token `mvccOpen`, is the apply thread's (`apply.
 
 `memberDirIs`, `srvMembersDir` and `lessorLookupOk` moved here from `InvBoot.lean` and
 `SnapApplyDefs.lean` (J1a), unchanged (`memberDirIs` and `srvMembersDir` moved on to
-`InvApRes.lean`, 2026-11-01, for `ccMembRes`); `authRecoverOk` is S8d's `srvAuthRecoverOk`, renamed.
+`InvApRes.lean`, 2026-11-01, for `ccMembRes`; 2026-12-11: `srvMembersDir` deleted, `memberDirIs` in `MembersDir.lean`); `authRecoverOk` is S8d's `srvAuthRecoverOk`, renamed.
 -/
 module
 
@@ -491,8 +492,10 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- clause at the server's `E.RD` (`authSnapKitM`)
     authSnapKitM E.authMode ast E.RD ∗
     lessorApplyOk lp ∗ lease.lessorCfg lp ∗
+    -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the environment's (`isApplyLessor`'s `mt`)
+    lease.lF go!"minLeaseTTL" lp ↦□ E.mt ∗
     membership.isRaftCluster cl ∗ clusterApplyOk cl ∗
-    (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗ srvMembersDir cl ps dir ∗
+    (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
     -- the Key bucket's size bound of every backend at the boot parameters
     □ (∀ (γB : backend.BNames) (b : Loc), mvcc.keySized γB d.P b) ∗
     -- (2026-11-01, J8a-1, item 7) the lessor's invariant, the KV the store's handle (strict M1:
@@ -548,7 +551,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   iunfold srvSnapRO at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al0, %ast0, %lp0, %cl0, %ps, %dir, %d0,
     %Hp, #H1, #Hzl, #H2, #H3, #H4, #Hvo, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17,
-    #H18, #H19, #H20, #H21, #H22, #H23, #H24, #H26, #H27, #H28, #H29, #H30, #H31, #H32, #H33, #H34⟩
+    #H18, #H19, #H20, #H21, #H22, #H23, #H24, #Hmtc, #H26, #H27, #H28, #H30, #H31, #H32, #H33, #H34⟩
   icombine Hal H14 gives %e1
   icombine Hau H15 gives %e2
   icombine Hle H16 gives %e3
@@ -575,7 +578,8 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   have e7 : (E.onBe b P f c RO RW γl γk γo).γ = E.γ := rfl
   have e8 : (E.onBe b P f c RO RW γl γk γo).kv = E.kv := rfl
   have e9 : (E.onBe b P f c RO RW γl γk γo).lm = E.lm := rfl
-  rw [e5, e6, e7, e8, e9, hP]
+  have e10 : (E.onBe b P f c RO RW γl γk γo).mt = E.mt := rfl
+  rw [e5, e6, e7, e8, e9, e10, hP]
   iframe #
 
 -- MERGE-TODO(close): `lean`'s `srvKVCloser`/`srvKVCloserW` (the KV's closer: `mvcc.wsCloser`, or the

@@ -304,7 +304,7 @@ local macro "succ_tail" : tactic => `(tactic| (
     iapply HΦ'
     iframe
   simp only [ccMembRes]
-  icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl, Hlive, #Hmd, %Hdk⟩
+  icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl, Hlive, %Hmd, %Hdk⟩
   ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
   ihave Hrb := (clusterBkts_split d.γB rs.bk).2 $$ [Hmb Hcv]
   · isplitl [Hmb]
@@ -408,8 +408,11 @@ local macro "succ_tail" : tactic => `(tactic| (
     try simp only [ccMembRes]
     iframe Hrc
     iexists γn, c, ps
-    iframe Hlive Hmd
-    ipureintro; exact ⟨Hcl, Hdk⟩
+    iframe Hlive
+    ipureintro
+    refine ⟨Hcl, ?_, Hdk⟩
+    have hmd := membersDirOk_ccRest true m rs hty0 (fun _ hv' => HUrlc rfl hty0 hv') ps γn.dir Hmd
+    first | exact hmd | (rw [hcr] at hmd; exact hmd)
   · wsteps
     rw [decide_eq_false hlid]
     simp only [Bool.not_false]
@@ -488,8 +491,11 @@ local macro "succ_tail" : tactic => `(tactic| (
     try simp only [ccMembRes]
     iframe Hrc
     iexists γn, c, ps
-    iframe Hlive Hmd
-    ipureintro; exact ⟨Hcl, Hdk⟩))
+    iframe Hlive
+    ipureintro
+    refine ⟨Hcl, ?_, Hdk⟩
+    have hmd := membersDirOk_ccRest true m rs hty0 (fun _ hv' => HUrlc rfl hty0 hv') ps γn.dir Hmd
+    first | exact hmd | (rw [hcr] at hmd; exact hmd)))
 
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.applyConfChange.wp_proof
@@ -607,7 +613,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       -- (route B) a replayed promotion: `PromoteMember(id, false)`, a log line under the
       -- cluster's lock; no `AddPeer`
       simp only [ccMembRes]
-      icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, #Hmd, %Hdk⟩
+      icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, %Hmd, %Hdk⟩
       ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
       wsteps
       wp_apply (hPromote cl (membership.rcStatic Uc) _ lgc cid) $$ []
@@ -622,7 +628,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       isplitl [Hcsf]
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
-      · iframe Hrc; iexists γn, c, ps; iframe Hlive Hmd; ipureintro; exact ⟨Hcl', Hdk⟩
+      · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOn
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
@@ -639,7 +645,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
-    icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, #Hmd, %Hdk⟩
+    icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, %Hmd, %Hdk⟩
     ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
     wp_apply (hAdd cl (membership.rcStatic Uc) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
@@ -672,7 +678,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       isplitl [Hcsf]
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
-      · iframe Hrc; iexists γn, c, ps; iframe Hlive Hmd; ipureintro; exact ⟨Hcl', Hdk⟩
+      · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOn
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
@@ -702,7 +708,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       isplitl [Hcsf]
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
-      · iframe Hrc; iexists γn, c, ps; iframe Hlive Hmd; ipureintro; exact ⟨Hcl', Hdk⟩
+      · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOn
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr

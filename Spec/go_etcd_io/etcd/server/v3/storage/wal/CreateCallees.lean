@@ -60,6 +60,21 @@ abbrev wal.Exist.specCreate [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] 
       ((⌜b = true⌝ ∗ walAreaRes jr) ∨ (⌜b = false⌝ ∗ WalFs.walAreaResFree jr nm)) ∗ osCallPerm (callKey R r) 1 ∗
       WalFs.walUnlockedTok }}
 
+/-- **`Exist(dir)` from `nm` free** (`wal.Create.specNE`'s, 2026-12-11, E1): from `walAreaResFree jr nm` (what the
+client's own `Exist`'s `false` left, `wal.Exist.specFree`), where the file system does not fail on `dir`
+(`FsNoErrAt dir`), `Exist` answers `false` (`ReadDir`'s `open` fails with `ENOENT`, `NoIoErr`'s `PathErrno`), the
+resource back. -/
+abbrev wal.Exist.specCreateFree [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (C : WalEnc.WalCodec)
+    (Mr : WalEnc.WalMarshal) : Prop :=
+  ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp),
+  InArea r dir nm → NameOk nm → FsNoErrAt dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
+      WalFs.walAreaOk C Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ WalFs.walAreaResFree jr nm ∗
+      osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
+  {{ RET #false; osPathS R r (DFrac.own qp) jr ∗ WalFs.walAreaResFree jr nm ∗ osCallPerm (callKey R r) 1 ∗
+      WalFs.walUnlockedTok }}
+
 /-- **What `Create` holds under its temporary name, whatever it is** (`walAreaRes`'s claims tagged
 with `nm.tmp`): the whole claims `ct` of every directory under the entry `e` (`SubCover`), with no cycle
 among them (`ClRanked`): what `os.RemoveAll.specSubS` takes. -/

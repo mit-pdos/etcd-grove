@@ -174,6 +174,34 @@ theorem attrEntryOk_conf (S : GSet w64) (e : EntryModel) (ht : e.typ ≠ W32 0) 
 
 end attrReq
 
+/-- **The lease timing's server-level ghost names and constants** (#90, `notes/lease-stage-b.md` §1.3; S3 of the
+promise ghost, 2026-12-10, ruling R1, coordinator-E #84 7584980576: moved here from `LeaseTimeGhost.lean`, with the
+two constants the justifications read): one for the cluster, `KVNames.lt`. The names default to `0` until their
+allocation (S4); the constants default to every deployment's values (`D`: `LeasePromoteExtension` unset,
+`config.leaseD 0`, one second; `mt`: the clock `TickMs = 100`, `ElectionTicks = 10`, a minimum of 1.5 s, two
+seconds once ceiled), which each member's configuration states equal to its own (`lease.minTTLCfg`). -/
+structure LeaseTimeNames where
+  /-- the promotion records, a ghost map `c ↦ (τ, γl)` (claim to the first reading's real time and the lessor). -/
+  pr : GName := 0
+  /-- the registrations, a mono-list of `(τ, S)`: a real time and the claims recorded at the time. -/
+  rg : GName := 0
+  /-- the epoch owners, a ghost map `ε ↦ Option GName` (owned `none`: the promote token; persistent `some γl`). -/
+  eo : GName := 0
+  /-- the grant stamps, a ghost map `id ↦ τ0`, persistent. -/
+  gs : GName := 0
+  /-- (#90 pg55, S8c; design `notes/lease-promise-ghost-s78.md` §2.2) the grant-once tokens' names, a ghost map
+  `id ↦ γt`, persistent (`token γt` minted with it at the grant's commit). -/
+  go : GName := 0
+  /-- (S6) the claim spenders, a ghost map member id ↦ `Option GName`: the right to register (owned `none`, held by
+  the member's boot until `NewServer` registers its apply thread) or the spending apply thread's claim floor name
+  (persistent `some γa`). -/
+  sp : GName := 0
+  /-- the handover bound `D` (nanoseconds): the lessor's `LeasePromoteExtensionOrDefault()`, equal on every member
+  (§6, point 3). -/
+  D : Int := 1000000000
+  /-- the cluster's minimum lease TTL (seconds): the lessor's `MinLeaseTTL`, equal on every member (§6, point 3). -/
+  mt : w64 := W64 2
+
 section kvGhost
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -254,6 +282,9 @@ structure KVNames where
   whose deposited revocation the deposits' invariant holds (`kvDepInv`), half there and half in the KV invariant at the
   live revocable lease ids (`kvGrantDep`). One for the cluster, as `cret`; allocated with the KV invariant. -/
   dep : GName := 0
+  /-- (#90, the promise ghost's S3, 2026-12-10, ruling R1) **The lease timing's names and constants**
+  (`LeaseTimeNames`): one for the cluster, as `cret`. -/
+  lt : LeaseTimeNames := {}
 
 
 /-- **Whether the cluster's requests may grant leases** (the lease-expiry plan's X7 option (iii),
@@ -422,6 +453,11 @@ def kvAuth (γk : KVNames) (L : List EntryModel) : auth.AuthState := (kvFold γk
 /-- **The lease table of the committed log `L`**: the fold's (until N1b-2, the auth-free
 `kvTableOf γk.c0 γk.ch0 [] L`: `kvLeases_off`). -/
 def kvLeases (γk : KVNames) (L : List EntryModel) : LeaseTable := (kvFold γk L).2.2
+
+/-- **The prefix `P` ends with the claim `ε`'s entry**: its latest claim is `ε`, the one before it `ε - 1`. -/
+def lastIsClaim (γk : KVNames) (P : List EntryModel) (ε : Nat) : Prop :=
+  uint.nat (kvClaim γk P) = ε ∧ ∃ (P' : List EntryModel) (e : EntryModel), P = P' ++ [e] ∧
+    uint.nat (kvClaim γk P') + 1 = ε
 
 theorem kvModel_nil (γk : KVNames) : kvModel γk [] = γk.log0 := rfl
 
@@ -963,6 +999,11 @@ kind of request). -/
 def rqRevGrantId (lm : lease.Mode) (rq : apply.IRRModel) : Option w64 :=
   if lm = .revocable ∧ apply.dispatchKind rq = .leaseGrant then rq.leaseGrant.map (·.id) else none
 
+/-- A request of another kind than a grant has no revocable grant id. -/
+theorem rqRevGrantId_of_kind (lm : lease.Mode) (rq : apply.IRRModel)
+    (h : apply.dispatchKind rq ≠ .leaseGrant) : rqRevGrantId lm rq = none := by
+  unfold rqRevGrantId; simp [h]
+
 /-- The revocable mode's grant id of a log entry (a normal entry's request's). -/
 def entryRevGrantId (lm : lease.Mode) (m : EntryModel) : Option w64 :=
   if m.typ = W32 0 then (apply.irrDecode m.data).bind (rqRevGrantId lm) else none
@@ -1435,6 +1476,15 @@ theorem kvAu1_G (γk : KVNames) (f : KVState → KVState) (G Q : KVState → IPr
 
 end kvGhost
 
+/-- **An event of a lease's promise list**: `(false, c, X)` a promise until `X` under the claim `c`; `(true, c, τn)` a
+close: every promise under a claim `≤ c` is at most `τn`. (#90 pg47, S8a: moved down from `LeaseTimeInv.lean`, for
+`validUntilK`.) -/
+abbrev PEv := Bool × w64 × Rat
+
+/-- **No promise above a close it is under** (prefix-closed: every lower bound carries it). -/
+def pevOk (ps : List PEv) : Prop :=
+  ∀ (c c' : w64) (τ X : Rat), (true, c, τ) ∈ ps → (false, c', X) ∈ ps → uint.Z c' ≤ uint.Z c → X ≤ τ
+
 section kvDepHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -1452,10 +1502,35 @@ revocation, which the server fires when its expiry revocation commits, telling i
 the revoke right (`revokeTokK`) and the real time (`realTimeLbK`) are named at the KV level, keyed by lease id
 (`KVNames.lp`, `rt`, `clk`); their authority is §10's. -/
 
-/-- **Lease `id` is promised valid until real time `X`** (persistent): the lease's mono-list, named at `id` in the
-ghost map `γk.lp`, has a lower bound holding `X` (the KV-level `validUntil`, keyed by id). -/
+/-- **(W), a promise's witness** (#90 s23, `tmp/s23-plan.md` §3; r28-srv (4)'s `Ok` fixed): a committed prefix `P` (a
+lower bound of the requested log) whose latest claim is `c`, at which the lease `id` is live, and whose revocable-mode
+grant ids are distinct (`kv_grantIds_nodup`'s fact, which the minter takes from the KV invariant). Every promise
+carries it (`promiseOkK`, `validUntilUnderK`), so `promiseClaim.law` holds by definition (`promiseClaim_law_holds`).
+(#90 pg47, S8a: moved down from `LeaseTimeInv.lean`, for `validUntilK`.) -/
+def promiseWitK (γk : KVNames) (id c : w64) : IProp GF :=
+  iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
+    ⌜kvClaim γk P = c ∧ id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝)
+
+instance promiseWitK_persistent (γk : KVNames) (id c : w64) : Persistent (promiseWitK (GF := GF) γk id c) := by
+  unfold promiseWitK; infer_instance
+
+/-- **Lease `id` is promised valid until real time `X`, under the claim `c`** (persistent; the ledger of 2026-12-08,
+"the expiry evidence is made in two halves"): the lease's promise list, named at `id` in `γk.lp`, has a lower bound
+holding the promise, with no promise above a close it is under (`pevOk`); (#90 s23) and the promise's witness (W).
+(#90 pg47, S8a: moved down from `LeaseTimeGhost.lean`, for `validUntilK`.) -/
+def validUntilUnderK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF :=
+  iprop((∃ (γp : GName) (ps : List PEv), id ↪[γk.lp]□ γp ∗ monoListLbOwn γp ps ∗ ⌜(false, c, X) ∈ ps ∧ pevOk ps⌝) ∗
+    promiseWitK γk id c)
+
+instance validUntilUnderK_persistent (γk : KVNames) (id c : w64) (X : Rat) :
+    Persistent (validUntilUnderK (GF := GF) γk id c X) := by
+  unfold validUntilUnderK; infer_instance
+
+/-- **Lease `id` is promised valid until real time `X`** (persistent): some promise of the lease's promise list, under
+some claim, is `X` (the KV-level `validUntil`, keyed by id; #90 pg47, S8a, the swap: the claim-recording promises of
+the promise ghost, `promiseInvK`). -/
 def validUntilK (γk : KVNames) (id : w64) (X : Rat) : IProp GF :=
-  iprop(∃ (γl : GName) (ts : List Rat), id ↪[γk.lp]□ γl ∗ monoListLbOwn γl ts ∗ ⌜X ∈ ts⌝)
+  iprop(∃ c : w64, validUntilUnderK γk id c X)
 
 instance validUntilK_persistent (γk : KVNames) (id : w64) (X : Rat) :
     Persistent (validUntilK (GF := GF) γk id X) := by
@@ -1482,21 +1557,44 @@ instance realTimeLbK_persistent (γk : KVNames) (X : Rat) :
     Persistent (realTimeLbK (GF := GF) γk X) := by
   unfold realTimeLbK realTimeLbG; infer_instance
 
+instance realTimeLbK_timeless (γk : KVNames) (X : Rat) :
+    Timeless (realTimeLbK (GF := GF) γk X) := by
+  unfold realTimeLbK realTimeLbG; infer_instance
+
+/-- (#90 pg71) **Real time has reached `0`**: a ghost update (the clock's unit lower bound), the bound a proposer
+that fixes no time passes (`τ0 := 0`, ledger pg67). -/
+theorem realTimeLbK_zero (γk : KVNames) : ⊢ |==> realTimeLbK (GF := GF) γk 0 := by
+  unfold realTimeLbK realTimeLbG
+  iintro
+  imod (monoNatLbOwn_0 (GF := GF) γk.clk) with H
+  imodintro
+  iexists 0
+  iframe H
+  ipureintro
+  simp
+
+/-- (#90 pg67) A request of another kind than a grant needs no time bound (`reqPropOkOn`'s guard is vacuous). -/
+theorem rtLbImpl_of_kind (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat)
+    (h : apply.dispatchKind rq ≠ .leaseGrant) :
+    ⊢ (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK (GF := GF) γk τ0) := by
+  iintro %hn
+  exact absurd (rqRevGrantId_of_kind _ _ h) hn
+
 /-- **The expiry evidence of lease `id`** (persistent): real time is past every promise of the lease. What the
-server's expiry revocation tells the lease's deposited revocation when it fires (`depositAU`). -/
+server's expiry revocation tells the lease's deposited revocation when it fires (`depositAU`). (#90 pg82, ruling
+(A), #84 7614652907) Conditional on S3 (`lease.xS3`), as the lessor's mints are: the server has no S3, its expiry
+posts are conditional on it; the cache's consumers discharge the guard from S3 (`lease.xS3.intro`). -/
 def expiryEvK (γk : KVNames) (id : w64) : IProp GF :=
-  iprop(□ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X)
+  iprop(□ (⌜lease.xS3⌝ -∗ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X))
 
 instance expiryEvK_persistent (γk : KVNames) (id : w64) :
     Persistent (expiryEvK (GF := GF) γk id) := by
   unfold expiryEvK; infer_instance
 
-/-- **Lease `id`'s deposited revocation**: a client's update of the revocation of `id`, fired at most once (its
-result the client's own, existential: the server drops it). (Ledger 2026-12-10, the landing's revoke contract: told
-nothing when it fires, as on `lean`, where a revocation carries no expiry evidence; it was told `expiryEvK`, which
-S9 restores on `lease-promise-ghost`.) -/
+/-- **Lease `id`'s deposited revocation**: a client's update of the revocation of `id`, fired at most once, told the
+expiry evidence when it fires (its result the client's own, existential: the server drops it). -/
 def depositAU (γk : KVNames) (id : w64) : IProp GF :=
-  iprop(∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q)
+  iprop(∃ Q : KVState → IProp GF, kvAu1G γk (kvOpStep (.leaseRevoke id)) (fun _ => expiryEvK γk id) Q)
 
 /-- **What a proposal of `rq` deposits**: a revocable-mode grant of `g`, the lease's deposited revocation; nothing
 otherwise. -/
@@ -1530,17 +1628,49 @@ theorem grantDepOwn_some (γk : KVNames) (rq : apply.IRRModel) (g : w64) (h : rq
 def rqExpiryId (rq : apply.IRRModel) : Option w64 :=
   if apply.dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ W64 0 then rq.leaseRevoke else none
 
+/-- **Every promise of lease `id` under a claim `≤ c` is past** (persistent; the ledger of 2026-12-08): what an
+expiry revocation's proposal carries to its commit. (#90 S9, pg82's T1: moved down from `LeaseTimeGhost.lean`, text
+unchanged, for `revokeEvOwn`.) -/
+def promisesPastUpTo (γk : KVNames) (id c : w64) : IProp GF :=
+  iprop(□ ∀ (c' : w64) (X : Rat), ⌜uint.Z c' ≤ uint.Z c⌝ -∗ validUntilUnderK γk id c' X -∗ realTimeLbK γk X)
+
+instance promisesPastUpTo_persistent (γk : KVNames) (id c : w64) :
+    Persistent (promisesPastUpTo (GF := GF) γk id c) := by
+  unfold promisesPastUpTo; infer_instance
+
 /-- **What an expiry revocation hands its commit**: a later credit, to strip the `▷` of the lease's deposit the
-deposits' invariant holds. (Ledger 2026-12-10, the landing's revoke contract: no expiry evidence, as on `lean`; S9
-restores `expiryEvK` here on `lease-promise-ghost`.) -/
+deposits' invariant holds, and the proposal's half of the expiry evidence: every promise of the lease under the
+revocation's claim is past (the ledger of 2026-12-08, "the expiry evidence is made in two halves"; #90 S9, pg82's T1
+with ruling (A), #84 7614652907: under S3, as `expiryEvK`). The commit finishes it (`expiryEvK_of_commit`). -/
 def revokeEvOwn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
   match rqExpiryId rq with
   | none => iprop(True)
-  | some _ => iprop(£ 1)
+  | some id => iprop(£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim))
 
 theorem revokeEvOwn_some (γk : KVNames) (rq : apply.IRRModel) (id : w64) (h : rqExpiryId rq = some id) :
-    revokeEvOwn (GF := GF) γk rq ⊣⊢ iprop(£ 1) := by
+    revokeEvOwn (GF := GF) γk rq ⊣⊢
+      iprop(£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim)) := by
   unfold revokeEvOwn; rw [h]; exact .rfl
+
+/-- **A registered real time `τ`, validated for the claim `k`** (persistent; #90 pg67, S8c: moved down from
+`LeaseTimeInv.lean`, for `grantOutK`): every record existing at the
+registration is of a claim `≤ k`, so every record of a claim `> k` was made later, at a real time `≥ τ`. -/
+def stampOkK (γk : KVNames) (k : w64) (τ : Rat) : IProp GF :=
+  iprop(∃ (i : Nat) (S : List w64), monoListIdxOwn γk.lt.rg i ((τ, S) : Rat × List w64) ∗
+    ⌜∀ c ∈ S, uint.Z c ≤ uint.Z k⌝)
+
+instance stampOkK_persistent (γk : KVNames) (k : w64) (τ : Rat) : Persistent (stampOkK (GF := GF) γk k τ) := by
+  unfold stampOkK; infer_instance
+
+/-- **The TTL of lease `id` is `t`** (persistent; #90 pg67, S8c: moved down from `LeaseTimeInv.lean`, for
+`grantOutK`): at a committed prefix the lease is live with the requested TTL
+`tr`, which the lessors clamp to the cluster's minimum (`grantTTL`, equal on every member, §6 point 3). -/
+def ttlK (γk : KVNames) (id t : w64) : IProp GF :=
+  iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
+    ⌜(id, tr) ∈ kvLeases γk P ∧ t = lease.grantTTL γk.lt.mt tr⌝)
+
+instance ttlK_persistent (γk : KVNames) (id t : w64) : Persistent (ttlK (GF := GF) γk id t) := by
+  unfold ttlK; infer_instance
 
 end kvDepHF
 
@@ -1610,11 +1740,21 @@ def kvInvOff (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk L ∧
       γk.rlog = γ.raft.log ∧ γ.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
       kvWorkOff γ.raft γk L ∗ kvGrantDep γk L) ∗
-  kvDepInv γk)
+  kvDepInv γk ∗
+  -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`)
+  ⌜γk.lt.mt = γ.raft.mt⌝)
 
 instance kvInv_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInvOff (GF := GF) γ γk) := by
   unfold kvInvOff; infer_instance
+
+/-- (#90 pg64) The member's minimum lease TTL is the cluster's (`kvInvOff`'s last conjunct). -/
+theorem kvInvOff_mt (γ : ServerRaftNames) (γk : KVNames) :
+    kvInvOff (GF := GF) γ γk ⊢ ⌜γk.lt.mt = γ.raft.mt⌝ := by
+  iintro H
+  iunfold kvInvOff at H
+  icases H with ⟨-, -, %h⟩
+  ipureintro; exact h
 
 end kvDepG
 
@@ -1638,13 +1778,15 @@ abbrev kvCongr (γk γk' : KVNames) : Prop :=
     γk.ids.issued = γk'.ids.issued ∧ γk.ids.wn = γk'.ids.wn ∧
     γk.rlog = γk'.rlog ∧ γk.cret = γk'.cret ∧ γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ γk.wlg = γk'.wlg ∧
     (kvPfxOk γk ↔ kvPfxOk γk') ∧
-    γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk
+    γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk ∧
+    -- (#90, the promise ghost's S3b) the lease timing's names and constants (`KVNames.lt`), the cluster's
+    γk.lt = γk'.lt
 
 /-- `kvCongr` is symmetric. -/
 theorem kvCongr.symm {γk γk' : KVNames} (h : kvCongr γk γk') : kvCongr γk' γk := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, h10, h11, hw, h12, hd, hl, hr, hc⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, h10, h11, hw, h12, hd, hl, hr, hc, ht⟩ := h
   exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h8.symm, h9.symm,
-    h10.symm, h11.symm, hw.symm, h12.symm, hd.symm, hl.symm, hr.symm, hc.symm⟩
+    h10.symm, h11.symm, hw.symm, h12.symm, hd.symm, hl.symm, hr.symm, hc.symm, ht.symm⟩
 
 /-- `kvCongr` keeps the workload pin's name (so the pin, `kvWlIs_congr`). -/
 theorem kvCongr.wlg {γk γk' : KVNames} (h : kvCongr γk γk') : γk.wlg = γk'.wlg :=
@@ -1656,11 +1798,11 @@ height or its slots and prefix. -/
 theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc⟩ := h
-  unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1 etcdKV
-    kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
+  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, ht⟩ := h
+  unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK
+    validUntilUnderK promiseWitK kvClaim realTimeLbK kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold kvLogSmall kvWlIs
-  rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd]
+  rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd, hl, hc, ht]
 
 end kvGhost
 
@@ -1989,7 +2131,7 @@ theorem kv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (h
       ⌜(logRevGrantIds γk.lm L₀).Nodup⌝ := by
   iintro #Hinv #Hlb
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -2151,7 +2293,7 @@ theorem kv_revLbZ_le (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
       etcdKV γk σ ∗ ⌜n ≤ (σ.rev : Int)⌝ := by
   iintro #Hinv #Hlb Hc
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -2184,6 +2326,29 @@ theorem kvRevLb_same (γk γk' : KVNames) (h : kvSame γk γk') (r : w64) :
     kvRevLb (GF := GF) γk r ⊢ kvRevLb γk' r := by
   unfold kvRevLb; exact kvRevLbZ_same γk γk' h _
 
+/-- (#90 S8c, pg67, pg69) **A revocable grant's commit output**, at the log `L` before its entry: the grant id's stamp
+at `τ0`, `τ0` registered and validated for the grant's claim, (pg69) at a TTL the apply accepts the lease's witness
+and TTL under that claim, and its grant-once token, left at the token `γg` (`kvRes`: the proposer's to take); `True`
+for any other request. -/
+def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
+  match rqRevGrantId γk.lm rq, rq.leaseGrant with
+  | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+      (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
+        ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+      □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+          ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
+      kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+  | _, _ => iprop(True)
+
+instance grantOutK_persistent (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName)
+    (L : List EntryModel) : Persistent (grantOutK (GF := GF) γk rq τ0 γg L) := by
+  unfold grantOutK; split <;> infer_instance
+
+/-- (#90 S8c, ledger pg53/pg77; design `notes/lease-promise-ghost-s78.md` §2.4) **Lease `id` was granted once, to the
+holder**: its grant-once token's name, recorded at the grant's commit (`grantOutK`, `γk.lt.go`), and the token. -/
+def grantedOnceK (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)
+
 /-- **What a lease proposal of `rq` needs** (`reqPropOk`'s lease forms; #90, the deposited-update design's Grant
 ripple, ledger 2026-12-07): a client's grant (`grantPropOk`) or revocation (`revokePropOk`, its claim `0`: an
 unconditional `LeaseRevoke`), with its client's update fired at most once, its result left at the token `γc`
@@ -2192,9 +2357,10 @@ grant, the lease's deposited revocation (`grantDepOwn`); or the server's expiry 
 its claim not `0`), its result trivial, with a later credit and the expiry evidence (`revokeEvOwn`, ledger
 2026-12-08: what its commit needs to fire the lease's deposit). -/
 def reqPropOkL (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) : IProp GF :=
-  iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName),
+  iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat),
       ⌜(grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧ rqShape γk.lm rq ∧
-        reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
+        reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
+      (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
       grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q) ∨
     ⌜revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∗
       revokeEvOwn γk rq)
@@ -3316,6 +3482,181 @@ instance srvRaftNode_persistent (s : Loc) (γ : ServerRaftNames) :
 
 end raftNode
 
+section claimFloorSec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **T3′'s claim floor at a state** (#90, the promise ghost's S7b; ledger "2026-12-11 pg31 (S7b): T3 as approved
+cannot be maintained", T3′ approved by coordinator-E, #84 7599833134): at the ghost applied index `a` and the latest
+applied claim `c`, every committed prefix of the server's log after its start that the index has reached claims at
+most `c`. Stable: `a` and `c` are fixed in the state, and committed prefixes are prefixes of one log. Its home is the
+applied index's authority (`srvAppliedBody`, `srvAppliedBodyM`) with a share of `γcl` at `c` (pg32's plan, ledger
+"2026-12-11 pg32 (S7b)"): every writer of `a` re-establishes it from the applied log (`claimFloor_of_log`), every
+writer of `c` raises it (`claimFloor_raise`), and `LeaseClaimCurrent`'s reader reads it against the caller's applied
+prefixes (`claimFloor_applieds`). -/
+def claimFloor (γr : ReadNames) (a c : w64) : IProp GF :=
+  iprop(□ ∀ P, srvRLogLb γr.raft P -∗
+    ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z a → uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝)
+
+instance claimFloor_persistent (γr : ReadNames) (a c : w64) :
+    Persistent (claimFloor (GF := GF) γr a c) := by
+  unfold claimFloor; infer_instance
+
+/-- **The floor from the applied log**: the committed log `A` through the index `a`, claiming at most `c`, bounds
+every committed prefix the index has reached (each is a prefix of `A`: `srvRLogLb_prefix`, and the claim only grows
+along a prefix, `kvClaim_mono_prefix`). The fresh start (`A = []`), a restart (the image's applied log and
+`loadLeaseClaim`'s claim), `setAppliedIndex` and `applied_jump` (the apply thread's applied log) all use it. -/
+theorem claimFloor_of_log (γr : ReadNames) (a c : w64) (A : List EntryModel)
+    (ha : uint.Z a = uint.Z γr.raft.ai0 + A.length) (hs : A.length < 2 ^ 64)
+    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
+    srvRLogLb (GF := GF) γr.raft A ⊢ claimFloor γr a c := by
+  iintro #HA
+  iunfold claimFloor
+  imodintro
+  iintro %P #HP
+  icases srvRLogLb_prefix γr.raft P A $$ [HP HA] with %h
+  · iframe HP HA
+  ipureintro
+  intro hP
+  have hpa : P <+: A := by
+    rcases h with h | h
+    · exact h
+    · have hl := h.length_le
+      have e := List.IsPrefix.eq_of_length h (by omega)
+      subst e
+      exact List.prefix_refl _
+  exact Int.le_trans (kvClaim_mono_prefix γr.kv P A hpa hs) hc
+
+/-- **The floor at a higher claim** (`ApplyLeasePrimary` raises `c`). -/
+theorem claimFloor_raise (γr : ReadNames) (a c c' : w64) (h : uint.Z c ≤ uint.Z c') :
+    claimFloor (GF := GF) γr a c ⊢ claimFloor γr a c' := by
+  iintro #Hf
+  iunfold claimFloor at Hf
+  iunfold claimFloor
+  imodintro
+  iintro %P #HP
+  ihave %Hc := Hf $$ %P HP
+  ipureintro
+  intro hP
+  exact Int.le_trans (Hc hP) h
+
+/-- **The floor at a lower index** (the reader reads it at the ghost index `a`, the invariant keeps it at `af ≥ a`). -/
+theorem claimFloor_mono (γr : ReadNames) (a a' c : w64) (h : uint.Z a' ≤ uint.Z a) :
+    claimFloor (GF := GF) γr a c ⊢ claimFloor γr a' c := by
+  iintro #Hf
+  iunfold claimFloor at Hf
+  iunfold claimFloor
+  imodintro
+  iintro %P #HP
+  ihave %Hc := Hf $$ %P HP
+  ipureintro
+  intro hP
+  exact Hc (by omega)
+
+/-- Two quarters of a claim ghost are its half (the floor's `¼` and the apply thread's `¼` of `γcl`). -/
+theorem dghostVar_quarters (γ : GName) (c : w64) :
+    dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half.half) c ∗ dghostVar γ (DFrac.own (1 : Qp).half.half) c ⊣⊢
+      dghostVar γ (DFrac.own (1 : Qp).half) c := by
+  have h : DFrac.own (1 : Qp).half = DFrac.own (1 : Qp).half.half • DFrac.own (1 : Qp).half.half := by
+    rw [DFrac.op_own, Qp.half_add_half]
+  rw [h]
+  exact ((dghostVar_dfractional (GF := GF) γ c).dfractional _ _).symm
+
+/-- **T3′'s floor in the applied index's invariant** (#90, the promise ghost's S7b, pg34; ledger "2026-12-11 pg33
+(S7b)", "2026-12-11 pg34 (S7b)"): a quarter of the claim ghost `E.γcl` at the claim `c` (the claim invariant
+`srvLeaseClaimInv` holds `½`, the apply thread `¼`, `apply.claimHalf`) and the floor `claimFloor γr af c` at an
+index `af` at least the ghost applied index `a`, and past it while the next index's log is deposited (`p`).
+
+**Its writers** (every writer of the ghost applied index `a` and of the claim `c`): `applied_predeposit(M)` (sets
+`af` to the deposited index, from the apply thread's `¼` and its floor there), `EtcdServer.setAppliedIndex` (raises
+`a` to the deposited index, keeps `af`), `applied_jump(M)` (a snapshot: sets `af` to the new `a`), the allocations
+`srvIndices_alloc`, `srvIndices_allocM` (fresh start, `af = a = 0`), `srvIndices_allocR` (restart, `af = a` the
+image's applied index, its claim `loadLeaseClaim`'s), and `EtcdServer.ApplyLeasePrimary` (raises `c`, through
+`srvClaimLatest_wp_storeF`). The openers that close at the same `a` carry it unchanged. -/
+def appliedFloor (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) : IProp GF :=
+  iprop(∃ af c : w64, dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ claimFloor γr af c ∗
+    ⌜uint.Z a ≤ uint.Z af ∧ (p = true → uint.Z a + 1 ≤ uint.Z af)⌝)
+
+instance appliedFloor_timeless (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) :
+    Timeless (appliedFloor (GF := GF) E γr a p) := by
+  unfold appliedFloor claimFloor; infer_instance
+
+/-- **The floor set at a new index** (`applied_predeposit(M)`, `applied_jump(M)`): with the apply thread's `¼` of
+`γcl` at `c` and the floor at `af`, which bounds the new `a'`. -/
+theorem appliedFloor_set (E : apply.AEnv GF) (γr : ReadNames) (a a' af c : w64) (p p' : Bool)
+    (h : uint.Z a' ≤ uint.Z af ∧ (p' = true → uint.Z a' + 1 ≤ uint.Z af)) :
+    appliedFloor (GF := GF) E γr a p ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ claimFloor γr af c ⊢
+      appliedFloor E γr a' p' ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro ⟨Hf, Hc, #Hn⟩
+  iunfold appliedFloor at Hf
+  icases Hf with ⟨%af0, %c0, Hc0, -, -⟩
+  ihave %Heq := dghostVar_agree E.γcl c0 _ c _ $$ Hc0 Hc
+  subst Heq
+  iframe Hc
+  iunfold appliedFloor
+  iexists af, c0
+  iframe Hc0 Hn
+  ipureintro; exact h
+
+/-- **The floor kept at a raised index** (`setAppliedIndex`: the deposited index becomes the ghost index). -/
+theorem appliedFloor_publish (E : apply.AEnv GF) (γr : ReadNames) (a a' : w64)
+    (h : uint.Z a' = uint.Z a + 1) :
+    appliedFloor (GF := GF) E γr a true ⊢ appliedFloor E γr a' false := by
+  iintro Hf
+  iunfold appliedFloor at Hf
+  icases Hf with ⟨%af, %c, Hc, #Hfl, %hf⟩
+  iunfold appliedFloor
+  iexists af, c
+  iframe Hc Hfl
+  ipureintro
+  exact ⟨by have := hf.2 rfl; omega, fun h => by cases h⟩
+
+/-- **The claim raised under the floor** (`ApplyLeasePrimary`'s store): the claim invariant's `½`, the apply
+thread's `¼` and the floor's `¼` of `γcl` move together to a claim `c'` at least `c`. -/
+theorem appliedFloor_raise (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) (c0 c c' : w64)
+    (h : uint.Z c ≤ uint.Z c') :
+    ⊢ appliedFloor (GF := GF) E γr a p -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half) c0 ==∗
+      appliedFloor E γr a p ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c' ∗
+        dghostVar E.γcl (DFrac.own (1 : Qp).half) c' := by
+  iintro Hf Hc Hi
+  iunfold appliedFloor at Hf
+  icases Hf with ⟨%af, %c1, Hc1, #Hfl, %hf⟩
+  ihave %Heq := dghostVar_agree E.γcl c1 _ c _ $$ Hc1 Hc
+  subst Heq
+  ihave H2 := (dghostVar_quarters E.γcl c1).1 $$ [Hc1 Hc]
+  · iframe Hc1 Hc
+  imod dghostVar_update_halves c' E.γcl c0 c1 $$ Hi H2 with ⟨Hi, H2⟩
+  icases (dghostVar_quarters E.γcl c').2 $$ H2 with ⟨Hc1, Hc⟩
+  imodintro
+  iframe Hc Hi
+  iunfold appliedFloor
+  iexists af, c'
+  iframe Hc1
+  isplitr
+  · iapply claimFloor_raise γr af c1 c' h $$ Hfl
+  ipureintro; exact hf
+
+/-- **The floor at an allocation** (`srvIndices_alloc(M|R)`): the applied log `A` through the index `a`, claiming at
+most the claim `c` of the `¼` of `γcl` given. -/
+theorem appliedFloor_init (E : apply.AEnv GF) (γr : ReadNames) (a c : w64) (A : List EntryModel)
+    (ha : uint.Z a = uint.Z γr.raft.ai0 + A.length) (hs : A.length < 2 ^ 64)
+    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
+    dghostVar (GF := GF) E.γcl (DFrac.own (1 : Qp).half.half) c ∗ srvRLogLb γr.raft A ⊢
+      appliedFloor E γr a false := by
+  iintro ⟨Hc, #HA⟩
+  iunfold appliedFloor
+  iexists a, c
+  iframe Hc
+  isplitr
+  · iapply claimFloor_of_log γr a c A ha hs hc $$ HA
+  ipureintro; exact ⟨Int.le_refl _, fun h => by cases h⟩
+
+end claimFloorSec
+
 section applied
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -3365,14 +3706,16 @@ current log are the ghost index's. Go's `applySnapshot` raises the applied index
 to the snapshot's without calling `setAppliedIndex` (`issues/etcd-applied-index-stale-after-snapshot.md`),
 so after a snapshot the atomic stays behind until the next entry's `setAppliedIndex`: the ghost
 index jumps (`applied_jump`), the atomic does not. A reader of the atomic still learns a lower
-bound of the ghost index (`appliedAtLeast γr v`). Until J5 the atomic was the ghost index. -/
+bound of the ghost index (`appliedAtLeast γr v`). Until J5 the atomic was the ghost index.
+
+(#90 S7b, pg34) And T3′'s claim floor at the ghost index (`appliedFloor`, which names its writers). -/
 def srvAppliedBody (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(∃ (v a : w64) (L : mvcc.Log) (M : GMap w64 mvcc.Log) (p : Bool),
     sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) v ∗
     monoNatAuthOwn γr.applied (1 : Qp).half (uint.nat a) ∗
     ghostMapAuth γr.logs 1 M ∗ ghostVar γr.pend (1 : Qp).half p ∗
     ⌜uint.Z v ≤ uint.Z a ∧ appliedKeysOk M a p ∧ appliedMonoMap M⌝ ∗
-    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsOk γr M)
+    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsOk γr M ∗ appliedFloor E γr a p)
 
 /-- The applied index's invariant: `srvAppliedBody` (see there). -/
 def srvAppliedInv (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
@@ -3421,14 +3764,15 @@ the applied index `v`, whose log is `L₀` (`appliedLogAt γr v L₀`), deposits
 as the log applied through `v' = v + 1`, before `setAppliedIndex(v')` publishes the index: so the
 proposer of the entry learns `appliedLogAt γr v' L` with its result. -/
 theorem applied_predeposit (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v v' : w64)
-    (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) :
+    (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInv (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAt γr v' L ={⊤}=∗ srvAppliedPre γr v v' L := by
-  iintro #Hinv Hown #HL₀ #HkA
+      kvLogAt γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c ={⊤}=∗
+      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro #Hinv Hown #HL₀ #HkA Hcl #Hnf
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl, >Hfl⟩
   iunfold srvAppliedOwn at Hown
   icases Hown with ⟨Hown, Hpo⟩
   ihave %Hag := monoNatAuthOwn_agree γr.applied _ _ _ _ $$ Hown Hauth
@@ -3457,11 +3801,13 @@ theorem applied_predeposit (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v v'
   imod ghostVar_update_halves true γr.pend false false $$ Hpo Hp with ⟨Hpo, Hp⟩
   ihave #Hkl' := kvLogsOk_insert γr M v' L $$ [Hkl HkA]
   · iframe Hkl HkA
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  icases appliedFloor_set E γr v0 v0 v' c false true (by omega) $$ [Hfl Hcl] with ⟨Hfl, Hcl⟩
+  · iframe Hfl Hcl Hnf
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, v0, Lc, M.insert v' L, true
-    iframe Hat Hauth HM Hp HLc Hc Hkl'
+    iframe Hat Hauth HM Hp HLc Hc Hkl' Hfl
     ipureintro
     refine ⟨HMk.1, ?_, appliedMonoMap_insert M v0 v' Lc L hk HMk.2.2 HMv hp (by omega)⟩
     intro k L' h
@@ -3470,6 +3816,7 @@ theorem applied_predeposit (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v v'
     · exact Or.inr ⟨rfl, hv⟩
     · exact Or.inl (hk k L' h)
   imodintro
+  iframe Hcl
   iunfold srvAppliedPre
   iframe Hown Hpo
   isplitr
@@ -3498,15 +3845,17 @@ through `i` (`kvLogAt`), with mvcc's certificate, as the log applied through `i`
 `s.appliedIndex` is not touched (Go's `applySnapshot` does not call `setAppliedIndex`): it lags
 until the next entry's `setAppliedIndex`. -/
 theorem applied_jump (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
-    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) :
+    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInv (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
-      kvLogAt γr i L -∗ srvApi.kvLogLb E.γs L ={⊤}=∗
-      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L := by
-  iintro #Hinv Hown #HL₀ #HkA #HcL
+      kvLogAt γr i L -∗ srvApi.kvLogLb E.γs L -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr i c ={⊤}=∗
+      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L ∗
+        dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro #Hinv Hown #HL₀ #HkA #HcL Hcl #Hnf
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl, >Hfl⟩
   iunfold srvAppliedOwn at Hown
   icases Hown with ⟨Hown, Hpo⟩
   ihave %Hag := monoNatAuthOwn_agree γr.applied _ _ _ _ $$ Hown Hauth
@@ -3536,11 +3885,14 @@ theorem applied_jump (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
   · iframe Hkl HkA
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat i) (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  icases appliedFloor_set E γr v0 i i c false false ⟨Int.le_refl _, fun h => by cases h⟩ $$ [Hfl Hcl]
+    with ⟨Hfl, Hcl⟩
+  · iframe Hfl Hcl Hnf
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, i, L, M.insert i L, false
-    iframe Hat Hauth HM Hp HcL Hkl'
+    iframe Hat Hauth HM Hp HcL Hkl' Hfl
     isplitr
     · ipureintro
       refine ⟨by omega, ?_, appliedMonoMap_insert M v0 i Lc L hk HMk.2.2 HMv hp hi⟩
@@ -3551,6 +3903,7 @@ theorem applied_jump (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
       · exact Or.inl (by have := hk k L' h; omega)
     iunfold appliedLogAt; iexact HLi
   imodintro
+  iframe Hcl
   iunfold srvAppliedOwn
   iframe Hown Hpo
   iunfold appliedAtLeast
@@ -3566,18 +3919,18 @@ theorem appliedMono_of_inv (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   ihave %Hm1 : iprop(⌜M.lookup i = some L1⌝) $$ [HM]
   · iunfold appliedLogAt at H1
     iapply ghost_map_lookup $$ HM H1
   ihave %Hm2 : iprop(⌜M.lookup j = some L2⌝) $$ [HM]
   · iunfold appliedLogAt at H2
     iapply ghost_map_lookup $$ HM H2
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, v, L, M, p
-    iframe Hat Hauth HM Hp HL Hc Hkl
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   imodintro
   ipureintro
@@ -3591,15 +3944,15 @@ theorem appliedLogAt_kvLogAt (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (i 
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   ihave %Hm1 : iprop(⌜M.lookup i = some L1⌝) $$ [HM]
   · iunfold appliedLogAt at H1
     iapply ghost_map_lookup $$ HM H1
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, v, L, M, p
-    iframe Hat Hauth HM Hp HL Hc Hkl
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   imodintro
   iunfold kvLogsOk at Hkl
@@ -3687,11 +4040,11 @@ theorem readIndexOk_log (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   iunfold appliedAtLeast at Hlb
   ihave %Hle := monoNatLbOwn_valid γr.applied _ _ _ $$ Hauth Hlb
-  imod Hclose $$ [Hat Hauth HM Hp] with -
-  · inext; iunfold srvAppliedBody; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl; ipureintro; exact HMk
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext; iunfold srvAppliedBody; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl Hfl; ipureintro; exact HMk
   imodintro
   iexists v, L
   iframe HL Hc

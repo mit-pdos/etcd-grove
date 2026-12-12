@@ -85,8 +85,9 @@ end lessorAlloc
 
 section crash
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 open BootGoD in
 /-- (P4-34) **The deployment's facts `bootstrap.specCrashContract` takes** (with `BootGoD.go`'s), at the cluster's peers `distPs d`, its
@@ -363,7 +364,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
           · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ γ γc γi a True`
             iunfold etcdstart.memberBoot at Hmb
-            icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+            icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
               Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
             icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
             icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩
@@ -496,7 +497,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
             ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
             · rw [← iuP_peerOf]; iexact Hsls
-            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, hmlt⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -577,7 +578,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                   (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
+                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
@@ -598,7 +599,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iExactEq Hcu; rfl
                 isplitr
                 · iExactEq Hclm; rfl
-                iExactEq Hsls'; rfl
+                isplitr
+                · iExactEq Hsls'; rfl
+                ipureintro; exact fun k _ => iuOf_sorted _ k
               isplitr
               · simp only [MemberDir.bootContract]
                 iapply Hbp
@@ -644,7 +647,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · iexact Hsrl
               isplitl [Hids Hwtok]
-              · iapply (srvReqIds_intro ρ E₀ (memberIdD d i) hpfx)
+              · iapply (srvReqIds_intro_nr ρ E₀ (memberIdD d i) hpfx (Hcok.lm_ne Hkc))
                 isplitr
                 · iexact Hidc
                 isplitr
@@ -837,7 +840,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               hCrashC ⟨fl, lctx, nh, gs, th, cr⟩
             -- (P4-34) `NewServer` by the crash-aware law's crash arm, at auth off and no compaction, the key
             -- `srvKeyR ρo γm D` (as the first arm: the law at `hG`, the configuration explicit, `generalize`, `iapply`)
-            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, hmlt⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -1028,7 +1031,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                   (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
+                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
@@ -1049,7 +1052,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iExactEq Hcu; rfl
                 isplitr
                 · iExactEq Hclm; rfl
-                iExactEq Hsls'; rfl
+                isplitr
+                · iExactEq Hsls'; rfl
+                ipureintro; exact fun k _ => iuOf_sorted _ k
               isplitr
               · iapply hCCi
                 iexact Pesrv
@@ -1073,7 +1078,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · iexact Hsrl
               isplitl [Hids Hwtok]
-              · iapply (srvReqIds_intro ρ E₀ (memberIdD d i) hpfx)
+              · iapply (srvReqIds_intro_nr ρ E₀ (memberIdD d i) hpfx (Hcok.lm_ne Hkc))
                 isplitr
                 · iexact Hidc
                 isplitr

@@ -61,9 +61,9 @@ theorem startMember.wp_proof
   iunfold bootPremise at Hboot
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold etcdstart.memberBootOn at Hmb
-  icases Hmb with ⟨%Hρ, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+  icases Hmb with ⟨%Hρ, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, -, hau⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, -, hau, hmlt⟩ := Hρ
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -83,6 +83,8 @@ theorem startMember.wp_proof
   -- `NewServer(cfg)` with auth on
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases etcdstart.memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have Hcu48 : (2 : Int) ^ 48 ≤ uint.Z (W64 281474976710656) := by word
   wp_apply (wp_NewServer _ ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd .none hraft (by rw [hboot]; exact hrule)
@@ -96,7 +98,7 @@ theorem startMember.wp_proof
       (etcdstart.etcdURLsFit_httpURL peerAddr Hpf) (etcdstart.etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot: auth on grants no lease
       (lease.bootCfg_none _ _ (lease.runCfg_lm hslg))
@@ -105,7 +107,7 @@ theorem startMember.wp_proof
       (etcdstart.bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
       ⟨rfl, etcdstart.discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩
       HwbN)
-    $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
+    $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
   · iframe
     iframe #
     isplitr
@@ -118,7 +120,12 @@ theorem startMember.wp_proof
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact fun k _ => by
+        rw [show iu = initURLs3 from HU.2.2.2]
+        exact config.urlsSorted_of_length_le_one _ (by
+          unfold initURLs3
+          by_cases h1 : k = name₁ <;> by_cases h2 : k = name₂ <;> by_cases h3 : k = name₃ <;> simp [h1, h2, h3])
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle

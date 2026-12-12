@@ -106,8 +106,10 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   (try wp_auto)
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
+  -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasekvDir id) (dirOne_member id _)
-      (by omega) (by omega) 0 .none .none lease.runCfg_none) $$ Hmarsh
+      (by omega) (by omega) 0 .none .none lease.runCfg_none) $$ Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlg0⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
@@ -115,8 +117,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   -- `StartServer("leasekv", peerAddr, clientAddr, lg)`
   have Hdirok : netDirOk (leasekvDir id) :=
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) (by decide)
-  -- (hub step 7) no peer address: the start bundle is the fresh bundle at the network `γn`
-  ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
+  -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
+  -- listened on: the start bundle is the fresh bundle at the network `γn`
+  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23946" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_StartServer N go!"leasekv" go!"127.0.0.1:23946" go!"127.0.0.1:23936" lg
       (LogEntry.toEntries boot 0) ctxs (leasekvDir id) id γ ρ E₀ Φs γn .none Htb Hrb48 HrbN HwbN hvs
       hrule hboot hblen hγn1 hγn2 Hdirok

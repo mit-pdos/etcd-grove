@@ -348,11 +348,12 @@ instance leaseIs_persistent (l : Loc) (id : w64) : Persistent (leaseIs (GF := GF
 /-- The `*lease.Lease` `l` (not nil) a grant returns: its `ID`, and its `TTL()` returns (2026-10-13,
 unit 9: `Grant` is proved, `lease.lessor.Grant.spec`; its lease's `Keys()` read-locks the lease's
 `mu`, a reader slot the grant does not give, and the apply package does not call it on a
-granted lease). -/
+granted lease). (#90 pg77 (a), approved #84 7613089422) `TTL()` returns the lease's `ttl` field
+(`lease.Lease.TTL.spec`). -/
 def leaseTTLIs (l : Loc) (id : w64) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ structFieldRef lease.Lease go!"ID" l ↦□ id ∗
     □ ({{ True }} (App (Val (l @!! go.GoType.PointerType lease.Lease.ty @!! go!"TTL")) (Val #()))
-      {{ (t : w64), RET #t; True }}))
+      {{ (t : w64), RET #t; lease.lsF go!"ttl" l ↦□ t }}))
 
 instance leaseTTLIs_persistent (l : Loc) (id : w64) : Persistent (leaseTTLIs (GF := GF) l id) := by
   unfold leaseTTLIs; infer_instance
@@ -437,21 +438,30 @@ holds exactly): given back at `rs` on an error, at `rs` with the lease's record 
 lease's read-only `ttl` field `t`, the TTL of its record, at least the requested `ttl`
 (`lease.grantTTL_ge`). (S2–S4, Q-S8) And the lease's request `ttl` (`lease.leaseReqIs`), as
 `lease.lessor.Grant.spec`. (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) And, as `lease.lessor.Grant.spec`,
-the apply thread's half of the lessor's epoch `ε` (given back) and the grant's payload `Wg` (or the epoch ended). -/
-def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
+the apply thread's half of the lessor's epoch `ε` (given back) and the grant's payload `Wg` (or the epoch ended);
+(#90 pg54, 5e text 1b) the payload only for a grant that succeeds (`grantIdsOk`, `lease.lessor.Grant.spec`'s guard).
+(#90 pg57 (1), ledger 2026-12-11 pg57) At the lessor's minimum TTL `mt` (its `minLeaseTTL` cell, the cluster's at the
+server, `srvLpFix`): the new lease's TTL `t` is `lease.grantTTL mt ttl` (`lessor.go:311,320-321`). (#90 S8c, ledger
+pg68 (B′)) And, for a grant that succeeds, the new lease's TTL record at that TTL (`lease.ttlRec`), which the lessor
+keeps with the lease (`lease.lessor.Grant.spec`'s TTL wand, from the cell). (#90 pg89, ledger pg88 T5, coordinator-E
+#84 7617283391) At a real-time bound `τ0` (`lease.reachedBy τ0`, or not positive) the payload names, as
+`lease.lessor.Grant.spec`. -/
+def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) : IProp GF :=
   iprop(txn.isTxnLessor le (mvccLeases γ) ∗ ∃ li : GoInterfaceOk, ⌜le = GoInterface.ok li⌝ ∗
     □ (∀ (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
         (B : mvcc.KBReal) (rs : RestM) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin)
-        (ε : Nat),
+        (ε : Nat) (τ0 : Rat),
       -- the grant writes `le.b` through `RO rs` (lean's `lessorBackend` lent part `Ln`, from the
       -- rest resource's lens: `LessorDerive.revokeLens`) beside the backend's tokens
       {{ csContractA (Pk B) f Pre Q Post ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
           lease.leaseRevokers (mvccLeases γ) L ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
-          lease.epochHalf (mvccLeases γ) ε ∗
-          (lease.epochEnded (mvccLeases γ) ε ∨ □ lease.lessorWg (mvccLeases γ) id ε) }}
+          lease.epochHalf (mvccLeases γ) ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
+          (lease.epochEnded (mvccLeases γ) ε ∨
+            □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε τ0)) ∗
+          □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl))) }}
         (App (App (Val #(methods li.ty go!"Grant" li.v)) (Val #id)) (Val #ttl))
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗
           lease.epochHalf (mvccLeases γ) ε ∗
@@ -464,7 +474,8 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp
               leaseTTLIs l id ∗ lease.leaseLiveFrom (mvccLeases γ) 0 id l ∗
               lease.leaseEver (mvccLeases γ) (U ++ [id]) ∗ lease.leaseReqIs (mvccLeases γ) id ttl ∗
               ∃ t : w64, lease.lsF go!"ttl" l ↦□ t ∗
-              ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL⌝ ∗ RO (restGrantT id t rs))) }}) ∗
+              ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL mt ttl⌝ ∗
+              RO (restGrantT id t rs))) }}) ∗
     -- `Revoke` (the lease-revoke plan, 2026-10-31; until then vacuous, D14h)
     revokeClause li γ Pk f BT RO ∗
     □ (∀ (id rem : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
@@ -477,26 +488,26 @@ instance revokeClause_persistent (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc
     Persistent (revokeClause le γ Pk f BT RO) := by
   unfold revokeClause; infer_instance
 
-instance isApplyLessor_persistent (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF)
+instance isApplyLessor_persistent (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
-    Persistent (isApplyLessor le γ Pk f BT RO RW) := by
+    Persistent (isApplyLessor le γ mt Pk f BT RO RW) := by
   unfold isApplyLessor; infer_instance
 
 /-- The lessor's contract at some rest resource (what the permission checks take: they call only
-`Lookup`, through `isTxnLessor`'s clause). -/
+`Lookup`, through `isTxnLessor`'s clause; #90 pg57 (1): at some minimum TTL too). -/
 def isApplyLessorAny (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) : IProp GF :=
-  iprop(∃ RO : RestM → IProp GF, isApplyLessor le γ Pk f BT RO RW)
+  iprop(∃ (mt : w64) (RO : RestM → IProp GF), isApplyLessor le γ mt Pk f BT RO RW)
 
 instance isApplyLessorAny_persistent (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) :
     Persistent (isApplyLessorAny le γ Pk f BT RW) := by
   unfold isApplyLessorAny; infer_instance
 
-theorem isApplyLessorAny_of (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
-    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
-    isApplyLessor (GF := GF) le γ Pk f BT RO RW ⊢ isApplyLessorAny le γ Pk f BT RW := by
-  unfold isApplyLessorAny; iintro H; iexists RO; iexact H
+theorem isApplyLessorAny_of (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
+    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
+    isApplyLessor (GF := GF) le γ mt Pk f BT RO RW ⊢ isApplyLessorAny le γ Pk f BT RW := by
+  unfold isApplyLessorAny; iintro H; iexists mt, RO; iexact H
 
 /-- **The lease owner's view, when the checking thread has it** (the lease-keys plan): `some (L,
 I)` on the apply thread, which lends the transaction walk (`checkTxnPermission`) its owner's

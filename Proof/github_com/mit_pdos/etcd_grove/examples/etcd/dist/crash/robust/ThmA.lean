@@ -39,8 +39,9 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 section crash
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 6400000 in
 /-- **P4 over the interface**: member `i`'s boot program is safe in every generation from `memberPcRD`, over the
@@ -407,7 +408,8 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     simp only [memberClOk, memberClD, memberClOf]
     exact ⟨Hok.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.1,
       Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, Hok.2.2.2.2.2.2.2.2.2.2.2.1,
-      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   have Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot :=
     ⟨Hok.2.2.1, by rw [Hok.2.2.1]; exact Hok.2.1⟩
   imodintro

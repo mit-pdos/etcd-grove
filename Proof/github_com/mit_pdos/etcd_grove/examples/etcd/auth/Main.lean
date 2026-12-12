@@ -86,8 +86,9 @@ theorem Main.wp_proof
   have Hdirok : netDirOk (akDir id) :=
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) (by decide)
   -- `startServer(lg)`: the member with auth on
-  -- (hub step 7) no peer address: the start bundle is the fresh bundle at the network `γn`
-  ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
+  -- (lease 7(b) Phase B (A)) the peer address reserved for the network's raft protocol (`peerAddrsOk γn`), not
+  -- listened on: the start bundle is the fresh bundle at the network `γn`
+  imod (etcdstart.memberStartRes_fresh1 _ go!"127.0.0.1:23926" _ γn id (by rw [hγn2]; rfl)) $$ Hstart with Hfresh
   wp_apply (wp_startServer N lg (LogEntry.toEntries boot 0) ctxs (akDir id) id γ ρ E₀ Φs γn Htb
       Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok (by simp [akDir, dirOne]) (rafthttp.bootCfg_dirOne id _) Hbuq Hdbo)
     $$ [Htok Hmb Hfresh] as %srv %err Hr

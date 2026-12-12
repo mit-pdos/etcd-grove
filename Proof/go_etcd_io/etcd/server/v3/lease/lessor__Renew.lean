@@ -39,14 +39,42 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
+/-- (#90 pg49, S8b) **`Renew`'s mint, as its post states it**: the renewal mints' token and live-set witness (under a
+later, which the credit strips), with the promise of every send time up to the refresh's reading `aτ`, give the
+`nil` arm's mint for the caller's optional send time `oτ0` (reached before the reading, `hτ`). -/
+theorem renew_mintPost (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat) (t : w64) (aτ : Nat)
+    (hτ : ∀ τ0 : Nat, oτ0 = some τ0 → ((τ0 : Nat) : Rat) ≤ (aτ : Rat)) :
+    £ 1 ∗ (∃ (ε n : Nat) (x : XEntry), renewTok (GF := GF) γl id ε n x ∗
+        ▷ (∃ k : Nat, lessorWv (GF := GF) γl k [id] ε) ∗
+        ⌜c ≤ ε ∧ x.t = sint.Z t ∧ (xS3 → ∀ τ0 : Rat, τ0 ≤ (aτ : Rat) →
+          τ0 + ((sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝) ∗
+      ▷ ttlRec γl id (sint.Z t) ⊢
+      |={⊤}=> (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+          renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z t⌝ ∗
+          ttlRec γl id (sint.Z t) ∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) t ≤ x.E⌝)) := by
+  iintro ⟨Hlc, ⟨%ε, %n, %x, #Htok, Hw, %hx⟩, #HtR⟩
+  ihave Hw2 := later_sep.2 $$ [$Hw $HtR]
+  imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc Hw2 with ⟨⟨%k, #Hw⟩, #HtR⟩
+  imodintro
+  iintro %hS
+  iexists ε, n, k, x
+  iframe Htok Hw HtR
+  isplitr
+  · ipureintro; exact ⟨hx.1, hx.2.1⟩
+  iintro %τ0 %hτ0
+  ipureintro
+  unfold promiseUntilK
+  exact hx.2.2 hS _ (hτ τ0 hτ0)
+
 theorem lease.lessor.Renew.wp_proof
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
     (hRefresh : lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG))
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG)) :
     lease.lessor.Renew.spec (GF := GF) (hG := hG) := by
-  intro lp γl id
-  wp_start as ⟨#Hinv, #Hpool, Htt, %Hb⟩
+  intro lp γl id oτ0 c
+  wp_start as ⟨#Hinv, #Hpool, Htt, %Hb, #HτX, #Hc⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -325,7 +353,7 @@ theorem lease.lessor.Renew.wp_proof
           ((lessorTimeMuT γl M dc 1 ∗ (⌜¬ xS3⌝ ∨ ∃ s : w64,
               globalAddr _root_.Perennial.time.startNano ↦□ s ∗
               ⌜xvMono (xv e) ∧ sint.Z e.ext' + sint.Z s ≤ sint.Z r1 ∧ ¬ leasesNoExpiry⌝)) ∨
-            (⌜xS3⌝ ∗ lessorTimeMuF γl M dc id)) $$ [Htm Hxe Hlc1]
+            (⌜xS3⌝ ∗ lessorTimeMuF γl M dc id ∗ £ 1)) $$ [Htm Hxe Hlc1]
       · by_cases hSm : xS3 ∧ xvMono (xv e)
         · imod (lessorTimeMuT_peek (GF := GF) γl M dc id (xv e) ⊤ (fun _ _ => CoPset.mem_full) hSm.1 hSm.2)
             $$ [$Hrdi $Htm $Hxe] with ⟨Hxe, (⟨Htm, %s, #Hs, Hlat⟩ | Hf)⟩
@@ -348,7 +376,7 @@ theorem lease.lessor.Renew.wp_proof
             iexists clockMinReading
             iframe Hmin0
             iright
-            iframe Hf
+            iframe Hf Hlc1
             ipureintro
             exact hSm.1
         · by_cases hS0 : xS3
@@ -361,7 +389,7 @@ theorem lease.lessor.Renew.wp_proof
             iexists clockMinReading
             iframe Hmin0
             iright
-            iframe Hf
+            iframe Hf Hlc1
             ipureintro
             exact hS0
           · imodintro
@@ -391,7 +419,7 @@ theorem lease.lessor.Renew.wp_proof
       · -- expired under the lock: the record unchanged (the freeze lifted), unlock, then wait for the revocation,
         -- the demotion or the stop
         ihave Htm : |={⊤}=> lessorTimeMuT (GF := GF) γl M dc 1 $$ [Hmode]
-        · icases Hmode with (⟨Htm, -⟩ | ⟨-, Hf⟩)
+        · icases Hmode with (⟨Htm, -⟩ | ⟨-, Hf, -⟩)
           · imodintro; iexact Htm
           · iapply (lessorTimeMuF_unfreeze (GF := GF) γl M dc id ⊤ (fun _ _ => CoPset.mem_full))
               $$ [$Hrdi $Hf]
@@ -482,26 +510,43 @@ theorem lease.lessor.Renew.wp_proof
         simp at hc
         omega
       (try wp_auto)
-      wp_apply (hRefresh l' (W64 0) t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %ne, %ra, Hexp, #Hra, -, -, -, %Hp3, -, -⟩
-      · iapply Clock.readAU_true
+      wp_apply (hRefresh l' (W64 0) t (DFrac.own 1) DFrac.discard e
+          (fun τ' _ => iprop(⌜∀ τ0 : Nat, oτ0 = some τ0 → ((τ0 : Nat) : Rat) ≤ (τ' : Rat)⌝))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %ne, %ra, Hexp, #Hra, %Hτ, -, %Hp2, %Hp3, -, -⟩
+      · iapply (realTimeLbX_readAU (GF := GF) oτ0 clockMinReading)
+        iexact HτX
       have hrt : (if 0 < sint.Z (W64 0 : w64) then (W64 0 : w64) else t) = t := by
         have h0 : sint.Z (W64 0 : w64) = 0 := by decide
         simp
-      rw [hrt] at Hp3
+      rw [hrt] at Hp3 Hp2
       -- (milestone 2d) the lessor's record of the expiry follows it: without S3 the tie is vacuous; under S3 a
       -- record without a monotonic reading has its wall past Go's window (`lessorTimeMuT_wall`), which the
       -- refresh keeps (`after_wall_false`); a sealed one was refuted by the re-check; a frozen one gets the
       -- renewal's entry (`lessorTimeMuT_renew`)
+      -- (#90 pg76, S8c (B)) the lease's TTL record (the last snapshot's tie), under the readers' later
+      icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth⟩
+      imod (lessor_ttlRec (GF := GF) γl γrh _ hsh M I id l' t ⊤ (fun _ _ => CoPset.mem_full) Hlasth hM')
+        $$ [$Hrdi $Hprh $Hhh $Httl] with ⟨Hhh, #HtR⟩
+      ihave Hhist : iprop(∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
+          monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hhh]
+      · iexists γrh, hsh; iframe Hprh Hhh; ipureintro; exact Hlasth
       ihave Hupd : |={⊤}=> lessorTimeMuT (GF := GF) γl M dc 1 ∗
-          xexpFrag γl id 1 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) $$ [Hmode Hxe]
+          xexpFrag γl id 1 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ∗
+          (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+            renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z t⌝ ∗
+            ttlRec γl id (sint.Z t) ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) t ≤ x.E⌝)) $$ [Hmode Hxe]
       · by_cases hS : xS3
         rotate_left
         · icases Hmode with (⟨Htm, -⟩ | ⟨%hSm, -⟩)
-          · iapply (lessorTimeMuT_update_noS3 (GF := GF) γl M dc id _ _ ⊤ (fun _ _ => CoPset.mem_full) hS)
-              $$ [$Hrdi $Htm $Hxe]
+          · imod (lessorTimeMuT_update_noS3 (GF := GF) γl M dc id _ _ ⊤ (fun _ _ => CoPset.mem_full) hS)
+              $$ [$Hrdi $Htm $Hxe] with ⟨Htm, Hxe⟩
+            imodintro
+            iframe Htm Hxe
+            iintro %h
+            exact absurd h hS
           · exact absurd hSm hS
-        icases Hmode with (⟨Htm, Hsd⟩ | ⟨%hSm, Hf⟩)
+        icases Hmode with (⟨Htm, Hsd⟩ | ⟨%hSm, Hf, Hlc⟩)
         · icases (lessorTimeMuT_ttl (GF := GF) γl M dc 1 id l' t hS hdc hM') $$ [$Htm $Httl] with ⟨Htm, %Htc⟩
           have hn : ne.hasMono = true := by
             refine Hp3 ?_ Htc.1 Htc.2
@@ -525,6 +570,12 @@ theorem lease.lessor.Renew.wp_proof
           icases (leaseAnchor_xAnchor (GF := GF) ra) $$ Hra2 with ⟨-, #Hsa⟩
           icombine Hs0 Hsa gives %Es
           rw [Es] at hs0
+          -- (#90 pg49) the refresh's new expiry is its reading plus the TTL (`hnw`, the mints' bound)
+          have hT : ttlDurationZ (sint.Z t) = sint.Z t * 1000000000 := by
+            have := Htc.1; have := Htc.2
+            simp only [ttlDurationZ, clampI64, maxI64, minI64]; omega
+          have hNe : sint.Z ne.ext' + sint.Z ra.s = sint.Z ra.mono + sint.Z t * 1000000000 := by
+            rw [← hT]; exact (Hp2 (hS _) hn).1
           by_cases hem : xvMono (xv e)
           · have he : e.hasMono = true := (xvMono_xv e).mp hem
             have hwm : xvMono (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) := by
@@ -538,13 +589,24 @@ theorem lease.lessor.Renew.wp_proof
               split
               · next hc => have := after_mono_lt ne e hn he hc; omega
               · omega
-            imod (epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
-            imod (lessorTimeMuT_renew (GF := GF) γl M dc id l' t (xv e)
+            have hnw : xS3 → sint.Z ra.mono + sint.Z t * 1000000000 ≤
+                sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s := by
+              intro _
+              split
+              · omega
+              · next hc =>
+                have hge : sint.Z ne.ext' ≤ sint.Z e.ext' := by
+                  simp only [_root_.Perennial.time.Time.after, _root_.Perennial.time.Time.before, hn, he,
+                    Bool.and_self, ↓reduceIte, decide_eq_true_eq, decide_eq_false_iff_not] at hc
+                  omega
+                omega
+            imod (lessorTimeMuT_renewMint (GF := GF) γl M dc id l' t (xv e)
                 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
                 (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
                 (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hem h) hw hlater
-                (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) 0)
-              $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc0] with ⟨Htm, Hxe, -⟩
+                (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
+              $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
+            imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
             imodintro
             iframe
           · -- (#90 r39) frozen without a monotonic reading: replaced only when the refresh is `After` it, so its wall
@@ -556,21 +618,28 @@ theorem lease.lessor.Renew.wp_proof
                 rw [if_pos haf, xvMono_xv]; exact hn
               have hw : xv (if _root_.Perennial.time.Time.after ne e then ne else e) ≠ xvForever :=
                 fun h => xvMono_forever (h ▸ hwm)
-              imod (epochLb_zero (GF := GF) γl) $$ Hrdi with #Hc0
-              imod (lessorTimeMuT_renew (GF := GF) γl M dc id l' t (xv e)
+              have hnw : xS3 → sint.Z ra.mono + sint.Z t * 1000000000 ≤
+                  sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s := by
+                intro _; rw [if_pos haf]; omega
+              imod (lessorTimeMuT_renewMint (GF := GF) γl M dc id l' t (xv e)
                   (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
                   (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
                   (fun _ _ => CoPset.mem_full) hM' hdc hS (fun _ => hW) hw (fun h => absurd h hem)
-                  (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) 0)
-                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc0] with ⟨Htm, Hxe, -⟩
+                  (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
+                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
+              imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
               imodintro
               iframe
-            · rw [if_neg haf]
-              imod (lessorTimeMuF_unfreeze (GF := GF) γl M dc id ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hrdi $Hf] with Htm
+            · -- (#90 pg49) kept: the record stays, the history gets a `.renew` entry anyway (its mint)
+              rw [if_neg haf]
+              imod (lessorTimeMuT_renewKeepMint (GF := GF) γl M dc id l' t (xv e) ra ⊤
+                  (fun _ _ => CoPset.mem_full) hM' hdc hS hem Htc.1 c)
+                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
+              imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
               imodintro
               iframe
       iapply fupd_wp
-      imod Hupd with ⟨Htm, Hxe⟩
+      imod Hupd with ⟨Htm, Hxe, Hmint⟩
       imodintro
       (try wp_auto)
       iStructNamed «$r0»
@@ -612,7 +681,9 @@ theorem lease.lessor.Renew.wp_proof
       iapply HΦ
       iframe Htt
       ileft
-      ipureintro; rfl
+      isplitr
+      · ipureintro; rfl
+      iexact Hmint
 
 end proof
 

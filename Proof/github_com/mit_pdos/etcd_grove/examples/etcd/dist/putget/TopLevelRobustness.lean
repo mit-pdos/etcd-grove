@@ -94,6 +94,8 @@ def PutgetBoot : Prop :=
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
     (_Hlp : peer.length + 1 < 2 ^ 63) (_Hlc : client.length + 1 < 2 ^ 63)
     (_HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"")
+    (_HProxy : ∀ k ∈ [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"],
+      (extLocal Fs.fsExt σm.world).env k = go!"")
     (_Hbinlog : ∀ σ ∈ [σm, σc], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC putgetGF], receiptBound putgetGF ≤ putgetSteps →
       ⊢ ([∗list] a ∈ startAddrs peer client, Net.addrUnset a) ={⊤}=∗
@@ -106,12 +108,12 @@ def PutgetBoot : Prop :=
 over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), with each machine's `FsInit` from the statement. -/
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
   intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
-    Hm Hc Hlp Hlc HEnv Hbinlog
+    Hm Hc Hlp Hlc HEnv HProxy Hbinlog
   refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
     (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
-      Hlp Hlc HEnv Hbinlog hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
+      Hlp Hlc HEnv HProxy Hbinlog hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
   refine etcdNetExts_initP g _ ?_
   intro m hm
   simp only [system, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -126,39 +128,57 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [go.Semantics]
   [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **The client address set at the view `Γ`, once the client's check passes** (persistent): the
-addresses the start sets (`startAddrs`) include the client's exactly when its check passes, and then
-`etcdAddr_set` spends its `addrUnset`. The peer address's `addrUnset` is unused (nothing listens there). -/
+/-- **The client address set at the view `Γ`, once the client's check passes, and the peer address set to the
+cluster's raft protocol, once the member's check passes** (persistent): the addresses the start sets (`startAddrs`)
+include the client's exactly when its check passes, and then `etcdAddr_set` spends its `addrUnset`; they include
+the peer's exactly when the member's check passes, and then `peerAddrG_set` spends its `addrUnset` (nothing listens
+there; the member may dial it, a lease renewal forwarded to itself). -/
 theorem putget_addr [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
-    (peer client : GoString) (Γ : etcd_dist.DistView) (id : w64) :
+    (peer client : GoString) (Γ : etcd_dist.DistView) (id : w64) (gr : GName)
+    (dir : w64 → List GoString) (γ : SrvRaft) :
     ⊢ regCtx -∗ ([∗list] a ∈ startAddrs peer client, addrUnset a) ={⊤}=∗
-      □ (⌜Net.addrOk client = true⌝ -∗ etcd_dist.etcdAddrAt (GF := putgetGF) client Γ id) := by
+      □ (⌜Net.addrOk client = true⌝ -∗ etcd_dist.etcdAddrAt (GF := putgetGF) client Γ id) ∗
+      □ (⌜Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client⌝ -∗
+          etcd_dist.peerAddrG (Gg := G) gr dir γ peer) := by
   by_cases hg : Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client
   · have hc := hg.2.1
     simp only [startAddrs, if_pos hg, if_pos hc, List.singleton_append]
-    iintro #Hreg ⟨-, Hcl, -⟩
+    iintro #Hreg ⟨Hp, Hcl, -⟩
     imod (etcd_dist.etcdAddr_set ⊤ client Γ id) $$ Hreg Hcl with #Ha
+    imod (etcd_dist.peerAddrG_set ⊤ gr dir γ peer) $$ Hreg Hp with #Hpg
     imodintro
-    imodintro
-    iintro -
-    iexact Ha
+    isplitl
+    · imodintro
+      iintro -
+      iexact Ha
+    · imodintro
+      iintro -
+      iexact Hpg
   by_cases hc : Net.addrOk client = true
   · simp only [startAddrs, if_neg hg, if_pos hc, List.nil_append, BigSepL.bigSepL_cons,
       BigSepL.bigSepL_nil]
     iintro #Hreg ⟨Hcl, -⟩
     imod (etcd_dist.etcdAddr_set ⊤ client Γ id) $$ Hreg Hcl with #Ha
     imodintro
-    imodintro
-    iintro -
-    iexact Ha
+    isplitl
+    · imodintro
+      iintro -
+      iexact Ha
+    · imodintro
+      iintro %h
+      exact absurd h hg
   · have hg' : ¬(Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client) :=
       fun h => hc h.2.1
     simp only [startAddrs, if_neg hg', if_neg hc, List.nil_append, BigSepL.bigSepL_nil]
     iintro - -
     imodintro
-    imodintro
-    iintro %h
-    exact absurd h hc
+    isplitl
+    · imodintro
+      iintro %h
+      exact absurd h hc
+    · imodintro
+      iintro %h
+      exact absurd h hg'
 
 /-- **The deployment's start, at the addresses that pass the programs' checks** (`startAddrs`; #24's §1.3
 steps 1-4 over the interim vocabulary, O1 option B): the one-member cluster's allocation
@@ -175,37 +195,51 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   have hb' : receiptBound putgetGF ≤ 2 ^ 48 := hb
   iintro #Hreg Hs
-  imod (etcdstart.clusterAllocN (GF := putgetGF) [id] [id] (List.Perm.refl _) id
-      (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
+  -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := putgetGF) .none (fun h => nomatch h) 0
+  imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
+      (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
+      (fun h => nomatch h) 0 {}) $$ Htie
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
+  -- (#90 pg13) the member's registration right, carried in its slice (`memberSliceOf`)
+  icases BigSepL.bigSepL_cons.1 $$ Hspr with ⟨Hspr, -⟩
   -- (F7 step 2) the member's lessor and auth names, which its start makes its lessor at
   imod (lease.lessorSlot_alloc (GF := putgetGF) ⊤ []) with ⟨%γl, -, Hl, #Hslot⟩
   imod (etcd_dist.authNamesFreshG_alloc (GF := putgetGF)) with ⟨%γa, Ha⟩
   -- the client's invariant, from the cluster's `etcdKV`
   imod (putGetInvK_alloc (GF := putgetGF) γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))
       go!"k" go!"v") $$ Hetcd with ⟨%γf, #Hinv⟩
+  -- the cluster's stream registry, and the member's peer address set to its raft protocol
+  imod (etcd_dist.peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hgr⟩
   imod (putget_addr peer client
       (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩) id)
-    $$ Hreg Hs with #Ha'
+        fun _ => γa, 0⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id })
+    $$ Hreg Hs with ⟨#Ha', #Hpg'⟩
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
         fun _ => γa, 0⟩
   iunfold memberShareIf
   iunfold clientShareIf
-  isplitl [Hsl Hl Ha]
+  isplitl [Hsl Hspr Hl Ha]
   · iintro %hg
     ihave #Hat := Ha' $$ %hg.2.1
     iunfold memberShare
     isplitr
-    · ipureintro; exact Hγ
-    iframe Hsl
+    · ipureintro
+      -- (#90 pg4) with the cluster's lease timing constants (`ClusterOk`'s `kvLtOk`)
+      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, etcdstart.kvLtOk_of_eq Hlt⟩
+    simp only [etcd_dist.memberSliceOf]
+    iframe Hsl Hspr
     iframe #
-    iunfold etcd_dist.memberNamesShare
-    iframe Hl Ha
-    iexact Hslot
+    ihave #Hpg := Hpg' $$ %hg
+    isplitl [Hl Ha]
+    · iunfold etcd_dist.memberNamesShare
+      iframe Hl Ha
+      iexact Hslot
+    iexact Hpg
   · iintro %hc
     ihave #Hat := Ha' $$ %hc
     iunfold clientShare
@@ -230,7 +264,7 @@ the client's `Put`/`Get` by the client's specs since stage B′). -/
 theorem putget_safe : putget_safe.spec := by
   refine putget_safe_of_boot ?_
   intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc
-    Hm Hc Hlp Hlc HEnv Hbinlog G hb
+    Hm Hc Hlp Hlc HEnv HProxy Hbinlog G hb
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod putget_shares peer client id ctxs boot Hbf hb $$ Hreg Hs with ⟨%c, Hms, Hcs⟩
@@ -244,7 +278,7 @@ theorem putget_safe : putget_safe.spec := by
     | 0, hm =>
       simp only [system, List.getElem?_cons_zero, Option.some.injEq] at hm; subst hm
       exact member_boot peer client Hlp Hlc id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm Hm HEnv
-        (Hbinlog σm (by simp)) c
+        (Hbinlog σm (by simp)) HProxy c
     | 1, hm => simp only [system, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc (Hbinlog σc (by simp)) c.view id
     | k + 2, hm => simp [system] at hm

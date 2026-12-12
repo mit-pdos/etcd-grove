@@ -34,8 +34,9 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 section ns
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -258,7 +259,8 @@ theorem slotNS_fresh
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl)
+        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr Hkc.1 (memberClOk.lt Hcok)).1
+          (etcdstart.memberLtOk_of_kvCongr Hkc.1 (memberClOk.lt Hcok)).2)
         (storage.openMmapOk_of_quota_zero _ rfl rfl)
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
@@ -280,7 +282,9 @@ theorem slotNS_fresh
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · simp only [MemberDir.bootContract]
       iapply Hbp

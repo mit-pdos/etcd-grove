@@ -72,9 +72,9 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   icombine Hcl Hclv gives %Heq
   subst Heq
   -- (the claim tie's ghost) the lease-primary resource's form, kept (`onBe` keeps `LR`, `γcl`, `γbe`, `γlv`)
-  have hfix : srvLpFix s E := by
+  have hfix : srvLpFix s ρ.kv E := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv; exact h
-  have hok : srvEnvOk s (snapγ γ π0 d'.γB) ci
+  have hok : srvEnvOk s ρ.kv (snapγ γ π0 d'.γB) ci
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) ci d' g d'.γB al ast lp v.cluster d'.be γL) v.cluster
       ρ.raft.raft ρ.lw :=
     ⟨Henv.1, rfl, Henv.2.2.1, d'.γB, _, rfl, rfl, d', al, ast, lp, rfl, rfl, rfl, hmb, hfix⟩

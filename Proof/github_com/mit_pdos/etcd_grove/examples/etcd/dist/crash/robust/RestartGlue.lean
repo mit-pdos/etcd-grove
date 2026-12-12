@@ -52,8 +52,9 @@ end lessorAlloc
 
 section nsK
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -246,7 +247,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl)
+        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).1
+          (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).2)
         (storage.openMmapOk_of_quota_zero _ rfl rfl)
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
@@ -268,7 +270,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · -- `bootstrap`'s restart branch (`compK`'s `boot` at `.crashed w'`), from `bootRestartK.law`
       simp only [compK]
@@ -576,7 +580,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl)
+        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).1
+          (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).2)
         (storage.openMmapOk_of_quota_zero _ rfl rfl)
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
@@ -598,7 +603,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · -- `bootstrap`'s first-start branch (`compK`'s `boot` at `.fresh cs`), from `bootFirstK.law`
       simp only [compK]

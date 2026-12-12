@@ -70,8 +70,8 @@ def bootClusterRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     "#Hcid" ∷ membership.clusterCid bc.cl' (bootGo.cid U cfg.InitialClusterToken') ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr bc.cl' ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr bc.cl' ↦ v) ∗
-    "#Hmembers" ∷ srvMembersDir bc.cl' (bootGo.ps U cfg.InitialClusterToken')
-      (bootGo.dir U cfg.InitialClusterToken') ∗
+    "#Hmembers" ∷ ⌜membersDirOk (bootGo.memMap U cfg.InitialClusterToken') (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.dir U cfg.InitialClusterToken')⌝ ∗
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
     "Hmem" ∷ membership.clusterMem bc.cl' (bootGo.memMap U cfg.InitialClusterToken') ∗
     "%Hbc" ∷ ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil⌝)

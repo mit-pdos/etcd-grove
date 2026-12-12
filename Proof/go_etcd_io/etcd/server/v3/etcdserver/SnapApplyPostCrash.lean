@@ -86,12 +86,15 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
         (backend.rbData d.P D))).lookup n)
-    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f)
+    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f)
     (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
-      lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
+      lease.lessorCfg lp ∗
+      -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's (`snap_backendOptsOk`'s)
+      lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+      (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
@@ -100,9 +103,9 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
         quota wad Lr recs U reqOf ∗
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
-      (dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
+      (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
     |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr d A' cfg.DataDir' S c0 γn t c idm lp al ast cl := by
-  iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hrcn, #Hlinv, #Hlpf, #Half,
+  iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr
   iunfold snapWalkPostCrash at Hw
@@ -136,6 +139,10 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   icases HsrvA with ⟨%HρA, -, -, ⟨%vA, HfA⟩, -⟩
   iunfold srvFieldsAtM at HfA
   icases HfA with ⟨-, -, -, -, -, %HenvA, -⟩
+  -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, out of the apply thread's epoch half (`srvLpFix.ttlPin`)
+  have hfixA := HenvA
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfixA⟩ := hfixA
+  ihave ⟨Hle, #HtPin⟩ := srvLpFix.ttlPin hfixA _ $$ Hle
   -- (d6 round (B) B2) the store's builders at the new names' channel (`envAus_tie_link`): the new applier's options
   ihave ⟨#HwTieP, %HwOkP⟩ := srvKVInvsM_winTie s E γr $$ Hkvi
   ihave #HsrvLp := Hsrv
@@ -166,21 +173,26 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
-  ihave #Hlp' : srvLpCtx s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
+  ihave #Hlp' : srvLpCtx s ρ.kv (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) $$ []
   · ihave #Hs4 := Hsrv'
     iunfold isServerM at Hs4
-    icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, -⟩
+    icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, #Hatm4, -⟩
     iunfold srvFieldsAtM at Hf4
     icases Hf4 with ⟨-, -, -, -, %Hpk4, %Henv4, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh4, -⟩
+    -- (#90 S7b, pg34) the applied index's invariant at the new environment (`srvAtomicsM`)
+    iunfold srvAtomicsM at Hatm4
+    icases Hatm4 with ⟨#Hainv4, -, -⟩
     iunfold srvLpCtx
     iframe Hpkg Hbh4
-    ipureintro
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
-    exact ⟨Hpk4.2.2, h⟩
+    isplitr
+    · ipureintro
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
+      exact ⟨Hpk4.2.2, h⟩
+    iexists _; iexact Hainv4
   ihave ⟨#Hub', Huo'⟩ := Hube $$
     %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL)
-    %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
+    %ρ.kv %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
   ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany hon
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar

@@ -79,8 +79,9 @@ end pieces
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -114,7 +115,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
-  obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+  obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
   imodintro
   isplitl [Hct]
   · iunfold compMemK
@@ -154,7 +155,7 @@ theorem memBootImg_law_holds (hnn : mvcc.api.names_nonempty.law) (C : MemberCl) 
     isplitr
     · iexact Hsrl
     isplitl [Hids Hwtok]
-    · iapply (srvReqIds_intro ρ E₀ id hpfx)
+    · iapply (srvReqIds_intro_nr ρ E₀ id hpfx (Hcok.lm_ne Hkc'))
       isplitr
       · iexact Hidc
       isplitr

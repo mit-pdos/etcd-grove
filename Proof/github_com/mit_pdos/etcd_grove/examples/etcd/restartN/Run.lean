@@ -330,11 +330,13 @@ theorem Run.wp_proof
   ihave Hss : [∗list] m ∈ (members k).map (fun m => (m.Name', m.Peer', (none : Option GoString))),
       memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ $$ [Hss]
   · rw [BigSepL.bigSepL_map]; iexact Hss
+  -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       ((members k).map (fun m => (m.Name', m.Peer', (none : Option GoString)))) Hdok.1
       (fun i h hm => by rw [List.map_map]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
-      $$ Hmarsh Hss
+      $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
@@ -351,6 +353,8 @@ theorem Run.wp_proof
   ihave Hfrs := BigSepL.bigSepL_cons.1 $$ Hfrs
   icases Hfrs with ⟨Hfr0, Hfrs⟩
   icases etcdstart.memberFreshRes_verify _ _ _ $$ Hfr0 with ⟨#Hvoff, Hfr0⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ _ $$ Hfr0 with ⟨#Hpao, Hfr0⟩
   ihave Hfrs : [∗list] m ∈ members k, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn $$ [Hfr0 Hfrs]
   · rw [hms]; iapply BigSepL.bigSepL_cons.2; iframe
   -- each member with its ghost names and its premises; its restart facts
@@ -660,7 +664,7 @@ theorem Run.wp_proof
   wp_apply (wp_restartMember N z.2 γS x.Name' x.Peer' x.Client' cl lg M (iuOf (members k))
       (urlsN (members k) x) ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids) id
       { γ with reg := reg } ρ γn HwbN hvs hrule hboot (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩
+      hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k)
       (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2
       Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #

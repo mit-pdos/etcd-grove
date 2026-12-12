@@ -55,7 +55,7 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hst Hst'
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, Hslot⟩
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨Hv, -⟩
   icombine Hv Hv0 gives %Hag
@@ -68,7 +68,7 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
   imod Hw $$ Hr with ⟨Hr, HP⟩
-  imod Hclose $$ [Hv0 Hcm Htn Hr Htk] with -
+  imod Hclose $$ [Hv0 Hcm Htn Hr Htk Hslot] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists rnViewK0, σ, [], n, true
     iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr
@@ -76,7 +76,9 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
     · ipureintro; exact Hhh
     isplitr
     · ipureintro; exact Hp
-    iright; iframe Hcr Htk
+    isplitl [Htk]
+    · iright; iframe Hcr Htk
+    iexact Hslot
   imodintro
   iframe HP
   have e : durOf rnViewK0 = RaftState.init := rfl

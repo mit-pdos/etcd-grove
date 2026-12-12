@@ -29,10 +29,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.kickLeasePrimary()`**, any goroutine, at the server's wake-up channel (`srvLeaseConfInv`: never
-closed, so the send never panics): it returns. -/
+closed, so the send never panics): it returns. (#90 S7b, pg40; coordinator-E #84 7601674157) At the server's KV
+names `γk` (`srvLeaseConfInv γk`'s confirmations; the wake-up channel is all the send uses). -/
 abbrev EtcdServer.kickLeasePrimary.spec : Prop :=
-  ∀ (s : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv s }}
+  ∀ (s : Loc) (γk : KVNames),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv γk s }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"kickLeasePrimary")) (Val #()))
   {{ RET #(); True }}
 

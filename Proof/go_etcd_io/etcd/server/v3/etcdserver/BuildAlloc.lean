@@ -162,7 +162,7 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain false false false)
     (hlog : γk.log0 ≠ []) (hln : mvcc.LogNoLease γk.log0) (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
-    (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false)
+    (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false) (hmt : γk.lt.mt = γs.raft.mt)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (lease-mono3 step 2) the grant prefixes' condition of the names
     (hpo : kvPfxOk γk)
@@ -292,7 +292,9 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
   imodintro
   iframe Hinv
   isplitl []
-  · iunfold kvDepInv; iexact Hsh
+  · isplitr
+    · iunfold kvDepInv; iexact Hsh
+    · ipureintro; exact hmt
   iexact Hv2
 
 end allocG2
@@ -329,18 +331,22 @@ applied logs' empty map, the pending flag, the store's certificate of the start 
 log committed: the applied index's invariant with the apply thread's half and the start log
 applied at `0`; the committed index's with the writer's half; the term's. -/
 theorem srvIndices_alloc (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
-    (hai : γr.raft.ai0 = W64 0) :
+    (hai : γr.raft.ai0 = W64 0) (c : w64) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvCommittedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
-      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] ={Ec}=∗
+      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
       srvAppliedInv s E γr ∗ srvAppliedOwn γr (W64 0) ∗ appliedLogAt γr (W64 0) γr.kv.log0 ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL Hcl
   have h0 : uint.nat (W64 0) = 0 := rfl
+  -- (#90 S7b, pg34) T3′'s floor at `0`: the empty log claims `0`
+  ihave Hfl := appliedFloor_init E γr (W64 0) c [] (by rw [hai]; simp) (by simp)
+    (by have := kvClaim_le_length γr.kv [] (by simp); simp at this; word) $$ [Hcl]
+  · iframe Hcl HL
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩
@@ -361,12 +367,12 @@ theorem srvIndices_alloc (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : C
     iframe HL
     ipureintro; rw [hai]; simp
   imod inv_alloc srvN Ec (srvAppliedBody s E γr)
-    $$ [Hai Hap1 Hlogs Hp1] with #Hainv
+    $$ [Hai Hap1 Hlogs Hp1 Hfl] with #Hainv
   · inext
     iunfold srvAppliedBody
     iexists W64 0, W64 0, γr.kv.log0, (∅ : GMap w64 mvcc.Log).insert (W64 0) γr.kv.log0, false
     rw [h0]
-    iframe Hai Hap1 Hlogs Hp1 Hcert
+    iframe Hai Hap1 Hlogs Hp1 Hcert Hfl
     isplitr
     · ipureintro
       refine ⟨Int.le_refl _, ?_⟩

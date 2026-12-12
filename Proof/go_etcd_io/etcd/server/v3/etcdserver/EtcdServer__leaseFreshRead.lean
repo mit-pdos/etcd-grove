@@ -3,13 +3,19 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseFreshRead.l
 stage B, #90, 2026-12-06; the first slice, safety): `time.Now()`, a `context.WithTimeout` child of the
 server's context `s.ctx` (`srvLeadCheckOk`'s, a context), and a linearizable read on it (`isReadNotify`,
 as `ensureLeadership`'s). Until `lease-fix4` (2026-12-07) the read ran at the caller's context, whose
-weak case (a gRPC stream's) had no read contract: a `sorry`. Lean-first.
+weak case (a gRPC stream's) had no read contract: a `sorry`. (#90 S7b, pg38; coordinator-E #84 7601674157) The
+clock read is `time.Now.atomicSpec`'s, keeping the reading's real time `τ'`; right after it returns, before the read,
+in a revocable deployment, a registration at `τ'` (`leaseFreshRead_register`: the mirror raised to `τ'`,
+`register_mint`), and the read at the index that covers the registration's committed prefixes
+(`appliedPrefixLb_of_regs`). Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseFreshRead
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeadCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
+public import Spec.time.NowAtomic
 
 @[expose] public section
 
@@ -31,9 +37,48 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- (#90 S7b, pg38) **`leaseFreshRead`'s registration**: at a reached real time `τ` (the clock read's), a committed
+index `ci` to read at, and in a revocable deployment a registration at `τ` whose listed claims' committed prefixes a
+read that succeeded at `ci` makes applied (the mirror raised to `τ`, `register_mint`, `appliedPrefixLb_of_regs`);
+outside a revocable deployment the index `0`. -/
+theorem leaseFreshRead_register [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (γr : ReadNames) (τ : Nat) :
+    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ realTimeLb (G := hG.goose_globalGS) τ -∗
+      |={⊤}=> ∃ ci : w64, committedAtLeast γr ci ∗ (⌜γr.kv.lm = .revocable⌝ -∗
+        ∃ (i : Nat) (S : List w64), monoListIdxOwn γr.kv.lt.rg i (((τ : Rat), S) : Rat × List w64) ∗
+          (readIndexOk γr ci -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel,
+            monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) := by
+  iintro #Hkv #Hτ
+  by_cases hrev : γr.kv.lm = .revocable
+  · iunfold kvInv at Hkv
+    icases Hkv with ⟨-, -, #Hlt, -⟩
+    iunfold leaseTimeInvK at Hlt
+    icases Hlt with ⟨-, #Hpromo, #Htie⟩
+    ihave #Hx := Htie $$ %hrev
+    imod (leasetiming.clockTieX_raiseH γr.kv ⊤ CoPset.subseteq_top τ) $$ Hx Hτ with #HτK
+    imod (register_mint γr.kv γr.raft ⊤ CoPset.subseteq_top (τ : Rat)) $$ Hpromo HτK
+      with ⟨%i, %S, #Hidx, #Hall⟩
+    imod (appliedPrefixLb_of_regs γr S) $$ Hall with ⟨%ci, #Hc, Hrd⟩
+    imodintro
+    iexists ci
+    iframe Hc
+    iintro %_
+    iexists i, S
+    iframe Hidx Hrd
+  · imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
+    imodintro
+    iexists (W64 0)
+    isplitl
+    · iapply committedAtLeast_of_lb γr (W64 0)
+      rw [show uint.nat (W64 0) = 0 from rfl]
+      iexact H0
+    · iintro %hl
+      exact absurd hl hrev
+
 set_option maxHeartbeats 2000000 in
 theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG)) :
+    (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
+    (hNow : time.Now.atomicSpec (GF := GF) (hG := hG)) :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) := by
   intro s E γr et tm au
   wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
@@ -42,6 +87,12 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   icases Hr' with ⟨%v, #Hw⟩
   iunfold srvReadFieldsAtM at Hw
   ihave #Hw' := Hw
+  ihave #Hw'' := Hw
+  icases Hw'' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvu, -⟩
+  iunfold srvKVInvsU at Hkvu
+  icases Hkvu with ⟨#Hkvs, -⟩
+  iunfold srvKVInvs at Hkvs
+  icases Hkvs with ⟨#Hkv, -⟩
   icases Hw with ⟨#Hread, #HisRead, -⟩
   icases Hw' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlck, -⟩
   iunfold srvLeadCheckOk at Hlck
@@ -54,7 +105,34 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   imod machineClockLb_min with #Hmclk
-  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %c -
+  -- the clock read, its real time `τ'` kept (`readAU_reading`)
+  wp_apply (hNow _ (fun τ' mono => iprop(True ∗ Clock.bootReading (GF := GF) (hG := hG) (mono, τ') ∗
+      realTimeLb (G := hG.goose_globalGS) τ'))) $$ [$Ptime $Hmclk]
+    as %c ⟨%mono, %s0, %τ', ⟨-, #Hboot, #Hτ⟩, -, -, #Hs0, %Hhm, %sec, %Hwin, -, %HS3, -⟩
+  · iapply Clock.readAU_reading
+    iapply Clock.readAU_true
+  -- (#90 S8a, pg46) the reading's anchor: `c` a reading of this boot at `τ'` (`lease.xAnchorAt`)
+  ihave #Hanc : lease.xAnchorAt (GF := GF) c (τ' : Rat) $$ [Hboot Hτ Hs0]
+  · iunfold lease.xAnchorAt
+    iexists mono, s0, τ'
+    isplit
+    · ipureintro; rfl
+    isplit
+    · iunfold lease.xAnchor
+      iexists inferInstance, inferInstance, inferInstance
+      isplit
+      · iexact Hboot
+      · iexact Hτ
+    isplit
+    · iexact Hs0
+    ipureintro
+    refine ⟨Hhm, fun hS3 => ?_⟩
+    obtain ⟨hw, -, h0, h62⟩ := HS3 (hS3 _)
+    have hne : mono ≠ W64 0 := by
+      intro e; subst e; simp at h0
+    exact ⟨Hwin hne hw, h0, h62.1⟩
+  -- (#90 S7b, pg38) the registration at `τ'`, before the read: the committed index `ci` to read at
+  imod (leaseFreshRead_register γr τ') $$ Hkv Hτ with ⟨%ci, #Hci, Hreg⟩
   (try wp_auto)
   wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) et tm as %tmo -
   · iframe #
@@ -69,19 +147,14 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   icases Hrrd with ⟨%rd, #Hrd0, Hrrd⟩
   icombine Hread Hrd0 gives %Hrdeq
   subst Hrdeq
-  imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
-  ihave #Hc0 : committedAtLeast γr (W64 0) $$ []
-  · unfold committedAtLeast; ileft
-    rw [show uint.nat (W64 0) = 0 from rfl]
-    iexact H0
   imod saved_pred_alloc (fun (_ : List EntryModel) => iprop(True)) DFrac.discard trivial
     with ⟨%g, #Hg⟩
   ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True))
       (kvStM au γr.kv) $$ []
   · iunfold kvDep; iright; ipureintro; rfl
-  wp_apply HisRead' $$ %cctx %_ %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd]
-    as %rerr ⟨Hrrd, #Herr, -, -⟩
-  · iframe Hdep Hg Hc0; iframe Hrrd; iunfold mvcc.txnCtx; iright; iexact Hcctx
+  wp_apply HisRead' $$ %cctx %_ %ci %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd]
+    as %rerr ⟨Hrrd, #Herr, -, Hok⟩
+  · iframe Hdep Hg Hci; iframe Hrrd; iunfold mvcc.txnCtx; iright; iexact Hcctx
   ihave Hrrd : srvReadReader s γr $$ [Hrrd]
   · iunfold srvReadReader; iexists _; iframe Hread Hrrd
   (try wp_auto)
@@ -91,8 +164,18 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   (try wp_auto)
   iapply HΦ
   iframe Hrrd
-  iright
-  iexact Herr
+  isplitr
+  · iright
+    iexact Herr
+  -- (#90 S7b, pg38) the registration, its claims' prefixes applied on a nil error
+  iintro %hrev
+  ihave ⟨%i, %S, #Hidx, Hrd⟩ := Hreg $$ %hrev
+  iexists (τ' : Rat), i, S
+  iframe Hidx Hanc
+  iintro %hnil
+  ihave ⟨#Hri, -⟩ := Hok $$ %hnil
+  iapply Hrd
+  iexact Hri
 
 end proof
 

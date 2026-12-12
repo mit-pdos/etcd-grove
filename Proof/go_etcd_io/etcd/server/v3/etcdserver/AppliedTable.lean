@@ -250,6 +250,72 @@ theorem dispatchTableA_ttls (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.Appl
       (apply.grantOutOk_nonGrant _ _ _ _ _ hk) f' t hlt htt
       (fun id h hn => by rw [apply.grantIds_rejected] at h; exact absurd h hn)
 
+/-- (#90 pg54, `leaseTTLsMt`) **The records' TTLs are their grants' one request later** (`dispatchTable_ttls`'
+`leaseTTLsMt` form): the record `t` at an id the grant added is `grantTTL mt` of the request (`grantTTLMt`). -/
+theorem dispatchTable_mt (mt : w64) (c : apply.Chain) (rq : apply.IRRModel) (v3 : Bool) (lt : LeaseTable)
+    (o : apply.Outcome) (hr : apply.dispatchKind rq ≠ .leaseRevoke)
+    (hgo : apply.grantOutOk c rq v3 lt.ids o) (f' : w64 → w64) (t : w64)
+    (hlt : leaseTTLsMt mt lt f') (htm : apply.grantTTLMt mt rq v3 o t)
+    (hnew : ∀ id ∈ apply.grantIds rq v3 o lt.ids, id ∉ lt.ids → f' id = t) :
+    leaseTTLsMt mt (dispatchTable c rq v3 lt) f' := by
+  by_cases hk : apply.dispatchKind rq = .leaseGrant
+  · have hpre : apply.preV3Kind (apply.dispatchKind rq) = false := by rw [hk]; rfl
+    cases v3
+    · simpa [dispatchTable] using hlt
+    · cases hgl : rq.leaseGrant with
+      | none =>
+        simp only [dispatchTable, hpre, Bool.false_eq_true, false_or, ↓reduceIte]
+        rw [chainTable_grantNone c rq lt hk hgl]
+        exact hlt
+      | some g =>
+        have h := hgo hk rfl g hgl
+        simp only [dispatchTable, hpre, Bool.false_eq_true, false_or, ↓reduceIte]
+        rw [chainTable_grant c rq g lt hk hgl]
+        cases o with
+        | applied l ns =>
+          have hc : apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl := h.1 ⟨l, ns, rfl⟩
+          rw [if_pos hc]
+          have hf : f' g.id = t := hnew g.id
+            (by rw [apply.grantIds_applied rq g l ns _ hk hgl]; simp) hc.2.2.2
+          intro p hp
+          rcases List.mem_append.1 hp with hp | hp
+          · exact hlt p hp
+          · simp at hp; subst hp; simp only; rw [hf]
+            exact htm hk rfl ⟨l, ns, rfl⟩ g hgl
+        | rejected e =>
+          have hc : ¬ (apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl) :=
+            fun hc => by obtain ⟨l, ns, he⟩ := h.2 hc; cases he
+          rw [if_neg hc]; exact hlt
+  · unfold dispatchTable
+    split
+    · exact hlt
+    · rw [chainTable_nonLease c rq lt hk hr]; exact hlt
+
+/-- (#90 pg54) **`leaseTTLsMt` over `Apply`'s outcome** (as `dispatchTableA_ttls`; `t`'s `grantTTLMt` at the
+dispatched outcome, `Apply.spec`'s post). -/
+theorem dispatchTableA_mt (mt : w64) (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut) (lt : LeaseTable) (hr : apply.dispatchKind rq ≠ .leaseRevoke)
+    (hg : apply.dispatchKind rq = .leaseGrant → apply.grantKindOk rq)
+    (hs : apply.applyStep rq v3 x x' out) (hgo : apply.grantOutOkA x.chain rq v3 lt.ids out)
+    (f' : w64 → w64) (t : w64) (hlt : leaseTTLsMt mt lt f')
+    (htm : ∀ o skip, out = .dispatched o skip → apply.grantTTLMt mt rq v3 o t)
+    (hnew : ∀ id ∈ apply.grantIdsA rq v3 out lt.ids, id ∉ lt.ids → f' id = t) :
+    leaseTTLsMt mt (dispatchTable x.chain rq v3 lt) f' := by
+  cases out with
+  | dispatched o sk => exact dispatchTable_mt mt x.chain rq v3 lt o hr hgo f' t hlt (htm o sk rfl) hnew
+  | skipped =>
+    have hk : apply.dispatchKind rq ≠ .leaseGrant := fun hk => by
+      have := (hg hk).2.2.1; rw [hs.1] at this; cases this
+    exact dispatchTable_mt mt x.chain rq v3 lt (.rejected .backend) hr
+      (apply.grantOutOk_nonGrant _ _ _ _ _ hk) f' t hlt (apply.grantTTLMt_rejected _ _ _ _ _)
+      (fun id h hn => by rw [apply.grantIds_rejected] at h; exact absurd h hn)
+  | rejected =>
+    have hk : apply.dispatchKind rq ≠ .leaseGrant := fun hk => by
+      have := (hg hk).2.1; rw [hs.1] at this; cases this
+    exact dispatchTable_mt mt x.chain rq v3 lt (.rejected .backend) hr
+      (apply.grantOutOk_nonGrant _ _ _ _ _ hk) f' t hlt (apply.grantTTLMt_rejected _ _ _ _ _)
+      (fun id h hn => by rw [apply.grantIds_rejected] at h; exact absurd h hn)
+
 /-- **A request that grants nothing adds no entry** (a revocation removes one, anything else none). -/
 theorem chainTable_sub_nonGrant (c : apply.Chain) (rq : apply.IRRModel) (lt : LeaseTable)
     (hk : apply.dispatchKind rq ≠ .leaseGrant) : ∀ p ∈ chainTable c rq lt, p ∈ lt := by

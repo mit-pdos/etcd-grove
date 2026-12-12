@@ -54,8 +54,8 @@ the pre-handover parts (`PreW`, `PreD`, `PreR`), `ProtoP L .fresh`, the started 
 interfaces. Each family set to `False` here is unreachable in that program, with its reason:
 * `ProtoP L (.image _)`, `CodeW`, `CodeD`, `CodeR L (.image _)`: a restart from an image needs a WAL with a `Save`
   (`recover`), and no `Save` runs (no `Start`);
-* `ProtoX`, `CodeWF`, `CodeDF`: the live WAL's crashed state and the code's live handles exist only after the
-  handover at `Start`, which is never called.
+* `ProtoX`, `CodeWF`, `CodeDF`, `SD`: the live WAL's crashed state, the code's live handles and the live WAL's
+  records' certificates (I-S) exist only after the handover at `Start`, which is never called.
 The WAL at rest has no `Save` (`mhist (αw w) = []`, I-F); the facade's state is `fresh` exactly when K1's is. -/
 def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
   { R with
@@ -71,7 +71,8 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
       | .fresh => R.CodeR L .fresh
       | .image _ => iprop(False)
     CodeWF := fun _ _ _ => iprop(False)
-    CodeDF := fun _ _ _ => iprop(False) }
+    CodeDF := fun _ _ _ => iprop(False)
+    SD := fun _ _ _ _ => iprop(False) }
 
 /-- The boot-only realization's `RecRel` at `.fresh` is K1's `fresh` (`FreshSpecs.relFresh`, discharged). -/
 theorem bootOnly_relFresh (R : ImgR GF) (m : Skel.Model.MemberDur R.K.P) :
@@ -130,12 +131,12 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
       iintro HP -
       iexfalso; iexact HP
   dataOpen := by
-    intro L E γd w d hne
+    intro L E γd w d C A hne hM
     dsimp only [ImgR.bootOnly]
     iintro ⟨%hh, -⟩ - -
     exact absurd hh hne
   walOpen := by
-    intro L E γa w C A hne hW
+    intro L E γd γf w C A hne hW
     dsimp only [ImgR.bootOnly]
     iintro ⟨%hh, -⟩ - -
     exact absurd hh hne
@@ -151,7 +152,7 @@ handover at `EtcdServer.Start` (`fresh_handover`), which the boot-only program n
 after `NewServer`, `examples/etcd/dist/server/server.go:125-127`): unreachable there. -/
 theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
-  intro L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k WK tokW DS tokD _ _ hW hD
+  intro L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k SD WK tokW DS tokD _ _ hW hD
   iintro - - HWK - - HtW - - #Hcr - - -
   imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
   iexfalso
@@ -173,7 +174,7 @@ theorem bootOnly_crash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
   rotate_left
   · iapply hFr L L' V' γm hL hL' $$ Hk Hlc Hcr Hfs Hid Hos
   iunfold keepImg at Hk
-  icases Hk with ⟨%γw, %γd, %γc, %γt, %γa, %γr, %k, %WK, %tokW, %DS, %tokD, %hsp, -, -, HWK, -, -, HtW, -⟩
+  icases Hk with ⟨%γw, %γd, %γf, %γc, %γt, %γa, %γr, %k, %WK, %tokW, %DS, %tokD, %hsp, -, -, HWK, -, -, HtW, -⟩
   obtain ⟨-, -, hW, -⟩ := hsp
   imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
   iexfalso
@@ -186,8 +187,9 @@ end real
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

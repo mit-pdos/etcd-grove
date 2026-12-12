@@ -297,8 +297,9 @@ end defs
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -430,7 +431,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   intro L γm ds
   have hmL := hm L
   try simp only at hmL
-  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   have γmv : mvcc.api.MvccName := Classical.choice mvcc.api.mvccApi_names_nonempty_law_holds.1
   cases ds with
   | fresh =>
@@ -445,13 +446,15 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       iexact Hp
     iunfold memberFirstL at Hfl
     icases Hfl with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwb⟩
+    -- (#90 pg13) at the mode `none` no registration right
+    ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := C.γk) id (lease.Mode.none = .revocable) (fun h => nomatch h)
     imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
-        hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
-        (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt
+        (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl Hspn with ⟨%ρ, %Hρ, Hmb⟩
     have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
     iunfold memberBoot at Hmb
-    icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+    icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
       Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
     icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc2, -⟩
     imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
@@ -485,7 +488,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       iexact Hnbg
     iunfold wal.bootResLeftKA at Hwbk
     icases Hwbk with ⟨-, Hwa⟩
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
     imodintro
     iframe Hnc
     isplitr [Htkt]
@@ -527,7 +530,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · iexact Hsrl
       isplitl [Hids Hwtok]
-      · iapply (srvReqIds_intro ρ _ id hpfx)
+      · iapply (srvReqIds_intro_nr ρ _ id hpfx (Hcok.lm_ne Hkc))
         isplitr
         · iexact Hidc
         isplitr
@@ -604,7 +607,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       · rw [show C.gen = ρ.ids.gen from (Hkc'.2.trans Hcok.2.2.2.1).symm, ← Hρb.2.2.2.2.1]
         iexact Hpfxi
       iexact Hnbg
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
     imodintro
     iframe Hnc
     isplitr [Htkt]
@@ -632,7 +635,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · iexact Hsrl
       isplitl [Hids Hwtok]
-      · iapply (srvReqIds_intro ρ E₀ id hpfx)
+      · iapply (srvReqIds_intro_nr ρ E₀ id hpfx (Hcok.lm_ne Hkc'))
         isplitr
         · iexact Hidc
         isplitr
@@ -772,8 +775,9 @@ section bridge
 open Iris.ProgramLogic Robustness Net etcdstart
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 1600000 in
 /-- **The bridge: theorem A from `etcdBootCOff_R` at `I_slot`** (theorem A's statement, `etcdBootCOff_holds`'s, word

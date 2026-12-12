@@ -32,7 +32,7 @@ theorem apply.uberApplier.Apply.wp_proof
     apply.uberApplier.Apply.spec (GF := GF) (hG := hG) := by
   intro E Ch p opts x r rq skip v3 F Pre Q Post rs T U cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %Hskip, #HF, Htt,
-    HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw⟩
+    HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw, Hle, Hge⟩
   -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
   ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
   iunfold apply.uberOwn at Hown
@@ -52,14 +52,14 @@ theorem apply.uberApplier.Apply.wp_proof
         apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.lpWT E rq cl v3))
+        apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
         apply.cmpOwn E (apply.dispatchCrev x.chain rq v3 x.crev) ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter x.log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
-        (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
+        (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk x.chain rq v3 T o⌝ ∗
         apply.cPost v3 Pre Post (apply.dispatchNoEff x.chain rq v3 x.log x.crev T rs o) ∗
@@ -67,15 +67,15 @@ theorem apply.uberApplier.Apply.wp_proof
           apply.kvFloorOk rq v3 F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
         apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq v3 x.log skip ar o))
-      [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw] as %ar Hpost
-  · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw
+      [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge] as %ar Hpost
+  · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge
     isplitr
     · iapply apply.rdLend_kvOwnPre
     imodintro
-    iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hlw⟩ HΦ'
-    iapply (hD E Ch p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw]
+    iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hlw, Hle, Hge⟩ HΦ'
+    iapply (hD E Ch p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge]
     · iframe #
-      iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw
+      iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge
       ipureintro; exact ⟨Hok, Hwin, HcE, Hrr⟩
     inext
     iintro %ar ⟨Hcl, Hlr, Htt, Hrt, Hres, HFS, Hco, HB⟩
@@ -96,6 +96,12 @@ theorem apply.uberApplier.Apply.wp_proof
     simp only [apply.applyResultIs, apply.restOut, apply.applyAuthRes, apply.grantIdsA,
       apply.grantRestA, apply.grantResA, apply.grantOutOkA, apply.revokeIdsA, apply.revokeRestA,
       apply.revokeAnsRA]
+    -- (#90 pg59) the record's TTL at the dispatched outcome (`dispatch.spec`'s `grantTTLMt`)
+    ihave HRO := apply.exPure_imp
+      (P := fun t => apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t)
+      (Q := fun t => apply.grantTTLOk rq t ∧
+        ∀ o' sk', apply.ApplyOut.dispatched o skip = apply.ApplyOut.dispatched o' sk' → apply.grantTTLMt E.mt rq v3 o' t)
+      (fun t h => ⟨h.1, fun o' sk' he => by cases he; exact h.2⟩) $$ HRO
     iframe Hkv HLt HEv Hrv HPP Hres Htr HRO Hcls Hadm Hco Hgr Hvr %Hgo
     isplitl [Ha']
     · iunfold apply.uberOwn; iexists _; iframe Ha' HsW Hsh
@@ -122,7 +128,11 @@ theorem apply.uberApplier.Apply.wp_proof
     isplitl [HRO]
     · iexists (apply.grantTTLW rq)
       isplitr
-      · ipureintro; exact apply.grantTTLOk_w rq
+      · ipureintro
+        first
+          | exact ⟨apply.grantTTLOk_w rq, fun _ _ h => by cases h⟩
+          | exact ⟨apply.grantTTLOk_w rq, by simp⟩
+          | exact apply.grantTTLOk_w rq
       iexact HRO
     isplitr
     · ipureintro; simp [apply.grantOutOkA]

@@ -33,7 +33,7 @@ theorem apply.checkLeasePuts.wp_proof
   ihave ⟨Hu, %HI⟩ := lease.lessorUserW_items (mvcc.api.mvccLeases γ) L I w $$ Hu
   ihave #Hle' := Hle
   iunfold apply.isApplyLessorAny at Hle'
-  icases Hle' with ⟨%RO, Hle'⟩
+  icases Hle' with ⟨%mt, %RO, Hle'⟩
   iunfold apply.isApplyLessor at Hle'
   icases Hle' with ⟨Htl, -⟩
   iunfold txn.isTxnLessor at Htl

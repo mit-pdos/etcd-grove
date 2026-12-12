@@ -11,6 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedPrefix
 
 @[expose] public section
 
@@ -36,13 +37,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 configuration's tick fields (`ReqTimeout`) and a reader slot of the read loop's lock: a time and an
 error, the slot given back; a non-nil error one the gRPC layer can take (the next slice: the time a
 reading taken before the read's index). The read runs at a child of the server's context `s.ctx`
-(`srvLeadCheckOk`'s, a context). -/
+(`srvLeadCheckOk`'s, a context). (#90 S7b, pg38; design `notes/lease-promise-ghost-s78.md` §1.2, coordinator-E
+#84 7601674157) In a revocable deployment, a registration made after the clock read returned, before the read: a
+real time `τc` reached, with the claims `S` recorded then (`monoListIdxOwn γr.kv.lt.rg i (τc, S)`); on a nil error
+each listed claim is that of a committed prefix the read made applied (`appliedPrefixLb`). (#90 S8a, pg46;
+coordinator-E #84 7604177046) With the reading's anchor: `t` is a reading of this boot at `τc` (`lease.xAnchorAt`). (#90 pg42, coordinator-E #84 7602833783, ruling 2) Each
+prefix `P` with a lower bound `Pr` of the requested log, tied by `srvEqv`: the requested log has no filler or empty
+entry, the committed one has every leader's, so no one list is both in general. -/
 abbrev EtcdServer.leaseFreshRead.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (au : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseFreshRead")) (Val #()))
   {{ (t : _root_.Perennial.time.Time) (err : GoInterface), RET (PairV #t #err);
-      srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) }}
+      srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) ∗
+      (⌜γr.kv.lm = .revocable⌝ -∗ ∃ (τc : Rat) (i : Nat) (S : List w64),
+        monoListIdxOwn γr.kv.lt.rg i ((τc, S) : Rat × List w64) ∗ lease.xAnchorAt t τc ∗
+        (⌜err = GoInterface.nil⌝ -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel,
+          monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) }}
 
 end spec
 

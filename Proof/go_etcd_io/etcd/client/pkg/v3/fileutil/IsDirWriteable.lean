@@ -15,6 +15,8 @@ public import Spec.path.filepath.Abs
 public import Spec.os.WriteFileN
 public import Spec.os.WriteFileTrunc
 public import Spec.os.RemoveN
+public import Spec.os.WriteFileNNE
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteableNE
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteableLemmas
 
 @[expose] public section
@@ -272,6 +274,108 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proof
       simp only [NamesH.log]
       rw [touchRm_agree hrc b hb]
       exact hw.2 b hb
+
+/-- **`IsDirWriteable` with no error** (`Spec/.../IsDirWriteableNE.lean`): `wp_proof`'s create branch, the create
+and the unlink each answering `nil`. -/
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofNE
+    (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
+    (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
+    (wp_WriteFileNE : os.WriteFile.specEmptySncNNE (GF := GF) (hG := hG))
+    (wp_Remove : os.Remove.specFileSncNFmt (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specNE (GF := GF) (hG := hG) := by
+  intro dir R J dq N q r qc hJ Ld hlen hN hqr hcur hNE hfit
+  wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, HLd, #HL⟩
+  ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
+  · iPkgInit
+  icases osPathS_cleanAbs_keep R dir dq J $$ Hp with ⟨Hp, %hclean⟩
+  (try wp_auto)
+  wp_apply wp_slice_literal (V := GoString) [dir, go!".touch"]
+  isplitr
+  · ipureintro; rfl
+  iintro %jsl ⟨Hjsl, -⟩
+  (try wp_auto)
+  wp_apply wp_Join _ [dir, go!".touch"] _ (by simp [_root_.Perennial.strings.joinMax]; omega) $$ [$Hjsl] as %pth ⟨%hpth, -⟩
+  rw [join_child hclean touch_nameOk] at hpth
+  subst hpth
+  (try wp_auto)
+  wp_apply wp_Abs (child dir go!".touch") (child_head hclean)
+  rw [abs_child hclean touch_nameOk]
+  (try wp_auto)
+  wp_apply wp_string_to_bytes ([] : GoString) as %sl ⟨Hsl, -⟩
+  (try wp_auto)
+  -- the create, borrowed
+  have hsplit : ∀ o, crOutN (GF := GF) J N go!".touch" hJ (DFrac.own r) o ⊢
+      iprop(⌜touchOk J hJ (touchCrH J hJ o)⌝ ∗ osNames J N (DFrac.own r) (touchCrH J hJ o) ∗ emp) := by
+    intro o
+    rcases o with _ | ⟨x, s, i⟩
+    · simp only [crOutN, touchCrH]
+      iintro H
+      isplitr
+      · ipureintro; exact Or.inl rfl
+      iframe H
+    · simp only [crOutN, touchCrH]
+      iintro ⟨%hc, Hlog, H⟩
+      unfold osLogged
+      icases Hlog with ⟨%hsx, -, -⟩
+      isplitr
+      · ipureintro; exact touchCr_ok J i hJ x s hc.2 hsx
+      iframe H
+  ihave #HL' := HL
+  iunfold osNamesLend at HL'
+  ihave Hau := HL' $$ %(Option (Nat × Nat × Ino)) %hJ %(crOutN J N go!".touch" hJ (DFrac.own r))
+    %(fun _ => iprop(emp)) %(touchCrH J hJ) %hsplit HLd
+  wp_apply wp_WriteFileNE dir go!".touch" sl (DFrac.own 1) (W32 384) R J N dq hJ q r qc
+      (fun o => iprop(Ld (touchCrH J hJ o) ∗ emp)) touch_nameOk hN hcur hqr (by decide) hNE hfit
+    $$ [Hp Hperm Hn Hau Hsl] as ⟨Hp, Hperm, -, %o, %hok, ⟨HLd, -⟩, Hout, -⟩
+  · iframe; iframe #
+  obtain ⟨⟨x, s, i⟩, rfl⟩ := Option.isSome_iff_exists.1 hok
+  simp only [crOutN, touchCrH]
+  icases Hout with ⟨-, -, Hn⟩
+  generalize hh1 : hJ.log x (crEnt J go!".touch" i s) (<[go!".touch" := Node.file i]> hJ.cur) = hJ1
+  have hc1 : hJ1.cur !! go!".touch" = some (.file i) := by subst hh1; simp [NamesH.log]
+  have hw2 : ∀ b, b ≠ go!".touch" → hJ1.cur !! b = hJ.cur !! b := by
+    intro b hb; subst hh1; simp only [NamesH.log]; exact GMap.lookup_insert_ne _ _ (touch_ne hb)
+  (try wp_auto)
+  imod osNames_restrictCur R J N _ hJ1 CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hrc⟩
+  have hsplit2 : ∀ o, rmFileOutN (GF := GF) J N go!".touch" i hJ1 (DFrac.own r) o ⊢
+      iprop(⌜touchOk J hJ1 (touchRmH J N i hJ1 o)⌝ ∗ osNames J N (DFrac.own r) (touchRmH J N i hJ1 o) ∗
+        emp) := by
+    intro o
+    rcases o with _ | ⟨x, s⟩
+    · simp only [rmFileOutN, logOut, claimOut, touchRmH]
+      iintro ⟨-, H⟩
+      isplitr
+      · ipureintro; exact Or.inl rfl
+      iframe H
+    · simp only [rmFileOutN, logOut, claimOut, touchRmH]
+      iintro ⟨⟨%hs, Hlog⟩, H⟩
+      unfold osLogged
+      icases Hlog with ⟨%hsx, -, -⟩
+      isplitr
+      · ipureintro; exact touchRm_ok J i N hJ1 x s hs hsx hrc hN
+      iframe H
+  iunfold osNamesLend at HL
+  ihave Hau := HL $$ %(Option (Nat × Nat)) %hJ1 %(rmFileOutN J N go!".touch" i hJ1 (DFrac.own r))
+    %(fun _ => iprop(emp)) %(touchRmH J N i hJ1) %hsplit2 HLd
+  wp_apply wp_Remove dir go!".touch" J i N R dq hJ1 q r qc (fun o => iprop(Ld (touchRmH J N i hJ1 o) ∗ emp))
+      touch_nameOk hN hc1 hqr $$ [Hp Hperm Hn Hau]
+    as %e ⟨-, Hp, Hperm, ⟨%o, %hoc, ⟨HLd, -⟩, Hout⟩, -⟩
+  · iframe; iframe #
+  have he : e = interface.nil := hoc.2 ⟨hNE.on, hfit⟩
+  subst he
+  obtain ⟨⟨x, s⟩, rfl⟩ := Option.isSome_iff_exists.1 (hoc.1 rfl)
+  (try wp_auto)
+  iapply HΦ
+  iframe Hp Hperm
+  iexists touchRmH J N i hJ1 (some (x, s))
+  simp only [rmFileOutN, logOut, claimOut, touchRmH]
+  icases Hout with ⟨-, Hout⟩
+  iframe Hout HLd
+  ipureintro
+  refine ⟨touchRm_none hN, fun b hb => ?_⟩
+  simp only [NamesH.log]
+  rw [touchRm_agree hrc b hb]
+  exact hw2 b hb
 
 end proof
 

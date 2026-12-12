@@ -241,7 +241,7 @@ theorem bootstrap.wp_proof
   wp_apply hInfo
   · iexact Hzlg
   iunfold clusterBuilt at Hcb
-  icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+  icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
     Hrmm, Hdg, Hdgv, Hml, Hvc⟩
   wp_apply (hStor cfg bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') Hnf)
     $$ [Hwp Hc Hcid] as %sl ⟨%sto, %bw, Hs, Hbw, %Hsto, Hwal, Hc, Hcid⟩
@@ -261,6 +261,8 @@ theorem bootstrap.wp_proof
   · iframe Hc Hs Hbk Hbw Hnew Hwbt; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
+    isplitr
+    · ipureintro; exact Hclnn0
     iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
   icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
   · obtain ⟨fi, rfl⟩ : ∃ fi, ferr = GoInterface.ok fi := by

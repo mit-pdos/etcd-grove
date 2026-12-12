@@ -36,7 +36,8 @@ abbrev lease.newLessor.spec : Prop :=
     (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (GA : w64 → IProp GF)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64)
-    (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF),
+    (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
+    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -49,6 +50,8 @@ abbrev lease.newLessor.spec : Prop :=
       lease.clusterOk cl ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
+      □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+        Wt γl id (sint.Z (lease.grantTTL cfg.MinLeaseTTL' tr))) ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.newLessor)) (Val #lg))
       (Val #(interface.mkOk
@@ -69,7 +72,7 @@ abbrev lease.newLessor.spec : Prop :=
       □ ([∗list] x ∈ recs, lease.leaseReqIs γl x.1 (reqOf x.1)) ∗
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
-      lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg }}
+      lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws }}
 
 /-- **`newLessor(lg, b, cl, cfg)` at the caller's lessor name `γl`** (F2's P-L1, 2026-11-26): `newLessor.spec`
 with the lessor's ghost name chosen by the caller (a distributed start, one per member), from half of `γl`'s
@@ -80,7 +83,8 @@ abbrev lease.newLessor.specAt : Prop :=
     (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (GA : w64 → IProp GF)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64) (γl : GName)
-    (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF),
+    (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
+    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -93,6 +97,8 @@ abbrev lease.newLessor.specAt : Prop :=
       lease.clusterOk cl ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
+      □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+        Wt γl id (sint.Z (lease.grantTTL cfg.MinLeaseTTL' tr))) ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.newLessor)) (Val #lg))
@@ -114,7 +120,7 @@ abbrev lease.newLessor.specAt : Prop :=
       □ ([∗list] x ∈ recs, lease.leaseReqIs γl x.1 (reqOf x.1)) ∗
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
-      lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg }}
+      lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws }}
 
 end spec
 

@@ -546,13 +546,13 @@ theorem runner.apply.wp_proof
     have hninU : o.id ∉ v.U := by
       intro h; have := hidg _ (HU _ h); omega
     iunfold lessorEpochOff at Hoff
-    icases Hoff with ⟨%εo, Heh, #Hee⟩
+    icases Hoff with ⟨%εo, Heh, #Hee, #Htp⟩
     wp_apply (wp_Grant v.lp (mvccLeases v.ι.kv) o.id (W64 3600) (leasesAfter ks ops v.ops)
       (pendItems (σOf ks ops v.ops).log []) iprop(True) f (backend.wbTok v.bk.γB)
       (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) r
       (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
       iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
-      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo)
+      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo (0 : Rat))
       $$ [Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Happ Hsav Hever Heh]
       as %l %err ⟨HRT, Hlbe, Heh, Hres⟩
     · iframe Hlinv Hlcfg Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Hgr Hever Heh
@@ -567,9 +567,18 @@ theorem runner.apply.wp_proof
         iexact HQ
       isplitr
       · iright; ipureintro; exact hninU
-      ileft; iexact Hee
+      isplitr
+      · iright; ipureintro; exact Rat.le_refl
+      isplitr
+      · ileft; iexact Hee
+      -- (#90 S8c, pg53 (B)) the TTL wand, from the trivial TTL pin (`lessorEpochOff`'s)
+      iintro !> - %mt' -
+      iapply lease.ttlRec_of_pin (mvccLeases v.ι.kv) (fun _ _ _ => iprop(True))
+      iframe Htp
+      try simp only
+      imodintro; itrivial
     ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh]
-    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee
+    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee Htp
     icases Hres with (⟨%Hbad, -⟩ | ⟨%Hok, Hlo, Hrvk, Hpost, -, -, Hmt⟩)
     · exfalso
       rcases Hbad.2 with h | h | h

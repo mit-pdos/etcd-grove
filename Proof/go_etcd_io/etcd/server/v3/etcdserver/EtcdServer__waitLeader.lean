@@ -44,10 +44,15 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, -, #Hlead, #Hcl, -, #Hpeers,
     -⟩
   iunfold srvPeersOk at Hpeers
-  icases Hpeers with ⟨-, -, -, #Hpup⟩
-  -- (T4) the cluster at its members' peer URLs `Ucl`, (lease 7(b)) all plain
-  iunfold srvPeerUrlsPlain at Hpup
-  icases Hpup with ⟨%Ucl, #Hrc, %Hplain⟩
+  icases Hpeers with ⟨-, -, -, #Hpuo⟩
+  -- (T4) the cluster at its members' peer URLs `Ucl`, (lease 7(b)) all plain, (Phase B) the directory of the
+  -- server's raft network `γn`
+  iunfold srvPeerUrlsOk at Hpuo
+  icases Hpuo with ⟨%γn, #Hcd, #Hpao, %Hnok⟩
+  iunfold srvClusterDir at Hcd
+  icases Hcd with ⟨%Ucl, #Hrc, %HUd⟩
+  have Hplain : ∀ k us u, Ucl k = some us → u ∈ us → types.plainPeerURL u := fun k us u hk hu =>
+    Hnok.1.2.2 k u (HUd k us hk ▸ hu)
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%v, #Hw⟩
   iunfold srvReadFieldsAtM at Hw
@@ -195,9 +200,15 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       · ipureintro; rfl
       iexists mv, pus
       iframe #
-      ipureintro
       obtain ⟨k, hk⟩ := Hku
-      exact fun u hu => Hplain k pus u hk hu
+      isplitr
+      · ipureintro
+        exact fun u hu => Hplain k pus u hk hu
+      iunfold srvLeaderUrls
+      iexists γn, k
+      iframe Hpao
+      ipureintro
+      exact ⟨Hnok.1, Hnok.2, HUd k pus hk⟩
 
 end proof
 

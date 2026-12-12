@@ -200,7 +200,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1
     -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
-    ihave Hgr : srvGoResLp s E $$ [Hgr Hbr]
+    ihave Hgr : srvGoResLp s ρ.kv E $$ [Hgr Hbr]
     · iunfold srvGoResLp; iframe Hgr Hbr Hlci
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]

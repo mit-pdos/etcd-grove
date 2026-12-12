@@ -426,6 +426,26 @@ theorem leaseTTLsGeReq_congr {T : LeaseTable} {f f' : w64 → w64} (h : leaseTTL
     (he : ∀ id ∈ T.ids, f' id = f id) : leaseTTLsGeReq T f' := fun p hp => by
   rw [he p.1 (List.mem_map.2 ⟨p, hp, rfl⟩)]; exact h p hp
 
+/-- (#90 pg54) **The records' TTLs are their grants'**: each lease's record has the TTL a lessor of minimum TTL
+`mt` gives its request. -/
+def leaseTTLsMt (mt : w64) (T : LeaseTable) (f : w64 → w64) : Prop :=
+  ∀ p ∈ T, f p.1 = lease.grantTTL mt p.2
+
+theorem leaseTTLsMt_nil (mt : w64) (f : w64 → w64) : leaseTTLsMt mt [] f :=
+  fun _ h => absurd h List.not_mem_nil
+
+theorem leaseTTLsMt_of_ids_nil {mt : w64} {T : LeaseTable} (h : T.ids = []) (f : w64 → w64) :
+    leaseTTLsMt mt T f := by
+  have : T = [] := List.map_eq_nil_iff.mp h
+  subst this; exact leaseTTLsMt_nil mt f
+
+theorem leaseTTLsMt_sub {mt : w64} {T T' : LeaseTable} {f : w64 → w64} (h : leaseTTLsMt mt T f)
+    (hs : ∀ p ∈ T', p ∈ T) : leaseTTLsMt mt T' f := fun p hp => h p (hs p hp)
+
+theorem leaseTTLsMt_congr {mt : w64} {T : LeaseTable} {f f' : w64 → w64} (h : leaseTTLsMt mt T f)
+    (he : ∀ id ∈ T.ids, f' id = f id) : leaseTTLsMt mt T f' := fun p hp => by
+  rw [he p.1 (List.mem_map.2 ⟨p, hp, rfl⟩)]; exact h p hp
+
 /-- **A grant of `id` with TTL `ttl` succeeds at the table `lt`** (unit T3, L3a, 2026-10-26;
 `lessor.Grant`): the id is not `NoLease` (`ErrLeaseNotFound`), the TTL at most `MaxLeaseTTL`
 (`ErrLeaseTTLTooLarge`), the id not live (`ErrLeaseExists`). -/

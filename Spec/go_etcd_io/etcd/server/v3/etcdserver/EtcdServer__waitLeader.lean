@@ -56,7 +56,10 @@ abbrev EtcdServer.waitLeader.spec : Prop :=
       (⌜err = GoInterface.nil⌝ ∗ ∃ (v : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
           (urls : List GoString), m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ urls ∗
           -- (lease 7(b) Phase A, 2026-12-09) every peer URL plain (`http://` and a host:port, no path)
-          ⌜∀ u ∈ urls, types.plainPeerURL u⌝) ∨
+          ⌜∀ u ∈ urls, types.plainPeerURL u⌝ ∗
+          -- (lease 7(b) Phase B, 2026-12-11) one member's entry of the server's raft network's directory, whose
+          -- every listed host answers the raft protocol (`srvLeaderUrls`): what `LeaseRenew`'s `RenewHTTP` needs
+          srvLeaderUrls ρ.raft.raft urls) ∨
       (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
 
 end spec

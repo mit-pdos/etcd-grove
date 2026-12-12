@@ -67,7 +67,8 @@ monitor's shares the swap gathers), the transport's peers are removed and the me
 discharge): the image's facts (`hmeta`, `hxA`, `hst`, `hnl`, `hlease`, `hlp`, `halarm`,
 `hmemb`, `himg`, `hA'`, `hAA'`, `hauthI`), the applied log's prefix and lease mode (`hpre0`, `hlmk`),
 the server's auth mode (`hany`), the auth store's `Recover` facts
-(`snapAuthResM`), the members' directory (`srvMembersDir`) (until J8a-6, 2026-11-01, also `8·|ps|` reader
+(`snapAuthResM`), the members' directory (`membersDirOk` of the image's members; until 2026-12-11 the
+persistent `srvMembersDir`) (until J8a-6, 2026-11-01, also `8·|ps|` reader
 slots of the transport's `lgMu`), `NewUberApplier`'s fields and feature gate, the stores' contracts on
 whichever backend (`alarmApplyOk`, `authApplyOkM`, `lessorApplyOk`, `clusterApplyOk`).
 
@@ -290,7 +291,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            rnTransportAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty) #t : GoInterface) ∗
            trLive γn t c rs ∗ srvMemberIDAddr s ↦□ idm ∗
-           srvMembersDir cl ps dir ∗
+           -- (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …": until then the persistent
+           -- `srvMembersDir cl ps dir`, false) the image's members `memI` (`Recover`'s) the directory's
+           ⌜membersDirOk memI ps dir⌝ ∗
            epMemSnapAddr ep ↦ msi ∗ epConfState ep cs0 ∗ (∃ p : Loc, epReplayConfAddr ep ↦ p) ∗
            srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
            srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
@@ -303,7 +306,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            snapAuthResM E.authMode s ast E.RD γr A' ∗
            -- (S8d's named premises, S-j1's: `NewServer`'s contracts of the stores on whichever backend)
            alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
-           lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
+           lease.lessorCfg lp ∗
+           -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`,
+           -- `srvLpFix`), for the new applier's `isApplyLessor`
+           lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+           (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
            -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of
            -- a backend the apply thread opens at the protocol's names `π` over an image whose meta keys
            -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
@@ -527,7 +534,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            rnTransportAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty) #t : GoInterface) ∗
            trLive γn t c rs ∗ srvMemberIDAddr s ↦□ idm ∗
-           srvMembersDir cl ps dir ∗
+           -- (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …": until then the persistent
+           -- `srvMembersDir cl ps dir`, false) the image's members `memI` (`Recover`'s) the directory's
+           ⌜membersDirOk memI ps dir⌝ ∗
            epMemSnapAddr ep ↦ msi ∗ epConfState ep cs0 ∗ (∃ p : Loc, epReplayConfAddr ep ↦ p) ∗
            srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
            srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
@@ -541,7 +550,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            snapAuthResM E.authMode s ast E.RD γr A' ∗
            -- (S8d's named premises, S-j1's: `NewServer`'s contracts of the stores on whichever backend)
            alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
-           lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
+           lease.lessorCfg lp ∗
+           -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`,
+           -- `srvLpFix`), for the new applier's `isApplyLessor`
+           lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+           (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
            -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of
            -- a backend the apply thread opens at the protocol's names `π` over an image whose meta keys
            -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names

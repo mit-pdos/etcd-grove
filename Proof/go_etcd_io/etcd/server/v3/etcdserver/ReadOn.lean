@@ -70,7 +70,7 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     IProp GF :=
   iprop(srvReadAddr s ↦□ v.read ∗ isReadNotify v.read γr (kvStM on γr.kv) ∗
     srvKVAddr s ↦□ v.kv ∗ □ mvcc.api.isMvcc v.kv E.γ ∗ ⌜v.kv = E.kv⌝ ∗
-    srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
+    srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
     srvAuthStoreAddr s ↦□ v.auth ∗ apply.isAuthStore v.auth E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
     srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ v.wad ∗
@@ -85,7 +85,7 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
     -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
-    srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s ∗
+    srvLeaseClaimInv s E.γcl γr.kv ∗ srvLeaseConfInv γr.kv s ∗
     -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting; and the store
     -- runs (every built server is at `.on γa`, never `.any`)
     ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝)
@@ -106,7 +106,7 @@ instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr
 /-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
 last two conjuncts). -/
 theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl γr.kv ∗ srvLeaseConfInv γr.kv s := by
   iintro #H
   iunfold isServerReadM at H
   icases H with ⟨%v, #Hv⟩
@@ -913,11 +913,11 @@ theorem readIndexOk_logM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w6
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   iunfold appliedAtLeast at Hlb
   ihave %Hle := monoNatLbOwn_valid γr.applied _ _ _ $$ Hauth Hlb
-  imod Hclose $$ [Hat Hauth HM Hp] with -
-  · inext; iunfold srvAppliedBodyM; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext; iunfold srvAppliedBodyM; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   ihave ⟨-, #Hpub⟩ := (kvLogsPubM_iff E γr M v).1 $$ Hkl
   imodintro

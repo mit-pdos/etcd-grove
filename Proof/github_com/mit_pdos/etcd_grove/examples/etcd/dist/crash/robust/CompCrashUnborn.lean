@@ -68,7 +68,7 @@ theorem srvDurKeep_unborn (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : W
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)
   · iunfold rnDurBodyK at Hb
-    icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, -, -, -, -, -, -, -, -, -, -, -, (⟨HS', -⟩ | ⟨-, Htk'⟩)⟩
+    icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, -, -, -, -, -, -, -, -, -, -, -, (⟨HS', -⟩ | ⟨-, Htk'⟩), -⟩
     · imod raftState_excl γn.cl srvClusterN id S _ (⊤ \ ↑rnDurKN) srvClusterN_rnDurKN $$ Hcl HS HS' with %hF
       exact hF.elim
     · iexfalso; iapply token_exclusive $$ Htk Htk'
@@ -1015,8 +1015,9 @@ end rows
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -1111,7 +1112,7 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
   rw [← ha] at hwa hR' hgeo
   have hgeo0 := hgeo
   obtain ⟨hne, hr, hia, hcl, hfit, hpa⟩ := hgeo0
-  have hext : h.ext = etcdFsSemStall := h.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hext : h.ext = etcdFsSemStall := h.has.sem_eq.symm.trans etcdNetExtsC_hasFs.sem_eq
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
     rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
     simp [Fs.child, joinPath, List.append_assoc]

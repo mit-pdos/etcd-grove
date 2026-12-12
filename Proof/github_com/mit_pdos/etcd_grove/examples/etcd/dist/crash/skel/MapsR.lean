@@ -326,8 +326,8 @@ theorem restLeasesWith_leaseKey (f : w64 → w64) (ids : List w64) (r : apply.Re
 /-- **The lease row of a leased rest image** (`bkRestAtNAL`, the `lease` bucket a rest bucket outside the
 auth ones): `D` holds a record at `leaseKey i` iff `i` is one of the table's ids (the rest model's own
 `lease` bucket is empty, `restModel_lease`). -/
-theorem dget_lease_of_restAtNAL {T : LeaseTable} {c0 : w64} {b : List EntryM} {L : List EntryModel}
-    {D : backend.Data} (h : bkRestAtNAL T c0 b L D) (i : w64) :
+theorem dget_lease_of_restAtNAL {mt : w64} {T : LeaseTable} {c0 : w64} {b : List EntryM} {L : List EntryModel}
+    {D : backend.Data} (h : bkRestAtNAL mt T c0 b L D) (i : w64) :
     backend.dget D mvcc.leaseName (apply.leaseKey i) ≠ none ↔ i ∈ T.ids := by
   obtain ⟨f, -, hD⟩ := h
   have hl := hD mvcc.leaseName (by decide) (by simp [auth.authBkts, mvcc.leaseName,
