@@ -110,18 +110,21 @@ abbrev ClusterOk (c : ClusterNames) (ps : List w64) (boot : List LogEntry) (lm :
     c.γk.ids.issued = c.issued ∧ c.γk.ids.wn = c.wn ∧ c.γk.ids.fs = c.fs ∧ c.γk.ids.gen = c.gen ∧
     c.γk.cret = cret ∧ c.γk.lm = lm ∧ kvPfxOk c.γk ∧ ¬ clusterNoSnap c.γ.cl ∧
     (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps) ∧
-    c.γk.au = on
+    c.γk.au = on ∧
+    -- (#90, the promise ghost's S3b, pg4) the cluster's lease timing constants, every deployment's (`kvLtOk`)
+    kvLtOk c.γk {}
 
 /-- The cluster's persistent facts (`etcdstart.clusterFacts`) at the names `c`, in the auth mode `on`. -/
 abbrev clusterFactsOf (c : ClusterNames) (on : Bool := false) : IProp GF :=
   clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen on
 
 /-- Member `id`'s slice (`etcdstart.memberSlice`) at the names `c`, of the cluster of the ids `ids` with
-the peers `ps`, their contexts `ctxs` and the bootstrap log `bl`. -/
+the peers `ps`, their contexts `ctxs` and the bootstrap log `bl`; (#90 pg13, S6-b (1)) with its registration
+right as the claims' spender (`clusterAllocNC`'s, for `memberBoot`). -/
 abbrev memberSliceOf (c : ClusterNames) (ids ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (id : w64) : IProp GF :=
-  memberSlice c.γ ps ctxs bl c.cnt c.wn c.fs c.gen (xsOf ids c.idx (idPfxOf (W16 (uint.Z id))))
-    (c.idx id) (c.cok id) (c.rev id) (c.reg id) id
+  iprop(memberSlice c.γ ps ctxs bl c.cnt c.wn c.fs c.gen (xsOf ids c.idx (idPfxOf (W16 (uint.Z id))))
+    (c.idx id) (c.cok id) (c.rev id) (c.reg id) id ∗ spRight c.γk id)
 
 /-- **Every member's peer address serves rafthttp's protocol** (persistent; `S5Draft.httpAddrAt`). -/
 def peerAddrFacts (S5 : S5Draft GF) (ms : List ClusterMember) : IProp GF :=
@@ -213,16 +216,18 @@ theorem members_svc_start (S5 : S5Draft GF) (c : ClusterNames) (ms : List Cluste
     · iapply BigSepL.bigSepL_cons.2
       iframe #
 
-/-- `clusterAllocN`'s slices over the ids, as `memberSliceOf` over the members. -/
+/-- `clusterAllocNC`'s slices and rights over the ids, as `memberSliceOf` over the members. -/
 theorem memberSlices_of (ms : List ClusterMember) (ps : List w64) (ctxs : List (List w8))
     (bl : List EntryM) (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
     (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName) :
     ([∗list] id ∈ ms.map (·.id), memberSlice (GF := GF) γ ps ctxs bl cnt wn fs gen
-        (xsOf (ms.map (·.id)) idx (idPfxOf (W16 (uint.Z id)))) (idx id) (cok id) (rev id) (reg id) id) ⊢
+        (xsOf (ms.map (·.id)) idx (idPfxOf (W16 (uint.Z id)))) (idx id) (cok id) (rev id) (reg id) id) ∗
+      ([∗list] id ∈ ms.map (·.id), spRight (GF := GF) γk id) ⊢
       [∗list] m ∈ ms, memberSliceOf (GF := GF)
         (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames) (ms.map (·.id)) ps ctxs bl
         m.id := by
-  rw [BigSepL.bigSepL_map]
+  rw [BigSepL.bigSepL_map, BigSepL.bigSepL_map]
+  exact BigSepL.bigSepL_sep_eqv.2
 
 /-- **`etcdClusterStart`: the start of a `k`-member cluster over the global ghost state** (see the file
 header): for the members `ms` (their ids in `bootstrap`'s peers `ps` up to order), from the protocol
@@ -235,7 +240,10 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart (ms.map (·.id)))
-    (cret : Nat) :
+    (cret : Nat)
+    -- (#90 pg26, S7a) not revocable: the KV names' clock name `0`, no clock mirror (a revocable start passes its mirror
+    -- to `clusterAllocNC`, `leasetiming.clusterStartDC_tie`'s)
+    (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
     ⊢ regCtx -∗ ([∗list] m ∈ ms, addrUnset m.peer ∗ addrUnset m.client) ={⊤}=∗
       ∃ c : ClusterNames, ⌜ClusterOk c ps boot lm cret (ms.map (·.id))⌝ ∗
         ([∗list] m ∈ ms, memberStartShare S5 c ms ps ctxs (LogEntry.toEntries boot 0) m) ∗
@@ -250,12 +258,16 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
   icases Hs with ⟨Hp, Hc⟩
   imod (peers_addr_start S5 (m0 :: ms')) $$ Hreg Hp with #Hpf
-  imod (clusterAllocN (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
-      lm hap cret)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
+  imod (clusterAllocNC (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
+      lm hap cret false (fun h => nomatch h) 0 {}) $$ Htie
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued
-    cnt wn fs gen idx cok rev reg $$ Hsl
+    cnt wn fs gen idx cok rev reg $$ [Hsl Hspr]
+  · isplitl [Hsl]
+    · iexact Hsl
+    · iexact Hspr
   ihave Hs : [∗list] m ∈ m0 :: ms', memberSliceOf (GF := GF)
       (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames)
       ((m0 :: ms').map (·.id)) ps ctxs (LogEntry.toEntries boot 0) m.id ∗ addrUnset m.client $$ [Hsl Hc]
@@ -270,7 +282,8 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩
   isplitr
   · ipureintro
-    exact Hγ
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, kvLtOk_of_eq Hlt⟩
   isplitl [Hms]
   · iexact Hms
   isplitr [Hetcd]

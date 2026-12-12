@@ -146,6 +146,8 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
   imodintro
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
   -- (B4 S8) the node's boot token, copied out of the slice for `memberDistFacts`
+  -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
+  icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, Hw, Hst, Ht⟩
   isplitr []

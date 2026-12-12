@@ -112,7 +112,7 @@ theorem EtcdServer.leasePrimaryLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk
   wp_apply time.wp_NewTicker as %t %tch %γt #Ht
   · iframe #
     ipureintro
-    have h := config.leaseDelta_half_pos x Hext
+    have h := config.leaseDelta_half_pos x Hext.1
     subst Hδ
     word
   ihave #Ht' := Ht

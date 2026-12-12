@@ -613,6 +613,33 @@ theorem grantTTLOk_of (rq : IRRModel) (g : LeaseGrantModel) (t : w64) (hg : rq.l
     grantTTLOk rq t := by
   intro g' hg'; rw [hg] at hg'; cases hg'; exact ⟨h, h'⟩
 
+/-- (#90 pg56) **An applied grant's record TTL is the lessor's** (`leaseTTLsMt`'s one-request form): the `t`
+`grantRest` puts at an applied v3 grant is `grantTTL mt` of the request; vacuous at any other request or outcome
+(whose `t` `grantRest` does not use). -/
+def grantTTLMt (mt : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (t : w64) : Prop :=
+  dispatchKind rq = .leaseGrant → v3 = true → (∃ l ns, o = .applied l ns) →
+    ∀ g : LeaseGrantModel, rq.leaseGrant = some g → t = lease.grantTTL mt g.ttl
+
+/-- `grantTTLMt` at a request that is not a grant. -/
+theorem grantTTLMt_kind (mt : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (t : w64)
+    (h : dispatchKind rq ≠ .leaseGrant) : grantTTLMt mt rq v3 o t :=
+  fun hk => absurd hk h
+
+/-- `grantTTLMt` at a rejection. -/
+theorem grantTTLMt_rejected (mt : w64) (rq : IRRModel) (v3 : Bool) (e : RejectKind) (t : w64) :
+    grantTTLMt mt rq v3 (.rejected e) t := by
+  rintro - - ⟨l, ns, h⟩; cases h
+
+/-- `grantTTLMt` off the v3 path. -/
+theorem grantTTLMt_v2 (mt : w64) (rq : IRRModel) (o : Outcome) (t : w64) :
+    grantTTLMt mt rq false o t := by
+  rintro - h; cases h
+
+/-- `grantTTLMt` of the lessor's TTL. -/
+theorem grantTTLMt_of (mt : w64) (rq : IRRModel) (g : LeaseGrantModel) (v3 : Bool) (o : Outcome)
+    (hg : rq.leaseGrant = some g) : grantTTLMt mt rq v3 o (lease.grantTTL mt g.ttl) := by
+  intro _ _ _ g' hg'; rw [hg] at hg'; cases hg'; rfl
+
 theorem grantIds_rejected (rq : IRRModel) (v3 : Bool) (e : RejectKind) (L : List w64) :
     grantIds rq v3 (.rejected e) L = L := by
   unfold grantIds; split <;> rfl
@@ -895,6 +922,23 @@ structure AEnv (GF : BundledGFunctors) where
   half of the claim (`claimHalf`), which the `LeasePrimaryApplier`'s promotion moves (the server's `srvLessorEpoch`);
   (#90 r47, ledger 2026-12-09 r47) at the latest claim, which bounds the epoch; `True` by default -/
   LE : w64 → IProp GF := fun _ => iprop(True)
+  /-- (S5c of the promise ghost, #90, ledger 2026-12-10 pg19) the evidence a lease-primary claim carries to the
+  promotion: for the claim `c` the entry makes (`cl + 1`), naming `member`, applied while the lessor's live set is
+  `T` (the rest buckets' half of `γlt`, `ltHalf`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
+  the claim's spend, the committed prefix through it, the live set within its lease table); `True` by default -/
+  LPEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
+  /-- (#90 S8c, 5e text 3, ledger pg68/pg70) the evidence an applied grant of `id` carries at the apply thread's claim
+  `ε` (`grantEv`, `grantPre`), which `leLend`'s primary arm turns into the lessor's grant payload (the server's
+  `srvGrantEv`); `True` by default -/
+  GrantEv : w64 → Nat → IProp GF := fun _ _ => iprop(True)
+  /-- (#90 S8c, ledger pg53 (B), pg68 (B′)) the evidence an applied grant of `id` at the request TTL `ttl` carries
+  (`grantEv`), which `leLend`'s TTL conjunct turns into the lessor's TTL record (the server's `srvGrantTtlEv`); `True`
+  by default -/
+  GrantTtlEv : w64 → w64 → IProp GF := fun _ _ => iprop(True)
+  /-- (#90 pg54, `leaseTTLsMt`, approved #84 7606839405) the cluster's minimum lease TTL (`LeaseTimeNames.mt`, every
+  member's `minLeaseTTL`, `lease.minTTLCfg`), at which an applied grant's record TTL is `lease.grantTTL mt` of its
+  request (`grantTTLMt`, `srvRestAt`'s `leaseTTLsMt`); the server's `ρ.rd.kv.lt.mt` -/
+  mt : w64 := W64 2
 
 /-- **The apply thread's ghost channel through a write's commit** (d6 a5 P1, round (B) B1, 2026-12-08; ledger "d6 a5
 P1 (envAus argument)"): what the end builder of `envAus` takes from the commit's caller (`I x`) and gives back after
@@ -1276,6 +1320,54 @@ of the live set (`ltHalf`). Strict M1: at the store's lessor names `mvccLeases E
 def leasesLive (E : AEnv GF) (s : List EtcdKv) : IProp GF :=
   iprop(∃ L : List w64, txn.leasesKnown L s ∗ lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf s) E.win ∗
     ltHalf E L ∗ E.Wt E.win)
+
+open Iris.ProofMode in
+/-- (S5 step 5b of the promise ghost, ledger 2026-12-10 pg16) The owner's half of the live set, lent out of
+`leasesLive` (what `dispatch` lends `ApplyLeasePrimary`, `lpOk`). -/
+theorem leasesLive_liveList (E : AEnv GF) (s : List EtcdKv) :
+    leasesLive E s ⊢ ∃ L : List w64, lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L ∗
+      (lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L -∗ leasesLive E s) := by
+  unfold leasesLive lease.lessorUserW lease.leaseOwnW lease.leaseLiveList
+  iintro ⟨%L, Hk, ⟨⟨Hf, Hc⟩, Hrd, Hrv⟩, Hlt, Hw⟩
+  iexists L
+  isplitl [Hf]
+  · iexact Hf
+  iintro Hf
+  iexists L
+  iframe
+
+open Iris.ProofMode in
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) The owner's half of the live set, lent out of `leasesLive`,
+at the apply thread's live set `T` in a cluster that grants leases (`ltHalf_agree`). -/
+theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
+    leasesLive E s ∗ ltHalf E T ⊢ ∃ L : List w64, ⌜E.lg = true → L = T⌝ ∗
+      lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L ∗
+      (lease.leaseLiveList (mvccLeases E.γ) (1 : Qp).half L -∗ leasesLive E s) ∗ ltHalf E T := by
+  unfold leasesLive lease.lessorUserW lease.leaseOwnW lease.leaseLiveList
+  iintro ⟨⟨%L, Hk, ⟨⟨Hf, Hc⟩, Hrd, Hrv⟩, Hlt, Hw⟩, HT⟩
+  iexists L
+  have hag : ltHalf E L ∗ ltHalf E T ⊢ ⌜E.lg = true → L = T⌝ ∗ ltHalf E L ∗ ltHalf E T := by
+    unfold ltHalf
+    cases hg : E.lg
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iintro ⟨-, -⟩
+      isplitr
+      · ipureintro; intro h; cases h
+      isplitl <;> itrivial
+    · simp only [↓reduceIte]
+      iintro ⟨H1, H2⟩
+      icombine H1 H2 gives %Hv
+      iframe H1 H2
+      ipureintro; exact fun _ => Hv.2
+  ihave ⟨%Heq, Hlt, HT⟩ := hag $$ [$Hlt $HT]
+  isplitr
+  · ipureintro; exact Heq
+  isplitl [Hf]
+  · iexact Hf
+  iframe HT
+  iintro Hf
+  iexists L
+  iframe
 
 open Iris.ProofMode in
 /-- `leasesLive` is `leasesLiveAt` at some live set. -/
@@ -1897,10 +1989,13 @@ def grantHdr (E : AEnv GF) (log : mvcc.Log) (hf : Loc) : IProp GF :=
 
 /-- **A granted lease's `*pb.LeaseGrantResponse` `r`** (2.6): its `ID` the grant's, its `TTL` and
 `Error` read-only (any values), its header `grantHdr` at some certified log; not `null` (amendment
-(H), 2026-11-03: the backend answers `&pb.LeaseGrantResponse{}`). -/
+(H), 2026-11-03: the backend answers `&pb.LeaseGrantResponse{}`). (#90 pg77 (b), approved #84 7613089422)
+The answered TTL is the granted lease's (`resp.TTL = l.TTL()`, `backend.go`'s `LeaseGrant`), with the lessor's
+facts on it (`isApplyLessor`'s `Grant`): at least the request's, at most `MaxLeaseTTL`, `lease.grantTTL E.mt`. -/
 def grantRespIs (E : AEnv GF) (r : Loc) (g : LeaseGrantModel) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ g.id ∗
-    (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t) ∗
+    (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t ∗
+      ⌜sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL E.mt g.ttl⌝) ∗
     (∃ e : GoString, structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e) ∗
     (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
     pbMsg etcdserverpb.LeaseGrantResponse r [])
@@ -2429,6 +2524,41 @@ theorem lpWT_primary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h : d
     lpWT (GF := GF) E rq cl v3 = iprop(bkWTFor E ∗ ⌜v3 = true → uint.Z cl + 1 < 2 ^ 64⌝) := by
   unfold lpWT; rw [if_pos h]
 
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **A lease-primary request's promotion evidence**: for a
+request dispatched as a lease-primary claim with `v3`, the environment's evidence `E.LPEv` for the claim `cl + 1` of
+its member at the live set `T`; nothing otherwise (as `lpWT`). Consumed: `dispatch` hands it to `lpOk`'s
+`ApplyLeasePrimary`. -/
+def lpEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
+  if dispatchKind rq = .leasePrimary ∧ v3 = true then
+    iprop(∀ member : w64, ⌜rq.leasePrimary = some member⌝ -∗ E.LPEv member (cl + W64 1) T)
+  else iprop(True)
+
+theorem lpEv_nonPrimary (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leasePrimary) : lpEv (GF := GF) E rq cl T v3 = iprop(True) := by
+  unfold lpEv; rw [if_neg (fun h' => h h'.1)]
+
+theorem lpEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
+    lpEv (GF := GF) E rq cl T false = iprop(True) := by
+  unfold lpEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
+
+/-- (#90 S8c, 5e text 3, ledger pg70 reading 1) **A grant's evidence**: for a request dispatched as a grant with `v3`,
+the environment's evidence of the grant `g` at the claim `cl` (`E.GrantEv`) and of its request TTL (`E.GrantTtlEv`), at
+a grant that succeeds at the live set `T` (`grantIdsOk`); nothing otherwise (as `lpEv`). Consumed: `dispatch` hands it
+to `grantPre`. -/
+def grantEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
+  if dispatchKind rq = .leaseGrant ∧ v3 = true then
+    iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
+      E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
+  else iprop(True)
+
+theorem grantEv_nonGrant (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leaseGrant) : grantEv (GF := GF) E rq cl T v3 = iprop(True) := by
+  unfold grantEv; rw [if_neg (fun h' => h h'.1)]
+
+theorem grantEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
+    grantEv (GF := GF) E rq cl T false = iprop(True) := by
+  unfold grantEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
+
 omit package_sem in
 open Iris.ProofMode in
 /-- An entry's admin tokens give a lease-primary request's second token (one of them; nothing otherwise), at a claim
@@ -2769,7 +2899,9 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
   iprop(⌜E.lg = true ∧ rq.leaseGrant = some g ∧ dispatchKind rq = .leaseGrant⌝ ∗ leaseGrantIs r g ∗
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post ∗ ciSplit E Pre ∗
-    lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl)
+    lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
+    -- (#90 S8c, 5e text 3, ledger pg70 reading 1) the grant's evidence at the claim (`grantEv`'s)
+    (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step
 (`chainStep backendStep`), applied exactly without error, which is exactly when the chain lets the
@@ -2778,7 +2910,8 @@ resource after it (`grantIds`, `grantRest`, the record's TTL `t` the lessor's, a
 `grantTTLOk`: the lease-expiry plan's S2–S4, Q-S6 (A-ii); review r1 F14), the ids the lessor
 ever had after it (`grantIds` of `U`: the grant's id added exactly when applied), the answer; (strict
 M1) the backend's reader token back (`mPostW`), its `Pre` disjunct (no batch lock: T10 step 2) only
-at a rejection. (Lease stage B, ruling 1 (b)) And `E.LE` back (r47: at the claim `cl`). -/
+at a rejection. (Lease stage B, ruling 1 (b)) And `E.LE` back (r47: at the claim `cl`). (#90 pg56) The record's TTL
+`grantTTL E.mt` of the request at an applied grant (`grantTTLMt`). -/
 def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : LeaseGrantModel)
     (log : mvcc.Log) (T : List w64) (rs : RestM) (U : List w64) (cl : w64) (Pre Post : IProp GF) (resp : Loc)
     (err : GoInterface) (o : Outcome) : IProp GF :=
@@ -2788,9 +2921,25 @@ def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : L
     ⌜chainStep backendStep c rq log o ∧ ((∃ l ns, o = .applied l ns) ↔ err = GoInterface.nil) ∧
       (err = GoInterface.nil ↔ grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl)⌝ ∗
     ltHalf E (grantIds rq true o T) ∗
-    (∃ t : w64, ⌜grantTTLOk rq t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
+    (∃ t : w64, ⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq true o t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
     lease.leaseEver (mvccLeases E.γ) (grantIds rq true o U) ∗
     grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err ∗ E.LE cl)
+
+/-- (#90 pg59) **A record-TTL clause weakened to its first fact** (what `Apply.spec`'s consumers keep). -/
+theorem exPure_and_left {P Q : w64 → Prop} {Φ : w64 → IProp GF} :
+    iprop(∃ t : w64, ⌜P t ∧ Q t⌝ ∗ Φ t) ⊢ iprop(∃ t : w64, ⌜P t⌝ ∗ Φ t) := by
+  iintro ⟨%t, %h, H⟩
+  iexists t
+  iframe H
+  ipureintro; exact h.1
+
+/-- (#90 pg59) **A record-TTL clause's fact weakened** (`Apply.spec`'s from `dispatch.spec`'s). -/
+theorem exPure_imp {P Q : w64 → Prop} {Φ : w64 → IProp GF} (h : ∀ t, P t → Q t) :
+    iprop(∃ t : w64, ⌜P t⌝ ∗ Φ t) ⊢ iprop(∃ t : w64, ⌜Q t⌝ ∗ Φ t) := by
+  iintro ⟨%t, %ht, H⟩
+  iexists t
+  iframe H
+  ipureintro; exact h t ht
 
 /-- **The method triples of the `applierV3` value `ai` of the chain `c`** in the environment
 `E` (each persistent: `dispatch` calls one per request). Each takes the principal `info` the
@@ -2902,12 +3051,20 @@ instance applierSpec_persistent (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : G
 /-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The environment's lessor-epoch resource lends the lessor's epoch
 half** (persistent): `E.LE` gives the half of the store's lessor's epoch at some `ε`, the grant payload `Wg` of every id
 at `ε`, and is given back from the half at `ε` (#90 r47, ledger 2026-12-09 r47: at each claim `c`, the same epoch, which
-keeps the server's tie `ε ≤ c`; was any epoch). The server's (`srvLeLend`): `E.LE` is its `srvLessorEpoch`, whose
-`Wg` is trivial. -/
+keeps the server's tie `ε ≤ c`; was any epoch). The server's (`srvLeLend`): `E.LE` is its `srvLessorEpoch`. (#90 S8c,
+5e text 3′ and (B′), ledger pg68, coordinator-E #84 7610365747) The payload only in the epoch's primary arm, from a grant's
+evidence at the claim `c` (`E.GrantEv`), the ended arm without; and, outside the epoch, the TTL record of every grant's
+TTL evidence (`E.GrantTtlEv`) at the lessor's minimum `E.mt`. (#90 pg89, ledger pg88 T4, coordinator-E #84
+7617283391) The primary arm an update, giving the payload at a bound `τ0` real time has reached (or not positive),
+what `lease.lessor.Grant.spec` takes. -/
 def leLend (E : AEnv GF) : IProp GF :=
   iprop(□ (∀ c : w64, E.LE c -∗ ∃ ε : Nat, lease.epochHalf (mvccLeases E.γ) ε ∗
-    (∀ id : w64, lease.lessorWg (mvccLeases E.γ) id ε) ∗
-    (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c)))
+      (lease.epochEnded (mvccLeases E.γ) ε ∨
+        □ (∀ id : w64, E.GrantEv id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat,
+          (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg (mvccLeases E.γ) id ε τ0)) ∗
+      (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c)) ∗
+    -- (B′) the TTL carrier, outside the epoch: every applied grant's record, at the lessor's minimum `E.mt`
+    □ (∀ id : w64, ∀ ttl : w64, E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
 
 instance leLend_persistent (E : AEnv GF) : Persistent (leLend E) := by
   unfold leLend; infer_instance
@@ -2918,7 +3075,7 @@ components with their contracts at the batch lock `E.Pk B` of the current backen
 `E.BkTie`) and the hook `E.f`; (lease stage B, ruling 1 (b), 2026-12-08) and `E.LE`'s lending (`leLend`). -/
 def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
-    isApplyLessor opts.Lessor' E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
+    isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW ∗
@@ -2979,7 +3136,7 @@ def authIs (E : AEnv GF) (p : Loc) (inner : GoInterface) : IProp GF :=
     (∃ st : GoInterface, structFieldRef authApplierV3 go!"as" p ↦□ st ∗
       isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW) ∗
     (∃ le : GoInterface, structFieldRef authApplierV3 go!"lessor" p ↦□ le ∗
-      isApplyLessor le E.γ E.Pk E.f E.BkTie E.RO E.RW) ∗
+      isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW) ∗
     sync.isMutex (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p))
 
 instance authIs_persistent (E : AEnv GF) (p : Loc) (inner : GoInterface) :

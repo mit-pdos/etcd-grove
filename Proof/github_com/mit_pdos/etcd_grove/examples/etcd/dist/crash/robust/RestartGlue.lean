@@ -246,7 +246,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl)
+        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).1
+          (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).2)
         (storage.openMmapOk_of_quota_zero _ rfl rfl)
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
@@ -576,7 +577,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl)
+        v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).1
+          (etcdstart.memberLtOk_of_kvCongr hnm.1 (memberClOk.lt Hcok)).2)
         (storage.openMmapOk_of_quota_zero _ rfl rfl)
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)

@@ -98,6 +98,8 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
     -- clause at the server's `E.RD` (`authSnapKitM`)
     authSnapKitM E.authMode ast E.RD ∗
     lessorApplyOk lp ∗ lease.lessorCfg lp ∗
+    -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the environment's (`isApplyLessor`'s `mt`)
+    lease.lF go!"minLeaseTTL" lp ↦□ E.mt ∗
     membership.isRaftCluster cl ∗ clusterApplyOk cl ∗
     (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗ srvMembersDir cl ps dir ∗
     -- the Key bucket's size bound of every backend at the boot parameters

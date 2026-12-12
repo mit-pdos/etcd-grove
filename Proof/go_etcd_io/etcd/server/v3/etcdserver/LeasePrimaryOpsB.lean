@@ -244,10 +244,12 @@ theorem leaseLiveFrom_ttlPts (γl : GName) (m : Nat) (id : w64) (l : Loc) (E : C
   subst H2
   iinv Hinv with Hb Hclose
   iunfold lease.lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, HU, #>Htie, Hids⟩
+  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, HU, #Htie, Hids⟩
   ihave %Hhs := mono_list_auth_idx_lookup γr.1 _ hs i σ $$ Ha Hidx
-  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => lease.ttlTie (GF := GF) σ) Hhs $$ Htie
-  iunfold lease.ttlTie at Hσ
+  ihave HtieH := lease.ttlTies_heap γl hs $$ Htie
+  icases HtieH with #>HtieH
+  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => lease.ttlTieH (GF := GF) σ) Hhs $$ HtieH
+  iunfold lease.ttlTieH at Hσ
   icases Hσ with ⟨-, #Hm⟩
   ihave ⟨%t', %Ht', #Ht2⟩ := BigSepM.bigSepM_lookup (Φ := fun i x => (iprop(∃ t' : w64,
     ⌜σ.2.2.lookup i = some t'⌝ ∗ lease.lsF go!"ttl" x ↦□ t') : IProp GF))

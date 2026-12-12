@@ -660,6 +660,8 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
   -- the slice
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
+  -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
+  icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, %γd, %hγd, Hsd⟩, Hw, ⟨Hst, Hcok, Hrev, Hreg⟩, Ht⟩
   -- the lifecycles
@@ -743,13 +745,15 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
         ⌜idPfxOk (idPfxOf (W16 (uint.Z id)))⌝ ∗ idPfxInv C.gen (idPfxOf (W16 (uint.Z id))) ∗
         nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl) := by
   have Hcok0 := Hcok
-  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
+  have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hm #Hcf Hr Hp
   iunfold compRestF at Hr
   icases Hr with ⟨%n, %x, %γs, %cok, %rev, %Hx, ⟨Hkey, Hkf, #Hnbg⟩, Hwt, ⟨Hst, Hcok', Hrev'⟩, Ht⟩
   iunfold compProtoF at Hp
   icases Hp with ⟨Hrs, Hv, Hreg⟩
+  -- (#90 pg13) at the mode `none` no registration right
+  ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := C.γk) id (lease.Mode.none = .revocable) (fun h => nomatch h)
   -- (S1, d26b 2026-12-11) `memberBoot_of_sliceK`'s steps, at the boot without the snapshot map (`memberBootNM_ofK`)
   ihave #Hcfc : iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen) $$ []
   · iexact Hcf
@@ -762,14 +766,14 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     iframe Hnbg Hm
   imod (etcdstart.memberBootNM_ofK C.γ C.ps C.ctxs γm C.issued C.cnt C.wn C.fs C.gen C.γk
       (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
-      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n)
-      $$ Hsrl0 Hcl0 H00 Hpm0 Hrc0 Hkv0 [Hkey Hkf Hnb0 Hrs Hv] Hwt Hreg Hst Hcok' Hrev' Hpi0 with ⟨%ρ, %Hρ, Hmb⟩
+      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt)
+      $$ Hsrl0 Hcl0 H00 Hpm0 Hrc0 Hkv0 [Hkey Hkf Hnb0 Hrs Hv] Hwt Hreg Hst Hcok' Hrev' Hpi0 Hspn with ⟨%ρ, %Hρ, Hmb⟩
   · iframe Hkey Hkf Hnb0 Hrs Hv
   have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
   iunfold etcdstart.memberBootNM at Hmb
-  icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+  icases Hmb with ⟨%Hρb, %-, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg⟩
-  obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
+  obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau, -⟩ := Hρb
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
   imodintro
@@ -779,7 +783,7 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   isplitr
   · iexact Hsrl
   isplitl [Hids Hwtok]
-  · iapply (srvReqIds_intro ρ _ id hpfx)
+  · iapply (srvReqIds_intro_nr ρ _ id hpfx (Hcok.lm_ne Hkc))
     isplitr
     · iexact Hidc
     isplitr

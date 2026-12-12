@@ -2947,6 +2947,20 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### `time`: `Duration.Seconds` is strictly above `sec` off whole seconds; `int64(math.Ceil(d.Seconds()))` exact (2026-12-10, #90 ruling (b); landed `4905c17aa`)
+
+- **Limitation.** `time.Duration.Seconds.spec` gave `d.Seconds()` within a second of `sec = d / Second`, exact at whole
+  seconds, so `ieee754.float64Trunc_ceil_seconds` gave only `sec ≤ int64(math.Ceil(d.Seconds())) ≤ ⌈d / 1e9⌉`: the
+  lessor's `MinLeaseTTL` (`int64(math.Ceil(minTTL.Seconds()))`, `NewServer`) could not be shown to be the
+  configuration's exact ceiling, which the promise ghost's `ttlK` reads (`lease.minTTLCfg`'s `mt`, ruling (a)).
+- **Workaround here.** Ruling (a)'s `lease.minTTLCfg D mt cfg` ties `mt` to the configuration's own exact ceiling
+  (`lease.minTTLSecsOf`), not yet to the lessor's float minimum.
+- **Change.** Perennial `4905c17aa` (`exact-seconds-ceil`, on `lean`): `Duration.Seconds.spec`'s fourth conjunct (for
+  `0 ≤ d < 2^53` not a whole number of seconds, `sec < d.Seconds()`) and `ieee754.float64Trunc_ceil_seconds_exact`
+  (`FloatRound.lean`: the ceiling is `⌈d / 1e9⌉`). Pinned on `lease-promise-ghost/2026-12-10` (pg5); the translations
+  unchanged (`etc/goose.py --check`). Here only `Proof/time/Duration__Seconds_ptr.lean` (its spec keeps the three
+  conjuncts) drops the new one. Its use (the lessor's minimum is `mt` at `NewServer`) is ruling (b)'s step, not done.
+
 ### `time`: `Time.Sub`'s spec gives the wall-clock difference (2026-12-10, #90 stage B gap 2; landed `bca675385`)
 
 - **Limitation.** `time.Time.Sub.spec` said nothing unless both times carry a monotonic reading, so `time.Until` of a

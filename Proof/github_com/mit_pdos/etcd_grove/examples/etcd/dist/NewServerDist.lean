@@ -54,7 +54,7 @@ theorem NewServer_dist.wp_proof
       iexact Hboot
     isplitr
     · iempintro
-    iframe Hzlg Hvoff Hcfgro Hrauth Hwdf Hnboot Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hids Hwtok Hkvs Hcok Hrev Hrd Hlw
+    iframe Hzlg Hvoff Hcfgro Hrauth Hwdf Hnboot Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hids Hwtok Hsp Hkvs Hcok Hrev Hrd Hlw
     iframe Hkvinv Hnet Hpao Hsdir Hcci
     iframe %Hγn
     iframe %Hsloc

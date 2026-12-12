@@ -101,6 +101,51 @@ theorem leaseCtx_wp_Err (w : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDe
     iapply HΦ
     iframe Hw Hc Ht
 
+/-- (#90 S8b, pg52) **A context's `Err()` once its `Done()` is closed** (`ContextClosed`): a non-nil error
+(`isContextDef`'s `"#HErr"` at `Broadcast.Done`). -/
+theorem isContext_wp_ErrDone (c : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+    context.isContext (GF := GF) c cd ⊢
+      □ (∀ Φ : val → IProp GF, context.ContextClosed cd.Done_gn -∗
+        ▷ (∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗ Φ #err) -∗
+        WP (App (Val #(methods c.ty go!"Err" c.v)) (Val #())) {{ Φ }}) := by
+  iintro #H
+  unfold context.isContext context.isContextDef
+  icases H with ⟨-, -, #HErr, -⟩
+  ihave #HErrD := HErr $$ %Broadcast.Done
+  iintro !> %Φ Hcl HΦ
+  iapply HErrD $$ Hcl
+  iintro !> %err %hne -
+  iapply HΦ
+  ipureintro; exact hne
+
+/-- (#90 S8b, pg52) **The caller's context's `Err()` once its `Done()` is closed** (`ContextClosed`, what a
+receive from `Done()` gives): a non-nil error, the context given back (`waitLeaseAckWindow`'s `<-ctx.Done()`
+arm returns no `nil`). -/
+theorem leaseCtx_wp_ErrDone (w : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+    {{ leaseCtx (GF := GF) w ctx cd ∗ context.ContextClosed cd.Done_gn }}
+      (App (Val #(methods ctx.ty go!"Err" ctx.v)) (Val #()))
+    {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil⌝ ∗ leaseCtx w ctx cd }} := by
+  cases w
+  · rw [leaseCtx_false]
+    iintro %Φ ⟨#H, Hcl⟩ HΦ
+    ihave #HE := isContext_wp_ErrDone ctx cd $$ H
+    iapply HE $$ Hcl
+    inext
+    iintro %err %hne
+    iapply HΦ
+    iframe H
+    ipureintro; exact hne
+  · rw [leaseCtx_true]
+    iintro %Φ ⟨⟨#Hw, #Hc, Ht⟩, Hcl⟩ HΦ
+    ihave #Hw' := Hw
+    iunfold srvCtxWeak at Hw'
+    icases Hw' with ⟨-, -, -, -, #HErrD, -⟩
+    iapply HErrD $$ Hcl Ht
+    iintro !> %err %hne - Ht
+    iapply HΦ
+    iframe Hw Hc Ht
+    ipureintro; exact hne
+
 end defs
 
 end EtcdGrove

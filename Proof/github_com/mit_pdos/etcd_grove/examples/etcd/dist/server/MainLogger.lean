@@ -123,7 +123,7 @@ theorem MainLogger.wp_proof
   iunfold memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
   obtain ⟨Hcok, Hbcfg, Hinj⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
@@ -186,12 +186,16 @@ theorem MainLogger.wp_proof
   cases hau : d.cfg.auth
   · -- auth off (the members serve without a token provider)
     rw [hau] at hcau
+    -- (#90 pg13) the slice's registration right, for `memberBoot`'s carried wand
+    iunfold memberSliceOf at Hsl
+    icases Hsl with ⟨Hsl, Hspr⟩
+    ihave Hspr := etcdstart.spWand_intro idm (lm = .revocable) $$ Hspr
     imod (etcdstart.memberBoot_of_slice c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg idm)
         c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog)
         idm γm (c.idx idm) (c.cok idm) (c.rev idm)
         (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z idm))))
         Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs lm Hrun hklg (fun h => hgps idm hidmem h)
-        hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl Hspr with ⟨%ρ, %Hρ, Hmb⟩
     -- the request names' KV names agree with the cluster's view's
     have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
     have hcr : ρ.rd.kv.cret = cret := by
@@ -271,9 +275,9 @@ theorem MainLogger.wp_proof
         · exact v3compactor.bootCfg_off _ _ _ h0
         · simp only [h0, ↓reduceIte]; exact Hbcfg
       iunfold memberBoot at Hmb
-      icases Hmb with ⟨%Hρb, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+      icases Hmb with ⟨%Hρb, %Hnsn, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
         Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, hmlt⟩ := Hρb
       have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
         show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
       have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =
@@ -324,12 +328,12 @@ theorem MainLogger.wp_proof
           v3rpc.maxTxnOpsOk_default Hcmpcfg hNx Htb Hrb48 HrbN
           hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
           (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
-          (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) Hbc'
+          (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
           (memberCfg_tokenOk _ _ _ _ _ _)
           (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
           (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
           ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
-        $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
+        $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
       · iunfold bootPremiseDist at Hbp
         iframe
         iframe #
@@ -465,12 +469,16 @@ theorem MainLogger.wp_proof
     (try (first | wp_func_call | (wp_method_call; (try wp_call)))); (try wp_call)
     rw [hau] at hcau
     -- the member's `memberBootOn`, from its slice (in the revocable mode no lease expiring: the scope)
+    -- (#90 pg13) the slice's registration right, for `memberBoot`'s carried wand
+    iunfold memberSliceOf at Hsl
+    icases Hsl with ⟨Hsl, Hspr⟩
+    ihave Hspr := etcdstart.spWand_intro idm (lm = .revocable) $$ Hspr
     imod (etcdstart.memberBootOn_of_slice c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg idm)
         c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog)
         idm γm (c.idx idm) (c.cok idm) (c.rev idm)
         (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z idm))))
         Hx hiss hwn hfs hgen hc0 hch hlog hvs lm Hrun (Hauth hau) hklg (fun h => hgps idm hidmem h)
-        hpo rfl hcau) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        hpo rfl hcau {} hlt) $$ Hmarsh Hcf Hsl Hspr with ⟨%ρ, %Hρ, Hmb⟩
     -- the request names' KV names agree with the cluster's view's, and so does their history
     have Hcg : kvCongr ρ.rd.kv (c.view true).kv := Hρ.2.2.2.2.2.2.2
     have Hhist : ρ.rd.kv.hist = (c.view true).kv.hist := Hρ.2.2.2.2.1
@@ -527,9 +535,9 @@ theorem MainLogger.wp_proof
       · exact v3compactor.bootCfg_off _ _ _ h0
       · simp only [h0, ↓reduceIte]; exact Hbcfg
     iunfold memberBootOn at Hmb
-    icases Hmb with ⟨%Hρb, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
+    icases Hmb with ⟨%Hρb, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
       Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hnoexp, hrau⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hnoexp, hrau, hmlt⟩ := Hρb
     have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
       show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
     have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =
@@ -582,12 +590,12 @@ theorem MainLogger.wp_proof
         v3rpc.maxTxnOpsOk_default Hcmpcfg hNx Htb Hrb48 HrbN
         hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
-        (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) Hbc'
+        (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
         (memberCfg_tokenOk _ _ _ _ _ _)
         (lease.bootCfg_of_run hslg (fun _ => hnoexp))
         (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
-      $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
+      $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
     · iunfold bootPremiseDist at Hbp
       iframe
       iframe #

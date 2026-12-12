@@ -232,7 +232,7 @@ abbrev NewServer.specG : Prop :=
   -- heartbeat, a scope restriction: `raftNode.bootCfg`), and the transport's on its directory, of
   -- raft's peers (the members it names exactly raft's, at most `peersMax`: `rafthttp.bootCfg`, a
   -- coupling the transport owns)
-  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   -- (the auth plan's E2i) with auth on, the simple token provider with a positive TTL that fits
   -- `time.Duration(cfg.TokenTTL) * time.Second`
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
@@ -296,6 +296,9 @@ abbrev NewServer.specG : Prop :=
       "Hids" ∷ idShare ρ.ids ∗
       -- (linkv-txn stage B1, 2026-10-20) the member's entry of the registries' map, for `start`
       "Hwtok" ∷ idWaitTok ρ.ids ∗
+      -- (pg11, S6-b option (1), 2026-12-10) in a revocable deployment, the member id's right to register
+      -- as the claims' spender (`spRight`, exclusive per id, minted once by the cluster allocation)
+      "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
       -- the names chosen before the call (D13a), fresh
       -- (strict M1, 2026-11-06, the draft's `newServerStoreFreshA`) the server's names of the
       -- store's state fresh (until then mvcc's `idxFresh E₀.γ.idx`), and the KV certificates' map
@@ -435,7 +438,7 @@ abbrev NewServer.specGAt : Prop :=
   netDirOk dir →
   peerURLsDir dir id U.peer →
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
@@ -460,6 +463,9 @@ abbrev NewServer.specGAt : Prop :=
       "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
       "Hids" ∷ idShare ρ.ids ∗
       "Hwtok" ∷ idWaitTok ρ.ids ∗
+      -- (pg11, S6-b option (1), 2026-12-10) in a revocable deployment, the member id's right to register
+      -- as the claims' spender (`spRight`, exclusive per id, minted once by the cluster allocation)
+      "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
       "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
       "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
@@ -543,7 +549,7 @@ abbrev NewServer.specGAtA : Prop :=
   netDirOk dir →
   peerURLsDir dir id U.peer →
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
@@ -570,6 +576,9 @@ abbrev NewServer.specGAtA : Prop :=
       "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
       "Hids" ∷ idShare ρ.ids ∗
       "Hwtok" ∷ idWaitTok ρ.ids ∗
+      -- (pg11, S6-b option (1), 2026-12-10) in a revocable deployment, the member id's right to register
+      -- as the claims' spender (`spRight`, exclusive per id, minted once by the cluster allocation)
+      "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
       "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
       "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗

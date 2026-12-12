@@ -142,7 +142,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
     unfold atomic_acc
     iinv Hinv with >Hi Hclose
     all_goals try exact HkvM'
-    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
     iintro Hmask
@@ -151,8 +151,8 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
     isplit
     · iintro HL
       imod Hmask with -
-      imod Hclose $$ [HL Hσ Hh HG] with -
-      · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+      imod Hclose $$ [HL Hσ Hh HG Heo] with -
+      · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
       imodintro
       itrivial
     · iintro %e ⟨%He, HL⟩
@@ -171,12 +171,13 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
         rw [hed, hdec] at h'; cases h'
         exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)))
         (by unfold kvModelSt; rw [hent, hentL]) $$ HG
-      imod Hclose $$ [HL Hσ Hh HG] with -
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
         rw [hent, hentL, admStates_snoc_noadmin γk L e rq (by rw [hed]; exact hdec)
           (plainReq_noAdminP rq hplain)]
-        iframe HL Hσ Hh Hw' HG
+        iframe HL Hσ Hh Hw' HG Heo
         ipureintro
         exact kvInvOn_facts_snoc γ γk L e Hok hidx'
           (commitOkOn_plain _ _ _ _ L e d rq hed hdec hplain)
@@ -197,7 +198,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
     unfold atomic_acc
     iinv Hinv with >Hi Hclose
     all_goals try exact HkvM'
-    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
     imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hsb
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
@@ -216,8 +217,8 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       imod Habort $$ [Hc] with Hau
       · iunfold etcdKV; iexact Hc
       imod Hsb with -
-      imod Hclose $$ [HL Hσ Hh HG] with -
-      · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+      imod Hclose $$ [HL Hσ Hh HG Heo] with -
+      · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
       imodintro
       itrivial
     · iintro %e ⟨%He, HL⟩
@@ -253,11 +254,12 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)) _) $$ HG Hgo
       imod Hsb with -
-      imod Hclose $$ [HL Hσ Hh HG] with -
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
         rw [hst, admStates_snoc_noadmin γk L e rq (by rw [hed]; exact hdec) hna]
-        iframe HL Hσ Hh Hw' HG
+        iframe HL Hσ Hh Hw' HG Heo
         ipureintro
         exact kvInvOn_facts_snoc γ γk L e Hok hidx'
           (commitOkOn_L _ _ _ _ L e d rq hed hdec (Or.inl hplain))
@@ -281,7 +283,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
     unfold atomic_acc
     iinv Hinv with >Hi Hclose
     all_goals try exact HkvM'
-    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
     imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hsb
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
@@ -300,8 +302,8 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       imod Habort $$ [Hc] with Hau
       · iunfold etcdKV; iexact Hc
       imod Hsb with -
-      imod Hclose $$ [HL Hσ Hh HG] with -
-      · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+      imod Hclose $$ [HL Hσ Hh HG Heo] with -
+      · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
       imodintro
       iexact Hau
     · iintro %e ⟨%He, HL⟩
@@ -337,11 +339,12 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)
           (by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] <;> decide)) _) $$ HG Hgo
       imod Hsb with -
-      imod Hclose $$ [HL Hσ Hh HG] with -
+      imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+      imod Hclose $$ [HL Hσ Hh HG Heo] with -
       · inext
         iexists L ++ [e]
         rw [hst, admStates_snoc_noadmin γk L e rq (by rw [hed]; exact hdec) hna]
-        iframe HL Hσ Hh Hw' HG
+        iframe HL Hσ Hh Hw' HG Heo
         ipureintro
         exact kvInvOn_facts_snoc γ γk L e Hok hidx'
           (commitOkOn_L _ _ _ _ L e d rq hed hdec (Or.inl hplain))
@@ -396,13 +399,14 @@ invariant stepped the state whole through the share invariant, no client's updat
 theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
     (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
-    (hau : γk.au = false) (op : KVOp) (Q : KVState → IProp GF) (γc : GName)
+    (hau : γk.au = false) (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat)
     (hform : (grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧
       rqShape γk.lm rq)
     (hop : reqKVOp rq = some op) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq -∗
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
+      (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗ grantIdOwn γk rq -∗
       grantDepOwn γk rq -∗ kvAu1 γk (kvOpStep op) Q ={E}=∗
-      srvPropAu1 γ d (fun L => kvRes γc Q (kvModelSt γk L)) := by
+      srvPropAu1 γ d (fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)) := by
   have Hdisj := kvN_raftN
   have hkk : apply.dispatchKind rq = .leaseGrant ∨ apply.dispatchKind rq = .leaseRevoke := by
     rcases hform.1 with hg | hr
@@ -418,18 +422,25 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     · left; rw [hg.2.1]; decide
     · exact Or.inr hr.2
   have hdepE := kvDepN_sub_main (⊤ \ ↑srvRaftN) Hdisj
-  iintro #Hinv #Hcl #Hreg Hgo Hdep Hau
+  have hk0 : apply.dispatchKind rq = .leaseGrant → ∀ g, rq.leaseGrant = some g → g.id ≠ W64 0 := by
+    intro hk
+    rcases hform.1 with hg | hr
+    · exact hg.2.2.2.2
+    · exact absurd hk (by rw [hr.1.2.1]; decide)
+  iintro #Hinv #Hcl #Hreg #Hτ Hgo Hdep Hau
   iunfold kvAu1 at Hau
   imodintro
   unfold srvPropAu1
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi⟩
+  icases Hinv with ⟨#Hinv, #Hdi, #Hlt, -⟩
+  iunfold leaseTimeInvK at Hlt
+  icases Hlt with ⟨-, #Hpr, -⟩
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
   all_goals try exact HkvM'
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
   imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hsb
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -448,8 +459,8 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     imod Habort $$ [Hc] with Hau
     · iunfold etcdKV; iexact Hc
     imod Hsb with -
-    imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imod Hclose $$ [HL Hσ Hh HG Heo] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
     imodintro
     iframe Hgo Hdep
     iexact Hau
@@ -483,6 +494,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     iunfold kvDepHalf at HD
     imod kvDep_client γk rq op (kvModelSt γk L) _ hdepE hop hkk $$ Hdi HD Hdep with HD
     ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+    ihave ⟨%hnd, HG⟩ := kvGrantIds_nodup γk (L ++ [e]) $$ HG
     ihave HG' : kvGrantDepM γk (L ++ [e]) $$ [HG HD]
     · iapply (kvGrantDepM_off γk _ hau).2
       iunfold kvGrantDep
@@ -507,12 +519,23 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
-    imod Hclose $$ [HL Hσ Hh HG'] with -
+    -- (#90 pg67, pg69) the grant's commit output
+    have hme : entryRevGrantId γk.lm e = rqRevGrantId γk.lm rq := by
+      unfold entryRevGrantId; rw [if_pos het, hed, hdec]; rfl
+    have hT : kvLeases γk (L ++ [e]) = (kvOpStep op (kvModelSt γk L)).leases := by
+      rw [show kvLeases γk (L ++ [e]) = (kvModelSt γk (L ++ [e])).leases from rfl, hst, ← Hag]; try rfl
+    icases Heo with ⟨Heo, Hgs⟩
+    imod (eoGsInvK_snocK_grant (GF := GF) γk γ L e rq τ0 γg _ promoN_sub_main Hok.2.2.2.2.2.2.2.1
+      (fun P Pr h => kvClaim_eqv γ γk P Pr h Hok.2.2.2.1) Hok.2.2.2.2.2.2.1 hme hnd
+      (grant_lease_in γk L e rq op Hok.2.2.2.2.2.1.2 hop hT hme hnd hk0)
+      (fun P x hrev hx => kvLeases_grant_fresh γk P Hok.2.2.2.2.2.1.2 hrev x hx)) $$ Hpr Hτ HL Heo Hgs
+      with ⟨HL, Heo, Hgs, #Hout⟩
+    imod Hclose $$ [HL Hσ Hh HG' Heo Hgs] with -
     · inext
       iexists L ++ [e]
       rw [show kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvOpStep op σ from hst,
         admStates_snoc_noadmin γk L e rq (by rw [hed]; exact hdec) hna]
-      iframe HL Hσ Hh Hw' HG'
+      iframe HL Hσ Hh Hw' HG' Heo Hgs
       ipureintro
       exact kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_L _ _ _ _ L e d rq hed hdec hwp)
@@ -522,11 +545,13 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
           rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
     imodintro
     iintro !>
+    iframe Hout
     rw [show kvModelSt γk L = σ from Hag]
     iexact HQ
 
-/-- **The server's expiry revocation's update at `au = false`** (`kv_prop_au_expiry`'s, ported from
-`lease-kvswitch` over the one invariant; #90, the deposited-update design's server core, ledger 2026-12-08): a
+/-- **The server's expiry revocation's update at `au = false`** (ported from `lease-kvswitch` over the one
+invariant; the `kvInvOff` form `kv_prop_au_expiry` deleted in S9, unused; #90, the deposited-update design's
+server core, ledger 2026-12-08): a
 revocation the claim skips, or of no live lease, keeps the KV state and the deposits; one of a live lease (in the
 revocable mode, so among the deposits' ids) takes the lease's deposited revocation out of the deposits' invariant
 (`kvDep_take`, its `▷` stripped by the proposal's credit) and fires it at the commit, told the expiry evidence the
@@ -550,11 +575,11 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi⟩
+  icases Hinv with ⟨#Hinv, #Hdi, -⟩
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
   all_goals try exact HkvM'
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -563,8 +588,8 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
   isplit
   · iintro HL
     imod Hmask with -
-    imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imod Hclose $$ [HL Hσ Hh HG Heo] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
     imodintro
     iexact Hev
   · iintro %e ⟨%He, HL⟩
@@ -581,8 +606,12 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     icases HG with ⟨HG, HD⟩
     iunfold kvDepHalf at HD
     rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
+    -- (#90 S9) the requested log with the entry, for the commit's half of the expiry evidence
+    ihave #Hlb := (show srvRLog (GF := GF) γ (L ++ [e]) ⊢ monoListLbOwn γ.raft.log (L ++ [e]) from
+      monoListLbOwn_get γ.raft.log _ (L ++ [e])) $$ HL
     -- the KV state and the deposits stepped: a skipped revocation, or one of no live lease, keeps them; one of a
-    -- live lease fires the lease's deposit, with the credit and the evidence its proposal handed
+    -- live lease fires the lease's deposit, with the credit and the evidence its proposal handed, finished at the
+    -- commit (#90 S9, `expiryEvK_of_commit`: the revocation's claim is the log's, the lease gone for good)
     ihave Hstep : iprop(|={(⊤ \ ↑srvRaftN) \ ↑kvMainN}=>
         ghostVar γk.st (1 : Qp).half (kvModelSt γk (L ++ [e])) ∗
         ghostVar γk.dep (1 : Qp).half (depIds γk (kvModelSt γk (L ++ [e])))) $$ [Hσ HD Hev]
@@ -593,13 +622,38 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         iframe Hσ HD
       · have hx : rqExpiryId rq = some lid := by
           unfold rqExpiryId; rw [if_pos ⟨hkk, hform.2.1⟩, hlid]
-        ihave Hlc := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
+        ihave ⟨Hlc, Hp⟩ := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
+        have hns : ¬ revokeSkipped γk.c0 (kvClaim γk L) e := by
+          intro hs
+          have h1 := kvModelSt_snoc_skipped γk L e hs
+          rw [h1] at hst
+          have h2 := kvOpStep_revoke_out _ lid hlive
+          rw [← hst] at h2
+          exact h2 hlive
+        have hc : kvClaim γk L = rq.leaseRevokeClaim := by
+          exact Classical.byContradiction fun hne =>
+            hns ⟨het, hdata, hidxe, rq, by rw [hed]; exact hdec, hkk, hform.2.1, fun h => hne h.symm⟩
+        have hlen : L.length < 2 ^ 64 := by
+          have := Hok.2.2.2.2.2.2.2.1.2
+          omega
+        have hmono : ∀ P, P <+: L → uint.Z (kvClaim γk P) ≤ uint.Z rq.leaseRevokeClaim := by
+          intro P hP
+          rw [← hc]
+          exact kvClaim_mono_prefix γk P L hP hlen
+        have Hcm := expiryEvK_of_commit (GF := GF) γk _ lid rq.leaseRevokeClaim L e (promiseClaim_law_holds γk) hc
+          hmono (kvLeases_revoked_gone γk L e lid Hok.2.2.2.2.2.1.2 hrev hlive hst)
+        rw [Hok.2.2.2.2.2.2.1] at Hcm
+        ihave #HGe : expiryEvK γk lid $$ [Hp]
+        · iapply Hcm
+          isplitl []
+          · iexact Hlb
+          · iexact Hp
         have hin : lid ∈ depIds γk (kvModelSt γk L) := by
           unfold depIds; rw [if_pos hrev]; exact hlive
         imod kvDep_take γk _ lid hin _ hdepE $$ Hdi HD Hlc with ⟨HD, Hdep⟩
         iunfold depositAU at Hdep
         icases Hdep with ⟨%Qd, Hau⟩
-        iunfold kvAu1 at Hau
+        iunfold kvAu1G at Hau
         imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hmask2
         ihave Hacc := aupd_aacc $$ Hau
         unfold atomic_acc
@@ -615,7 +669,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         imod Hcommit $$ [Hc] with -
         · iunfold etcdKV
           rw [← hst]
-          iframe Hc
+          iframe Hc HGe
           ipureintro; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1
         imod Hmask2 with -
         imodintro
@@ -646,12 +700,13 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
       iframe HG
       iunfold kvDepHalf
       iexact HD
-    imod Hclose $$ [HL Hσ Hh HG'] with -
+    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+    imod Hclose $$ [HL Hσ Hh HG' Heo] with -
     · inext
       iexists L ++ [e]
       rw [admStates_snoc_noadmin γk L e rq (by rw [hed]; exact hdec) hna,
         show kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvModelSt γk (L ++ [e]) from rfl]
-      iframe HL Hσ Hh Hw' HG'
+      iframe HL Hσ Hh Hw' HG' Heo
       ipureintro
       exact kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_L _ _ _ _ L e d rq hed hdec hwp)
@@ -686,7 +741,7 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
   all_goals try exact HkvM'
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -695,8 +750,8 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
   isplit
   · iintro HL
     imod Hmask with -
-    imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imod Hclose $$ [HL Hσ Hh HG Heo] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
     imodintro
     itrivial
   · iintro %e ⟨%He, HL⟩
@@ -726,11 +781,12 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
       rw [hed, hdec] at h'; cases h'
       exact plainP_nonGrant γk.lm _ (Or.inr hform.1)))
       (by unfold kvModelSt; rw [hent, hentL]) $$ HG
-    imod Hclose $$ [HL Hσ Hh HG] with -
+    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
+    imod Hclose $$ [HL Hσ Hh HG Heo] with -
     · inext
       iexists L ++ [e]
       rw [hent, hentL, admStates_snoc_noadmin γk L e rq hdec' hna]
-      iframe HL Hσ Hh Hw' HG
+      iframe HL Hσ Hh Hw' HG Heo
       ipureintro
       exact kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_plainP _ _ _ _ L e d rq hed hdec (Or.inr hform.1))
@@ -765,12 +821,12 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
     iapply (kv_prop_au_cmp_on γ γk d rq hdec hk id γf hid ha E hE r hr ⟨hcp, hs⟩)
       $$ Hinv Hcl Hreg Hr
   · iunfold reqPropOkL at Hgo
-    icases Hgo with (⟨%op, %Q, %γc, %Hg, Hgo, Hdep, Hau⟩ | ⟨%Hx, Hev⟩)
+    icases Hgo with (⟨%op, %Q, %γc, %γg, %τ0, %Hg, #Hτ, Hgo, Hdep, Hau⟩ | ⟨%Hx, Hev⟩)
     · -- (#90) a client's grant or revocation
       obtain ⟨hg, hs, hop, hQ⟩ := Hg
       subst hQ
-      iapply (kv_prop_au_leaseC_off γ γk d rq hd hdec hk id γf hid E hE hau op Q γc ⟨hg, hs⟩ hop)
-        $$ Hinv Hcl Hreg Hgo Hdep Hau
+      iapply (kv_prop_au_leaseC_off γ γk d rq hd hdec hk id γf hid E hE hau op Q γc γg τ0 ⟨hg, hs⟩ hop)
+        $$ Hinv Hcl Hreg Hτ Hgo Hdep Hau
     · -- the server's expiry revocation
       obtain ⟨hr, hcl, hs, hQ⟩ := Hx
       subst hQ
@@ -787,10 +843,10 @@ theorem reqPropOk_qinvOn (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRM
   obtain ⟨Q, rfl⟩ := Hq
   iframe Hok
   iintro #Hinv
-  have h : (fun L => Q (kvModelSt γk L)) = (fun L => (fun (x : OnState) (_ : List auth.AuthState) =>
-      Q (kvStateOf x.2.1 x.2.2)) (kvFold γk L) (admStates γk L)) := rfl
+  have h : (fun L => Q (kvModelSt γk L) (kvClaim γk L)) = (fun L => (fun (x : OnState) (_ : List auth.AuthState)
+      (c : w64) => Q (kvStateOf x.2.1 x.2.2) c) (kvFold γk L) (admStates γk L) (kvClaim γk L)) := rfl
   rw [h]
-  iapply kvOn_qinv γ γk (fun x _ => Q (kvStateOf x.2.1 x.2.2)) $$ Hinv
+  iapply kvOn_qinvC γ γk (fun x _ c => Q (kvStateOf x.2.1 x.2.2) c) $$ Hinv
 
 end lemmas
 

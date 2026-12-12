@@ -108,8 +108,10 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   (try wp_auto)
   -- the ghost state `NewServer` takes (`alloc1`), at KV names that grant leases
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
+  -- (#90 pg26, S7a) the lease mode `mono`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .mono (fun h => nomatch h) 0
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasegrantDir id)
-      (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
+      (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
   -- (#90, step 3) the client's KV half in the clients' invariant: the lease right

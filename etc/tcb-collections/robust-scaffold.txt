@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 5419882542425327357
-axiom EtcdServer.monitorStorageVersion.wp_proof 4873278498493070573
+axiom EtcdServer.monitorClusterVersions.wp_proof 96884574259105213
+axiom EtcdServer.monitorStorageVersion.wp_proof 10787613355850790054
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -40,14 +40,14 @@ axiom WithRequireLeader.wp_proof 2731446324167266627
 axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 11372611372499799535
-axiom etcd_dist.RequestProgress_dist.wp_proof 12909341953219779221
-axiom etcd_dist.Watch_dist.wp_proof 15640044175741269383
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17095351853888860387
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12070639917914183833
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 8645791502687258530
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 10511014760591143275
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 8388830550971198697
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 9541983036079144933
+axiom etcd_dist.RequestProgress_dist.wp_proof 13779056979056939446
+axiom etcd_dist.Watch_dist.wp_proof 206919671163744560
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17271006205296498576
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 7327212278094538430
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 612949059141012173
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 3759088314286901484
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 816585057813369442
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
