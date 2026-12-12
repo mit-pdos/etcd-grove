@@ -42932,3 +42932,49 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   the post yet (D1's realization does not exist; `dataR.bootstrapBackend.spec`'s statement is unchanged).
 - **Reach:** internal law, outside theorem A's type closure (to be confirmed by a closure check). No axiom. Survives
   R1/R2 (no `WLb`/`WB`/`prov`, no `KVImg`/`MemConf`).
+
+## 2026-12-12 — piece 4 amendment 3: the code's handle holds the client's half of the restart store's abstract state; `RecordSnapshotDrop` moves both halves (raftcrash lead 8; I-W; coordinator's ruling 2026-12-12)
+
+- **Amends:** piece 4 (v3), amendment 2 (the restart store's handle pin). The open arm's equation (`w = walAbsOfHist
+  h.md Hs m0`) is unchanged: at the open `Hs = walRestartHist B.Hs`, which already holds the drop record.
+- **Spec:** the realization's code handle on the restart store, `walCodeRC` (`real/WalKeepROps.lean`), and through it
+  `ImgR.CodeW` and `RestartWI.WO` at the restart realization. No `walR.*` statement moves: `walR.open.spec` stays a
+  plain triple.
+- **Defect:** `openWALFromSnapshot`'s `RecordSnapshotDrop` (`bootstrap.go:854`) appends a drop record when the read
+  left one pending (`walRestartHist`). A drop record writes a record (`walWrites (.drop _) = true`), so the abstract
+  state changes: `walAbsOfHist md (walRestartHist Hs) |Hs|` is the closed state `.made md (walReadsOf Hs) |walNz Hs|`
+  with its last read once more when `walNeedsDrop Hs` (`walAbsOfHist_restartHist`, 583dd057a8b). The store holds
+  `walAbsU γw ½ w` only. The other half, which `storeR_alloc` returns, has no holder yet; `walCodeRC` does not hold
+  it, so the closed-to-open step cannot move `w` at the drop. (Lead 8's first note placed it in `memberInvU`: wrong,
+  arm `R` holds no `walAbsU`.) Nothing excludes a pending drop at an image.
+- **Change (I-W):** `walCodeRC ℓ γw cl sd i` gains `∃ w, walAbsU γw ½ w` (the client's half, from `storeR_alloc`
+  through the `walOpen` realization into `CodeW`). The open's realization re-proves `openWALFromSnapshot`'s body over
+  the store's atomic updates: inside `RecordSnapshotDrop`'s update the store is opened and both halves move to the
+  post-drop state, so a crash after the drop's write sees it. The open state's code side (`WO`) keeps the half; the
+  four realizations already proved over `walCodeRC` (`Exist`, `Unsaved`, `ValidSnapshotEntries`, `dirW`) pass it
+  through unchanged.
+- **K1 facts (proved, 583dd057a8b, `WalKeepR.lean`):** `WOk_dupLast`/`WOk_walOf_dupLast` (K1's WAL slice holds after
+  the last read is read once more: every read is one of before, the mark within the longer history) and
+  `storeCertR_dupLast` (the keep's facts), so `storeCoreR` is re-established at the post-drop state from the same
+  `C`, `A` and certificates. `armU` is not involved (arm `U` is the fresh path).
+- **Condition 1, the crash law needs no code half:** at a crash the code's handle is gone. The restart store's crash
+  takes the keep's token `(auxOf γw).1` (`tokW`) and `crashed`, opens `storeInvR`, and reads `storeCoreR`: the
+  store's half `walAbsU ½ w`, the representation `walRepRS a p w` (closed: `walRestRepAt`; open: `walHistH` with
+  `walSyncedLb … m0`, a crash keeping a prefix `j ≥ m0`, `walHistH_crashK`), the area's crash token and `storeCertR …
+  w`. `walKeep_crash.spec`'s post names the pre-crash `w` with `WOk C (αw w) A`, `Clb C` and `SD` of `A` (from
+  `storeCertR` at the store's own `w`) and gives the next generation's `RestW L' w' = walRestW ℓ w'` (files only: the
+  area and `walRestRep`, no `walAbsU`), `w'` recomputed from the kept prefix. The next boot's `walOpen` allocates a
+  fresh `γw` with a whole `walAbsU` (`storeR_alloc`'s `ghostVar_alloc_strong`). No step of the crash reads the code's
+  half; the old `γw`'s ghost state is abandoned. (The lent arm `storeLentR` is the known S3 gap, not extended here.)
+- **Condition 2, fresh path and restart never share a store:** arm `U` of `memberInvU` holds `walAbsU γw ½ w` with
+  `armU` only for the fresh path's store (m1's `walU_alloc`, blank WAL) until `Create`'s commit, where its half moves
+  to the code and the invariant goes to arm `R` (arm `R` holds no `walAbsU`; no update returns to arm `U`). A restart's
+  `γw` is allocated fresh by `storeR_alloc` (`ghostVar_alloc_strong`, so distinct from every live name), and its
+  member invariant is allocated directly in arm `R` (`memberR_alloc_restartA`, `iright; ileft`): it is never in arm
+  `U`. So for one `γw` the halves live in exactly one of: arm `U` (fresh, before `Create`), the code (fresh after
+  `Create`, or restart from `walOpen`). Hand-off point of the restart's client half: `storeR_alloc` (run by the
+  `walOpen` realization) to `CodeW`, held by the code from then on through `WO` until `RestartNode`.
+- **Theorem A:** no statement change. `walR.open.spec` and `restart/Ops.lean` are outside A's type closure (lead 7's
+  ClosureChk15: no `restart.Ops` constant among the 65334); `walCodeRC` is realization-side. To confirm with
+  ClosureChk at the build.
+- **Decision:** approved (coordinator, 2026-12-12), with conditions 1 and 2 (above).
