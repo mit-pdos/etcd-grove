@@ -36,7 +36,7 @@ namespace Skel
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 Perennial.EtcdGrove.Robust
 open Perennial.EtcdGrove.Skel.Model (Params DataAbs Data WalAbsG RS IF MOk WOk MOk_prefix MOk_sub WOk_prefix WOk_sup
-  NodeInv NodeInv_of_slices_crash Node hist)
+  NodeInv NodeInv_of_slices_crash Node hist WDOk walDurCommitGe walSyncedPos)
 
 section pure
 variable {P : Params}
@@ -170,11 +170,34 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Hc0 with #Hc0
   imod Hmk with %hmk
   imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, #Hwlb, HRw, HP, HCD⟩
-  -- (G5) `Hwlb`, the keep's commit lower bounds' wand: kveq feeds it the data post's `WLb j` (`WDOk`)
+  -- (G5) `Hwlb`, the keep's commit lower bounds' wand: the data post's `WLb j` feeds it (`WDOk`)
   obtain ⟨hne, hwok, hwc⟩ := hw
-  imod hD d C0 A.domList A2 hmk $$ Hc0 Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, -, HRd⟩
+  imod hD d C0 A.domList A2 hmk $$ Hc0 Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, #Hdlb, HRd⟩
   · iframe HCD HCI
   obtain ⟨hC01, hm1, hdc⟩ := hd
+  -- (G5; amendment 5) K1's joint slice before the crash: the data's `WLb j` for its rename and provenance, through
+  -- the keep's wand
+  have hlb : ∀ (r p : Option Nat) j, (r = some j ∨ p = some j) →
+      ⊢ (□ ∀ j, ⌜r = some j ∨ p = some j⌝ -∗ WLb j) -∗
+        (□ ∀ j, WLb j -∗ ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝) -∗
+        ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝ := by
+    intro r p j hj
+    iintro #Hd #Hw
+    ihave Hl := Hd $$ %j %hj
+    iapply Hw $$ %j Hl
+  ihave %hwdR : ⌜∀ k, (K.αd dcur).ren = some k → walDurCommitGe (K.αw w) k ∧ (0 < k → walSyncedPos (K.αw w))⌝ $$ []
+  · cases hr : (K.αd dcur).ren with
+    | none => ipureintro; intro k hk; cases hk
+    | some k =>
+      ihave %h := hlb (some k) (K.αd dcur).prov k (.inl rfl) $$ Hdlb Hwlb
+      ipureintro; intro k' hk'; cases hk'; exact h
+  ihave %hwdP : ⌜∀ j, (K.αd dcur).prov = some j → walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝ $$ []
+  · cases hp : (K.αd dcur).prov with
+    | none => ipureintro; intro j hj; cases hj
+    | some j =>
+      ihave %h := hlb (K.αd dcur).ren (some j) j (.inr rfl) $$ Hdlb Hwlb
+      ipureintro; intro j' hj'; cases hj'; exact h
+  have hwd : WDOk (K.αw w) (K.αd dcur) := ⟨hwdR, hwdP⟩
   ihave %hcmp12 := hcmp C1 C2 $$ Hc1 Hc2
   have hm2 : MOk C1 (K.αd dcur) A2 := MOk_sub (fun j hj => List.mem_append_right _ hj) hm1
   have hjoin : ∃ C, (C = C1 ∨ C = C2) ∧ MOk C (K.αd dcur) A2 ∧ WOk C (K.αw w) A2 := by
@@ -183,7 +206,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
     · exact ⟨C1, .inl rfl, hm2, WOk_prefix h hwok⟩
   obtain ⟨C, hC, hmC, hwC⟩ := hjoin
   have hinv : NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ :=
-    NodeInv_of_slices_crash hmC hwC (IF_of_MOk hne hmC) (fun h => absurd h hne) hwc hdc
+    NodeInv_of_slices_crash hmC hwC (IF_of_MOk hne hmC) (fun h => absurd h hne) hwd hwc hdc
   ihave #HC : K.Clb C $$ []
   · rcases hC with rfl | rfl
     · iexact Hc1

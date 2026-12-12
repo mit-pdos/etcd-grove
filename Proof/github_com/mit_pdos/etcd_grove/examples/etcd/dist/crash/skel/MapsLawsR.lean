@@ -103,7 +103,8 @@ theorem skelKR_armU_iff (C : List LogEntry) (w : WalAbs) (d : DA) :
         m ≤ H.length ∧ Skel.Model.allBlank (skelPB Conf confAt) H) ∧
         IF (skelPB Conf confAt) C (walOfR w) (dataAOfR confOf d) ∧
         (∀ j D, (dataAOfR (confAt := confAt) confOf d).snaps j = .some D → Img (skelPB Conf confAt) C D ∧ j ≤ D.ci) ∧
-        (dataAOfR (confAt := confAt) confOf d).ren = .none) := Iff.rfl
+        (dataAOfR (confAt := confAt) confOf d).ren = .none ∧
+        Skel.Model.WDOk (walOfR (Conf := Conf) (confAt := confAt) w) (dataAOfR (confAt := confAt) confOf d)) := Iff.rfl
 
 /-- `dataCrashP` at `skelKR`, unfolded (I-F, I-B). -/
 theorem skelKR_dataCrashP_iff (d d' : DA) :
@@ -152,7 +153,7 @@ theorem skelKR_dataCrashP_of {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren 
 /-- **A1, `FreshSpecs.ifFirst`** at `skelKR` (I-F; `bootstrap.go:52-76`, a first start's empty directories). -/
 theorem skelKR_ifFirst : (skelKR (GF := GF) (confAt := confAt) cl confOf).armU [] .none DA.fresh := by
   apply (skelKR_armU_iff cl confOf [] .none DA.fresh).2
-  refine ⟨.inl rfl, ?_, ?_, rfl⟩
+  refine ⟨.inl rfl, ?_, ?_, rfl, Skel.Model.WDOk_of_none rfl rfl⟩
   · rw [dataAOfR_fresh]; exact Skel.Model.IF_empty [] _
   · intro j D h; rw [dataAOfR_fresh] at h; cases h
 
@@ -183,13 +184,13 @@ theorem skelKR_IF_crashU : IF_crashU.law (skelKR (GF := GF) (confAt := confAt) c
   replace hU := (skelKR_armU_iff cl confOf Cl w d).1 hU
   apply (skelKR_armU_iff cl confOf Cl w' d').2
   replace hd := (skelKR_dataCrashPU_iff cl confOf d d').1 hd
-  obtain ⟨hw, hF, hS, hR⟩ := hU
-  obtain ⟨hsn, hren, -, hheld⟩ := hd
+  obtain ⟨hw, hF, hS, hR, -⟩ := hU
+  obtain ⟨hsn, hren, hprov, hheld⟩ := hd
   have hwc := walOfR_crash (Conf := Conf) (confAt := confAt) hc
   rcases hw with h | ⟨md, H, m, h, -, hb⟩
   · rw [h] at hwc
     have h' : walOfR (Conf := Conf) (confAt := confAt) w' = .none := hwc
-    refine ⟨.inl h', ?_, by rw [hsn]; exact hS, hren⟩
+    refine ⟨.inl h', ?_, by rw [hsn]; exact hS, hren, Skel.Model.WDOk_of_none hren hprov⟩
     rw [h']; rw [h] at hF
     intro D hD
     rcases hheld D hD with hp | ho
@@ -198,7 +199,7 @@ theorem skelKR_IF_crashU : IF_crashU.law (skelKR (GF := GF) (confAt := confAt) c
   · rw [h] at hwc
     obtain ⟨j, -, hj, he⟩ := hwc
     refine ⟨.inr ⟨md, H.take j, j, he, by simp only [List.length_take]; omega, Skel.Model.allBlank_take hb j⟩, ?_,
-      by rw [hsn]; exact hS, hren⟩
+      by rw [hsn]; exact hS, hren, Skel.Model.WDOk_of_none hren hprov⟩
     rw [he]; rw [h] at hF
     intro _ D hD
     rcases hheld D hD with hp | ho
@@ -210,10 +211,11 @@ theorem skelKR_IF_crashR : IF_crashR.law (skelKR (GF := GF) (confAt := confAt) c
   intro Cl A d d' md hM hd
   apply (skelKR_armU_iff cl confOf Cl (.made md [] 0) d').2
   replace hd := (skelKR_dataCrashP_iff cl confOf d d').1 hd
-  obtain ⟨hsn, hren, -, hheld⟩ := hd
+  obtain ⟨hsn, hren, hprov, hheld⟩ := hd
   have hM' : MOk (P := skelPB Conf confAt) Cl (dataAOfR confOf d) A := hM
   have hw : walOfR (Conf := Conf) (confAt := confAt) (.made md [] 0) = .made md [] 0 := rfl
-  refine ⟨.inr ⟨md, [], 0, hw, Nat.le_refl _, Skel.Model.allBlank_nil⟩, ?_, ?_, hren⟩
+  refine ⟨.inr ⟨md, [], 0, hw, Nat.le_refl _, Skel.Model.allBlank_nil⟩, ?_, ?_, hren,
+    Skel.Model.WDOk_of_none hren hprov⟩
   · rw [hw]
     intro _ D hD
     rcases hheld D hD with hb | ho
@@ -225,7 +227,7 @@ theorem skelKR_IF_crashR : IF_crashR.law (skelKR (GF := GF) (confAt := confAt) c
 theorem skelKR_IF_createMOk : IF_createMOk.law (skelKR (GF := GF) (confAt := confAt) cl confOf) := by
   intro C w d hU hdb
   replace hU := (skelKR_armU_iff cl confOf C w d).1 hU
-  obtain ⟨hw, hF, hS, hR⟩ := hU
+  obtain ⟨hw, hF, hS, hR, -⟩ := hU
   show MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) [0]
   refine ⟨⟨?_, fun j D h => (hS j D h).1⟩, fun j D h => (hS j D h).2, ?_, ?_, ?_⟩
   · rcases hw with h | ⟨md, H, m, h, -, hb⟩
@@ -240,8 +242,8 @@ theorem skelKR_IF_removed : IF_removed.law (skelKR (GF := GF) (confAt := confAt)
   intro C w d hU
   replace hU := (skelKR_armU_iff cl confOf C w d).1 hU
   apply (skelKR_armU_iff cl confOf C w (DA.removed d)).2
-  obtain ⟨hw, hF, hS, hR⟩ := hU
-  refine ⟨hw, Skel.Model.IF_congr (fun D hD => ?_) hF, hS, rfl⟩
+  obtain ⟨hw, hF, hS, -, -⟩ := hU
+  refine ⟨hw, Skel.Model.IF_congr (fun D hD => ?_) hF, hS, rfl, Skel.Model.WDOk_of_none rfl rfl⟩
   exfalso
   rcases hD with h | h <;> simp [DA.removed] at h
 
@@ -250,8 +252,8 @@ theorem skelKR_IF_discard : IF_discard.law (skelKR (GF := GF) (confAt := confAt)
   intro C w d hU hdb hpend
   replace hU := (skelKR_armU_iff cl confOf C w d).1 hU
   apply (skelKR_armU_iff cl confOf C .none d).2
-  obtain ⟨hw, hF, hS, hR⟩ := hU
-  refine ⟨.inl rfl, ?_, hS, hR⟩
+  obtain ⟨hw, hF, hS, hR, hWD⟩ := hU
+  refine ⟨.inl rfl, ?_, hS, hR, Skel.Model.WDOk_unsynced hWD (Skel.Model.not_walSyncedPos_unborn hw) hR⟩
   show ∀ D, durOut (skelPB Conf confAt) (dataAOfR confOf d) D → preCreate (skelPB Conf confAt) D
   intro D hD
   exfalso
@@ -265,15 +267,15 @@ theorem skelKR_IF_open : IF_open.law (skelKR (GF := GF) (confAt := confAt) cl co
   intro C w d hU
   replace hU := (skelKR_armU_iff cl confOf C w d).1 hU
   apply (skelKR_armU_iff cl confOf C w (openStep d)).2
-  obtain ⟨hw, hF, hS, hR⟩ := hU
+  obtain ⟨hw, hF, hS, hR, hWD⟩ := hU
   cases hdb : d.db with
   | some D0 =>
     have he : openStep d = d := by unfold openStep; rw [hdb]
-    rw [he]; exact ⟨hw, hF, hS, hR⟩
+    rw [he]; exact ⟨hw, hF, hS, hR, hWD⟩
   | none =>
     have he : openStep d = { d with db := .some ∅ } := by unfold openStep; rw [hdb]
     rw [he]
-    refine ⟨hw, IF_unborn_ofR confOf hw hF (fun D hD => ?_), hS, hR⟩
+    refine ⟨hw, IF_unborn_ofR confOf hw hF (fun D hD => ?_), hS, hR, Skel.Model.WDOk_congr hWD rfl rfl⟩
     rcases hD with h | h
     · left
       have : D = dataOfR confOf ∅ := by simpa using h.symm
@@ -285,7 +287,7 @@ pre-`Create` is `bkPreImageU` (`preCreate_dataOfR`). -/
 theorem skelKR_IF_preImage : IF_preImage.law (skelKR (GF := GF) (confAt := confAt) cl confOf) := by
   intro C d hU D0 hdb
   replace hU := (skelKR_armU_iff cl confOf C .none d).1 hU
-  obtain ⟨-, hF, -, -⟩ := hU
+  obtain ⟨-, hF, -, -, -⟩ := hU
   exact preCreate_dataOfR confOf (hF (dataOfR confOf D0) ((durOut_dataAOfR confOf).2 ⟨D0, hdb, rfl⟩))
 
 end laws
