@@ -321,7 +321,7 @@ theorem restDB_saved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Dat
 
 /-- `RestDBwP`'s state has nothing pending and no rename. -/
 theorem restDBwP_pr (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
     ⊢ RestDBwP c img eqD o W Rm L d -∗ RestDBwP c img eqD o W Rm L d ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
   iintro H
   iunfold RestDBwP at H
@@ -334,7 +334,7 @@ theorem restDBwP_pr (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data
 needs the snapshot directory (the data holds a backend), whose raw directory names the saved fragment's file unless
 its removal fact holds. -/
 theorem restDBwP_saved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA)
     (k : w64) (hRm : Rm k ⊢ ⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝) :
     ⊢ RestDBwP c img eqD o W Rm L d -∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; snapSaved c.γsd k) -∗
       RestDBwP c img eqD o W Rm L d ∗
@@ -380,7 +380,7 @@ form the law beside `w'` by the store's conversion `HL`; and K1's slice at the f
 `A2` (their certificates against the floor and the saved images; every record safe when `d` holds no backend). -/
 theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (v : Option (Ino × NamesH)) (w' : Robust.WalAbs)
+    (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (v : Option (Ino × NamesH × NamesH)) (w' : Robust.WalAbs)
     (d : DA) (R : Roots)
     (C : List LogEntry) (A A2 : List Nat) (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)

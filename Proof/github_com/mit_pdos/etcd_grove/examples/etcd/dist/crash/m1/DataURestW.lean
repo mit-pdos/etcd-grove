@@ -337,7 +337,7 @@ def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino �
 
 /-- (I-F; Data/K1 step 4, lead 8) **No removal window**: the window guard of the directory at rest (`RestDBw`) -- the
 claim on `db` whole (`u = none`) at every snapshot directory. -/
-def noWin (js : Ino) (u : Option NamesH) : Prop := u = none
+def noWin (s : Ino × NamesH) (u : Option NamesH) : Prop := u = none
 
 /-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
 directory in generation `L`, at the image row's boot-window guard `o`, the removal window's guard `W` (on the snapshot
@@ -350,7 +350,7 @@ removal leaves its unlink logged and committed) and, while `removeBackendDurably
 `os` (the snapshot directory), with `os` only below an existing `om` and existing whenever `d` holds a backend or a
 received image (I-F: every backend and image lives in `member/snap`). -/
 def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF)
     (L : GooseLocalGS GF) (d : DA) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -362,12 +362,12 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
         (∀ k : w64, E !! k ≠ none → M !! k ≠ none → d.snaps !! uint.nat k ≠ none)⌝ ∗
       lvlRow L jd hd go!"member" om ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
-      orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s.1 u ∧ settledLb s.1 s.2 n⌝ ∗
+      orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ js, W js none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
       dataRootW c L R os) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 

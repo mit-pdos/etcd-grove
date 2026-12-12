@@ -102,8 +102,8 @@ theorem dbRowP_cert (c : DataNU) (o : Prop) (L : GooseLocalGS GF) (hs : NamesH) 
 
 /-- (42423a0f48c) **`restCB` along its guard and its removal row** (`snapDirRawM_monoRm`, `dbRowP_mono`): the open turns
 `RestDBw`'s guard `noRecord w` into the data's bit and its removal law into its live form (`rmLiveB_of_law`). -/
-theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) {o o' : Prop} {W W' : Ino → Option NamesH → Prop} (ho : o → o')
-    (hW : ∀ js u, W js u → W' js u) (Rm Rm' : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
+theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) {o o' : Prop} {W W' : Ino × NamesH → Option NamesH → Prop} (ho : o → o')
+    (hW : ∀ s u, W s u → W' s u) (Rm Rm' : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
     ⊢ □ (∀ k, Rm k -∗ Rm' k) -∗ restCB c eqD o W Rm L γR γM d -∗ restCB c eqD o' W' Rm' L γR γM d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hm H
@@ -119,7 +119,7 @@ theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
     isimp only [orow_none]
     icases Hos with ⟨%hME, Ha⟩
     iframe Ha
-    ipureintro; exact ⟨hME.1, hME.2.1, fun js => hW _ _ (hME.2.2 js)⟩
+    ipureintro; exact ⟨hME.1, hME.2.1, fun s => hW _ _ (hME.2.2 s)⟩
   isimp only [orow_some] at Hos
   isimp only [orow_some]
   icases Hos with ⟨%u, %n, ⟨%hu, %hss⟩, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
@@ -133,7 +133,7 @@ theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
 /-- **What the open reads off `RestDBw`'s core**: the held data's certificate at the guard, and for each received
 image a saved fragment at its index (the raw directory's `□ (E !! k ≠ none → snapSaved k)`; no image without the
 snapshot directory). -/
-theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (Rm : w64 → IProp GF)
+theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF)
     (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     restCB c eqD o W Rm L γR γM d ⊢ restCB c eqD o W Rm L γR γM d ∗
@@ -288,7 +288,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   ihave #Hwlb := HwlbF $$ %γf HBf
   -- (option (A)) the removal law beside `w` into its live form at `WLb γf`; (42423a0f48c) the guard into the bit's
   ihave Hc := restCB_mono c eqD (o := noRecord w) (o' := n0 < 2) (W := noWin) (W' := bornWin none n0)
-    (fun h => by have := hn0.2 h; omega) (fun js u hu => by subst hu; exact bornWin_none n0 js) (rmLawW w d) (rmLiveB (WLb γf) d) L γR γM d $$ [] Hc
+    (fun h => by have := hn0.2 h; omega) (fun s u hu => by subst hu; exact bornWin_none n0 s) (rmLawW w d) (rmLiveB (WLb γf) d) L γR γM d $$ [] Hc
   · iapply (rmLiveB_of_law (WLb γf) w d d (fun _ h => h))
     iintro !> %j %hj
     iapply Hwlb

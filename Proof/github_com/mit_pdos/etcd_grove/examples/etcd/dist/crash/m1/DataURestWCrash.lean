@@ -185,8 +185,8 @@ and the removal row along the persistent wand. As `restDB_crash`: the file syste
 directory's length bound (`hdf`) are the deployment's. `restDBw_crash` is it beside the WAL's crash. -/
 theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    {o o' : Prop} (ho : o → o') (Wu Wu' : Ino → Option NamesH → Prop) (W : Prop)
-    (hWo : ∀ js u, Wu js u → u ≠ none → W) (hW' : ∀ js, Wu' js none) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
+    {o o' : Prop} (ho : o → o') (Wu Wu' : Ino × NamesH → Option NamesH → Prop) (W : Prop)
+    (hWo : ∀ s u, Wu s u → u ≠ none → W) (hW' : ∀ s, Wu' s none) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ □ (∀ k, Rm' k -∗ Rmr k) -∗
       RestDBwP c img eqD o Wu Rm L d -∗ dataInU L L' Q R c.dd V' -∗
@@ -594,7 +594,7 @@ theorem osPathS_rootInoW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) (dq :
 /-- (I-F, I-B; 42423a0f48c) **The full-depth form is an instance of the one formula**: `RestDBR` at the data's
 provenance (the strict certificate `dbCertS`) is `RestDBwP` at any guard `o` and the same removal row, at depth 2. -/
 theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino → Option NamesH → Prop) (hW : ∀ js, W js none)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (hW : ∀ s, W s none)
     (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) :
     RestDBR c img eqD d.prov Rm L d ⊢ RestDBwP c img eqD o W Rm L d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
