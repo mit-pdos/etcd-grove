@@ -40779,6 +40779,427 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Decision:** ruled by the coordinator (R2/M9, 2026-12-11) as "`γf` in `CodeW`/`CodeD`/`CodeWF`/`CodeDF`". The
   `CodeD` side is agreed with kveq through the coordinator. The `γd` variant is open.
 
+## 2026-12-11 — the restart contract at a backend below the boot log, at a boot-pending raft view, without the stopped image (restartwalk G3; branch `restartwalk/2026-12-11`)
+
+- **Spec:** `bootContractRC`, `NodeStartSpecRK` (`dist/crash/restart/NewServerRestartCoreDefs.lean`), `NewServer.specRCore`'s
+  post (`NewServerRestartCoreSpec.lean`), `imgRestart.law` (`NewServerImageLaw4.lean`); the server's node-start
+  contract `rnStartPre`'s `.restart` arm (`etcdserver/InvNodeStart.lean:361`), raftcrash's to apply through
+  `codeR_restart.law`. All restart/ text or the server's node-start link; no facade, skeleton or theorem A change.
+- **Defect** (found by the restart walk, `bootstrap.wp_restartWalk`, be5a32d033, against D1, kveq's settled
+  `dataR.bootstrapBackend.spec`):
+  1. `bootContractRC`'s post states `γ.cl.bootLen ≤ uint.nat i` (copied from the plain restart contract, where a
+     stopped image always holds the boot log). False in Go at a crash image: a backend committed in the middle of the
+     bootstrap batch has `ci < bootLen` (F12, `confRowW`'s third arm, ledger 2026-12-10). The proved core uses it at
+     `NewServerRestartCore.lean:401` (`HbLi`: the recovered members are the full boot set) and `:415` (raft's
+     `bootLen ≤ σ.commit`, `restart_idx`).
+  2. `bootContractRC`'s post states `∀ cs, v3ConfStateIs D cs → confStateIs cs mb` with `confAt γ.cl i mb`, and
+     `NodeStartSpecRK` takes `confStateIs cs (Membership.simple γr.cfg)` with `confAt γr.cl A₀.length m` (core `:491`).
+     Over-specific: at a boot-pending backend (`i < bootLen`) the members bucket is the boot prefix's, and raft's
+     restart (`RestartNode.spec`, `Spec/go_etcd_io/raft/v3/RestartNode.lean:143`) takes `confView γ a m`, which
+     admits it (`bootPend`, session bp8, 2026-12-04), while `confAt γ a (bootPfx γ a)` does not hold inside the batch
+     (the cluster's membership at `a` is the whole boot log's, `InvNodeRule.lean` "Boot-pending").
+  3. `bootContractRC`'s post states `(A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length)`: nothing at a crash image
+     relates the restarted backend to a stopped image (D1 says nothing of one). Its only consumer is `specRCore`'s post
+     (core `:2462`), and `builtRF` (`R.BuiltR`'s realization) drops it.
+- **Evidence:**
+  - the walk's post (be5a32d033, `BootRestartWalk.lean`), which gives `imageRestAtOn`, `∃ mb, confAt ∗ confRowW` and no
+    bound of `i` by `bootLen`;
+  - Go (etcd fork `8b012706e4ed`, raft `565c2bd`): raft's restart ConfState is the members bucket
+    (`bootstrap.go:134-140` `buildConfStateFromV3store`, `:160` `MustReadMembersFromBackend`), which `v3ConfStateIs`
+    reads (`InvRestart.lean:313`); raft's applied index starts at the WAL snapshot's (etcd sets no `Config.Applied`,
+    raft `raft.go:484`); entries at or below `ci` are applied `ApplyV2storeOnly` (`server.go:1975-1979`) and skip raft's
+    `ApplyConfChange` (`server.go:2086-2091`). So raft starts at the configuration of the members at `ci`, the view
+    `(a, m) = (ci, members at ci)`: `confAt` past the boot log, `bootPend` inside it.
+  - the partial member set inside the boot batch is Go-correct: `nonissues/etcd-restart-from-interior-boot-data.md`
+    (restart inside the batch, the local member last among the boot entries, peer requests in the window: no
+    window-specific panic); the remaining boot conf changes are replayed above `ci` with `ApplyBoth`
+    (`server.go:1976-1979`, `applyConfChange` → `AddMember`, and raft's `ApplyConfChange`); `NewServer`'s `AddPeer`
+    loop covers the members recovered (TODO before the core edit: cite its lines at the pin).
+- **Change (old → new):**
+  1. `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` goes. The core's members are stated at the boot prefix
+     `restModelAt … (min i bootLen)` (`bootOkRK` already carries it, F12 (A3)); raft's `bootLen ≤ σ.commit` comes from
+     the restart's read only where it is true (the [snap k]-only WAL is the joining member's, not in theorem A's
+     deployment; its exclusion is the coordinator's raft-lemma track, and the walk's premise `hBootLen` keeps that half
+     isolated until it lands).
+  2. `bootContractRC`'s post: `∃ mb, confAt γ.cl i mb ∗ confRowW γ.cl i D mb` in place of the `confStateIs` conjunct
+     and the plain `confAt`. `NodeStartSpecRK`: `confStateIs cs m ∗ confView γr.cl A₀.length m` at a general `m`, in
+     place of `confStateIs cs (Membership.simple γr.cfg)` and `confAt γr.cl A₀.length m`; `rnStartPre`'s `.restart`
+     arm: `confView γr.cl a m` in place of `confAt γr.cl a m` (its one consumer, `bootstrappedRaft__newRaftNode.lean:291`,
+     already weakens to `confView`). **TODO (open, kveq):** `confRowW`'s second arm (members one conf change ahead of
+     `ci`) is not reachable for the members bucket (`storage/schema/membership.go:52-82`: the member put and the
+     consistent index's move are one batch transaction under `LockInsideApply`; the nonissue
+     `etcd-confstate-ahead-of-consistent-index.md`'s image has members `[1]` at `ci = 1`, only the stored ConfState key
+     ahead). D1's post is to give `confRowW`'s arms 1 and 3 only (kveq: from existing store facts, or T10's row split).
+     No premise stands in for it meanwhile.
+  3. `bootContractRC`'s post and `specRCore`'s post: the `(A, D)`/`(A₀, D₀)` disjunction goes; `A₀`, `D₀` leave
+     `bootContractRC`'s, `specRCore`'s and `imgRestart.law`'s arguments.
+  (`imageRestAt` stays in `bootContractRC`: the walk derives it from D1's `imageRestAtOn` with `memberRestartFacts ρo`'s
+  `kvInv` and `srvRaftLogInv`, `kvAuth_st0_of_lb`, `imageRestAt_of_on`, through `bootContractRC`'s frame.)
+- **Decision:** **approved** by the coordinator (2026-12-11), all three changes, with the `rnStartPre` `.restart` switch
+  to `confView` done on this branch (raftcrash busy with (A)); a server-link statement change: tcb `--check` and the
+  `etcdBootCOff_img` closure at the next full build, with its polarity if an axiom or theorem A's type reaches it (a
+  weaker pre for the server's restart handoff). Change 2's arm-2 restriction stays a TODO: the members-at-`ci` tie at
+  commit points arrives with D11 (b)'s layers 3-5 and link (a) (the batch lock's `Pr` slot, rest = `restModel` at the
+  stored `ci`), then kveq narrows `dbCert`'s row to arms 1 and 3; the core refutes arm 2 in exactly one lemma that takes
+  the narrowed row once it exists. No premise for it meanwhile.
+  **Arm 2 resolved (2026-12-11, coordinator's OK of that date): refuted outright, no premise and no narrowed row.**
+  Theorem A's cluster commits no conf change past the boot log, so arm 2's `confAt γ (i+1) m'` gives a committed
+  log reaching `i+1` (`confAt_committed`, `InvNodeRule.lean`), whose membership is the boot log's
+  (`srv_confAt_eq_simple`, `NodeStart.lean`): `m' = Membership.simple γ.cfg = mb`, arm 1. The core's one lemma
+  `confRowW_arm2_refute` does this; kveq's narrowing of `dbCert`'s row is no longer needed for the core. Arm 3
+  (`bootPend` at the boot prefix) needs `γ.cl.bootConf` (sealed): raft's API gains `bootConf_of_types`, beside
+  `bootVoters_ids`, from the committed boot log's `EntryConfChange` types (`srvBootLogOk`), approved the same day.
+## 2026-12-12 — C12: the catch-up's pre carries the fresh tie at the WAL's last read (branch `walcu/2026-12-11`; coordinator, 2026-12-12)
+
+- **Spec:** `walR.toC.law` (`crash/restart/Ops.lean`, restartwalk) and `walCatchUpCU.spec`
+  (`crash/restart/BootRestartWalk.lean`, restartwalk), both drafts; new: `CatchUpWI` (C12's handle laws, beside
+  `RestartWI`, text by walcu, committed by restartwalk), `walLastRead` (walcu's defs).
+- **Defect:**
+  - The same `WOc γw v w S` is C12's pre and its post. To keep the keep's tie (I-CU, `keepTie`) through its writes,
+    C12 must give `bootFixOf S σ'` for each raised state `σ'`, which needs `wal.crashImageR S σ` at the WAL's last read
+    `σ` before the writes (arm A keeps σ's log and snapshot; `raftBootFix` keeps `S`'s log in case (A)).
+  - That fact holds at the open (walOpen's tie by `crashImageR`, `S = x.S`), but not after C12's writes (the last
+    prefix is then tied by `bootFixOf`). So `WOc` cannot carry it, and C12 cannot get it from its pre.
+  - Arm B's `bootFixOf` premise `plogTermAt S.base S.ents ci ≠ some e.term → S.commit < ci` is about raft's `S`; the
+    records give only `σ.commit ≤ S.commit` (`StorageHoldsHF`), and only the keep holds `raftState S`.
+- **Evidence:** `bootFixOf` (`robust/BootFixTie.lean`), `wal.crashImageR`/`StorageHoldsHF`; KEEP-ARM.md (raftcrash,
+  the keep's open pre-raft arm: the tie at walOpen is `crashImageR`); `/shared/tmp/zeldovich-proving-3/walcu/C12-OPS.md`.
+- **Change (old → new):**
+  - `walLastRead (w : Robust.WalAbs) : StorContents := (hist w).getLast?.getD walFresh` (after option (A), w's last
+    entry is the read at the last record-writing prefix, `walRead Hs`, raftcrash's `lastRead`).
+  - `walR.toC.law`'s post `WOc γw v wa S ∗ mp ↦□ …` gains `□ wal.crashImageR γ.cl S (walLastRead wa)`.
+  - `walCatchUpCU.spec`'s pre gains `□ wal.crashImageR γ.cl S (walLastRead w)`; its post is unchanged.
+  - `CatchUpWI` (new): the handle `WOw γw wl w S σ` indexed by the last read, the closed side `WCc`, and seven laws:
+    the split of `WOc` into `WOw ∗ walRecRowsC σ v`, `cu.saveRaise`, `cu.snap`, `cu.saveSnap`, `cu.sync`, `cu.close`
+    (mark at the full raw history), `cu.reopen` (from `WCc`, the new Open pair in the pin, the metadata pointer at the
+    same `(id, cid)`), and `cu.commitLt` (raft's fact from the keep's `raftState`, by raft's new API lemma
+    `raftState_bootFixCommit`, beside `raftState_bootFixLog`).
+- **Decision:** shape approved by the coordinator (2026-12-12), with restartwalk (split, meta row via `cu.reopen`) and
+  raftcrash ((a)-(d): walNz marks, `lastRead`, the reopen's pair, close at `|Hs|`).
+
+### 2026-12-12 addendum — `cu.commitLt` becomes `cu.raftView` (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `cu.commitLt.law` (`crash/restart/Ops.lean`, `CatchUpWI`, restartwalk `d53c0e1fd9`; entry above).
+- **Defect:** arm A's new read must be certified (`walReadOk`, E8-CU; `robust/CatchUpReads.lean`'s `walReadOk_armA`):
+  its entries through `ci` committed. That is raft's durable log committed through `ci` (`raftState_bootFixLog`),
+  which needs `raftState S`, held only by the keep. `cu.commitLt` gives only arm B's commit fact.
+- **Change (old → new):** `cu.commitLt.law` is replaced by `cu.raftView.law`, one opening of the keep's `raftState`:
+  from `WOw γw wl w S σ ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c` with
+  `0 < ci < 2^64`, `l[ci-1]? = some e`, `S.base.index < ci`, `ci ≤ c`, `rt ≠ 0`, it gives `WOw γw wl w S σ` back and
+  (a) `⌜plogTermAt S.base S.ents ci ≠ some e.term → S.commit < ci⌝` (`raftState_bootFixCommit`), and
+  (b) `⌜plogTermAt S.base S.ents ci = some e.term⌝ -∗ ∃ fp, ⌜FullOk S.base fp ∧ ci ≤ |fp ++ S.ents|⌝ ∗
+  isCommittedLogLb cl (strip ((fp ++ S.ents).take ci))` (`raftState_bootFixLog`). `CatchUpLaws.commitLt` becomes
+  `CatchUpLaws.raftView`. raftcrash realizes it with the two raft API lemmas.
+- **Decision:** approved by the coordinator (2026-12-12).
+
+## 2026-12-12 — the apply thread's rest model from the recovered members (F12 (A5) for the restart core; branch `restartwalk/2026-12-11`; coordinator, 2026-12-12)
+- **Spec:** the apply thread's rest rows `srvRestB`, `srvRestTB` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRest.lean:1063,1077`),
+  `srvRestMB` (`KVModelM.lean:107`, `srvRestTB` at `appliedTableM`), `srvMemOk` (`InvApRes.lean:81`), hence `srvBuiltRC`/
+  `srvBuiltRCL` (`AuthCompRows.lean:218`, `AuthCompRowsL.lean:53`), the post of `NewServer.specRCore` (restart core,
+  `crash/restart/NewServerRestartCoreSpec.lean`) and D11's `Pr` (stated over `restModel`, same `k0`; the coordinator
+  aligns it). This is F12's (A5) (entries "F12 (A2)" and "F12 (A1)(A3)(A4')(A7)" above; design
+  `/shared/tmp/ps2/f12/item4/A-texts.md` §5-6), reached by the restart core's change 1 (entry "the restart contract at a
+  backend below the boot log", 581865c880). SpecPlan: none.
+- **Defect:** `restModel c0 b L` folds from `restBoot b = ⟨restBootBk, memBoot b⟩` (`InvRest.lean:366,396`): every boot
+  member is in memory whatever `L`. `srvRestTB` states the rest state as `restModel γr.kv.c0 boot (pre ++ A)` (`E.RO`, or
+  `srvRestAt` when leases are granted). At a restart from an image at `ci < bootLen` (inside the bootstrap batch; reachable,
+  kveq's D1 review, nonissue `etcd-restart-from-interior-boot-data.md`) Go's in-memory members are the members bucket, the
+  first `ci` boot entries' (`memBoot (boot.take ci)`), so `srvRestMB` at `A = boot.take ci` is false of Go. The restart
+  core reaches it only by rewriting `bootOkRK`'s `restModelAt (min i bootLen)` to `restModel` with `bootLen ≤ i`
+  (`HbLi`, `restModelAt_min_full`, `take_min_full`, `NewServerRestartCore.lean:401-402`), then `srvRestM_restart`
+  (`NewServerRFacts.lean:654`, core `:3018`); change 1 drops `bootLen ≤ i`, so the core cannot give its post.
+- **Evidence (Go, fork pin `8b012706e4ed`):** `server/etcdserver/bootstrap.go:584-590` (`Finalize`: with a WAL,
+  `c.cl.SetBackend(...)`, then `c.cl.Recover(...)`); `server/etcdserver/api/membership/cluster.go:256-266` (`Recover` calls
+  `UnsafeLoad`, `:258` `c.members, c.removed = c.be.MustReadMembersFromBackend()`, the bucket alone);
+  `bootstrap.go:488-499` (`bootstrapClusterWithWAL` starts from `membership.NewCluster`, empty, not the URLs map); the
+  bucket holds a member once its boot entry applied (`cluster.go:394-404`, `AddMember` with `shouldApplyV3` saves it
+  then sets `c.members[m.ID]`; `schema/membership.go:51`), and entries at or below the consistent index are applied
+  with `shouldApplyV3 = false` ("ignore already added member", `cluster.go:405+`), so the replayed boot entries above
+  `ci` are the ones that add the rest. The fresh start's members are the URLs map's, every boot member
+  (`bootstrap.go:455`, `NewClusterFromURLsMap`): `k0 = bootLen` there.
+- **Change (before → after):** with `k0 : Nat` an **explicit parameter** (F-2 (a), approved coordinator-E #84
+  7584761922: moves no axiom row; a `ReadNames` field moves 24):
+  - `srvRestTB E γr T A` → `srvRestTB E γr k0 T A :=
+      if E.lg then iprop(srvRestAt E T (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)) ∗ srvEver E A)
+      else E.RO (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))`;
+    `srvRestB E γr k0 A`, `srvRestMB E γr k0 A := srvRestTB E γr k0 (appliedTableM γr A) A` likewise; `srvMemOk γs c0 k0 A`
+    over `(restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem`; `srvBuiltRC`/`srvBuiltRCL`/`srvBuiltR` gain `k0` and pass it.
+    (A5)'s `srvPeersCover`/`ccMembRes` restatements and (A6)'s `applyConfChange` branch (A-texts §6) come with it where
+    the apply loop needs them; not in this entry's list unless the owner finds them forced.
+  - Values: a first start `k0 = γ.boot.length` (`restModelAt_full`: the old rows exactly, one rewrite per use); a restart
+    from an image at `i`, `k0 = min (uint.nat i) γ.boot.length` (bootOkRK's `Hmem`/`Hmembers` already at it, F12 (A3));
+    after a `.snap.db` recovery `k0 = bootLen` (A-texts F-2, `σ.b ≥ bootLen`).
+  - Invariant **I-R** (the recovered rest state): the apply thread's in-memory members are the members bucket's at
+    recovery, the first `k0` boot members', plus what the applied log adds (`restModelAt`'s fold).
+  - Lemmas used: `restModelAt_full` (`InvRest.lean:418`, `b.length ≤ k`, any `c0`), `restModelAt_eq_take` (`:414`),
+    `restModelAt_window` (`ClusterImageRest.lean:589`, the members after `n` boot entries are `memBoot (b.take (max k n))`),
+    `restModelAt_catch` (`:630`, at `c0 = W64 0` today; the general form takes `uint.nat c0 ≤ k`, ledger `a78261a24d`;
+    every deployment fixes `c0 = W64 0`), so once the applied log holds the boot log the rows are the old ones.
+  - The restart core: `HbLi`'s rewrite goes; `srvRestM_restart` takes `clusterMem cl (restModelAt c0 boot k0 A).mem` at
+    `k0 = min i bootLen`; `specRCore`'s post at that `k0`.
+- **Sizing** (`etc/importers.py --uses NAME FILE --count`, modules importing the defining file that mention the name):
+  `srvRestTB` 5 modules/5797 lines, `srvRestMB` 6/6679, `srvRestB` 6/6467, `srvMemOk` 7/10224, `srvBuiltRC` 7/9209,
+  `srvBuiltRCL` 5/4876; `restModel` itself (unchanged) 59/39062. Users: `KVModelM`, `RestOn`, `EtcdServer__applyEntryNormal`,
+  `ClusterVerApp`, `SnapApplyRest`, `SnapRecvOn`, `EtcdServer__apply`, `NewServerRFacts`, `InvApRes`'s users, the restart core.
+- **Reach / polarity** (definitional closure, `.x/clos.lean` on the VM, `/shared/tmp/zeldovich-proving-3/restartwalk/clos2.log`,
+  per field of `ImgR.Hyps`, the hypothesis `etcdBootCOff_img` (theorem A's first class) takes for every realization):
+  `newServer` reaches `srvBuiltRC`, `srvRestTB`, `srvRestMB`, `srvMemOk`; `start` reaches those and `srvBuiltRCL`; `fr`
+  reaches only `restModel`; `specs`, `cmp`, `rel` none. So the change moves the text of two hypotheses of theorem A's first
+  class (not theorem A's conclusion, nor an axiom row: F-2 (a)). Polarity: at the fresh start (`k0 = bootLen`) the rows
+  are equal (`restModelAt_full`); at a restart the `newServer` post claims the prefix members where it claimed all (Go's
+  truth, no longer a false claim), and `start` takes the same rows in its pre: mixed, equal outside the bootstrap batch. A
+  `tcb --check` and the `etcdBootCOff_img` closure at the build that lands it.
+- **Decision:** approved by E (#92, reply to 7645580511, 2026-12-12); the mixed `newServer`/`start` positions are E's
+  call (no axiom row moves). Implemented by the k0 lead on `k0/2026-12-12`; restartwalk merges it to finish change 1.
+### 2026-12-12 — C12's pre carries the server's raft-log invariant (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
+  drafts).
+- **Defect:** arm B (`SaveSnapshot(ci, ciTerm, cs)`) needs `snapshotValid cl (SnapshotM.mk [] ⟨cs, ci, t⟩)` for
+  `bootFixOf_armB`. snapreg's route (`/shared/tmp/zeldovich-proving-3/snapreg/DESIGN.md`; no raft law) mints it in C12,
+  just before `SaveSnapshot`. It opens `inv srvSnapsN (srvSnapsReg cl)` and applies `snapshotCert_make` at data `[]`,
+  `srvSnapsReg_insert` and `snapshotCert_valid` (as in `srv_snap_cert`, `etcdserver/SnapCert.lean:58`). The registry
+  invariant, the cluster's `confAt 0` and `isCluster`, and `confRowW_arm2_refute` (`cs` the voters', as at
+  `NewServerRestartCore.lean:491`) all come from `srvRaftLogInv ⟨γ, [], W64 0⟩` (its `srvClusterOk`,
+  `SrvRaftLog.lean:955`). Neither C12's pre nor `walFromSnapR_wp`'s pre has it.
+- **Evidence:** `BootRestartWalk.lean:138-140` (C12's pre: pkgInit, zap, `bw ↦ v`, `WOc`, `□ crashImageR`, `BR`, `MR`,
+  `dbCert`, `SD`) and `:200-210`. The restart core holds `#Hsrl`/`#Hsrl0` (`NewServerRestartCore.lean:352`, `:474`).
+  C12 runs at mask `⊤` (no invariant open around its call, `:243-247`), so `srvSnapsN` can be opened.
+- **Change (old → new):** `walCatchUpCU.spec`'s pre gains `□ srvRaftLogInv ⟨γ, [], W64 0⟩`. `walFromSnapR_wp`'s pre
+  gains the same, and passes it to C12. Posts are unchanged. No new ghost state: the fact is persistent, and the
+  restart core already has it where it calls the walk.
+- (Amendment, 2026-12-12, restartwalk; coordinator's OK of that date) `bootstrap.wp_restartWalk`'s pre gains the same
+  `□ srvRaftLogInv ⟨γ, [], W64 0⟩` (the walk has nothing to derive it from); its caller (KSwalk / `imgRestart.law`)
+  supplies it from the restart core's `#Hsrl` or `Rf`'s `memberRestartFacts`. Nothing imports `BootRestartWalk.lean`:
+  no `ImgR.Hyps` field or result is reached.
+- **Polarity / reach (ClosureChk):** a stronger pre gives a weaker spec, which its caller discharges from `#Hsrl`.
+  `walCatchUpCU.spec` reaches no `ImgR.Hyps` field's type, and no result: it is only the hypothesis `hCU` of
+  `walFromSnapR_wp` and `bootstrap.wp_restartWalk`. No module imports `BootRestartWalk.lean` (grep of `Proof/`,
+  2026-12-12, at `653bd723ff`). The trust base and theorem A's statement do not move.
+- **Decision:** approved by the coordinator (2026-12-12). restartwalk makes the edit. It replaces the snapMade half of
+  C12's named hypothesis (ii).
+
+### 2026-12-12 — C12's pre carries the last read's base bound (G1) and its read certificate (G2) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp` (`crash/restart/BootRestartWalk.lean`, restartwalk) and
+  `walR.toC.law` (`crash/restart/Ops.lean`, a `RestartWI` law; restartwalk's text, realized by raftcrash). All are
+  drafts.
+- **Defect.** Throughout, σ = `walLastRead w` and i = `metaIdx D`.
+  - (G1) C12's post `CU w' i` (`catchUpCommitGe`) needs `σ.b ≤ i`. It is needed in the no-op arm (`w' = w`) and in
+    arm A, because `raftBootFix` case (A) keeps the base. Arm B sets the base to `ci`. The pre does not give it:
+    `wal.crashImageR` dropped `σ.b ≤ i` at T10, and the image keeps the fact in `snapRowB2`. `snapRowB2`'s second
+    arm allows `i < σ.b`, a received snapshot, which the restart repairs by recovering the backend.
+  - (G2) C12's post disjunct needs `walReadOk … σ0` at the last read, in arms A and B. Arm A also needs it as an
+    input: `walReadOk_armA` (`robust/CatchUpReads.lean`) takes `walReadOk σ`, because the new read keeps σ's
+    snapshot record (`walSnapDur`) and σ's committed entries. `crashImageR` gives `walSnapCert`, not
+    `walSnapDur sd`, and gives no `ReadCmt` (σ.commit ≤ |l|). Nothing in `Ops.lean` provides `walReadOk`.
+- **Evidence (G1: the Go that makes it true; fork `goose-lean`, `server/etcdserver/bootstrap.go`,
+  `server/storage/backend.go`).** In this fork no `.snap` file is involved: `storage.SaveSnap` (`storage.go:59-70`)
+  writes only the WAL snapshot record, and a received snapshot's `.snap.db` is saved before its record (the image's
+  `snapRowB2` arm 2: `snapSaved γd j`).
+  - `recoverSnapshot` (`bootstrap.go:525-582`) takes `wal.ValidSnapshotEntries` (records at or below a later
+    commit) and picks the one of highest index (`newestSnapshotEntry`, `:515-523`). Call it `so`.
+  - `RecoverSnapshotBackend` (`backend.go:113-125`) keeps the backend when `so.Index ≤ ci`. Otherwise it renames
+    `so`'s `.snap.db` over the backend (`OpenSnapshotBackend`, `:66-79`; a missing file is a `Panic`, an exit arm),
+    whose image pins its stored index to `j = so.Index` (`srvImageM γ j Ds`, `imageRestAtOn`'s
+    `dget … ciKeyBytes = encMeta j`).
+  - The `kvindex < so.Index` check (`bootstrap.go:564-577`) then errors, except at `kvindex = 0`, where it only
+    warns. That is reached only if the recovered `.snap.db` stores index 0, which its image excludes for `j > 0`.
+  - So after recovery `so.Index ≤ metaIdx Dn`. The WAL is opened at `so` (`bootstrapWALFromSnapshot`, `:695-696`,
+    `openWALFromSnapshot`), so its read's base is `so.Index`.
+  - Caveat, not papered over: σ's base is `so.Index` only if `ReadAll` from `so` takes no later snapshot record of a
+    higher index as the base. Later records above `so` are invalid (above every later commit), and the restart drops
+    them (`RecordSnapshotDrop`, `wal.SnapDropType`). A later record of lower index (the apply loop's own snapshot,
+    saved after a received one, `bootstrap.go:534-537`) can only lower the base, so `σ.b ≤ so.Index` holds either
+    way. restartwalk must check this against `walR.open.spec`'s read (the open at `so`'s pair) when it discharges
+    G1. If the open's spec does not pin the base to at most `so`'s index, G1 is not yet provable there.
+- **Evidence (G2):** `walReadOk` (`InvWalCrash.lean:536`) is C11's per-read fact. The WAL keep holds it for every
+  read of a prefix at or past the mark (`InvWalCrash.lean:543-`, C10/C11). At the open, the last read is such a read.
+- **Change (old → new):**
+  - (G1) `walCatchUpCU.spec`'s pre gains `⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝`. Provider: the walk
+    (restartwalk), after `recoverSnapshot`, from D1's `dataR.bootstrapBackend.spec` post or the open at `so`.
+    `walFromSnapR_wp` passes it to C12.
+    - (Amendment, 2026-12-12, restartwalk; coordinator's OK of that date) `walR.open.spec`'s post does not bound the
+      read's base (the open's pair is inside the opaque `W.WO`), so `walR.toC.law`'s post gains
+      `⌜(walLastRead wa).b ≤ uint.nat (snapPairOf (so.map SnapC.model)).1⌝`. Realizer: raftcrash's keep (`wal.Open` at
+      `so` reads from that snapshot; `RecordSnapshotDrop` drops higher records). The walk discharges G1 by transitivity
+      with D1's `uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)` (`Ops.lean:314`). A stronger
+      law post: its realization owes more; reach as below (no `ImgR.Hyps` field, no result).
+      - Its source (raftcrash): the open at the **newest** valid pair (`openWALFromSnapshot.wp_filesLentG`'s pre,
+        `some (snapPairOf so) = walNewestPair (walValidSnaps …)`) and a pure lemma `walRead I = some σ →
+        σ.b ≤ (walNewestPair (walValidSnaps I c)).1` (raftcrash writes it). Go at the fork pin `8b012706e4ed`: the
+        newest pair is what etcd opens at. `recoverSnapshot` (`server/etcdserver/bootstrap.go:525-554`) takes
+        `wal.ValidSnapshotEntries` (`:527`) and the record `newestSnapshotEntry(walSnaps)` (`:538`, `:513-523`: the
+        highest index, the last among equals); no `snapshotter.LoadNewestAvailable` (upstream's, which can fall back
+        to an older `.snap` and would make G1 false) is called; `storage.SaveSnap` writes only the WAL record
+        (`server/storage/storage.go:59-70`).
+      - **Not yet discharged** (restartwalk, 2026-12-12): the walk does not carry the newest-pair fact. `walR.open.spec`'s
+        pre is only `W.recR γw p i t` (a valid record, not the newest) or the zero pair; `walR.ValidSnapshotEntries.spec`'s
+        post lists `recR` records without saying they are all of them; D1's post gives `so` with `recR` and
+        `so.index ≤ metaIdx Dn` only. So raftcrash's realization of `walR.open.spec` cannot reach `wp_filesLentG`'s pre.
+        Proposed (statement changes, owners raftcrash and kveq, each its own line before it is coded):
+        `walR.ValidSnapshotEntries.spec`'s post gains a persistent `W.snapsR γw l` (the WAL's valid pairs are exactly
+        `l`, in order, the `recR` records' pairs); D1's post (it runs `recoverSnapshot`) gains
+        `W.newestR γw (snapPairOf (so.map SnapC.model))` (`some pair = walNewestPair l`, or `l = []` and the zero pair);
+        `walR.open.spec`'s pre takes `W.newestR` in place of the `recR` disjunction. No premise: the walk threads it.
+      - (Shape settled 2026-12-12: raftcrash's and kveq's OK, via the coordinator.) The torn disjunct stays, as in
+        `wp_filesLentP`'s form: `walR.ValidSnapshotEntries.spec`'s post gives `□ (W.snapsR γw l ∨ walTornI …)`, and
+        `walR.open.spec`'s pre takes `□ (W.newestR γw pair ∨ walTornI …)`; on the torn arm the open `Fatal`s, so the
+        walk loses nothing. `W.snapsR γw l` is pure in content (`l = walValidSnaps B.Hs 0` at the realization's fixed
+        history): `l` is the slice's records' exact `(GetIndex, GetTerm)` pairs in slice order. `W.newestR γw pair`
+        (D1's post, kveq): `l ≠ []` and `some pair = walNewestPair l`, or `l = []` (the slice of length 0) and
+        `pair = (0, 0)`. Realizer of both families and of the open: raftcrash (piece 4, after (A)); D1's discharge:
+        kveq. D1's post carries the strict `dbCertS γ r Dn` (no boot-window arm, ledger `c8397ab880`), which replaces
+        `RestartTmp.dbCert` when the real definitions arrive.
+  - (G2) `walR.toC.law`'s post gains `□ walReadOk cl (fun i => R.SD … γd γf (uint.nat i)) (walLastRead wa)`. The
+    law gains the SD names `γd γf` (or the `sd` function) as parameters. Provider: the WAL keep (raftcrash), as with
+    `□ wal.crashImageR`. `walCatchUpCU.spec`'s pre gains the same fact at `w`, and `walFromSnapR_wp` passes it on.
+  - Posts of C12 and of the walk are unchanged.
+- **Polarity / reach (ClosureChk):**
+  - Both are stronger pres on C12 and the walk, so weaker specs, which their callers discharge.
+  - `walR.toC.law`'s post becomes stronger, so the law is stronger, and its realization (raftcrash) owes more.
+  - Reach: `Ops.lean` (`RestartWI`, `RestartHyps`, `walR.toC.law`, `CatchUpLaws`) is imported only by
+    `BootRestartWalk.lean` and `robust/WalLastReadEq.lean`. Nothing imports `BootRestartWalk.lean`.
+    `NewServerRestartCoreDefs.lean` names `RestartHyps` only in a docstring. So none of them reaches an
+    `ImgR.Hyps` field's type or any result (grep of `Proof/` at `03f9cd7c56`, 2026-12-12). Theorem A's statement
+    and the trust base do not move.
+- **Decision:** approved in shape by the coordinator (2026-12-12). G1 goes to restartwalk; G2 goes to raftcrash's
+  keep, pending raftcrash's confirmation that the keep gives `walReadOk` at the open.
+
+### 2026-12-12 — C12's pre carries the durable commit at a renamed image's index (G3) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
+  drafts).
+- **Defect:** `dbCert`'s `dsRt` arm 3 (`r = some (uint.nat (metaIdx D))`: the backend was renamed from a received
+  image) says nothing about the WAL `w`. In that arm, if `ci > σ.commit` (σ = `walLastRead w`), the code passes the
+  no-op guard and reads the raft-term key (`bootstrap.go:791-794`). That key is not certified in arm 3, so the error
+  branch is reachable as far as C12's pre knows, and that contradicts the post's `err = nil`.
+- **Evidence:** kveq's `WDOk` (`r = some j` → the WAL's durable commit is at least `j`) and raftcrash's
+  `walDurCommitGe` (`skel/Model/WalDurCommit.lean:25`). `walDurCommitGe_last` (`robust/WalCatchUpRel.lean:97-110`)
+  turns them into `j ≤ σ.commit` for the history's last read, given `m ≤ |H|`. The no-op arm (`bootstrap.go:785-787`)
+  is then taken. Both facts are in the walk's context (the data side's `WDOk`, the open's keep), not in C12's.
+- **Change (old → new):** `walCatchUpCU.spec`'s pre gains `⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝`.
+  Provider: the walk (restartwalk), from `WDOk` and `walDurCommitGe` at the open through `walDurCommitGe_last`.
+  `walFromSnapR_wp` passes it on. Posts are unchanged.
+- **Polarity / reach (ClosureChk):** a stronger pre makes a weaker spec, discharged by the caller. Reach is as in the
+  G1/G2 entry above: `BootRestartWalk.lean` is imported by nothing, and `Ops.lean` only by it and
+  `robust/WalLastReadEq.lean`. No `ImgR.Hyps` field and no result is reached. Theorem A and the trust base do not
+  move.
+- **Decision:** approved by the coordinator (2026-12-12). It goes to restartwalk with the srvRaftLogInv, G1 and G2
+  pre-edits.
+### 2026-12-11 lease 7(b) Phase B, merged with M1: the crash skeleton's `NewServer.specFreshK` takes `peerAddrsOk γn`
+
+- **Spec.** `Skel.NewServer.specFreshK` (`Proof/.../examples/etcd/dist/crash/skel/Specs/NewServerFresh.lean`, M1's, landed
+  on lean `7a930c1aa5`) and its restatement in `NewServerFreshCore.lean`.
+- **Defect.** It is a copy of `NewServer`'s first-start arm, which Phase B extends: with `srvPeersOk`'s `srvPeerUrlsOk γ cl`
+  the core cannot build `srvReqBuiltM` from `srvPeerUrlsPlain` alone (`NewServerFreshCore.lean`, `iframe: cannot frame
+  srvPeerUrlsPlain`, after merging lean into `phaseB-single`).
+- **Change.** The pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`, as every `NewServer` arm did in Phase B (entry
+  "2026-12-11 — lease 7(b) Phase B"); law (4) (`NewServerFreshLaw4.lean`) makes it from `peerAddrsOk_of_facts` at its
+  `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
+- **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
+- **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+
+## 2026-12-12 — the restart core's `NewServer.specRCore` takes `peerAddrsOk γn`, as Phase B's `NewServer` arms (branch `restartwalk/2026-12-11`; merge of lean `34d0f302bf`)
+- **Spec:** `NewServer.specRCore` (`crash/restart/NewServerRestartCoreSpec.lean`), the restart core's pre; its proof
+  (`NewServerRestartCore.lean`) and its caller `imgRestart.law`'s proof (`NewServerImageLaw4.lean`). SpecPlan: none.
+- **Defect:** lease 7(b) Phase B (entry of 2026-12-11 above, `188f5e2ea5`/`d77016e3c2`) put the members' peer URLs at the
+  server's raft network on the request path (`srvPeersOk` holds `srvPeerUrlsOk γ cl`, no longer `srvPeerUrlsPlain cl`),
+  which `NewServer`'s arms build from a new pre `"#Hpao" ∷ peerAddrsOk γn`. The restart core, a copy of `NewServerR`'s
+  proof, was not on lean, so the merge breaks its frame (`NewServerRestartCore.lean:2556`, `iframe: cannot frame
+  srvPeerUrlsPlain`): it has no `peerAddrsOk γn`.
+- **Change (old → new):** `specRCore`'s pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `#Hnet`; the core builds
+  `srvPeerUrlsOk` with `srvPeerUrlsOk_intro` as `NewServerR` does; `imgRestart.law`'s proof supplies it with
+  `peerAddrsOk_of_facts c.net c.γ d`, as `NewServerFreshLaw4.lean:251` does for the fresh skeleton.
+- **Polarity / reach:** a stronger pre (weaker core spec), discharged by the one caller from the deployment's facts.
+  `specRCore` is a hypothesis of `imgRestart.law`'s proof only (no `ImgR.Hyps` field names it); theorem A's statement
+  and the trust base do not move (checked at the milestone's tcb `--check`).
+- **Decision:** mechanical follow-up of Phase B's approved change (coordinator, 2026-12-12, "merge origin/lean, fix
+  that frame").
+
+### 2026-12-12 — C12's handle: the open WAL is made (`cu.made`, G4) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `CatchUpWI`'s laws (`crash/restart/Ops.lean`, restartwalk's file, walcu's text; `CatchUpLaws`), a draft.
+- **Defect:** arm A's post (and arm B's) needs `catchUpRelR σ0 σ' w w'`, which requires `w = .made md H m`. No
+  `CatchUpLaws` law says the open WAL's abstract state is `.made`: `cu.saveRaise`, `cu.sync`, `cu.snap` and
+  `cu.saveSnap` give only implications `w = .made … → w' = …`, so for `w = .none` nothing ties `w'`. The no-op arm does
+  not need it (`w' = w`).
+- **Evidence:** `restart/CatchUpC12.lean` (the C12 skeleton, arm A's post); `catchUpRelR`
+  (`robust/WalCatchUpRel.lean:121`). The keep's open arm holds an opened WAL, which is always `.made` (raftcrash's
+  realization of `WOw`).
+- **Change (old → new):** new law `cu.made.law (C : CatchUpWI GF) : Prop := ∀ γw wl w S σ,
+  C.WOw γw wl w S σ ⊢ ⌜∃ md H m, w = .made md H m⌝`, and a new field `made : cu.made.law C` of `CatchUpLaws`.
+  `cu.split`'s text is unchanged.
+- **Polarity / reach (ClosureChk):** a new law in `CatchUpLaws`: the hypothesis gets stronger, and the realizer
+  (raftcrash) owes more. `Ops.lean` is imported only by `BootRestartWalk.lean` and `robust/WalLastReadEq.lean`, and
+  nothing imports `BootRestartWalk.lean`. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base
+  do not move.
+- **Decision:** approved by the coordinator (2026-12-12). restartwalk adds it to `Ops.lean`, and raftcrash realizes it.
+
+### 2026-12-12 — C12's data-side certificate at `ci` persistent (`□ R.SD … (metaIdx D)`, G5) (branch `walcu/2026-12-11`; pending)
+
+- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean:142`, its pre's `R.SD … (metaIdx D)`), the
+  `walFromSnapR_wp` pre that passes it on (`BootRestartWalk.lean:212`), the provisional `walCatchUp.spec`
+  (`crash/restart/Ops.lean:251`) and D1's post `dataR.bootstrapBackend.spec` (`Ops.lean:321`), all drafts.
+- **Defect:** arm B of C12 (`bootstrap.go:826-839`) writes a snapshot record at `ci = metaIdx D`, and its post owes
+  `walReadOk … σ'` of the new read, whose `walSnapDur` is `□ sd m.Index'` (`InvWalCrash.lean:329`: `walReadOk` is
+  persistent). The pre gives `R.SD … (uint.nat (metaIdx D))` spatially, and `ImgR.SD` is an abstract field with no
+  persistence law (`skel/FacadeImage.lean:204`), so `□ R.SD … ci` is not derivable. No other lemma gives it: the
+  pre's `□ walReadOk … (walLastRead w)` certifies the old read's snapshot index, not `ci`.
+- **Evidence:** `restart/CatchUpC12.lean` (arm B goal); `robust/CatchUpReads.lean` `walReadOk_armB` (needs
+  `□ sd md.Index'`, `md.Index' = ci`). The intended instance `realSD` is persistent (`real/WalExtra.lean:65`,
+  `realSD_persistent`), so the realizer owes nothing new.
+- **Change (old → new):** in the four places, `R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D))` →
+  `□ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D))` (`Dn` in D1 and `walFromSnapR_wp`). Rejected alternative: an
+  `ImgR` field `Persistent (SD L γd γf j)`, which reaches `ImgR`'s instances (`FacadeRows`, `FacadeInst`,
+  `FacadeTopLinked`, `WalExtra`) and theorem A's hypotheses.
+- **Polarity / reach (ClosureChk):** C12's and `walFromSnapR_wp`'s pres get stronger (easier for their proofs, more
+  for the caller); D1's post gets stronger (kveq's realization owes `□`, which `realSD_persistent` gives). `Ops.lean`
+  is imported only by `BootRestartWalk.lean`, `robust/WalLastReadEq.lean` and `restart/CatchUpC12.lean`, nothing
+  imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
+  move.
+- **Decision:** approved by the coordinator (2026-12-12). restartwalk makes the edit (C12's pre, `walFromSnapR_wp`,
+  `walCatchUp.spec`, D1's post); walcu merges its sha.
+
+### 2026-12-12 — C12 arm B: `SaveSnapshot` freezes the conf state the reopened record shares (G6) (branch `walcu/2026-12-11`; pending)
+
+- **Spec:** `cu.snap.law`'s `walSnapIn` (`crash/restart/Ops.lean:416`, walcu's draft text), and under it the WAL's
+  `WAL.SaveSnapshot.spec` / `specPreNE` (`walSnapAt`, `storage/wal/walpb/PbSnapshot.lean:461`: `walSnapRoC`, the whole
+  `walpb.Snapshot` frozen, its `ConfState` by `walCsRoC`, `↦□`), with `pbutil.MustMarshal`'s and
+  `ValidateSnapshotForWrite`'s specs that pass it down.
+- **Defect:** in arm B (`bootstrap.go:825-840`) one `cs` (`buildConfStateFromV3store`'s, `AutoLeave` nil) is shared by
+  `&walpb.Snapshot{…, ConfState: &cs}` (to `SaveSnapshot`) and `sn := &raftpb.Snapshot{Metadata:
+  &raftpb.SnapshotMetadata{…, ConfState: &cs}}` (to `openWALFromSnapshot`, then `wal.snapshot`). `walSnapIn` /
+  `walSnapAt` freeze `cs` for good. Afterwards nothing can own `sn` as its consumers require:
+  `walRecRowsC`/`walRecRows` (`Ops.lean:409, 352`) want `ownSnapCC v.snapshot' (own 1) …`, whose `csOptCC (some c)`
+  is `csPtsCC p (own 1) c false ∨ csPtsCC p discard c true` (`PbContentOwn.lean`: the frozen arm needs the
+  `AutoLeave` pointer set), and raft's restart (`bootstrapRaft.spec`'s `snapArg`, `InvPbSnapSet.lean:245`: `ownSnapM`
+  at `own 1`, `csOptA` the same two arms, or `ownSnapS`, `csSet` with `AutoLeave` set) needs it because
+  `MemoryStorage.ApplySnapshot` → `pb.EnsureSnapshot` → `EnsureConfState` writes `cs.AutoLeave = new(false)`
+  (raft `565c2bd` `raftpb/util.go:24-26`, `storage.go:222`). In Go this is harmless (the `walpb.Snapshot` is dead
+  once `SaveSnapshot` has marshalled it); the proof cannot follow it because the WAL's spec takes the record frozen.
+  Not a Go bug.
+- **Evidence:** `restart/CatchUpC12.lean` (arm B, the `WOc` rebuild after `cu.reopen`); the defs cited. Note: the
+  `snapOptCC` / `ownSnapCC` shapes themselves line up (`snapOptCC sp dq (some c)` is `ownSnapCC sp dq c`; `cu.reopen`
+  gives it back at the `dq` it takes); only the frozen `cs` blocks.
+- **Change (proposed; options):**
+  (a) the WAL's `SaveSnapshot` takes the `walpb.Snapshot` read-only at a fraction and returns it (`walSnapAt Mr sp md
+  al cs` → a fractional `walSnapAtF … dq` in the pre and post of `WAL.SaveSnapshot.spec`, `specPreNE`, and the
+  marshal/validate callees; `walSnapIn` likewise, in `cu.snap.law`'s pre and post). Callers that today freeze
+  (`StorageRep`, `CreateSnap`) pass `DFrac.discard` and are unchanged in substance. Then arm B splits `cs` (`own 1/2`
+  each to the two literals, or lends the whole `cs` to `SaveSnapshot` and gets it back before `sn` is built: `sn` is
+  built after `SaveSnapshot` returns), and `sn` is owned at `own 1` with `csPtsCC … (own 1) c false`.
+  (b) a fork change giving the `walpb.Snapshot` its own copy of `cs`: changes verified Go to suit a spec; not
+  recommended.
+  (a) is the general fix; it is a change to the WAL's proved specs (owner: the WAL / raftcrash).
+- **Polarity / reach (ClosureChk):** (a) weakens `SaveSnapshot`'s pre (a fraction instead of `□`) and strengthens its
+  post (the fraction back): every caller still proves its pre (`discard` is a fraction), the proof of `SaveSnapshot`
+  and its marshal callees must read at a fraction. `cu.snap.law` changes the same way (the realizer, raftcrash, uses
+  the new WAL spec). The WAL's specs are reached by linked results (the server's `Link`); no axiom changes, but the
+  WAL's `wp_proof`s are re-proved. To be measured with `tcb --check` when made.
+- **Decision:** option (a) approved by the coordinator (2026-12-12). A generalization of proved specs (a fraction in
+  place of `□`, the fraction returned: a stronger spec), so no claim moves. walcu makes it on its branch, after
+  checking that raftcrash-real does not touch the same WAL files; full checks at C12's milestone.
 ## 2026-12-11 — `dsRt`'s third arm as agreement with `WDOk`'s provenance `r`; `dbCert`/`dsKB`/`dsIC` wired (branch `kveq-data/2026-12-11`; coordinator, #92: WDOk OK a05d247861, (a)+(b) approved)
 
 - **Spec:** `dsRt`, `dbCert` (entries above), now in `skel/DbCert.lean`; skel `DataStoreKB`'s `dsKB`, `dsIC` (D10-internal:
@@ -42086,383 +42507,41 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
       so the steps open the store without a later.
 ## 2026-12-11 — the restart contract at a backend below the boot log, at a boot-pending raft view, without the stopped image (restartwalk G3; branch `restartwalk/2026-12-11`)
 
-- **Spec:** `bootContractRC`, `NodeStartSpecRK` (`dist/crash/restart/NewServerRestartCoreDefs.lean`), `NewServer.specRCore`'s
-  post (`NewServerRestartCoreSpec.lean`), `imgRestart.law` (`NewServerImageLaw4.lean`); the server's node-start
-  contract `rnStartPre`'s `.restart` arm (`etcdserver/InvNodeStart.lean:361`), raftcrash's to apply through
-  `codeR_restart.law`. All restart/ text or the server's node-start link; no facade, skeleton or theorem A change.
-- **Defect** (found by the restart walk, `bootstrap.wp_restartWalk`, be5a32d033, against D1, kveq's settled
-  `dataR.bootstrapBackend.spec`):
-  1. `bootContractRC`'s post states `γ.cl.bootLen ≤ uint.nat i` (copied from the plain restart contract, where a
-     stopped image always holds the boot log). False in Go at a crash image: a backend committed in the middle of the
-     bootstrap batch has `ci < bootLen` (F12, `confRowW`'s third arm, ledger 2026-12-10). The proved core uses it at
-     `NewServerRestartCore.lean:401` (`HbLi`: the recovered members are the full boot set) and `:415` (raft's
-     `bootLen ≤ σ.commit`, `restart_idx`).
-  2. `bootContractRC`'s post states `∀ cs, v3ConfStateIs D cs → confStateIs cs mb` with `confAt γ.cl i mb`, and
-     `NodeStartSpecRK` takes `confStateIs cs (Membership.simple γr.cfg)` with `confAt γr.cl A₀.length m` (core `:491`).
-     Over-specific: at a boot-pending backend (`i < bootLen`) the members bucket is the boot prefix's, and raft's
-     restart (`RestartNode.spec`, `Spec/go_etcd_io/raft/v3/RestartNode.lean:143`) takes `confView γ a m`, which
-     admits it (`bootPend`, session bp8, 2026-12-04), while `confAt γ a (bootPfx γ a)` does not hold inside the batch
-     (the cluster's membership at `a` is the whole boot log's, `InvNodeRule.lean` "Boot-pending").
-  3. `bootContractRC`'s post states `(A, D) = (A₀, D₀) ∨ (A₀ <+: A ∧ A₀.length < A.length)`: nothing at a crash image
-     relates the restarted backend to a stopped image (D1 says nothing of one). Its only consumer is `specRCore`'s post
-     (core `:2462`), and `builtRF` (`R.BuiltR`'s realization) drops it.
-- **Evidence:**
-  - the walk's post (be5a32d033, `BootRestartWalk.lean`), which gives `imageRestAtOn`, `∃ mb, confAt ∗ confRowW` and no
-    bound of `i` by `bootLen`;
-  - Go (etcd fork `8b012706e4ed`, raft `565c2bd`): raft's restart ConfState is the members bucket
-    (`bootstrap.go:134-140` `buildConfStateFromV3store`, `:160` `MustReadMembersFromBackend`), which `v3ConfStateIs`
-    reads (`InvRestart.lean:313`); raft's applied index starts at the WAL snapshot's (etcd sets no `Config.Applied`,
-    raft `raft.go:484`); entries at or below `ci` are applied `ApplyV2storeOnly` (`server.go:1975-1979`) and skip raft's
-    `ApplyConfChange` (`server.go:2086-2091`). So raft starts at the configuration of the members at `ci`, the view
-    `(a, m) = (ci, members at ci)`: `confAt` past the boot log, `bootPend` inside it.
-  - the partial member set inside the boot batch is Go-correct: `nonissues/etcd-restart-from-interior-boot-data.md`
-    (restart inside the batch, the local member last among the boot entries, peer requests in the window: no
-    window-specific panic); the remaining boot conf changes are replayed above `ci` with `ApplyBoth`
-    (`server.go:1976-1979`, `applyConfChange` → `AddMember`, and raft's `ApplyConfChange`); `NewServer`'s `AddPeer`
-    loop covers the members recovered (TODO before the core edit: cite its lines at the pin).
-- **Change (old → new):**
-  1. `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` goes. The core's members are stated at the boot prefix
-     `restModelAt … (min i bootLen)` (`bootOkRK` already carries it, F12 (A3)); raft's `bootLen ≤ σ.commit` comes from
-     the restart's read only where it is true (the [snap k]-only WAL is the joining member's, not in theorem A's
-     deployment; its exclusion is the coordinator's raft-lemma track, and the walk's premise `hBootLen` keeps that half
-     isolated until it lands).
-  2. `bootContractRC`'s post: `∃ mb, confAt γ.cl i mb ∗ confRowW γ.cl i D mb` in place of the `confStateIs` conjunct
-     and the plain `confAt`. `NodeStartSpecRK`: `confStateIs cs m ∗ confView γr.cl A₀.length m` at a general `m`, in
-     place of `confStateIs cs (Membership.simple γr.cfg)` and `confAt γr.cl A₀.length m`; `rnStartPre`'s `.restart`
-     arm: `confView γr.cl a m` in place of `confAt γr.cl a m` (its one consumer, `bootstrappedRaft__newRaftNode.lean:291`,
-     already weakens to `confView`). **TODO (open, kveq):** `confRowW`'s second arm (members one conf change ahead of
-     `ci`) is not reachable for the members bucket (`storage/schema/membership.go:52-82`: the member put and the
-     consistent index's move are one batch transaction under `LockInsideApply`; the nonissue
-     `etcd-confstate-ahead-of-consistent-index.md`'s image has members `[1]` at `ci = 1`, only the stored ConfState key
-     ahead). D1's post is to give `confRowW`'s arms 1 and 3 only (kveq: from existing store facts, or T10's row split).
-     No premise stands in for it meanwhile.
-  3. `bootContractRC`'s post and `specRCore`'s post: the `(A, D)`/`(A₀, D₀)` disjunction goes; `A₀`, `D₀` leave
-     `bootContractRC`'s, `specRCore`'s and `imgRestart.law`'s arguments.
-  (`imageRestAt` stays in `bootContractRC`: the walk derives it from D1's `imageRestAtOn` with `memberRestartFacts ρo`'s
-  `kvInv` and `srvRaftLogInv`, `kvAuth_st0_of_lb`, `imageRestAt_of_on`, through `bootContractRC`'s frame.)
-- **Decision:** **approved** by the coordinator (2026-12-11), all three changes, with the `rnStartPre` `.restart` switch
-  to `confView` done on this branch (raftcrash busy with (A)); a server-link statement change: tcb `--check` and the
-  `etcdBootCOff_img` closure at the next full build, with its polarity if an axiom or theorem A's type reaches it (a
-  weaker pre for the server's restart handoff). Change 2's arm-2 restriction stays a TODO: the members-at-`ci` tie at
-  commit points arrives with D11 (b)'s layers 3-5 and link (a) (the batch lock's `Pr` slot, rest = `restModel` at the
-  stored `ci`), then kveq narrows `dbCert`'s row to arms 1 and 3; the core refutes arm 2 in exactly one lemma that takes
-  the narrowed row once it exists. No premise for it meanwhile.
-  **Arm 2 resolved (2026-12-11, coordinator's OK of that date): refuted outright, no premise and no narrowed row.**
-  Theorem A's cluster commits no conf change past the boot log, so arm 2's `confAt γ (i+1) m'` gives a committed
-  log reaching `i+1` (`confAt_committed`, `InvNodeRule.lean`), whose membership is the boot log's
-  (`srv_confAt_eq_simple`, `NodeStart.lean`): `m' = Membership.simple γ.cfg = mb`, arm 1. The core's one lemma
-  `confRowW_arm2_refute` does this; kveq's narrowing of `dbCert`'s row is no longer needed for the core. Arm 3
-  (`bootPend` at the boot prefix) needs `γ.cl.bootConf` (sealed): raft's API gains `bootConf_of_types`, beside
-  `bootVoters_ids`, from the committed boot log's `EntryConfChange` types (`srvBootLogOk`), approved the same day.
-## 2026-12-12 — C12: the catch-up's pre carries the fresh tie at the WAL's last read (branch `walcu/2026-12-11`; coordinator, 2026-12-12)
+### 2026-12-12 — C12 arm B (G6), route O: `cu.snap.law` takes the catch-up's snapshot owned and gives it back; supersedes `625dc2d6f2`'s option (a) (branch `walcu/2026-12-11`; the user's route O, relayed by the coordinator 2026-12-12)
 
-- **Spec:** `walR.toC.law` (`crash/restart/Ops.lean`, restartwalk) and `walCatchUpCU.spec`
-  (`crash/restart/BootRestartWalk.lean`, restartwalk), both drafts; new: `CatchUpWI` (C12's handle laws, beside
-  `RestartWI`, text by walcu, committed by restartwalk), `walLastRead` (walcu's defs).
-- **Defect:**
-  - The same `WOc γw v w S` is C12's pre and its post. To keep the keep's tie (I-CU, `keepTie`) through its writes,
-    C12 must give `bootFixOf S σ'` for each raised state `σ'`, which needs `wal.crashImageR S σ` at the WAL's last read
-    `σ` before the writes (arm A keeps σ's log and snapshot; `raftBootFix` keeps `S`'s log in case (A)).
-  - That fact holds at the open (walOpen's tie by `crashImageR`, `S = x.S`), but not after C12's writes (the last
-    prefix is then tied by `bootFixOf`). So `WOc` cannot carry it, and C12 cannot get it from its pre.
-  - Arm B's `bootFixOf` premise `plogTermAt S.base S.ents ci ≠ some e.term → S.commit < ci` is about raft's `S`; the
-    records give only `σ.commit ≤ S.commit` (`StorageHoldsHF`), and only the keep holds `raftState S`.
-- **Evidence:** `bootFixOf` (`robust/BootFixTie.lean`), `wal.crashImageR`/`StorageHoldsHF`; KEEP-ARM.md (raftcrash,
-  the keep's open pre-raft arm: the tie at walOpen is `crashImageR`); `/shared/tmp/zeldovich-proving-3/walcu/C12-OPS.md`.
-- **Change (old → new):**
-  - `walLastRead (w : Robust.WalAbs) : StorContents := (hist w).getLast?.getD walFresh` (after option (A), w's last
-    entry is the read at the last record-writing prefix, `walRead Hs`, raftcrash's `lastRead`).
-  - `walR.toC.law`'s post `WOc γw v wa S ∗ mp ↦□ …` gains `□ wal.crashImageR γ.cl S (walLastRead wa)`.
-  - `walCatchUpCU.spec`'s pre gains `□ wal.crashImageR γ.cl S (walLastRead w)`; its post is unchanged.
-  - `CatchUpWI` (new): the handle `WOw γw wl w S σ` indexed by the last read, the closed side `WCc`, and seven laws:
-    the split of `WOc` into `WOw ∗ walRecRowsC σ v`, `cu.saveRaise`, `cu.snap`, `cu.saveSnap`, `cu.sync`, `cu.close`
-    (mark at the full raw history), `cu.reopen` (from `WCc`, the new Open pair in the pin, the metadata pointer at the
-    same `(id, cid)`), and `cu.commitLt` (raft's fact from the keep's `raftState`, by raft's new API lemma
-    `raftState_bootFixCommit`, beside `raftState_bootFixLog`).
-- **Decision:** shape approved by the coordinator (2026-12-12), with restartwalk (split, meta row via `cu.reopen`) and
-  raftcrash ((a)-(d): walNz marks, `lastRead`, the reopen's pair, close at `|Hs|`).
-
-### 2026-12-12 addendum — `cu.commitLt` becomes `cu.raftView` (branch `walcu/2026-12-11`; coordinator 2026-12-12)
-
-- **Spec:** `cu.commitLt.law` (`crash/restart/Ops.lean`, `CatchUpWI`, restartwalk `d53c0e1fd9`; entry above).
-- **Defect:** arm A's new read must be certified (`walReadOk`, E8-CU; `robust/CatchUpReads.lean`'s `walReadOk_armA`):
-  its entries through `ci` committed. That is raft's durable log committed through `ci` (`raftState_bootFixLog`),
-  which needs `raftState S`, held only by the keep. `cu.commitLt` gives only arm B's commit fact.
-- **Change (old → new):** `cu.commitLt.law` is replaced by `cu.raftView.law`, one opening of the keep's `raftState`:
-  from `WOw γw wl w S σ ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c` with
-  `0 < ci < 2^64`, `l[ci-1]? = some e`, `S.base.index < ci`, `ci ≤ c`, `rt ≠ 0`, it gives `WOw γw wl w S σ` back and
-  (a) `⌜plogTermAt S.base S.ents ci ≠ some e.term → S.commit < ci⌝` (`raftState_bootFixCommit`), and
-  (b) `⌜plogTermAt S.base S.ents ci = some e.term⌝ -∗ ∃ fp, ⌜FullOk S.base fp ∧ ci ≤ |fp ++ S.ents|⌝ ∗
-  isCommittedLogLb cl (strip ((fp ++ S.ents).take ci))` (`raftState_bootFixLog`). `CatchUpLaws.commitLt` becomes
-  `CatchUpLaws.raftView`. raftcrash realizes it with the two raft API lemmas.
-- **Decision:** approved by the coordinator (2026-12-12).
-
-## 2026-12-12 — the apply thread's rest model from the recovered members (F12 (A5) for the restart core; branch `restartwalk/2026-12-11`; coordinator, 2026-12-12)
-- **Spec:** the apply thread's rest rows `srvRestB`, `srvRestTB` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRest.lean:1063,1077`),
-  `srvRestMB` (`KVModelM.lean:107`, `srvRestTB` at `appliedTableM`), `srvMemOk` (`InvApRes.lean:81`), hence `srvBuiltRC`/
-  `srvBuiltRCL` (`AuthCompRows.lean:218`, `AuthCompRowsL.lean:53`), the post of `NewServer.specRCore` (restart core,
-  `crash/restart/NewServerRestartCoreSpec.lean`) and D11's `Pr` (stated over `restModel`, same `k0`; the coordinator
-  aligns it). This is F12's (A5) (entries "F12 (A2)" and "F12 (A1)(A3)(A4')(A7)" above; design
-  `/shared/tmp/ps2/f12/item4/A-texts.md` §5-6), reached by the restart core's change 1 (entry "the restart contract at a
-  backend below the boot log", 581865c880). SpecPlan: none.
-- **Defect:** `restModel c0 b L` folds from `restBoot b = ⟨restBootBk, memBoot b⟩` (`InvRest.lean:366,396`): every boot
-  member is in memory whatever `L`. `srvRestTB` states the rest state as `restModel γr.kv.c0 boot (pre ++ A)` (`E.RO`, or
-  `srvRestAt` when leases are granted). At a restart from an image at `ci < bootLen` (inside the bootstrap batch; reachable,
-  kveq's D1 review, nonissue `etcd-restart-from-interior-boot-data.md`) Go's in-memory members are the members bucket, the
-  first `ci` boot entries' (`memBoot (boot.take ci)`), so `srvRestMB` at `A = boot.take ci` is false of Go. The restart
-  core reaches it only by rewriting `bootOkRK`'s `restModelAt (min i bootLen)` to `restModel` with `bootLen ≤ i`
-  (`HbLi`, `restModelAt_min_full`, `take_min_full`, `NewServerRestartCore.lean:401-402`), then `srvRestM_restart`
-  (`NewServerRFacts.lean:654`, core `:3018`); change 1 drops `bootLen ≤ i`, so the core cannot give its post.
-- **Evidence (Go, fork pin `8b012706e4ed`):** `server/etcdserver/bootstrap.go:584-590` (`Finalize`: with a WAL,
-  `c.cl.SetBackend(...)`, then `c.cl.Recover(...)`); `server/etcdserver/api/membership/cluster.go:256-266` (`Recover` calls
-  `UnsafeLoad`, `:258` `c.members, c.removed = c.be.MustReadMembersFromBackend()`, the bucket alone);
-  `bootstrap.go:488-499` (`bootstrapClusterWithWAL` starts from `membership.NewCluster`, empty, not the URLs map); the
-  bucket holds a member once its boot entry applied (`cluster.go:394-404`, `AddMember` with `shouldApplyV3` saves it
-  then sets `c.members[m.ID]`; `schema/membership.go:51`), and entries at or below the consistent index are applied
-  with `shouldApplyV3 = false` ("ignore already added member", `cluster.go:405+`), so the replayed boot entries above
-  `ci` are the ones that add the rest. The fresh start's members are the URLs map's, every boot member
-  (`bootstrap.go:455`, `NewClusterFromURLsMap`): `k0 = bootLen` there.
-- **Change (before → after):** with `k0 : Nat` an **explicit parameter** (F-2 (a), approved coordinator-E #84
-  7584761922: moves no axiom row; a `ReadNames` field moves 24):
-  - `srvRestTB E γr T A` → `srvRestTB E γr k0 T A :=
-      if E.lg then iprop(srvRestAt E T (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)) ∗ srvEver E A)
-      else E.RO (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))`;
-    `srvRestB E γr k0 A`, `srvRestMB E γr k0 A := srvRestTB E γr k0 (appliedTableM γr A) A` likewise; `srvMemOk γs c0 k0 A`
-    over `(restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem`; `srvBuiltRC`/`srvBuiltRCL`/`srvBuiltR` gain `k0` and pass it.
-    (A5)'s `srvPeersCover`/`ccMembRes` restatements and (A6)'s `applyConfChange` branch (A-texts §6) come with it where
-    the apply loop needs them; not in this entry's list unless the owner finds them forced.
-  - Values: a first start `k0 = γ.boot.length` (`restModelAt_full`: the old rows exactly, one rewrite per use); a restart
-    from an image at `i`, `k0 = min (uint.nat i) γ.boot.length` (bootOkRK's `Hmem`/`Hmembers` already at it, F12 (A3));
-    after a `.snap.db` recovery `k0 = bootLen` (A-texts F-2, `σ.b ≥ bootLen`).
-  - Invariant **I-R** (the recovered rest state): the apply thread's in-memory members are the members bucket's at
-    recovery, the first `k0` boot members', plus what the applied log adds (`restModelAt`'s fold).
-  - Lemmas used: `restModelAt_full` (`InvRest.lean:418`, `b.length ≤ k`, any `c0`), `restModelAt_eq_take` (`:414`),
-    `restModelAt_window` (`ClusterImageRest.lean:589`, the members after `n` boot entries are `memBoot (b.take (max k n))`),
-    `restModelAt_catch` (`:630`, at `c0 = W64 0` today; the general form takes `uint.nat c0 ≤ k`, ledger `a78261a24d`;
-    every deployment fixes `c0 = W64 0`), so once the applied log holds the boot log the rows are the old ones.
-  - The restart core: `HbLi`'s rewrite goes; `srvRestM_restart` takes `clusterMem cl (restModelAt c0 boot k0 A).mem` at
-    `k0 = min i bootLen`; `specRCore`'s post at that `k0`.
-- **Sizing** (`etc/importers.py --uses NAME FILE --count`, modules importing the defining file that mention the name):
-  `srvRestTB` 5 modules/5797 lines, `srvRestMB` 6/6679, `srvRestB` 6/6467, `srvMemOk` 7/10224, `srvBuiltRC` 7/9209,
-  `srvBuiltRCL` 5/4876; `restModel` itself (unchanged) 59/39062. Users: `KVModelM`, `RestOn`, `EtcdServer__applyEntryNormal`,
-  `ClusterVerApp`, `SnapApplyRest`, `SnapRecvOn`, `EtcdServer__apply`, `NewServerRFacts`, `InvApRes`'s users, the restart core.
-- **Reach / polarity** (definitional closure, `.x/clos.lean` on the VM, `/shared/tmp/zeldovich-proving-3/restartwalk/clos2.log`,
-  per field of `ImgR.Hyps`, the hypothesis `etcdBootCOff_img` (theorem A's first class) takes for every realization):
-  `newServer` reaches `srvBuiltRC`, `srvRestTB`, `srvRestMB`, `srvMemOk`; `start` reaches those and `srvBuiltRCL`; `fr`
-  reaches only `restModel`; `specs`, `cmp`, `rel` none. So the change moves the text of two hypotheses of theorem A's first
-  class (not theorem A's conclusion, nor an axiom row: F-2 (a)). Polarity: at the fresh start (`k0 = bootLen`) the rows
-  are equal (`restModelAt_full`); at a restart the `newServer` post claims the prefix members where it claimed all (Go's
-  truth, no longer a false claim), and `start` takes the same rows in its pre: mixed, equal outside the bootstrap batch. A
-  `tcb --check` and the `etcdBootCOff_img` closure at the build that lands it.
-- **Decision:** approved by E (#92, reply to 7645580511, 2026-12-12); the mixed `newServer`/`start` positions are E's
-  call (no axiom row moves). Implemented by the k0 lead on `k0/2026-12-12`; restartwalk merges it to finish change 1.
-### 2026-12-12 — C12's pre carries the server's raft-log invariant (branch `walcu/2026-12-11`; coordinator 2026-12-12)
-
-- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
-  drafts).
-- **Defect:** arm B (`SaveSnapshot(ci, ciTerm, cs)`) needs `snapshotValid cl (SnapshotM.mk [] ⟨cs, ci, t⟩)` for
-  `bootFixOf_armB`. snapreg's route (`/shared/tmp/zeldovich-proving-3/snapreg/DESIGN.md`; no raft law) mints it in C12,
-  just before `SaveSnapshot`. It opens `inv srvSnapsN (srvSnapsReg cl)` and applies `snapshotCert_make` at data `[]`,
-  `srvSnapsReg_insert` and `snapshotCert_valid` (as in `srv_snap_cert`, `etcdserver/SnapCert.lean:58`). The registry
-  invariant, the cluster's `confAt 0` and `isCluster`, and `confRowW_arm2_refute` (`cs` the voters', as at
-  `NewServerRestartCore.lean:491`) all come from `srvRaftLogInv ⟨γ, [], W64 0⟩` (its `srvClusterOk`,
-  `SrvRaftLog.lean:955`). Neither C12's pre nor `walFromSnapR_wp`'s pre has it.
-- **Evidence:** `BootRestartWalk.lean:138-140` (C12's pre: pkgInit, zap, `bw ↦ v`, `WOc`, `□ crashImageR`, `BR`, `MR`,
-  `dbCert`, `SD`) and `:200-210`. The restart core holds `#Hsrl`/`#Hsrl0` (`NewServerRestartCore.lean:352`, `:474`).
-  C12 runs at mask `⊤` (no invariant open around its call, `:243-247`), so `srvSnapsN` can be opened.
-- **Change (old → new):** `walCatchUpCU.spec`'s pre gains `□ srvRaftLogInv ⟨γ, [], W64 0⟩`. `walFromSnapR_wp`'s pre
-  gains the same, and passes it to C12. Posts are unchanged. No new ghost state: the fact is persistent, and the
-  restart core already has it where it calls the walk.
-- (Amendment, 2026-12-12, restartwalk; coordinator's OK of that date) `bootstrap.wp_restartWalk`'s pre gains the same
-  `□ srvRaftLogInv ⟨γ, [], W64 0⟩` (the walk has nothing to derive it from); its caller (KSwalk / `imgRestart.law`)
-  supplies it from the restart core's `#Hsrl` or `Rf`'s `memberRestartFacts`. Nothing imports `BootRestartWalk.lean`:
-  no `ImgR.Hyps` field or result is reached.
-- **Polarity / reach (ClosureChk):** a stronger pre gives a weaker spec, which its caller discharges from `#Hsrl`.
-  `walCatchUpCU.spec` reaches no `ImgR.Hyps` field's type, and no result: it is only the hypothesis `hCU` of
-  `walFromSnapR_wp` and `bootstrap.wp_restartWalk`. No module imports `BootRestartWalk.lean` (grep of `Proof/`,
-  2026-12-12, at `653bd723ff`). The trust base and theorem A's statement do not move.
-- **Decision:** approved by the coordinator (2026-12-12). restartwalk makes the edit. It replaces the snapMade half of
-  C12's named hypothesis (ii).
-
-### 2026-12-12 — C12's pre carries the last read's base bound (G1) and its read certificate (G2) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
-
-- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp` (`crash/restart/BootRestartWalk.lean`, restartwalk) and
-  `walR.toC.law` (`crash/restart/Ops.lean`, a `RestartWI` law; restartwalk's text, realized by raftcrash). All are
-  drafts.
-- **Defect.** Throughout, σ = `walLastRead w` and i = `metaIdx D`.
-  - (G1) C12's post `CU w' i` (`catchUpCommitGe`) needs `σ.b ≤ i`. It is needed in the no-op arm (`w' = w`) and in
-    arm A, because `raftBootFix` case (A) keeps the base. Arm B sets the base to `ci`. The pre does not give it:
-    `wal.crashImageR` dropped `σ.b ≤ i` at T10, and the image keeps the fact in `snapRowB2`. `snapRowB2`'s second
-    arm allows `i < σ.b`, a received snapshot, which the restart repairs by recovering the backend.
-  - (G2) C12's post disjunct needs `walReadOk … σ0` at the last read, in arms A and B. Arm A also needs it as an
-    input: `walReadOk_armA` (`robust/CatchUpReads.lean`) takes `walReadOk σ`, because the new read keeps σ's
-    snapshot record (`walSnapDur`) and σ's committed entries. `crashImageR` gives `walSnapCert`, not
-    `walSnapDur sd`, and gives no `ReadCmt` (σ.commit ≤ |l|). Nothing in `Ops.lean` provides `walReadOk`.
-- **Evidence (G1: the Go that makes it true; fork `goose-lean`, `server/etcdserver/bootstrap.go`,
-  `server/storage/backend.go`).** In this fork no `.snap` file is involved: `storage.SaveSnap` (`storage.go:59-70`)
-  writes only the WAL snapshot record, and a received snapshot's `.snap.db` is saved before its record (the image's
-  `snapRowB2` arm 2: `snapSaved γd j`).
-  - `recoverSnapshot` (`bootstrap.go:525-582`) takes `wal.ValidSnapshotEntries` (records at or below a later
-    commit) and picks the one of highest index (`newestSnapshotEntry`, `:515-523`). Call it `so`.
-  - `RecoverSnapshotBackend` (`backend.go:113-125`) keeps the backend when `so.Index ≤ ci`. Otherwise it renames
-    `so`'s `.snap.db` over the backend (`OpenSnapshotBackend`, `:66-79`; a missing file is a `Panic`, an exit arm),
-    whose image pins its stored index to `j = so.Index` (`srvImageM γ j Ds`, `imageRestAtOn`'s
-    `dget … ciKeyBytes = encMeta j`).
-  - The `kvindex < so.Index` check (`bootstrap.go:564-577`) then errors, except at `kvindex = 0`, where it only
-    warns. That is reached only if the recovered `.snap.db` stores index 0, which its image excludes for `j > 0`.
-  - So after recovery `so.Index ≤ metaIdx Dn`. The WAL is opened at `so` (`bootstrapWALFromSnapshot`, `:695-696`,
-    `openWALFromSnapshot`), so its read's base is `so.Index`.
-  - Caveat, not papered over: σ's base is `so.Index` only if `ReadAll` from `so` takes no later snapshot record of a
-    higher index as the base. Later records above `so` are invalid (above every later commit), and the restart drops
-    them (`RecordSnapshotDrop`, `wal.SnapDropType`). A later record of lower index (the apply loop's own snapshot,
-    saved after a received one, `bootstrap.go:534-537`) can only lower the base, so `σ.b ≤ so.Index` holds either
-    way. restartwalk must check this against `walR.open.spec`'s read (the open at `so`'s pair) when it discharges
-    G1. If the open's spec does not pin the base to at most `so`'s index, G1 is not yet provable there.
-- **Evidence (G2):** `walReadOk` (`InvWalCrash.lean:536`) is C11's per-read fact. The WAL keep holds it for every
-  read of a prefix at or past the mark (`InvWalCrash.lean:543-`, C10/C11). At the open, the last read is such a read.
-- **Change (old → new):**
-  - (G1) `walCatchUpCU.spec`'s pre gains `⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝`. Provider: the walk
-    (restartwalk), after `recoverSnapshot`, from D1's `dataR.bootstrapBackend.spec` post or the open at `so`.
-    `walFromSnapR_wp` passes it to C12.
-    - (Amendment, 2026-12-12, restartwalk; coordinator's OK of that date) `walR.open.spec`'s post does not bound the
-      read's base (the open's pair is inside the opaque `W.WO`), so `walR.toC.law`'s post gains
-      `⌜(walLastRead wa).b ≤ uint.nat (snapPairOf (so.map SnapC.model)).1⌝`. Realizer: raftcrash's keep (`wal.Open` at
-      `so` reads from that snapshot; `RecordSnapshotDrop` drops higher records). The walk discharges G1 by transitivity
-      with D1's `uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)` (`Ops.lean:314`). A stronger
-      law post: its realization owes more; reach as below (no `ImgR.Hyps` field, no result).
-      - Its source (raftcrash): the open at the **newest** valid pair (`openWALFromSnapshot.wp_filesLentG`'s pre,
-        `some (snapPairOf so) = walNewestPair (walValidSnaps …)`) and a pure lemma `walRead I = some σ →
-        σ.b ≤ (walNewestPair (walValidSnaps I c)).1` (raftcrash writes it). Go at the fork pin `8b012706e4ed`: the
-        newest pair is what etcd opens at. `recoverSnapshot` (`server/etcdserver/bootstrap.go:525-554`) takes
-        `wal.ValidSnapshotEntries` (`:527`) and the record `newestSnapshotEntry(walSnaps)` (`:538`, `:513-523`: the
-        highest index, the last among equals); no `snapshotter.LoadNewestAvailable` (upstream's, which can fall back
-        to an older `.snap` and would make G1 false) is called; `storage.SaveSnap` writes only the WAL record
-        (`server/storage/storage.go:59-70`).
-      - **Not yet discharged** (restartwalk, 2026-12-12): the walk does not carry the newest-pair fact. `walR.open.spec`'s
-        pre is only `W.recR γw p i t` (a valid record, not the newest) or the zero pair; `walR.ValidSnapshotEntries.spec`'s
-        post lists `recR` records without saying they are all of them; D1's post gives `so` with `recR` and
-        `so.index ≤ metaIdx Dn` only. So raftcrash's realization of `walR.open.spec` cannot reach `wp_filesLentG`'s pre.
-        Proposed (statement changes, owners raftcrash and kveq, each its own line before it is coded):
-        `walR.ValidSnapshotEntries.spec`'s post gains a persistent `W.snapsR γw l` (the WAL's valid pairs are exactly
-        `l`, in order, the `recR` records' pairs); D1's post (it runs `recoverSnapshot`) gains
-        `W.newestR γw (snapPairOf (so.map SnapC.model))` (`some pair = walNewestPair l`, or `l = []` and the zero pair);
-        `walR.open.spec`'s pre takes `W.newestR` in place of the `recR` disjunction. No premise: the walk threads it.
-      - (Shape settled 2026-12-12: raftcrash's and kveq's OK, via the coordinator.) The torn disjunct stays, as in
-        `wp_filesLentP`'s form: `walR.ValidSnapshotEntries.spec`'s post gives `□ (W.snapsR γw l ∨ walTornI …)`, and
-        `walR.open.spec`'s pre takes `□ (W.newestR γw pair ∨ walTornI …)`; on the torn arm the open `Fatal`s, so the
-        walk loses nothing. `W.snapsR γw l` is pure in content (`l = walValidSnaps B.Hs 0` at the realization's fixed
-        history): `l` is the slice's records' exact `(GetIndex, GetTerm)` pairs in slice order. `W.newestR γw pair`
-        (D1's post, kveq): `l ≠ []` and `some pair = walNewestPair l`, or `l = []` (the slice of length 0) and
-        `pair = (0, 0)`. Realizer of both families and of the open: raftcrash (piece 4, after (A)); D1's discharge:
-        kveq. D1's post carries the strict `dbCertS γ r Dn` (no boot-window arm, ledger `c8397ab880`), which replaces
-        `RestartTmp.dbCert` when the real definitions arrive.
-  - (G2) `walR.toC.law`'s post gains `□ walReadOk cl (fun i => R.SD … γd γf (uint.nat i)) (walLastRead wa)`. The
-    law gains the SD names `γd γf` (or the `sd` function) as parameters. Provider: the WAL keep (raftcrash), as with
-    `□ wal.crashImageR`. `walCatchUpCU.spec`'s pre gains the same fact at `w`, and `walFromSnapR_wp` passes it on.
-  - Posts of C12 and of the walk are unchanged.
-- **Polarity / reach (ClosureChk):**
-  - Both are stronger pres on C12 and the walk, so weaker specs, which their callers discharge.
-  - `walR.toC.law`'s post becomes stronger, so the law is stronger, and its realization (raftcrash) owes more.
-  - Reach: `Ops.lean` (`RestartWI`, `RestartHyps`, `walR.toC.law`, `CatchUpLaws`) is imported only by
-    `BootRestartWalk.lean` and `robust/WalLastReadEq.lean`. Nothing imports `BootRestartWalk.lean`.
-    `NewServerRestartCoreDefs.lean` names `RestartHyps` only in a docstring. So none of them reaches an
-    `ImgR.Hyps` field's type or any result (grep of `Proof/` at `03f9cd7c56`, 2026-12-12). Theorem A's statement
-    and the trust base do not move.
-- **Decision:** approved in shape by the coordinator (2026-12-12). G1 goes to restartwalk; G2 goes to raftcrash's
-  keep, pending raftcrash's confirmation that the keep gives `walReadOk` at the open.
-
-### 2026-12-12 — C12's pre carries the durable commit at a renamed image's index (G3) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
-
-- **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
-  drafts).
-- **Defect:** `dbCert`'s `dsRt` arm 3 (`r = some (uint.nat (metaIdx D))`: the backend was renamed from a received
-  image) says nothing about the WAL `w`. In that arm, if `ci > σ.commit` (σ = `walLastRead w`), the code passes the
-  no-op guard and reads the raft-term key (`bootstrap.go:791-794`). That key is not certified in arm 3, so the error
-  branch is reachable as far as C12's pre knows, and that contradicts the post's `err = nil`.
-- **Evidence:** kveq's `WDOk` (`r = some j` → the WAL's durable commit is at least `j`) and raftcrash's
-  `walDurCommitGe` (`skel/Model/WalDurCommit.lean:25`). `walDurCommitGe_last` (`robust/WalCatchUpRel.lean:97-110`)
-  turns them into `j ≤ σ.commit` for the history's last read, given `m ≤ |H|`. The no-op arm (`bootstrap.go:785-787`)
-  is then taken. Both facts are in the walk's context (the data side's `WDOk`, the open's keep), not in C12's.
-- **Change (old → new):** `walCatchUpCU.spec`'s pre gains `⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝`.
-  Provider: the walk (restartwalk), from `WDOk` and `walDurCommitGe` at the open through `walDurCommitGe_last`.
-  `walFromSnapR_wp` passes it on. Posts are unchanged.
-- **Polarity / reach (ClosureChk):** a stronger pre makes a weaker spec, discharged by the caller. Reach is as in the
-  G1/G2 entry above: `BootRestartWalk.lean` is imported by nothing, and `Ops.lean` only by it and
-  `robust/WalLastReadEq.lean`. No `ImgR.Hyps` field and no result is reached. Theorem A and the trust base do not
-  move.
-- **Decision:** approved by the coordinator (2026-12-12). It goes to restartwalk with the srvRaftLogInv, G1 and G2
-  pre-edits.
-### 2026-12-11 lease 7(b) Phase B, merged with M1: the crash skeleton's `NewServer.specFreshK` takes `peerAddrsOk γn`
-
-- **Spec.** `Skel.NewServer.specFreshK` (`Proof/.../examples/etcd/dist/crash/skel/Specs/NewServerFresh.lean`, M1's, landed
-  on lean `7a930c1aa5`) and its restatement in `NewServerFreshCore.lean`.
-- **Defect.** It is a copy of `NewServer`'s first-start arm, which Phase B extends: with `srvPeersOk`'s `srvPeerUrlsOk γ cl`
-  the core cannot build `srvReqBuiltM` from `srvPeerUrlsPlain` alone (`NewServerFreshCore.lean`, `iframe: cannot frame
-  srvPeerUrlsPlain`, after merging lean into `phaseB-single`).
-- **Change.** The pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`, as every `NewServer` arm did in Phase B (entry
-  "2026-12-11 — lease 7(b) Phase B"); law (4) (`NewServerFreshLaw4.lean`) makes it from `peerAddrsOk_of_facts` at its
-  `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
-- **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
-- **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
-
-## 2026-12-12 — the restart core's `NewServer.specRCore` takes `peerAddrsOk γn`, as Phase B's `NewServer` arms (branch `restartwalk/2026-12-11`; merge of lean `34d0f302bf`)
-- **Spec:** `NewServer.specRCore` (`crash/restart/NewServerRestartCoreSpec.lean`), the restart core's pre; its proof
-  (`NewServerRestartCore.lean`) and its caller `imgRestart.law`'s proof (`NewServerImageLaw4.lean`). SpecPlan: none.
-- **Defect:** lease 7(b) Phase B (entry of 2026-12-11 above, `188f5e2ea5`/`d77016e3c2`) put the members' peer URLs at the
-  server's raft network on the request path (`srvPeersOk` holds `srvPeerUrlsOk γ cl`, no longer `srvPeerUrlsPlain cl`),
-  which `NewServer`'s arms build from a new pre `"#Hpao" ∷ peerAddrsOk γn`. The restart core, a copy of `NewServerR`'s
-  proof, was not on lean, so the merge breaks its frame (`NewServerRestartCore.lean:2556`, `iframe: cannot frame
-  srvPeerUrlsPlain`): it has no `peerAddrsOk γn`.
-- **Change (old → new):** `specRCore`'s pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `#Hnet`; the core builds
-  `srvPeerUrlsOk` with `srvPeerUrlsOk_intro` as `NewServerR` does; `imgRestart.law`'s proof supplies it with
-  `peerAddrsOk_of_facts c.net c.γ d`, as `NewServerFreshLaw4.lean:251` does for the fresh skeleton.
-- **Polarity / reach:** a stronger pre (weaker core spec), discharged by the one caller from the deployment's facts.
-  `specRCore` is a hypothesis of `imgRestart.law`'s proof only (no `ImgR.Hyps` field names it); theorem A's statement
-  and the trust base do not move (checked at the milestone's tcb `--check`).
-- **Decision:** mechanical follow-up of Phase B's approved change (coordinator, 2026-12-12, "merge origin/lean, fix
-  that frame").
-
-### 2026-12-12 — C12's handle: the open WAL is made (`cu.made`, G4) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
-
-- **Spec:** `CatchUpWI`'s laws (`crash/restart/Ops.lean`, restartwalk's file, walcu's text; `CatchUpLaws`), a draft.
-- **Defect:** arm A's post (and arm B's) needs `catchUpRelR σ0 σ' w w'`, which requires `w = .made md H m`. No
-  `CatchUpLaws` law says the open WAL's abstract state is `.made`: `cu.saveRaise`, `cu.sync`, `cu.snap` and
-  `cu.saveSnap` give only implications `w = .made … → w' = …`, so for `w = .none` nothing ties `w'`. The no-op arm does
-  not need it (`w' = w`).
-- **Evidence:** `restart/CatchUpC12.lean` (the C12 skeleton, arm A's post); `catchUpRelR`
-  (`robust/WalCatchUpRel.lean:121`). The keep's open arm holds an opened WAL, which is always `.made` (raftcrash's
-  realization of `WOw`).
-- **Change (old → new):** new law `cu.made.law (C : CatchUpWI GF) : Prop := ∀ γw wl w S σ,
-  C.WOw γw wl w S σ ⊢ ⌜∃ md H m, w = .made md H m⌝`, and a new field `made : cu.made.law C` of `CatchUpLaws`.
-  `cu.split`'s text is unchanged.
-- **Polarity / reach (ClosureChk):** a new law in `CatchUpLaws`: the hypothesis gets stronger, and the realizer
-  (raftcrash) owes more. `Ops.lean` is imported only by `BootRestartWalk.lean` and `robust/WalLastReadEq.lean`, and
-  nothing imports `BootRestartWalk.lean`. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base
-  do not move.
-- **Decision:** approved by the coordinator (2026-12-12). restartwalk adds it to `Ops.lean`, and raftcrash realizes it.
-
-### 2026-12-12 — C12's data-side certificate at `ci` persistent (`□ R.SD … (metaIdx D)`, G5) (branch `walcu/2026-12-11`; pending)
-
-- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean:142`, its pre's `R.SD … (metaIdx D)`), the
-  `walFromSnapR_wp` pre that passes it on (`BootRestartWalk.lean:212`), the provisional `walCatchUp.spec`
-  (`crash/restart/Ops.lean:251`) and D1's post `dataR.bootstrapBackend.spec` (`Ops.lean:321`), all drafts.
-- **Defect:** arm B of C12 (`bootstrap.go:826-839`) writes a snapshot record at `ci = metaIdx D`, and its post owes
-  `walReadOk … σ'` of the new read, whose `walSnapDur` is `□ sd m.Index'` (`InvWalCrash.lean:329`: `walReadOk` is
-  persistent). The pre gives `R.SD … (uint.nat (metaIdx D))` spatially, and `ImgR.SD` is an abstract field with no
-  persistence law (`skel/FacadeImage.lean:204`), so `□ R.SD … ci` is not derivable. No other lemma gives it: the
-  pre's `□ walReadOk … (walLastRead w)` certifies the old read's snapshot index, not `ci`.
-- **Evidence:** `restart/CatchUpC12.lean` (arm B goal); `robust/CatchUpReads.lean` `walReadOk_armB` (needs
-  `□ sd md.Index'`, `md.Index' = ci`). The intended instance `realSD` is persistent (`real/WalExtra.lean:65`,
-  `realSD_persistent`), so the realizer owes nothing new.
-- **Change (old → new):** in the four places, `R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D))` →
-  `□ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D))` (`Dn` in D1 and `walFromSnapR_wp`). Rejected alternative: an
-  `ImgR` field `Persistent (SD L γd γf j)`, which reaches `ImgR`'s instances (`FacadeRows`, `FacadeInst`,
-  `FacadeTopLinked`, `WalExtra`) and theorem A's hypotheses.
-- **Polarity / reach (ClosureChk):** C12's and `walFromSnapR_wp`'s pres get stronger (easier for their proofs, more
-  for the caller); D1's post gets stronger (kveq's realization owes `□`, which `realSD_persistent` gives). `Ops.lean`
-  is imported only by `BootRestartWalk.lean`, `robust/WalLastReadEq.lean` and `restart/CatchUpC12.lean`, nothing
-  imports those two restart files. No `ImgR.Hyps` field and no result is reached; theorem A and the trust base do not
-  move.
+- **Supersedes:** the G6 entry above (`625dc2d6f2`, "`SaveSnapshot` freezes the conf state the reopened record
+  shares") and its approval of option (a) (`2d75d5a830`). Its defect stands; its option (a) (a fractional
+  `walSnapAtF … dq` threaded through the WAL's specs and `proto.MarshalPb`) is withdrawn: measured on `pbfrac`, a
+  fraction-generic `roC` needs a new size-cache ghost model (route A, 15-30k lines, declined for cost), and the user
+  chose route O, the owned path, which landed on `lean` at `9aace272b70` (ledger 2026-12-12 "`wal.WAL.SaveSnapshot.spec`
+  … owned variants added"). Option (b) (a fork change) stays rejected.
+- **Spec:** `cu.snap.law` (`crash/restart/Ops.lean`, C12's handle laws, `CatchUpWI`/`CatchUpLaws`; walcu's text,
+  restartwalk's file) and its `walSnapIn` (`Ops.lean:416`).
+- **Defect:** as in `625dc2d6f2`: `walSnapIn` freezes the `walpb.Snapshot` and its `ConfState` (`walSnapRoC`), but
+  arm B (`bootstrap.go:825-841`, fork `8b012706e`) shares that `cs` with `sn`, which `walRecRowsC` (`ownSnapCC … (own
+  1)`) and raft's `MemoryStorage.ApplySnapshot` → `EnsureConfState` (writes `cs.AutoLeave`, raft `util.go:24-26`)
+  need owned. Not a Go bug.
+- **Evidence:** `restart/CatchUpC12.lean`, arm B (the `walpb.Snapshot` literal and the `WOc` rebuild after
+  `cu.reopen`).
+- **Change:** a new definition beside `walSnapIn`, I-W (the catch-up's snapshot argument, owned by the calling thread):
+  `walSnapOwnIn sp md := ∃ c : WalEnc.WalSnapC, snapOwnAny sp c ∗ ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term =
+  some md.Term' ∧ c.confState.isSome⌝` (`snapOwnAny`, `PbSnapshotOwn.lean`: the snapshot and its conf state owned at
+  1, hidden fields and caches included). `cu.snap.law`'s pre takes `walSnapOwnIn sp md` in place of `walSnapIn sp md`,
+  and its post gives `walSnapOwnIn sp md` back (beside `err = nil` and `WOs`). The realization (raftcrash) derives
+  `walSnapOwnAt Mr sp md al true` from it as it derived `walSnapAt` from `walSnapIn`, and uses
+  `WAL.SaveSnapshot.specOwned` / `specPreNEOwned` (landed, proved, linked). C12 builds the literal owned
+  (`snapOwnP_fold`, `csOwnP_of_struct` on `&cs`), and after the law gets `cs` back: `walCsOwnOpt` → `csOwnP` →
+  `csOwnP_csPtsCC` (`PbCsOwn.lean`) gives `csPtsCC pc (own 1) c false` for `sn`'s `ownSnapCC` / raft's `snapArg`.
+  `walSnapIn` stays (no other user; delete it if none appears). No change to the WAL's, `proto`'s or raft's specs (all
+  landed with pbfrac).
+- **Polarity / reach (ClosureChk):** `cu.snap.law` is a `CatchUpLaws` field, a hypothesis of C12's proof and an
+  obligation of its realizer: the pre is different (owned at 1 rather than frozen), the post stronger (the snapshot
+  back). The realizer's obligation changes accordingly and is met by `SaveSnapshot.specOwned`. `restart/Ops.lean` is
+  not in the cone of `skel/ThmAImageLinked.lean` (`etc/tier-check.py --tier`, 2026-12-12: imported only by
+  `restart/BootRestartWalk` and `robust/WalLastReadEq`), so `etcdBootCOff_img`'s closure does not move; no axiom
+  changes; no `tcb` row moves.
+- **Decision:** route O, the user (2026-12-12, via the coordinator); this entry records its application to
+  `cu.snap.law`. The `Ops.lean` edit is restartwalk's (or walcu's, as the coordinator rules).
 - **Decision:** pending (asked the coordinator 2026-12-12).
 
 ## 2026-12-12 — SnapPos carried at rest by `walFilesFactsC` (route (i); piece 4's Unsaved step; raftcrash lead 4; approved by E, #92 7652978697)
@@ -42572,3 +42651,124 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   certificates are the `sd` that `storeR_alloc` takes, which `walOpen` sets to `R.SD L γd γf`, now the member's.
   Shrinking the record to `γf` is left to the `walOpen` realization (RestartWI.sdAt's signature is shared).
 - **Reach:** `real/` only (a leaf; theorem A's closure reaches no `real/` constant, ClosureChk13/14).
+### 2026-12-12 — C12's pre carries the record's metadata read-only (G7) (branch `walcu/2026-12-11`; coordinator 2026-12-12, option 1)
+
+- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean`, restartwalk's), C12's pre; walcu's skeleton
+  `walCatchUpCUG.spec` (`restart/CatchUpC12.lean`) follows it.
+- **Defect:** arm B's reopen (`openWALFromSnapshot(cfg, sn)`, `bootstrap.go:839`) is `cu.reopen.law`, whose pre takes
+  `mp ↦□ snapshotMetadata.mk id cid` (it gives it back at the same ids, at the new `wal.meta`). C12's pre has no
+  metadata fact: `cu.split.law`'s `walRecRowsC` leaves the metadata out by design (Q1 ruling: "meta via cu.reopen's
+  post at same id/cid"), and `walR.toC.law` returns `mp ↦□ snapshotMetadata.mk id cid` beside `WOc`, not in it. So
+  arm B cannot call `cu.reopen`. Ours; Go is right.
+- **Evidence:** `restart/CatchUpC12.lean`, arm B, the `cu.reopen` call; `Ops.lean` `cu.reopen.law`, `walRecRowsC`,
+  `walR.toC.law`.
+- **Change:** `walCatchUpCU.spec`'s pre gains `∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid` (persistent;
+  I-W / I-R: the read-back metadata of `walR.toC.law`'s post, `W.readR`'s). The post is unchanged: `cu.reopen` gives
+  `mp' ↦□` at the same ids for the new record, and the no-op arm and arm A keep `v.meta'`. The caller has it at the
+  call: `walFromSnapR_wp` (`BootRestartWalk.lean`, `imod (hToC …) … with ⟨…, #Hmp, …⟩`) holds `#Hmp : mp ↦□
+  snapshotMetadata.mk id cid0` with `v.meta' = mp`, so it adds `Hmp` to the call's frame.
+- **Polarity / reach (ClosureChk):** a stronger pre for a hypothesis (`hCU`) of `walFromSnapR_wp`, discharged at its
+  one call site from a persistent fact already in hand. `restart/BootRestartWalk` is imported only by
+  `restart/CatchUpC12` (`etc/tier-check.py --tier`, 2026-12-12), not in the cone of `skel/ThmAImageLinked.lean`:
+  `etcdBootCOff_img` does not move; no axiom, no `tcb` row.
+- **Decision:** option 1, the coordinator (2026-12-12). The edit is restartwalk's (`walCatchUpCU.spec`, the call).
+
+### 2026-12-12 — C12 arm B (G8): `cu.snap.law`'s owned snapshot given back with the same conf state pointer (branch `walcu/2026-12-11`; coordinator 2026-12-12, route (a); amends `76f746ec006`)
+
+- **Spec:** `cu.snap.law` (`crash/restart/Ops.lean`) as `76f746ec006` makes it (`walSnapOwnIn` in pre and post).
+- **Defect:** `walSnapOwnIn sp md` (∃ c, `snapOwnAny sp c`) and the WAL's `walSnapOwnAt` hide the `ConfState` field's
+  pointer (`snapOwnP`'s ∃ `pc`). After `SaveSnapshot` the caller owns `csOwnP pc'` for some `pc'` it cannot relate to
+  `&cs`, but arm B (`bootstrap.go:839`) builds `sn` with `ConfState: &cs` (the same `cs`), which `walRecRowsC`'s
+  `ownSnapCC … (own 1)` and raft's `EnsureConfState` write need owned. The landed owned specs
+  (`SaveSnapshot.specS`/`specOwned`, `ValidateSnapshotForWrite.specOwned`, `MustMarshalMessage.specWalSnapOwned`,
+  `Snapshot.GetIndex.specOwned`) never write that field but do not say so. Ours; Go is right.
+- **Evidence:** `restart/CatchUpC12.lean` arm B; `PbSnapshotOwn.lean` (`snapOwnP`, `snapOwnAny`, `walSnapOwnAt`);
+  `SnapArg.lean` (`WalSnapArgOk`, `Sv` given back unchanged).
+- **Change:** a new definition `walSnapOwnInP sp pc md` (I-W: the catch-up's snapshot argument owned by the calling
+  thread, its `ConfState` field at `pc` with `csOwnP pc`): `walSnapOwnIn`'s facts with the conf state pointer named.
+  `cu.snap.law` takes `walSnapOwnInP sp pc md` and gives it back at the same `pc` (in place of `76f746ec006`'s
+  `walSnapOwnIn`). The realizer obligation is a pinned WAL spec: `SaveSnapshot.specS` at the pinned owned predicate
+  pbfrac-2 defines (coordinator's route (a): a pbfrac follow-up on `lean`, the pinned owned predicate primary, the
+  existential forms derived; walpb-local unless `PbOwnedOk` blocks it). Until it lands, walcu's skeleton takes the
+  law as a named hypothesis (`cuSnapOwnG8`, not landed), its WAL-side predicate abstract.
+- **Polarity / reach:** as `76f746ec006`: a `CatchUpLaws` field; the pre names more (the pointer) and the post gives
+  more back (the same pointer); `restart/Ops.lean` is outside `skel/ThmAImageLinked.lean`'s cone; no axiom, no `tcb` row.
+- **Decision:** route (a), the coordinator (2026-12-12); pbfrac-2 owns the WAL side.
+
+### 2026-12-12 — C12's pre carries `cfg.UnsafeNoFsync = false` (G9) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
+
+- **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean`, restartwalk's), C12's pre (`∀ cfg`).
+- **Defect:** arm B's reopen is `cu.reopen.law C cfg`, which takes `cfg.UnsafeNoFsync' = false` (R8, the deployment's
+  configuration: `openWALFromSnapshot`'s `w.SetUnlocked…`/no-fsync arm is not modelled). C12's spec quantifies `cfg`
+  with no such premise, so arm B cannot call the law. Ours; Go is right.
+- **Evidence:** `restart/CatchUpC12.lean` (walcu-wip), arm B's `cu.reopen` call; `Ops.lean` `cu.reopen.law`.
+- **Change:** `walCatchUpCU.spec`'s pre gains `⌜cfg.UnsafeNoFsync' = false⌝`. The caller has it: `walFromSnapR_wp`
+  takes `(hns : cfg.UnsafeNoFsync' = false)` (`BootRestartWalk.lean:203`), the restart core `Hns` (`:407`).
+- **Polarity / reach:** a stronger pre for the hypothesis `hCU` of `walFromSnapR_wp`, discharged at its one call from
+  `hns`. `BootRestartWalk` is outside `skel/ThmAImageLinked.lean`'s cone (imported by `KSwalk`, `CatchUpC12`): no move
+  for `etcdBootCOff_img`, no axiom, no `tcb` row.
+- **Decision:** approved (coordinator, 2026-12-12). The edit is restartwalk's.
+
+## 2026-12-12 — raft's `noLead` gains the `lcMiss` arm (keepfix (c) law 3; robust-4b `a3a5af80a1d`, carried on walcu `89d29444050`) — 2 tcb rows, posted to E and Frans (#92)
+
+- **Spec:** `noLead γ id T` (`Proof/go_etcd_io/raft/v3/Protocol/GhostState.lean:762`), the vote-table link's fallback
+  inside raft's cluster invariant (`isCluster` → `clusterInv`). The old text was
+  `(∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T`. New:
+  `((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ lcMiss γ id T) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T`, where
+  `lcMiss γ id T := ∃ t n G F0, ⌜t < T ∧ plogTermAt base0 F0 n ≠ some t⌝ ∗ cq γ t n G ∗ isCamp γ id T F0 ∗ logRecs γ base0 F0`
+  (persistent). It says that `id`'s campaign log of `T` lacks an entry that a commit quorum of an earlier term `t`
+  acknowledged.
+- **Source:** robust-4b `a3a5af80a1d` ("noLead's lcMiss arm, noLead_leader through lc_core; commitJ_leadFull moved to
+  LeaderCompleteness"). This is the text of keepfix (c) law 3: `raftBootFix.law`/`raftBootFixC.law` in
+  `BootFixFacts.lean`, approved coordinator-E #84 7582078361 / 7582099257. It was ported unchanged to walcu in
+  `89d29444050`. No ledger entry recorded the change to `noLead` itself, and no baseline recorded its rows; this entry
+  fills that gap.
+- **Why (C12 needs it):** the catch-up (`catchUpWithBackend`, `bootstrap.go:782-846`) moves raft's durable state by the boot
+  law. In case (B) without a term raise, the member's log is replaced by the committed prefix up to `ci`, at the same
+  term `T`. Its earlier campaign log `F0` of `T` may then disagree with the committed entry, so the vote-table link at
+  `T` can no longer be kept by the old three arms: `id` voted for itself at `T` but no longer has the campaign log it
+  had. `lcMiss` keeps the link: `F0` lacks an entry committed before `T`. The use is `Protocol/BootFix.lean:901`
+  (`noLead_lcMiss`). C12's arm A/B raft move (`raftBootFix` through `cu.saveRaise`/`bootFixOf`) rests on it.
+- **Why it is sound:** an `lcMiss` member never leads `T`. By leader completeness (`lc_core`), the earlier committed
+  entry is in every leader-of-`T`'s campaign log, so `F0` would have it. `noLead_leader`
+  (`Protocol/LeaderCompleteness.lean:1510`) is now proved through `lc_core` under the raft log invariant at namespace
+  `E` (a fancy update). It is used over the cluster as `noLead_leader_cl` (`LeaderCompleteLaw.lean:394`): from
+  `isCluster γ N`, `noLead … id T ∗ isLeader … id T ={E}=∗ False`. Every former use of `noLead_leader`
+  (`iexfalso; iapply`) now goes through `imod noLead_leader_cl`.
+- **Polarity / tcb:** `noLead` has one more disjunct, so it is weaker and easier to establish. The cluster invariant
+  says less per member in text. Two axioms reach it through the cluster:
+  - `EtcdServer.leaseTimeToLive.wp_proof` (1623544992426082882 → 17923533832693741302);
+  - `etcd_dist.Serve_dist.wp_proof` (3112095649804748115 → 4080441079232351444).
+
+  With a weaker invariant in their pre, on paper they **claim more**. In content they claim the same: `noLead`'s only
+  use, refuting `isLeader`, is still derivable (`noLead_leader_cl`), so what the invariant certifies about leaders is
+  unchanged. No axiom is added. Walcu is the carrier. No `--update` until E's and Frans's answers are relayed.
+- **Decision:** APPROVED. It was already approved: Frans approved the `lcMiss` arm on exactly these two axioms as item 2
+  (#84 7622412135). E ruled that the walcu port is covered (7644557454) and applied the second-lander rule (#92
+  7652978697, relayed by the coordinator 2026-12-12). The two rows are recorded on walcu with `--check --update`, with
+  the coordinator's OK.
+
+## 2026-12-12 — G10: C12's pre takes `bootLen ≤ (walLastRead w).commit`; `hBootLenB` goes (walcu; restartwalk's `walCatchUpCU.spec`/`walR.open`)
+
+- **Spec:** `walCatchUpCUG.spec`/`walCatchUpCU.spec` (C12, `restart/CatchUpC12.lean`, `restart/BootRestartWalk.lean`): the pre
+  gains `⌜γ.cl.bootLen ≤ (walLastRead w).commit⌝`, which replaces arm B's named pre conjunct `hBootLenB`
+  (`(walLastRead w).commit < uint.nat (metaIdx D) → γ.cl.bootLen ≤ uint.nat (metaIdx D)`). `walR.open.spec`'s post
+  gains the same fact at the open read, and the walk passes it to C12.
+- **Defect:** `hBootLenB` was a named premise with no source. Restartwalk's `c5d54b0ada5` (ledger `cd060c2ad5`) states
+  `bootLen ≤ σ.commit` only in `walR.rows.law`'s post, which reads after C12 (`BootRestartWalk.lean:263` vs `:251`), so
+  it cannot feed C12's arm B.
+- **New:** C12 discharges `hBootLenB` as `bootLen ≤ (walLastRead w).commit < ci` from the pre. Arm B's
+  `catchUp_snapValid` needs this: the backend's index is past the boot batch when it is ahead of the WAL.
+- **Evidence (Go):**
+  - The first `Ready` after `Bootstrap` saves the boot entries and `HardState.Commit = bootLen` in one `Save`. raft's
+    `Bootstrap` commits the boot log (`bootstrap.go:77` in raft).
+  - Where the empty-log restart is excluded: a WAL created and crashed before its first `Save` is blank. The restart
+    path discards it, `wal.Unsaved` → `Discard` → the fresh path (etcd `bootstrap.go:89-96`).
+  - So every WAL that reaches the open read holds the first `Ready`'s `Save`, and its last read's commit is ≥ `bootLen`.
+- **Dependency:** raftcrash's `walKeepR_unsaved`, which proves the blank-WAL discard. It is waiting on E for SnapPos.
+  G10's `walR.open` post is realized from it, by the same route (R-a) as `c5d54b0ada5`'s `walR.rows` post.
+- **Polarity:** C12's pre is stronger and the hypothesis `hCU` weaker, so the obligation moves to `walR.open`'s realizer
+  (raftcrash). C12's proof gets easier: one named premise fewer. These are internal laws, not fields of A's premise. No
+  axiom; no move for `etcdBootCOff_img`; no tcb row.
+- **Decision:** approved (coordinator, 2026-12-12). walcu edits C12 (walcu-wip). Restartwalk lead 3 edits
+  `walCatchUpCU.spec`'s pre and `walR.open`'s post.

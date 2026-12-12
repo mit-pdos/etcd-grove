@@ -209,6 +209,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequest
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ElectionTimeout
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Proof.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetTermCC
+public import Proof.go_etcd_io.raft.v3.raftpb.Snapshot__GetMetadataCC
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetCompare
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
@@ -723,11 +724,13 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewAlarmBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewAuthBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
@@ -2074,6 +2077,10 @@ theorem raftpb.SnapshotMetadata.wp_GetTermCC :
     raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetTerm.wp_proofCC
 
+theorem raftpb.Snapshot.wp_GetMetadataCC :
+    raftpb.Snapshot.GetMetadata.specCC (GF := GF) (hG := hG) :=
+  raftpb.Snapshot.GetMetadata.wp_proofCC
+
 theorem version.wp_jenc_Versions :
     version.jenc_Versions.spec (GF := GF) (hG := hG) :=
   version.jenc_Versions.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendString.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
@@ -2405,6 +2412,14 @@ theorem proto.wp_UnmarshalRole :
 theorem proto.wp_UnmarshalUser :
     proto.UnmarshalUser.spec (GF := GF) (hG := hG) :=
   proto.UnmarshalUser.wp_proof
+
+theorem schema.wp_UnsafeReadConsistentIndexRaftTerm :
+    schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadConsistentIndexRaftTerm.wp_proof binary.bigEndian.wp_Uint64
+
+theorem schema.wp_ReadConsistentIndexRaftTerm :
+    schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
+  schema.ReadConsistentIndexRaftTerm.wp_proof schema.wp_UnsafeReadConsistentIndexRaftTerm
 
 theorem schema.wp_UnsafeUpdateConsistentIndexForce :
     schema.UnsafeUpdateConsistentIndexForce.spec (GF := GF) (hG := hG) :=

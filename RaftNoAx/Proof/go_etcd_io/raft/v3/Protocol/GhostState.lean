@@ -739,29 +739,36 @@ theorem winMark_leader (γ : RaftNames) (id T : w64) :
   icases Hv0 with ⟨%γv, %Hγv, -⟩
   rw [γ.reVotes_zero] at Hγv; cases Hγv
 
+/-- (keepfix (c) law 3, 2026-12-10) **`id`'s campaign of `T` misses an entry committed before `T`**:
+its campaign log `F0` (with records) lacks the term `t < T` that a commit quorum of `t` acknowledged at
+`n` (`cq`). Leader completeness (`lc_core`) puts that entry in the campaign log of any leader of `T`,
+so `id` never leads `T` (`noLead_leader`, `Protocol/LeaderCompleteness.lean`). What raft's boot law
+(`raftBootFix.law`, case (B) without a term raise) leaves at the member's term: its log replaced by the
+committed prefix, which its earlier campaign log of the term disagrees with. -/
+def lcMiss (γ : RaftNames) (id T : w64) : IProp GF :=
+  iprop(∃ (t n : w64) (G F0 : List EntryM), ⌜uint.Z t < uint.Z T ∧ plogTermAt base0 F0 n ≠ some t⌝ ∗
+    cq γ t n G ∗ isCamp γ id T F0 ∗ logRecs γ base0 F0)
+
+instance lcMiss_persistent (γ : RaftNames) (id T : w64) : Persistent (lcMiss (GF := GF) γ id T) := by
+  unfold lcMiss; infer_instance
+
 /-- (2026-11-30, #66 tier 2, T1) **Node `id` does not lead `T`, for good**: another node does
 (`isLeader_unique`), or `T` is the bootstrap log's term, which no node leads
 (`isLeader_boot_false`). What the campaign link and the campaign map's closure fall back to where
 `id`'s record of `T` is not a prefix of its log, or not set: a node restarted at a term raised to its
 log's last entry's, which it never campaigned in (`durPers_cutLag`); or `id`'s win mark of `T`
-(`winMark`: a node whose campaign of its durable term was never sent). -/
+(`winMark`: a node whose campaign of its durable term was never sent); (keepfix (c) law 3, 2026-12-10)
+or `id`'s campaign of `T` misses an entry committed before it (`lcMiss`: refuted by leader
+completeness, so `noLead_leader` opens the vote table). -/
 def noLead (γ : RaftNames) (id T : w64) : IProp GF :=
-  iprop((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T)
+  iprop(((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ lcMiss γ id T) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨
+    winMark γ id T)
 
 instance noLead_persistent (γ : RaftNames) (id T : w64) : Persistent (noLead (GF := GF) γ id T) := by
   unfold noLead; infer_instance
 
-/-- `id` does not lead a term it does not lead. -/
-theorem noLead_leader (γ : RaftNames) (id T : w64) :
-    ⊢ noLead (GF := GF) γ id T -∗ isLeader γ id T -∗ False := by
-  iintro #Hn #Hl
-  iunfold noLead at Hn
-  icases Hn with (⟨%L, #HL, %HLne⟩ | %Hb | #Hm)
-  · icases isLeader_unique γ L id T $$ HL Hl with %h
-    exact absurd h HLne
-  · obtain ⟨Hne, rfl⟩ := Hb
-    iapply isLeader_boot_false γ id Hne $$ Hl
-  · iapply winMark_leader γ id T $$ Hm Hl
+-- (keepfix (c) law 3, 2026-12-10) `noLead_leader` moved to `Protocol/LeaderCompleteness.lean`: its
+-- `lcMiss` arm needs `lc_core` and the vote table.
 
 /-- Another node leading `T`. -/
 theorem noLead_other (γ : RaftNames) (id L T : w64) :
@@ -769,7 +776,14 @@ theorem noLead_other (γ : RaftNames) (id L T : w64) :
   intro Hne
   iintro #Hl
   unfold noLead
-  ileft; iexists L; iframe Hl; ipureintro; exact Hne
+  ileft; ileft; iexists L; iframe Hl; ipureintro; exact Hne
+
+/-- `id`'s campaign of `T` missing an earlier committed entry. -/
+theorem noLead_lcMiss (γ : RaftNames) (id T : w64) :
+    lcMiss (GF := GF) γ id T ⊢ noLead γ id T := by
+  iintro #H
+  unfold noLead
+  ileft; iright; iexact H
 
 /-- (2026-11-30, #66 tier 2, T1) **The campaign map's closure at a durable state**: its term's key
 set (a record, or closed), the initial state's term `0` excepted; or the node does not lead the
