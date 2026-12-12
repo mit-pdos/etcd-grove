@@ -40160,3 +40160,35 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   truth, no longer a false claim), and `start` takes the same rows in its pre: mixed, equal outside the bootstrap batch. A
   `tcb --check` and the `etcdBootCOff_img` closure at the build that lands it.
 - **Decision:** pending (coordinator → E, owner to be assigned).
+
+## 2026-12-12 — k0's forced pass-through changes (amends "the apply thread's rest model from the recovered members", 25b4c7f48d; branch `k0/2026-12-12`; coordinator)
+- **Spec:** what the `k0` parameter of `srvRestTB`/`srvRestMB`/`srvMemOk` forces on its users, beyond the entry it amends.
+  SpecPlan: none.
+- **Defect:** none of its own: the amended entry's change does not typecheck without these. Each is the old text with
+  `k0` threaded, or a premise that restores the old fact where a proof read `restModel` off the rows.
+- **Change (before → after):**
+  - **Parameter order** (fixed): `k0` right after `γr` (after `c0` for the `γs` family, after `C` for the `ApplyCtx`
+    predicates, after `ρ` for `srvBuiltS`): `srvRestB/TB/Rest/RestT/RestMB/RestM E γr k0 …`, `srvMemCover/srvMemOk γs c0 k0 A`,
+    `srvApRes s γr k0 A`, `restReplay γr k0 rp G`, `srvRestR(M) E γr k0 rp G`, `applyRes C k0 A` (and `On`/`RL`/`StopR`/`StopRL`),
+    `applyBuiltR`/`srvBuiltRestartR`/`srvBuiltRC`/`isServerBuiltC`/`srvRestartAtR`/`srvRunRestartR`/`isServerRunC … γr k0 …`,
+    `srvBuiltR γa s γ ci TM E ρ γr k0 …`, `MemberDir.srvBuiltS … ρ k0 E₀ …`, `srvSnapAppliedM`/`srvSnapAppliedCrash … γr k0 …`.
+  - **Specs:** `∀ (k0 : Nat)` right after `γr` in `EtcdServer.{Start,start,run,apply,applyAll,applyEntries,applyEntryNormal,
+    applySnapshot}`'s specs; `applyAll.specSnapM`'s `hpeers` at `restModelAt … k0 (pre ++ A)` (r0 is the apply thread's
+    rest state, `srvRestR_img`). Fresh-only predicates pin `k0 := boot.length` inside. Member-level predicates and the
+    `NewServer` posts (`NewServer`, `NewServerR`, `NewServerCrash`): `∃ k0` (after `D'`).
+  - **New premises** (each restores a fact the proof read off the old rows; discharged by every caller, no deployment
+    premise):
+    - `applySnapshot.specSnapM` (both arms) `hcatch : restModelAt c0 boot k0 (pre ++ A') = restModel c0 boot (pre ++ A')`:
+      the snapshot's entries hold the boot log (`hbl`), so the recovered rows are the model's; `applyAll` discharges it
+      by `restModelAt_catch_inv` (from `srvRaftLogInv` and `srvRLogLb` at `c0 ≤ ai0`). The walk lemmas take it too.
+    - `mergedCreate_window` `hbkAt`: the bucket part at `k0` the model's (`restModelAt_bk_inv`).
+    - `srvRest(M)_restart` `hk0 : boot.length ≤ k0` (the restart witness on `lean` is `boot.length`, `HbLi`; the
+      restart core's change 1 replaces it).
+  - **Generalized premise:** `membership.clusterImageOk_restModel.spec`'s in-memory members, until now with the ids of
+    `restModel c0 boot L`, may have those of `restModelAt c0 boot k0 L` for any `k0` (callers at `k0 = bootLen` by
+    `restModelAt_len`/`restModelAt_full`). A proved spec (no axiom); weaker premise.
+- **Evidence:** the amended entry's. The values of `k0`: fresh start `bootLen`; restart `min i bootLen` (`boot.length`
+  on `lean` today); after a `.snap.db` recovery `bootLen`.
+- **Reach / polarity:** as the amended entry: `newServer`/`start` of `ImgR.Hyps` (at the build that lands it: `tcb
+  --check` and `etcdBootCOff_img`'s closure, per-field note in STATUS).
+- **Decision:** forced by the approved entry (coordinator, 2026-12-12); listed for E with the landing.
