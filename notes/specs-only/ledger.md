@@ -39883,5 +39883,9 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   The apply thread's own snapshot records `j` only after the backend committed at `j` (`server.go:2140`; SD floor), which
   is the case with no rename. So the store records `j` in `d.snaps` at `SaveDBFrom`'s return, before the WAL record. A
   durable file that `d` never recorded (a save whose message the crash lost) is never the one renamed.
+- **Form (amendment, 2026-12-11, before the edit):** `RestDB`/`RestDR` live in m1, below `dataOfR` (skel `MapsR`), so
+  they take the comparison as a parameter `eqD : backend.Data → backend.Data → Prop` and the row reads
+  `… ∧ eqD D'' D'`; the data store's instantiation (skel) is `eqD := fun a b => dataOfR confOf a = dataOfR confOf b`, the
+  row above. `RestDU`'s arm ignores it; raftcrash's text names neither.
 - **Evidence:** the etcd fork at the pin `ffcd2bf6` (`etc/goose.py`; the five files are identical to 9472867), the lines above.
 - **Decision:** approved by the coordinator (#92, 2026-12-11, option (2)).
