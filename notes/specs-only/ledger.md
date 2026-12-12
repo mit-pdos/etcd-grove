@@ -42772,3 +42772,29 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   axiom; no move for `etcdBootCOff_img`; no tcb row.
 - **Decision:** approved (coordinator, 2026-12-12). walcu edits C12 (walcu-wip). Restartwalk lead 3 edits
   `walCatchUpCU.spec`'s pre and `walR.open`'s post.
+
+## 2026-12-12 — S2: the WAL keep's crash law takes its later credit from the crash; `tokW` holds none (raftcrash lead 6; audit #92 7653609944, S2; I-W; proposed)
+
+- **Defect:** `walKeep_crashK` (`robust/WalKeepK.lean:265`) and its instance `walKeep_crashK_img`
+  (`real/WalKeepImg.lean:137`) put `£ 1` in the keep's `tokW` (`£ 1 ∗ token νk.tk ∗ nodeCrashTok … ∗ token νk.ν.stop ∗
+  WS`): `rnDurK_crashW_law_holds` spends it to open `rnDurInvK`. But `tokW` is an output of `ImgR.Specs.walOpen`
+  (`skel/FacadeImage.lean`) and `ImgR.walHandover.spec` (`skel/FacadeFresh.lean`), ghost updates `={E}=∗` whose pre
+  holds no credit, so no realization can produce it. The crash itself has credits to spare: `imgR_crash` receives
+  `£ crashCredits` (5) and passes one to `imgR_runCrash`, which spends it on `protoCrash` (whose real field,
+  `realE_protoCrashS`, drops it); `imgR_freshCrash`'s live arm spends one on the cell's later and drops three.
+- **Change (statements):**
+  - `walKeep_crash.spec` (`skel/MemberCrash.lean`): `WK -∗ tokW -∗ £ 1 -∗ CW -∗ crashed ={⊤}=∗ …` (the credit is
+    the crash's, not the keep's).
+  - `member_crash`: takes `£ 1` and passes it to `hW`.
+  - `imgR_runCrash` and `ImgR.runCrash.law` (`skel/FacadeImage.lean`): `£ 1` becomes `£ 2` (one to `member_crash`, one
+    to `protoCrash`, as now).
+- **Change (proofs):** `imgR_crash` weakens `£ 5` to `£ 2` (was `£ 1`). `imgR_freshCrash`'s live arm splits `1 + 4`
+  (the cell's later), then `2 + 2`, and passes `£ 2` (was `1 + 3`, passing `£ 1`). `bootOnly_runCrash` (vacuous)
+  follows the statement. `walKeep_crashK`, `walKeep_crashK_img` and `walKeep_crashK_born` drop `£ 1` from `tokW` and
+  take the spec's credit.
+- **Budget:** 5 credits: fresh live arm 1 (cell) + 2; restart image 2. S3 (B), the next entry, would raise
+  `walKeep_crash`'s demand to 3 (see there): 1 + 3 + 1 = 5, still within `crashCredits`.
+- **Polarity:** `walKeep_crash.spec` gets weaker (it receives a credit), so `ImgR.walCrash` (an output of `walOpen`
+  and `walHandover`) is easier to prove. `ImgR.runCrash.law` takes one more credit, also weaker. Every caller holds the
+  credits. No axiom; no `sorry`. Reach into theorem A's type closure: checked with `ClosureChkL6` (to report).
+- **Survives R1/R2:** yes. It names no `WLb`, `WB`, `prov`, `KVImg` or `MemConf`.
