@@ -42107,3 +42107,21 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   callers, who must supply `G`); at `G := True` unchanged. Listed in slice 5's table.
 - **Decision.** Approved by E (#92 7652279701), recommended by the coordinator; before any code. Supersedes the stage-(3)
   question of the as-built note above.
+
+### Amendment (2026-12-12): the gate threaded through the uber chain to `adminEntryOn` (before code; the coordinator: the mechanical consequence of (β′), listed in slice 5's packet)
+
+- **As built so far.** `isAuthStepsX … (G : Prop := True)`, the 11 writing entries `⌜G⌝ -∗ {{…}}`, `Authenticate`'s
+  ungated; `isAuthStepsX_frameW`/`wbMono`/`wIso`/`of_authInvT(B)` generic in `{G}`. **Lemma (i)**,
+  `kv_log_noAdmin_off`, lives in `EtcdServer__applyEntryNormal.lean` (its only user), not beside `kv_log_plain_on`:
+  a new declaration in `KVAuthModel.lean` would rebuild 3084 modules. Its statement is as above.
+- **Specs.** For the server's store at `RbA_Pr`, the gate must reach `applyEntryNormal`'s admin sites through the uber
+  chain, each link a stated triple: `applierV3backend.X.stepSpecX` and `X.fuelSpecX` (11 + 11; `∀ G`, `⌜G⌝` in the
+  pre, `backendAuthStepsX … G`), `adminTriples`/`applierAdmin` (`AdminChain.lean`; its pure premise gains
+  `ar ≠ Authenticate → G`), `uberAuthSteps(L)`/`uberAdmC`, `Apply.adminSpecL`/`uberApplier.Apply.adminSpecL`, and
+  `adminEntryOn.spec` (the same premise on the request's kind). The server's resource definitions (`srvUberOn`,
+  `authApplyResB`, `authStepsAtHook`, `authStepsAny`, `srvAuthApplyResB`) state the steps at `G := (ρ.kv.au = true)`;
+  the admin sites discharge it: `au = true` gives `G`; `au = false` refutes every writing kind by lemma (i), leaving
+  `Authenticate`, which needs none.
+- **Content.** Every other caller and every exported statement (`Results`, `Link`) stays at `G := True` (the defaults);
+  checked by diffing the generated interfaces of the touched API modules. Each new premise is negative (the callee
+  assumes more), discharged at the server as above.
