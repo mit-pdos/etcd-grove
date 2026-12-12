@@ -30,6 +30,7 @@ public import Perennial.Proof.sync.atomic.Base
 public import Perennial.Golang.Theory.Map
 public import Perennial.Ghost.GhostVar
 public import Perennial.Std.Qextra
+public import Perennial.Golang.Theory.MinMax
 
 @[expose] public section
 
@@ -52,21 +53,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [btree_sem : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
-
-open Iris.ProofMode in
-/-- The builtin `max` on `uint64` (a copy of raft's `wp_max2_uint64` and mvcc's
-`sw_wp_max_int64`: a candidate for Perennial, `notes/perennial-changes.md`). -/
-theorem wp_max_uint64 (x y : w64) :
-    {{ (True : IProp GF) }}
-      (App (App (Val #(functions go.max [go.uint64, go.uint64])) (Val #x)) (Val #y))
-    {{ RET #(if uint.Z y < uint.Z x then x else y); True }} := by
-  wp_start
-  wp_if_destruct
-  all_goals
-    first
-    | rw [ite_cond_eq_true _ _ (eq_true (by omega))]
-    | rw [ite_cond_eq_false _ _ (eq_false (by omega))]
-    iapply HΦ; itrivial
 
 /-! ## Elements and the indexer -/
 

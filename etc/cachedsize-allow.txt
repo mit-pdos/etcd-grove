@@ -1191,3 +1191,24 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutR
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelSize.lean RangeResponse.PbModelSize.specHdrLent 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelSize.lean ResponseHeader.PbModelSize.specLent 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSize.lean TxnResponse.PbModelSize.specHdrLent 1
+# (pbfrac, 2026-12-12, route O) the owned default marshal `proto.MarshalPbOwned` (its lemma requires
+# `UseCachedSize` unset: the uncached size pass refreshes every owned level, then the cached pass reads them),
+# and walpb.Snapshot's/raftpb.ConfState's owned methods it runs: their cached path takes both caches fresh
+# (`snapCachesFresh`, `csOwnP`'s cache) on levels of no frozen root (PbCacheFresh.lean); the RaftTla copies are
+# the same text
+spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshal_owned 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.specOwned 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelSize.lean raftpb.ConfState.PbModelSize.specOwned 1
+spec RaftTla/Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelAppend.lean raftpb.ConfState.PbModelAppend.specOwned 1
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwned 1
+# (pinsnap, 2026-12-12, G8) the same, restated: `PbOwnedMarshalOk` is five of `PbOwnedOk`'s conjuncts (its
+# cached `PbModelAppend(b, true)` on `ownCFresh`, as `PbOwnedOk`'s), `wp_modelMarshal_ownedM` is
+# `wp_modelMarshal_owned`'s proof over it (`UseCachedSize` unset: the uncached size pass first), and
+# walpb.Snapshot's `specOwnedAt` are its `specOwned` with the conf state pointer pinned (`snapOwnPin`): the cached
+# path takes both caches fresh (`snapCachesFresh`), both levels owned (levels of no frozen root, PbCacheFresh.lean)
+spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedMarshalOk 2
+spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshal_ownedM 1
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt 1
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt 1

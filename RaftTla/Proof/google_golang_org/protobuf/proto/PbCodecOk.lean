@@ -18,7 +18,7 @@ of `I.data.ty`'s methods those entry points' proofs need, stated in `PbModelC`'s
   `PbModelSize(true)` of a frozen `roC l c` holding it returns the size (the model's `UseCachedSize`
   marshal sizes its buffer so); `PbModelAppend(b, true)` on a frozen `roC l c` with it, for a message
   that marshals and a result below `2^48`, appends `pbEncC I c` and returns `nil`, the result's array
-  `b`'s when it fits (`sliceKeep`, `Net/Proof/models_lab/pbcodec/SliceKeep.lean`);
+  `b`'s when it fits (Perennial's `sliceKeep`);
 - `PbModelIsInit()`: `true` for a message that marshals (no required field missing);
 - `PbModelIsNil()`: `true` only at the nil pointer;
 - `PbModelUnmarshal(b)` into a `blank l`: what `proto.UnmarshalPb.spec` says of `proto.Unmarshal`;
@@ -44,7 +44,7 @@ proves it from its methods' proved specs (`X_codecOk`: `wal/walpb/PbRecordCodecO
 module
 
 public import RaftTla.Proof.google_golang_org.protobuf.proto.InvProto
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 public import GeneratedProof.google_golang_org.protobuf.proto
 
 @[expose] public section

@@ -35,14 +35,14 @@ theorem AppendVarint.wp_proof : AppendVarint.spec (GF := GF) (hG := hG) := by
   wp_auto
   ihave HI : (∃ (o : GoSlice) (pre : List w8) (x : w64), "out" ∷ out_ptr ↦ o ∗ "x" ∷ x_ptr ↦ x ∗
       "Ho" ∷ o ↦* (bs ++ pre) ∗ "Hcap" ∷ ownSliceCap w8 o (DFrac.own 1) ∗
-      "Hk" ∷ EtcdGrove.sliceKeep w8 b o ∗
+      "Hk" ∷ sliceKeep w8 b o ∗
       "%Hx" ∷ ⌜EtcdGrove.varintEnc (uint.nat v) = pre ++ EtcdGrove.varintEnc (uint.nat x)⌝ :
       IProp GF) $$ [out x Hb Hcap]
   · iexists _, [], _
     simp only [List.append_nil]
     iframe
     isplitl []
-    · iapply EtcdGrove.sliceKeep_refl b Hwf
+    · iapply sliceKeep_refl b Hwf
     ipureintro; simp
   wp_for HI
   by_cases Hlt : uint.Z (W64 128) ≤ uint.Z x
@@ -55,8 +55,8 @@ theorem AppendVarint.wp_proof : AppendVarint.spec (GF := GF) (hG := hG) := by
     · ipureintro; rfl
     iintro %osl ⟨Hosl, Hocap⟩
     (try wp_auto)
-    wp_apply EtcdGrove.wp_slice_append_keep $$ [$Ho $Hcap $Hosl] as %o' ⟨Ho', Hcap', -, Hk'⟩
-    ihave Hk := EtcdGrove.sliceKeep_trans b o o' Hwf.1 $$ [$Hk $Hk']
+    wp_apply wp_slice_append_keep $$ [$Ho $Hcap $Hosl] as %o' ⟨Ho', Hcap', -, Hk'⟩
+    ihave Hk := sliceKeep_trans b o o' Hwf.1 $$ [$Hk $Hk']
     (try wp_auto)
     wp_for_post
     iframe
@@ -74,8 +74,8 @@ theorem AppendVarint.wp_proof : AppendVarint.spec (GF := GF) (hG := hG) := by
     · ipureintro; rfl
     iintro %osl ⟨Hosl, Hocap⟩
     (try wp_auto)
-    wp_apply EtcdGrove.wp_slice_append_keep $$ [$Ho $Hcap $Hosl] as %o' ⟨Ho', Hcap', -, Hk'⟩
-    ihave Hk := EtcdGrove.sliceKeep_trans b o o' Hwf.1 $$ [$Hk $Hk']
+    wp_apply wp_slice_append_keep $$ [$Ho $Hcap $Hosl] as %o' ⟨Ho', Hcap', -, Hk'⟩
+    ihave Hk := sliceKeep_trans b o o' Hwf.1 $$ [$Hk $Hk']
     (try wp_auto)
     iapply HΦ
     rw [Hx, varintEnc_w64_lt x hx]

@@ -7,7 +7,7 @@ Until 2026-11-21 a trust-boundary axiom. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
-public import Proof.SliceMakeNN
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 

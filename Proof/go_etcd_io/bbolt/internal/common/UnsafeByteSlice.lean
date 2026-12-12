@@ -35,15 +35,8 @@ theorem UnsafeByteSlice.wp_proof : UnsafeByteSlice.spec (GF := GF) (hG := hG) :=
   wp_func_call
   wp_call
   wp_apply wp_pointer_plus _ _ _ ⟨by omega, by omega⟩
-  wp_func_call
-  wp_call
-  have h1 : ¬ sint.Z j < 0 := by omega
-  have h2 : ¬ (base +ₗ sint.Z off = null) := by
-    intro h; rw [h] at H1; simp [null] at H1
-  have h3 : ¬ (2 ^ 64 < base.addr + sint.Z off + sint.Z j * ((1 : Nat) : Int)) := by
-    simp only [Loc.add, maxAddr] at H2; omega
-  simp only [h1, h2, h3, ↓reduceIte]
-  wp_auto
+  wp_apply wp_unsafe_slice (sz := 1) (base +ₗ sint.Z off) _ j (go.convert_int_to_int64 _)
+    (isPanic_intoVal _) (by omega) H1 (by simp only [maxAddr] at H2 ⊢; push_cast; omega) (by decide)
   simp only [show 0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z j ∧ sint.Z j ≤ sint.Z j from
     ⟨H3, H4, Int.le_refl _⟩]
   wp_auto
