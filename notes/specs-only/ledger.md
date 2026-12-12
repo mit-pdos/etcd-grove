@@ -41029,11 +41029,11 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   arms that hold the directory raw (`dataBodyB`'s `rest`, `ropen`, `ren j`), although Go keeps it true:
   - a `.snap.db` is removed only by `Snapshotter.ReleaseSnapDBs` (`server/etcdserver/api/snap/snapshotter.go:45-74`,
     fork pin `8b012706e4ed`), which deletes `<k>.snap.db` only at `k < snap.Metadata.Index` (`:62`); it is called only
-    by `storage.Release` (`server/storage/storage.go:76-82`), at two places:
+    by `storage.Release` (`server/storage/storage.go:75-82`), at two places:
     - `EtcdServer.snapshot` (`server/etcdserver/server.go:2145-2190`): `s.KV().Commit()` (`:2166`, the backend's
       commit, which writes the consistent index, durable: bbolt syncs, `noFsync = false`) before `SaveSnap` (`:2184`)
       and `Release(snap)` (`:2188`), at `snap`'s index `ep.appliedi`, which `verifyConsistentIndexIsLatest`
-      (`:2176`) checks is at most the consistent index: the durable stored index is `≥` the snapshot index `> k`;
+      (`:2180`) checks is at most the consistent index: the durable stored index is `≥` the snapshot index `> k`;
     - `applySnapshot` (`server.go:1150`), after `OpenSnapshotBackend` renamed `<j>.snap.db` onto `db` and synced the
       directory (`server/storage/backend.go:70-76`, "Make the rename durable before the backend is opened"): the durable
       `db` is the image at `j = snapshot index > k`.
