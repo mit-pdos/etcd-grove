@@ -34,9 +34,9 @@ def recoverD (σ : RS P) (d : DataAbs P) : Option (Data P) :=
   | none => none
 
 open Classical in
-/-- **`recover`** (design §1): fresh without a `Save` that wrote anything (I-F; every read-back state blank, as
-`Unsaved` decides: ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"), else the image of raft's durable
-state and the chosen backend. -/
+/-- **`recover`** (I-F, I-W, design §1). A missing WAL or an empty normalized history gives a fresh start.
+Each operation that wrote a record contributes a read-back, even when its value equals the initial state.
+Otherwise use the last read-back and the backend selected by `recoverD`. -/
 noncomputable def recover : WalAbsG P.Md (RS P) → DataAbs P → Option (MemberDur P)
   | .none, _ => some .fresh
   | .made _ H _, d =>
