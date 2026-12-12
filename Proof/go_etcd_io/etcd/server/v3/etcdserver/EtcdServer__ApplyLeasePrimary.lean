@@ -359,7 +359,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     rw [hbe2]
     (try wp_auto)
     iunfold apply.bkWT at Hwt2
-    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%Pkh, %Sv, #HbS⟩
+    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%Pkh, %Sv, %HkC, #HbS⟩
     wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) Pkh Sv (fun _ => iprop(True)) d.be backend.rdOpen iprop(True)
         (fun _ => iprop(True))) $$ [$Pbe $HbS $Ho $Hwt2] as ⟨Ho, -⟩
     · isplitr

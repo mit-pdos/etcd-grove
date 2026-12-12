@@ -66,7 +66,7 @@ theorem runner.shut.wp_proof
   wp_apply (wp_Stop lp) $$ [Hstop]
   · iframe #; iframe
   (try wp_auto)
-  icases backend.isBackend_S bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be $$ Hisb with ⟨%Pkh, %Sv, #HbS⟩
+  icases backend.isBackend_S bk.γB bk.P (mvccW bk.gx) iprop(True) bk.be $$ Hisb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
   ihave #Hreq : backend.commitReq bk.γB bk.P iprop(True) Pkh Sv bk.be iprop(True) iprop(True) $$ []
   · iapply backend.commitReq_true
   wp_apply (wp_bClose bk.γB bk.P (mvccW bk.gx) iprop(True) Pkh Sv (fun _ => iprop(True)) bk.be iprop(True) iprop(True))

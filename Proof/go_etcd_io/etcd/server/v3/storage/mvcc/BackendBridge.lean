@@ -2822,14 +2822,14 @@ theorem bk_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG :=
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   iunfold bkReq at Hrq
-  icases Hrq with (#Hw | ⟨%W', %Pk', %Pkh', %Sv', %Pr', #Hb', #Hcr⟩)
+  icases Hrq with (#Hw | ⟨%W', %Pk', %Pkh', %Sv', %HkC', %Pr', #Hb', #Hcr⟩)
   · -- a plain wand (D11 (b) layer 2: at the backend's own held resources)
-    icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+    icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
     ihave #Hcr : commitReqD γ P Pk Pkh Sv b X Y $$ []
     · unfold commitReqD
       ileft
       iexact Hw
-    wp_apply (hFC γ P W Pk Pkh Sv Pr b rdOpen X Y) $$ [$HbS $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
+    wp_apply (hFC γ P W Pk Pkh Sv Pr HkC b rdOpen X Y) $$ [$HbS $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx

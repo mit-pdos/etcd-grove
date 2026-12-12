@@ -28,7 +28,7 @@ theorem backend.backend.BatchTx.wp_proof : backend.backend.BatchTx.spec (GF := G
   intro γ P W Pk Pr b
   wp_start as #Hb
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #Ht, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht, -⟩
   wp_auto
   iapply HΦ
   iexact Ht

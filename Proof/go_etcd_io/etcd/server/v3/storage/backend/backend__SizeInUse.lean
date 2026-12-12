@@ -30,7 +30,7 @@ theorem backend.backend.SizeInUse.wp_proof : backend.backend.SizeInUse.spec (GF 
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
   wp_auto
   wp_apply_core sync.atomic.wp_LoadInt64 _ (DFrac.own 1) $$ [] [HΦ «$res0»]
   · iexact Hat

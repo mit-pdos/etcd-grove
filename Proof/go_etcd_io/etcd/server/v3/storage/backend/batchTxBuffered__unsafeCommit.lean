@@ -71,7 +71,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) := by
   replace hRollback := bbolt.kvGlue_Tx__Rollback_kv hRollback
-  intro γ P W Pk Pkh Sv Pr b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
+  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
   wp_start as ⟨#HbS, #Ht, #Hrt, Hl, HWR, HPr, Hrr, %Hc, #Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
   obtain ⟨Hroom, Hp0, HWe, Htk⟩ := Hc
   ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
@@ -80,7 +80,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     ⟨%h, #Hh, #Hhs, #Hgb, ⟨%md, #Hcmt, #Htag⟩, %path, %hns⟩
   · iframe #
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
-    ⟨%db0, %lg, %h0, %Pkh0, %Sv0, #Hbe, #Hlg, #Hlgn, #Hlim, #-, #-, #-, #Hm, #Hdb0, %HP⟩
+    ⟨%db0, %lg, %h0, %Pkh0, %Sv0, %HkC0, #Hbe, #Hlg, #Hlgn, #Hlim, #-, #-, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
   icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t2, %rt2, %db1, %lg2, #-, #Hrt2, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %-⟩
@@ -126,35 +126,42 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       bkOf (st.setHw true).W.bks i = [] := HWe
   have Hwf := sessWf_setHw Hwf
   have Hbg0 := bgOk_setHw true Hbg0
+  ihave HPr : Pr (rbData P (st.setHw true).S) $$ [HPr]
+  · rw [setHw_S]; iexact HPr
   wp_join iprop(∃ st' : BSess, batchLocked γ P b st' ∗ Pkh ∗ Sv ∗ ⌜hookStep P (st.setHw true) st'⌝ ∗
-      payIn γ (st.setHw true) stop m u ∗ t_ptr ↦ t ∗ Y st'.S) at next
-      with [Hl HWR t HX Hpay] as ⟨%st', Hl, HWR, HSv, %Hs, Hpay, t, HY⟩
+      payIn γ (st.setHw true) stop m u ∗ t_ptr ↦ t ∗ Y st'.S ∗ Pr (rbData P st'.S) ∗ □ Hk st'.S) at next
+      with [Hl HWR t HX Hpay HPr] as ⟨%st', Hl, HWR, HSv, %Hs, Hpay, t, HY, HPr, #HHk⟩
   · unfold commitReqD
     icases Hrq with (#Hw | ⟨%t', %h', #Ht', #Hh', #Hrq⟩)
     · -- no request: the hook as `hooksSpec` says, `X` passed along
       ihave HY := Hw $$ HX
       unfold hooksSpecH
-      icases Hhs with (⟨%Hnil, #Hcv⟩ | ⟨%ho, %Hho, #Hhook⟩)
+      icases Hhs with (⟨%Hnil, #Hcv, #Hall⟩ | ⟨%ho, %Hho, #Hhook⟩)
       · subst Hnil
         icases Hcv $$ HWR with ⟨HWR, HSv⟩
         wp_auto
         wp_join_done
         iexists (st.setHw true)
         ispecialize HY $$ %((st.setHw true).S)
+        ihave #HHk := Hall $$ %((st.setHw true).S)
         iframe
-        ipureintro
-        exact hookStep_refl P (st.setHw true)
+        isplitr
+        · ipureintro
+          exact hookStep_refl P (st.setHw true)
+        · iexact HHk
       · subst Hho
         wp_auto
-        wp_apply Hhook $$ %(st.setHw true) %stop %m %u [$Hl $HWR $Hpay] as ⟨%st', Hl, HWR, HSv, Hpay, %Hs⟩
+        wp_apply Hhook $$ %(st.setHw true) %stop %m %u [$Hl $HWR $HPr $Hpay] as ⟨%st', Hl, HWR, HSv, HPr, #HHk, Hpay, %Hs⟩
         · ipureintro
           exact ⟨rfl, Hroom, Hwin⟩
         wp_join_done
         iexists st'
         ispecialize HY $$ %(st'.S)
         iframe
-        ipureintro
-        exact Hs
+        isplitr
+        · ipureintro
+          exact Hs
+        · iexact HHk
     · -- the request: the backend's hooks serve it
       icombine Ht Ht' gives %Heqt
       subst Heqt
@@ -164,14 +171,16 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       icases Hrq with ⟨%ho, %Hho, #Hhook⟩
       subst Hho
       wp_auto
-      wp_apply Hhook $$ %(st.setHw true) %stop %m %u [$Hl $HWR $HX $Hpay] as ⟨%st', Hl, HWR, HSv, HY, Hpay, %Hs⟩
+      wp_apply Hhook $$ %(st.setHw true) %stop %m %u [$Hl $HWR $HX $HPr $Hpay] as ⟨%st', Hl, HWR, HSv, HY, HPr, #HHk, Hpay, %Hs⟩
       · ipureintro
         exact ⟨rfl, Hroom, Hwin⟩
       wp_join_done
       iexists st'
       iframe
-      ipureintro
-      exact Hs
+      isplitr
+      · ipureintro
+        exact Hs
+      · iexact HHk
   ihave Hl := batchLocked_W γ P b st' $$ Hl
   unfold batchLockedW batchGhostW
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -250,8 +259,6 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   -- (K-17) the backend's mode, and the commit point's frame `F` with its arming step and certificate input,
   -- shared by the ordinary and the stopping commit (a stop lends `W` too: its commit point needs the certificate)
   have hrb : rbData P st'.S = rbData P st.S := Hs.2.2.2.1
-  ihave HPr : Pr (rbData P st'.S) $$ [HPr]
-  · rw [hrb]; iexact HPr
   have e1 : sData P st.S = sData P st'.S := by rw [hSs, setHw_S]
   -- ((W-real), 2026-12-05, d6 §13.3) the commit point's view move, for real, under `readTx.Lock()` once the
   -- shared read transaction is reset: in a window the view's three fractions to `L'` and the caller's wand
@@ -285,7 +292,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   have hA := armStep_of_obsIn γ P W Pk γ.db.ns _ st'.S nc (hF.trans bupd_intro)
   -- (K-17, K-18; B1) the certificate input: nothing in plain mode; else the frame's split (`certK`'s left)
   ihave Hcert : cmtCertR γ P W Pkh Pr iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
-      (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) st'.C st'.S md $$ []
+      (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) st'.C st'.S md Hk $$ []
   · cases md with
     | plain => simp only [cmtCertR]; itrivial
     | crash i0 KB IC Out gic gout γt hh hKBt =>
@@ -293,8 +300,10 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       unfold certKR
       ileft
       iexists (dlR P st'.dl), iprop(Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')
-      ipureintro
-      exact ⟨.rfl, .rfl⟩
+      isplitr
+      · ipureintro
+        exact ⟨.rfl, .rfl⟩
+      · iexact HHk
   cases stop
   · -- (backend-snapshot B2) not stopping: the commit point's inputs, a frame kept whole through it
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -309,7 +318,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
         (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) $$ [HFo HPr HSv HFr]
     · iframe HFo HPr HSv HFr Hgb
-    wp_apply (hBC γ P W Pk Pkh Pr b t db st' false nc _ md hA) $$
+    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' false nc _ md hA) $$
         [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert] as ⟨Hmu, Hres⟩
     · iframe #
       unfold btW
@@ -449,7 +458,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
         (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) $$ [HFo HPr HSv HFr]
     · iframe HFo HPr HSv HFr Hgb
-    wp_apply (hBC γ P W Pk Pkh Pr b t db st' true nc _ md hA) $$
+    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md hA) $$
         [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn Hsp HF $Hcert] as ⟨Hmu, Hres⟩
     · iframe #
       unfold btW

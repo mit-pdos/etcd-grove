@@ -152,7 +152,7 @@ theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
       rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D))
         c2 s2 bm Qc Qo Qr Tie := by
   unfold rsbRecPreM rsbRecPreMQ
-  iintro ⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hupd, Hcont⟩
+  iintro ⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hupd, Hcont⟩
   icases (snapHeldQ_one _ _ _).2 $$ Hheld with ⟨%js, Hheld⟩
   iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hopre
@@ -173,7 +173,7 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
       rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
   unfold rsbRecPre rsbRecPreM
-  iintro ⟨%Pkh0, %Sv0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+  iintro ⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
   iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hopre]

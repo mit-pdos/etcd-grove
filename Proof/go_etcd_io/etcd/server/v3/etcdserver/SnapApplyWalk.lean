@@ -1335,7 +1335,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be $$ HbC
     -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
     icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
-      d.be $$ HbC with ⟨%Pkh, %Sv, #HbS⟩
+      d.be $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
     wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) Pkh Sv
       (fun _ => iprop(True)) d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
     · iframe #; iframe HoO1

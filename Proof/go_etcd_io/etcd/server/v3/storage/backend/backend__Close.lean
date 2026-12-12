@@ -76,13 +76,13 @@ invariant, the closer gets the inode) and the token's halves discarded at `true`
 beside the inode in `bClosedM`). -/
 private theorem bbolt.kvGlue_DB__CloseK
     (h : bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
-  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString) (C : backend.Data), γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ isDB db γ.db ∗ ownDB db γ.db C ∗
-      cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
+      cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by
-  intro db γ P W Pk Pkh Pr i0 KB IC Out gic gout γt path C hns
+  intro db γ P W Pk Pkh Pr Hk i0 KB IC Out gic gout γt path C hns
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, onFs_none hfs]
@@ -178,7 +178,7 @@ theorem backend.backend.Close.wp_proof
     backend.backend.Close.spec (GF := GF) (hG := hG) := by
   have hCloseC := bbolt.kvGlue_DB__CloseK hClose
   replace hClose := bbolt.kvGlue_DB__Close hClose
-  intro γ P W Pk Pkh Sv Pr b X Y tg
+  intro γ P W Pk Pkh Sv Pr Hk b X Y tg
   wp_start as ⟨#HbS, #Hsc, Ho, HX, #Hreq⟩
   ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
   icases isBackend_b γ P W Pk b Pr $$ Hb with
@@ -239,7 +239,7 @@ theorem backend.backend.Close.wp_proof
   | some i0 =>
     -- (crash, G1 (β)) the mode is crash at `i0` (the tags agree), the record's token from the stop
     iunfold stopOutM at Hhalf
-    icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %md, #Hcmt, #Htag⟩, %path2, %hns⟩
+    icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt, #Htag⟩, %path2, %hns⟩
     ihave %Htg := bModeTag_agree γ md.tagOf (some i0) $$ [Htag Htg0]
     · iframe Htag Htg0
     cases md with
@@ -250,7 +250,7 @@ theorem backend.backend.Close.wp_proof
       iunfold cmtInvMH at Hcmt
       iunfold bModeTag at Htg0
       icases Htg0 with ⟨%gm, %gc, %gt, %gk, %gic', %gout', -, -, #Hti⟩
-      wp_apply (hCloseC db' γ P W Pk Pkh' Pr _ KB IC Out gic gout γt path2 C hns) $$ [$Hisdb2 $Hown $Hcmt $Hhalf $Hti $Hlc4]
+      wp_apply (hCloseC db' γ P W Pk Pkh' Pr Hk' _ KB IC Out gic gout γt path2 C hns) $$ [$Hisdb2 $Hown $Hcmt $Hhalf $Hti $Hlc4]
         as %err ⟨%He, Hf⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
       iapply HΦ

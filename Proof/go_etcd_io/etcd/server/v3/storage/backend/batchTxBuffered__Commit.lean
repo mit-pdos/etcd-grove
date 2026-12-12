@@ -34,7 +34,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pkh Sv Pr b t qo X Y n
+  intro γ P W Pk Pkh Sv Pr Hk b t qo X Y n
   wp_start as ⟨#HbS, #Ht, Ho, Htok, HX, #Hrq, #Hlb⟩
   ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
   unfold bOpen
@@ -48,7 +48,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
   · iframe #
   ihave Hl := batchLocked_W γ P b st $$ Hl
   ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
-  wp_apply (hC γ P W Pk Pkh Sv Pr b t rt st false false 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ n iprop(True)
+  wp_apply (hC γ P W Pk Pkh Sv Pr Hk b t rt st false false 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ n iprop(True)
       CoPset.subseteq_top) $$ [$Hl $HWR $HPr Htok $HX HWv] as ⟨HY, -, HWR, HPr, -, Hpost, Hcnt⟩
   · iframe #
     isplitr
@@ -107,10 +107,10 @@ theorem backend.batchTxBuffered.Commit.wp_proof
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pkh Sv Pr b t qo X Y
+  intro γ P W Pk Pkh Sv Pr Hk b t qo X Y
   wp_start_folded as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq⟩
   ihave #Hlb := backend.cntLb_zero (GF := GF) γ
-  wp_apply (backend.batchTxBuffered.Commit.wp_proofCnt hlock hC hBU γ P W Pk Pkh Sv Pr b t qo X Y 0)
+  wp_apply (backend.batchTxBuffered.Commit.wp_proofCnt hlock hC hBU γ P W Pk Pkh Sv Pr Hk b t qo X Y 0)
       $$ [$Ho $Htok $HX] as ⟨Ho, HY, -⟩
   · iframe #
   iapply HΦ

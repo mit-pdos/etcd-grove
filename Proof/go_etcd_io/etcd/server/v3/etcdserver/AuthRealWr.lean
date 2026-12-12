@@ -1702,8 +1702,8 @@ theorem lk_commit (hCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := h
   iunfold unRr' at HRr'
   icases HRr' with ⟨Hx, Hlq, %hl⟩
   iapply wp_fupd
-  icases backend.isBackend_S d.γB d.P W Pk d.be Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
-  wp_apply (hCm d.γB d.P W Pk Pkh Sv Pr d.be t q0 iprop(True) (fun _ => iprop(True))) $$ [$HbS $Ht $Hq $Hw] as ⟨Hq, -⟩
+  icases backend.isBackend_S d.γB d.P W Pk d.be Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+  wp_apply (hCm d.γB d.P W Pk Pkh Sv Pr HkC d.be t q0 iprop(True) (fun _ => iprop(True))) $$ [$HbS $Ht $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
     iapply commitReqD_true
@@ -2150,8 +2150,8 @@ theorem real_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG 
   iintro ⟨#Hpkg, #Hb, #Hinv⟩ !> %Φ ⟨⟨HT, HHk⟩, Hw⟩ HΦ
   imod real_borrow γ d s0 q0 $$ [$Hinv $HT] with ⟨%cs, %hs, %rc, %w, %st, Hlq, Hro, Hbt, Hsw, Hq, %Hbr⟩
   iapply wp_fupd
-  icases backend.isBackend_S d.γB d.P W Pk d.be Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
-  wp_apply (hFC d.γB d.P W Pk Pkh Sv Pr d.be q0 iprop(True) (fun _ => iprop(True))) $$ [$HbS $Hq $Hw] as ⟨Hq, -⟩
+  icases backend.isBackend_S d.γB d.P W Pk d.be Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+  wp_apply (hFC d.γB d.P W Pk Pkh Sv Pr HkC d.be q0 iprop(True) (fun _ => iprop(True))) $$ [$HbS $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
     iapply commitReqD_true

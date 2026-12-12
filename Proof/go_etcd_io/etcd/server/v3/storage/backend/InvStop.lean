@@ -63,7 +63,8 @@ does. It formalizes the developer's invariant that the stop's commit runs the sa
 lock session, as any commit (`CommitAndStop`: `lock(); commit(true); Unlock()`, batch_tx.go:368-372). -/
 def stopReq (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GMap GoString BktData → IProp GF) :
     IProp GF :=
-  iprop(∃ Pkh Sv X Y : IProp GF, X ∗ commitReq γ P Pk Pkh Sv b X Y ∗ isBackendS γ P W Pk Pkh Sv b Pr ∗
+  iprop(∃ (Pkh Sv : IProp GF) (Hk : Data → IProp GF) (X Y : IProp GF), X ∗ commitReq γ P Pk Pkh Sv b X Y Pr Hk ∗
+    isBackendS γ P W Pk Pkh Sv b Pr Hk ∗
     savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y)
 
 /-- The stop invariant: before `Close`, the right to close `stopc` (and the request's saved
@@ -317,9 +318,9 @@ theorem bStopG_view (γ : BNames) (P : BParams) (W Pk : IProp GF) (C : Data) :
 caller's request `X ⇒ Y` (`stopReq`, R2b-3d stage 3) and keeping half of its result's saved
 proposition. -/
 theorem stop_take (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc) (sc : GoChan) (γsc : ChanNames)
-    (Pr : GMap GoString BktData → IProp GF) (X Y : IProp GF) :
-    stopInv (GF := GF) γ P W Pk b sc γsc Pr ∗ bOpen γ 1 ∗ X ∗ commitReq γ P Pk Pkh Sv b X Y ∗
-      isBackendS γ P W Pk Pkh Sv b Pr ∗ £ 1 ⊢
+    (Pr : GMap GoString BktData → IProp GF) (X Y : IProp GF) {Hk : Data → IProp GF} :
+    stopInv (GF := GF) γ P W Pk b sc γsc Pr ∗ bOpen γ 1 ∗ X ∗ commitReq γ P Pk Pkh Sv b X Y Pr Hk ∗
+      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ £ 1 ⊢
       |={⊤}=> ▷ ownBroadcastChan sc γsc (stopQ γ) .Pending ∗ stopQ γ ∗
         -- (2026-11-04, R2b-3c) half the close right, `Close`'s claim on `donec`'s escrow
         ghostVar γ.cls (1 : Qp).half () ∗ savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y := by
@@ -344,7 +345,7 @@ theorem stop_take (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
       ileft
       iframe Ho
       unfold stopReq
-      iexists Pkh, Sv, X, Y
+      iexists Pkh, Sv, Hk, X, Y
       iframe HX Hreq HbS Hrq1
     imodintro
     iframe Hpend Hclaim Hrq2

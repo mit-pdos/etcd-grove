@@ -2413,7 +2413,7 @@ theorem bkReq_of_req (γB : backend.BNames) (P : backend.BParams) (b : Loc) (Pk 
       backend.isBackendS (GF := GF) γB P W Pk Pkh Sv b Pr ∗ backend.commitReq γB P Pk Pkh Sv b X Y) ⊢
       bkReq γB P b X (fun _ => Y) := by
   unfold bkReq
-  iintro (#Hw | ⟨%W, %Pkh, %Sv, %Pr, #Hb, #Hr⟩)
+  iintro (#Hw | ⟨%W, %Pkh, %Sv, %HkC, %Pr, #Hb, #Hr⟩)
   · ileft
     iintro !> HX %D
     iapply Hw $$ HX
@@ -2429,7 +2429,7 @@ theorem bkReq_of_reqD (γB : backend.BNames) (P : backend.BParams) (b : Loc) (Pk
       backend.isBackendS (GF := GF) γB P W Pk Pkh Sv b Pr ∗ backend.commitReqD γB P Pk Pkh Sv b X Y) ⊢
       bkReq γB P b X Y := by
   unfold bkReq
-  iintro (#Hw | ⟨%W, %Pkh, %Sv, %Pr, #Hb, #Hr⟩)
+  iintro (#Hw | ⟨%W, %Pkh, %Sv, %HkC, %Pr, #Hb, #Hr⟩)
   · ileft
     iexact Hw
   · iright

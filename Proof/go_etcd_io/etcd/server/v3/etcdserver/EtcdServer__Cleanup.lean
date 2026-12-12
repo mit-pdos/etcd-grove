@@ -87,7 +87,7 @@ theorem EtcdServer.Cleanup.wp_proof
   · iframe Hcl Hrds Hmb HoB
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
-  wp_apply (hBC d.γB d.P W Pk Pkh Sv Pr d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
+  wp_apply (hBC d.γB d.P W Pk Pkh Sv Pr (fun _ => iprop(True)) d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
   · iframe #
   (try wp_auto)
   -- the backend closed: the live flag `true` for good, `bemuP`'s closed case

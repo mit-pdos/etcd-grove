@@ -48,16 +48,17 @@ nil), the batch limit, the hooks, the batch lock, bbolt's database. -/
 theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
-      ∃ (db lg : Loc) (h : GoInterface) (Pkh Sv : IProp GF), beOf t ↦□ b ∗ bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
-        bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h ∗
+      ∃ (db lg : Loc) (h : GoInterface) (Pkh Sv : IProp GF) (Hk : Data → IProp GF), beOf t ↦□ b ∗
+        bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
+        bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h Pr Hk ∗
         □ (Sv -∗ Pkh -∗ Pk) ∗
         sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   iintro ⟨#Hb, #Ht⟩
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, #Hgb, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
+  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, #Hgb, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
   icombine Ht Ht' gives %Heq
   subst Heq
-  iexists db, lg, h, Pkh, Sv
+  iexists db, lg, h, Pkh, Sv, HkC
   iframe #
   ipureintro
   exact HP
@@ -72,7 +73,7 @@ theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
   iintro #Hb
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
   iexists db, path
   iframe #
 
@@ -89,7 +90,7 @@ theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
   iintro #Hb
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, -, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, -, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
   iexists t, rt, db, lg
   iframe #
   ipureintro

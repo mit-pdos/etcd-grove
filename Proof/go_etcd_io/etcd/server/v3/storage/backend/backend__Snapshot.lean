@@ -150,12 +150,12 @@ quarter is given to bbolt's read update (unversioned) and a quarter kept, whose 
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) :
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -272,12 +272,12 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1) **`snapGlue_DBBegin` in the backend's mode**. -/
 private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (md : BMode HasLC.hasLC GF) :
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvMH γ P W Pk Pkh Pr md ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -286,7 +286,7 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.snapGlue_DBBegin h db γ P W Pk
-  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvMH]; exact bbolt.snapGlue_DBBeginK h i0 KB IC Out gic gout γt
+  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvMH]; exact bbolt.snapGlue_DBBeginK h i0 KB IC Out gic gout γt Hk
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `Tx.Size` of a read transaction in the backend's vocabulary, at `theFs`
@@ -331,15 +331,15 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   intro hTB γ P W Pk Pr b qo R Q
   wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hwand⟩
   -- (D11 (b) layer 2) the backend at its held resources, for its own `Commit()`
-  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hw : obsWand γ P W Pk R Q $$ []
   · unfold obsWand; iexact Hwand
   iclear Hwand
-  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %md, #Hcmt, #Htag⟩, %path, %hns⟩
-  replace hBegin := bbolt.snapGlue_DBBeginM hBegin md
+  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt, #Htag⟩, %path, %hns⟩
+  replace hBegin := bbolt.snapGlue_DBBeginM hBegin md Hk'
   ihave #Hb' := HbS
   iunfold isBackendS at Hb'
   icases Hb' with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -, -, #Hlg, #Hlgn, -, -, -, -, -, -, -, -, -, -,
@@ -358,7 +358,7 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   wp_auto
   wp_apply wp_with_defer as %defer defer
   -- (2) `b.batchTx.Commit()`, which arms it
-  wp_apply (hCommit γ P W Pk Pkh Sv Pr b t qo iprop(True) (fun _ => iprop(True)) n) $$ [$HbS $Ht $Hopen $Hwb $Hlb]
+  wp_apply (hCommit γ P W Pk Pkh Sv Pr HkC b t qo iprop(True) (fun _ => iprop(True)) n) $$ [$HbS $Ht $Hopen $Hwb $Hlb]
     as ⟨Hopen, -, #Hlb'⟩
   · iapply commitReqD_true
   -- (3) `b.mu.RLock()`, with the slot the caller's reader token lends

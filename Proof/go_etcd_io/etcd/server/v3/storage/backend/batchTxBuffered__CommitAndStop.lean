@@ -34,7 +34,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pkh Sv Pr b t X Y
+  intro γ P W Pk Pkh Sv Pr Hk b t X Y
   wp_start as ⟨#HbS, #Ht, Ho, Hq, HX, #Hreq⟩
   ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
   icases isBackend_b γ P W Pk b Pr $$ Hb with
@@ -49,7 +49,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
   ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
   ihave #Hreq := commitReqD_of_commitReq γ P Pk Pkh Sv b X Y $$ Hreq
   -- (D11 (b) layer 2) the stop's commit reads the lock's `Pr`; the stop's `Unlock` drops it (packet §10.2)
-  wp_apply (hC γ P W Pk Pkh Sv Pr b t rt st false true 0 0 X (fun _ => Y) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
+  wp_apply (hC γ P W Pk Pkh Sv Pr Hk b t rt st false true 0 0 X (fun _ => Y) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
       CoPset.subseteq_top) $$ [$Hl $HWR $HPr Ho Hq HX HWv]
     as ⟨HY, -, HWR, -, -, Hpost, HWv⟩
   · iframe #

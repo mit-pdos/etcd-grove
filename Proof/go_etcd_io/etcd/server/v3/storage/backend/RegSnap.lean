@@ -139,8 +139,9 @@ the registrant keeps the key's element and its halves of the saved `R` and obser
 client invariant `Pr` (`cmtInvKcH`): only the invariant is read. -/
 theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (qo : Qp) (R : IProp GF) (Q : ObsQ) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (qo : Qp) (R : IProp GF) (Q : ObsQ)
+    {Hk : Data → IProp GF} :
+    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
       |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   iintro ⟨#Hinv, Hopen, HR, #Hw⟩ Hnc
   iunfold cmtInvKcH at Hinv
@@ -195,12 +196,12 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
 /-- (G1) **Registering an observation in the backend's mode** (D11 (b) layer 2: at any `Pkh`, `Pr`). -/
 theorem reg_registerM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     {md : BMode HasLC.hasLC GF} (qo : Qp) (R : IProp GF)
-    (Q : ObsQ) :
-    cmtInvMH γ P W Pk Pkh Pr md ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+    (Q : ObsQ) {Hk : Data → IProp GF} :
+    cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
       |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   cases md with
   | plain => exact (reg_register γ P W Pk qo R Q).trans ncfupd_of_fupd
-  | crash i0 KB IC Out gic gout γt _ _ => exact reg_registerK γ P W Pk Pkh Pr i0 KB IC Out gic gout γt qo R Q
+  | crash i0 KB IC Out gic gout γt _ _ => exact reg_registerK γ P W Pk Pkh Pr i0 KB IC Out gic gout γt qo R Q (Hk := Hk)
 
 /-- **Taking an armed registration out** (see the file header), at any mask, from the registry at the
 committed data `Dc` (under the commit invariant's later): with the registrant's element and a lower

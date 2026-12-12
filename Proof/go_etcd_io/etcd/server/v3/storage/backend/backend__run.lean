@@ -42,7 +42,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
   wp_start as ⟨#Hb, #Hsc, #Hbi, Hdcp, Hrt, Hq, Hus⟩
   icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
-  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, #HbS⟩
+  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
   unfold isStopChansAtM
   icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
   ihave #Hscc := ownBroadcastChan_is_chan _ _ _ _ $$ Hscb
@@ -95,7 +95,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave Hl := batchLocked_W γ P b st $$ Hl
       ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
       ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
-      wp_apply (hC γ P W Pk Pkh Sv Pr b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
+      wp_apply (hC γ P W Pk Pkh Sv Pr HkC b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
           CoPset.subseteq_top) $$ [$Hl $HWR $HPr Hus HWv]
         as ⟨-, -, HWR, HPr, Hpo, Hpost, Hcnt⟩
       · iframe #
@@ -165,8 +165,8 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     -- (2026-11-04, R2b-3d stage 3) `Close`'s caller's request, served by the stop's commit
     iunfold stopReq at Hrq
     -- (D11 (b) layer 2, the stop-path amendment) with the backend at the request's `Pkh Sv`
-    icases Hrq with ⟨%Pkh', %Sv', %X, %Y, HX, #Hreq, #HbS', Hrq⟩
-    wp_apply (hCS γ P W Pk Pkh' Sv' Pr b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
+    icases Hrq with ⟨%Pkh', %Sv', %HkC', %X, %Y, HX, #Hreq, #HbS', Hrq⟩
+    wp_apply (hCS γ P W Pk Pkh' Sv' Pr HkC' b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
     · iframe #
     -- (G1 (β)) the stop's tag is the stop channels'
     ihave %Htgeq := bModeTag_agree γ tg' tg $$ [Htg' Htg0]

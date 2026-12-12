@@ -497,7 +497,7 @@ instance storageSynced_persistent (B : MvccStorage) (D : backend.Data) :
 theorem storageReqD_of_storageReq (B : MvccStorage) (Pk X Y : IProp GF) :
     storageReq (GF := GF) B Pk X Y ⊢ storageReqD B Pk X (fun _ => Y) := by
   unfold storageReq storageReqD
-  iintro (#Hw | ⟨%W, %Pkh, %Sv, %Pr, #Hb, #Hr⟩)
+  iintro (#Hw | ⟨%W, %Pkh, %Sv, %HkC, %Pr, #Hb, #Hr⟩)
   · ileft
     iintro !> HX %D
     iapply Hw $$ HX
