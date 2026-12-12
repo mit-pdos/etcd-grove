@@ -282,6 +282,56 @@ theorem confRowW_arm2_refute (γ : ServerRaftNames) (i : w64) (D : backend.Data)
   imod srv_confAt_eq_simple γ l (uint.nat i + 1) m' Hk E hC hL $$ [$Hinv $Hl $Hm] with %H
   imodintro; ipureintro; rw [← H]; exact Hcs
 
+/-- (I-R; restartwalk 2026-12-12, ledger `2387360563`: `confRowW`'s third arm) **Inside the bootstrap batch, raft's
+view at the boot prefix**: at `a < bootLen`, the bootstrap log's first `a` voters are boot-pending (`bootPend`): the
+bootstrap log is conf entries (`bootConf_of_types`, from `srvBootLogOk`'s `Type' = 1` over the committed boot log)
+and has no voter `0` (`bootVoters_ids`: the voters are `γ.raft.vs`). With the cluster's membership at `a`, the
+`confView`'s boot-pending arm. -/
+theorem srv_confView_bootPfx (γ : ServerRaftNames) (a : Nat) (M : Membership) (E : CoPset)
+    (hE : ↑srvClusterN ⊆ E) (ha : a < γ.raft.cl.bootLen) (h0 : W64 0 ∉ γ.raft.vs) :
+    srvRaftLogInv (GF := GF) γ ∗ confAt γ.raft.cl a M ⊢
+      |={E}=> confView γ.raft.cl a (bootPfx γ.raft.cl a) := by
+  letI := srvStor (GF := GF) γ.raft
+  iintro ⟨#Hinv, #HM⟩
+  iunfold srvRaftLogInv at Hinv
+  icases Hinv with ⟨-, #Hcl, -, -, %Hpre, #Hboot, %Hvs⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨#Hc, -, -, -, -, -, -, -, %Hbl, -⟩
+  iunfold srvRLogLb at Hboot
+  icases Hboot with ⟨#Hlb, -⟩
+  obtain ⟨-, -, Hbo, -⟩ := Hvs
+  have Hlen : (srvLE γ (γ.raft.boot.map EntryModel.ofM)).length = γ.raft.cl.bootLen := by
+    simp [srvLE, Hpre, Hbl]
+  have Hids : BootIds γ.raft.vs (srvLE γ (γ.raft.boot.map EntryModel.ofM)) := by
+    obtain ⟨hl, -, hk⟩ := Hbo
+    refine ⟨by simp [srvLE, Hpre, hl], fun k e hb => ?_⟩
+    simp only [srvLE, Hpre, List.nil_append, List.map_map, List.getElem?_map] at hb
+    cases hk' : γ.raft.boot[k]? with
+    | none => rw [hk'] at hb; simp at hb
+    | some e0 =>
+      rw [hk'] at hb
+      simp only [Option.map_some, Option.some.injEq] at hb
+      subst hb
+      obtain ⟨-, -, -, m, hm, -, hp⟩ := hk k e0 hk'
+      exact ⟨m, hm, hp⟩
+  have Htys : ∀ e ∈ srvLE γ (γ.raft.boot.map EntryModel.ofM), e.type = W32 1 := by
+    obtain ⟨-, -, hk⟩ := Hbo
+    intro e he
+    simp only [srvLE, Hpre, List.nil_append, List.map_map, List.mem_map] at he
+    obtain ⟨e0, he0, rfl⟩ := he
+    obtain ⟨k, hk0, hke⟩ := List.getElem_of_mem he0
+    obtain ⟨-, -, ht, -⟩ := hk k e0 (by rw [← hke]; exact List.getElem?_eq_getElem hk0)
+    exact ht
+  imod bootVoters_ids γ.raft.cl srvClusterN E γ.raft.vs _ hE Hids Hlen $$ Hc Hlb with %Hv
+  imod bootConf_of_types γ.raft.cl srvClusterN E _ hE Htys Hlen $$ Hc Hlb with %Hbc
+  imodintro
+  iunfold confView
+  iright
+  isplitr
+  · ipureintro
+    exact ⟨ha, rfl, Hbc, by rw [Hv]; exact h0⟩
+  · iexists M; iexact HM
+
 end defs
 
 end EtcdGrove

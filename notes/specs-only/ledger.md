@@ -40903,7 +40903,8 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   are equal (`restModelAt_full`); at a restart the `newServer` post claims the prefix members where it claimed all (Go's
   truth, no longer a false claim), and `start` takes the same rows in its pre: mixed, equal outside the bootstrap batch. A
   `tcb --check` and the `etcdBootCOff_img` closure at the build that lands it.
-- **Decision:** pending (coordinator → E, owner to be assigned).
+- **Decision:** approved by E (#92, reply to 7645580511, 2026-12-12); the mixed `newServer`/`start` positions are E's
+  call (no axiom row moves). Implemented by the k0 lead on `k0/2026-12-12`; restartwalk merges it to finish change 1.
 ### 2026-12-12 — C12's pre carries the server's raft-log invariant (branch `walcu/2026-12-11`; coordinator 2026-12-12)
 
 - **Spec:** `walCatchUpCU.spec` and `walFromSnapR_wp`'s pre (`crash/restart/BootRestartWalk.lean`, restartwalk;
@@ -40995,6 +40996,15 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
         `l`, in order, the `recR` records' pairs); D1's post (it runs `recoverSnapshot`) gains
         `W.newestR γw (snapPairOf (so.map SnapC.model))` (`some pair = walNewestPair l`, or `l = []` and the zero pair);
         `walR.open.spec`'s pre takes `W.newestR` in place of the `recR` disjunction. No premise: the walk threads it.
+      - (Shape settled 2026-12-12: raftcrash's and kveq's OK, via the coordinator.) The torn disjunct stays, as in
+        `wp_filesLentP`'s form: `walR.ValidSnapshotEntries.spec`'s post gives `□ (W.snapsR γw l ∨ walTornI …)`, and
+        `walR.open.spec`'s pre takes `□ (W.newestR γw pair ∨ walTornI …)`; on the torn arm the open `Fatal`s, so the
+        walk loses nothing. `W.snapsR γw l` is pure in content (`l = walValidSnaps B.Hs 0` at the realization's fixed
+        history): `l` is the slice's records' exact `(GetIndex, GetTerm)` pairs in slice order. `W.newestR γw pair`
+        (D1's post, kveq): `l ≠ []` and `some pair = walNewestPair l`, or `l = []` (the slice of length 0) and
+        `pair = (0, 0)`. Realizer of both families and of the open: raftcrash (piece 4, after (A)); D1's discharge:
+        kveq. D1's post carries the strict `dbCertS γ r Dn` (no boot-window arm, ledger `c8397ab880`), which replaces
+        `RestartTmp.dbCert` when the real definitions arrive.
   - (G2) `walR.toC.law`'s post gains `□ walReadOk cl (fun i => R.SD … γd γf (uint.nat i)) (walLastRead wa)`. The
     law gains the SD names `γd γf` (or the `sd` function) as parameters. Provider: the WAL keep (raftcrash), as with
     `□ wal.crashImageR`. `walCatchUpCU.spec`'s pre gains the same fact at `w`, and `walFromSnapR_wp` passes it on.
@@ -41031,6 +41041,35 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   move.
 - **Decision:** approved by the coordinator (2026-12-12). It goes to restartwalk with the srvRaftLogInv, G1 and G2
   pre-edits.
+### 2026-12-11 lease 7(b) Phase B, merged with M1: the crash skeleton's `NewServer.specFreshK` takes `peerAddrsOk γn`
+
+- **Spec.** `Skel.NewServer.specFreshK` (`Proof/.../examples/etcd/dist/crash/skel/Specs/NewServerFresh.lean`, M1's, landed
+  on lean `7a930c1aa5`) and its restatement in `NewServerFreshCore.lean`.
+- **Defect.** It is a copy of `NewServer`'s first-start arm, which Phase B extends: with `srvPeersOk`'s `srvPeerUrlsOk γ cl`
+  the core cannot build `srvReqBuiltM` from `srvPeerUrlsPlain` alone (`NewServerFreshCore.lean`, `iframe: cannot frame
+  srvPeerUrlsPlain`, after merging lean into `phaseB-single`).
+- **Change.** The pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`, as every `NewServer` arm did in Phase B (entry
+  "2026-12-11 — lease 7(b) Phase B"); law (4) (`NewServerFreshLaw4.lean`) makes it from `peerAddrsOk_of_facts` at its
+  `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
+- **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
+- **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+
+## 2026-12-12 — the restart core's `NewServer.specRCore` takes `peerAddrsOk γn`, as Phase B's `NewServer` arms (branch `restartwalk/2026-12-11`; merge of lean `34d0f302bf`)
+- **Spec:** `NewServer.specRCore` (`crash/restart/NewServerRestartCoreSpec.lean`), the restart core's pre; its proof
+  (`NewServerRestartCore.lean`) and its caller `imgRestart.law`'s proof (`NewServerImageLaw4.lean`). SpecPlan: none.
+- **Defect:** lease 7(b) Phase B (entry of 2026-12-11 above, `188f5e2ea5`/`d77016e3c2`) put the members' peer URLs at the
+  server's raft network on the request path (`srvPeersOk` holds `srvPeerUrlsOk γ cl`, no longer `srvPeerUrlsPlain cl`),
+  which `NewServer`'s arms build from a new pre `"#Hpao" ∷ peerAddrsOk γn`. The restart core, a copy of `NewServerR`'s
+  proof, was not on lean, so the merge breaks its frame (`NewServerRestartCore.lean:2556`, `iframe: cannot frame
+  srvPeerUrlsPlain`): it has no `peerAddrsOk γn`.
+- **Change (old → new):** `specRCore`'s pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `#Hnet`; the core builds
+  `srvPeerUrlsOk` with `srvPeerUrlsOk_intro` as `NewServerR` does; `imgRestart.law`'s proof supplies it with
+  `peerAddrsOk_of_facts c.net c.γ d`, as `NewServerFreshLaw4.lean:251` does for the fresh skeleton.
+- **Polarity / reach:** a stronger pre (weaker core spec), discharged by the one caller from the deployment's facts.
+  `specRCore` is a hypothesis of `imgRestart.law`'s proof only (no `ImgR.Hyps` field names it); theorem A's statement
+  and the trust base do not move (checked at the milestone's tcb `--check`).
+- **Decision:** mechanical follow-up of Phase B's approved change (coordinator, 2026-12-12, "merge origin/lean, fix
+  that frame").
 
 ### 2026-12-12 — C12's handle: the open WAL is made (`cu.made`, G4) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
 
@@ -42149,6 +42188,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   changes; no `tcb` row moves.
 - **Decision:** route O, the user (2026-12-12, via the coordinator); this entry records its application to
   `cu.snap.law`. The `Ops.lean` edit is restartwalk's (or walcu's, as the coordinator rules).
+- **Decision:** pending (asked the coordinator 2026-12-12).
 
 ### 2026-12-12 — C12's pre carries the record's metadata read-only (G7) (branch `walcu/2026-12-11`; coordinator 2026-12-12, option 1)
 
