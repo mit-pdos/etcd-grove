@@ -527,6 +527,45 @@ example (γb γpf : GName) : token (GF := GF) γpf ∗ preFinB γpf γb 2 ⊢ Fa
   · iapply token_exclusive $$ Ht Ht'
   · ipureintro; omega
 
+/-- (D75; I-S, I-W, I-B) **A removal fact closes the boot window**: the live removal law `rmLiveB γf WLb k` (positive `k`,
+the store's WAL bound `WLb k`) beside a well-formed WAL `w` whose bounds `WLb` describe it (the `WLb` wand of the crash
+lemmas) and the WAL's guard `□ (⌜¬ noRecord w⌝ → bootClosed γb)` gives `bootClosed γb`: a positive WAL bound needs a
+synced record, so `w` has a record. One invariant, no per-arm removal row: the removal row is the same `rmLiveB` in
+every arm, and in the resettable stages (below 3: the boot rest where `removeBackendDurably` may run, the opened and
+finalized boot backend) it is refutable (`rmLiveB_false_open`), which is what "`Rm = False` on the resettable arms"
+asks for. -/
+theorem rmLiveB_bootClosed (γf γb : GName) (WLb : Nat → IProp GF) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (hwf : ∀ md H m, walOf w = .made md H m → m ≤ H.length) (k : w64) :
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
+      □ (⌜¬ noRecord w⌝ → bootClosed γb) -∗ rmLiveB γf WLb k -∗ bootClosed γb := by
+  iintro #Hw #Hg Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, %h0, -⟩
+  ihave %hw := Hw $$ Hk
+  have hr : ¬ noRecord w := by
+    obtain ⟨md, H, m, he, h1⟩ := hw.2 h0
+    have h2 := hwf md H m he
+    intro hn
+    unfold noRecord at hn
+    rw [he] at hn
+    simp [Skel.Model.hist] at hn
+    subst hn
+    simp at h2
+    omega
+  iapply Hg $$ %hr
+
+/-- (D75) **No removal fact below the closed stage**: at a stage `n < 3` (any share of `γb`'s authority), the live
+removal law is refuted (`rmLiveB_bootClosed`). -/
+theorem rmLiveB_false_open (γf γb : GName) (WLb : Nat → IProp GF) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (hwf : ∀ md H m, walOf w = .made md H m → m ≤ H.length) (k : w64) (q : Qp) (n : Nat) (hn : n < 3) :
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
+      □ (⌜¬ noRecord w⌝ → bootClosed γb) -∗ monoNatAuthOwn γb q n -∗ rmLiveB γf WLb k -∗ False := by
+  iintro #Hw #Hg Ha Hl
+  ihave #Hc := rmLiveB_bootClosed γf γb WLb w hwf k $$ Hw Hg Hl
+  iunfold bootClosed at Hc
+  ihave %h := monoNatLbOwn_valid γb q n 3 $$ Ha Hc
+  ipureintro; omega
+
 end stage
 
 end Skel
