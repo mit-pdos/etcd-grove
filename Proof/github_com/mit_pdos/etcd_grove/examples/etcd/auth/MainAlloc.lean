@@ -61,7 +61,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (srvClusterBootOn_alloc (GF := GF) [id] ctxs boot (fun _ => idx.slog) reg Hrb Hrb2 Hbc (by simp)
       (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Htie Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, #Hkvp, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis, -⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
@@ -82,6 +82,11 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · simp only [IdNames.key]; rw [hpfx, hinc', hfs', hfs]; iexact Hkf
   ihave #Hcl' : idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts $$ []
   · rw [hiss', hcnt, hwn', hfs', hgen', hiss, hwn, hfs, hgen]; iexact Hcl
+  -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
+  ihave #Hktie : srvKvTie γ ρ.rd.kv $$ []
+  · iapply (srvKvTie_congr (γ := γ) hcg)
+    iapply srvKvTie_of_pin
+    iexact Hkvp
   imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN⟩
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => dirOne_member id _ f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
@@ -105,7 +110,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     rw [hiss', hcnt, hraft, hiss, hvs, hreg]
     rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', hiss])]
     rw [hcok]
-    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg Hspn
+    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hktie Hwt Hsd Hreg Hspn
     isplitr
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],

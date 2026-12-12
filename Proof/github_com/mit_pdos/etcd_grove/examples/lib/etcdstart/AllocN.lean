@@ -609,7 +609,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts]
   iintro #Hm #Hf Hs Hsp
-  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv, -⟩
+  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv, -, #Hkvp⟩
   iunfold memberSlice at Hs
   icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
   imod (idPfxInv_alloc gen (idPfxOf (W16 (uint.Z id))) ⊤) $$ Ht with #Hpi
@@ -617,7 +617,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
   · iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id bl)
     iframe Hnb Hm
   iapply (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs
-    Hgen Hc0 Hch Hlog Hvs lm hrun hne Hklg hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv
+    Hgen Hc0 Hch Hlog Hvs lm hrun hne Hklg hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp
     [Hp Hkf Hnb' Hrs Hsd] Hw Hg Hi Hc Hr Hpi Hsp
   iframe Hp Hkf Hnb' Hrs Hsd
 

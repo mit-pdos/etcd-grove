@@ -286,7 +286,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩
   -- (#90 R2) the tie moves to the restarted names (`restartNames`'s `kvCongr`)
-  ihave #Hktie' : srvKvTie (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd.raft.raft (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd.kv $$ []
+  ihave #Hktie' : srvKvTie ρ.rd.raft.raft (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd.kv $$ []
   · iapply (srvKvTie_congr (γ := ρ.rd.raft.raft) hR.2.1.symm); iexact Hktie
   iunfold memberRestartBoot
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩ := hR.2.1.symm
