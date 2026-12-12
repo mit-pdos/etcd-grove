@@ -9,19 +9,19 @@ names (the payload `kbStageB`, the access law `kbStageIC`, `DataNU`), not the `r
   lower bound, `srvLockQ γq`'s; backend-il ledger f5c2ad7d540 finding 3: one floor per lock generation, so the opener
   of each backend instantiates the payload at its own `γq`; the born store's `kbStageB` is generation-free).
   `kbFloorB_stepI`/`kbFloorB_syncI`: the backend's step and sync laws carry over.
-* `srvLentICB.law`: the law at every apply names, phys names, backend names, write name, floor and `ciKeys`
-  parameters, at the hook certificate `srvHk γr k0 (uint.nat π.m0.1) P`.
-* `srvLentICB.stage`: what is left once the floor gives the order (`metaIdx Dn ≤ metaIdx S`): the producer of
-  `kbStageIC` from the hook's certificate. `srvLentICB_of_stage`: `stage → law` (the floor half by `kbIcLaw_floor`).
+* `srvLentICB.law`: the one-update commit law (`kbCmtLaw`, backend-il lead 12) at every apply names, phys names,
+  backend names, write name, floor and `ciKeys` parameters, at the hook certificate `srvHk γr k0 (uint.nat π.m0.1) P`.
+* `srvLentICB.stage`: what is left once the floor gives the order: the live observation `kbStageB_step_obs` consumes
+  (the database certificate and the pre-Create row at the current stage share), from the batch lock's inputs and the
+  hook's certificate, inside the commit's update. `srvLentICB_of_stage`: `stage → law`.
 
-Not proved: `srvLentICB.stage`. `srvHk` (`ilCert`) certifies the rest buckets only (`restImg`), so the strict row's
-`srvImageOn` (the key bucket's mvcc image, `claimNum`, `srvCIPair`), `confRowW` and `dsRt` need more of the hook, and
-B-pre (`preCreateB S` below stage 2) needs the boot disjunct to pin the data, not only its rest view.
+Not proved: `srvLentICB.stage` (the saved-row producer: `hkSaved` at the save, then `hkSaved_project`,
+hook-cert-codex1's `SrvHkSaved`).
 
 Defs tier. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataHookStage
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.KBStep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLockQ
@@ -92,35 +92,40 @@ theorem kbFloorB_syncI (KB : Data → Data → IProp GF) (Out : Data → IProp G
   iunfold kbFloorB
   iframe HK Hl Ho
 
-/-- (I-L, I-B, I-F) **The server's commit-certificate law over the born store** (see the module docstring): at every
-apply names `γ`, phys names `π`, backend names `γB`, write name `gx`, lock generation floor `γq` (the server's lock at
-`srvLockQ γq`; `γq := π.q` once `ApplyPhys.q` lands, which this law covers) and backend parameters `P` with the
-consistent-index keys, the certificate law at the born store's payload `kbStageB c γf γb r` and access law
-`kbStageIC c γb`, both at the floor `γq`, given the hook's certificate `srvHk γr k0 (uint.nat π.m0.1) P`. -/
+/-- (I-L, I-B, I-F; backend-il lead 12, ledger "CommitK in one update") **The server's commit law over the born store**
+(see the module docstring): at every apply names `γ`, phys names `π`, backend names `γB`, write name `gx`, lock
+generation floor `γq` (the server's lock at `srvLockQ γq`) and backend parameters `P` with the consistent-index keys,
+the one-update commit law (`kbCmtLaw`) at the born store's payload `kbStageB c γf γb r` floored at `γq`, given the
+hook's certificate `srvHk γr k0 (uint.nat π.m0.1) P`. Nothing about the new data outlives the commit's update (until
+lead 12: `kbIcLaw` with the boxed access law `kbStageIC`, refuted by `kbStageIC_before_finalize`). -/
 abbrev srvLentICB.law (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat) : Prop :=
   ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx γq : GName) (P : BParams), ciKeys P →
-    ⊢ kbIcLaw (GF := GF) γB P (mvcc.api.mvccW gx)
+    ⊢ kbCmtLaw (GF := GF) γB P (mvcc.api.mvccW gx)
         (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq)))
-        (kbFloorB (kbStageB c γf γb r) γq) (icFloorB (kbStageIC c γb) γq) (srvHk γr k0 (uint.nat π.m0.1) P)
+        (kbFloorB (kbStageB c γf γb r) γq) (srvHk γr k0 (uint.nat π.m0.1) P)
 
-/-- (I-L, I-B, I-F) **The part of `srvLentICB.law` the floor does not give**: at the commit point, the born store's
-payload, the batch lock's inputs at `S`, the hook's certificate of `S` and the order `metaIdx Dn ≤ metaIdx S` give
-`kbStageIC c γb Dn S`, the inputs kept. Open (module docstring). -/
-abbrev srvLentICB.stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat) : Prop :=
+/-- (I-L, I-B, I-F) **The part of `srvLentICB.law` the floor does not give: the live observation** at the commit point.
+The batch lock's inputs at the new data `S` and the hook's certificate of `S`, at the born store's current stage
+share `n`, give the database certificate at `S` and the pre-Create row below stage 2 (`kbStageB_step_obs`'s
+observation), the inputs and the share kept. Stage-specific: it is used inside the commit's update and nothing of it
+is kept. Open: the saved-row producer (`hkSaved_project` from `hkSaved` at the save, hook-cert-codex1). -/
+abbrev srvLentICB.stage (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) : Prop :=
   ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx γq : GName) (P : BParams), ciKeys P →
-    ⊢ iprop(□ ∀ (Dl Dn S : Data) (X : VData), kbStageB (GF := GF) c γf γb r Dl Dn -∗
-      obsInX γB P (mvcc.api.mvccW gx)
+    ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ srvHk γr k0 (uint.nat π.m0.1) P S -∗
+      monoNatAuthOwn γb (1 : Qp).half n -∗
+      obsInX (GF := GF) γB P (mvcc.api.mvccW gx)
         (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X -∗
-      □ srvHk γr k0 (uint.nat π.m0.1) P S -∗ ⌜uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)⌝ -∗
-      |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=> kbStageB c γf γb r Dl Dn ∗
+      |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=> monoNatAuthOwn γb (1 : Qp).half n ∗
         obsInX γB P (mvcc.api.mvccW gx)
           (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X ∗
-        □ kbStageIC c γb Dn S)
+        dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝)
 
-/-- **The floor half**: `srvLentICB.stage` gives the law (`kbIcLaw_floor` at the floored payload gives the order and
-the new lower bound). -/
+open Classical in
+/-- **The floor half**: `srvLentICB.stage` gives the law. The floor (`kbIcLaw_floor`) gives the order
+`metaIdx Dn ≤ metaIdx S` and the new lower bound; the observation steps the payload in the same update
+(`kbStageB_step_obs`). -/
 theorem srvLentICB_of_stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat)
-    (h : srvLentICB.stage (GF := GF) c γf γb r γr k0) : srvLentICB.law (GF := GF) c γf γb r γr k0 := by
+    (h : srvLentICB.stage (GF := GF) c γr k0 γb) : srvLentICB.law (GF := GF) c γf γb r γr k0 := by
   intro γ π γB gx γq P hP
   have hm : ∀ D, bkImage.metaIdxOf D = metaIdx D := fun _ => rfl
   have hfl := crashK.kbIcLaw_floor (GF := GF) c.cl (γ.withPh π) π γB P hP (mvcc.api.mvccW gx) iprop(True) γq
@@ -138,18 +143,17 @@ theorem srvLentICB_of_stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr
   ihave #Hf := hfl
   ihave #Hs := hst
   iunfold kbIcLaw at Hf
-  iunfold kbIcLaw
+  iunfold kbCmtLaw
   iintro !> %Dl %Dn %S %X HK Ho #Hk
   imod Hf $$ %Dl %Dn %S %X HK Ho Hk with ⟨HK, Ho, ⟨%hle, #HlS⟩⟩
   iunfold kbFloorB at HK
-  icases HK with ⟨HK, #Hl⟩
-  imod Hs $$ %Dl %Dn %S %X HK Ho Hk %hle with ⟨HK, Ho, #Hic⟩
+  icases HK with ⟨HK, -⟩
+  imod kbStageB_step_obs c γf γb r Dl Dn S _ _ hle $$ HK Ho [] with ⟨HK, Ho⟩
+  · iintro %n Ha Ho
+    iapply Hs $$ %S %X %n Hk Ha Ho
   imodintro
   iunfold kbFloorB
-  iunfold icFloorB
-  iframe HK Hl Ho
-  iintro !>
-  iframe Hic HlS
+  iframe HK Ho HlS
 
 end law
 

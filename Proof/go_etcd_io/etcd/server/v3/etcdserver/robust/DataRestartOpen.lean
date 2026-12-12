@@ -548,6 +548,49 @@ theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO)
   iright
   iexact Hic
 
+open Classical in
+/-- (I-L; backend-il lead 12) **The client's one-update commit law lifts to the store's payload** (`kbCmtLaw` at
+`cl.KBc` gives it at `dataKB o cl`): `γdb` follows the step, a retired payload stays retired, a current one steps by the
+client's law and its tie carries over through `cl.KBord` (`dataKBStep_holds`'s step, inside the commit's update). -/
+theorem kbCmtLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO) (cl : DataCl GF)
+    {Hk : backend.Data → IProp GF} :
+    kbCmtLaw (GF := GF) γ P W Pk cl.KBc Hk ⊢ kbCmtLaw γ P W Pk (dataKB o cl) Hk := by
+  iintro #Hl
+  iunfold kbCmtLaw at Hl
+  iunfold kbCmtLaw
+  iintro !> %Dl %Dn %S %X HK Ho #HHk
+  iunfold dataKB at HK
+  icases HK with ⟨Hg, HK⟩
+  imod ghostVar_update ((if S = Dn then Dl else Dn), S) o.γdb (Dl, Dn) $$ Hg with Hg
+  icases HK with (#Hr | ⟨HK, HT⟩)
+  · imodintro
+    iframe Ho
+    iunfold dataKB
+    iframe Hg
+    ileft; iexact Hr
+  iunfold dataKBTie at HT
+  icases HT with ⟨%w, Hw, %hw⟩
+  imod Hl $$ %Dl %Dn %S %X HK Ho HHk with ⟨HK, Ho⟩
+  icases dataCl_KBord cl _ _ $$ HK with ⟨%ho, HK⟩
+  imodintro
+  iframe Ho
+  iunfold dataKB
+  iframe Hg
+  iright
+  iframe HK
+  iunfold dataKBTie
+  iexists w
+  isplitl [Hw]; · iexact Hw
+  ipureintro
+  obtain ⟨h1, h2, h3⟩ := hw
+  obtain ⟨o1, o2⟩ := ho
+  by_cases hS : S = Dn
+  · rw [if_pos hS] at o1 o2 ⊢
+    rw [hS]
+    exact ⟨h1, h2, h3⟩
+  · rw [if_neg hS] at o1 o2 ⊢
+    exact ⟨h2, Nat.le_trans h2 o1, fun h => ⟨(h3 h).2, o2 (h3 h).2⟩⟩
+
 /-- **The opens' certificate laws** (`specRestartAtM`'s `□ ∀ i, bootIcLaw … (md0.at i)`, and at `bmJ`): from the
 client's law at its payload `cl.KBc` (the `bootIcLaw` at the crash mode over `cl.KBc`, any inode and token). -/
 theorem dataIcLaw (clr : Cluster) (P : BParams) (g : DataG) (cl : DataCl GF)
@@ -563,7 +606,7 @@ theorem dataIcLaw (clr : Cluster) (P : BParams) (g : DataG) (cl : DataCl GF)
   ihave #H := Hi $$ %γA %π %γB %gx %Ir'
   isimp only [kbIcM] at H
   simp only [dataMd, dataMdO, BModeF.at, kbIcM]
-  iapply kbIcLaw_dataKB
+  iapply kbCmtLaw_dataKB
   iexact H
 
 /-- **`fileutil.Exist` of the backend path on the store's file input** (`specRestartAtM`'s premise `hEx`): `true`, from
