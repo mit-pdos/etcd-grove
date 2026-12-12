@@ -136,6 +136,68 @@ theorem MOk_of_backendHalf {Conf : Type} {confAt : List LogEntry → Conf} (conf
     · simp [daCur, he] at h
     · simp [daCur, he] at h; subst h; exact hn
 
+/-- The stored index of data whose `consistent_index` key is `encMeta i` is `i` (as `metaIdxOf_encMeta`). -/
+theorem metaIdx_encMeta {D : backend.Data} {i : w64}
+    (h : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i) : metaIdx D = i := by
+  unfold metaIdx
+  rw [h]
+  unfold encMeta
+  by_cases h0 : i = W64 0
+  · subst h0; simp
+  · simp only [h0, ↓reduceIte]
+    rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
+
+/-- Data with a `consistent_index` key is not pre-`Create` (`bkPreImageU`: empty, or an empty `meta` bucket). -/
+theorem not_pre_of_ci {D : backend.Data} {v : GoString}
+    (h : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = some v) : ¬ bkPreImageU D := by
+  rintro (rfl | rfl) <;> simp [backend.dget] at h
+
+/-- **A received image is an image of the committed log it certifies** (I-S, I-B; D10): at the log `A` the
+certificate names (`srvImageOn_kvImgIn`), in the first class (`noAdminAbove`, S-AU) and with the ConfState's clause,
+`Img (A.map toLE) (dataOfR D)`; the stored index is `|A|`. -/
+theorem Img_of_imageOn {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+    (γk : KVNames) (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
+    (hlog : γk.log0 = [[], []]) (A : List EntryModel) (hA : srvIdxOkW (W64 0) A) {D : backend.Data} {i : w64}
+    (hi : uint.Z i = uint.Z (W64 0) + A.length)
+    (hci : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i)
+    (hk : kvImgIn D (kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A)))
+    (hconf : 0 < A.length → confOf D = confAt (A.map EntryModel.toLE)) :
+    uint.nat (metaIdx D) = A.length ∧ Img (skelPB Conf confAt) (A.map EntryModel.toLE) (dataOfR confOf D) := by
+  have hm : metaIdx D = i := metaIdx_encMeta hci
+  have hn : uint.nat (metaIdx D) = A.length := by
+    rw [hm]; have : uint.Z (W64 0) = 0 := rfl; word
+  have hpos : ∀ m ∈ A, 0 < uint.Z m.index := by
+    intro m hmA
+    obtain ⟨n, hn'⟩ := List.mem_iff_getElem?.mp hmA
+    have := (hA n m hn').1
+    have : uint.Z (W64 0) = 0 := rfl
+    omega
+  refine ⟨hn, ?_⟩
+  by_cases hp : bkPreImageU D
+  · -- only at `i = 0`, `A = []`: the start state
+    have hA0 : A = [] := by
+      by_cases h0 : i = W64 0
+      · subst h0
+        have : A.length = 0 := by have : uint.Z (W64 0) = 0 := rfl; omega
+        exact List.eq_nil_of_length_eq_zero this
+      · exfalso
+        have : encMeta i = some (u64Be i) := by unfold encMeta; exact if_neg h0
+        exact not_pre_of_ci (hci.trans this) hp
+    subst hA0
+    refine ⟨by simp [dataOfR, hn], ?_, by simp [dataOfR, hn]⟩
+    show kvOfData D = _
+    rw [kvOfData_pre hp]
+    erw [List.map_nil, List.take_nil]
+    rfl
+  · have ht : List.take A.length (List.map EntryModel.toLE A) = List.map EntryModel.toLE A :=
+      List.take_of_length_le (by simp)
+    refine Img_dataOfR_of confOf γk hc0 hch hlog A hpos (A.map EntryModel.toLE) (by simp [hn]) (by rw [hn]; exact ht)
+      (fun h => .inl (by rw [hn, ht]; exact hconf (by rw [hn] at h; exact h)))
+      hp hk
+
 end pure
 
 section defs
@@ -212,6 +274,42 @@ theorem dsKB_step :
       exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
 
 end defs
+
+section imgS
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+
+/-- **The I-S side of D10: a received image's certificate gives K1's facts** (`fileOldG`'s `□ img i D` at the
+network's certificate `srvImageOn γ`): a committed lower bound `A` of the cluster's log (`skelClb`), the image's
+stored index `|A|`, and, in the first class and with the ConfState's clause, `Img`. -/
+theorem srvImageOn_Img (γ : SrvRaft) (i : w64) (D : backend.Data) :
+    srvImageOn (GF := GF) γ i D ⊢
+      ∃ A : List EntryModel, skelClb (GF := GF) γ.cl (A.map EntryModel.toLE) ∗
+        ⌜uint.nat (metaIdx D) = A.length ∧ uint.nat i = A.length ∧
+          (noAdminAbove (W64 0) A → (0 < A.length → confOf D = confAt (A.map EntryModel.toLE)) →
+            Img (skelPB Conf confAt) (A.map EntryModel.toLE) (dataOfR confOf D))⌝ := by
+  iintro H
+  ihave H := srvImageOn_kvImgIn γ i D $$ H
+  icases H with ⟨%A, %γk, Hl, %h⟩
+  obtain ⟨hc0, hch, hlog, hi, hci, hk⟩ := h
+  iunfold srvRLogLb at Hl
+  icases Hl with ⟨Hl, %hA⟩
+  iexists A
+  isplitl [Hl]
+  · iunfold skelClb
+    simp only [srvLE, List.nil_append]
+    iexact Hl
+  ipureintro
+  have hn : uint.nat (metaIdx D) = A.length := by
+    rw [metaIdx_encMeta hci]; have : uint.Z (W64 0) = 0 := rfl; word
+  refine ⟨hn, by have : uint.Z (W64 0) = 0 := rfl; word, fun hna hconf => ?_⟩
+  exact (Img_of_imageOn confOf γk hc0 hch hlog A hA hi hci (hk (by rw [hc0]; exact hna)) hconf).2
+
+end imgS
 
 end Skel
 end etcd_dist

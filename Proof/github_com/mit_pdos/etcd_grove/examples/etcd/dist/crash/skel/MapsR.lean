@@ -31,6 +31,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
@@ -519,6 +520,36 @@ theorem bkImg_kvImgIn_fold (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List En
   have h := bkImg_kvImgIn (GF := GF) γ ρ i A D m
   rw [hpre, List.nil_append] at h
   exact h
+
+/-- **(D10, I-S) A received image holds the fold's state** (the network's image certificate `srvImageOn`, what the
+snapshot directory's files carry, `fileOldG`'s `□ img i D`): some committed prefix `A` of the cluster's log at
+`i`'s position, at a `KVNames` of the server's start (`c0 = 0`, the alarm chain, the empty log), and, in the first
+class (no admin request above 0: S-AU, `kvAuth_noAdmin`; the auth row's canonical form needs it), the backend holds
+`kvImgOf (kvFold γk A) …`. -/
+theorem srvImageOn_kvImgIn (γ : SrvRaft) (i : w64) (D : backend.Data) :
+    srvImageOn (GF := GF) γ i D ⊢
+      ∃ (A : List EntryModel) (γk : KVNames), srvRLogLb (GF := GF) ⟨γ, [], W64 0⟩ A ∗
+        ⌜γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
+          uint.Z i = uint.Z (W64 0) + A.length ∧
+          backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
+          (noAdminAbove γk.c0 A → kvImgIn D (kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A)))⌝ := by
+  unfold srvImageOn dbImageOn
+  iintro ⟨⟨%γk, %hk, %A, %u, #Hl, %h, Hm⟩, -⟩
+  ihave %hm := mvcc.api.mvccImage_ok _ _ _ _ $$ Hm
+  iexists A, γk
+  iframe Hl
+  ipureintro
+  obtain ⟨hc0, hch, hlog, -⟩ := hk
+  obtain ⟨hi, ⟨hci, -, hL, ha⟩, -, hcl⟩ := h
+  refine ⟨hc0, hch, hlog, hi, hci, fun hna => ?_⟩
+  have e : kvFold γk A = (kvAuth γk A, kvModel γk A, kvLeases γk A) := rfl
+  rw [e]
+  have hau : kvAuth γk A = srvAuthSt0 := kvAuth_noAdmin γk A hna
+  refine kvImgIn_of hm ha (by rw [hau]; exact noPwSub_srvAuthSt0) (fun j => ?_) ?_
+  · have := (dget_lease_of_restAtNAL (L := [] ++ A) hL j).symm
+    simpa using this
+  · simpa using hcl.symm
 
 end img
 
