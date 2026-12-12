@@ -44233,3 +44233,33 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity / reach:** labels and posts on theorem A's premise side; no axiom or trusted text; lead 11's trust check
   covers these modules.
 - **Decision:** member-start lead 12 (no approval needed: untrusted).
+
+## 2026-12-12 — member-start lead 13: step B2, the view row staged in `srvCfgView`; its producers (branch `member-start/2026-12-12`)
+
+- **Spec:** `srvCfgView`, `dvView` (`InvCfgView.lean`); `rnBusyS` (`InvRaftNode.lean`); `rnLoopTokPreK`, `NodeStartSpec`,
+  `NodeStartSpecR` (`NodeStart.lean`), `NodeStartSpecRK` (`.../crash/restart/NewServerRestartCoreDefs.lean`);
+  `EtcdServer.apply.specAt`, `EtcdServer.applyEntries.specBatchAt`, `EtcdServer.applyAll.specBatch` (`Spec/.../etcdserver/`).
+- **Defect:** the view row `srvCfgOkN` (I-N) is not yet in the loop's view; its producers lack the facts it needs.
+- **Change (old → new), invariant I-N:** `srvCfgView γs k0 n pre L` (new parameter `k0`) holds
+  `srvCfgOk … ∧ srvCfgOkN (W64 0) boot k0 (pre ++ L) v` (a conjunction during the migration; step E drops the old row);
+  `rnView` at `γ.k0`; `dvView γs k0 dv L`. Producers and steps:
+  * normal entries: `srvCfgOkN_snoc_normal`; the apply side's conf entry (`dvView_cc`): the old row and the new give the
+    voters the applied ids, and an `AddNode` of a voter keeps the ids (new `srvMemIds_snoc_ccIn`, at any `c0`);
+  * `Advance` without a snapshot: unchanged log and membership;
+  * `Advance` after a snapshot: new conjunct of `rnBusyS`, `srvMemIds (W64 0) boot k0 (pre ++ A') = cfg`, produced in
+    `raftNode.start` from raft's `rnReadySnap_bootLen` (the snapshot past the boot log) and `srvMemIds_cfg_inv`. This
+    replaces lead 12's plan (two facts in `rnRestartOk`): raft already gives `bootLen ≤ snapIdx`, with no restart-only fact;
+  * first start: `NodeStartSpec` premise `srvMemIds (W64 0) boot bootLen [] = cfg` (the boot log's members are the voters),
+    discharged by the callers from `srvRaftLogInv` (new `srvMemIds_boot_cfg`); `rnLoopTokPreK`'s pure and
+    `rnToks_of_start` carry the row at `[]`;
+  * restart: `NodeStartSpecR`/`RK` premise `bootLen ≤ max k0 |A₀|` (true at every restart today: callers pass `k0 =
+    bootLen`; after step D, `k0 = min i bootLen` with `bootLen ≤ i` until step C lets the restart view be the recovered
+    prefix, when this premise goes); the row at `A₀` from `srvMemIds_cfg_inv`; `rnToks_of_restart` takes it;
+  * the apply specs: `apply`/`applyEntries` take a new `kv : Nat` (the view's recovered boot members) for `dvView`, distinct
+    from the backend's `k0`; `applyAll.specBatch` and `run` use `γn.k0`. Tying `γn.k0` to the backend's `k0` would need a
+    fact carried through every built/run predicate of fresh and restart starts (`srvBuiltRC(L)`, `srvRunRestartR(L)` and
+    the fresh chain); deferred until a consumer needs it (step C's `epCsAt` consumers, if any compare with the backend's
+    members).
+- **Polarity / reach:** premise-side and proof-internal; no axiom or trusted text. `NodeStartSpec`/`R`/`RK` gain true
+  premises discharged at their call sites.
+- **Decision:** member-start lead 13 (no approval needed: untrusted).
