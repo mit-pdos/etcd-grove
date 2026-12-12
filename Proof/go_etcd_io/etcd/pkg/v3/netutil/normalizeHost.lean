@@ -33,7 +33,9 @@ fields at most 255 without leading zeros, so it accepts `host`; `ip.To4() != nil
 canonical dotted form, `host` again; it returns `host + ":" + port`, `h` (the port non-empty, `normalizePort`). No
 DNS. Measured: go1.27.3, 3,000,023 hosts (edge cases, random hosts of `http.urlHostOk`'s grammar, of digits and dots,
 and dotted quads with leading zeros and fields above 255), `normalizeHost(h) == h` for each, no counterexample
-(`/shared/tmp/zeldovich-proving-3/m1/goev/nh/`). It reads no package variable and never panics on these strings.
+(`/shared/tmp/zeldovich-proving-3/m1/goev/nh/`); and over the real `host_normalize.go` at the pin, 5,001,033 canonical
+dotted-IPv4 `host:port` strings (random quads, every octet at every position, ports with leading zeros and up to 30
+digits), `normalizeHost(h) == h` and `urlsHostNormalizedEqual(u, u)`, go1.27.3 (`/shared/tmp/zeldovich-proving-3/m1/goev/nh4/`). It reads no package variable and never panics on these strings.
 Retirement: translate `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) and `netip` (`ParseAddr`'s IPv4 path,
 `Addr.String`) with their bodies in Perennial and prove `normalizeHost` over them (`notes/perennial-changes.md`). -/
 axiom netutil.normalizeHost.wp_proof : netutil.normalizeHost.spec (GF := GF) (hG := hG)
