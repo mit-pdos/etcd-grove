@@ -87,7 +87,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · iapply (srvKvTie_congr (γ := γ) hcg)
     iapply srvKvTie_of_pin
     iexact Hkvp
-  imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN⟩
+  imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw⟩
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => dirOne_member id _ f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   have hσ : stateHistOk (kvStateOf (kvModel γk (bootEntries γ.boot))) :=

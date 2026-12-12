@@ -17,7 +17,7 @@ whether a local state exists at all (`peerAddrG_set`): if one does, `http_set_pr
 is vacuous. No axiom, no premise.
 * `peerRegInv gr`: the cluster's stream registry (`streamRegInv`'s invariant at `gr.1`), allocated once by the start
   (`peerRegInv_alloc`), the `γn.reg` of every member's `γn` (`gr.2`: the renewal registry's name, R2 text 1);
-* `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr.1, dir, gr.1⟩` (the slots' name unused by
+* `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr.1, dir, gr.1, gr.2⟩` (the slots' name unused by
   `netHttpOk`);
 * `noProxyEnv`: the member's process has no HTTP proxy variable set (four `Fs.fsEnv k = ""`), which the program checks
   first (`examples/etcd/dist/server`'s `proxyEnvSet`); `noProxyEnv_http`: it is net/http's `http.noProxyEnv`;
@@ -55,7 +55,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **The cluster's network names at the local state `L`** (of the context `lctx`): the server's payload `srvNet γ`,
 the directory `dir`, and the stream registry `gr` (also the slots' name, which `netHttpOk` does not read). -/
 def clusterNetAt (L : GooseLocalGS GF) (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF :=
-  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr.1, dir, gr.1⟩
+  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr.1, dir, gr.1, gr.2⟩
 
 /-- **The peer addresses' HTTP protocol, at the local state `L`**: the cluster's raft protocol `raftProto (netRh γn)`
 of its network names `clusterNetAt L gr dir γ`. The same at every `L` (`peerProtoAt_indep`). -/
@@ -122,7 +122,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **A member's network names** (of the cluster's registry `gr`, its directory `dir` and raft names `γ`): what the
 member's `NewServer` takes (`netHttpOk`'s `γn`). -/
-def memberNet (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr.1, dir, gr.1⟩
+def memberNet (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr.1, dir, gr.1, gr.2⟩
 
 theorem memberNet_N (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) (r : GName) :
     (memberNet (hG := hG) gr dir γ).N = srvNet { γ with reg := r } := rfl

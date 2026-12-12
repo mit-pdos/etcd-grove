@@ -74,7 +74,7 @@ theorem stepIn_of_recv (γn : NetNames GF) (γ : RNNames GF) (HN : γn.N = srvNe
     srvClusterOk (GF := GF) γ.srv ∗ netRecv γn γ.id γd ml ⊢
       |==> stepIn γ.node.cl srvClusterN γ.id ml := by
   letI := srvStor (GF := GF) γ.node
-  obtain ⟨N, g, dir, r⟩ := γn
+  obtain ⟨N, g, dir, r, w⟩ := γn
   simp only at HN
   subst HN
   iintro ⟨#Hcl, Hr⟩

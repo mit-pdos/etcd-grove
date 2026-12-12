@@ -432,9 +432,6 @@ instance streamReg_persistent (Rh : RaftHttp GF) (γk : GName) (c : StreamKey) :
 
 namespace leasehttp
 
-/-- The renewal registry's invariant namespace. -/
-def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
-
 /-- **The ticket `γk`'s renewal was sent at `oτ0`** (persistent): the registry `γr`'s entry. -/
 def renewSent (γr γk : GName) (oτ0 : Option Nat) : IProp GF :=
   ghostMapElem γr γk DFrac.discard oτ0

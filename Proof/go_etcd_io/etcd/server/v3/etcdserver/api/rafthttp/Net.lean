@@ -97,6 +97,14 @@ structure NetPayload (GF : BundledGFunctors) [GooseExts] where
 
 def streamRegN : Namespace := nroot.@"rafthttp_stream_reg"
 
+namespace leasehttp
+
+/-- The renewal registry's invariant namespace (#90 R2 text 1: moved here from `Stream.lean`, text unchanged, so that
+`netNames_alloc` allocates the registry). -/
+def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
+
+end leasehttp
+
 /-- A stream's type (`streamType`). -/
 inductive StreamTy where
   | msgAppV2
@@ -112,12 +120,14 @@ abbrev StreamKey := GName × StreamTy × w64
 
 /-- **A network's names** (see the file header). (2026-10-23, rafthttp stage 6a, D39) `reg`: the
 streams' registry (`Stream.lean`'s `streamRegInv`), one for the network, so that a member's
-stream reader and its peer's stream handler agree on a connection. -/
+stream reader and its peer's stream handler agree on a connection. (#90 R2, text 1) `rnw`: the network's lease
+renewal registry (`Stream.lean`'s `leasehttp.renewRegInv`), a forwarded renewal's send time per request ticket. -/
 structure NetNames (GF : BundledGFunctors) [GooseExts] where
   N : NetPayload GF
   slots : GName
   dir : w64 → List GoString
   reg : GName
+  rnw : GName
 
 end defs
 
@@ -729,20 +739,26 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **A network's names, allocated** for the members `S` (the closed theorem's, once per
 cluster): its payload and directory chosen, a slot per member, the streams' registry (empty;
-stage 6a). -/
+stage 6a) and the lease renewal registry (empty; #90 R2 text 1). -/
 theorem netNames_alloc (N : NetPayload GF) (dir : w64 → List GoString) (S : GMap w64 Unit)
     (E : CoPset) :
     ⊢ |={E}=> ∃ γn : NetNames GF, ⌜γn.N = N ∧ γn.dir = dir⌝ ∗
       ([∗map] id ↦ _u ∈ S, netSlot γn id) ∗
-      inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) := by
+      inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) ∗
+      inv leasehttp.renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γn.rnw 1 m) := by
   imod ghost_map_alloc (GF := GF) S with ⟨%g, -, Hs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := StreamKey) with ⟨%gr, Hr⟩
   imod (inv_alloc streamRegN E iprop(∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m)) $$ [Hr]
     with #Hi
   · iexists _; iexact Hr
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Option Nat) with ⟨%gw, Hw⟩
+  imod (inv_alloc leasehttp.renewRegN E iprop(∃ m : GMap GName (Option Nat), ghostMapAuth gw 1 m)) $$ [Hw]
+    with #Hiw
+  · iexists _; iexact Hw
   imodintro
-  iexists ⟨N, g, dir, gr⟩
+  iexists ⟨N, g, dir, gr, gw⟩
   iframe Hi
+  iframe Hiw
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
   unfold netSlot
