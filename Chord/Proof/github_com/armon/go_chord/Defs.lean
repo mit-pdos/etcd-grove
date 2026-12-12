@@ -194,6 +194,38 @@ theorem succFill_opt (ok : VnodeV → Prop) (news : List Loc) (j : Nat) :
     unfold optVnodePtr; iright
     iapply (BigSepL.bigSepL_mem h) $$ H
 
+/-- `Unit`'s Go values are injective (there is one). (Perennial has no such instance: a general fact,
+to propose there.) -/
+instance intoValInj_unit : go.IntoValInj Unit := ⟨fun a b _ => by cases a; cases b; rfl⟩
+
+/-- The TCP transport's lock resource is fractional (its maps' shares agree). -/
+instance tcpLockP_fractional (ok : VnodeV → Prop) (lm im : Loc) :
+    Fractional (tcpLockP (GF := GF) ok lm im) where
+  fractional p q := by
+    constructor
+    · iintro H
+      unfold tcpLockP
+      icases H with ⟨%mv, %iv, Hl, Hi, #He⟩
+      icases ((ownMap_fractional lm mv).fractional p q).1 $$ Hl with ⟨Hl1, Hl2⟩
+      icases ((ownMap_fractional im iv).fractional p q).1 $$ Hi with ⟨Hi1, Hi2⟩
+      isplitl [Hl1 Hi1]
+      · iexists mv, iv; iframe Hl1 Hi1; iexact He
+      · iexists mv, iv; iframe Hl2 Hi2; iexact He
+    · iintro ⟨H1, H2⟩
+      unfold tcpLockP
+      icases H1 with ⟨%mv1, %iv1, Hl1, Hi1, #He⟩
+      icases H2 with ⟨%mv2, %iv2, Hl2, Hi2, -⟩
+      ihave %Hm := ownMap_agree lm _ _ mv1 mv2 $$ [Hl1 Hl2]
+      · iframe
+      ihave %Hiv := ownMap_agree im _ _ iv1 iv2 $$ [Hi1 Hi2]
+      · iframe
+      subst Hm Hiv
+      iexists mv1, iv1
+      iframe He
+      isplitl [Hl1 Hl2]
+      · iapply ((ownMap_fractional lm mv1).fractional p q).2; iframe
+      · iapply ((ownMap_fractional im iv1).fractional p q).2; iframe
+
 end laws
 
 end github_com.armon.go_chord

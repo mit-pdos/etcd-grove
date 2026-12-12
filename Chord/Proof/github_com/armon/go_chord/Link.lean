@@ -25,6 +25,9 @@ public import Chord.Proof.github_com.armon.go_chord.mergeErrors
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__ListVnodes
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__FindSuccessors
 public import Chord.Proof.github_com.armon.go_chord.nearestVnodeToKey
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__listen
+public import Chord.Proof.github_com.armon.go_chord.TCPTransport__reapOld
+public import Net.Proof.net.Listen
 public import Chord.Proof.crypto.sha1.New
 public import Chord.Proof.crypto.sha1.digest__Size
 public import Chord.Proof.crypto.sha1.digest__Sum
@@ -77,8 +80,12 @@ theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF :=
 theorem wp_nearestVnodeToKey : nearestVnodeToKey.spec (GF := GF) (hG := hG) := nearestVnodeToKey.wp_proof
 
 theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultConfig.wp_proof
+theorem wp_TCPTransport_listen : TCPTransport.listen.spec (GF := GF) (hG := hG) :=
+  TCPTransport.listen.wp_proof
+theorem wp_TCPTransport_reapOld : TCPTransport.reapOld.spec (GF := GF) (hG := hG) :=
+  TCPTransport.reapOld.wp_proof
 theorem wp_InitTCPTransport : InitTCPTransport.spec (GF := GF) (hG := hG) :=
-  InitTCPTransport.wp_proof
+  InitTCPTransport.wp_proof net.Listen.wp_proof wp_TCPTransport_listen wp_TCPTransport_reapOld
 theorem wp_Create : Create.spec (GF := GF) (hG := hG) :=
   Create.wp_proof wp_sha1_New wp_sha1_digest_Size wp_Ring_init wp_Ring_setLocalSuccessors
     wp_Ring_schedule
