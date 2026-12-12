@@ -44282,3 +44282,27 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - removal (stage 0 window, `bornRest_crashU`).
 - **Polarity:** internal to `m1/` (no importer on theorem A's side; `dataStoreR_crash.spec` is generic); no axiom,
   no trusted text. The new ghost name `γpf` is the data store's, at its allocation (`dataOpenB`'s registration).
+
+## 2026-12-12 — Data/K1 lead 11: arm-`U` crash (step 4) as implemented; refinements of fdcd861410f
+
+- **Implemented as decided** (fdcd861410f): stages 0/1/2/3, `bootClosed := monoNatLbOwn γb 3`; `bootBit_noRecord` and
+  `dbCertP_bit_crash` at `n < 3`; `kbStageB` holds `⌜n < 2 → preCreateB Dl ∧ preCreateB Dn⌝` (`preCreateB D :=
+  bootStageB D ∧ bkPreImageU D`); `kbStageIC`'s post gains `⌜n < 2 → preCreateB S⌝` (B-pre, the backend's); `dataRepB`
+  holds `preFinB g.γpf g.γb n := (token γpf ∗ monoNatLbOwn γb 2) ∨ ⌜n < 2⌝`; `DataGB` gains `γpf`.
+- **Refinements (untrusted, decided here):**
+  1. **W-pre is not needed.** `dataStoreB_crashCoreU` takes the existing core's WAL-crash wand
+     (`□ ∀ j, WLb j -∗ ⌜walDurCommitGe (walOf w) j ∧ (0 < j → walSyncedPos (walOf w))⌝`) and `noRecord w'`; from them,
+     the provenance is at most 0 (`optLb_noRecord`) and the removal law is refuted (`rmLawW_of_live_noRecord`, already
+     there). WAL lead 17 owes nothing new for arm `U`.
+  2. `kbStageB_open` takes `preCreateB D` (the fresh path's open: `bootstrapBackend.spec`'s first-start arm takes
+     `bkPreImage`). `kbStageB_finalize` (1 → 2) gives the token into `preFinB … 2`; `kbStageB_narrow` is 2 → 3.
+  3. `dataOpenB`/`dataOpenB_boot` allocate `γpf` and return `⌜¬ noRecord w⌝ ∨ token g.γpf` (the born `preFinU` at the
+     boot rest); beside a WAL with a record the stage is 3 and the representation keeps the token with lb 2.
+  4. `bornROpen_crash`/`bornRun_crash` no longer take `MOk`: their post's `MOk` is an implication from the slice's
+     `MOk`, and they also return `D' = Dl ∨ D' = Dn` and `⌜preCreateB Dl ∧ preCreateB Dn⌝ ∨ monoNatLbOwn g.γb 2`.
+     `dataStoreB_crashCore` (statement unchanged) applies the implication.
+  5. Open seam: a restart beside a WAL with no record (arm `R`'s restart) allocates stage 0 with the token; its open
+     has a post-`Finalize` backend, so it cannot use `kbStageB_open` (no `preCreateB`). It would bump 0 → 2 giving the
+     token up. Not written: no consumer yet.
+- **Polarity:** `m1/` and `skel/DbCert.lean` only; ClosureL11 on theorem A: 65339, unchanged, changed-reached
+  `[dataStoreR_crash.spec]` only (as L10). No axiom, no trusted text.
