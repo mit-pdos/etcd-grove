@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State: phase 1 done but the freeze: the statement `chord_robust.spec` is drafted, waiting for the user's review
+## State: phase 1 done; `chord_robust.spec` approved by the user and frozen 2026-12-12 (tag `chord-statement-frozen`); phase 2 next
 
 No Lean yet. Done on the branch:
 
@@ -59,7 +59,7 @@ lookups, all answered and passing; with churn 1023 lookups, 926 answered, all pa
 26 out of order, no race. go-chord's own tests pass without `-race`; with it, `TestLeave` and
 `TestTCPLeave` fail as they did before (a race in the test file's `MultiLocalTrans`, and timing).
 
-## 2. The statement (drafted in phase 1, for review)
+## 2. The statement (approved by the user 2026-12-12; frozen, tag `chord-statement-frozen`)
 
 `Chord/Spec/github_com/armon/go_chord/examples/chordnet/TopLevelRobustness.lean` (the file to audit; its
 definitions in `Chord/Proof/.../chordnet/TopLevelDefs.lean`):
@@ -129,7 +129,7 @@ proofs, to check against Perennial's models:
 ## 6. Phases
 
 0. **Go** (done): fork fixes, workload, findings.
-1. **Fork rewrites for Q1/Q2, then the translation** (done but the freeze): `codec.go` and the byte
+1. **Fork rewrites for Q1/Q2, then the translation** (done; statement frozen 2026-12-12): `codec.go` and the byte
    arithmetic; `etc/goose.py` project `chord` (root `Chord`, packages `.` and `./examples/chordnet`,
    over `Net/`'s `net` and scw; it translates with nothing left out and builds); the `Chord` lean_lib;
    the statement files for review and freeze, before any proof; `etc/tcb-collections/chord.txt`.
