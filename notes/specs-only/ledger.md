@@ -44306,3 +44306,7 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 - **Polarity / reach:** premise-side (theorem A's), no axiom or trusted text: `raftApplyCC` and `applyConfChange.spec` are
   proved specs; the new premises are discharged at their one caller each.
 - **Decision:** member-start lead 14 (no approval needed: untrusted).
+## 2026-12-12 — #92 I-N, I-R restart at a boot prefix (zeldovich-codex-1)
+Prove the third confRowW case from the members image at the applied prefix,
+with its confView and the snapshot configuration bound. Add standalone
+BootConfRows lemmas only. No existing statement or trusted row changes.
