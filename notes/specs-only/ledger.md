@@ -38516,6 +38516,20 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
        spec, E's call).
     `leasehttp.errStr_notLeaseNotFound` moved down from `TimeToLiveHTTP.lean` to the defs module `leasehttp/ErrStr.lean`
     (statement unchanged; a proof module imports no proof module).
+- **Session 4 (2026-12-12): rulings (coordinator-E, #84 7643037197).** (U): the narrowed disjunct stays, to Frans.
+  (D)(a): `raftRespOk` gains the pure clause `R.meth = "POST" ∧ R.path = "/leases" ∧ st = 200 → leaseKABodyOk w`
+  (`leaseKABodyOk w := ∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧
+  EtcdPb.leaseKeepAliveRespUfValid c`, `rafthttp/Stream.lean`, on `leaseTTLBodyOk`'s pattern), proved by the handler;
+  `renewProtoOk`'s fourth law is met through it (`raftProto_resp_leases`). (F)(i): the `[]byte` `Errorf` `sorry`
+  (`RenewHTTPProto.lean`) stays until Perennial's change lands. Texts 3 and 4 approved as design.
+  - **(D)(a) applied (trusted text: `raftProto`, through `raftRespOk`).** `leasehttp.leaseProtoOk`'s `/leases` `200`
+    clause narrows from "any body" to a `leaseKABodyOk` body (`raftProto_leaseProtoOk`), and `leaseHandler.ServeHTTP`
+    proves it (its `200` is `proto.Marshal` of `&pb.LeaseKeepAliveResponse{ID, TTL}`, unknown fields valid by
+    `leaseKeepAliveRespRoC_valid`). Walk: post side of the handler's statements (a `/leases` `200` of a raft member
+    claims a decodable body: `NewPeerHandler_dist` claims more); pre side for a client (`raftProto.resp` gives more).
+  - Not yet applied in this session: text 3's spatial clauses (`req`'s `renewSent`/`realTimeLbX`, `resp`'s promise),
+    texts 1-2 (`NetNames.rnw`, `NetPayload.renewP`, `srvNet`'s promise at the KV names: still "to check", `SrvRaft`
+    carries no KV names and `srvNet` has 71 importing files), text 4 (`namesOnlyReq`), the handler's promise, the link.
 
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 

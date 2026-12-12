@@ -48,11 +48,15 @@ theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
     iintro
     isplitr
     · ipureintro
-      refine ⟨fun _ => by decide, by decide, fun _ => ⟨hb, he⟩, fun h => ?_⟩
-      exfalso
-      have h1 := h.1
-      rw [hm] at h1
-      revert h1; decide
+      refine ⟨fun _ => by decide, by decide, fun _ => ⟨hb, he⟩, fun h => ?_, fun h => ?_⟩
+      · exfalso
+        have h1 := h.1
+        rw [hm] at h1
+        revert h1; decide
+      · exfalso
+        have h1 := h.1
+        rw [hm] at h1
+        revert h1; decide
     · iintro %h
       exfalso
       have h2 := h.2

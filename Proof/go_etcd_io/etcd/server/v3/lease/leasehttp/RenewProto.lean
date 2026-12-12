@@ -73,6 +73,13 @@ def renewProtoOk (P : http.Proto GF) (γr : GName) (K : Option Nat → IProp GF)
   (∀ host bs γk w, P.resp (renewHReq host bs) γk (W64 200) w ⊢
     ⌜∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝)
 
+/-- **`renewProtoOk`'s fourth law at raft's peer protocol** (#90 R2 (D)(a), coordinator-E #84 7643037197): every `200`
+to `RenewHTTP`'s `POST /leases` is `leaseKABodyOk` (`raftRespOk`'s clause, `raftProto_resp_leases`). -/
+theorem raftProto_renew_decodable (Rh : RaftHttp GF) (host : GoString) (bs : List w8) (γk : GName) (w : List w8) :
+    (raftProto Rh).resp (renewHReq host bs) γk (W64 200) w ⊢
+      ⌜∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ :=
+  raftProto_resp_leases Rh _ γk w rfl rfl
+
 /-- **Allocate a renewal's ticket**, registered at the send time `oτ0`. -/
 theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : ↑renewRegN ⊆ E) :
     ⊢ renewRegInv (GF := GF) γr ={E}=∗ ∃ γk, http.reqTicket γk ∗ renewSent γr γk oτ0 := by

@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Net.Proof.models_lab.jsoncodec.Scan.Def
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseWire
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseWire
 
 @[expose] public section
 
@@ -392,6 +393,14 @@ def leaseTTLBodyOk (w : List w8) : Prop :=
   ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧ EtcdPb.leaseIntRespUfValid c ∧
     ∃ t h, c.ttlResp = some t ∧ t.header = some h
 
+/-- **A `/leases` answer a forwarding member can use** (pure; #90 R2 (D)(a), coordinator-E #84 7643037197, on
+`leaseTTLBodyOk`'s pattern): the body is protobuf-go's encoding of a `LeaseKeepAliveResponse` `c` whose unknown fields
+are valid (`leaseKeepAliveRespUfValid`, what `proto.Marshal`'s `roC` gives), so that `RenewHTTP`'s `proto.Unmarshal`
+gives `c` back (`UnmarshalPb`'s uniqueness clause) and never fails. etcd's lease handler meets it on its `200`
+(`proto.Marshal` of `&pb.LeaseKeepAliveResponse{ID: ..., TTL: ...}`). -/
+def leaseKABodyOk (w : List w8) : Prop :=
+  ∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c
+
 end leaseInternal
 
 section defs
@@ -615,11 +624,13 @@ abbrev raftLeaseReqOk (R : http.HReq) : Prop :=
 /-- **What a raft member's answer claims, purely** (`raftProto.resp`'s pure part; #89 Q1, 2026-12-04, gathered in
 one definition so that a new clause edits only this file): a `/raft` or snapshot answer is not a `403`, no answer is
 a `410`, a `GET /members` answer of any status is `membersBodyOk` and (P1 of #85) `membersElemsOk`, and a `200`
-to a `POST /leases/internal` is `leaseTTLBodyOk`. -/
+to a `POST /leases/internal` is `leaseTTLBodyOk`; (#90 R2 (D)(a), 2026-12-12) a `200` to a `POST /leases` is
+`leaseKABodyOk`. -/
 abbrev raftRespOk (R : http.HReq) (st : w64) (w : List w8) : Prop :=
   (R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
     (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) ∧
-    (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w)
+    (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) ∧
+    (R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200 → leaseKABodyOk w)
 
 /-- **A raft member's address's protocol** (stage 4: the pipeline's part; stage 5a: the streams';
 stage 6c: the prober's): a `POST` to `/raft` is a pipeline request, a `GET` of another path than
@@ -767,6 +778,9 @@ theorem membersElemsOk_redir [GooseExts] (w : List w8) (h : http.muxRedirBody w)
   · exact membersElemsOk_of_head _ (by simp)
   · exact membersElemsOk_of_cons _ _ (by decide) (by decide)
 
+/-- The prober's path is not the lease handler's keep-alive path (#90 R2 (D)(a)). -/
+theorem probingPath_ne_leases : probingPath ≠ go!"/leases" := by decide
+
 /-- The prober's path is not the lease handler's time-to-live path. -/
 theorem probingPath_ne_leaseInternal : probingPath ≠ leaseInternalPath := by decide
 
@@ -799,7 +813,7 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   iintro
   isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200⟩
+  · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200, fun h => absurd h.2.2 h200⟩
   · iintro %_
     unfold streamResp
     iintro %h
@@ -821,7 +835,7 @@ theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
   show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200⟩
+  · ipureintro; exact ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200, fun h => absurd h.2.2 h200⟩
   · iintro -; iapply streamResp_not200 Rh R γk st w h200
 
 /-- **A member's response of a status other than `403`, `200` and `410`, to a request of another path than the
@@ -863,7 +877,17 @@ theorem raftProto_resp_leaseInternal (Rh : RaftHttp GF) (R : http.HReq) (γk : G
   show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w)) ⊢ _
   iintro ⟨%h, -⟩
-  ipureintro; exact h.2.2.2 ⟨hm, hp, rfl⟩
+  ipureintro; exact h.2.2.2.1 ⟨hm, hp, rfl⟩
+
+/-- **What a client learns of a `POST /leases` answer's `200`** (#90 R2 (D)(a); `renewProtoOk`'s fourth law at raft's
+protocol): its body is `leaseKABodyOk`. -/
+theorem raftProto_resp_leases (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w : List w8)
+    (hm : R.meth = go!"POST") (hp : R.path = go!"/leases") :
+    (raftProto Rh).resp R γk (W64 200) w ⊢ ⌜leaseKABodyOk w⌝ := by
+  show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w)) ⊢ _
+  iintro ⟨%h, -⟩
+  ipureintro; exact h.2.2.2.2 ⟨hm, hp, rfl⟩
 
 /-- Nothing sent is a stream's bytes. -/
 theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid : w64) :
@@ -879,14 +903,14 @@ theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid 
 protocol, for a request registered as a stream's, of a path other than `/raft` and the
 snapshot's. -/
 theorem raftProto_resp_stream_200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (c : StreamKey)
-    (hp : R.path ≠ go!"/raft" ∧ R.path ≠ snapPath ∧ R.path ≠ leaseInternalPath) :
+    (hp : R.path ≠ go!"/raft" ∧ R.path ≠ snapPath ∧ R.path ≠ leaseInternalPath ∧ R.path ≠ go!"/leases") :
     ⊢ streamReg Rh γk c -∗ (raftProto Rh).resp R γk (W64 200) [] := by
   iintro #Hreg
   simp only [raftProto]
   isplitr
   · ipureintro
     exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2.1), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩,
-      fun h => absurd h.2.1 hp.2.2⟩
+      fun h => absurd h.2.1 hp.2.2.1, fun h => absurd h.2.1 hp.2.2.2⟩
   iintro -
   unfold streamResp
   iintro -
@@ -905,6 +929,12 @@ theorem streamPath_ne_leaseInternal (t : StreamTy) (rid : w64) : streamPath t ri
   intro h
   have := congrArg (List.take 6) h
   cases t <;> simp [streamPath, StreamTy.endpoint, leaseInternalPath] at this
+
+/-- A stream's path is not the lease handler's keep-alive path (#90 R2 (D)(a)). -/
+theorem streamPath_ne_leases (t : StreamTy) (rid : w64) : streamPath t rid ≠ go!"/leases" := by
+  intro h
+  have := congrArg (List.take 6) h
+  cases t <;> simp [streamPath, StreamTy.endpoint] at this
 
 /-- A stream's path is not the snapshot's. -/
 theorem streamPath_ne_snap (t : StreamTy) (rid : w64) : streamPath t rid ≠ snapPath := by
@@ -1051,7 +1081,8 @@ theorem raftProto_resp_probing (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
   isplitr
   · ipureintro
     refine ⟨fun h => ?_, h410, fun h => absurd (by rw [← hp]; exact h.2) probingPath_ne_members,
-      fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leaseInternal⟩
+      fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leaseInternal,
+      fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leases⟩
     rw [hp] at h
     exact absurd h (by simp [probingPath, snapPath])
   iintro %h

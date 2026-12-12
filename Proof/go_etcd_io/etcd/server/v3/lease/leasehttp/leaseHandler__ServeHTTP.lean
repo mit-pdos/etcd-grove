@@ -275,6 +275,8 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             wp_auto
             -- `proto.Marshal(&pb.LeaseKeepAliveResponse{ID: lreq.ID, TTL: ttl})`
             imod leasehttp.keepAliveResp_freeze _ _ ⊤ rfl rfl $$ «$r0» with #Hro'
+            -- (#90 R2 (D)(a)) its unknown fields valid, which `leaseKABodyOk` states
+            ihave %Hufv := EtcdPb.leaseKeepAliveRespRoC_valid _ _ $$ Hro'
             have hM := hMar EtcdPb.pbLeaseKeepAliveRespC hKAp «$r0_ptr» ⟨none, qv.ID', ttl, []⟩ trivial
               (leasehttp.keepAliveResp_size _ _)
             simp only [EtcdPb.pbLeaseKeepAliveRespC_ty, EtcdPb.pbLeaseKeepAliveRespC_roC] at hM
@@ -291,9 +293,9 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             try wp_auto
             wp_apply hWrite H _ wi a R γk none [] d _ _ rfl $$ [$Hw $Hd Hhd] as %n %werr ⟨%k, Hd, Hw, -, -⟩
             · isplitr
-              · -- a `200` at `LeasePrefix`, not the time-to-live path
+              · -- a `200` at `LeasePrefix` whose body is the encoded response (`leaseKABodyOk`)
                 imodintro; simp only [Option.getD_none, List.nil_append]; iapply (Hproto R Hpath).2.2.1
-                first | assumption | exact Eq.symm ‹_›
+                all_goals first | assumption | exact Eq.symm ‹_› | exact ⟨_, rfl, Hufv⟩
               simp only [http.hdrsReady]
               iexists _; iframe; ipureintro
               exact ⟨(Hproto R Hpath).2.2.2.2.2.1 _ _ Hrdy.1,
@@ -488,7 +490,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
               · isplitr
                 · -- a `200` whose body is the encoded response, its time-to-live response and header set
                   imodintro; simp only [Option.getD_none, List.nil_append]; iapply (Hproto R Hpath).2.2.2.1
-                  exact ⟨_, rfl, Hufv, _, _, rfl, hhd⟩
+                  all_goals first | assumption | exact Eq.symm ‹_› | exact ⟨_, rfl, Hufv, _, _, rfl, hhd⟩
                 simp only [http.hdrsReady]
                 iexists _; iframe; ipureintro
                 exact ⟨(Hproto R Hpath).2.2.2.2.2.1 _ _ Hrdy.1,

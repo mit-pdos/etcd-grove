@@ -61,7 +61,8 @@ variable [sem : go.Semantics]
 
 /-- **The protocol `P` admits the lease handler's answers** (see the file header): on a lease path,
 the body is not streamed, every status of `leaseErrStatuses` is a response at any body, a `200` is
-one at any body on the keep-alive path (`LeasePrefix`) and at a `leaseTTLBodyOk` body (#89 Q1,
+one on the keep-alive path (`LeasePrefix`) at a `leaseKABodyOk` body (#90 R2 (D)(a), 2026-12-12: what a forwarding
+member's `RenewHTTP` decodes; was: any body) and at a `leaseTTLBodyOk` body (#89 Q1,
 2026-12-04: what a forwarding member's `leaseTimeToLive` decodes; was: any body), and the
 headers the handler commits are the protocol's: none, then `Content-Type` set to anything, and the
 server's own `Connection: close` (`http.MaxBytesReader` past its limit,
@@ -73,8 +74,8 @@ def leaseProtoOk (P : http.Proto GF) : Prop :=
   ∀ R : http.HReq, leasePath R →
     ¬ P.streamed R ∧
     (∀ (γk : GName) (st : w64) (w : List w8), st ∈ leaseErrStatuses → ⊢ P.resp R γk st w) ∧
-    (∀ (γk : GName) (w : List w8), R.path = go!"/leases" → ⊢ P.resp R γk (W64 200) w) ∧
-    (∀ (γk : GName) (w : List w8), leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
+    (∀ (γk : GName) (w : List w8), R.path = go!"/leases" → leaseKABodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
+    (∀ (γk : GName) (w : List w8), R.path = leaseInternalPath → leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
     P.rhdr R [] ∧
     (∀ hs v, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Content-Type" v)) ∧
     (∀ hs, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Connection" go!"close")) ∧
@@ -197,17 +198,18 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
   -- every answer of a status other than `403`, `410` whose time-to-live clause holds
   have hgen : ∀ γk st w, st ≠ W64 403 → st ≠ W64 410 →
       (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) →
+      (R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200 → leaseKABodyOk w) →
       ⊢ (raftProto Rh).resp R γk st w := by
-    intro γk st w h403 h410 hl
+    intro γk st w h403 h410 hl hk
     show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
       (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
     iintro
     isplitr
-    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl⟩
+    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, hk⟩
     · iintro %h
       exfalso
       exact hstr h.2
-  refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk w hp => ?_, fun γk w hw => ?_,
+  refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk w hp hkw => ?_, fun γk w hR' hw => ?_,
     verHdrOk_nil, fun hs v h => verHdrOk_set hs _ v (by decide) h,
     fun hs h => verHdrOk_set hs _ _ (by decide) h, fun γk => raftProto_req_leaseInternal Rh R γk⟩
   · have h200 : st ≠ W64 200 := by
@@ -216,10 +218,11 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       intro h; subst h; simp [leaseErrStatuses] at hst
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp [leaseErrStatuses] at hst
-    exact hgen γk st w h403 h410 (fun h => absurd h.2.2 h200)
+    exact hgen γk st w h403 h410 (fun h => absurd h.2.2 h200) (fun h => absurd h.2.2 h200)
   · exact hgen γk _ w (by decide) (by decide)
-      (fun h => absurd (h.2.1.symm.trans hp) (by unfold leaseInternalPath; decide))
+      (fun h => absurd (h.2.1.symm.trans hp) (by unfold leaseInternalPath; decide)) (fun _ => hkw)
   · exact hgen γk _ w (by decide) (by decide) (fun _ => hw)
+      (fun h => absurd (h.2.1.symm.trans hR') (by unfold leaseInternalPath; decide))
 
 /-- **A `200` of `P` to `POST /leases/internal` is an answer `TimeToLiveHTTP` can decode** (pure; T5(b),
 2026-12-05, ledger): its body is `leaseTTLBodyOk` (the encoding of a `LeaseInternalResponse` with its

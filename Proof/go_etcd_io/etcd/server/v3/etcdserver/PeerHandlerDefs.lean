@@ -113,7 +113,7 @@ theorem dgProtoOk_raft (Rh : RaftHttp GF) : dgProtoOk (raftProto Rh) := by
     iintro
     isplitr
     · ipureintro
-      refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_⟩
+      refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun hm => ?_⟩
       · exfalso
         have h2 := hm.2
         rw [hp] at h2
@@ -122,6 +122,10 @@ theorem dgProtoOk_raft (Rh : RaftHttp GF) : dgProtoOk (raftProto Rh) := by
         have h2 := hm.2.1
         rw [hp] at h2
         revert h2; unfold leaseInternalPath dgPath; decide
+      · exfalso
+        have h2 := hm.2.1
+        rw [hp] at h2
+        revert h2; unfold dgPath; decide
     · iintro %h
       exfalso
       have h2 := h.2
