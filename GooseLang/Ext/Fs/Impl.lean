@@ -820,6 +820,13 @@ excludes that failure (`examples/osfs/semantics/assumption_no_io_err.go`: `TestN
 def PathFits (p : GoString) : Prop :=
   p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
 
+/-- **Every name of the tree `m` fits** (`PathFits` of each entry's name: a name holding no `/`, at most
+255 bytes) (invariant I-F: a fresh boot's `wal.Create` removes a leftover `dir.tmp`). The tree a
+machine first starts with holds no longer name (`FsInit`): ext4 cannot store one
+(`examples/osfs/semantics/env_names_fit_at_first_start.go`), and no step adds one (each step that
+adds an entry has no success unless its path fits). -/
+def NamesFit (m : Tree) : Prop := ∀ j b n, m.entry j b = some n → PathFits b
+
 /-- The token of an in-flight change, an opaque value of the extension: a program cannot forge one,
 and there are always fresh ones. -/
 abbrev osTokV (t : Nat) : val := ExtV (extVal fsExt t)
@@ -1465,14 +1472,17 @@ def OsCrash (st st' : OsState) : Prop := MachineCrash st st'
 /-- A state a program may start in: the process has nothing open; nothing logged or committed; the
 roots and the tree well formed; every inode the tree names is a file, every file named (no orphan
 at boot) and all of it on disk (the environment's "durable at first start"), none larger than
-`maxBytes` (no file of C is, `data_maxbytes.go`); every inode in use below `nextIno`. -/
+`maxBytes` (no file of C is, `data_maxbytes.go`); every inode in use below `nextIno`; every name of
+the tree at most `NAME_MAX` (`NamesFit`: ext4 holds no longer one, `env_names_fit_at_first_start.go`;
+2026-12-12, #92). -/
 def FsInit (st : OsState) : Prop :=
   st.proc = ProcState.empty ∧ st.fs.metaLog = [] ∧ (∀ y, ¬ st.fs.committed y) ∧
   RootsOk st.fs.roots ∧ TreeWf st.fs.roots st.fs.treeDur ∧
   (∀ i, Named st.fs.treeDur i → st.fs.files !! i ≠ none) ∧
   (∀ i f, st.fs.files !! i = some f → Named st.fs.treeDur i ∧
     ∃ img sz, sz ≤ maxBytes ∧ f = OsFile.ofDisk img sz) ∧
-  (∀ i, i ∈ st.fs.files → i < st.fs.nextIno) ∧ (∀ j, j ∈ st.fs.treeDur → j < st.fs.nextIno)
+  (∀ i, i ∈ st.fs.files → i < st.fs.nextIno) ∧ (∀ j, j ∈ st.fs.treeDur → j < st.fs.nextIno) ∧
+  NamesFit st.fs.treeDur
 
 /-- The Linux file extension's semantics: its steps, its crashes (`OsCrash`), and the states a
 machine's first process starts in (`FsInit`, its `initLocal`, since 2026-11-22: the environment's
