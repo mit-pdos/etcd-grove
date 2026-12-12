@@ -281,6 +281,117 @@ theorem bootFixOf_armA (cl : Cluster) (S : RaftState) (σ : StorContents) (ci : 
     ipureintro
     exact ⟨hbl, hag⟩
 
+/-- **C12 arm B's records at the new snapshot are tied by the boot law** (I-CU, E7-CU; `bootstrap.go:826-831`): as
+`bootFixOf_armA`, but the log does not hold `(ci, t)` (Go's `!inLog`), so the read after `SaveSnapshot(ci)` and
+`Save(st, nil)` is the snapshot record's state; it is the crash image of `raftBootFix S ci t rt`'s case (B) (the
+empty log at the base `(t, ci)`), given the snapshot's certificate (`snapshotValid`, the data side's, which also
+bounds `ci`) and raft's commit below `ci` (`hcl`, the keep's `cu.commitLt`, `raftState_bootFixCommit`). -/
+theorem bootFixOf_armB (cl : Cluster) (S : RaftState) (σ : StorContents) (ci : Nat) (t rt : w64)
+    (md : SnapshotMetadataM) (hci : 0 < ci) (hci64 : ci < 2 ^ 64) (hcom : σ.commit < ci)
+    (hnot : plogTermAt σ.base σ.ents (W64 ci) ≠ some t) (hmi : md.Index' = W64 ci) (hmt : md.Term' = t)
+    (hcl : plogTermAt S.base S.ents (W64 ci) ≠ some t → uint.nat S.commit < ci) :
+    wal.crashImageR (GF := GF) cl S σ ∗ srvCIPair cl (W64 ci) t ∗ ⌜rt ≠ W64 0⌝ ∗ srvRtCert cl (W64 ci) rt ∗
+      snapshotValid cl (SnapshotM.mk [] md) ⊢
+      bootFixOf cl S ⟨catchUpHS σ.hs ci t rt, some (SnapshotM.mk [] md), entryID.mk md.Term' md.Index', []⟩ := by
+  iintro ⟨Hci, Hpair, %hrt, Hrt, #Hsv⟩
+  iunfold wal.crashImageR at Hci
+  icases Hci with ⟨%hpure, -, -⟩
+  obtain ⟨hSH, -⟩ := hpure
+  iunfold srvCIPair at Hpair
+  icases Hpair with ⟨%l, %e, #Hl, %hle⟩
+  obtain ⟨-, hle, het⟩ := hle
+  iunfold srvRtCert at Hrt
+  icases Hrt with ⟨%c, #Hct, %hcc⟩
+  have hn : uint.nat (W64 (ci : Int)) = ci := by word
+  have hz : uint.Z (W64 (ci : Int)) = ci := by word
+  rw [hn] at hle
+  rw [hz] at hcc
+  obtain ⟨h1, -, h3, h4, h5, h6, -, -, -⟩ := hSH
+  have hbz : uint.Z σ.base.index' < uint.Z (W64 (ci : Int)) := by
+    rw [hz]; simp only [StorContents.b, StorContents.commit] at h6 hcom; have := uint_nat_eq σ.base.index'; omega
+  have hS : plogTermAt S.base S.ents (W64 (ci : Int)) ≠ some e.term := by
+    rw [het, ← plogTermAt_entsFrom S σ.base _ h1 hbz, ← h3]; exact hnot
+  have hSc := hcl (by rw [← het]; exact hS)
+  -- the snapshot's certificate bounds `ci`
+  iunfold snapshotValid at Hsv
+  icases Hsv with ⟨%ls, %m, #Hls, #Hconf, #Hmade, %hsv⟩
+  have hsv' := hsv
+  obtain ⟨hlen, -, -, -, h61, -⟩ := hsv'
+  simp only [hmi, hn] at hlen
+  have hlc : ci ≤ l.length := (List.getElem?_eq_some_iff.mp hle).1 |> fun h => by omega
+  iunfold bootFixOf
+  iexists l, ci, e, rt, c
+  isplitr
+  · ipureintro
+    refine ⟨hci, hci64, hle, ?_, fun _ => hSc, by have := uint_nat_eq c; omega, hrt⟩
+    have := uint_nat_eq σ.base.index'
+    simp only [StorContents.b, StorContents.commit] at h6 hcom
+    omega
+  isplitr
+  · iexact Hl
+  isplitr
+  · iexact Hct
+  have hfix : raftBootFix S ci e.term rt =
+      { term := (catchUpHS σ.hs ci t rt).Term', vote := (catchUpHS σ.hs ci t rt).Vote',
+        base := entryID.mk md.Term' md.Index', ents := [], commit := W64 ci } := by
+    unfold raftBootFix catchUpHS
+    rw [if_neg hS, ← het, h4, h5, hmi, hmt, het]
+    by_cases hT : uint.Z S.term < uint.Z (if uint.Z t ≤ uint.Z rt then rt else t)
+    · simp only [hT, ↓reduceIte]
+    · simp only [hT, ↓reduceIte]
+  rw [hfix]
+  have hcm := catchUpHS_commit σ.hs ci t rt
+  iunfold wal.crashImageR
+  isplitr
+  · ipureintro
+    refine ⟨⟨?_, ?_, ?_, rfl, rfl, ?_, ?_, ?_, fun _ => rfl⟩, ⟨?_, ?_, ?_, ?_, ?_⟩⟩
+    · exact Int.le_refl _
+    · unfold plogTermAt; simp
+    · simp [RaftState.entsFrom]
+    · simp only [StorContents.b, StorContents.commit, hcm, hn, hmi]; omega
+    · simp only [StorContents.commit, hcm, hn]; omega
+    · intro sv hsv
+      simp only [Option.some.injEq] at hsv
+      subst hsv
+      simp only [StorContents.b, StorContents.commit, hcm, hn, hmi]; omega
+    · intro j e' h; simp at h
+    · simp only [StorContents.last, StorContents.b, hmi, hn]; simp; omega
+    · simp only [StorContents.b, StorContents.commit, hcm, hn, hmi]; omega
+    · simp only [StorContents.last, StorContents.b, StorContents.commit, hcm, hn, hmi]; simp
+    · right; exact ⟨md, rfl, rfl⟩
+  isplitr
+  · iunfold walSnapCert
+    iright
+    iexists md
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    · iunfold snapshotValid
+      iexists ls, m
+      iframe Hls Hconf Hmade
+      ipureintro; exact hsv
+  · iexists l.take ci
+    isplitr
+    · iapply isCommittedLogLb_mono cl (l.take ci) l (List.take_prefix _ _)
+      iexact Hl
+    · ipureintro
+      refine ⟨by simp only [StorContents.b, hmi, hn, List.length_take]; omega, ?_⟩
+      intro i e' hi he'
+      rw [List.getElem?_take] at he'
+      by_cases hic : i < ci
+      · rw [if_pos hic] at he'
+        simp only [hmi, hn] at hi
+        have hi' : i = ci - 1 := by have := uint_nat_eq md.Index'; omega
+        subst hi'
+        rw [hle] at he'
+        cases he'
+        unfold plogTermAt
+        have hz' : uint.Z (W64 ((↑(ci - 1) : Int) + 1)) = ci := by
+          have : ((↑(ci - 1) : Int) + 1) = ci := by omega
+          rw [this]; exact hz
+        simp only [hz', hmi, hz]
+        simp [hmt, het]
+      · rw [if_neg hic] at he'; cases he'
+
 end armA
 
 section crash
