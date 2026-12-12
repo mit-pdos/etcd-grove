@@ -20,7 +20,6 @@ Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLawsR
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImageStDet
 
 @[expose] public section
 
@@ -55,14 +54,14 @@ theorem daCur_ne (d0 : DA) {Dl Dn : backend.Data} (h : Dn ≠ Dl) :
 
 /-- **A backend holds one state** (I-B: what a boot reads back is a function of the bytes): `kvImgIn` is functional,
 by `kvImgIn_det` (revision, compaction revision, live leases, claim), `kvImgIn_au_det` (the auth state, canonical) and
-`imageOk_stateAfter_det` (the mvcc state, from the `Key` bucket). -/
+`mvcc.api.mvccImageOk_det` (the mvcc state, from the `Key` bucket). -/
 theorem kvImgIn_eq {D : backend.Data} {k k' : KVImg} (h : kvImgIn D k) (h' : kvImgIn D k') : k = k' := by
   obtain ⟨hr, hc, hl, hcl⟩ := kvImgIn_det h h'
   have ha := kvImgIn_au_det h h'
   have hs : k.st = k'.st := by
     obtain ⟨-, ⟨L, u, hi, hst, -⟩, -⟩ := h
     obtain ⟨-, ⟨L', u', hi', hst', -⟩, -⟩ := h'
-    rw [hst, hst']; exact imageOk_stateAfter_det hi hi'
+    rw [hst, hst']; exact (mvcc.api.mvccImageOk_det hi hi').2.2
   cases k; cases k'
   simp only at hr hc hl hcl ha hs
   subst hr hc hl hcl ha hs

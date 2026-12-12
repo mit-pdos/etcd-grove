@@ -1,11 +1,13 @@
 /- Lean-first (no Rocq counterpart).
 
-**A backend's `Key` bucket determines the store's current state** (developer invariant I-B, crash-dev B8;
-`notes/crash-dev/kveq.md`, "B8"): what `restore()` relies on (`kvstore.go:365-423`), which rebuilds the store's
-current state from the `Key` bucket's entries alone. Two logs `L`, `L'` that a backend `D` is an image of
-(`snap.imageOk`) have the same final state (`imageOk_stateAfter_det`).
+**What a backend's bytes determine of the history it is an mvcc image of** (developer invariant I-B, crash-dev B8;
+`notes/crash-dev/kveq.md`, "B8"): what `restore()` relies on (`kvstore.go:330-423`), which rebuilds the store from the
+`Key` bucket's entries and the compaction records alone. Two logs `L`, `L'` that a backend `D` is an image of
+(`snap.imageOk`) have the same compaction revision and length (`imageOk_crev_len`) and the same final state
+(`imageOk_stateAfter_det`). The facts behind the API law `mvccImageOk_det` (`EtcdBackend.lean`); moved here from the
+crash skeleton's `MapsR`/`ImageStDet` (ledger 2026-12-11, "kveq skel reaches mvcc's internals").
 
-The proof generalizes `KeyToLeaseCut.lean` (the lease of each key) to the whole key-value:
+The final state's proof generalizes `KeyToLeaseCut.lean` (the lease of each key) to the whole key-value:
 
 1. per key, the final state's key-value is its last entry's in the image (none if a tombstone, or no entry):
    `imgApply_cut` (`imgAgree_rev`, `imgAgree_logEnts` mirror `ktlAgree_rev`, `ktlAgree_logEnts`; a put's entry
@@ -299,13 +301,111 @@ theorem sorted_eq_of_findKey {s s' : List EtcdKv} (hs : s.Pairwise etcdKvLess)
 
 end pure
 
-end mvcc
 
-namespace etcd_dist
-namespace Skel
+/-! ## The compaction revision and the length (B8) -/
 
 section pure
 variable [GooseExts]
+
+/-- A compaction record's bytes determine it (`RevToBytes` is injective, `revBytes_inj`). -/
+theorem recBytes_inj {x y : Option w64} (h : mvcc.recBytes x = mvcc.recBytes y) : x = y := by
+  cases x with
+  | none => cases y with
+    | none => rfl
+    | some b => simp [mvcc.recBytes] at h
+  | some a => cases y with
+    | none => simp [mvcc.recBytes] at h
+    | some b =>
+      simp only [mvcc.recBytes, Option.map_some, Option.some.injEq] at h
+      have := (mvcc.revBytes_inj _ _ _ _ h).2
+      cases this; rfl
+
+/-- `revCode` is injective (the sub-revision is below `2 ^ 64`). -/
+theorem revCode_inj {a b : mvcc.Rev} (h : mvcc.revCode a = mvcc.revCode b) : a = b := by
+  unfold mvcc.revCode at h
+  have ha := a.sub.isLt
+  have hb := b.sub.isLt
+  have hm : a.main.toNat = b.main.toNat := by omega
+  have hs : a.sub.toNat = b.sub.toNat := by omega
+  cases a; cases b
+  simp only at hm hs
+  rw [BitVec.eq_of_toNat_eq hm, BitVec.eq_of_toNat_eq hs]
+
+/-- Two lists of entries sorted by revision, with the same revisions, end at the same revision. -/
+theorem getLast_rev_eq {l l' : List mvcc.KvEnt}
+    (hs : l.Pairwise (fun e e' => mvcc.revCode e.rev < mvcc.revCode e'.rev))
+    (hs' : l'.Pairwise (fun e e' => mvcc.revCode e.rev < mvcc.revCode e'.rev))
+    (h1 : ∀ e ∈ l, ∃ e' ∈ l', e'.rev = e.rev) (h2 : ∀ e' ∈ l', ∃ e ∈ l, e.rev = e'.rev) :
+    l.getLast?.map (·.rev) = l'.getLast?.map (·.rev) := by
+  cases hl : l.getLast? with
+  | none =>
+    have hl0 : l = [] := List.getLast?_eq_none_iff.1 hl
+    cases hl' : l'.getLast? with
+    | none => rfl
+    | some f =>
+      obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hl'
+      obtain ⟨e, he, -⟩ := h2 f (by simp)
+      rw [hl0] at he; cases he
+  | some e =>
+    have he : e ∈ l := by obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hl; simp
+    obtain ⟨e', he', hee'⟩ := h1 e he
+    cases hl' : l'.getLast? with
+    | none =>
+      rw [List.getLast?_eq_none_iff.1 hl'] at he'; cases he'
+    | some f =>
+      have hf : f ∈ l' := by obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hl'; simp
+      obtain ⟨g, hg, hgf⟩ := h2 f hf
+      have c1 : mvcc.revCode f.rev ≤ mvcc.revCode e.rev := by
+        rcases mvcc.pairwise_getLast hs hg hl with h | h
+        · subst h; simp [hgf]
+        · rw [← hgf]; exact Nat.le_of_lt h
+      have c2 : mvcc.revCode e.rev ≤ mvcc.revCode f.rev := by
+        rcases mvcc.pairwise_getLast hs' he' hl' with h | h
+        · subst h; simp [hee']
+        · rw [← hee']; exact Nat.le_of_lt h
+      simp only [Option.map_some, Option.some.injEq]
+      exact revCode_inj (Nat.le_antisymm c2 c1)
+
+/-- The entries an image's `Key` bucket holds have the revisions the bucket's keys say. -/
+theorem image_ents_revs {D : backend.Data} {L L' : mvcc.Log} {ents ents' : List mvcc.KvEnt}
+    (hb : mvcc.LogB L) (hb' : mvcc.LogB L') (hs : ents.Sublist (mvcc.logEnts L 0 L.length))
+    (hs' : ents'.Sublist (mvcc.logEnts L' 0 L'.length))
+    (hk : ∀ k, backend.dget D mvcc.keyName k = (mvcc.bucketOfEnts ents).lookup k)
+    (hk' : ∀ k, backend.dget D mvcc.keyName k = (mvcc.bucketOfEnts ents').lookup k) :
+    ∀ e ∈ ents, ∃ e' ∈ ents', e'.rev = e.rev := by
+  intro e he
+  have h1 : (mvcc.bucketOfEnts ents).lookup (mvcc.revBytes e.rev e.tomb) = some (mvcc.kvEncode e.kv) :=
+    (mvcc.bucketOfEnts_lookup_iff L hb hs _ _).2 (List.mem_map.2 ⟨e, he, rfl⟩)
+  rw [← hk, hk'] at h1
+  obtain ⟨e', he', hp⟩ := List.mem_map.1 ((mvcc.bucketOfEnts_lookup_iff L' hb' hs' _ _).1 h1)
+  exact ⟨e', he', (mvcc.revBytes_inj _ _ _ _ (congrArg Prod.fst hp)).2⟩
+
+/-- **An image's bytes determine its compaction revision and its log's length** (B8; I-B: what `restore()` reads,
+`kvstore.go:330-391`: the compaction records and the last surviving revision). -/
+theorem imageOk_crev_len {D : backend.Data} {L L' : mvcc.Log} {c c' : Int} {u u' : Bool}
+    (h : mvcc.snap.imageOk D L c u) (h' : mvcc.snap.imageOk D L' c' u') :
+    c = c' ∧ L.length = L'.length := by
+  obtain ⟨rc, ents, hk, hfin, hsch, -, -, hcut, hrc, -, hmax, hb, -, -⟩ := h
+  obtain ⟨rc', ents', hk', hfin', hsch', -, -, hcut', hrc', -, hmax', hb', -, -⟩ := h'
+  have hrr : rc = rc' := by
+    have e1 := recBytes_inj (hfin.symm.trans hfin')
+    have e2 := recBytes_inj (hsch.symm.trans hsch')
+    cases rc; cases rc'; simp only at e1 e2; subst e1; subst e2; rfl
+  subst hrr
+  refine ⟨hrc.symm.trans hrc', ?_⟩
+  have hsrt := ((mvcc.logEnts_codes_sorted L hb.1 hb.2 0 L.length).sublist hcut.1)
+  have hsrt' := ((mvcc.logEnts_codes_sorted L' hb'.1 hb'.2 0 L'.length).sublist hcut'.1)
+  have hlast := getLast_rev_eq hsrt hsrt' (image_ents_revs hb hb' hcut.1 hcut'.1 hk hk')
+    (image_ents_revs hb' hb hcut'.1 hcut.1 hk' hk)
+  have hr : mvcc.restoreLastRev ents = mvcc.restoreLastRev ents' := by
+    unfold mvcc.restoreLastRev
+    cases h1 : ents.getLast? <;> cases h2 : ents'.getLast? <;> rw [h1, h2] at hlast <;> simp at hlast
+    all_goals first
+      | rfl
+      | (simp only [hlast])
+  rw [hr] at hmax
+  omega
+
 
 /-- **A backend's `Key` bucket determines the store's current state** (I-B; what `restore()` relies on,
 `kvstore.go:365-423`): two logs a backend is an mvcc image of (`snap.imageOk`, any compaction revisions and
@@ -325,9 +425,9 @@ theorem imageOk_stateAfter_det {D : backend.Data} {L L' : mvcc.Log} {c c' : Int}
   intro k
   rw [mvcc.imgApply_cut L c ents hb hwfL hcut k, mvcc.imgApply_cut L' c' ents hb' hwfL' hcut' k]
 
+
 end pure
 
-end Skel
-end etcd_dist
+end mvcc
 end EtcdGrove
 end Perennial
