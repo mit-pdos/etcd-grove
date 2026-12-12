@@ -40452,7 +40452,15 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `etcdBootCOff_img`'s type is checked with ClosureChk at the build and reported in the polarity table: it is under
   `ImgR.Hyps` (a premise) if it does at all.
 - **Estimate:** 150-400 lines, on top of the `Unsaved` entry's.
-- **Decision:** pending (coordinator).
+- **Decision:** approved by the coordinator, 2026-12-12, to be reported to E with (A)'s delivery.
+- **As built (amendment, 2026-12-12):** `walNoSaveD` is **kept** (`d.H = []`): the clean arms need it, because the
+  WAL-level clean crash (`walDiskAt_crash_clean_keep0`, `storage/wal/Crash.lean`) mints a clean incarnation only at
+  `d.H = []`. A new `walNoWriteD d` (`SrvKeep.lean`: `walNzH d.H = []`, other conjuncts as `walNoSaveD`'s;
+  `walNoSaveD.toW`) is used where area D's WAL can be: the unnamed WAL (`walUnnAt`, `walUnnTornAt`, `walNoneU`), the
+  fresh phase's views, `walFreshPin`'s and `walNoneT`'s top fact. Their clean disjunct carries `walNoSaveD`
+  (`walCleanI ∗ ⌜∀ d, o = some d → walNoSaveD d⌝`), so `walRepC .none`'s clean arm is unchanged. New pure lemmas:
+  `WalFs.walImg_nzH` (a crash image of a history that wrote nothing wrote nothing) and `walFilesFactsC_noWrite`
+  (`WalFreshTorn.lean`).
 
 ## 2026-12-12 — `wal.ValidSnapshotEntries.tornLawF.law`'s area-D premise at a history that wrote nothing (branch `raftcrash-real/2026-12-11`; for option 4 amended (A), after the two entries above; proposed)
 
@@ -40474,4 +40482,9 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `etcdBootCOff_img`'s type is checked with ClosureChk at the build and reported in the polarity table. If it does, it is
   in negative position: theorem A assumes more there. It is not an axiom; tcb `--check` rows are reported with the build.
 - **Estimate:** 80-200 lines in `WalFreshTorn`/`BtFWalOps`, on top of the entries above.
-- **Decision:** pending (coordinator).
+- **Decision:** approved by E (#92, reply to 7645312178), relayed by the coordinator 2026-12-12.
+- **As built:** `walRowDrop` cannot follow a history that is not fixed in advance. So `openWALFromSnapshot.wp_filesLentG`
+  is generalized to a predicate `P` on the files (`wp_filesLentP`), with `hPs : Pt → P d → walFilesFactsC … Hs d …`
+  and `hdrop : Pt → walRowDrop …`, both used only after a successful `ReadAll`; `wp_filesLentG` keeps its statement
+  as a corollary. `bootstrapWALFromSnapshot.wp_tornLentG` (`Pt = False`) takes `P` with `hPm` (commit monotone) and
+  no drop lens. `walTRows_drop` is deleted.
