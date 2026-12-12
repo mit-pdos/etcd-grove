@@ -44101,6 +44101,9 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   allocation and `Start`; crash right after `Start` before the first `Ready`; a second restart after each.
 - **Decision:** design only (coordinator, 2026-12-12). No edit before E's OK, and facade signatures only through the
   integrator.
+- **Withdrawn (coordinator, 2026-12-12, "Invariant first"):** no handover cell; codex-1 restates the resource design (v6).
+  Never applied. This entry reached `robust-int` only through member-start's merge of `restartwalk/2026-12-11` (5075b731e1c);
+  round 1 had left it out (robust-int round 2, 2026-12-12).
 
 ### 2026-12-11 #92 (H): `srvSnapRO`/`srvSnapROL` carry the configuration's fsync on (branch `d4-hsc-aasnap/2026-12-11`, commit `1a29868da0b`; ported to `lean` on `member-start/2026-12-12`, 2026-12-12)
 
