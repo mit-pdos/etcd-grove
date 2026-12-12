@@ -92,11 +92,15 @@ member's half at the frozen `d` with its slice `MOk C (αd d) A`, the store's to
 the current data `dcur` (the frozen `d` moved by the payload's commits since the open or the last refreeze: K1's
 `MOk_commitWrite`/`MOk_commitSync` chain, the stored index only growing between installs, `RunInv.dle`) with its slice
 at a longer committed bound, its crash `d'` (`dataAbsCrash`, at rest), and the next generation's at-rest
-representation `RestD d'`. Sources: `R/DataCrash.lean`'s `dataBody_crash` with the KB payload replaced by I-L. -/
-abbrev dataStoreR_crash.spec (γd : GName) (SD : Nat → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF) :
+representation `RestD d'`. Sources: `R/DataCrash.lean`'s `dataBody_crash` with the KB payload replaced by I-L.
+(2026-12-11, ruling (A), the data side's R1; kveq's ledger entry "dataStoreR_crash.spec takes the crash's data share"):
+the crash's input `CD`, generic here (the facade's: what the WAL area's crash hands back, `CrD`, with the issuer's crash
+rest, `CrI`). An open backend's surviving data, a rename in flight and a linked but unsynced snapshot are decided by
+the file system's crash, so `d'` is read off it, and `RestD d'` is the next generation's directly. -/
+abbrev dataStoreR_crash.spec (γd : GName) (SD : Nat → IProp GF) (DS tokD CD : IProp GF) (RestD : DA → IProp GF) :
     Prop :=
   ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
-    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗
+    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
         ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
@@ -128,18 +132,18 @@ K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` 
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
 `NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
 theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
-    (γw γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW CW CD : IProp GF)
+    (γw γd γc γt γa : GName) (k : Nat) (SD : Nat → IProp GF) (WK tokW CW CD CI : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
     [hDS : Persistent DS] [hWK : Persistent WK]
     (hW : walKeep_crash.spec K SD WK tokW CW CD RestW Proto)
-    (hD : dataStoreR_crash.spec K γd SD DS tokD RestD) :
+    (hD : dataStoreR_crash.spec K γd SD DS tokD iprop(CD ∗ CI) RestD) :
     ⊢ memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
-      token (GF := GF) γt -∗ tokW -∗ tokD -∗ CW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      token (GF := GF) γt -∗ tokW -∗ tokD -∗ CW -∗ CI -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w' : WalAbs) (d' : DA) (C : List K.P.Ent),
         ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ ∧ (K.αd d').ren = none⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD d' ∗
-        Proto w' ∗ CD ∗ ▷ ((memberRaftU cl id ∗ RU) ∨ RH) := by
-  iintro #Hm #Hk #Hw #Hds Ht HtW HtD HCW #Hcr
+        Proto w' ∗ ▷ ((memberRaftU cl id ∗ RU) ∨ RH) := by
+  iintro #Hm #Hk #Hw #Hds Ht HtW HtD HCW HCI #Hcr
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hm with ⟨Hi, Hclose⟩
   icases Hi with (⟨%w, %d, %C, -, -, -, -, Ha, -, -⟩ | ⟨%d, %A, %C0, Hd, Ha, Hrs, Hc0, Hmk, -, -, Hr⟩ | ⟨-, Ht2⟩)
@@ -156,7 +160,8 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Hmk with %hmk
   imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP, HCD⟩
   obtain ⟨hne, hwok, hwc⟩ := hw
-  imod hD d C0 A.domList A2 hmk $$ Hds Hd Hr2 HtD Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
+  imod hD d C0 A.domList A2 hmk $$ Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
+  · iframe HCD HCI
   obtain ⟨hC01, hm1, hdc⟩ := hd
   ihave %hcmp12 := hcmp C1 C2 $$ Hc1 Hc2
   have hm2 : MOk C1 (K.αd dcur) A2 := MOk_sub (fun j hj => List.mem_append_right _ hj) hm1
@@ -173,7 +178,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
     · iexact Hc2
   imodintro
   iexists w', d', C
-  iframe HC HRw HRd HP HCD Hr
+  iframe HC HRw HRd HP Hr
   ipureintro
   exact ⟨hinv, (Perennial.EtcdGrove.Skel.Model.crash_rest (n := ⟨C, K.αw w, K.αd dcur, none⟩) hdc).2⟩
 

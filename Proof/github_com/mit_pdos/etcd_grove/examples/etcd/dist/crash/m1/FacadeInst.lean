@@ -76,6 +76,9 @@ structure MemberExtra (GF : BundledGFunctors) where
   /-- The certificates of the live WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)): the live keeps' crash
   laws are stated at them, so they exist only after the handover at `Start`. -/
   SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
+  /-- The issuer's share of a running member's crash (`ImgR.CrI`; ruling (A)): `idIssueCrashStart` at the real
+  realization (`real/WalExtra.lean`), whose instance this section does not have. -/
+  CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -134,6 +137,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   CrW := fun L L' Q V' => iprop(Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ∗
     Fs.osInv (L := L'))
   CrD := fun L L' Q V' => iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd (memberWalLoc (memberNameD d i)).dd V')
+  CrI := X.CrI
 
 end inst
 

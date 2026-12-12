@@ -530,7 +530,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     · inext; iright; iright; iframe Hcr Htl
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
       (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) WK tokW DS tokD hWKp hDSp
-      (hW L' etcdCQ V' hL' (fun _ _ h => h.2)) hD
+      (hW L' etcdCQ V' hL' (fun _ _ h => h.2)) (hD L' etcdCQ V' hL' (fun _ _ h => h.2))
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2
@@ -592,7 +592,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd (R.SD L γd γf) DS tokD (R.RestD L)⌝ ∗
+      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeDF L γd bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,

@@ -10,6 +10,7 @@ they meet on their own.
   apply. The WAL keep's crash law gives them from its persistent keep.
 * `realProtoI`: the protocol state at an image (`raftProtoP` at `.image`: I-R at the image, `raftDurAt`, with the rows).
 * `RecRel := recRelSkel` (B11), `CodeR` at an image `raftDurAt` (E5: what `RestartNode`'s caller takes).
+* `CrI`: the issuer's share of a running member's crash, `idIssueCrashStart` (ruling (A)).
 * `realSD`: the certificates of the WAL's snapshot records, `SDK (srvSnapSd γd γf)` at the deployment's context (C9,
   coordinator ruling 2026-12-11: the per-open backend floor `γf`).
 * `realE_protoCrash`, `realE_protoRest`, `realE_raftOpen`: `ImgR.Specs`' `protoCrash` (E3), `protoRest` (E4),
@@ -75,7 +76,7 @@ def realCodeR (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (x : DiskImage) : 
 
 /-- **The real realization's extra families** (see the module's docstring), at member `i`'s cluster, id and rows,
 with the code's handles as parameters. -/
-def realExtra (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (CodeW CodeD : GooseLocalGS GF → GName → IProp GF) (CodeWF CodeDF : GooseLocalGS GF → GName → Loc → IProp GF) :
     MemberExtra GF where
   ProtoI := realProtoI (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
@@ -89,6 +90,7 @@ def realExtra (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   CodeWF := CodeWF
   CodeDF := CodeDF
   SD := realSD
+  CrI := fun L L' => idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L'))
 
 /-- The realization's protocol state is `raftProtoP` at the rows (E1). -/
 theorem realE_protoP (cl : Cluster) (id : w64) (rows : IProp GF) (L : GooseLocalGS GF) (ds : MemberDur) :
@@ -135,7 +137,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj] [HasExt idIssueExt]
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
   (CodeW CodeD : GooseLocalGS GF → GName → IProp GF) (CodeWF CodeDF : GooseLocalGS GF → GName → Loc → IProp GF)

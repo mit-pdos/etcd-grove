@@ -37152,3 +37152,14 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - `FreshSpecs.crashRS` also takes the cell's `token γs`. Its only caller, `imgR_freshCrash`'s pre-handover arm, holds `PreR L γs ∗ token γs` together. `facadeI_crashRS` refutes the restart arm by exclusivity.
   - The first start's uses take the left arm (`facadeI_codeRLend`). No new row, no WAL dependency, and `PreR` stays `True`.
 - **Decision:** (a) and (b1') approved by the coordinator 2026-12-11; (c2) approved the same day in place of (b1')'s open mark. The check: `#print axioms etcd_bootonly_robust_m1` unchanged and `tcb --check` clean.
+
+## 2026-12-11 — ruling (A), the skeleton side: the data store's crash law takes the crash's data share (branch `raftcrash-real/2026-12-11`)
+
+- **Context:** the defect and its evidence are in kveq's entry ("`dataStoreR_crash.spec` takes the crash's data share", branch `kveq-data/2026-12-11`). An open backend's surviving data, a rename in flight and a linked but unsynced snapshot are decided by the file system's crash, so the law cannot name `d'` before it. This is the data side's R1.
+- **Change (old → new):**
+  - `dataStoreR_crash.spec γd SD DS tokD RestD` (`⊢ DS -∗ dataAbsU ½ d -∗ □SD A2 -∗ tokD -∗ crashed ={⊤}=∗ … ∗ RestD d'`) becomes `dataStoreR_crash.spec γd SD DS tokD CD RestD`, with a generic input `CD` before `crashed`.
+  - `member_crash` takes a generic `CI` and passes the WAL law's leftover `CD` with `CI` to the data law. Its post no longer returns `CD`.
+  - The facade gains a row `CrI L L'` (the issuer's share) and `ImgR.Specs.crashI` (`idIssueCrashStart L L' ⊢ CrI L L'`). `ImgR.dataCrash L γd SD DS tokD` is the law quantified over `L' Q V'` at input `CrD L L' Q V' ∗ CrI L L'`, with `RestD` at `L'`; `keepImg`, `freshCell`, `dataOpen` and `dataHandover` use it.
+  - `imgR_runCrash` no longer uses `restTransferD`. It stays, at a fixed `d`, for the at-rest and boot-only transfer.
+  - Boot-only: `CrI := True`. m1 parts: `CrI` comes from `MemberExtra`; m1's `m1Extra` sets `True`, and the real `realExtra` sets `idIssueCrashStart`.
+- **Decision:** ruling (A), coordinator 2026-12-11. `CD`/`CI` are generic in skel. Checks: `#print axioms etcd_bootonly_robust_m1` unchanged and `tcb --check` clean.

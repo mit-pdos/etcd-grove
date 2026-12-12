@@ -76,7 +76,8 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
     CodeDF := fun _ _ _ => iprop(False)
     SD := fun _ _ _ _ => iprop(False)
     CrW := fun _ _ _ _ => iprop(True)
-    CrD := fun _ _ _ _ => iprop(False) }
+    CrD := fun _ _ _ _ => iprop(False)
+    CrI := fun _ _ => iprop(True) }
 
 /-- The boot-only realization's `RecRel` at `.fresh` is K1's `fresh` (`FreshSpecs.relFresh`, discharged). -/
 theorem bootOnly_relFresh (R : ImgR GF) (m : Skel.Model.MemberDur R.K.P) :
@@ -125,6 +126,11 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     intro L L' Q V'
     dsimp only [ImgR.bootOnly]
     iintro - -
+    itrivial
+  crashI := by
+    intro L L'
+    dsimp only [ImgR.bootOnly]
+    iintro -
     itrivial
   restTransferD := by
     intro L0 L L' Q V' d hL0 hL' hQ
