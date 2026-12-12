@@ -244,8 +244,11 @@ def compactOutC (M : auth.AuthMode) (A : KVAns GF) (cid mid : w64) (Pin : IProp 
       hdrFilled h cid mid ∗ hdrRevOut A.revR h rv rv' ∗ Q resp) ∨
     (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ((Q null ∗
       -- (hServe G4, 2026-12-12, ledger of that date) the server's error, identified, and what
-      -- `togRPCError` made of it
-      ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ cmpErrIs M e0 ∗ grpcErrOut (fun _ => True) e0 err) ∨ (Pin ∗
+      -- `togRPCError` made of it (G4′, same ledger: a fallback description no refusal's, a marshal
+      -- error never passed through)
+      ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ cmpErrIs M e0 ∗
+        grpcErrOut (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) e0 err (proto.marshalErrIs e0)) ∨ (Pin ∗
       ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ W e0 ∗ grpcErrOut (fun _ => True) e0 err))))
 
 /-- The reason dropped. -/

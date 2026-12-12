@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthAdmin__isP
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.TogRPCErrorPlain
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.header__fill
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CmpErrUnlisted
 
 @[expose] public section
 
@@ -104,7 +105,20 @@ theorem v3rpc.kvServer.Compact.wp_proof
       | nil => exact absurd rfl Hen
       | ok ei =>
         (try wp_auto)
-        wp_apply (v3rpc.togRPCError_out hTog) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
+        -- (G4′) the server's error's message unlisted, a marshal error no context error
+        ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+        · iPkgInit
+        ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+        · iPkgInit
+        ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+        · iPkgInit
+        ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+        · iPkgInit
+        ihave ⟨#Hu, #Hh⟩ := v3rpc.cmpErrIs_unlisted E.authMode (GoInterface.ok ei)
+          (by intro h; cases h) $$ Pr Pa Pe Pm HcE
+        wp_apply (hTog (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (proto.marshalErrIs (GoInterface.ok ei))
+            (GoInterface.ok ei)) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
         · iframe #
         (try wp_auto)
         iapply HΦ

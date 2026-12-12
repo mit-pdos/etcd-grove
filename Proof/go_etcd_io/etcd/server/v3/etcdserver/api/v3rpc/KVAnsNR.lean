@@ -15,6 +15,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.KVNoRefusalOff
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CmpErrUnlisted
 
 @[expose] public section
 
@@ -120,28 +121,6 @@ theorem nrErr_txnWhyOut_offAt [_root_.Perennial.context.Assumptions] (on : Bool)
       txnWhyOut s E.authMode n tok t err ={⊤}=∗ nrErr err := by
   subst hon
   exact nrErr_txnWhyOut_off s E γr n tok t err hne
-
-/-- **An auth variable's `Error()`** returns a message of `auth.authErrTexts` (its cell). -/
-theorem errMsgP_of_authErrVarIsP (P : GoString → Prop)
-    (hP : ∀ m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts, P m) (err : GoInterface)
-    (hne : err ≠ GoInterface.nil) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      authErrVarIs err -∗ errMsgP err P := by
-  iintro #Pa #Hau
-  iunfold authErrVarIs at Hau
-  icases Hau with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
-  · exact absurd Hn hne
-  subst He
-  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
-  ihave Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Pa
-  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
-  ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
-  ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
-  have ht : m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts := by
-    rw [← go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd]
-    exact List.mem_map_of_mem (f := Prod.snd) hmem
-  iapply errMsgP_of_newVar _ _ _ (hP m ht) $$ Hnv Hge
 
 /-- **A failed `Range`'s message** (`rangeErrOut`) is `rangeErrMsgOk` and no refusal's description
 (`errMsgP_of_rangeErrOut`'s cases, at the stronger property). -/
