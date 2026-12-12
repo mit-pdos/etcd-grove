@@ -40687,3 +40687,30 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
     agreed shape (`γf` only), `sdAt` stays separate and is realized from the WAL keep's own tie.
 - **Decision:** ruled by the coordinator (R2/M9, 2026-12-11) as "`γf` in `CodeW`/`CodeD`/`CodeWF`/`CodeDF`". The
   `CodeD` side is agreed with kveq through the coordinator. The `γd` variant is open.
+
+## 2026-12-11 — `dsRt`'s third arm as agreement with `WDOk`'s provenance `r`; `dbCert`/`dsKB`/`dsIC` wired (branch `kveq-data/2026-12-11`; coordinator, #92: WDOk OK a05d247861, (a)+(b) approved)
+
+- **Spec:** `dsRt`, `dbCert` (entries above), now in `skel/DbCert.lean`; skel `DataStoreKB`'s `dsKB`, `dsIC` (D10-internal:
+  no skel Param, facade field or landed statement mentions them, checked by grep 2026-12-11).
+- **Old:** `dsRt cl γw D`'s third arm `∃ c, walCommitLb γw c ∗ ⌜metaIdx D ≤ c⌝` (placeholder, 55c05255dc), superseded by
+  `WDOk` (its text deferred to the wiring); `dsKB cl confOf Dl Dn`, `dsIC cl confOf Dn S` over `GooseGlobalGS`.
+- **New (exact text):**
+  ```
+  def dsRt (cl : Cluster) (r : Option Nat) (D : backend.Data) : IProp GF :=
+    iprop(⌜metaIdx D = W64 0⌝ ∨
+      (∃ rt : w64, ⌜rt ≠ W64 0 ∧ metaRaftTermOf D = some (metaIdx D, rt)⌝ ∗ □ srvRtCert cl (metaIdx D) rt) ∨
+      ⌜r = some (uint.nat (metaIdx D))⌝)
+  def dbCert (γ : SrvRaft) (r : Option Nat) (D : backend.Data) : IProp GF :=
+    iprop(srvImageOn γ (metaIdx D) D ∗
+      (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗ dsRt γ.cl r D)
+  def dsKB (γ : SrvRaft) (r : Option Nat) (confOf) (Dl Dn) : IProp GF :=
+    iprop(∃ C, skelClb γ.cl C ∗ ⌜Img … Dl ∧ Img … Dn ∧ metaIdx Dl ≤ metaIdx Dn⌝ ∗ dbCert γ r Dl ∗ dbCert γ r Dn)
+  def dsIC (γ : SrvRaft) (confOf) (Dn S) : IProp GF :=
+    iprop(∃ C, skelClb γ.cl C ∗ ⌜Img … S ∧ metaIdx Dn ≤ metaIdx S⌝ ∗ dbCert γ none S)
+  ```
+  over `[HeapGS]` (the certificate's `srvImageOn` is local-generation state); `dbCert_gen` (proved: `srvImageM_gen`, the
+  membership and raft-term rows by `.rfl`, global ghost state) carries it across a crash. `r` is the session's
+  provenance (`WDOk`'s): `some j` for a renamed image (D13/D14), `none` otherwise; a commit point's new data is
+  certified at `none` (`WDOk_payload`), which holds at any `r` (`dbCert_none`). With `WDOk w d (some j)`,
+  `walDurCommitGe w j` is what C12's `catchUpWithBackend` needs to return at `bootstrap.go:785` under the third arm.
+- **Decision:** the wiring's text, reported to the coordinator with the sha.
