@@ -78,7 +78,7 @@ theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
   iunfold isServerM at Hs
   icases Hs with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
-  icases Hf with ⟨-, -, -, -, -, %Henv, -, #Hlp, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hcl⟩
+  icases Hf with ⟨-, -, -, -, -, %Henv, -, #Hlp, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, -, #Hcl⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix⟩ := Henv
   iapply srvLrOwn_lend_core s E d v.lessor v.memberID hd hfix
   iframe Hcl Hlp Hlok Hmid Hlead

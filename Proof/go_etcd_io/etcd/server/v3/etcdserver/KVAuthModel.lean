@@ -1858,16 +1858,6 @@ def ltPsi (γr : ReadNames) (aD : Nat × List w64) : IProp GF :=
 instance ltPsi_persistent (γr : ReadNames) (aD : Nat × List w64) : Persistent (ltPsi (GF := GF) γr aD) := by
   unfold ltPsi; infer_instance
 
-/-- (#90 keepAliveOnce LT, ledger Sessions 18-21) **An entry's lease-map evidence** (persistent): a committed prefix
-after the start through the raft index `i` whose lease domain is `D` (membership). Held in every lease mode (Session
-21, 4). The LT part of the server's `GrantTtlEv`/`RevokeEv` instances. -/
-def srvLtEv (γr : ReadNames) (i : Nat) (D : List w64) : IProp GF :=
-  iprop(∃ P : List EntryModel, srvRLogLb γr.raft P ∗
-    ⌜uint.nat γr.raft.ai0 + P.length = i ∧ ∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ D⌝)
-
-instance srvLtEv_persistent (γr : ReadNames) (i : Nat) (D : List w64) : Persistent (srvLtEv (GF := GF) γr i D) := by
-  unfold srvLtEv; infer_instance
-
 /-- (LT) **The evidence certifies**: the committed prefix through `i` is unique, so every one has the domain `D`. -/
 theorem srvLtEv_ltPsi (γr : ReadNames) (i : Nat) (D D' : List w64) (hD : ∀ k, k ∈ D' ↔ k ∈ D) :
     srvLtEv (GF := GF) γr i D ⊢ ltPsi γr (i, D') := by
@@ -1885,25 +1875,6 @@ theorem srvLtEv_ltPsi (γr : ReadNames) (i : Nat) (D D' : List w64) (hD : ∀ k,
   subst hPA
   intro id
   rw [h0.2 id, hD id]
-
-/-- (LT, ledger Sessions 18-21) **The server's grant TTL evidence with its lease-map part** (`E.GrantTtlEv`): the TTL
-evidence (`srvGrantTtlEv`, revocable only) and, in every mode, the entry's evidence at the live set `T` with the grant's
-id added. -/
-def srvGrantTtlEvL (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) : IProp GF :=
-  iprop(srvGrantTtlEv γr.kv id ttl T i ∗ srvLtEv γr i (id :: T))
-
-instance srvGrantTtlEvL_persistent (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) :
-    Persistent (srvGrantTtlEvL (GF := GF) γr id ttl T i) := by
-  unfold srvGrantTtlEvL; infer_instance
-
-/-- (LT, ledger Sessions 18-21) **The server's revoke evidence** (`E.RevokeEv`): the entry's evidence at the live set
-`T` without `id`. -/
-def srvRevokeEv (γr : ReadNames) (id : w64) (T : List w64) (i : Nat) : IProp GF :=
-  srvLtEv γr i (T.filter (· != id))
-
-instance srvRevokeEv_persistent (γr : ReadNames) (id : w64) (T : List w64) (i : Nat) :
-    Persistent (srvRevokeEv (GF := GF) γr id T i) := by
-  unfold srvRevokeEv; infer_instance
 
 /-- (LT) **The server's instance of `apply.ltLaw`'s grant half**, at the certificate handle of `ltPsi`; the evidence
 given back (persistent; ledger Session 22). -/
@@ -1932,12 +1903,6 @@ theorem srvLtLaw_revoke (γr : ReadNames) (γl : GName) (id : w64) (T D : List w
     (fun k => by simp only [List.mem_filter]; rw [hD k]) $$ Hev
   iapply lease.ltPsiPin_cert
   iframe Hpin HΨ
-
-/-- (LT, ledger Session 22) **The environment's lease-map evidence is the server's** (`E.GrantTtlEv`, `E.RevokeEv`): a
-second fix predicate beside `srvLpFix` (which keeps the other fields), proved by `rfl` at the server's literal
-environments. -/
-def srvLtFix (γr : ReadNames) (E : apply.AEnv GF) : Prop :=
-  (E.GrantTtlEv, E.RevokeEv) = (srvGrantTtlEvL γr, srvRevokeEv γr)
 
 open Iris.ProofMode in
 /-- (LT, ledger Sessions 20-22) **A server environment's `ltLaw`** (`backendOptsOk`'s), from the lessor's pin of `ltPsi`. -/

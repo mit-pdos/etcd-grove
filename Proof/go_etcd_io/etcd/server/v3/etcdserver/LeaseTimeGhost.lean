@@ -942,6 +942,42 @@ instance srvGrantTtlEv_persistent (γk : KVNames) (id ttl : w64) (T : List w64) 
     Persistent (srvGrantTtlEv (GF := GF) γk id ttl T i) := by
   unfold srvGrantTtlEv; split <;> infer_instance
 
+/-- (#90 keepAliveOnce LT, ledger Sessions 18-21) **An entry's lease-map evidence** (persistent): a committed prefix
+after the start through the raft index `i` whose lease domain is `D` (membership). Held in every lease mode (Session
+21, 4). The LT part of the server's `GrantTtlEv`/`RevokeEv` instances. -/
+def srvLtEv (γr : ReadNames) (i : Nat) (D : List w64) : IProp GF :=
+  iprop(∃ P : List EntryModel, srvRLogLb γr.raft P ∗
+    ⌜uint.nat γr.raft.ai0 + P.length = i ∧ ∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ D⌝)
+
+instance srvLtEv_persistent (γr : ReadNames) (i : Nat) (D : List w64) : Persistent (srvLtEv (GF := GF) γr i D) := by
+  unfold srvLtEv; infer_instance
+
+/-- (LT, ledger Sessions 18-21) **The server's grant TTL evidence with its lease-map part** (`E.GrantTtlEv`): the TTL
+evidence (`srvGrantTtlEv`, revocable only) and, in every mode, the entry's evidence at the live set `T` with the grant's
+id added. -/
+def srvGrantTtlEvL (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) : IProp GF :=
+  iprop(srvGrantTtlEv γr.kv id ttl T i ∗ srvLtEv γr i (id :: T))
+
+instance srvGrantTtlEvL_persistent (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) :
+    Persistent (srvGrantTtlEvL (GF := GF) γr id ttl T i) := by
+  unfold srvGrantTtlEvL; infer_instance
+
+/-- (LT, ledger Sessions 18-21) **The server's revoke evidence** (`E.RevokeEv`): the entry's evidence at the live set
+`T` without `id`. -/
+def srvRevokeEv (γr : ReadNames) (id : w64) (T : List w64) (i : Nat) : IProp GF :=
+  srvLtEv γr i (T.filter (· != id))
+
+instance srvRevokeEv_persistent (γr : ReadNames) (id : w64) (T : List w64) (i : Nat) :
+    Persistent (srvRevokeEv (GF := GF) γr id T i) := by
+  unfold srvRevokeEv; infer_instance
+
+/-- (LT) **The TTL part of `srvGrantTtlEvL`** (what `srvLpFix`'s TTL law reads). -/
+theorem srvGrantTtlEvL_ttl (γr : ReadNames) (id ttl : w64) (T : List w64) (i : Nat) :
+    srvGrantTtlEvL (GF := GF) γr id ttl T i ⊢ srvGrantTtlEv γr.kv id ttl T i := by
+  unfold srvGrantTtlEvL
+  iintro ⟨#H, -⟩
+  iexact H
+
 /-- (#90 S8c, (B′)) **A grant's TTL evidence is a TTL record** of the server's lessor (through its pin `srvWlt`), at the
 cluster's minimum TTL. -/
 theorem ttlRec_of_grantTtlEv (γk : KVNames) (γl : GName) (id ttl : w64) (T : List w64) (i : Nat) :

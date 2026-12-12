@@ -3069,7 +3069,7 @@ theorem NewServer.wp_proofRG
           inext; iintro Hfs; iapply HΦ'; iexact Hfs
         isplitr; rotate_left
         · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLeLend`)
-          iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm)); rw [Hγl]
+          iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm) ρ.rd rfl); rw [Hγl]
           isplitr
           · iexact HltPin
           · iapply kvInv_clockTieX; iexact Hkvinv

@@ -43,6 +43,8 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
+      -- (#90 LT, ledger Session 22) the environment's lease-map evidence, the server's (`srvLtFix`)
+      ⌜srvLtFix ρ.rd E⌝ ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
       srvLeaseClaimInv s E.γcl ρ.kv)
 
@@ -57,8 +59,17 @@ theorem srvFieldsAtM_claim (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ srvLeaseClaimInv s E.γcl ρ.kv := by
   iintro #Hf
   iunfold srvFieldsAtM at Hf
-  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc⟩
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc⟩
   iexact Hc
+
+/-- (#90 LT, ledger Session 22) **The server's lease-map evidence fix** (`srvFieldsAtM`'s). -/
+theorem srvFieldsAtM_ltFix (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
+    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ ⌜srvLtFix ρ.rd E⌝ := by
+  iintro #Hf
+  iunfold srvFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %h, -⟩
+  ipureintro; exact h
 
 end fields
 

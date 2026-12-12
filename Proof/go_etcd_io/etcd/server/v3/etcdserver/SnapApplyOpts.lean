@@ -110,6 +110,8 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s)
     (hfix : srvLpFix s ρ.kv (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
+      d'.be γL))
+    (hlt : srvLtFix ρ.rd (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
       d'.be γL)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
@@ -166,7 +168,7 @@ theorem snap_backendOptsOk {γL : GName}
   isplitr
   · iapply snap_isConsistentIndexer hCIg s _ ci _ γr.raft.raft ρ.lw $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
-    iapply (srvLpFix.leLend hfix)
+    iapply (srvLpFix.leLend hfix hlt rfl)
     simp only [snapE_γ]
     isplitr
     · iexact HtPin

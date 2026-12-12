@@ -747,7 +747,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   iunfold isServerM at HsrvC
   icases HsrvC with ⟨-, -, -, ⟨%vC, HfC⟩, -, -⟩
   iunfold srvFieldsAtM at HfC
-  icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
+  icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
   ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf
   ihave #HlokL : lessorOk (GF := GF) ρ.kv E.lg ρ.kv.au (lease.lessorIface lp) $$ []
   · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
