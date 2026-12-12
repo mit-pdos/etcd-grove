@@ -44369,3 +44369,18 @@ said otherwise. Polarity per row at the end.
 - **Polarity:** untrusted, premise side of theorem A: `rnRestartWal` and the body claim less (reads from the mark on),
   the allocations' posts say which mark. No axiom, `sorry` or trusted text moves.
 - **Decision:** coordinator, option (b) (#92, 2026-12-12; fallback (a) if the check failed: it did not).
+
+## 2026-12-12 — option (b) as built: the mark within the history, the keep's crash at mark 0 (raftcrash lead 18; I-W; amends the record above)
+
+- **Defect found while building:** a snapshot record's new read is the last read's image (`walReadsCommitted_snoc_map`),
+  which needs the last read committed, i.e. the mark at or below the history's length. With the mark a free parameter
+  the body could not keep it.
+- **Change:** `walReadsCommitted cl sd k Hs` carries `⌜k ≤ |Hs|⌝` (an append keeps it); `walReadsCommitted_nil` is at
+  mark `0` only; `walReadsCommitted_last`/`_snoc_map` lose their `k ≤ |Hs|` premise. The keep's crash law at raft's
+  representation (`walKeep_crashK`, its instances `walKeep_crashK_born`/`_img`) takes `⌜νk.rk = 0⌝` beside the handed
+  slot in its `WK` (it uses every read, `walReads_bound`/`walReads_sd`). The solo restart's handover is built by a new
+  lemma `rnRestartWal_allocRK` (share, abstract state at `md` and the history's writing count, generic owner, reads from
+  `|Hs|`), from raft's state's committed log (`raftState_logView`, `ReadCmt.of_holds`) and `walSnapDurTriv_of_read`.
+- **Polarity:** untrusted. `walReadsCommitted` claims more (the mark's bound), its producers prove it; `walKeep_crashK`'s
+  `WK` claims more of its (not yet written) producer, which allocates at mark 0. No axiom, `sorry` or trusted text moves.
+- **Decision:** lead 18's record (rules of 2026-12-12).
