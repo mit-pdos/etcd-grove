@@ -40257,3 +40257,16 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - **`revokeEv E rq T v3`** (`Chain.lean`, beside `grantEv`): `E.RevokeEv id T E.ix` for a request dispatched as a
     revocation with `v3`, `True` otherwise; in `dispatch`'s, `Apply`'s and `ApplyRec`'s pres after `grantEv`, handed to
     `revokePre`; `revokePreW` (`AuthApplyLatestRevoke.lean`) gains the same conjunct as `revokePre`.
+- **Session 23 (2026-12-12): the replay's anchor and `srvLtEv`'s domain (coordinator-E); internal, no text beyond
+  Sessions 18-22.**
+  1. **The replay arm gives back the strict form.** `Apply.specRec`, `uberApplier.Apply` and `ApplyRec` give back
+     `ltHalfPre` when `v3 = false` (a v2 apply, the replay of an entry already in the backend's log, calls no lessor), and
+     `ltHalf` when `v3 = true`. The replay arm keeps `ix := ai0 + |A₀| + 1` (its anchors are at `A₀`, at or past the
+     entry), and `ltAnc true` at that `ix` gives back `srvLtAt` at `A₀` unchanged (Part 12's finding: with the `≤` post the
+     anchors would drift by one per replayed entry).
+  2. **`srvLtEv`/`ltPsi`'s domain stays `kvLeases γr.kv P`.** Checked: every server has `γr.raft.pre = []`. `srvKVInvs`
+     (`KVApplyOn.lean:575`) holds `⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ …⌝` unconditionally (`srvKVInvsM_rows`,
+     `ServerOnDefs.lean:284`); `applyEntryNormal` already reads it (`hpreE`, `:1249`, `:1640`); a restart has `pre = []`
+     (`rnRestartOk`, `InvRaftNode.lean:587`, Session 12) and the snapshot path derives it (`ApplyAllSnapLemmas.lean:130`).
+     So `appliedTableM γr A = kvLeases γr.kv A` there (`appliedTableM_eq_model`), derived where the grant/revoke evidence
+     is built; `pre ++ P` is not needed.
