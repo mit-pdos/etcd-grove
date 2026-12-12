@@ -44736,3 +44736,13 @@ Refines step (1) of 2e9bc49fa34 after reading the backend's commit and read path
   confStateKey vb false⌝`; the server's hooks producer discharges the final certificate at `st'.S` with the actual
   conf write. `saveSpec`/`saveReq`'s `□ Hk st'.S` stays (the save's data is its own). The certificate law's `IC`
   (`kbIcLaw`'s `□ IC`) should become a consumed, stage-specific result at CommitK (coordinator): not in this change.
+## 2026-12-12 — #92 I-L, I-B, I-F saved hook image (zeldovich-codex-1)
+Add a standalone hook-side predicate and projection lemmas in SrvHkSaved.
+Tie the filtered rest data and the full backend rows to the same saved prefix
+and pin startup exceptions to the actual stage. No existing contract or
+trusted declaration changes. The hook producer and data consumer are separate work.
+
+## 2026-12-12 — #92 I-L, I-B, I-F final hook step (zeldovich-codex-1)
+Record the fixed-stage proof for the optional meta/confState write after
+UnsafeSave. Show which rows are preserved, and exactly when the pre-Create
+condition survives. Standalone lemmas only, no spec or trust change.
