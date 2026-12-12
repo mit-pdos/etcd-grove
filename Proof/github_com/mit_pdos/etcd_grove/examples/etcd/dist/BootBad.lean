@@ -44,8 +44,10 @@ namespace etcd_dist
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
+section clockGen
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue etcdNetExtsC_hasReflect etcdNetExtsC_hasClock
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- The registering packages' IDs can have their rights (`server`'s; decided by the kernel). -/
 theorem server_regQsOk : prometheus.regQsOk server.regQs :=
@@ -306,11 +308,23 @@ theorem etcdBootCBad_holds :
     · exact clientBootBad d Hd Hfips j _ hbl
     · exact nodeBootBad d Hd Hfips n _ hbl
 
+end clockGen
+
+section today
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
+
 /-- **`etcd_safe` from the well-formed deployment's boot WPs alone**: the skeleton `etcd_safe_of_boot`
 with its malformed-deployment hypothesis discharged by `etcdBootCBad_holds`. Left: `EtcdBootC`. -/
 theorem etcd_safe_of_bootWF
     (HS : EtcdBootC) : etcd_robust.spec :=
   etcd_safe_of_boot HS etcdBootCBad_holds
+
+end today
+
+section today
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- **`etcd_safe_nocrash` from the well-formed deployment's boot WPs alone**: the skeleton
 `etcd_safe_nocrash_of_boot` with its malformed-deployment hypothesis discharged by
@@ -318,6 +332,8 @@ theorem etcd_safe_of_bootWF
 theorem etcd_safe_nocrash_of_bootWF
     (HS : EtcdBootNC) : etcd_robust_nocrash.spec :=
   etcd_safe_nocrash_of_boot HS etcdBootNCBad_holds
+
+end today
 
 end etcd_dist
 end EtcdGrove
