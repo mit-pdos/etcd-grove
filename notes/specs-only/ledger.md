@@ -40288,3 +40288,48 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     agreed shape (`γf` only), `sdAt` stays separate and is realized from the WAL keep's own tie.
 - **Decision:** ruled by the coordinator (R2/M9, 2026-12-11) as "`γf` in `CodeW`/`CodeD`/`CodeWF`/`CodeDF`". The
   `CodeD` side is agreed with kveq through the coordinator. The `γd` variant is open.
+
+## 2026-12-11 — K1: the WAL keep takes raft's restart state at boot (`raftOpen` merged into `walOpen`; branch `raftcrash-real/2026-12-11`; coordinator ruling K1, approved in principle)
+
+- **Spec:** `ImgR.Specs.walOpen` and `ImgR.Specs.raftOpen` (`skel/FacadeImage.lean`), `imgR_bootImage`; the real
+  `CodeR` at an image (`realCodeR`, `real/WalExtra.lean`, ledger 1b (a)) and `memberRH`'s restart arm
+  (`m1/FacadeInst.lean`, ledger 1b (c2)), which this amends.
+- **Defect:**
+  - The WAL keep's crash law (`walKeep_crash.spec`, used by `imgR_runCrash`) must give raft's crashed state
+    `ProtoX w' = raftProtoX w'`, which holds `raftState` and, through `nodeCrash`, needs the armed vacancy's crash token.
+    A crash drops the code's resources, so from the boot step to `RestartNode` (`bootstrap.go:52-158`, `:675`) the keep
+    must hold `raftState S` and `nodeCrashTok` (also the coordinator's standing ruling: raft's state stays in the keep,
+    with the I-CU tie, until `RestartNode`).
+  - Today `raftState` is in `realCodeR` (the code's) and `nodeCrashTok` in `memberRH`'s restart arm. `walOpen`, which
+    allocates the keep (`WK`, `tokW`), receives no raft input; `raftOpen`, which has `ProtoP` (so `raftState`), receives
+    nothing of the keep (1b's channel finding). No realization can put `S` into the keep. (Vacuous at m1: the boot-only
+    instance never reaches an image.)
+- **Evidence:** `FacadeImage.lean` (`walOpen`, `raftOpen`, `imgR_bootImage`: two laws, no shared resource);
+  `real/WalExtra.lean` (`realCodeR`, `realE_raftOpenS`); `real/WalKeepImg.lean` (`walKeep_crashK_img`: the run-time keep
+  takes `nodeCrashTok` in `tokW`); raft's `nodeCrash` (`InvNodeRule.lean:966`).
+- **Change (old → new):**
+  - `walOpen` gains the arguments `d x m`, the premises `recover R.K.P (R.K.αw w) (R.K.αd d) = some m` and
+    `R.RecRel (.image x) m` (the image is the WAL's: `recRelSkel_pins`), and the input `R.ProtoP L (.image x)`; its post
+    gains `∃ γr, R.RH L γw γr ∗ R.CodeR L (.image x)`:
+    `⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.ProtoP L (.image x) ={E}=∗
+      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) WK tokW⌝ ∗
+        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x)`.
+  - `raftOpen` is deleted; `imgR_bootImage` calls `walOpen` once (its `hm`, `hrel` are the new premises).
+  - Realization (not skeleton): `realCodeR L x := ∃ xc, nodeVacantA cl id xc` (the code's armed vacancy, `RestartNode`'s
+    input); `raftState x.S` and `nodeCrashTok xc` go into the keep's closed arm with the tie `keepTie x.S Hs |Hs|`
+    (`crashImageR x.S x.σ`); `memberRH`'s restart arm becomes `token γs` (1b (c2) amended: `facadeI_crashRS` still refutes
+    it by `token γs`'s exclusivity); `raftProto_raftOpen`/`realE_raftOpenS` become the raft half of the realized `walOpen`.
+  - The keep's pin (I-W, the open handle) has two values, `closed w S` and `opened wl w S`, half the keep's, half the
+    code's (`WO`/`WOc`). There is no `handed` value (a phase record, banned by crash-dev v2): after `RestartNode` the keep
+    is `keepLent` (`walKeep_crashK_img`'s `WK ∗ tokW` contents) and holds the pin **whole** at its last value. That is
+    not a phase: the handover consumes the code's half (`WOh`), and the whole pin only makes any code half left over
+    contradictory (an exclusivity witness, as `preW`), so the WAL ops on `WO` refute `keepLent` without a third value.
+- **Who adapts:** grepped `restartwalk/2026-12-11` (08154dd101), `walcu/2026-12-11`, `kveq-data/2026-12-11` for
+  `raftOpen`/`CodeR`/`realCodeR`/`memberRH`: none of them calls `raftOpen` or unfolds `realCodeR`/`memberRH` outside the
+  files they share with this branch (they inherit the change on merge). restartwalk: `NewServerImageLaw4`'s `hImg` is
+  over `codeImg`, unchanged in text, but its discharge (`codeR_restart.law`, mine) now takes `raftState` from the keep's
+  open pre-raft arm through `WOh`, not from `CodeR`. walcu: `WOc γw wl w S` unchanged. kveq: nothing.
+- **Theorem A / M1:** theorem A's statement does not change; the boot-only instance meets `walOpen` vacuously. To be
+  checked: full build, `tcb --check` (expected no row), `#print axioms etcd_bootonly_robust_m1` diff, per-field closure of
+  theorem A and `M1Left`.
+- **Decision:** K1 approved in principle by the coordinator (2026-12-11); this entry is the R1-route text, pending.
