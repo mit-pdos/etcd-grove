@@ -37,6 +37,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ClusterStartClock
 
 @[expose] public section
 
@@ -906,10 +907,12 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
+-- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
 `boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`, from the registry and every address of the deployment
 unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client
-machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC`, then
+machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC_tie` (its tie dropped), then
 `etcd_start_stable`. -/
 theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
@@ -923,9 +926,9 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  imod (clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
-      (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  imod (EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
+    with ⟨%c, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   simp only [ha, Bool.false_eq_true, ↓reduceIte]
   imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
   imodintro

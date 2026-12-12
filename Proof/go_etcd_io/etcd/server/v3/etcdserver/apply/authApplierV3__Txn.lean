@@ -50,7 +50,7 @@ theorem apply.authApplierV3.Txn.wp_proof
   icases Ht with ⟨-, -, -, #HI, -⟩
   have hk : apply.authChecks (dispatchKind rq) = true := by rw [Hk.2.1]; rfl
   wp_auto
-  ihave #HleA := apply.isApplyLessorAny_of _ _ _ _ _ _ $$ Hle
+  ihave #HleA := apply.isApplyLessorAny_of _ _ _ _ _ _ _ $$ Hle
   wp_apply (hTxn st le E.γ E.Pk E.f E.BkTie E.RD E.authMode E.RW _ info (DFrac.own 1) r t
       (some (T, mvcc.leaseItemsOf (mvcc.stateAfter log))) E.win) $$ [$Hst $HleA $Hinfo $Hard $Hu $Hr]
     as %err ⟨Hinfo, Hard, Hu, #HeI, %Hoff, #Hcls⟩

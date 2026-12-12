@@ -15,12 +15,16 @@
 package e2e
 
 import (
+	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/tests/v3/framework/e2e"
 )
@@ -116,4 +120,128 @@ func TestCompactZeroCrashCorruptAlarm(t *testing.T) {
 	assert.Emptyf(t, alarms.Alarms, "no member's data differs, so no alarm should be raised")
 	_, err = cli.Put(ctx, "foo", "baz")
 	assert.NoErrorf(t, err, "writes should be accepted")
+}
+
+// TestCompactZeroCrashTxnDiverges: after the same crash, the members' data
+// diverges through the public API. A write transaction holding a read at
+// revision -1 is refused as compacted by the members at compact revision 0
+// and applied by the restarted member at -1, so its writes exist on one member
+// only. Every member should apply a committed transaction the same way.
+func TestCompactZeroCrashTxnDiverges(t *testing.T) {
+	e2e.BeforeTest(t)
+
+	ctx := t.Context()
+	clus, err := e2e.NewEtcdProcessCluster(ctx, t,
+		e2e.WithClusterSize(3),
+		e2e.WithGoFailEnabled(true),
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() { clus.Stop() })
+
+	leaderIdx := clus.WaitLeader(t)
+	targetIdx := (leaderIdx + 1) % clus.Cfg.ClusterSize
+
+	cli := newClient(t, clus.Procs[targetIdx].EndpointsGRPC(), e2e.ClientConfig{})
+	_, err = cli.Put(ctx, "foo", "bar")
+	require.NoError(t, err)
+
+	require.NoError(t, clus.Procs[targetIdx].Failpoints().SetupHTTP(ctx, "compactBeforeSetFinishedCompact", `panic`))
+	_, err = cli.Compact(ctx, 0, clientv3.WithCompactPhysical())
+	require.Error(t, err)
+	require.NoError(t, clus.Procs[targetIdx].Restart(ctx))
+
+	// A client of the restarted member that records the read revision the
+	// transaction carries on the wire.
+	var wireRevs []int64
+	txnCli, err := clientv3.New(clientv3.Config{
+		Endpoints:   clus.Procs[targetIdx].EndpointsGRPC(),
+		DialTimeout: 5 * time.Second,
+		DialOptions: []grpc.DialOption{grpc.WithChainUnaryInterceptor(
+			func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+				if txn, ok := req.(*pb.TxnRequest); ok {
+					for _, op := range txn.Success {
+						if r := op.GetRequestRange(); r != nil {
+							wireRevs = append(wireRevs, r.Revision)
+						}
+					}
+				}
+				return invoker(ctx, method, req, reply, cc, opts...)
+			})},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { txnCli.Close() })
+
+	txnResp, err := txnCli.Txn(ctx).Then(
+		clientv3.OpGet("foo", clientv3.WithRev(-1)),
+		clientv3.OpPut("c", "x"),
+		clientv3.OpDelete("foo"),
+	).Commit()
+	if err == nil {
+		t.Logf("txn through the restarted member %d: read revision on the wire %v, succeeded at revision %d",
+			targetIdx, wireRevs, txnResp.Header.Revision)
+	} else {
+		t.Logf("txn through the restarted member %d: read revision on the wire %v, error %v", targetIdx, wireRevs, err)
+	}
+	require.Equal(t, []int64{-1}, wireRevs)
+
+	// Every member applies the transaction's entry.
+	st, err := cli.Status(ctx, clus.Procs[targetIdx].EndpointsGRPC()[0])
+	require.NoError(t, err)
+	applied := st.RaftAppliedIndex
+	clis := make([]*clientv3.Client, len(clus.Procs))
+	for i, proc := range clus.Procs {
+		clis[i] = newClient(t, proc.EndpointsGRPC(), e2e.ClientConfig{})
+		require.Eventually(t, func() bool {
+			st, err := clis[i].Status(ctx, proc.EndpointsGRPC()[0])
+			return err == nil && st.RaftAppliedIndex >= applied
+		}, 10*time.Second, 50*time.Millisecond)
+	}
+
+	// Each member's own data, read locally.
+	state := func(i int) string {
+		c, err := clis[i].Get(ctx, "c", clientv3.WithSerializable())
+		require.NoError(t, err)
+		foo, err := clis[i].Get(ctx, "foo", clientv3.WithSerializable())
+		require.NoError(t, err)
+		show := func(r *clientv3.GetResponse) string {
+			if len(r.Kvs) == 0 {
+				return "absent"
+			}
+			return fmt.Sprintf("%q@%d", r.Kvs[0].Value, r.Kvs[0].ModRevision)
+		}
+		return fmt.Sprintf("c=%s foo=%s revision=%d", show(c), show(foo), foo.Header.Revision)
+	}
+	states := make([]string, len(clus.Procs))
+	for i := range clus.Procs {
+		states[i] = state(i)
+		t.Logf("member %d after the txn: %s", i, states[i])
+	}
+	for i := range clus.Procs {
+		assert.Equalf(t, states[leaderIdx], states[i], "member %d should have the leader's data", i)
+	}
+
+	// The divergence compounds: an ordinary transaction, the same on every
+	// member, takes a different branch on the restarted member.
+	_, err = cli.Txn(ctx).If(clientv3.Compare(clientv3.ModRevision("c"), "=", 0)).
+		Then(clientv3.OpPut("d", "c-absent")).
+		Else(clientv3.OpPut("d", "c-present")).Commit()
+	require.NoError(t, err)
+	st, err = cli.Status(ctx, clus.Procs[targetIdx].EndpointsGRPC()[0])
+	require.NoError(t, err)
+	applied = st.RaftAppliedIndex
+	ds := make([]string, len(clus.Procs))
+	for i, proc := range clus.Procs {
+		require.Eventually(t, func() bool {
+			st, err := clis[i].Status(ctx, proc.EndpointsGRPC()[0])
+			return err == nil && st.RaftAppliedIndex >= applied
+		}, 10*time.Second, 50*time.Millisecond)
+		d, err := clis[i].Get(ctx, "d", clientv3.WithSerializable())
+		require.NoError(t, err)
+		require.Len(t, d.Kvs, 1)
+		ds[i] = fmt.Sprintf("d=%q@%d revision=%d", d.Kvs[0].Value, d.Kvs[0].ModRevision, d.Header.Revision)
+		t.Logf("member %d after the second txn: %s", i, ds[i])
+	}
+	for i := range clus.Procs {
+		assert.Equalf(t, ds[leaderIdx], ds[i], "member %d should have the leader's data", i)
+	}
 }

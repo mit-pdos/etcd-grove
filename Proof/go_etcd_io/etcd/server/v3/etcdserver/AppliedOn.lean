@@ -90,14 +90,15 @@ theorem kvLogsPubM_insert (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mv
 counterpart): the apply thread deposits a log `L` extending its current one as the log applied
 through `v' = v + 1`, `L` the mode's model of the committed raft log through `v'`. -/
 theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) :
+    (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L := by
-  iintro #Hinv Hown #HL₀ #HkA
+      kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c ={⊤}=∗
+      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro #Hinv Hown #HL₀ #HkA Hcl #Hnf
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl, >Hfl⟩
   iunfold srvAppliedOwn at Hown
   icases Hown with ⟨Hown, Hpo⟩
   ihave %Hag := monoNatAuthOwn_agree γr.applied _ _ _ _ $$ Hown Hauth
@@ -126,11 +127,13 @@ theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   imod ghostVar_update_halves true γr.pend false false $$ Hpo Hp with ⟨Hpo, Hp⟩
   ihave #Hkl' := kvLogsPubM_insert E γr M v0 v' L $$ [Hkl HkA]
   · iframe Hkl HkA
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  icases appliedFloor_set E γr v0 v0 v' c false true (by omega) $$ [Hfl Hcl] with ⟨Hfl, Hcl⟩
+  · iframe Hfl Hcl Hnf
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
     iexists vat, v0, Lc, M.insert v' L, true
-    iframe Hat Hauth HM Hp HLc Hc Hkl'
+    iframe Hat Hauth HM Hp HLc Hc Hkl' Hfl
     ipureintro
     refine ⟨HMk.1, ?_, appliedMonoMap_insert M v0 v' Lc L hk HMk.2.2 HMv hp (by omega)⟩
     intro k L' h
@@ -139,6 +142,7 @@ theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     · exact Or.inr ⟨rfl, hv⟩
     · exact Or.inl (hk k L' h)
   imodintro
+  iframe Hcl
   iunfold srvAppliedPre
   iframe Hown Hpo
   isplitr
@@ -150,15 +154,16 @@ install): with the auth state at `i` published (`appliedPubM`: with auth on, the
 image's log, `srvApplyKVOn_appliedPub`), the apply thread raises the ghost index to `i` and
 publishes `L`, the mode's KV model of the committed log through `i`. -/
 theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
-    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) :
+    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
-      kvLogAtM γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i ={⊤}=∗
-      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L := by
-  iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub
+      kvLogAtM γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr i c ={⊤}=∗
+      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub Hcl #Hnf
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl, >Hfl⟩
   iunfold srvAppliedOwn at Hown
   icases Hown with ⟨Hown, Hpo⟩
   ihave %Hag := monoNatAuthOwn_agree γr.applied _ _ _ _ $$ Hown Hauth
@@ -190,11 +195,14 @@ theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64
   · iframe Hkl' Hpub
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat i) (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  icases appliedFloor_set E γr v0 i i c false false ⟨Int.le_refl _, fun h => by cases h⟩ $$ [Hfl Hcl]
+    with ⟨Hfl, Hcl⟩
+  · iframe Hfl Hcl Hnf
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
     iexists vat, i, L, M.insert i L, false
-    iframe Hat Hauth HM Hp HcL Hkl''
+    iframe Hat Hauth HM Hp HcL Hkl'' Hfl
     isplitr
     · ipureintro
       refine ⟨by omega, ?_, appliedMonoMap_insert M v0 i Lc L hk HMk.2.2 HMv hp hi⟩
@@ -205,11 +213,38 @@ theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64
       · exact Or.inl (by have := hk k L' h; omega)
     iunfold appliedLogAt; iexact HLi
   imodintro
+  iframe Hcl
   iunfold srvAppliedOwn
   iframe Hown Hpo
   iunfold appliedAtLeast
   iframe Hlb
   iunfold appliedLogAt; iexact HLi
+/-- **The apply thread's floor at its applied log** (#90 S7b, pg34; for `applied_predepositM`/`applied_jumpM`):
+the apply thread's rest at the applied log `A` (`srvRestM`, its `¼` of `γcl` at `srvClaimM γr A`) and `A` committed,
+through the index `i`: the `¼` lent, T3′'s floor at `i`, and the rest back for the `¼`. -/
+theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (i : w64)
+    (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) :
+    srvRestM (GF := GF) E γr A ∗ srvRLogLb γr.raft A ⊢
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) ∗ claimFloor γr i (srvClaimM γr A) ∗
+        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) -∗ srvRestM E γr A) := by
+  have hs : A.length < 2 ^ 64 := by
+    have h2 : uint.Z γr.raft.ai0 ≥ 0 := by word
+    have h3 : uint.Z i < 2 ^ 64 := by word
+    omega
+  iintro ⟨HR, #HA⟩
+  iunfold srvRestM at HR
+  icases HR with ⟨HB, Hch⟩
+  iunfold apply.claimHalf at Hch
+  icases Hch with ⟨Hq, Hck, Hpk, Hok, Hle⟩
+  iframe Hq
+  isplitr
+  · iapply claimFloor_of_log γr i (srvClaimM γr A) A hi hs (by unfold srvClaimM; exact Int.le_refl _) $$ HA
+  iintro Hq
+  iunfold srvRestM
+  iframe HB
+  iunfold apply.claimHalf
+  iframe Hq Hck Hpk Hok Hle
+
 end applied
 
 section server
@@ -281,6 +316,19 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iapply srvBeHooked_names $$ Hbh
+
+/-- (#90 pg64) **The server's minimum lease TTL is its KV names'** (`srvEnvOk`'s `srvLpFix.mt`). -/
+theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
+  iunfold srvFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, -, %Henv, -⟩
+  ipureintro
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv
+  rw [srvLpFix.mt h, ← hρ]
 
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/

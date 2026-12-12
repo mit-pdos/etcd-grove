@@ -37,13 +37,33 @@ moves to the claim number `uint.nat index` (the post; epochs are numbered by cla
 (#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) To a ghost `n > ε` at least the claim `index`
 (`Promote(n)`), with the lessor's reader pool: the stored claim is then tied to the lessor's epoch (`claimMineTie`).
 (#90 r47, ledger 2026-12-09 r47) The ghost is the claim itself, `n = uint.nat index` (the caller keeps its epoch at most
-its claim, `srvLessorEpoch`): the lessor's epoch after the promotion is the claim number. -/
+its claim, `srvLessorEpoch`): the lessor's epoch after the promotion is the claim number.
+(S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg16; `notes/lease-promise-ghost-s6.md` §3.2's live-list part)
+With a share `q` of the lessor owner's live set `L` (`lease.leaseLiveList`), lent to `Promote` and given back.
+(S5c of the promise ghost, #90, ledger 2026-12-10 pg19; `notes/lease-promise-ghost-s5c.md` §3.2) With the claim's
+evidence (`srvLPEv`) and, in a revocable deployment, the member's spender row below the claim, which the promotion spends
+(`claimSpend`): the row at the claim and the claim's promote record, owned by `γl`.
+(S7c of the promise ghost, #90, design `notes/lease-promise-ghost-s78.md` §1.2, rulings #84 7602833783 and 7603320159;
+ledger 2026-12-11 pg41, pg42) And, in a revocable deployment, the claim's promote record (`promoRecK`, its time `τp`)
+and, in the class `xS3 ∧ ¬ leasesNoExpiry`, the new epoch's start recorded at or after `τp` (`lease.epochRec`): the
+promotion's start is a reading made after the record. -/
 abbrev EtcdServer.leasePromote.spec : Prop :=
-  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗
-      threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl }}
+  ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (index : w64) (γl : GName) (ε : Nat)
+    (q : Qp) (L : List w64) (mid : w64) (γa : GName) (f : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk ∗ srvLeaseConfInv γk s ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
+      threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < uint.nat index⌝ ∗ lease.lessorRdPool γl ∗
+      -- (S5 step 5b, ledger 2026-12-10 pg16) a share of the lessor owner's live set, lent to `Promote`
+      lease.leaseLiveList γl q L ∗
+      -- (S5c, pg19) the claim's evidence, and in a revocable deployment the member's spender row below the claim
+      srvLPEv γk lg mid index L ∗
+      (⌜γk.lm = .revocable⌝ -∗ srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗ ⌜f < uint.nat index⌝) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leasePromote")) (Val #index))
-  {{ RET #(); threadTok ∗ lessorEpoch l γl (uint.nat index) }}
+  {{ RET #(); threadTok ∗ lessorEpoch γk l γl (uint.nat index) ∗ lease.leaseLiveList γl q L ∗
+      (⌜γk.lm = .revocable⌝ -∗ spRow γk mid γa (uint.nat index) ∗
+        uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        ∃ τp : Rat, promoRecK γk index τp γl ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝)) }}
 
 end spec
 

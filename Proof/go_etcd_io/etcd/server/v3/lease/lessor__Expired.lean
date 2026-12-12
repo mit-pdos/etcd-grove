@@ -54,14 +54,16 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
           ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
           (⌜¬ xS3⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
-              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
+              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗ ttlRec γl id x.t ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
                 ⌜x.m = sint.Z e.ext' + sint.Z s0⌝) ∗
               ∃ x0 : XEntry, ⌜segFirst h ε = some x0⌝ ∗
                 ((∃ (τs : Rat) (ms D : Int),
                     ⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗
                     □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
-                  (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))) := by
+                  (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧
+                      (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗
+                    □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t)))) := by
   iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, Hreal⟩
   icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn, %Hnw, Hrd⟩)
   · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
@@ -90,7 +92,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   · iunfold xClockPast; iexists ‹ExtSemantics clockExt›, ‹ClockSemOk›, ‹HasExt clockExt›, mono; iframe Hm; ipureintro; exact h1
   imod (lessorTimeMuT_sealP γl M dc q q id (xv e) s c ⊤ (fun _ _ => CoPset.mem_full) hS ((xvMono_xv e).2 hm)
       hnx (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp] with
-    ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %hxE, #Hxa, %τs, %ms, %D, %x0, -, %hf, Harm⟩
+    ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %hxE, #Hxa, #Htx, %τs, %ms, %D, %x0, -, %hf, Harm⟩
   -- (#90 r45, H1) the entry's bound: its anchor and `expired()`'s reading, two readings of this boot within the
   -- drift bound of each other under S3, the reading past the entry's deadline (`entry_reach_le`)
   ihave #Hba := xAnchor_reading (GF := GF) x.a $$ Hxa
@@ -127,11 +129,13 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   isplitr
   · ipureintro; exact Rat.le_trans hxE' hle2
   isplitr
+  · iexact Htx
+  isplitr
   · iexists s; iframe Hs; ipureintro; exact hl.2
   iexists x0
   isplitr
   · ipureintro; exact hf
-  icases Harm with (⟨%hk, #Hw, #Hst⟩ | ⟨%hk, #Hw⟩)
+  icases Harm with (⟨%hk, #Hw, #Hst⟩ | ⟨%τ0, %hk, #Hw, #Ht0⟩)
   · ileft; iexists τs, ms, D
     isplitr
     · ipureintro; exact hk
@@ -139,9 +143,12 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
     · imodintro; iexact Hw
     iexact Hst
   · iright
+    iexists τ0
     isplitr
     · ipureintro; exact hk
-    imodintro; iexact Hw
+    isplitr
+    · imodintro; iexact Hw
+    iexact Ht0
 
 theorem lease.lessor.Expired.wp_proof
     (hExp : lease.Lease.expired.spec (GF := GF) (hG := hG)) :

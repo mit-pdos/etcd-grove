@@ -132,13 +132,13 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γ ci cl E member d dq c Pre Q Post
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
+  intro s γk γ ci cl E γr member d dq c Pre Q Post q L
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
   iunfold srvLessorEpoch at Hep
-  icases Hep with ⟨%l', %ε, #Hl', Hep, #Hpool, %Hεc⟩
+  icases Hep with ⟨%l', %ε, #Hl', Hep, #Hpool, %Hεc, Hrv⟩
   icombine Hl Hl' gives %Hll
   subst Hll
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
@@ -339,7 +339,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- `wp_auto` allocates the claim (`«$a0_ptr»`)
   (try wp_auto)
   ipersist «$a0»
-  wp_apply (srvClaimLatest_wp_store s E.γcl «$a0_ptr» prev (prev + W64 1)) $$ [Hch] as Hch
+  -- (#90 S7b, pg34) the store raises T3′'s floor with the claim (`appliedFloor_raise`)
+  wp_apply (srvClaimLatest_wp_storeF s E γr «$a0_ptr» prev (prev + W64 1) (by word)) $$ [Hch] as Hch
   · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
   (try wp_auto)
   wp_apply (hM s id) $$ []
@@ -368,19 +369,76 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (try wp_auto)
     -- (#90 r47) `Promote(n)` at the new claim itself: the epoch is at most the old claim (`srvLessorEpoch`'s tie) and
     -- the new one is one more (no wrap, the caller's)
-    wp_apply (hP s E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε) $$ [Htt Hep] as ⟨Htt, Hep⟩
-    · iframe #; iframe Htt Hep; ipureintro; rw [hn1]; omega
+    -- (S5c of the promise ghost, ledger 2026-12-10 pg19) in a revocable deployment, the apply thread's spender row
+    -- (`srvLessorEpoch`'s, of the member in `memberID`, the claim's member here), below the new claim: what
+    -- `leasePromote` spends with the claim's evidence
+    ihave Hrow : ∃ (γa : GName) (f0 : Nat), ⌜γk.lm = .revocable⌝ -∗ srvMemberIDAddr s ↦□ member ∗
+        spRow (GF := GF) γk member γa f0 ∗ ⌜f0 < uint.nat (prev + W64 1)⌝ $$ [Hrv]
+    · by_cases hlm : γk.lm = .revocable
+      · ihave ⟨-, %mid, %γa, %f0, #Hm, Hr, %hf⟩ := Hrv $$ %hlm
+        icombine Hm Hmid gives %Hmm
+        have hmm : mid = member := by
+          first | (rw [Hmm, Hif]) | (rw [Hmm, ← Hif]) | (rw [← Hmm, Hif]) | (rw [← Hmm, ← Hif])
+        iexists γa, f0
+        iintro -
+        rw [← hmm]
+        iframe Hm Hr
+        ipureintro; rw [hn1]; omega
+      · iexists E.γcl, 0
+        iintro %h
+        exact absurd h hlm
+    icases Hrow with ⟨%γa, %f0, Hrow⟩
+    wp_apply (hP s γk E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε q L member γa f0)
+        $$ [Htt Hep HLL Hrow] as ⟨Htt, Hep, HLL, Hsp⟩
+    · iframe #; iframe Htt Hep HLL Hrow; ipureintro; rw [hn1]; omega
     (try wp_auto)
-    ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
-    · iunfold srvLessorEpoch; iexists l, uint.nat (prev + W64 1); iframe Hl Hep Hpool; ipureintro; exact Nat.le_refl _
+    -- (S5c) the epoch is primary at the new claim, with the evidence's prefix through its entry, and the row at it
+    ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep Hsp]
+    · iunfold srvLessorEpoch; iexists l, uint.nat (prev + W64 1); iframe Hl Hep Hpool
+      isplitr
+      · ipureintro; exact Nat.le_refl _
+      iintro %hlm
+      ihave ⟨Hr, #Heo, Hτ⟩ := Hsp $$ %hlm
+      isplitl [Hτ]
+      · iright
+        isplitr
+        · ipureintro; rfl
+        iframe Heo Hτ
+        iunfold srvLPEv at Hev
+        rw [if_pos hlm]
+        icases Hev with ⟨-, -, %Pc, #HPc, %hPc⟩
+        iexists Pc
+        iframe HPc
+        ipureintro; exact hPc.1
+      iexists member, γa, uint.nat (prev + W64 1)
+      isplitl []
+      · first | (rw [Hif]; iexact Hmid) | (rw [← Hif]; iexact Hmid)
+      iframe Hr
+      ipureintro; exact Nat.le_refl _
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
-  · wp_apply (hD s E.γcl E.lg lon l none) $$ [] as -
-    all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
+  · -- (S5c of the promise ghost, ledger 2026-12-10 pg19) the apply thread's epoch half lent to `Demote`, which ends
+    -- the epoch (`epochEnded`, `srvLessorEpoch`'s S5 arm); the row kept (its floor at most the old claim)
+    ihave HepO : lessorEpochO (GF := GF) γk l (some (mvcc.api.mvccLeases E.γ, ε)) $$ [Hep]
+    · iExactEq Hep; rfl
+    wp_apply (hD s γk E.γcl E.lg lon l (some (mvcc.api.mvccLeases E.γ, ε))) $$ [HepO] as ⟨HepO, Hend⟩
+    · iframe #; iexact HepO
     (try wp_auto)
-    ihave Hep : srvLessorEpoch (GF := GF) s (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep]
-    · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hep Hpool; ipureintro; rw [hn1]; omega
+    ihave #Hee := Hend $$ %(mvcc.api.mvccLeases E.γ) %ε %rfl
+    ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [HepO Hrv]
+    · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hpool
+      isplitl [HepO]
+      · iExactEq HepO; rfl
+      isplitr
+      · ipureintro; rw [hn1]; omega
+      iintro %hlm
+      ihave ⟨-, %mid, %γa, %f0, #Hm, Hr, %hf⟩ := Hrv $$ %hlm
+      isplitl []
+      · ileft; iexact Hee
+      iexists mid, γa, f0
+      iframe Hm Hr
+      ipureintro; rw [hn1]; omega
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe

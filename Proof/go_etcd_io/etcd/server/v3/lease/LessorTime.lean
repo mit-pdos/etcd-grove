@@ -112,6 +112,11 @@ structure LessorTimeNames where
   re-check and its append), no seal of `id`'s current segment can be minted (`fzOk`), and a minter, holding a reader's
   share at `none`, refutes the freeze. -/
   fz : GName
+  /-- (#90 pg53, S8c) the TTL pin: a saved predicate over `(γl, id, t)` (`ttlRec`). -/
+  wt : GName
+  /-- (#90 pg86, W4; coordinator-E #84 7616100597) the epochs' start pin: a saved predicate over `(γl, ε)`
+  (`lessorWs`), recorded per started epoch. -/
+  ws : GName
 
 /-! ### Histories -/
 
@@ -401,6 +406,51 @@ theorem epochFirstOk_snoc {h : List XEntry} {x : XEntry} (hok : epochFirstOk h)
       simp only [List.cons_append, List.head?_cons] at hy
       exact hok x.ep y (by unfold firstInEpoch; rw [he]; exact hy)
   · rw [firstInEpoch_snoc_ne h x ε hε] at hy; exact hok ε y hy
+
+/-- (#90 pg104) A history whose entries are all `.renew`s is empty (`epochFirstOk`: its first entry would begin an
+epoch). -/
+theorem epochFirstOk_allRenew_nil {h : List XEntry} (hok : epochFirstOk h) (hr : ∀ y ∈ h, y.kind = .renew) :
+    h = [] := by
+  cases h with
+  | nil => rfl
+  | cons y t =>
+    exfalso
+    exact hok y.ep y (by simp [firstInEpoch, entriesIn]) (hr y (by simp))
+
+/-- (#90 pg104, ledger pg102 T-pg102b) **No `.grant` in an epoch begun with a `.promote`** (per lease: a promoted id
+was in `Promote`'s map, and `Grant` grants only an id no snapshot has). -/
+def promoNoGrant (h : List XEntry) : Prop :=
+  ∀ ε p, firstInEpoch h ε = some p → p.kind = .promote → ∀ g ∈ entriesIn h ε, g.kind ≠ .grant
+
+theorem promoNoGrant_nil : promoNoGrant [] := by
+  intro ε p hp; simp [firstInEpoch, entriesIn] at hp
+
+theorem promoNoGrant_snoc {h : List XEntry} {x : XEntry} (hok : promoNoGrant h)
+    (hx : x.kind = .grant → entriesIn h x.ep = []) : promoNoGrant (h ++ [x]) := by
+  intro ε p hp hpk g hg
+  by_cases hε : x.ep = ε
+  · subst hε
+    unfold firstInEpoch at hp
+    rw [entriesIn_snoc_eq] at hp hg
+    cases he : entriesIn h x.ep with
+    | nil =>
+      rw [he] at hp hg
+      simp only [List.nil_append, List.head?_cons, Option.some.injEq] at hp
+      subst hp
+      simp only [List.nil_append, List.mem_singleton] at hg
+      subst hg
+      intro hk; rw [hk] at hpk; cases hpk
+    | cons a t =>
+      rw [he] at hp hg
+      simp only [List.cons_append, List.head?_cons, Option.some.injEq] at hp
+      rcases List.mem_append.1 hg with hg | hg
+      · exact hok x.ep p (by unfold firstInEpoch; rw [he]; simp [hp]) hpk g (by rw [he]; exact hg)
+      · simp only [List.mem_singleton] at hg
+        subst hg
+        intro hk; have := hx hk; rw [he] at this; cases this
+  · rw [firstInEpoch_snoc_ne h x ε hε] at hp
+    rw [entriesIn_snoc_ne h x ε hε] at hg
+    exact hok ε p hp hpk g hg
 
 /-- **The seals of a lease's history** `h` (`sl ε n`: the seal of its segment `n` of epoch `ε`, if any): every seal
 is of a segment that exists, and the current segment's seal is the epoch's last entry (no entry follows it). (#90 r29)
@@ -988,13 +1038,14 @@ instance XEntry.countable : Pos.Countable XEntry :=
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
 
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
-  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2⟩)
+  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
+      p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
-  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz)) =
-      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz)))
+  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz, a.wt, a.ws)) =
+      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz, b.wt, b.ws)))
     (by cases a; cases b; simp [and_assoc])
 
 end lease

@@ -66,7 +66,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     (hbco : bootCfgOk cfg) (hbcf : bootCfgFresh cfg U) (hbl : mvcc.batchLimitOk cfg.CompactionBatchLimit')
     (hmrb : v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes'))
     (hmto : v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps')) (hrn : raftNode.bootCfg cfg)
-    (hmtc : lease.minTTLCfg cfg)
+    (hmtc : lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg)
     (hmmap : storage.openMmapOk cfg) (hfnc : cfg.ForceNewCluster' = false)
     (hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir')
     (hsce : clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries')

@@ -72,7 +72,8 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Assumptions]
 
 set_option maxHeartbeats 2000000 in
-theorem Main.wp_proof
+-- (#90 pg26, S7a) the clock's instances (`MainLinked`'s): the revocable start's clock mirror is allocated at them
+theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_Members : etcdstart.Members.spec (GF := GF) (hG := hG))
     (wp_StartMembersAuth : etcdstart.StartMembersAuth.spec (GF := GF) (hG := hG))
@@ -121,13 +122,14 @@ theorem Main.wp_proof
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   -- the ghost state of the cluster and its members with auth on, in the revocable lease mode and
-  -- raft's no-snapshot mode (`allocNOnM`)
+  -- raft's no-snapshot mode (`allocNOnM`); (#90 pg26, S7a) with the clock tie's mirror at a fresh clock name
+  imod (leasetiming.clockTieXc_allocH (GF := GF) .revocable ⊤) with ⟨%clk, #Htie⟩
   imod (allocNOnM hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore
       (etcd_putgetN.dirN (members k) ids) (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .revocable
-      (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hlne) (fun _ => Hap) true)
-      $$ Hmarsh Hss
+      (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hlne) (fun _ => Hap) true clk)
+      $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, %Hns, #Hnet, Hbs, Hfrs, Hetcd, Hview⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hlog⟩ := Hal
   have hns : clusterNoSnap γ.cl := Hns.2 rfl

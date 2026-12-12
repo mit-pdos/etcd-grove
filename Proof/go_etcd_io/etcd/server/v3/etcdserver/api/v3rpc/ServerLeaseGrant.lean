@@ -66,7 +66,7 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseGrantPermitM_mono ρ.kv.au ρ.raft ρ.kv _ (hdrBoundM true s E tok) m.1 Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n) $$ [Hlt HRD Hid Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
+  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n none) $$ [Hlt HRD Hid Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
   · iframe # Hlt HRD
     isplitr
     · ipureintro; exact ⟨h, hR m HRm⟩
@@ -77,12 +77,14 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       icases Hreq with ⟨%Hrn, #Httl, #Hlu⟩
       iframe Httl Hid Hlu
       ipureintro; exact Hrn
-    iexact Hp
+    iframe Hp
+    rw [realTimeLbKO_none]
+    itrivial
   ihave HSr := Hback $$ [Hlt HRD]
   · iframe Hlt HRD
   iapply HΦ
   iframe HSr
-  icases Hans with (⟨%He, Hresp, -, #Hfr, Hres⟩ | ⟨%He, #HaE⟩)
+  icases Hans with (⟨%He, Hresp, -, #Hfr, Hres, -⟩ | ⟨%He, #HaE⟩)
   · obtain ⟨rfl, hnn⟩ := He
     iunfold leaseGrantedResp at Hresp
     icases Hresp with ⟨%id, %ttl, %e, %i, %hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hid', %Hid0,

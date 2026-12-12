@@ -119,11 +119,13 @@ TESTS = [
      ["-run", "^Test(ReadAt|WriteAt|Seek|Truncate|MkdirAll|Remove|RemoveAll|Rename|Stat|Readdirnames)",
       "-skip", "^(TestWriteAtInAppendMode|TestReaddirnamesOneAtATime|TestRemoveAllWithMoreErrorThanReqSize|"
       "TestStatStdin|TestStatDirModeExec|TestSeekError|TestWriteAtConcurrent|TestRemoveAllLongPath|"
-      "TestRemoveAllSymlinkRemovalFailure|TestRemoveAllNoFcntl|TestRenameNotExisting)$", "os"],
+      "TestRemoveAllSymlinkRemovalFailure|TestRemoveAllNoFcntl|TestRenameNotExisting|TestRemoveReadOnlyFile|"
+      "TestRemoveReadOnlyDir)$", "os"],
      "os's tests of the modelled calls the plan lists (ReadAt, WriteAt, Seek, Truncate, MkdirAll, "
      "Remove, RemoveAll, Rename, Stat, Readdirnames); left out: what reaches gomodel.Stuck, which blocks "
      "forever in gc builds (O_APPEND: TestWriteAtInAppendMode; Readdirnames(n > 0): "
-     "TestReaddirnamesOneAtATime, TestRemoveAllWithMoreErrorThanReqSize); a choice whose gc answer is "
+     "TestReaddirnamesOneAtATime, TestRemoveAllWithMoreErrorThanReqSize; a create or mkdir whose perm "
+     "lacks owner rw/rwx, modelCreatePerm, #88: TestRemoveReadOnlyFile, TestRemoveReadOnlyDir); a choice whose gc answer is "
      "not Linux's (mode bits, gomodel.ChooseUint64 = 0: TestStatStdin, TestStatDirModeExec); what the "
      "file extension does not model, where the stubs' gc bodies differ from Go (pipes: TestSeekError; "
      "symlinks: TestRemoveAllSymlinkRemovalFailure; paths over PATH_MAX, which RemoveAll's model names "

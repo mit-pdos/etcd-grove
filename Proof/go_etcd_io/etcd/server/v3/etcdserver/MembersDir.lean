@@ -2,7 +2,7 @@
 **The members `Members()` answers, with the directory's URLs** (2026-12-11, `notes/specs-only/ledger.md`,
 "`bootClusterRows.spec` … the persistent `Members()` contract"): `membersDirOk mem ps dir`, the pure fact of the
 members `mem` a `clusterMem` holder keeps (their ids, in ascending order, are `ps`; each member's peer URLs the
-directory's, which parse), in place of the persistent `srvMembersDir` (until 2026-12-11), which a holder of
+directory's), in place of the persistent `srvMembersDir` (until 2026-12-11), which a holder of
 `clusterMem` could falsify by changing the members under the lock (`membership.rcLockInv` bounds them from above
 only). `members_wp_dir`: `Members()` (`Members.specMem`) of a holder of `clusterMem c mem` with
 `membersDirOk mem ps dir` answers the members `ps`, each `memberDirIs dir` (what the server's `AddPeer` loops read).
@@ -29,11 +29,11 @@ variable [GooseExts]
 members a static cluster keeps are its boot members, each with its boot peer URLs). The ids `ps` in ascending
 order, unsigned, exactly `mem`'s keys (Go's `Members()`, `server/etcdserver/api/membership/cluster.go`: a clone of
 each member of `c.members`, `sort.Sort(MembersByID(ms))`, `MembersByID.Less` comparing `ID`s); every member
-stored under its own id, its peer URLs `dir`'s, which parse (`membership.peerURLsOk`: they came from
-`types.NewURLs` when the cluster was booted). -/
+stored under its own id, its peer URLs `dir`'s. (2026-12-11, ledger "`membership.peerURLsOk` …": until then also
+that those URLs parse, the opaque `membership.peerURLsOk`, false for a host without a port and used by no proof.) -/
 def membersDirOk (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString) : Prop :=
   ps.Pairwise (fun a b => uint.Z a < uint.Z b) ∧ (∀ k, k ∈ ps ↔ (mem !! k).isSome) ∧
-    ∀ k mm, mem !! k = some mm → mm.id = k ∧ mm.peerURLs = dir k ∧ membership.peerURLsOk (dir k)
+    ∀ k mm, mem !! k = some mm → mm.id = k ∧ mm.peerURLs = dir k
 
 /-- Two strictly ascending lists of the same elements are equal. -/
 theorem w64_sorted_eq : ∀ (l1 l2 : List w64), l1.Pairwise (fun a b => uint.Z a < uint.Z b) →
@@ -61,17 +61,17 @@ theorem w64_sorted_eq : ∀ (l1 l2 : List w64), l1.Pairwise (fun a b => uint.Z a
       · exact e
 
 /-- **The values `Members()` answers, of members the directory's**: their ids are `ps`, and each value's peer
-URLs `dir`'s, parsing. -/
+URLs `dir`'s. -/
 theorem membersDirOk_vals (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString)
     (vs : List apply.MemberM) (h : membersDirOk mem ps dir) (hv : membership.memVals mem vs)
     (hs : vs.Pairwise (fun a b => uint.Z a.id ≤ uint.Z b.id)) :
     vs.map (·.id) = ps ∧
-      ∀ v ∈ vs, v.peerURLs = dir v.id ∧ membership.peerURLsOk (dir v.id) := by
+      ∀ v ∈ vs, v.peerURLs = dir v.id := by
   obtain ⟨hps, hkeys, hval⟩ := h
   obtain ⟨keys, hnd, hk, hperm⟩ := hv
   -- each key's value has that id, and the directory's URLs
   have hkv : ∀ k ∈ keys, ((mem !! k).getD default).id = k ∧
-      ((mem !! k).getD default).peerURLs = dir k ∧ membership.peerURLsOk (dir k) := by
+      ((mem !! k).getD default).peerURLs = dir k := by
     intro k hk'
     obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.1 ((hk k).1 hk')
     rw [hmm]
@@ -112,11 +112,11 @@ def memberDirIs (dir : w64 → List GoString) (m : Loc) (id : w64) : IProp GF :=
     membership.mIDAddr m ↦ id ∗ membership.mPeerURLsAddr m ↦ pu ∗
     membership.mIsLearnerAddr m ↦ il ∗ membership.mNameAddr m ↦ nm ∗
     membership.mClientURLsAddr m ↦ cu ∗ pu ↦* pus ∗ cu ↦* cus ∗
-    ⌜membership.peerURLsOk pus ∧ pus = dir id⌝)
+    ⌜pus = dir id⌝)
 
 /-- An owned member record whose peer URLs are the directory's. -/
 theorem memberOwnV_dir (dir : w64 → List GoString) (m : Loc) (mm : apply.MemberM)
-    (h : mm.peerURLs = dir mm.id ∧ membership.peerURLsOk (dir mm.id)) :
+    (h : mm.peerURLs = dir mm.id) :
     membership.memberOwnV (GF := GF) m mm ⊢ memberDirIs dir m mm.id := by
   unfold membership.memberOwnV memberDirIs
   iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
@@ -125,7 +125,7 @@ theorem memberOwnV_dir (dir : w64 → List GoString) (m : Loc) (mm : apply.Membe
   iexists pu, cu, mm.isLearner, mm.name, mm.peerURLs, mm.clientURLs
   iframe
   ipureintro
-  exact ⟨h.1 ▸ h.2, h.1⟩
+  exact h
 
 /-- **`Members()`' answer, at the directory**: of `Members.specMem`'s post with `membersDirOk mem ps dir`, the
 members `ps` in order, each `memberDirIs dir`. -/

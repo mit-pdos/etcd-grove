@@ -37,16 +37,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 goroutine, at the reader's view of the server, the configuration's tick fields, the server's lessor of
 `γl` with its reader handle (`lessorRdPoolB`: the pool and its bound) and level token (`Renew`'s), the caller's context and a reader slot of the read
 loop's lock: a TTL and an error, the resources given back; the error `nil`, the lessor's `ErrNotPrimary`
-or its `ErrLeaseNotFound` (`lessor.Renew`'s errors: what `LeaseRenew` and the handler classify). -/
+or its `ErrLeaseNotFound` (`lessor.Renew`'s errors: what `LeaseRenew` and the handler classify).
+(#90 pg81, S8b: ledger pg46 (A), approved #84 7604536531; route pg78 (A), pg80 (A)) With the caller's optional send
+time `oτ0` (`realTimeLbX`), on `nil`, in a revocable deployment under S3, the renewal's promise: for the send time
+`τ0`, the lease `id` is promised valid until `promiseUntilK τ0 ttl` under some claim (`validUntilUnderK`; minted
+from `Renew`'s token at the own claim's lessor, read through the claim tie's pins, and the window's stamp). -/
 abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (et tm : w64) (w : Bool)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (au : Bool),
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (oτ0 : Option Nat) (au : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗
-      leaseCtx w ctx cd ∗ srvReadReader s γr }}
+      leaseCtx w ctx cd ∗ srvReadReader s γr ∗ lease.realTimeLbX oτ0 }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseRenewAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
       levelTok lease.lessorLvl ∗
-      (⌜err = GoInterface.nil⌝ ∨
+      ((⌜err = GoInterface.nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+          ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e ∗

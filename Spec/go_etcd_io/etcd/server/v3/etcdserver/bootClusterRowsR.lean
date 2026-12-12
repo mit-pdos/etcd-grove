@@ -38,8 +38,9 @@ Why Go meets it: `Recover` fills `c.members` from the bucket and nothing after `
 member of a static cluster (the plan's scope), so every later `Members()` copies those records, sorted by id; the
 URLs are the ones the boot log's conf changes recorded, which Go parsed when it first booted the cluster.
 (cluster-writers, 2026-12-08: until then also `clusterApplyRest c`, now proved, `clusterApplyRest_of`; as
-`bootClusterRows.spec`.) Why it is open: `peerURLsOk` is opaque, and each recovered member is under its own id
-(`Recover` keys `c.members` by `m.ID`); as `bootClusterRows.spec`. -/
+`bootClusterRows.spec`.) Why it is open: nothing here says each recovered member is under its own id
+(`membership.memIdsOk mem`; `Recover` keys `c.members` by `m.ID`), which `membersDirOk` needs. (Until 2026-12-11 also
+the opaque `membership.peerURLsOk`, deleted: ledger "`membership.peerURLsOk` …"; `bootClusterRows.spec` is proved.) -/
 abbrev bootClusterRowsR.spec : Prop :=
   ∀ (c : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString),
   membership.idsSorted mem ps →
