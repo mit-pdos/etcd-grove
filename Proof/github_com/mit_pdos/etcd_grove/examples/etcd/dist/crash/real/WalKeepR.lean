@@ -559,6 +559,56 @@ theorem walRestRepAt_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalG
 
 end dropCrash
 
+/-! ## The shared fact of every phase, and the WAL's commit lower bound (ledger piece 4 amendment 7; I-W) -/
+
+section restOk
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **The restart store's fact in every phase** (I-W; ledger 2026-12-12, piece 4 amendment 7, "Invariant first"): the
+store's abstract state `w` is the history `H`'s at the synced mark `m` (`walAbsOfHist`), with a write by `m`, every
+prefix from `m` on well formed (`walOkFrom`), and the history at rest `Hs0` (`histAtR`'s) a prefix of `H` synced by
+`m`. At rest `H` is `Hs0` (or `walRestartHist Hs0` once the drop record is committed) and `m = |Hs0|`; at the open
+handle `H` is the handle's history, `m` its synced mark. The crash is proved from it once (`walRestRep_ofPrefix`). -/
+def walRestOkR (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs) : Prop :=
+  w = walAbsOfHist md H m ∧ walOkFrom m H ∧ Robust.walNz (H.take m) ≠ [] ∧ m ≤ H.length ∧ Hs0 <+: H ∧
+    Hs0.length ≤ m
+
+/-- **`WLb`'s law at a crash** (I-W, I-S; the data side's R2 form, `walKeep_crash.spec`'s `WLb` wand; STATED, to be
+proved by the keep's crash law's realization): a bound `j` at most the commit the history at rest reads is a bound on
+every read the store's state keeps from its synced mark on (`walDurCommitGe`, K1's), whatever the phase. -/
+abbrev walRestOkR_durCommitGe.law : Prop :=
+  ∀ (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs) (j : Nat),
+    walRestOkR Hs0 md H m w → j ≤ ((walRead Hs0).getD walFresh).commit →
+    Perennial.EtcdGrove.Skel.Model.walDurCommitGe (walOf w) j
+
+/-- **`WLb`'s second law at a crash** (I-W; STATED): a positive bound comes with a positive synced mark
+(`walSyncedPos`, K1's). -/
+abbrev walRestOkR_syncedPos.law : Prop :=
+  ∀ (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist) (m : Nat) (w : WalAbs),
+    walRestOkR Hs0 md H m w → Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w)
+
+end restOk
+
+section wlb
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **The WAL's commit lower bound at a restart** (`MemberExtra.WLb`'s realization at the restart store; I-W, I-S;
+R2, ledger 2026-12-12 piece 4 amendment 7): `j` is at most the commit the store's history at rest reads, and a
+positive `j` has a write there. Persistent, read off the store's record `histAtR`: no new ghost. The store's
+`walRestOkR` (`Hs0` a prefix synced by the mark in every phase) turns it into K1's `walDurCommitGe` and
+`walSyncedPos` at a crash (`walRestOkR_durCommitGe.law`, `walRestOkR_syncedPos.law`). A live raise (`rnCommitLb`
+after `RestartNode`) is not in it yet. -/
+def walLbR (γw : GName) (j : Nat) : IProp GF :=
+  iprop(∃ Hs0 : WalHist, histAtR γw Hs0 ∗
+    ⌜j ≤ ((walRead Hs0).getD walFresh).commit ∧ (0 < j → Robust.walNz Hs0 ≠ [])⌝)
+
+instance walLbR_persistent (γw : GName) (j : Nat) : Persistent (walLbR (GF := GF) γw j) := by
+  unfold walLbR; infer_instance
+
+end wlb
+
 /-! ## The allocation at `walOpen` -/
 
 section alloc
