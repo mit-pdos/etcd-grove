@@ -108,17 +108,12 @@ theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hm H
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, os, M, E
   iframe HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
-  isplitr
-  · iintro !> %k %hEM
-    icases Hconv $$ %k %hEM with (%hs | Hrm)
-    · ileft; ipureintro; exact hs
-    · iright; iapply Hm $$ %k Hrm
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     isimp only [orow_none]
@@ -148,7 +143,7 @@ theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   obtain ⟨hrd, hmo, hne, hsn⟩ := hf
   rcases os with _ | s
   · have hdb : d.db = none := Classical.byContradiction fun h => hne (.inl h) rfl
@@ -157,7 +152,7 @@ theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
     · iunfold restCB
       isplitr; · ipureintro; exact hpr
       iexists R, jd, hd, om, none, M, E
-      iframe Hconv HpR HpM Hl0 Hl1 Hos Hroot
+      iframe HpR HpM Hl0 Hl1 Hos Hroot
       ipureintro; exact ⟨hrd, hmo, hne, hsn⟩
     isplitr
     · iintro !> %D %hD
@@ -173,7 +168,7 @@ theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   · iunfold restCB
     isplitr; · ipureintro; exact hpr
     iexists R, jd, hd, om, some s, M, E
-    iframe Hconv HpR HpM Hl0 Hl1 Hroot
+    iframe HpR HpM Hl0 Hl1 Hroot
     isplitr; · ipureintro; exact ⟨hrd, hmo, hne, hsn⟩
     isimp only [orow_some]
     iexists u, n
@@ -298,13 +293,24 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
     (V := GName × Ino × Option Nat × GName × GName × GName × GName) with ⟨%γK, HK⟩
+  -- (ledger 87151a29347; I-S) the store's receipt map, recording the held images, its receipts persistent
+  imod ghost_map_alloc (GF := GF) (rcOfSnaps d.snaps) with ⟨%γrc, Hrc, Hrcs⟩
+  imod (show ([∗map] k ↦ v ∈ rcOfSnaps d.snaps, ghostMapElem (GF := GF) γrc k (DFrac.own 1) v) ⊢
+      |==> [∗map] k ↦ v ∈ rcOfSnaps d.snaps, ghostMapElem (GF := GF) γrc k DFrac.discard v from by
+    iintro H
+    iapply BigSepM.bigSepM_bupd
+    iapply BigSepM.bigSepM_impl $$ H
+    iintro !> %k %v %_ H
+    iapply ghostMapElem_persist $$ H) $$ Hrcs with #Hrcs
   -- (G5 shape (B), step 2) the boot pin of the at-rest WAL, its name carried by `γf`
   imod walBootPin_alloc (GF := GF) w with ⟨%γB, #HB⟩
   obtain ⟨f0, hf0⟩ : ∃ f0 : Nat, ∀ D, d.db = some D → f0 = uint.nat (metaIdx D) :=
     ⟨(d.db.map fun D => uint.nat (metaIdx D)).getD 0, fun D h => by simp [h]⟩
-  imod mono_nat_own_alloc_strong (GF := GF) (gnAtB ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf⟩) f0
+  imod mono_nat_own_alloc_strong (GF := GF) (gnAtB ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc⟩) f0
     (gnAtB_infinite _) with ⟨%γf, %hg, Hauth, #Hlb⟩
   -- (audit finding 2, ledger 7af8890ff93) the pin exists at `γf` now: the inherited provenance's `WLb γf`
+  have hrc := gnAtB_rcAtF hg
+  simp only at hrc
   ihave #HBf : walBootPin γf w $$ []
   · iapply walBootPin_of w (by obtain ⟨k, hk⟩ := hg; exact ⟨_, k, hk⟩) $$ HB
   ihave #Hwlb := HwlbF $$ %γf HBf
@@ -320,13 +326,13 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   ihave HI := dataReg_emptyB γI (imgHB img L) $$ HI
   ihave HO := dataReg_emptyB γO (recHB c L γf γb) $$ HO
   ihave HK := dataReg_emptyB γK (runHB c img L γf γb (WLb γf)) $$ HK
-  imod inv_alloc dataHNB E (dataHBB c img L γf (WLb γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf⟩) $$ [HI HO HK] with #Hreg
+  imod inv_alloc dataHNB E (dataHBB c img L γf (WLb γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc⟩) $$ [HI HO HK] with #Hreg
   · inext
     iunfold dataHBB
     iframe HI HO HK
   ihave Hpay := bornPay_alloc c L γf d Cl f0 hf0 hImg $$ Hcl Hc0 Hauth
-  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf⟩ γd γf (WLb γf) ∨
-      (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hc Hpay Hbit Hpf] with #Hinv
+  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc⟩ γd γf (WLb γf) ∨
+      (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hc Hpay Hbit Hpf Hrc] with #Hinv
   · inext
     ileft
     iunfold dataRepB
@@ -338,6 +344,12 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     · rcases hp : d.prov with _ | j
       · simp only [optLb]; ipureintro; trivial
       · simp only [optLb]; iintro !>; iapply Hwlb; ipureintro; exact .inl rfl
+    isplitl [Hrc]
+    · iunfold recRowB
+      iexists rcOfSnaps d.snaps
+      iframe Hrc
+      iintro !> %k %hk
+      ileft; ipureintro; exact (rcOfSnaps_lookup d.snaps k).1 hk
     iexists n0
     -- (P1) the stage's two halves: the representation's and, at rest, the arm's
     have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb n0).fractional (1 : Qp).half (1 : Qp).half)
@@ -352,14 +364,14 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iexists w
     iframe HBf
     ipureintro; exact hn0.2
-  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf⟩ γd γf (WLb γf) $$ []
+  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc⟩ γd γf (WLb γf) $$ []
   · iunfold dataStoreB
     iframe Hinv
     isplitr; · ipureintro; exact ⟨hg, hfs, hdf⟩
     iunfold dataHandB
     iframe Hh Hreg
   imodintro
-  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf⟩
+  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc⟩
   iframe HDS
   isplitr
   · iintro !> %j %hj
@@ -386,7 +398,10 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       iintro !>
       iunfold bkImage.srvSnapSd
       ileft
-      iexact Hs
+      isplitr
+      · have hk' : d.snaps !! uint.nat k ≠ none := by rw [hk]; exact h
+        iapply (rcOfSnaps_rec γrc γf d.snaps k hrc hk') $$ Hrcs
+      · iexact Hs
   isplitr; · iintro !>; iexact HBf
   isplitr; · iexact Hclosed
   isplitl [Htok]
@@ -394,7 +409,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iexact Htok
   iframe Hpfo
   iunfold CodeDB
-  iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf⟩
+  iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc⟩
   iframe HDS Hv2
 
 /-- **The inherited provenance's `WLb` from the boot pin** ((b); ledger 7af8890ff93, audit finding 2; I-S, I-W):

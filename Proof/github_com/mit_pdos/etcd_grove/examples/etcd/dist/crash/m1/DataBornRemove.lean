@@ -188,7 +188,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, #HpR', Hq⟩
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   ihave %eR := dataPin_agreeB γR R R' $$ HpR HpR'
   subst eR
   rcases os with _ | s
@@ -216,7 +216,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, some s, M, E
-  iframe Hconv HpR HpM Hl0 Hl1 Hroot
+  iframe HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
   isimp only [orow_some]
   iexists some s.2, nl
@@ -243,7 +243,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     icases Hos with ⟨%hME, -⟩
@@ -259,7 +259,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, some (js, hs0), M, E
-  iframe Hconv HpR HpM Hl0 Hl1 Hroot
+  iframe HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
   isimp only [orow_some]
   iexists some h', nl
@@ -282,7 +282,7 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, Hh, #HN⟩
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     icases Hos with ⟨%hME, -⟩
@@ -313,11 +313,6 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   · ipureintro
     refine ⟨hf.1, fun hom => absurd (hf.2.1 hom) (by simp), fun _ => by simp, fun j D' hj => ?_⟩
     exact hf.2.2.2 j D' (by simpa [DA.removed] using hj)
-  isplitr
-  · iintro !> %k %hEM
-    icases Hconv $$ %k %hEM with (%hs | Hrm)
-    · ileft; ipureintro; simpa [DA.removed] using hs
-    · iright; iexact Hrm
   iframe HpR HpM Hl0 Hl1 Hroot
   isimp only [orow_some]
   iexists none, max nl N
@@ -366,7 +361,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #HB0, #HpR, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -383,7 +378,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   isplitr; · ipureintro; exact hf
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs, hs)))
@@ -407,7 +402,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -421,7 +416,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs0, h')))
@@ -443,7 +438,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hh, #HN⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, -, -, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, -, -, Hrow, %n, Hn, Hpf, %ph, Hv', Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   imod ghostVar_update_halves (BornPh.rest none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -471,6 +466,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hd
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
+  isplitl [Hrow]; · iapply (recRowB_snaps g.γrc γf WLb (d := d) (d' := d.removed) rfl) $$ Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest none)

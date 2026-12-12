@@ -88,13 +88,13 @@ theorem restDBwP_unprov (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold RestDBwP at H
-  icases H with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
+  icases H with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
   iunfold RestDBwP
   isplitr; · ipureintro; exact hpr
   isplitl [Hl0 Hl1 Hos Hroot]
   · iexists R, jd, hd, om, os, M, E
     isplitr; · ipureintro; exact hf
-    iframe Hconv Hl0 Hl1 Hroot
+    iframe Hl0 Hl1 Hroot
     rcases os with _ | s
     · isimp only [orow_none] at Hos
       isimp only [orow_none]
@@ -224,7 +224,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   iintro #Hwlw Hpf0 #Hc0 #HDS Hda Htok Hcd #Hcr
   iunfold dataStoreB at HDS
   icases HDS with ⟨#Hinv, %hpure, #Hh⟩
-  obtain ⟨-, hfs, hdf⟩ := hpure
+  obtain ⟨hgn, hfs, hdf⟩ := hpure
   iunfold dataTokB at Htok
   iinv Hinv with Hb Hclose
   icases Hb with (>Hrep | ⟨-, >Htok'⟩)
@@ -233,7 +233,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, -, #Hlp, %n, Hbit, Hpf, %ph, -, Hb⟩
+  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hrow, %n, Hbit, Hpf, %ph, -, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
@@ -257,8 +257,8 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   | ropen =>
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl)
-      $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn)
+      $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
     icases Hpre with (%hpre | #Hl2)
     rotate_left
@@ -282,8 +282,8 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   | run =>
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl)
-      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn)
+      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
     icases Hpre with (%hpre | #Hl2)
     rotate_left
