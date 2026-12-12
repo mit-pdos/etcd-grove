@@ -38665,6 +38665,17 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   - **Not yet:** the members' tie on the request path (`srvKvTie γ ρ.kv` in the member's server predicate,
     `srvReqFieldsAtM`/`isServerReqM`, pre side) and carrying the pin from `clusterAllocNC` through `clusterFacts`
     (20 unfold sites in the dist's crash proofs) to the members' starts; nothing consumes `renewP` until texts 3+4.
+- **Session 8 (2026-12-12): session 7's build repaired; rows and E's `kvp` condition** (`/shared/tmp/lease-r2-rows.md`,
+  "Session 8").
+  - **Cause:** `srvNet_pureWand_persistent` (`renewP_pers`'s local instance) was declared in `SrvNet.lean`'s `defs`
+    section, so it took `[sem]` `[raftAsm]`, and `srvNet`, using it, took them too: callers without them
+    (`S5Interim.clusterNetAt`/`memberNet`, `NoRefusal`'s axioms) failed. **Fix:** the theorem over `GF` alone, in a
+    section of its own; `srvNet`'s signature is the one before text 2. No text changed.
+  - **Full VM build green** at the fix; `tcb-report --check`: 19 CHANGED (row (U); 7 through `srvNet`, text 2's, pre side,
+    `NewPeerHandler_dist`'s post side once texts 3+4 land; 11 through `SrvRaft` only), NEW `sorry` `leasetiming.Node`
+    (kind 11's), nothing GONE.
+  - **E's condition holds on the graph:** the 11 reach neither `SrvRaft.kvp` nor `SrvRaft.mk`; the 7 reach `kvp` only
+    through `srvNet`, inside `renewP`, which no axiom's cone projects. No post constrains `kvp`.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
