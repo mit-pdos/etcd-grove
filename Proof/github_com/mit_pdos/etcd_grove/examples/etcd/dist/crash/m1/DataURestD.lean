@@ -44,7 +44,10 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- **A born member's data directory at rest in generation `L`** (I-B, I-S, I-F; see the module docstring). -/
+/-- **A born member's data directory at rest in generation `L`** (I-B, I-S, I-F; see the module docstring). The WAL is
+outside the data region (the root `c.rw`), so `member` holds only `.touch` and `snap` (`dataLeftNamesU`): the deployment
+sets `DataDir = DataBase/<name>.etcd` and `DedicatedWALDir = WALBase/<name>.etcd/wal`
+(`examples/etcd/dist/server/server.go:157-158`; `etcdstart` the same). -/
 def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
