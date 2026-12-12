@@ -862,6 +862,8 @@ theorem EtcdServer.apply.wp_proofOn
             imodintro; ipureintro; intro _
             rw [hpre, hkc, List.nil_append, List.nil_append]; exact Hpe
         imod HpeW with %Hpe
+        -- (k0) the bucket part at `k0` the model's (`restModelAt_bk_inv`, `c0 ≤ ai0` from `kvBatchR`)
+        ihave %hbkJ := restModelAt_bk_inv γr k0 (A ++ ms.take (sint.nat j)) HkB.2.2.2.1 $$ [Hrli HlbL]
         iunfold srvRLogLb at HlbL
         icases HlbL with ⟨#HlbL, %HidxL⟩
         imod srv_noRemovedIn γr.raft (A ++ ms.take (sint.nat j)) ⊤ CoPset.subseteq_top
@@ -910,7 +912,7 @@ theorem EtcdServer.apply.wp_proofOn
           (ρ.raft.pre ++ (A ++ ms.take (sint.nat j))).length m' m.toLE
           sv.lg bh ix lgh tl lid prs lgc cid
           (Hcb cm Hdec)
-          (fun _ hp => by rw [ccValidOn_restLeasesWith]; exact Hnpv cm (Hcb cm Hdec).1 hp)
+          (fun _ hp => by rw [ccValidOn_restLeasesWith, hbkJ]; exact Hnpv cm (Hcb cm Hdec).1 hp)
           HROeq Hpeer Hloc (by rw [apply.restLeasesWith_mem]; exact Hsz)
           (fun _ hty hval => by
             -- (T4) a validated `AddNode` re-adds a member with its peer URLs (`committed_peerURLs_eq`)

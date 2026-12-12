@@ -1495,7 +1495,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           unfold maskEntry
           rw [if_pos hrs, kvEntryOn_noData _ _ _ _ rfl, appliedTableM_true_eq, hpreE, List.nil_append]
         ihave HRS : srvRestMB E γr k0 (A ++ [m]) $$ [HLt HRS HEv]
-        · rw [show srvRestMB (GF := GF) E γr (A ++ [m]) =
+        · rw [show srvRestMB (GF := GF) E γr k0 (A ++ [m]) =
               srvRestTB E γr k0 (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl, hTs]
           subst hout
           iapply srvRestT_applySkip E γr A m rq sk f _ Htyp hdata hdec HkA.2 hgr Hfb
@@ -1960,7 +1960,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           simp only
           rw [kvTable_dec _ _ _ m rq Htyp hdata hdec, ← HkA.2, appliedTableM_true_eq, Hxch]
         ihave HRS : srvRestMB E γr k0 (A ++ [m]) $$ [HLt HRS HEv]
-        · rw [show srvRestMB (GF := GF) E γr (A ++ [m]) =
+        · rw [show srvRestMB (GF := GF) E γr k0 (A ++ [m]) =
               srvRestTB E γr k0 (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl]
           iapply srvRestT_applyG E γr A m rq true x x' out f _ _ Htyp hdata hdec HkA.2 hTt
             (by rw [hg.1]; decide) (fun _ => hgr) (fun r => restOut_grant rq true x x' out r hg Hstep0.1)
@@ -2144,7 +2144,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           rw [hTA', hTA]
           exact hob
         ihave HRS : srvRestMB E γr k0 (A ++ [m]) $$ [HLt HRS HEv]
-        · rw [show srvRestMB (GF := GF) E γr (A ++ [m]) =
+        · rw [show srvRestMB (GF := GF) E γr k0 (A ++ [m]) =
               srvRestTB E γr k0 (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl]
           iapply srvRestT_applyR E γr A m rq out f _ _ Htyp hdata hdec HkA.2 hgr hoT Hfb
           iframe HGI HRq HLt HRS HEv
@@ -2311,7 +2311,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           simp only
           rw [kvTable_dec _ _ _ m rq Htyp hdata hdec, ← HkA.2, appliedTableM_true_eq, Hxch]
         ihave HRS : srvRestMB E γr k0 (A ++ [m]) $$ [HLt HRS HEv]
-        · rw [show srvRestMB (GF := GF) E γr (A ++ [m]) =
+        · rw [show srvRestMB (GF := GF) E γr k0 (A ++ [m]) =
               srvRestTB E γr k0 (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl]
           iapply srvRestT_applyG E γr A m rq true x x' out f _ _ Htyp hdata hdec HkA.2 hTt
             (by rw [hl.1]; decide) (fun h => by rw [hl.1] at h; cases h) (fun r => restOut_primary rq true x x' out r hl Hstep0.1)

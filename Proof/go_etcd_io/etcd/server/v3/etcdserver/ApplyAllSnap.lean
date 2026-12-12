@@ -400,7 +400,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       iframe Hrc'
       iexists γN, c, ps'
       iframe Htlive
-      ipureintro; exact ⟨Hcl, hmdI, Hdk⟩
+      ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, Hdk⟩
     ipureintro; exact ⟨hcov, hmo⟩
   ihave #Hro1 := srvSnapRO_succ s ci γr γt d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [Hro Half Hauf Hlpf Hclf]
