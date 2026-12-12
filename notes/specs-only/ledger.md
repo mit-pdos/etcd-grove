@@ -44574,3 +44574,157 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity.** Untrusted. At the defaults every statement is the old one. At a server `Hk` the hook's contract
   claims more (its producers owe the certificate). No axiom, no trusted text.
 - **Decision.** Recorded; implementing.
+Corrects the G3 note above: `modelOutM false` is `authTie`, but only `raftRequest`'s post has it
+(`appliedErrM ρ.kv.au`); `Put`, `DeleteRange` and `Txn` forget it to `appliedErr` (`resultIs`, no committed prefix,
+no model state), so a user of their posts cannot refute the auth layer's rejection (`.rejected .auth`, whose
+errors `ErrUserEmpty`, `ErrAuthOldRevision` are refusals). No `SpecPlan/` counterpart.
+
+- **Spec.** The applied-error arms of `EtcdServer.Put.spec`, `EtcdServer.DeleteRange.spec` and `ReqOn.txnErrOkM`
+  (`EtcdServer.Txn.spec`'s writing failure).
+- **Defect.** Too weak for a user: `txnWriteNR.law`, `kvNR_put.gap`, `kvNR_delete.gap` need that at
+  `ρ.kv.au = false` the apply's error is one of `kvApplyErrIs` (no auth store's); the posts keep only `appliedErr`.
+- **Evidence.** With auth disabled the auth applier passes every request (`apply/auth.go:244-274`: `IsPutPermitted`
+  &c. return nil when `!as.IsAuthEnabled()`, `auth/store.go`); in the model, `authTie` at the fold's auth state of
+  the committed prefix, which `kvInv` keeps disabled at `au = false` (`noAdminAbove`), and `kvGrantedL_of_disabled`.
+  Go: `examples/premisefix/hservechecks` (`TestFailedWriteTxn`).
+- **Change.** New `kvApplyErrAt (au) (err) := □ (⌜au = false⌝ → kvApplyErrIs err)` (ReqOn, beside `txnErrOkM`); the
+  three applied-error arms gain `∗ kvApplyErrAt ρ.kv.au err`, proved from `raftRequest`'s `appliedErrM` and the
+  proposer view's `kvInv` (`appliedErrM_kvApplyErrAt`). Polarity: the posts claim more (proofs harder, callers
+  easier); no axiom states them (checked by the closure walk and `tcb --check` at the edit). Expected not in
+  `Skel.etcdBootCOff_img`'s type closure (lead 2's walk: `txnErrOkM`, `putErr`, `deleteErr` not reached; to recheck
+  with the three specs).
+- **Decision.** Within G3's approved option (b) (coordinator-E #92 7587749982): the tie G3 uses, carried to the posts
+  that drop it. Reported to the coordinator with the sha.
+
+## 2026-12-12 — hServe G4′: a failed compaction's gRPC error carries no refusal description (`compactOutC`'s server arm) (branch `rpc-serve/2026-12-12`; approved, coordinator ruling to RPC lead 5, 2026-12-12)
+
+Follows G4. No `SpecPlan/` counterpart.
+
+- **Spec.** `v3rpc.compactOutC` (`InvAuthAdmin.lean`), the post of `v3rpc.kvServer.Compact.spec`: the server arm's
+  `grpcErrOut (fun _ => True) e0 err`.
+- **Defect.** Too weak for a user: G4's `cmpErrIs M e0` identifies the server's error, but `grpcErrOut` at `P := True`,
+  `L := False` loses it again in two arms: the fallback (an `e0` not in the map, a proposal's marshal error, answered
+  with some description `m` of which only `True` is known) and the pass-through of a marshal error (`ctxPassed` says
+  nothing of a non-leaf, and `nrErrL` needs `¬ L`). So `kvNR_compact.gap` (`Serve_dist.kvNRim_law_of`'s `hC`) cannot show
+  that a failed `Compact` is no refusal. Put and Txn avoid both through their rows (`srvKVAnsM.errP`,
+  `passL := marshalErrIs`); Compact's spec has no row.
+- **Evidence.** `kvServer.Compact` (`api/v3rpc/key.go`) answers `togRPCError(err)` for the server's error; the errors it
+  can get (G4's `cmpErrIs`: the proposal's, mvcc's `ErrCompacted`/`ErrFutureRev`, `ErrCorrupt`) have messages in
+  neither `kvRefusalDescs` nor `refusalDescs` (the auth texts `"auth: ..."` included: decided), and a marshal error is
+  no context error (`notCtxTree`). Go: `examples/premisefix/hservechecks` (`TestCompactedBoundaries`).
+- **Change.** `compactOutC`'s server arm: `grpcErrOut (fun m => m ∉ kvRefusalDescs ∧ m ∉ refusalDescs) e0 err
+  (proto.marshalErrIs e0)`; the proof of `kvServer.Compact` gives `togRPCError`'s spec `errMsgUnlisted e0 P ∗
+  □(⌜marshal⌝ -∗ notCtxTree e0)` from a new mode-free lemma `cmpErrIs M e ⊢ errMsgUnlisted e P ∗ □(marshal → notCtxTree e)`.
+  The guard arm (`Pin`, `adminWhy`) is unchanged. Polarity: `kvServer.Compact.spec`'s post claims MORE (proof harder,
+  callers easier: `etcd_compactHandlerOk` drops it). No axiom states it; outside `Skel.etcdBootCOff_img`'s type closure
+  (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
+- **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
+  claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — D67/L04 `bootstrapBackend.metaSnap.law`: the committed hook-key view, one invariant (branch `z4-t3-boot/2026-12-12`; zeldovich-4 T3 lead; RECORD, no edit yet)
+
+Rows D67 (`bootstrapBackend.metaSnap.law`) and L04 (its production application, `bootstrapBackendMetaSnap.spec`);
+v6.1 item 4 ("derive a committed reader view from D88 under timer interleavings"). Consumes D88 (`hkWS`/`hkSC` in
+`backend.sessWf`, backend-il `8ceede27b18`) and backend lead 2's ghost prototype (`MetaSnapProto.lean`, backend-il
+`ec57d7ce22c`/`7cf75fffd09`: `hkC_read`, `hkC_commit`, `meta_commit_win`, `metaSnap_timer_read`). No `SpecPlan/`
+counterpart.
+
+- **Spec.** `bootstrapBackend.metaSnap.law` (`etcdserver/BootBackendLaws.lean`), a `?` law of the server Link and of
+  `robust/BootFirstHardPathLinked`; through `bootstrapBackend.spec` it is reached by both of etcd_robust's data
+  paths (fresh: `dataU.bootstrapBackend_holds`'s `hspec`; restart: D61's realization from
+  `bootstrapBackend.wp_proofRestartAt`). Not in theorem A's type closure (integ `clos-r2-step5.txt`: `bootView`,
+  `isMetaBackend`, `metaReadTx` are; `metaSnap.law`, `bootMetaAt` are not).
+- **Defect.** Unprovable as stated: its conclusion `bootMetaAt` says every read of the meta keys at a boot-window state
+  returns `π.m0`, but nothing ties what the real `readTx` reads of a hook bucket to any ghost state: the backend
+  tracks the readers' view only off the hook's buckets (`bView`, `vData`), and `consInv` keeps bounds of the stored
+  index, not the committed pair.
+- **The invariant (decided; I-L for the protocol half, I-B for the backend half).** One ghost variable per backend
+  incarnation, the committed data's hook keys `dc = hkData P st.C`, with two fixed owners and no arm:
+  * the backend's invariant holds one half, with `hkRd P st` (the readers' view of every non-open-value hook key is
+    `C`'s) in the session state: kept by a commit (`hkRd_commitSt`: the read buffer is reset), by a write-back
+    (`hkRd_writeback` from `hkWC`, which is `hkWS ∧ hkSC` out of the hook's window, D88), and by nothing else (only
+    those two change `C` or `R`); a commit (`C := S`, under the batch lock and `readTx`'s write lock) moves the half;
+  * the apply protocol's invariant holds the other half wherever it holds the backend's stored-index half `π.mt`
+    (`consInvAt` for the current backend; `consFrozen`/`retiredInv` for a retired one, so a detached timer's commit
+    finds it), with the one fact `metaWinOk γ s dc := bootWinSt γ s → metaOfHk dc = γ.m0`;
+  * readers (`ReadTx` under `RLock`: `C` and `R` are fixed while it is held, a commit takes `readTx.Lock`; the unlocked
+    `UnsafeConsistentIndex` read under the batch lock: no commit or write-back runs) read `viewOf P (C, R)`, which on
+    the meta keys is `C`'s by `hkRd`: at the read's linearization point the reader's `readAU … (bootView γ)` lends the
+    protocol's state, whose half agrees with the backend's, and `metaWinOk` gives `γ.m0` (`hkC_read`, `bootView_hkCv`);
+  * a commit's hook stores the writer's pair; the commit point (`commit_save_au`, which already opens `consInv` for the
+    stored index) moves both halves, and `metaWinOk` is kept: in the window the stored index is `γ.m0.1` and the stored
+    term agrees by `srvCIPair_agree` of `metaTMR`'s certificate against the opened pair's (`m0Cert`, carried in
+    `metaTMR`: true at the open, where `metaTMR`'s stored pair is `m0`); out of the window it says nothing.
+- **Changes, in order (each with its own build and ClosureChk):** (1) backend: `BNames.hkc` (the name), the half and
+  `hkRd` in the backend's state invariant, the client's half in `New`'s post beside `bFresh`; the two read rules give
+  the committed hook-key value at the linearization point; the commit spec moves both halves (generic: the client half
+  passed through the commit's atomic update, as `Hk`/`Pr` are). (2) protocol: `ApplyPhys.hkc` (`= γB.hkc`, as `bwb`,
+  `bopn`), `consInvAt`/`consFrozen`/`retiredInv` gain the half and `metaWinOk`, `consInvAt` gains `w = true → mi ≠ 0`,
+  `metaTMR` gains `m0Cert`; the opens and swaps (`consInv_allocR`, `ci_swap_au`, `consLk_move_swap`) deposit the half
+  `New` returned. (3) the law: premise `π.hkc = γB.hkc` beside `π.bwb = γB.wb ∧ π.bopn = γB.opn`; proved, then
+  linked in place of the `?` hypothesis (server Link, `BootFirstHardPathLinked`).
+- **Polarity.** The law's new premise narrows what it claims (callers, `bootstrapBackend`'s proofs, must supply the
+  name tie; they allocate `π` at the opened backend's names already). The backend's new half and `New`'s extra post claim
+  more (producer burden). `consInv`, `bootView` and `isMetaBackend` are in theorem A's type closure: steps (1)-(2) move
+  it (adds `hkc`, `metaWinOk`, `hkRd`); report at each step. No axiom, no trusted text.
+- **Sequencing.** Steps (1)-(2) edit files the backend lead (backend-il) is editing now (`InvApply`'s `consLk`,
+  `CindexBackend`'s `metaTMR`, `backend.sessWf`), and D88 is on backend-il, not on robust-int. Implementation starts
+  on a branch off backend-il's head once its in-flight step (boot disjunct, server hook at `Hk`) lands there, or after
+  the integrator merges backend-il into robust-int.
+- **Decision.** Decided by the T3 lead (no approval needed: untrusted). D61 (`dataR.bootstrapBackend.spec`) is realized
+  from `bootstrapBackend.wp_proofRestartAt` with this law, and also needs T2's `ImgR.CodeD` (D19) and the data lead's
+  restart mode `RestartDM` at the born store.
+
+## 2026-12-12 — D67 step 1a: the readers' committed hook-key view `hkRdV` in `sessWf` and in the reader's `fkRd` (branch `z4-t3-d67/2026-12-12`; T3; RECORD, under 2e9bc49fa34)
+
+- **Spec.** `backend.sessWf` (Model2) gains a last conjunct `hkRdV P (st.C, st.R)`; `backend.fkRd γ P rv` (InvBackend,
+  the reader's persistent facts of its state, set wherever `rv` changes) gains `⌜hkRdV P rv⌝`; `fkHalf_rd` takes it as a
+  premise. `hkRdV P rv := ∀ n k, P.hk n k → ¬ P.ok n k → vOf P rv n k = dget rv.1 n k` (the readers see the committed
+  data on the non-open-value hook keys). Realizes the backend half's pure fact of the record's step (1), with no new
+  ghost name yet: a reader under `RLock` (its `rtCore`'s `fkRd`) knows its meta-key reads are its `C`'s.
+- **Why true.** Only a commit (read buffer reset, `vOf_resetC`) and a write-back (`vOf_writeback`, whose entries on
+  those keys are committed out of the hook's window by D88's `hkWS ∧ hkSC`; `Unlock`'s write-back has `hw = false`)
+  change the readers' state; puts, deletes, bucket creation and `setHw` leave `C`, `R`; the constructor's read buffer is
+  empty.
+- **Polarity.** Both strengthen invariants (producers: the session steps, the constructor, `fkHalf_rd`'s callers prove
+  more; consumers may use more). `sessWf` and `fkRd` are reached by theorem A's type closure (`sessWf` was, lead 4):
+  a closure move, untrusted. No axiom, no trusted text.
+
+## 2026-12-12 — D67 steps 1b/1c: where the committed hook-key ghost lives, how a commit moves it, and the batch lock's unlocked read (branch `z4-t3-d67/2026-12-12`; T3, second lead; RECORD, under 2e9bc49fa34)
+
+Refines step (1) of 2e9bc49fa34 after reading the backend's commit and read paths; one finding the record missed.
+
+- **1b, the ghost (I-B).** `BNames.hkc`, a `ghostVar` of `GMap (GoString × GoString) GoString`, holds the committed
+  data's hook keys `hkData P C`. Owners, fixed: `readTx.mu`'s resource (`clnPart γ P q rd rv`, beside `rbrHalves`, its
+  precedent: `ghostVar γ.hkc q.half (hkData P rv.1)`, so the readers' shares make one half) and the client
+  (`hkcOwn γ d := ghostVar γ.hkc ½ d`). `rv.1` changes only at a commit (`rtRes_cm_close`); a write-back keeps `rv.1`.
+- **The client's half and its law.** `New`'s fresh-names update gets `hkcOwn γ (hkData P D)` on its left, beside
+  `hkOwn γ (hkData P D) ∗ bFresh γ`, and returns `hkcLaw γ P (W γ) (Pk γ)` beside `kbIcM`; `isBackendX(H)` keeps the law.
+  `hkcLaw γ P W Pk := □ ∀ C S X, hkcOwn γ (hkData P C) -∗ obsInX γ P W Pk S X -∗ |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=>
+  hkcOwn γ (hkData P S) ∗ obsInX γ P W Pk S X`: the backend's half in, at the old committed data, back at the new.
+  Every commit point applies it in both modes, beside the mode's certificate step (`cmtCert`), with the readers' half the
+  committer holds (it holds `readTx.Lock`: the whole `rtRes`). A client that does not read the view keeps its half in an
+  invariant of its own (`hkcLaw_inv`, a namespace apart from `dbNs` and `cmtN`); the server's law opens `applyN`
+  (step 2: `consInvAt`/`consFrozen`/`retiredInv` hold the half, `metaWinOk` re-proved from `obsInX`'s `Pk`, `metaTMR`).
+  Not through the hooks' contract (the hook could carry it, as `Pr`): a nil hook has no client to move the half, and
+  the hook's chain is backend lead 11's.
+- **Readers.** Under `RLock` (`rtHeld … rv`) a reader's share agrees with the client's half: a law
+  `rtHeld_hkc : hkcOwn γ d ∗ rtHeld γ P b rtx rv ⊢ ⌜d = hkData P rv.1⌝ ∗ …`; with `fkRd_hkRdV` (step 1a) its read of a
+  meta key is `dget rv.1`, so the reader at its linearization point gets the committed pair.
+- **1c, finding: the unlocked read has no rule.** `isMetaBackend`'s second clause (`metaReader rt E View _ BL`) is the
+  read of `be.ReadTx()` without `RLock` by the batch lock's holder: `cindex.UnsafeConsistentIndex`
+  (`cindex.go`), called by the post-lock hook `getTxPostLockInsideApplyHook` while the index is 0. The backend has no
+  spec of it and its holder no resource for it: `readTx.mu`'s resource is wholly the `RWMutex`'s (`rtRes`), and the batch
+  lock (`batchFree`, `batchLockedAt`) holds none of it. Go is race-free there: in the translated backend only
+  `batchTxBuffered.Unlock` (write-back) and `batchTxBuffered.commit` take `readTx.Lock`, both holding the batch lock.
+  **Decision:** the batch lock holds a fixed share of `readTx.mu`'s resource: the mutex guards `fun q => rtRes γ P rt (q/2)`
+  and `batchFree`/`batchLockedAt` hold `rtRes γ P rt ½` (the stopped case: `bStopped`); a write-locker joins the two;
+  a new spec `readTx.UnsafeRange.specBL` (batch lock held) reads through `baseRd` built from the lock's share.
+  Without it `bootstrapBackend.metaSnap.law`'s conclusion (`bootMetaAt`, the BL clause) is unprovable from the
+  backend's specs, whatever the ghost.
+- **Polarity.** Invariants strengthened (the readers' resource, the batch lock's) and `New`'s fresh-names update owes a
+  law (producer burden on `New`'s callers: `InvOpen`, `NewPlain`, `bootstrapBackend`, mvccfull's `openBackend`); `New`'s
+  post and `isBackend` claim more. `isBackend`, `New.spec` and `sessWf` are in theorem A's type closure: a closure move,
+  untrusted. No axiom, no trusted text.
+- **Order.** 1b (ghost, law, readers' law; one atomic change: the commit cannot move the readers' half without the
+  law), then 1c, then step 2 (protocol half), step 3 (the law). Each with a full build and a ClosureChk.

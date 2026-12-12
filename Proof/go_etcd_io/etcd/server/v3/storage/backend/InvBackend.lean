@@ -875,16 +875,21 @@ instance fkRdF_persistent (γ : BNames) (P : BParams) (rv : RView) :
 /-- A reader's lower bounds of the tracked keys' flags: the compaction keys' (`fkRdF`) and (G1(a),
 2026-12-08) the open-value keys' (`okRd`), set wherever the reader's state is. -/
 def fkRd (γ : BNames) (P : BParams) (rv : RView) : IProp GF :=
-  iprop(fkRdF γ P rv ∗ okRd γ P rv)
+  iprop(fkRdF γ P rv ∗ okRd γ P rv ∗ ⌜hkRdV P rv⌝)
 
 instance fkRd_persistent (γ : BNames) (P : BParams) (rv : RView) :
     Persistent (fkRd (GF := GF) γ P rv) := by
   unfold fkRd; infer_instance
 
+/-- (I-B, D67) A reader's state sees the committed data on the non-open-value hook keys (`fkRd`'s `hkRdV`). -/
+theorem fkRd_hkRdV (γ : BNames) (P : BParams) (rv : RView) :
+    fkRd (GF := GF) γ P rv ⊢ ⌜hkRdV P rv⌝ := by
+  unfold fkRd; iintro ⟨-, -, %H⟩; ipureintro; exact H
+
 /-- The open-value keys' lower bound inside a reader's (`fkRd`). -/
 theorem fkRd_okRd (γ : BNames) (P : BParams) (rv : RView) :
     fkRd (GF := GF) γ P rv ⊢ okRd γ P rv := by
-  unfold fkRd; iintro ⟨-, H⟩; iexact H
+  unfold fkRd; iintro ⟨-, H, -⟩; iexact H
 
 /-- What a put of key `k` in bucket `n` needs and gives back of the flag: the client's half, at
 some value, if `k` is a compaction key, else nothing. (The put raises the flag to at least `1`;

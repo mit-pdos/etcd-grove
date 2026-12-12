@@ -364,6 +364,13 @@ pre-commit hook writes), the writer's contents are the committed data while the 
 def hkSC (P : BParams) (st : BSess) : Prop :=
   ∀ n k, P.hk n k = true → P.ok n k = false → st.cnt.hw = false → dget st.S n k = dget st.C n k
 
+/-- (I-B; D67, T3 ledger 2e9bc49fa34) **The readers' view of the non-open-value hook keys is the committed data's**:
+on a hook's own key that is not an open-value key (`P.ok`), the readers' state `rv` (committed data with the read
+buffer over it) reads the committed data. A commit resets the read buffer; a write-back puts the write buffer over it,
+whose such entries are committed out of the hook's window (`hkWS ∧ hkSC`); nothing else changes `rv`. -/
+def hkRdV (P : BParams) (rv : RView) : Prop :=
+  ∀ n k, P.hk n k = true → P.ok n k = false → vOf P rv n k = dget rv.1 n k
+
 /-- The state's facts at any time. -/
 def sessWf (P : BParams) (st : BSess) : Prop :=
   st.W.Wf ∧ st.R.Wf ∧ idsOk P st.W.bks ∧ idsOk P st.R.bks ∧
@@ -377,7 +384,9 @@ def sessWf (P : BParams) (st : BSess) : Prop :=
   -- without a commit when nothing is pending)
   (st.pend = W64 0 → st.S = st.C) ∧
   -- (I-L, 2026-12-12) the write buffer's hook keys, and the non-open-value hook keys outside the window
-  hkWS P st ∧ hkSC P st
+  hkWS P st ∧ hkSC P st ∧
+  -- (I-B, D67) the readers see the committed data on the non-open-value hook keys
+  hkRdV P (st.C, st.R)
 
 /-- One more pending operation is not none (`sessWf`'s bound: `pending` stays below `2 ^ 58`). -/
 theorem pend_add_one_ne {p : w64} (h0 : 0 ≤ sint.Z p) (h1 : sint.Z p < 2 ^ 58) : p + W64 1 ≠ W64 0 := by
@@ -397,7 +406,11 @@ theorem sessWf_hkWS {P : BParams} {st : BSess} (h : sessWf P st) : hkWS P st :=
 
 /-- (I-L) Outside the hook's window, the writer's non-open-value hook keys are committed. -/
 theorem sessWf_hkSC {P : BParams} {st : BSess} (h : sessWf P st) : hkSC P st :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- (I-B, D67) The readers see the committed data on the non-open-value hook keys. -/
+theorem sessWf_hkRdV {P : BParams} {st : BSess} (h : sessWf P st) : hkRdV P (st.C, st.R) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The state's facts when the batch lock is free. -/
 def freeOk (P : BParams) (st : BSess) : Prop :=
