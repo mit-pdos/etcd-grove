@@ -71,6 +71,7 @@ importable Spec.go_etcd_io.raft.v3.StartNode
 # (keepfix (c) law 3, 2026-12-10, coordinator-E #84 7582099257) raft's boot law: `raftBootFix`, `raftBootFix.law`
 # (running form), `raftBootFixC.law` (crash form)
 importable Spec.go_etcd_io.raft.v3.RaftBootFix
+importable Proof.go_etcd_io.raft.v3.BootFixFacts
 importable Spec.go_etcd_io.raft.v3.node__Advance
 importable Spec.go_etcd_io.raft.v3.node__ApplyConfChange
 # (2026-10-29, stage U9a) `node__ForgetLeader` over the node API (until then over raft's internals,

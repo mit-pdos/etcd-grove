@@ -50,7 +50,7 @@ namespace Skel
 namespace WalU
 
 open Iris Iris.BI Iris.ProofMode Fs
-open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsOf walReadsOf_length)
+open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsOf walReadsOf_length walNz)
 
 /-! ## Auxiliary names -/
 
@@ -141,7 +141,7 @@ def walRestRep (a : WalA GF) : WalAbs → IProp GF
         WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
-        ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
+        ⌜md = walMetaEnc id cid ∧ m = (walNz Hs).length ∧ c :: H = walReadsOf Hs⌝)
 
 /-- **The running store's representation** (I-W, I-F): the rest one, or, at `made md [] 0`, the WAL open as `h` at
 `Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of
@@ -737,7 +737,7 @@ theorem walFilesK_rest_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.Wa
   icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
   obtain ⟨hfc, -, hpur⟩ := hf
   have hfc' : walFilesFactsC id cid σ Hs d := by simpa using hfc
-  obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes⟩ := hfc'
+  obtain ⟨e, hr, hcl, hmono, hidx, hmd, hsz, hes, hsp⟩ := hfc'
   subst e
   icases walFilesK_crash a W' i d (walSrvHist d.H).length id cid hmd hsz hes hpur $$ [Hcs Hd Hsy Hn]
     with ⟨-, %j, %hj, Hf⟩
@@ -748,7 +748,7 @@ theorem walFilesK_rest_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.Wa
   rw [List.take_length]
   iapply Hf
   ipureintro
-  exact ⟨hr, hcl, hmono, hidx⟩
+  exact ⟨hr, hcl, hmono, hidx, hsp⟩
 
 /-- **The WAL at rest crosses a crash unchanged** (C8's WAL core; I-W: the representation is at rest,
 `walRestRep_rest`, so its crash image is itself, `walAbsCrash_of_rest`): with no `Save`, by `walRunRep_crash`; with

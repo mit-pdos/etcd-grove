@@ -218,7 +218,7 @@ theorem walFilesRT_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents
     rw [walNewestPair_none, hcut] at hs
     simp [walValidSnaps] at hs
   | some s =>
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
     have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs.symm⟩ hcut
     have hs' : s = basePair σ := by
       unfold basePair; rw [hb]

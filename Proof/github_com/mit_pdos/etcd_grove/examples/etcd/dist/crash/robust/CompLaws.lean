@@ -1109,7 +1109,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
         (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i))))) ∨
       (∃ md : Perennial.EtcdGrove.Robust.WalMeta, (∃ (i : Nat) (σ : StorContents) (id cid : w64),
-        walFilesK h.toWalA id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗ walKBU P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b) ∨
+        Perennial.EtcdGrove.Robust.walFilesZ h.toWalA id cid i σ ∗ ⌜md = walMetaEnc id cid⌝) ∗ walKBU P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b) ∨
       (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU h.toWalA ∗
         (P.cl.at N.γkb).KBnone)) $$ [Hw]
   · rcases w with _ | ⟨md, _ | ⟨c0, H⟩, m⟩

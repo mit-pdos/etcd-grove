@@ -49,7 +49,7 @@ theorem bootstrap.walHandleStepK.law_holds : bootstrap.walHandleStepK.law (GF :=
   try dsimp only
   iintro ⟨⟨%d, Hdisk, Hnamed, -, %hf⟩, Hwf, Hpur, #Hsyn, Hlen, #Hao, Hcp, Hpath, Hres⟩
   simp only [↓reduceIte] at hf
-  obtain ⟨⟨hH, hread, -, -, -, hmd, hsz, hents⟩, hcut, hpur⟩ := hf
+  obtain ⟨⟨hH, hread, -, -, -, hmd, hsz, hents, -⟩, hcut, hpur⟩ := hf
   -- the shared handle, from the quiescent handle and the area's `NoFileMax` guarantee
   imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr w a.dir E iw $$ [Hwf] with ⟨%γ, Hws, %hγ⟩
   · unfold WalFs.walHdl

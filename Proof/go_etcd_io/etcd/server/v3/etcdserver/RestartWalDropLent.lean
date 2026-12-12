@@ -118,7 +118,7 @@ theorem srvWalRowT_drop (id : w64) (B : SrvRowsB GF) :
     ipureintro
     simp only [↓reduceIte]
     exact ⟨walFilesFactsC_restartHist hfc (walSrvHist_dropOps hfc.1) rfl hfc.2.2.2.2.2.2.1
-      (walEntsSized_dropOps hfc.2.2.2.2.2.2.2 _), hcut, hpur⟩
+      (walEntsSized_dropOps hfc.2.2.2.2.2.2.2.1 _), hcut, hpur⟩
 
 /-- **The restart's rows, `⟨.files false, b⟩` to `⟨.files true, b⟩`** (`srvWalRowT_drop`; the backend row
 untouched). -/

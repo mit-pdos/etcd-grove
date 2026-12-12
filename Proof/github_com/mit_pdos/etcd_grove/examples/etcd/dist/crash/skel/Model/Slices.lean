@@ -6,6 +6,9 @@ operation. This module restates the durable half of `NodeInv` (`Model/Node.lean`
 snapshot-record indices:
 - `MOk C d A` is the member/data slice: I-B, I-S over `A`, and the in-flight rename's own conditions.
 - `WOk C w A` is the WAL slice: I-W, and every snapshot record of the WAL is in `A`.
+- `WDOk w d` is the joint data/WAL slice (I-S): a received image is renamed into place only below the WAL's
+  durable commit, read off `d`'s provenance `prov` (ledger 2026-12-11, "K1 joint slice `WDOk`", its route (i)
+  amendment 7eba5dbb8d and amendment 3, 417e3883d6).
 
 Each per-operation lemma names the `step_inv` case it slices. `NodeInv_of_slices` and `NodeInv_of_slices_crash`
 reassemble the slices into `NodeInv` at a stopped node, where `recover_ok` applies.
@@ -16,6 +19,7 @@ the lemma's premise, under the name of the `RunInv` field that gives it.
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Recover
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalDurCommit
 
 @[expose] public section
 
@@ -245,7 +249,8 @@ theorem WOk_crash {C : List P.Ent} {w w' : WalAbsG P.Md (RS P)} {A : List Nat} (
 /-- **The slices make `NodeInv` at a stopped node** (`run := none`), where `recover_ok` applies. The extra premises
 are I-F and the rename's boot condition (`NodeInv.renBoot`). -/
 theorem NodeInv_of_slices {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {A : List Nat}
-    (hM : MOk C d A) (hW : WOk C w A) (hF : IF P C w d) (hrb : ∀ k, d.ren = some k → ¬ allBlank P (hist w)) :
+    (hM : MOk C d A) (hW : WOk C w A) (hF : IF P C w d) (hrb : ∀ k, d.ren = some k → ¬ allBlank P (hist w))
+    (hwd : WDOk w d) :
     NodeInv P ⟨C, w, d, none⟩ := by
   obtain ⟨⟨hB, hBs⟩, hc, hdb, hS, hR⟩ := hM
   exact {
@@ -258,17 +263,19 @@ theorem NodeInv_of_slices {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAb
     born := fun _ => hdb
     renI := fun k hk => ⟨(hR k hk).1, fun σ hσ j hj => (hR k hk).2 j ((hW.2 σ hσ).2 j hj)⟩
     renBoot := fun _ => hrb
+    wdok := hwd
     runI := fun r hr => by cases hr }
 
 /-- **The slices at a crash** reassemble into `NodeInv` of the crashed node; then `recover_ok` gives theorem (2) for
 it. I-F before the crash comes with its condition that no rename is in flight at a WAL with nothing in it. -/
 theorem NodeInv_of_slices_crash {C : List P.Ent} {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P} {A : List Nat}
-    (hM : MOk C d A) (hW : WOk C w A) (hF : IF P C w d) (hnone : w = .none → d.ren = none)
+    (hM : MOk C d A) (hW : WOk C w A) (hF : IF P C w d) (hnone : w = .none → d.ren = none) (hwd : WDOk w d)
     (hw : walAbsCrashG w w') (hd : dataAbsCrash P d d') : NodeInv P ⟨C, w', d', none⟩ := by
   have hren' : d'.ren = none := by
     rcases hd with rfl | ⟨_, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> rfl
   exact NodeInv_of_slices (MOk_crash hM hd) (WOk_crash hW hw)
     (IF_crash hw hd hF hM.1.1 hM.1.2 hnone) (fun k hk => by simp [hren'] at hk)
+    (WDOk_crash hwd hw hd)
 
 /-- **A stopped unborn member** (no WAL, or a created WAL whose every read-back state is blank, its sync mark within
 it: `wal.Create`'s state, blank `Save`s after it, and every crash of them; ledger 2026-12-11, "K1 reads an all-blank WAL
@@ -278,7 +285,7 @@ forbids a rename at a stopped node with an all-blank WAL, and a crash clears it 
 fresh facade with the image facade. -/
 theorem armU_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
     (hw : w = .none ∨ ∃ md H m, w = .made md H m ∧ m ≤ H.length ∧ allBlank P H) (hF : IF P C w d)
-    (hs : ∀ j D, d.snaps j = some D → Img P C D ∧ j ≤ D.ci) (hren : d.ren = none) :
+    (hs : ∀ j D, d.snaps j = some D → Img P C D ∧ j ≤ D.ci) (hren : d.ren = none) (hwd : WDOk w d) :
     NodeInv P ⟨C, w, d, none⟩ ∧ recover P w d = some .fresh := by
   have hH : allBlank P (hist w) := by
     rcases hw with rfl | ⟨md, H, m, rfl, -, hb⟩
@@ -293,16 +300,15 @@ theorem armU_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
       rcases hw with rfl | ⟨md, H, m, rfl, hm, -⟩
       · cases h
       · cases h; exact hm
-    iW := fun σ hσ => walOk_blank C (hH σ hσ)
+    iW := fun σ hσ => by rw [show hist w = [] from hH] at hσ; cases hσ
     iB := hB
     iBs := hs
-    iS := fun σ hσ j hj => by
-      have : j = 0 := (hH σ hσ).2.2.2.1 j hj
-      subst this; exact dbOK_zero d
+    iS := fun σ hσ j hj => by rw [show hist w = [] from hH] at hσ; cases hσ
     iF := hF
     born := fun h => absurd hH h
     renI := fun k hk => by simp [hren] at hk
     renBoot := fun _ k hk => by simp [hren] at hk
+    wdok := hwd
     runI := fun r hr => by cases hr }, ?_⟩
   rcases hw with rfl | ⟨md, H, m, rfl, -, hb⟩
   · rfl

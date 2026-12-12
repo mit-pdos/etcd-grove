@@ -301,8 +301,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
   iunfold rnWalClosedW at Hw
-  icases Hw with ⟨%cidw, %Hsw, Hw, ⟨%Hidx, %Hcl, %Hcm⟩, -⟩
-  ihave Hw := walFilesAt_walFilesRT _ _ _ _ _ Hidx Hcl Hcm $$ Hw
+  icases Hw with ⟨%cidw, %Hsw, Hw, ⟨%Hidx, %Hcl, %Hcm, %Hsp⟩, -⟩
+  ihave Hw := walFilesAt_walFilesRT _ _ _ _ _ Hidx Hcl Hcm Hsp $$ Hw
   -- the backend path's claim at the stop's data directory
   iunfold srvDataDir at Hdd
   icases Hdd with ⟨#Hdd1, -⟩

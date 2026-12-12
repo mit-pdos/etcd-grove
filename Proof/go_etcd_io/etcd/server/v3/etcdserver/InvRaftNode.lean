@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NotifyC2
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCommitLb
 
 @[expose] public section
 
@@ -2291,6 +2292,21 @@ def rnApN (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp GF :
     rnRtOk γ ap.raftTerm' (rnLogOf γ (F ++ ce)).length ∗
     rnReplayJob γ ap.replayTerms' ap.raftTerm' (rnLogOf γ (F ++ ce)).length)
 
+/-- (I-W; D14, ledger 2026-12-12) **The snapshot batch's first `notifyc` payload**, at the snapshot's index `i`:
+the snapshot's record in the WAL `h` (from its `SaveSnap`, raft.go:269; what `applySnapshot`'s `Release` takes), and
+the WAL synced through a prefix whose saved commit is at least `i` (`Skel.walCommitLb`, from raft.go:291's `Sync`
+after the `Save` of the batch's hard state, whose commit covers the snapshot: what the install's rename needs,
+kveq's `installStart`). (I-W; G5, ledger 5a7264a25f) And the keep's commit bound at least `i` (`rnCommitLb` at
+the keep's `γc`, minted after the same `Sync`, `rnDurK_commitLb.law`): what the keep's crash turns into K1's durable
+commit bound (`WLb`'s instance). -/
+def rnSnapSent1 (h : WalH GF) (γc : GName) (i : w64) : IProp GF :=
+  iprop((∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec h j m ∗ ⌜m.Index' = i⌝) ∗
+    etcd_dist.Skel.walCommitLb h (uint.nat i) ∗ rnCommitLb γc (uint.nat i))
+
+instance rnSnapSent1_persistent (h : WalH GF) (γc : GName) (i : w64) :
+    Persistent (rnSnapSent1 (GF := GF) h γc i) := by
+  unfold rnSnapSent1; infer_instance
+
 /-- (D22 J6a, 2026-10-26) **The `i`th payload on `applyc` with a snapshot** (raft's snapshot `Ready`,
 `readySnapData`; `raftNode.start` hands the apply thread its own clone of `rd.Snapshot`): the log
 `F` forwarded before it (`cum[i]`) and the committed log up to the snapshot `A'` it jumps to
@@ -2330,7 +2346,7 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
     -- W2) the first send after the snapshot's `SaveSnap` (raft.go:257), with the WAL's records
     -- starting at or above the snapshot's index (what `applySnapshot`'s `Release` takes)
     (∃ γnc : NotifyNames, isNotify2 γnc ap.notifyc'
-      iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝)
+      (rnSnapSent1 γ.wal.h γ.walK.γc sv.Metadata'.Index')
       iprop(True) ∗ notifyRcvN γnc 0) ∗
     -- closed once `Advance` returned: the node's applied index at the snapshot
     rnAdvChan ap.raftAdvancedC' iprop(nodeAppliedLb γ.node.cl γ.key (γ.pre ++ A').length ∗ nodeCommitLb γ.node.cl γ.key (γ.pre ++ A').length ∗
@@ -2461,10 +2477,11 @@ invariant's `HistReadOk`, at `Close`), and (R3-31, 2026-11-29) its reader's fold
 `HistReadOk`'s at the whole history): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
 dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). (R3-38,
 2026-11-30) Its saved commits monotone (`walCommitMono`, the durability invariant's `HistOkK`), what the stop
-image's `walFilesC` takes. -/
+image's `walFilesC` takes. (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") Every snapshot record
+above index 0 (`SnapPos`, `HistOkK`'s), what the stop image's `walFilesRT` takes. -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
   iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ SnapPos Hs⌝ ∗
     walDanglingValid γ.node.cl (γ.node.snapLoc γ.id) Hs)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at

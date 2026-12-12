@@ -12,9 +12,10 @@ they meet on their own.
 * `RecRel := recRelSkel` (B11), `CodeR` at an image `raftDurAt` (E5: what `RestartNode`'s caller takes).
 * `CrI`: the issuer's share of a running member's crash, `idIssueCrashStart` (ruling (A)).
 * `realSD`: the certificates of the WAL's snapshot records, `SDK (srvSnapSd γd γf)` at the deployment's context (C9,
-  coordinator ruling 2026-12-11: the per-open backend floor `γf`).
-* `realE_protoCrash`, `realE_protoRest`, `realE_raftOpen`: `ImgR.Specs`' `protoCrash` (E3), `protoRest` (E4),
-  `raftOpen` (E5) at the realization from these parts. `protoCrash` needs no credit: arm `R`'s raft part is dropped
+  coordinator ruling 2026-12-11: the per-open backend floor `γf`); `realExtra` takes it at the member's snapshot names
+  `(memberDataNU c d bl i).γsd`, the data side's (S5, audit #92 7653609944), not `ImgR.SD`'s `γd` argument.
+* `realE_protoCrash`, `realE_protoRest`, `realE_raftOpen`: `ImgR.Specs`' `protoCrash` (E3), `protoRest` (E4), and
+  the raft half of `walOpen` (E5; ledger K1, until then the field `raftOpen`) at the realization from these parts. `protoCrash` needs no credit: arm `R`'s raft part is dropped
   (raft's state is in `ProtoX`, and the next generation's protocol state is built from `ProtoX` alone).
 
 The code's handles `CodeW`, `CodeD`, `CodeWF`, `CodeDF` are parameters (pieces 4 and 5), and so is a restart's built
@@ -80,7 +81,8 @@ with the code's handles as parameters. -/
 def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (CodeW CodeD : GooseLocalGS GF → GName → GName → IProp GF)
     (CodeWF CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF)
-    (BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF) :
+    (BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF)
+    (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (WB : GooseLocalGS GF → GName → WalAbs → IProp GF) :
     MemberExtra GF where
   ProtoI := realProtoI (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
   ProtoX := realProtoX (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
@@ -93,8 +95,11 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   CodeWF := CodeWF
   CodeDF := CodeDF
   BuiltR := BuiltR
-  SD := realSD
+  -- (S5, audit #92 7653609944) at the member's snapshot names: the data side emits `srvSnapSd c.γsd γf`
+  SD := fun L _ γf j => realSD L (memberDataNU c d bl i).γsd γf j
   CrI := fun L L' => idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L'))
+  WLb := WLb
+  WB := WB
 
 /-- The realization's protocol state is `raftProtoP` at the rows (E1). -/
 theorem realE_protoP (cl : Cluster) (id : w64) (rows : IProp GF) (L : GooseLocalGS GF) (ds : MemberDur) :
@@ -125,12 +130,6 @@ theorem realE_protoCrash (cl : Cluster) (id : w64) (rows : IProp GF) [Persistent
   · next σ hc =>
     rw [hc] at hrel
     iintro ⟨⟨%S, HD⟩, Hrows⟩
-    rcases hrel with ⟨rfl, hf⟩ | hrel
-    · iexists MemberDur.fresh
-      simp only [raftProtoP]
-      icases raftDurAt_fresh (GF := GF) cl id S $$ HD with ⟨HS, HV⟩
-      iframe HS HV Hrows
-      ipureintro; exact hf
     obtain ⟨D, hD⟩ := hrel S
     iexists MemberDur.image ⟨σ, D, S⟩
     simp only [raftProtoP]
@@ -153,24 +152,25 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   (CodeW CodeD : GooseLocalGS GF → GName → GName → IProp GF)
     (CodeWF CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF)
   (BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF)
+  (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (WB : GooseLocalGS GF → GName → WalAbs → IProp GF)
 
 /-- **E3, `ImgR.Specs.protoCrash`, at the real parts** (I-R; `realE_protoCrash`). -/
 theorem realE_protoCrashS :
     ∀ (L L' : GooseLocalGS GF) (w : WalAbs) (dd : DA)
       (m : Skel.Model.MemberDur (ImgR.ofParts (memberParts c d bl i img p lim
-        (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).K.P) (γw γr : GName),
-    recover (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).K.P
-      ((ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).K.αw w)
-      ((ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).K.αd dd)
+        (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).K.P) (γw γr : GName),
+    recover (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).K.P
+      ((ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).K.αw w)
+      ((ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).K.αd dd)
       = some m →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).ProtoX L w -∗
-      ▷ (memberRaftU (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).cl
-          (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).id ∨
-        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).RH L γw γr) -∗
+    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).ProtoX L w -∗
+      ▷ (memberRaftU (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).cl
+          (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).id ∨
+        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).RH L γw γr) -∗
       £ 1 ={⊤}=∗
-      ∃ ds, ⌜(ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).RecRel ds m⌝ ∗
-        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).ProtoP L' ds := by
+      ∃ ds, ⌜(ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).RecRel ds m⌝ ∗
+        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).ProtoP L' ds := by
   intro L L' w dd m γw γr hm
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   dsimp only [ImgR.ofParts, memberParts, realExtra] at hm ⊢
@@ -196,9 +196,9 @@ global ghost state; `raftProtoP` names no generation but through the rows (`raft
 theorem realE_protoRestS :
     ∀ (L0 L L' : GooseLocalGS GF) (ds : MemberDur),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).ProtoP L0 ds -∗
+    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).ProtoP L0 ds -∗
       crashed (hC := L.goose_crashGS) ={⊤}=∗
-      (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).ProtoP L' ds := by
+      (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).ProtoP L' ds := by
   intro L0 L L' ds
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   dsimp only [ImgR.ofParts, memberParts, realExtra]
@@ -213,7 +213,7 @@ theorem realE_protoRestS :
     iapply (show realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L0 x ⊢
       realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L' x from .rfl) $$ HP
 
-/-- **E5, `ImgR.Specs.raftOpen`, at the real parts** (I-R; 1b, ledger 2026-12-11, (a) and (c2); `bootstrap.go:646-675`
+/-- **E5, the raft half of `ImgR.Specs.walOpen` (ledger K1), at the real parts** (I-R; 1b, ledger 2026-12-11, (a) and (c2); `bootstrap.go:646-675`
 `bootstrapRaftFromWAL` → raft `node.go:281` `RestartNode`): at an image, the vacancy is armed (`nodeVacant_arm`); its
 crash token and a fresh one-shot token `γr` are raft's restart mark (`memberRH`'s second arm), the armed vacancy with
 raft's state and the records' facts the code's input (`realCodeR`). The rows stay in the protocol state's copy the
@@ -221,9 +221,9 @@ crash law carries (`realProtoX`), so they are dropped here. -/
 theorem realE_raftOpenS :
     ∀ (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) (γw : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).ProtoP L (.image x) ={E}=∗
-      ∃ γr, (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).RH L γw γr ∗
-        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR)) c d bl i).CodeR L (.image x) := by
+    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).ProtoP L (.image x) ={E}=∗
+      ∃ γr, (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).RH L γw γr ∗
+        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).CodeR L (.image x) := by
   intro L E x γw
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   dsimp only [ImgR.ofParts, memberParts, realExtra, realProtoI, raftProtoP, raftDurAt]
