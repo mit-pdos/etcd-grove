@@ -38043,6 +38043,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `etcdLeaseGrantPromiseMethods` at `leasePromisePre` for `dist`), `etcdLeaseGrantSpecLiveV_M` to `leasePromisePre`.
   Walk: `lessorGrantOkGM`, `grantLiveG`, `leaseGrantResT`, `raftLessorM`, `leaseServerAt` are in no axiom's deep
   fingerprint (`fpwalk.py tmp/pg105/tcb.json`: 0 rows; not in the graph). Decision: within (3e) as approved; no stop.
+  (Recorded after the code: session 2 wrote this carrier, then this paragraph; the approval did not see it beforehand.)
+- **Session 3 (2026-12-11/12): (2a)-(2c) written as approved; `revoke.law` proved.** (2a) `etcdLeaseRevokeSpecV` and its
+  `etcdLeaseSvc` branch, placed after `LeaseTimeToLive`'s (the text as approved); (2b) `Lease_RevokeLive_dist.spec` verbatim,
+  its proof from `lessor.Revoke.spec` (`dist/LeaseRevokeLiveDist.lean`, every member's entry the same,
+  `etcdSvc_leaseRevoke_live`); (2c) `leaseRevokeResT` now a `match` on the mode (off: `∃ L, Q (kvModelSt ρ.kv L)`, on: the
+  old body at `pubAfterM true`), with `leaseRevokeResT_on`/`_off` for its users. Served: `client.etcdLeaseRevokeSpecOff`
+  (the member's off spec, `kvAu1` in, `∃ L, Q (kvModelSt γk L)` out), `etcd_leaseRevokeHandlerOkOff`,
+  `etcdLeaseRevokeMethodsOff(Ok)`, `ServeOffLinked`'s `leaseEnts_rev` (a fifth run) and `leaseEnts_served`'s revocable
+  arm (`lessorRevokeOkM_server`), `etcdLeaseRevokeSpecV_M` (S2Interim). `revoke_law_holds (wp_RL :
+  Lease_RevokeLive_dist.spec) : revoke.law` (`leasetiming/RevokeLaw.lean`, defs tier). No law or axiom text changed.
+  Neither law is passed yet: nothing links `cache.get`/`cache.release` (`Node` is not linked).
+  Full VM build green (75895 jobs). `tcb-report --check`: NEW `sorry leasetiming.Node.wp_proof` only; 14 CHANGED (the
+  axioms reaching `gsInvK`); no GONE. Collection `lease-timing.txt`: CHANGED `EtcdServer.leaseTimeToLive`, 15 NEW `mention`
+  failures (`revokeTokK`/`grantedOnceK` in 7 dist axioms through the table, `revokeTokK` in `monitorClusterVersions` through
+  `grantOutK`), which the approved `allow-mention` lines (`Serve_dist` only) do not cover: open, for E. Walk: no new name on a
+  post side except through the pre-existing `authd.servedBy > etcdAddrAt > etcdSvc` chain of `authd.Lease_RevokeOn_dist` and
+  `authd.WatchOn_dist` (auth on: the off table branch is dead there). Rows: `/shared/tmp/lease-cs-rows.md`. Baselines not updated.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
