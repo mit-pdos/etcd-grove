@@ -663,11 +663,11 @@ theorem memberStartRes_split (n p : GoString) (c : Option GoString) :
     memberStartRes (GF := GF) n ⟨some p, c⟩ ⊢
       (netAddrFree p ∗ http.proxyOk p) ∗ (∀ γn : NetNames GF,
         (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) -∗
-          memberFreshRes n ⟨some p, c⟩ γn) := by
+          peerAddrsOk γn -∗ memberFreshRes n ⟨some p, c⟩ γn) := by
   simp only [memberStartRes, memberFreshRes]
   iintro ⟨#Hv, WaHw, Hf, Hc⟩
   iframe Hf
-  iintro %γn Ho
+  iintro %γn Ho #Hpao
   iframe; iframe #
 
 /-- **What `Main` takes of the ghost state, for a cluster of any size** (see the file header):
@@ -725,11 +725,17 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
-  imod (netHttp_reserveL γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hfs with ⟨#Hnet, Hos⟩
+  imod (netHttp_reserveLP γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
+    $$ Hreg Hfs with ⟨#Hnet, #Hpao, Hos⟩
   rw [BigSepL.bigSepL_map] at *
   ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
   · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
+  -- (lease 7(b) Phase B) each fresh bundle with the network's peer URLs' protocol
+  ihave Hfr : [∗list] m ∈ ms, memberFreshRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ γn $$ [Hfr]
+  · iapply BigSepL.bigSepL_impl $$ Hfr
+    iintro !> %k %x %_ Hw
+    iapply Hw
+    iexact Hpao
   imodintro
   iexists γ, γk, ΦsOf ids idx, γn, gs
   iframe Hbs Hfr Hetcd

@@ -76,7 +76,7 @@ structure MemberExtra (GF : BundledGFunctors) where
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
   /-- The certificates of the live WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)): the live keeps' crash
   laws are stated at them, so they exist only after the handover at `Start`. -/
-  SD : GooseLocalGS GF → GName → Nat → IProp GF
+  SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated

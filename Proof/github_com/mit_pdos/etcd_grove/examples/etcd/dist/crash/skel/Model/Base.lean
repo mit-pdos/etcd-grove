@@ -36,8 +36,10 @@ raft, used by the invariants I-B/I-L (design §2, "Img"); each law's docstring s
   the abstraction of a backend to `KV` (how far the compaction goroutine got is not part of `KV`), so the realization
   takes ≈ to be the equality (`Model/EqKV.lean`'s `Params.ofEq`). An ≈ blind to the compaction revision is not a
   congruence for apply (`notes/crash-dev/kveq.md`, counterexample 1).
-- `confAt A`: raft's ConfState after the prefix `A` (what `SetConfState(ep.confState)` stores, `server.go:2068`;
-  I-M).
+- `confAt A`: the membership `cl.Recover` reads back after the prefix `A` (the `members`, `members_removed` and
+  `cluster` buckets, `cluster.go:256-260`; I-M), instantiated by `skel/MemConf.lean`'s `memConfAt boot` (2026-12-11,
+  coordinator's ruling; ledger "K1's `Params.confAt` is the membership `cl.Recover` reads back"; until then raft's
+  ConfState, which the restart does not read back; scope S-DG, `notes/crash-dev/scope-S-DG.md`).
 - `sessions e`: the number of batch-lock sessions applying `e` takes (I-L, `batch_tx.go:111-121`): 0 for an entry that
   writes nothing (CI moved outside the lock, `server.go:1985-1991, 2054-2057`), 1 for every single-session entry,
   one per checkpoint for `LeaseCheckpoint` (`apply/backend.go:99-107`, `lessor.go:367-375`).
@@ -87,7 +89,17 @@ variable (P : Params)
 /-! ## The backend: `Data` and `Img` -/
 
 /-- **A backend's durable content as the developer sees it** (I-B): its consistent index (`cindex.go:92-99`: the
-meta bucket's `consistent_index`), its key-value data and its stored ConfState (`hooks.go:45-61`). -/
+meta bucket's `consistent_index`), its key-value data and its stored ConfState (`hooks.go:45-61`).
+
+**The consistent index's term is left out on purpose** (coordinator's ruling, 2026-12-11; ledger "K1's `Data` drops
+what the restart reads back from the backend"). The restart reads it back with the index
+(`schema/cindex.go:39-51`, `UnsafeReadConsistentIndex`) and the next save writes it back, but no decision reads it:
+apply compares only the index (`server.go:1945-1952`), the term is written only when positive
+(`schema/cindex.go:89-93`) and nothing at a restart branches on it. Its only other readers are outside the deployment:
+`verify.validateConsistentIndex` (`verify/verify.go:111-124`, only under `ETCD_VERIFY`) and the storage-version
+detection of a backend without a `storageVersion` key (`schema/schema.go:92-107`, through `Validate`/`Migrate`, which
+the server reaches only from `UpdateStorageVersion`: design §2 I-L, E3, monitors off). So no step of the model depends
+on it, and keeping it would add a field no invariant constrains. -/
 structure Data where
   ci : Nat
   kv : P.KV
@@ -97,9 +109,13 @@ structure Data where
 def img (A : List P.Ent) : P.KV := A.foldl P.applyE P.kv0
 
 /-- **`Img C D`** (design §2 "Img", I-B): `D` is ≈ the image of the committed log `C` up to `D`'s consistent
-index; its ConfState is the one at `ci` or at `ci+1` ((b): `server.go:2068` sets it before the session that moves
-CI; `nonissues/etcd-confstate-ahead-of-consistent-index.md`); at `ci = 0` (c) the stored ConfState is not read
-(the boot stages: `bootstrap.go:130, 588`). `C` is the cluster's committed log so far (`isCommittedLogLb`). -/
+index; its membership is the one at `ci`, or (an optional arm, kept because it only weakens `Img`) at `ci+1`. The
+membership buckets never need the second arm: every membership write is a `LockInsideApply` session, whose post-lock
+hook moves `ci` with it (`schema/membership.go:50-61`); the arm was the meta ConfState's ((b): `server.go:2068` sets it
+before the session that moves CI; `nonissues/etcd-confstate-ahead-of-consistent-index.md`), which `Conf` no longer
+holds (2026-12-11, ledger "K1's `Params.confAt` is the membership `cl.Recover` reads back"). At `ci = 0` (c) the
+membership is not constrained (the boot stages: `bootstrap.go:130, 588`). `C` is the cluster's committed log so far
+(`isCommittedLogLb`). -/
 def Img (C : List P.Ent) (D : Data P) : Prop :=
   D.ci ≤ C.length ∧ P.kvEq D.kv (img P (C.take D.ci)) ∧
     (0 < D.ci → D.conf = P.confAt (C.take D.ci) ∨ (D.ci < C.length ∧ D.conf = P.confAt (C.take (D.ci + 1))))
@@ -116,13 +132,31 @@ def preCreate (D : Data P) : Prop := D.ci = 0 ∧ P.preKV D.kv
 
 /-! ## The WAL: `RS` and `WalAbsG` -/
 
+/-- **A snapshot's configuration as raft restores it** (raftpb's `ConfState`: voters, learners, outgoing voters,
+learners to add, auto-leave; raft `raft.go:472-479`, `confchange.Restore` of `Storage.InitialState()`'s `cs`). -/
+structure RSConf where
+  voters : List Nat
+  learners : List Nat
+  votersOut : List Nat
+  learnersNext : List Nat
+  autoLeave : Bool
+
 /-- **What a restart reads back from the WAL** (I-R/I-W; `StorContents` in the real proof): the snapshot record
 the WAL is opened at (`snapIdx`: the newest valid record, `bootstrap.go:513-554`, `newestSnapshotEntry`; 0 when there
-is none), every snapshot record it holds (`recs`, valid or not: `wal.go:1031-1140`), the hard state's commit index and
-the entries after the snapshot (`ent k`: the entry at index `k`, `ReadAll`). -/
+is none), its term (`snapTerm`) and the snapshot's configuration (`snapConf`; `none`: no snapshot), every snapshot
+record it holds (`recs`, valid or not: `wal.go:1031-1140`), **the hard state** (`term`, `vote`, `commit`: the stored
+`HardState`, `wal.go` `ReadAll`, which the restart hands to raft, `bootstrap.go:918-927` `SetHardState`; raft's
+`loadState`, `raft.go:2069-2076`) and the entries after the snapshot (`ent k`: the entry at index `k`, `ReadAll`).
+(2026-12-11, coordinator's ruling 2, ledger "the skeleton's `diskI`/`RecRel` (K2, B11)": the hard state and the
+snapshot's term and configuration were dropped until then. I-R exists so that a vote survives a crash; a model that
+drops the vote cannot say that the state a restart reads back is the one raft saved.) -/
 structure RS where
   snapIdx : Nat
+  snapTerm : Nat
+  snapConf : Option RSConf
   recs : List Nat
+  term : Nat
+  vote : Nat
   commit : Nat
   ent : Nat → Option P.Ent
 
