@@ -38,8 +38,10 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Robustness
 
 -- `etcdFsSemStall`'s crash premise `etcdCQ` (`bbolt.BoltCrashDb ∧ WalFs.W1 walCodec`) and `etcdCQ_exists` are in `FsExts.lean`.
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall
-  etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+-- at any clock semantics (lease-timing S3, `NetExts.lean`'s `etcdNetExtsStallC`)
+variable [ExtSemantics clockExt]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdFsSemStall
+  etcdNetExtsC_hasIdIssue etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
 
 /-- The crash interpretations of `etcdNetExts`, for a crash interpretation `C` of the issue record: `C`,
 the file extension's at `etcdFsSemStall`, the net extension's. -/
