@@ -75,6 +75,25 @@ nomention revokeTokK
 allow-mention etcd_dist.Serve_dist.wp_proof revokeTokK
 nomention grantedOnceK
 allow-mention etcd_dist.Serve_dist.wp_proof grantedOnceK
+# (coordinator-E #84 7640063480) the same table reaches these axioms' address facts (`etcdAddrAt > etcdSvc >
+# etcdLeaseSvc`): the member's claim, backed by `servesOff_law_holds`, as for `Serve_dist`. For the five `authd`
+# axioms (`Γ.auth = true`) the auth-off branch is never selected (`etcdSvc_on`, `AuthOnClient.lean:208`, by `simp`).
+# `monitorClusterVersions` reaches `revokeTokK` in its premise only, through `grantOutK`.
+allow-mention etcd_dist.RequestProgress_dist.wp_proof revokeTokK
+allow-mention etcd_dist.RequestProgress_dist.wp_proof grantedOnceK
+allow-mention etcd_dist.Watch_dist.wp_proof revokeTokK
+allow-mention etcd_dist.Watch_dist.wp_proof grantedOnceK
+allow-mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof revokeTokK
+allow-mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof grantedOnceK
+allow-mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof revokeTokK
+allow-mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof grantedOnceK
+allow-mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof revokeTokK
+allow-mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof grantedOnceK
+allow-mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof revokeTokK
+allow-mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof grantedOnceK
+allow-mention etcd_dist.authd.WatchOn_dist.wp_proof revokeTokK
+allow-mention etcd_dist.authd.WatchOn_dist.wp_proof grantedOnceK
+allow-mention EtcdServer.monitorClusterVersions.wp_proof revokeTokK
 # The clock's stall semantics stays internal to the proof (Upamanyu's condition approving S3, #90 7510106289):
 # no axiom of the trust base may mention S2's restricted semantics or its step restriction.
 nomention clockSemStall

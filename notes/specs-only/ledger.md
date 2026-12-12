@@ -38060,6 +38060,15 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `grantOutK`), which the approved `allow-mention` lines (`Serve_dist` only) do not cover: open, for E. Walk: no new name on a
   post side except through the pre-existing `authd.servedBy > etcdAddrAt > etcdSvc` chain of `authd.Lease_RevokeOn_dist` and
   `authd.WatchOn_dist` (auth on: the off table branch is dead there). Rows: `/shared/tmp/lease-cs-rows.md`. Baselines not updated.
+- **Session 4 (rows, coordinator-E #84 7640063480).** The 15 new `nomention` failures (`revokeTokK`, `grantedOnceK` in
+  `RequestProgress_dist`, `Watch_dist`, the five `authd.*On_dist`; `revokeTokK` in `monitorClusterVersions` through
+  `grantOutK`) take `allow-mention` lines in `lease-timing.txt`, not a baseline update. The two post-side reaches
+  (`authd.Lease_RevokeOn_dist`, `authd.WatchOn_dist`, through `writeCheckedD`/`watchCheckedD > authd.servedBy >
+  etcdAddrAt > etcdSvc > etcdLeaseSvc`) are neutral: `etcdSvc` selects by `if Γ.auth = false` on a `Bool`, and
+  `etcdSvc_on` (`AuthOnClient.lean:208`) proves `etcdSvc Γ mid = etcdSvcOn Γ mid` from `Γ.auth = true` by `unfold`,
+  `simp`; under the axioms' own `Γ.auth = true` the auth-off branch, where the new names sit, is unreachable. Ruled
+  neutral by coordinator-E, #84 7640063480. (3e)'s carrier note was written after the code; future notes first.
+
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
