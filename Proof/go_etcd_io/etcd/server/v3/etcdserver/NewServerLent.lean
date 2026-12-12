@@ -895,11 +895,13 @@ theorem NewServer.wp_proofLent
   have hrecs : backend.bktEnts (((backend.rbData d.P D).lookup go!"lease").getD ∅) =
       ([] : List (w64 × w64 × w64)).map lease.leaseRecEnc := by
     rw [hLe]; simp [backend.bktEnts]
+  ihave HU0 := backend.rbUpdS_true (GF := GF) (fun _ => True) (backend.rbData d.P D)
+    ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       [] (fun _ => W64 0) [] γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
-    $$ [Hopen Hwl Hrbo Hlslot]
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (fun _ => iprop(True)) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
+    $$ [$HU0 Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin⟩
   · iframe HB Hclok
     -- (2026-11-02, the backend-auth-split stage) at every bucket: `rbOwn` is `rbPart ⊤`, and the

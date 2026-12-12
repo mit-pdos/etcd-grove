@@ -53,8 +53,8 @@ theorem lease.lessor.initAndRecover.wp_proof
     (hNI : lease.LeaseExpiredNotifier.Init.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     lease.lessor.initAndRecover.spec (GF := GF) (hG := hG) := by
-  intro lp lm np h hx mt γB P W Pk be qo S r recs hS hLp hrecs
-  wp_start as ⟨Hb, Hlm, HM, #Hmt, Hnp, Hnot, Hh, Hhq, #HB, Ho, Htoks, Hrb⟩
+  intro lp lm np h hx mt γB P W Pk be qo S r recs Pr hS hLp hrecs
+  wp_start as ⟨Hb, Hlm, HM, #Hmt, Hnp, Hnot, Hh, Hhq, #HB, Ho, Htoks, Hrb, HU⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hli with ⟨-, -, -, ⟨#Hfor, -⟩, -⟩
@@ -66,13 +66,14 @@ theorem lease.lessor.initAndRecover.wp_proof
   · iapply isPkgInit_access $$ Hspkg
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bk, #HL, -⟩, -⟩
   ihave #Hbk := mvcc.lease_isBucket hID hName hSafe bk $$ [$Hspkg $HL]
-  icases backend.isBackend_b γB P W Pk be $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -,
+  icases backend.isBackend_b γB P W Pk be Pr $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -,
     -, -, -, %HPw⟩
   obtain ⟨hhas, hRB, hhk⟩ := hLp
   wp_auto
-  wp_apply (hBT γB P W Pk (fun _ => iprop(True)) be) $$ [$HB] as %t #Ht
+  wp_apply (hBT γB P W Pk Pr be) $$ [$HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO γB P W Pk (fun _ => iprop(True)) be t qo) $$ [$HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, -⟩, Ho⟩
+  wp_apply (hLO γB P W Pk Pr be t qo) $$ [$HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
+  icases backend.batchLocked_rbPart γB P be st S r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   (try wp_auto)
   -- the lease bucket's part apart from the rest
   have hsplit : ∀ n, S n ↔ (n = mvcc.leaseName ∨ (S n ∧ n ≠ mvcc.leaseName)) := by
@@ -103,7 +104,7 @@ theorem lease.lessor.initAndRecover.wp_proof
     iintro !> %b0 %Φ' !> ⟨⟨Hl, HrbL⟩, #HL0⟩ HΦ'
     icombine HL HL0 gives %Hb0
     subst Hb0
-    wp_apply (hCB γB P W Pk (fun _ => iprop(True)) be t st bk mvcc.leaseBI hhas (by decide) (by decide) hpend)
+    wp_apply (hCB γB P W Pk Pr be t st bk mvcc.leaseBI hhas (by decide) (by decide) hpend)
       $$ [$HB $Ht $Hl $Hbk $HrbL] as ⟨Hl, HrbL⟩
     iapply HΦ'; iframe
   (try wp_auto)
@@ -122,7 +123,7 @@ theorem lease.lessor.initAndRecover.wp_proof
       (r.lookup mvcc.leaseName).getD ∅ := by
     unfold backend.bktOf; rw [show mvcc.leaseBI.name = mvcc.leaseName from rfl, hS1]; rfl
   -- `MustUnsafeGetAllLeases(tx)`: the records
-  wp_apply (hGA γB P W Pk (fun _ => iprop(True)) be t (st.create mvcc.leaseBI) bk mvcc.leaseBI recs
+  wp_apply (hGA γB P W Pk Pr be t (st.create mvcc.leaseBI) bk mvcc.leaseBI recs
       (by rw [hbk1]; exact hrecs)) $$ [$HB $Ht $Hl $HL $Hbk] as %s ⟨Hl, %ps, Hs, %Hps, Hlps⟩
   (try wp_auto)
   -- the part back, at the bucket present
@@ -162,10 +163,16 @@ theorem lease.lessor.initAndRecover.wp_proof
     show sint.Z (st.pend + W64 1) + P.hookMax < 2 ^ 58
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin γB P _ hvs
-  wp_apply (backend.batchTxBuffered.Unlock.spec_free hUL γB P W Pk be t (st.create mvcc.leaseBI) iprop(True) S
+  -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
+  have hmod := backend.rbAgree_create (P := P) (S := S) (D := st.S) (bk := r) (n := mvcc.leaseName)
+    HagS hLp.2.1 hS
+  imod (backend.rbUpdS_spend (P := P) (S := S) (D0 := st.S) (D1 := (st.create mvcc.leaseBI).S)
+    (bk' := r.insert mvcc.leaseName ((r.lookup mvcc.leaseName).getD ∅)) HagS hmod.1 hmod.2)
+    $$ [$HU $HPr] with HPr
+  wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL γB P W Pk Pr be t (st.create mvcc.leaseBI) iprop(True) S
       (r.insert mvcc.leaseName ((r.lookup mvcc.leaseName).getD ∅)) Hfree.2.2.2.2.1 hroom)
-    $$ [$HB $Ht $Hl $Hwb1 $Hrb HW HPk] as ⟨-, Hrb⟩
-  · ileft; iframe HW HPk Hth; ipureintro; exact Hnw
+    $$ [$HB $Ht $Hl $Hwb1 $Hrb HW HPk HPr] as ⟨-, Hrb⟩
+  · ileft; iframe HW HPk Hth HPr; ipureintro; exact Hnw
   (try wp_auto)
   -- the loop: one lease per record
   ihave Hlps : iprop([∗list] p; x ∈ ps.drop 0; recs.drop 0,
@@ -282,9 +289,9 @@ theorem lease.lessor.initAndRecover.wp_proof
     iunfold queueHeap at Hys
     icases Hys with ⟨%h', Hh, Hhq⟩
     -- `le.b.ForceCommit()`
-    icases backend.isBackend_S γB P W Pk be $$ HB with ⟨%Pkh, %Sv, #HbS⟩
+    icases backend.isBackend_S γB P W Pk be Pr $$ HB with ⟨%Pkh, %Sv, #HbS⟩
     ihave #Hcr := backend.commitReqD_true (GF := GF) γB P Pk Pkh Sv be
-    wp_apply (hFC γB P W Pk Pkh Sv (fun _ => iprop(True)) be qo iprop(True) (fun _ => iprop(True))) $$ [$HbS $Ho $Hwb2 $Hcr] as ⟨Ho, -⟩
+    wp_apply (hFC γB P W Pk Pkh Sv Pr be qo iprop(True) (fun _ => iprop(True))) $$ [$HbS $Ho $Hwb2 $Hcr] as ⟨Ho, -⟩
     iapply HΦ
     iexists ls, h', ys
     iframe

@@ -1023,12 +1023,14 @@ theorem NewServer.wp_proofRG
     cases hlg : ρ.rd.kv.lg
     · right; exact List.Perm.eq_nil (by rw [← Hng hlg]; exact hperm)
     · left; rfl
+  ihave HU0 := backend.rbUpdS_true (GF := GF) (fun _ => True) (backend.rbData d.P D)
+    ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) trivial HlP hrecs hreq
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (fun _ => iprop(True)) trivial HlP hrecs hreq
       hperm.symm hrem0 hrecB Hmtb)
-    $$ [Hopen Hwl Hrbo Hlslot]
+    $$ [$HU0 Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
       Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin⟩
   · iframe HB Hclok
