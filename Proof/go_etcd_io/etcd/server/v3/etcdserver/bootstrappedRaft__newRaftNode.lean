@@ -322,7 +322,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
         rw [Hνk.1]
         simp only [rnBootKeep]
-        iframe Hwtk
+        iframe Hwtk Harm
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs
