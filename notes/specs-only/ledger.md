@@ -43252,3 +43252,41 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Theorem A:** realization-side for the store. `realCodeR` is the facade's `CodeR` realization (the Start lead's).
   The coordinator decides whether A's closure moves.
 - **Decision:** pending (the coordinator, then edits).
+
+## 2026-12-12 — piece 4 amendment 11, revised (approved with conditions): the handoff at `newRaftNode` is one-way, with a persistent receipt; no `storeLentR` (raftcrash lead 12; I-W, I-R; coordinator 2026-12-12)
+
+- **Amends:** amendment 11 (entry above), its point (ii) and its use of `storeLentR`. Points (i) and (iii) and the
+  record of `S0` are unchanged.
+- **Change (I-W, I-R):** v6 removes the store's lending state, so nothing closes the store into `storeLentR`. `storeCoreR`'s
+  `raftState` conjunct becomes one conjunct, `(raftState cl id S0 ∗ allocPendR γw) ∨ □ allocatedR γw`, where:
+  - `allocPendR γw` is an exclusive one-shot token (pending), allocated at `storeR_alloc`, its name recorded in the
+    store's persistent record (`histRecR γw Hs S0 γt γa`);
+  - `allocatedR γw` is the same one-shot, shot (persistent): the receipt "raft's state `S0` now belongs to the
+    durability owner allocated for this incarnation". Only the pending token makes it, so it is unforgeable.
+  - **Stated reason for the disjunction:** whether `newRaftNode` has run is a real program fact; the receipt is
+    persistent and the move is one-way (no arm moves back, no loan).
+  - At `newRaftNode` (a program step, with `notCrashed`), one step opens `storeInvR`, takes `raftState cl id S0` out,
+    shoots the token, closes the store with the receipt, and runs `rnRestartAllocK.law` at `⊤`.
+- **Crash:** the store's crash returns `raftState cl id S0 ∗ crashImageR …` on the left side. On the right, the
+  durability owner returns it (`durOwn_crash`/`rnDurK_crash.law`). If the member's crash eliminator can take
+  `raftState` from whichever owner holds it through one lemma (the receipt telling which), it will, and the
+  disjunction stays local to the store's invariant. Otherwise each side's law is applied once.
+- **Decision:** coordinator, 2026-12-12 (amendment 11 approved in substance; this revision is its condition 1).
+
+## 2026-12-12 — `cu.raftView.law` takes the generation's `notCrashed` (raftcrash lead 12; I-R, I-W; coordinator 2026-12-12, batched with `WAL.Close` for E)
+
+- **Spec:** `cu.raftView.law` (`restart/Ops.lean`, `CatchUpWI`'s ghost law reading raft's state at the catch-up).
+- **Defect:** under amendment 11, `raftState cl id S0` lives in the restart store's invariant `storeInvR`, whose third
+  arm is `crashed ∗ token`. A plain ghost update `C.WOw … ∗ … ⊢ |={E}=> …` cannot open it: without `notCrashed` the
+  crashed arm cannot be refuted.
+- **Change (I-R):** the law takes and returns `notCrashed`, as the crash-aware updates of `Exist`/`Open`/`ReadAll`/
+  `Repair`/`RecordSnapshotDrop` (and `WAL.Close`, entry above) do:
+  `C.WOw γw wl w S σ ∗ notCrashed ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN
+  rt c ⊢ |={E}=> notCrashed ∗ C.WOw γw wl w S σ ∗ ⌜…⌝ ∗ (…)` (the post otherwise unchanged), with `↑walStoreRN ⊆ E`
+  added to its premises beside `↑srvClusterN ⊆ E`.
+- **Polarity:** the law is a hypothesis of the restart walk (`RestartHyps.raftView`) that its realization proves.
+  Its premise grows (the caller supplies `notCrashed`, a larger mask), so it is weaker to prove and asks more of the
+  caller. The caller, the walk's C12 step (`walCatchUpCU.spec`'s proof), runs it at a program step, where
+  `wp_notCrashed_acc` gives `notCrashed`. Theorem A's statement is unchanged; its closure moves if the walk is in it.
+- **Callers:** the C12 catch-up walk (`restart/CatchUpC12.lean`); `RestartHyps` (`restart/Ops.lean:572`).
+- **Decision:** pending E (via the coordinator, batched with `WAL.Close`).
