@@ -100,10 +100,8 @@ theorem revoke_attempt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc
     isplitr
     · simp only [leaseRevokePermitM]
       iexact Hr
-    iintro %m #_ - #Hck
-    iapply HΦ $$ %md %m Hmd [] Hck
-    iunfold v3rpc.leaseRevokeResT
-    iintro %h; cases h
+    iintro %m #_ Hres #Hck
+    iapply HΦ $$ %md %m Hmd Hres Hck
   iexists Q
   isplitr
   · simp only [leaseRevokePermitM]

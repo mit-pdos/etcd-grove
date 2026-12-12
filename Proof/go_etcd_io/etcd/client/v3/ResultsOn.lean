@@ -595,19 +595,17 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
   iexists n
   iframe Hn
   cases hon : E.authOn
-  · -- off: the client's own update of the revocation (`leaseRevokeResT false` is `True`)
+  · -- off: the client's own update of the revocation (`leaseRevokeResT false`: its result at a prefix)
     ihave #Hr := Hright $$ %rfl
     iexists Q
     isplitr
     · simp only [leaseRevokePermitM]
       iexact Hr
-    iintro %m #Hre - #Hck
+    iintro %m #Hre Hres #Hck
     isplitr
     · iexact Hre
     iexists md
-    iframe Hck Hmd
-    iunfold v3rpc.leaseRevokeResT
-    iintro %h; cases h
+    iframe Hres Hck Hmd
   iexists Q
   isplitr
   · simp only [leaseRevokePermitM]

@@ -326,6 +326,28 @@ abbrev grantRun (ql : Loc) (ics : List GoFunc)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) ics S
 
+/-- (#90 D3 (2c)) The `LeaseRevoke` handler's run contract at `S`. -/
+abbrev revokeRun (ql : Loc) (ics : List GoFunc)
+    (S : GrpcSpecMd (GF := GF) pbLeaseRevokeRequest pbLeaseRevokeResponse) : IProp GF :=
+  grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
+    (@! go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseRevoke_Handler)
+    (interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) ics S
+
+theorem revokeEnt_served (γl : GName) (ql : Loc) (ics sics : List GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface))
+    (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
+    (X : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF)
+    (S : GrpcSpecMd (GF := GF) pbLeaseRevokeRequest pbLeaseRevokeResponse)
+    (h : ∀ md m Φ Ψe, lease.lessorLb γl 0 ∗ leaseSpecMd (GF := GF) X md m Φ Ψe ⊢ S md m Φ Ψe) :
+    lease.lessorLb γl 0 ∗ revokeRun ql ics S ⊢
+      grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Lease/LeaseRevoke"
+        (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, leaseSpecMd X, false⟩) :=
+  leaseEnt_served ics sics regs sregs _ _ _ pbLeaseRevokeRequestT pbLeaseRevokeResponseT
+    pbLeaseRevokeRequest pbLeaseRevokeResponse rfl rfl (lease.lessorLb γl 0) S
+    (leaseSpecMd X) h pbLeaseRevokeRequestT_reg pbLeaseRevokeResponseT_reg
+    (HLr _ (by simp [v3rpc.leaseRegs])) hnd
+
 theorem ttlEnt_served (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
@@ -408,7 +430,7 @@ theorem leaseEnts_none (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     refine .trans ?_ (ttlEnt_served γl ql ics sics regs sregs HLr hnd _ (ttlV_W γl))
     iintro #⟨#Hlb, #H, -⟩
     iframe #
-  · cases he
+  split at he <;> simp at he
 
 theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -450,7 +472,7 @@ theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : 
     refine .trans ?_ (ttlEnt_served γl ql ics sics regs sregs HLr hnd _ (ttlV_W γl))
     iintro #⟨#Hlb, #H, -, -⟩
     iframe #
-  · cases he
+  split at he <;> simp at he
 
 theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -461,7 +483,10 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
     □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl R)) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
         grantRun ql ics (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-          (leasePromisePre γk' (etcdLeaseGrantSpecLive γl)))) ⊢
+          (leasePromisePre γk' (etcdLeaseGrantSpecLive γl))) ∗
+        -- (#90 D3 (2c)) the auth-off revocation with the client's result
+        revokeRun ql ics (GrpcSpec.md (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
+          (client.etcdLeaseRevokeSpecOff γk'))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
   unfold etcdLeaseSvc at he
   split at he
@@ -476,7 +501,7 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
         unfold etcdLeaseGrantSpecLive leasePromisePre
         iintro ⟨-, H⟩
         iapply h $$ H)))
-    iintro #⟨#Hlb, -, -, #H⟩
+    iintro #⟨#Hlb, -, -, #H, -⟩
     iframe #
   split at he
   · subst_vars
@@ -490,7 +515,7 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
         iapply (etcdLeaseLeasesSpecLiveV_M γl 0 m Φ) $$ [Hlb H]
         iframe #
         iexact H)))
-    iintro #⟨#Hlb, -, #H, -⟩
+    iintro #⟨#Hlb, -, #H, -, -⟩
     iframe #
   split at he
   · subst_vars
@@ -504,7 +529,20 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
         iapply (etcdLeaseTTLSpecV_M γl R 0 m Φ) $$ [Hlb H]
         iframe #
         iexact H)))
-    iintro #⟨#Hlb, #H, -, -⟩
+    iintro #⟨#Hlb, #H, -, -, -⟩
+    iframe #
+  split at he
+  · subst_vars
+    simp only [Option.some.injEq] at he
+    subst he
+    refine .trans ?_ (revokeEnt_served γl ql ics sics regs sregs HLr hnd _ _ (leaseSpecMd_mono (Rq := pbLeaseRevokeRequest) (Rp := pbLeaseRevokeResponse) _
+      (etcdLeaseRevokeSpecV γk) (client.etcdLeaseRevokeSpecOff γk')
+      (fun m Φ => by
+        have h := etcdLeaseRevokeSpecV_M (Gg := hG.goose_globalGS) γk γk' hk m Φ
+        unfold client.etcdLeaseRevokeSpecOff client.etcdLeaseRevokeSpecOffW
+        iintro ⟨-, H⟩
+        iapply h $$ H)))
+    iintro #⟨#Hlb, -, -, -, #H⟩
     iframe #
   · cases he
 
@@ -663,6 +701,32 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
     ihave ⟨#HL1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
     ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    -- (#90 D3 (2c)) the auth-off revocation with the client's result, at the KV's run slot
+    have hS : ⊢ iprop(□ (client.etcdKVSlot (GF := GF) s E γr -∗ srvLeadTimeReader s ∗ E.RD ∗
+        (srvLeadTimeReader s ∗ E.RD -∗ client.etcdKVSlot s E γr))) := by
+      unfold client.etcdKVSlot
+      iintro !> ⟨Hlt, Hm, Hrr, Hrd⟩
+      iframe Hlt Hrd
+      iintro ⟨Hlt, Hrd⟩
+      iframe
+    ihave #HRV := v3rpc.lessorRevokeOkM_server s E ρ γr (client.etcdKVSlot s E γr)
+        (by unfold srvRevokesLeases; rw [hρ, hm]) $$ []
+    · iframe #
+      isplitr
+      · iintro !>
+        imodintro
+        iunfold idCred
+        ipureintro; exact Hrb
+      iapply hS
+    ihave #Hrms := client.etcd_leaseRevokeMethodsOffOk pl ql s A lcid lmid E ρ γr il im iu
+        (by rw [hρ]; exact hNx) hau (congrArg ReadNames.kv hρ) $$ []
+    · iframe #
+    ihave #Hks2 := client.srvRunOks_of_slot s E γr [il, im, iu]
+        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+        (client.etcdLeaseRevokeMethodsOff ql γr.kv) $$ []
+    · iframe #
+    simp only [client.etcdLeaseRevokeMethodsOff, pbLeaseRevokeRequestT, pbLeaseRevokeResponseT]
+    ihave ⟨#HR1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks2
     imodintro
     iintro !> %name %ent %he
     iapply (leaseEnts_rev (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)

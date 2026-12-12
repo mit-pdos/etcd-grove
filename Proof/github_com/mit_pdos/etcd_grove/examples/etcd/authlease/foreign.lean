@@ -78,8 +78,7 @@ theorem foreign.wp_proof
       · iexact Htok
       · ipureintro; exact hout
     iintro !> %md %m' - Hres -
-    iunfold v3rpc.leaseRevokeResT at Hres
-    ihave Hres := Hres $$ %hon
+    ihave Hres := (v3rpc.leaseRevokeResT_on _ hon _ _ _ _ _ _).mp $$ Hres
     icases Hres with ⟨%hm, %L, -, -, -, HQ⟩
     iexists _; iexact HQ
   (try wp_auto)

@@ -143,6 +143,14 @@ def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (Leas
         grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
         (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl)) -∗ Φ m)
 
+/-- **`LeaseRevoke` at the KV names `γk`, revocable mode, auth off, view form** (#90 D3 (2a), 2026-12-11, ledger
+"2026-12-11 D3"): the caller hands in its update of the revocation of `id` (`kvAu1`, its result `Q` its own choice),
+and the reply's continuation receives `Q` at some state. No auth (cf. `authon.etcdLeaseRevokeSpecVOn`). -/
+def etcdLeaseRevokeSpecV (γk : KVNames) : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF :=
+  fun (id : w64) (Φ : LeaseRevokeRespM → IProp GF) =>
+    iprop(∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+      ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗ Φ m)
+
 /-- **`LeaseLeases` at the lessor `γl`, revocable mode, view form**: either the member's
 `etcdLeaseLeasesSpecLiveW γl` (the caller hands in a lower bound of the history and gets a snapshot's
 ids no older), or, with no bound handed in, ids with no duplicate. -/
@@ -166,7 +174,8 @@ abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
 `LeaseGrant` at the mode's view spec (monotone or revocable; no entry in mode `none`), `LeaseLeases`
 (the member's `etcdLeaseLeasesSpecW γl` in the monotone mode, `etcdLeaseLeasesSpecLiveV γl` in the revocable
 mode, and in mode `none` `etcdLeaseLeasesSpecAnyW`, the reply's ids distinct, naming no lessor: what the
-mode-`none` member's run contract gives, `etcd_leaseReadMethodsOk`; #84 part 2 T2, 2026-12-04), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
+mode-`none` member's run contract gives, `etcd_leaseReadMethodsOk`; #84 part 2 T2, 2026-12-04), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode), `LeaseRevoke`
+in the revocable mode only (`etcdLeaseRevokeSpecV γk`; #90 D3 (2a), 2026-12-11); none flagged as never
 refusing; no other method. -/
 def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.Lease/LeaseGrant" then
@@ -186,6 +195,11 @@ def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF :=
         leaseSpecMd etcdLeaseLeasesSpecAnyW, false⟩)
   else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
     some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, leaseSpecMd etcdLeaseTTLSpecV, false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseRevoke" then
+    match lm with
+    | .revocable => some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire,
+        leaseSpecMd (etcdLeaseRevokeSpecV γk), false⟩)
+    | _ => none
   else none
 
 /-! ### The member meets the view entries (for `Serve_dist`'s retirement) -/
@@ -215,6 +229,26 @@ theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : 
     exact hr
   · iintro %m %hm _ Hg Hgo Hrt Hv
     iapply H $$ %m %hm Hg Hgo Hrt Hv
+
+/-- (#90 D3 (2c)) The auth-off revocable `LeaseRevoke` view entry gives the member's (`client.etcdLeaseRevokeSpecOffW`
+at the member's KV names `γk'`, unfolded): the update is the same at congruent names (`kvCongr`'s `st`). -/
+theorem etcdLeaseRevokeSpecV_M (γk γk' : KVNames) (hk : kvCongr γk' γk) (id : w64)
+    (Φ : LeaseRevokeRespM → IProp GF) :
+    etcdLeaseRevokeSpecV γk id Φ ⊢ ∃ Q : KVState → IProp GF, kvAu1 γk' (kvOpStep (.leaseRevoke id)) Q ∗
+      ∀ m : LeaseRevokeRespM, (∃ L : List EntryModel, Q (kvModelSt γk' L)) -∗ Φ m := by
+  have hau : kvAu1 (GF := GF) γk' (kvOpStep (.leaseRevoke id)) = kvAu1 γk (kvOpStep (.leaseRevoke id)) := by
+    obtain ⟨hst, -⟩ := hk
+    funext Q
+    simp only [kvAu1, etcdKV, hst]
+  rw [hau]
+  unfold etcdLeaseRevokeSpecV
+  iintro ⟨%Q, HQ, Hk⟩
+  iexists Q
+  iframe HQ
+  iintro %m ⟨%L, HL⟩
+  iapply Hk
+  iexists (kvModelSt γk' L)
+  iexact HL
 
 /-- The revocable member meets the revocable `LeaseLeases` view entry, with a lower bound of its own
 lessor (what it holds when serving). -/
@@ -499,6 +533,12 @@ theorem etcdKvSvc_lease (γk : KVNames) (name : GoString)
     etcdKvSvc (GF := GF) γk name = none := by
   unfold etcdKvSvc etcdKvSvcW
   rcases h with rfl | rfl | rfl <;> simp (config := { decide := true })
+
+/-- (#90 D3 (2a)) No KV entry is named `LeaseRevoke`. -/
+theorem etcdKvSvc_leaseRevoke (γk : KVNames) :
+    etcdKvSvc (GF := GF) γk go!"/etcdserverpb.Lease/LeaseRevoke" = none := by
+  unfold etcdKvSvc etcdKvSvcW
+  simp (config := { decide := true })
 
 theorem etcdSvc_kv (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEntry GF)
     (hauth : Γ.auth = false) (h : etcdKvSvc (GF := GF) Γ.kv name = some e) :

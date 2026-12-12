@@ -155,6 +155,18 @@ theorem etcdSvc_leaseTTL (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
   rfl
 
+/-- (#90 D3 (2a)) In the revocable mode the `LeaseRevoke` entry is `etcdLeaseRevokeSpecV Γ.kv`. -/
+theorem etcdSvc_leaseRevoke_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .revocable) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseRevoke" =
+      some (.unary ⟨(pbLeaseRevokeRequest (GF := GF)).wire, (pbLeaseRevokeResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
+          (etcdLeaseRevokeSpecV (Gg := hG.goose_globalGS) Γ.kv), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_leaseRevoke _)
+  unfold etcdLeaseSvc
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl, hlm]
+  rfl
+
 /-! ### Clients of several endpoints (the lease-timing workload's `clientv3.New(Rotate(eps, c))`) -/
 
 /-- **A lease client of the endpoints `eps`, each serving a member of `Γ` admitted by `M`**: `New`'s

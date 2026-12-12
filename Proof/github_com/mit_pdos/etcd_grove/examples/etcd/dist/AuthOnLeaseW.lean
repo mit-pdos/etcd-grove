@@ -113,8 +113,7 @@ theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
     iframe HM Hau
   iintro %m - Hres Hc
   ihave HQ : iprop(∃ σ : KVState, Q σ) $$ [Hres]
-  · unfold v3rpc.leaseRevokeResT
-    ihave Hr := Hres $$ %hon
+  · ihave Hr := (v3rpc.leaseRevokeResT_on _ hon _ _ _ _ _ _).mp $$ Hres
     icases Hr with ⟨%hm, %L, -, -, -, HQ⟩
     iexists _
     iexact HQ

@@ -6,7 +6,7 @@ has the requests and the answers), with the client's update: the
 caller binds `Q` and hands the server's permit (`leaseGrantPermitM`/`leaseRevokePermitM`, at the request
 context's token, `hdrBoundT`), and a success gives the client's result at the token
 (`leaseGrantResT`/`leaseRevokeResT`, the server's `leaseGrantResM`/`leaseRevokeResM` unfolded at it).
-With auth off the permit and the result are `True`. (Auth-lease S4, the C5′ merge, D5, 2026-11-16: the
+With auth off the grant's result is `True`, the revocation's the client's result at a prefix (#90 D3 (2c)). (Auth-lease S4, the C5′ merge, D5, 2026-11-16: the
 auth-off contracts `lessorGrantOkG`, `lessorGrantOk`, `lessorRevokeOk`, `raftLessor` that stood beside
 these, and their `_false` bridges, are deleted; their users take these at `E.authOn` with auth off.) Lean-first (no Rocq counterpart).
 -/
@@ -61,12 +61,16 @@ def leaseGrantResT (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames
       Q id (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
 /-- **A revocation's client result at a token** (`leaseRevokeResM` at `true`): `leaseGrantResT`'s,
-with the revocation granted at `L` (`grantedAt`). `True` off. -/
+with the revocation granted at `L` (`grantedAt`). Off (#90 D3 (2c), 2026-12-11, ledger "2026-12-11 D3"; until then
+`True`): the server's `leaseRevokeResM false`, the client's result `Q` at the state of a prefix `L`, from the
+caller's update in the permit (`leaseRevokePermitM false`, `kvAu1`). -/
 def leaseRevokeResT (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜on = true⌝ → ∃ (hm : apply.HeaderModel) (L : List EntryModel), hdrBoundT T E.authMode tok hm ∗
+  match on with
+  | false => iprop(∃ L : List EntryModel, Q (kvModelSt ρ.kv L))
+  | true => iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel), hdrBoundT T E.authMode tok hm ∗
       ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
-      pubAfterM on E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
+      pubAfterM true E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
       Q (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
 end defsHF
@@ -175,9 +179,26 @@ theorem leaseGrantResT_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok 
     (ttl id : w64) (Q : w64 → KVState → IProp GF) : ⊢ leaseGrantResT (GF := GF) false (srvTLSId s) E ρ tok ttl id Q := by
   unfold leaseGrantResT; iintro %h; cases h
 
+/-- **A revocation's result with auth off** (#90 D3 (2c)): the server's, the client's result at a prefix. -/
 theorem leaseRevokeResT_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (id : w64) (Q : KVState → IProp GF) : ⊢ leaseRevokeResT (GF := GF) false (srvTLSId s) E ρ tok id Q := by
-  unfold leaseRevokeResT; iintro %h; cases h
+    (id : w64) (Q : KVState → IProp GF) :
+    leaseRevokeResM (GF := GF) false s E ρ tok id Q ⊢ leaseRevokeResT false (srvTLSId s) E ρ tok id Q := .rfl
+
+/-- **The auth-off result, unfolded.** -/
+theorem leaseRevokeResT_off (on : Bool) (h : on = false) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+    (tok : Option GoString) (id : w64) (Q : KVState → IProp GF) :
+    leaseRevokeResT (GF := GF) on T E ρ tok id Q ⊣⊢ ∃ L : List EntryModel, Q (kvModelSt ρ.kv L) := by
+  subst h; exact .rfl
+
+/-- **The auth-on result, unfolded** (what its users destructure). -/
+theorem leaseRevokeResT_on (on : Bool) (h : on = true) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+    (tok : Option GoString) (id : w64) (Q : KVState → IProp GF) :
+    leaseRevokeResT (GF := GF) on T E ρ tok id Q ⊣⊢
+      ∃ (hm : apply.HeaderModel) (L : List EntryModel), hdrBoundT T E.authMode tok hm ∗
+        ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
+        pubAfterM true E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
+        Q (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)) := by
+  subst h; exact .rfl
 
 /-- **A grant's result with auth on, at the request context's token** (the server's `leaseGrantResM
 true` gives the response's `ID` and `leaseGrantResT` at it, by `hdrBoundM_tok`). -/
@@ -201,7 +222,7 @@ theorem leaseRevokeResT_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok 
     leaseRevokeResM (GF := GF) true s E ρ tok id Q ⊢
       leaseRevokeResT true (srvTLSId s) E ρ tok id Q := by
   unfold leaseRevokeResM leaseRevokeResT
-  iintro ⟨%hm, %L, #Hb, %Hg, Hp, HQ⟩ -
+  iintro ⟨%hm, %L, #Hb, %Hg, Hp, HQ⟩
   iexists hm, L
   iframe Hp HQ
   isplitl
@@ -268,9 +289,13 @@ open Iris.ProofMode in
 theorem leaseRevokeResT_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (tok : Option GoString) (id : w64) (Q : KVState → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ leaseRevokeResT on T1 E ρ tok id Q ⊢ leaseRevokeResT on T2 E ρ tok id Q := by
+  cases on
+  · unfold leaseRevokeResT
+    iintro ⟨-, H⟩
+    iexact H
   unfold leaseRevokeResT
-  iintro ⟨#HT, H⟩ %h
-  icases H $$ %h with ⟨%hm, %L, Hb, %hg, Hp, HQ⟩
+  iintro ⟨#HT, H⟩
+  icases H with ⟨%hm, %L, Hb, %hg, Hp, HQ⟩
   iexists hm, L
   isplitl [Hb]
   · iapply hdrBoundT_mono T1 T2

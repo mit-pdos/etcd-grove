@@ -1331,8 +1331,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (try wp_auto)
       iapply HΦ; ipureintro; right; rfl
   subst Hrerr
-  iunfold v3rpc.leaseRevokeResT at Hres
-  ihave Hres := Hres $$ %hon₂
+  ihave Hres := (v3rpc.leaseRevokeResT_on _ hon₂ _ _ _ _ _ _).mp $$ Hres
   icases Hres with ⟨%hmr, %Lr, -, -, -, #Hrvd⟩
   iunfold revoked at Hrvd
   (try wp_auto)

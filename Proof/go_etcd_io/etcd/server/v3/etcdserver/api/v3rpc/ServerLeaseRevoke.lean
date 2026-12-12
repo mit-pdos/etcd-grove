@@ -85,7 +85,7 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
       rotate_left
       · iapply leaseCheckFrom_of_authedFrom $$ Hfr
       cases hon : ρ.kv.au
-      · iapply leaseRevokeResT_false
+      · iapply leaseRevokeResT_false s E ρ tok id Q $$ Hres
       · iapply leaseRevokeResT_true s E ρ tok id Q $$ Hres
     iunfold leaseRevokedResp at Hresp
     icases Hresp with ⟨%hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hhpb, #Hrpb⟩
