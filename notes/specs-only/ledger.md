@@ -44250,3 +44250,35 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   2. `rmLiveB WLb d` depended on `d` (making `dataBodyB`'s removal row change with `d`), and `.run` held `snapRmM γrm` + `monoNatAuthOwn γrm ½ 0` which refuted every removal (making `ReleaseSnapDBs` impossible while running). Moving the floor witness into `monoNatLbOwn γf (uint.nat k)` makes `rmLiveB γf WLb` independent of `d` (matching the two-share stage design), and replacing `γrm`'s zero-half with a monotone released-key map `ghostMapAuth γrm 1 relSet` disjoint from `d.snaps` allows `ReleaseSnapDBs` while keeping every `j ∈ d.snaps` on disk across `.run` crashes (`d'.snaps = d.snaps` for `dataAbsCrash_keep`).
 - **Polarity:** none of these names reaches theorem A's closure; `dataStoreB_crashCore` and `dataStoreB` statements are unchanged. No axiom, no trusted text, no new ghost name.
 - **Decision:** accepted by Data/K1 lead 9 (`kveq/HANDOFF.md`, 2026-12-12); premise-side rule (untrusted internal `m1/` representation).
+
+## 2026-12-12 — Data/K1 lead 10: the born store's arm-`U` crash (step 4), one stage counter with a `Finalize` stage — decision, before the edit
+
+- **Question:** arm `U` (the WAL holds no record, before `Create`'s commit) must give the data store's crash at
+  `dataCrashPU` (`FreshSpecs.crashU`), which needs every backend the crash leaves to be pre-`Create` or held by the
+  frozen state. At the pin, `bootstrapBackend` opens the backend and commits the meta bucket (`bootstrap.go:322-345`)
+  **before** `wal.Create` (`server.go:358-402`, `bootstrap.go:118`), and `Finalize` (`bootstrap.go:126`) runs after it,
+  so in arm `U` the born store may be in `rest`, `ropen` or `run` (not `ren`: `armU` has `ren = none`, and a rename
+  needs a saved snapshot record, which `noRecord` excludes). `dataCrashCU` does not follow from `dataAbsCrash_keep` in
+  `run` (the commits move the payload to `{Dl, Dn}`, which the frozen state need not hold).
+- **Decision (invariant first, not one lemma per arm):** one fact, true in every phase, carried by the data store's
+  existing stage counter `γb`, given a fourth stage. The stages become 0 removable, 1 opened, **2 finalized**, 3 closed:
+  `bootClosed γb := monoNatLbOwn γb 3` (was 2; the WAL's side names only `bootClosed`/`bootOpened`, so it is unchanged).
+  `kbStageB` at stage `n` holds, beside `dsKBP c.γ (n < 3) r Dl Dn`, the row `⌜n < 2 → preCreateB Dl ∧ preCreateB Dn⌝`
+  (`preCreateB D := bootStageB D ∧ bkPreImageU D`). `Finalize`'s data-side step bumps 1 → 2. The born instance of the
+  facade's `preFinU γd` is an exclusive token whose holder excludes stage ≥ 2: the data invariant holds
+  `(token γpf ∗ monoNatLbOwn γb 2) ∨ ⌜n < 2⌝`, so the bump to 2 gives the token up. With `preFinU` in hand at the
+  crash (the facade gives it to `crashU`), `n < 2`, so `ropen`/`run` leave `D' ∈ {Dl, Dn}`, both pre-`Create`, and
+  `rest` goes through `bornRest_crashU`. That gives one arm-`U` core over all arms, `dataStoreB_crashCoreU`, with post
+  `dataCrashCU d d' ∗ RestDBw w' d'`.
+- **Obligations on other tracks** (named in `kveq/HANDOFF.md`):
+  - (B-pre, backend lead 7) `kbIcLaw` below stage 2 gives `preCreateB S`: the commits before `Finalize` are
+    `bootstrapBackend`'s meta bucket only (`bootstrap.go:322-345`).
+  - (W-pre, WAL lead 17) beside a WAL with no record the commit lower bound is 0: `noRecord w → WLb k → k = 0`.
+    This gives `bornRest_crashU`'s `prov ≤ 0` (with arm `U`'s `WDOk`) and refutes the removal law at positive `k`.
+- **Tests (v6.1 item 3)** the design must pass:
+  - both first-`Save` cuts: the guard reads `bootClosed` at a surviving record, and the record needs stage 3;
+  - loss before registration (stage 0, `rest`);
+  - a second crash after opening and before the drop (stage 1, `ropen`/`run`, pre-`Create` payload);
+  - removal (stage 0 window, `bornRest_crashU`).
+- **Polarity:** internal to `m1/` (no importer on theorem A's side; `dataStoreR_crash.spec` is generic); no axiom,
+  no trusted text. The new ghost name `γpf` is the data store's, at its allocation (`dataOpenB`'s registration).
