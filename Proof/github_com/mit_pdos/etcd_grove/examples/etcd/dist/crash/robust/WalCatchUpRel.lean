@@ -129,6 +129,24 @@ theorem walOf_catchUpRel {σ0 σ' : StorContents} {a b : WalAbs} (h : catchUpRel
   · rcases hX with rfl | rfl | rfl <;> simp [CatchUpX]
   · simp [List.map_append]
 
+/-- **C12's catch-up fact** (I-CU; restartwalk's `CU`, for `walR.rows.law`'s `i ≤ σ.commit`): the state the WAL
+reads back (its history's last) is opened at or below `i`, the backend's consistent index, and has commit at least
+`i`. The base: the restart's `recoverSnapshot` (the backend is at least the WAL's valid snapshot), kept by arm A
+(`raftBootFix` keeps the base) and set to `i` by arm B. The commit: by the no-op's guard (`bootstrap.go:785-787`,
+`ci ≤ st.Commit`; dsRt's arm 3 through `walDurCommitGe_last`) or by the appended `σ'`, whose commit is raised to `ci`
+(`raftBootFix`). -/
+def catchUpCommitGe (w : WalAbs) (i : Nat) : Prop :=
+  ∀ md H m (σ : StorContents), w = .made md H m → H.getLast? = some σ → σ.b ≤ i ∧ i ≤ σ.commit
+
+/-- The catch-up's write gives `catchUpCommitGe` from its last state's commit. -/
+theorem catchUpRelR_commitGe {σ0 σ' : StorContents} {a b : WalAbs} {i : Nat} (h : catchUpRelR σ0 σ' a b)
+    (hc : σ'.b ≤ i ∧ i ≤ σ'.commit) : catchUpCommitGe b i := by
+  obtain ⟨md, H, m, X, hX, -, rfl⟩ := h
+  intro md' H' m' σ he hl
+  cases he
+  have : (H ++ X).getLast? = some σ' := by rcases hX with rfl | rfl | rfl <;> simp [List.getLast?_append]
+  rw [this] at hl; cases hl; exact hc
+
 end real
 
 end Skel
