@@ -45100,3 +45100,41 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `srvLentIC.law` by `srvLentICB.law` in `SrvLentAt`'s consumers removes the overlay's constants it brought (to measure
   there); the consumer `applySnapshot.specSnapM` row (a) gets a law at the born store's payload, floored per open.
 - **Decision.** Data/K1 lead 12 (untrusted; LEAD-RULES 2026-12-12).
+
+## 2026-12-12 — D75, the removal gates; a defect of the `run` arm's converse row (Data/K1 lead 13, branch `kveq-data/2026-12-11`) — before the edit
+
+- **D75 (a), `Rm = False` on the resettable arms.** No per-arm removal row: every arm keeps the one live law `rmLiveB γf
+  WLb` (option (A), 5218e4e583a), and below the closed stage it is refutable. New (`m1/DataBornStage.lean`, defs):
+  `rmLiveB_bootClosed` (a removal fact, the `WLb` wand at a well-formed WAL `w` and the WAL's guard `□ (⌜¬ noRecord w⌝ →
+  bootClosed γb)` give `bootClosed γb`: `WLb k` at `k > 0` needs a synced record) and `rmLiveB_false_open` (with any
+  share of `γb`'s authority at `n < 3`: `False`). The pre-create crash (`DataBornCrashU`) and the reset cut
+  (`DataBornRemove`) already refute it beside the crashed WAL (`rmLawW_of_live_noRecord`, `rmLawW_noRecord`); no change
+  there.
+- **D75 (b), the review note on 5218e4e583a.** "Use the removal bound for MOk": already so on this branch; every consumer
+  of the relaxed converse takes the `Rm k` branch through the floor (`restDB_saved`/`restDBwP_saved`/`restDBX_saved`'s
+  `hRm`, `bornRen_h2`, `bornRun_crash`'s `rmLiveB_floor`), so a removed saved index is below the surviving `db`'s stored
+  index (`dbOK`'s first disjunct). "Keep released keys disjoint from `d.snaps` during run": the `run` arm holds `relSet`
+  disjoint from `d.snaps`; the release step that grows it is the snapshot track's (`agy1-snap`'s
+  `ghostMapAuth_insert_below`, keys `< j0` inserted after `daRelease j0` drops them).
+- **Defect found (the `run` arm's converse row; not yet edited).** `dataBodyB … .run` and `dataRunB` hold
+  `□ (∀ k, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ rmRunB γf γrm WLb k)`. `SaveDBFrom.spec` mints
+  `snapSaved γd id` (inside the snapshot directory's invariant, at its `fsyncDir`) with no step of the data store, and
+  `snapshotHandler.ServeHTTP` (`rafthttp/http.go:279-307`) calls it for any incoming `MsgSnap` index before
+  `Process`: a snapshot raft then drops (stale term, or an index at or below the commit, or a delayed POST from an old
+  leader after `Release` removed that index) leaves `snapSaved k` with `k ∉ d.snaps` and no removal fact, forever. So
+  the row is false in reachable runs, no producer of the `run` arm can prove it (none exists yet: `ropen → run` is
+  unproved), and `relSet`'s disjointness cannot survive a stale receive at a released key if the store records it.
+  Its one consumer is `bornRun_crash`'s new records (`A2`, through `srvSnapSd`'s `snapSaved` disjunct): a WAL snapshot
+  record above the floor must be in `d.snaps`. The rest arm's converse (`E ∩ M`) has the same shape at a crash after
+  such a save (an orphan `<k>.snap.db`).
+- **Proposed change (to agree with the WAL and snapshot leads; untrusted).** Key the converse to the data store's own
+  receipt, not to the snapshot directory's: a store-owned map `γrc` of recorded indices (its authority in the body, like
+  `relSet`), a recorded index in `d.snaps` or removed (`rmRunB`), minted by the store's receive step when it records
+  `k` (`daRecv`), and the WAL's snapshot hook receipt `srvSnapSd` becoming `snapRec γrc j ∨ monoNatLbOwn γf j` (a WAL
+  record is written only for a snapshot the store recorded, or one below the floor). A receive at a released key
+  (`k ∈ relSet`, so `k` below the floor) records nothing and its receipt is the floor's. At rest the converse becomes
+  `snapRec`-keyed too (orphan files allowed). Polarity: weakens the `run`/rest rows (orphans allowed), strengthens the
+  WAL hook's receipt (burden on the snapshot-record producers: `SaveSnap` after the store's record step).
+- **Decision.** (a) and (b): Data/K1 lead 13 (untrusted; LEAD-RULES 2026-12-12). The defect: reported to the coordinator
+  with this proposal; the edit spans the WAL hook (`srvSnapSd`, `BackendKeep.lean`), the snapshot track's receive and the
+  born store's `run`/rest arms, so it waits for the WAL and snapshot leads' agreement on the receipt's owner.
