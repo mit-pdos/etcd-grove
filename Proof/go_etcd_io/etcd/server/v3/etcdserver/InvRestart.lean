@@ -563,7 +563,7 @@ client of the stop request names no count (`etc/bounds-check.py`). (Until per-ty
 2026-11-11, also the API's and the watch server's `64 + 64`; the `lean` merge, 2026-11-06, the reader
 tokens: until then `64 + 64` of mvcc's `storeReader`s, retired by `storeReaders_retire`.) -/
 abbrev srvStopReaders (E : apply.AEnv GF) : IProp GF :=
-  mvcc.api.mvccReaders E.γ srvRevokePoolN
+  iprop(mvcc.api.mvccReaders E.γ srvRevokePoolN ∗ dghostVar E.γlv (DFrac.own (1 : Qp).half) false)
 
 /-- **A stop request** (2026-11-05, R2c-2; what `HardStop` sends on `s.stop` and `run` receives):
 evidence that the server at the request names `ρ` applied the bootstrap log (`srvBootApplied`,

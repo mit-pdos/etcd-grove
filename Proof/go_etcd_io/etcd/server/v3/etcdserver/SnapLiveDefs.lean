@@ -189,7 +189,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
       (interface.mkOk go_etcd_io.etcd.server.v3.storage.backend.backend.ty.PointerType #d'.be) ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     -- (2026-12-05, `/version`'s item 1) the live flag, for the new `srvBeOwn`
-    dghostVar E.γlv (DFrac.own 1) false ∗
+    dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
     -- (d6 round (B) B2, gap (ii)) the apply thread's lend halves, back from the relink and `srv_be_swap`, for the new `srvBeOwn`
     lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗

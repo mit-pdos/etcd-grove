@@ -238,7 +238,14 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hrf with ⟨-, -, -, -, -, -, -, #Hcpa, #Hcpok, -⟩
   ihave Hcr0 := srvStop.census_readers C.s C.E cfg $$ Hcsp
   iunfold srvStopReaders at Hrds
+  icases Hrds with ⟨Hrds, HlvR⟩
   rw [hBγ] at *
+  ihave Hlv : dghostVar C.E.γlv (DFrac.own 1) false $$ [Hlv HlvR]
+  · ihave Hlv : dghostVar C.E.γlv (DFrac.own (1 : Qp).half) false $$ [Hlv]
+    · rw [← hBlv]; iexact Hlv
+    ihave Hlv := (dghostVar_fractional (GF := GF) C.E.γlv false).fractional (1 : Qp).half (1 : Qp).half |>.2 $$ [Hlv HlvR]
+    · iframe Hlv HlvR
+    iExactEq Hlv; rw [Qp.half_add_half]
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1) srvRevokePoolN).2 $$ [Hcr0 Hrds]
   · iframe Hcr0 Hrds
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1 + srvRevokePoolN) 1).2 $$ [Hrs Hrdk]

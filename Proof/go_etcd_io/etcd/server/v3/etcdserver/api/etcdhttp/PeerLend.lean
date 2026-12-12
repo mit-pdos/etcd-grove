@@ -200,6 +200,37 @@ theorem etcdhttp.peerLend_leaseL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s 
   iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
   iframe
 
+/-- **The version route's need, under a later** (`/version` Stage C): a named `bemu` reader slot and
+a share of the server's live flag `E.γlv = false` from `srvVerPool` (borrowed at level 3), paired
+with `levelTok 0` (for `backend.rdPool`). -/
+theorem etcdhttp.peerLend_verLive (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) :
+    srvVerPool s E ⊢
+      http.rsLends iprop(Rs ∗ threadTok)
+        iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0)) := by
+  iintro #Hp
+  iunfold srvVerPool at Hp
+  icases Hp with ⟨%γ, #Hp⟩
+  unfold http.rsLends
+  iintro !> ⟨HR, Ht⟩
+  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
+  imod threadPool.borrowL srvVerN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
+  · iframe; iframe #
+  imodintro
+  isplitl [HI H0]
+  · inext
+    icases HI with ⟨Hbe, Hlv⟩
+    iframe Hbe Hlv H0
+  iintro Hv
+  icases Hv with ⟨Hbe, Hlv, >H0⟩
+  ihave HI : iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)) $$ [Hbe Hlv]
+  · inext; iframe Hbe Hlv
+  imod etcdhttp.giveBackL_later srvVerN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
+  · iframe; iframe #
+  imodintro
+  iframe HR
+  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
+  iframe
+
 /-- **The version route's need, under a later**: the `bemu` reader slot and the store token of the gRPC run
 pool's item, borrowed with level 3. -/
 theorem etcdhttp.peerLend_verL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)

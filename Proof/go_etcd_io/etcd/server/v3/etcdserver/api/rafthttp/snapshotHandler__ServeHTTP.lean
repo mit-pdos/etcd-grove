@@ -136,8 +136,8 @@ theorem raftProto_req_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
   show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
-    ⌜raftLeaseReqOk R⌝) ⊢ _
-  iintro ⟨-, -, Hs, -⟩
+    ⌜raftLeaseReqOk R⌝ ∗ ⌜raftNoPromote R⌝) ⊢ _
+  iintro ⟨-, -, Hs, -, -⟩
   iexact Hs
 
 end lemmas

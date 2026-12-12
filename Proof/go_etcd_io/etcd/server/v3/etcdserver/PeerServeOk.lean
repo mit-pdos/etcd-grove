@@ -48,7 +48,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **What etcd's peer routes' constructors read of the started server `s`** (sealed; persistent; see the file
 header). -/
 @[no_expose] def srvPeerServeOk (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
-  iprop(srvRunPool s E ρ.rd ∗
+  iprop(srvRunPool s E ρ.rd ∗ srvVerPool s E ∗
     srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
     (∃ on : Bool, isServerReadM on s E ρ.rd) ∗
     hkvSrvOk s E.γ ∗ (∃ F : List EntryModel → KVState, dgSrvOk s ρ.rd F) ∗
@@ -63,9 +63,9 @@ mode `on`, the lessor's reader side, the run pool, and the server's `clusterVers
 theorem srvPeerServeOk_intro (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) on s E ρ ∗ isServerReadM on s E ρ.rd ∗
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
-      srvRunPool s E ρ.rd ∗ clusterVersionOk s ⊢
+      srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ clusterVersionOk s ⊢
     srvPeerServeOk s E ρ := by
-  iintro ⟨#Hreq, #Hrd, #Hlr, #Hlp, #Hpool, #Hcvo⟩
+  iintro ⟨#Hreq, #Hrd, #Hlr, #Hlp, #Hpool, #Hvpool, #Hcvo⟩
   ihave #Hreq' := (isServerReqM_split on s E ρ).1 $$ Hreq
   icases Hreq' with ⟨⟨%v, #Hf⟩, -⟩
   iunfold srvReqFieldsAtM at Hf
@@ -78,7 +78,7 @@ theorem srvPeerServeOk_intro (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
   iunfold srvReadFieldsAtM at Hrf
   icases Hrf with ⟨#Hra, #Hrn, #Hkva, #Hmvcc, -⟩
   iunfold srvPeerServeOk
-  iframe Hpool Hlr Hlp
+  iframe Hpool Hvpool Hlr Hlp
   isplitr
   · iexists on; iexact Hrd
   iunfold clusterVersionOk at Hcvo
@@ -104,13 +104,21 @@ theorem srvPeerServeOk_runPool (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   icases H with ⟨#H, -⟩
   iexact H
 
+/-- The `/version` live-`bemu` pool, out of `srvPeerServeOk` (`/version` Stage C). -/
+theorem srvPeerServeOk_verPool (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    srvPeerServeOk (GF := GF) s E ρ ⊢ srvVerPool s E := by
+  iintro #H
+  iunfold srvPeerServeOk at H
+  icases H with ⟨-, #Hv, -⟩
+  iexact Hv
+
 /-- The lessor's reader side (`leasehttp.NewHandler`'s premises), out of `srvPeerServeOk`. -/
 theorem srvPeerServeOk_lessor (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) := by
   iintro #H
   iunfold srvPeerServeOk at H
-  icases H with ⟨-, #Hl, #Hp, -⟩
+  icases H with ⟨-, -, #Hl, #Hp, -⟩
   iframe Hl Hp
 
 /-- The read view (`ApplyWaitCommit`'s premise), out of `srvPeerServeOk`. -/
@@ -118,7 +126,7 @@ theorem srvPeerServeOk_read (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢ ∃ on : Bool, isServerReadM on s E ρ.rd := by
   iintro #H
   iunfold srvPeerServeOk at H
-  icases H with ⟨-, -, -, #Hr, -⟩
+  icases H with ⟨-, -, -, -, #Hr, -⟩
   iexact Hr
 
 /-- The hashKV handler's server facts (`HashKVHandler`'s premise), out of `srvPeerServeOk`. -/
@@ -126,7 +134,7 @@ theorem srvPeerServeOk_hkv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢ hkvSrvOk s E.γ := by
   iintro #H
   iunfold srvPeerServeOk at H
-  icases H with ⟨-, -, -, -, #Hh, -⟩
+  icases H with ⟨-, -, -, -, -, #Hh, -⟩
   iexact Hh
 
 /-- The downgrade handler's server facts (`DowngradeEnabledHandler`'s premise), out of `srvPeerServeOk`. -/
@@ -134,7 +142,7 @@ theorem srvPeerServeOk_dg (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢ ∃ F : List EntryModel → KVState, dgSrvOk s ρ.rd F := by
   iintro #H
   iunfold srvPeerServeOk at H
-  icases H with ⟨-, -, -, -, -, #Hd, -⟩
+  icases H with ⟨-, -, -, -, -, -, #Hd, -⟩
   iexact Hd
 
 /-- The `/version` route's server facts (`versionHandler`'s premise), out of `srvPeerServeOk` (#85 h36). -/
@@ -142,7 +150,7 @@ theorem srvPeerServeOk_ver (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢ etcdhttp.verSrvOk s := by
   iintro #H
   iunfold srvPeerServeOk at H
-  icases H with ⟨-, -, -, -, -, -, #Hv⟩
+  icases H with ⟨-, -, -, -, -, -, -, #Hv⟩
   iexact Hv
 
 end defs

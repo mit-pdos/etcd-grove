@@ -269,6 +269,23 @@ theorem etcdhttp.promoteRouteOk_of_excluded (H : http.HttpNet GF) (a : GoString)
   iintro !> %hl %hv - - %pats
   iapply (http.handlerFor_excluded H a Rs pats etcdhttp.promotePat _ hx)
 
+/-- **The promote route at the raft network** (peer-exclusion, 2026-12-12): `raftProto.req` carries
+`raftNoPromote`, so no request of the protocol matches `/members/promote/`, discharging `promoteRouteOk`
+without any axiom on `peerMemberPromoteHandler.ServeHTTP`. -/
+theorem etcdhttp.promoteRouteOk_raft (Rh : RaftHttp GF) (a : GoString) (Rs : IProp GF) (lg : Loc)
+    (si : GoInterface) (cl : Loc) :
+    ⊢ etcdhttp.promoteRouteOk (raftHttpNet Rh) a Rs lg si cl := by
+  apply etcdhttp.promoteRouteOk_of_excluded
+  intro R γk _ hm
+  have hpre : go!"/members/promote/" <+: R.path := by
+    unfold http.patMatches etcdhttp.promotePat at hm
+    rw [ite_eq_left_of_eq_true _ _ (by decide)] at hm
+    exact List.isPrefixOf_iff_prefix.1 hm
+  simp only [raftHttpNet]
+  iintro Hreq
+  ihave %hnp := raftProto_req_noPromote Rh R γk $$ Hreq
+  exact absurd hpre hnp
+
 end lemmas
 
 end EtcdGrove

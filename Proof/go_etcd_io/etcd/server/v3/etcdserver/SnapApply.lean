@@ -127,7 +127,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
         backend.bkRPool d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen ∗
-        dghostVar E.γlv (DFrac.own 1) false ∗ lendHalf lw false ∗ unbumpWit lw ∗
+        dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗ lendHalf lw false ∗ unbumpWit lw ∗
         (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
@@ -145,7 +145,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   icases Hop1 with (Hop1 | #Hlv1)
   rotate_left
   · iexfalso
-    ihave %Hf := dghostVar_agree E.γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
+    ihave %Hf := dghostVar_agree E.γlv false (DFrac.own (1 : Qp).half) true DFrac.discard $$ Hlv Hlv1
     cases Hf
   ihave Hop1 : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
   · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]

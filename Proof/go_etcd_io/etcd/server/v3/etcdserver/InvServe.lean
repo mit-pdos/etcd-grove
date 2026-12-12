@@ -77,6 +77,66 @@ theorem replicate_pair (P Q : IProp GF) (n : Nat) :
       [∗list] _x ∈ List.replicate n (), iprop(P ∗ Q) :=
   BigSepL.bigSepL_sep_eqv.2
 
+/-- **The per-slot share of the server's live flag `E.γlv`** (`/version` Stage C): half of the live flag divided
+equally among the `srvRevokePoolN` slots of `srvVerPool`, so that gathering every slot back at `srvStopReaders_intro`
+reconstructs `(1 : Qp).half`, which joins `srvBeOwn`'s `(1 : Qp).half` into `1` for `Cleanup`. -/
+def lvPoolShare : Qp :=
+  Qp.divide_even (1 : Qp).half srvRevokePoolN (by unfold srvRevokePoolN backend.rdPoolN; omega)
+
+/-- `q` and `n` shares `s` of a `dghostVar`, as one share (mirrors `backend.bOpen_rep`). -/
+theorem dghostVar_rep {A : Type _} [Pos.Countable A] (γ : GName) (v : A) (q s : Qp) : ∀ n : Nat,
+    dghostVar (GF := GF) γ (DFrac.own (backend.qpRep q s n)) v ⊣⊢
+      dghostVar γ (DFrac.own q) v ∗ [∗list] _x ∈ List.replicate n (), dghostVar γ (DFrac.own s) v
+  | 0 => by
+    simp only [backend.qpRep, List.replicate]
+    constructor
+    · iintro H; iframe H; iapply BigSepL.bigSepL_nil.2; itrivial
+    · iintro ⟨H, -⟩; iexact H
+  | n + 1 => by
+    simp only [List.replicate]
+    have hadd := (dghostVar_fractional (GF := GF) γ v).fractional (backend.qpRep q s n) s
+    refine hadd.trans ?_
+    constructor
+    · iintro ⟨H, Hs⟩
+      icases (dghostVar_rep γ v q s n).1 $$ H with ⟨Hq, Hr⟩
+      iframe Hq
+      iapply BigSepL.bigSepL_cons.2
+      iframe Hs Hr
+    · iintro ⟨Hq, Hr⟩
+      icases BigSepL.bigSepL_cons.1 $$ Hr with ⟨Hs, Hr⟩
+      iframe Hs
+      iapply (dghostVar_rep γ v q s n).2
+      iframe Hq Hr
+
+/-- Half of `γ` split into `srvRevokePoolN` equal shares `lvPoolShare` (and reassembled). -/
+theorem dghostVar_half_rep (γ : GName) (v : Bool) :
+    dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half) v ⊣⊢
+      [∗list] _x ∈ List.replicate srvRevokePoolN (), dghostVar γ (DFrac.own lvPoolShare) v := by
+  have hpos : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
+  have hsum : backend.qpRep lvPoolShare lvPoolShare (srvRevokePoolN - 1) = (1 : Qp).half := by
+    apply Subtype.ext
+    rw [backend.qpRep_val]
+    have hN : ((srvRevokePoolN : Nat) : Rat) ≠ 0 := by
+      exact_mod_cast (show srvRevokePoolN ≠ 0 by omega)
+    have hsub : (((srvRevokePoolN - 1 : Nat) : Rat)) = (srvRevokePoolN : Rat) - 1 := by
+      have : (srvRevokePoolN - 1) + 1 = srvRevokePoolN := by omega
+      have hcast : (((srvRevokePoolN - 1 : Nat) : Rat)) + 1 = (srvRevokePoolN : Rat) := by
+        exact_mod_cast this
+      grind
+    rw [hsub]
+    simp only [lvPoolShare, Qp.val_divide_even, Qp.val_half]
+    grind
+  have hr := dghostVar_rep (GF := GF) γ v lvPoolShare lvPoolShare (srvRevokePoolN - 1)
+  rw [hsum] at hr
+  have hrep : List.replicate srvRevokePoolN () = () :: List.replicate (srvRevokePoolN - 1) () := by
+    cases h : srvRevokePoolN with
+    | zero => omega
+    | succ k => simp [List.replicate]
+  rw [hrep]
+  constructor
+  · iintro H; iapply BigSepL.bigSepL_cons.2; iapply hr.1 $$ H
+  · iintro H; iapply hr.2; iapply BigSepL.bigSepL_cons.1 $$ H
+
 end lemmas
 
 section defs
@@ -151,7 +211,9 @@ step: r5's D6, so that a member that never serves returns the store's tokens to 
 def srvServeStock (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvRevokeBuilt s E ∗
     ([∗list] _x ∈ List.replicate srvRevokePoolN (),
-      iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s)))
+      iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s)) ∗
+    ([∗list] _x ∈ List.replicate srvRevokePoolN (),
+      iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)))
 
 /-- **The read loop's reader slots a started member keeps for its gRPC runs** (per-type stage B2,
 r5 §3.2's row `readMu`): `srvRevokePoolN` of them, the run pool's other raw stock
@@ -161,6 +223,21 @@ def srvRunReadStock (s : Loc) (γr : ReadNames) : IProp GF :=
 
 /-- The gRPC run pool's namespace. -/
 def srvRunN : Namespace := nroot .@ "srvRun"
+
+/-- The `/version` live-`bemu` pool's namespace (`/version` Stage C). -/
+def srvVerN : Namespace := nroot .@ "srvVer"
+
+/-- **The `/version` route's live-`bemu` pool** (`/version` Stage C; level 3; persistent): a named `bemu` reader slot
+paired with a share of the server's live flag `E.γlv = false` (refuting `bemuP`'s closed case so `StorageVersion`
+always sees an open backend). Borrowed with level 3 of the request's thread token, leaving level 0 free for the
+backend's `rdPool`. Built alongside `srvRunPool` from `srvServeStock`. -/
+def srvVerPool (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ γ : GName, threadPool.isThreadPoolL srvVerN 3 γ
+    iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false))
+
+instance srvVerPool_persistent (s : Loc) (E : apply.AEnv GF) :
+    Persistent (srvVerPool (GF := GF) s E) := by
+  unfold srvVerPool; infer_instance
 
 /-- **The gRPC run pool** (per-type stage B2, r5 §3.3: level 3; persistent): a store reader token,
 a reader slot of the read loop's lock and one of `bemu`, which a KV or lease run (and the watch
@@ -192,22 +269,20 @@ theorem srvServeStock_built (s : Loc) (E : apply.AEnv GF) :
     srvServeStock (GF := GF) s E ⊢ srvRevokeBuilt s E ∗ srvServeStock s E := by
   iintro Hst
   iunfold srvServeStock at Hst
-  icases Hst with ⟨#Hb, Hp⟩
+  icases Hst with ⟨#Hb, Hp, Hv⟩
   iframe Hb
   iunfold srvServeStock
-  iframe Hb
-  iexact Hp
+  iframe Hb Hp Hv
 
-/-- **The gRPC run pool, from the raw stocks** (per-type stage B2, r5 §3.3): `threadPool.initL` at
-level 3 over `srvServeStock`'s `srvRevokePoolN` store tokens with `bemu` slots and the read loop's
-`srvRunReadStock`, paired; the bound `threadBound GF ≤ srvRevokePoolN + 1` from the built part
-(`srvRevokeBuilt_bound`). The built part comes back. -/
+/-- **The gRPC run pool and `/version` live-`bemu` pool, from the raw stocks** (per-type stage B2, r5 §3.3;
+`/version` Stage C): `threadPool.initL` at level 3 over `srvServeStock`'s stocks and `srvRunReadStock`; the bound
+`threadBound GF ≤ srvRevokePoolN + 1` from the built part (`srvRevokeBuilt_bound`). The built part comes back. -/
 theorem srvRunPool_init (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : CoPset) :
     srvServeStock (GF := GF) s E ∗ srvRunReadStock s γr ⊢
-      |={Em}=> srvRunPool s E γr ∗ srvRevokeBuilt s E := by
+      |={Em}=> srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E := by
   iintro ⟨Hst, Hrd⟩
   iunfold srvServeStock at Hst
-  icases Hst with ⟨#Hb, Hp⟩
+  icases Hst with ⟨#Hb, Hp, Hv⟩
   ihave %Hbd := srvRevokeBuilt_bound s E $$ Hb
   iunfold srvRunReadStock at Hrd
   -- (paired at the elements' own forms, then rearranged element by element: no bare `iframe`
@@ -224,11 +299,18 @@ theorem srvRunPool_init (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : Co
   imod threadPool.initL srvRunN 3
       iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) Em srvRevokePoolN
       (by simp only [srvRevokePoolN, backend.rdPoolN] at Hbd ⊢; omega) $$ Hpr with ⟨%γ, #Hpool⟩
+  imod threadPool.initL srvVerN 3
+      iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false) Em srvRevokePoolN
+      (by simp only [srvRevokePoolN, backend.rdPoolN] at Hbd ⊢; omega) $$ Hv with ⟨%γv, #Hvpool⟩
   imodintro
   isplitr
   · iunfold srvRunPool
     iexists γ
     iexact Hpool
+  isplitr
+  · iunfold srvVerPool
+    iexists γv
+    iexact Hvpool
   iexact Hb
 
 end runPool

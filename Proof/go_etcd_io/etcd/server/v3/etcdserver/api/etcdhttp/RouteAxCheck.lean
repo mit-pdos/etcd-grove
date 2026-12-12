@@ -38,74 +38,19 @@ variable [sem : go.Semantics]
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The `/version` route axiom is implied by `versionHandler.spec`** (proved over `StorageVersion.spec`): at the
-raft network's protocol (`verProtoOk_raft`), lending the request's store token too (framed under the later both
-are lent at, h39). -/
-theorem etcdhttp.versionHandler.specRaft_of_spec
-    (hVH : etcdhttp.versionHandler.spec (GF := GF) (hG := hG)) :
-    etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG) := by
-  intro γn pa sp lg γ
-  iintro %Φ ⟨#Hpkg, #Hsrv, -, -, -⟩ HΦ
-  iapply (hVH (raftHttpNet (netRh γn)) pa sp (etcdhttp.verProtoOk_raft (netRh γn))) $$ [] [HΦ]
-  · iframe Hpkg Hsrv
-  iintro %f
-  inext
-  iintro ⟨%Hf, #Hh⟩
-  iapply HΦ
-  isplitr
-  · ipureintro; exact Hf
-  iintro !> %pats
-  ihave #HL : http.rsLends iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) iprop(▷ srvBemuReader sp) $$ []
-  · iunfold http.rsLends
-    iintro !> HRs
-    icases HRs with ⟨HX, HY⟩
-    imodintro
-    iframe HX
-    iintro HX
-    imodintro
-    inext
-    iframe HX HY
-  ihave Hlend := (http.handlerFnFor_lend (raftHttpNet (netRh γn)) pa
-    iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) iprop(▷ srvBemuReader sp) pats etcdhttp.verPath f) $$ HL
-  iapply Hlend
-  iexact Hh
-
-/-- **The `/version` obligation from the route axiom**, at the raft network's protocol, for an `Rs` that lends the
-route's need. -/
-theorem etcdhttp.verRouteOk_of_specRaft
-    (hAx : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG))
-    (γn : NetNames GF) (pa : GoString) (Rs : IProp GF) (sp lg : Loc) (γ : mvcc.api.MvccName) :
-    □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg ∗ etcdhttp.verStoreOk sp γ ∗
-      http.rsLends Rs iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) ⊢
-    etcdhttp.verRouteOk (raftHttpNet (netRh γn)) pa Rs sp := by
-  iintro ⟨#Hsrv, #Hlg, #Hzl, #Hst, #HL⟩
-  iunfold etcdhttp.verRouteOk
-  iintro !> %Φ !> #Hpkg HΦ
-  iapply (hAx γn pa sp lg γ) $$ [] [HΦ]
-  · iframe Hpkg Hsrv Hlg Hzl Hst
-  iintro %f
-  inext
-  iintro ⟨%Hf, #Hh⟩
-  iapply HΦ
-  isplitr
-  · ipureintro; exact Hf
-  iintro !> %pats
-  ihave Hlend := (http.handlerFnFor_lend (raftHttpNet (netRh γn)) pa Rs
-    iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) pats etcdhttp.verPath f) $$ HL
-  iapply Hlend
-  iexact Hh
-
-/-- **The `/version` obligation from `versionHandler.spec`**, on any network whose protocol admits the handler's
-answers, for an `Rs` that lends the reader slot of `bemu` (under a later, h39). -/
+/-- **The `/version` obligation from `versionHandler.spec`** (`/version` Stage C), on any network whose
+protocol admits the handler's answers, for an `Rs` that lends `verReqRes sp γbe γlv r`. -/
 theorem etcdhttp.verRouteOk_of_spec
     (hVH : etcdhttp.versionHandler.spec (GF := GF) (hG := hG))
-    (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (sp : Loc) (hP : etcdhttp.verProtoOk (H.proto a)) :
-    □ etcdhttp.verSrvOk sp ∗ http.rsLends Rs iprop(▷ srvBemuReader sp) ⊢ etcdhttp.verRouteOk H a Rs sp := by
-  iintro ⟨#Hsrv, #HL⟩
+    (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (sp lg : Loc) (γbe γlv : GName) (r : Qp)
+    (hP : etcdhttp.verProtoOk (H.proto a)) :
+    □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg ∗
+      http.rsLends Rs (etcdhttp.verReqRes sp γbe γlv r) ⊢ etcdhttp.verRouteOk H a Rs sp := by
+  iintro ⟨#Hsrv, #Hlga, #Hlgz, #HL⟩
   iunfold etcdhttp.verRouteOk
   iintro !> %Φ !> #Hpkg HΦ
-  iapply (hVH H a sp hP) $$ [] [HΦ]
-  · iframe Hpkg Hsrv
+  iapply (hVH H a sp lg γbe γlv r hP) $$ [] [HΦ]
+  · iframe Hpkg Hsrv Hlga Hlgz
   iintro %f
   inext
   iintro ⟨%Hf, #Hh⟩
@@ -113,7 +58,7 @@ theorem etcdhttp.verRouteOk_of_spec
   isplitr
   · ipureintro; exact Hf
   iintro !> %pats
-  ihave Hlend := (http.handlerFnFor_lend H a Rs iprop(▷ srvBemuReader sp) pats etcdhttp.verPath f) $$ HL
+  ihave Hlend := (http.handlerFnFor_lend H a Rs (etcdhttp.verReqRes sp γbe γlv r) pats etcdhttp.verPath f) $$ HL
   iapply Hlend
   iexact Hh
 

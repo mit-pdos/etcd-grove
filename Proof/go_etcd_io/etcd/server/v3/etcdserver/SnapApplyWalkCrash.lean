@@ -1161,7 +1161,9 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     · iexact HnPool
     isplitr
     · iexact HnNC
-    ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
+    isplitr
+    · ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
+    ipureintro; exact hP.2.2.1
   ihave Hbo := Hbo $$ Hlh Hub
   imod srv_be_swap s E γp d' $$ HWP Hbm Hbo HnRO HnS HrtM HnOB Hlc2
     with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hlh, Hub, Hbeback⟩

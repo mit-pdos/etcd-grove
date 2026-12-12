@@ -141,7 +141,9 @@ run's `httpmuxgo121` setting too, so the two are now the same). -/
 abbrev NewPeerHandler_dist.specG : Prop :=
   NewPeerHandler_dist.spec (GF := GF) (hG := hG)
 
-/-- **`NewPeerHandler` on a started member, from its routes** (not linked; see the file header). -/
+/-- **`NewPeerHandler` on a started member, from its routes** (S09, 2026-12-12: promote route discharged
+by `etcdhttp.promoteRouteOk_raft` via peer-address exclusion `raftNoPromote`, and `/version` route
+discharged by the proved `etcdhttp.versionHandler.spec` via `srvVerPool`). -/
 theorem NewPeerHandler_dist.wp_proofG
     (hMvccP : mvcc.api.persistent.law (GF := GF))
     (hNPH : etcdhttp.newPeerHandler.spec (GF := GF))
@@ -150,8 +152,7 @@ theorem NewPeerHandler_dist.wp_proofG
     (hHKV : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG))
     (hDg : EtcdServer.DowngradeEnabledHandler.spec (GF := GF) (hG := hG))
     (hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk)
-    (hPro : etcdhttp.peerMemberPromoteHandler.ServeHTTP.specRaft (GF := GF) (hG := hG))
-    (hVerH : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG)) :
+    (hVerH : etcdhttp.versionHandler.spec (GF := GF) (hG := hG)) :
     NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
   intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo
   have hown : (netRh γn).owner pa = id := by
@@ -164,6 +165,7 @@ theorem NewPeerHandler_dist.wp_proofG
   · iPkgInit
   -- the server's footprint
   ihave #Hpool := srvPeerServeOk_runPool s E ρ $$ Hpso
+  ihave #Hvpool := srvPeerServeOk_verPool s E ρ $$ Hpso
   ihave ⟨#Hlr, #Hlp⟩ := srvPeerServeOk_lessor s E ρ $$ Hpso
   ihave ⟨%on', #Hrd⟩ := srvPeerServeOk_read s E ρ $$ Hpso
   ihave #Hhkv := srvPeerServeOk_hkv s E ρ $$ Hpso
@@ -189,10 +191,6 @@ theorem NewPeerHandler_dist.wp_proofG
     · ipureintro; rfl
     iframe Hcid
     iexact HrcG
-  ihave #Hvst : etcdhttp.verStoreOk (GF := GF) s E.γ $$ []
-  · iunfold etcdhttp.verStoreOk
-    iexists rv.kv
-    iframe Hkva Hmvcc
   -- `NewPeerHandler`'s body
   wp_auto
   wp_apply (hRaft hgo s γn id τ pa hown) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
@@ -216,22 +214,23 @@ theorem NewPeerHandler_dist.wp_proofG
   · iframe Hlgr; iframe #
   (try wp_auto)
   -- `newPeerHandler(lg, s, ...)` at the raft network and `Rs_peer`
-  ihave #HLreq := etcdhttp.peerLend_req γn τ
   ihave #HLraft := etcdhttp.peerLend_raft γn τ
   ihave #HLlease := etcdhttp.peerLend_leaseL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLhkv := etcdhttp.peerLend_hkv hMR HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLdg := etcdhttp.peerLend_dgL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
-  ihave #HLver := etcdhttp.peerLend_verL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
+  ihave #HLver := etcdhttp.peerLend_verLive HT (peerReqRes γn τ) s E $$ Hvpool
   ihave #Hmemr := etcdhttp.membersRouteOk_of_spec hMem (raftHttpNet (netRh γn)) pa
     iprop(peerReqRes γn τ ∗ threadTok) lg v.cluster (etcdhttp.peerMembersProtoOk_raft (netRh γn))
     $$ [Hpkg Hzl Hrco]
   · iframe #
-  ihave #Hpror := etcdhttp.promoteRouteOk_of_specRaft hPro γn id τ on E ρ pa
-    iprop(peerReqRes γn τ ∗ threadTok) lg s v.cluster hdir $$ [Hpkg Hm Hrq Hcl Hzl HLreq]
+  ihave #Hpror := etcdhttp.promoteRouteOk_raft (netRh γn) pa iprop(peerReqRes γn τ ∗ threadTok)
+    lg (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) v.cluster
+  ihave #Hverr := etcdhttp.verRouteOk_of_spec hVerH (raftHttpNet (netRh γn)) pa
+    iprop(peerReqRes γn τ ∗ threadTok) s rv.lg E.γbe E.γlv lvPoolShare
+    (etcdhttp.verProtoOk_raft (netRh γn)) $$ [Hvs Hlga Hlgz HLver]
   · iframe #
-  ihave #Hverr := etcdhttp.verRouteOk_of_specRaft hVerH γn pa iprop(peerReqRes γn τ ∗ threadTok)
-    s rv.lg E.γ $$ [Hvs Hlga Hlgz Hvst HLver]
-  · iframe #
+    iunfold etcdhttp.verReqRes
+    iexact HLver
   ihave #Hraftr := http.handlerOk_lend (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     (srvServeRes γn τ) hr $$ HLraft Hrh
   ihave #Hleaser := etcdhttp.routeOk_two (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)

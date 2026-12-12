@@ -166,7 +166,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   · isplitl [Hstk]
     · iexact Hstk
     iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
   imodintro
   iapply HΦ
   iunfold memberUpL
@@ -216,18 +216,18 @@ theorem memberUpOnL_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (m : lease.Mode) (γl : GName) :
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
         cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
+      srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
       isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
       srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗
       ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
       srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m ⊢
     memberUpOnL (GF := GF) s ρ E₀ lg γn id γa m γl := by
-  iintro ⟨%HEc, #Hrp, #Hrvb, #Hcvo, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
+  iintro ⟨%HEc, #Hrp, #Hvp, #Hrvb, #Hcvo, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
   iunfold memberUpOnL
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
-  iframe Hrp Hrvb Hcvo Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd
+  iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd
   iframe
 
 /-- `wp_Start_builtL` with auth on (#50 F7 S2 step 4): from `memberBuiltOnL`, `memberUpOnL` (`Start` at the auth
@@ -293,7 +293,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   · isplitl [Hstk]
     · iexact Hstk
     iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
   imodintro
   iapply HΦ
   iapply memberUpOnL_intro _ _ _ _ _ _ _ E cfg γw m γl
@@ -302,6 +302,8 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   rotate_left
   · isplitr
     · iexact Hrp
+    isplitr
+    · iexact Hvp
     isplitr
     · iexact Hrvb
     isplitr

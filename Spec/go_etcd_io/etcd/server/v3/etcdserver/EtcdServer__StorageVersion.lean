@@ -1,13 +1,15 @@
 /-
-`s.StorageVersion()` (`server.go:2235-2246`): under `s.bemu`'s read lock, `schema.DetectSchemaVersion`
-of the backend's read transaction; `nil` on its error, else a pointer to the detected version.
-Stated weakly (#85, 2026-12-04, for the `/version` handler): `nil` or a read-only version, with a
-reader slot of `s.bemu` lent and given back. **Not proved**: the schema read is another session's.
-Lean-first.
+`s.StorageVersion()` (`server.go:2259`): under `s.bemu`'s read lock, `schema.DetectSchemaVersion`
+of the backend's read transaction; `nil` on its error (after logging a warning on `s.lg`), else a
+pointer to the detected version. Proved (`/version` Stage C) from `srvBemuReaderAt s γbe γlv`, a
+share of the server's live flag `dghostVar γlv (DFrac.own r) false` (excluding `Cleanup`'s closed
+case in `bemuP`), and `levelTok 0` (to borrow a reader slot from the backend's `rdPool`), all given
+back. Lean-first.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
+public import Spec.go_uber_org.zap.Defs
 
 @[expose] public section
 
@@ -27,11 +29,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- See the file header. -/
 abbrev EtcdServer.StorageVersion.spec : Prop :=
-  ∀ (s : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBemuReader s }}
+  ∀ (s lg : Loc) (γbe γlv : GName) (r : Qp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
+      srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (DFrac.own r) false ∗ levelTok 0 }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"StorageVersion")) (Val #()))
-  {{ (v : Loc), RET #v; srvBemuReader s ∗ (⌜v = null⌝ ∨
-      ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) }}
+  {{ (v : Loc), RET #v;
+      srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (DFrac.own r) false ∗ levelTok 0 ∗
+      (⌜v = null⌝ ∨ ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) }}
 
 end spec
 

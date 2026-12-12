@@ -231,10 +231,15 @@ model; Go's net/http server hands that request to the handler (`examples/axiomcx
 `LeaseInternalRequest` with its `LeaseTimeToLiveRequest` set (`leaseTTLReqOk`, `LeaseIntBody.lean`): what etcd's
 one sender of it, `TimeToLiveHTTP` (`leaseTimeToLive`'s follower arm), always sends, and what raft's protocol asks
 (`raftProto`'s lease clause), so that no names-only sender (`RenewHTTP`, `promoteMemberHTTP`'s empty body) can
-make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
+make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+(peer-exclusion, 2026-12-12) No path under `/members/promote/`: no names-only sender in the proof sends there
+(`ClientGet_spec` excludes it; `addPeerToProber.spec` takes `types.plainPeerURL` so its path is `/raft/probing`;
+`RenewHTTP` sends to `/leases`; `TimeToLiveHTTP` sends to `/leases/internal`; `monitorClusterVersions` sends to
+`/version`; grpc's `PRI` sends to `*`), so peer protocols (`raftProto`) may exclude `/members/promote/`. -/
 def namesOnlyReq (R : HReq) : Prop :=
   (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
-    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)
+    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body) ∧
+    ¬ go!"/members/promote/" <+: R.path
 
 /-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
 is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.
@@ -1104,6 +1109,7 @@ def ClientGet_spec (H : HttpNet GF) : Prop :=
   ∀ (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (tmo : w64) (cr : GoFunc) (a path : GoString),
     rt = GoInterface.ok ti → ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
     urlHostOk a → path.head? = some (W8 47) → urlPathPlain path →
+    ¬ go!"/members/promote/" <+: path →
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ clientAt c rt tmo cr ∗ redirLastOk cr ∗
           roundTripperOk H rt ∗ httpProtoAt a (H.proto a) }}
         (App (Val (c @!! go.GoType.PointerType _root_.Perennial.net.http.Client.ty @!! go!"Get"))

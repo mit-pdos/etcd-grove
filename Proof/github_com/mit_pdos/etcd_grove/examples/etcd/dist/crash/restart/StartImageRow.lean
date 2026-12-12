@@ -111,7 +111,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   · isplitl [Hstk]
     · iexact Hstk
     iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
   -- the lessor's row at the lease mode `.none`: `srvLeaseRd`'s second arm
   ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
@@ -126,12 +126,12 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   · rw [← hcca]; iexact Hcca
   imodintro
   iapply HΦ
-  isplitl [Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
+  isplitl [Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
   · iunfold memberUpLK
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
-    iframe Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
+    iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
     isplitl [Htr]
     · iunfold srvPeerCtl
       iexists τ

@@ -143,7 +143,7 @@ theorem raftProtoE_req_of_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName
   show streamReq Rh R γk ⊢ iprop((raftProto Rh).req R γk ∗ ⌜noPromote R⌝)
   iintro #Hs
   isplitl
-  · iapply (raftProto_req_of_stream Rh R γk h); iexact Hs
+  · iapply (raftProto_req_of_stream Rh R γk h hp); iexact Hs
   · ipureintro; exact noPromote_stream R hp
 
 end defs
