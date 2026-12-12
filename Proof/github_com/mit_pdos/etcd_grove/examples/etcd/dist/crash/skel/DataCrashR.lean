@@ -6,7 +6,8 @@ structure). A crash leaves the backend's crash record's durable or pending data 
 or, with a rename of a received image in flight (`backend.go:70-77`), the image; it drops the pending data and the
 rename. Here, over the concrete directory `DA` and its image `dataAOfR`:
 
-* `daRest d0 D'`: the directory at rest after a crash that left the backend `D'` (received images kept);
+* `daRest d0 Dl D'`: the directory at rest after a crash that left the backend `D'` (received images kept; the
+  provenance kept if `D' = Dl`, the durable data, else `none`);
 * `dataAbsCrash_keep`: a crash at the record `(Dl, Dn)` leaving `Dl` or `Dn` is K1's `dataAbsCrash` through `αd`;
 * `dataAbsCrash_ren`: a crash with the rename of `j` in flight leaving the image is K1's `dataAbsCrash` (its third case);
 * `MOk_daRest`: K1's `MOk` crosses either (`MOk_crash`).
@@ -35,17 +36,20 @@ section pure
 variable [GooseExts]
 variable {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
 
-/-- **The directory at rest after a crash that left the backend `D'`** (I-B: no pending data, no rename in flight; the
-received images kept, `snap/db.go:39-80` writes each durably). -/
-def daRest (d0 : DA) (D' : backend.Data) : DA := { d0 with db := some D', pend := none, ren := none }
+/-- **The directory at rest after a crash that left the backend `D'`** of the crash record whose durable data is `Dl`
+(I-B: no pending data, no rename in flight; the received images kept, `snap/db.go:39-80` writes each durably; I-S: the
+provenance kept with the durable data, `none` for the pending commit's, K1's `dataAbsCrash`, ledger route (i)). -/
+def daRest (d0 : DA) (Dl D' : backend.Data) : DA :=
+  open Classical in
+  { d0 with db := some D', pend := none, ren := none, prov := if D' = Dl then d0.prov else none }
 
 /-- **The rename's crash outcome** (I-S; `backend.go:70-77`): the image `<j>.snap.db` became `db`. -/
 def daRestRen (d0 : DA) (j : Nat) (Ds : backend.Data) : DA :=
-  { db := some Ds, pend := none, snaps := GMap.delete j d0.snaps, ren := none }
+  { db := some Ds, pend := none, snaps := GMap.delete j d0.snaps, ren := none, prov := some j }
 
 /-- **A crash keeps the durable or the pending data** (I-B; `tx.go:615-624`): through `αd`, K1's `dataAbsCrash`. -/
 theorem dataAbsCrash_keep (d0 : DA) {Dl Dn D' : backend.Data} (hD : D' = Dl ∨ D' = Dn) :
-    Skel.Model.dataAbsCrash (skelPB Conf confAt) (dataAOfR confOf (daCur d0 Dl Dn)) (dataAOfR confOf (daRest d0 D')) := by
+    Skel.Model.dataAbsCrash (skelPB Conf confAt) (dataAOfR confOf (daCur d0 Dl Dn)) (dataAOfR confOf (daRest d0 Dl D')) := by
   by_cases he : Dn = Dl
   · have hD' : D' = Dl := by
       rcases hD with h | h
@@ -74,7 +78,7 @@ theorem dataAbsCrash_ren (d : DA) {j : Nat} {Ds : backend.Data} (hr : d.ren = so
 /-- **`MOk` crosses the crash** (K1 `MOk_crash`), at either outcome. -/
 theorem MOk_daRest (d0 : DA) (C : List LogEntry) (A : List Nat) {Dl Dn D' : backend.Data} (hD : D' = Dl ∨ D' = Dn)
     (hM : MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daCur d0 Dl Dn)) A) :
-    MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daRest d0 D')) A :=
+    MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daRest d0 Dl D')) A :=
   Skel.Model.MOk_crash hM (dataAbsCrash_keep confOf d0 hD)
 
 theorem MOk_daRestRen (d : DA) (C : List LogEntry) (A : List Nat) {j : Nat} {Ds : backend.Data}

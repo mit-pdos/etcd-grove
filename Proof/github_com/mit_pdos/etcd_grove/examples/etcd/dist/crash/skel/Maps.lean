@@ -201,14 +201,15 @@ def dataOf (D : backend.Data) : Skel.Model.Data skelP := ⟨uint.nat (metaIdx D)
 
 /-- **`αd`: the data directory's abstract state in K1's terms** (B8; I-B, I-S; `bootstrap.go:302-345`,
 `tx.go:615-624`, `snap/db.go:39-80`, `backend.go:66-79`): every backend held, pending or received through `dataOf`, the
-rename as it is. -/
+rename and the provenance as they are. -/
 def dataAOf (d : DA) : Skel.Model.DataAbs skelP :=
-  ⟨d.db.map dataOf, d.pend.map dataOf, fun j => (d.snaps.lookup j).map dataOf, d.ren⟩
+  ⟨d.db.map dataOf, d.pend.map dataOf, fun j => (d.snaps.lookup j).map dataOf, d.ren, d.prov⟩
 
 @[simp] theorem dataAOf_db (d : DA) : (dataAOf d).db = d.db.map dataOf := rfl
 @[simp] theorem dataAOf_pend (d : DA) : (dataAOf d).pend = d.pend.map dataOf := rfl
 @[simp] theorem dataAOf_snaps (d : DA) (j : Nat) : (dataAOf d).snaps j = (d.snaps.lookup j).map dataOf := rfl
 @[simp] theorem dataAOf_ren (d : DA) : (dataAOf d).ren = d.ren := rfl
+@[simp] theorem dataAOf_prov (d : DA) : (dataAOf d).prov = d.prov := rfl
 
 /-- The empty backend stores no index (B8; `schema/cindex.go:71-74`). -/
 theorem metaIdx_empty : metaIdx (∅ : backend.Data) = W64 0 := by
@@ -247,7 +248,7 @@ theorem durOut_dataAOf {d : DA} {D : Skel.Model.Data skelP} :
 
 /-- `removeBackendDurably`'s result holds no backend (B8, the `removed` law; `bootstrap.go:302-320`). -/
 theorem dataAOf_removed (d : DA) :
-    dataAOf (DA.removed d) = { dataAOf d with db := .none, pend := .none, ren := .none } := rfl
+    dataAOf (DA.removed d) = { dataAOf d with db := .none, pend := .none, ren := .none, prov := .none } := rfl
 
 /-- `bootstrapBackend`'s step (B8, the `openStep` law; `bootstrap.go:322-345`): a missing backend becomes `dataOf ∅`,
 a boot stage; an existing one stays. -/

@@ -161,7 +161,7 @@ end member
 
 /-- **The data directory a first start finds** (I-B; `bootstrap.go:302-345` on an empty data directory): no backend,
 nothing pending, no received image, no rename. -/
-def DA.fresh [GooseExts] : DA := ⟨.none, .none, ∅, .none⟩
+def DA.fresh [GooseExts] : DA := ⟨.none, .none, ∅, .none, .none⟩
 
 /-- **What a crash does to the data directory at a boot stage's payload** (I-B, I-F; shape S2 before any `Save`: the
 store's abstract state `d` is frozen at the open and the backend's payload is the boot stage, by the open's certificate,

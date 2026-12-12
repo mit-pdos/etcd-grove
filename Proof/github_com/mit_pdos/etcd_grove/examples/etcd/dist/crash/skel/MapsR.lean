@@ -107,10 +107,11 @@ def dataOfR {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Da
   ⟨uint.nat (metaIdx D), (kvOfData D, bkPreImageU D), confOf D⟩
 
 /-- **`αd` over the real image** (B8; I-B, I-S; `bootstrap.go:302-345`, `tx.go:615-624`, `snap/db.go:39-80`,
-`backend.go:66-79`): every backend held, pending or received through `dataOfR`, the rename as it is. -/
+`backend.go:66-79`): every backend held, pending or received through `dataOfR`, the rename and the provenance as they are. -/
 def dataAOfR {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf) (d : DA) :
     Skel.Model.DataAbs (skelPB Conf confAt) :=
-  ⟨d.db.map (dataOfR confOf), d.pend.map (dataOfR confOf), fun j => (d.snaps.lookup j).map (dataOfR confOf), d.ren⟩
+  ⟨d.db.map (dataOfR confOf), d.pend.map (dataOfR confOf), fun j => (d.snaps.lookup j).map (dataOfR confOf), d.ren,
+    d.prov⟩
 
 variable {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
 
@@ -120,6 +121,7 @@ variable {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data 
 @[simp] theorem dataAOfR_snaps (d : DA) (j : Nat) :
     (dataAOfR (confAt := confAt) confOf d).snaps j = (d.snaps.lookup j).map (dataOfR confOf) := rfl
 @[simp] theorem dataAOfR_ren (d : DA) : (dataAOfR (confAt := confAt) confOf d).ren = d.ren := rfl
+@[simp] theorem dataAOfR_prov (d : DA) : (dataAOfR (confAt := confAt) confOf d).prov = d.prov := rfl
 
 /-- The empty directory's image is K1's empty one (B8, the `fresh` law; `DA.fresh`). -/
 theorem dataAOfR_fresh : dataAOfR (confAt := confAt) confOf DA.fresh = Skel.Model.DataAbs.empty _ := rfl
@@ -127,7 +129,7 @@ theorem dataAOfR_fresh : dataAOfR (confAt := confAt) confOf DA.fresh = Skel.Mode
 /-- `removeBackendDurably`'s result holds no backend (B8, the `removed` law; `bootstrap.go:302-320`). -/
 theorem dataAOfR_removed (d : DA) :
     dataAOfR (confAt := confAt) confOf (DA.removed d) =
-      { dataAOfR (confAt := confAt) confOf d with db := .none, pend := .none, ren := .none } := rfl
+      { dataAOfR (confAt := confAt) confOf d with db := .none, pend := .none, ren := .none, prov := .none } := rfl
 
 /-- `bootstrapBackend`'s step (B8, the `openStep` law; `bootstrap.go:322-345`): a missing backend becomes
 `dataOfR ∅`, pre-`Create`; an existing one stays. -/

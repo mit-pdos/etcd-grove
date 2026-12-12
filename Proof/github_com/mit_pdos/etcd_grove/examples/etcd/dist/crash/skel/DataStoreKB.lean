@@ -21,6 +21,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLawsR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DbCert
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Slices
 
 @[expose] public section
 
@@ -197,6 +198,24 @@ theorem Img_of_imageOn {Conf : Type} {confAt : List LogEntry → Conf} (confOf :
     refine Img_dataOfR_of confOf γk hc0 hch hlog A hpos (A.map EntryModel.toLE) (by simp [hn]) (by rw [hn]; exact ht)
       (fun h => .inl (by rw [hn, ht]; exact hconf (by rw [hn] at h; exact h)))
       hp hk
+
+/-- **The I-S tie of the provenance** (ledger 2026-12-11, route (i), 7eba5dbb8d; amendment 3, 417e3883d6): K1's `WDOk`
+over `αd = dataAOfR confOf` reads the facade's own `d.prov`, so when `d.prov = some j` the backend in `db` stores
+index `j` (`metaIdx`, `dsRt`'s third arm `r = some (metaIdx D)` at `r := d.prov`) and the WAL's durable commit is at
+least `j` (what C12's `catchUpWithBackend`, `bootstrap.go:782-842`, needs of a renamed image). -/
+theorem prov_dataAOfR {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+    {w : Skel.Model.WalAbsG (skelPB Conf confAt).Md (Skel.Model.RS (skelPB Conf confAt))} {d : DA} {j : Nat}
+    (h : Skel.Model.WDOk w (dataAOfR (confAt := confAt) confOf d)) (hp : d.prov = some j) :
+    Skel.Model.walDurCommitGe w j ∧ (0 < j → Skel.Model.walSyncedPos w) ∧
+      ∃ D, d.db = some D ∧ uint.nat (metaIdx D) = j := by
+  obtain ⟨a, b, D, hD, hc⟩ := h.2 j (by simpa using hp)
+  refine ⟨a, b, ?_⟩
+  cases hdb : d.db with
+  | none => rw [dataAOfR_db, hdb] at hD; cases hD
+  | some D0 =>
+    rw [dataAOfR_db, hdb] at hD
+    cases hD
+    exact ⟨D0, rfl, hc⟩
 
 end pure
 

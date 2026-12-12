@@ -196,15 +196,18 @@ def walAbsCrashG {Md σ : Type} : WalAbsG Md σ → WalAbsG Md σ → Prop
 /-- **The data directory's abstract state** (design §1 `d`; `R/Abs.lean:78` with `snaps` restored): the durable
 backend `db`; a commit written and not yet synced `pend` (`tx.go:615-624`); the received images `snaps j`
 (`<j>.snap.db`, written durably by `SaveDBFrom`, `snap/db.go:39-80`); `ren = some j`: `OpenSnapshotBackend`'s rename of
-`<j>.snap.db` over `db` done and its directory fsync not (`backend.go:70-76`): a crash keeps either. -/
+`<j>.snap.db` over `db` done and its directory fsync not (`backend.go:70-76`): a crash keeps either. `prov` is the
+provenance of `db` (I-S; ledger 2026-12-11, "route (i)", 7eba5dbb8d): `some j` when `db` is the received image `j`
+renamed into place and not committed over since (D13/D14), `none` otherwise; set by the steps that set `db`. -/
 structure DataAbs where
   db : Option (Data P)
   pend : Option (Data P)
   snaps : Nat → Option (Data P)
   ren : Option Nat
+  prov : Option Nat
 
 /-- The empty data directory. -/
-def DataAbs.empty : DataAbs P := ⟨none, none, fun _ => none, none⟩
+def DataAbs.empty : DataAbs P := ⟨none, none, fun _ => none, none, none⟩
 
 /-- The backends the directory holds by name (`db`, or the pending commit's). -/
 def durOut (d : DataAbs P) (D : Data P) : Prop := d.db = some D ∨ d.pend = some D
@@ -214,12 +217,13 @@ def eraseSnap (s : Nat → Option (Data P)) (j : Nat) : Nat → Option (Data P) 
   fun k => if k = j then none else s k
 
 /-- **What a crash does to the data directory** (`R/Abs.lean`'s `dataAbsCrash`, extended): the pending commit is
-kept or lost (bbolt's atomic commit); an in-flight rename is kept or lost (`backend.go:70-76`, ext4's rename). -/
+kept or lost (bbolt's atomic commit); an in-flight rename is kept or lost (`backend.go:70-76`, ext4's rename). The
+provenance follows `db`: kept with it, `none` for the pending commit's data, `some j` for the renamed image. -/
 def dataAbsCrash (d d' : DataAbs P) : Prop :=
   d' = { d with pend := none, ren := none } ∨
-  (∃ D, d.pend = some D ∧ d' = { d with db := some D, pend := none, ren := none }) ∨
+  (∃ D, d.pend = some D ∧ d' = { d with db := some D, pend := none, ren := none, prov := none }) ∨
   (∃ j D, d.ren = some j ∧ d.snaps j = some D ∧
-    d' = { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none })
+    d' = { db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none, prov := some j })
 
 /-! ## The invariants on the durable state -/
 
