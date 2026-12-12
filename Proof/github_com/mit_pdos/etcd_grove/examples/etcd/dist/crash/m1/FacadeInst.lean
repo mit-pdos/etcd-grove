@@ -88,12 +88,17 @@ include sem package_sem in
 /-- **Raft's handover mark at a first start** (`ImgR.RH`; I-R; `bootstrap.go:677-681` `newRaftNode`, raft `node.go:271`
 `StartNode`): the lender invariant of raft's state (`raftLendInv`, `FacadeRaft.lean`; arm `A` raft's initial state with
 the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit with the store's lent token), at some
-`SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`). -/
+`SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`).
+(1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`raftOpen`, `bootstrap.go:646-675` `bootstrapRaftFromWAL` →
+raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot token `γs` itself, which
+`raftOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
+refutes it. -/
 def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iprop(∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
+  iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
     raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗
-    token (GF := GF) γK)
+    token (GF := GF) γK) ∨
+    (token (GF := GF) γs ∗ ∃ x : CrashNames, nodeCrashTok cl id x))
 
 include sem package_sem wal_sem in
 /-- **The member's parts** (`ImgR.Parts`): the WAL store's and the data store's realizations at the member's names,
@@ -282,7 +287,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗ dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreR L γs -∗
+        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗ dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreR L γs -∗ token (GF := etcdDistGF) γs -∗
         isCluster (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl srvClusterN -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -298,8 +303,11 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
-  iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - #Hcl Hlc #Hcr Hrest Hic #Hos
-  icases HRH with ⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩
+  iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
+  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | ⟨Hts2, -⟩)
+  rotate_left
+  · -- a restart's mark (`raftOpen`) holds its own one-shot token: the cell's `γs` refutes it (1b, (c2))
+    iexfalso; iapply token_exclusive $$ Hts Hts2
   ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   irevert Hcl
   rw [← hcl]

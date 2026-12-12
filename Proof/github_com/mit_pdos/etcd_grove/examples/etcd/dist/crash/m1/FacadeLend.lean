@@ -201,6 +201,7 @@ theorem facadeI_codeRLend (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_c
     iright; iunfold RHf
     isplitr [Hrp]
     · dsimp only [ImgR.bootOnly, ImgR.ofParts, memberParts, memberRH]
+      ileft
       iexists γ, γB, γK, x'
       iframe Hinv Hnt HK
       ipureintro; exact hcl.symm

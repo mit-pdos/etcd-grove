@@ -64,6 +64,15 @@ instance realSD_persistent (L : GooseLocalGS GF) (γd γf : GName) (j : Nat) :
     Persistent (realSD (G := G) L γd γf j) := by
   unfold realSD; infer_instance
 
+/-- **The restart's raft input for the code** (`ImgR.CodeR` at an image; E5, I-R; 1b (a), ledger 2026-12-11;
+`bootstrap.go:646-675` → raft `RestartNode`): raft's durable state `S` of the image, the **armed** vacancy (`raftOpen`
+arms it, giving its crash token to raft's mark) and the image's records' facts (`crashImageR`): what the restart's
+allocation of raft's durability takes. -/
+def realCodeR (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (x : DiskImage) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iprop(∃ xc : CrashNames, raftState cl id x.S ∗ nodeVacantA cl id xc ∗
+    Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ)
+
 /-- **The real realization's extra families** (see the module's docstring), at member `i`'s cluster, id and rows,
 with the code's handles as parameters. -/
 def realExtra (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
@@ -75,7 +84,7 @@ def realExtra (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   CodeW := CodeW
   CodeD := CodeD
   CodeR := fun L ds => match ds with
-    | .image x => raftDurAt (hG := ⟨G, L⟩) (memberClD c d bl).γ.cl (memberIdD d i) x.S x.σ
+    | .image x => realCodeR (memberClD c d bl).γ.cl (memberIdD d i) L x
     | .fresh => iprop(True)
   CodeWF := CodeWF
   CodeDF := CodeDF
@@ -189,6 +198,35 @@ theorem realE_protoRestS :
     imodintro
     iapply (show realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L0 x ⊢
       realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L' x from .rfl) $$ HP
+
+/-- **E5, `ImgR.Specs.raftOpen`, at the real parts** (I-R; 1b, ledger 2026-12-11, (a) and (c2); `bootstrap.go:646-675`
+`bootstrapRaftFromWAL` → raft `node.go:281` `RestartNode`): at an image, the vacancy is armed (`nodeVacant_arm`); its
+crash token and a fresh one-shot token `γr` are raft's restart mark (`memberRH`'s second arm), the armed vacancy with
+raft's state and the records' facts the code's input (`realCodeR`). The rows stay in the protocol state's copy the
+crash law carries (`realProtoX`), so they are dropped here. -/
+theorem realE_raftOpenS :
+    ∀ (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) (γw : GName),
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
+    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF)) c d bl i).ProtoP L (.image x) ={E}=∗
+      ∃ γr, (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF)) c d bl i).RH L γw γr ∗
+        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF)) c d bl i).CodeR L (.image x) := by
+  intro L E x γw
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  dsimp only [ImgR.ofParts, memberParts, realExtra, realProtoI, raftProtoP, raftDurAt]
+  iintro ⟨⟨HS, HV, HI⟩, -⟩
+  imod nodeVacant_arm (memberClD c d bl).γ.cl (memberIdD d i) E $$ HV with ⟨%xc, HA, Hct⟩
+  imod token_alloc (GF := GF) with ⟨%γr, Ht⟩
+  imodintro
+  iexists γr
+  isplitl [Ht Hct]
+  · unfold memberRH
+    iright
+    iframe Ht
+    iexists xc
+    iexact Hct
+  · unfold realCodeR
+    iexists xc
+    iframe HS HA HI
 
 end fields
 

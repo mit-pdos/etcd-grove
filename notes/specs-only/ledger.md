@@ -37146,4 +37146,9 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - `RH` and `PreR` would each choose their own name existentially, and nothing links the two.
   - `PreR := token γs` is False in the cell, which already holds `PreR L γs ∗ token γs`.
   - Keying by a per-member name fixed before boot would change the deployment's names, which theorem A's statement reads.
-- **Decision:** (a) and (b1') approved by the coordinator 2026-12-11. The check: `#print axioms etcd_bootonly_robust_m1` unchanged and `tcb --check` clean.
+- **Channel finding (after (b1')):** `ImgR.Specs.raftOpen` (`⊢ ProtoP L (.image x) ={E}=∗ ∃ γr, RH L γw γr ∗ CodeR …`) receives nothing from `walOpen`. So the restart mark cannot hold the WAL store's open mark at `γw`, and `preW` (an `Excl` token) has no persistent conflicting element to derive instead.
+- **Realized as (c2):**
+  - The restart arm of `memberRH L γw γs` is `token γs ∗ ∃ x, nodeCrashTok cl id x`. `raftOpen` allocates the fresh `γr` it returns.
+  - `FreshSpecs.crashRS` also takes the cell's `token γs`. Its only caller, `imgR_freshCrash`'s pre-handover arm, holds `PreR L γs ∗ token γs` together. `facadeI_crashRS` refutes the restart arm by exclusivity.
+  - The first start's uses take the left arm (`facadeI_codeRLend`). No new row, no WAL dependency, and `PreR` stays `True`.
+- **Decision:** (a) and (b1') approved by the coordinator 2026-12-11; (c2) approved the same day in place of (b1')'s open mark. The check: `#print axioms etcd_bootonly_robust_m1` unchanged and `tcb --check` clean.

@@ -315,7 +315,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗
-      dataAbsU γd q dd -∗ R.RH L γw γs -∗ R.PreR L γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
+      dataAbsU γd q dd -∗ R.RH L γw γs -∗ R.PreR L γs -∗ token (GF := etcdDistGF) γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
@@ -504,9 +504,9 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
         · -- after `StartNode`: the cell holds `PreR` (its `γp` is the mark's)
           iunfold RHf at Hr
           icases Hr with ⟨Hrh, Htp2⟩
-          icases Hrp with (Htp | ⟨HpR, -⟩)
+          icases Hrp with (Htp | ⟨HpR, Hts⟩)
           · iexfalso; iapply token_exclusive $$ Htp Htp2
-          · iapply h.crashRS L L' V' γw γd γs (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh Hd Hrh HpR Hcl Hl4 Hcr
+          · iapply h.crashRS L L' V' γw γd γs (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh Hd Hrh HpR Hts Hcl Hl4 Hcr
               Hrest Hid Hos
       imod Hcases with ⟨%md, %d', %hc, Hw', Hd', Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
