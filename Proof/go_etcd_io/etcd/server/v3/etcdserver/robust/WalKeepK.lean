@@ -255,12 +255,15 @@ theorem walReadsCommitted_of_WOk (cl : Cluster) (sd : w64 → IProp GF) (md : Wa
 
 /-- **The WAL keep's crash law at raft's live representation** (C10; `walKeep_crash.spec` at `WK := rnDurInvK`
 with the slot handed, the cluster's invariant; the crash handler's `tokW`: a later credit, raft's crash token, the
-node's crash token and the stop's claim). `hRest` is the WAL's own crash (the history kept, the crashed prefix's
-at-rest representation); `hProto` raft's crashed state at the crashed prefix's read-back. -/
+node's crash token, the stop's claim and the WAL store's part `WS`). `hRest` is the WAL's own crash: `WS` at the
+crash gives the callback raft's crash law runs on the history it lends (the history kept, the crashed prefix's at-rest
+representation; `walKeep_crashK_born`: the lent residue and `walRepR_born_crash`); `hProto` raft's crashed state at the
+crashed prefix's read-back. -/
 theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
-    (RestW Proto : WalAbs → IProp GF)
-    (hRest : ∀ (Hs : WalHist) (n : Nat), letI := srvStor (GF := GF) γn;
-      ⊢ ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
+    (RestW Proto : WalAbs → IProp GF) (WS : IProp GF)
+    (hRest : letI := srvStor (GF := GF) γn;
+      ⊢ WS -∗ crashed ={⊤}=∗ ∀ (Hs : WalHist) (n : Nat),
+        ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
         ={⊤ \ ↑rnDurKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
@@ -272,20 +275,21 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     letI := srvStor (GF := GF) γn;
     etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
-      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop)
+      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS)
       RestW Proto := by
   letI := srvStor (GF := GF) γn
-  iintro ⟨#Hinv, #Hcl, %γw, %md, #Hh⟩ ⟨Hlc, Htk, Hct, Hst⟩ #Hcr
+  iintro ⟨#Hinv, #Hcl, %γw, %md, #Hh⟩ ⟨Hlc, Htk, Hct, Hst, HWS⟩ #Hcr
+  imod hRest $$ HWS Hcr with Hcb
   let Φ : WalHist → StorContents → IProp GF := fun Hc _ =>
     iprop(∃ (Hs : WalHist) (n j : Nat), ⌜Hc = Hs.take j ∧ n ≤ j ∧ j ≤ Hs.length⌝ ∗
       walReadsCommitted γn.cl νk.sd 0 Hs ∗ RestW (walAbsOfHist h.md Hc Hc.length))
   imod (rnDurK_crashW_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN) $$
-      Hinv Hcl Hlc Hcr Htk Hct [] with
+      Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
   · iintro %Hs %n %hz #Hf Hr Hsy
     iunfold walSlotFacts at Hf
     ihave #Hrc := Hf $$ %γw %md Hh
-    imod (hRest Hs n) $$ %hz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
+    imod Hcb $$ %Hs %n %hz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
     imodintro
     iframe Hr
     iexists j
