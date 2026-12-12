@@ -38,7 +38,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG))
     (hCS : backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG)) :
     backend.backend.run.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b sc dc γsc γdc u d tg
+  intro γ P W Pk Pr b sc dc γsc γdc u d tg
   wp_start as ⟨#Hb, #Hsc, #Hbi, Hdcp, Hrt, Hq, Hus⟩
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩

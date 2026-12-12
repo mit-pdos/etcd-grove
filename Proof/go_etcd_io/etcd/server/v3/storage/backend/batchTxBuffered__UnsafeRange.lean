@@ -29,7 +29,7 @@ variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 theorem backend.batchTxBuffered.UnsafeRange.wp_proof
     (hBT : backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st bk bi key endKey kb eb dk de limit Hend c
+  intro γ P W Pk Pr b t st bk bi key endKey kb eb dk de limit Hend c
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, HendKey⟩
   ihave #Hacc : (□ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB γ.db st.tx s v -∗
       batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx⌝ -∗

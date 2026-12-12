@@ -34,7 +34,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo X Y n
+  intro γ P W Pk Pr b t qo X Y n
   wp_start as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq, #Hlb⟩
   unfold bOpen
   icases Ho with ⟨Ho, Hcls⟩
@@ -105,7 +105,7 @@ theorem backend.batchTxBuffered.Commit.wp_proof
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo X Y
+  intro γ P W Pk Pr b t qo X Y
   wp_start_folded as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq⟩
   ihave #Hlb := backend.cntLb_zero (GF := GF) γ
   wp_apply (backend.batchTxBuffered.Commit.wp_proofCnt hlock hC hBU γ P W Pk b t qo X Y 0)

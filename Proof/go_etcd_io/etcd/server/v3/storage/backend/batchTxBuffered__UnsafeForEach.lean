@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.batchTxBuffered.UnsafeForEach.wp_proof
     (hFE : backend.batchTx.UnsafeForEach.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st c bk bi fn I E
+  intro γ P W Pk Pr b t st c bk bi fn I E
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, HI, #Hvis⟩
   unfold batchLocked batchLockedAt batchPhys
   icases Hl with ⟨%t', %db, #Ht', Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb', Hwtx, #Htxdb, Hmu⟩,

@@ -72,11 +72,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- `b.Snapshot()`: a snapshot of bbolt's committed data `D`, read as the caller's observation `Q`
 says of every commit (see the file header); the caller's `threadTok` held until `snapshot.Close`. -/
 abbrev backend.backend.Snapshot.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (qo : Qp)
+  ∀ [ThreadBoundLe GF (2 ^ 29)] (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (qo : Qp)
     (R : IProp GF)
     (Q : VData → GMap (GoString × GoString) GoString → GMap GoString BktData → FkVals → Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackend γ P W Pk b ∗ bOpen γ qo ∗ wbTok γ ∗ threadTok ∗ rdTok γ P b ∗ R ∗
+      isBackend γ P W Pk b Pr ∗ bOpen γ qo ∗ wbTok γ ∗ threadTok ∗ rdTok γ P b ∗ R ∗
       □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (r : GMap GoString BktData)
           (v : FkVals),
         ∀ X : VData,

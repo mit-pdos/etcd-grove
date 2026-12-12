@@ -34,7 +34,7 @@ theorem backend.backend.SetTxPostLockInsideApplyHook.wp_proof
     (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
     (hUnlock : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b qo f hook
+  intro γ P W Pk Pr b qo f hook
   wp_start as ⟨#Hb, Ho, Hpl, Htok⟩
   unfold bOpen
   icases Ho with ⟨Ho, Hcls⟩

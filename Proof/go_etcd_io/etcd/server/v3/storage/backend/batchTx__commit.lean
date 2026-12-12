@@ -477,7 +477,7 @@ theorem backend.batchTx.commit.wp_proof
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
     backend.batchTx.commit.spec (GF := GF) (hG := hG) := by
   replace hStats := bbolt.kvGlue_Tx__Stats_kv hStats
-  intro γ P W Pk b t db st stop n F md hArm
+  intro γ P W Pk Pr b t db st stop n F md hArm
   wp_start as ⟨#Hb, #Hcmt, #Htag, #Ht, Hw, Hown, #Htxdb, Hmu, Hopn, Hsp, Hcert, #HfkS, %hSC⟩
   imod machineClockLb_min with #Hmclk
   icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩

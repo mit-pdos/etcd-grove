@@ -1546,10 +1546,13 @@ abbrev batchGhost (γ : BNames) (P : BParams) (st : BSess) (c : Bool := false) :
 /-- The batch lock's resource, free: a state with `freeOk` and the client's resources `W` (the
 lock holder's: an `Unlock` that changes the view gets it back with the new view) and `Pk` (the
 hooks': the pre-commit hook and the post-lock hook run with it); or the backend stopped (the `run`
-goroutine's `CommitAndStop`: the open token whole inside). -/
-def batchFree (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) : IProp GF :=
+goroutine's `CommitAndStop`: the open token whole inside). (D11 (b), R-bk, ledger 2026-12-11) And the client's
+**view-indexed** resource `Pr` at the lock side's rest view (`rbData P st.S`, the tracked buckets' buffered contents):
+I-L's rest-bucket half, which a commit reads (`kbIcLawR`); `fun _ => True` for every client but the server. -/
+def batchFree (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop((∃ (st : BSess) (db : Loc), batchPhys γ b t db st ∗ batchGhostAt γ P st true ∗ ⌜freeOk P st⌝ ∗
-    W ∗ Pk) ∨
+    (W ∗ Pk ∗ Pr (rbData P st.S))) ∨
     bStopped γ)
 
 /-- The batch lock held, in state `st` (its transaction `t`, its database `db`). -/
@@ -2369,6 +2372,31 @@ instance kbIcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : 
     Persistent (kbIcLaw γ P W Pk KB IC) := by
   unfold kbIcLaw; infer_instance
 
+/-- (D11 (b), R-bk, ledger 2026-12-11) **The client law at the view-indexed resource `Pr`**: `kbIcLaw` with the
+client's `Pr` at the committed data's rest view (`rbData P S`) beside the inputs, given back. I-L's rest-bucket half:
+what a commit point reads of the rest buckets' tie to the log (the server's `Pr`). -/
+def kbIcLawR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), KB Dl Dn -∗ obsInX γ P W Pk S X -∗ Pr (rbData P S) -∗
+    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> KB Dl Dn ∗ obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ □ IC Dn S)
+
+instance kbIcLawR_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) :
+    Persistent (kbIcLawR γ P W Pk Pr KB IC) := by
+  unfold kbIcLawR; infer_instance
+
+/-- A law that does not read `Pr` is one at every `Pr`. -/
+theorem kbIcLawR_of (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) :
+    kbIcLaw (GF := GF) γ P W Pk KB IC ⊢ kbIcLawR γ P W Pk Pr KB IC := by
+  iintro #Hl
+  iunfold kbIcLaw at Hl
+  iunfold kbIcLawR
+  iintro !> %Dl %Dn %S %X HK Ho HPr
+  imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
+  imodintro
+  iframe HK Ho HPr Hic
+
 /-- (d6 (3b)) **A unary producer lifts**: the certificate law in its form before d6 (3b) (the certificate of `S`
 alone, the payload not seen) proves the law at `fun _ S => IC S`, at any payload. -/
 theorem kbIcLaw_lift (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
@@ -2505,35 +2533,48 @@ instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : 
 
 /-- (D11 probe, F1) **The commit invariant in crash mode with the certificate law at the held resource `Pkh`**
 (`hooksSpecH`'s post); the body, the registrations and `batchFree` stay at `Pk`. -/
-def cmtInvKcH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+def cmtInvKcH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) : IProp GF :=
-  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbIcLaw γ P W Pkh KB IC ∗
+  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbIcLawR γ P W Pkh Pr KB IC ∗
     bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
     bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
     inv cmtN iprop(cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt)))
 
-instance cmtInvKcH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (i0 : Fs.Ino)
+instance cmtInvKcH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
     (γt : GName) :
-    Persistent (cmtInvKcH (GF := GF) γ P W Pk Pkh i0 KB IC Out gic gout γt) := by
+    Persistent (cmtInvKcH (GF := GF) γ P W Pk Pkh Pr i0 KB IC Out gic gout γt) := by
   unfold cmtInvKcH; infer_instance
 
-theorem cmtInvKcH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+theorem cmtInvKcH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) :
-    cmtInvKcH (GF := GF) γ P W Pk Pk i0 KB IC Out gic gout γt = cmtInvKc γ P W Pk i0 KB IC Out gic gout γt := rfl
+    cmtInvKc (GF := GF) γ P W Pk i0 KB IC Out gic gout γt ⊢ cmtInvKcH γ P W Pk Pk Pr i0 KB IC Out gic gout γt := by
+  unfold cmtInvKc cmtInvKcH
+  iintro ⟨#H1, #H2, #Hl, #H4⟩
+  iframe H1 H2 H4
+  iapply kbIcLawR_of
+  iexact Hl
 
 /-- (D11 probe, F1) **The commit invariant in the mode `md`, the law at `Pkh`**. -/
-def cmtInvMH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) : BMode hlc GF → IProp GF
+def cmtInvMH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) :
+    BMode hlc GF → IProp GF
   | .plain => cmtInv γ P W Pk
-  | .crash i0 KB IC Out gic gout γt _ _ => cmtInvKcH γ P W Pk Pkh i0 KB IC Out gic gout γt
+  | .crash i0 KB IC Out gic gout γt _ _ => cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt
 
-instance cmtInvMH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (md : BMode hlc GF) :
-    Persistent (cmtInvMH γ P W Pk Pkh md) := by
+instance cmtInvMH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (md : BMode hlc GF) :
+    Persistent (cmtInvMH γ P W Pk Pkh Pr md) := by
   cases md <;> unfold cmtInvMH <;> infer_instance
 
-theorem cmtInvMH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) :
-    cmtInvMH (GF := GF) γ P W Pk Pk md = cmtInvM γ P W Pk md := by
-  cases md <;> rfl
+theorem cmtInvMH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (md : BMode hlc GF) :
+    cmtInvM (GF := GF) γ P W Pk md ⊢ cmtInvMH γ P W Pk Pk Pr md := by
+  cases md with
+  | plain => exact .rfl
+  | crash i0 KB IC Out gic gout γt _ _ => exact cmtInvKcH_Pk γ P W Pk Pr i0 KB IC Out gic gout γt
 
 /-- (G1 (β)) **The mode's tag**: `none` plain, the file `i0` in crash mode. -/
 def BMode.tagOf : BMode hlc GF → Option Fs.Ino
@@ -2582,6 +2623,60 @@ theorem certK_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (
     iframe
   · imodintro
     iframe HK HF Hic
+
+/-- (D11 (b), R-bk) **`certK` with the view-indexed resource `Pr`**: the frame splits into the batch lock's inputs at
+`S`, `Pr` at `S`'s rest view and a rest `R`, both ways; or the certificate itself. -/
+def certKR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (F : IProp GF)
+    (Dn S : Data) (IC : Data → Data → IProp GF) : IProp GF :=
+  iprop((∃ (X : VData) (R : IProp GF),
+      ⌜(F ⊢ obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ R) ∧ (obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ R ⊢ F)⌝) ∨
+    □ IC Dn S)
+
+/-- The certificate of `S` from the client law at `Pr` and the input (`certK_get`'s, at `Pr`). -/
+theorem certKR_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (F : IProp GF) (KB : Data → Data → IProp GF) (Dl Dn S : Data) (IC : Data → Data → IProp GF) :
+    kbIcLawR (GF := GF) γ P W Pk Pr KB IC ∗ certKR γ P W Pk Pr F Dn S IC ∗ KB Dl Dn ∗ F
+      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB Dl Dn ∗ F ∗ □ IC Dn S := by
+  iintro ⟨#Hl, Hc, HK, HF⟩
+  unfold certKR
+  icases Hc with (⟨%X, %R, %Hs⟩ | #Hic)
+  · ihave HF := Hs.1 $$ HF
+    icases HF with ⟨Ho, HPr, HR⟩
+    iunfold kbIcLawR at Hl
+    icases Hl with #Hl
+    ihave Hu := Hl $$ %Dl %Dn %S %X HK Ho HPr
+    imod Hu with ⟨HK, Ho, HPr, #Hic⟩
+    imodintro
+    iframe Hic HK
+    iapply Hs.2
+    iframe
+  · imodintro
+    iframe HK HF Hic
+
+/-- At `Pr` true, `certK`'s input is `certKR`'s. -/
+theorem certKR_true (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S : Data)
+    (IC : Data → Data → IProp GF) :
+    certK (GF := GF) γ P W Pk F Dn S IC ⊢ certKR γ P W Pk (fun _ => iprop(True)) F Dn S IC := by
+  unfold certK certKR
+  iintro (⟨%X, %R, %Hs⟩ | #Hic)
+  · ileft
+    iexists X, R
+    ipureintro
+    constructor
+    · refine Hs.1.trans ?_
+      iintro ⟨Ho, HR⟩
+      iframe Ho HR
+    · refine (?_ : _ ⊢ obsInX γ P W Pk S X ∗ R).trans Hs.2
+      iintro ⟨Ho, -, HR⟩
+      iframe Ho HR
+  · iright
+    iexact Hic
+
+/-- (D11 (b)) **A commit point's certificate input in the mode `md`, at the held resource `Pkh` and `Pr`**. -/
+def cmtCertR (γ : BNames) (P : BParams) (W Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (F : IProp GF)
+    (Dn S : Data) : BMode hlc GF → IProp GF
+  | .plain => iprop(True)
+  | .crash _ _ IC _ _ _ _ _ _ => certKR γ P W Pkh Pr F Dn S IC
 
 /-- (K-15) **What the opener's fresh-names update gives beyond `W γ ∗ Pk γ ∗ K γ`, in the mode `md`**: nothing in
 plain mode, the client law of the certificate at the backend's names in crash mode (`cmtInvKc` keeps it). -/
@@ -2663,12 +2758,13 @@ contract (`hooksSpecH … Pkh Sv`), the give-back `Sv -∗ Pkh -∗ Pk`, and the
 The certificate law (`kbIcLaw`, in `cmtInvKcH`) is then applied only at a commit point's frame after the
 pre-commit hook of the same lock session: I-L's commit-time consequence (design REPORT-v2 §2, "Consequence, I-B";
 Go: `unsafeCommit`, batch_tx.go:381-400). -/
-def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IProp GF → IProp GF) : IProp GF :=
+def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GMap GoString BktData → IProp GF)
+    (C : IProp GF → IProp GF) : IProp GF :=
   iprop(□ ∃ (t rt tm db lg : Loc) (h : GoInterface) (Pkh Sv : IProp GF),
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
     rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpecH γ P Pk Pkh Sv b t h ∗ □ (Sv -∗ Pkh -∗ Pk) ∗
-    sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
+    sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
@@ -2679,15 +2775,19 @@ def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IPr
     C Pkh)
 
 instance isBackendXH_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (C : IProp GF → IProp GF) : Persistent (isBackendXH γ P W Pk b C) := by
+    (Pr : GMap GoString BktData → IProp GF)
+    (C : IProp GF → IProp GF) : Persistent (isBackendXH γ P W Pk b Pr C) := by
   unfold isBackendXH; infer_instance
 
 /-- `b` is a backend (D11 probe: F1's text, the commit invariant at the hooks' held resource). -/
-def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
-  isBackendXH γ P W Pk b (fun Pkh => iprop(∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh md ∗ bModeTag γ md.tagOf))
+def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  isBackendXH γ P W Pk b Pr
+    (fun Pkh => iprop(∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md ∗ bModeTag γ md.tagOf))
 
-instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    Persistent (isBackend γ P W Pk b) := by
+instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) :
+    Persistent (isBackend γ P W Pk b Pr) := by
   unfold isBackend isBackendXH; infer_instance
 
 instance isBackend0_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
@@ -2713,12 +2813,14 @@ theorem isBackend_H (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
   isplitr
   · ipureintro; exact H19
   iexists md
-  rw [cmtInvMH_Pk]
-  iframe Hc Ht
+  iframe Ht
+  iapply cmtInvMH_Pk
+  iexact Hc
 
 /-- (#89 step 1, 2026-12-10) **A backend's metrics invariant** (`metricsInv`, what `Size` reads). -/
-theorem metricsInv_of_isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢ metricsInv b := by
+theorem metricsInv_of_isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend γ P W Pk b Pr ⊢ metricsInv b := by
   iintro #Hb
   iunfold isBackend at Hb
   iunfold isBackendXH at Hb
@@ -2727,8 +2829,9 @@ theorem metricsInv_of_isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b
 
 /-- (Sweep repairs 1, B4) **A backend's `ETCD_VERIFY` off** (what the lock checks and
 `VerifyBackendConsistency` take). -/
-theorem isBackend_etcdVerifyOff (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
+theorem isBackend_etcdVerifyOff (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend γ P W Pk b Pr ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #Hb
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hv, -⟩
@@ -2748,8 +2851,10 @@ theorem isBackendX_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc
 
 /-- (G1 (β)) **A backend's commit invariant, in its (hidden) mode with that mode's tag**, and its database's
 namespace. -/
-theorem isBackend_cmtInvE (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢ (∃ (Pkh : IProp GF) (md : BMode hlc GF), cmtInvMH γ P W Pk Pkh md ∗ bModeTag γ md.tagOf) ∗
+theorem isBackend_cmtInvE (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend γ P W Pk b Pr ⊢
+      (∃ (Pkh : IProp GF) (md : BMode hlc GF), cmtInvMH γ P W Pk Pkh Pr md ∗ bModeTag γ md.tagOf) ∗
       ∃ path : GoString, ⌜γ.db.ns = dbNs path⌝ := by
   iintro #Hb
   unfold isBackend isBackendXH

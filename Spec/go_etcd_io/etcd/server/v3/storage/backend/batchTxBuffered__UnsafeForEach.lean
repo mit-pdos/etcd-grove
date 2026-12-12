@@ -30,9 +30,9 @@ of the entries of the session's view (`bktOf st.S bi.name`) in key order; the vi
 transaction at its view (some generations `G`), given back at the same view, and slices valid while bbolt's
 write transaction `st.tx` is open. -/
 abbrev backend.batchTxBuffered.UnsafeForEach.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (c : Bool)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess) (c : Bool)
     (bk : GoInterface) (bi : BucketInfo) (fn : GoFunc) (I : Nat → IProp GF) (E : Nat → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ I 0 ∗
       □ (∀ (G : GoString → Nat) (i : Nat) (e : Ent) (k v : GoSlice),
           ⌜(bktEnts (bktOf st.S bi.name))[i]? = some e⌝ →

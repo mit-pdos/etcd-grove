@@ -77,7 +77,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
     backend.batchTx.UnsafeDeleteBucket.spec (GF := GF) (hG := hG) := by
   replace hDelBkt := bbolt.kvGlue_Tx__DeleteBucket_kv hDelBkt
-  intro γ P W Pk b t st bk bi Hne
+  intro γ P W Pk Pr b t st bk bi Hne
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk⟩
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit

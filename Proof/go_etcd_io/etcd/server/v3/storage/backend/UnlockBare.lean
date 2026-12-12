@@ -44,7 +44,7 @@ theorem backend.batchTxBuffered.Unlock.spec_free
          (∃ vd : VData, ⌜sbKept P st⌝ ∗ bView γ 1 vd ∗ Pk ∗ (bView γ 1 (relog P vd st) -∗ W ∗ Q))) }}
       (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"Unlock")) (Val #()))
     {{ RET #(); Q ∗ rbOwnIn γ S r }} := by
-  intro γ P W Pk b t st Q S r Hhw Hroom
+  intro γ P W Pk Pr b t st Q S r Hhw Hroom
   iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hl, Htok, Hrb, Hcase⟩ HΦ
   icases batchLocked_cwOk γ P b st false $$ Hl with ⟨Hl, %Hcw⟩
   ihave Hl := batchLocked_claimed γ P b st $$ Hl
@@ -76,7 +76,7 @@ abbrev backend.batchTxBuffered.Unlock.specBare : Prop :=
 theorem backend.batchTxBuffered.Unlock.bare
     (h : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Unlock.specBare (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st Q h1 h2
+  intro γ P W Pk Pr b t st Q h1 h2
   iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hl, Hwb, Hbr⟩ HΦ
   ihave Hn : rbPart (GF := GF) γ (fun _ => False) (∅ : GMap GoString BktData) $$ []
   · iapply rbPart_none

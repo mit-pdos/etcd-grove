@@ -28,9 +28,9 @@ half in plain mode, nothing in crash mode. d6 (3b), 2026-12-07: unless stopping,
 (`bSynced`: in crash mode the record and the payload resynced by the live writer, with the client's output), and the
 certificate input at the committed data `st.C` the commit starts from.) `t.commit(stop)` on the writer: nothing if nothing is pending (and not stopping); else bbolt's write transaction committed (`lg.Fatal` on an error), `pending` reset, and, unless stopping, a new write transaction begun over the new committed data. -/
 abbrev backend.batchTx.commit.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db : Loc) (st : BSess) (stop : Bool) (n : Nat)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b t db : Loc) (st : BSess) (stop : Bool) (n : Nat)
     (F : IProp GF) (md : BMode hlc GF), armStep γ P W Pk γ.db.ns F st.S n →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       -- (K-15, 2026-12-03) the backend's mode `md`, opened by the caller (its commit invariant and tag)
       cmtInvM γ P W Pk md ∗ bModeTag γ md.tagOf ∗ bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗ sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
       -- (backend-snapshot B1) the batch lock's quarter of the open flag (the commit point opens the

@@ -31,11 +31,11 @@ mode passes `[]` and the trivial accessor (`rbAcc_nil`). -/
 /- (d6 (3b), 2026-12-07: the request relational, `commitReqD`, its post at the data `D` the commit commits,
 which, unless stopping, is synced: `bSynced`; until then `commitReq γ P Pk b X Y` and the post `Y`.) -/
 abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t rt : Loc) (st : BSess) (win stop : Bool) (m u : Nat)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b t rt : Loc) (st : BSess) (win stop : Bool) (m u : Nat)
     (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool) (Sc : List GoString) (Rr : IProp GF) (E : CoPset)
     (n : Nat) (Qw : IProp GF),
   ↑rbClaimN ⊆ E →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ batchLockedW γ P b st win c ∗ Pk ∗ rtRes γ P rt 1 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ batchLockedW γ P b st win c ∗ Pk ∗ rtRes γ P rt 1 ∗
       ⌜sint.Z st.pend + P.hookMax < 2 ^ 58 ∧ st.cnt.p0 = sint.nat st.pend ∧ (∀ nm i, P.BT.lookup nm = some i → P.HB nm = false → bkOf st.W.bks i = []) ∧
         (∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del)⌝ ∗
       (if win then thinV γ (sData P st.S) L' else thinV γ (sData P st.S) (vData P (st.C, st.R))) ∗

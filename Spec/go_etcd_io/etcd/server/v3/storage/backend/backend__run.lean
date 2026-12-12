@@ -25,9 +25,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- `b.run()`, the periodic committer goroutine: until `stopc` closes, every `batchInterval` a commit if something is pending (unpaid: its half of `γ.used`, at most one such commit after each write-back); at the stop, `CommitAndStop` with the clients' half of the open token (from the stop invariant, for its `runTok`) and its quarter; then `donec` closed. Stated at `HasLC.hasLC` (the timer and the broadcast channels are). (G1 (β), 2026-11-28) At the backend's mode tag
 `tg` (the stop channels carry it): the escrow `donec` announces is the tag's (`bDoneEscM`; plain: `bDoneEsc`). -/
 abbrev backend.backend.run.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan) (γsc γdc : ChanNames)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (sc dc : GoChan) (γsc γdc : ChanNames)
     (u : Nat) (d : _root_.Perennial.time.Duration) (tg : Option Fs.Ino),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       isStopChansAtM γ P W Pk b sc dc γsc γdc tg ∗ bF go!"batchInterval" b ↦□ d ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P W Pk tg) .Pending ∗ runTok γ ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half u }}

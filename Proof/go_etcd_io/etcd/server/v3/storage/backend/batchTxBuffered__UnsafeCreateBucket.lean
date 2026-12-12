@@ -29,7 +29,7 @@ variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 theorem backend.batchTxBuffered.UnsafeCreateBucket.wp_proof
     (hBT : backend.batchTx.UnsafeCreateBucket.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st bk bi Hhas Hn0 Hn1 Hp c k Hkc
+  intro γ P W Pk Pr b t st bk bi Hhas Hn0 Hn1 Hp c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hrbp⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩

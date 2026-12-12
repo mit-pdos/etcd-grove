@@ -29,7 +29,7 @@ variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 theorem backend.batchTxBuffered.LockOutsideApply.wp_proof
     (hM : backend.batchTx.LockOutsideApply.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo
+  intro γ P W Pk Pr b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
   wp_apply (hM γ P W Pk b t qo) $$ [$Ho] as ⟨%st, Hl, %Hfo, HWR, Ho⟩
   · iframe #

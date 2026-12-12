@@ -41,8 +41,8 @@ durable file of bbolt's crash-mode `DB.Close.spec` at `inv` (the crash record, k
 handed to bbolt at its commit point) with its commit witness `recClosed γ` (T1, B4-R R4 point 3, 2026-12-05: the
 record's token discarded at `Close`'s commit, what `cmtKc_take` needs; until then over `γ.db`, without it). -/
 abbrev backend.backend.Close.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (X Y : IProp GF) (t : Option Fs.Ino),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (X Y : IProp GF) (t : Option Fs.Ino),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       isStopChansM γ P W Pk b t ∗ bOpen γ 1 ∗
       -- (2026-11-04, the restart plan's R2b-3d stage 3) the caller's request `X ⇒ Y` of the stop's
       -- commit (`commitReq`; none: `commitReq_true`), its result `Y` given back

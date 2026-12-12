@@ -102,7 +102,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
     backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvw hBucket
   replace hCursor := bbolt.kvGlue_Bucket__Cursor_kvw hCursor
-  intro γ P W Pk b t st bk bi key endKey kb eb dk de limit
+  intro γ P W Pk Pr b t st bk bi key endKey kb eb dk de limit
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, HendKey⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩

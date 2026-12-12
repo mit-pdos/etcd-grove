@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.readTx.UnsafeRange.wp_proof
     (hbase : backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG)) :
     backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b rt rtx rv p bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
+  intro γ P W Pk Pr b rt rtx rv p bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, Hk, He⟩
   unfold rtHeldF
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩

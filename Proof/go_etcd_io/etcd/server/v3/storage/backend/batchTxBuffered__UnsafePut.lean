@@ -32,7 +32,7 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proof
     (hBT : backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG))
     (hBuf : backend.txWriteBuffer.put.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t st bk bi key value kb vb Hhas Hk0 Hk1 Hp Hsb Hfv Hhv c k Hkc
+  intro γ P W Pk Pr b t st bk bi key value kb vb Hhas Hk0 Hk1 Hp Hsb Hfv Hhv c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, #Hkey, #Hval, Hhkp, Hrbp, Hfkp⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩

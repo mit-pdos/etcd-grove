@@ -31,7 +31,7 @@ theorem backend.batchTx.Lock.wp_proof
     (hValidate : backend.ValidateCalledInsideUnittest.spec (GF := GF) (hG := hG))
     (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG)) :
     backend.batchTx.Lock.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo
+  intro γ P W Pk Pr b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's (what the lock check takes)
   ihave #Hvoff := isBackend_etcdVerifyOff γ P W Pk b $$ Hb

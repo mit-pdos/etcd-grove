@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.readTx.UnsafeForEach.wp_proof
     (hbase : backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG)) :
     backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b rt rtx rv p bk bi fn I E
+  intro γ P W Pk Pr b rt rtx rv p bk bi fn I E
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, HI, #Hvis⟩
   unfold rtHeldF
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩

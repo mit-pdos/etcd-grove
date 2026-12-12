@@ -34,7 +34,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t X Y
+  intro γ P W Pk Pr b t X Y
   wp_start as ⟨#Hb, #Ht, Ho, Hq, HX, #Hreq⟩
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t2, %rt, %db1, %lg2, #Ht2, #Hrt, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %HP⟩

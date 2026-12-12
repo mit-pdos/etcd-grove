@@ -30,10 +30,10 @@ that bucket (`rbPut`: since decision 3, 2026-11-01, of its bucket only), given b
 (`k`: the claimed part, only in a claimed session; a creation changes no kind, so it records no claimed
 write). -/
 abbrev backend.batchTxBuffered.UnsafeCreateBucket.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo),
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo),
   P.has bi → 0 < bi.name.length → bi.name.length ≤ maxKeySize → sint.Z st.pend + 1 < 2 ^ 58 →
   ∀ (c k : Bool) {_hkc : k ≤ c},
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ rbPut γ P bi.name st.S k }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ rbPut γ P bi.name st.S k }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafeCreateBucket")) (Val #bk))
   {{ RET #(); batchLocked γ P b (st.create bi) c ∗ rbPut γ P bi.name (st.create bi).S k }}
 
