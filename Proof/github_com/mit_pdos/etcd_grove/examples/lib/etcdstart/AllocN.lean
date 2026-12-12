@@ -226,7 +226,9 @@ def clusterFacts (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (
     srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
     kvInv ⟨γ, [], W64 0⟩ γk ∗
     -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction (auth on: no pin)
-    kvWlIsM on γk none)
+    kvWlIsM on γk none ∗
+    -- (#90 R2, design (d)) the cluster's KV names pinned at `γ.kvp` (`srvNet`'s renewal promise is stated there)
+    srvKvPin γ γk)
 
 instance clusterFacts_persistent (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
     (on : Bool) : Persistent (clusterFacts (GF := GF) γ γk issued cnt wn fs gen on) := by
@@ -235,7 +237,28 @@ instance clusterFacts_persistent (γ : SrvRaft) (γk : KVNames) (issued cnt wn f
 /-- The cluster's workload pin, out of its facts. -/
 theorem clusterFacts_pin (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool) :
     clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ kvWlIsM on γk none := by
-  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, #Hp⟩; iexact Hp
+  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, #Hp, -⟩; iexact Hp
+
+/-- (#90 R2, design (d)) **The cluster's KV-names pin, out of its facts.** -/
+theorem clusterFacts_kvPin (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool) :
+    clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ srvKvPin γ γk := by
+  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, -, #Hp⟩; iexact Hp
+
+/-- (#90 R2, design (d)) **A member's tie to the cluster's pin** (`srvKvTie`), from the cluster's facts and its KV
+names' congruence to the cluster's (`memberBoot_of_sliceK`'s `kvCongr ρ.rd.kv γk`), at its raft names (the cluster's
+but the storage registry, `memberGOk`): what the member's request path takes to move a forwarded renewal's promise
+from the pinned names to its own (`validUntilUnderK_kvCongr`). -/
+theorem clusterFacts_kvTie (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool)
+    (reg : GName) (γk' : KVNames) (h : kvCongr γk' γk) :
+    clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ srvKvTie { γ with reg := reg } γk' := by
+  iintro #H
+  ihave #Hp := clusterFacts_kvPin γ γk issued cnt wn fs gen on $$ H
+  iapply (srvKvTie_congr (γ := { γ with reg := reg }) h)
+  iapply srvKvTie_of_pin
+  -- the pin's name is not the storage registry's: `{ γ with reg := reg }.kvp = γ.kvp`
+  have e : srvKvPin (GF := GF) { γ with reg := reg } γk = srvKvPin γ γk := rfl
+  rw [e]
+  iexact Hp
 
 /-- **Member `id`'s slice of the cluster's allocation** (D7: what the deployment's start gives member
 `id` alone; heap-free): its prefix's claims entry and key fact (at its store's index `x`), its node's

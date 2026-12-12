@@ -38676,6 +38676,26 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     (kind 11's), nothing GONE.
   - **E's condition holds on the graph:** the 11 reach neither `SrvRaft.kvp` nor `SrvRaft.mk`; the 7 reach `kvp` only
     through `srvNet`, inside `renewP`, which no axiom's cone projects. No post constrains `kvp`.
+- **Session 9 (2026-12-12): the pin to the members' starts; the tie's place on the request path, for E.**
+  - **Done (defs only, no axiom reaches it):** `etcdstart.clusterFacts` (`lib/etcdstart/AllocN.lean`) gains a last
+    conjunct `srvKvPin γ γk`, which `clusterAllocNC` receives from `srvClusterBoot_allocGW`/`srvClusterBootOn_allocG`
+    (`#Hkvp`). Every destructuring site ends in `-` but `clusterFacts_pin`'s (fixed). New: `clusterFacts_kvPin` and
+    `clusterFacts_kvTie` (`kvCongr γk' γk → clusterFacts γ γk … ⊢ srvKvTie { γ with reg := reg } γk'`): with
+    `memberBoot_of_sliceK`'s `kvCongr ρ.rd.kv γk`, a member's start has its tie at its own raft names. Walk (session 8's
+    graph, `tmp/r29-walk1.sh`): `etcdstart.clusterFacts`, `memberSlice`, `etcd_dist.memberStart`, `srvKvPin`: 0 axioms.
+  - **No proof-internal place for the tie on the request path (finding).** `LeaseRenew`'s forwarded arm needs
+    `kvCongr ρ.kv γk'` for the pinned `γk'` (`srvNet γ`'s `renewP`); nothing it holds relates the two (`kvInv ρ.raft
+    ρ.kv` and `leaseTimeInvK` own state at `ρ.kv`'s names, agreeing with no other names; `srvLeaderUrls`/`srvNet` know
+    `γ`, not `ρ.kv`). Every predicate of `LeaseRenew.spec`'s pre comes from its callers' pre, so the tie must enter a
+    text an axiom reaches. The lowest-reach predicate of that pre is `srvPeerRt s` (1 axiom, `Serve_dist`), which names
+    no `ρ`.
+  - **Walk of the approved place:** `isServerReqM` and `srvReqFieldsAtM` are each reached by the **same 7 axioms** as
+    `srvNet` (session 8's rows): `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}`,
+    `etcd_noRefusal` (`isServerReqM <- spec`, or `<- srvMonitorPermitM <- spec`), `Serve_dist` (`<- memberUpL <- spec`),
+    `NewPeerHandler_dist` (`<- spec`): **pre side in all 7** (each spec's `{{ … }}` pre; no axiom's post names
+    `isServerReqM`, so its producers are proofs: `Start`/`NewServer`, which get the tie from `clusterFacts_kvTie`). So
+    `srvKvTie ρ.raft.raft ρ.kv` in `isServerReqM` adds a persistent premise to 7 rows already CHANGED by text 2, no new
+    row. **Stopped for E** (coordinator's rule: a text axioms reach); not applied.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
