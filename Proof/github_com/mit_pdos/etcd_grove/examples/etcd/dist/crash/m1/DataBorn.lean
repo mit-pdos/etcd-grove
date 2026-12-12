@@ -486,7 +486,7 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
           snapCallCB L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ js, W js none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
       dataRootCBw c L R os))
 
 /-- (I-F, I-B; Data/K1 step 4, lead 8) **The born store's removal window, as the view's value `v` sets it**: the
@@ -898,7 +898,7 @@ theorem restCB_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Dat
           snapCallCB L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ js, W js none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
       [∗map] k ↦ D ∈ M, □ img L k D $$ [Hos]
   · rcases os with _ | s
     · isimp only [orow_none] at Hos

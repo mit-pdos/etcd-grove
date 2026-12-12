@@ -117,7 +117,9 @@ theorem restCB_mono (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     isimp only [orow_none]
-    iexact Hos
+    icases Hos with ⟨%hME, Ha⟩
+    iframe Ha
+    ipureintro; exact ⟨hME.1, hME.2.1, fun js => hW _ _ (hME.2.2 js)⟩
   isimp only [orow_some] at Hos
   isimp only [orow_some]
   icases Hos with ⟨%u, %n, ⟨%hu, %hss⟩, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩

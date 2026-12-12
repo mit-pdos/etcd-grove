@@ -252,7 +252,8 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         exact hn0 K b hb
       · rw [Robust.namesOf_except_cur', eD]; exact hm0
     isplitr; · rw [orow_none]; iempintro
-    isplitl [Hos]; · rw [orow_none]; iexact Hos
+    isplitl [Hos]
+    · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
     iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
     rw [orow_none]; iexact Hcp
   rcases os with _ | ⟨js, hs⟩
@@ -329,7 +330,8 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       · rw [namesOf_nil_settled V' hV2 jm _ K' b, Robust.namesOf_except_cur', eM, ← ssm K b] at hb
         exact hn1 K b hb
       · rw [Robust.namesOf_except_cur', eM]; exact hs0
-    isplitl [Hos]; · rw [orow_none]; iexact Hos
+    isplitl [Hos]
+    · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
     iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
     rw [orow_none]; iexact Hcp
   ---------------------------------------------------------------- depth 2: `member/snap` at `js`
