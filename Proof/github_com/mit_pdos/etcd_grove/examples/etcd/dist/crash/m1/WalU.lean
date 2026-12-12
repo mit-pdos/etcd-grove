@@ -810,22 +810,23 @@ the crash view (`Hrc`: `walRunRep_crash` for the unlent store, the lent core's f
 (`walInv_crash`), the shared tree's (`crashRest_treeS'`) and the area's boot (`walBootCrash`) give the new generation's
 area rows (`walAreaOk`, `walAreaRes`, the root's path and call permission, the unlocked token, the crash token, the
 root's durability carried, `dirDurable_crash_keep`) and the representation; the rest of the tree, the data root's,
-goes to the data side (`dataIn`). The crash view's callback may also give out `P` (the lent core: raft's initial state,
-read in the same open of raft's durability that reads the WAL's history; the hSC lead's credit decision (ii),
-2026-12-11). -/
-theorem walU_crashAreaP (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
+goes to the data side (`dataIn`). **Deferred form** (raftcrash piece 3, 2026-12-11): the crash view `walCrashWal a.W
+W'` is handed out with the closing wand from the new generation's representation to `walRestW`, so that a caller whose
+representation comes later (the lent store's, from raft's crash callback inside `walKeep_crashK`) can build it there.
+`walU_crashAreaP` is this with the representation's crash run at once. -/
+theorem walU_crashAreaD (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
-    (Rd : Fs.Roots) (a : WalA GF) (w0 : WalAbs) (P : IProp GF) :
+    (Rd : Fs.Roots) (a : WalA GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ walAreaKeepU ℓ a -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCrashTok) -∗
-      (∀ W' : WalFs.WalGS GF, (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ={⊤}=∗
-        ∃ w', ⌜walAbsCrash w0 w'⌝ ∗ walRestRep (hG := ⟨G, atCtx L'⟩) { a with W := W' } w' ∗ P) -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
       Fs.osSharedInv (L := atCtx L) Rd -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
-      ∃ w', ⌜walAbsCrash w0 w'⌝ ∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ dataIn L L' Q Rd ℓ.dd V' ∗ P := by
+      dataIn L L' Q Rd ℓ.dd V' ∗ ∃ W' : WalFs.WalGS GF,
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+        ∀ w, walRestRep (hG := ⟨G, atCtx L'⟩) { a with W := W' } w -∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iintro #Hkp Hct Hrc #Hcr #Hos #Hshd Hrest
+  iintro #Hkp Hct #Hcr #Hos #Hshd Hrest
   iunfold walAreaKeepU at Hkp
   icases Hkp with ⟨%hp, #Hai⟩
   obtain ⟨hloc, hfne, hfa, hrb⟩ := hp
@@ -867,33 +868,9 @@ theorem walU_crashAreaP (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState 
     (.inl rfl) $$ Hperms with ⟨Hcd, Hcr'⟩
   imod Fs.osPathS_root (L := atCtx L') R r jr (DFrac.own 1) hr (E := ⊤) (by simp) $$ Hsh1 with Hps
   imod Fs.osPathS_root (L := atCtx L') R ℓ.dd jd (DFrac.own 1) hd (E := ⊤) (by simp) $$ Hsh1 with Hpd
-  -- the representation at the new generation
-  imod Hrc $$ Hcw with ⟨%w', %hwc, Hrep', HP⟩
   imodintro
-  iexists w'
-  isplitr
-  · ipureintro; exact hwc
-  isplitl [Hrep' Hct' Hres Hcr' Hps Hu]
-  · iunfold walRestW
-    iexists ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
-    isplitr [Hrep']
-    rotate_left
-    · iexact Hrep'
-    iunfold walAreaRest
-    iframe Hct'
-    isplitr
-    · ipureintro; exact ⟨⟨rfl, hr, jd, hd⟩, hfne⟩
-    isplitr
-    · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_of_ok L'
-        ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
-      iframe Hok' Hdd'
-    iunfold walAreaFreshAK
-    iframe Hok' Hdd' Hres Hcr' Hps Hu
-    ipureintro; exact ⟨rfl, hfa⟩
-  · isplitr [HP]
-    rotate_left
-    · iexact HP
-    iunfold dataIn
+  isplitl [Hrest Hcd Hall Hpd]
+  · iunfold dataIn
     iexists D' ++ [], WalFs.bootRest V'.now jr
     iframe Hrest Hsh Hsh1 Hcd Hall Hos Hab
     isplitr [Hpd]
@@ -911,6 +888,57 @@ theorem walU_crashAreaP (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState 
       obtain ⟨J0, b0, a0, he0, hj0⟩ := hD' i hi
       obtain ⟨rfl, -⟩ := hwf.2.2.2.2 j b' J0 b0 _ hx' he0
       exact Perennial.EtcdGrove.tDesc_two_roots hwf hr hd hjne hdesc (.step _ _ _ .refl hj0)
+  iexists W'
+  iframe Hcw
+  iintro %w Hrep'
+  iunfold walRestW
+  iexists ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
+  isplitr [Hrep']
+  rotate_left
+  · iexact Hrep'
+  iunfold walAreaRest
+  iframe Hct'
+  isplitr
+  · ipureintro; exact ⟨⟨rfl, hr, jd, hd⟩, hfne⟩
+  isplitr
+  · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_of_ok L'
+      ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
+    iframe Hok' Hdd'
+  iunfold walAreaFreshAK
+  iframe Hok' Hdd' Hres Hcr' Hps Hu
+  ipureintro; exact ⟨rfl, hfa⟩
+
+/-- **The WAL area's crash** (the file-system part of the crash glue; I-W, I-F; adapted from `compCrash_treeClosed`,
+`crash/robust/CompCrashClosed.lean:73`): the area's persistent part and crash token, the representation's crash given
+the crash view (`Hrc`: `walRunRep_crash` for the unlent store, the lent core's for the lent one), the WAL area's crash
+(`walInv_crash`), the shared tree's (`crashRest_treeS'`) and the area's boot (`walBootCrash`) give the new generation's
+area rows (`walAreaOk`, `walAreaRes`, the root's path and call permission, the unlocked token, the crash token, the
+root's durability carried, `dirDurable_crash_keep`) and the representation; the rest of the tree, the data root's,
+goes to the data side (`dataIn`; `walU_crashAreaD`). The crash view's callback may also give out `P` (the lent core: raft's initial state,
+read in the same open of raft's durability that reads the WAL's history; the hSC lead's credit decision (ii),
+2026-12-11). -/
+theorem walU_crashAreaP (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
+    (Rd : Fs.Roots) (a : WalA GF) (w0 : WalAbs) (P : IProp GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    ⊢ walAreaKeepU ℓ a -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCrashTok) -∗
+      (∀ W' : WalFs.WalGS GF, (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ={⊤}=∗
+        ∃ w', ⌜walAbsCrash w0 w'⌝ ∗ walRestRep (hG := ⟨G, atCtx L'⟩) { a with W := W' } w' ∗ P) -∗
+      crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
+      Fs.osSharedInv (L := atCtx L) Rd -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
+      ∃ w', ⌜walAbsCrash w0 w'⌝ ∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ dataIn L L' Q Rd ℓ.dd V' ∗ P := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iintro Hkp Hct Hrc Hcr Hos Hshd Hrest
+  imod walU_crashAreaD L L' ℓ Q hQ V' Rd a $$ Hkp Hct Hcr Hos Hshd Hrest with ⟨Hin, %W', Hcw, Hk⟩
+  imod Hrc $$ Hcw with ⟨%w', %hwc, Hrep, HP⟩
+  imodintro
+  iexists w'
+  isplitr
+  · ipureintro; exact hwc
+  iframe Hin HP
+  iapply Hk
+  iexact Hrep
 
 /-- **The WAL area's crash** (`walU_crashAreaP` with nothing else given out). -/
 theorem walU_crashArea (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
