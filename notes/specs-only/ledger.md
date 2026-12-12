@@ -40236,3 +40236,36 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   through `srvBuiltRC`; the per-field closure and polarity at the build that lands it (STATUS), for E.
 - **Decision:** (a) approved by the coordinator 2026-12-12 (code on the branch); the `ccMembRes`/`bootOk` rows go to E
   with the closure before landing.
+
+## 2026-12-12 — supersedes "`Recover` on a shared cluster without B6′ …" (6b60ca0969): the lock's own `U`, through `clusterBeOnU` (k0's snapshot path, (a′); branch `k0/2026-12-12`; coordinator OK)
+- **Why superseded:** `Recover.wp_proof` locks the cluster's mutex through the lock inside `clusterBeOn c be`
+  (`rcVerApp c = ∃ γcv b, (∃ U, isRaftClusterV c γcv U) ∗ ghostVar γcv ½ b`: the version slot's ghost variable is at that
+  `γcv`) and re-closes `rcLockInv c γcv U` at that lock's `U`. Perennial has no agreement of two `isMutex` at one
+  address, so a premise about `isRaftClusterU c U`'s `U` says nothing about it: the superseded entry's
+  `isRaftClusterU`/`ccMembRes`/`#Hrcb` route is unprovable. Its Defect and Evidence stand (B6′ false under `k0`; Go's
+  `Recover` overwrites the members map, `cluster.go:258`; `applySnapshot` rebuilds the peers, `server.go:1171-1208`).
+- **Change (before → after):**
+  - New `clusterBeOnU c be U := clusterBeField c be ∗ ∃ γcv b, isRaftClusterV c γcv U ∗ ghostVar γcv ½ b` (InvRest),
+    with `clusterBeOn c be ⊣⊢ ∃ U, clusterBeOnU c be U`; every other spec over `clusterBeOn` unchanged.
+  - `Recover.spec` (proved): binder `U` after `mem'`; B6′ → `membership.memUrlsOk U mem' → GMap.size mem' ≤ 2 ^ 62 →`;
+    precondition `clusterBeOn c d.be` → `clusterBeOnU c d.be U`, post likewise (`isRaftCluster c` stays). Why true: the
+    lock is at `U`; URL clause and size from the premises; `allVoters` as before; `rcLocalIn` kept (an old-map local id
+    has `U lid ≠ none` by the old `memUrlsOk`; the new removed map is empty). Docstring's "Still an axiom" fixed.
+  - `Recover.specFolded`: binder `U`; shared arm premise `memUrlsOk U mem' ∧ GMap.size mem' ≤ 2^62 ∧ allVoters mem'`,
+    its `rcVerApp c` with `clusterBeField` read as `clusterBeOnU c d.be U`. Owned arm unchanged.
+  - Union with D11's `cc18b3d357` (`∀ Pr`, unlanded): `∀ c d W Pk Pr r mem mem' U, clusterImageOk r mem' →
+    memUrlsOk U mem' → GMap.size mem' ≤ 2^62 → allVoters mem' → … {{ … clusterBeOnU c d.be U ∗ … ∗
+    isBackend d.γB d.P W Pk d.be Pr ∗ … }}`.
+  - `srvObjsOn al st lp c be` → `srvObjsOn al st lp c be U` (holds `clusterBeOnU c be U`); the servers' `E.RO`
+    (`srvRestOwnH M γB cl (srvObjsOn … U)`) built at `U = memUrls (memBoot γ.boot)`.
+  - `bootOk`/`bootOkR`'s `HclBe` row: `clusterBeOn bc.cl' d.be` → `clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot
+    γ.boot))`; `bootClusterDone`/`bootClusterDoneR`'s `HclBe` at their lock's `U` (fresh: `memUrls (bootGo.memMap …)`,
+    equal to `memUrls (memBoot γ.boot)` by a pure lemma; restart: `okR`'s `U`, `memUrls (memBoot bootLog)` at both callers).
+  - `applySnapshot.specSnapM` (both arms): `hpeer` → `(hurl : memUrlsOk (memUrls (memBoot boot)) memI) (hmsz :
+    GMap.size memI ≤ 2^62)`; `snapRecv_imageOnR`: `hpeers` at `restModelAt … k0 (pre ++ A)`, post the image's peer URLs
+    the boot members' (`committed_peerURLs`).
+  - **Dropped** from the superseded entry: `ccMembRes`'s `srvClusterBootU`, `bootClusterDone`'s `#Hrcu`, the `#Hrcb` rows.
+- **Reach / polarity:** `E.RO`'s literal moves in `ImgR.Hyps`' `newServer` (post: claims more, true: Finalize's own
+  lock) and `start`/apply specs (pre: stronger); `bootOk`/`bootOkR` (bootstrap's posts: stronger, true). The closure
+  and per-field polarity at the green build, for E before landing. No axiom row expected (`Recover` proved).
+- **Decision:** (a′) approved by the coordinator 2026-12-12; E's review of the `newServer`/`start` rows before landing.
