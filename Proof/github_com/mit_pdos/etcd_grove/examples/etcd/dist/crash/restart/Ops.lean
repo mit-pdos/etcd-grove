@@ -4,7 +4,7 @@
 2026-12-11; branch `restartwalk/2026-12-11`). `bootstrap`'s restart branch (`bootstrap.go:52-158` at the etcd fork pin
 `8b012706e4ed`: `wal.Exist`'s `true`, `wal.Unsaved`'s keep, `bootstrapBackend(cfg, true)` with `recoverSnapshot`,
 `IsDirWriteable`, `bootstrapWALFromSnapshot` with its catch-up) runs over the code's handles the boot law gives at an
-image (`ImgR.Specs`' `walOpen`'s `R.CodeW hG.goose_localGS γw`, `dataOpen`'s `R.CodeD`). Each Go call of the walk that the stores own
+image (`ImgR.Specs`' `walOpen`'s `R.CodeW hG.goose_localGS γw γf`, `dataOpen`'s `R.CodeD`). Each Go call of the walk that the stores own
 is an `abbrev … .spec : Prop` here (or, until its owner's text is agreed, a **named placeholder**: a field of
 `RestartText`), and pieces 2-4 prove the walk from them (`RestartHyps`).
 
@@ -15,7 +15,7 @@ Owners (taken as hypotheses, never proved here):
   `hard = false`, from a snapshot argument that is one of the valid records or zero, its read-back a named predicate
   (`RestartWI.readR`); `Close` on the catch-up's error path; the open handle's hand-off;
 * the data store's calls (`dataR_*`, kveq's draft `CodeD-ops-draft.md`, D9-D13): placeholders `RestartText.d*`, over
-  `CodeD L γd γf` once raftcrash adds the floor `γf` to the code families (M9); the image facts are kveq's `dbCert` and
+  `CodeD L γd γf` (the floor `γf`, raftcrash's M9 `9d63d90f74`); the image facts are kveq's `dbCert` and
   `dsRt` (`RestartTmp.dbCert`/`dsRt` below: copies of kveq's `skel/DbCert.lean`, kveq-data `e22ee64f1e`, at the
   provenance `r`, until it reaches this branch);
 * C12, the catch-up (`bwal.catchUpWithBackend`, `bootstrap.go:782`): walcu (`catchUpRel`, `raftBootFix`), placeholder
@@ -124,22 +124,22 @@ WAL keep's code handle back. At an image the WAL has a `Save` (`walOpen`'s premi
 directory is durably named. -/
 abbrev walR.Exist.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
-  ∀ γw : GName,
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ R.CodeW hG.goose_localGS γw }}
+  ∀ γw γf : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ R.CodeW hG.goose_localGS γw γf }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
-  {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ R.CodeW hG.goose_localGS γw }}
+  {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ R.CodeW hG.goose_localGS γw γf }}
 
 /-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` at an image** (I-W; `bootstrap.go:89`, `unsaved.go`): a read; never
 `(true, nil)` (the WAL has a `Save`), so `bootstrap` keeps it (`haveWAL` stays `true`); the handle back. -/
 abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
-  ∀ γw : GName,
+  ∀ γw γf : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      R.CodeW hG.goose_localGS γw }}
+      R.CodeW hG.goose_localGS γw γf }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
-      ⌜¬ (b = true ∧ err = GoInterface.nil)⌝ ∗ R.CodeW hG.goose_localGS γw }}
+      ⌜¬ (b = true ∧ err = GoInterface.nil)⌝ ∗ R.CodeW hG.goose_localGS γw γf }}
 
 /-- **`wal.ValidSnapshotEntries(cfg.Logger, cfg.WALDir())` at an image** (I-W, I-S; `bootstrap.go:527` in
 `recoverSnapshot`): a read; on success the slice of the WAL's valid snapshot records, each with its persistent fact
@@ -149,10 +149,10 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γw γd γf : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw }}
+      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
-  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw ∗
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
       (⌜err ≠ GoInterface.nil⌝ ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           [∗list] p ∈ ps, ∃ i t : w64, W.recR γw p i t ∗ R.SD hG.goose_localGS γd γf (uint.nat i)) }}
@@ -161,10 +161,10 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/
 abbrev walR.dirW.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
-  ∀ γw : GName,
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ R.CodeW hG.goose_localGS γw }}
+  ∀ γw γf : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ R.CodeW hG.goose_localGS γw γf }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #cfg.DedicatedWALDir'))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ R.CodeW hG.goose_localGS γw }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ R.CodeW hG.goose_localGS γw γf }}
 
 /-- **`openWALFromSnapshot(cfg, sp)` at an image** (I-W, I-R, I-CU; `bootstrap.go:848-889`; `openWALFromSnapshot.spec`
 at `hard = false`, which raftcrash's realization applies to the keep's files): from the code handle and a snapshot
@@ -174,10 +174,10 @@ the snapshot argument back. `Open`'s, `ReadAll`'s (after `Repair`), `Repair`'s a
 `Fatal` (`AngelicExit`): no arm. `cfg.UnsafeNoFsync` is false (R8, the deployment's configuration). -/
 abbrev walR.open.spec (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC),
+  ∀ (γw γf : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC),
   cfg.UnsafeNoFsync' = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      snapOptCC sp dq so ∗ R.CodeW hG.goose_localGS γw ∗
+      snapOptCC sp dq so ∗ R.CodeW hG.goose_localGS γw γf ∗
       (⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝ ∨
         ∃ p : Loc, W.recR γw p (snapPairOf (so.map SnapC.model)).1 (snapPairOf (so.map SnapC.model)).2) }}
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
