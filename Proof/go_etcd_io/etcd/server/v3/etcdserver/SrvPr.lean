@@ -10,8 +10,12 @@ that the batch lock holds, the other half in the apply protocol's link.
 - the image's: every rest bucket but the auth ones as the rest model of `pre ++ A` from the start window `k0`
   (`restModelAt c0 boot k0`, the same form as `srvRestTB`'s at `k0`, `k0/2026-12-12`), with the lease records of
   `kvLeases` at some TTLs (`bkRestAtNALk`, `bkRestAtNAL`'s twin), and the auth buckets at the auth state after `A`;
-- the first start's boot window, at `A = []` only: each rest bucket absent, created and empty, or as its creator
-  leaves it (`BootWin.bootBkOk`, the definition kveq-data's `dbCert` reads).
+- the first start's boot window, at `A = []`, at a start with nothing before it (`pre = []`) and stored index `0`
+  (`c0 = 0`: the boot window's commits store `0`) only: each rest bucket absent, created and empty, or as its creator
+  leaves it (`BootWin.bootBkOk`, the definition kveq-data's `dbCert` reads). A genuinely different fact from the
+  image's (the rest buckets are still being created), kept as its own arm; at `c0 = 0` no identity row reaches past
+  the empty prefix (`ILAgree.ilRows_first`), so the arm never has to transfer to a longer prefix (ledger 2026-12-12,
+  "I-L finding 1", approved).
 
 The parameter `k0` goes right after `γr` (the k0 lead's order). Defs tier: definitions and pure lemmas. -/
 module
@@ -51,17 +55,17 @@ theorem bkRestAtNALk_full {mt : w64} {T : LeaseTable} {c0 : w64} {b : List Entry
 def bootWinOk (v : GMap GoString backend.BktData) : Prop :=
   ∀ n ∈ restBuckets, bootBkOk n (v.lookup n)
 
-/-- **The image's rest part of the committed prefix `A`, or the first start's boot window** (see the module
-docstring). -/
+/-- (I-L) **The image's rest part of the committed prefix `A`, or the first start's boot window** (at the empty
+prefix, `pre = []` and stored index `0`; see the module docstring). -/
 def restImg (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (v : GMap GoString backend.BktData) : Prop :=
   (bkRestAtNALk γr.kv.lt.mt (kvLeases γr.kv (γr.raft.pre ++ A)) γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A) v ∧
       authBucketsAt (srvImgModelOn γr A).2.2.2.2 v) ∨
-    (A = [] ∧ bootWinOk v)
+    (A = [] ∧ γr.raft.pre = [] ∧ γr.kv.c0 = W64 0 ∧ bootWinOk v)
 
 /-- `restImg` reads only the rest buckets: a write to any other bucket keeps it. -/
 theorem restImg_congr {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v v' : GMap GoString backend.BktData}
     (h : ∀ n ∈ restBuckets, v'.lookup n = v.lookup n) (hv : restImg γr k0 A v) : restImg γr k0 A v' := by
-  rcases hv with ⟨⟨f, hf, hD⟩, ha⟩ | ⟨hA, hb⟩
+  rcases hv with ⟨⟨f, hf, hD⟩, ha⟩ | ⟨hA, hpre, hc0, hb⟩
   · left
     refine ⟨⟨f, hf, fun n hn hna => (h n hn).trans (hD n hn hna)⟩, ?_⟩
     have hdo : authDataOf v' = authDataOf v := by
@@ -71,7 +75,7 @@ theorem restImg_congr {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v v' :
     unfold authBucketsAt at ha ⊢
     rw [hdo]; exact ha
   · right
-    exact ⟨hA, fun n hn => (h n hn) ▸ hb n hn⟩
+    exact ⟨hA, hpre, hc0, fun n hn => (h n hn) ▸ hb n hn⟩
 
 /-- A write to a bucket outside the rest buckets keeps `restImg`. -/
 theorem restImg_insert_other {γr : ReadNames} {k0 : Nat} {A : List EntryModel}
@@ -81,10 +85,10 @@ theorem restImg_insert_other {γr : ReadNames} {k0 : Nat} {A : List EntryModel}
   have hne : m ≠ n := fun e => hm (e ▸ hn)
   exact GMap.lookup_insert_ne v x hne
 
-/-- The boot window's view is `restImg` at the empty prefix. -/
-theorem restImg_of_bootWin {γr : ReadNames} {k0 : Nat} {v : GMap GoString backend.BktData} (h : bootWinOk v) :
-    restImg γr k0 [] v :=
-  Or.inr ⟨rfl, h⟩
+/-- The boot window's view is `restImg` at the empty prefix, at a start with nothing before it and stored index `0`. -/
+theorem restImg_of_bootWin {γr : ReadNames} {k0 : Nat} {v : GMap GoString backend.BktData}
+    (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = W64 0) (h : bootWinOk v) : restImg γr k0 [] v :=
+  Or.inr ⟨rfl, hpre, hc0, h⟩
 
 /-- Before any bucket is created, the boot window holds. -/
 theorem bootWinOk_empty : bootWinOk (∅ : GMap GoString backend.BktData) := by

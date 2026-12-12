@@ -237,18 +237,20 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   ileft; iexact HR
 
 /-- (I-L) **I-L's certificate at a commit storing `m`**: the lock side's `srvPr` back, and either the committed prefix
-`B` ending at `m` with the view as its `restImg` (but for the boot window's gap, `ilRows_first`), from the link's live
+`B` ending at `m` with the view as its `restImg`, from the link's live
 part (`il_commit`), or, in the link's boot part (the counter at `0`), the view as `restImg` of the empty prefix. -/
 def ilCommitR (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString backend.BktData) (m : w64) : IProp GF :=
   iprop(srvPr γr k0 γls v ∗
     ((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
-        ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ (restImg γr k0 B v ∨ (bootWinOk v ∧ B ≠ []))⌝) ∨
+        ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∨
       ⌜restImg γr k0 [] v⌝))
 
-/-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the view `v` the commit persists. -/
+/-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the view `v` the commit persists and the
+server's raft-log invariant (persistent). -/
 theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString backend.BktData) :
-    srvPr (GF := GF) γr k0 γls v ⊢ commitLkW γ (ilTLink γr k0 γls) (ilCommitR γr k0 γls v) := by
-  iintro Hpr
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γls v ⊢
+      commitLkW γ (ilTLink γr k0 γls) (ilCommitR γr k0 γls v) := by
+  iintro ⟨#Hinv, Hpr⟩
   iunfold commitLkW
   iintro %s %m %hpd %hok HL
   iunfold consLk at HL
@@ -274,7 +276,7 @@ theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γls : GName)
     iright; ipureintro; exact hrA
   · -- the live part: `il_commit`
     rw [ilTLink_IL]
-    icases il_commit γr k0 γls s m hpd hok v $$ [$Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
+    icases il_commit γr k0 γls s m hpd hok v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
     imodintro
     isplitl [Hl]
     · iunfold consLk; iright; iframe Hbe; rw [ilTLink_IL]; iexact Hl

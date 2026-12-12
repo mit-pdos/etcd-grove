@@ -23,15 +23,14 @@ the rest part of its certificate at `m` (`il_commit`), with no per-write obligat
   `p, eff := k`) keeps it (`il_done`);
 - `il_noop_timer_write` composes the whole interleaving.
 
-**The boot window's gap** (lead 1's finding 1): `restImg`'s second arm (the first start's boot window, at `A = []`
-only) does not transfer along an identity row: if the first entry after the window were skipped, the timer's commit at
-`m = ai0 + 1` would store `ci = 1` over a boot-window view. `restImg_transfer` and `il_commit` carry that case as an
-explicit disjunct (`ilGap`). Go excludes it, and so does the model, at a start with stored index `0`: the first
-committed entry is the boot log's first `ConfChangeAddNode`, which `ValidateConfigurationChange` accepts against the
-empty `members` bucket (`server/etcdserver/api/membership/cluster.go:306-346` at the pin) and which writes it
-(`restModelAt_first_bk_ne`, `ilFirst`), so no identity rows reach past the empty prefix (`ilRows_first`). The boot
-window's commits store index `0`; once `restImg`'s second arm says so (`γr.kv.c0 = 0`; a ledger entry, not yet
-approved), the gap disjunct goes from `il_commit` and `il_write`'s `hng`.
+**The boot window never transfers** (lead 1's finding 1; ledger 2026-12-12, "I-L finding 1", approved):
+`restImg`'s second arm (the first start's boot window) holds at the empty prefix only, so it does not move along an
+identity row to a longer prefix. Its arm is at stored index `0` (`γr.kv.c0 = 0`, the boot window's commits store `0`),
+where Go and the model have no identity row past the empty prefix: the first committed entry is the boot log's first
+`ConfChangeAddNode`, which `ValidateConfigurationChange` accepts against the empty `members` bucket
+(`server/etcdserver/api/membership/cluster.go:306-346` at the pin) and which writes it (`restModelAt_first_bk_ne`,
+`ilFirst`; `ilRows_first`, `ilRows_gap`). So `il_commit` and `il_write` transfer `restImg` with no exception, from the
+server's raft-log invariant (`srvRaftLogInv`, persistent).
 
 Defs tier: definitions and lemmas over ghost state, no proof of a Go function. Each definition's invariant: **I-L**. -/
 module
@@ -68,7 +67,8 @@ def restImgI (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (v : GMap GoStri
     authBucketsAt (srvImgModelOn γr A).2.2.2.2 v
 
 theorem restImg_iff (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (v : GMap GoString backend.BktData) :
-    restImg γr k0 A v ↔ restImgI γr k0 A v ∨ (A = [] ∧ bootWinOk v) := Iff.rfl
+    restImg γr k0 A v ↔ restImgI γr k0 A v ∨ (A = [] ∧ γr.raft.pre = [] ∧ γr.kv.c0 = W64 0 ∧ bootWinOk v) :=
+  Iff.rfl
 
 /-- The image arm reads only `ilModel`. -/
 theorem restImgI_congr {γr : ReadNames} {k0 : Nat} {A B : List EntryModel} {v : GMap GoString backend.BktData}
@@ -80,19 +80,14 @@ theorem restImgI_congr {γr : ReadNames} {k0 : Nat} {A B : List EntryModel} {v :
   rw [← h1, ← h2, ← h3]
   exact hA
 
-/-- (I-L) **The boot window's gap** (module docstring): the view is the first start's boot window at the empty prefix,
-and the prefix `B` it is to be certified at is not empty. -/
-def ilGap (A B : List EntryModel) (v : GMap GoString backend.BktData) : Prop :=
-  A = [] ∧ bootWinOk v ∧ B ≠ []
-
-/-- **`restImg` moves along `ilModel`**, but for the boot window's gap. -/
+/-- **`restImg` moves along `ilModel`**, given that at stored index `0` nothing moves the empty prefix (`hgap`, what
+`ilRows_gap` gives: the boot window's arm stays at the empty prefix). -/
 theorem restImg_transfer {γr : ReadNames} {k0 : Nat} {A B : List EntryModel} {v : GMap GoString backend.BktData}
-    (h : ilModel γr k0 A = ilModel γr k0 B) (hA : restImg γr k0 A v) : restImg γr k0 B v ∨ ilGap A B v := by
-  rcases hA with hI | ⟨h0, hb⟩
-  · exact .inl (.inl (restImgI_congr h hI))
-  · by_cases hB : B = []
-    · exact .inl (.inr ⟨hB, hb⟩)
-    · exact .inr ⟨h0, hb, hB⟩
+    (h : ilModel γr k0 A = ilModel γr k0 B) (hgap : A = [] → γr.kv.c0 = W64 0 → B = [])
+    (hA : restImg γr k0 A v) : restImg γr k0 B v := by
+  rcases hA with hI | ⟨h0, hpre, hc0, hb⟩
+  · exact .inl (restImgI_congr h hI)
+  · exact .inr ⟨hgap h0 hc0, hpre, hc0, hb⟩
 
 end pure
 
@@ -359,6 +354,21 @@ theorem ilRows_first (γr : ReadNames) (k0 : Nat) (eff p : Int) (B : List EntryM
     rw [List.length_take]; have : B.length ≠ 0 := fun h => hne (List.length_eq_zero_iff.1 h); omega
   exact absurd (hM (by simp; omega) (by simp; omega)).symm hf
 
+/-- (I-L, finding 1) **`restImg_transfer`'s premise from the rows**: two committed prefixes ending in `[eff, p]`, the
+first empty at stored index `0`, are both empty. -/
+theorem ilRows_gap (γr : ReadNames) (k0 : Nat) (eff p : Int) (A B : List EntryModel)
+    (hA : eff ≤ uint.Z γr.raft.ai0 + A.length) (hB : uint.Z γr.raft.ai0 + B.length ≤ p) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ ilRows γr k0 eff p ∗ srvRLogLb γr.raft A ∗ srvRLogLb γr.raft B ⊢
+      ⌜A = [] → γr.kv.c0 = W64 0 → B = []⌝ := by
+  by_cases h : A = [] ∧ γr.kv.c0 = W64 0
+  · obtain ⟨rfl, hc0⟩ := h
+    iintro ⟨#Hi, #Hr, #HA, #HB⟩
+    ihave %hB0 := ilRows_first γr k0 eff p B hc0 (by simpa using hA) hB $$ [Hi Hr HA HB]
+    · iframe Hi Hr HA HB
+    ipureintro; intro _ _; exact hB0
+  · iintro -
+    ipureintro; intro h1 h2; exact absurd ⟨h1, h2⟩ h
+
 /-! ### The link's steps (one per step of the apply protocol) -/
 
 /-- (`skip_doneR`) **An entry processed with no writes** (`p := i = p + 1`, not pending): its identity row and a
@@ -414,16 +424,14 @@ theorem il_hook (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
 agreement to the entry's end**: from the lock side's `srvPr` at the session-start view `v0` and the link, with the
 committed prefix `C` reaching the entry (`ai0 + |C| = p + 1`) and the writer's law (`hW`: the view `v1` is `v0` with
 the entry's rest writes; `hW'`: a second update of the same session), the lock side's `srvPr` at `v1` with the counter
-at `|C|` (both halves), and the link at the same state, now in its pending arm (`p + 1`). `hng`: the boot window's gap
-excluded (module docstring). -/
+at `|C|` (both halves), and the link at the same state, now in its pending arm (`p + 1`). -/
 theorem il_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (hpd : s.pending = true)
     (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
     (v0 v1 : GMap GoString backend.BktData)
-    (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1) (hW' : restImg γr k0 C v0 → restImg γr k0 C v1)
-    (hng : bootWinOk v0 → C.dropLast = []) :
-    srvRLogLb (GF := GF) γr.raft C ∗ srvPr γr k0 γls v0 ∗ ilLk γr k0 γls s ⊢
+    (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1) (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft C ∗ srvPr γr k0 γls v0 ∗ ilLk γr k0 γls s ⊢
       |==> (srvPr γr k0 γls v1 ∗ ilLk γr k0 γls s ∗ monoNatLbOwn γls C.length) := by
-  iintro ⟨#HC, Hpr, Hl⟩
+  iintro ⟨#Hinv, #HC, Hpr, Hl⟩
   iunfold srvPr at Hpr
   icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
   iunfold ilLk at Hl
@@ -444,10 +452,10 @@ theorem il_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (h
     iunfold ilRows at Hrw
     ihave %hM := Hrw $$ %A %C.dropLast HA HCd
     have hM' := hM hl (by omega)
-    have h1 : restImg γr k0 C.dropLast v0 := by
-      rcases restImg_transfer hM' hrA with h | ⟨-, hb, hne⟩
-      · exact h
-      · exact absurd (hng hb) hne
+    ihave %hgap := ilRows_gap γr k0 (uint.Z s.eff) (uint.Z s.p) A C.dropLast hl.1 (by omega) $$
+      [Hinv Hrows HA HCd]
+    · iframe Hinv Hrows HA HCd
+    have h1 : restImg γr k0 C.dropLast v0 := restImg_transfer hM' hgap hrA
     imod monoNat_halves_update γls A.length C.length (by omega) $$ Hn HnA with ⟨Hn, HnC, #Hlb⟩
     imodintro
     iframe Hlb
@@ -517,14 +525,13 @@ theorem il_done (γr : ReadNames) (k0 : Nat) (γls : GName) (s s' : ApplyState) 
 
 /-- (the timer's commit, `commit_save_auR`'s `commitOk`) **A commit storing `m ∈ [eff, p]`, nothing in flight, finds
 the rest part of its certificate at `m`**: the committed prefix `B` ending at `m` has the lock side's view `v` as its
-`restImg` (but for the boot window's gap). Nothing is spent. -/
+`restImg`. Nothing is spent. -/
 theorem il_commit (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (m : w64) (hpd : s.pending = false)
     (hok : commitOk s m) (v : GMap GoString backend.BktData) :
-    srvPr (GF := GF) γr k0 γls v ∗ ilLk γr k0 γls s ⊢
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γls v ∗ ilLk γr k0 γls s ⊢
       srvPr γr k0 γls v ∗ ilLk γr k0 γls s ∗
-        ∃ B : List EntryModel, srvRLogLb γr.raft B ∗
-          ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ (restImg γr k0 B v ∨ (bootWinOk v ∧ B ≠ []))⌝ := by
-  iintro ⟨Hpr, Hl⟩
+        ∃ B : List EntryModel, srvRLogLb γr.raft B ∗ ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝ := by
+  iintro ⟨#Hinv, Hpr, Hl⟩
   iunfold srvPr at Hpr
   icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
   iunfold ilLk at Hl
@@ -549,6 +556,9 @@ theorem il_commit (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (
   iunfold ilRows at Hrw
   ihave %hM := Hrw $$ %A %(Bp.take (uint.nat m - uint.nat γr.raft.ai0)) HA HB
   have hM' := hM hl (by omega)
+  ihave %hgap := ilRows_gap γr k0 (uint.Z s.eff) (uint.Z s.p) A (Bp.take (uint.nat m - uint.nat γr.raft.ai0)) hl.1
+    (by omega) $$ [Hinv Hrows HA HB]
+  · iframe Hinv Hrows HA HB
   isplitl [HnA]
   · iunfold srvPr
     iexists A
@@ -567,10 +577,7 @@ theorem il_commit (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (
   iexists Bp.take (uint.nat m - uint.nat γr.raft.ai0)
   iframe HB
   ipureintro
-  refine ⟨by omega, ?_⟩
-  rcases restImg_transfer hM' hrA with h | ⟨-, hb, hne⟩
-  · exact .inl h
-  · exact .inr ⟨hb, hne⟩
+  exact ⟨by omega, restImg_transfer hM' hgap hrA⟩
 
 /-! ### The interleaving: a skipped entry, the timer's commit, the next entry's write, the timer's commit -/
 
@@ -580,21 +587,21 @@ storing `m = i` (`commitOk`: `eff ≤ i ≤ p`), and finds the rest part of its 
 entry `j = i + 1` takes the lock (`il_hook`: `k := j`, pending), writes and raises the agreement to `C`'s end
 (`il_write`), and closes (`il_done`: `k, p, eff := j`); the timer commits again, storing `j`, and finds its
 certificate at `j` over the post-write view `v1`. Both certificates are the lock side's view as `restImg` of a committed
-prefix ending at the stored index (but for the boot window's gap); the agreement is back at the closed state. -/
+prefix ending at the stored index; the agreement is back at the closed state. -/
 theorem il_noop_timer_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s0 : ApplyState) (i j : w64)
     (hpd : s0.pending = false) (heff : uint.Z s0.eff ≤ uint.Z s0.p)
     (hi : uint.Z i = uint.Z s0.p + 1) (hj : uint.Z j = uint.Z i + 1)
     (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z j)
     (v v1 : GMap GoString backend.BktData)
-    (hW : restImg γr k0 C.dropLast v → restImg γr k0 C v1) (hW' : restImg γr k0 C v → restImg γr k0 C v1)
-    (hng : bootWinOk v → C.dropLast = []) :
-    ilIdRow (GF := GF) γr k0 (uint.Z i) ∗ srvRLogLb γr.raft C ∗ srvPr γr k0 γls v ∗ ilLk γr k0 γls s0 ⊢
+    (hW : restImg γr k0 C.dropLast v → restImg γr k0 C v1) (hW' : restImg γr k0 C v → restImg γr k0 C v1) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ ilIdRow γr k0 (uint.Z i) ∗ srvRLogLb γr.raft C ∗ srvPr γr k0 γls v ∗
+        ilLk γr k0 γls s0 ⊢
       |==> ((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
-              ⌜uint.Z i = uint.Z γr.raft.ai0 + B.length ∧ (restImg γr k0 B v ∨ (bootWinOk v ∧ B ≠ []))⌝) ∗
+              ⌜uint.Z i = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝) ∗
         (∃ B : List EntryModel, srvRLogLb γr.raft B ∗
-              ⌜uint.Z j = uint.Z γr.raft.ai0 + B.length ∧ (restImg γr k0 B v1 ∨ (bootWinOk v1 ∧ B ≠ []))⌝) ∗
+              ⌜uint.Z j = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v1⌝) ∗
         srvPr γr k0 γls v1 ∗ ilLk γr k0 γls ⟨j, j, j, false⟩) := by
-  iintro ⟨#Hid, #HC, Hpr, Hl⟩
+  iintro ⟨#Hinv, #Hid, #HC, Hpr, Hl⟩
   icases ilLk_ai0 γr k0 γls s0 $$ Hl with ⟨%h0, Hl⟩
   have lC : C.dropLast.length = C.length - 1 := List.length_dropLast
   ihave #HCd := srvRLogLb_mono γr.raft C.dropLast C (List.dropLast_prefix _) $$ HC
@@ -608,17 +615,17 @@ theorem il_noop_timer_write (γr : ReadNames) (k0 : Nat) (γls : GName) (s0 : Ap
   imod il_skip γr k0 γls s0 s1 i hpd hi rfl rfl hpd $$ [$Hid $Hri $Hl] with Hl
   ihave Hl := il_k γr k0 γls s1 s2 rfl rfl rfl $$ Hl
   -- the timer's commit at `i`
-  icases il_commit γr k0 γls s2 i hpd ⟨by simp only [s2, s1]; omega, by simp only [s2, s1]; omega⟩ v $$ [$Hpr $Hl]
+  icases il_commit γr k0 γls s2 i hpd ⟨by simp only [s2, s1]; omega, by simp only [s2, s1]; omega⟩ v $$ [$Hinv $Hpr $Hl]
     with ⟨Hpr, Hl, Hc1⟩
   -- the entry `j`: the hook, the write, the close
   let s3 : ApplyState := { s2 with k := j, pending := true }
   ihave Hl := il_hook γr k0 γls s2 s3 hpd rfl rfl $$ Hl
-  imod il_write γr k0 γls s3 rfl C (by simp only [s3, s2, s1]; omega) v v1 hW hW' hng $$ [$HC $Hpr $Hl]
+  imod il_write γr k0 γls s3 rfl C (by simp only [s3, s2, s1]; omega) v v1 hW hW' $$ [$Hinv $HC $Hpr $Hl]
     with ⟨Hpr, Hl, #Hlb⟩
   imod il_done γr k0 γls s3 ⟨j, j, j, false⟩ C.length (by simp only [s3, s2, s1]; omega)
     (by simp only [s3]; omega) rfl rfl $$ [$Hlb $Hrj $Hl] with Hl
   -- the timer's commit at `j`
-  icases il_commit γr k0 γls ⟨j, j, j, false⟩ j rfl ⟨Int.le_refl _, Int.le_refl _⟩ v1 $$ [$Hpr $Hl]
+  icases il_commit γr k0 γls ⟨j, j, j, false⟩ j rfl ⟨Int.le_refl _, Int.le_refl _⟩ v1 $$ [$Hinv $Hpr $Hl]
     with ⟨Hpr, Hl, Hc2⟩
   imodintro
   iframe Hc1 Hc2 Hpr Hl
