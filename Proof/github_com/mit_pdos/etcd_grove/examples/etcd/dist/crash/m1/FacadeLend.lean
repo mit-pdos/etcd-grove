@@ -128,7 +128,7 @@ theorem facadeI_codeRLend (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_c
   rotate_left
   · ihave Hf : ▷ (False : IProp etcdDistGF) $$ [Hlive Hth]
     · inext
-      icases Hlive with ⟨%WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
+      icases Hlive with ⟨%γf, %WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
       iapply token_exclusive $$ Hth Hth2
     imod Hf
     iexfalso; iexact Hf

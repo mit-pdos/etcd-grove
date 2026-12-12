@@ -80,16 +80,31 @@ def skelP : Skel.Model.Params where
 
 /-! ## B7: `αw` -/
 
+/-- **A snapshot's configuration in K1's terms** (B7; raftpb's `ConfState`, the ids as numbers). -/
+def confOf (cs : ConfStateM) : Skel.Model.RSConf where
+  voters := cs.Voters'.map uint.nat
+  learners := cs.Learners'.map uint.nat
+  votersOut := cs.VotersOutgoing'.map uint.nat
+  learnersNext := cs.LearnersNext'.map uint.nat
+  autoLeave := cs.AutoLeave'
+
 /-- **What a restart reads back, in K1's terms** (B7; I-R/I-W; `bootstrap.go:513-554, 847-886`, `wal.go:414-561`
-`ReadAll`): the WAL is opened at its snapshot record, the base of the read-back contents (`σ.b`); raft restarts at the
-commit `σ.rcommit` (the stored commit raised to the base, the fork's `newRaft` fix); the entry at index `k` is the
-stored one above the base, as the client sees it (`LogEntry.ofEntryM`). The snapshot records held (`recs`) are only
-the one opened at: `StorContents` keeps no other (milestone 2, I-S: the WAL's other records, `wal.go:1031-1140`,
-`walSnapDur`, enter with the live representation). -/
+`ReadAll`, `bootstrap.go:918-927` `MemoryStorage`): the WAL is opened at its snapshot record, the base of the
+read-back contents (`σ.b`, its term, the snapshot's configuration); the stored hard state (term, vote, commit; the WAL's
+records have `σ.b ≤ σ.commit`, `walReadFacts`, so raft restarts at this commit, the fork's `newRaft` raise being a
+no-op there); the entry at index `k` is the stored one above the base, as the client sees it
+(`LogEntry.ofEntryM`). The snapshot records held (`recs`) are only the one opened at: `StorContents` keeps no other
+(milestone 2, I-S: the WAL's other records, `wal.go:1031-1140`, `walSnapDur`, enter with the live representation).
+(2026-12-11, coordinator's ruling 2: the hard state and the snapshot's term and configuration kept, so that `rsOf` is
+injective on the WAL's read-backs, `rsOf_inj`.) -/
 def rsOf (σ : StorContents) : Skel.Model.RS skelP where
   snapIdx := σ.b
+  snapTerm := uint.nat σ.base.term'
+  snapConf := σ.snap.map (fun s => confOf s.Metadata'.ConfState')
   recs := [σ.b]
-  commit := σ.rcommit
+  term := uint.nat σ.hs.Term'
+  vote := uint.nat σ.hs.Vote'
+  commit := σ.commit
   ent := fun k => if σ.b < k then (σ.ents[k - σ.b - 1]?).map LogEntry.ofEntryM else .none
 
 /-- **`αw`: the WAL directory's abstract state in K1's terms** (B7; I-W; `R/Abs.lean`'s `WalAbs`, `wal.go:102-283`):

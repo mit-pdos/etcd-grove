@@ -182,7 +182,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     rotate_left
     · iexfalso; iapply token_exclusive $$ Hst Hst'
     iunfold rnDurBodyK at Hb
-    icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, HH, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+    icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, HH, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, Hslot⟩
     icombine Hv Hv0 gives %Hag
     have hvk : rnViewK0 = vk := (Prod.mk.inj Hag.2).1
     have hfv : true = fv := (Prod.mk.inj Hag.2).2
@@ -194,10 +194,10 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     · iexfalso; iapply token_exclusive $$ Htk Htk'
     icases walHistH_crash_blank_clean h W' $$ [Hcw HH Hcl] with ⟨HH, %d', Hd', %hd', #Hn', #Hcl'⟩
     · iframe Hcw HH Hcl
-    imod Hclose $$ [Hv0 Hcm Htn HH Htk] with -
+    imod Hclose $$ [Hv0 Hcm Htn HH Htk Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists rnViewK0, σ, [], n, true
-      iframe Hv0 Hcm Htn HH Hsc Hsy Hhc Hlb Hbr
+      iframe Hv0 Hcm Htn HH Hsc Hsy Hhc Hlb Hbr Hslot
       isplitr
       · ipureintro; exact Hhh
       isplitr
