@@ -6,6 +6,8 @@ operation. This module restates the durable half of `NodeInv` (`Model/Node.lean`
 snapshot-record indices:
 - `MOk C d A` is the member/data slice: I-B, I-S over `A`, and the in-flight rename's own conditions.
 - `WOk C w A` is the WAL slice: I-W, and every snapshot record of the WAL is in `A`.
+- `WDOk w d r` is the joint data/WAL slice (I-S): a received image is renamed into place only below the WAL's
+  durable commit (ledger 2026-12-11, "K1 joint slice `WDOk`").
 
 Each per-operation lemma names the `step_inv` case it slices. `NodeInv_of_slices` and `NodeInv_of_slices_crash`
 reassemble the slices into `NodeInv` at a stopped node, where `recover_ok` applies.
@@ -16,6 +18,7 @@ the lemma's premise, under the name of the `RunInv` field that gives it.
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Recover
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalDurCommit
 
 @[expose] public section
 
@@ -296,6 +299,81 @@ theorem armU_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
     renBoot := fun _ k hk => by simp [hren] at hk
     runI := fun r hr => by cases hr }, ?_⟩
   rcases hw with rfl | ⟨md, rfl⟩ <;> rfl
+
+/-! ## The joint data/WAL slice: received images below the WAL's durable commit (I-S) -/
+
+/-- **The data/WAL joint slice** (I-S; ledger 2026-12-11, "K1 joint slice `WDOk`"): a received image is renamed into
+place only once the WAL's durable commit covers it. At a restart, `RecoverSnapshotBackend` renames the WAL's snapshot
+`k`, chosen by `wal.ValidSnapshotEntries` among those at most the last durable hard state's commit
+(`bootstrap.go:527`, `wal.go:1122-1130`); at a live install, `applySnapshot` renames only after `<-apply.notifyc`, once
+raft's Ready carrying the snapshot and a commit `≥ k` is synced. So:
+- a rename in flight (`ren = some k`) is of an image whose index is `k` (the sender's certificate pins its
+  `consistent_index` to the message's index, `snapshot_merge.go:38-41`) and `k` is at most the WAL's durable commit;
+- when `r = some j`, `db` holds the received image renamed at `j`, not committed over since, and `j` is at most the
+  WAL's durable commit.
+
+`r` is the provenance of `db`: `some j` from the rename's completion until the payload's first commit (or a crash
+that returns a payload file), `none` otherwise. The store's Iris side chooses it in agreement with its payload (no
+phase token of its own); K1's crash statements quantify it existentially (`WDOk_crash`). Nothing is said of a `db`
+the payload committed (`r = none`): etcd's apply runs concurrently with the WAL's `Save` (`raft.go` sends on `applyc`
+before `storage.Save`), so its index can exceed the durable commit; the restart reads the raft-term key for it. -/
+def WDOk (w : WalAbsG P.Md (RS P)) (d : DataAbs P) (r : Option Nat) : Prop :=
+  (∀ k, d.ren = some k → walDurCommitGe w k ∧ ∀ D, d.snaps k = some D → D.ci = k) ∧
+  ∀ j, r = some j → walDurCommitGe w j ∧ ∀ D, d.db = some D → D.ci = j
+
+/-- A crash keeps the WAL's durable commit lower bounds (a prefix at least the synced one survives). -/
+theorem walDurCommitGe_crashK {w w' : WalAbsG P.Md (RS P)} {j : Nat} (h : walDurCommitGe w j)
+    (hw : walAbsCrashG w w') : walDurCommitGe w' j := by
+  rcases w with _ | ⟨md, H, m⟩
+  · cases hw; intro md H m h; cases h
+  · obtain ⟨n, hmn, hn, rfl⟩ := hw
+    intro md' H' m' he i hi hle
+    cases he
+    have hi' : i < H.length := by simp at hi; omega
+    have := h md H m rfl i hi' (by omega)
+    simpa [List.getElem_take] using this
+
+/-- **Crash, the joint slice** (`step_inv`'s `crash` case): a crash keeps the slice for some provenance: the old
+backend kept (`r`), the pending commit (`none`), or the rename in flight (`some k`). -/
+theorem WDOk_crash {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P} {r : Option Nat} (h : WDOk w d r)
+    (hw : walAbsCrashG w w') (hd : dataAbsCrash P d d') : ∃ r', WDOk w' d' r' := by
+  obtain ⟨hR, hr⟩ := h
+  rcases hd with rfl | ⟨D, -, rfl⟩ | ⟨k, D, hk, hD, rfl⟩
+  · exact ⟨r, fun k hk => by simp at hk, fun j hj => ⟨walDurCommitGe_crashK (hr j hj).1 hw, (hr j hj).2⟩⟩
+  · exact ⟨none, fun k hk => by simp at hk, fun j hj => by simp at hj⟩
+  · refine ⟨some k, fun k' hk' => by simp at hk', fun j hj => ?_⟩
+    cases hj
+    exact ⟨walDurCommitGe_crashK (hR k hk).1 hw, fun D' hD' => by cases hD'; exact (hR k hk).2 D hD⟩
+
+/-- **Install, the rename** (`step_inv`'s `installStart` and `bootRenameStart` cases): the renamed image is at its
+index and the WAL's durable commit covers it (D14: the Ready synced at `notifyc`; D13: `ValidSnapshotEntries`). -/
+theorem WDOk_renameStart {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {r : Option Nat} {k : Nat} (h : WDOk w d r)
+    (hk : walDurCommitGe w k) (hD : ∀ D, d.snaps k = some D → D.ci = k) :
+    WDOk w { d with ren := some k } r :=
+  ⟨fun k' hk' => by cases hk'; exact ⟨hk, hD⟩, h.2⟩
+
+/-- **Install, the directory fsync** (`step_inv`'s `installDone` and `bootRenameDone` cases): `db` is now the received
+image renamed at `j` (`r := some j`). -/
+theorem WDOk_renameDone {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {r : Option Nat} {j : Nat} {D : Data P}
+    (h : WDOk w d r) (hren : d.ren = some j) (hD : d.snaps j = some D) : WDOk w (renamed d j D) (some j) :=
+  ⟨fun k hk => by simp [renamed] at hk, fun j' hj' => by
+    cases hj'; exact ⟨(h.1 j hren).1, fun D' hD' => by simp [renamed] at hD'; subst hD'; exact (h.1 j hren).2 D hD⟩⟩
+
+/-- **A step that replaces `db` by the payload's** (`step_inv`'s `commitSync` case, and the refreeze): `r := none`.
+The rename's row is kept when `ren` and `snaps` are. -/
+theorem WDOk_payload {w : WalAbsG P.Md (RS P)} {d d' : DataAbs P} {r : Option Nat} (h : WDOk w d r)
+    (hren : d'.ren = d.ren) (hs : d'.snaps = d.snaps) : WDOk w d' none :=
+  ⟨fun k hk => by rw [hren] at hk; rw [hs]; exact h.1 k hk, fun j hj => by cases hj⟩
+
+/-- **A step that leaves `db`, `ren` and the renamed image alone** (`step_inv`'s `commitWrite`, `receiveSnap` at
+another index, `release` of another index), with the WAL's lower bounds kept (raftcrash: the WAL's steps never lower
+the durable commit). -/
+theorem WDOk_frame {w w' : WalAbsG P.Md (RS P)} {d d' : DataAbs P} {r : Option Nat} (h : WDOk w d r)
+    (hwk : ∀ j, walDurCommitGe w j → walDurCommitGe w' j) (hdb : d'.db = d.db) (hren : d'.ren = d.ren)
+    (hs : ∀ k, d.ren = some k → d'.snaps k = d.snaps k) : WDOk w' d' r :=
+  ⟨fun k hk => by
+      rw [hren] at hk; exact ⟨hwk k (h.1 k hk).1, fun D hD => (h.1 k hk).2 D (by rw [← hs k hk]; exact hD)⟩,
+    fun j hj => ⟨hwk j (h.2 j hj).1, fun D hD => (h.2 j hj).2 D (by rw [← hdb]; exact hD)⟩⟩
 
 end slices
 
