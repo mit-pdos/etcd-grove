@@ -42194,7 +42194,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   more back (the same pointer); `restart/Ops.lean` is outside `skel/ThmAImageLinked.lean`'s cone; no axiom, no `tcb` row.
 - **Decision:** route (a), the coordinator (2026-12-12); pbfrac-2 owns the WAL side.
 
-### 2026-12-12 — C12's pre carries `cfg.UnsafeNoFsync = false` (G9) (branch `walcu/2026-12-11`; proposed)
+### 2026-12-12 — C12's pre carries `cfg.UnsafeNoFsync = false` (G9) (branch `walcu/2026-12-11`; coordinator 2026-12-12)
 
 - **Spec:** `walCatchUpCU.spec` (`crash/restart/BootRestartWalk.lean`, restartwalk's), C12's pre (`∀ cfg`).
 - **Defect:** arm B's reopen is `cu.reopen.law C cfg`, which takes `cfg.UnsafeNoFsync' = false` (R8, the deployment's
@@ -42206,4 +42206,4 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity / reach:** a stronger pre for the hypothesis `hCU` of `walFromSnapR_wp`, discharged at its one call from
   `hns`. `BootRestartWalk` is outside `skel/ThmAImageLinked.lean`'s cone (imported by `KSwalk`, `CatchUpC12`): no move
   for `etcdBootCOff_img`, no axiom, no `tcb` row.
-- **Decision:** pending (coordinator). The edit is restartwalk's.
+- **Decision:** approved (coordinator, 2026-12-12). The edit is restartwalk's.
