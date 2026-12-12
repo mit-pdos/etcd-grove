@@ -30,10 +30,10 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev localVnode.leave.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (lv : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ threadTok }}
     (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"leave")) (Val #()))
-  {{ (err : GoInterface), RET #err; errOk err }}
+  {{ (err : GoInterface), RET #err; threadTok ∗ errOk err }}
 
 end spec
 

@@ -1,11 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
 `localVnode.stabilize`'s spec: one stabilization round of a vnode core (it reschedules itself
-unless the ring is shut down).
+unless the ring is shut down). The timer's goroutine's `threadTok` pays for the transport's read
+locks (H1).
 -/
 module
 
-public import Chord.Proof.github_com.armon.go_chord.Api
+public import Chord.Spec.github_com.armon.go_chord.localVnode__schedule
 
 @[expose] public section
 
@@ -31,10 +32,20 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev localVnode.stabilize.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (lv : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ threadTok }}
     (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"stabilize")) (Val #()))
-  {{ RET #(); True }}
+  {{ RET #(); threadTok }}
+
+/-- **`localVnode.stabilize.spec` from `schedule`'s, a later away** (what `schedule`'s Löb induction
+uses, `notes/chord-gochord-notes.md`): `stabilize` calls `schedule` (deferred) only after a step. -/
+abbrev localVnode.stabilize.specL : Prop :=
+  ∀ (ok : VnodeV → Prop) (lv : Loc),
+  ⊢ ▷ localVnode.scheduleI (GF := GF) (hG := hG) ok -∗
+    iprop({{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ threadTok }}
+      (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
+        go!"stabilize")) (Val #()))
+    {{ RET #(); threadTok }})
 
 end spec
 

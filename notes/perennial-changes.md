@@ -5817,3 +5817,25 @@ proposed to Perennial separately: `New.spec` and `digest.Sum.spec` over any `in`
 one. Proposal: `AfterFunc.spec`'s callback WP is `threadTok -∗ WP f() {{ ⌜no panic⌝ ∗ threadTok }}`,
 proved with `wp_fork_tok_body` (a strengthening: the old form follows by framing the token). Local
 workaround: `Chord/Spec/time/AfterFuncTok.lean`, proved from Perennial's `when`/`newTimer` specs.
+
+## `math/rand.Float64` is not translated: a call is stuck (chord, 2026-12-12)
+
+go-chord's `randStabilize` (`util.go`) calls `rand.Float64()` for the stabilization delay.
+Perennial's `math/rand` translates the generator's integer functions only (`Code/math/rand.toml`:
+`Float64` named, no body; `TrustedCode/math/rand.lean`: "a call of one is stuck"), so no spec can be
+proved for `randStabilize`, and, the call being stuck, the robustness statement over chordnet cannot
+be proved while it is reached (every node's stabilization timer reaches it). Needed: `Float64`
+translated (`float64(r.Int63n(1<<53)) / (1<<53)` in Go's source; Goose's float conversions) or
+modeled with a spec (any value in `[0, 1)`), and `randStabilize`'s float arithmetic
+(`time.Duration(r*float64(max-min) + float64(min))`). Meanwhile: the named `sorry`
+`randStabilize.wp_proof` (`notes/chord-gochord-notes.md`).
+**On hold (2026-12-12, the user's decision, relayed by the chord coordinator):** no Perennial change
+and no fork change is proposed for it; `randStabilize.wp_proof` stays a marked `sorry`.
+
+## `encoding/binary.Write`: no spec (chord, 2026-12-12)
+
+go-chord's `genId` writes a `uint16` into a `hash.Hash` with `binary.Write(hash, binary.BigEndian,
+idx)`. Perennial translates `Write` with its body (the fast path: `intDataSize`, `encodeFast`, the
+writer's `Write`) but specifies none of them, nor `bigEndian.PutUint16`. Proposal: `Write`'s spec for
+fixed-size integers (the fast path) over `io.Writer`'s contract. Meanwhile: local specs under
+`Chord/Spec/encoding/binary/` (in progress).

@@ -2,7 +2,7 @@
 
 `errors.New(msg)` as an argument `fmt` formats (a library gap: Perennial's `errors.New.spec` does not
 say the error's type, which `fmt.argOk` needs; `notes/chord-gochord-notes.md`, §3): a non-nil error
-whose `Error()` `fmt` may call. To move to Perennial.
+whose `Error()` has a spec (the error case of `fmt.argOk`). To move to Perennial.
 -/
 module
 
@@ -29,7 +29,9 @@ abbrev errors.NewOk.spec : Prop :=
   ∀ (msg : GoString),
     {{ (True : IProp GF) }}
       (App (Val (@! errors.New)) (Val #msg))
-    {{ (err : GoInterfaceOk), RET #(interface.ok err); fmt.argOk (GF := GF) (.ok err) }}
+    {{ (err : GoInterfaceOk), RET #(interface.ok err); fmt.stringMethodSpec (GF := GF) err go!"Error" ∗
+        ⌜methodSet err.ty !! go!"Format" = none ∧
+          methodSet err.ty !! go!"Error" = some fmt.noArgStringSig⌝ }}
 
 end spec
 

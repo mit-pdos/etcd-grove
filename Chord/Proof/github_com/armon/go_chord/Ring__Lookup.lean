@@ -45,7 +45,7 @@ theorem Ring.Lookup.wp_proof
     (wp_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG)) :
     Ring.Lookup.spec (GF := GF) (hG := hG) := by
   intro ok r n key kb dq Hoff
-  wp_start as ⟨#Hring, Hkey⟩
+  wp_start as ⟨#Hring, Hkey, Htok⟩
   unfold isRing
   icases Hring with ⟨%lt, %t, %vsl, %lvs, #Hsh, #Hin, #Hvn, #Hvs, %Hlen, #Hlvs⟩
   unfold isRingSharedAt
@@ -76,8 +76,8 @@ theorem Ring.Lookup.wp_proof
     ipureintro; exact Hlen
   ihave #Hlvl := BigSepL.bigSepL_mem Hlv $$ Hlvs
   wp_auto
-  wp_apply (wp_FindSuccessors ok lv n kh _ (DFrac.own 1)) $$ [Hkh] as %sl %err ⟨Hkh, #Herr, Hres⟩
-  · iframe Hkh
+  wp_apply (wp_FindSuccessors ok lv n kh _ (DFrac.own 1)) $$ [Hkh Htok] as %sl %err ⟨Hkh, Htok, #Herr, Hres⟩
+  · iframe Hkh Htok
     unfold isVnodeCore isRingShared isRingSharedAt
     iexists r
     iframe Hlvl
@@ -86,12 +86,12 @@ theorem Ring.Lookup.wp_proof
     ipureintro; exact ⟨⟨Hnv, Hns, Hhf, Hdel⟩, Hhb⟩
   icases Hres with (%Hne | ⟨%Heq, %ps, Hps, %Hpsn, #Hpre⟩)
   · cases err with
-    | nil => exact absurd rfl Hne
+    | nil => exact absurd rfl Hne.1
     | ok e =>
       wp_auto
       iapply HΦ
       iframe
-      ileft; ipureintro; exact Hne
+      ileft; ipureintro; exact Hne.1
   subst Heq
   wp_auto
   ipersist Hps
@@ -100,12 +100,12 @@ theorem Ring.Lookup.wp_proof
       $$ [successors]
   · iexists sl, ps
     iframe successors Hps Hpre
-    ipureintro; exact Hpsn
+    ipureintro; exact Hpsn.1
   wp_for HI
   ihave %Hsl := ownSlice_len _ _ _ $$ Hs'
   wp_if_destruct
   · have hb : 0 ≤ sint.Z (s'.len - W64 1) ∧ sint.Z (s'.len - W64 1) < sint.Z s'.len := by word
-    simp only [hb, and_self, ↓reduceIte]
+    simp only [hb, _root_.and_self, ↓reduceIte]
     list_elem qs (sint.nat (s'.len - W64 1)) as q
     wp_apply wp_load_slice_index s' (sint.Z (s'.len - W64 1)) qs _ q hb.1 $$ [] with -
     · iframe Hs'; ipureintro; exact Hq_lookup
@@ -115,12 +115,12 @@ theorem Ring.Lookup.wp_proof
     icases Hqs with ⟨%a, %b, %Hab, #Ha⟩
     obtain ⟨Hab, Han, Hbn⟩ := Hab
     by_cases hq : q = null
-    · simp only [hq, decide_true, goose_wp_simp_extra]
+    · simp only [hq, _root_.decide_true, goose_wp_simp_extra]
       wp_auto
       ihave %Hwf := ownSlice_wf _ _ _ $$ Hs'
       have hb2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (s'.len - W64 1) ∧
           sint.Z (s'.len - W64 1) ≤ sint.Z s'.cap := by word
-      simp only [hb2, and_self, ↓reduceIte]
+      simp only [hb2, _root_.and_self, ↓reduceIte]
       wp_auto
       wp_for_post
       obtain ⟨b', Hb', Hb'n⟩ := nilsuffix_dropLast Hab Han Hbn Hq_lookup hq
@@ -130,7 +130,7 @@ theorem Ring.Lookup.wp_proof
         rw [List.dropLast_eq_take, hidx]
       ihave #Hs4 : (slice.slice s' Loc (W64 0) (s'.len - W64 1) ↦*□ qs.dropLast : IProp GF) $$ [Hs3]
       · rw [← htake]; iexact Hs3
-      iframe HΦ «$res0» «$res1» Hkey Hd Hkhcap Hkh
+      iframe HΦ «$res0» «$res1» Hkey Hd Hkhcap Hkh Htok
       iexists slice.slice s' Loc (W64 0) (s'.len - W64 1), qs.dropLast
       iframe successors Hs4
       isplitl

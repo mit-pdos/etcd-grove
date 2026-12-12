@@ -35,7 +35,7 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 abbrev Ring.init.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (r c : Loc) (cv : github_com.armon.go_chord.Config) (t : Loc),
   crypto.fips140.GodebugFips140Off → cfgOk cv → cv.hashBits' = W64 160 →
-    ownVnodes ok cv.Hostname' →
+    ownVnodes ok cv.Hostname' → threadBound GF ≤ 2 ^ 30 →
   {{ isPkgInit (PROP := IProp GF) pkg ∗ r ↦ (_root_.Perennial.zero_val github_com.armon.go_chord.Ring) ∗ c ↦ cv ∗
       isTCP ok t }}
     (App (App (Val (r @!! go.GoType.PointerType github_com.armon.go_chord.Ring.ty @!! go!"init"))
@@ -43,7 +43,7 @@ abbrev Ring.init.spec : Prop :=
   {{ RET #(); ∃ (lt : Loc) (vsl : GoSlice) (lvs : List Loc) (γs : List GName),
       isRingSharedAt ok r lt t ∗ c ↦□ cv ∗ r.[Ring, go!"vnodes"] ↦ vsl ∗ vsl ↦* lvs ∗
       ⌜lvs.length = 8⌝ ∗ ([∗list] lv ∈ lvs, vnLocal ok r lv) ∗
-      [∗list] lv; γ ∈ lvs; γs, vnLocalG ok r lv γ ∗ ghostVar γ ((1 : Qp).half) false }}
+      [∗list] lv; γ ∈ lvs; γs, vnLocalG ok r lv γ ∗ dghostVar γ (DFrac.own (1 : Qp).half) false }}
 
 end spec
 

@@ -31,8 +31,6 @@ theorem errors.NewOk.wp_proof : errors.NewOk.spec (GF := GF) (hG := hG) := by
   ipersist s
   wp_auto
   iapply HΦ
-  simp only [fmt.argOk]
-  iright; ileft
   isplitl
   · rw [fmt.stringMethodSpec_unfold]
     imodintro

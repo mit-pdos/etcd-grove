@@ -37,7 +37,7 @@ theorem InitTCPTransport.wp_proof
     (wp_listen : TCPTransport.listen.spec (GF := GF) (hG := hG))
     (wp_reapOld : TCPTransport.reapOld.spec (GF := GF) (hG := hG)) :
     InitTCPTransport.spec (GF := GF) (hG := hG) := by
-  intro ok listen tmo
+  intro ok listen tmo Hb
   wp_start as ⟨#Hnet, #Haddr⟩
   ihave #Hap : addrProto listen (reqProto ok) (repProto ok) $$ []
   · iunfold chordAddr at Haddr; iexact Haddr
@@ -74,19 +74,15 @@ theorem InitTCPTransport.wp_proof
       iexists pm, ∅
       iframe pool Hpm
       iapply BigSepM.bigSepM_empty.2; itrivial
-    imod sync.init_RWMutex (tcpLockP ok lm im) (E := ⊤) _ $$ [Hlm Him] lock with Hrds
+    imod sync.init_RWMutex_threadPool (tcpLockP ok lm im) (E := ⊤) tcpPoolN _ Hb $$ [Hlm Him] lock
+      with ⟨%γp, #Hguard, #Hpool⟩
     · inext
       iunfold tcpLockP
       iexists ∅, ∅
       iframe Hlm Him
-      iapply BigSepM.bigSepM_empty.2; itrivial
-    obtain ⟨n, hn⟩ : ∃ n, Int.toNat sync.rwmutex.actualMaxReaders = n + 1 :=
-      ⟨Int.toNat sync.rwmutex.actualMaxReaders - 1,
-        by have := sync.actualMaxReaders_ge_2; omega⟩
-    rw [hn]
-    simp only [List.replicate]
-    icases Hrds with ⟨Hrd, -⟩
-    ihave #Hguard := sync.ownRWMutex_isRWMutexGuard _ _ $$ Hrd
+      isplitl []
+      · iapply BigSepM.bigSepM_empty.2; itrivial
+      ipureintro; intro k hk; simp at hk
     imod inv_alloc tcpShutN ⊤ iprop(∃ x : w32, «$r0_ptr».[TCPTransport, go!"shutdown"] ↦ x) $$ [shutdown]
       with #Hsh
     · inext; iexists _; iexact shutdown
@@ -98,7 +94,10 @@ theorem InitTCPTransport.wp_proof
     ihave #Hin : isTCPIn ok «$r0_ptr» $$ []
     · iunfold isTCPIn
       iexists lm, im
-      iframe local' inbound Hguard
+      iframe local' inbound
+      iunfold rwPool
+      iframe Hguard
+      iexists γp; iexact Hpool
     ihave #Htcp : isTCP ok «$r0_ptr» $$ []
     · iunfold isTCP; iframe Hout Hin
     wp_apply wp_fork $$ [Hlis]

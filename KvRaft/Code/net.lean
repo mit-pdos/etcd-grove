@@ -3485,6 +3485,75 @@ noncomputable def TCPConn.SetNoDelay.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
+/-- AcceptTCP accepts the next incoming call and returns the new
+    connection.
+
+    go: tcpsock.go:370:23 -/
+noncomputable def TCPListener.AcceptTCP.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TCPConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType TCPConn.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TCPListener.ty)))) (Var "l"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPListener.ty) go!"accept"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPListener.ty)))) (Var "l"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TCPConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType TCPConn.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TCPConn.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType TCPConn.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType OpError.ty) go.error))) (App (Val (GoInstruction (GoAlloc OpError.ty))) (Let "$v0" (Val #(go!"accept"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef netFD.ty go!"net"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType netFD.ty)))) (App (Val (GoInstruction (StructFieldRef TCPListener.ty go!"fd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPListener.ty)))) (Var "l"))))))
+  (Let "$v2" (Val UntypedNil)
+  (Let "$v3" (App (Val (GoInstruction (GoLoad Addr.ty))) (App (Val (GoInstruction (StructFieldRef netFD.ty go!"laddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType netFD.ty)))) (App (Val (GoInstruction (StructFieldRef TCPListener.ty go!"fd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPListener.ty)))) (Var "l"))))))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (Val (GoInstruction (CompositeLiteral OpError.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Op")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Net")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Source")) (ElementExpression go.untypedNil (Var "$v2"))), (KeyedElement (some (KeyField go!"Addr")) (ElementExpression Addr.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"Err")) (ElementExpression go.error (Var "$v4")))])))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TCPConn.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TCPConn.ty)))) (Pair (Var "c") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPListener.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPListener.ty)))) (Var "l"))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType TCPConn.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TCPConn.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
 /-- Accept implements the Accept method in the [Listener] interface; it
     waits for the next call and returns a generic [Conn].
 
@@ -7011,6 +7080,7 @@ class TCPListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   method_set : go.MethodSetIs TCPListener.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType TCPListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [Conn.ty, go.error]))), (go!"AcceptTCP", (some (go.signature.Signature [] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.os.File.ty), go.error]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [_root_.Perennial.syscall.RawConn.ty, go.error]))), (go!"net.accept", (some (go.signature.Signature [] false [(go.GoType.PointerType TCPConn.ty), go.error]))), (go!"net.close", (some (go.signature.Signature [] false [go.error]))), (go!"net.file", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.os.File.ty), go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool])))]
   ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType TCPListener.ty) go!"Accept" TCPListener.Accept.impl
+  ptr_AcceptTCP_unfold : MethodUnfold (go.GoType.PointerType TCPListener.ty) go!"AcceptTCP" TCPListener.AcceptTCP.impl
   ptr_Addr_unfold : MethodUnfold (go.GoType.PointerType TCPListener.ty) go!"Addr" TCPListener.Addr.impl
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType TCPListener.ty) go!"Close" TCPListener.Close.impl
   ptr_accept_unfold : MethodUnfold (go.GoType.PointerType TCPListener.ty) go!"accept" TCPListener.accept.impl
@@ -7026,6 +7096,7 @@ attribute [instance] TCPListener.TypeAssumptions.type_repr
   TCPListener.TypeAssumptions.method_set
   TCPListener.TypeAssumptions.ptr_method_set
   TCPListener.TypeAssumptions.ptr_Accept_unfold
+  TCPListener.TypeAssumptions.ptr_AcceptTCP_unfold
   TCPListener.TypeAssumptions.ptr_Addr_unfold
   TCPListener.TypeAssumptions.ptr_Close_unfold
   TCPListener.TypeAssumptions.ptr_accept_unfold

@@ -55,7 +55,7 @@ theorem Ring.setLocalSuccessors.wp_proof
   icases (BigSepL2.bigSepL2_sep_eqv).1 $$ Hlvs with ⟨#Hloc, Hgh⟩
   ihave HI : (∃ (j : Nat) (vv : Loc) (xv : w64), "i" ∷ i_ptr ↦ W64 (j : Int) ∗
       "vnode" ∷ vnode_ptr ↦ vv ∗ "idx" ∷ idx_ptr ↦ xv ∗
-      "Hgh" ∷ ([∗list] lv;γ ∈ lvs.drop j;γs.drop j, ghostVar γ ((1 : Qp).half) false) ∗
+      "Hgh" ∷ ([∗list] lv;γ ∈ lvs.drop j;γs.drop j, dghostVar γ (DFrac.own (1 : Qp).half) false) ∗
       "%Hj" ∷ ⌜j ≤ 8⌝ : IProp GF) $$ [i vnode idx Hgh]
   · iexists 0, _, _
     iframe i vnode idx
@@ -89,7 +89,7 @@ theorem Ring.setLocalSuccessors.wp_proof
     iunfold vnLockInv at Hinv
     icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
       Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
-    ihave %Heq := ghostVar_agree γ false _ started _ $$ Hg Hg2
+    ihave %Heq := dghostVar_agree γ false _ started _ $$ Hg Hg2
     subst Heq
     obtain ⟨hsl, hfl, hlf0, hlf1, -, hnull⟩ := Hinvp
     have hrep : succs = List.replicate 8 null := by
@@ -176,13 +176,15 @@ theorem Ring.setLocalSuccessors.wp_proof
       have hc2 : ¬ sint.Z (W64 ((7 : Nat) : Int)) < sint.Z (W64 8 - W64 1) := by decide
       simp only [decide_eq_false hc2, Bool.false_eq_true, ↓reduceIte]
       wp_auto
-      imod ghostVar_update_halves true γ false false $$ Hg Hg2 with ⟨-, Hg2⟩
+      imod dghostVar_update_halves true γ false false $$ Hg Hg2 with ⟨-, Hg2⟩
+      imod dghostVar_persist γ _ true $$ Hg2 with Hg2
       rw [show 8 - 7 = 1 from rfl, show List.replicate 1 null = [null] from rfl]
       wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
       · iframe Hmu Hlk
         inext
         iunfold vnLockInv
         iexists succS, fingS, ws ++ [null], fings, lastf, pred, stab, tmr, true
+        simp only [↓reduceIte]
         iframe Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2 Hfp Hpp
         isplitr
         · ipureintro

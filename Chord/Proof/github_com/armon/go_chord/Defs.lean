@@ -14,6 +14,7 @@ module
 
 public import Chord.Proof.github_com.armon.go_chord.Api
 public import Perennial.Proof.fmt.Args
+public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
 @[expose] public section
 
@@ -33,15 +34,39 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 
-/-- **The error `e` can be formatted** by `%s` (persistent): `nil`, or a value whose `Error()`
-`fmt` may call (`fmt.argOk`). -/
-def errOk (e : GoInterface) : IProp GF := fmt.argOk e
+/-- **The error `e` has a message** (persistent): `nil`, or a value with an `Error() string` method
+(and no `Format`) whose spec is `fmt.stringMethodSpec`: what `putError` calls (`err.Error()`), and
+the error case of `fmt.argOk` (`errOk_argOk`), so `%s` formats it. (Until 2026-12-12 it was
+`fmt.argOk` itself, whose first case, `ArgWf`, gives no `Error` spec.) -/
+def errOk : GoInterface → IProp GF
+  | .nil => iprop(True)
+  | .ok ii => iprop(fmt.stringMethodSpec ii go!"Error" ∗
+      ⌜methodSet ii.ty !! go!"Format" = none ∧ methodSet ii.ty !! go!"Error" = some fmt.noArgStringSig⌝)
 
 instance errOk_persistent (e : GoInterface) : Persistent (errOk (GF := GF) e) := by
-  unfold errOk; infer_instance
+  cases e <;> unfold errOk <;> infer_instance
 
 theorem errOk_nil : ⊢ errOk (GF := GF) interface.nil := by
-  unfold errOk fmt.argOk; itrivial
+  unfold errOk; itrivial
+
+/-- An error with a message is one `fmt` can format. -/
+theorem errOk_argOk (e : GoInterface) : errOk (GF := GF) e ⊢ fmt.argOk e := by
+  cases e with
+  | nil => iintro -; unfold fmt.argOk; itrivial
+  | ok ii =>
+    unfold errOk
+    simp only [fmt.argOk]
+    iintro ⟨#H, %Hm⟩
+    iright; ileft
+    iframe H
+    ipureintro; exact Hm
+
+/-- `errors.New`'s value (the error case of `fmt.argOk`, `errors.NewOk`) has a message. -/
+theorem errOk_of_newOk (ii : GoInterfaceOk) :
+    fmt.stringMethodSpec (GF := GF) ii go!"Error" ∗
+      ⌜methodSet ii.ty !! go!"Format" = none ∧ methodSet ii.ty !! go!"Error" = some fmt.noArgStringSig⌝ ⊢
+    errOk (.ok ii) := by
+  unfold errOk; iintro H; iexact H
 
 /-- An error it can format is the argument of a format whose one directive is `%s`
 (`fmt.Errorf("... %s", err)`). -/
@@ -60,7 +85,26 @@ theorem errOk_argsOk_s (F : GoString) (hF : fmt.fmtDirectives F = some [⟨W8 11
       · ipureintro
         refine ⟨by decide, rfl, ?_⟩
         intro h; exact absurd h (by decide)
-      · iunfold errOk at He; iexact He
+      · iapply errOk_argOk $$ He
+  · itrivial
+
+/-- `errOk_argsOk_s` at `fmt`'s method verbs (`log.Printf("... %s", err)`). -/
+theorem errOk_argsOk_s_method (F : GoString) (hF : fmt.fmtDirectives F = some [⟨W8 115, false⟩])
+    (e : GoInterface) : errOk (GF := GF) e ⊢ fmt.argsOk fmt.methodVerbs F [e] := by
+  iintro #He
+  iapply fmt.argsOk_intro hF
+  unfold fmt.argsOkAt fmt.argsOkAt
+  isplitl
+  · cases e with
+    | nil => unfold fmt.argOkAt; itrivial
+    | ok ii =>
+      unfold fmt.argOkAt
+      iright; iright; ileft
+      isplitr
+      · ipureintro
+        refine ⟨by decide, rfl, ?_⟩
+        intro h; exact absurd h (by decide)
+      · iapply errOk_argOk $$ He
   · itrivial
 
 /-- Two errors it can format are the arguments of a format whose two directives are `%s`
@@ -85,7 +129,7 @@ theorem errOk_argsOk_ss (F : GoString)
       · ipureintro
         refine ⟨by decide, rfl, ?_⟩
         intro h; exact absurd h (by decide)
-      · iunfold errOk at He; iexact He
+      · iapply errOk_argOk $$ He
   isplitl
   · iapply hs $$ He1
   isplitl
@@ -319,6 +363,24 @@ instance tcpLockP_fractional (ok : VnodeV → Prop) (lm im : Loc) :
       · iapply ((ownMap_fractional im iv1).fractional p q).2; iframe
 
 end laws
+
+section bag
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [π : NetProtoGS]
+
+/-- `shutChOk` is a bag of no content. -/
+theorem shutChOk_bag (sd : Loc) :
+    shutChOk (GF := GF) sd ⊣⊢ ∃ γ, isChanBag γ sd (fun _ : Bool => iprop(True : IProp GF)) := by
+  rw [isChanBag_unseal]
+  unfold shutChOk isChanBagDef chanBagInv
+  apply BIBase.BiEntails.of_eq
+  congr 1; funext γ; congr 2; congr 1; funext s
+  congr 1
+  rcases s with (_ | ⟨_, _⟩) | _ | _ | _ | _ | _ | _ <;> rfl
+
+end bag
 
 /-! ### The dialer's pairing of a reply with its request -/
 
