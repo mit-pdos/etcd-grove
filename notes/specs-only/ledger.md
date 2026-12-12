@@ -41544,3 +41544,56 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   `dataAbsOkU`, so vacuous; the born store: kveq-c's lemmas, from the arms' certificates and the boot pin), discharged,
   not assumed. A claims less on paper. `member_crash` is proved. No axiom.
 - **Decision:** proposed; the coordinator posted it to E (#92). Edited only after E's OK.
+
+## 2026-12-12 — AMENDMENT 5 to the prov entry: `WDOk` carries only the WAL facts; amendment 3's G3 and the G5 data post's `WDOkD` withdrawn (branch `kveq-data/2026-12-11`; kveq-c helper 2's finding; coordinator endorsed, posted to E #92) — PROPOSED
+
+- **Spec:** K1's `WDOk` (`skel/Model/Slices.lean`, moving to `Node.lean` with `NodeInv.wdok`), `Step.installStart` and
+  `Step.bootRecoverSnap` (amendment 3's G3 `hci`, not yet in the tree), the G5 data post (cefc90390e, E-approved, not
+  yet coded: `WDOkD (K.αd dcur)` in `dataStoreR_crash.spec`/`dataStoreA_crash.spec`), and `DataStoreKB.prov_dataAOfR`.
+  It supersedes those parts of 7eba5dbb8d, 417e3883d6 (G2's third conjunct, G3) and cefc90390e (`WDOkD`).
+- **Defect:** `WDOk`'s two data-only conjuncts are not provable at the born store, and one of them is false there
+  (kveq-c helper 2, 2026-12-12):
+  - The ren half, `ren = some k → ∀ D, snaps k = some D → D.ci = k`. The ren arm has only `idx Dn ≤ idx Ds`,
+    `idx Dn ≤ j` and `dbCertS (some j) Ds`, and `dsRt`'s `r = some (idx D)` disjunct does not fix `idx Ds = j`.
+  - The prov half, `prov = some j → ∃ D, db = some D ∧ D.ci = j`. In the ropen/run arms, `daCur d Dl Dn` keeps
+    `prov = d.prov` while `Dl` advances with the open backend's commits, so after a recovery rename to `j`, `ci` passes
+    `j`. The half is false there.
+  No consumer needs either half. Every user of `WDOk`/`prov` was checked, in kveq-data, kveq-c, raftcrash, walcu,
+  restartwalk and kveq-d11:
+  - K1's `step_inv` only preserves `WDOk`. The data halves feed only `renameDone`, ren's index into prov's.
+  - `recover`/`recover_ok` and every `Step` premise ignore them.
+  - The one external consumer is walcu's restart: `robust/WalCatchUpRel.lean` `walDurCommitGe_last`, and C12's pre
+    fact `∀ n, r = some n → n ≤ (walLastRead w).commit` (restart walk's G3, ledger 3e66f56af1, `restart/CatchUpC12.lean`).
+    It reads back `D` with `dsRt`'s arm `r = some (metaIdx D)`, and the certificate itself ties `j` to `D`'s index.
+    From `WDOk` it uses only `prov = some j → walDurCommitGe w j`.
+  - `prov_dataAOfR`'s `∃ D, db = some D ∧ metaIdx D = j` has no user.
+  - walcu threads no use of K1's G3 `hci`. Its "G3" is the restart walk's piece, which needs only the WAL fact.
+- **New:**
+  ```
+  def WDOk (w : WalAbsG P.Md (RS P)) (d : DataAbs P) : Prop :=
+    (∀ k, d.ren = some k → walDurCommitGe w k ∧ (0 < k → walSyncedPos w)) ∧
+    ∀ j, d.prov = some j → walDurCommitGe w j ∧ (0 < j → walSyncedPos w)
+  ```
+  - G3 is withdrawn: `installStart` and `bootRecoverSnap` do not gain `hci`. G1's `hmono` and amendment 2's
+    `hwd`/`hsy` (`hm`/`hc`) stay.
+  - The G5 data post is the `WLb` wand alone, with the parameter `WLb` after `SD`:
+    `(□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j)`. There is no `WDOkD`.
+  - `member_crash` builds `WDOk (αw w) (αd dcur)` from that wand and the keep's
+    (`□ ∀ j, WLb j -∗ ⌜walDurCommitGe (αw w) j ∧ (0 < j → walSyncedPos (αw w))⌝`).
+  - `prov_dataAOfR` keeps its two WAL conclusions.
+  - K1 still goes through:
+    - `renameStart`/`renameDone` carry the WAL facts from ren to prov.
+    - The data steps frame them, since `db` no longer appears.
+    - `create`/`discard`: `allBlank H` is `H = []`, and `wf` gives `m = 0`. So there is no synced record and the
+      bounds are at `0`, where `walDurCommitGe` is trivial.
+    - `commitSync`/`removeBackend` set `prov := none`. `crash` is `WDOk_crash`.
+- **Polarity:**
+  - `WDOk` (in `NodeInv` and in `SkelK.armU`, G4) is weaker. As an invariant it is introduced and consumed inside A's
+    proof. In `armU`, a field of A's premise through FreshSpecs' laws, it is weaker on both sides of `IF_crashU`/
+    `IF_crashR`/`IF_open`/…, so those laws are easier.
+  - `Step` without G3: fewer premises, so the realization's obligation (`ImgR.Hyps`) is easier. Relative to the approved
+    417e3883d6, A's premise is weaker and A claims more. It is the same as before G3.
+  - `dataStoreR_crash.spec`'s post without `WDOkD` is weaker than cefc90390e, so the realization's obligation is easier.
+    `member_crash` is proved either way.
+  - No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
+- **Decision:** proposed. The coordinator endorsed it and posted it to E (#92). It is coded only after E's OK.
