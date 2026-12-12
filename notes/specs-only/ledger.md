@@ -44938,3 +44938,44 @@ Follows G4. No `SpecPlan/` counterpart.
   (ClosureChk18). No definition in theorem A's closure, no axiom, `sorry` or trusted text moves.
 - **Decision:** lead 19's record (rules of 2026-12-12): one owner shape (`walHistInvK`) in every path; no new proof of
   the access law.
+
+## 2026-12-12 — v6 §2.2 step 4 as built: where each piece of the restart store lives in every phase (raftcrash lead 20; I-W, I-R, I-CU; refines 5356593aef5; coordinator's ruling on its sub-question)
+
+- **Coordinator's ruling (#92, to lead 20):** the open WAL's owner is the generic `walHistInvK`, allocated at
+  `storeR_handleStep`, in every path; `storeLentR` goes. The store core keeps its half of the abstract state and
+  `storeCertR` only at rest; once the WAL is open the owner holds them (fixed ownership, handed over once at the open).
+- **Certificate consumers checked at rest** (each opens the store with the code's pin half at `(i, none)`, which refutes
+  the handle arm): `storeR_filesLent` (`WalKeepROpen`), `storeR_handleStep`'s entry (`WalKeepROpen`), `storeR_viewAUW`
+  (`WalKeepROps`), `storeR_snapshotCert` (`WalKeepRVse`). None needs the certificate once open, so none gets a
+  persistent copy.
+- **Change (decided, lead 20; untrusted, outside theorem A's closure):**
+  1. **The share's name is in the store's record.** `histRecR γw Hs S0 γt γa γs`: `γs` is allocated at `storeR_alloc`
+     (a `mono_list` authority at the history at rest, split ½/½), fixed from then on, so the code's copy of the owner
+     (item 4) and the store agree on it (`histRecR_agree`). 5356593aef5 said "fixed at the handle step"; the record
+     is fixed at allocation, so the name is allocated there.
+  2. **The share tracks the store's history `H` in every phase.** One half is the client's, in `storeRaftR`'s left
+     side (until the handoff gives it to `rnRestartAllocK.law`); the other half is the owner's: at rest in
+     `walRepRS`'s at-rest arm, at the handle in `walHistInvK` (moved there once, at the handle step). At rest the
+     drop record's put-back moves both halves from `Hs0` to `walRestartHist Hs0` (a prefix).
+  3. **One fact, in `storeRaftR`'s left side, in every phase before the handoff:** `walHistShK γs ½ H ∗ keepTie cl S0
+     H m ∗ ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝` (with `raftState` and `allocPendR ½`). `H`, `m` and the
+     metadata are bound once in `storeCoreR`, beside the pin. `walRepRS` keeps only what differs by phase: at rest the
+     files, the owner's half of the share, the store's half of the abstract state and `storeCertR`; at the handle the
+     handle `h` (pinned) and its synced bound `walSyncedLb m`.
+  4. **The owner's invariant is persistent knowledge, outside the timeless core.** `storeOwnerR a γw γs p`: at a pin
+     with a handle, `walHistInvK h γs (walAbsPartK γw h.md)` for the pinned `h`. `inv` is not `Timeless`, so
+     `storeBody_elim` keeps it under `▷` (only the crash, which has a credit, reads it from the store). The handle step
+     also gives the code `□ walHistInvK` (in `restartOkL`'s place beside the pin): C12's writes and the handoff use the
+     code's copy.
+  5. **C12's writes before the handoff do not go through the access law's append clause** (supersedes 5356593aef5
+     item 6 for that phase): its client update is at mask `↑rnDurKN`, which cannot open `storeInvR` (at `walStoreRN`)
+     for the left side's half. The C12 write builds the WAL's update at `walAuMask` directly: it opens `walHistInvK`
+     (`walHistKN`) for the history and `storeInvR` for the client half, moves both halves and the two abstract halves
+     (the owner's companion and the code's `walAbsU ½`) together, and re-establishes the left side's fact
+     (`walRestOkR_snoc`, `keepTie`). After the handoff the loop's `Save`s use the access law as before.
+  6. **The crash** at the handle before the handoff opens the owner with the left side's half (`walHistAccK`'s crash
+     clause, from `walHistInvK_acc`), at a mask holding `walHistKN`; at rest it is `walFilesK_crashP` as before; after
+     the handoff it returns `□ allocatedR` (the member's crash goes through `rnDurK_crash.law`).
+- **Polarity:** untrusted; every definition moved (`histRecR`, `walRepRS`, `storeRaftR`, `storeCoreR`, `storeInvR`,
+  the new `storeOwnerR`) is realization-side, outside theorem A's closure (ClosureChk18). No axiom, `sorry` or trusted
+  text moves.
