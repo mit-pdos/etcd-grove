@@ -40774,3 +40774,53 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   more states: per-field polarity reported with the sha).
 - **Decision:** ruling (A) by the coordinator 2026-12-11 ("provenance as a field of the realization's DA, with αd
   forgetting it"); text proposed for confirmation.
+
+## 2026-12-11 — AMENDMENT to "the facade's data state `DA` carries the provenance" (b44b542477): route (i), K1's `DataAbs` keeps `prov`, `WDOk` reads it (branch `kveq-data/2026-12-11`; coordinator, raftcrash's answers 1-4, #92) — PROPOSED, for E before any code
+
+Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bullet.
+
+- **Spec (all reached by `etcdBootCOff_img` → `ImgR.Hyps` → `Specs` → `recover`/`IF`/`NodeInv`):** K1 `skel/Model/Base.lean`
+  (`DataAbs`, `DataAbs.empty`, `dataAbsCrash`), `skel/Model/Node.lean` (`renamed`; `Step.commitSync`,
+  `Step.removeBackend`), `skel/Model/Slices.lean` (`WDOk` and its lemmas, a05d247861), the facade (`DA`, skel
+  `MemberU`; `dataAOf`/`dataAOfR`; `ImgR.Specs.dataOpen`), raftcrash's `NodeInv` (a slice), m1's realization.
+- **`DataAbs`** before: `⟨db, pend, snaps, ren⟩`; after: `+ prov : Option Nat` (I-S: `some j` iff `db` is the snapshot `j`
+  renamed into place). `DataAbs.empty := ⟨none, none, fun _ => none, none, none⟩`.
+- **`dataAbsCrash`** before/after (arm by arm): (1) `{ d with pend := none, ren := none }` unchanged (`db` and so `prov`
+  kept); (2) `{ d with db := some D, pend := none, ren := none }` becomes `{ d with db := some D, pend := none,
+  ren := none, prov := none }` (the pending commit's data has no provenance); (3) the literal
+  `{ db := some D, pend := none, snaps := eraseSnap P d.snaps j, ren := none }` gains `prov := some j`.
+- **Steps that set `db`** gain the provenance: `renamed d j D` (installDone, bootRenameDone) `prov := some j`;
+  `commitSync` and `removeBackend` `prov := none`. Every other step keeps `prov` (`bootOpen` has `db = none`, hence
+  `prov = none` by the slice below).
+- **`dataAOf`/`dataAOfR` (αd)** keep `prov` (`prov := d.prov`); facade `DA` gains `prov : Option Nat := none`.
+- **`WDOk`** before: `WDOk w d r` (r existential in crash statements); after (no `r`):
+  ```
+  def WDOk (w : WalAbsG P.Md (RS P)) (d : DataAbs P) : Prop :=
+    (∀ k, d.ren = some k → walDurCommitGe w k ∧ ∀ D, d.snaps k = some D → D.ci = k) ∧
+    ∀ j, d.prov = some j → walDurCommitGe w j ∧ walSyncedPos w ∧ ∃ D, d.db = some D ∧ D.ci = j
+  ```
+  with `walSyncedPos w := ∃ md H m, w = .made md H m ∧ 1 ≤ m` (the WAL has a synced record: D13 renames after the
+  durable read, `bootstrap.go:527`; D14 after `notifyc`, raft's Ready durable). `WDOk_crash : WDOk w d →
+  walAbsCrashG w w' → dataAbsCrash d d' → WDOk w' d'` (the choice is the crash's own arm: kept, `none`, `some j`);
+  `WDOk_renameDone`, `WDOk_payload` (commitSync: `prov := none`) likewise without `∃`.
+- **NodeInv slice (raftcrash's, re-proved in `step_inv` for every constructor):** `WDOk n.w n.d`. Per step:
+  WAL appends (`saveReady`, `saveSnapOwn/Recv`, `bootWalWrite`, `walSync`) keep `walDurCommitGe` by monotone
+  durable commits and keep `walSyncedPos`; `create` needs `prov = none`: `hist n.w = []` refutes `walSyncedPos`;
+  `discard` needs it: `hdb : n.d.db = none` refutes `∃ D, db = some D`; `removeBackend` sets `prov := none`;
+  `bootOpen` (`db = none`) keeps `none`; `crash`: `WDOk_crash` (`walAbsCrashG` keeps the synced prefix, so
+  `walSyncedPos` and the commits); renames: `WDOk_renameDone` from the `ren` conjunct (plus `walSyncedPos` at the
+  rename: `bootRecoverSnap`'s and `installStart`'s premises, to be checked against their text).
+- **Facade change:** `ImgR.Specs.dataOpen` gains the pure premise `WDOk (αw w) (αd d)` (beside `¬allBlank`, `MOk`),
+  discharged in `imgR_bootImage` from `hinv`; `walOpen` and raftcrash's keep unchanged. The realization carries it
+  in `CodeD` (`codeDR`'s `⌜WDOk (αw w) (αd d)⌝` at the `d` of its `RestDB … d.prov`), so C12 reads
+  `walDurCommitGe (αw w) j` for `d.prov = some j`.
+- **Polarity (to be proved, not asserted, with the code):** `DataAbs`/`DA` gain a field: every statement quantifying over
+  them quantifies over more states; at `prov = none` each premise is the old one (`dataAbsCrash` arms 1-2 project to the
+  old arms, arm 3 to the old one plus `prov`), so A's premises are implied by the old ones at `prov := none`
+  (neutral) except two places: (a) `dataOpen` gains a premise: the field `Specs.dataOpen` (an obligation of
+  `ImgR.Hyps`) is weaker, so `A` claims more, discharged inside A's own proof (`imgR_bootImage`, from `NodeInv`);
+  (b) `NodeInv` gains a conjunct (stronger invariant, proved in `step_inv`). The per-field table, the closure of
+  `etcdBootCOff_img` at the base and after, `tcb --check` and the M1 diff come with the code.
+- **No interference with (A)** (raftcrash): `WDOk` reads the durable commit, which blank Saves do not change; overlap only
+  in `born`/`renBoot`'s text and `NodeInv`'s field order (coordinated with raftcrash's (A) branch).
+- **Decision:** proposed; the coordinator takes it to E before any code.
