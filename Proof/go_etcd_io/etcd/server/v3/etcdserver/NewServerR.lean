@@ -369,9 +369,11 @@ theorem NewServer.wp_proofRG
   icases HclG with ⟨#HisC, -, -, -, -, -, -, -, %HbLenG, -⟩
   have HbLen' : γ.cl.bootLen = γ.boot.length := HbLenG
   have Hbp' : 0 < γ.cl.bootLen := by have h := Hbp; rw [HρRaft] at h; exact h
-  imod raftState_logView γ.cl _ S _ $$ [HisC HrS] with ⟨HrS, %fp, %Hfp, -, -⟩
+  imod raftState_logView γ.cl _ S _ $$ [HisC HrS] with ⟨HrS, %fp, %Hfp, -, #HcLogS⟩
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
+  -- (I-W; ledger 5fcb33bfa0e, option (b)) the records' read committed where raft's durable state is
+  have HrcS : ReadCmt σ (strip ((fp ++ S.ents).take (uint.nat S.commit))) := ReadCmt.of_holds Hsw.1 Hfp.1 Hfp.2.2
   clear Hfp
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
@@ -759,15 +761,22 @@ theorem NewServer.wp_proofRG
   · rw [Hrid]; iexact Hvac
   ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
   · rw [Hrid]; iexact HrS
-  ihave Hwrec : rnRestartWal γ.cl (γ.snapLoc cv.ID') hw σ $$ [Hwrec]
-  · rw [Hrid]; iexact Hwrec
+  -- (I-W; ledger 5fcb33bfa0e, option (b)) the handover from the files' history: the share and the abstract state
+  -- allocated, the reads from the history's end committed (its only read, raft's durable state's)
+  icases Hwrec with ⟨%Hs', Hwh, #Hwsy, %Hwp, #Hwdg⟩
+  ihave #Hwdur0 := walSnapDurTriv_of_read (GF := GF) Hwp.2.1
+  imod (rnRestartWal_allocRK ⊤ γ.cl (γ.snapLoc id) hw hw.md (fun _ => iprop(True)) σ Hs' _ Hwp HrcS)
+    $$ Hwh Hwsy Hwdg HcLogS Hwdur0 with ⟨%γhs, %γab, Hwrec, #Hwacc⟩
+  ihave Hwrec : (∃ (γhs γab : GName) (mdw : Robust.WalMeta) (k : Nat),
+      rnRestartWal γ.cl (γ.snapLoc cv.ID') hw γhs (walAbsPartK γab mdw) (fun _ => iprop(True)) σ k ∗
+      walHistAccK hw γhs (walAbsPartK γab mdw) γ.cl (fun _ => iprop(True)) k) $$ [Hwrec]
+  · rw [Hrid]; iexists γhs, γab, hw.md, Hs'.length; iframe Hwrec Hwacc
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
   ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
   · iintro !> %j -; itrivial
   -- and the records' snapshot durable at it
-  icases rnRestartWal_snapDurTriv γ.cl _ hw σ $$ Hwrec with ⟨Hwrec, #Hwdur0⟩
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
       σ cs S mb A (fun _ => iprop(True)) (fun _ => iprop(True)))

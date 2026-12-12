@@ -982,9 +982,9 @@ abbrev NodeStartSpecR : Prop :=
         -- allocated in `bootstrappedRaft.newRaftNode` (the isolated restart step, `rnRestartAllocK.law`)
         -- (v6 §2.2 step 2, items 5 and 7) the history's share and the code's half of the abstract state, with the
         -- owner's access law
-        "Hwrec" ∷ (∃ (γhs γab : GName) (mdw : Robust.WalMeta),
-          rnRestartWal γr.cl (γr.snapLoc cv.ID') hw γhs (walAbsPartK γab mdw) sdK σ ∗
-          walHistAccK hw γhs (walAbsPartK γab mdw) γr.cl sdK) ∗
+        "Hwrec" ∷ (∃ (γhs γab : GName) (mdw : Robust.WalMeta) (k : Nat),
+          rnRestartWal γr.cl (γr.snapLoc cv.ID') hw γhs (walAbsPartK γab mdw) sdK σ k ∗
+          walHistAccK hw γhs (walAbsPartK γab mdw) γr.cl sdK k) ∗
         "%Hwvok" ∷ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
         "#HP" ∷ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) }}
       (App (App (App (Val (b @!! go.GoType.PointerType bootstrappedRaft.ty @!! go!"newRaftNode"))

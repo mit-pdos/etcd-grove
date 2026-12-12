@@ -301,13 +301,13 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         icases Hrst with ⟨Hrst, %HSS⟩
         subst HSS
         iunfold rnBootWal at Hwal
-        icases Hwal with ⟨⟨%γsh, %γwa, %md, Hwr, #Hacc⟩, %Hvw, #Hwc, #Hwl0, #Hwd⟩
-        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) Hvw $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
+        icases Hwal with ⟨⟨%γsh, %γwa, %md, %krd, Hwr, #Hacc⟩, %Hvw, #Hwc, #Hwl0, #Hwd⟩
+        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) krd Hvw $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, -⟩
         · imodintro; itrivial
         -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
         ihave #Hbcν : □ νk.bc $$ []
-        · rw [Hνk.2.2.2.2.2]; imodintro; itrivial
+        · rw [Hνk.2.2.2.2.2.1]; imodintro; itrivial
         imodintro
         (try wp_auto)
         isplitr

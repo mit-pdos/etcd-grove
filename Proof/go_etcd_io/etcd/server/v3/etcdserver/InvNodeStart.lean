@@ -416,8 +416,8 @@ def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) (sd : w64 → IProp GF) :
   | some l, .fresh => rnFreshLendK γr id h l.x sd l.Qr l.Qa
   | some _, .restart .. => iprop(emp)
   | none, .restart σ _ S _ _ A₀ =>
-    iprop((∃ (γs γw : GName) (md : Robust.WalMeta), rnRestartWal γr.cl (γr.snapLoc id) h γs (walAbsPartK γw md) sd σ ∗
-        walHistAccK h γs (walAbsPartK γw md) γr.cl sd) ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
+    iprop((∃ (γs γw : GName) (md : Robust.WalMeta) (k : Nat), rnRestartWal γr.cl (γr.snapLoc id) h γs (walAbsPartK γw md) sd σ k ∗
+        walHistAccK h γs (walAbsPartK γw md) γr.cl sd k) ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
       walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) ∗ walSnapDur sd σ)
 
 /-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware

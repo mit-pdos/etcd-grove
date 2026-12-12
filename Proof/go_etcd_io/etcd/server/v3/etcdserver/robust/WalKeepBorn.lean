@@ -94,7 +94,7 @@ theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h :
     (md : WalMeta) (m : Nat) (WLb : Nat → IProp GF) (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j) :
     letI := srvStor (GF := GF) γn;
     etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
-      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
+      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
         (crashed -∗ |={⊤}=> bornResidue h W' md m)) iprop(emp) iprop(emp)
       (bornRestW h W' md m) (raftProtoX γn.cl id) := by
