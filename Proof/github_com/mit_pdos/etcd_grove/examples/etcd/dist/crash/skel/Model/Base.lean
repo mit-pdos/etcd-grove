@@ -34,7 +34,7 @@ raft, used by the invariants I-B/I-L (design §2, "Img"); each law's docstring s
 - `applyE`: the effect of applying one committed entry (`server.go:1935-1991` → `apply.Apply`), in full.
 - `kvEq`: the image equivalence ≈ of design §2 "Img" (a). Compaction freedom (`kvstore_compaction.go:50-96`) is in
   the abstraction of a backend to `KV` (how far the compaction goroutine got is not part of `KV`), so the realization
-  takes ≈ to be the equality (`Model/EqKV.lean`'s `Params.ofEq`). An ≈ blind to the compaction revision is not a
+  takes ≈ to be the equality (the parameters `Params.ofEq`, deleted with the R1 retirement, 2026-12-12). An ≈ blind to the compaction revision is not a
   congruence for apply (`notes/crash-dev/kveq.md`, counterexample 1).
 - `confAt A`: the membership `cl.Recover` reads back after the prefix `A` (the `members`, `members_removed` and
   `cluster` buckets, `cluster.go:256-260`; I-M). The realization keeps it `Unit` (ledger 2026-12-12, "R1 (B1/B8
