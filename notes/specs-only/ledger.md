@@ -39902,8 +39902,10 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `cl : Cluster` (as `dd`, `γsd`: configuration, no ghost). The born arms and the born registry (`γpkB`, Q1 (ii)) name
   `dsKB (Conf := c.Conf) (confAt := c.confAt) c.cl c.confOf` directly; m1 imports skel `DataStoreKB` (its import closure
   holds no m1 module: checked 2026-12-11, 2806 modules). `DataNU` moves to `Type 1` (nothing keys a ghost map, list or
-  `Countable` on it). `memberDataNU` takes the three conf arguments from its caller; boot-only passes `Unit`/`fun _ => ()`
-  (no born arm is reachable there), theorem A's born case the deployment's (B12 fixes `confOf`). Every `(c : DataNU)`
+  `Countable` on it). `memberDataNU` keeps its signature and fills `Conf := Unit`, `confAt`/`confOf := fun _ => ()`,
+  `cl := (memberClD c d bl).γ.cl` (boot-only: no born arm is reachable there; amended before the edit, 2026-12-11:
+  44 uses unchanged); theorem A's born case uses `{memberDataNU … with Conf, confAt, confOf}` at the deployment's
+  (B12 fixes `confOf`). Every `(c : DataNU)`
   binder is unchanged.
 - **Evidence:** the coordinator's ruling (#92, 2026-12-11: "P3 … no ghost, no signature change beyond the record's
   fields"); the closure check above.
