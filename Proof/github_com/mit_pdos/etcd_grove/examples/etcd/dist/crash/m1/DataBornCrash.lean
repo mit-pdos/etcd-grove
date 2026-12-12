@@ -21,6 +21,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataCrashR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawRevive
 
 @[expose] public section
 
@@ -152,6 +154,81 @@ theorem SDK_floor (γs γf : GName) (f j : Nat) :
       iframe Ha; ileft; ipureintro; omega
 
 end cert
+
+/-! ## The rename's two names across the crash (the `ren j` arm) -/
+
+section ren
+open Iris Iris.BI Iris.ProofMode Fs backend
+open Perennial.EtcdGrove.Robust (atCtxD)
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **The recovery's rename across the crash** (`storage/backend.go:70`, `os.Rename(<j>.snap.db, db)`; I-S): the
+source's half claim at the rename's history with its crash promise (`bornRenSrc`) and `db`'s (`Robust.dataRenName`, the
+same entry `er` at `xr`), read against one kept set (`Robust.crashLeaves_ren_pair`), keep or lose the rename whole:
+lost, `<j>.snap.db` names the image's file `is` again and `db` the old file `i0`; kept, the source is gone and `db`
+names `is`. The source's half claim is given back (the revival's kit). -/
+theorem bornRen_pairCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
+    (V' : Hist) (c : DataNU) (R : Roots) (j : Nat) (js i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) :
+    ⊢ osSharedInv (L := atCtxD L) R -∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' -∗
+      bornRenSrc c L j js is xr er -∗ Robust.dataRenName (hG := ⟨G, atCtxD L⟩) js i0 is xr er ={⊤}=∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ∗
+      ∃ k : w64, ⌜uint.nat k = j ∧
+        ((V'.now.entry js (snap.snapDBName k) = some (.file is) ∧ V'.now.entry js go!"db" = some (.file i0)) ∨
+          (V'.now.entry js (snap.snapDBName k) = none ∧ V'.now.entry js go!"db" = some (.file is)))⌝ ∗
+      ∃ hs : NamesH, osNames (L := atCtxD L) js (.only [snap.snapDBName k]) (DFrac.own (1 : Qp).half) hs := by
+  iintro #Hsi Hr Hsrc Hdb
+  iunfold bornRenSrc at Hsrc
+  icases Hsrc with ⟨%k, %b, %h, ⟨%hk, %hpe, %hb, -, %hws⟩, Hns, #Hncs⟩
+  have hbk : b = snap.snapDBName k := by
+    rw [bootSnap.snapDBPath_child] at hpe
+    exact (snapCrash.child_inj (snap.snapDBName_nameOk k) hb hpe).2.symm
+  subst hbk
+  -- `bornRenSrc`'s claim is at the generation `L` itself (its instance argument), the same names as `atCtxD L`'s
+  ihave Hns := (show osNames (L := L) js (.only [snap.snapDBName k]) (DFrac.own (1 : Qp).half)
+      (h.log xr er (GMap.delete (snap.snapDBName k) h.cur)) ⊢
+      osNames (L := atCtxD L) js (.only [snap.snapDBName k]) (DFrac.own (1 : Qp).half)
+        (h.log xr er (GMap.delete (snap.snapDBName k) h.cur)) from .rfl) $$ Hns
+  iunfold Robust.dataRenName at Hdb
+  icases Hdb with ⟨-, %h1, Hnd, -, %h0, %cd, ⟨%he, %hcd, %hwd⟩, #Hnc0⟩
+  subst he
+  unfold nameCrash
+  icases Hncs with ⟨%n1, #Hlb1, %hc1⟩
+  icases Hnc0 with ⟨%n2, #Hlb2, %hc2⟩
+  have hmono : ∀ {h : NamesH} {jj : Ino} {bb : GoString} {P : Option Node → Prop} {n n' : Nat}, n ≤ n' →
+      CrashLeaves h jj bb P n → CrashLeaves h jj bb P n' :=
+    fun hle hc K hK => hc K (fun xe hxe hlt => hK xe hxe (Nat.lt_of_lt_of_le hlt hle))
+  ihave #Hlb : osCommitLb (L := atCtxD L) (max n1 n2) $$ []
+  · by_cases hle : n1 ≤ n2
+    · rw [Nat.max_eq_right hle]; iexact Hlb2
+    · rw [Nat.max_eq_left (Nat.le_of_lt (Nat.lt_of_not_le hle))]; iexact Hlb1
+  imod crashRest_region' Q (atCtxD L) (atCtxD L') Dx tt V' R
+      [((js, .only [snap.snapDBName k], h.log xr er (GMap.delete (snap.snapDBName k) h.cur)),
+          DFrac.own (1 : Qp).half),
+        ((js, .only [go!"db"], h0.log xr er cd), DFrac.own (1 : Qp).half)] (max n1 n2) ⊤ (by simp)
+      $$ Hsi Hr [Hns Hnd] Hlb with ⟨%hrc, Hr, Hcl⟩
+  · unfold osClaims
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hns]; · iexact Hns
+    iapply BigSepL.bigSepL_singleton.2
+    iexact Hnd
+  unfold osClaims
+  icases BigSepL.bigSepL_cons.1 $$ Hcl with ⟨Hns, -⟩
+  simp only [List.map_cons, List.map_nil] at hrc
+  have hpair := Robust.crashLeaves_ren_pair (hmono (Nat.le_max_left _ _) hc1) (hmono (Nat.le_max_right _ _) hc2)
+    hws hwd (GMap.lookup_delete _ _) hcd hrc
+  imodintro
+  iframe Hr
+  iexists k
+  isplitr; · ipureintro; exact ⟨hk, hpair⟩
+  iexists _
+  iframe Hns
+
+end ren
 
 end Skel
 end etcd_dist
