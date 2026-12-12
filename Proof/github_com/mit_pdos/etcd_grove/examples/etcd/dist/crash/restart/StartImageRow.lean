@@ -17,6 +17,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartBuilt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRunB
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCrash
 
 @[expose] public section
 
@@ -83,6 +85,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
 /-- (I-R, I-W, I-B, I-S, I-CU) **The start law at the restart's built row** (`MainLogger.startB` at `builtRFc`, the
 member's keep mode `K = true`): `EtcdServer.Start.spec` at the seam's mode `some K.mode` and the stop image `IL` it
@@ -185,7 +188,73 @@ theorem startB_builtRFc (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → 
   iexists τ
   iframe Hnm Hslots
 
+/-- **The deployment's configuration facts the start law reads** (I-CU; `memberUpLK`'s, as `memberBuiltLK` carries
+them): no tracer, no watch progress notifications, the transaction bound, client certificates off. -/
+def startCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧ cfg.MaxTxnOps' = W64 128 ∧
+    cfg.ClientCertAuthEnabled' = false
+
+/-- (I-R, I-W, I-B, I-S, I-CU) **The start law at the restart's row, at the crash-mode `Start` the facade hands**
+(ledger 2026-12-12 (b)): `startB_builtRFc` with `Start.spec (some K.mode) srvStopLeft` from `wpL` at the mode's facts. -/
+theorem startB_builtRFc_of (K : RestartSeam GF)
+    (wpL : ∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
+      EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft)
+    (hok : SrvLent.startOk (hG := hG) K.mode)
+    (Hrb48 : receiptBound GF ≤ 2 ^ 48)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
+    (lg : Loc) (γn : NetNames GF) (idm : w64) :
+    server.MainLogger.startB (fun srv ρ E₀ γl => builtRFc K cfg srv ρ E₀ lg γn idm .none γl) true lg γn idm .none :=
+  startB_builtRFc K srvStopLeft (wpL K.mode hok) Hrb48 cfg hcfg lg γn idm
+
 end start
+
+namespace Skel
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+
+/-- **`R.BuiltR`'s realization at the seams `KS`, at the row of ledger 2026-12-12 (a)** (I-R, I-W, I-B, I-S, I-CU;
+`builtRE`'s with `builtRFc`): at some names of the stores and `NewServer`'s configuration `cfg`, the deployment's
+configuration facts (`startCfgOk`) and the facts of the seam's crash mode that `Start` at it reads
+(`SrvLent.startOk`), then the row `builtRFc`. -/
+def builtREc (KS : RestartSeams GF) (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
+    (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+    ⌜startCfgOk cfg ∧ SrvLent.startOk (KS L γw γd γf).mode⌝ ∗
+    builtRFc (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl)
+
+/-- (I-R, I-W, I-B, I-S, I-CU) **The start law (6) at an image, for a realization whose `BuiltR` is `builtREc KS`**
+(the facade's `start.law` at `ds = .image x`, ledger 2026-12-12 (b)): from the crash-mode `Start` at every mode with
+its facts, `startB_builtRFc_of` at the names and configuration the row binds. -/
+theorem start_image_of_Ec (R : ImgR GF) (KS : RestartSeams GF)
+    (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtREc KS L srv ρ E₀ lg γn idm lm γl)
+    (L : GooseLocalGS GF) (γm : GName) (x : _) (lg : Loc) (γn : NetNames GF) (idm : w64) :
+    letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    (∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
+      EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft) →
+    receiptBound GF ≤ 2 ^ 48 →
+    server.MainLogger.startB (hG := hG)
+      (fun srv ρ E₀ γl => (ImgR.IB R).built γm L (.image x) srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  intro wpL Hrb48 srv ρ E₀ γl
+  iintro %Φ ⟨#Hpkg, Hb, Htok⟩ HΦ
+  simp only [Robust.MemberDiskI.built, ImgR.IB, builtI]
+  rw [hR]
+  iunfold builtREc at Hb
+  icases Hb with ⟨%γw, %γd, %γf, %cfg, %Hok, Hb⟩
+  iapply (startB_builtRFc_of (KS L γw γd γf) wpL Hok.2 Hrb48 cfg Hok.1 lg γn idm srv ρ E₀ γl) $$ [Hb Htok] HΦ
+  iframe Hpkg Hb Htok
+
+end laws
+
+end Skel
 
 end etcd_dist
 
