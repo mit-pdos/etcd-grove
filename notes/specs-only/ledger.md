@@ -41849,3 +41849,29 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
 - **Polarity:** as in `5a7264a25f`. The new law is proved. `WLb`'s instance, in the realization, gains a disjunct, so
   it is weaker as a hypothesis the keep consumes, and the keep proves both arms.
 - **Decision:** pending (coordinator; E for dataOpen's premise).
+
+## 2026-12-12 — G5 at the born store: I-DLb, the born law's `Timeless (WLb j)` premise, `dataOpenB`'s provenance bound (branch `kveq-c/2026-12-12`; kveq-c helper 2; realizes the amendment-5 data post, 52f19be10f8; coordinator OK)
+
+- **Spec:** the born store's definitions and laws (`m1/DataBorn.lean`, `m1/DataBornOpen.lean`, `m1/DataBornCrash.lean`):
+  `dataRepB`, `dataStoreB`, `CodeDB`, `dataStoreB_crash`/`_crashR` (the realization of `dataStoreA_crash.spec`/
+  `dataStoreR_crash.spec`), `dataOpenB`. The amendment-5 spec edit itself (`WLb` after `SD`, the post's
+  `□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j`) is 52f19be10f8's and needs no entry.
+- **Defect:** the born store cannot produce `WLb j` at the crash from nothing: neither its body nor its handles hold a
+  commit lower bound for the rename or the provenance.
+- **New:**
+  - (a) **I-DLb** (every rename or provenance index the born store holds is WAL-commit-bounded): `dataRepB`,
+    `dataStoreB` and `CodeDB` take `WLb : Nat → IProp GF` (after `γf`); `dataRepB` gains
+    `optLb WLb d.ren ∗ optLb WLb d.prov`, with `optLb none := True`, `optLb (some j) := □ WLb j`. The crash law reads it off
+    at the open; in every arm `dcur`'s `ren`/`prov` are `d`'s (`daCur` changes only `db`/`pend`).
+  - (b) The born law (`dataStoreB_crashCore`, `dataStoreB_crash`, `dataStoreB_crashR`) takes `[∀ j, Timeless (WLb j)]`:
+    the invariant body must stay timeless (the law has no later credit). The intended instance (`R.WLb L γf j :=
+    (∃ κ, walPinF γf κ ∗ rnCommitLb κ.γc j) ∨ (∃ w0, walBootPin γf w0 ∗ ⌜…⌝)`: a one-shot ghost pin, a mono-nat lower
+    bound, and pure facts) is timeless; the realization discharges the premise when it instantiates the law.
+  - (c) `dataOpenB` takes the input `□ ∀ j, ⌜d.prov = some j⌝ -∗ WLb j` (at rest `RestDB` gives `ren = none`). Its source
+    at wiring: the facade `dataOpen`'s `WDOk (K.αw w) (K.αd d)` premise (amendment 5, approved) with its `□ WB` post
+    (the boot pin's disjunct of `WLb`). `dataOpenB` has no users yet.
+- **Polarity:** (a) is an invariant introduced at `dataOpenB` and consumed by the crash law, inside the realization.
+  (b) is a hypothesis of the realization's law, discharged at its instantiation (not a premise of A). (c) strengthens
+  `dataOpenB`'s precondition; its caller (the facade's `dataOpen` at the born realization, not yet wired) supplies it
+  from an approved premise. No axiom. Checks with the code: ClosureA on `etcdBootCOff_img`, the M1 diff, `tcb --check`.
+- **Decision:** APPROVED by the coordinator (2026-12-12, plan 1-3 OK, ledger first).
