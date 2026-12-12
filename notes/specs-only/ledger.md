@@ -42113,3 +42113,39 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   - `ImgR.Specs.walOpen`/`dataOpen`/`walCrash`: stronger obligations on the realization (dataOpen gives more, walCrash
     gives more). `walOpen` takes `R.WB` as an extra premise, which is weaker, but it is paired with `dataOpen` giving it
     in the same update (E 7648772446). A claims less.
+
+### 2026-12-12 — C12 arm B (G6), route O: `cu.snap.law` takes the catch-up's snapshot owned and gives it back; supersedes `625dc2d6f2`'s option (a) (branch `walcu/2026-12-11`; the user's route O, relayed by the coordinator 2026-12-12)
+
+- **Supersedes:** the G6 entry above (`625dc2d6f2`, "`SaveSnapshot` freezes the conf state the reopened record
+  shares") and its approval of option (a) (`2d75d5a830`). Its defect stands; its option (a) (a fractional
+  `walSnapAtF … dq` threaded through the WAL's specs and `proto.MarshalPb`) is withdrawn: measured on `pbfrac`, a
+  fraction-generic `roC` needs a new size-cache ghost model (route A, 15-30k lines, declined for cost), and the user
+  chose route O, the owned path, which landed on `lean` at `9aace272b70` (ledger 2026-12-12 "`wal.WAL.SaveSnapshot.spec`
+  … owned variants added"). Option (b) (a fork change) stays rejected.
+- **Spec:** `cu.snap.law` (`crash/restart/Ops.lean`, C12's handle laws, `CatchUpWI`/`CatchUpLaws`; walcu's text,
+  restartwalk's file) and its `walSnapIn` (`Ops.lean:416`).
+- **Defect:** as in `625dc2d6f2`: `walSnapIn` freezes the `walpb.Snapshot` and its `ConfState` (`walSnapRoC`), but
+  arm B (`bootstrap.go:825-841`, fork `8b012706e`) shares that `cs` with `sn`, which `walRecRowsC` (`ownSnapCC … (own
+  1)`) and raft's `MemoryStorage.ApplySnapshot` → `EnsureConfState` (writes `cs.AutoLeave`, raft `util.go:24-26`)
+  need owned. Not a Go bug.
+- **Evidence:** `restart/CatchUpC12.lean`, arm B (the `walpb.Snapshot` literal and the `WOc` rebuild after
+  `cu.reopen`).
+- **Change:** a new definition beside `walSnapIn`, I-W (the catch-up's snapshot argument, owned by the calling thread):
+  `walSnapOwnIn sp md := ∃ c : WalEnc.WalSnapC, snapOwnAny sp c ∗ ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term =
+  some md.Term' ∧ c.confState.isSome⌝` (`snapOwnAny`, `PbSnapshotOwn.lean`: the snapshot and its conf state owned at
+  1, hidden fields and caches included). `cu.snap.law`'s pre takes `walSnapOwnIn sp md` in place of `walSnapIn sp md`,
+  and its post gives `walSnapOwnIn sp md` back (beside `err = nil` and `WOs`). The realization (raftcrash) derives
+  `walSnapOwnAt Mr sp md al true` from it as it derived `walSnapAt` from `walSnapIn`, and uses
+  `WAL.SaveSnapshot.specOwned` / `specPreNEOwned` (landed, proved, linked). C12 builds the literal owned
+  (`snapOwnP_fold`, `csOwnP_of_struct` on `&cs`), and after the law gets `cs` back: `walCsOwnOpt` → `csOwnP` →
+  `csOwnP_csPtsCC` (`PbCsOwn.lean`) gives `csPtsCC pc (own 1) c false` for `sn`'s `ownSnapCC` / raft's `snapArg`.
+  `walSnapIn` stays (no other user; delete it if none appears). No change to the WAL's, `proto`'s or raft's specs (all
+  landed with pbfrac).
+- **Polarity / reach (ClosureChk):** `cu.snap.law` is a `CatchUpLaws` field, a hypothesis of C12's proof and an
+  obligation of its realizer: the pre is different (owned at 1 rather than frozen), the post stronger (the snapshot
+  back). The realizer's obligation changes accordingly and is met by `SaveSnapshot.specOwned`. `restart/Ops.lean` is
+  not in the cone of `skel/ThmAImageLinked.lean` (`etc/tier-check.py --tier`, 2026-12-12: imported only by
+  `restart/BootRestartWalk` and `robust/WalLastReadEq`), so `etcdBootCOff_img`'s closure does not move; no axiom
+  changes; no `tcb` row moves.
+- **Decision:** route O, the user (2026-12-12, via the coordinator); this entry records its application to
+  `cu.snap.law`. The `Ops.lean` edit is restartwalk's (or walcu's, as the coordinator rules).
