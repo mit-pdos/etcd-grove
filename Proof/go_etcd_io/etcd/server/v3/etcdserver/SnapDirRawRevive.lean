@@ -2,7 +2,8 @@
 
 **The raw snapshot directory crosses a crash with a revived index** (D1 (c), the born store's `ren j` arm losing the
 rename; ledger 2026-12-12, D1 (c)): `snapDirRawM_crash` with `bodyCrashK`'s revival kit (`reviveG`, `ko`), the new
-generation's files tracked (`keepMK`: the kept files and the revived one). Beside `SnapDirRaw` (which seals
+generation's files tracked (`keepMK`: the kept files and the revived one), and the revived index durably named (`E`:
+the kit's half claim excludes a free name there, so it is in `E ∖ M`). Beside `SnapDirRaw` (which seals
 `snapDirRawM`), so that its importers do not rebuild for it.
 
 Defs tier: a lemma; no proof of a Go function. -/
@@ -49,7 +50,8 @@ theorem snapDirRawM_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocal
       dirOwnRawR (hG := ⟨G, L'⟩) R sd J V' -∗
       ([∗list] i ∈ snap.allW64, slotR (hG := ⟨G, L'⟩) R sd J V' i) -∗
       reviveG (hG := ⟨G, L⟩) R sd V' img ko ={⊤}=∗
-      ∃ (D' : List Ino) (M' : GMap w64 Data), ⌜∀ i, M' !! i = keepMK V' J E M ko i⌝ ∗
+      ∃ (D' : List Ino) (M' : GMap w64 Data), ⌜(∀ i, M' !! i = keepMK V' J E M ko i) ∧
+          ∀ j Dj, ko = some (j, Dj) → E !! j ≠ none⌝ ∗
         snapDirRawM (hG := ⟨G, L'⟩) R sd γd img' Rm' M' E ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D' ++ D) tt V' := by
   classical
@@ -77,6 +79,11 @@ theorem snapDirRawM_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocal
   -- the kit's index: neither a file nor a free name of the old contents
   imod reviveG_notIn Q L L' D tt V' R J sd img E M F ko iprop(emp) (rootsIs R) $$ Hk HE Hcr Hkit HM HF
     with ⟨%hko, Hcr, Hkit, HM, HF⟩
+  -- the revived index is durably named (neither a file nor a free name: `E ∖ M`)
+  have hkE : ∀ j Dj, ko = some (j, Dj) → E !! j ≠ none := by
+    intro j Dj hj hE
+    obtain ⟨hMj, hFj⟩ := hko j Dj hj
+    exact ((hMF j).2 ⟨hE, hMj⟩) hFj
   -- the removal facts weakened, away from the revived index
   ihave #HRm2 := HW $$ %(fun i => E !! i ≠ none ∧ M !! i = none) HRm
   ihave HM := map_toList _ snap.allW64 M bootSnap.allW64_nodup (fun i _ => bootSnap.mem_allW64 i) $$ HM
@@ -164,7 +171,7 @@ theorem snapDirRawM_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocal
   iexists D' ++ Dt, M'
   rw [List.append_assoc]
   iframe Hcr
-  isplitr; · ipureintro; exact hM'i
+  isplitr; · ipureintro; exact ⟨hM'i, hkE⟩
   iunfold snapDirRawM
   iexists J, namesOf V' J (.except snap.snapDirNames), F'
   iframe Hdn HtouchO Ha HM' HF'
