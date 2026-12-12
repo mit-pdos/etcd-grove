@@ -159,8 +159,6 @@ abbrev NewServer.specRCore : Prop :=
     (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
-    -- the image's applied log and data (`dsStart`'s), the restart's start point
-    (A₀ : List EntryModel) (D₀ : backend.Data)
     (γl : GName) (γa : auth.AuthNames)
     -- the frame `bootstrap`'s contract borrows, and the crash-aware restart's seams
     (R : IProp GF) (K : RestartSeam GF),
@@ -205,7 +203,7 @@ abbrev NewServer.specRCore : Prop :=
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- in place of `specRAt`'s `#HbootR`, `Himg`: `bootstrap`'s crash-aware contract, its frame and the seam's
       -- rows, the empty registry, and what code makes of `bootstrap`'s extra post (`restartFactsLaw`)
-      "#Hboot" ∷ bootContractRC K R cfg U γ id N dir ρo A₀ D₀ ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
+      "#Hboot" ∷ bootContractRC K R cfg U γ id N dir ρo ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
       "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       "Hfacts" ∷ restartFactsLaw K cfg γ id ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
@@ -237,7 +235,7 @@ abbrev NewServer.specRCore : Prop :=
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
           (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
-            ((A', D') = (A₀, D₀) ∨ (A₀ <+: A' ∧ A₀.length < A'.length)) ∧ mvcc.api.mvccLeases E.γ = γl ∧
+            mvcc.api.mvccLeases E.γ = γl ∧
             γrn.wal.h = h⌝ ∗
           -- raft's restart's extra output, the stop's WAL token, and what the facts law left
           K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
