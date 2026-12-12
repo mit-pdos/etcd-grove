@@ -41213,4 +41213,8 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Reach / polarity:** all in `srvBuiltRC`, in `etcdBootCOff_img`'s closure: the text of `newServer`'s post (claims
   less inside the batch, now true of Go; claims the directory's boot URLs, which every core already has) and `start`'s
   pre (asks less inside the batch). Equal outside the batch except the added static conjunct. No axiom row.
-- **Decision:** pending E (#92, posted by the coordinator 2026-12-12). Edits held until E's OK.
+- **Decision:** approved by E (#92 7652561322, 2026-12-12; relayed by the coordinator), on the condition that the
+  snapshot paths' index is past the boot log. Checked (Go): a snapshot's index is above raft's commit (`raft.go:1877`),
+  at least the restart read's `σ.commit ≥ bootLen` (`cd060c2ad5`) or `bootLen` after `Bootstrap` (`bootstrap.go:77`): no
+  snapshot lands inside the batch; only the pre-snapshot apply state can, which the change above covers.
+  `snapIdx_bootLen` is to be proved with the edit.
