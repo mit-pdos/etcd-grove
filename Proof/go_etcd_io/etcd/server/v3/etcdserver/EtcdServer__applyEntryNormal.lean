@@ -927,7 +927,7 @@ theorem kv_log_noAdmin_off (γ : ServerRaftNames) (γk : KVNames) (B : List Entr
 /-- `adminEntryOn.spec` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same). -/
 theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
-    ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin)
+    ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
@@ -936,12 +936,13 @@ theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         Perennial.EtcdGrove.apply.uberAdmC ua { E with win := wn } Ch (adminWC stl bel γa Pk E.f T Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-          (auth.latestResC stl (.on γa) T) ∗
+          (auth.latestResC stl (.on γa) T) AG ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post ∗ Pre ∗
         apply.applyKV { E with win := wn } Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
-          apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
+          apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
+          (apply.needAdminPermission rq = true → AG)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
@@ -966,8 +967,8 @@ theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
             apply.cPost v3 Pre Post (st' = st) ∗
             (if v3 then adminTieAr ar rq st st' out else iprop(True)) ∗
           (if v3 then adminAuthnAr γa ar rq out else iprop(True)) }} :=
-  fun lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hn hPk =>
-    h lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hn hPk
+  fun AG lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hn hPk =>
+    h AG lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hn hPk
 
 set_option maxHeartbeats 3200000 in
 theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
@@ -1178,7 +1179,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · iframe Huon Hb Hasf Hwbc Hsteps
         iapply wp_fupd
         (try wp_auto)
-        wp_apply adminEntryOn_win hAd fv.lg e m ua fv.w false E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
+        wp_apply adminEntryOn_win hAd True fv.lg e m ua fv.w false E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
           (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none γa stl
           bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) hM hns HPk $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
           as %ar %id ⟨HRD, Htt, Hrt, #Har, -, %Hid, %x', %out, HKV, %Hstep0, -, -, -, -, HRS, HT,
@@ -1190,7 +1191,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           isplitr
           · iexact Hlgnn
           isplitr
-          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb⟩
+          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
           isplitr
           · ipureintro; rw [Hch, hAuthOn]; rfl
           iframe Hfu Htie; ipureintro; exact Hhl
@@ -2793,7 +2794,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk $$ []
           · iframe Huon Hb Hasf Hwbc Hsteps
           (try wp_auto)
-          wp_apply adminEntryOn_win hAd fv.lg e m ua fv.w true E wn
+          wp_apply adminEntryOn_win hAd True fv.lg e m ua fv.w true E wn
               iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
                 ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                   uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
@@ -2818,7 +2819,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             isplitr
             · ipureintro; exact hpre
             isplitr
-            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb⟩
+            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
             isplitr
             · ipureintro; rw [Hch, hAuthOn]; rfl
             isplitl [Hfu Htie]
@@ -2885,7 +2886,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave Hfu : auth.authOwnFu γa hs $$ [Hown Hfuel]
         · iunfold auth.authOwnFu; iframe Hown Hfuel
         (try wp_auto)
-        wp_apply adminEntryOn_win hAd fv.lg e m ua fv.w true E wn
+        wp_apply adminEntryOn_win hAd True fv.lg e m ua fv.w true E wn
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
                 uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
@@ -2910,7 +2911,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           isplitr
           · ipureintro; exact hpre
           isplitr
-          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb⟩
+          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
           isplitr
           · ipureintro; rw [Hch, hAuthOn]; rfl
           isplitl [Hfu Htie]
