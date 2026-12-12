@@ -94,9 +94,10 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
         (cs : List EntryC) (Q : WalHist → IProp GF),
       {{ storage.walOpen h q ∗ walStorRd st h ∗ hsOptC hp hs ∗ sl ↦*□ esL ∗
           ([∗list] l; c ∈ esL; cs, entRoC l c) ∗ ⌜∀ c ∈ cs, walSaveEntOk sized c⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (App (Val #(methods si.ty go!"Save" si.v)) (Val #hp)) (Val #sl))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗ ∃ Hs : WalHist, Q Hs ∗ (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc (Hs.length + 1)) ∗
@@ -104,9 +105,10 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
               (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (Hs.length + 1)))) ∨
           (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗
             storage.walOpen h q ∗ walStorRd st h ∗
-            AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+            (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
               @ WalFs.walAuMask, ∅
-              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }>) }}) ∗
+              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>)) }}) ∗
     □ (∀ (sized : Bool) (q : Qp) (sn mp : Loc) (dq : DFrac) (m : SnapMetaC) (al : Bool)
         (Q : WalHist → IProp GF),
       {{ storage.walOpen h q ∗ walStorRd st h ∗
@@ -114,9 +116,10 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
           ⌜m.index.isSome ∧ m.term.isSome ∧ storage.metaWalC m = walSnapCanon m.model al⌝ ∗
           ⌜m.model.Index' = W64 0 ∨ m.confState.isSome = true⌝ ∗
           ⌜uint.nat m.model.Index' < 2 ^ 64 - 1 ∧ (walSrvMr.encSnap m.model al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (Val #(methods si.ty go!"SaveSnap" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗
@@ -167,9 +170,10 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
         (cs : List EntryC) (Q : WalHist → IProp GF), R ⊢
       {{ storage.walOpen h q ∗ walStorRd st h ∗ hsOptC hp hs ∗ sl ↦*□ esL ∗
           ([∗list] l; c ∈ esL; cs, entRoC l c) ∗ ⌜∀ c ∈ cs, walSaveEntOk sized c⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (App (Val #(methods si.ty go!"Save" si.v)) (Val #hp)) (Val #sl))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗ ∃ Hs : WalHist, Q Hs ∗ (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc (Hs.length + 1)) ∗
@@ -177,9 +181,10 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
               (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (Hs.length + 1)))) ∨
           (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗
             storage.walOpen h q ∗ walStorRd st h ∗
-            AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+            (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
               @ WalFs.walAuMask, ∅
-              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }>) }})
+              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>)) }})
     (hSnap : ∀ (sized : Bool) (q : Qp) (sn mp : Loc) (dq : DFrac) (m : SnapMetaC) (al : Bool)
         (Q : WalHist → IProp GF), R ⊢
       {{ storage.walOpen h q ∗ walStorRd st h ∗
@@ -187,9 +192,10 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
           ⌜m.index.isSome ∧ m.term.isSome ∧ storage.metaWalC m = walSnapCanon m.model al⌝ ∗
           ⌜m.model.Index' = W64 0 ∨ m.confState.isSome = true⌝ ∗
           ⌜uint.nat m.model.Index' < 2 ^ 64 - 1 ∧ (walSrvMr.encSnap m.model al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (Val #(methods si.ty go!"SaveSnap" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗
@@ -302,9 +308,10 @@ theorem walSaveHist_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInt
     isWalStorage st h ss ⊢
       {{ storage.walOpen h q ∗ walStorRd st h ∗ hsOptC hp hs ∗ sl ↦*□ esL ∗
           ([∗list] l; c ∈ esL; cs, entRoC l c) ∗ ⌜∀ c ∈ cs, walSaveEntOk sized c⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (App (Val #(methods si.ty go!"Save" si.v)) (Val #hp)) (Val #sl))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗ ∃ Hs : WalHist, Q Hs ∗ (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc (Hs.length + 1)) ∗
@@ -312,9 +319,10 @@ theorem walSaveHist_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInt
               (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (Hs.length + 1)))) ∨
           (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗
             storage.walOpen h q ∗ walStorRd st h ∗
-            AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+            (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
               @ WalFs.walAuMask, ∅
-              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }>) }} := by
+              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>)) }} := by
   unfold isWalStorage
   iintro ⟨-, %si', %Heq, #HS, -, -, -, -⟩
   rw [hst] at Heq; cases Heq
@@ -430,6 +438,7 @@ theorem walSaveRn_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInter
   iintro !> %Φ ⟨Ho, Hr, Hh, #Hsl, ⟨%cs, #Hb, %Hcs⟩, HAU⟩ HΦ
   ihave #HS := walSaveHist_spec st h ss si hst true q hp hs sl esL cs Q $$ Hw
   rw [← Hcs.1]
+  ihave HAU := walHistH_au_nc h true (WalOpG.save hs (cs.map EntryC.model)) Q $$ HAU
   iapply HS $$ [Ho Hr Hh HAU]
   · iframe Ho Hr Hh Hsl Hb HAU
     ipureintro; exact Hcs.2
@@ -485,9 +494,10 @@ theorem walSaveSnapHist_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : G
           ⌜m.index.isSome ∧ m.term.isSome ∧ storage.metaWalC m = walSnapCanon m.model al⌝ ∗
           ⌜m.model.Index' = W64 0 ∨ m.confState.isSome = true⌝ ∗
           ⌜uint.nat m.model.Index' < 2 ^ 64 - 1 ∧ (walSrvMr.encSnap m.model al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (Val #(methods si.ty go!"SaveSnap" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗
@@ -523,6 +533,7 @@ theorem walSaveSnap_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInt
   iintro #Hw
   iintro !> %Φ ⟨Ho, Hr, Hsn, #Hm, %h1, %h2, %h3, HAU⟩ HΦ
   ihave HAU := hc $$ HAU
+  ihave HAU := walHistH_au_nc h sized (WalOpG.snap m.model al) (fun _ => Q) $$ HAU
   ihave #HS := walSaveSnapHist_spec st h ss si hst q sn mp dq m al (fun _ => Q) sized $$ Hw
   iapply HS $$ [Ho Hr Hsn HAU]
   · iframe Ho Hr Hsn Hm HAU

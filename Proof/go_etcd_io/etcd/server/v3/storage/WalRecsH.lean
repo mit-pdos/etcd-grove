@@ -22,6 +22,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalSnapPos
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 
@@ -425,6 +426,56 @@ theorem walHistH_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM)
       · cases heq
     imodintro
     iframe HQ Hlb
+
+/-- (2026-12-12, v6 §2.2, `notes/specs-only/ledger.md`; I-W) **A plain update of the history is a crash-aware one**
+(`au_frameComm` at `R := notCrashed`): what a plain client of the contract's `Save`/`SaveSnap` (`isWalStorage`'s laws,
+`walSaveH.law`, `walSaveSnapH.law`) passes. -/
+theorem walHistH_au_nc (h : WalH GF) (sized : Bool) (o : WalOp) (Q : WalHist → IProp GF) :
+    (AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }> @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [o]) sized, COMM Q Hs }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }> @ WalFs.walAuMask, ∅
+          <{ walHistH h (Hs ++ [o]) sized, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) := by
+  iintro Hau
+  iapply au_frameComm
+  iexact Hau
+
+/-- (2026-12-12, v6 §2.2; I-W) **`walHistH_saveAU`, crash-aware**: the history's crash-aware update as layer 1's
+crash-aware one (`storage.Save.spec`'s), the generation's `notCrashed` passed through. -/
+theorem walHistH_saveAU_nc (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List EntryC)
+    (Q : WalHist → IProp GF)
+    (hc : ∀ c ∈ cs, ufWire entrySchema c.uf ∧ entrySize c < 2 ^ 48 ∧ (sized = true → entSizeOk c)) :
+    (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+        @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc { d with H := d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q (walSrvHist d.H) }>) := by
+  iintro Hau Hnc
+  ispecialize Hau $$ Hnc
+  iapply (walHistH_saveAU h sized hs cs (fun Hs => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs)) hc)
+  iexact Hau
+
+/-- (2026-12-12, v6 §2.2; I-W) **`walHistH_saveSnapAU`, crash-aware** (`storage.SaveSnap.spec`'s update), the
+generation's `notCrashed` passed through. -/
+theorem walHistH_saveSnapAU_nc (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) (al : Bool)
+    (Q : WalHist → IProp GF) :
+    (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+        @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [WalOpG.snap m al]) sized, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc { d with H := d.H ++ [WalOpG.snap m al] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q (walSrvHist d.H) ∗ monoListLbOwn h.γh (d.H ++ [WalOpG.snap m al]) }>) := by
+  iintro Hau Hnc
+  ispecialize Hau $$ Hnc
+  ihave Hau := walHistH_saveSnapAU h sized m al (fun Hs => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs)) $$ Hau
+  iapply walAupd_wand_post
+  iframe Hau
+  isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iintro %_ ⟨⟨Hnc, HQ⟩, Hlb⟩
+  iframe
 
 /-- (P5 (b)) **An update of the records, as one of the history** (the contract's `Save`/`SaveSnap` are over
 `walHistH`; the laws over `walRecs` derive from them): the records are the history's eager fold

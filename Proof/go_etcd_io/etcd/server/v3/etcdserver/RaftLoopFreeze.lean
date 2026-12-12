@@ -643,6 +643,7 @@ theorem walSaveSnapCH_spec [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (s
   iintro #Hw
   ihave #HS := HS $$ Hw
   iintro !> %Φ ⟨Ho, Hr, Hsn, #Hm, HAU⟩ HΦ
+  ihave HAU := walHistH_au_nc h sized (WalOpG.snap md al) Q $$ HAU
   iapply HS $$ [Ho Hr Hsn HAU] HΦ
   iframe Ho Hr Hsn Hm HAU
   ipureintro
