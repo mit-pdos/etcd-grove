@@ -14,8 +14,9 @@ Owners (taken as hypotheses, never proved here):
   certified by `SD`; `IsDirWriteable` has no error arm (`Fs.FsNoErr`); the open is `openWALFromSnapshot.spec` at
   `hard = false`, from a snapshot argument that is one of the valid records or zero, its read-back a named predicate
   (`RestartWI.readR`); `Close` on the catch-up's error path; the open handle's hand-off;
-* the data store's calls (`dataR_*`, kveq's draft `CodeD-ops-draft.md`, D9-D13): placeholders `RestartText.d*`, over
-  `CodeD L γd γf` (the floor `γf`, raftcrash's M9 `9d63d90f74`); the image facts are kveq's `dbCert` and
+* the data store's `bootstrapBackend(cfg, true)` as one call (D1, `dataR.bootstrapBackend.spec`, kveq; re-cut of
+  2026-12-11, approved by the coordinator: the twin of M1's `dataU.bootstrapBackend.spec`), over `CodeD L γd γf` (the
+  floor `γf`, raftcrash's M9 `9d63d90f74`) at the store's restart mode `RestartDM` at its names; the image facts are kveq's `dbCert` and
   `dsRt` (`RestartTmp.dbCert`/`dsRt` below: copies of kveq's `skel/DbCert.lean`, kveq-data `e22ee64f1e`, at the
   provenance `r`, until it reaches this branch);
 * C12, the catch-up (`bwal.catchUpWithBackend`, `bootstrap.go:782`): walcu (`catchUpRel`, `raftBootFix`), placeholder
@@ -35,6 +36,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvRowsFromImage
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 
 @[expose] public section
 
@@ -230,6 +234,98 @@ abbrev walCatchUp.spec (R : ImgR GF)
           walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) σ0 ∗
           walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) σ') }}
 
+/-- **The data store's restart mode at its names** (I-B, I-S, I-L; DRAFT for kveq, re-cut of 2026-12-11 approved by
+the coordinator): the families, fixed by the store's names `γd γf` before `bootstrap` runs (no data read), that D1's
+post is at and that the member's seam `KS L γw γd γf` is built from:
+* `Qd γd γf i Dn`: the open data store's rows after `bootstrapBackend`, beyond `bootOkRK`'s, at the backend file's
+  inode `i` and the data `Dn` now open (what the seam's `Qb` carries; I-B);
+* `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`) at the names (I-B, I-S);
+* `dFacts`: the store's part of `restartFactsLaw` (I-S): from `Qd`, code's share of the backend path at `J`, the
+  install ticket at `(i, J)` and the applied index, the start mode's directory row and the snapshot directory's
+  invariant at the removal facts. -/
+structure RestartDM [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
+  Qd : GName → GName → Fs.Ino → backend.Data → IProp GF
+  RD : GName → GName → IProp GF
+  Tk : GName → GName → Fs.Ino → Fs.Ino → w64 → IProp GF
+  Mem : GName → GName → Loc → ReadNames → w64 → Nat → Prop
+  Rm : GName → GName → w64 → IProp GF
+
+/-- **D1, `bootstrapBackend(cfg, true)` at an image, as one call** (I-B, I-S, I-W, I-CU; DRAFT for kveq; re-cut of
+`RestartHyps` 2026-12-11, approved by the coordinator: the twin of M1's `dataU.bootstrapBackend.spec`; replaces the
+placeholders `dExist` … `dCi`, `dMembers`). `bootstrap.go:322-381` with `recoverSnapshot` (`:525-583`): kveq's
+realization proves it from `bootstrapBackend.wp_proofRestartAt` (generic in the backend's open mode) at the data
+store's mode at `γd γf`, with `walR.ValidSnapshotEntries.spec` as `recoverSnapshot`'s WAL callee (the code's WAL
+handle `CodeW` and `sdAt` in, back out).
+
+The mode is **not** existential: the post is at `DM`'s families at the names `γd γf` the call takes. Existential is
+only what `bootstrapBackend` reads: the backend's inode `i`, its data `Dn` (the image, or the `.snap.db` renamed over
+it at the newest valid record's index), the provenance `r`, the snapshot argument's pair.
+
+Post on success: the WAL handle back; the record `bk` (`specRestartAtM`'s rows `bootBackendRowsRX` with the path row
+at the crash tag `some i` already taken by the store's path law, and `bootBackendNewM`); the snapshot argument `so`
+that `walR.open.spec` takes (zero, or a valid record's pair with its `recR`); the image's certificate `dbCert` and
+the data store's record `SD` at its index; the open backend `BR`/`MR` that C12 takes; the image facts
+`bootContractRC` states at the stopped incarnation's names `ρo` (`ρo`'s tie to the store: the store's, in `CodeD`);
+and the store's rows `DM.Qd γd γf i Dn`. On an error: an exit arm (`Panic`s are `AngelicExit`). -/
+abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+    (BR MR : GName → GoInterface → backend.Data → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γ : SrvRaft) (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗
+      R.CodeD hG.goose_localGS γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗ W.sdAt γw γd γf ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨
+      (⌜err = GoInterface.nil⌝ ∗ R.CodeW hG.goose_localGS γw γf ∗
+        ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data)
+          (i : Fs.Ino) (r : Option Nat) (so : Option SnapC) (A : List EntryModel) (u : Bool) (mb : Membership),
+          bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = metaIdx Dn⌝ ∗
+          -- the snapshot argument `walR.open.spec` takes
+          snapOptCC bk.snapshot' (DFrac.own 1) so ∗
+          (⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝ ∨
+            ∃ p : Loc, W.recR γw p (snapPairOf (so.map SnapC.model)).1 (snapPairOf (so.map SnapC.model)).2) ∗
+          ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)⌝ ∗
+          -- the record's backend rows at the crash tag `some i`, its path row taken
+          backend.wbTok d.γB ∗
+          bootBackendRowsRX cfg bk γA cil d γ.cl
+            (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk) ∗
+          bootBackendNewM γ.cl N γA d Dn (some i) (Ir := Ir) ∗
+          -- the certificate, the store's record at the index, C12's inputs
+          □ RestartTmp.dbCert γ r Dn ∗ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
+          BR γd bk.be' Dn ∗ MR γd bk.be' Dn ∗
+          -- the image facts `bootContractRC` states, at the open index
+          ⌜uint.nat (metaIdx Dn) = A.length ∧ γ.cl.bootLen ≤ uint.nat (metaIdx Dn) ∧
+            imageRestAt ρo.rd.kv γ.boot (metaIdx Dn) A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+            (∀ cs, v3ConfStateIs Dn cs → confStateIs cs mb) ∧
+            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+          srvRLogLb ⟨γ, [], W64 0⟩ A ∗ mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+          (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
+          confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗
+          DM.Qd γd γf i Dn) }}
+
+/-- **The open WAL's rows after the catch-up** (I-W, I-R, I-CU; DRAFT for raftcrash; re-cut of 2026-12-11, approved
+by the coordinator): what `bootOkRK`'s WAL row and `bootContractRC`'s WAL facts need, from the open WAL in C12's
+form `WOc γw w' w S` (after `catchUpWithBackend` at the backend index `i`, `CU w i`: walcu's catch-up fact, to be added
+to C12's post): an open WAL `h` at the handle `w'` with `wal.restartOkL` at the member's id and some cluster id, the
+area's share, the read's facts (`walReadFacts`, the backend index within the records' base and commit, the boot log
+committed, a positive term past the boot), and the hand-off form `WOh` (which keeps raft's state for
+`codeR_restart.law`). Every use of the keep's contents is here, so that the `raftOpen`→`walOpen` merge (E) stays
+inside this law. A ghost step (no Go call). -/
+abbrev walR.rows.law (W : RestartWI GF) (WOc : GName → Loc → Robust.WalAbs → RaftState → IProp GF)
+    (CU : Robust.WalAbs → w64 → Prop) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
+    (id : w64) : Prop :=
+  ∀ (γw : GName) (w' : Loc) (w : Robust.WalAbs) (S : RaftState) (i : w64),
+    CU w i →
+    WOc γw w' w S ⊢ |==> ∃ (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
+      wal.restartOkL cfg id cid w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗
+      ⌜walReadFacts σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
+        (σ.b = 0 → σ.base.term' = W64 0) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ ∗
+      W.WOh γw w'
+
 end specs
 
 section text
@@ -239,28 +335,15 @@ variable {GF : BundledGFunctors}
 
 /-- **The named placeholders** for the walk's hypotheses whose text their owners have not settled (2026-12-11), each
 the statement it will be replaced by, at the member's generation `L` and configuration `cfg`:
-* the data store's calls, kveq's draft (`CodeD-ops-draft.md`, over `CodeD L γd γf`): `dExist` (`fileutil.Exist`,
-  `:323`), `dOpen` (`OpenBackend`, `:326`; `Panic` an exit), `dSyncDir` (`syncBackendDir`, `:333`, only `!beExist`),
-  `dMetaBucket` (`CreateMetaBucket`, `:342`), `dRecover` (D13, `recoverSnapshot`'s `RecoverSnapshotBackend`, `:557`:
-  the rename at the record's `SD`, from the `walsnap` `walR.ValidSnapshotEntries.spec` gives; returns `□ dbCert`; the
-  only op that moves the floor `γf`), `dSize` (`:360`), `dValidate` (`:368`), `dCi` (`ReadConsistentIndex`,
-  `ReadConsistentIndexRaftTerm`: read as `dbCert` says), `dMembers` (`buildConfStateFromV3store`, `cl.Recover`),
-  `dClose` (`be.Close()`, the error paths: `RestD` back);
 * `catchUp`: C12, walcu's `bwal.catchUpWithBackend(cfg, be)` (`bootstrap.go:782`): `walCatchUp.spec` (above, walcu's
-  provisional text) at the member's `WOc`, `BR`, `CR` once their owners' names reach this branch;
+  provisional text) at the member's `WOc`, `BR`, `CR`, `MR` once their owners' names reach this branch (its post to
+  gain `⌜CU w' (metaIdx D)⌝`, the catch-up fact `walR.rows.law` takes);
 * `codeRRestart`: raftcrash's `codeR_restart.law` (at `RestartNode`, `bootstrap.go:675`: `CodeR`'s raft state after
-  the catch-up, the armed vacancy and the handed-off WAL to raft's durable invariant at `walOpen`'s keep names). -/
+  the catch-up, the armed vacancy and the handed-off WAL to raft's durable invariant at `walOpen`'s keep names).
+(Re-cut of 2026-12-11, coordinator: the data store's per-call placeholders `dExist` … `dClose` are gone, replaced by
+D1, `dataR.bootstrapBackend.spec`; `buildConfStateFromV3store` and `bootstrappedBackend.Close` keep their plain
+callee specs on D1's rows.) -/
 structure RestartText (GF : BundledGFunctors) where
-  dExist : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dOpen : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dSyncDir : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dMetaBucket : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dRecover : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dSize : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dValidate : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dCi : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dMembers : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dClose : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   catchUp : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   codeRRestart : GooseLocalGS GF → Prop
 
@@ -275,10 +358,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The restart walk's hypotheses** (I-W, I-R, I-B, I-S, I-CU; pieces 2-4 take them; their owners prove them): the
-WAL's calls over the code's handle (raftcrash), the data store's (kveq), C12 (walcu) and `codeR_restart.law`
-(raftcrash), at the generation `hG.goose_localGS` and the member's configuration `cfg`. -/
-structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop where
+WAL's calls over the code's handle and the open WAL's rows after the catch-up (raftcrash), the data store's
+`bootstrapBackend` at its restart mode `DM` (D1, kveq), C12 (walcu) and `codeR_restart.law` (raftcrash), at the
+generation `hG.goose_localGS`, the member's configuration `cfg`, cluster names `γ` and id `id`. -/
+structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM : RestartDM GF)
+    (BR MR : GName → GoInterface → backend.Data → IProp GF)
+    (WOc : GName → Loc → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) : Prop where
   wExist : walR.Exist.spec R cfg
   wUnsaved : walR.Unsaved.spec R cfg
   wValidSnaps : walR.ValidSnapshotEntries.spec R W cfg
@@ -286,16 +372,8 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF)
   wOpen : walR.open.spec R W cfg
   wClose : walR.close.spec W
   wHandover : walR.handover.law W
-  dExist : T.dExist hG.goose_localGS cfg
-  dOpen : T.dOpen hG.goose_localGS cfg
-  dSyncDir : T.dSyncDir hG.goose_localGS cfg
-  dMetaBucket : T.dMetaBucket hG.goose_localGS cfg
-  dRecover : T.dRecover hG.goose_localGS cfg
-  dSize : T.dSize hG.goose_localGS cfg
-  dValidate : T.dValidate hG.goose_localGS cfg
-  dCi : T.dCi hG.goose_localGS cfg
-  dMembers : T.dMembers hG.goose_localGS cfg
-  dClose : T.dClose hG.goose_localGS cfg
+  wRows : walR.rows.law W WOc CU cfg γ id
+  dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg
   catchUp : T.catchUp hG.goose_localGS cfg
   codeRRestart : T.codeRRestart hG.goose_localGS
 

@@ -7,11 +7,11 @@ member `i`'s configuration, the member's disk at an image):
 * the boot program's side at the image (`codeImg`) gives, at the member's configuration, the restart walk's conclusion
   with raft's keep arm (`hImg`; pieces 2-4 and raftcrash's `codeR_restart.law` prove it): the stopped incarnation's
   names `ρo` with their persistent facts (`memberRestartFacts`), an empty storage registry, `bootstrap`'s crash-aware
-  contract `bootContractRC` at the member's seam `KS L` with its frame, the seam's `Pb`, and `restartFactsLaw`;
+  contract `bootContractRC` at the member's seam `KS L γw γd γf` (the stores' names `codeImg` binds) with its frame, the seam's `Pb`, and `restartFactsLaw`;
 * the generation's names: the lessor's slot and the auth names (fresh), the restarted request names `ρ`
   (`memberRestartFacts_alloc`, `restartNames ρo ρ`);
-* `NewServer` by the core's triple `NewServer.specRCore` (`hCore`) at the seam `KS L`;
-* the post into `builtI`'s `.image` row: `R.BuiltR` from `builtRF (KS L)` (`builtR.law`).
+* `NewServer` by the core's triple `NewServer.specRCore` (`hCore`) at the seam `KS L γw γd γf`;
+* the post into `builtI`'s `.image` row: `R.BuiltR` from `builtRF (KS L γw γd γf)` (`builtR.law`).
 Defs tier: the core's triple and the walk's conclusion are hypotheses. -/
 module
 
@@ -81,10 +81,10 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
 `codeR_restart.law` prove it; the coordinator's shape, 2026-12-11): at generation `L`, the boot program's side at an
 image gives, at any configuration `cfg` the realization accepts (`R.cfgOk`) and URLs `U`, the stopped incarnation's
 names `ρo` (the cluster's KV names, `kvCongr`; its ids' prefixes' map) with their persistent facts, an empty storage
-registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L` that are the restart's: the
+registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L γw γd γf` (at the names `codeImg` binds) that are the restart's: the
 crash-aware contract of `bootstrap` with its frame `Rf`, the seam's `Pb`, the facts law, and the install ticket's
 monotonicity. -/
-abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : GooseLocalGS etcdDistGF → RestartSeam etcdDistGF)
+abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (x : Robust.DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs),
@@ -93,20 +93,20 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : GooseLocalGS etcdDistGF → Re
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     R.cfgOk cfg →
-    codeImg R L (.image x) ⊢ |==> ∃ (r : GName) (ρo : ReqNames) (A₀ : List EntryModel) (D₀ : backend.Data)
+    codeImg R L (.image x) ⊢ |==> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (A₀ : List EntryModel) (D₀ : backend.Data)
         (Rf : IProp etcdDistGF),
-      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ SrvLent.TkMono (KS L).mode⌝ ∗
+      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ SrvLent.TkMono (KS L γw γd γf).mode⌝ ∗
       etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-      bootContractRC (KS L) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo A₀ D₀ ∗
-      Rf ∗ (KS L).Pb ∗ restartFactsLaw (KS L) cfg { c.γ with reg := r } (memberIdD d i)
+      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo A₀ D₀ ∗
+      Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
 
 set_option maxHeartbeats 3200000 in
 /-- **Law (4) at an image** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`, `Hcls`, `hb`,
 `Henv`, `Hfips`, `hSO`), the mvcc names' inhabitant (`hnn`, linked), the core's triple (`hCore`), the walk's
 conclusion (`hImg`), the facade's laws at the realization (`hBuilt`, `hClId`, `hCfg`), and the first-start arm
 (`hFresh`). -/
-theorem newServer_law_image (R : ImgR etcdDistGF) (KS : GooseLocalGS etcdDistGF → RestartSeam etcdDistGF)
+theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
@@ -166,7 +166,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : GooseLocalGS etcdDistGF 
   subst Hcfgeq
   -- the walk's conclusion at the member's configuration
   imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ rfl h3 hCfgOk)
-    $$ Hcode with ⟨%r, %ρo, %A₀, %D₀, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
+    $$ Hcode with ⟨%γw, %γd, %γf, %r, %ρo, %A₀, %D₀, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
   obtain ⟨hcgo, hgeno, hTk⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
@@ -237,7 +237,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : GooseLocalGS etcdDistGF 
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := r } (memberIdD d i)
       ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none A₀ D₀ γl γa Rf
-      (KS ⟨fl, lctx, nh, gs, th, cr⟩)
+      (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch' hau'
       (by rw [hlmρ]; exact fun h => nomatch h) hlog'
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -294,7 +294,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : GooseLocalGS etcdDistGF 
   isplitr
   · ipureintro; exact ⟨hcg, trivial⟩
   simp only [Robust.MemberDiskI.built, builtI]
-  iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩)
+  iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
   iunfold builtRF
   iexists (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)), γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h
   isplitr

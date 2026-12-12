@@ -73,6 +73,12 @@ structure RestartSeam (GF : BundledGFunctors) where
   Rm : w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
 
+/-- **The member's restart seams** (I-W, I-B, I-R): one per generation `L` and the stores' names `γw γd γf` that
+`codeImg` binds (the WAL keep's, the data store's, its floor), since the start mode's rows are the data store's at its
+names (coordinator 2026-12-11). -/
+abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
+  GooseLocalGS GF → GName → GName → GName → RestartSeam GF
+
 /-- The crash-aware start mode of a restart's post (`srvBuiltRCL`, `srvStop.keepL`; I-B, I-S): the seam's rows. -/
 def RestartSeam.mode (K : RestartSeam GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Mem, K.Rm⟩
 

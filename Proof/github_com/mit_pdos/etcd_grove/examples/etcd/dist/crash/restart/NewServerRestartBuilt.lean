@@ -77,14 +77,36 @@ variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable (R : ImgR GF)
 
-/-- (restart walk piece 6; I-R, I-W, I-B, I-S, I-CU) **`R.BuiltR` is `builtRF` at the member's restart seam** `KS L`
-(the seam the member's walk and stores give at the generation `L`: its code's handles, the open stores' rows, raft's
-keep arm) at the generation's heap `⟨G, atCtx L⟩`: the restart twin of `builtC.law`. -/
+/-- (restart walk piece 6; I-R, I-W, I-B, I-S, I-CU) **`R.BuiltR` is `builtRF` at the member's restart seam**
+`KS L γw γd γf` (the seam the member's walk and stores give at the generation `L` and the stores' names `γw γd γf`
+that `codeImg` binds: its code's handles, the open stores' rows, raft's keep arm) at the generation's heap
+`⟨G, atCtx L⟩`, **for every choice of the names** (coordinator 2026-12-11: `R.BuiltR`'s realization is
+`∃ γw γd γf, builtRF (KS L γw γd γf) …`, not a fixed choice): the restart twin of `builtC.law`. -/
 abbrev builtR.law [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (KS : GooseLocalGS GF → RestartSeam GF) : Prop :=
-  ∀ (L : GooseLocalGS GF) srv ρ E₀ lg γn idm lm γl,
+    (KS : RestartSeams GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γw γd γf : GName) srv ρ E₀ lg γn idm lm γl,
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    builtRF (KS L) srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
+    builtRF (KS L γw γd γf) srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
+
+/-- **`R.BuiltR`'s realization at the seams `KS`** (I-R, I-W, I-B, I-S, I-CU): the restart's built member at some
+names of the stores, `∃ γw γd γf, builtRF (KS L γw γd γf) …` (coordinator 2026-12-11: not a fixed choice of names,
+so that `builtR.law` holds for every names the walk opens). -/
+def builtRE [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (KS : RestartSeams GF)
+    (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64)
+    (lm : lease.Mode) (γl : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iprop(∃ γw γd γf : GName, builtRF (KS L γw γd γf) srv ρ E₀ lg γn idm lm γl)
+
+/-- `builtR.law` holds at a realization whose `BuiltR` is `builtRE KS`. -/
+theorem builtR_law_of_E [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (KS : RestartSeams GF)
+    (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl) :
+    builtR.law R KS := by
+  intro L γw γd γf srv ρ E₀ lg γn idm lm γl
+  rw [hR]
+  unfold builtRE
+  iintro H
+  iexists γw, γd, γf
+  iexact H
 
 end laws
 
