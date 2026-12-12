@@ -42206,3 +42206,7 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   the apply thread uses): the users (the three admin sites) supply the gate, as they did through the weakening; the
   builders establish less. No exported statement's text changes beyond `srvAuthApplyResB`'s unfolding, listed in
   slice 5's table.
+- **Also (same entry, before code).** `authRecoverOn.spec` (`etcdserver/SnapAuthRecover.lean`, the install's `Recover`
+  at the server level, proved by `authRecoverOn_glue`) is `∀ G`, its pre's and post's `authApplyResB … RD G` at the same
+  gate: the install rebuilds the row from `authInstallPre … G`, so the gate it is given it keeps; the snapshot apply
+  (`SnapApplyAuthM`, `snapAuthRowM`) passes `E.adminGate`. A new universal binder of a proved spec, no axiom.
