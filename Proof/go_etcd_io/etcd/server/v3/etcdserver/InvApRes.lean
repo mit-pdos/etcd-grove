@@ -4,14 +4,16 @@ apply-thread resource). Lean-first (no Rocq counterpart).
 
 `EtcdServer.applyConfChange` writes the cluster's members, raft's configuration and the
 transport's peers. What it needs beyond the apply environment:
-* `ccMembRes γs cl t lid rs mem`: in raft's static mode the cluster's static instance
+* `ccMembRes γs cl t lid rs k0 A mem`: in raft's static mode the cluster's static instance
   (`isRaftCluster`) and (D22 J-T, 2026-10-27: until then frozen, with its stop token) the live
   transport (`trLive`, the peers' ids `rs`: `AddPeer` of a known peer returns, `AddPeer_known`,
   and the snapshot path's `RemoveAllPeers` and `AddPeer`s take it), and (2026-11-01, J8a) the
   network's directory, well formed (`netDirOk`, rafthttp's `MemberNet.lean` since 2026-12-06), with the
   cluster's members `mem` (the apply thread's `clusterMem`) of it (`membersDirOk`, 2026-12-11; until then the
   persistent `srvMembersDir`), what the snapshot path's
-  `AddPeer`s need of the members' URLs (`applySnapshot`'s `hdir`/`hdok`); in the dynamic mode the live
+  `AddPeer`s need of the members' URLs (`applySnapshot`'s `hdir`/`hdok`); (2026-12-12, ledger `d8152dcf9a`,
+  `ccMembRes γs cl t lid rs k0 A mem`) the directory's ids the members' only once the applied log `A` from the first
+  `k0` boot members holds the boot log (`ccDirOk`, `srvBootPast`); in the dynamic mode the live
   transport, with no pool (`c.L = []`: no remote is ever started, so `RemovePeer` needs no
   no-remote token; M8's dynamic `NewServer` is to restate it), the cluster's dynamic instance and
   the removed map's writer half (`rcRemovedOwn`).
@@ -350,7 +352,7 @@ theorem srvMemOk_boot (γs : ServerRaftNames) (c0 : w64)
     exact List.mem_of_getElem? hpk
   · rw [GMap.size_list_to_set _ hnd]; omega
   · -- (2026-11-02, the cluster-rows stage) every boot peer a member
-    intro k hk
+    intro _ k hk
     show ((memBoot γs.raft.boot) !! k).isSome = true
     rw [GMap.elem_of_list_to_set] at hk
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hk
@@ -475,35 +477,114 @@ theorem membersDirOk_ccRest (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
 
 /-- **The network's directory, for the apply thread's members** (invariant **I-R**, ledgers `d8152dcf9a`, 2026-12-12,
 and `4d3ef33b1ec`): well formed (`netDirOk`), every voter and every member id `ps` in it, its URLs the boot members'
-(`memBoot`: the directory is the deployment's, every boot peer's), and the member ids `ps` covering it. -/
-def ccDirOk (γs : ServerRaftNames) (dir : w64 → List GoString) (ps : List w64) : Prop :=
+(`memBoot`: the directory is the deployment's, every boot peer's), and, once the applied log `A` (from the first `k0`
+boot members) holds the boot log (`srvBootPast`), the member ids `ps` covering it (inside the bootstrap batch at a
+restart the members are the recovered prefix's, `d8152dcf9a`). -/
+def ccDirOk (γs : ServerRaftNames) (k0 : Nat) (A : List EntryModel) (dir : w64 → List GoString) (ps : List w64) :
+    Prop :=
   netDirOk dir ∧ (∀ f, f ∈ γs.raft.cfg → dir f ≠ []) ∧ (∀ f, f ∈ ps → dir f ≠ []) ∧
     (∀ f, dir f ≠ [] → ((memBoot γs.raft.boot) !! f).map apply.MemberM.peerURLs = some (dir f)) ∧
-    (∀ f, dir f ≠ [] → f ∈ ps)
+    (srvBootPast γs k0 A → ∀ f, dir f ≠ [] → f ∈ ps)
 
-theorem ccDirOk.net {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
-    (h : ccDirOk γs dir ps) : netDirOk dir := h.1
+theorem ccDirOk.net {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} (h : ccDirOk γs k0 A dir ps) : netDirOk dir := h.1
 
-theorem ccDirOk.cfg {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
-    (h : ccDirOk γs dir ps) : ∀ f, f ∈ γs.raft.cfg → dir f ≠ [] := h.2.1
+theorem ccDirOk.cfg {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} (h : ccDirOk γs k0 A dir ps) : ∀ f, f ∈ γs.raft.cfg → dir f ≠ [] := h.2.1
 
-theorem ccDirOk.urls {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
-    (h : ccDirOk γs dir ps) :
+theorem ccDirOk.urls {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} (h : ccDirOk γs k0 A dir ps) :
     ∀ f, dir f ≠ [] → ((memBoot γs.raft.boot) !! f).map apply.MemberM.peerURLs = some (dir f) := h.2.2.2.1
 
-/-- The directory's ids are the member ids `ps`. -/
-theorem ccDirOk.iff {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
-    (h : ccDirOk γs dir ps) : ∀ f, dir f ≠ [] ↔ f ∈ ps :=
-  fun f => ⟨h.2.2.2.2 f, h.2.2.1 f⟩
+/-- The directory's ids are the member ids `ps`, once the applied log holds the boot log. -/
+theorem ccDirOk.iff {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} (h : ccDirOk γs k0 A dir ps) (hG : srvBootPast γs k0 A) : ∀ f, dir f ≠ [] ↔ f ∈ ps :=
+  fun f => ⟨h.2.2.2.2 hG f, h.2.2.1 f⟩
+
+/-- A directory id is a boot member. -/
+theorem ccDirOk.boot {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} (h : ccDirOk γs k0 A dir ps) (f : w64) (hf : dir f ≠ []) :
+    ((memBoot γs.raft.boot) !! f).isSome = true := by
+  have e := h.urls f hf
+  cases hb : (memBoot γs.raft.boot) !! f with
+  | none => rw [hb] at e; cases e
+  | some _ => rfl
+
+/-- (2026-12-12, restartwalk) **`ccDirOk` at a longer applied log `A'`**, at members `mem'` with the ids `ps`: the
+guard at `A'` is the guard at `A`, or `mem'` holds every boot member (the replay crossed the boot log's end). -/
+theorem ccDirOk_step {γs : ServerRaftNames} {k0 : Nat} {A A' : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} {mem' : GMap w64 apply.MemberM} (h : ccDirOk γs k0 A dir ps) (hmd : membersDirOk mem' ps dir)
+    (hG : srvBootPast γs k0 A' → srvBootPast γs k0 A ∨
+      ∀ f, ((memBoot γs.raft.boot) !! f).isSome = true → (mem' !! f).isSome = true) :
+    ccDirOk γs k0 A' dir ps := by
+  refine ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, fun hG' f hf => ?_⟩
+  rcases hG hG' with g | hc
+  · exact h.2.2.2.2 g f hf
+  · exact (hmd.2.1 f).2 (hc f (h.boot f hf))
+
+/-- (2026-12-12, restartwalk; ledger `4d3ef33b1ec`) **A voter added at its boot peer URLs**: the members after the
+insert have member ids `ps'` (`ps`, and the voter if it was absent: the boot batch's replay at a restart inside it),
+for which `ccDirOk` still holds. -/
+theorem ccDirOk_insert {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} {mem : GMap w64 apply.MemberM} (h : ccDirOk γs k0 A dir ps) (hmd : membersDirOk mem ps dir)
+    (k : w64) (hk : k ∈ γs.raft.cfg) (mm : apply.MemberM) (hid : mm.id = k)
+    (hb : ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs = some mm.peerURLs) :
+    ∃ ps', membersDirOk (mem.insert k mm) ps' dir ∧ ccDirOk γs k0 A dir ps' := by
+  have hne := h.cfg k hk
+  have hd : mm.peerURLs = dir k := by
+    have e := h.urls k hne
+    rw [hb] at e
+    exact Option.some.inj e
+  cases hm : mem !! k with
+  | none =>
+    obtain ⟨ps', hmd', hiff⟩ := membersDirOk_insert_fresh mem ps dir hmd k mm hid hd
+    refine ⟨ps', hmd', h.1, h.2.1, fun f hf => ?_, h.2.2.2.1, fun hG f hf => (hiff f).2 (Or.inr (h.2.2.2.2 hG f hf))⟩
+    rcases (hiff f).1 hf with rfl | hf'
+    · exact hne
+    · exact h.2.2.1 f hf'
+  | some mm0 =>
+    refine ⟨ps, membersDirOk_congr mem _ ps dir hmd (fun f => ?_) (fun f mm' hf => ?_), h⟩
+    · by_cases hkf : k = f
+      · subst hkf; rw [GMap.lookup_insert, hm]; rfl
+      · rw [GMap.lookup_insert_ne _ _ hkf]
+    · by_cases hkf : k = f
+      · subst hkf; rw [GMap.lookup_insert] at hf; cases hf
+        obtain ⟨hid0, hd0⟩ := hmd.2.2 k mm0 hm
+        exact ⟨mm0, hm, hid.trans hid0.symm, hd.trans hd0.symm⟩
+      · rw [GMap.lookup_insert_ne _ _ hkf] at hf; exact ⟨mm', hf, rfl, rfl⟩
+
+/-- (2026-12-12, restartwalk) **The directory's ids for members that are the boot members** (a received snapshot's
+image, `applyAll`), at the boot members' peer URLs, each under its id: their ascending ids `ps'` are the directory's,
+whatever the applied log. -/
+theorem ccDirOk_image {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {dir : w64 → List GoString}
+    {ps : List w64} (h : ccDirOk γs k0 A dir ps)
+    (hbc : ∀ k, ((memBoot γs.raft.boot) !! k).isSome = true → k ∈ γs.raft.cfg)
+    (mem : GMap w64 apply.MemberM)
+    (hpe : ∀ k, (mem !! k).map apply.MemberM.peerURLs = ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs)
+    (hid : ∀ k mm, mem !! k = some mm → mm.id = k) :
+    ∃ ps', membersDirOk mem ps' dir ∧ (∀ f, dir f ≠ [] ↔ f ∈ ps') ∧ ∀ k0' A', ccDirOk γs k0' A' dir ps' := by
+  have hks : ∀ k, (mem !! k).isSome = ((memBoot γs.raft.boot) !! k).isSome := fun k => by
+    have := congrArg Option.isSome (hpe k)
+    simpa only [Option.isSome_map] using this
+  obtain ⟨ps', hmd⟩ := membersDirOk_exists mem dir (fun k mm hk => by
+    refine ⟨hid k mm hk, ?_⟩
+    have hb : ((memBoot γs.raft.boot) !! k).isSome = true := by rw [← hks, hk]; rfl
+    have e := h.urls k (h.cfg k (hbc k hb))
+    rw [← hpe k, hk] at e
+    exact Option.some.inj e)
+  have hiff : ∀ f, dir f ≠ [] ↔ f ∈ ps' := fun f => by
+    rw [hmd.2.1, hks]
+    exact ⟨h.boot f, fun hb => h.cfg f (hbc f hb)⟩
+  exact ⟨ps', hmd, hiff, fun _ _ => ⟨h.1, h.2.1, fun f hf => (hiff f).2 hf, h.2.2.2.1, fun _ f hf => (hiff f).1 hf⟩⟩
 
 /-- `ccDirOk` from members `mem` at the boot members' URLs (a start's: the boot members, or a restart's recovered
 ones, `restart_peerURLs`), `ps` their ids, the directory's ids, at their URLs. -/
-theorem ccDirOk_of_mem (γs : ServerRaftNames) (dir : w64 → List GoString) (ps : List w64)
+theorem ccDirOk_of_mem {k0 : Nat} {A : List EntryModel} (γs : ServerRaftNames) (dir : w64 → List GoString) (ps : List w64)
     (mem : GMap w64 apply.MemberM) (hmd : membersDirOk mem ps dir) (hnet : netDirOk dir)
     (hiff : ∀ f, dir f ≠ [] ↔ f ∈ ps) (hcfg : ∀ f, f ∈ γs.raft.cfg → dir f ≠ [])
     (hu : ∀ k, (mem !! k).map apply.MemberM.peerURLs = ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs) :
-    ccDirOk γs dir ps := by
-  refine ⟨hnet, hcfg, fun f hf => (hiff f).2 hf, fun f hf => ?_, fun f hf => (hiff f).1 hf⟩
+    ccDirOk γs k0 A dir ps := by
+  refine ⟨hnet, hcfg, fun f hf => (hiff f).2 hf, fun f hf => ?_, fun _ f hf => (hiff f).1 hf⟩
   obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.mp ((hmd.2.1 f).1 ((hiff f).1 hf))
   rw [← hu f, hmm, Option.map_some, (hmd.2.2 f mm hmm).2]
 
@@ -519,7 +600,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The cluster and the transport, as `applyConfChange` writes them** (see the file header),
 the transport `t` with the member `lid` and the peers' ids `rs`. -/
-def ccMembRes (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
+def ccMembRes (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds) (k0 : Nat) (A : List EntryModel)
     (mem : GMap w64 apply.MemberM) : IProp GF :=
   -- (2026-10-30, the repair, D3: static membership after boot, the old static mode's resource;
   -- until then, in the dynamic mode, the live transport with the removal registry `rcDyn`)
@@ -528,9 +609,10 @@ def ccMembRes (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
   -- voter of raft's configuration in the directory (the boot's: the configuration is its peers),
   -- so that the walk's re-added peers cover them (`srvPeersCover` after a snapshot); (2026-12-11, ledger
   -- "`bootClusterRows.spec` …") of the members `mem` the apply thread holds (`clusterMem`, in `E.RO`), the
-  -- pure `membersDirOk` (until then the persistent `srvMembersDir`, false once the members change)
+  -- pure `membersDirOk` (until then the persistent `srvMembersDir`, false once the members change); (2026-12-12,
+  -- ledger `d8152dcf9a`) the directory's ids the members' only once the applied log `A` holds the boot log
   iprop(membership.isRaftCluster cl ∗ ∃ (γn : NetNames GF) (c : TrN GF) (ps : List w64),
-      ⌜c.lid = lid⌝ ∗ trLive γn t c rs ∗ ⌜membersDirOk mem ps γn.dir⌝ ∗ ⌜ccDirOk γs γn.dir ps⌝)
+      ⌜c.lid = lid⌝ ∗ trLive γn t c rs ∗ ⌜membersDirOk mem ps γn.dir⌝ ∗ ⌜ccDirOk γs k0 A γn.dir ps⌝)
 
 /-- **The local member a voter** (persistent; 2026-10-30, the repair, T1d: D3's static membership
 needs no positional policy, the server's conf entries being the boot log's `ccPolOk`; until then,
@@ -556,7 +638,7 @@ def srvApRes (s : Loc) (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : IPro
     srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
     srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
     membership.rcCidAddr cl ↦□ cid ∗
-    ccMembRes γr.raft cl tl lid prs (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
+    ccMembRes γr.raft cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
     ⌜srvPeersCover γr.raft lid A prs ∧ srvMemOk γr.raft γr.kv.c0 k0 A⌝ ∗ srvDynLog γr.raft lid)
 
 /-- (2026-11-05, R2b-3d stage 5c) **The right to stop the server `s`'s transport** (the server's
@@ -621,16 +703,17 @@ theorem srvApRes_cover (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryMod
 
 /-- A normal entry keeps it (`srvApRes_normal`'s step). -/
 theorem srvMemCover_normal (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
-    (ht : m.typ = W32 0) (h : srvMemCover γs c0 k0 A) : srvMemCover γs c0 k0 (A ++ [m]) := by
-  intro k hk
+    (ht : m.typ = W32 0) (hG : srvBootPast γs k0 A) (h : srvMemCover γs c0 k0 A) :
+    srvMemCover γs c0 k0 (A ++ [m]) := by
+  intro _ k hk
   rw [← List.append_assoc, restModelAt_append, restEntry_normal_memKeys _ _ _ ht]
-  exact h k hk
+  exact h hG k hk
 
 /-- (2026-12-11) **`ccMembRes` at other members**, whenever `membersDirOk` carries over. -/
-theorem ccMembRes_mono (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
+theorem ccMembRes_mono {k0 : Nat} {A : List EntryModel} (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
     (mem mem' : GMap w64 apply.MemberM)
     (h : ∀ ps dir, membersDirOk mem ps dir → membersDirOk mem' ps dir) :
-    ccMembRes (GF := GF) γs cl t lid rs mem ⊢ ccMembRes γs cl t lid rs mem' := by
+    ccMembRes (GF := GF) γs cl t lid rs k0 A mem ⊢ ccMembRes γs cl t lid rs k0 A mem' := by
   unfold ccMembRes
   iintro ⟨#Hrc, %γn, %c, %ps, %Hc, Hl, %Hd, %Hk⟩
   iframe Hrc
@@ -639,12 +722,12 @@ theorem ccMembRes_mono (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : tr
   ipureintro
   exact ⟨Hc, h _ _ Hd, Hk⟩
 
-/-- (k0, 2026-12-12) **Raft's configuration's voters are members** (`ccMembRes`: each voter is in the directory,
-whose ids are the members'). -/
-theorem ccMembRes_cfg_mem (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
-    (mem : GMap w64 apply.MemberM) :
-    ccMembRes (GF := GF) γs cl t lid rs mem ⊢
-      ccMembRes γs cl t lid rs mem ∗ ⌜∀ f, f ∈ γs.raft.cfg → (mem !! f).isSome⌝ := by
+/-- (2026-12-12, restartwalk) **Raft's voters are boot members** (`ccMembRes`'s directory: each voter in it, its ids
+boot members). -/
+theorem ccMembRes_cfg_boot {k0 : Nat} {A : List EntryModel} (γs : ServerRaftNames) (cl t : Loc) (lid : w64)
+    (rs : trIds) (mem : GMap w64 apply.MemberM) :
+    ccMembRes (GF := GF) γs cl t lid rs k0 A mem ⊢
+      ccMembRes γs cl t lid rs k0 A mem ∗ ⌜∀ f, f ∈ γs.raft.cfg → ((memBoot γs.raft.boot) !! f).isSome = true⌝ := by
   unfold ccMembRes
   iintro ⟨#Hrc, %γn, %c, %ps, %Hc, Hl, %Hd, %Hk⟩
   isplitl
@@ -654,25 +737,41 @@ theorem ccMembRes_cfg_mem (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs :
     ipureintro
     exact ⟨Hc, Hd, Hk⟩
   · ipureintro
-    intro f hf
-    exact (Hd.2.1 f).1 ((Hk.iff f).1 (Hk.cfg f hf))
+    exact fun f hf => Hk.boot f (Hk.cfg f hf)
+
+/-- (2026-12-12, restartwalk) **`ccMembRes` at a longer applied log `A'`** and other members `mem'`, whenever
+`membersDirOk` carries over and the guard at `A'` is the guard at `A` or `mem'` holds every boot member. -/
+theorem ccMembRes_step {k0 : Nat} (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds)
+    (A A' : List EntryModel) (mem mem' : GMap w64 apply.MemberM)
+    (h : ∀ ps dir, membersDirOk mem ps dir → membersDirOk mem' ps dir)
+    (hG : srvBootPast γs k0 A' → srvBootPast γs k0 A ∨
+      ∀ f, ((memBoot γs.raft.boot) !! f).isSome = true → (mem' !! f).isSome = true) :
+    ccMembRes (GF := GF) γs cl t lid rs k0 A mem ⊢ ccMembRes γs cl t lid rs k0 A' mem' := by
+  unfold ccMembRes
+  iintro ⟨#Hrc, %γn, %c, %ps, %Hc, Hl, %Hd, %Hk⟩
+  iframe Hrc
+  iexists γn, c, ps
+  iframe Hl
+  ipureintro
+  have hd' := h _ _ Hd
+  exact ⟨Hc, hd', ccDirOk_step Hk hd' hG⟩
 
 /-- **A normal entry keeps the resource** (the peers and the members as they are). -/
 theorem srvApRes_normal (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
-    (ht : m.typ = W32 0) :
+    (ht : m.typ = W32 0) (hG : srvBootPast γr.raft k0 A) :
     srvApRes (GF := GF) s γr k0 A ⊢ srvApRes s γr k0 (A ++ [m]) := by
   unfold srvApRes
   iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
     Hmr, %Hp, #Hd⟩
   iexists bh, ix, lgh, tl, lid, cl, lgc, cid, prs
-  ihave Hmr := ccMembRes_mono _ _ _ _ _ _
+  ihave Hmr := ccMembRes_step _ _ _ _ _ A (A ++ [m]) _
     (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem (fun ps dir hd => by
       rw [← List.append_assoc, restModelAt_append]
-      exact membersDirOk_restEntry_normal _ _ _ ht ps dir hd) $$ Hmr
+      exact membersDirOk_restEntry_normal _ _ _ ht ps dir hd) (fun _ => Or.inl hG) $$ Hmr
   iframe Hmr
   iframe #
   ipureintro
-  refine ⟨Hp.1, ?_, Hp.2.2.1, srvMemCover_normal _ _ A m ht Hp.2.2.2⟩
+  refine ⟨Hp.1, ?_, Hp.2.2.1, srvMemCover_normal _ _ A m ht hG Hp.2.2.2⟩
   intro k hk
   rw [← List.append_assoc, restModelAt_append, restEntry_normal_memKeys _ _ _ ht] at hk
   exact Hp.2.1 k hk
@@ -828,64 +927,18 @@ theorem ccRest_memKeys_mono (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
     · rw [GMap.lookup_insert_ne _ _ hkk]; exact h
   · rw [if_neg hc]; exact h
 
-/-- Across committed entries `B` of the server's policy (`ccLogOk`; `srvMemOk_append`'s). -/
-theorem srvMemCover_append (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A B : List EntryModel)
-    (h : srvMemCover γs c0 k0 A) (hB : ccLogOk γs.raft B) : srvMemCover γs c0 k0 (A ++ B) := by
-  induction B generalizing A with
-  | nil => simpa using h
-  | cons m B ih =>
-    have h1 : srvMemCover γs c0 k0 (A ++ [m]) := by
-      intro k hk
-      have e : γs.pre ++ (A ++ [m]) = (γs.pre ++ A) ++ [m] := by simp
-      rw [e, restModelAt_append]
-      by_cases ht : m.typ = W32 0
-      · rw [restEntry_normal_memKeys _ _ _ ht]; exact h k hk
-      · cases hdec : ccDecodeV1 m.data with
-        | none =>
-          unfold restEntry
-          rw [if_neg ht, hdec]
-          exact h k hk
-        | some cc =>
-          rw [restEntry_cc _ _ cc _ ht hdec]
-          exact ccRest_memKeys_mono _ cc _ (hB m (by simp) ht cc hdec).1 k (h k hk)
-    have := ih (A ++ [m]) h1 (fun e he => hB e (List.mem_cons_of_mem _ he))
-    simpa using this
-
-/-- (2026-11-01, J8a-5) **`srvMemOk` across committed entries** `B` (conf changes `applyConfChange`
-takes, `ccLogOk`): what the snapshot's jump to its log `A ++ B` keeps. -/
-theorem srvMemOk_append (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A B : List EntryModel)
-    (h : srvMemOk γs c0 k0 A) (hB : ccLogOk γs.raft B) : srvMemOk γs c0 k0 (A ++ B) := by
-  induction B generalizing A with
-  | nil => simpa using h
-  | cons m B ih =>
-    have h1 : srvMemOk γs c0 k0 (A ++ [m]) := by
-      refine ⟨?_, h.2.1, srvMemCover_append γs c0 A [m] h.2.2
-        (fun e he => hB e (List.mem_cons.2 (Or.inl (List.mem_singleton.1 he))))⟩
-      intro k hk
-      have e : γs.pre ++ (A ++ [m]) = (γs.pre ++ A) ++ [m] := by simp
-      rw [e, restModelAt_append] at hk
-      by_cases ht : m.typ = W32 0
-      · rw [restEntry_normal_memKeys _ _ _ ht] at hk
-        exact h.1 k hk
-      · cases hdec : ccDecodeV1 m.data with
-        | none =>
-          unfold restEntry at hk
-          rw [if_neg ht, hdec] at hk
-          exact h.1 k hk
-        | some cc =>
-          rw [restEntry_cc _ _ cc _ ht hdec] at hk
-          have hin := (hB m (by simp) ht cc hdec).2.1
-          exact ccRest_memKeys _ cc _ _ hin h.1 k hk
-    have := ih (A ++ [m]) h1 (fun e he => hB e (List.mem_cons_of_mem _ he))
-    simpa using this
-
 /-- **The resource around a conf entry** `m` (decoding to `cm`, in the scope, the next entry after
 `A`): the pieces `applyConfChange` takes, the premises it asks of them, and the way back, after
 it, to the resource after `A ++ [m]`. -/
 theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel) (cm : ConfChangeM)
     (γs : ServerRaftNames) (hγs : γs = γr.raft)
     (hty : m.typ ≠ W32 0) (hdec : ccDecodeV1 m.data = some cm) (hok : ccApplyOkM γr.raft cm)
-    (hidx : uint.Z m.index = (γr.raft.pre ++ A).length + 1) :
+    (hidx : uint.Z m.index = (γr.raft.pre ++ A).length + 1)
+    -- (2026-12-12, restartwalk; ledger `d8152dcf9a`) the entry ends the boot log only if the members after it are
+    -- every boot member (`restModelAt_cross_inv`)
+    (hcross : srvBootPast γr.raft k0 (A ++ [m]) → srvBootPast γr.raft k0 A ∨
+      ∀ f, ((memBoot γr.raft.raft.boot) !! f).isSome = true →
+        ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem !! f).isSome = true) :
     srvApRes (GF := GF) s γr k0 A ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
       ∃ (bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (cl lgc : Loc) (cid : w64)
         (prs : trIds),
@@ -893,14 +946,14 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
         srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
         membership.rcCidAddr cl ↦□ cid ∗
-        ccMembRes γs cl tl lid prs (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
+        ccMembRes γs cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
         ⌜(cm.type = W32 0 → cm.nodeId ≠ lid → cm.nodeId ∈ prs) ∧
           (cm.type = W32 1 → cm.nodeId ≠ lid) ∧
           (cm.type = W32 0 → GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm)
             (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem) ≤ 2 ^ 62) ∧
           lid ∈ γr.raft.raft.cfg⌝ ∗
         (∀ v3 : Bool, ccMembRes γs cl tl lid (ccPeersAfter v3 lid cm
-            (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk prs)
+            (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk prs) k0 A
             (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem -∗
           srvApRes s γr k0 (A ++ [m])) := by
   subst hγs
@@ -926,13 +979,18 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
         _ ≤ 2 ^ 62 := by have := Hp.2.2.1; omega
   iintro %v3 Hmr
   have hne1 : cm.type ≠ W32 1 := fun h1 => by rw [h0] at h1; exact absurd h1 (by simp)
+  -- the voters boot members (`ccDirOk`'s directory), for the cover when the entry ends the boot log
+  icases ccMembRes_cfg_boot _ _ _ _ _ _ $$ Hmr with ⟨Hmr, %hcfgB⟩
+  ihave Hmr := ccMembRes_step _ _ _ _ _ A (A ++ [m]) _ _ (fun _ _ h => h) hcross $$ Hmr
   iexists bh, ix, lgh, tl, lid, cl, lgc, cid,
     ccPeersAfter v3 lid cm (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk prs
   have hmem : srvMemOk γr.raft γr.kv.c0 k0 (A ++ [m]) := by
-    refine ⟨?_, Hp.2.2.1, fun k hk => ?_⟩
+    refine ⟨?_, Hp.2.2.1, fun hG k hk => ?_⟩
     rotate_left
-    · rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec]
-      exact ccRest_memKeys_mono _ cm _ h0 k (Hp.2.2.2 k hk)
+    · rcases hcross hG with g | hc
+      · rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec]
+        exact ccRest_memKeys_mono _ cm _ h0 k (Hp.2.2.2 g k hk)
+      · exact hc k (hcfgB k hk)
     intro k hk
     rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec] at hk
     exact ccRest_memKeys _ cm _ _ hin Hp.2.1 k hk

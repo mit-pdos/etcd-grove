@@ -1214,6 +1214,12 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   ihave #Hkvi' := Hkvi
   iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨-, -, -, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie⟩
+  -- (2026-12-12, ledger ae1048086e) a normal entry comes after the boot log (`srvMemCover`'s guard)
+  ihave #Hkvi3 := Hkvi
+  iunfold srvKVInvs at Hkvi3
+  icases Hkvi3 with ⟨-, -, #HrIb, -⟩
+  ihave %HGb := srvBootPast_normal_inv γr.raft k0 A m Htyp $$ [HrIb HAm]
+  · iframe HrIb HAm
   have HwOk := Hktie.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
   imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
@@ -1856,7 +1862,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
         (try wp_auto)
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
-        have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc (by rw [← Hrd]; exact Hat) Htyp
+        have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc HGb (by rw [← Hrd]; exact Hat) Htyp
           hdata hdec
         ihave Hrv : apply.revokeOwn E rq $$ []
         · rw [apply.revokeOwn_nonRevoke E rq (by rw [hg.1]; decide)]; itrivial
@@ -2203,7 +2209,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
         (try wp_auto)
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
-        have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc (by rw [← Hrd]; exact Hat) Htyp
+        have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc HGb (by rw [← Hrd]; exact Hat) Htyp
           hdata hdec
         ihave Hrv : apply.revokeOwn E rq $$ []
         · rw [apply.revokeOwn_nonRevoke E rq (by rw [hl.1]; decide)]; itrivial
@@ -2379,7 +2385,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
         (try wp_auto)
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
-        have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc (by rw [← Hrd]; exact Hat) Htyp
+        have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc HGb (by rw [← Hrd]; exact Hat) Htyp
           hdata hdec
         ihave Hrv : apply.revokeOwn E rq $$ []
         · rw [apply.revokeOwn_nonRevoke E rq hnl.2]; itrivial
@@ -2644,7 +2650,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
           (try wp_auto)
           ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
-          have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc (by rw [← Hrd]; exact Hat) Htyp
+          have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc HGb (by rw [← Hrd]; exact Hat) Htyp
             hdata hdec
           ihave Hrv : apply.revokeOwn E rq $$ []
           · rw [apply.revokeOwn_nonRevoke E rq (by first | exact plainOrCmpG_rev _ rq (Hpl rq hdata hdec) | exact plainOrCmpG_rev .none rq (Or.inl (Or.inl hp)))]; itrivial

@@ -130,7 +130,8 @@ theorem clusterVa_staticGU (c : Loc) (U : w64 → Option (List GoString)) :
 
 /-- (2026-12-12, ledger 4d3ef33b1ec) **A boot member's peer URLs, from the directory** (`ccDirOk`): a voter `k`
 whose boot URLs are `ss` has the directory's URLs `ss`, which `AddPeer` takes. -/
-theorem ccDirOk_addPeer {γs : ServerRaftNames} {γn : NetNames GF} {ps : List w64} (h : ccDirOk γs γn.dir ps)
+theorem ccDirOk_addPeer {γs : ServerRaftNames} {k0 : Nat} {A : List EntryModel} {γn : NetNames GF} {ps : List w64}
+    (h : ccDirOk γs k0 A γn.dir ps)
     (k : w64) (hk : k ∈ γs.raft.cfg) (ss : List GoString)
     (hb : ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs = some ss) :
     γn.dir k = ss ∧ ss ≠ [] ∧ (∀ s ∈ ss, types.plainPeerURL s) ∧
@@ -143,19 +144,6 @@ theorem ccDirOk_addPeer {γs : ServerRaftNames} {γn : NetNames GF} {ps : List w
   refine ⟨hd, hd ▸ hne, fun s hs => h.net.2.2 k s (hd ▸ hs), fun hh hm => ?_, (netRh_member γn k).2 hne⟩
   rw [netRh_owner]
   exact netOwner_of_mem γn.dir h.net.2.1 k hh (hd ▸ hm)
-
-/-- (2026-12-12, ledger 4d3ef33b1ec) **A present voter's URLs** (`ccDirOk`'s coupling, `membersDirOk`): a voter is a
-member, at the directory's URLs, the boot ones. -/
-theorem ccDirOk_present {γs : ServerRaftNames} {dir : w64 → List GoString} {ps : List w64}
-    {mem : GMap w64 apply.MemberM} (h : ccDirOk γs dir ps) (hmd : membersDirOk mem ps dir)
-    (k : w64) (hk : k ∈ γs.raft.cfg) (ss : List GoString)
-    (hb : ((memBoot γs.raft.boot) !! k).map apply.MemberM.peerURLs = some ss) :
-    (mem !! k).map apply.MemberM.peerURLs = some ss := by
-  have hne := h.cfg k hk
-  obtain ⟨mm, hmm⟩ := Option.isSome_iff_exists.mp ((hmd.2.1 k).1 ((h.iff k).1 hne))
-  have e := h.urls k hne
-  rw [hb] at e
-  rw [hmm, Option.map_some, (hmd.2.2 k mm hmm).2, Option.some.inj e]
 
 /-- (2026-12-12, ledger 4d3ef33b1ec) **`AddPeer` of an `AddNode`'s node**: a known peer returns at once
 (`AddPeer_known`), a new one is added (`AddPeer.spec`); the peers after are `ccPeersAfter`'s. -/
@@ -485,13 +473,13 @@ local macro "succ_tail" : tactic => `(tactic| (
     · ileft; iexact Hpo
     try simp only [ccMembRes]
     iframe Hrc
-    iexists γn, c, ps
+    -- (2026-12-12, ledger 4d3ef33b1ec) the member ids after the insert: `ps`, and the node if it was absent (the boot
+    -- batch's replay at a restart inside it)
+    obtain ⟨ps', hmd', hdk'⟩ := ccDirOk_insert Hdk Hmd m.nodeId Hok.2.1 (membership.ccMemberAt m) rfl hU.1
+    iexists γn, c, ps'
     iframe Hlive
     ipureintro
-    refine ⟨Hcl, ?_, Hdk⟩
-    have hmd := membersDirOk_ccRest true m rs hty0
-      (fun _ _ => ccDirOk_present Hdk Hmd m.nodeId Hok.2.1 _ hU.1) ps γn.dir Hmd
-    first | exact hmd | (rw [hcr] at hmd; exact hmd)
+    exact ⟨Hcl, hmd', hdk'⟩
   · wsteps
     rw [decide_eq_false hlid]
     simp only [Bool.not_false]
@@ -566,13 +554,13 @@ local macro "succ_tail" : tactic => `(tactic| (
     · ileft; iexact Hpo
     try simp only [ccMembRes]
     iframe Hrc
-    iexists γn, c, ps
+    -- (2026-12-12, ledger 4d3ef33b1ec) the member ids after the insert: `ps`, and the node if it was absent (the boot
+    -- batch's replay at a restart inside it)
+    obtain ⟨ps', hmd', hdk'⟩ := ccDirOk_insert Hdk Hmd m.nodeId Hok.2.1 (membership.ccMemberAt m) rfl hU.1
+    iexists γn, c, ps'
     iframe Hlive
     ipureintro
-    refine ⟨Hcl, ?_, Hdk⟩
-    have hmd := membersDirOk_ccRest true m rs hty0
-      (fun _ _ => ccDirOk_present Hdk Hmd m.nodeId Hok.2.1 _ hU.1) ps γn.dir Hmd
-    first | exact hmd | (rw [hcr] at hmd; exact hmd)))
+    exact ⟨Hcl, hmd', hdk'⟩))
 
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.applyConfChange.wp_proof
@@ -597,7 +585,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
   intro s cc ep m cs v3 ci ua E Ch γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
-    lg bh ix lgh tl lid prs lgc cid U Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
+    lg bh ix lgh tl lid prs lgc cid k0 A U Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
     simp only [Bool.false_eq_true, ↓reduceIte]

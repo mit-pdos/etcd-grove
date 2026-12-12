@@ -98,6 +98,8 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
     (m' : Membership) (e : LogEntry)
     (lg bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (prs : trIds) (lgc : Loc)
     (cid : w64)
+    -- (2026-12-12, ledger d8152dcf9a) the applied log and the start index `ccMembRes`'s directory guard is at (kept)
+    (k0 : Nat) (A : List EntryModel)
     -- (k0, ledger 2026-12-12, (a′)) the cluster's lock's URL map (`srvObjsOn`'s), any
     {U : w64 → Option (List GoString)},
   ccApplyOkM γs m →
@@ -138,7 +140,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗
-        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs rs.mem ∗ apply.bkRT d ∗
+        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ apply.bkRT d ∗
         ⌜membership.membersDecode rs.bk⌝ ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ srvBeRO d ∗
         apply.bkWT d ∗
         (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be) ∗
@@ -157,7 +159,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
-        ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
+        ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyConfChange"))
       (Val #cc)) (Val #ep)) (Val #v3))
   {{ (removed : Bool) (err : GoInterface), RET (PairV #removed #err);
@@ -168,11 +170,11 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
           epConfState ep csl ∗
           (epCsVoters γs csl ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
         E.RO (ccRest true m rs) ∗ (Post ∨ Adv) ∗
-        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true lid m rs.bk prs) (ccRest true m rs).mem ∗
+        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true lid m rs.bk prs) k0 A (ccRest true m rs).mem ∗
         apply.bkRT d ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok)
       else iprop(
         (∃ m' : ConfChangeM, ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝) ∗
-        epConfState ep cs ∗ ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
+        epConfState ep cs ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
 
 end spec
 

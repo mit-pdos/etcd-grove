@@ -658,21 +658,30 @@ right, drawn from `RW` without this fact, is a separate follow-up. -/
 def restPresent (bk : GMap GoString backend.BktData) : Prop :=
   ∀ n, (restBootBk.lookup n).isSome = true → (bk.lookup n).isSome = true
 
+/-- (invariant **I-R**; restartwalk 2026-12-12, ledgers `ae1048086e`, `d8152dcf9a`) **The apply thread's members
+hold the whole boot log**: from the first `k0` boot members, after the applied log `pre ++ A`, at least the boot log's
+length (`restModelAt_window`: the members are the first `max k0 |pre ++ A|` boot members). False only at a restart
+inside the bootstrap batch (`k0 < bootLen`) until the replay reaches the last boot entry; monotone in `A`. -/
+def srvBootPast (γs : ServerRaftNames) (k0 : Nat) (A : List EntryModel) : Prop :=
+  γs.raft.boot.length ≤ max k0 (γs.pre ++ A).length
+
 /-- **The voters are members of the rest state** at the applied log `A` (`srvMemOk`'s converse;
-the cluster-rows stage, 2026-11-02). -/
+the cluster-rows stage, 2026-11-02), (2026-12-12, ledger `ae1048086e`) once the applied log holds the boot log
+(`srvBootPast`; inside the bootstrap batch at a restart the members are only the recovered prefix's). -/
 def srvMemCover (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel) : Prop :=
-  ∀ k, k ∈ γs.raft.cfg → ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome = true
+  srvBootPast γs k0 A →
+    ∀ k, k ∈ γs.raft.cfg → ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome = true
 
 /-- **The glue at `applyEntryNormal`'s call of `apply.Apply`**: the next entry's request, of a
 committed log whose attribute requests name voters (`attrEntryOk`, `entryWaitOk`'s), meets the
 rest state's premise at the applied log `A`, whose members include the voters (`srvMemCover`,
 `srvApRes`'s `srvMemOk`). -/
 theorem restReqOk_of_attr (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
-    (rq : apply.IRRModel) (hmc : srvMemCover γs c0 k0 A) (ha : attrEntryOk γs.raft.cfg m)
+    (rq : apply.IRRModel) (hmc : srvMemCover γs c0 k0 A) (hG : srvBootPast γs k0 A) (ha : attrEntryOk γs.raft.cfg m)
     (ht : m.typ = W32 0) (hne : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq) :
     apply.restReqOk rq (restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)) := by
   intro hk a ha'
-  exact hmc _ ((ha ht hne rq hdec hk) a ha')
+  exact hmc hG _ ((ha ht hne rq hdec hk) a ha')
 
 end present
 

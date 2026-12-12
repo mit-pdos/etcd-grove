@@ -208,36 +208,17 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icombine Hidm Hmidf gives %Hlide
   subst Hlide
   iunfold ccMembRes at Hmr
-  icases Hmr with ⟨#Hrc', %γN, %c, %ps', %Hcl, Htlive, %Hmd', %Hdk⟩
+  icases Hmr with ⟨#Hrc', %γN, %c, %ps0, %Hcl, Htlive, -, %Hdk0⟩
   -- (k0, ledger 2026-12-12, (a′)) the apply thread's members (at `k0`) are boot members at the boot members' peer URLs,
   -- the boot members raft's configuration (`restModelAt_bootUrls_inv`); the image's members' peer URLs are the boot
   -- members' (`Hpeer`)
   imod restModelAt_bootUrls_inv γr k0 A (by rw [hc0, hraft]; simp) $$ Hrli HA0 with %HbU
-  obtain ⟨HuA, HbC, HbSz⟩ := HbU
-  -- so the image's members have the applied members' peer URLs, by id: a boot member missing from the applied ones is
-  -- outside the directory (`ccMembRes`'s `membersDirOk`, its ids the directory's), so outside raft's configuration
-  have hpeqR : ∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map apply.MemberM.peerURLs =
-      ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs := by
-    intro k
-    rw [Hpeer k]
-    cases hk : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k with
-    | some m1 =>
-      have e := HuA k m1 hk
-      exact e
-    | none =>
-      have hnps : k ∉ ps' := fun h => by
-        have := (Hmd'.2.1 k).1 h
-        rw [hk] at this; cases this
-      have hdir : γN.dir k = [] :=
-        Classical.byContradiction fun hne => hnps ((Hdk.iff k).1 hne)
-      cases hb : (memBoot γr.raft.raft.boot) !! k with
-      | none => rfl
-      | some mb =>
-        exact absurd hdir (Hdk.cfg k (HbC k (by rw [hb]; rfl)))
-  -- (2026-12-11) the image's members the directory's: the applied log's (`ccMembRes`), by id and peer URLs, each under
-  -- its id (`restModel_memIdOk'`)
-  have hmdI : membersDirOk (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem ps' γN.dir :=
-    membersDirOk_of_peers _ _ ps' γN.dir Hmd' hpeqR (restModel_memIdOk' _ _ _)
+  obtain ⟨-, HbC, HbSz⟩ := HbU
+  -- (2026-12-12, restartwalk; ledger d8152dcf9a) the image's members are the boot members at their peer URLs, each
+  -- under its id (`restModel_memIdOk'`): their ascending ids `ps'` are the directory's, whatever the applied log `A`
+  -- (until then from the applied members' ids, the directory's only once `A` holds the boot log)
+  obtain ⟨ps', hmdI, hiffI, hdkI⟩ := ccDirOk_image Hdk0 HbC
+    (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem Hpeer (restModel_memIdOk' _ _ _)
   -- (k0, (a′)) `Recover`'s premises at the lock's `U`: the image's members' peer URLs the boot members', at most `2^62`
   have hurlI : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot))
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem := by
@@ -278,7 +259,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk.net Hdk.iff Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
@@ -418,14 +399,17 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hlenP : (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' := by
     rw [hraft]; simp only [List.nil_append]
     have := Hif.len; have := uint_nat_eq sv.Metadata'.Index'; omega
-  imod kv_log_ccOkOn γr.raft γr.kv A' $$ HkI0 Hrli HA' with %Hcc
+  -- (2026-12-12, restartwalk) the members at `A'` the image's (`hcatch`), the boot members (`Hpeer`)
   have hmo : srvMemOk γr.raft γr.kv.c0 k0 A' := by
-    obtain ⟨B, hB⟩ := Hif.pre
-    rw [← hB]
-    exact srvMemOk_append _ _ A B Hpc.2
-      (fun e he => Hcc e (by rw [← hB]; exact List.mem_append_right _ he))
+    have hks : ∀ k, ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A')).mem !! k).isSome =
+        ((memBoot γr.raft.raft.boot) !! k).isSome := fun k => by
+      rw [hcatch]
+      have := congrArg Option.isSome (Hpeer k)
+      simpa only [Option.isSome_map] using this
+    refine ⟨fun k hk => HbC k (by rw [← hks]; exact hk), Hpc.2.2.1, fun _ k hk => ?_⟩
+    rw [hks]; exact Hdk0.boot k (Hdk0.cfg k hk)
   have hcov : srvPeersCover γr.raft nid A' L := fun f hf hne =>
-    hL f ((netRh_member γN f).2 (Hdk.cfg f hf)) hne
+    hL f ((netRh_member γN f).2 (Hdk0.cfg f hf)) hne
   ihave HAR' : srvApRes s γr k0 A' $$ [Htlive]
   · iunfold srvApRes
     iexists bh, ix, lgh', tl, nid, cl, lgc, cid, L
@@ -437,7 +421,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       iframe Hrc'
       iexists γN, c, ps'
       iframe Htlive
-      ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, Hdk⟩
+      ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
   ihave #Hro1 := srvSnapRO_succ s ci γr γt d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [Hro Half Hauf Hlpf Hclf]

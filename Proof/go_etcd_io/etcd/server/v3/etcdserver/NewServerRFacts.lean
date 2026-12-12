@@ -733,7 +733,8 @@ theorem srvMemOk_of_keys (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : List
     srvMemOk γs c0 k0 A := by
   unfold srvMemOk srvMemCover at *
   simp only [restModelAt_full _ _ _ _ hk0] at *
-  exact ⟨fun k h => h0.1 k (by rw [← hk]; exact h), h0.2.1, fun k h => by rw [hk]; exact h0.2.2 k h⟩
+  exact ⟨fun k h => h0.1 k (by rw [← hk]; exact h), h0.2.1,
+    fun _ k h => by rw [hk]; exact h0.2.2 (Nat.le_trans hk0 (Nat.le_max_left _ _)) k h⟩
 
 /-- (Restart S6 B2, P3) **The indices at a restart**: `srvIndices_allocM`'s at the mode off, the apply
 thread's ghost applied index at the image's `i` (`uint.Z i = |A|`), its log `kvModel A`'s (Go's
