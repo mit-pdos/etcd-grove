@@ -42850,3 +42850,30 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
     reached, the tcb rows go to E as a polarity table before any `--update`.
 - **Survives R1/R2:** yes. It names no `WLb`, `WB`, `prov`, `KVImg` or `MemConf`. `walCrash`'s `WLb` argument is
   untouched.
+
+## 2026-12-12 — S4: the stores' handovers and opens take a mask premise: every invariant outside the skeleton's own (raftcrash lead 6; audit #92 7653609944, S4; I-W, I-B; proposed)
+
+- **Defect:** `ImgR.walHandover.spec`, `ImgR.dataHandover.spec` (`skel/FacadeFresh.lean`), `ImgR.Specs.walOpen` and
+  `ImgR.Specs.dataOpen` (`skel/FacadeImage.lean`) quantify over every mask `E`, `∅` included, with no premise. Their
+  realizations open the stores' invariants: m1's `walStoreUN`, the restart store's `walStoreRN`, the data side's
+  `Robust.dataN`, and `osShN` if needed. So they are unprovable as stated.
+- **Why not the HANDOFF's literal fix** (`↑walStoreUN ⊆ E`, `↑dataN ⊆ E`): the skeleton cannot name those namespaces.
+  `m1/` and `real/` import `skel/`, not the reverse. The restart store is in `walStoreRN`, not `walStoreUN`, so one
+  fixed name would be wrong for `walOpen` anyway.
+- **Change (statements):**
+  - New skel abbreviation `skelMaskN : CoPset := ↑Robust.memberRobustN ∪ ↑memberUN ∪ ↑freshCellN`: the skeleton's
+    own invariants.
+  - Each of the four specs takes `(hE : ⊤ \ skelMaskN ⊆ E)`. They may open any invariant but the skeleton's.
+  - `imgR_bootImage` takes the same premise and passes it on. Its one caller passes `⊤ \ ↑memberRobustN`, which
+    contains `⊤ \ skelMaskN`.
+  - `fresh_handover`'s `hE` becomes `⊤ \ (↑Robust.memberRobustN ∪ ↑memberUN) ⊆ E`. It implies
+    `↑freshCellN ⊆ E` (`freshCellN` is disjoint from both), and `E \ ↑freshCellN` then meets the callees' premise.
+    `fresh_handover` has no caller yet; the code's `Start` runs at `⊤`.
+- **Realization's obligation:** each store namespace lies in `⊤ \ skelMaskN` (`ndot_ne_disjoint`, as
+  `m1/FacadeNsLinked.lean` already does for `memberUN`).
+- **Out of scope here:** the audit's other S4 items are restartwalk's/walcu's statements, to be routed to their owners:
+  - `|==>` in `walR.toC.law`, `walR.rows.law` (`restart/Ops.lean`) and `imgRestart.law`;
+  - `cu.raftView.law`'s `↑srvClusterN ⊆ E` only.
+- **Polarity:** the four specs and `imgR_bootImage` get weaker (a premise added), and every call site discharges it.
+  The reach into theorem A's type closure is to be checked (`ClosureChkL6`). No axiom.
+- **Survives R1/R2:** yes. `walOpen`'s `WB` argument is untouched.
