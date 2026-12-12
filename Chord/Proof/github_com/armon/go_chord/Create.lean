@@ -40,15 +40,15 @@ theorem Create.wp_proof
     (wp_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG))
     (wp_schedule : Ring.schedule.spec (GF := GF) (hG := hG)) :
     Create.spec (GF := GF) (hG := hG) := by
-  intro ok c cv t Hoff Hcfg Hown
-  wp_start as ⟨Hc, #Htcp⟩
+  intro ok c cv t Hoff Hcfg Hown Hb
+  wp_start as ⟨Hc, #Htcp, Htok⟩
   obtain ⟨Hnv, Hns, Hhf, Hdel⟩ := Hcfg
   wp_auto
   rw [Hhf]
   wp_apply wp_New as %d ⟨%v, Hd, %Hv⟩
   wp_apply wp_Size
   wp_apply (wp_init ok _ c { cv with hashBits' := W64 20 * W64 8 } t Hoff
-      ⟨Hnv, Hns, Hhf, Hdel⟩ (by word) Hown) $$ [Hc «$r0»] as
+      ⟨Hnv, Hns, Hhf, Hdel⟩ (by word) Hown Hb) $$ [Hc «$r0»] as
     ⟨%lt, %vsl, %lvs, %γs, #Hsh, #Hc', Hvn, Hvs, %Hlen, #Hlvs, Hγs⟩
   · iframe; iexact Htcp
   ipersist Hvn
@@ -59,6 +59,7 @@ theorem Create.wp_proof
   wp_apply (wp_schedule ok _ lt t vsl lvs)
   · iframe Hsh Hvn Hvs Hlvs
   iapply HΦ
+  iframe Htok
   isplitr
   · ipureintro; rfl
   unfold isRing isTCP

@@ -45,7 +45,7 @@ theorem Ring.Lookup.wp_proof
     (wp_FindSuccessors : localVnode.FindSuccessors.spec (GF := GF) (hG := hG)) :
     Ring.Lookup.spec (GF := GF) (hG := hG) := by
   intro ok r n key kb dq Hoff
-  wp_start as ⟨#Hring, Hkey⟩
+  wp_start as ⟨#Hring, Hkey, Htok⟩
   unfold isRing
   icases Hring with ⟨%lt, %t, %vsl, %lvs, #Hsh, #Hin, #Hvn, #Hvs, %Hlen, #Hlvs⟩
   unfold isRingSharedAt
@@ -76,8 +76,8 @@ theorem Ring.Lookup.wp_proof
     ipureintro; exact Hlen
   ihave #Hlvl := BigSepL.bigSepL_mem Hlv $$ Hlvs
   wp_auto
-  wp_apply (wp_FindSuccessors ok lv n kh _ (DFrac.own 1)) $$ [Hkh] as %sl %err ⟨Hkh, #Herr, Hres⟩
-  · iframe Hkh
+  wp_apply (wp_FindSuccessors ok lv n kh _ (DFrac.own 1)) $$ [Hkh Htok] as %sl %err ⟨Hkh, Htok, #Herr, Hres⟩
+  · iframe Hkh Htok
     unfold isVnodeCore isRingShared isRingSharedAt
     iexists r
     iframe Hlvl
@@ -130,7 +130,7 @@ theorem Ring.Lookup.wp_proof
         rw [List.dropLast_eq_take, hidx]
       ihave #Hs4 : (slice.slice s' Loc (W64 0) (s'.len - W64 1) ↦*□ qs.dropLast : IProp GF) $$ [Hs3]
       · rw [← htake]; iexact Hs3
-      iframe HΦ «$res0» «$res1» Hkey Hd Hkhcap Hkh
+      iframe HΦ «$res0» «$res1» Hkey Hd Hkhcap Hkh Htok
       iexists slice.slice s' Loc (W64 0) (s'.len - W64 1), qs.dropLast
       iframe successors Hs4
       isplitl

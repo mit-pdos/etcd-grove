@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 `localVnode.stabilize`'s spec: one stabilization round of a vnode core (it reschedules itself
-unless the ring is shut down).
+unless the ring is shut down). The timer's goroutine's `threadTok` pays for the transport's read
+locks (H1).
 -/
 module
 
@@ -31,10 +32,10 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev localVnode.stabilize.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (lv : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ threadTok }}
     (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"stabilize")) (Val #()))
-  {{ RET #(); True }}
+  {{ RET #(); threadTok }}
 
 end spec
 

@@ -31,10 +31,10 @@ local notation "pkg" => pkg_id.github_com.armon.go_chord
 /-- See the file header. -/
 abbrev localVnode.FindSuccessors.spec : Prop :=
   ∀ (ok : VnodeV → Prop) (lv : Loc) (n : w64) (key : GoSlice) (kb : List w8) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ key ↦*{dq} kb }}
+  {{ isPkgInit (PROP := IProp GF) pkg ∗ isVnodeCore ok lv ∗ key ↦*{dq} kb ∗ threadTok }}
     (App (App (Val (lv @!! go.GoType.PointerType github_com.armon.go_chord.localVnode.ty @!!
       go!"FindSuccessors")) (Val #n)) (Val #key))
-  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ errOk err ∗
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗ errOk err ∗
       (⌜err ≠ interface.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗ ⌜ps.length ≤ sint.nat n⌝ ∗
           vnPrefix ok ps)) }}

@@ -39,7 +39,7 @@ theorem Ring.Leave.wp_proof
     (wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG)) :
     Ring.Leave.spec (GF := GF) (hG := hG) := by
   intro ok r
-  wp_start as #Hring
+  wp_start as ⟨#Hring, Htok⟩
   unfold isRing
   icases Hring with ⟨%lt, %t, %vsl, %lvs, #Hsh, #Hin, #Hvn, #Hvs, %Hlen, #Hlvs⟩
   wp_auto
@@ -61,8 +61,9 @@ theorem Ring.Leave.wp_proof
     wp_apply wp_load_slice_index vsl (sint.Z i) lvs _ lv Hi.1 $$ [] with -
     · iframe Hvs; ipureintro; exact Hlv_lookup
     ihave #Hlv := BigSepL.bigSepL_lookup Hlv_lookup $$ Hlvs
-    wp_apply (wp_leave ok lv) as %e' #He'
-    · unfold isVnodeCore isRingShared
+    wp_apply (wp_leave ok lv) $$ [Htok] as %e' ⟨Htok, #He'⟩
+    · iframe Htok
+      unfold isVnodeCore isRingShared
       iexists r
       iframe Hlv
       iexists lt, t

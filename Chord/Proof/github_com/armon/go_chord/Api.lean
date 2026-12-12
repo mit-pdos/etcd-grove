@@ -65,7 +65,7 @@ module
 
 public import Chord.Proof.github_com.armon.go_chord.Wire
 public import GooseLang.Ext.Net.Proto
-public import Perennial.Proof.sync.RWMutexGuard
+public import Perennial.Proof.sync.RWMutexThreads
 
 @[expose] public section
 
@@ -334,6 +334,21 @@ instance isTCPOut_persistent (ok : VnodeV → Prop) (t : Loc) :
     Persistent (isTCPOut (GF := GF) ok t) := by
   unfold isTCPOut; infer_instance
 
+/-- The namespaces of the two transports' reader pools. -/
+def ltPoolN : Namespace := nroot.@"chord_lt_rpool"
+def tcpPoolN : Namespace := nroot.@"chord_tcp_rpool"
+
+/-- **An `RWMutex` whose reader tokens are paid for by thread tokens** (persistent; H1, decided by
+the user 2026-12-12): the guard (for the writers) and a thread pool (`threadPool.isThreadPool`) of
+its reader tokens, which a reader borrows with its `threadTok` for one critical section
+(`RWMutexThreads.lean`). -/
+def rwPool (N : Namespace) (rw : Loc) (P : Qp → IProp GF) : IProp GF :=
+  iprop(sync.isRWMutexGuard rw P ∗ ∃ γp : GName, threadPool.isThreadPool N γp (sync.ownRWMutex rw P))
+
+instance rwPool_persistent (N : Namespace) (rw : Loc) (P : Qp → IProp GF) :
+    Persistent (rwPool (GF := GF) N rw P) := by
+  unfold rwPool; infer_instance
+
 /-- **The ring `r`'s `LocalTransport` `lt`'s lock resource** (fractional): `host`, the map
 `local` (`lm`), every entry a registered vnode of `r`. -/
 def ltLockP (ok : VnodeV → Prop) (r lt lm : Loc) (q : Qp) : IProp GF :=
@@ -346,7 +361,7 @@ def ltLockP (ok : VnodeV → Prop) (r lt lm : Loc) (q : Qp) : IProp GF :=
 def isLocalTr (ok : VnodeV → Prop) (r lt t : Loc) : IProp GF :=
   iprop(∃ lm : Loc, lt.[LocalTransport, go!"remote"] ↦□ tcpTransportVal t ∗
     lt.[LocalTransport, go!"local"] ↦□ lm ∗ isTCPOut ok t ∗
-    sync.isRWMutexGuard (lt.[LocalTransport, go!"lock"]) (ltLockP ok r lt lm))
+    rwPool ltPoolN (lt.[LocalTransport, go!"lock"]) (ltLockP ok r lt lm))
 
 instance isLocalTr_persistent (ok : VnodeV → Prop) (r lt t : Loc) :
     Persistent (isLocalTr (GF := GF) ok r lt t) := by
@@ -389,19 +404,11 @@ def tcpLockP (ok : VnodeV → Prop) (lm im : Loc) (q : Qp) : IProp GF :=
 /-- **`t`'s dispatch part** (persistent): `local` and `inbound` read-only, `lock` guarding them. -/
 def isTCPIn (ok : VnodeV → Prop) (t : Loc) : IProp GF :=
   iprop(∃ lm im : Loc, t.[TCPTransport, go!"local"] ↦□ lm ∗ t.[TCPTransport, go!"inbound"] ↦□ im ∗
-    sync.isRWMutexGuard (t.[TCPTransport, go!"lock"]) (tcpLockP ok lm im))
+    rwPool tcpPoolN (t.[TCPTransport, go!"lock"]) (tcpLockP ok lm im))
 
 instance isTCPIn_persistent (ok : VnodeV → Prop) (t : Loc) :
     Persistent (isTCPIn (GF := GF) ok t) := by
   unfold isTCPIn; infer_instance
-
-/-- **H1 (`notes/hub-requests.md`), a marked gap**: a reader token of an `RWMutex` from its guard.
-False in general (`2^30 - 1` tokens, unboundedly many readers); the one place the proofs take an
-`RLock`'s token from. It goes when the fork's `LocalTransport.lock` and `TCPTransport.lock` become
-`sync.Mutex`es (or when the statement bounds the threads and the specs carry thread tokens). -/
-theorem rwReaderTok_H1 (rw : Loc) (P : Qp → IProp GF) :
-    sync.isRWMutexGuard rw P ⊢ |==> sync.ownRWMutex rw P := by
-  sorry
 
 /-! ### The sealed slots -/
 

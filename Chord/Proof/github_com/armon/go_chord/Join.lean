@@ -54,8 +54,8 @@ theorem Join.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     Join.spec (GF := GF) (hG := hG) := by
-  intro ok c cv t existing Hoff Hcfg Hown
-  wp_start as ⟨Hc, #Htcp, #Hex⟩
+  intro ok c cv t existing Hoff Hcfg Hown Hb
+  wp_start as ⟨Hc, #Htcp, Htok, #Hex⟩
   obtain ⟨Hnv, Hns, Hhf, Hdel⟩ := Hcfg
   ihave #Hout : isTCPOut ok t $$ [Htcp]
   · unfold isTCP; icases Htcp with ⟨#H, -⟩; iexact H
@@ -73,6 +73,7 @@ theorem Join.wp_proof
     | ok e =>
       wp_auto
       iapply HΦ
+      iframe Htok
       ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
@@ -84,6 +85,7 @@ theorem Join.wp_proof
       · iapply ownSlice_nil
       · iapply fmt.argsOk_of_argsWf; intro ii h; cases h
     iapply HΦ
+    iframe Htok
     ileft; ipureintro; intro h; cases h
   wp_if_destruct
   · wp_apply (wp_Errorf _ slice.nil [] (DFrac.own 1)) as %e -
@@ -92,9 +94,10 @@ theorem Join.wp_proof
       · iapply ownSlice_nil
       · iapply fmt.argsOk_of_argsWf; intro ii h; cases h
     iapply HΦ
+    iframe Htok
     ileft; ipureintro; intro h; cases h
   wp_apply (wp_init ok _ c { cv with hashBits' := W64 20 * W64 8 } t Hoff
-      ⟨Hnv, Hns, Hhf, Hdel⟩ (by word) Hown) $$ [Hc «$r0»] as
+      ⟨Hnv, Hns, Hhf, Hdel⟩ (by word) Hown Hb) $$ [Hc «$r0»] as
     ⟨%lt, %vsl, %lvs, %γs, #Hsh, #Hc', Hvn, Hvs, %Hlen, #Hlvs, Hγs⟩
   · iframe; iexact Htcp
   ipersist Hvn
@@ -158,6 +161,7 @@ theorem Join.wp_proof
           iapply (errOk_argsOk_s _ (by decide) _) $$ Herr2
         wp_for_post
         iapply HΦ
+        iframe Htok
         ileft; ipureintro; intro h; cases h
     subst Heq2
     wp_auto
@@ -171,6 +175,7 @@ theorem Join.wp_proof
         · iapply fmt.argsOk_of_argsWf; intro ii h; cases h
       wp_for_post
       iapply HΦ
+      iframe Htok
       ileft; ipureintro; intro h; cases h
     wp_if_destruct
     · wp_apply (wp_Errorf _ slice.nil [] (DFrac.own 1)) as %e -
@@ -180,6 +185,7 @@ theorem Join.wp_proof
         · iapply fmt.argsOk_of_argsWf; intro ii h; cases h
       wp_for_post
       iapply HΦ
+      iframe Htok
       ileft; ipureintro; intro h; cases h
     wp_apply (wp_Lock _ _) $$ [] as ⟨Hlocked, Hinv⟩
     · iexact Hmu
@@ -267,8 +273,9 @@ theorem Join.wp_proof
       wp_apply wp_load_slice_index vsl (sint.Z k) lvs _ lv Hk.1 $$ [] with -
       · iframe Hvs; ipureintro; exact Hlv_lookup
       ihave #Hlvl := BigSepL.bigSepL_lookup Hlv_lookup $$ Hlvs
-      wp_apply (wp_stabilize ok lv)
-      · unfold isVnodeCore isRingShared
+      wp_apply (wp_stabilize ok lv) $$ [Htok] as Htok
+      · iframe Htok
+        unfold isVnodeCore isRingShared
         iexists «$r0_ptr»
         iframe Hlvl
         iexists lt, t
@@ -279,6 +286,7 @@ theorem Join.wp_proof
       iframe
       ipureintro; word
     · iapply HΦ
+      iframe Htok
       iright
       isplitr
       · ipureintro; rfl
