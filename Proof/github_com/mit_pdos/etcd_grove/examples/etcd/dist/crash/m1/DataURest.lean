@@ -188,7 +188,7 @@ def dataRootU (c : DataNU) (L : GooseLocalGS GF) (R : Roots) : IProp GF :=
 header), at the machine's roots `R` (existential: the start state's, `ServerStart`, not known when the realization is
 chosen). -/
 def RestDUi (c : DataNU) (img : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
-  iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
+  iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ d.prov = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
     (∃ R : Roots, dataIdleU L (c.toN R) img d.db ∗ dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 

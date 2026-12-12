@@ -109,7 +109,7 @@ theorem skelKR_armU_iff (C : List LogEntry) (w : WalAbs) (d : DA) :
 theorem skelKR_dataCrashP_iff (d d' : DA) :
     dataCrashP (skelKR (GF := GF) (confAt := confAt) cl confOf) d d' ↔
       ((dataAOfR (confAt := confAt) confOf d').snaps = (dataAOfR confOf d).snaps ∧
-        (dataAOfR (confAt := confAt) confOf d').ren = .none ∧
+        (dataAOfR (confAt := confAt) confOf d').ren = .none ∧ (dataAOfR (confAt := confAt) confOf d').prov = .none ∧
         ∀ D, durOut (skelPB Conf confAt) (dataAOfR confOf d') D →
           bootStage (skelPB Conf confAt) D ∨ durOut (skelPB Conf confAt) (dataAOfR confOf d) D) := Iff.rfl
 
@@ -117,19 +117,19 @@ theorem skelKR_dataCrashP_iff (d d' : DA) :
 theorem skelKR_dataCrashPU_iff (d d' : DA) :
     dataCrashPU (skelKR (GF := GF) (confAt := confAt) cl confOf) d d' ↔
       ((dataAOfR (confAt := confAt) confOf d').snaps = (dataAOfR confOf d).snaps ∧
-        (dataAOfR (confAt := confAt) confOf d').ren = .none ∧
+        (dataAOfR (confAt := confAt) confOf d').ren = .none ∧ (dataAOfR (confAt := confAt) confOf d').prov = .none ∧
         ∀ D, durOut (skelPB Conf confAt) (dataAOfR confOf d') D →
           preCreate (skelPB Conf confAt) D ∨ durOut (skelPB Conf confAt) (dataAOfR confOf d) D) := Iff.rfl
 
 /-- **`dataCrashPU` from the real directories** (row D6 before `Finalize`; I-F, D3-13; `tx.go:615-624`,
 `bootstrap.go:322-345`): the received images kept, no rename, and every backend the crash leaves at stored index 0
 and a pre-`Create` image (`bkPreImageU`: it then holds the start state, `kvOfData_pre`), or held before. -/
-theorem skelKR_dataCrashPU_of {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none)
+theorem skelKR_dataCrashPU_of {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none) (hp : d'.prov = .none)
     (hb : ∀ D0, (d'.db = .some D0 ∨ d'.pend = .some D0) →
       (uint.nat (metaIdx D0) = 0 ∧ bkPreImageU D0) ∨ d.db = .some D0 ∨ d.pend = .some D0) :
     dataCrashPU (skelKR (GF := GF) (confAt := confAt) cl confOf) d d' := by
   apply (skelKR_dataCrashPU_iff cl confOf d d').2
-  refine ⟨by funext j; simp [hs], hr, fun D hD => ?_⟩
+  refine ⟨by funext j; simp [hs], hr, by simp [hp], fun D hD => ?_⟩
   obtain ⟨D0, hD0, rfl⟩ := (durOut_dataAOfR confOf).1 hD
   rcases hb D0 hD0 with h | h
   · exact .inl (preCreate_dataOfR_of confOf h.2 h.1)
@@ -138,12 +138,12 @@ theorem skelKR_dataCrashPU_of {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren
 /-- **`dataCrashP` from the real directories** (row D6 after `Finalize`; I-B, `tx.go:615-624`): the received images
 kept, no rename, and every backend the crash leaves a boot stage in K1's terms (stored index 0 and the start state up
 to ≈: unlike milestone 1's `skelK_dataCrashP_of`, the index alone does not say it), or held before. -/
-theorem skelKR_dataCrashP_of {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none)
+theorem skelKR_dataCrashP_of {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none) (hp : d'.prov = .none)
     (hb : ∀ D0, (d'.db = .some D0 ∨ d'.pend = .some D0) →
       bootStage (skelPB Conf confAt) (dataOfR confOf D0) ∨ d.db = .some D0 ∨ d.pend = .some D0) :
     dataCrashP (skelKR (GF := GF) (confAt := confAt) cl confOf) d d' := by
   apply (skelKR_dataCrashP_iff cl confOf d d').2
-  refine ⟨by funext j; simp [hs], hr, fun D hD => ?_⟩
+  refine ⟨by funext j; simp [hs], hr, by simp [hp], fun D hD => ?_⟩
   obtain ⟨D0, hD0, rfl⟩ := (durOut_dataAOfR confOf).1 hD
   rcases hb D0 hD0 with h | h
   · exact .inl h
@@ -184,7 +184,7 @@ theorem skelKR_IF_crashU : IF_crashU.law (skelKR (GF := GF) (confAt := confAt) c
   apply (skelKR_armU_iff cl confOf Cl w' d').2
   replace hd := (skelKR_dataCrashPU_iff cl confOf d d').1 hd
   obtain ⟨hw, hF, hS, hR⟩ := hU
-  obtain ⟨hsn, hren, hheld⟩ := hd
+  obtain ⟨hsn, hren, -, hheld⟩ := hd
   have hwc := walOfR_crash (Conf := Conf) (confAt := confAt) hc
   rcases hw with h | ⟨md, H, m, h, -, hb⟩
   · rw [h] at hwc
@@ -210,7 +210,7 @@ theorem skelKR_IF_crashR : IF_crashR.law (skelKR (GF := GF) (confAt := confAt) c
   intro Cl A d d' md hM hd
   apply (skelKR_armU_iff cl confOf Cl (.made md [] 0) d').2
   replace hd := (skelKR_dataCrashP_iff cl confOf d d').1 hd
-  obtain ⟨hsn, hren, hheld⟩ := hd
+  obtain ⟨hsn, hren, -, hheld⟩ := hd
   have hM' : MOk (P := skelPB Conf confAt) Cl (dataAOfR confOf d) A := hM
   have hw : walOfR (Conf := Conf) (confAt := confAt) (.made md [] 0) = .made md [] 0 := rfl
   refine ⟨.inr ⟨md, [], 0, hw, Nat.le_refl _, Skel.Model.allBlank_nil⟩, ?_, ?_, hren⟩
