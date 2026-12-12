@@ -590,7 +590,7 @@ abbrev ImgR.dataHandover.spec : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
-      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) DS tokD⌝ ∗
+      ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeDF L γd γf bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,

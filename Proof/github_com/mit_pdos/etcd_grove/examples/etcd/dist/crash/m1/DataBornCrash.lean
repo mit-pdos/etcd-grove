@@ -1286,7 +1286,7 @@ member's half, then the sub-state's arm: `rest` (`bornRest_crash`), `ropen` (`bo
 (`bornRen_crash`), `run` (`bornRun_crash`). -/
 theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (g : DataGB) (γd γf : GName) (SD : Nat → IProp GF)
+    (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
@@ -1294,7 +1294,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     (d : DA) (C : List LogEntry) (A A2 : List Nat)
     (hM : MOk (P := skelPB c.Conf c.confAt) C (dataAOfR c.confOf d) A) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ skelClb c.γ.cl C -∗ dataStoreB c img eqD L g γd γf -∗ dataAbsU γd (1 : Qp).half d -∗
+    ⊢ skelClb c.γ.cl C -∗ dataStoreB c img eqD L g γd γf WLb -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataTokB L g -∗
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L'))) -∗
@@ -1302,6 +1302,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
       ∃ (dcur d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
         ⌜C <+: C' ∧ MOk (P := skelPB c.Conf c.confAt) C' (dataAOfR c.confOf dcur) (A ++ A2) ∧
           Skel.Model.dataAbsCrash (skelPB c.Conf c.confAt) (dataAOfR c.confOf dcur) (dataAOfR c.confOf d')⌝ ∗
+        (□ ∀ j, ⌜dcur.ren = some j ∨ dcur.prov = some j⌝ -∗ WLb j) ∗
         RestDB c img eqD d'.prov L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hc0 #HDS Hda #HSD Htok Hcd #Hcr
@@ -1316,9 +1317,16 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, %ph, -, Hb⟩
+  icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, %ph, -, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
+  -- (G5, I-DLb) the commit lower bounds at the rename and the provenance; `dcur`'s are `d`'s in every arm
+  ihave #Hwl : □ (∀ j, ⌜d.ren = some j ∨ d.prov = some j⌝ -∗ WLb j) $$ []
+  · iintro !> %j %hj
+    iapply optLb_some WLb j
+    rcases hj with hj | hj
+    · rw [← hj]; iexact Hlr
+    · rw [← hj]; iexact Hlp
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
   ihave #Himg := hImg
   ihave #Hdet := hDet
@@ -1329,28 +1337,38 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     imodintro
     iexists d, d, C
     iframe Hc0 HR
-    ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
+    isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
+    iexact Hwl
   | ropen =>
     imod bornROpen_crash Q L L' V' c img eqD γf g d R C A A2 SD hfs hdf hQ hM hSD $$ Himg Hc0 Hcr Hh Hb HSD Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, HR⟩
     imodintro
     iexists daCur d Dl Dn, daRest d Dl D', C'
     iframe HC' HR
-    ipureintro; exact hok
+    isplitr; · ipureintro; exact hok
+    iintro !> %j %hj
+    iapply Hwl
+    ipureintro
+    first | exact hj | simpa [daCur] using hj
   | ren j =>
     imod bornRen_crash Q L L' V' c img eqD γf g d j R C A A2 SD hfs hdf hM hSD $$ Himg Hdet Hh Hb HSD Hin Hic
       with ⟨%d', %hok, HR⟩
     imodintro
     iexists d, d', C
     iframe Hc0 HR
-    ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
+    isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
+    iexact Hwl
   | run =>
     imod bornRun_crash Q L L' V' c img eqD γf g d R C A A2 SD hfs hdf hQ hM hSD $$ Himg Hdet Hc0 Hcr Hh Hb HSD Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, HR⟩
     imodintro
     iexists daCur d Dl Dn, daRest d Dl D', C'
     iframe HC' HR
-    ipureintro; exact hok
+    isplitr; · ipureintro; exact hok
+    iintro !> %j %hj
+    iapply Hwl
+    ipureintro
+    first | exact hj | simpa [daCur] using hj
 
 /-- **The born store's crash law** (D1, D10; K3's `dataStoreA_crash.spec` at the born store `dataStoreB`, its token
 `dataTokB`, the crash's data share `(∃ R, dataInU …) ∗ idIssueCrashStart …` and the next generation's `RestDB` at the
@@ -1359,34 +1377,34 @@ certificates `SD` of the floor `γf` (`hSD`), an image certificate that crosses 
 to `eqD` (`hDet`). -/
 theorem dataStoreB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (g : DataGB) (γd γf : GName) (SD : Nat → IProp GF)
+    (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataStoreA_crash.spec (skelKR (confAt := c.confAt) c.γ.cl c.confOf) γd SD (dataStoreB c img eqD L g γd γf)
+    dataStoreA_crash.spec (skelKR (confAt := c.confAt) c.γ.cl c.confOf) γd SD WLb (dataStoreB c img eqD L g γd γf WLb)
       (dataTokB L g)
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
       (fun d' => RestDB c img eqD d'.prov L' d') :=
-  fun d C A A2 hM => dataStoreB_crashCore Q L L' V' c img eqD g γd γf SD hQ hSD hImg hDet d C A A2 hM
+  fun d C A A2 hM => dataStoreB_crashCore Q L L' V' c img eqD g γd γf SD WLb hQ hSD hImg hDet d C A A2 hM
 
 /-- `dataStoreB_crash` at `dataStoreR_crash.spec` (the skeleton's copy of the law's text). -/
 theorem dataStoreB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (g : DataGB) (γd γf : GName) (SD : Nat → IProp GF)
+    (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataStoreR_crash.spec (skelKR (confAt := c.confAt) c.γ.cl c.confOf) γd SD (dataStoreB c img eqD L g γd γf)
+    dataStoreR_crash.spec (skelKR (confAt := c.confAt) c.γ.cl c.confOf) γd SD WLb (dataStoreB c img eqD L g γd γf WLb)
       (dataTokB L g)
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
       (fun d' => RestDB c img eqD d'.prov L' d') :=
-  dataStoreB_crash Q L L' V' c img eqD g γd γf SD hQ hSD hImg hDet
+  dataStoreB_crash Q L L' V' c img eqD g γd γf SD WLb hQ hSD hImg hDet
 
 end arms
 
