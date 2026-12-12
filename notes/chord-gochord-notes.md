@@ -235,3 +235,42 @@ Left on the goal path (2026-12-12, build of `chordnet.TopLevelRobustness` and `g
   server's dispatch and `repProto`'s writer side) and `reapOld` (`reapOnce`: a range over the pool map
   that rewrites its entries, `time.Since`, `time.Sleep`);
 - `chordnet`'s `Node.lean` (not go-chord's).
+
+## 7. Round 2 (2026-12-12, third session): H1 repaired, the server side, the vnode RPCs, `Ring.init`
+
+- **H1 applied** (`rwPool`): `LocalTransport.lock` and `TCPTransport.lock` carry a reader thread pool
+  (`threadPool.isThreadPool n γ (ownRWMutex …)`, `Perennial.Proof.sync.RWMutexThreads`): a reader
+  borrows a slot with its own `threadTok` and gives it back at `RUnlock`; writers go through
+  `wp_Lock_guard_of`. `rwReaderTok_H1` is gone. Every spec whose body takes a read lock takes and
+  returns `threadTok`. `time.AfterFunc`'s callback gets its token from a local spec
+  (`Chord/Spec/time/AfterFuncTok.lean`, `specTok`, proved over Perennial's `when`/`newTimer`).
+- **Löb designs.** `stabilize`/`schedule`: `scheduleI` (iprop form) and `stabilize.specL : ⊢ ▷ I -∗
+  triple`; `Link.lean` closes it (`scheduleI_holds`). `FindSuccessors`: `FindSuccessorsI` and
+  `specS`, `wp_proof (h : specS) : spec`; its error disjunct says `sl = slice.nil` (both error
+  returns are `return nil, …`: `handleConn` trims the slice either way).
+- **`errOk` redefined** (`Defs.lean`): nil, or a value with an `Error()` method (`fmt.stringMethodSpec`)
+  and no `Format`: what `putError`/`handleConn` call. `errOk_argOk` gives `fmt.argOk`;
+  `errors.NewOk`'s post is that form (`errOk_of_newOk`).
+- **The server's pairing** (`ServerDefs.lean`): `server_read` (the frame read is `encReq q` of an
+  `reqOk` request, and the peer's `sentLb` covers `qs ++ [q]`), `server_reply` (`repProto` of
+  `rs ++ [r]` when `repFor ok q r`), `encReq_tag_args`, the pointer lists as vnode lists
+  (`optPtrs_is`, `ptrs_is`), the encoding bounds (`encVnode_small`, `encVnodes_small`: at most
+  `24 + 2^21` bytes a vnode under `okSmall`), `take_prefix` (`trimSlice` of a `vnPrefix` list).
+- **`handleConn` proved** but its `tcpListReq` case (H4: no count of the registered vnodes, which
+  `putVnodes`' `2^62` premise needs). The loop invariant: the two tokens at `qs`/`rs` with
+  `Forall₂ repFor`; each case returns its reply (or `returnVal` for a nil `Notify` target) through a
+  `wp_wand` around the switch; failures run the deferred cleanup (`defer_tac`: `inbound`'s delete
+  under the write lock, `Close`).
+- **Also proved:** `reapOld`/`reapOnce`; the server helpers (`putBool`, `putError`, `putVnodes`,
+  `trimSlice`, `notFound`, `TCPTransport.get`/`lookup`); the TCP clients `Ping`, `GetPredecessor`,
+  `Notify`, `callNone`, `ClearPredecessor`, `SkipSuccessor`; `LocalTransport.get` and its dispatch;
+  `localVnode.GetPredecessor`/`Notify`/`ClearPredecessor`/`SkipSuccessor` (`SuccLemmas.lean`),
+  `Ring.invokeDelegate`; `Ring.init` with `InitLocalTransport`, `localVnode.init`, the `Register`s,
+  `Vnode.String` (premise: id below `2^62` bytes, `fmt`'s `%x`), `Ring.Len`/`Less`/`Swap`.
+- **Spec changes (internal):** `notFound`, `TCPTransport.get`/`lookup` take `okSmall`;
+  `localVnode.FindSuccessors` answers at most 8; `Vnode.String`'s length premise.
+
+Library gaps added: `net.TCPListener.AcceptTCP` (no model in `Net/Code/net.lean`: in the method set
+only), so `TCPTransport.listen` stays a `sorry`; `encoding/binary.Write` (`genId`); `math/rand.Float64`
+(`randStabilize`); `log.Printf`'s `argsOk` (a local `log.PrintfOk`); `errors.New`'s method spec
+(`NewOk`). Go bugs found: none.
