@@ -246,6 +246,48 @@ theorem memberQF_use (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc γf : G
     iframe Hg
     iright; iexact Hsv
 
+/-- (I-S; codex-1 #92 7678098866) **The scan continuation at D1**: run at the actual current store, holding its
+registry `Own` at the current floor `γc`, it turns the pinned scan's certificate `□ memberQF γr γs γf x` (any floor
+the record names) into the three arms at `γc`, the store's resource returned. It is what a scan's `WPre` carries when the
+store stays outside the WP, and `WPost` gives `Own` back. -/
+def floorScanK (E : CoPset) (Own : IProp GF) (γr γs γc : GName) (m : w64) : IProp GF :=
+  iprop(□ ∀ (γf : GName) (x : w64), □ memberQF γr γs γf x -∗ Own -∗
+    |={E}=> Own ∗ (Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x) ∨ snapSaved γs x ∨
+      ⌜uint.nat x ≤ uint.nat m⌝))
+
+/-- (I-S) **The scan continuation of the registry itself**, at any `m`; the third arm is not needed for a registered
+floor (`SDK`'s own `0` arm covers the zero index), and is kept for the scan's torn form. -/
+theorem floorReg_scanK (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc : GName) (m : w64) :
+    ⊢ floorScanK (GF := GF) E (floorReg γr γs γc) γr γs γc m := by
+  iunfold floorScanK
+  imodintro
+  iintro %γf %x #Hq Hg
+  imod memberQF_use E hE γr γs γc γf x $$ [Hg] with ⟨Hg, Ho⟩
+  · iframe Hg Hq
+  imodintro
+  iframe Hg
+  icases Ho with (Hs | Hv)
+  · ileft; iexact Hs
+  · iright; ileft; iexact Hv
+
+/-- (I-S) **The continuation at a store holding the registry among other resources** (`Own ⊣⊢ floorReg ∗ Rest`, the
+actual store's rows at D1). -/
+theorem floorScanK_frame (E : CoPset) (hE : ↑floorRetN ⊆ E) (Own Rest : IProp GF) (γr γs γc : GName) (m : w64)
+    (hOwn : Own ⊣⊢ floorReg γr γs γc ∗ Rest) :
+    ⊢ floorScanK (GF := GF) E Own γr γs γc m := by
+  iunfold floorScanK
+  imodintro
+  iintro %γf %x #Hq Ho
+  ihave ⟨Hg, Hr⟩ := hOwn.1 $$ Ho
+  imod memberQF_use E hE γr γs γc γf x $$ [Hg] with ⟨Hg, Hc⟩
+  · iframe Hg Hq
+  imodintro
+  isplitl [Hg Hr]
+  · iapply hOwn.2; iframe Hg Hr
+  icases Hc with (Hs | Hv)
+  · ileft; iexact Hs
+  · iright; ileft; iexact Hv
+
 /-- (I-S) **The two-crash check** (codex-1 #92 7677838146, 7677913210): open 1 registers `γ1` (a record certified
 at `γ1` carries `floorMem γr γ1`); crash 1 retires `γ1` (the registry unchanged); open 2 registers `γ2`; crash 2,
 before Start, retires `γ2` (unchanged again); open 3 registers `γ3`. The record's certificate at `γ1` is one at
