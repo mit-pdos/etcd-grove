@@ -78,10 +78,11 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
         ⌜walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m) ∧ Hl <+: H ∧
           Robust.walReadsOf Hl = Robust.walReadsOf H ∧ (∃ cid, h.md = walMetaEnc nid cid) ∧ cl.bootLen ≤ ((walRead Hs0).getD walFresh).commit⌝ -∗
         storeCertR cl sd (walAbsOfHist h.md H m) -∗ walHistLb h H -∗
+        WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗
         walHistShK γs (1 : Qp).half H -∗ walAbsPartK γw h.md H (walNz H).length -∗
         monoNatAuthOwn γb 1 ((walRead Hs0).getD walFresh).commit -∗
         notCrashed -∗ raftState cl nid S0 ={E ∖ ↑walStoreRN}=∗
-          notCrashed ∗ storeDurR h.toWalA γw cl nid sd ∗ Φ)
+          notCrashed ∗ storeDurR h.toWalA γw cl nid sd cl.bootLen (storeAnchorR Hs0) ∗ Φ)
       ={E}=∗ notCrashed ∗ allocatedR γw ∗ Φ := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
   letI : CrashGS GF := hG.goose_localGS.goose_crashGS
@@ -91,7 +92,7 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
   imod (storeBody_elim h.toWalA γw cl nid sd) $$ Hi with (Hb | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  icases Hb with ⟨%p, %Hs0', %S', %γsh, %id, %cid, %H, %m, Hb, Hprev, HR⟩
+  icases Hb with ⟨%p, %Hs0', %S', %γsh, %id, %cid, %H, %m, Hb, #Hprev, HR⟩
   iunfold storeCoreTR at Hb
   icases Hb with ⟨Hrep, #Hsr', #Hgs', Hct, Hs⟩
   icases ghostVar_agree (WalU.auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -122,8 +123,19 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
   subst b
   imod allocPendR_shoot γw $$ Hp Hpend with #Ha
   imod ownerHandoff (E ∖ ↑walStoreRN) hE h γs γw H Hl $$ Hown Hsh Hw with ⟨Hsh, Hab, #Hhist, %hr⟩
+  ihave Hsy : ▷ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m $$ []
+  · inext
+    iunfold storeOwnerR at Hprev
+    icases Hprev with (%hno | ⟨%h', %he', #Hsy', -⟩)
+    · simp at hno
+    obtain ⟨he1, he2⟩ := he'
+    simp only [Prod.mk.injEq] at he1
+    rw [he1.1]
+    iExactEq Hsy'
+    rw [he2]
+  imod (Timeless.timeless (P := WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m)) $$ Hsy with #Hsy
   imod lc_fupd_elim_later $$ Hlc HS with HS
-  imod Halloc $$ %H %m [] [] Hhist Hsh Hab Hc Hnc HS with ⟨Hnc, Hdur, HΦ⟩
+  imod Halloc $$ %H %m [] [] Hhist Hsy Hsh Hab Hc Hnc HS with ⟨Hnc, Hdur, HΦ⟩
   · ipureintro; exact ⟨hok, hpre, hr, by rw [hmd]; exact hboot⟩
   · rw [hmd]; iexact Hcert
   imod Hclose $$ [Hct Hs Hprev Hdur] with -

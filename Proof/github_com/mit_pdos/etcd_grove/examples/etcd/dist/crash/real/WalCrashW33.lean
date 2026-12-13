@@ -47,12 +47,12 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     icases Hkp with ⟨-, #Hai⟩
     iexact Hai
   imod storeR_crash (atCtx L') a γw cl id sd ⊤ CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top
-    $$ Hi Htk Hcr Hlc with ⟨Hct, (⟨-, Hd⟩ | Hpre)⟩
+    $$ Hi Htk Hcr Hlc with ⟨Hct, (⟨-, %Hs0, -, Hd⟩ | Hpre)⟩
   · iunfold storeDurR at Hd
     icases Hd with ⟨%asm, %γn, %νk, %h, %md, %Hp, %n, %he, #Hbind', #Hdur, #Hhand, Htk, Hstop, #Hsyn, #Hlb, Hlc, #Hboot⟩
     ihave %he' := storeBindR_agree γw γb νk.γc x νk.x $$ Hbind Hbind'
     obtain ⟨rfl, rfl⟩ := he'
-    obtain ⟨rfl, rfl, rfl, hrk, hn, hnz, cid, hmd⟩ := he
+    obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨hnz, -⟩, cid, hmd⟩ := he
     have hk := walKeep_crashK_img L L' ℓ Q hQ V' γn id νk h 1 (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
     unfold walKeep_crash.spec at hk
     imod hk $$ [] [Hlc Htk Hnode Hstop Hct] HCW Hcr with

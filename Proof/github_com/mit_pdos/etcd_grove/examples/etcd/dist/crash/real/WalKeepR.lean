@@ -430,13 +430,35 @@ def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 �
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n) ∗
     walHistLb h Hp ∗ £ 1 ∗ rnCommitLb νk.γc bound)
 
+/-- **The restart store's anchor at the handoff** (I-W; WI-2 (c), WAL lead 10, the carry of #92 7674182492 ruled a
+rule-2 carry): `storeDurR`'s anchor, at the store's history at rest `Hs0`: the synced prefix `Hp.take n` of the lent
+handle's history has a record and extends `Hs0`, so the cross-generation record stated at `Hs0` holds at the handle. -/
+def storeAnchorR (Hs0 : WalHist) : WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
+  fun _ _ _ Hp n => Robust.walNz (Hp.take n) ≠ [] ∧ Hs0 <+: Hp.take n
+
+/-- The anchor at any synced mark `n` past the store's own mark `m` (`walRestOkR`'s facts at `m`). -/
+theorem storeAnchorR_of {Hs0 H : WalHist} {m n : Nat} (hnz : Robust.walNz (H.take m) ≠ []) (hpre : Hs0 <+: H)
+    (hs : Hs0.length ≤ m) (hmn : m ≤ n) : Robust.walNz (H.take n) ≠ [] ∧ Hs0 <+: H.take n := by
+  have htk : ∀ a b, a ≤ b → H.take a <+: H.take b := by
+    intro a b hab
+    have e : H.take a = (H.take b).take a := by rw [List.take_take]; congr 1; omega
+    rw [e]; exact List.take_prefix _ _
+  refine ⟨?_, ?_⟩
+  · intro e
+    have := (Robust.walNz_prefix (htk m n hmn)).length_le
+    rw [e] at this
+    exact hnz (List.eq_nil_of_length_eq_zero (by simpa using this))
+  · have e : Hs0 = H.take Hs0.length := by obtain ⟨t, rfl⟩ := hpre; simp
+    rw [e]; exact htk _ _ (by omega)
+
 /-- **The store's raft conjunct** (I-R, I-W; ledger piece 4 amendments 11-12, v6 §2.2 step 4 as built): raft's restart
 state `S0` with the store's one fact `storePreR` until the handoff at `newRaftNode`, the receipt after. Stated reason
 for the disjunction: whether `newRaftNode` has run is a program fact; the move is one-way (nothing moves back), and
 after it raft's durability vouches for the history (`rnDurInvK`), not the store. -/
 def storeRaftR (a : WalA GF) (sd : w64 → IProp GF) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
-  iprop((raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗ storeDurR a γw cl id sd)
+  iprop((raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
+    storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0))
 
 /-- **The restart store's record of its torn status at rest** (I-W; ledger 2026-12-12, piece 4 amendment 6): the
 store's record (`histRecR`) names a discarded saved proposition, allocated by `storeR_allocW33`, whose content is the
@@ -572,7 +594,8 @@ instance storePreR_timeless (γw γs : GName) (cl : Cluster) (id : w64) (S0 : Ra
 keeps its `▷` (sealed, its body holds an `inv`). -/
 def storeRaftRL (a : WalA GF) (sd : w64 → IProp GF) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
-  iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗ ▷ storeDurR a γw cl id sd)
+  iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
+    ▷ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0))
 
 /-- **Opening the store's body** (I-W, I-R; ledger piece 4 amendment 12 (c), v6 §2.2 step 4 as built): raft's state is
 not `Timeless` (sealed, its body holds an `inv`), nor is the owner's invariant, so an opening strips the later from the

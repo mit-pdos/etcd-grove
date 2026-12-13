@@ -295,7 +295,8 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
     ⊢ storeInvR a γw cl nid sd -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 ={E}=∗
-      WalFs.walCrashTok ∗ (□ allocatedR γw ∗ storeDurR a γw cl nid sd ∨
+      WalFs.walCrashTok ∗ (□ allocatedR γw ∗
+          (∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl nid sd cl.bootLen (storeAnchorR Hs0)) ∨
         ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
           ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
           bootPendingR γw cl nid Hs0 md ∗ storeCertR cl sd (walAbsOfHist md H m) ∗
@@ -317,13 +318,15 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
   iunfold storeCoreR at Hb
   icases Hb with ⟨%p, %Hs0, %S, %γs, %id, %cid, %H, %m, Hb, #Hown, HR⟩
   iunfold storeCoreTR at Hb
-  icases Hb with ⟨Hrep, -, -, Hct, -⟩
+  icases Hb with ⟨Hrep, #Hsr, -, Hct, -⟩
   imodintro
   iframe Hct
   iunfold storeRaftR at HR
   icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha, Hd⟩)
   rotate_left
-  · ileft; iframe Ha Hd
+  · ileft; iframe Ha
+    iexists Hs0; iframe Hd
+    iapply histSR_histAtR γw Hs0 S $$ Hsr
   iunfold storePreR at Hpre
   icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
   iright

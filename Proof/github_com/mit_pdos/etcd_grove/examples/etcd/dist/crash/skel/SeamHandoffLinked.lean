@@ -128,7 +128,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     storeBindR γw νk.γc νk.x ∗ walHandedK νk γw h.md)
   imod storeR_handoff ⊤ CoPset.subseteq_top hh h γs γw γb xc γ.cl id sd Hs0 Hl0 S0 Φ
     $$ Hinv Hgs Hsr Hbind Ho Hlb Hnc Hp Hl1 Hpin Hw [Hstart Hvac Hl2] with ⟨Hnc, #Ha, Hout⟩
-  · iintro %H %m %hf #Hcert #Hhist Hsh Hab Hc Hnc HS
+  · iintro %H %m %hf #Hcert #Hhist #Hsym Hsh Hab Hc Hnc HS
     obtain ⟨hok, hpre, he, hmd, hboot⟩ := hf
     obtain ⟨hle, htail, hread, hnd, hix, hcl, hmo, hsp, hc0, hnz⟩ := handoffPrefix hok hpre he hr hd
     imod handoffCert γ.cl (memberDataNU c d bl i).γsd γf h.md H m σ hread $$ Hcert with ⟨#Hd, #Hall⟩
@@ -154,12 +154,18 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     iframe Hnc
     isplitl [Htk Hstop Hl2]
     · iunfold storeDurR
-      iexists (inferInstance : go_etcd_io.etcd.server.v3.etcdserver.Assumptions), γ, ν, h, h.md, H, Hl0.length
+      iexists (inferInstance : go_etcd_io.etcd.server.v3.etcdserver.Assumptions), γ, ν, h, h.md, H, max Hl0.length m
       ihave #Hboot' : rnCommitLb ν.γc γ.cl.bootLen $$ []
       · rw [hγ]; iunfold rnCommitLb; iexact Hboot
-      iframe Hb Hdur Hhand Htk Hstop Hsy Hhist Hl2 Hboot'
+      ihave #Hsyn : WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc (max Hl0.length m) $$ []
+      · rcases Nat.le_total Hl0.length m with h1 | h1
+        · rw [Nat.max_eq_right h1]; iexact Hsym
+        · rw [Nat.max_eq_left h1]; iexact Hsy
+      iframe Hb Hdur Hhand Htk Hstop Hsyn Hhist Hl2 Hboot'
       ipureintro
-      exact ⟨rfl, rfl, hsd, hrk, hle, by dsimp only; rw [← List.prefix_iff_eq_take.mp hpre]; exact hnz, hmd⟩
+      obtain ⟨-, -, hnzm, hmH, hs0, hs0m⟩ := hok
+      exact ⟨rfl, rfl, hsd, hrk, Nat.max_le.2 ⟨hle, hmH⟩,
+        storeAnchorR_of hnzm hs0 hs0m (Nat.le_max_right _ _), hmd⟩
     unfold Φ
     iexists ν
     iframe Hvac Hdur Hview Happ Hcommit Hcb Hb Hhand
