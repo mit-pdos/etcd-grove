@@ -182,7 +182,8 @@ and at a retention `cret` whose compactor slot the deployment's configuration me
 id at the cluster's view (`etcdAddrAt … c.view …`; O1 option B, `notes/etcd-dist-plan.md` §18.3, no publication),
 and (#50 F7, L4) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`), distinct per member
 (`ClusterNames.NamesInj`); (I-S; WAL lead 50, codex-1 #92 7678499324) its data store's floor registry's empty
-authority at `c.fr id` (the first rest registers the first floor in it, `m1/DataBornAlloc.lean`'s `restFirstB`).
+authority at `c.fr id` (the first rest registers the first floor in it, `m1/DataBornAlloc.lean`'s `restFirstB`); (I-W; WAL
+lead 52) its WAL's torn flag's authority at 0 (clear) at `c.tornF id`.
 putgetK's `memberShareK` at the deployment's members. -/
 def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) (i : Nat) : IProp GF :=
@@ -193,7 +194,8 @@ def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : Lis
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
     etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
     memberNamesShare (c.ls (d.ids.getD i (W64 0))) (c.au (d.ids.getD i (W64 0))) ∗
-    ghostMapAuth (c.fr (d.ids.getD i (W64 0))) 1 (∅ : GMap GName Unit))
+    ghostMapAuth (c.fr (d.ids.getD i (W64 0))) 1 (∅ : GMap GName Unit) ∗
+    monoNatAuthOwn (c.tornF (d.ids.getD i (W64 0))) 1 0)
 
 end share
 
