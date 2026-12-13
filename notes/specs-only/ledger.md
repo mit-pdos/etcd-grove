@@ -47766,3 +47766,23 @@ least the old realizations. No change to the final statement, an axiom or truste
      `dSnap`.
 - **Scope.** Defs-tier lemmas, a proved function's spec (one new mode), and the born store's representation. Outside
   A's type until W02/W06 consume it (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — the store-held mode's step 3-4 as built: the pin window's value and its refutation of `os = none` (Data/K1 lead 34) — before the edit
+- **Amends** "the born store's `bootstrapSnapshot` core covers a found snapshot directory" (lead 33), items 3-4.
+- **The pin is a value of the rest arm** (I-S, I-B): `BornPh.rest` gains `s : Option (Ino × NamesH) := none`; `restCB`,
+  `RestDBwP` and `bornRestF` gain `S := none`, and their snapshot row holds `snapCrash.rawRow S` (unpinned
+  `snapDirRawM`, or `snapDirRawPin J h`: the same body at a fixed claim, without `snapTouchOwn h`). Every lemma generic
+  in the rest arm (the join/split, the crash lemmas `restDBwP_crash`, `restDBwP_rm_monoNat`, `bornRest_crash(U)`) takes
+  any `S`; a crash leaves the new generation's row unpinned (`rawRow_crash`).
+- **`os = none` at a pin is refuted by a resource, not by a new conjunct** (deviation from lead 33's sketch, which added
+  `S ≠ none → os ≠ none` to `probeAgree` and would have moved every `.2.2` projection of it): the pin
+  `bornSnapPin J h` holds a share of the snapshot row's call permission at the root's key (split off `snapCallCB` at
+  the open, `callKey_snapDirOfU`); at `os = none` the rest arm holds the root's whole permission
+  (`osCallPerm_one_excl`). Code keeps that share after the unpin: it is `snapHB`'s.
+- **The open's second outcome** (`restCB_snapOpen`, `bornRep_snapOpen`) pins the row instead of returning the spine
+  (`snapAbsentB`'s use): code gets `snapTouchOwn h`, the share, and the view at `rest none none none (some (J, h))`.
+- **The core's callees**: `hBS : bootstrapSnapshot.spec` (every mode, in place of `specLent`) and
+  `hPin : ∀ FsNoErrAll, snapSteps.cleanPinSpec` (`bootstrapSnapDirClean.specAt (pinH sd0 P)` at every pin law;
+  `cleanPinSpec_holds` from `touch_holdsP`/`remove_holdsP`), passed by the linking module. `snapAbsentB` goes, with its
+  premise in `dataBornSnapshot_wp` and `dataBornSnapshotUB_wp`.
+- **Scope.** Unchanged: defs-tier lemmas and the born store's representation; no axiom, trusted model or final statement.
