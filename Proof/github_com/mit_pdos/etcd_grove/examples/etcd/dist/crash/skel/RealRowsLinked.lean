@@ -12,6 +12,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUCreateLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUTouchS
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestTransfer
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestDCrash
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -299,6 +301,138 @@ theorem touch (L : GooseLocalGS etcdDistGF)
 theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
   intro L γm ds lg _ _ wpL hrb
   exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ wpL hrb
+
+/-- I-F, I-B. The machine's roots' shared invariant, read off the data directory at rest (either arm of `RestDR`). -/
+theorem restDR_si (w : WalAbs) (L : GooseLocalGS etcdDistGF) (dd : DA) :
+    RestDR (G := G) (memberDataNU c d bl i) (image c d bl) sameImage dd.prov w L dd ⊢
+      □ ∃ R0 : Fs.Roots, Fs.osSharedInv (L := Robust.atCtxD L) R0 := by
+  letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, Robust.atCtxD L⟩
+  iintro H
+  iunfold RestDR at H
+  icases H with (H | H)
+  · iunfold RestDU at H
+    iunfold RestDUi at H
+    icases H with ⟨-, ⟨%R0, -, Hroot⟩, -⟩
+    iunfold dataRootU at Hroot
+    icases Hroot with ⟨-, -, #Hsi0, -⟩
+    imodintro; iexists R0; iexact Hsi0
+  · iunfold RestDB at H
+    iunfold RestDBR at H
+    icases H with ⟨-, ⟨%R0, %jd, %jm, %js, %ii, %hd, %hm, %hs, %D, %M, %E, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      Hroot⟩, -⟩
+    iunfold dataRootU at Hroot
+    icases Hroot with ⟨-, -, #Hsi0, -⟩
+    imodintro; iexists R0; iexact Hsi0
+
+/-- I-F, I-B, I-S. **`RestDR` crosses a crash at rest, at its own WAL** (both arms): milestone 1's `RestDU` by
+`restDU_crash`, the born `RestDB … w` by `restDBR_crash` with its removal law unchanged (`rmLawW w d`: the WAL the
+row is indexed by is the same on both sides; the member's `RestD` names some WAL, `member`'s docstring). -/
+theorem restDR_crash (hname : (memberNameD d i).length ≤ 200) (Qc : Fs.OsState → Fs.OsState → Prop)
+    (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (R0 : Fs.Roots) (w : WalAbs) (dd : DA) :
+    ⊢ RestDR (G := G) (memberDataNU c d bl i) (image c d bl) sameImage dd.prov w L dd -∗
+      dataInU (G := G) L L' Qc R0 (memberDataNU c d bl i).dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := Robust.atCtxD L)) (gooseIdIssueGS (L := Robust.atCtxD L')) ={⊤}=∗
+      RestDR (G := G) (memberDataNU c d bl i) (image c d bl) sameImage dd.prov w L' dd := by
+  have hdf : Fs.DirFits (memberDataNU c d bl i).dd := dirFits_memberDataDir _ hname
+  iintro Hd Hin Hic
+  iunfold RestDR at Hd
+  icases Hd with (Hd | Hd)
+  · imod restDU_crash Qc L L' V' (memberDataNU c d bl i) (image c d bl) dd R0 etcd_theFs hdf
+      $$ [] Hd Hin Hic with Hd'
+    · iapply image_gen
+    imodintro
+    iunfold RestDR; ileft; iexact Hd'
+  · iunfold RestDB at Hd
+    imod restDBR_crash Qc L L' V' (memberDataNU c d bl i) (image c d bl) sameImage dd.prov (rmLawW w dd)
+      (rmLawW w dd) dd R0 etcd_theFs hdf $$ [] [] Hd Hin Hic with Hd'
+    · iapply image_gen
+    · iintro !> %k Hk; iexact Hk
+    imodintro
+    iunfold RestDR; iright; iunfold RestDB; iexact Hd'
+
+/-- I-F, I-B, I-S. D28: `ImgR.Specs.restTransferD` at this member: the data half of the at-rest transfer, from the
+WAL keep's `CrD` (`dataIn`, at the data root's roots). -/
+theorem restTransferD (hname : (memberNameD d i).length ≤ 200) :
+    ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) dd,
+    L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
+    letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
+    ⊢ (member c d bl i a).RestD L0 dd -∗ (member c d bl i a).CrD L L' Q V' -∗ crashed (hC := L.goose_crashGS) -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ (member c d bl i a).RestD L' dd := by
+  intro L0 L L' Q V' dd hL0 hL' hQ
+  subst hL0
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL'
+  subst lc'
+  simp only [member, ImgR.ofParts, parts, memberParts]
+  iintro ⟨%w, Hd⟩ ⟨%Rd, Hin⟩ - Hic
+  ihave Hin := (show WalU.dataIn L ⟨fl', lctx, nh', gs', th', cr'⟩ Q Rd (memberWalLoc (memberNameD d i)).dd V' ⊢
+      dataInU (G := G) (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Q Rd (memberDataNU c d bl i).dd V' from .rfl) $$ Hin
+  ihave Hic := (show idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩))
+      ⊢ idIssueCrashStart (gooseIdIssueGS (L := Robust.atCtxD (atCtx L)))
+      (gooseIdIssueGS (L := Robust.atCtxD ⟨fl', lctx, nh', gs', th', cr'⟩)) from .rfl) $$ Hic
+  imod restDR_crash c d bl i hname Q (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' Rd w dd $$ Hd Hin Hic with Hd'
+  imodintro
+  iexists w
+  iexact Hd'
+
+/-- I-W, I-F, I-B, I-S. W28/D27: `ImgR.Specs.restTransfer` at this member, at every WAL at rest (no `mhist = []`
+premise: `facadeI_restTransfer`'s proof never reads it). The WAL area's crash (`walU_crashArea`, the closed WAL
+crashing to itself) at the roots read off the data directory (`restDR_si`), then the data directory's (`restDR_crash`). -/
+theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
+    ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Qc : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w dd,
+      L0 = atCtx L → L'.goose_go_local_context = lctx →
+      (∀ st st', Qc st st' → WalFs.W1 walCodec st st') →
+      letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
+      ⊢ (member c d bl i a).RestW L0 w -∗ (member c d bl i a).RestD L0 dd -∗ crashed (hC := L.goose_crashGS) -∗
+        Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+        idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
+        (member c d bl i a).RestW L' w ∗ (member c d bl i a).RestD L' dd := by
+  intro L0 L L' Qc V' w dd hL0 hL' hQ
+  subst hL0
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL'
+  subst lc'
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  simp only [member, ImgR.ofParts, parts, memberParts, WalU.RestW]
+  iintro Hw ⟨%wd, Hd⟩ #Hcr Hrest Hic #Hos
+  ihave Hrest := (show Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩))
+      [] false V' ⊢ Fs.crashRest Qc (Fs.gooseOsGS (L := atCtx (atCtx L)))
+      (Fs.gooseOsGS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩)) [] false V' from .rfl) $$ Hrest
+  ihave Hic := (show idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩))
+      ⊢ idIssueCrashStart (gooseIdIssueGS (L := Robust.atCtxD (atCtx L)))
+      (gooseIdIssueGS (L := Robust.atCtxD ⟨fl', lctx, nh', gs', th', cr'⟩)) from .rfl) $$ Hic
+  ihave #Hcr := (show crashed (hC := L.goose_crashGS) ⊢ crashed (hC := (atCtx (atCtx L)).goose_crashGS) from .rfl) $$ Hcr
+  iunfold WalU.walRestW at Hw
+  icases Hw with ⟨%a, Har, Hrep⟩
+  iunfold WalU.walAreaRest at Har
+  icases Har with ⟨%hp, #Hai, Hak, Hct⟩
+  icases WalU.walAreaFreshAK_facts a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
+  icases WalU.walAreaFreshAK_rb a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
+  ihave %hr := WalU.walRestRep_rest a w $$ Hrep
+  icases (BI.and_intro .rfl (restDR_si c d bl i wd (atCtx L) dd)) $$ Hd with ⟨Hd, #Hsi⟩
+  icases Hsi with ⟨%R0, #Hsi0⟩
+  imod WalU.walU_crashArea (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ (memberWalLoc (memberNameD d i)) Qc hQ V' R0 a w
+      $$ [] Hct [Hrep] Hcr Hos Hsi0 Hrest with ⟨%w', %hwc, Hwr, Hin⟩
+  · iunfold WalU.walAreaKeepU
+    iframe Hai
+    ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
+  · iintro %W' Hcw
+    imodintro
+    iexists w
+    isplitr
+    · ipureintro; exact WalU.walAbsCrash_refl_rest hr
+    iapply WalU.walRestRep_crash (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W' w
+    iframe Hcw Hrep
+  have e := Perennial.EtcdGrove.Robust.walAbsCrash_of_rest hr hwc
+  subst e
+  imod restDR_crash c d bl i hname Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' R0 wd dd $$ Hd [Hin] Hic with Hd'
+  · iapply (show WalU.dataIn (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Qc R0 (memberWalLoc (memberNameD d i)).dd V' ⊢
+        dataInU (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Qc R0 (memberDataNU c d bl i).dd V' from .rfl)
+    iexact Hin
+  imodintro
+  iframe Hwr
+  iexists wd
+  iexact Hd'
 
 /-- I-M. The fully assembled six fields. The walk and canonical Start are consumed
 at the actual member names. No claim about other choices of deployment is needed. -/

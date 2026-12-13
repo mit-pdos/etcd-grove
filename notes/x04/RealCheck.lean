@@ -77,7 +77,7 @@ variable [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (d : Deployme
 
 include Hd Hcls hb he hs
 
-/-- W28/D27. Supply restTransfer at the actual member. -/
+/-- W28/D27 (filled, T1 round 5: `X04.restTransfer`, both arms of the member's `RestDR`). -/
 theorem W28_D27_restTransfer :
     let R := realR d π bl c i
     ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
@@ -85,16 +85,18 @@ theorem W28_D27_restTransfer :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
-      R.RestW L' w ∗ R.RestD L' d := by sorry
+      R.RestW L' w ∗ R.RestD L' d :=
+  X04.restTransfer c d bl i (inputs π bl c d i) (memberNameD_len d i Hd)
 
-/-- D28. Supply restTransferD at the actual member. -/
+/-- D28 (filled, T1 round 5: `X04.restTransferD`). -/
 theorem D28_restTransferD :
     let R := realR d π bl c i
     ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) d,
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestD L0 d -∗ R.CrD L L' Q V' -∗ crashed (hC := L.goose_crashGS) -∗
-      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' d := by sorry
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' d :=
+  X04.restTransferD c d bl i (inputs π bl c d i) (memberNameD_len d i Hd)
 
 /-- D29. Supply dataOpen at the actual member. -/
 theorem D29_dataOpen :
@@ -124,6 +126,7 @@ theorem W33_walOpen :
 theorem W41_D39_D40_alloc :
     let R := realR d π bl c i
     ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
+    ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗

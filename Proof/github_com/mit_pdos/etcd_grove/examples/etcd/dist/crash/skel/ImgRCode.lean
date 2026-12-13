@@ -143,54 +143,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- A backend with the auth buckets of some auth state is not a pre-image (`bkPreImageU`): its `"auth"` bucket holds
-the revision key. -/
-theorem not_bkPreImageU_of_authBucketsAt {st : auth.AuthState} {D : backend.Data}
-    (ha : authBucketsAt st D) : ¬ bkPreImageU D := by
-  intro hpre
-  have hrev := ha.1.2.2.1
-  unfold authDataOf at hrev
-  have hmeta_ne : go!"auth" ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by
-    decide
-  rcases hpre with rfl | rfl
-  · simp [GMap.lookup_empty] at hrev
-  · simp [GMap.lookup_insert_eq_iff, Ne.symm hmeta_ne, GMap.lookup_empty] at hrev
-
-/-- `encMeta i` decodes back to `i` under `metaIdx`. -/
-theorem metaIdx_of_encMeta {D : backend.Data} {i : w64}
-    (h : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i) :
-    metaIdx D = i := by
-  unfold metaIdx
-  rw [h]
-  unfold encMeta
-  by_cases hi : i = 0#64
-  · subst hi; simp
-  · simp [hi, List.take_of_length_le (Nat.le_of_eq (u64Be_length i)), beToU64_u64Be]
-
-/-- (I-S) **An image certificate fixes the index and excludes a pre-image**: `srvImageM γ i D` gives `metaIdx D = i`
-and `¬ bkPreImageU D`, at every `i` (index 0 included). -/
-theorem srvImageM_meta_not_pre (γ : SrvRaft) (i : w64) (D : backend.Data) :
-    srvImageM (GF := GF) γ i D ⊢ ⌜metaIdx D = i ∧ ¬ bkPreImageU D⌝ := by
-  unfold srvImageM srvImageOn dbImageOn
-  iintro ⟨⟨%γk, -, %A, %u, -, ⟨-, %hrest, -, -⟩, -⟩, -⟩
-  ipureintro
-  exact ⟨metaIdx_of_encMeta hrest.1, not_bkPreImageU_of_authBucketsAt hrest.2.2.2⟩
-
 /-- (I-S; D34) **`hDet` at the member's image**: two backends certified by `srvImageM γ` at one index have the same
-`dataOf` (K1's view). The born store's crash law (`dataStoreB_crash`'s `hDet`) takes it at `eqD := (dataOf · = dataOf ·)`. -/
+`dataOf` (K1's view). The born store's crash law (`dataStoreB_crash`'s `hDet`) takes it at `eqD := (dataOf · = dataOf ·)`.
+(T1 round 5) kveq-data's `srvImageM_dataOf_det` (`skel/DataStoreKB.lean`) is the same statement; this is its name here. -/
 theorem srvImageM_hDet (γ : SrvRaft) :
     ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), srvImageM (GF := GF) γ k D1 -∗
-      srvImageM γ k D2 -∗ ⌜dataOf D1 = dataOf D2⌝) := by
-  imodintro
-  iintro %k %D1 %D2 H1 H2
-  ihave %ha := srvImageM_meta_not_pre γ k D1 $$ H1
-  ihave %hb := srvImageM_meta_not_pre γ k D2 $$ H2
-  ipureintro
-  have hm : metaIdx D1 = metaIdx D2 := ha.1.trans hb.1.symm
-  have hp : bkPreImageU D1 = bkPreImageU D2 := propext ⟨fun p => absurd p ha.2, fun p => absurd p hb.2⟩
-  unfold dataOf
-  rw [hm, hp]
+      srvImageM γ k D2 -∗ ⌜dataOf D1 = dataOf D2⌝) :=
+  srvImageM_dataOf_det γ
 
 end hdet
 
