@@ -9,12 +9,14 @@ the hooks' contract at the caller's lock resource `Pr`, the certificate wand tha
 `srvLockQ π0.q π0.m0.1` (the one `snap_create` then takes) and returns it with the commit invariant's private row and
 law (`kbIcMR`), and the seeding of `Pr` from the lock's counter half. The server's instance is agy-1's `openCertB` with
 `srvFloor_seed` (`m1/OpenCertLaw.lean`); the old law `bootIcLaw` gives it at `Pr := True`, `Hk := True`
-(`bootOpenLaw_of_bootIcLaw`). Not yet `bootstrapBackend.spec`'s premise: blocked on `bootstrapBackend.metaSnap.law`'s
-`isBackend` at the default `Pr` (T3-open lead 4 HANDOFF). Defs tier.
+(`bootOpenLaw_of_bootIcLaw`). `bootstrapBackend.spec`'s first-start premise; `bootIcLaw` (the restart arm's, and the old
+first-start one) lives here too, so that the spec imports both. Defs tier.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootKB
 
 @[expose] public section
 
@@ -33,6 +35,18 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The certificate law a backend open in the mode `md` needs, at the server's resources** (`openPre`'s
+fresh-names update gives `kbIcM … md`): at every apply protocol `γA`, future physical names `π`, backend names `γB`,
+store registration `gx` and caller's row `Ir'` (the names the arm allocates), the client law at the server's batch
+lock (#50 7436498119, option (A): an explicit hypothesis of the crash-mode arm). `emp` in plain mode. (d6 4a′) At the
+caller's index-indexed row `Q` (default `True`), a parameter, not a `∀`: a law that reads the row's authority holds
+only at its own `Q`. -/
+def bootIcLaw (cl : Cluster) (P : backend.BParams) (md : backend.BMode HasLC.hasLC GF)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(□ ∀ (γA : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (gx : GName) (Ir' : backend.BNames → IProp GF),
+    backend.kbIcM P (fun _ => mvcc.api.mvccW gx)
+      (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB) (Q γB))) md γB)
 
 /-- I-L. The server's batch-lock resource at the boot backend's names (`bootstrapBackend`'s `Pk`). -/
 abbrev bootOpenPk (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (Ir : BNames → IProp GF)
