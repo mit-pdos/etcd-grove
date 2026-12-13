@@ -47473,3 +47473,12 @@ operation. Open, Sync, SaveSnapshot and reopen are synced, while Save
 strictly raises the hard-state commit and hence writes. Retain this
 fact because abstract equality alone cannot detect raw silent entries.
 It lets Close recover the raw synced bound at a whole abstract mark.
+
+## W06 supply the actual original read at C12 entry, #92 7664627008 A
+
+I-W, I-CU. The restart owner's keepTie includes later boot-fixed reads.
+That disjunction cannot justify selecting the original state at first
+open. Retain W33's original crash image at the immutable raw history
+next to histSR, and the fact that the history has a writing operation.
+The at-rest WAL is saved and its contents are already identified in
+walOpen. This is persistent evidence about the original state only.
