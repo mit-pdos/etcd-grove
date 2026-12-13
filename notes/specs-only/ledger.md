@@ -50954,3 +50954,19 @@ the trivial ones take `openPreR_of_openPre`.
   The crash law's new premise `o ≠ 0 ∨ noRecord w'` is discharged at all three callers.
 - **Polarity.** Untrusted definitions only (born-store internals below theorem A). No axiom, trusted model or
   final-statement definition changes. Confirm with `tcb --check` (no NEW/GONE) and a ClosureChk of `etcdBootCOff_img`.
+- **As implemented (Data/K1 lead 45, 2026-12-13; items 1-5 of this entry except the glue).** Refinements, no new arm:
+  - The pending fact and the guard are one predicate, `dbPendB js hs nl oi lose` (`m1/DataBorn.lean`): every crash
+    keeping the entries below `nl` leaves `db` at `oi` or, when `lose`, absent. `ropen` holds it at `(some i0) (n = 0)`,
+    which is the entry's "pending fact ∧ (n = 0 ∨ dbDurB)". `bornROpenF` takes the stage `o` for it.
+  - `RestDBX` takes the claim's fraction `q`, `lose`, a settledness flag `st` (`st → namesSettled`; `True` after a
+    crash, where the claim is `namesOf`) and the entry `oi : Option Ino` (the file's resource at `orow oi X emp`).
+    `restDBX_crash` returns `∃ oi', oi' = some i ∨ (lose ∧ oi' = none)`; the lost case drops the record (`Dd = []`).
+    New `restDBX_none` builds `RestDBwP` at a `d` with `d.db = none` (`restDBRP_P`'s proof).
+  - `bornROpen_crash`'s second outcome is `⌜o = 0 ∧ noRecord w'⌝ ∗ RestDBw w'` at `{d with db, pend, ren, prov := none}`;
+    the strict `dataStoreB_crashCore` refutes it with `n ≥ 1` (`Hbit` against `bootOpened`); the arm-U callers
+    (`DataBornCrashU`, `DataBornCrashR` twice) give `dataCrashCU` (`dbOut` vacuous) or `armU_of_MOk_dataCrashCU`.
+  - `running` and `dataRunB` (`m1/DataURunBCrash.lean`, the only user is the born store) hold `settledLb js hs nl ∗
+    commitLbOr L nl`; `runB_crash` reads the region at `nl`.
+  - The pin row: besides `dataOpenB` (`hdbw`), the removal's close (`bornRep_close`, `bornFinal`) moves `d` to
+    `d.removed` (`db = none`), so it takes the boot pin `walBootPin γf w0` and `noRecord w0` (its caller,
+    `removeBackendDurably`'s proof, has both).
