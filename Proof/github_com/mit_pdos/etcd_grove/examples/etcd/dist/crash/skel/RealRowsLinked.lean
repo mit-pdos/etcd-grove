@@ -433,7 +433,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   iintro Hrw Hrd Hcl Hda
   ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
   · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
-  imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C A
+  imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
       etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw

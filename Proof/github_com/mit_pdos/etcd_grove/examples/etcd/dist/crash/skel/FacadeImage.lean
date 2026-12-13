@@ -239,6 +239,13 @@ structure ImgR (GF : BundledGFunctors) where
 
 variable (R : ImgR GF)
 
+/-- (I-S; ledger "T3 restart consumer", "The walk") **The non-return witness at the generation's boot pin**: the WAL
+`w0` that `dataOpen` pinned at `γf` (`WB L γf w0`) never returns from `ReadAll` (`NR L w0`). The born store's rename
+and provenance bounds are `WLb L γf j ∨ NRB L γf` (a T3 rename lies above the WAL's durable commit); the restart walk
+carries the same disjunction to `walR.toC.law`, whose realization refutes `NRB` at the returning `Open`. -/
+def ImgR.NRB (L : GooseLocalGS GF) (γf : GName) : IProp GF :=
+  iprop(∃ w0 : WalAbs, □ R.WB L γf w0 ∗ R.NR L w0)
+
 /-- **The WAL keep's crash law at the realization** (K3; R1, ledger 2026-12-11): `walKeep_crash.spec` at generation
 `L`'s certificates `SD`, for every crash of `L` into a generation `L'` of the deployment's Go context whose OS crash
 meets W1: it takes the crash's input `CrW` and gives the next generation's at-rest WAL `RestW L' w'` with the data

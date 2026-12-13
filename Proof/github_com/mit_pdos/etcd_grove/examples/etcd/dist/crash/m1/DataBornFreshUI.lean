@@ -566,7 +566,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   obtain ⟨hw, hImg, hprov⟩ := armU_noRecord_img c.γ.cl Cl w dd hU
   iintro Hr #Hcl
   imod dataAbsU_alloc_pin dd with ⟨%γd, Hd1, Hd2, Hpin⟩
-  imod dataOpenB_boot_pin c img eqD L E γd dd Cl [] (walLbF (P := skelP) walOf) w
+  imod dataOpenB_boot_pin c img eqD L E γd dd Cl (fun _ => False) (walLbF (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
       hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hw)
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
