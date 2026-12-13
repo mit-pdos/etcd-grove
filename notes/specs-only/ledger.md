@@ -47433,3 +47433,13 @@ Keep its witnesses and S = raftBootFix S0 ci e.term rt together, or
 S = S0 on the unchanged arm. This lets the live boot law update the
 actual durable state using the vacancy from CodeR. The same witnesses
 are available to the existing catch-up step. No change to raft's law.
+
+## W06, W27 keep the W33 conversion through open, #92 7664627008 A
+
+I-W, I-B, I-CU. Data recovery may select provenance r = some j.
+D61 then has the WAL's lower bound at j. Compare it before handing
+the open WAL to C12, against the pending authority in storePendingR.
+W33 already proves the conversion from walLbF γf j to rnCommitLb γb j.
+It is persistent. Retain it on the code side next to storeBindR and
+carry it through seamWI.WO, in addition to the crash path's copy in
+WK. No new authority, obligation on a caller, or change to the model.
