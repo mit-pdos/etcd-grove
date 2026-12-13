@@ -47443,3 +47443,19 @@ W33 already proves the conversion from walLbF γf j to rnCommitLb γb j.
 It is persistent. Retain it on the code side next to storeBindR and
 carry it through seamWI.WO, in addition to the crash path's copy in
 WK. No new authority, obligation on a caller, or change to the model.
+
+## W06 concrete C12 handle family, #92 7664627008 A
+
+I-W, I-R, I-CU. Specialize catchUpStore and catchUpRecord at the
+actual X04 member. Share one physical record across open, snapshot
+append and Close. Keep the same store, immutable history record, floor
+binding, pending half, area, pin, history owner and abstract half.
+An open handle has walOpen and walPurgeRight. Close exchanges those
+resources for the unlocked token and half permission returned by
+WAL.Close.spec, retaining the generic owner. The crash owner still
+names the same incarnation, metadata and history ghost at the new
+pointer. The snapshot arm names the exact appended operation, without
+claiming a new base until Save. The physical cursor reads its history
+and keeps a synced prefix, allowing the unsynced Save post. Use the
+existing split, made and raftView proofs. The separate method specs
+must be proved at that family. No abstract provider or model changes.
