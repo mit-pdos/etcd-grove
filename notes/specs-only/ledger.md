@@ -52984,3 +52984,25 @@ Decision: as above (WAL lead 24).)
 - Decision for the untrusted intermediate contracts only. The server rows and
   fresh success posts are stronger. The handover callback must preserve the
   input indices in the result chosen by its caller. No trusted edit.
+### 2026-12-13 · I-W, I-S · W06's VSE torn arm widened by the bare saved fact (WAL lead 34; #92 7677578942, 7677603761, 7677621744)
+
+- **Spec:** `walR.ValidSnapshotEntries.spec` (`restart/Ops.lean`), the restart walk's form of `wal.ValidSnapshotEntries`.
+- **Defect:** its torn disjunct `□ W.tornR γw ∗ ⌜s.1 ≤ m⌝` admits only a newest pair at or below the opened backend's
+  index. The restart store's torn scan gives, through `restartFloorBound.law` (lead 30's three-arm shape), also the bare
+  `snapSaved γsd s.1` (the record's location half, `walPreConvR`), which is not `realSD` (`srvSnapSd`'s saved arm also
+  needs the receipt `snapRecF`). Converting it to `realSD` needs the running data store (`recv_store`); minting a receipt
+  from it is excluded (codex-1 7677494578).
+- **Evidence:** the only use of the torn newest pair's certificate after the call is the recovery take (`Tk j` at
+  `m0 < j`, `bootstrapBackend.specVse`), which needs `snapSaved` only: codex-1's `bornOpen_savedAbove`
+  (`m1/DataBornSaved.lean`, core axioms only). The post's `R.SD (metaIdx Dn)` comes from `Qd`'s floor
+  (`restartDMB_sd`); `walR.toC.law` reads the store's `storeCertR` at `Hs0`'s newest; `snapRecF` is read only by
+  `SDK_floor`/`SDK_rec` at the data crash, on the WAL's own records (7677603761).
+- **Change:** the spec takes the torn saved fact as a parameter `Sv : w64 → IProp GF` and its torn disjunct becomes
+  `□ W.tornR γw ∗ (⌜s.1 ≤ m⌝ ∨ □ Sv s.1)`; the member's instance is `Sv := snapSaved (memberDataNU c d bl i).γsd`
+  (`X04.restart_wal_vse`). `realSD`, `ImgR`, `RestartWI` and `dataR.bootstrapBackend.spec` are unchanged; the consumer
+  (agy-1's `hBackend`) uses `Tk j := SDK (srvSnapSd γsd γf) j ∨ snapSaved γsd j`. A weakening of an intermediate post:
+  no trusted edit.
+- **Open at the consumer (not this change):** the rename's WAL bound after a torn-saved recovery (`dsRt`'s provenance
+  needs `walDurCommitGe` of the restart image at `j`; the torn scan validates `j` over `d.H ++ os`): #92 7677650128,
+  owned by agy-1 at `hBackend`.
+Decision: as above (WAL lead 34).
