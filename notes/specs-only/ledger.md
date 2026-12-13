@@ -47576,3 +47576,26 @@ least the old realizations. No change to the final statement, an axiom or truste
   at a mask holding `osShN`. When the member directory is missing, the data level's claim splits at `member`
   (`osNames_split`), and its `.only [member]` claim is halved. Code gets one half (`linkPend … none`), half the root's
   path, and the call permission 1, at `restCB … d none (some false)`. Untrusted, outside A's type.
+- **Addendum 4 (lead 26, 2026-12-13, before the edit). Two findings against lead 25's lender plan, and the decisions.**
+  (a) **The lender cannot match its half to code's history.** `osNamesLendMk`'s step is called at code's history `h`
+  and must give `osNames jd (.only [member]) r h`. The store holds its half at its own `h1` (`lvlLink … true`), and the
+  step has no access to code's half, so `osNames_agree` cannot show `h1 = h`, and `Ld h` (the view at
+  `rest none none (some false)`) does not mention `h`. Decision: code splits its half and calls `TouchDirAll`
+  at `q = ¼`, `r = ¾`, with `Ld h := osNames jd (.only [member]) ¼ h ∗ (the view at
+  `rest none none (some false)` while `h.cur !! member = none`, `emp` after)`. The step agrees `h1 = h` against `Ld h`'s
+  quarter and lends the store's half joined with it. No definition changes; code's quarter returns in `Ld h'`.
+  (b) **A fresh level's crash facts hold only at the crashes that keep its `mkdir`.** `mkNew` gives, of the new
+  directory's claim `hJ`, `cur = ∅`, `next = x + 1` and `∀ K, K x → ∀ b, hJ.valAfter J K b = none`, and nothing at a
+  crash `K` dropping `x` (an earlier life of the inode `J` may sit in `hJ`'s entries). `lvlRow`'s facts are stated at
+  every `K` (`probeSettled`, the names), so lead 25's step "half of `mkNew` to the member level `lvlRow J hJ snap none
+  true`" is unprovable, and so is the rest arm's member level after the close (its facts are still only at `K x`).
+  The crash proofs only need a level's facts at crashes where the level is reachable, that is, where its link to the
+  level above survives. Decision: one fixed place per level. A level's crash facts are held, per crash, by the link
+  above it, guarded by the link's crash value (`h1.valAfter j K child = some (.dir J) → lvlFactK J hJ snap K`). They
+  sit in `lvlLink`: the pending link's `h1` (half), and, at rest, a discarded copy of the durable link's claim beside
+  `osSpineDur`. The root level (no link) keeps them at every `K`. `lvlFactK` is the per-crash form of `lvlRow`'s facts;
+  probe steps keep it at each `K` (`jsStep_val`). After a `mkdir` the guard implies `K x` (the link's history had its
+  member absent at every crash), and `K x` gives the facts from `mkNew`. Untrusted, outside A's type; the per-`K`
+  lemmas go first, in a new module (`m1/DataBornMk.lean`), and the `lvlRow`/`lvlLink` change after them.
+  (c) `linkPend` gains `restrictN (.only [child]) h1.cur = h1.cur`, so that `mkNames` (the lender's state) and `mkOutN`
+  (the claim it gets back) agree on the link claim (as `osNamesLendMk_own`'s `restrictN_insert_self`).
