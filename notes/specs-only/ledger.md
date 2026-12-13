@@ -40741,3 +40741,16 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `LeaseRenew.wp_proof` (forwarded 404, `/shared/tmp/lease-fwd404.md`), so the new `sorry` is inside the
      existing `LeaseRenew` row. `errStr_notLeaseNotFound` moves from `leasehttp/TimeToLiveHTTP.lean` (a proof module)
      to `RenewErr.lean` with `notLeaseNotFound_of_errVarIn`. Exact edit list: `tmp/ltka-rnf-handoff.md` part 12.
+- **Session 45 (2026-12-13): Session 44's plan applied; `leaseKeepAlive`'s not-found `sorry` closed (untrusted,
+  #92 7658355232).**
+  1. Applied as planned (part 12 of `tmp/ltka-rnf-handoff.md`): `kaDn`'s TTL-`0` arm `⌜r.2 = 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗
+     ⌜γk.lm = .revocable⌝ -∗ leaseEndedK γk q.id)` (`ka_dn` likewise); `renewAns … oτ0 oPg id ttl err`, its error arm
+     the evidence or `leasehttp.notLeaseNotFound err`; `LeaseRenew.spec`'s error arm the same at `ρ.kv`; `errVarIn`,
+     `errVarIn_of`, `errVarIn_of_cells` (`NewVarCell.lean`); `waitAppliedIndex`'s and `waitLeader`'s error arms
+     `∗ errVarIn errorsMsgs err`; `errStr_notLeaseNotFound` moved to `RenewErr.lean`, with
+     `notLeaseNotFound_of_errVarIn`; `checkLeaseRenew.spec`'s post `⌜err ≠ nil → au = true⌝ ∗ …`.
+  2. One deviation in the proof only: `checkLeaseRenew` derives `⌜au = true⌝` past `IsAuthEnabled() = true` as a pure
+     fact (`cases au` inside an `ihave … |={⊤}=> ⌜au = true⌝`), not by `cases au` on the whole goal: the latter left
+     the later goals' `au` unsubstituted and broke the loop's `word` steps.
+  3. The forwarded `404` (`RenewHTTP`'s `applyErrIs` arm at `errors.Is` true) is a marked `sorry` in
+     `LeaseRenew.wp_proof`, pending the R2 extension approved by E #84 7667650367 (`/shared/tmp/lease-fwd404.md`).
