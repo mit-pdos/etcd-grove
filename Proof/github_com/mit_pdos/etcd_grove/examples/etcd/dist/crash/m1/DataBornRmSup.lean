@@ -63,7 +63,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #Hlb⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -80,7 +80,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hv Hf Hrm
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.run (max u a) r)

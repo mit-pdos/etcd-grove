@@ -7,10 +7,8 @@ realization `FDB` (`DataBornFreshUI.lean`, agy-1's step 3), each over the repres
 
 * `dataU.touchData_holdsB`: `TouchDirAll(cfg.DataDir)` (`bootstrap.go:63`) over `dataBornTouchData_wp`: the pre-open
   handle `isDataStoreUB` in, the same handle back on success (no abstract change), a printable error otherwise.
-* `snapHB`/`snapUB` (Data/K1 lead 23, proposed #92 7666083999 as `FDB.snapU`; codex-1 agreed on `snapHB`'s shape,
-  7666105875): the snapshotter handle `bootstrapSnapshot` gives; `snapUB_is` is `dataU.snapIs.law`'s content.
-* `dataBornRemoveFDB_wp`: `removeBackendDurably(cfg)` (`bootstrap.go:93`) over `dataBornRemove_wp`, from
-  `isDataStoreUB ∗ snapUB`; `dataU.removeBackendDurably_holdsB` is it as `dataU.removeBackendDurably.spec` at `FDB`.
+* `dataU.removeBackendDurably_holdsB`: `removeBackendDurably(cfg)` (`bootstrap.go:93`) over `dataBornRemove_wp` and
+  `FDB.snapU := snapUB c L`, committing `d ↦ d.removed` at `FDB.M = dataMB`.
 
 Defs tier: theorems over the Go calls that take their callees' specs as hypotheses (as `DataUTouchS.lean`'s
 `dataU.touchData_holds` at `FDU`); no `wp_proof`. -/
@@ -61,16 +59,16 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
-  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd) $$ [Hv]
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
+  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd) $$ [Hv Hpc]
     as %err ⟨Hc, Her⟩
   · try iframe Hpkg Hz
     try iframe #
     iunfold CodeDB
     iexists g
-    iframe Hs Hv
+    iframe Hs Hv Hpc
   iunfold CodeDB at Hc
-  icases Hc with ⟨%g', #Hs', Hv'⟩
+  icases Hc with ⟨%g', #Hs', Hv', Hpc'⟩
   ihave #Hs2 := Hs'
   iunfold dataStoreB at Hs2
   icases Hs2 with ⟨-, %hst, -⟩
@@ -83,7 +81,7 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     isplitr; · ipureintro; exact he
     iunfold isDataStoreUB
     iexists γf, g'
-    iframe Hpin Hs' Hv'
+    iframe Hpin Hs' Hv' Hpc'
     ipureintro; exact hst.1
 
 /-- (I-S) `dataU.snapIs.law`'s content at `snapUB`: the snapshotter over the member's snapshot directory, the handle
@@ -365,7 +363,7 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   wp_apply (dataBornTouchMember_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
     as %err Her
   · try iframe Hpkg Hz
@@ -375,10 +373,10 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
   icases Her with (⟨%he, Hv, #Hm⟩ | ⟨%he, Hfe⟩)
   · ileft
     isplitr; · ipureintro; exact he
-    isplitl [Hv]
+    isplitl [Hv Hpc]
     · iunfold isDataStoreUB
       iexists γf, g
-      iframe Hpin Hs Hv
+      iframe Hpin Hs Hv Hpc
       ipureintro; exact hg
     iexists γf, g
     iframe Hpin Hm
@@ -389,7 +387,7 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
 
 /-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
 `dataBornTouchMemberUB_wp`, the made member directory kept as `memberMadeUB` (`FDB.isDataStoreUM = isDataStoreUB ∗
-memberMadeUB`, agy-1's). -/
+memberMadeUB`, agy-1's d9c3ecb402c). -/
 theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
@@ -409,7 +407,7 @@ theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 →
   icases Her with (⟨%he, Hst, Hm⟩ | ⟨%he, Hfe⟩)
   · ileft
     isplitr; · ipureintro; exact he
-    isplitl [Hst]; · iexact Hst
+    iframe Hst
     iunfold memberMadeUB
     iexact Hm
   · iright
@@ -422,64 +420,10 @@ theorem dataMB_sub : dataMB ⊆ (⊤ : CoPset) \ ↑dataBN := by
   obtain ⟨-, hx3⟩ := Iris.Std.LawfulSet.mem_diff.1 hx1
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, hx3⟩
 
-/-- **`removeBackendDurably(cfg)` at the born store's first-start handles** (I-F, I-B; `bootstrap.go:93`, W02's D53/D54):
-from the pre-open handle `isDataStoreUB` and the snapshotter handle `snapUB` (the same store by `bornPinD_agree`,
-`gnAtB_agree`), `dataBornRemove_wp` at the boot WAL pin (`noRecord w0`) and code's call permission, under the
-deployment's no-error premise on the backend path (`hne`); both handles back, and the client's update `d ↦ d.removed`
-committed. With `FDB.snapU := snapUB c L` this is `dataU.removeBackendDurably.spec (FDB …)` at `FDB.M = dataMB`. -/
-theorem dataBornRemoveFDB_wp (L : GooseLocalGS GF)
-    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; EtcdGrove.removeBackendDurably.spec (GF := GF))
-    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hne : FsNoErrOn (backendPathsOf c.dd)) (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) :
-    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        isDataStoreUB c img eqD L γd ∗ snapUB c L γd ss ∗
-        osAUncX (L := atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
-          (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMB }}
-      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
-    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd ∗ snapUB c L γd ss ∗
-        ∃ d, Q d () }} := by
-  letI : GooseLocalGS GF := atCtxD L
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro %Φ ⟨#Hpkg, #Hz, Hst, Hsn, Hau⟩ HΦ
-  iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
-  iunfold snapUB at Hsn
-  icases Hsn with ⟨%γf', %g', %w0, #Hpin', ⟨%hg', %hw0⟩, #HB0, Hh⟩
-  ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
-  subst ef
-  obtain rfl := gnAtB_agree hg hg'
-  iunfold snapHB at Hh
-  icases Hh with ⟨%R, %q, #HpR, Hq, #Hss⟩
-  wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (walLbF (P := skelP) walOf γf) w0 hw0 cfg hdd hne dataMB
-      dataMB_sub Q) $$ [Hv Hq Hau] as %err ⟨%he, Hv, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
-  · try iframe Hpkg Hz
-    try iframe #
-    iframe Hv Hau
-    first
-      | (iexists q; iframe Hq)
-      | (iexists R, q; iframe HpR Hq)
-      | iframe Hq
-  iapply HΦ
-  isplitr; · ipureintro; exact he
-  isplitl [Hv]
-  · iunfold isDataStoreUB
-    iexists γf, g
-    iframe Hpin Hs Hv
-    ipureintro; exact hg
-  iframe HQ
-  iunfold snapUB
-  iexists γf, g, w0
-  iframe Hpin HB0
-  isplitr; · ipureintro; exact ⟨hg, hw0⟩
-  iunfold snapHB
-  iexists R', q'
-  iframe HpR' Hq' Hss
-
 /-- **`dataU.removeBackendDurably.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:93`, W02):
-`dataBornRemoveFDB_wp` at `FDB.isDataStoreUS = isDataStoreUB`, `FDB.snapU = snapUB`, `FDB.M = dataMB`. -/
+from `FDB.isDataStoreUS` (`isDataStoreUB`) and `FDB.snapU` (`snapUB`), equates `(γf, g)` via `bornPinD_agree` /
+`gnAtB_agree` and applies `dataBornRemove_wp` at `FDB.M = dataMB` under `FsNoErrOn (backendPathsOf c.dd)`, returning
+both handles and the committed update `d ↦ d.removed`. -/
 theorem dataU.removeBackendDurably_holdsB (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
@@ -492,7 +436,37 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd ss Q
   simp only [FDB]
-  exact dataBornRemoveFDB_wp L hspec c img eqD cfg hdd hne γd ss Q
+  iintro %Φ ⟨#Hpkg, #Hz, Hst, Hsn, Hau⟩ HΦ
+  iunfold isDataStoreUB at Hst
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
+  iunfold snapUB at Hsn
+  icases Hsn with ⟨%γf', %g', %w0, #Hpin', ⟨%hg', %hw0⟩, #HB0, Hh⟩
+  ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
+  subst ef
+  obtain rfl := gnAtB_agree hg hg'
+  iunfold snapHB at Hh
+  icases Hh with ⟨%R, %q, #HpR, Hq, #Hss⟩
+  wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (walLbF (P := skelP) walOf γf) w0 hw0 cfg hdd hne dataMB
+      dataMB_sub Q) $$ [Hv Hpc Hq Hau] as %err ⟨%he, Hv, Hpc, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
+  · try iframe #
+    iframe Hv Hpc Hau
+    iexists q; iframe Hq
+  iapply HΦ
+  isplitr; · ipureintro; exact he
+  isplitl [Hv Hpc]
+  · iunfold isDataStoreUB
+    iexists γf, g
+    iframe Hpin Hs Hv
+    isplitr; · ipureintro; exact hg
+    iexists none; iexact Hpc
+  iframe HQ
+  iunfold snapUB
+  iexists γf, g, w0
+  iframe Hpin HB0
+  isplitr; · ipureintro; exact ⟨hg, hw0⟩
+  iunfold snapHB
+  iexists R', q'
+  iframe HpR' Hq' Hss
 
 end top
 

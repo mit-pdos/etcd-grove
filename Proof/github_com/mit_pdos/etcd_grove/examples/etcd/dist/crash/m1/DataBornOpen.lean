@@ -329,6 +329,9 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
   imod ghostVar_alloc (GF := GF) (BornPh.rest none none) with ⟨%γv, Hv⟩
   icases (ghostVar_split_half (GF := GF) γv 1 (BornPh.rest none none)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  -- (decision (A'), ledger 461fb703ef8; I-F, I-S) the provenance's view, at `d.prov`: half the representation's, half code's
+  imod ghostVar_alloc (GF := GF) d.prov with ⟨%γpv, Hpv⟩
+  icases (ghostVar_split_half (GF := GF) γpv 1 d.prov).1 $$ Hpv with ⟨Hpv1, Hpv2⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := w64 × backend.Data) with ⟨%γI, HI⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat × GName) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
@@ -350,7 +353,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   imod walBootPin_alloc (GF := GF) w with ⟨%γB, #HB⟩
   obtain ⟨f0, hf0⟩ : ∃ f0 : Nat, ∀ D, d.db = some D → f0 = uint.nat (metaIdx D) :=
     ⟨(d.db.map fun D => uint.nat (metaIdx D)).getD 0, fun D h => by simp [h]⟩
-  let g : DataGB := ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩
+  let g : DataGB := ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩
   imod alloc_gnAtB_pin (GF := GF) g f0
       with ⟨%γf, %hg, Hauth, #Hlb, Hpend⟩
   -- (audit finding 2, ledger 7af8890ff93) the pin exists at `γf` now: the inherited provenance's `WLb γf`
@@ -371,13 +374,13 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   ihave HO := dataReg_emptyB γO (recHB c L γf γb) $$ HO
   ihave HK := dataReg_emptyB γK (runHB c L γf γb) $$ HK
   ihave HS := dataReg_emptyB γS (dirHB c img L γf (WLb γf)) $$ HS
-  imod inv_alloc dataHNB E (dataHBB c img L γf (WLb γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩) $$ [HI HO HK HS] with #Hreg
+  imod inv_alloc dataHNB E (dataHBB c img L γf (WLb γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩) $$ [HI HO HK HS] with #Hreg
   · inext
     iunfold dataHBB
     iframe HI HO HK HS
   ihave Hpay := bornPay_alloc c L γf d Cl f0 hf0 hImg $$ Hcl Hc0 Hauth
-  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩ γd γf (WLb γf) ∨
-      (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hc Hpay Hbit Hpf Hrc HγT] with #Hinv
+  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩ γd γf (WLb γf) ∨
+      (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hpv1 Hc Hpay Hbit Hpf Hrc HγT] with #Hinv
   · inext
     ileft
     iunfold dataRepB
@@ -389,6 +392,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     · rcases hp : d.prov with _ | j
       · simp only [optLb]; ipureintro; trivial
       · simp only [optLb]; iintro !>; iapply Hwlb; ipureintro; exact .inl rfl
+    isplitl [Hpv1]; · iexact Hpv1
     isplitl [Hrc]
     · iunfold recRowB
       iexists rcOfSnaps d.snaps
@@ -422,14 +426,14 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     iexists w
     iframe HBf
     ipureintro; exact hn0.2
-  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩ γd γf (WLb γf) $$ []
+  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩ γd γf (WLb γf) $$ []
   · iunfold dataStoreB
     iframe Hinv
     isplitr; · ipureintro; exact ⟨hg, hfs, hdf⟩
     iunfold dataHandB
     iframe Hh Hreg
   imodintro
-  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩
+  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩
   isplitr; · ipureintro; exact hg
   iframe HDS
   isplitr
@@ -466,10 +470,12 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   isplitl [Htok]
   · iunfold dataTokB
     iexact Htok
-  isplitl [Hv2]
+  isplitl [Hv2 Hpv2]
   · iunfold CodeDB
-    iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩
+    iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩
     iframe HDS Hv2
+    iexists d.prov
+    iexact Hpv2
   isplitl [Hpfo]
   · iexact Hpfo
   iexact Hpend

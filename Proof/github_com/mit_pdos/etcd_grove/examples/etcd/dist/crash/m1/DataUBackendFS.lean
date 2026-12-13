@@ -840,7 +840,12 @@ theorem dataU.bootstrapBackend_holds [go.BasicIntoValInj]
   haveI := hR
   intro γd ss Q Lk Ir
   simp only [FDU]
-  exact dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo _ (fun d h D0 hD => h D0 hD) γd ss Q Lk Ir
+  iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, Hvoff, #Htp, Hlc, HS, Hsn, Hcert, -, HLB, HIr, Hau⟩ HΦ
+  iapply (dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo
+    (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0) (fun d h D0 hD => h D0 hD) γd ss Q Lk Ir)
+    $$ [Hfg Hvoff Hlc HS Hsn Hcert HLB HIr Hau] HΦ
+  iframe Hpkg Hz Htp Hfg Hvoff Hlc HS Hsn Hcert HLB HIr Hau
+  ipureintro; exact hcfg
 
 end fam
 
