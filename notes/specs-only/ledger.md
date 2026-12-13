@@ -47957,3 +47957,9 @@ least the old realizations. No change to the final statement, an axiom or truste
 
 - Prove the live commit step in m1/SrvLentCommit from the saved writer projection, the observed batch and the actual stage. The cap belongs to the backend, while the floor belongs to the lock generation at π.q. Keep the observed batch and writer resources available to the caller.
 - Proof only. No new trusted dependency, contract change or premise on the top-level theorem.
+
+## 2026-12-13 — #92 7665876144, I-L and I-B, registered hook under hooksSpecH (zeldovich-codex-1)
+
+- Between save and commit, use the backend's held form Pkh of the batch lock. Keep fractions of the registered backend, log and compaction mirrors, and the external claim half indexed by the stored prefix. The hook's persistent facts include the write gate, the saved term and the initialized rest image at zero. The linear shares stay in Pkh. No independent floor or stage name is quantified by the client.
+- Read the prefix by agreement with the hook keys, prove cmtLastLawR for the registered writer, and restore the shares. The ordinary batch lock remains the one used for MVCC registration. This is the live arm only. The opening and retired arms must use their own evidence.
+- Untrusted auxiliary predicates in m1/SrvLentHeld. No change to the final theorem, an axiom or a trusted spec.
