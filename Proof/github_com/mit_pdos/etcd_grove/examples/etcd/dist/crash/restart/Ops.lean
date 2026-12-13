@@ -228,18 +228,22 @@ at `hard = false`, which raftcrash's realization applies to the keep's files): f
 argument `sp` holding `so` whose `(index, term)` is zero (`nil`: no valid record) or one of the WAL's valid records
 (`recoverSnapshot`'s newest, `bootstrap.go:536-545`), it returns the open WAL `WO` at `w`, the read-back `readR`, and
 the snapshot argument back. `Open`'s, `ReadAll`'s (after `Repair`), `Repair`'s and `RecordSnapshotDrop`'s failures are
-`Fatal` (`AngelicExit`): no arm. `cfg.UnsafeNoFsync` is false (R8, the deployment's configuration). -/
+`Fatal` (`AngelicExit`): no arm. `cfg.UnsafeNoFsync` is false (R8, the deployment's configuration). The flag `nr`
+(I-S; ledger "T3 restart consumer", "The open's flag"): at `nr = true` the caller holds the non-return witness
+`ImgR.NRB` at the generation's boot pin, and the open does not return (`⌜nr = false⌝` in the post): `ReadAll` at a torn
+incarnation fails. -/
 abbrev walR.open.spec (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γw γf : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC),
+  ∀ (γw γf : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (nr : Bool),
   cfg.UnsafeNoFsync' = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       snapOptCC sp dq so ∗ R.CodeW hG.goose_localGS γw γf ∗
-      □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) }}
+      □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
+      (if nr then ImgR.NRB R hG.goose_localGS γf else True) }}
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
   {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
       RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-      ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+      ⌜sp' = sp⌝ ∗ ⌜nr = false⌝ ∗ snapOptCC sp dq so ∗
       ∃ md : Robust.WalMeta, W.WO γw w (snapPairOf (so.map SnapC.model)) md ∗ W.readR γw w hp esl mp md }}
 
 /-- **`bwal.w.Close()` on the catch-up's error path** (I-W; `bootstrap.go:707`): the open WAL closed; `bootstrap`
@@ -502,7 +506,7 @@ abbrev walR.toC.law (R : ImgR GF) (W : RestartWI GF)
     (↑walStoreRN : CoPset) ⊆ E → (↑srvClusterN : CoPset) ⊆ E → (↑walHistKN : CoPset) ⊆ E ∖ ↑walStoreRN → recoveredSnapShape so →
     W.sdAt γw γd γf ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) md ∗ W.readR γw w hp esl mp md ∗
       snapOptCC sp (DFrac.own 1) so ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-      £ 1 ∗ isCluster cl srvClusterN ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ⊢ |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      £ 1 ∗ isCluster cl srvClusterN ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j) ⊢ |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       ∃ (wa : Robust.WalAbs) (S : RaftState) (cid : w64),
         WOc γw (bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp) wa S ∗ mp ↦□ snapshotMetadata.mk id cid ∗
         ⌜walMetaAt wa id cid⌝ ∗ ⌜cl.bootLen ≤ (walLastRead wa).commit⌝ ∗

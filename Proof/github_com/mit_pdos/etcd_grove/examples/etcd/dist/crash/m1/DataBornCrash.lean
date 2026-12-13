@@ -1741,6 +1741,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
   ihave #Hwl : □ (∀ j, ⌜d.ren = some j ∨ d.prov = some j⌝ -∗ WLb j) $$ []
   · iintro !> %j %hj
     iapply optLb_some WLb j
+    iapply optLb_orFalse
     rcases hj with hj | hj
     · rw [← hj]; iexact Hlr
     · rw [← hj]; iexact Hlp

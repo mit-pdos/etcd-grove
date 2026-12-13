@@ -181,19 +181,10 @@ theorem restart_toC (a : Inputs) (ha : a.lb = seamLb c d bl) :
   iunfold walWOR at Ho
   icases Ho with ⟨%area, %h, %τ, %mid, %mcid, %Hs0, %qp, %ho, #Hinv, #Hkeep, #HareaHist,
     Hpin, Hw, Hok, Harea, Htail⟩
-  -- (I-S; ledger "T3 restart consumer", "The walk") the provenance's non-return arm `NRB` is refuted here, at the
-  -- returning `Open`: m1's `NR` is `False` until its realization (lead 51's torn flag), so the arm is eliminated
-  ihave #Hlb' : iprop(□ ∀ j, ⌜r = some j⌝ → seamLb c d bl L γf j) $$ []
-  · iintro !> %j %hj
-    icases Hlb $$ %j %hj with (Hj | Hn)
-    · iExactEq Hj; rfl
-    · iunfold ImgR.NRB at Hn
-      icases Hn with ⟨%w0, -, HF⟩
-      iexfalso; iExactEq HF; rfl
   imod pendingBoot c d bl i L γw γb γf xc area _ Hs S h σ r hnz hr E hW $$
       [Hpin Hp Hnc Hlc] with ⟨Hnc, Hp, Hpin, %hboot, #Hread⟩
   · iframe Hinv Hr Hp Hb Hcv Hpin Hnc Hlc
-    imodintro; iexact Hlb'
+    imodintro; iExactEq Hlb; rfl
   obtain ⟨⟨cid', hid⟩, hcomm, hprov⟩ := hboot
   have hid' := metaMember (hmd.symm.trans (ho.2.1.symm.trans hid))
   subst id

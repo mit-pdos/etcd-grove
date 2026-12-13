@@ -399,7 +399,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     isplitr
     · rcases hp : d.prov with _ | j
       · simp only [optLb]; ipureintro; trivial
-      · simp only [optLb]; iintro !>; iapply Hwlb; ipureintro; exact .inl rfl
+      · simp only [optLb]; iintro !>; ileft; iapply Hwlb; ipureintro; exact .inl rfl
     isplitl [Hpv1]; · iexact Hpv1
     isplitl [Hrc]
     · iunfold recRowB

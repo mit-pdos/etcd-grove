@@ -257,11 +257,35 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
+  -- (I-S; ledger "T3 restart consumer", "The open's flag") the open's flag from the provenance: `nr = true` at its
+  -- non-return arm `NRB`, where the open does not return; at `nr = false` the WLb-only bound
+  ihave Hnr : iprop(∃ nr : Bool, (if nr then ImgR.NRB R hG.goose_localGS γf else True) ∗
+      □ (⌜nr = false⌝ → □ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j)) $$ []
+  · rcases r with _ | j
+    · iexists false
+      isplitr
+      · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+      · iintro !> - !> %j %hj
+        cases hj
+    · icases Hprov $$ %j %rfl with (#Hw | #Hn)
+      · iexists false
+        isplitr
+        · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+        · iintro !> - !> %j' %hj'
+          cases hj'
+          iexact Hw
+      · iexists true
+        isplitl
+        · simp only [↓reduceIte]; iexact Hn
+        · iintro !> %h
+          cases h
+  icases Hnr with ⟨%nr, Hnrw, #Hnri⟩
   -- `openWALFromSnapshot(cfg, be.snapshot)`
-  wp_apply (hOpen γw γf bk.snapshot' (DFrac.own 1) so hns) $$ [Hsnap Hcw Hcert]
-    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, %md, HWO, HrdR⟩
-  · iframe Hlg Hsnap Hcw Hcert
+  wp_apply (hOpen γw γf bk.snapshot' (DFrac.own 1) so nr hns) $$ [Hsnap Hcw Hcert Hnrw]
+    as %w %hp %esl %sp' %mp ⟨%Hsp, %Hnrf, Hsnap, %md, HWO, HrdR⟩
+  · iframe Hlg Hsnap Hcw Hcert Hnrw
   subst Hsp
+  ihave #Hprov' := Hnri $$ %Hnrf
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   have hhist : (↑walHistKN : CoPset) ⊆ ⊤ ∖ ↑walStoreRN := by
@@ -269,7 +293,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
     exact fun p hp => Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => hd p ⟨hp, hn⟩⟩
   imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so r md CoPset.subseteq_top CoPset.subseteq_top hhist hshape)
       $$ [HWO HrdR Hsnap Hnc Hlc1] with ⟨Hnc, %wa, %S, %cid0, HWc, #Hmp, %hmd, %hboot, %hG3, #HcI, #HrO, %Hbase⟩
-  · iframe Hsdw HWO HrdR Hsnap Hnc Hlc1 Hclu Hprov
+  · iframe Hsdw HWO HrdR Hsnap Hnc Hlc1 Hclu Hprov'
   imodintro
   isplitl [Hnc]
   · iexact Hnc

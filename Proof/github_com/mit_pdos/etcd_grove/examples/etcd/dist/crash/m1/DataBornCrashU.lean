@@ -237,7 +237,8 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
-  ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
+  ihave #Hlp0 := optLb_orFalse WLb d.prov $$ Hlp
+  ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp0
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
   ihave #Himg := hImg
   ihave #Hdet := hDet

@@ -233,7 +233,8 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
-  ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
+  ihave #Hlp0 := optLb_orFalse WLb d.prov $$ Hlp
+  ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp0
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
   ihave #Hc0 : skelClb (GF := GF) c.γ.cl [] $$ []
   · iunfold skelClb; iapply isCommittedLogLb_nil c.γ.cl
@@ -356,8 +357,10 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
   icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hpv, Hrow, %n, Hbit, -, %ph, -, Htr, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
-  ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
-  ihave %hren0 := optLb_noRecord WLb hcG hw' d.ren $$ Hwlw Hlr
+  ihave #Hlp0 := optLb_orFalse WLb d.prov $$ Hlp
+  ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp0
+  ihave #Hlr0 := optLb_orFalse WLb d.ren $$ Hlr
+  ihave %hren0 := optLb_noRecord WLb hcG hw' d.ren $$ Hwlw Hlr0
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
   ihave #Hgd : □ (⌜¬ noRecord (.made md [] 0)⌝ → bootClosed g.γb) $$ []
   · iintro !> %h; iexfalso; ipureintro; exact h hw'
