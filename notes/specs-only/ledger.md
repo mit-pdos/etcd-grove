@@ -48828,3 +48828,14 @@ in flight `Tkn` (`install.law` takes `Tkn` alone; `applySnapshot.specSnapM (some
 **The overlay instance is not built:** theorem A's member is the born store; an instance of `SrvStore` at the overlay
 (`SrvLentAt` + `srvLentIC.law`) would be used by nothing (no special-case theorems). `SrvLentAt`, `srvLiveTkS`,
 `srvLiveTaken` and `srvLentIC.law` are now unused by any proof (cleanup candidates).
+
+**(5) codex-1's answer** (#92, 2026-12-13 07:41, "Step C — no"): not `∀ γb r, srvLentICB.law`, agreeing with (1)'s
+ticket-carried form, and further: `install.law`'s `□ kbIcM` conjunct (the ordinary apply lock `metaTMR cl … P` with its
+`Q`/hook defaulting to `True`, at every `P`) is not attainable at the born store either: neither the writer registration
+nor the new data's evidence can be recovered from that target. **Open, for step C:** reshape that conjunct into a
+ticket-carried IProp at the selected backend's stage, cap and receipt, threading the opener's actual `Pk`/`Pkh`, `Pr`,
+`Hk` and private `Last` through the mode, with `ciKeys`, rest-bucket coverage and the real database namespace (live use:
+`SrvLentGeneration.cmtLastLawR_generation`; detached commit: `SrvLentRetire.writer_commit_lift`). This moves the walk's
+`OpenSnapshotBackend` lock arguments (`metaTMR`'s `Ir`/`Q`), so it is checked against the freeze (LockInsideApply's specs,
+`hookRun`, `hookSpec`) before it is made. Until then `memOkS` asks for the old target at the member, as `memOk` did
+(`srvLentIC.law`'s `kbIcLaw`): no new refutable premise, but not dischargeable as stated.
