@@ -52956,3 +52956,11 @@ arbitrary directory cannot join the store's two name claims. `SrvStore.take.law`
 `bPathQ γB.db (config.backendPathOf S.dd) srvRowShare J` at the actual call in `ApplyAllSnapCrash`.
 It retains just the persistent path and roots for J in `bornTaken`. The directory of the lent image and
 the running store's durable spine then agree with J. No new server premise or trusted statement.
+
+### 2026-12-13 — I-S. The taken index identifies the concrete file (#92 W02 and W06)
+
+The snapshot registry can hold multiple images at one index. Agreement on the index or abstract
+projection alone does not give byte equality at newFileM. Store the actual image in the existing
+taken-index map at the take, instead of unit. The in-flight ticket and the durable file row retain
+the same persistent fragment. Their agreement identifies the file without an assumption on the
+network or a second map. Removal clients keep the existential version of the same fact.
