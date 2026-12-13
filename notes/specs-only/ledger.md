@@ -50896,3 +50896,61 @@ the trivial ones take `openPreR_of_openPre`.
   transition in a generation); the rest arm's `noRecord w0 → n = 0` holds at an abort (the stage unchanged).
 - **Not refutable.** Weakens what the open produces; `Finalize`'s new premise `n < 2` is derived, not assumed.
 - **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition (ClosureChk to confirm).
+
+## I-F, I-B. The born store's `ropen` arm: half the `db` claim, and a pending create guarded by the stage (Data/K1 lead 44, 2026-12-13; lead 43's defects 1-2, refined)
+
+- **Spec.** `dataBodyB`'s `ropen` and `running` arms and `bornROpenF` (`m1/DataBorn.lean`), `RestDBX` and its lemmas
+  (`restDBX_crash`, `_mono`, `_pull`, `_rm_monoNat`, `restDB_ofX`, `restDBRP_ofX`), `bornROpen_crash`, `bornROpen_revive`
+  (`m1/DataBornCrash.lean`, `m1/DataBorn.lean`) and its three callers (`dataStoreB_crashCore`, `dataStoreB_crashCoreU`,
+  `DataBornCrashR`), `bornRun_crash`; the rest arm's pin row (item 3). No producer of `ropen` exists yet, so only the
+  crash/revive lemmas consume these arms.
+- **Defect 1 (lead 43).** `ropen` holds the whole claim `osNames js (.only [db]) 1 hs`, but `dataOpenUpdC`'s commit
+  returns only the body's ½ (`crOut`); code's ½ goes to `Qu` (`dataOpen0KC`: `nameAtFQJ … srvRowShare`).
+  **Change:** `ropen` holds ½ (code's ½ named by the view, as `DataUBackendFS`'s `opened` arm); `RestDBX` takes the claim's
+  fraction as a parameter (½ before the crash; the crash gives back the whole `namesOf` claim at `L'`;
+  `crashRest_region'` takes any fraction). `running` keeps the whole claim: code gives its ½ back at ropen → running.
+- **Defect 2 (lead 43), and why lead 43's fix is not enough.** After a create, `crOutHA js hs oc` has a pending entry, so
+  `namesSettled js hs` is false. Lead 43 proposed `settledLb js hs nl ∗ commitLbOr L nl` plus `crOutHA_pendS`'s pending fact
+  (`∀ K` keeping the entries below `nl`, `pendNamed i0 (hs.valAfter js K db)`). That alone is **unsound for the strict crash
+  law**. `pendNamed` allows the name to be absent after the crash (the create is not durable until `syncBackendDir`'s
+  fsync, `bootstrap.go`, fork `ffcd2bf`), but `bornROpen_crash` concludes K1's `dataAbsCrash` at `daRest d Dl D'` (`db = some
+  D'`), and `dataAbsCrash` never takes `db` from `some` to `none` (`skel/Model/Base.lean:220`). The U version escapes this
+  only because its crash relation is the loose `dataCrashCU`. Also, `settledLb` is false of a pending create (the entry
+  is `≥ nl`), so only the pending fact holds of `db`.
+  **Change (one formula, no new arm):** in `ropen`, `js`'s claim facts are `hs.cur !! db = some (.file i0)`, `commitLbOr L
+  nl`, the pending fact below `nl`, and the guard `⌜n = 0 ∨ dbDurB js hs nl i0⌝` (`n` the body's stage parameter;
+  `dbDurB`: every `K` keeping the entries below `nl` gives `some (.file i0)`). A restart's open (`n = 3`, the file exists,
+  rest arm's `settledLb` at `nl`) has `dbDurB`. A fresh open (after `removeBackendDurably`, stage 0 by ruling (D)) has
+  `n = 0`.
+  **`bornROpen_crash`** gains a premise `o ≠ 0 ∨ noRecord w'` and a second outcome. The first outcome is the current one.
+  The second is `⌜noRecord w'⌝ ∗` the store at rest at `{d with db := none, pend := none, ren := none, prov := none}`, when
+  the crash lost the name (only possible at `n = 0`). The callers:
+  - `dataStoreB_crashCoreU` and `DataBornCrashR` have `noRecord w'`; their relation `dataCrashCU` holds of the `db = none`
+    outcome (`dbOut none` is vacuous).
+  - `dataStoreB_crashCore` has `bootOpened` and the representation's ½ of `γb` at `n`, so `n ≥ 1`. It discharges
+    `o ≠ 0` and refutes the second outcome.
+  `restDBX_crash` generalizes the `db` entry: its callback receives the crash's entry (`pendNamed i0`), and the lost case
+  passes `Dd = []` to `dataIdleU_crash3G` (generic in `Dbi`/`Dbo`). The open's record is dropped there, with its token
+  and credits.
+- **Defect 3 (found now): `running` also says `namesSettled js hs`.** That is false after a fresh create for the same
+  reason. **Change:** `running` holds `settledLb js hs nl ∗ commitLbOr L nl`, the rest arm's form. ropen → running is
+  taken **after** `syncBackendDir` on the fresh path: its spec turns `osLogLb n` into `osCommitLb n` past the create's
+  entry (`Spec/.../etcdserver/syncBackendDir.lean:46-49`), which gives `dbDurB`, hence `settledLb` at the new `nl`, before
+  any commit (`CreateMetaBucket` runs after the sync). On a restart there is no create and no sync: the rest arm's `nl`
+  carries over. So `running` never holds a pending create, and `bornRun_crash` needs only `crashRest_region'` at
+  `osCommitLb nl` in place of `osCommitLb_zero`.
+- **Item 2's open case: a restart with no `db` (`n = 3`, `odb = none`) is unreachable; the invariant excludes it.**
+  `dataOpenB` takes `hdbw : d.db = none → noRecord w` (K1's `Node.born`: `¬allBlank → db ≠ none`) and pins `w`
+  (`walBootPin γf w0`, with `noRecord w0 → n = 0`). The rest arm's pin row becomes `⌜(noRecord w0 → n = 0) ∧ (d.db = none
+  → noRecord w0)⌝`, kept by `removeBackendDurably` (only at an unsaved WAL, `noRecord w0`, `n = 0`). So `odb = none`
+  gives `n = 0`, hence `preCreateB ∅`. The glue's `□(⌜odb = none⌝ → dsKB c.γ p D D)` is then needed only at `n = 0`,
+  where `dsKBP (n < 3)` is the weak form.
+- **Not refutable.** Every new conjunct holds at its producers:
+  - the ½ claim: the commit's `crOut`;
+  - the pending fact: `crOutHA_pendS` from the rest arm's `settledLb`;
+  - the guard: `n = 0` fresh, `dbDurB` at a restart;
+  - `running`'s `settledLb`: the sync's `osCommitLb`;
+  - the pin row: `dataOpenB`'s `hdbw`.
+  The crash law's new premise `o ≠ 0 ∨ noRecord w'` is discharged at all three callers.
+- **Polarity.** Untrusted definitions only (born-store internals below theorem A). No axiom, trusted model or
+  final-statement definition changes. Confirm with `tcb --check` (no NEW/GONE) and a ClosureChk of `etcdBootCOff_img`.
