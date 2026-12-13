@@ -47,12 +47,13 @@ theorem lvlFactK_new {J : Ino} {hJ : NamesH} {x : Nat} (child : GoString) (hcur 
 … none`), the claim with the `mkdir` logged (`c` its names after, `b` the directory `J`) is a pending link naming `J`,
 and every crash finding `J` there keeps `x`. -/
 theorem linkPend_mk {j : Ino} {b : GoString} {h : NamesH} {o : Ino × NamesH} {x s : Nat} {c : Ents}
-    (hp : linkPend j b none h) (hc : c !! b = some (.dir o.1)) (hcr : restrictN (.only [b]) c = c) :
-    linkPend j b (some o) (h.log x (mkEnt j b o.1 s) c) ∧
-      ∀ K : Nat → Prop, (h.log x (mkEnt j b o.1 s) c).valAfter j K b = some (.dir o.1) → K x := by
+    {G : (Nat → Prop) → Prop}
+    (hp : linkPend j b none h G) (hc : c !! b = some (.dir o.1)) (hcr : restrictN (.only [b]) c = c) :
+    linkPend j b (some o) (h.log x (mkEnt j b o.1 s) c) G ∧
+      ∀ K : Nat → Prop, G K → (h.log x (mkEnt j b o.1 s) c).valAfter j K b = some (.dir o.1) → K x := by
   classical
-  have h0 : ∀ K : Nat → Prop, h.valAfter j K b = none := fun K => by
-    rcases hp.2.1 K with e | e
+  have h0 : ∀ K : Nat → Prop, G K → h.valAfter j K b = none := fun K hG => by
+    rcases hp.2.1 K hG with e | e
     · exact e
     · rw [e]; exact hp.1
   have hw : (mkEnt j b o.1 s).op.Writes j b := .inl (by simp [mkEnt, MetaOp.slots])
@@ -64,12 +65,12 @@ theorem linkPend_mk {j : Ino} {b : GoString} {h : NamesH} {o : Ino × NamesH} {x
     intro K hK
     unfold NamesH.valAfter NamesH.log
     simp [List.filter_append, hK]
-  refine ⟨⟨by simp [NamesH.log, hc], fun K => ?_, by simpa [NamesH.log] using hcr⟩, fun K hK => ?_⟩
+  refine ⟨⟨by simp [NamesH.log, hc], fun K hG => ?_, by simpa [NamesH.log] using hcr⟩, fun K hG hK => ?_⟩
   · by_cases hK : K x
     · exact .inr (by rw [hlast K hK]; rfl)
-    · exact .inl (by rw [hskip K hK, h0 K])
+    · exact .inl (by rw [hskip K hK, h0 K hG])
   · refine Classical.byContradiction fun hn => ?_
-    rw [hskip K hn, h0 K] at hK
+    rw [hskip K hn, h0 K hG] at hK
     cases hK
 
 end pure
@@ -114,6 +115,14 @@ theorem lvlRow_newB (L : GooseLocalGS GF) (J : Ino) (hJ : NamesH) (child : GoStr
   isplitr
   · ipureintro; refine ⟨trivial, ?_⟩; rw [hJcur]; rfl
   isplitl [] <;> iempintro
+
+/-- (Data/K1 lead 31) A level's probe leftover, its claim restricted to names holding the probe's. -/
+theorem lvlTouch_restrictB (L : GooseLocalGS GF) (h : NamesH) (j : Ino) (N : NameSet) (hN : N.Mem go!".touch")
+    (w : Bool) : lvlTouch L h w ⊢ lvlTouch L (h.restrict j N) w := by
+  cases w
+  · simp only [lvlTouch]
+    rw [touchLeft_congr (h := h.restrict j N) (h' := h) L (restrictN_lookup _ _ _ hN)]
+  · exact .rfl
 
 /-- A level row at equal window and link bits. -/
 theorem lvlRow_wk (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
@@ -203,9 +212,9 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
       iexists mkNames jd go!"member" h (some (x, s, J))
       iframe Hl
       ipureintro
-      refine ⟨hmk.1, fun g y e2 e3 K hK => ?_⟩
+      refine ⟨hmk.1, fun g y e2 e3 K hG hK => ?_⟩
       cases e2; cases e3
-      exact lvlFactK_new go!"snap" hJcur hJv (hmk.2 K hK)
+      exact lvlFactK_new go!"snap" hJcur hJv (hmk.2 K hG hK)
     isplitl [HJ]
     · isimp only [orow_some]
       iapply lvlRow_wk L J hJ go!"snap" none true (probeAt (some (true, hJ, 1, J, false)) true) false
@@ -239,7 +248,8 @@ level are the pending claim's (`linkFacts`); half the root's path back. The prob
 permission whole) is kept. -/
 theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop)
     (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA)
-    (P : Option ProbeW) (hq : probeQ P = some 1) (R' : Roots) (hR : RootsOk R') (jd J : Ino) (hr : (c.dd, jd) ∈ R')
+    (P : Option ProbeW) (hq : probeQ P = some 1) (hP : ∀ x, P = some x → x.1 = true) (R' : Roots) (hR : RootsOk R')
+    (jd J : Ino) (hr : (c.dd, jd) ∈ R')
     (h' : NamesH) (n : Nat) (hJ : h'.cur !! go!"member" = some (.dir J)) (hn : h'.next ≤ n) {Em : CoPset}
     (hE : ↑osShN ⊆ Em) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
@@ -300,21 +310,26 @@ theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → P
   iframe Hsp
   iunfold restCB
   isplitr; · ipureintro; exact hpr
-  iexists R', jd, hd, some (J, hm), none, M, E
+  iexists R', jd, hd.restrict jd (.except [go!"member"]), some (J, hm), none, M, E
   isplitr
   · ipureintro
-    exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ⟨hf.2.2.2.2.1, ⟨fun _ => rfl, fun h => (by cases h)⟩⟩⟩
+    refine ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ⟨fun x hx => ⟨fun hx1 => ?_, (hf.2.2.2.2.1 x hx).2⟩,
+      ⟨fun _ => rfl, fun h => (by cases h)⟩⟩⟩
+    rw [hP x hx] at hx1; cases hx1
   iframe HpR HpM Hos
+  have htm : (NameSet.except [go!"member"]).Mem go!".touch" := mem_exceptOne (by decide)
   isplitl [Hcd Ht Hkeep]
-  · iapply lvlRow_wk L jd hd go!"member" (some (J, hm)) (probeAt P false) (probeAt P false) false (linkAt none false)
-      rfl rfl
+  · iapply lvlRow_wk L jd (hd.restrict jd (.except [go!"member"])) go!"member" (some (J, hm)) (probeAt P false)
+      (probeAt P false) false (linkAt none false) rfl rfl
     rw [lvlRow_some]
-    iframe Hcd Ht Hsp Hkeep
-    isplitr; · ipureintro; exact hp0.1
+    iframe Hcd Hsp Hkeep
+    isplitr; · ipureintro; exact lvlOwnP_restrict hp0.1 _
+    isplitl [Ht]
+    · iapply lvlTouch_restrictB L hd jd _ htm $$ Ht
     simp only [linkCopy]
     iexists h1
     iframe Hw
-    ipureintro; exact hl1.2
+    ipureintro; exact linkFacts_unguard hl1.2 (lvlFactK_of hp0.1.1 hp0.1.2)
   isplitl [Hl1]
   · isimp only [orow_some] at Hl1
     isimp only [orow_some]

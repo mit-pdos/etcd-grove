@@ -840,8 +840,8 @@ instance linkKeep_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (k
   cases kq <;> simp only [linkKeep, orow_some, orow_none] <;> infer_instance
 
 set_option synthInstance.maxHeartbeats 1000000 in
-instance lvlLink_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (o : Option (Ino × NamesH))
-    (gc : Option GoString) (kq : Option Qp) (pk : Bool) : Timeless (lvlLink L j child o gc kq pk) := by
+instance lvlLink_timeless (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
+    (gc : Option GoString) (kq : Option Qp) (pk : Bool) : Timeless (lvlLink L j h child o gc kq pk) := by
   haveI := fun j cs j' => Robust.osSpineDur_timeless (hG := ⟨G, Robust.atCtxD L⟩) j cs j'
   cases pk <;> simp only [lvlLink] <;> infer_instance
 

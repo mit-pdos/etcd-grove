@@ -166,6 +166,7 @@ theorem lvlRow_probeFocus (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : 
   isplitr; · ipureintro; exact lvlFacts_step hct hok hp
   isplitl [Hn']; · iexact Hn'
   isplitr; · isimp only [lvlTouch]; iempintro
+  rw [show lvlLink L j h' child o gc kq false = lvlLink L j h child o gc kq false from rfl]
   iexact Ho
 
 /-- **Close** (the window closed on the level): code's half and leftover back, the level whole. -/
@@ -275,9 +276,9 @@ theorem lvlRow_some_step (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : 
   iexists hl
   iframe Hc
   ipureintro
-  intro g' x' e1 e2 K hK
+  intro g' x' e1 e2 K hG hK
   cases e1; cases e2
-  exact lvlFactK_step hok (hf g x rfl rfl K hK)
+  exact lvlFactK_step hok (hf g x rfl rfl K hG hK)
 
 /-- (Data/K1 lead 28, addendum 4) **A probe step on the child level, at the level above with its link pending** (the
 `mkdir` window): the pending claim's facts of the child (`linkFacts`) step with it (`lvlFactK_step`); the pending link
@@ -292,9 +293,9 @@ theorem lvlRow_some_stepP (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child :
   iexists h1
   iframe H1
   ipureintro
-  refine ⟨⟨hl.1.1, hl.1.2.1, hl.1.2.2⟩, fun g' x' e1 e2 K hK => ?_⟩
+  refine ⟨⟨hl.1.1, hl.1.2.1, hl.1.2.2⟩, fun g' x' e1 e2 K hG hK => ?_⟩
   cases e2
-  exact lvlFactK_step hok (hl.2 g' x e1 rfl K hK)
+  exact lvlFactK_step hok (hl.2 g' x e1 rfl K hG hK)
 
 /-- A probe step on the child level, at the level above, its link durable or pending. -/
 theorem lvlRow_some_stepK (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : GoString) (x : Ino × NamesH)
@@ -681,7 +682,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
       show restrictN (.only [go!"member"]) hd.cur !! go!"member" = none
       rw [restrictN_lookup _ _ _ hmem]; exact hm0
     have hlp : linkPend jd go!"member" none (hd.restrict jd (.only [go!"member"])) := by
-      refine ⟨h1m, fun K => .inl ?_, ?_⟩
+      refine ⟨h1m, fun K _ => .inl ?_, ?_⟩
       · rw [NamesH.valAfter_restrict hd jd _ K _ hmem, (hset K).1 _ hct]; exact hm0
       · exact restrictN_restrictN _ _ _ (fun _ h => h)
     imodintro
@@ -691,7 +692,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     isplitr; · ipureintro; exact ⟨hf.1, hR, h1m, hlp⟩
     iunfold restCB
     isplitr; · ipureintro; exact hpr
-    iexists R', jd, hd.restrict jd (.except [go!"member"]), none, none, M, E
+    iexists R', jd, hd, none, none, M, E
     isplitr
     · ipureintro
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, fun _ h => (by cases h), fun _ => rfl, fun h => (by cases h)⟩
@@ -702,19 +703,10 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     isplitl [H2 Ht H1b]
     · isplitr
       · ipureintro
-        refine ⟨⟨probeSettled_restrict hset _, fun K b hb' => ?_⟩, fun _ => ?_⟩
-        · by_cases hbm : (NameSet.except [go!"member"]).Mem b
-          · rw [NamesH.valAfter_restrict hd jd _ K b hbm] at hb'; exact hn K b hb'
-          · rw [valAfter_restrict_notW hd jd _ K b hbm] at hb'; cases hb'
-        · show restrictN (.except [go!"member"]) hd.cur !! go!"member" = none
-          exact restrictN_lookup_not _ _ _ (by simp [NameSet.Mem])
-      iframe H2
-      isplitl [Ht]
-      · rw [touchLeft_congr (h := hd.restrict jd (.except [go!"member"])) (h' := hd) L
-          (restrictN_lookup _ _ _ htm)]
-        iexact Ht
+        exact ⟨⟨hset, hn⟩, fun _ => hm0⟩
+      iframe H2 Ht
       iexists hd.restrict jd (.only [go!"member"])
-      iframe H1b; ipureintro; exact ⟨hlp, linkFacts_onone _ _ _ _⟩
+      iframe H1b; ipureintro; exact ⟨linkPend_guard hlp _, linkFacts_onone _ _ _ _⟩
     isplitr
     · isimp only [orow_none]; iempintro
     iexact Hroot

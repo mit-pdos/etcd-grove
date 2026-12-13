@@ -346,10 +346,12 @@ when the child exists or its link is being made (`pk`), none otherwise. -/
 /-- (I-F; Data/K1 lead 24) **A pending link's facts**: the link claim `h1` on `child` names the child's directory or
 nothing as `o` says, and every crash of it leaves that directory or nothing (`mkEnt`'s only entry). (Data/K1 lead
 28, addendum 4 (c)) Its names are `child`'s only (`restrictN`), so the history the `mkdir`'s lender gives back
-(`mkNames`) is the claim's own (`mkOutN`'s, restricted; `restrictN_insert_self`). -/
-def linkPend (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (h1 : NamesH) : Prop :=
+(`mkNames`) is the claim's own (`mkOutN`'s, restricted; `restrictN_insert_self`). (Data/K1 lead 31, ledger "the
+pending link's facts hold at the crashes the level's own facts hold") The crashes are those of the guard `G`. -/
+def linkPend (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (h1 : NamesH)
+    (G : (Nat → Prop) → Prop := fun _ => True) : Prop :=
   h1.cur !! child = o.map (fun x => Node.dir x.1) ∧
-    (∀ K : Nat → Prop, h1.valAfter j K child = none ∨ h1.valAfter j K child = h1.cur !! child) ∧
+    (∀ K : Nat → Prop, G K → h1.valAfter j K child = none ∨ h1.valAfter j K child = h1.cur !! child) ∧
     restrictN (.only [child]) h1.cur = h1.cur
 
 /-- (I-F; Data/K1 lead 26, ledger "the mkdir window", addendum 4) **A spine level's crash facts at one crash `K`**:
@@ -375,15 +377,37 @@ per crash, `linkFacts`). -/
 /-- (I-F; Data/K1 lead 27, addendum 4) **The facts a link claim `hl` holds of the child's level**: when the level
 below has a child named `g` (`gc = some g`) and the child `o = some x` exists, at every crash leaving the link naming
 `x.1`, the child level's facts at that crash. With `gc = none` (the level below is not an `lvlRow`) nothing. -/
-def linkFacts (j : Ino) (child : GoString) (gc : Option GoString) (o : Option (Ino × NamesH)) (hl : NamesH) :
-    Prop :=
-  ∀ g x, gc = some g → o = some x → ∀ K : Nat → Prop, hl.valAfter j K child = some (.dir x.1) → lvlFactK x.1 x.2 g K
+def linkFacts (j : Ino) (child : GoString) (gc : Option GoString) (o : Option (Ino × NamesH)) (hl : NamesH)
+    (G : (Nat → Prop) → Prop := fun _ => True) : Prop :=
+  ∀ g x, gc = some g → o = some x → ∀ K : Nat → Prop, G K → hl.valAfter j K child = some (.dir x.1) →
+    lvlFactK x.1 x.2 g K
 
-theorem linkFacts_none (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (hl : NamesH) :
-    linkFacts j child none o hl := fun _ _ h => by cases h
+theorem linkFacts_none (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (hl : NamesH)
+    {G : (Nat → Prop) → Prop} : linkFacts j child none o hl G := fun _ _ h => by cases h
 
-theorem linkFacts_onone (j : Ino) (child : GoString) (gc : Option GoString) (hl : NamesH) :
-    linkFacts j child gc none hl := fun _ _ _ h => by cases h
+theorem linkFacts_onone (j : Ino) (child : GoString) (gc : Option GoString) (hl : NamesH)
+    {G : (Nat → Prop) → Prop} : linkFacts j child gc none hl G := fun _ _ _ h => by cases h
+
+/-- (Data/K1 lead 31) Facts at every crash are facts at the crashes of any guard. -/
+theorem linkPend_guard {j : Ino} {child : GoString} {o : Option (Ino × NamesH)} {h1 : NamesH}
+    (hp : linkPend j child o h1) (G : (Nat → Prop) → Prop) : linkPend j child o h1 G :=
+  ⟨hp.1, fun K _ => hp.2.1 K trivial, hp.2.2⟩
+
+/-- (Data/K1 lead 31) A guard that holds at every crash is no guard. -/
+theorem linkPend_unguard {j : Ino} {child : GoString} {o : Option (Ino × NamesH)} {h1 : NamesH}
+    {G : (Nat → Prop) → Prop} (hp : linkPend j child o h1 G) (hG : ∀ K, G K) : linkPend j child o h1 :=
+  ⟨hp.1, fun K _ => hp.2.1 K (hG K), hp.2.2⟩
+
+theorem linkFacts_unguard {j : Ino} {child : GoString} {gc : Option GoString} {o : Option (Ino × NamesH)}
+    {hl : NamesH} {G : (Nat → Prop) → Prop} (hf : linkFacts j child gc o hl G) (hG : ∀ K, G K) :
+    linkFacts j child gc o hl := fun g x e1 e2 K _ hK => hf g x e1 e2 K (hG K) hK
+
+/-- (I-F; Data/K1 lead 31, ledger "the pending link's facts hold at the crashes the level's own facts hold") **The
+history a level's claim is at**: the level's whole history `h`, or, while its child link is pending (`pk`), its
+restriction off the child (the claim `.except [child]`; the link claim is the other part). -/
+@[reducible] def lvlH (j : Ino) (h : NamesH) (child : GoString) : Bool → NamesH
+  | false => h
+  | true => h.restrict j (.except [child])
 
 /-- (I-F; Data/K1 lead 27, addendum 4) **The durable link's copy holding the child level's facts** (persistent): a
 discarded copy of the link's `.only [child]` claim with `linkFacts` (nothing when `gc = none`). -/
@@ -431,15 +455,17 @@ omit raftAsm in
 
 /-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **A spine level's link to its child**: durable when the child
 exists (`osSpineDur`, `pk = false`), or, while `TouchDirAll` makes the child (`pk`, the mkdir window), half of
-the level's `.only [child]` claim at some `h1` (code holds the other half, so agrees on `h1`), with `linkPend`.
+the level's `.only [child]` claim at some `h1` (code holds the other half, so agrees on `h1`), with `linkPend`
+(Data/K1 lead 31: at the crashes where the level's own facts, at its whole history `h`, hold).
 (Data/K1 lead 27, addendum 4) The link holds the child level's crash facts per crash (`linkFacts`): in the pending
 claim `h1`, and at rest in a discarded copy of the durable claim (`linkCopy`). -/
-def lvlLink (L : GooseLocalGS GF) (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (gc : Option GoString)
-    (kq : Option Qp := none) : Bool → IProp GF
+def lvlLink (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
+    (gc : Option GoString) (kq : Option Qp := none) : Bool → IProp GF
   | false => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; orow o (fun x =>
       iprop(osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x ∗
         linkKeep L j child kq x)) iprop(emp)
-  | true => iprop(∃ h1 : NamesH, ⌜linkPend j child o h1 ∧ linkFacts j child gc o h1⌝ ∗
+  | true => iprop(∃ h1 : NamesH, ⌜linkPend j child o h1 (lvlFactK j h child) ∧
+        linkFacts j child gc o h1 (lvlFactK j h child)⌝ ∗
       osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own (1 : Qp).half) h1)
 
 /-- (I-F; coordinator 2026-12-12, option (ii)) **One level of the data directory's spine at rest**: the directory `j`
@@ -453,15 +479,16 @@ ledger "the mkdir window") While `TouchDirAll` makes the child (`pk`), the claim
 is pending (`lvlLink`): half the `.only [child]` claim, the other half code's. (Data/K1 lead 27, addendum 4) The
 settledness and names are the level's own only at the top (`top`); a level below a link has them per crash in the
 link above (`linkFacts`), which holds them of the child (`gc`: the child level's own child name). (Data/K1 lead 30,
-ledger "the member path's fraction") The durable link keeps an own fraction `kq` of its claim (`linkKeep`). -/
+ledger "the member path's fraction") The durable link keeps an own fraction `kq` of its claim (`linkKeep`). (Data/K1
+lead 31) While the link is pending, `h` is the level's whole history and the claim is at its restriction (`lvlH`). -/
 def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
     (w : Bool := false) (pk : Bool := false) (top : Bool := true) (gc : Option GoString := none)
     (kq : Option Qp := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜lvlOwnP j h child top ∧ (o = none → h.cur !! child = none)⌝ ∗
-    osNames (L := Robust.atCtxD L) j (.except (lvlOff child o pk)) (lvlDq w) h ∗
+    osNames (L := Robust.atCtxD L) j (.except (lvlOff child o pk)) (lvlDq w) (lvlH j h child pk) ∗
     lvlTouch L h w ∗
-    lvlLink L j child o gc kq pk)
+    lvlLink L j h child o gc kq pk)
 
 /-- (I-F; Data/K1 step 4) **A claim's names settled below the commit bound `n`**: a crash keeping every entry below
 `n` leaves each name as it is now (`namesSettled` at `n = 0`; M1's `settledBelowU`, restated here). The snapshot

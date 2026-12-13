@@ -285,7 +285,8 @@ theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
       (fun n' d => by
         iintro ⟨Hc, Hsi', Hpin, Hpa, Hn', Hl'⟩
         iapply restCB_linkClose c eqD (n' < 3) (bornWin none n') (rmLiveB γf WLb) L g.γR g.γM d
-          (some (true, hJ, 1, J, false)) rfl R' hR jd J hr h' n hmJ hnx hE $$ Hsi' Hpin Hc Hpa Hn' Hl')
+          (some (true, hJ, 1, J, false)) rfl (fun x hx => by cases hx; rfl) R' hR jd J hr h' n hmJ hnx hE
+          $$ Hsi' Hpin Hc Hpa Hn' Hl')
       $$ [Hrep HLdJ Hp Hh] with ⟨Hrep, Hv, #Hsp⟩
     · iframe Hrep HLdJ Hp Hh Hsi HpR' Hcn
     imod bornRep_closeG (k := none) (k' := none) c eqD L g γd γf WLb none (some (true, hJ, 1, J, false)) none

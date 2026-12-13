@@ -52,7 +52,7 @@ theorem lvlRow_some (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoStri
       lvlTouch L h w ∗
       osSpineDur (hG := ⟨G, atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x ∗ linkKeep L j child kq x) := by
   unfold lvlRow
-  simp only [lvlOff, lvlLink, Option.toList_some, List.map_cons, List.map_nil, orow_some, reduceCtorEq, false_implies,
+  simp only [lvlOff, lvlH, lvlLink, Option.toList_some, List.map_cons, List.map_nil, orow_some, reduceCtorEq, false_implies,
     _root_.and_true]
 
 /-- A level at the child's value `none`: the whole claim, the child absent. -/
@@ -62,15 +62,15 @@ theorem lvlRow_none (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoStri
       osNames (L := atCtxD L) j (.except []) (lvlDq w) h ∗
       lvlTouch L h w ∗ iprop(emp)) := by
   unfold lvlRow
-  simp only [lvlOff, lvlLink, Option.toList_none, List.map_nil, orow_none, _root_.forall_const]
+  simp only [lvlOff, lvlH, lvlLink, Option.toList_none, List.map_nil, orow_none, _root_.forall_const]
 
 /-- (Data/K1 lead 25) A level whose child link is pending: the claim off the child, half the link claim. -/
 theorem lvlRow_pend (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
     {w top : Bool} {gc : Option GoString} {kq : Option Qp} :
     lvlRow L j h child o w true top gc kq = iprop(⌜lvlOwnP j h child top ∧ (o = none → h.cur !! child = none)⌝ ∗
-      osNames (L := atCtxD L) j (.except [child]) (lvlDq w) h ∗
+      osNames (L := atCtxD L) j (.except [child]) (lvlDq w) (h.restrict j (.except [child])) ∗
       lvlTouch L h w ∗
-      ∃ h1 : NamesH, ⌜linkPend j child o h1 ∧ linkFacts j child gc o h1⌝ ∗
+      ∃ h1 : NamesH, ⌜linkPend j child o h1 (lvlFactK j h child) ∧ linkFacts j child gc o h1 (lvlFactK j h child)⌝ ∗
         osNames (L := atCtxD L) j (.only [child]) (DFrac.own (1 : Qp).half) h1) := rfl
 
 /-- (Data/K1 lead 27) **The durable link's copy from the durable link itself**, when the child level's facts hold
@@ -87,7 +87,7 @@ theorem linkCopy_of_spine (L : GooseLocalGS GF) (j : Ino) (child : GoString) (gc
   iexists hl
   iframe Hn
   ipureintro
-  intro g' x' e1 e2 K _
+  intro g' x' e1 e2 K _ _
   cases e1; cases e2
   exact hf g rfl K
 
@@ -148,6 +148,35 @@ theorem probeSettled_restrict {j : Ino} {h : NamesH} (hs : probeSettled j h) (M 
     by_cases hm : M.Mem go!".touch"
     · rw [NamesH.valAfter_restrict h j M K _ hm]; exact (hs K).2
     · rw [valAfter_restrict_notW h j M K _ hm]; exact .inl rfl
+
+/-- (Data/K1 lead 31, ledger "the pending link's facts hold at the crashes the level's own facts hold") A level's facts
+at a crash, its claim restricted to any names `M`, are so. -/
+theorem lvlFactK_restrict {j : Ino} {h : NamesH} {child : GoString} {K : Nat → Prop} (hf : lvlFactK j h child K)
+    (M : NameSet) : lvlFactK j (h.restrict j M) child K := by
+  classical
+  refine ⟨fun b hb => ?_, ?_, fun b hb => ?_⟩
+  · by_cases hm : M.Mem b
+    · rw [NamesH.valAfter_restrict h j M K b hm, hf.1 b hb]
+      exact (restrictN_lookup _ _ _ hm).symm
+    · rw [valAfter_restrict_notW h j M K b hm]
+      exact (restrictN_lookup_not _ _ _ hm).symm
+  · have h2 := hf.2.1
+    unfold touchP at h2 ⊢
+    by_cases hm : M.Mem go!".touch"
+    · rw [NamesH.valAfter_restrict h j M K _ hm]; exact h2
+    · rw [valAfter_restrict_notW h j M K _ hm]; exact .inl rfl
+  · by_cases hm : M.Mem b
+    · rw [NamesH.valAfter_restrict h j M K b hm] at hb; exact hf.2.2 b hb
+    · rw [valAfter_restrict_notW h j M K b hm] at hb; cases hb
+
+/-- (Data/K1 lead 31) A top level's own facts, its claim restricted to any names `M`, are so. -/
+theorem lvlOwnP_restrict {j : Ino} {h : NamesH} {child : GoString} (hf : lvlOwnP j h child true) (M : NameSet) :
+    lvlOwnP j (h.restrict j M) child true := by
+  classical
+  refine ⟨probeSettled_restrict hf.1 M, fun K b hb => ?_⟩
+  by_cases hm : M.Mem b
+  · rw [NamesH.valAfter_restrict h j M K b hm] at hb; exact hf.2 K b hb
+  · rw [valAfter_restrict_notW h j M K b hm] at hb; cases hb
 
 /-- (I-F; coordinator 2026-12-12, Data/K1 step 1) **A level's depth is raised**: a spine level whose whole claim `h`,
 settled, names the child directory `J` (after `TouchDirAll`'s `Mkdir` of the child and the parent's sync,
@@ -328,7 +357,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     have hL : ∀ (K : Nat → Prop), h1.valAfter jd K go!"member" = none ∨
         ∃ x, om = some x ∧ h1.valAfter jd K go!"member" = some (.dir x.1) := by
       intro K
-      rcases hlp.2.1 K with h | h
+      rcases hlp.2.1 K (lvlFactK_of ssd hn0 K) with h | h
       · exact .inl h
       · rw [h, hlp.1]; rcases om with _ | x
         · exact .inl rfl
@@ -336,7 +365,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     rcases hom : om with _ | ⟨jm, hm⟩
     · -------------------------------------------------------------- no member directory made yet
       subst hom
-      ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), lvlDq (probeAt P false)),
+      ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd.restrict jd (.except [go!"member"])), lvlDq (probeAt P false)),
           ((jd, NameSet.only [go!"member"], h1), DFrac.own (1 : Qp).half)] $$ [Hcd Hc1]
       · iunfold osClaims
         iapply BigSepL.bigSepL_cons.2
@@ -348,7 +377,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         with ⟨%hRC, Hr, -⟩
       obtain ⟨K, -, -, hK3⟩ := hRC
       have eD : ∀ b, b ≠ go!"member" → V'.now.entry jd b = hd.valAfter jd K b := fun b hb =>
-        hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)
+        (hK3 (jd, NameSet.except [go!"member"], hd.restrict jd (.except [go!"member"])) (by simp) b (mem_exceptOne hb)).trans (NamesH.valAfter_restrict hd jd _ K b (mem_exceptOne hb))
       have eL : V'.now.entry jd go!"member" = none := by
         rw [hK3 (jd, NameSet.only [go!"member"], h1) (by simp) _ hmc]
         rcases hL K with h | ⟨x, hx, -⟩
@@ -386,7 +415,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       have e1 : linkAt (some (false, ow)) true = false := rfl
       isimp only [e1, orow_some, lvlRow_none] at Hl1
       icases Hl1 with ⟨⟨-, %hs0⟩, Hcm, -, -⟩
-      ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), lvlDq (probeAt P false)),
+      ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd.restrict jd (.except [go!"member"])), lvlDq (probeAt P false)),
           ((jd, NameSet.only [go!"member"], h1), DFrac.own (1 : Qp).half),
           ((jm, NameSet.except [], hm), lvlDq (probeAt P true))] $$ [Hcd Hc1 Hcm]
       · iunfold osClaims
@@ -401,7 +430,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         with ⟨%hRC, Hr, -⟩
       obtain ⟨K, -, -, hK3⟩ := hRC
       have eD : ∀ b, b ≠ go!"member" → V'.now.entry jd b = hd.valAfter jd K b := fun b hb =>
-        hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)
+        (hK3 (jd, NameSet.except [go!"member"], hd.restrict jd (.except [go!"member"])) (by simp) b (mem_exceptOne hb)).trans (NamesH.valAfter_restrict hd jd _ K b (mem_exceptOne hb))
       have eL : V'.now.entry jd go!"member" = h1.valAfter jd K go!"member" :=
         hK3 (jd, NameSet.only [go!"member"], h1) (by simp) _ hmc
       have eM : ∀ b, V'.now.entry jm b = hm.valAfter jm K b := fun b =>
@@ -439,7 +468,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       ------------------------------------------------------------ the link crossed: depth 1
       obtain rfl : x = (jm, hm) := (Option.some.inj hx).symm
       -- (Data/K1 lead 27, addendum 4) the member level's facts at this crash, from the pending link
-      have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K hL1
+      have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K (lvlFactK_of ssd hn0 K) hL1
       have hjm1 : V'.now.entry jd go!"member" = some (.dir jm) := eL.trans hL1
       have hjmd : jm ≠ jd := named_ne_root hw hrd hjm1
       have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl hjm1
@@ -534,7 +563,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       $$ Hsi Hr Hsdm with ⟨%hwk, Hr⟩
     have hjm1 : V'.now.entry jd go!"member" = some (.dir jm) := walk_one hwk
     ihave Hcl : osClaims (atCtxD L) (((jd, NameSet.except [go!"member"], hd), lvlDq false) ::
-        ((jm, NameSet.except [go!"snap"], hm), lvlDq false) ::
+        ((jm, NameSet.except [go!"snap"], hm.restrict jm (.except [go!"snap"])), lvlDq false) ::
         ((jd, NameSet.only [go!"member"], hlk), DFrac.discard) ::
         ((jm, NameSet.only [go!"snap"], h1), DFrac.own (1 : Qp).half) ::
         ow.toList.map (fun x => ((x.1, NameSet.except [], x.2), DFrac.own (1 : Qp).half))) $$ [Hcd Hcm Hc1 Hnew]
@@ -561,10 +590,10 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     have eD : ∀ b, b ≠ go!"member" → V'.now.entry jd b = hd.valAfter jd K b := fun b hb =>
       hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)
     have eM : ∀ b, b ≠ go!"snap" → V'.now.entry jm b = hm.valAfter jm K b := fun b hb =>
-      hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)
+      (hK3 (jm, NameSet.except [go!"snap"], hm.restrict jm (.except [go!"snap"])) (by simp) b (mem_exceptOne hb)).trans (NamesH.valAfter_restrict hm jm _ K b (mem_exceptOne hb))
     have eL : V'.now.entry jm go!"snap" = h1.valAfter jm K go!"snap" :=
       hK3 (jm, NameSet.only [go!"snap"], h1) (by simp) _ (by simp [NameSet.Mem])
-    have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K (by
+    have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K trivial (by
       rw [← hK3 (jd, NameSet.only [go!"member"], hlk) (by simp) _ (by simp [NameSet.Mem])]; exact hjm1)
     have hjmd : jm ≠ jd := named_ne_root hw hrd hjm1
     have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl hjm1
@@ -574,7 +603,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       hfm.2.2 b (by rw [← eM b hb]; exact h)
     have hL : V'.now.entry jm go!"snap" = none ∨ ∃ x, ow = some x ∧ V'.now.entry jm go!"snap" = some (.dir x.1) := by
       rw [eL]
-      rcases hlp.2.1 K with h | h
+      rcases hlp.2.1 K hfm with h | h
       · exact .inl h
       · rw [h, hlp.1]; rcases ow with _ | x
         · exact .inl rfl
@@ -640,7 +669,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
       rw [orow_none]; iexact Hcp
     · ------------------------------------------------------------ the link kept: depth 2, the snapshot row fresh
-      have hfs2 : lvlFactK js hs go!"db" K := hlf1 _ _ rfl rfl K (by rw [← eL]; exact hjs1)
+      have hfs2 : lvlFactK js hs go!"db" K := hlf1 _ _ rfl rfl K hfm (by rw [← eL]; exact hjs1)
       have eS : ∀ b, V'.now.entry js b = hs.valAfter js K b := fun b =>
         hK3 (js, NameSet.except [], hs) (by simp) b (by simp [NameSet.Mem])
       have hnd : ∀ b, b ≠ go!".touch" → b ≠ go!"db" → V'.now.entry js b = none := by
@@ -810,7 +839,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     have eM : ∀ b, V'.now.entry jm b = hm.valAfter jm K b := fun b =>
       hK3 (jm, NameSet.except [], hm) (by simp) b (by simp [NameSet.Mem])
     -- (Data/K1 lead 27, addendum 4) the member level's facts at this crash, from the link's copy
-    have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K (by
+    have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K trivial (by
       rw [← hK3 (jd, NameSet.only [go!"member"], hlk) (by simp) _ (by simp [NameSet.Mem])]; exact hjm1)
     have hjmd : jm ≠ jd := named_ne_root hw hrd hjm1
     have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl hjm1
@@ -943,7 +972,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   have htd : touchP (V'.now.entry jd) := by
     simp only [touchP]; rw [eD]; exact (ssd K).2
   -- (Data/K1 lead 27, addendum 4) the member level's facts at this crash, from the link's copy
-  have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K (by
+  have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K trivial (by
     rw [← hK3 (jd, NameSet.only [go!"member"], hlk) (by simp) _ (by simp [NameSet.Mem])]; exact h1m)
   have htm : touchP (V'.now.entry jm) := by
     simp only [touchP]; rw [eM]; exact hfm.2.1
