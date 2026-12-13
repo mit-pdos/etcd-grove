@@ -52983,6 +52983,36 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   `bootstrapBackend.wp_proofRestartAt … true (metaSnap_rdTrue …)`: no `metaSnap.law` input.
 - **Not changed:** no trusted text, axiom or final statement. The 4 `bootstrap.wp_proof*` rows are E's gate and are not
   meant to move again.
+## 2026-12-13 — T3 restart consumer: the joint recovery condition `WDOk ∨ NR` beside the stopped image (branch `wal-rec/2026-12-13`; WAL lead 42 under zeldovich-proving-3; codex-1 #92 7677838146, 7677924839, 7677958705; RECORD, before the edit)
+
+- **Spec:** `skel/MemberCrash.lean`'s `dataStoreR_crash.spec` (post) and `member_crash` (post), the facade's `diskI`
+  (`skel/FacadeImage.lean`) and `ImgR.Specs.dataOpen`'s input, `armU_of_diskFresh` (`skel/FacadeFresh.lean`); the born
+  store's `optLb` bounds (`m1/DataBorn.lean` `dataRepB`); the restart walk's `R.WLb γf j` at the provenance
+  (`restart/Ops.lean` `dataR.bootstrapBackend.spec`'s post and `walR.toC.law`'s input, `BootRestartWalk.lean`), consumed
+  at `pendingBoot` (`restart/RestartToCLinked.lean`).
+- **Defect:** the ledger's D13 discharge ("`ren := some k`: `k ≤ state.Commit` from VSE", entry "K1 joint slice `WDOk`")
+  is false: a synced dangling snapshot `j` and a torn `Save` with a CRC-valid `Type`-0 record make VSE pick `j` above the
+  WAL's durable commit; `RecoverSnapshotBackend` renames `<j>.snap.db`, and `ReadAll` then Fatals at every restart (WAL
+  lead 38, #92 7677817398; `nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`). So `WLb j` at the rename, and
+  `WDOk` of the crashed `d'` (`prov = some j`), are unprovable, and `member_crash` cannot produce `NodeInv` at `d'`.
+- **Change (codex-1's shape):** `NodeInv`, `step_inv`, `WDOk`, `walDurCommitGe` and `dataAbsCrash` unchanged. The data
+  post's bound is `WLb j ∨ NR w` (`NR`: the pinned non-return witness of the member's WAL at rest, WAL lead 41's: crash
+  stable, nonblank, refuted by a returning `Open` at its incarnation). `member_crash`'s post is
+  `⌜NodeInv ⟨C, αw w', {αd d' with prov := none}, none⟩ ∧ ren = none⌝ ∗ (⌜WDOk (αw w') (αd d')⌝ ∨ NR w')`
+  (`Model/StoppedImage.lean`'s `stopped_image_of_slices_crash`, codex-1's `7bbaa4295ea`); `diskI` the same, recovery by
+  `stopped_image_recover` on the actual `d'`. The open takes the joint condition; the running store's bounds are minted
+  from `WLb` only (no running handoff carries `NR`). At `pendingBoot`, the successful read's returning `Open` at the pinned
+  incarnation refutes `NR` (lead 41's law), and `stopped_image_restore` gives back `NodeInv` at the real bound. `NR` never
+  yields a commit.
+- **Polarity:** untrusted (theorem A's premise side; `NodeInv`, `WDOk`, `diskI`, `keepImg`, `dataStoreR_crash.spec` are in
+  theorem A's type closure, none in `etcd_robust.spec`'s). No axiom, trusted model or final statement.
+- **Evidence:** scratch `member_crashN` (`.x/L42Rec.lean`, not committed) over an abstract persistent `NR` with a crash law.
+- **Staging (WAL lead 44, #92 7678107346):** the skeleton first, as one unit: a new `dataStoreR_crashN.spec` (the
+  `WLb j ∨ NR w` post) beside the unchanged `dataStoreR_crash.spec`, with `dataStoreR_crashN_of_crash` (old ⇒ new at
+  any `NR`) for the existing producers; `ImgR` gains `NR` with `ImgR.Specs` laws (persistent, nonblank
+  `¬ allBlank (mhist (αw w))`, crash-stable at `w' = w ∨ walAbsCrashG`); `ImgR.dataCrash` takes the N form,
+  `dataOpen` takes `(⌜WDOk⌝ ∨ R.NR L w) -∗`. m1's realization sets `NR := False` until lead 41's statement lands; then
+  the born store's `optLb`, the restart walk and `pendingBoot` take the second unit.
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.

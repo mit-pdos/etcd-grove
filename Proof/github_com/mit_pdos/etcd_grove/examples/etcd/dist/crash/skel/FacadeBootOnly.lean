@@ -78,7 +78,8 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
     SD := fun _ _ _ _ => iprop(False)
     CrW := fun _ _ _ _ => iprop(True)
     CrD := fun _ _ _ _ => iprop(False)
-    CrI := fun _ _ => iprop(True) }
+    CrI := fun _ _ => iprop(True)
+    NR := fun _ _ => iprop(False) }
 
 /-- The boot-only realization's `RecRel` at `.fresh` is K1's `fresh` (`FreshSpecs.relFresh`, discharged). -/
 theorem bootOnly_relFresh (R : ImgR GF) (m : Skel.Model.MemberDur R.K.P) :
@@ -115,6 +116,12 @@ the WAL at rest has no `Save`; `protoCrash`: no crashed raft state), the
 others from `BootRest` (at a WAL with no `Save`, at `.fresh`). -/
 theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (h : BootRest R) : (ImgR.bootOnly R).Specs where
+  nrPers := fun _ _ => by show Persistent iprop(False); infer_instance
+  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrCrash := by
+    intro L L' w w' _ _
+    show ⊢ iprop(False) -∗ _
+    iintro %hF; exact hF.elim
   restTransfer := by
     intro L0 L L' Q V' w d hL0 hL' hQ
     dsimp only [ImgR.bootOnly]
@@ -152,9 +159,9 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
       iintro HP -
       iexfalso; iexact HP
   dataOpen := by
-    intro L E γd w d C A hne hM _
+    intro L E γd w d C A hne hM
     dsimp only [ImgR.bootOnly]
-    iintro ⟨%hh, -⟩ - - -
+    iintro - ⟨%hh, -⟩ - - -
     apply absurd _ hne
     show Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))
     rw [hh]; exact Perennial.EtcdGrove.Skel.Model.allBlank_nil

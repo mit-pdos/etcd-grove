@@ -21,6 +21,7 @@ Defs tier: lemmas over hypotheses, no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberR
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.StoppedImage
 
 @[expose] public section
 
@@ -55,6 +56,34 @@ def allRecs (H : List (RS P)) : List Nat := H.flatMap (fun σ => σ.recs)
 
 theorem mem_allRecs {H : List (RS P)} {j : Nat} : j ∈ allRecs H ↔ ∃ σ ∈ H, j ∈ σ.recs := by
   simp [allRecs]
+
+/-- **The joint recovery condition from the data store's bounds** (I-S; ledger "T3 restart consumer"): the data post's
+`WLb j ∨ NRw` at the rename and provenance, with the keep's wand on `WLb`, give `Wd` at both or the witness `NRw`. -/
+theorem joint_of_lb {GF : BundledGFunctors} (r p : Option Nat) (Wd : Nat → Prop) (WLb : Nat → IProp GF)
+    (NRw : IProp GF) [Persistent NRw] :
+    ⊢ (□ ∀ j, ⌜r = some j ∨ p = some j⌝ -∗ WLb j ∨ NRw) -∗ (□ ∀ j, WLb j -∗ ⌜Wd j⌝) -∗
+      (⌜(∀ k, r = some k → Wd k) ∧ ∀ j, p = some j → Wd j⌝ ∨ NRw) := by
+  iintro #Hd #Hw
+  cases r with
+  | none =>
+    cases p with
+    | none => ileft; ipureintro; exact ⟨(fun k h => nomatch h), (fun j h => nomatch h)⟩
+    | some j =>
+      icases Hd $$ %j %(.inr rfl) with (Hl | Hn)
+      · ihave %h := Hw $$ %j Hl
+        ileft; ipureintro; exact ⟨(fun k h' => nomatch h'), fun j' h' => by cases h'; exact h⟩
+      · iright; iexact Hn
+  | some k =>
+    icases Hd $$ %k %(.inl rfl) with (Hl | Hn)
+    · ihave %hk := Hw $$ %k Hl
+      cases p with
+      | none => ileft; ipureintro; exact ⟨fun k' h => (by cases h; exact hk), fun j h => nomatch h⟩
+      | some j =>
+        icases Hd $$ %j %(.inr rfl) with (Hl' | Hn')
+        · ihave %h := Hw $$ %j Hl'
+          ileft; ipureintro; exact ⟨fun k' h' => (by cases h'; exact hk), fun j' h' => (by cases h'; exact h)⟩
+        · iright; iexact Hn'
+    · iright; iexact Hn
 
 end pure
 
@@ -113,6 +142,42 @@ abbrev dataStoreR_crash.spec (γd : GName) (SD WLb : Nat → IProp GF) (DS tokD 
         (□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j) ∗
         RestD w' d'
 
+/-- **The data store's crash law with the joint bound** (I-L, I-B, I-S; ledger "T3 restart consumer", codex-1 #92
+7677924839/7677958705): `dataStoreR_crash.spec` whose bound for the renamed image and the provenance is `WLb j ∨ NR w`,
+`NR w` the pinned non-return witness of the WAL `w` at the crash (WAL lead 41's: a torn `Save` whose `ReadAll` never
+returns, so a restart from it never reaches catch-up; `nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`). In
+that window (T3) the restart has renamed `<j>.snap.db` above the WAL's durable commit, so `WLb j` is false; `NR` never
+yields a commit. -/
+abbrev dataStoreR_crashN.spec (γd : GName) (SD WLb : Nat → IProp GF) (NR : WalAbs → IProp GF) (DS tokD CD : IProp GF)
+    (RestD : WalAbs → DA → IProp GF) : Prop :=
+  ∀ (w w' : WalAbs) (d : DA) (C : List K.P.Ent) (A A2 : List Nat),
+    MOk C (K.αd d) A → Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w') →
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Perennial.EtcdGrove.Skel.Model.walDurCommitGe (K.αw w) j ∧
+        (0 < j → Perennial.EtcdGrove.Skel.Model.walSyncedPos (K.αw w))⌝) -∗
+      K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
+        ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
+        (□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j ∨ NR w) ∗
+        RestD w' d'
+
+omit hCP hCT in
+/-- **A store whose bounds are all `WLb`** meets the joint law at every `NR` (I-S; the producers that never leave a T3
+rename behind, and every producer until the born store carries `NR`). -/
+theorem dataStoreR_crashN_of_crash {γd : GName} {SD WLb : Nat → IProp GF} (NR : WalAbs → IProp GF) {DS tokD CD : IProp GF}
+    {RestD : WalAbs → DA → IProp GF} (h : dataStoreR_crash.spec K γd SD WLb DS tokD CD RestD) :
+    dataStoreR_crashN.spec K γd SD WLb NR DS tokD CD RestD := by
+  intro w w' d C A A2 hm hw
+  iintro #Hwlb HC HDS Hd HSD Ht HCD #Hcr
+  imod h w w' d C A A2 hm hw $$ Hwlb HC HDS Hd HSD Ht HCD Hcr with ⟨%dcur, %d', %C', HC', %hd, #Hlb, HR⟩
+  imodintro
+  iexists dcur, d', C'
+  iframe HC' HR
+  isplitr
+  · ipureintro; exact hd
+  · iintro !> %j %hj
+    ileft; iapply Hlb $$ %j %hj
+
 /-- **The WAL's keep's crash law** (K3; I-R, I-W, I-S). `WK` is what a running generation keeps of its WAL: before
 `Open`'s handover the closed WAL at rest, after it the live representation (raft's `rnDurInvK` with its WAL slot,
 C11). It gives a created WAL state `w` with K1's slice, the certificates `SD` of its snapshot records, its crash `w'`,
@@ -144,18 +209,24 @@ certificates `SD`) and the data store with
 their tokens, and `crashed`: the next generation's at-rest WAL and data `w'`, `d'`, a committed bound `C` at which
 K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` applies), raft's crashed state `Proto w'`,
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
-`NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
+`MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. (I-S; ledger "T3 restart consumer", codex-1 #92
+7677924839) `NodeInv` holds at the stopped image (`stopped_image_of_slices_crash`: the provenance projected away), and
+the joint condition at the actual `d'`: `WDOk`, or the WAL's non-return witness carried across the crash (`hNRc`). -/
 theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl : Cluster) (id : w64)
     (γw γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW CW CD CI : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : WalAbs → DA → IProp GF)
+    (NR NR' : WalAbs → IProp GF) [hNRp : ∀ w, Persistent (NR w)]
+    (hNRc : ∀ w w', Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w') →
+      ⊢ NR w -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ NR' w')
     [hDS : Persistent DS] [hWK : Persistent WK]
     (hW : walKeep_crash.spec K SD WLb WK tokW CW CD RestW Proto)
-    (hD : dataStoreR_crash.spec K γd SD WLb DS tokD iprop(CD ∗ CI) RestD) :
+    (hD : dataStoreR_crashN.spec K γd SD WLb NR DS tokD iprop(CD ∗ CI) RestD) :
     ⊢ memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
       token (GF := GF) γt -∗ tokW -∗ tokD -∗ CW -∗ CI -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w' : WalAbs) (d' : DA) (C : List K.P.Ent),
-        ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ ∧ (K.αd d').ren = none⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD w' d' ∗
+        ⌜NodeInv K.P ⟨C, K.αw w', {K.αd d' with prov := none}, none⟩ ∧ (K.αd d').ren = none⌝ ∗
+        (⌜WDOk (K.αw w') (K.αd d')⌝ ∨ NR' w') ∗ K.Clb C ∗ RestW w' ∗ RestD w' d' ∗
         Proto w' ∗ ▷ ((memberRaftU cl id ∗ RU) ∨ RH) := by
   iintro #Hm #Hk #Hw #Hds Ht HtW HtD HCW HCI #Hcr
   unfold memberInvU
@@ -178,29 +249,16 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod hD w w' d C0 A.domList A2 hmk hwc $$ Hwlb Hc0 Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, #Hdlb, HRd⟩
   · iframe HCD HCI
   obtain ⟨hC01, hm1, hdc⟩ := hd
-  -- (G5; amendment 5) K1's joint slice before the crash: the data's `WLb j` for its rename and provenance, through
-  -- the keep's wand
-  have hlb : ∀ (r p : Option Nat) j, (r = some j ∨ p = some j) →
-      ⊢ (□ ∀ j, ⌜r = some j ∨ p = some j⌝ -∗ WLb j) -∗
-        (□ ∀ j, WLb j -∗ ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝) -∗
-        ⌜walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝ := by
-    intro r p j hj
-    iintro #Hd #Hw
-    ihave Hl := Hd $$ %j %hj
-    iapply Hw $$ %j Hl
-  ihave %hwdR : ⌜∀ k, (K.αd dcur).ren = some k → walDurCommitGe (K.αw w) k ∧ (0 < k → walSyncedPos (K.αw w))⌝ $$ []
-  · cases hr : (K.αd dcur).ren with
-    | none => ipureintro; intro k hk; cases hk
-    | some k =>
-      ihave %h := hlb (some k) (K.αd dcur).prov k (.inl rfl) $$ Hdlb Hwlb
-      ipureintro; intro k' hk'; cases hk'; exact h
-  ihave %hwdP : ⌜∀ j, (K.αd dcur).prov = some j → walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))⌝ $$ []
-  · cases hp : (K.αd dcur).prov with
-    | none => ipureintro; intro j hj; cases hj
-    | some j =>
-      ihave %h := hlb (K.αd dcur).ren (some j) j (.inr rfl) $$ Hdlb Hwlb
-      ipureintro; intro j' hj'; cases hj'; exact h
-  have hwd : WDOk (K.αw w) (K.αd dcur) := ⟨hwdR, hwdP⟩
+  -- (T3, ledger "T3 restart consumer") the joint recovery condition before the crash, then across it
+  ihave Hj := joint_of_lb (K.αd dcur).ren (K.αd dcur).prov
+    (fun j => walDurCommitGe (K.αw w) j ∧ (0 < j → walSyncedPos (K.αw w))) WLb (NR w) $$ Hdlb Hwlb
+  ihave Hj' : |={⊤}=> (⌜WDOk (K.αw w') (K.αd d')⌝ ∨ NR' w') $$ [Hj]
+  · icases Hj with (%hwd | #Hn)
+    · imodintro; ileft; ipureintro
+      exact Perennial.EtcdGrove.Skel.Model.WDOk_crash hwd hwc hdc
+    · imod hNRc w w' hwc $$ Hn Hcr with Hn'
+      imodintro; iright; iexact Hn'
+  imod Hj' with Hj'
   ihave %hcmp12 := hcmp C1 C2 $$ Hc1 Hc2
   have hm2 : MOk C1 (K.αd dcur) A2 := MOk_sub (fun j hj => List.mem_append_right _ hj) hm1
   have hjoin : ∃ C, (C = C1 ∨ C = C2) ∧ MOk C (K.αd dcur) A2 ∧ WOk C (K.αw w) A2 := by
@@ -208,17 +266,17 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
     · exact ⟨C2, .inr rfl, MOk_prefix h hm2, hwok⟩
     · exact ⟨C1, .inl rfl, hm2, WOk_prefix h hwok⟩
   obtain ⟨C, hC, hmC, hwC⟩ := hjoin
-  have hinv : NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ :=
-    NodeInv_of_slices_crash hmC hwC (IF_of_MOk hne hmC) (fun h => absurd h hne) hwd hwc hdc
+  have hinv := Perennial.EtcdGrove.Skel.Model.stopped_image_of_slices_crash hmC hwC (IF_of_MOk hne hmC)
+    (fun h => absurd h hne) hwc hdc
   ihave #HC : K.Clb C $$ []
   · rcases hC with rfl | rfl
     · iexact Hc1
     · iexact Hc2
   imodintro
   iexists w', d', C
-  iframe HC HRw HRd HP Hr
+  iframe HC HRw HRd HP Hr Hj'
   ipureintro
-  exact ⟨hinv, (Perennial.EtcdGrove.Skel.Model.crash_rest (n := ⟨C, K.αw w, K.αd dcur, none⟩) hdc).2⟩
+  exact hinv
 
 /-! ## The restart's entry -/
 
