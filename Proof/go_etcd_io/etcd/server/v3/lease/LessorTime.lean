@@ -1050,10 +1050,10 @@ instance XEntry.countable : Pos.Countable XEntry :=
 
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
   countableOfLeftInverse
-    (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws, γ.an, γ.ψ, γ.nx))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.2.2.2.2.2⟩)
+    (fun γ : LessorTimeNames =>
+      ((γ.ep, γ.xh, γ.sl, γ.ee), (γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws), (γ.an, γ.ψ, γ.nx)))
+    (fun p => ⟨p.1.1, p.1.2.1, p.1.2.2.1, p.1.2.2.2, p.2.1.1, p.2.1.2.1, p.2.1.2.2.1, p.2.1.2.2.2.1,
+      p.2.1.2.2.2.2.1, p.2.1.2.2.2.2.2, p.2.2.1, p.2.2.2.1, p.2.2.2.2⟩)
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
