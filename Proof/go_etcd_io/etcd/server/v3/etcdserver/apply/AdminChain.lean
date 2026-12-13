@@ -724,7 +724,7 @@ theorem applierAdmin_backendX
     obtain ⟨rfl, rfl⟩ := Ham
     iunfold auth.authOwnFu at Ho
     icases Ho with ⟨Ho, Hfu⟩
-    iapply (hAu G E Ch γa X W p r log Pre Q Post info hs am x hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
+    iapply (hAu G E Ch γa X W p r log Pre Q Post info hs am x noRd hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
     · rw [hM]; iframe Ho HX HW Htt Hm Hfr; iframe #
     inext
     iintro %resp %err ⟨Htt, Hpost, #HeI, Ho, HX, HW, Hout⟩
