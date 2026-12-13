@@ -481,7 +481,12 @@ private theorem node.wp_Advance_impl
     ihave #Hcert := HskS $$ %l %rfl
     icases ApiImpl.snapshotCert_made_impl γ N _ $$ [Hdc0 Hcert] with ⟨%L', %m, #HL', #Ha, -, %P⟩
     · iframe Hdc0 Hcert
-    obtain ⟨HL'len, -, Hcl, Hal⟩ := P
+    obtain ⟨HL'len, -, -⟩ := P
+    -- C2: the certificate gives well-formed lists. The actual loan, unlike an arbitrary
+    -- certified report from inside the boot window, also fixes the fold to those lists.
+    iunfold snapshotCert at Hcert
+    icases Hcert with ⟨-, %Lk, %Mk, -, -, %Hk, -⟩
+    have Hok := (Hk.2.2.2 Hmr.1.2.2.2.2.1).2.1
     ihave #Ha' := Ha
     iunfold confAtU at Ha'
     icases Ha' with ⟨%l1, %M1, #H1, #HM1, %P1⟩
@@ -493,7 +498,8 @@ private theorem node.wp_Advance_impl
     have HD : γ.raft.dyn = some (DynCfg.ofFold noDec (stOf c0) h0) := Hmr.1.2.2.1
     have Hf0 := HlDf _ HD
     rw [Hmr.fold _ HD l.decs l.dlv] at Hf0
-    obtain ⟨x, Hx, -⟩ := Option.map_eq_some_iff.1 Hf0
+    obtain ⟨x, Hx, Hcfg⟩ := Option.map_eq_some_iff.1 Hf0
+    obtain ⟨Hcl, Hal⟩ := lists_of_cfgM _ x Hok Hcfg.symm
     have Hlen : st.delivered.length = L'.length := by
       rw [← Hds, strip_length, Hli, HL'len]; rfl
     have Hx' : decFold l.decs c0 (st.delivered.take L'.length) = some x := by

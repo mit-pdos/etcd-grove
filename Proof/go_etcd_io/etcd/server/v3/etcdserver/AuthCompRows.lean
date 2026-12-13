@@ -143,14 +143,14 @@ at a restart the WAL snapshot's `ConfState`, `bootstrap.go:449-478`; nothing at 
 lower bound of the storage's snapshot (`memSnapLb γs 0`, the writers' handle; a first start's from
 `memSnapNone`) and the storage's invariant. -/
 def rnSnapOnceR (rg : GName) (cl : Cluster) (nk : GName) (ms : Loc) (γs : MemStorNames) (i t : w64)
-    (γ : ServerRaftNames) (A₀ : List EntryModel) (applied : GName) (n : NodeH) (boot : Nat) : IProp GF :=
+    (γ : ServerRaftNames) (k0 : Nat) (A₀ : List EntryModel) (applied : GName) (n : NodeH) (boot : Nat) : IProp GF :=
   iprop(∀ Φ : val → IProp GF,
     ▷ (∀ (sn pm cs : Loc) (sv : SnapshotM),
       ⌜sv.Metadata'.Index' = i ∧ sv.Metadata'.Term' = t ∧ pm ≠ null ∧ cs ≠ null ∧ boot ≤ uint.nat i⌝ -∗
       ownSnapM sn DFrac.discard sv -∗
       sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦□ pm -∗
       pm.[go_etcd_io.raft.v3.raftpb.SnapshotMetadata, go!"ConfState"] ↦□ cs -∗
-      epCsOk cs -∗ epCsAt γ A₀ cs -∗ (|==> memSnapLb γs 0) -∗
+      epCsOk cs -∗ epCsAt γ k0 A₀ cs -∗ (|==> memSnapLb γs 0) -∗
       (letI : MemStorReg GF := ⟨rg⟩; srvAttachedMem ms γs cl nk applied n boot) -∗
       monoNatAuthOwn applied 1 0 -∗
       Φ (PairV #sn #(GoInterface.nil))) -∗
@@ -205,7 +205,7 @@ def srvBuiltRestartR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoI
     IProp GF :=
   iprop(∃ P : List EntryModel, ⌜P <+: γn.a0 ∧ lastTermIs P at₀⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
-      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.a0 γr.cursor γn.nl γn.snap0) ∗
+      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 γn.a0 γr.cursor γn.nl γn.snap0) ∗
     rnLoopTok γn P ∗ rnApplyTok γn P ∗
     applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw ∗
     srvSnapOwn s ci E γr γ (ai₀ + W64 γn.a0.length))
@@ -370,7 +370,7 @@ def srvRunRestartR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInt
       -- (`rnRestartOk_mode`)
       (clusterNoSnap γn.node.cl → A₀ = [])⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
-      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft A₀ γr.cursor γn.nl γn.snap0) ∗
+      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 A₀ γr.cursor γn.nl γn.snap0) ∗
     srvRestartAtR C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw ∗
     rnLoopTok γn P ∗ rnApplyTok γn P)
 
@@ -562,8 +562,8 @@ theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : 
 
 /-- **A first start's `Hsnap` gives the restart form at `A₀ = []`**. -/
 theorem rnSnapOnceR_first (rg : GName) (cl : Cluster) (nk : GName) (ms : Loc) (γs : MemStorNames)
-    (i t : w64) (γ : ServerRaftNames) (applied : GName) (n : NodeH) (boot : Nat) :
-    rnSnapOnce (GF := GF) rg cl nk ms γs i t applied n boot ⊢ rnSnapOnceR rg cl nk ms γs i t γ [] applied n boot := by
+    (i t : w64) (γ : ServerRaftNames) (k0 : Nat) (applied : GName) (n : NodeH) (boot : Nat) :
+    rnSnapOnce (GF := GF) rg cl nk ms γs i t applied n boot ⊢ rnSnapOnceR rg cl nk ms γs i t γ k0 [] applied n boot := by
   iintro H
   iunfold rnSnapOnceR
   iintro %Φ HΦ
@@ -571,7 +571,7 @@ theorem rnSnapOnceR_first (rg : GName) (cl : Cluster) (nk : GName) (ms : Loc) (�
   iapply H
   inext
   iintro %sn %pm %cs %sv %h Hsn Hpm Hcs  #Hok Hnone Hinv Hcursor
-  ihave #Hca : epCsAt γ [] cs $$ []
+  ihave #Hca : epCsAt γ k0 [] cs $$ []
   · iunfold epCsAt; ileft; ipureintro; rfl
   ihave Hlb : iprop(|==> memSnapLb γs 0) $$ [Hnone]
   · iapply (memSnapNone_open_empty (GF := GF) γs) $$ Hnone
@@ -927,7 +927,7 @@ theorem srvRunRows_of_rn (E : RNEnv GF) (γn : RNNames GF) (r : Loc) :
   iunfold isRaftNode at Hrn
   iNamed Hrn
   iunfold rnRestartOk at Hrok
-  icases Hrok with (%h0 | ⟨%hr, #Hlb, -⟩)
+  icases Hrok with ⟨-, (%h0 | ⟨%hr, #Hlb, -⟩)⟩
   · ipureintro
     rw [h0.1]
     simp

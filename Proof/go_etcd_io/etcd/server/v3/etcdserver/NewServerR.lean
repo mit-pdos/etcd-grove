@@ -2222,8 +2222,15 @@ theorem NewServer.wp_proofRG
   -- `|A.take σ.b| = σ.b`, the base's term (`restart_snapOnceR`, `restart_lastTerm`)
   ihave %HlastT := restart_lastTerm γ A σ (by omega) (walReadFacts_F3 σ Hwrf) $$ [HA0 Hcert]
   · iframe HA0 Hcert
+  -- (I-N; member-start lead 15) the applied members at `A` are the voters (`k0` the boot log's length; step D
+  -- feeds `restart_snapOnceR` from `bootConfRows_of_image` instead)
+  imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γrn.k0 A ⊤ (by simp) (by rw [Hrnk0]; exact Nat.le_max_left _ _)
+    $$ [Hsrl0 HA0] with %HidsR
+  · iframe Hsrl0; first | iexact HA0 | (rw [← HρRaft]; iexact HA0)
+  simp only [List.nil_append] at HidsR
   ihave ⟨%msR, #HmsR, HsnapR⟩ := restart_snapOnceR h85 _ γrn (srvRAddr s) bv.storage' γs σ cs
-      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; exact Hcsv) (by rw [HρRaft]; exact Hcfg20)
+      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcsv)
+      (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcfg20)
       $$ Hpkg Hrn [] Hmsnone [Hcursor]
   · rw [Hrn1]; iExactEq Hminv; rfl
   · iExactEq Hcursor; rfl

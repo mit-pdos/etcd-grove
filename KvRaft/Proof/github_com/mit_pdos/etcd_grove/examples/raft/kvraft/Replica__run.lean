@@ -1243,7 +1243,7 @@ theorem Replica.run.wp_proof
       · unfold snapOpt; iexact Hs1
       simp only [Option.elim, decide_eq_false Hne]
       -- the snapshot's facts: valid, its data the state of the delivered log
-      imod kd_snap_recv γ vs lo.snap (strip lo.dlv) Hpos H61 Hslen $$ HkC HcL Hcert
+      imod kd_snap_recv γ vs lo.snap (strip lo.dlv) Hpos H61 Hslen (by rw [HbootL]; exact Nat.zero_le _) $$ HkC HcL Hcert
         with ⟨#Hsv, %mL, #HcaL, %HmL⟩
       obtain ⟨HcsL, HszL, HdatL⟩ := HmL
       have HdatL' := HdatL

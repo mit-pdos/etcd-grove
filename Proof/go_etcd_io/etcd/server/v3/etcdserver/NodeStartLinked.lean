@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTermsFromStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridgeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootApplyCC
 
 @[expose] public section
 
@@ -221,7 +222,7 @@ theorem raftNode_of_StartNode
   ihave #Hni : isRaftNodeIfc E γw (rnNodeIface γw) $$ []
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
-      (wp_ApplyConfChange γw.node)
+      (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'
@@ -250,7 +251,10 @@ theorem raftNode_of_StartNode
     $$ [Htrf Hlts Hreplay Hmu' Hdtok] with ⟨#Hrn, Hdone, #Hnodef, #Htrf⟩
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
-    · iunfold rnRestartOk; ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
+    · iunfold rnRestartOk
+      isplitr
+      · ipureintro; rw [Hwk0, Hwnode]; exact Nat.le_max_left _ _
+      ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
     simp only [Hrvcfg]
     iframe Hidri Hsti Htri Hmsi
     isplitr
@@ -526,7 +530,7 @@ theorem raftNode_of_RestartNode
   ihave #Hni : isRaftNodeIfc E γw (rnNodeIface γw) $$ []
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
-      (wp_ApplyConfChange γw.node)
+      (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv' : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'
@@ -558,7 +562,10 @@ theorem raftNode_of_RestartNode
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
     · -- the restart data: the restart disjunct
-      iunfold rnRestartOk; iright
+      iunfold rnRestartOk
+      isplitr
+      · ipureintro; rw [Hwk0, Hwnode, Hwa0]; simpa using Hk0b
+      iright
       isplitr
       · ipureintro; rw [Hwpre, Hws0, Hwa0, Hwc0]; exact ⟨rfl, Hba, Hac, by rw [Hwnode]; exact Hnsm⟩
       isplitr

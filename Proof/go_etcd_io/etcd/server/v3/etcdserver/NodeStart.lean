@@ -48,6 +48,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridge
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__InitialState
+public import Proof.go_etcd_io.raft.v3.ConfchangeApi
 
 @[expose] public section
 
@@ -636,6 +637,19 @@ theorem walSnapCS_valid (γ : ServerRaftNames) (σ : StorContents) (cs : ConfSta
   icases Hv with ⟨%l, %mem, #Hl, #Hca, #Hmade, %Hp⟩
   imod srv_confAt_eq_simple γ l l.length mem (Nat.le_refl _) E hC hL $$ [$Hinv $Hl $Hca] with %Hm
   subst Hm
+  ihave %Hv := confAt_valid γ.raft.cl _ _ $$ Hca
+  ihave %Hr := confAt_restorable γ.raft.cl _ _ $$ Hca
+  ihave %Hvs : iprop(⌜GMap.size (Membership.simple γ.raft.cfg).ids < 2 ^ 61⌝) $$ []
+  · ihave #Hi := Hinv
+    iunfold srvRaftLogInv at Hi
+    icases Hi with ⟨-, -, -, -, -, -, %Hvs⟩
+    obtain ⟨-, hnd, -, hlen⟩ := Hvs
+    ipureintro
+    have : (Membership.simple γ.raft.cfg).ids = γ.raft.cfg := by
+      apply GMap.set_eq; intro x
+      simp [Membership.ids, Membership.simple, GMap.elem_of_union, GMap.not_elem_of_empty]
+    rw [this]; unfold SrvRaft.cfg; rw [GMap.size_list_to_set _ hnd]; omega
+  have hsz := Hvs
   imodintro
   iright
   iunfold snapshotValid
@@ -644,8 +658,21 @@ theorem walSnapCS_valid (γ : ServerRaftNames) (σ : StorContents) (cs : ConfSta
   isplitr
   · iExactEq Hmade; rfl
   ipureintro
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
-  refine ⟨?_, h2, ?_, hcs, h5, hcsb⟩
+  obtain ⟨h1, h2, h3, -, h5, h6⟩ := Hp
+  -- (member-start lead 17, C2) the lists well formed at the voters' membership (`Membership.Valid.snapListsOk`:
+  -- valid and restorable as a configuration, fewer than `2^16` voters, the index below `2^61`)
+  have Hok : SnapListsOk (snapTrip (walSnapCS σ cs) (walSnapCS σ cs).Metadata'.ConfState'.lists) := by
+    have hi : uint.Z σ.base.index' < 2 ^ 61 := by
+      have e : uint.nat σ.base.index' = σ.b := walSnapCS_index σ cs
+      have h1' := h1
+      simp only at h1'
+      have := uint_nat_eq σ.base.index'
+      omega
+    have hk := Membership.Valid.snapListsOk (t := σ.base.term') (d := []) Hv hcs Hr.1 Hr.2 hsz hi
+    have hal : cs.AutoLeave' = (Membership.simple γ.raft.cfg).autoLeave := hcs.2.2.2.2
+    simp only [snapTrip, snapId, walSnapCS]
+    rw [hal]; exact hk
+  refine ⟨?_, h2, ?_, ⟨Hok, fun _ => hcs⟩, h5, hcsb⟩
   · rw [h1]; exact Hidx
   · rw [h3]; exact congrArg some (hterm m Hsnap)
 
