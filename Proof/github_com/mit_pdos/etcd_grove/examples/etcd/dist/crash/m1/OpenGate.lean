@@ -4,6 +4,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHooks
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentICB
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc
+
 @[expose] public section
 
 open Iris Iris.BI Iris.ProofMode
@@ -118,6 +120,19 @@ theorem openingGate_seed (c : DataNU) (γc γb : GName) (r : Option Nat)
   isplitr
   · iunfold openingGate; ileft; iexact Hbefore
   · iapply beforeRelease_idx 2 γb Dn m hm $$ Hbefore
+
+/-- I-F. At first start, the actual open preimage supplies the condition on the
+boot link and the lock guard for every choice of future backend names. -/
+theorem openingGate_preCreate (γb : GName) (γA : ApplyNames) (π0 : ApplyPhys) (D : Data)
+    (hm : metaIs D π0.m0) (hD : bkImage.bkPreImage D) :
+    ⊢ (⌜π0.m0.1 = W64 0⌝ ∨ monoNatLbOwn (GF := GF) γb threshold) ∗
+      □ (∀ γ : BNames, openingGate threshold γb (γA.withPh (futPhys π0 γ)) D) := by
+  ihave #HD : beforeRelease threshold γb D $$ []
+  · iunfold beforeRelease; ileft; ipureintro
+    exact ⟨bkImage.bkPreImage_metaIdxOf hD, hD⟩
+  isplitr
+  · iapply beforeRelease_idx threshold γb D π0.m0 hm $$ HD
+  · iintro !> %γ; iunfold openingGate; ileft; iexact HD
 
 theorem openingGate_createMeta (γb : GName) (γ : ApplyNames) (st : BSess) :
     openingGate (GF := GF) threshold γb γ st.S ⊢ openingGate threshold γb γ (st.create mvcc.metaBI).S := by
@@ -280,21 +295,12 @@ theorem openSeed_hooksGuarded (γb : GName)
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗
       inv applyN (consInv γA TRow.triv (writerLink (gatedLink threshold γb (srvLink γr.raft.raft lw)) γr k0 γl)) ∗ srvRaftLogInv γr.raft ∗
       (⌜π0.m0.1 = W64 0⌝ ∨ monoNatLbOwn γb threshold) ⊢
-      □ ∀ (γ : BNames) (b t : Loc),
-        ▷ isBackendSG (openingGate threshold γb (γA.withPh (futPhys π0 γ))) γ P W
-          (openSeedPk cl γA π0 P Ir Q γ) (openSeedPk cl γA π0 P Ir Q γ) iprop(True) b
-          (openSeedPr γr k0 π0 γ) (openedHk threshold γb γr k0 γA π0 P γ) -∗
-        bF go!"batchTx" b ↦□ t -∗
-        hooksSpecHG (openingGate threshold γb (γA.withPh (futPhys π0 γ))) γ P
-          (openSeedPk cl γA π0 P Ir Q γ) (openSeedPk cl γA π0 P Ir Q γ) iprop(True)
-          b t (storage.hooksIface bh) (openSeedPr γr k0 π0 γ) (openedHk threshold γb γr k0 γA π0 P γ) := by
+      hooksOkG (fun γ => openingGate threshold γb (γA.withPh (futPhys π0 γ)))
+        P (fun _ => W) (openSeedPk cl γA π0 P Ir Q) (storage.hooksIface bh)
+        (openSeedPr γr k0 π0) (openedHk threshold γb γr k0 γA π0 P) := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hci, #Htp, #Hinv, #Hlog, #Hseed⟩
-  iintro !> %γ %b %t
-  haveI : Persistent (isBackendSG (openingGate threshold γb (γA.withPh (futPhys π0 γ))) γ P W
-      (openSeedPk cl γA π0 P Ir Q γ) (openSeedPk cl γA π0 P Ir Q γ) iprop(True) b
-      (openSeedPr γr k0 π0 γ) (openedHk threshold γb γr k0 γA π0 P γ)) := by
-    unfold isBackendSG; infer_instance
-  iintro #Hb #Ht
+  iunfold hooksOkG
+  iintro !> %γ %b %t #Hb #Ht
   let α := γA.withPh (futPhys π0 γ)
   let G := openingGate (GF := GF) threshold γb α
   let Pk := openSeedPk cl γA π0 P Ir Q γ
