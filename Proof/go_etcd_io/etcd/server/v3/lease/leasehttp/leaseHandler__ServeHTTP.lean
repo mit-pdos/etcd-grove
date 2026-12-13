@@ -412,12 +412,14 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
               wp_apply hError H _ a R γk _ (W64 404) $$ [$Hw Hhd] as Hw
               · isplitr
                 · imodintro
-                  iapply H404
-                  imodintro
-                  iintro %i %h
-                  rw [hid i h]
-                  iapply Hnf
-                  ipureintro; simp [h]
+                  ihave #Hev : □ (∀ i : w64, ⌜og = some i⌝ -∗ nf i) $$ []
+                  · imodintro
+                    iintro %i %h
+                    rw [hid i h]
+                    iapply Hnf
+                    ipureintro; simp [h]
+                  ihave H404w := H404 $$ Hev %(msg ++ [W8 10])
+                  iexact H404w
                 isplitr
                 · ipureintro; decide
                 simp only [http.hdrsReady]
