@@ -551,6 +551,19 @@ section api
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+/-- I-R. Opaque cluster projection of the entered certificate. -/
+@[no_expose] def enteredByCluster (γ : Cluster) (id : w64) : IProp GF := enteredPositive γ.raft id
+
+instance (γ : Cluster) (id : w64) : Persistent (enteredByCluster (GF := GF) γ id) := by
+  unfold enteredByCluster; infer_instance
+
+/-- I-R. Opaque cluster projection of `peerEvidence` (W02 `hBF`): what a `MsgSnap`'s sender certifies of its
+destination (`sentMsg_peer`); a fixed configuration turns it into `enteredByCluster` (`nodePeerEvidence_fixed`). -/
+@[no_expose] def nodePeerEvidence (γ : Cluster) (k : w64) : IProp GF := peerEvidence γ.raft k
+
+instance (γ : Cluster) (k : w64) : Persistent (nodePeerEvidence (GF := GF) γ k) := by
+  unfold nodePeerEvidence; infer_instance
+
 /-- (open) **A snapshot of index `i` local to the node `id`** (2026-11-01, J8a; raft's `snapLocal`):
 with a directory (`Cluster.snapLoc γ id = some γd`) the index saved there (`nodeSnapLocal_of_elem`,
 `nodeSnapLocal_elem`), and nothing otherwise (`nodeSnapLocal_none`). What `node.Step` takes of a
